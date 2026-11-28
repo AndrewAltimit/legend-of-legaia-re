@@ -331,8 +331,9 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   `0958..0960` are the decoded members of the band: RAM-anchored at the
   slot-B link base `0x801F69D8` (scenario `nivora_duel_mid_blazing_slash`
   holds 958 byte-resident there), module anatomy on
-  [`cast-module.md`](../subsystems/cast-module.md); they are not yet rows
-  in `static-overlays.toml`. See
+  [`cast-module.md`](../subsystems/cast-module.md); `static-overlays.toml`
+  carries them as `cast_blazing_slash`, `cast_megaton_press` and
+  `cast_plasma_strike`. See
   [`open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 
 ### A slot-B image is based by its own operands, not by `scan`
