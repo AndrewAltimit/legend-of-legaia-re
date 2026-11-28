@@ -843,6 +843,22 @@ pub fn ozma_ray_seed(record: u32, n: usize) -> Option<(u16, u16)> {
         .then(|| (0xB8, 0x56CE - n as u16 * 0x20))
 }
 
+/// The ribbon seed `+0xB8` a module stores into the `n`th part of record
+/// `record` as it seats it, over the `0x3039` the record's own `DK4_RIBBON`
+/// op wrote: [`ozma_ray_seed`]'s run for PROT 0934 and 0957, PROT 0964's
+/// Thunder ring (`0x801F9A34`, eight round the caster on arm `0x68`'s leaving
+/// pass: `li v1,0x56CE`, `subu v1,v1,s8 << 5`, `sh v1,0xB8(v0)` at
+/// `0x801F7450..0x801F7458`) and PROT 0923's arm-4 ring (`0x801F928C`, six,
+/// `sh v1,0xB8(v0)` at `0x801F6F50`). The seed is the ribbon's own `rand()`
+/// stream, so it shapes every segment the ribbon draws.
+pub fn seated_ribbon_seed(prot_entry: u32, record: u32, n: usize) -> Option<(u16, u16)> {
+    match (prot_entry, record) {
+        (934 | 957, _) => ozma_ray_seed(record, n),
+        (964, 0x801F_9A34) | (923, 0x801F_928C) => Some((0xB8, 0x56CE - n as u16 * 0x20)),
+        _ => None,
+    }
+}
+
 /// A capture arm's spawn made on a pass counted by the body's own frame
 /// counter: PROT 0940's word `0x801F8650`, which arms 2, 4 and 5 read and
 /// bump once a pass and arms 1 and 3 zero as they pass

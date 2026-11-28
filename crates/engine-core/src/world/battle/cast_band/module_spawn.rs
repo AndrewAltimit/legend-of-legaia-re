@@ -759,9 +759,8 @@ impl World {
                         legaia_engine_cast::cast_module_camera::doomsday_ring_part_words(va, n)
                     })
                     .flatten();
-                let ray = matches!(prot_entry, 934 | 957)
-                    .then(|| legaia_engine_cast::cast_module_camera::ozma_ray_seed(va, n))
-                    .flatten();
+                let ray =
+                    legaia_engine_cast::cast_module_camera::seated_ribbon_seed(prot_entry, va, n);
                 for part in &mut scene.parts[first..] {
                     part.tag.get_or_insert(va);
                     part.seat_pokes.extend_from_slice(pokes);

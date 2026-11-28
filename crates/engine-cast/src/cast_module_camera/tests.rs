@@ -1496,6 +1496,17 @@ fn ozma_ray_fans_take_their_seeds_in_seat_order() {
         Some((0xB8, 0x56CE - 15 * 0x20))
     );
     assert_eq!(ozma_ray_seed(0x801F_A170, 0), None);
+    // PROT 0964's Thunder ring takes the same run; another image's record at
+    // that VA does not.
+    assert_eq!(
+        seated_ribbon_seed(964, 0x801F_9A34, 7),
+        Some((0xB8, 0x56CE - 7 * 0x20))
+    );
+    assert_eq!(seated_ribbon_seed(934, 0x801F_9A34, 0), None);
+    assert_eq!(
+        seated_ribbon_seed(957, 0x801F_A1BC, 1),
+        Some((0xB8, 0x56AE))
+    );
 }
 
 /// The side-band poll sits on the arm the table in `cast-module.md` names:

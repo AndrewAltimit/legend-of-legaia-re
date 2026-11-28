@@ -4642,6 +4642,19 @@ retail's (`57` against `59`, `27` against `29` on `rugi_rogue_pre_rogue_thunder`
 `48` passes ended on retail's word; with both rounds all `48` do, and the arm reads `.795` to
 `.823` on `--retail-steps --rand-track` (`THUNDER_SPRAY_ROUNDS`). Grade `disassembly` + `capture`.
 
+What held the arm there was the ring, not the spray. Arm `0x68`'s leaving pass seats eight
+`0x801F9A34` ribbons round the caster (`0x801F73C8..0x801F7460`) and stores each one's seed
+`+0xB8 = 0x56CE - (k << 5)` (`sh v1,0xB8(v0)` at `0x801F7458`) over the `0x3039` its
+`DK4_RIBBON` op wrote. The seed is the ribbon's own `rand()` stream, so it picks every segment of
+the arcs that fill the `k = 5` frame. The port kept `0x3039` on all eight, which drew the same arc
+eight times; a `--retail-parts` recording against `LEGAIA_DIAG_CAST_PARTS` holds retail's seeds
+`22226, 22194, ..` (one channel-rate step on) where the port's read `12349`, while the spray stood
+on retail's points to the unit. With the store (`seated_ribbon_seed`, which also carries
+Ozma's and Death Game's runs (`ozma_ray_seed`) and Gilium's six-ribbon ring, `0x801F928C`,
+`0x801F6F50`) `rugi_rogue_pre_rogue_thunder__B1` reads `.903` to `.936` (arm `0x69` `.736` to
+`.876`), and `.927` to `.968` on `--retail-steps --rand-track` (arm `0x69` `.828` to `.998`);
+`s95` `.981` to `.982`. Grade `disassembly` + `capture`.
+
 Arm 1 holds the opening's ray emitter `0x801F8FF0` through its countdown: every
 eleven units its op `0x20` calls `FUN_801F8BF8`'s arm 1, four `0x801F9008` rays on
 six `rand()` draws each. Arm 0 seats the emitter on the caster's display trio
