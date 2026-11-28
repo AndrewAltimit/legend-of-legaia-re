@@ -232,7 +232,7 @@ and `1` restore `min(max - hp, 0x8007655C[tier])` with a signed compare, the hea
 table the consumables read ([item-effect table](item-effect-table.md)): Heal (`0x2E`,
 class `0` tier `0`) restores up to `200` and Hyper Heal (`0x2F`, tier `1`) up to `800`.
 Every heal film agrees (`battle_balden_orb_v2_hyper_heal_mid_cast`'s Orb goes `266` to
-`800`), where the port's MP-scaled placeholder gave `160` and `400`.
+`800`).
 
 The per-monster `switch` after it overrides the shape. Slime Divide `0x50`
 carries `0x24`, and its arms store the caster's own seat
