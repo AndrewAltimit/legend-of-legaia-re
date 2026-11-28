@@ -55,15 +55,22 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    cpu.mem
-        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    let image = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &image);
     let spawned: Rc<RefCell<Vec<u32>>> = Rc::default();
     let modes: Rc<RefCell<Vec<(u32, u32)>>> = Rc::default();
+    // The spawns the tail's own pair loop makes (`jal 0x801D8DE8` at
+    // `0x801D4CB8`, returning to `0x801D4CC0`), apart from a case body's.
+    let tail_pairs: Rc<RefCell<Vec<(u8, u8)>>> = Rc::default();
     let log = spawned.clone();
     let mlog = modes.clone();
+    let tlog = tail_pairs.clone();
     cpu.hook(0x801D_8DE8, move |r, _| {
         log.borrow_mut().push(r.r[A0]);
         mlog.borrow_mut().push((r.r[A0], r.r[A1]));
+        if r.r[psx_retail_exec::RA] == 0x801D_4CC0 {
+            tlog.borrow_mut().push((r.r[A0] as u8, r.r[A1] as u8));
+        }
         r.r[V0] = scratch(r.r[A0] & 0xFF);
     });
     for leaf in [
@@ -97,6 +104,7 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
         let case = rng.below(0x32);
         cpu.mem = clean.clone();
         spawned.borrow_mut().clear();
+        tail_pairs.borrow_mut().clear();
         modes.borrow_mut().clear();
         let rows = rng.below(4);
         cpu.mem.wr8(CTX + 0x1F, rows as u8);
@@ -139,6 +147,21 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
             want.is_empty() || got.windows(want.len()).any(|w| w == want.as_slice()),
             "spawns {got:?} want {want:?}: {at}"
         );
+        // The tail's own loop, pair for pair, against the port's decode of
+        // the step (`subdraw_step`): a step of no pairs spawns nothing
+        // there (`beqz` on the count at `0x801D4C94`).
+        let port_step = legaia_engine_battle::battle_hud_state::subdraw_step(
+            &image,
+            OVERLAY_BASE,
+            case as usize,
+        )
+        .expect("the step decodes");
+        assert_eq!(
+            *tail_pairs.borrow(),
+            port_step.pairs,
+            "the tail's pairs: {at}"
+        );
+        assert_eq!(port_step.panel, chips, "the step's panel: {at}");
 
         // The launch tails clone the log's `3 * rows` elements into
         // `LAUNCH_FIRST_RECORD + i` in the caller's mode (`0x801D5080..
