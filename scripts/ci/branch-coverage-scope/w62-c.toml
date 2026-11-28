@@ -66,3 +66,9 @@ entry = "0x801CEFD4"
 range = "0x801CF4F8..0x801CF4F8"
 verdict = "unported"
 reason = "PROT 0895 sequencer hand-off: the _DAT_8007B868 gate over the XA clip-table fill FUN_801CFA78 and FUN_8003F120 (0x801CF500..0x801CF50C); the port resolves XA clips from the disc's directory itself and keeps no clip table"
+
+[[arm]]
+entry = "0x8003CBF8"
+range = "0x8003CC68..0x8003CC68"
+verdict = "unported"
+reason = "SCUS delimiter locator, a miss: under the debug-mode word _DAT_8007B98C stores the marker 0x174B into 0x8007B828 (0x8003CC5C..0x8003CC74); retail leaves the word clear outside a poked debug build, and the port's delimited_field_offset answers the miss as None with no debug marker"
