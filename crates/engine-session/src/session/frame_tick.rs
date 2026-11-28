@@ -457,7 +457,7 @@ impl<S: AudioSink> BootSession<S> {
             && matches!(
                 self.press_field_menu({
                     let pad = &self.host.world.input;
-                    pad.pad() & !pad.pad_prev() & super::MENU_BUTTONS != 0
+                    pad.pad() & !pad.pad_prev() & self.menu_buttons != 0
                 }),
                 PauseMenuPress::Opened { .. }
             );

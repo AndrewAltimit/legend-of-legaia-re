@@ -94,8 +94,20 @@ impl WalkFilm {
             .fold(timeline, |p, s| p | s.2)
     }
 
-    pub(super) fn run(&self, session: &mut NativeSession, retail: &RetailObs) -> Result<()> {
+    pub(super) fn run(
+        &self,
+        session: &mut NativeSession,
+        retail: &RetailObs,
+        overlay: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
+    ) -> Result<()> {
         crate::retail_compare::seat_host_camera(&mut session.camera);
+        // A film replays retail's pad, and retail's accept opens the menu on
+        // Select as on Triangle (`conc`'s menu films press Select); the hosts
+        // leave Select to their settings chord, which a film has none of. A
+        // harness seat; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts' keys.
+        if std::env::var_os("LEGAIA_RC_NO_SELECT_MENU").is_none() {
+            session.set_menu_buttons(legaia_engine_session::RETAIL_MENU_BUTTONS);
+        }
         // The lead's clip players, as a play host binds them.
         // It also hands the session's headless frame tail the scene's clip
         // banks (`SceneHost::headless_clip_banks`), so the clip cues drain as
@@ -371,6 +383,11 @@ impl WalkFilm {
         // The seek-ahead stage and the field XA drive, to tag their edges in
         // the `cues` column (`seek<stage>`, `xa` for a one-shot's start).
         let mut seek_was = session.host.world.field_xa_seek_stage();
+        let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
+        let mut prev_pad = 0u16;
+        // The screen blip the overlay raised this tick: a play host keys it
+        // on its own channel, so it reaches the film's `cues` column here.
+        let mut overlay_cue: Option<u8> = None;
         let mut xa_was = session.host.world.field_xa_busy();
         let mut actors = self.out.clone();
         actors.set_extension("actors.csv");
@@ -511,10 +528,37 @@ impl WalkFilm {
                 depart_seat = None;
             }
             let pad = self.pad_at(t);
-            // The hosts' pad entry, so the retail-faithful pad pipeline
-            // (`World::retail_frame_pad`) runs as it does in play.
-            session.host.world.set_pad(pad);
-            session.tick()?;
+            let edge = pad & !prev_pad;
+            prev_pad = pad;
+            // A shop or prize counter on the menu-overlay runtime runs as a
+            // play host runs it: under a suspending screen the field is
+            // frozen and the screen alone steps on the tick's edges (retail
+            // swaps the field overlay out at mode `0x17`); otherwise the
+            // field ticks, a screen the field VM opened this tick takes its
+            // first step on no edge, and an open one steps on the edge. A
+            // shop state's screen is open from the menu drive. A harness
+            // seat; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone.
+            if run_overlay && overlay.suspends_field() {
+                // The pad pump a host's tick claim runs for a suspending
+                // screen (`BootSession::claim_tick`): the screen's edges and
+                // auto-repeat read off it.
+                session.host.world.input.pump_held(pad);
+                let cue = overlay.step_field_session(&mut session.host.world, edge);
+                overlay_cue = cue.or(overlay_cue);
+            } else {
+                // The hosts' pad entry, so the retail-faithful pad pipeline
+                // (`World::retail_frame_pad`) runs as it does in play.
+                session.host.world.set_pad(pad);
+                session.tick()?;
+                if run_overlay {
+                    let opened = overlay.poll_field_overlay(&mut session.host.world);
+                    let cue = match opened {
+                        Some(cue) => cue,
+                        None => overlay.step_field_session(&mut session.host.world, edge),
+                    };
+                    overlay_cue = cue.or(overlay_cue);
+                }
+            }
             // A scene change binds the new scene's actors, as a play host
             // does on entry.
             if !no_cue_drain && session.host.world.active_scene_label != bound_scene {
@@ -661,6 +705,9 @@ impl WalkFilm {
                 .map(|id| id.to_string())
                 .collect();
             let mut cues = cues;
+            if let Some(cue) = overlay_cue.take() {
+                cues.push(cue.to_string());
+            }
             let seek_now = session.host.world.field_xa_seek_stage();
             if seek_now != seek_was {
                 cues.push(format!("seek{seek_now}"));

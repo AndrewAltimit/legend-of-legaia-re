@@ -803,6 +803,9 @@ fn seed_and_settle_cut(
         crate::audio_sweep::finish_listen(&session, audio);
         crate::cue_differential::probe(&mut session, audio);
     }
+    // The menu-overlay runtime a play host keeps (shop, prize counter): the
+    // menu drive opens a shop state's screen on it and a walk film steps it.
+    let mut overlay = legaia_engine_menu_runtime::menu_runtime::MenuRuntime::new("");
     let menu_subscreen = match &retail.menu {
         Some(Ok(menu)) => {
             // The menu samples the scene's save-allow bit at open; land
@@ -824,7 +827,7 @@ fn seed_and_settle_cut(
                     vec![card_port_blocks(ports, 0), card_port_blocks(ports, 1)],
                 );
             }
-            drive_pause_menu(&mut session, menu)?
+            drive_pause_menu(&mut session, menu, &mut overlay)?
         }
         _ => None,
     };
@@ -841,8 +844,12 @@ fn seed_and_settle_cut(
         crate::cue_differential::probe(&mut session, audio);
     }
     if let Some(film) = super::walk_film::WalkFilm::from_env() {
+        // A shop state's film opens on the settled screen, as retail's does.
+        if let Some(Ok(menu)) = &retail.menu {
+            settle_overlay_screen(&mut session, menu, &mut overlay);
+        }
         session.host.world.toggles.field_frame_cost = field_cost_model;
-        film.run(&mut session, retail)?;
+        film.run(&mut session, retail, &mut overlay)?;
     }
     if let Some(after) = after {
         after(&mut session)?;

@@ -124,12 +124,45 @@ pub fn pause_menu_drive_ticks(menu: &RetailMenu) -> u64 {
     pause_menu_presses(menu).last().map_or(0, |p| p.0) + settle
 }
 
+/// Settle a shop or prize counter the drive opened on `screen` to where the
+/// state stands: its windows up past the fade and the menu overlay's load
+/// hold, and the presses that reach a sub-screen past the root
+/// ([`pause_menu_presses`]) run on it. Retail's film opens on the settled
+/// screen; stepped from the arm instead, the engine's swallowed the film's
+/// first presses under its fade. The field is frozen under the screen, so
+/// only the screen steps.
+pub(super) fn settle_overlay_screen(
+    session: &mut NativeSession,
+    menu: &RetailMenu,
+    screen: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
+) {
+    if menu.shop_instr.is_none() && menu.prize_block.is_none() {
+        return;
+    }
+    let presses = pause_menu_presses(menu);
+    let immediate = session.host.world.input.set_screen_immediate(true);
+    for t in 0..=pause_menu_drive_ticks(menu) {
+        if !screen.is_open() {
+            break;
+        }
+        let edge = presses
+            .iter()
+            .filter(|p| p.0 == t)
+            .fold(0u16, |m, p| m | p.1.mask());
+        screen.step_field_session(&mut session.host.world, edge);
+    }
+    session.host.world.input.set_screen_immediate(immediate);
+}
+
 /// Drive the headless session's pause menu to `menu` through its pad path
 /// ([`pause_menu_presses`], each a one-tick edge), settle, and read back the
-/// sub-screen it holds.
+/// sub-screen it holds. A shop or prize counter opens on `screen`, the
+/// menu-overlay runtime a play host keeps, so a walk film after the drive
+/// steps the same session.
 pub(super) fn drive_pause_menu(
     session: &mut NativeSession,
     menu: &RetailMenu,
+    screen: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
 ) -> Result<Option<u8>> {
     use legaia_engine_menu_runtime::field_menu_dispatch::FieldMenuSubsession;
     use legaia_engine_menus::equip_session::EquipState;
@@ -147,8 +180,7 @@ pub(super) fn drive_pause_menu(
             .host
             .world
             .try_arm_prize_exchange(&[0x49, 0x07, block]);
-        let mut screen = legaia_engine_menu_runtime::menu_runtime::MenuRuntime::new("");
-        session.poll_field_overlay(&mut screen);
+        session.poll_field_overlay(screen);
         return Ok(screen
             .prize_session
             .is_some()
@@ -156,8 +188,7 @@ pub(super) fn drive_pause_menu(
     }
     if let Some(instr) = &menu.shop_instr {
         let armed = session.host.world.try_arm_field_shop(instr);
-        let mut screen = legaia_engine_menu_runtime::menu_runtime::MenuRuntime::new("");
-        session.poll_field_overlay(&mut screen);
+        session.poll_field_overlay(screen);
         return Ok(armed.then_some(menu.subscreen));
     }
     let presses = pause_menu_presses(menu);

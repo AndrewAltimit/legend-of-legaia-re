@@ -64,6 +64,12 @@ pub use tick_owner::{TickClaims, TickOwner, world_holds_field_pad};
 // REF: FUN_801D01B0
 pub const MENU_BUTTONS: u16 = PadButton::Start as u16 | PadButton::Triangle as u16;
 
+/// Retail's menu mask, `_DAT_800846D8`'s Triangle widened by Select
+/// (`0x801D0258..0x801D0284`), plus the port's Start: what a driver with no
+/// settings chord opens the menu on ([`BootSession::set_menu_buttons`]).
+// REF: FUN_801D01B0
+pub const RETAIL_MENU_BUTTONS: u16 = MENU_BUTTONS | PadButton::Select as u16;
+
 /// What one menu-button press did ([`BootSession::press_field_menu`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseMenuPress {
@@ -316,6 +322,10 @@ pub struct BootSession<S: AudioSink> {
     /// [`Self::tick`] neither auto-opens [`Self::field_menu`] on Start nor
     /// ticks it.
     host_owns_pause_menu: bool,
+    /// The pad buttons whose edge opens the pause menu: [`MENU_BUTTONS`],
+    /// or retail's own mask with Select in it for a driver that has no
+    /// settings chord ([`Self::set_menu_buttons`]).
+    menu_buttons: u16,
 }
 
 /// How much of each per-tick world queue a tick left behind.
