@@ -282,6 +282,8 @@ impl PlayWindowApp {
     /// The page builds its carries with each menu (`PlayMenu::new`).
     fn enter_spawned_pause_menu(&mut self) {
         self.boot_ui = BootUiState::FieldMenu { sub: None };
+        // The menu overlay is freshly loaded: its pill pre-roll is zero.
+        self.save_flow.menu_overlay_loaded();
         *self.pause_text_carry.borrow_mut() = Default::default();
         *self.pause_sprite_carry.borrow_mut() = Default::default();
     }

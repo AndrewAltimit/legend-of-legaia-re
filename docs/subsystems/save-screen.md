@@ -475,8 +475,12 @@ The `0x14` arm stores `0x1000` into the pre-roll on every frame
 full and the hand is up; the title's Continue screen is the only path that
 fades them in. The init frame itself already passes the epilogue's panel
 gates (`0x801DFCD4..0x801DFD7C`) with sub-mode `0x14`, so it draws mode 2 on
-whatever the pre-roll held (the overlay image's zero after a fresh load): a
-single frame of black pills the port does not model.
+whatever the pre-roll held: a single frame of black pills and no hand on a
+menu that has just loaded its overlay (the image holds zero there, and the
+field overlay shares slot A, so every pause open loads it fresh). No pause
+path store clears the pre-roll again, so a second Save or Load in the same
+menu opens full. Port: `SaveScreenFlow::menu_overlay_loaded`, which both
+hosts call as a menu opens; `before_tick` is the `0x14` store.
 
 **The transfer panel.** A "Yes" runs the op under a messagebox - "Saving to
 MEMORY CARD" or "Now Loading" over "Do not remove MEMORY CARD"

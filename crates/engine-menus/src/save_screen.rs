@@ -138,6 +138,9 @@ pub struct SaveScreenFlow {
     /// The title overlay's pre-roll `0x801EF120` as the pills read it, when
     /// a screen ramps it ([`Self::set_pill_preroll`]); `None` reads full.
     pill_preroll: Option<i32>,
+    /// The pill pre-roll is the pause path's ([`Self::menu_overlay_loaded`]):
+    /// every card frame stores it full, as sub-mode `0x14` does.
+    pause_preroll: bool,
     /// The last result [`card_frame_tick`] published (`0` = still running).
     io_result: i32,
     /// `_DAT_801F0224` - the directory-rebuild request the commit beat
@@ -230,6 +233,24 @@ impl SaveScreenFlow {
     /// seats it draws the pills full, as the pause menu's rows do.
     pub fn set_pill_preroll(&mut self, preroll: i32) {
         self.pill_preroll = Some(preroll);
+    }
+
+    /// The pause menu just loaded its overlay: the pre-roll `0x801EF120`
+    /// holds the image's zero until a Save or Load row's first card frame.
+    ///
+    /// The pause rows call `FUN_801DD35C` with `a1 = 1` / `2`, whose init
+    /// arm seats sub-mode `0x14` and jumps to the epilogue
+    /// (`0x801DDA34..0x801DDA88`). That frame already passes the panel
+    /// gates (`0x801DFCD4..0x801DFD7C`), so the pills draw on the zero:
+    /// black, and no hand. From the next frame the `0x14` arm stores
+    /// `0x1000` (`0x801DDF54`), which no other pause-path store undoes, so a
+    /// second Save or Load in the same menu opens full.
+    /// [`Self::before_tick`] is the `0x14` store.
+    ///
+    /// PORT: FUN_801DD35C (pause entry: init frame on the overlay's pre-roll, `0x801DDA34..0x801DDA88`; the `0x14` arm's store `0x801DDF54`)
+    pub fn menu_overlay_loaded(&mut self) {
+        self.pill_preroll = Some(0);
+        self.pause_preroll = true;
     }
 
     /// Cursor over the previewed port's 5x3 block grid (cell index, not a
@@ -435,6 +456,11 @@ impl SaveScreenFlow {
     /// stage to walk.
     pub fn before_tick(&mut self, session: &mut SaveSelectSession, edge: u16) -> u16 {
         self.grid_refused = false;
+        // Sub-mode `0x14`'s store of the pre-roll (`0x801DDF54`), from the
+        // screen's second frame on: its first frame drew before any tick.
+        if self.pause_preroll {
+            self.pill_preroll = Some(0x1000);
+        }
         if !session.card_slots_mode() {
             return edge;
         }
@@ -1103,6 +1129,34 @@ mod tests {
         assert_eq!(m.pills, vec![0, 1]);
         assert_eq!(m.pill_cursor, Some(0));
         assert!(m.preview.is_none() && m.confirm.is_none() && !m.now_checking);
+    }
+
+    /// The pause path's first card frame draws on the freshly loaded menu
+    /// overlay's pre-roll: retail's init arm seats sub-mode `0x14` and its
+    /// epilogue draws the pills before the `0x14` arm has stored `0x1000`
+    /// (`0x801DDF54`). So the pills are black for that frame and the hand
+    /// waits; from the next they are full, and a second visit in the same
+    /// menu opens full.
+    #[test]
+    fn the_pause_path_opens_on_one_frame_of_black_pills() {
+        let rack = card_rack(&[true, false]);
+        let mut flow = SaveScreenFlow::new();
+        flow.menu_overlay_loaded();
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &rack);
+        let first = flow.overlay_model(&s).expect("the entry frame draws");
+        assert_eq!((first.pill_shade, first.pill_cursor), (0, None));
+        let edge = flow.before_tick(&mut s, 0);
+        s.tick(SelectInput::from_pad_edge(edge));
+        let next = flow.overlay_model(&s).expect("the 0x14 frame draws");
+        assert_eq!((next.pill_shade, next.pill_cursor), (0x80, Some(0)));
+        // Back out and in again without the menu reloading its overlay.
+        flow.reset();
+        let again = SaveSelectSession::for_rack(SaveSelectMode::Load, &rack);
+        let m = flow.overlay_model(&again).expect("a second visit draws");
+        assert_eq!((m.pill_shade, m.pill_cursor), (0x80, Some(0)));
+        // A screen that never loads the menu overlay draws full.
+        let fresh = SaveScreenFlow::new();
+        assert_eq!(fresh.overlay_model(&again).unwrap().pill_shade, 0x80);
     }
 
     /// The rack is what turns the two-stage flow on - not a host flag.

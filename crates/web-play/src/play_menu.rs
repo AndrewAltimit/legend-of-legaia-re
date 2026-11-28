@@ -178,12 +178,16 @@ enum PlaySub {
 
 impl PlayMenu {
     fn new() -> Self {
+        // One per menu, and so per load of the menu overlay: its pill
+        // pre-roll starts at the image's zero.
+        let mut save_flow = SaveScreenFlow::new();
+        save_flow.menu_overlay_loaded();
         PlayMenu {
             pending_key: None,
             sub: None,
             text_carry: Default::default(),
             sprite_carry: Default::default(),
-            save_flow: SaveScreenFlow::new(),
+            save_flow,
             pending_load_scene: None,
             from_title: false,
             owns_frame: false,
