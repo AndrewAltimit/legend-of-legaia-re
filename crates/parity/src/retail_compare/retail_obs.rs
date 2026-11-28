@@ -322,6 +322,9 @@ pub struct RetailObs {
     /// Field actors' live VDF morph envelopes ([`retail_morphs`]), handed to
     /// the image child as `LEGAIA_SEAT_MORPHS`.
     pub morphs: Vec<MorphSeed>,
+    /// The same envelopes as the RAM holds them ([`retail_morphs_ram`]):
+    /// the walk film's seat.
+    pub morphs_ram: Vec<MorphSeed>,
     /// The `4C D8` morph-weight actors' envelopes ([`retail_morph_weights`]),
     /// handed to the image child as `LEGAIA_SEAT_MORPH_WEIGHTS`.
     pub morph_weights: Vec<legaia_engine_capture::field_seeds::MorphWeightSeed>,
@@ -655,6 +658,11 @@ impl RetailObs {
             },
             morphs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_morphs(ram)
+            } else {
+                Vec::new()
+            },
+            morphs_ram: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_morphs_ram(ram)
             } else {
                 Vec::new()
             },

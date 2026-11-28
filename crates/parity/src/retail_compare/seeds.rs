@@ -994,8 +994,18 @@ pub fn walker_displayed_seat(pos: (i16, i16), prev: (i16, i16), lag: i32) -> (i1
 /// weights are the **displayed** frame's: the RAM's taken back by the
 /// display lag ([`rewind_morph_weights`]).
 pub fn retail_morphs(ram: &[u8]) -> Vec<MorphSeed> {
+    retail_morphs_lagged(ram, crate::retail_compare_battle::DISPLAY_LAG_PASSES)
+}
+
+/// [`retail_morphs`] as the RAM holds them, not taken back by the display
+/// lag: the walk film's seat, whose first engine step is the frame after
+/// the save.
+pub fn retail_morphs_ram(ram: &[u8]) -> Vec<MorphSeed> {
+    retail_morphs_lagged(ram, 0)
+}
+
+fn retail_morphs_lagged(ram: &[u8], lag_frames: u16) -> Vec<MorphSeed> {
     let step = crate::retail_compare_battle::frame_step(ram).max(1);
-    let lag_frames = crate::retail_compare_battle::DISPLAY_LAG_PASSES;
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()

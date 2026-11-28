@@ -203,6 +203,18 @@ impl WalkFilm {
                 );
             }
         }
+        // Each placed object's op-`0x4B` envelope where the state holds it:
+        // where a pulse stands is time since its arm, which the seed's settle
+        // does not replay (`jou`'s flesh mounds). A harness seat;
+        // `LEGAIA_RC_NO_MORPH_SEAT=1` keeps the seed's envelopes.
+        if std::env::var_os("LEGAIA_RC_NO_MORPH_SEAT").is_none() {
+            for m in &retail.morphs_ram {
+                session
+                    .host
+                    .world
+                    .seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+            }
+        }
         // The ambient parts' programs where the state holds them: a part's
         // waits run from its spawn on the game pass, so the pass its next
         // `rand()` op lands on is time since the entry, which the seed's
@@ -364,6 +376,12 @@ impl WalkFilm {
         actors.set_extension("actors.csv");
         let mut a = std::io::BufWriter::new(std::fs::File::create(&actors)?);
         writeln!(a, "tick,flat,x,z,heading,clip,cursor,rate")?;
+        // Each placed object's op-`0x4B` lane weights, against retail's
+        // `walk_film_actors.csv` `morph_w*` columns (actor `+0xA0..`).
+        let mut morphs_path = self.out.clone();
+        morphs_path.set_extension("morphs.csv");
+        let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
+        writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
         // Each ambient channel's `rand()` draws, per tick: what a split against
         // retail's `draws.csv` (a breakpoint on `0x80056798`) names.
         let mut draws_path = self.out.clone();
@@ -689,6 +707,23 @@ impl WalkFilm {
                     n0 + u16::from(slot)
                 )?;
             }
+            for &record in world.npcs.object_pack_slots.keys() {
+                let Some(lanes) =
+                    world.field_morph_lanes(legaia_engine_core::world::MorphOwner::Object(record))
+                else {
+                    continue;
+                };
+                let w = |i: usize| lanes.get(i).map_or(0, |l| l.1);
+                writeln!(
+                    mo,
+                    "{t},{record},{},{},{},{},{}",
+                    w(0),
+                    w(1),
+                    w(2),
+                    w(3),
+                    w(4)
+                )?;
+            }
             // The pause menu: `1` from its open, `2` once the wipe has spawned it.
             let menu = if !session.field_menu_is_open() {
                 0
@@ -745,6 +780,7 @@ impl WalkFilm {
         }
         f.flush()?;
         a.flush()?;
+        mo.flush()?;
         d.flush()?;
         Ok(())
     }
