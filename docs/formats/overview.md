@@ -130,7 +130,7 @@ Two readings on this list are easy to get wrong:
 | [ANM animation](anm.md) | Confirmed | Field-actor clip bank: `u32 count`, `u32 offsets[count]`, 8-byte per-(bone, frame) entries. Arrives as asset type `0x05`. |
 | [MDT move table](mdt.md) | Confirmed | Retail's "MOVE" buffer: the scene's ANM clip bank, addressed by clip id. |
 | [Monster animation](monster-animation.md) | Confirmed | Per-object rigid-transform keyframes inside the monster archive (PROT 867), one stream per action. |
-| [Art data](art-data.md) | Inferred | Per-character art records: Action Constants, command sequences, power byte, Miracle / Super Art triggers. |
+| [Art data](art-data.md) | Confirmed | Per-character art records: Action Constants, command sequences, power byte, Miracle / Super Art triggers; the record's variable tail is inferred. |
 
 ## Sound
 
