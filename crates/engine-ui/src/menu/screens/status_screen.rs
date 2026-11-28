@@ -398,6 +398,15 @@ fn status_moves_draws(
 
 /// The list pages' more-rows arrows (`0x801D47A0..0x801D4808`, icons `0x67` /
 /// `0x68`), centred on the window.
+///
+/// The down arrow reads the row count the page body left in its frame
+/// slot, which the Magic page stores only with a Ra-Seru seated
+/// (`sw t2,0x2c(sp)` at `0x801D4150`, behind the `beqz` at `0x801D412C`;
+/// the slot opens at zero, `0x801D3420`): with none, its rows are not
+/// drawn and neither is the down arrow. The up arrow reads the list top
+/// alone.
+///
+/// PORT: FUN_801D33D8 (the more-rows arrows `0x801D4784..0x801D4808`, and the Magic page's row count `0x801D4124..0x801D4150`)
 fn status_scroll_arrow_draws(
     font: &legaia_font::Font,
     panel: &StatusPanelView<'_>,
@@ -405,7 +414,8 @@ fn status_scroll_arrow_draws(
 ) -> Vec<TextDraw> {
     use legaia_font::sprite_cell_ids as ids;
     let count = match panel.page {
-        2 => panel.spells.len(),
+        2 if panel.seru.is_some() => panel.spells.len(),
+        2 => 0,
         3 => panel.moves.len(),
         _ => return Vec::new(),
     };
