@@ -160,6 +160,8 @@ fn the_cabinet_runs_sessions_as_retail_does() {
     // the pad stream the sessions' routes hang on stays the one it was.
     let mut aux = Rng(0x5348_414B);
     let mut clear_spawn_seen = [false; 2];
+    // Round setups without and with the cameo.
+    let mut cameos = [0u32; 2];
     let mut seen = std::collections::BTreeSet::new();
     let mut frames_run = 0usize;
     for session in 0..120 {
@@ -377,6 +379,14 @@ fn the_cabinet_runs_sessions_as_retail_does() {
                 }
             } else if (ST_CLEAR_A..=ST_CLEAR_E).contains(&state) {
                 assert_eq!(spawns.get(), 0, "{at}");
+            } else if state == ST_ROUND_SETUP {
+                // The round setup spawns the cameo `0x801D7624` while
+                // Triangle is held (`andi 0x10` / `beqz` at
+                // `0x801D01A8..0x801D01AC`), the fight host's
+                // `cameo_spawns` gate.
+                let want = legaia_engine_minigames::baka_fighter_chrome::cameo_spawns(held);
+                assert_eq!(spawns.get() != 0, want, "the cameo, {at}");
+                cameos[usize::from(want)] += 1;
             }
             // The cells: the frame's own and the choice sheet, less the
             // select banner (an effect actor in retail) and the all-clear
@@ -472,6 +482,7 @@ fn the_cabinet_runs_sessions_as_retail_does() {
         clear_spawn_seen, [true; 2],
         "the all-clear with and without its fighter"
     );
+    assert!(cameos.iter().all(|&n| n > 20), "round setups {cameos:?}");
     for want in [0x6D, 0xFA, 0xFE, 0x96, 0xC8, 0x191] {
         assert!(
             seen.contains(&want),
