@@ -585,6 +585,9 @@ impl World {
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
+        // A re-price owed to the departing scene's last frame is not the
+        // new scene's.
+        self.field_cost_reprice_due = false;
         if table.is_some() {
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -609,7 +612,7 @@ impl World {
         if !self.field_frame_priced_mode() {
             return;
         }
-        if let Some(cost) = self.field_frame_price_now() {
+        if let Some(cost) = self.field_frame_price_now(false) {
             self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;
             self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
@@ -619,8 +622,18 @@ impl World {
     /// The model's price of what the field draws now, CD-XA load included,
     /// recording its work and load ([`Self::field_cost_work`],
     /// [`Self::field_cost_xa_loaded`]). `None` with no published view.
-    fn field_frame_price_now(&mut self) -> Option<i32> {
-        let f = self.field_frame_features()?;
+    ///
+    /// `reprice` keeps the CLUT-cell cycler uploads the frame opened with:
+    /// that count already names the uploads the frame's own tick runs (the
+    /// parts whose gate reads past `1` as the frame opens), and counted
+    /// again after the tick it names the next frame's.
+    fn field_frame_price_now(&mut self, reprice: bool) -> Option<i32> {
+        let mut f = self.field_frame_features()?;
+        if reprice {
+            (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels) = self.field_cost_open_cyclers;
+        } else {
+            self.field_cost_open_cyclers = (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels);
+        }
         let cost = self.field_price(&f) + self.field_cost_offset;
         // Retail's entry is `max(cpu, gpu of the previous table)`.
         let cost = match self.field_drawn_table_cost {
@@ -663,7 +676,7 @@ impl World {
         {
             return;
         }
-        let Some(cost) = self.field_frame_price_now() else {
+        let Some(cost) = self.field_frame_price_now(true) else {
             return;
         };
         if self.clock.frame_cost == Some(cost) {

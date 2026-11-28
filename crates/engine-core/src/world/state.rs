@@ -94,6 +94,10 @@ pub struct World {
     /// The frame in flight was priced as it opened and is owed its re-price
     /// off its own draw (`World::reprice_field_frame_in_flight`).
     pub field_cost_reprice_due: bool,
+    /// The CLUT-cell cycler uploads the frame in flight was priced with as
+    /// it opened (calls, texels, zero texels): a count of what the frame's
+    /// own tick uploads, which the re-price keeps.
+    pub field_cost_open_cyclers: (u32, u32, u32),
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -507,6 +511,7 @@ impl World {
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
+            field_cost_open_cyclers: (0, 0, 0),
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),
