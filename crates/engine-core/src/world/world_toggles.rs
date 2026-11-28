@@ -321,6 +321,16 @@ pub struct WorldToggles {
     /// session takes `LEGAIA_FIELD_COST_PLACED_WALK=0` / `=1` over the
     /// default.
     pub field_cost_placed_walk: bool,
+    /// Price a field frame off its own draw: the frame is priced as it opens
+    /// and re-priced once its scripts have run, on the vsync after
+    /// (`World::reprice_field_frame_in_flight`), since retail's frame time
+    /// is the work of the frame that draws what its scripts staged (a morph
+    /// a record arms, a model it swaps in). On by default; off, a frame
+    /// costs what the frame before it drew. A timing model like
+    /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_OWN_DRAW=0` / `=1`
+    /// over the default.
+    pub field_cost_own_draw: bool,
     /// Under [`Self::derived_frame_cost`], price each decoration primitive by
     /// what its leaf does with it under the frame's camera (back face, near,
     /// off screen, linked) rather than at its kind's pooled outcome mix
@@ -777,6 +787,7 @@ impl WorldToggles {
             field_frame_span_law: true,
             field_cd_timing: legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux,
             field_cost_placed_walk: true,
+            field_cost_own_draw: true,
             field_cost_prim_outcomes: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

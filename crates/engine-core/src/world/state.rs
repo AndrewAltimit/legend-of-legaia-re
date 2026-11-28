@@ -91,6 +91,9 @@ pub struct World {
     /// The priced frame's work before any CD-XA load
     /// ([`Self::field_cost_xa_loaded`]).
     pub field_cost_work: i32,
+    /// The frame in flight was priced as it opened and is owed its re-price
+    /// off its own draw (`World::reprice_field_frame_in_flight`).
+    pub field_cost_reprice_due: bool,
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -503,6 +506,7 @@ impl World {
             field_drawn_table_cost: None,
             field_cost_priced: false,
             field_cost_xa_loaded: false,
+            field_cost_reprice_due: false,
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),

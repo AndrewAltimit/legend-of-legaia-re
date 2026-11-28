@@ -609,19 +609,76 @@ impl World {
         if !self.field_frame_priced_mode() {
             return;
         }
-        if let Some(f) = self.field_frame_features() {
-            let cost = self.field_price(&f) + self.field_cost_offset;
-            // Retail's entry is `max(cpu, gpu of the previous table)`.
-            let cost = match self.field_drawn_table_cost {
-                Some(gpu) if self.toggles.field_gpu_cost_step => cost.max(i32::from(gpu)),
-                _ => cost,
-            };
-            self.field_cost_work = cost;
-            self.field_cost_xa_loaded = self.field_xa_reading();
-            let cost = self.field_xa_polled_cost(cost);
-            self.clock.frame_cost = Some(cost.clamp(0, 0x7FFF));
+        if let Some(cost) = self.field_frame_price_now() {
+            self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;
+            self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
         }
+    }
+
+    /// The model's price of what the field draws now, CD-XA load included,
+    /// recording its work and load ([`Self::field_cost_work`],
+    /// [`Self::field_cost_xa_loaded`]). `None` with no published view.
+    fn field_frame_price_now(&mut self) -> Option<i32> {
+        let f = self.field_frame_features()?;
+        let cost = self.field_price(&f) + self.field_cost_offset;
+        // Retail's entry is `max(cpu, gpu of the previous table)`.
+        let cost = match self.field_drawn_table_cost {
+            Some(gpu) if self.toggles.field_gpu_cost_step => cost.max(i32::from(gpu)),
+            _ => cost,
+        };
+        self.field_cost_work = cost;
+        self.field_cost_xa_loaded = self.field_xa_reading();
+        Some(self.field_xa_polled_cost(cost).clamp(0, 0x7FFF))
+    }
+
+    /// Re-price the game frame in flight off its own draw, on the vsync after
+    /// it opened, under
+    /// [`WorldToggles::field_cost_own_draw`](super::WorldToggles::field_cost_own_draw).
+    ///
+    /// The pacer stores the frame's own time (`FUN_80016B6C`, the ring write
+    /// at the frame's end), and that time is the work of a frame whose draw
+    /// walk `FUN_8001ADA4` runs after its actor ticks: what the frame's
+    /// scripts stage, it draws. The engine prices a frame as it opens, before
+    /// its scripts, so a change a script makes was priced a frame late.
+    /// `garmel`'s Zeto's-defeat record arms the op-`0x4B` lanes on Noa's
+    /// placement (`2637` morph vertices) on the frame retail's work steps
+    /// from `317` to `435` hblanks and the frame runs `6` vsyncs to the `5`
+    /// before it; priced off the frame before, the port ran that frame at `5`
+    /// and every later frame of the line one vsync behind retail's.
+    ///
+    /// The frame's length and its ring sample both take the new price: the
+    /// wait still to run ([`FrameClock::pass_wait`]) and the step the next
+    /// frame resolves ([`FrameStepTelemetry::revise_last`]).
+    ///
+    /// [`FrameClock::pass_wait`]: legaia_engine_vm::frame_clock::FrameClock::pass_wait
+    /// [`FrameStepTelemetry::revise_last`]: legaia_engine_vm::actor_tick::FrameStepTelemetry::revise_last
+    ///
+    /// REF: FUN_80016B6C, FUN_8001ADA4
+    pub(in crate::world) fn reprice_field_frame_in_flight(&mut self) {
+        if !std::mem::take(&mut self.field_cost_reprice_due)
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let Some(cost) = self.field_frame_price_now() else {
+            return;
+        };
+        if self.clock.frame_cost == Some(cost) {
+            return;
+        }
+        self.clock.frame_cost = Some(cost);
+        let step = self.clock.frame_step;
+        self.clock.pass_wait = Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost));
+        let floor = self.clock.frame_step_floor;
+        self.clock.next_frame_step = Some(
+            self.clock
+                .frame_step_telemetry
+                .revise_last(cost, true, floor)
+                .vsyncs_per_tick(),
+        );
     }
 
     /// Stretch the game frame in flight when its own scripts started a
