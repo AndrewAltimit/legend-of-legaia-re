@@ -1017,11 +1017,10 @@ impl PlayWindowApp {
                     world.reseat_capture_pins_on_gate();
                 }
             }
-            // ... and every other body on its loop as the state's RAM holds it.
-            if on_gate
-                && seat_now
-                && let Some(seeds) = sc.cast_seq_seat_clips.take()
-            {
+            // ... and every other body on its loop as the state's RAM holds it
+            // (a gate film), or as retail's cast begin holds it (a spell film,
+            // seated with the caster's cursor on the begin).
+            if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
                 for s in seeds {
                     world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
                 }

@@ -162,6 +162,7 @@ Flags worth knowing:
 | `--rand-track` | Engine: seat every module-band pass on the `rand()` word retail's frame before it ended on (`LEGAIA_CAST_RAND_TRACK`, [below](#the-rand-stream)). A harness seat |
 | `--retail-steps` | Engine: run on the recording's own frame steps (`LEGAIA_CAST_STEP_TRACK`, `RetailStepTrack`), frame by frame under each key. A harness seat: what remains in the film is the law's, with the frame's cost taken out ([below](#the-camera-against-the-step)) |
 | `--rand-at <st7>:<phase>` | Engine: hold the world `rand()` stream on retail's seed word under this cast key (`LEGAIA_CAST_RAND_SEED`, [below](#the-rand-stream)). `--rand-at 0x70:3` on Gigaton Press gives arm 3's pass retail's sixteen rock picks |
+| `--no-body-seat` | Engine: a spell film leaves the other bodies' clip cursors on the replay's own at the cast begin instead of retail's begin row ([what each side records](#what-each-side-records)) |
 | `--no-cast-rand` | Engine: a spell film enters the cast on the replay's own `rand()` stream instead of the default seat on retail's word under the cast's begin key ([below](#the-cast-begin-seat)) |
 | `--allow-patched` | Measure a state whose manifest entry carries `resident_patch` (refused by default: retail states only) |
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
@@ -579,6 +580,13 @@ Thunderbolt `32` units behind the body retail's recording shows. The other bodie
 clip seeds land on a capture frame a film never reaches, so the party idled on the
 replay's phases (`132`, `72`, `108` where the `_2_` state holds `96`, `112`, `48`),
 and seated the two films read `.967` / `.963`.
+A spell film seats them on the cast begin with the caster's cursor, from retail's
+own begin row (`retail_begin_body_cursors`: the first `rates.csv` / `seats.csv` row
+under `0x28` / `0x3C`, on engine slots): its replay idles the bodies through a fresh
+fight, and `teien_berserker_pre_spore_gas`'s party reached the begin on `72`, `36`,
+`72` where retail's stands on `0`, `0`, `96`. Seated, that film reads `.983` for
+`.925` (arm 1 `.808` to `.98`) and `rugi_berserker_2_pre_spore_gas` `.973` for
+`.965`. `--no-body-seat` leaves them on the replay's. A harness seat.
 A cursor inside a loop's last keyframe span seats where it stands (`MonsterAnimPlayer::seek_sixteenths` clamps on the last sixteenth, not the last keyframe's start): the natural-end test reads whole keyframes, so retail's `132` on a nine-keyframe idle wraps on the next step-`3` pass. Seated on `128`, `chitei2_gilium_strike`'s Vahn wrapped a pass late, stood one idle keyframe behind when Gilium's hit turned him, and took heading `108`, where the bearing off retail's pose that pass is `110`; his backstep's `x` then floored a unit short of retail's `-3` each pass and Gilium's strike yaw ran `+9`. Seated, the film's camera is retail's to the unit.
 And a monster
 striker's committed queue `+0x1DF..` goes on the drive (`state_strike_queue`, the

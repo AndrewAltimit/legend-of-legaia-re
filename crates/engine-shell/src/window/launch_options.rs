@@ -691,11 +691,12 @@ pub struct ScreenshotConfig {
     /// capture's clip seeds stand the displayed frame's. Taken once.
     pub cast_seq_seat_cursor: std::cell::Cell<Option<(u8, i32)>>,
     /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor,..`: every other
-    /// body's clip and cursor in the state's own RAM, on engine slots, which a
-    /// gate film seats on the gate with the acting body's
-    /// ([`Self::cast_seq_seat_cursor`]). The capture's clip seeds land on the
-    /// still's capture frame, which a film never reaches. Loops only. Taken
-    /// once.
+    /// body's clip and cursor, on engine slots, seated with the acting body's
+    /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
+    /// RAM on the gate (the capture's clip seeds land on the still's capture
+    /// frame, which a film never reaches), a spell film's from retail's cast
+    /// begin on the engine's (the replay's fresh fight idled them on its own
+    /// phases). Loops only. Taken once.
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under

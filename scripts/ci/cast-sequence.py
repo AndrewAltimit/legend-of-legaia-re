@@ -854,6 +854,43 @@ def retail_opening_cursor(out: Path, first_row: bool = False) -> str | None:
     return None if body is None else f"{body['clip']},{body['cursor']}"
 
 
+def retail_begin_body_cursors(out: Path, party_count: int) -> str | None:
+    """Every other body's `slot:clip:cursor` on retail's cast begin (the first
+    `rates.csv` / `seats.csv` row under `0x28` / `0x3C`), on engine slots (the
+    party packed ahead of the monsters), for a spell film's
+    `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS`. The caster's own cursor is
+    `retail_opening_cursor`'s; the others idled through the replay's fresh
+    fight on its own phases and reached the cast begin elsewhere:
+    `teien_berserker_pre_spore_gas`'s party stood on `72`, `36`, `72` where
+    retail's stands on `0`, `0`, `96`. A harness seat."""
+    begin = (0x28, 0x3C)
+    try:
+        with open(out / "retail" / "meta.csv") as f:
+            row = next((r for r in csv.DictReader(f) if int(r["st7"]) in begin), None)
+        if row is None:
+            return None
+        v, acting = row["vsync"], int(row["acting"])
+        with open(out / "retail" / "rates.csv") as f:
+            rates = next((r for r in csv.DictReader(f) if r["vsync"] == v), None)
+        with open(out / "retail" / "seats.csv") as f:
+            seats = next((r for r in csv.DictReader(f) if r["vsync"] == v), None)
+    except (OSError, KeyError, ValueError):
+        return None
+    if rates is None or seats is None:
+        return None
+    seeds = []
+    for seat in range(8):
+        if seat == acting or seat == 7:
+            continue
+        cursor = int(rates.get(f"s{seat}cur", "-1") or -1)
+        if cursor < 0 or (seat < 3 and seat >= party_count):
+            continue
+        clip = int(seats.get(f"s{seat}clip", "0") or 0)
+        slot = seat if seat < 3 else party_count + seat - 3
+        seeds.append(f"{slot}:{clip}:{cursor}")
+    return ",".join(seeds) or None
+
+
 def retail_rand_seed(out: Path, key: str) -> str | None:
     """`st7:phase:seed` for `LEGAIA_CAST_RAND_SEED`: the BIOS rand() seed
     word (`rand` in the probe's meta.csv) on retail's last vsync under the
@@ -1456,6 +1493,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR"] = cursor
     if a.physical and (bodies := state_body_cursors(out)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
+    elif not a.physical and not a.no_body_seat:
+        party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
+        if (bodies := retail_begin_body_cursors(out, party)):
+            env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
     if a.physical and (left := retail_first_pass_left(out)):
         env["LEGAIA_DIAG_CAST_SEQ_PASS_LEFT"] = left
     edir = out / "engine"
@@ -1820,6 +1861,8 @@ def main() -> int:
     ap.add_argument("--no-sound", action="store_true",
                     help="engine: keep the child's --no-audio (no audio director, no sfx.csv)")
     ap.add_argument("--no-ground", action="store_true", help="do not seat the combatants on retail's ground pairs")
+    ap.add_argument("--no-body-seat", action="store_true",
+                    help="spell film: leave the other bodies' clip cursors on the replay's own at the cast begin")
     ap.add_argument("--guard", default="", metavar="SEATS",
                     help="engine: party seats in the Spirit stance at the cast (comma list, `-` = none; "
                          "default: the recording's guard=, retail's +0x1DE == 4 at cast begin)")
