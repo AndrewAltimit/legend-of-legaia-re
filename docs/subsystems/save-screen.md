@@ -463,8 +463,20 @@ inline and asks "Do you wish to save?" for mode `3`, "Do you wish to
 overwrite?" for anything else. The box opens on **No**, and the `0x4E`
 pointing hand marks the row (`0x801E28A0..0x801E28C4`: `x - 0x1A`,
 `y + 0x24 + row * 0x10`, row `0` = Yes). Port:
-`SaveScreenFlow::confirm_prompt`; the hand is
-`engine-ui::confirm_dialog_hand_draw_for`.
+`SaveScreenFlow::confirm_prompt` over `save_screen::save_confirm_prompt`;
+the hand is `engine-ui::confirm_dialog_hand_draw_for`.
+
+**The pills on the pause path.** The pause menu's Save and Load rows call
+`FUN_801DD35C` with `a1 = 1` / `2` (`0x801DAF84` / `0x801DAEB4`), and its
+init arm then seats sub-mode `0x14` directly (`0x801DDA34..0x801DDA80`),
+past the attract and Load-window arms that ramp the pre-roll `0x801EF120`.
+The `0x14` arm stores `0x1000` into the pre-roll on every frame
+(`sw v0,-0xee0(v1)` at `0x801DDF54`), so from its first frame the pills draw
+full and the hand is up; the title's Continue screen is the only path that
+fades them in. The init frame itself already passes the epilogue's panel
+gates (`0x801DFCD4..0x801DFD7C`) with sub-mode `0x14`, so it draws mode 2 on
+whatever the pre-roll held (the overlay image's zero after a fresh load): a
+single frame of black pills the port does not model.
 
 **The transfer panel.** A "Yes" runs the op under a messagebox - "Saving to
 MEMORY CARD" or "Now Loading" over "Do not remove MEMORY CARD"
@@ -1611,7 +1623,15 @@ The prompt is **two** panels plus stacked options, at slide y `param_4`:
 | Row cursor | `func_0x8002c488(160 - 0x1a, y + ((_DAT_801f01fc + 1) & 1) * 0x10 + 0x24, 0x4e)` | x = 134, y = 124 (Yes) / 140 (No) |
 
 The prompt bar's left end carries the `No.NN` block badge, hence the `+0x1a`
-shift of the message. The rects are measured from a framebuffer with the
+shift of the message. The message itself opens with four spaces: mode 3
+copies the blank template at `0x801CF4F8` into its line (`0x801E24FC..
+0x801E2508`) and appends the question with BIOS `A(0x15)` `strcat`
+(`0x80056728`), and the `No` row's string carries two trailing blanks.
+`FUN_801E3EE0` centres a line on its whole measured width (`FUN_80035F04`)
+and draws nothing for a line at `y >= 0xF1`, so the question's first glyph
+lands two space widths right of a bare centre and `No` one space left. Port:
+`engine-ui::confirm_dialog_text_draws_for` centres the padded lines, and
+`save_slide`'s confirm differential runs the drawer and its measure live. The rects are measured from a framebuffer with the
 prompt parked (`scripts/pcsx-redux/autorun_confirm_dialog_dump.lua`,
 `scan_panel_rects.py`). Two capture traps:
 

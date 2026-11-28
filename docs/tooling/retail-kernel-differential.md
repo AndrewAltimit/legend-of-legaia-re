@@ -2327,3 +2327,13 @@ and magic lists drawing both one pixel low and the next-page triangle one pixel 
 capture rather than the live node `(174, 36, 131, 120)` the kernel draws from. A walk of PROT 0963's Genocidal Cannon
 at a party row with a fallen and a stoned seat showed its sweep's rate store sitting past the skip label, so every
 party seat takes rate `2`, not only the struck ones.
+
+The save screen's confirm, run with its centring drawer `FUN_801E3EE0` and
+the width measure live, showed the question opening with four spaces (the
+room the `No.NN` badge sits in, the question appended by `strcat`) and the
+`No` row's string with two trailing blanks, each line centred whole; the
+port centred the bare words, the question two space widths left of retail
+and `No` one right. The move projectile's streak loop and its list spawns'
+CLUT copies, compared once the test logged the afterimage and `MoveImage`
+it had stubbed, agree, and so do the shop buy list's cancel and waiting
+verdicts against the shop runtime.

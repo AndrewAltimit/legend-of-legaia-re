@@ -20,3 +20,17 @@ image = "eb3ca26f1d3ad227"
 range = "0x801E0DB4..0x801E0DB4"
 verdict = "unreachable"
 reason = "PROT 0899 info panel MP ink: the round-toward-zero fix-up of max MP / 4 for a negative signed halfword; the summary copies the record's max MP, which the game caps at 999, so the lh is never negative"
+
+[[arm]]
+entry = "0x801E1C1C"
+image = "fa3ffdbb31fb7007"
+range = "0x801E1D14..0x801E1D14"
+verdict = "unreachable"
+reason = "PROT 0899 save-panel slide mode 0: the round-toward-zero fix-up of the sweep 0x801EF160 >> 5; its one writer, the title tick's head (sw at 0x801DD738), clamps it to 0..0x1000 right after (0x801DD740..0x801DD76C), so every draw reads it non-negative"
+
+[[arm]]
+entry = "0x801E1C1C"
+image = "fa3ffdbb31fb7007"
+range = "0x801E1E14..0x801E1E14"
+verdict = "unreachable"
+reason = "PROT 0899 save-panel slide mode 2: the round-toward-zero fix-up of the pre-roll 0x801EF120 >> 5; the attract arm's count-down stores it negative (0x801DDB50) and zeroes it in the same arm (0x801DDB8C) before the tick's draws, and its other writers store 0, 0x1000 or a ramp clamped at 0x1000, so the pills never read it negative"
