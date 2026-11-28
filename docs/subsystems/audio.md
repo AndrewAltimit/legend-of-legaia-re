@@ -3868,10 +3868,20 @@ launch frame, two vsyncs before master mode `2`, and the level stays `0` until t
 Nothing cuts the theme earlier. The port enters the opening scene ahead of the black, so the director
 holds the opening's BGM commands for it (`AudioDirector::begin_launch_hold`, from
 `BootSession::begin_new_game_launch`): the title theme plays on under `World::launch_fade`, the audio
-frame stores the arm's level over it, and the frame the fade hands over stops the theme, rests the
-level and runs the held commands (`AudioDirector::end_launch_hold`). Pinned by
+frame stores the arm's level over it, and the frame the fade hands over stops the theme
+(`AudioDirector::stop_launch_source`).
+
+Nothing sounds under the field MAIN INIT's load either. A key-on census of the same New Game
+([`autorun_keyon_census.lua`](../../scripts/pcsx-redux/autorun_keyon_census.lua), Up, Cross from
+`title_menu_idle`) reads master mode `2` at vsync `202`, the MAN loader's rest at `418`, the opening's
+track word `2063` at `420`, mode `3` at `582` and the opening's first note at `595`: the track is
+first heard on the field's own frames. The port's held commands wait for the same point: the first
+audio frame with `World::field_init_hold` run out rests the level and runs them
+(`AudioDirector::end_launch_hold`), so in the faithful mode (`skip_load_holds` off, a `380`-vsync
+hold) the title's release and reverb ring out under the black and the opening's first note sounds
+`15` frames past the load, and with the load skipped it follows the launch frame. Pinned by
 `engine-session/tests/new_game_launch_audio_disc.rs`: `90` frames at `254`, then `239` .. `15`, `0`,
-`0`.
+`0`, and a silent load.
 
 The minigame seed also times the cues. With `LEGAIA_SWEEP_LISTEN_TICKS=<n>` it listens `n` ticks past
 the phase whatever the phase does, records each keyed cue on the listener's tick (`cue_ticks` in the

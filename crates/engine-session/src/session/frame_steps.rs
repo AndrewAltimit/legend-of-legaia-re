@@ -544,11 +544,16 @@ impl<S: AudioSink> BootSession<S> {
             return Some(SfxFrameReport::default());
         }
         // A New Game's `LaunchFade`: the title theme under the black takes
-        // the arm's level store after the frame's apply, and the launch
-        // frame (the fade handed over) ends the hold.
+        // the arm's level store after the frame's apply, the launch frame
+        // (the fade handed over) stops it, and the field's first frame past
+        // the MAIN INIT's load ends the hold.
         let launch = self.host.world.launch_fade.map(|f| f.ramp);
         if launch.is_none() && bgm.launch_holding() {
-            bgm.end_launch_hold();
+            if self.host.world.field_init_hold > 0 {
+                bgm.stop_launch_source();
+            } else {
+                bgm.end_launch_hold();
+            }
         }
         let report = bgm.tick_audio_frame(configured);
         if let Some(ramp) = launch
