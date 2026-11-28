@@ -31,9 +31,11 @@ and their exclusions are in
 
 Its subject is a Tactical Art, and it needs only the arts tables of
 [`legaia-art`](../art/README.md), the encoders and the arena map of
-[`legaia-code-hooks`](../code-hooks/README.md) (`mips`, `arenas`), and the
-seeded generator of [`legaia-disc-patch`](../disc-patch/README.md). It names
-those crates directly and depends on no other feature crate.
+[`legaia-code-hooks`](../code-hooks/README.md) (`mips`, `arenas`), the
+seeded generator of [`legaia-randomizer`](../randomizer/README.md) (`rng`),
+the item-name and move-power tables of `legaia-game-tables`, and the disc
+and LZS codecs (`psx-iso`, `psx-lzs`). It names those crates directly and
+depends on no other feature crate.
 
 What stays in [`legaia-patcher`](../patcher/README.md): the `apply` layer
 that sequences these edits onto a disc and enforces which flags exclude each
