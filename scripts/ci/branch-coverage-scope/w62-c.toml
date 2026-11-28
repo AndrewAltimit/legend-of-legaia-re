@@ -34,3 +34,17 @@ image = "fa3ffdbb31fb7007"
 range = "0x801E1E14..0x801E1E14"
 verdict = "unreachable"
 reason = "PROT 0899 save-panel slide mode 2: the round-toward-zero fix-up of the pre-roll 0x801EF120 >> 5; the attract arm's count-down stores it negative (0x801DDB50) and zeroes it in the same arm (0x801DDB8C) before the tick's draws, and its other writers store 0, 0x1000 or a ramp clamped at 0x1000, so the pills never read it negative"
+
+[[arm]]
+entry = "0x801DD35C"
+image = "4612e100f59ba766"
+range = "0x801DE898..0x801DE898"
+verdict = "unported"
+reason = "PROT 0899 title tick 0x0A: splits the blocks left to scan (total - done - 1, held at 0) into two 0x4F-based digits at 0x801EEEA6 / 0x801EEEA8; a sweep of every lui / addiu form in the image finds no reader of that string, so the store is dead and the port keeps no copy (TitleCardStatus::scan_done carries the walk)"
+
+[[arm]]
+entry = "0x801DD35C"
+image = "4612e100f59ba766"
+range = "0x801DEFF8..0x801DEFF8"
+verdict = "unported"
+reason = "PROT 0899 title tick 0x12: skips the Now formatting / Do not remove MEMORY CARD messagebox (FUN_801E3EE0, FUN_801E36C4 at 0x801DF000..0x801DF02C) on op phase 0xC; the port's title draws carry no format-screen text, and the tick test compares the op words around it"
