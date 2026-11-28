@@ -419,12 +419,13 @@ impl World {
         else {
             return false;
         };
-        let cells = legaia_engine_minigames::tile_board::procedural_fill(
+        let (cells, events) = legaia_engine_minigames::tile_board::procedural_fill_with_events(
             header.width,
             header.height,
             || self.next_rand(),
         );
         let mut board = legaia_engine_minigames::tile_board::TileBoard::from_header(&header, cells);
+        board.event_tiles = events;
         // State 0 seats the player's cell at column 4, row 0; the actor
         // walks there after the fade-in (below).
         board.player_col = legaia_engine_minigames::tile_board::START_COL;
@@ -440,6 +441,15 @@ impl World {
         for &c in &board.cells {
             if legaia_engine_minigames::tile_board::is_drawable_cell(c) {
                 present[c as usize] = true;
+            }
+        }
+        // The windowed board draws every event tile at its scatter point,
+        // whether a later scatter overwrote its cell or not.
+        if header.mode_flag != 0 {
+            for v in legaia_engine_minigames::tile_board::CELL_EVENT_FIRST
+                ..=legaia_engine_minigames::tile_board::CELL_EVENT_LAST
+            {
+                present[v as usize] = true;
             }
         }
         let mut tile_slots = [None; legaia_engine_minigames::tile_board::TILE_ACTOR_TABLE_LEN];
@@ -522,7 +532,9 @@ impl World {
     /// cell; the draw list still carries the full per-cell set the deferred
     /// renderer needs. Clears the list when no board is installed. The
     /// player actor is drawn by the normal field path, so it is not seated
-    /// here (that would fight the step interpolation).
+    /// here (that would fight the step interpolation). A windowed board
+    /// (header `+6` non-zero) draws its event tiles `8..=0xA` at their
+    /// scatter points instead, inside the window or not, and parks the rest.
     pub(super) fn refresh_tile_board_draw_list(&mut self) {
         let Some(header) = self.board.header else {
             self.board.draw_list.clear();
@@ -543,11 +555,22 @@ impl World {
             legaia_engine_minigames::tile_board::sm::TEARDOWN => Some(None),
             _ => None,
         };
+        let windowed = header.mode_flag != 0;
+        let event = |v: u8| {
+            (legaia_engine_minigames::tile_board::CELL_EVENT_FIRST
+                ..=legaia_engine_minigames::tile_board::CELL_EVENT_LAST)
+                .contains(&v)
+        };
         for (col, row) in board.draw_cells(header.mode_flag, header.radius) {
             let Some(cell) = board.cell(col, row) else {
                 continue;
             };
             if !legaia_engine_minigames::tile_board::is_drawable_cell(cell) {
+                continue;
+            }
+            // The windowed pass leaves the event tiles to the fixed-slot
+            // pass below (`0x801F0200..0x801F0210`).
+            if windowed && event(cell) {
                 continue;
             }
             if let Some(keep) = parked
@@ -568,12 +591,56 @@ impl World {
                 world_z,
             });
         }
+        // The windowed board's fixed-slot pass (`0x801F02CC..0x801F03BC`):
+        // each event tile at its scatter point, and every other tile actor
+        // parked at `(0x3FC0, 0x3FC0)` undrawn, so a shared actor is not left
+        // standing on the last cell the pass seated it on.
+        let mut parks = Vec::new();
+        if windowed && parked.is_none() {
+            for v in legaia_engine_minigames::tile_board::CELL_DRAW_FIRST
+                ..=legaia_engine_minigames::tile_board::CELL_DRAW_LAST
+            {
+                let Some(slot) = self.board.actor_slots[v as usize] else {
+                    continue;
+                };
+                if !event(v) {
+                    parks.push(slot);
+                    continue;
+                }
+                let (col, row) = board.event_tiles
+                    [(v - legaia_engine_minigames::tile_board::CELL_EVENT_FIRST) as usize];
+                let (world_x, world_z) = board.tile_world(i32::from(col), i32::from(row));
+                list.push(legaia_engine_minigames::tile_board::TileDraw {
+                    col,
+                    row,
+                    cell_value: v,
+                    slot,
+                    world_x,
+                    world_z,
+                });
+            }
+        }
         for d in &list {
             if let Some(a) = self.actors.get_mut(d.slot as usize) {
                 a.move_state.world_x = d.world_x as i16;
                 a.move_state.world_z = d.world_z as i16;
             }
         }
+        for slot in parks {
+            if let Some(a) = self.actors.get_mut(slot as usize) {
+                a.move_state.world_x = 0x3FC0;
+                a.move_state.world_z = 0x3FC0;
+            }
+        }
         self.board.draw_list = list;
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// The render tail's board pass, as a frame runs it
+    /// ([`Self::refresh_tile_board_draw_list`]).
+    pub fn drive_refresh_tile_board_draw_list(&mut self) {
+        self.refresh_tile_board_draw_list();
     }
 }

@@ -47,6 +47,7 @@ const ACTOR: u32 = 0x8012_0000;
 const HEADER: u32 = 0x8012_1000;
 const HEAP: u32 = 0x8013_0000;
 const SPAWNED: u32 = 0x8015_0000;
+const MODEL_DRAW: u32 = 0x8001_B964;
 
 #[test]
 fn the_board_install_matches_retail() {
@@ -75,6 +76,20 @@ fn the_board_install_matches_retail() {
         });
     }
     cpu.stub(CLIP, 0);
+    // The board pass's model draws (`FUN_8001B964(actor)`), with the seat
+    // the pass stored into the actor just before.
+    let draws = Rc::new(RefCell::new(Vec::<(u32, i32, i32)>::new()));
+    {
+        let draws = draws.clone();
+        cpu.hook(MODEL_DRAW, move |r, m| {
+            let a = r.r[A0];
+            draws.borrow_mut().push((
+                a,
+                i32::from(m.rd16(a + 0x14) as i16),
+                i32::from(m.rd16(a + 0x18) as i16),
+            ));
+        });
+    }
     // The quit prompt's panel the render tail draws in state 5 (text, the
     // glyph and frame draws).
     for draw in [
@@ -99,6 +114,10 @@ fn the_board_install_matches_retail() {
     }
     let mut g = Rng(0x5449_4C45);
     let mut events = 0usize;
+    // Fade-ins whose board pass compared, full board / windowed, and the
+    // event tiles they drew.
+    let mut board_passes = [0usize; 2];
+    let mut events_drawn = 0usize;
     let (mut fades, mut exempted) = (0usize, 0usize);
     let mut arrivals = [0usize; 3];
     let mut walks = [0usize; 4];
@@ -211,10 +230,49 @@ fn the_board_install_matches_retail() {
         loop {
             let step = 1 + g.below(3) as u8;
             cpu.mem.wr8(FRAME_STEP, step);
+            draws.borrow_mut().clear();
             assert_eq!(cpu.call(WALK_SM, &[ACTOR]), Stop::Returned, "{ctx}");
             let (next, done) = fade_in_step(fade, step);
             fade = next;
             let c = format!("{ctx} fade-in frame {frame} step {step}");
+            // The render tail's board pass, draw for draw, against the
+            // frame's draw list: the cell pass (full board, or the window
+            // without the event tiles) and the windowed fixed-slot pass.
+            w.drive_refresh_tile_board_draw_list();
+            let retail_draws: Vec<(u8, i32, i32)> = draws
+                .borrow()
+                .iter()
+                .map(|&(a, x, z)| {
+                    let v = tiles.iter().position(|&t| t == a).expect("a tile actor") as u8 + 2;
+                    (v, x, z)
+                })
+                .collect();
+            let port_draws: Vec<(u8, i32, i32)> = w
+                .board
+                .draw_list
+                .iter()
+                .map(|d| (d.cell_value, d.world_x, d.world_z))
+                .collect();
+            assert_eq!(retail_draws, port_draws, "{c}: the board pass");
+            if frame == 0 {
+                board_passes[usize::from(header.mode_flag != 0)] += 1;
+                events_drawn += retail_draws
+                    .iter()
+                    .filter(|d| (8..=0xA).contains(&d.0))
+                    .count();
+            }
+            if header.mode_flag != 0 {
+                for (k, &t) in tiles.iter().enumerate() {
+                    let v = k as u8 + 2;
+                    if !(8..=0xA).contains(&v) {
+                        assert_eq!(
+                            (cpu.mem.rd16(t + 0x14), cpu.mem.rd16(t + 0x18)),
+                            (0x3FC0, 0x3FC0),
+                            "{c}: tile {v} parked"
+                        );
+                    }
+                }
+            }
             assert_eq!(cpu.mem.rd16(ACTOR + 0x9C) as i16, fade, "{c}");
             for (k, &t) in tiles.iter().enumerate() {
                 assert_eq!(cpu.mem.rd16(t + 0x72) as i16, fade, "{c} tile {}", k + 2);
@@ -531,6 +589,10 @@ fn the_board_install_matches_retail() {
     assert!(walks.iter().all(|&n| n > 20), "walks {walks:?}");
     assert!(prompts.iter().all(|&n| n > 20), "prompts {prompts:?}");
     assert!(events > 1000, "event cells {events}");
+    assert!(
+        board_passes.iter().all(|&n| n > 50) && events_drawn > 100,
+        "board passes {board_passes:?}, event tiles drawn {events_drawn}"
+    );
     assert!(
         fades > 100 && exempted > 1,
         "{fades} fades, {exempted} on an event tile"
