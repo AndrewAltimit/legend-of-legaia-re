@@ -339,6 +339,39 @@ pub fn ribbon_quads_seeded(
     (quads, state)
 }
 
+/// What one pass of the move-FX streak emitter calls
+/// ([`streak_pass_schedule`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreakPassEmit {
+    /// The single afterimage `FUN_801E1AB0`, once.
+    Afterimage,
+    /// Nothing: a party actor's counter in `0x201..=0x280`.
+    Nothing,
+    /// The chained ribbon `FUN_801E1D98`, this many times on one anchor.
+    Ribbons(u8),
+}
+
+/// Which emitter one pass of the move-FX streak loop calls
+/// (`FUN_801E09F8`, `0x801E0C64..0x801E0CE8`): the loop of four reads the
+/// counter `ctx[+0x6C6]` as a signed halfword (`lh`). A party acting actor
+/// (`ctx[+0x13] < 3`, `0x801E0C78`) calls the afterimage once while the
+/// counter is above `0x280` and leaves the loop (`li s3,0x4` in the call's
+/// delay slot), calls nothing through `0x201..=0x280`, and calls the ribbon
+/// on every iteration at or below `0x200`; a monster actor calls the ribbon
+/// on every iteration whatever the counter.
+///
+/// PORT: FUN_801E09F8 (`0x801E0C64..0x801E0CE8`, the streak loop's emitter choice)
+pub fn streak_pass_schedule(counter: u16, party: bool) -> StreakPassEmit {
+    let signed = counter as i16;
+    if party && signed >= AFTERIMAGE_COUNTER_MIN as i16 {
+        StreakPassEmit::Afterimage
+    } else if party && signed >= RIBBON_COUNTER_MAX as i16 {
+        StreakPassEmit::Nothing
+    } else {
+        StreakPassEmit::Ribbons(4)
+    }
+}
+
 /// One pass of the move-FX streak emitter as retail's phase driver runs it
 /// (`FUN_801E09F8`, `0x801E0C64..0x801E0CE8`), dealt on the game's stream:
 /// a loop of four, which for a **party** acting actor (`ctx[+0x13] < 3`)
@@ -367,7 +400,8 @@ pub fn streak_pass_dealt(
     let signed = counter as i16;
     let mut state = seed;
     let mut out = Vec::new();
-    if party && signed >= AFTERIMAGE_COUNTER_MIN as i16 {
+    let emit = streak_pass_schedule(counter, party);
+    if emit == StreakPassEmit::Afterimage {
         let corners = crate::afterimage::project_streak_corners(
             &view.rot,
             crate::gte::GteVec3::new(view.tr[0], view.tr[1], view.tr[2]),
@@ -384,10 +418,10 @@ pub fn streak_pass_dealt(
         }));
         return (out, state);
     }
-    if party && signed >= RIBBON_COUNTER_MAX as i16 {
+    let StreakPassEmit::Ribbons(n) = emit else {
         return (out, state);
-    }
-    for _ in 0..4 {
+    };
+    for _ in 0..n {
         let (quads, next) = ribbon_quads_seeded(view, point, trail_id, state);
         out.extend(quads);
         state = next;
