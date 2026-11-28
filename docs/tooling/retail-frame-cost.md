@@ -350,6 +350,7 @@ table is `legaia_engine_battle_loop::derived_cost`.
 | A body's keyframe decode `FUN_8004998C` | `6241` | `2.9` |
 | A draw tick / an actor-list walk `FUN_8001ADA4` | `1703` / `2254` | `.79` / `1.05` |
 | A kind-4 mesh build, fixed / a segment | `6386` / `59` | `3.0` / `.027` |
+| A kind-4 sprite-arm quad `FUN_8002A5A4` | `472` | `.22` |
 | A move-VM part tick `FUN_80021DF4` (mean) | `1578` | `.74` |
 | The ground grid, fixed / a visible cell | `145452` / `389` | `67.8` / `.18` |
 | A packet of the battle template's tick `FUN_8004DA00` | `266` | `.124` |
@@ -422,6 +423,34 @@ and `5.7%` under (`battle_jou_party_noa_chain_mid`), and the Seru summon close-u
 `gimard_summon_visible` (`54` hblanks, no stage) `23%` over, whose base the
 fight's own does not fit. How the table stands beside the fitted census line is
 in [the census](../subsystems/battle-stage-camera.md#the-census).
+
+### States from inside a film
+
+A film's own frames can be priced too. `LEGAIA_RAM_AT` (a comma list of vsyncs after
+the cast begin, read by `autorun_cast_sequence.lua`) has the recording write a
+`state_<vsync>.rawsstate` beside its `ram_<vsync>.bin`, and `battle-cost --state` runs
+the frames after it. The runner's frames hold to the recording's for several frames
+from each state, so the units of a frame deep inside a strike can be read against
+the engine's census of the same pass:
+
+```bash
+LEGAIA_RAM_AT=320,329 scripts/ci/cast-sequence.py --physical \
+    --state battle_jou_party_noa_dragon_fangs_super_open --hit-trace --strike-deal \
+    --out <dir> --retail-only
+./target/release/retail-exec battle-cost --state <dir>/retail/state_00321.rawsstate \
+    --frames 4 --mode parts
+```
+
+Over the unclamped frames the runner reaches from `28` such states across Dragon Fangs
+(`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King Frog's strike
+(`27`), the recorded ring entry runs `31` to `33` hblanks over the runner's on the
+median (`21..49` over frames of `440` to `711`), with no clear growth over the frame's
+length: the interrupts the runner leaves out, which the count of vblanks inside a
+frame does not decide alone. The `DrawSync(0)` wait the ring
+entry includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
+at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on every
+Dragon Fangs state: on PCSX-Redux the GPU has drawn the last table before the CPU
+finishes the next.
 
 ### Command-surface frames
 

@@ -2203,6 +2203,45 @@ to `.992` / `.994`, Vahn's Chain `.966` / `.982`, Dragon Fangs `.868` to `.890`)
 `.9849` to `.9882` with none down (Kemaro `.897` to `.970`, Mush Mush `.897` to `.953`),
 enemy casts `.9620` to `.9634`.
 
+<a id="the-knife-edge-on-retails-own-code"></a>
+
+**The knife edge on retail's own code.** Dragon Fangs' drift is one frame's step. Run on
+the recording's steps everywhere (`--retail-steps`) the film reads `.950`; the same track
+with the one frame after the lone-ghost pass set to the port's `4` reads `.905`, and the
+port's own steps `.893`. That pass's ring entry is `716` on retail, four hblanks under the
+`0x2D1` edge, against the port's `745`. The step law is not what parts them: the frame
+driver pushes `FUN_800173BC`'s second `VSync(1)`, taken after `DrawSync(0)` (`gp+0x3AC`,
+`0x800174E0..0x800174EC`), and the law reads that raw `716` as `3` on both sides.
+
+The count is not either. A recording that writes states inside the strike
+(`LEGAIA_RAM_AT`, [states from inside a film](../tooling/retail-frame-cost.md#states-from-inside-a-film))
+lets the retail interpreter run the very pass, and its dispatcher reads `879` / `1108` /
+`1127` triangles linked, off screen and culled, `1335` / `148` / `629` quads and `85`
+objects where the census counts `881` / `1111` / `1122`, `1345` / `144` / `623` and `85`.
+King Frog's strike reads the same way (`1173` / `303` / `1246` triangles against
+`1174` / `303` / `1245`). So the residual is the price: the interpreter's own pass costs
+`685` with interrupts out and the recording `716`, the leaves' line prices it `745`, and
+the derived table, retail's per-unit instruction counts, `728`. On the retail trajectory
+(the step track, each pass priced beside it) the line reads the film's unclamped passes at
+`+2.7` mean, rms `14.6`, and the derived table at `-2.3`, rms `9.9`: neither is biased,
+and a frame four hblanks under the edge is inside both. A census model holds Dragon
+Fangs, King Frog (`711..719` on retail, `722..729` on the line) and Neo Grude (`685..719`)
+only by chance. Grade `disassembly` for the pushed word, `capture` (runner) for the
+counts and the costs.
+
+The same reading found one count the derived table got wrong. A draw-kind-`4` node is
+built by the emitter its `+0x9E` word picks (`FUN_8001ADA4`, `0x8001B0B8..0x8001B15C`):
+`0x4000` the sprite arm `FUN_8002A5A4`, `0x2000` the battle overlay's ribbon
+`FUN_801CFA48`, neither the ring builder `FUN_80028158`. The census priced every node at
+the ring builder's `6386` cycles; Dragon Fangs' twelve sprite-arm sparks cost `472` each
+(`12` calls, `5664` cycles), so its frames under them priced `734` where retail's cost
+`694..699`. Counted apart (`DerivedUnits::sprite_builds`,
+`derived_cost::SPRITE_ARM_CYCLES`), the derived pricing reads Dragon Fangs `.776` to
+`.898`; over the sets it reads arts `.9663`, strikes `.9875` and enemy casts `.9656`
+(`85` films) against the line's `.9646`, `.9895` and `.9669` (Neo Grude `-.071`, Death
+Game `-.051`, King Frog `-.039`, Nova `-.038`, Caruban `+.047`), so it stays opt-in. The
+line takes no build unit and does not move.
+
 **The three opt-in terms under the derived pricing.** The `"ME"` decode and the walker's
 branches are the derived pricing's own terms (`derived_cost::me_decode_cycles`,
 `derived_cost::walker_cycles`) and run under `battle_derived_frame_cost` whatever the two
