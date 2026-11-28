@@ -339,6 +339,10 @@ pub struct RetailObs {
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
     pub ambient_streams: Vec<RetailAmbientStream>,
+    /// Every placement turning under a budgeted op-`0x38` at the save
+    /// ([`retail_held_turns`]): its flat index, the op's two operands and the
+    /// kernel's spent frames.
+    pub held_turns: Vec<(u16, u8, u8, u16)>,
     /// The placement a talk holds engaged and the pre-talk heading the touch
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
@@ -651,6 +655,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            held_turns: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_held_turns(ram)
+            } else {
+                Vec::new()
+            },
             talk_facing_save: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_talk_facing_save(ram)
             } else {
@@ -845,6 +854,15 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     for s in &retail.ambient_streams {
         world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
         world.seed_ambient_stream(&s.seat);
+    }
+    // A turn the state holds in flight, as far along as retail's: the seed's
+    // own run armed and landed it long before (`doman` flat 21's prologue
+    // `38 80 3C`, whose stream defers to it for the film's first twenty
+    // vsyncs). A harness seat; `LEGAIA_RC_NO_TURN_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_TURN_SEAT").is_none() {
+        for &(flat, op0, op1, spent) in &retail.held_turns {
+            world.seed_npc_turn(flat, op0, op1, spent);
+        }
     }
     if let Some((flat, heading)) = retail.talk_facing_save {
         world.seed_talk_facing_save(flat, heading);

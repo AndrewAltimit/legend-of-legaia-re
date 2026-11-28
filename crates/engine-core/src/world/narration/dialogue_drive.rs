@@ -1982,6 +1982,54 @@ impl World {
         }
     }
 
+    /// Arm the walk kernel's RotateToAngle leg for a placement's own or
+    /// cross-context budgeted op-`0x38` turn, stepped from the next field
+    /// tick ([`Self::tick_field_npc_face_legs`]), whose landing clears the
+    /// context's `0x400`. A new leg replaces one the actor had in flight.
+    ///
+    /// REF: FUN_801DE840 (case 0x38), FUN_8003774C (case 0x38)
+    pub(crate) fn arm_npc_rotate_leg(&mut self, slot: u8, op0: u8, op1: u8) {
+        self.npcs.face_legs.remove(&slot);
+        let cur = self.npcs.headings.get(&slot).copied().unwrap_or(0x800);
+        self.npcs.rotate_legs.insert(
+            slot,
+            legaia_engine_field::cutscene_timeline::TimelineFacing {
+                slot: Some(slot),
+                state: legaia_engine_motion_vm::motion_vm::MotionState {
+                    yaw: (cur as u16) & 0x0FFF,
+                    speed: self.clock.script_frame_delta(),
+                    ..Default::default()
+                },
+                program: [0x38, op0, op1],
+                frames: 0,
+            },
+        );
+    }
+
+    /// Capture alignment: stand placement `flat`'s actor (`+0x50`) on a
+    /// budgeted op-`0x38` turn with `spent` frames of it already run
+    /// (`+0x54`), under its halt bit, as a retail state saved mid-turn holds
+    /// it. `false` when no placement channel answers `flat`.
+    pub fn seed_npc_turn(&mut self, flat: u16, op0: u8, op1: u8, spent: u16) -> bool {
+        let Some(c) = self
+            .field_vm
+            .channels
+            .iter_mut()
+            .find(|c| !c.object_bind && c.ctx.script_id == flat)
+        else {
+            return false;
+        };
+        let Ok(slot) = u8::try_from(c.placement_index) else {
+            return false;
+        };
+        c.ctx.flags |= 0x400;
+        self.arm_npc_rotate_leg(slot, op0, op1);
+        if let Some(leg) = self.npcs.rotate_legs.get_mut(&slot) {
+            leg.state.op_accum = spent;
+        }
+        true
+    }
+
     /// Arm the player leg a talk record's cross-context op on the player
     /// names, when it names one: `C7 F8 <tx> <tz> <mode>` (op `0x47`
     /// walk-to-tile) or `B8 F8 <op0> <op1>` (op `0x38`; a zero budget is the
@@ -2236,12 +2284,23 @@ impl World {
                 }
             }
         }
+        // A turn lands as a face leg does: the kernel's shared epilogue
+        // clears the context's halt bit.
+        // REF: FUN_8003774C (case 0x38)
         for (slot, mut leg) in std::mem::take(&mut self.npcs.rotate_legs) {
             leg.state.speed = grid;
             if !self.step_npc_rotate_leg(&mut leg) {
                 self.npcs.rotate_legs.insert(slot, leg);
             } else {
                 self.land_npc_leg(slot);
+                if let Some(c) = self
+                    .field_vm
+                    .channels
+                    .iter_mut()
+                    .find(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                {
+                    c.ctx.flags &= !0x400;
+                }
             }
         }
         // A compass walk a placement's load-frame slice armed: the kernel

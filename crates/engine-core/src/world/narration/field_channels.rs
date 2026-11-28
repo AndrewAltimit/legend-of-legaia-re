@@ -993,6 +993,22 @@ impl World {
                                 },
                             );
                         }
+                        // A budgeted turn (`38 <op0> <op1>`, `op1 & 0x7F`
+                        // non-zero) takes the same arm: the halt-acquire
+                        // seats the op under the bit and the kernel's
+                        // RotateToAngle leg turns the actor from the next
+                        // tick, clearing `0x400` as it lands. Left unrun,
+                        // the bit stood for good, and a stream that defers
+                        // to it (`+0x8A & 1`) never ran: `doman` flat 21's
+                        // prologue `38 80 3C` held its wander still where
+                        // retail's walks off twenty vsyncs into
+                        // `doman_field_card_boot`.
+                        // REF: FUN_801DE840 (case 0x38), FUN_8003774C (case 0x38), FUN_80038158 (0x800381BC..0x800381C8)
+                        if let Some(slot) = exec_slot
+                            && let Some((op0, op1)) = rotate_operands(&man[record_offset..], pc)
+                        {
+                            self.arm_npc_rotate_leg(slot, op0, op1);
+                        }
                         // The same arm aimed at a placed object: the op seats
                         // on the object actor, whose tick walks it.
                         if let Some(ci) = target.filter(|&ci| channels[ci].object_bind)
@@ -1291,6 +1307,19 @@ impl World {
 /// The rate is `0x80` for `0x37` and `0x40` for `0x41`
 /// (`0x80037904` in the walk kernel).
 // REF: FUN_801DE840 (the 0x37 / 0x41 arm), FUN_8003774C (0x8003789C..0x800379F8)
+/// The operands of a budgeted op-`0x38` turn at `pc` (`op1 & 0x7F` non-zero),
+/// own or cross-context form; `None` for any other op or the instant
+/// compass write.
+pub(crate) fn rotate_operands(bc: &[u8], pc: usize) -> Option<(u8, u8)> {
+    let op = *bc.get(pc)?;
+    if op & 0x7F != 0x38 {
+        return None;
+    }
+    let at = pc + if op & 0x80 != 0 { 2 } else { 1 };
+    let (op0, op1) = (*bc.get(at)?, *bc.get(at + 1)?);
+    (op1 & 0x7F != 0).then_some((op0, op1))
+}
+
 pub(crate) fn compass_walk_operands(bc: &[u8], pc: usize) -> Option<(u8, u8, i32)> {
     let op = *bc.get(pc)?;
     let rate = match op & 0x7F {

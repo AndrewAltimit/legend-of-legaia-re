@@ -946,6 +946,46 @@ pub fn retail_ambient_streams(ram: &[u8]) -> Vec<RetailAmbientStream> {
         .collect()
 }
 
+/// Every field-actor-ticked placement whose walk kernel runs a budgeted
+/// op-`0x38` turn at the save: the halt bit `+0x10 & 0x400` up and the op
+/// the acquire seated at `+0x94` (`sw s0,0x94(s5)`, the shared halt-acquire
+/// store) a `38 <op0> <op1>` with a non-zero budget. Returns the flat index
+/// `+0x50`, the two operands and the frames the kernel has spent on it
+/// (`+0x54`). How far a turn has run is time since its arm, which a seed's
+/// own run does not replay.
+// REF: FUN_801DE840 (case 0x38), FUN_8003774C (case 0x38)
+pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x400 != 0)
+        .filter_map(|n| {
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            if !(0x8000_0000..0x8020_0000).contains(&op) {
+                return None;
+            }
+            let code = game_anchors::u8_at(ram, op);
+            if code & 0x7F != 0x38 {
+                return None;
+            }
+            let at = op + if code & 0x80 != 0 { 2 } else { 1 };
+            let (op0, op1) = (
+                game_anchors::u8_at(ram, at),
+                game_anchors::u8_at(ram, at + 1),
+            );
+            (op1 & 0x7F != 0).then(|| {
+                (
+                    game_anchors::u16_at(ram, n + 0x50),
+                    op0,
+                    op1,
+                    game_anchors::u16_at(ram, n + 0x54),
+                )
+            })
+        })
+        .collect()
+}
+
 /// The placement a talk holds and the heading its touch saved: the one
 /// field-actor-ticked placement whose own record runs (`+0x10 & 0x100`), and
 /// its `+0x5A`, which the touch post copies from `+0x26` before the snap
