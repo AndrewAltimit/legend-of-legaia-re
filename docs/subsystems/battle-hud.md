@@ -2126,6 +2126,14 @@ where retail's take forty, and the Hyper Art films rise on the fix (Tornado Flam
 `.809` to `.838`, Thunder Punch `.849` to `.883`, Frost Breath `.880` to `.913`).
 Grade `disassembly` (the call site) and `capture` (the films).
 
+The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then
+`0x801E2600..0x801E2630`), and the port draws from the walked clock. Drawn from the clock
+before the walk instead, the films fall (Tri-Somersault `.941` to `.926`, Thunder Punch
+`.917` to `.894`): the films' display lag already pairs the port's walked clock with the
+frame retail shows. Tri-Somersault's banner still stands some `10` pixels off retail's on
+its worst frames (`0x1E`, about `317` game ticks in) at the same letter height, so the
+clock is not what parts them. Grade `capture`.
+
 <a id="battle-hud-model"></a>
 ## Engine port: the battle HUD model
 
