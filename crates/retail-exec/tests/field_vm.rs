@@ -1490,9 +1490,13 @@ fn an_effect_colour_retires_and_latches_as_retail_does() {
             [0u8, 2, 8][rng.below(3) as usize],
         );
         let op0 = rng.below(8) as u8;
-        let rgb = match rng.below(5) {
+        let rgb = match rng.below(6) {
             0 => [0, 0, 0],
             1 => [0xFF, 0xFF, 0xFF],
+            // A grey short of white: the eighth's test is red `== 0xFF`
+            // first, then green and blue equal to the one before
+            // (`0x801DFE24..0x801DFE58`), so equal bytes alone are not white.
+            5 => [1 + rng.below(0xFE) as u8; 3],
             // Red and green clear, blue not: the black test reads all three
             // (`0x801DFDE4..0x801DFE00`), so this is a colour, not a retire.
             2 => [0, 0, 1 + rng.below(255) as u8],
