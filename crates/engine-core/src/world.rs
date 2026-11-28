@@ -195,8 +195,8 @@ pub use battle::{
 };
 mod effects;
 pub use effects::{
-    ClutBlendFx, ClutCellFx, ClutCellFxPhase, DEBUG_EFFECT_LIFETIME_FRAMES, EffectChildSeed,
-    MAX_DEBUG_EFFECTS,
+    ClutBlendFx, ClutCellFx, ClutCellFxPhase, ClutFadeHolder, DEBUG_EFFECT_LIFETIME_FRAMES,
+    EffectChildSeed, MAX_DEBUG_EFFECTS,
 };
 mod encounters;
 mod expansion;

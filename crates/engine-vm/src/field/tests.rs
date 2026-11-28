@@ -945,7 +945,7 @@ impl FieldActorFxHost for TestHost {
         self.n8_sub6_source_present
     }
 
-    fn spawn_clut_cell_fx(&mut self, _ctx: &mut FieldCtx, payload: [u8; 14]) {
+    fn spawn_clut_cell_fx(&mut self, _ctx: &mut FieldCtx, payload: [u8; 14], _acquired: bool) {
         self.n_6_sub_61_emitter_calls.push(payload);
     }
 }

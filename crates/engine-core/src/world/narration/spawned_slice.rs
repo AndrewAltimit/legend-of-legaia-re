@@ -747,6 +747,27 @@ impl World {
                 // (`B2 0C 0A`, `B2 0D 0A`) and re-stages them at once, and
                 // its aerial shot lasts the camera glide, not the arcs.
                 // REF: FUN_801DE840 (0x801DE90C..0x801DE944), FUN_801D5D60
+                // A CLUT-cell fade's halt-acquire (`CC <id> 61 .. <frames>`)
+                // holds its target the same way until the fade has run its
+                // frames ([`crate::world::ClutFadeHolder`]).
+                // REF: FUN_801DE840 (0x801E1B9C..0x801E1C58), FUN_801E4794
+                if let Some((_, ci)) = target {
+                    use crate::world::ClutFadeHolder;
+                    let key = channels[ci].placement_index;
+                    let holder = if channels[ci].object_bind {
+                        u16::try_from(key).ok().map(ClutFadeHolder::Object)
+                    } else {
+                        u8::try_from(key).ok().map(ClutFadeHolder::Npc)
+                    };
+                    if let Some(h) = holder {
+                        if opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A) {
+                            host.world.clear_clut_fade_hold(h);
+                        } else if host.world.clut_fade_holds(h) {
+                            tl.frames = tl.frames.saturating_sub(1);
+                            break;
+                        }
+                    }
+                }
                 if let Some((_, ci)) = target
                     && !channels[ci].object_bind
                     && let Ok(slot) = u8::try_from(channels[ci].placement_index)

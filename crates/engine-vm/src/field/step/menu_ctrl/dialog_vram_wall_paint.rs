@@ -184,7 +184,8 @@ pub(super) fn op_4c_n6<H: FieldHost>(
             }
             let resume = pc + header_size + 15;
             let frames = u16::from_le_bytes([bytecode[operand + 13], bytecode[operand + 14]]);
-            if header_size == 2 && frames != 0 {
+            let acquired = header_size == 2 && frames != 0;
+            if acquired {
                 if !host.field_halt_acquire_predicate(ctx, 0x61) {
                     return StepResult::Halt { final_pc: pc };
                 }
@@ -196,7 +197,7 @@ pub(super) fn op_4c_n6<H: FieldHost>(
             let payload: [u8; 14] = bytecode[operand + 1..operand + 15]
                 .try_into()
                 .expect("14-byte payload slice");
-            host.spawn_clut_cell_fx(ctx, payload);
+            host.spawn_clut_cell_fx(ctx, payload, acquired);
             StepResult::Advance { next_pc: resume }
         }
         _ => StepResult::Halt { final_pc: pc },

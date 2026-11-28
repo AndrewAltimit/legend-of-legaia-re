@@ -53,7 +53,19 @@ impl<'a> FieldActorFxHost for FieldHostImpl<'a> {
     /// host's software VRAM on the retail game-tick cadence.
     ///
     /// PORT: FUN_801E4C58
-    fn spawn_clut_cell_fx(&mut self, _ctx: &mut FieldCtx, payload: [u8; 14]) {
-        self.world.spawn_clut_cell_fx(&payload);
+    fn spawn_clut_cell_fx(&mut self, _ctx: &mut FieldCtx, payload: [u8; 14], acquired: bool) {
+        use crate::world::ClutFadeHolder;
+        // The acquire ran on the op's resolved target: the channel a
+        // cross-context dispatch is executing, else the engine's own field
+        // context.
+        let holder = acquired.then(|| {
+            let vm = &self.world.field_vm;
+            match (vm.executing_channel, vm.executing_object) {
+                (Some(slot), _) => ClutFadeHolder::Npc(slot),
+                (None, Some(key)) => ClutFadeHolder::Object(key),
+                (None, None) => ClutFadeHolder::FieldCtx,
+            }
+        });
+        self.world.spawn_held_clut_cell_fx(&payload, holder);
     }
 }
