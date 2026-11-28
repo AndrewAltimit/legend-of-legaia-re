@@ -212,6 +212,16 @@ fn armed_wash_arms_without_a_composited_quad() {
         w.cast_wash_prims().is_empty(),
         "the armed wash lands under the scene, not over it"
     );
+    // The drain scales each lane by the frame step `0x1F800393`
+    // (`0x80046994..0x800469EC`): `0x20` is `0x80` at step 4, `0x60` at 3.
+    let lane = |w: &World| match w.cast_armed_wash_prim() {
+        Some(ScreenPrim::Flat(q)) => q.color[0],
+        other => panic!("not a flat wash: {other:?}"),
+    };
+    w.set_battle_frame_step(4);
+    assert_eq!(lane(&w), 0x80);
+    w.set_battle_frame_step(3);
+    assert_eq!(lane(&w), 0x60);
     // Arm 10 re-arms it on every pass (`0x801F78E4`).
     w.fire_cast_presentation(958, Some(0x801F_6DD8), None, 10, 10, false);
     assert_eq!(w.cast_armed_wash(), Some(0x0020_2020));
