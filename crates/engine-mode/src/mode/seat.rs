@@ -351,6 +351,13 @@ impl ModeSeat {
         self.entry_word
     }
 
+    /// Store the front-end entry word `_DAT_8007BB00`, as the `READ INIT`
+    /// body does on its pad and dev-gate arms (`0x801CEBC0..0x801CEBD8`) -
+    /// a zero routes [`Self::boot_handoff`] to the debug menu.
+    pub fn set_entry_word(&mut self, word: u32) {
+        self.entry_word = word;
+    }
+
     /// The title row counter `_DAT_8007B820` (`0` NEW GAME, `1` CONTINUE).
     pub fn title_row(&self) -> u8 {
         self.title_row
@@ -388,6 +395,8 @@ impl ModeSeat {
     /// `0` `CONFIG INIT` (the debug menu) at `0x801CF4E4` and clears the word.
     /// The seat performs the branch and the store, and returns the mode so a
     /// host can raise the screen the new mode owns.
+    ///
+    /// PORT: FUN_801CEFD4 (the sequencer's hand-off tail, `0x801CF490..0x801CF4E8`)
     pub fn boot_handoff(&mut self) -> GameMode {
         let to = if self.entry_word == 0 {
             GameMode::ConfigInit

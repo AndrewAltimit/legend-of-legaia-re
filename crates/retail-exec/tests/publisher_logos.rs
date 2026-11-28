@@ -325,6 +325,64 @@ fn the_sequencer_paces_the_logos_as_the_session_does() {
     assert_eq!(seen, [LOGO_SCEA, LOGO_CONTRAIL, LOGO_PROKION]);
 }
 
+/// The sequencer's hand-off tail (`0x801CF490..0x801CF4E8`), on the frame
+/// the done word reads `3`: the entry word `_DAT_8007BB00` routes the mode
+/// word to `CARD INIT` (`0x16`) when it is non-zero, and to `CONFIG INIT`
+/// (`0`) when it is zero, clearing it; against `ModeSeat::boot_handoff`.
+/// The XA clip-table fill the dev gate guards and the card scan are
+/// stubbed (scope rows).
+#[test]
+fn the_sequencer_hands_off_as_the_seat_does() {
+    differential!(prot(895, SEQUENCER));
+    use legaia_engine_mode::mode::{GameMode, ModeSeat};
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const MODE: u32 = 0x8007_B83C;
+    const ENTRY: u32 = 0x8007_BB00;
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(895).expect("PROT 0895"));
+    for va in [
+        0x8005_8068,
+        0x8002_5CB4,
+        0x801C_FA78,
+        0x8003_F120,
+        0x801C_FF68,
+    ] {
+        cpu.stub(va, 0);
+    }
+    let mut routes = [0u32; 2];
+    for entry in [0u32, 1, 2, 0x8000_0000] {
+        for gate in [0u32, 1] {
+            for o in (0..0x100).step_by(4) {
+                cpu.mem.wr32(BOOT_ACTOR + o, 0);
+            }
+            cpu.mem.wr16(MODE, 0x11);
+            cpu.mem.wr32(ENTRY, entry);
+            cpu.mem.wr32(0x8007_B868, gate);
+            cpu.mem.wr32(DONE_WORD, 3);
+            assert_eq!(cpu.call(SEQUENCER, &[BOOT_ACTOR]), Stop::Returned);
+            let mut seat = ModeSeat::new(GameMode::ReadInit);
+            seat.set_entry_word(entry);
+            let to = seat.boot_handoff();
+            let at = format!("entry {entry:#x} gate {gate}");
+            assert_eq!(
+                u32::from(cpu.mem.rd16(MODE)),
+                to.as_index() as u32,
+                "{at}: the mode"
+            );
+            assert_eq!(
+                cpu.mem.rd32(ENTRY),
+                seat.entry_word(),
+                "{at}: the entry word"
+            );
+            routes[usize::from(to == GameMode::CardInit)] += 1;
+        }
+    }
+    assert!(routes.iter().all(|&n| n > 0), "{routes:?}");
+}
+
 /// `FUN_801CE9C0`, the mode-16 `READ INIT` body.
 const READ_INIT: u32 = 0x801C_E9C0;
 const READ_INIT_END: u32 = 0x801C_ECD0;
