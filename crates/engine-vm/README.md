@@ -207,6 +207,10 @@ The crate's remaining modules are what the VMs import; by family:
   `FUN_801D31B0`) and `vdf_morph` (the move-VM actor's morph lanes and
   their ramp envelope; the record walk and weighted-delta blend they feed
   are `legaia_scene_formats::vdf_morph`).
+- **Framebuffer grab** - `vram_grab` (the part tick's render-mode-7 arm,
+  `0x80022C20..0x80022CB8`: the screen rectangle around the part copied into
+  a fixed VRAM rectangle; the projection half is
+  `legaia_render_kernels::vram_grab`).
 - **Positional sound emitter** - `sfx_emitter` (the part tick
   `FUN_80021DF4`'s render-mode-5 arm: level ramp, box falloff against the
   stored camera focus, raw voice volume, key / volume / release calls).

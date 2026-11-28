@@ -41,6 +41,9 @@ link into a dependent crate.
   player summon draws as an ordinary battle actor - see the module docs).
 - `screen_fx` - the PROT-0900 screen-effect widget family (iris mask,
   sprites, panels, letterbox) the field VM drives.
+- `battle_intro_parts` - the field-to-battle transition's own parts: the
+  draw-kind-4 move-VM parts the transition init `FUN_801CE8CC` seats beside
+  each style, ticked and drawn the way the field actor list does every part.
 - `object_effect` - the `0x80083FF8` object-effect table.
 - `part_motion` - a move-VM part's motion block between steps.
 - `part_shatter` - the shatter gate on an effect part's model draw

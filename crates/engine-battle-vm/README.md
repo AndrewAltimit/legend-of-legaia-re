@@ -138,6 +138,7 @@ More `0898` bodies whose kernels are ported here, each reached from
 | `battle_arts_auto_combo` | `FUN_801F0450` | The AI-side Arts assembler's two arms - the learned-arts auto-fill and the weighted candidate pool with its AP-gauge spend loop. |
 | `battle_attack_camera` | `FUN_801D71B8` | The per-art attack camera: gate, pose seed, character / art dispatch and animation-frame push. Dispatch is three per-character jump tables (17 / 20 / 17 slots) reaching 13 distinct arms; the row folds come from `legaia_game_tables::battle_attack_camera_table`. |
 | `battle_value_readout` | `FUN_801E805C` | The battle value readout: the landed-hit numeral's sheet, cells and pop/rise envelope, plus the multi-cast half's decimal split, teardown pairing, slot-to-widget indirection and label quad. |
+| `arts_list_driver` | `FUN_801D3444` | The Triangle arts list's per-frame driver: the list window's slide counter, its `x`, and which help caption the entry screen puts up. |
 | `battle_approach` | `FUN_801DF570` | The attack-approach distance clamp: the projected attacker/target separation and the `[3d/4, d]` band a requested step is clamped into. |
 | `battle_party_panel` | `FUN_801DBB8C`, `FUN_801DBC30`, `FUN_801DBD04`, `FUN_801DBDDC`, `FUN_801DBEC4`, `FUN_801D84C0` | The label-actor open (`FUN_801DBB8C`, handle at `0x801F4E0C`), the cross-out mark blit (`FUN_801DBC30`), the command ring's Rot stamp / Curse plate and the arts-entry Rot stamp (`RingMarks`), the per-party-size anchors, and `FUN_801D84C0`'s battle-result message buffers (victory with spoils, defeat, escaped, escape failed) - not party-name panels. |
 
@@ -184,8 +185,8 @@ is ported whole as `battle_action::validate_action` over the
 `ActionValidatorHost` trait (per-slot HP/MP quads, record stats, party
 indirection, system flags, the `FUN_80046898` inventory leaf). The older
 consumption-site mirrors remain where they are used - liveness/kind gating in
-`legaia-engine-core`'s `target_picker`, and the item-benefit arms in
-`inventory_use::effect_benefits_target`.
+`legaia-engine-battle`'s `target_picker`, and the item-benefit arms in
+`legaia-engine-menus`' `inventory_use::effect_benefits_target`.
 
 ## Other modules
 
@@ -199,7 +200,8 @@ The crate's remaining modules are leaf kernels; by family:
   `battle_record_writer`, `battle_cue_group`, `move_no_effect_guard` (the
   "No effect." banner).
 - **Casts** - `battle_cast_census`, `battle_cast_cue`,
-  `battle_cast_dispatch` (the action SM's side of a cast); the module tick
+  `battle_cast_dispatch` (the action SM's side of a cast), `battle_cd_drive`
+  (how long the CD drive holds a summon module before its voice); the module tick
   bodies and their camera are
   [`legaia-engine-cast`](../engine-cast/README.md)'s. See
   [`cast-module.md`](../../docs/subsystems/cast-module.md).

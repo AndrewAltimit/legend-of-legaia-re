@@ -37,6 +37,8 @@ resolve a link into a dependent crate.
   per-character ability word.
 - `battle_events` - the event queue the action SM emits through its host.
 - `move_power` - engine wrapper over the move-power table (PROT 0898).
+- `final_heal` - the Lost Grail's Final Heal, the revive sweep the action
+  machine's cleanup state `0x50` opens with (`FUN_801E6968`).
 
 **Catalogs + encounters**
 
@@ -104,6 +106,9 @@ resolve a link into a dependent crate.
   CD-busy fallback ring cue. It emits `AnimCueEmit` decisions; engine-core's battle
   actor tick (`world::actors`) drains them into the SFX ring.
 - `sfx_cue` - cue id to the 4-slot pending ring / XA clip (`FUN_8004FE5C`).
+- `arts_voice_cue` - the two voice decisions the anim commit `FUN_8004AD80`
+  makes for a party seat: the Tactical-Arts shout (`FUN_8004C140`) and the
+  SpecialStarter fanfare.
 
 **State held on `World`**
 

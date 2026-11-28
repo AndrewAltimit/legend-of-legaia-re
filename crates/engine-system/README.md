@@ -53,6 +53,10 @@ code spans, since rustdoc cannot resolve a link into a dependent crate.
 - **Screen fades** - `fade` (the retail fade-state primitive), `fade_ramp`
   (the SCUS fade actor's per-frame ramp step) and `pause_wipe` (the field's
   fade to black around the pause menu).
+- **Rumble** - `rumble` (the two DualShock motor words `_DAT_8007B92C` /
+  `_DAT_8007B930` the game writes, the per-frame kernel that turns them into
+  the controller's actuator bytes, and the battle frame driver's decay,
+  `BattleRumbleDecay`).
 - **Mode + scene seams** - `mode_entry_init` (the one-time mode-entry
   initialisers: the field / town scene init `FUN_801D6704` and the duel-arena
   overlay seeds `FUN_801CF00C`, plus the boot entry word `init.pak` leaves for
@@ -76,7 +80,9 @@ code spans, since rustdoc cannot resolve a link into a dependent crate.
   unit on `World`).
 - **RAM + frame census** - `ram_map` (the registry of well-known PSX RAM
   cells the cheat applier targets) and `draw_census` (a per-draw census of a
-  host's frame keyed the way a retail display list is). The codified
+  host's frame keyed the way a retail display list is), and `gpu_draw_cost`
+  (what one frame's ordering table costs the PSX GPU to draw, in hblanks:
+  the engine half of `scripts/mednafen/gpu_cost.py`). The codified
   save-state capture findings are `legaia_parity::capture_observations`.
 
 ## See also

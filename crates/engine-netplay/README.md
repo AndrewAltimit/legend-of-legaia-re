@@ -16,6 +16,7 @@ native play window and the browser play page - drive one
 | `roam` | Shared-world roaming: avatar reports, the host's snapshots, interpolated remote avatars. |
 | `screens` | The room screen and roaming panel as `legaia_engine_ui` draw lists. |
 | `avatar_pose` | A remote avatar's pose off the local leader's locomotion clips. |
+| `party` | Party night over the network: one `PartyNight` per peer, directed by the room's host (`PartyOp` / `PartyEvent`) and verified by everyone else. |
 
 A networked mode runs in the world's own mode seat
 (`PackModeSeat::networked`), so it draws through the same screens as an
