@@ -750,7 +750,54 @@ impl BattleHud {
     /// One-frame advance on a host that draws a battle frame every vsync
     /// ([`Self::tick_frame`] with a step of one).
     pub fn tick(&mut self) -> usize {
+        self.step_slides(Some(1));
         self.tick_frame(Some(1))
+    }
+
+    /// Step the HUD's placement-record glides - the combo cluster (record
+    /// `80`), the multi-row value window and the target-select plaque pair -
+    /// as the glide stepper `FUN_801D9BBC` does: once a battle pass, by the
+    /// frame step (`lbu v1,0x393(v1)` / `addu` at `0x801D9C18..0x801D9C28`),
+    /// so `total` counts vsyncs but the records move only on the pass. A
+    /// record that lands within the step snaps to its seat, which is where a
+    /// saturating `elapsed` draws it.
+    ///
+    /// `pass_step` is the step of the battle frame this vsync opens, `None`
+    /// on a vsync inside one ([`Self::tick_frame`]'s). The stepper runs in the
+    /// menu SM (`jal 0x801D0748` at `0x80047014`) ahead of the action SM whose
+    /// readout pass spawns the cluster, so a host steps the slides ahead of
+    /// the tick's opens: a record spawned on a pass draws its first frame at
+    /// `elapsed = 0`. Stepped by one on every vsync instead, a slide drew
+    /// between retail's pass positions on two vsyncs of every three at step
+    /// `3`.
+    ///
+    /// REF: FUN_801D9BBC
+    pub fn step_slides(&mut self, pass_step: Option<u8>) {
+        let Some(step) = pass_step else {
+            return;
+        };
+        let step = step.max(1);
+        if let Some(c) = &mut self.combo {
+            c.age = c.age.saturating_add(u16::from(step));
+        }
+        if let Some(m) = &mut self.multi_readout {
+            m.age = m.age.saturating_add(u16::from(step));
+        }
+        if let Some(t) = &mut self.target_select
+            && !t.settled()
+        {
+            t.elapsed = t.elapsed.saturating_add(step).min(t.total);
+            if t.settled() {
+                t.outgoing = None;
+            }
+        }
+        // A closed cluster is gone once its slide-out has run.
+        if self
+            .combo
+            .is_some_and(|c| c.closing && c.age >= COMBO_SLIDE_FRAMES)
+        {
+            self.combo = None;
+        }
     }
 
     /// One-vsync advance. Decrements every popup's `frames_remaining`
@@ -782,27 +829,6 @@ impl BattleHud {
             if let Some(step) = pass_step {
                 p.step_timer(step);
             }
-        }
-        if let Some(c) = &mut self.combo {
-            c.age = c.age.saturating_add(1);
-        }
-        if let Some(m) = &mut self.multi_readout {
-            m.age = m.age.saturating_add(1);
-        }
-        if let Some(t) = &mut self.target_select
-            && !t.settled()
-        {
-            t.elapsed += 1;
-            if t.settled() {
-                t.outgoing = None;
-            }
-        }
-        // A closed cluster is gone once its slide-out has run.
-        if self
-            .combo
-            .is_some_and(|c| c.closing && c.age >= COMBO_SLIDE_FRAMES)
-        {
-            self.combo = None;
         }
         // Re-prune in case the saturating_sub above dropped any to zero
         // (kept above zero before, zero now - render once more then drop

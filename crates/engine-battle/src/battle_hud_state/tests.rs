@@ -869,3 +869,31 @@ fn the_gauge_tier_reads_the_value_the_frame_opened_on() {
     sync(&mut h, 166);
     assert_eq!(h.slots[0].gauge_fill_indices().0, 7);
 }
+
+/// The glide stepper `FUN_801D9BBC` walks a record by the frame step once a
+/// battle pass (`0x801D9C18..0x801D9C28`): at step `3` the cluster stands at
+/// `0, 3, 6, ..` on its passes and holds between them, and the pass that
+/// would carry it past its sixteen vsyncs lands it.
+#[test]
+fn the_combo_cluster_slides_by_the_frame_step_once_a_pass() {
+    let mut h = BattleHud::new();
+    h.arm_combo(Some(ComboStyle::Damage), 0);
+    h.push_damage(3, 15);
+    h.land_combo_total(0);
+    assert_eq!(h.combo.unwrap().age, 0);
+    let mut ages = Vec::new();
+    for vsync in 0..18u32 {
+        // The vsync that opens a step-3 frame carries the step; the two
+        // inside it carry none.
+        h.step_slides((vsync % 3 == 0).then_some(3));
+        h.tick_frame(None);
+        ages.push(h.combo.unwrap().age);
+    }
+    assert_eq!(
+        ages,
+        [
+            3, 3, 3, 6, 6, 6, 9, 9, 9, 12, 12, 12, 15, 15, 15, 18, 18, 18
+        ]
+    );
+    assert!(h.combo.unwrap().settled());
+}

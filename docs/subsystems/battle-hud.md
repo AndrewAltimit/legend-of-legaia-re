@@ -593,8 +593,16 @@ The glide stepper `FUN_801D9BBC` walks `ctx[+0x11B4 + slot * 0xC]` -
 `[total][elapsed] .. [target x][target y][start x][start y]`, linear, snapping
 on arrival. `elapsed` grows by the frame step `*(0x1F800393)` per battle pass
 and a pass spans that many vsyncs, so `total` counts vsyncs: the sixteen-frame
-raise lasts sixteen vsyncs at any cadence. The port ticks once per vsync and
-steps every tracked glide by one a tick.
+raise lasts sixteen vsyncs at any cadence. The records a host draws without a
+gate on them - the combo cluster, the multi-row value window and the
+target-select plaque pair - step as retail's do, by the frame step on the vsync
+that opens a battle frame and not between (`BattleHud::step_slides`, ahead of the
+tick's opens, so a record draws its spawn pass at `elapsed = 0`). Stepped by one
+a vsync, a slide drew between retail's pass positions on two vsyncs of every
+three at step `3`; on the pass seats every arts film rises (`.9646` to `.9652`
+over the set, none falls). Grade `disassembly` + `capture`. The menu-side
+records, whose return gates the menu SM's dispatch, still step by one a vsync
+tick (`BATTLE_PASS_STEP_PER_TICK`).
 
 Which seat is on screen is per record, so "mode 0" means *appear* for the bar
 and *unfold* for a chip. The port's `SubdrawStep::shows` reads it as "seat B is
