@@ -2872,8 +2872,15 @@ on every pass, ahead of the arm's countdown: `x = v.x + rand() % 63 - 0x20`, the
 drew in arm 16 only, off a private seed. On the world stream
 (`World::nova_victim_motion`, the stores held until the director seats the rings)
 every pass of arms 13..17 draws retail's count on the rand track, and arm 16 reads
-`.785` against `.729`. What is left there is the victim's pose. Grade `disassembly`
-+ `capture`.
+`.785` against `.729`. Grade `disassembly` + `capture`.
+
+Each yaw lands before the ring's program has turned it, and the program's spin
+(`+0x26` by `128` a vsync) adds to it from the ring's first tick. The port seats the
+ring after the pass, so its program has turned it once from `0` when the held store
+lands: a plain store dropped that first pass's turn, and every ring stood `512` behind
+retail's through arms 14..16 (a `--retail-parts` recording of `s8B` against
+`LEGAIA_DIAG_CAST_PARTS`, every `0x801F8DC0` ring). The held store adds. `s8B` reads
+`.969` to `.992`, arm 16 `.836` to `.995`. Grade `capture`.
 
 ### The shatter effect on monsters
 
