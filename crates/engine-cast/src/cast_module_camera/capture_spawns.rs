@@ -1125,18 +1125,35 @@ pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
     }
 }
 
-/// [`capture_arm_flushes_pool`] for the action the cast runs: PROT 0940's
-/// table is Mystic Shield's arm 7, and Glare (`0x3C`) flushes on its arm 1
-/// instead (`jal 0x80050E74` at `0x801F6DE4`, behind the countdown gate).
-/// PROT 0944's arms 2 and 4 are Guilty Cross's (body `0x801F6A04`): Curse
-/// All's body `0x801F7470` makes no `jal 0x80050E74`, so arm 1's rings run
-/// on through arms 3 and 4 (a `--retail-parts` recording of
-/// `battle_kor_dead_bone_curse_all_mid_cast` holds them beside arm 3's
-/// record).
+/// [`capture_arm_flushes_pool`] for the action the cast runs. A cell's table
+/// is one body's, and the flush is that body's own `jal 0x80050E74`, so the
+/// cell's other bodies take their own arms or none:
+///
+/// - PROT 0940's table is Mystic Shield's arm 7 (body `0x801F7240`); Glare
+///   (`0x3C`) flushes on its arm 1 instead (`0x801F6DE4`, behind the
+///   countdown gate), and the `0x50` / `0xAE` body `0x801F78B8` never.
+/// - PROT 0938's arms 2 and 3 are Mystic Circle's (`0xB7`, body
+///   `0x801F69EC`); Chaos Breath's body `0x801F726C` makes no flush.
+/// - PROT 0943's arm 2 is the `0xB5` body's (`0x801F6C5C`); Curse's body
+///   `0x801F6EF4` makes none.
+/// - PROT 0944's arms 2 and 4 are Guilty Cross's (body `0x801F6A04`): Curse
+///   All's body `0x801F7470` makes none, so arm 1's rings run on through
+///   arms 3 and 4 (a `--retail-parts` recording of
+///   `battle_kor_dead_bone_curse_all_mid_cast` holds them beside arm 3's
+///   record).
+/// - PROT 0962's arm 3 is Blade Breath's (`0x801F7E9C`) and Thunder
+///   Needle's (`0x801F7828`); Gigaton Press flushes on arm 3 and on arm 4's
+///   leaving pass too (`0x801F70F8`, `0x801F745C`), and Ultra Charge, whose
+///   body runs arms 0 and 1, on arm 1's leaving pass (`0x801F6CB8`).
 pub fn capture_arm_flushes_pool_for(prot_entry: u32, phase: u8, action: u8) -> bool {
     match prot_entry {
         940 if action == GLARE_ACTION => phase == 1,
+        940 if matches!(action, 0x50 | 0xAE) => false,
+        938 if action == 0x4E => false,
+        943 if action == 0x40 => false,
         944 if action == CURSE_ALL_ACTION => false,
+        962 if action == 0xA4 => matches!(phase, 3 | 4),
+        962 if action == 0xA5 => phase == 1,
         // Arm 12's pass is Shadow Break's `FUN_80050E74` (`0x801F7920`).
         950 if action == 0xAB => phase == 12,
         _ => capture_arm_flushes_pool(prot_entry, phase),

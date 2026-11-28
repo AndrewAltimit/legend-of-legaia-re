@@ -1668,15 +1668,27 @@ fn cort_terminal_flushes_sit_past_their_gates() {
     assert!(0x801F_7870 > super::summon_holds::gate_va(940, 7).unwrap());
 }
 
-/// PROT 0944's flushing arms are Guilty Cross's body (`0x801F6E50`,
-/// `0x801F7268`); Curse All's body makes no `jal 0x80050E74`.
+/// A cell's pool flushes are each body's own `jal 0x80050E74`: PROT 0944's
+/// are Guilty Cross's (`0x801F6E50`, `0x801F7268`), and Curse All's body
+/// makes none.
 #[test]
-fn curse_all_keeps_its_rings_through_guilty_cross_flush_arms() {
+fn each_body_of_a_cell_flushes_on_its_own_arms() {
     assert!(capture_arm_flushes_pool_for(944, 2, 0x37));
     assert!(capture_arm_flushes_pool_for(944, 4, 0x37));
     for arm in 0..=4 {
         assert!(!capture_arm_flushes_pool_for(944, arm, CURSE_ALL_ACTION));
+        // Chaos Breath's, Curse's and the `0x50` body's bodies make none.
+        assert!(!capture_arm_flushes_pool_for(938, arm, 0x4E));
+        assert!(!capture_arm_flushes_pool_for(943, arm, 0x40));
+        assert!(!capture_arm_flushes_pool_for(940, arm, 0x50));
     }
+    assert!(capture_arm_flushes_pool_for(938, 2, 0xB7));
+    // PROT 0962 per body: Gigaton Press's arms 3 and 4, Ultra Charge's 1.
+    assert!(capture_arm_flushes_pool_for(962, 4, 0xA4));
+    assert!(!capture_arm_flushes_pool_for(962, 4, 0xA2));
+    assert!(capture_arm_flushes_pool_for(962, 3, 0xA3));
+    assert!(capture_arm_flushes_pool_for(962, 1, 0xA5));
+    assert!(!capture_arm_flushes_pool_for(962, 3, 0xA5));
 }
 
 /// Big Wave's arm-6 halt walk misses the two arm-5 records whose handles the

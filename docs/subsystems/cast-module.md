@@ -5659,6 +5659,15 @@ Guilty Cross's arms 2 and 4 for either action (`capture_arm_flushes_pool_for`), 
 the film read arm 3 `.843`, arm 4 `.868`; kept, `1.000` and `.994`, the film `.937`
 to `.984`. Grade `disassembly` + `capture`.
 
+The other cells hold the same rule, a flush being one body's own call. PROT 0938's
+arms 2 and 3 (`0x801F6DE4`, `0x801F6FA4`) are Mystic Circle's body `0x801F69EC`, and
+Chaos Breath's `0x801F726C` makes none (`dohaty_dohati_chaos_breath` arm 3 `.898` to
+`.920`); PROT 0943's arm 2 is the `0xB5` body's and Curse's `0x801F6EF4` makes none;
+PROT 0940's `0x50` / `0xAE` body `0x801F78B8` makes none. PROT 0962 flushes per body:
+Blade Breath and Thunder Needle on arm 3, Gigaton Press on arm 3 and on arm 4's
+leaving pass (`0x801F70F8`, `0x801F745C`), Ultra Charge on arm 1's leaving pass
+(`0x801F6CB8`). Grade `disassembly`.
+
 <a id="prot-0945-jugger-power"></a>
 
 **0945 `0xBA` Jugger Power** (Van Saryu's self-buff,
