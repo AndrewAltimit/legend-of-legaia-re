@@ -73,7 +73,11 @@ impl World {
         // The same tick over the NPC actors: the morph envelope first
         // (`FUN_800204F8` runs `FUN_80020740` before its cursor step), then
         // the clip cursors (a treasure chest's lid, every NPC's idle loop).
-        self.tick_npc_morphs();
+        // The envelope rides the same grid: once a game frame, each lane
+        // stepped by its rate times the frame step.
+        if grid > 0 {
+            self.tick_npc_morphs_scaled(grid.min(u16::from(u8::MAX)) as u8);
+        }
         if grid > 0 {
             self.tick_npc_clips_scaled(grid);
         }

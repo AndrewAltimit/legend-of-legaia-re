@@ -288,7 +288,9 @@
           const swapped = this._ensureEnvMesh(slot);
           if (swapped >= 0) id = swapped;
         }
-        d.meshId = id;
+        /* An own-object morph (`_applyObjectMorphs`) is staged on the
+         * drawn model already. */
+        d.meshId = d.ownMorphId !== undefined ? d.ownMorphId : id;
       }
       this._objectModelsLive = m.length > 0;
     }

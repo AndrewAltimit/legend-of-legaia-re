@@ -43,6 +43,8 @@ pub(super) struct MeshStore<'m> {
     pub color_meshes: &'m Vec<UploadedColorMesh>,
     pub field_lit: &'m FieldLitMeshes,
     pub field_morph_live: &'m std::collections::HashMap<usize, UploadedVramMesh>,
+    pub field_morph_obj: &'m std::collections::HashMap<(u16, usize), u64>,
+    pub field_morph_sig: &'m std::collections::HashMap<(usize, u64), UploadedVramMesh>,
     pub ground_heightfield: &'m Option<UploadedVramMesh>,
     pub ground_crop: &'m Option<(u32, Option<UploadedVramMesh>)>,
     pub baka_gpu: &'m Option<minigames::BakaDuelGpu>,

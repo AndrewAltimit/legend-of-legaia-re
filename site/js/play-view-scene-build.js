@@ -41,6 +41,8 @@
       const adopted = new Set();
       this._envMeshKeys = { renderer: this.renderer, byKey: envByKey };
       this.staticDraws = [];
+      /* Own-object morph meshes (`_applyObjectMorphs`) re-upload for the new scene. */
+      this._objMorphUploaded = new Set();
       this._terrainByIdx = null;
       this._terrainFacingLive = null;
       this._staticWindowStamp = undefined;

@@ -320,6 +320,11 @@ pub struct FieldNpcState {
     /// Placement slots whose morph deltas moved since a host last drained
     /// them ([`crate::world::World::take_npc_morph_dirty`]).
     pub morph_dirty: std::collections::BTreeSet<u8>,
+    /// Placed-object records whose own morph lanes moved since a host last
+    /// drained them ([`crate::world::World::take_object_morph_dirty`]): the
+    /// per-object meshes of a shared pack slot
+    /// ([`crate::world::World::object_morph_splits`]).
+    pub object_morph_dirty: std::collections::BTreeSet<u16>,
     /// The move id each NPC's clip player last took from a single-move cue
     /// (`(1, id, [])` - a `+0x5C` write), keyed by placement slot: retail's
     /// `actor+0x5E`, the "clip now playing" half of the move-table
@@ -445,6 +450,7 @@ impl FieldNpcState {
             morphs: std::collections::BTreeMap::new(),
             object_pack_slots: std::collections::BTreeMap::new(),
             morph_dirty: std::collections::BTreeSet::new(),
+            object_morph_dirty: std::collections::BTreeSet::new(),
             clip_current: std::collections::HashMap::new(),
             clip_cursors: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),

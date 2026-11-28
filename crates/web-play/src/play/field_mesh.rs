@@ -386,6 +386,105 @@ impl LegaiaRuntime {
         )
     }
 
+    /// The placement draws whose own-object morph changed this frame: an
+    /// object that starts or stops drawing a morph of its own, or whose own
+    /// lanes moved. A shared pack slot's mesh carries one owner's lanes
+    /// ([`Self::field_morph_slots`]); a placed object whose lanes part from
+    /// that owner's draws its own mesh (`World::object_morph_splits`), as
+    /// retail stages each actor's lanes onto its own draw (`FUN_8001ADA4` ->
+    /// `FUN_8001C604`). The page asks [`Self::field_object_morph_positions`]
+    /// for each. Empty, without allocating, in a scene with no such object.
+    ///
+    /// REF: FUN_8001ADA4, FUN_8001C604
+    pub fn field_object_morph_draws(&mut self) -> Vec<u32> {
+        let mut out = Vec::new();
+        let Some(host) = self.scene_host.host_mut() else {
+            return out;
+        };
+        let dirty = host.world.take_object_morph_dirty();
+        if self.field_object_morph.is_empty() && dirty.is_empty() {
+            return out;
+        }
+        let Some(f) = self.field.as_ref() else {
+            return out;
+        };
+        let world = &host.world;
+        let splits = world.object_morph_splits();
+        let models = world.object_live_models();
+        let swaps = field_env::placed_model_swaps(&f.placement_records, models);
+        for (i, (d, record)) in f.placements.iter().zip(&f.placement_records).enumerate() {
+            let i = i as u32;
+            let slot = swaps
+                .get(i as usize)
+                .copied()
+                .flatten()
+                .unwrap_or(d.env_slot);
+            // The draw's bind record: the morph owner key
+            // (`World::set_object_morph_targets` keys the anchor's bind).
+            let now = record
+                .and_then(|r| u16::try_from(r).ok())
+                .filter(|&r| splits.contains(&(r, slot)));
+            let was = self.field_object_morph.get(&i).copied();
+            if now != was || now.is_some_and(|r| dirty.contains(&r)) {
+                out.push(i);
+            }
+            match now {
+                Some(r) => {
+                    self.field_object_morph.insert(i, r);
+                }
+                None => {
+                    self.field_object_morph.remove(&i);
+                }
+            }
+        }
+        out
+    }
+
+    /// The morphed positions of placement draw `place_idx`'s own object
+    /// ([`Self::field_object_morph_draws`]), in the stream order of the
+    /// slot's plain build ([`Self::field_morph_positions`]); empty when the
+    /// draw takes the slot's shared mesh.
+    pub fn field_object_morph_positions(&mut self, place_idx: u32) -> Vec<f32> {
+        let Some(&record) = self.field_object_morph.get(&place_idx) else {
+            return Vec::new();
+        };
+        let Some(f) = self.field.as_ref() else {
+            return Vec::new();
+        };
+        let Some(host) = self.scene_host.host() else {
+            return Vec::new();
+        };
+        let world = &host.world;
+        let Some(d) = f.placements.get(place_idx as usize) else {
+            return Vec::new();
+        };
+        let swaps = field_env::placed_model_swaps(&f.placement_records, world.object_live_models());
+        let slot = swaps
+            .get(place_idx as usize)
+            .copied()
+            .flatten()
+            .unwrap_or(d.env_slot);
+        let Some(res) = host.resources.as_ref() else {
+            return Vec::new();
+        };
+        let Some(rtmd) = f.env_tmds.get(slot).and_then(|&ri| res.tmds.get(ri)) else {
+            return Vec::new();
+        };
+        let mut m = rtmd.clone();
+        for (group, obj) in rtmd.tmd.objects.iter().enumerate() {
+            if let Some(d) =
+                world.object_own_morph_deltas(record, slot, group as u32, obj.vertices.len())
+            {
+                m.stage_group_deltas(group as u32, &d);
+            }
+        }
+        legaia_engine_scene::scene_assembly::hybrid_env_positions_memo(
+            &m,
+            &res.vram,
+            &mut self.field_morph_memo,
+        )
+    }
+
     pub fn field_mesh_uvs(&self) -> Vec<u8> {
         let Some((_, m, _)) = self.field_cur() else {
             return Vec::new();

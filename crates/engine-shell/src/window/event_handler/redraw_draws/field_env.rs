@@ -367,7 +367,22 @@ impl<'m> DrawCtx<'_, 'm> {
                             .get(&m)
                             .or_else(|| store.meshes.get(m))
                     });
+                // A placed object whose own morph lanes part from the
+                // slot's shared morph draws its own staged mesh
+                // (`World::object_morph_splits`): retail stages each actor's
+                // lanes onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`).
+                let own_morph = if store.field_morph_obj.is_empty() {
+                    None
+                } else {
+                    // The draw's bind record keys the morph owner.
+                    let rec = app.field_placement_records.get(di).copied().flatten();
+                    rec.and_then(|r| u16::try_from(r).ok()).and_then(|rec| {
+                        let sig = store.field_morph_obj.get(&(rec, *mesh_idx))?;
+                        store.field_morph_sig.get(&(*mesh_idx, *sig))
+                    })
+                };
                 let mesh = swapped
+                    .or(own_morph)
                     .or_else(|| store.field_morph_live.get(mesh_idx))
                     .or_else(|| {
                         store
