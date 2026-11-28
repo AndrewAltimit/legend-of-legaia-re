@@ -52,6 +52,9 @@ binary:
   trampoline-reached bodies and the battle overlay's effect-child hit arm.
 - `cast_chain_bodies_real` - disc-gated: every phase-chain body descriptor
   re-derived from its owning image's bytes.
+- `capture_target_aim_sites` - disc-gated: the capture-class bodies that
+  turn their caster onto the target group's centroid, re-derived from the
+  module bytes.
 - `cast_arm_retail_gating` - the arm walk retail entered per action id,
   measured under PCSX-Redux and pinned.
 

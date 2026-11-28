@@ -33,5 +33,9 @@ crate with `extern crate` so its exports are linked.
 
 ## Tests
 
-`cargo test -p legaia-web-expansion` runs the sample pack round trip disc-free;
-`tests/disc_catalog.rs` and `tests/npc_postures_disc.rs` need `LEGAIA_DISC_BIN`.
+`cargo test -p legaia-web-expansion` runs disc-free the sample pack round trip,
+the palette's exports (`tests/palette.rs`), the rename and flow-graph exports
+(`tests/xref_page.rs`) and the validation worker's second session
+(`tests/worker_session.rs`). `tests/disc_catalog.rs`,
+`tests/npc_postures_disc.rs` and one case each in `palette.rs` and
+`worker_session.rs` need `LEGAIA_DISC_BIN`.
