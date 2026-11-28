@@ -1539,7 +1539,7 @@ step `4`, `1411`..`1660` on the Spirit's six and seven. That is PCSX-Redux's
 [CD stop watch](#the-cd-stop-watch), and a console's frames cost about a sixteenth over their
 work. Port, on the default PCSX-Redux timing: `XA_STREAM_FRAME_COST` and `XA_STREAM_SPAN_EXTRA`,
 the lightest overrun measured, so Spirit bands run short of that recording; the span law
-over the work is an opt-in ([a frame's span](#a-frames-span)). The load does not start on the cue's own frame: the cue is issued inside it and the
+over the work is on by default ([a frame's span](#a-frames-span)). The load does not start on the cue's own frame: the cue is issued inside it and the
 drive has yet to stream. A PCSX-Redux recording of Orb's Heal on a full party
 (`ropeway_orb_pre_heal`, `--sfx-callers`) dispatches the clip `0x20C` on the last `0x3D` pass
 (from `0x801F3C20`), which costs `621`, and the next pass reads the clamp; Amethyst's Heal on
@@ -1614,8 +1614,8 @@ the clip's `261`, Flying Knee's polls `18` after its `90` (`3` of them the seek)
 Port: `frame_clock::frame_span`, `xa_loaded_frame_cost` (`XA_POLL_COST_RATIO_MILLI`,
 at least the item's measured `1063`) and the read window (`XA_READ_TAIL_VSYNCS`, the
 emulator deferring each sector while a poll's interrupt is pending, `cdrom.cc`
-`readInterrupt`), behind `WorldToggles::battle_frame_span_law`, opt-in
-(`LEGAIA_BATTLE_FRAME_SPAN=1` on a native session, `--engine-env` on a film).
+`readInterrupt`), behind `WorldToggles::battle_frame_span_law`, on by default
+(`LEGAIA_BATTLE_FRAME_SPAN=0` lowers it on a native session, `--engine-env` on a film).
 `World::apply_cast_arm_frame_step` re-times each pass's frame by the span its cost
 reads. An arm table names its frames' step and no cost, so an arm takes the law only
 while a clip loads it. Under a capture-band module's own line the arm's step stays its
@@ -1972,7 +1972,8 @@ Tail Flare plays all fifteen cues with no window.
 **The derived table.** The census's terms are fits to films. `retail-exec` counts what each
 unit of a battle frame costs retail on PCSX-Redux's clock, off library states played on
 ([battle frames by unit](../tooling/retail-frame-cost.md#battle-frames-by-unit)), and the
-table it gives (`legaia_engine_battle_loop::derived_cost`, not wired) reproduces those states'
+table it gives (`legaia_engine_battle_loop::derived_cost`, the opt-in
+[derived pricing](#the-derived-pricing)) reproduces those states'
 ring entries to `7` hblanks rms. Beside the fitted terms (derived in hblanks, interrupts out
 unless named):
 
@@ -2953,9 +2954,9 @@ where PCSX-Redux reads `594`, and no real hardware has been measured.
 
 The gap between the vsyncs a pass and the mean step is frames that ran past their
 step, a fifth of a full party's fight: its timers still drain one step, so retail's
-fight runs that much longer on the wall than its game clock. The engine runs its
-frames on their step, a loaded frame one vsync past it; retail's span law over the
-engine's costs is an opt-in ([a frame's span](#a-frames-span)). Run over retail's own sequence of states,
+fight runs that much longer on the wall than its game clock. Retail's span law over the
+engine's costs is on by default ([a frame's span](#a-frames-span)); off, the engine runs its
+frames on their step, a loaded frame one vsync past it. Run over retail's own sequence of states,
 the ring reads each frame's step right on `.97`, `.63` and `.80` of those passes. The
 table was read off these same fights, so that is a fit, and no held-out score. The
 Vahn and Noa fight stands on a state reached by a door-tile poke from

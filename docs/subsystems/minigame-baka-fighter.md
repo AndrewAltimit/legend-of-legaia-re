@@ -1348,7 +1348,7 @@ The minigames page hands the duel its held Triangle (`baka_set_held_pad`) for th
 - The play hosts draw the tally's digit strips as font glyphs ([HUD in the port](#hud-in-the-port)).
 - The VITAL bars draw untextured with the system texel's grey folded into their colours; the duel VRAM does not carry texpage `0x1F`.
 - The minigames page draws the duel HUD page-side rather than through `baka_screen_prims`.
-- The keyframe editor's tick `FUN_801D4FC8` is not ported (`REPLACED-BY:` tags); its slot helpers (`baka_fighter_chrome::anim_slot_install` / `anim_slot_delete`), the developer menu and the action-table dump are.
+- The keyframe editor's tick `FUN_801D4FC8` is ported as a kernel (`baka_fighter_chrome::editor_tick`, with its slot helpers `anim_slot_install` / `anim_slot_delete`), as are the developer menu and the action-table dump; no shipped path reaches the editor.
 
 **Tests.** World-level oracles in `crates/engine-core/tests/`: `baka_tally_world.rs` (disc-free: the tally, the accumulator and the return warp), `baka_front_end_world.rs`, `baka_ladder_world.rs`, and the disc-gated `baka_minigame_real.rs` (counter-play through the world tick beats a real ladder opponent and banks the parsed prize), `baka_duel_scene_real.rs`, `baka_impact_fx_real.rs`.
 

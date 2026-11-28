@@ -849,8 +849,8 @@ The port follows retail's **direct-commit press**: a direction press takes the
 chip drawn on that side of the screen in the same frame, no confirm. The map is
 spatial, mirroring retail's own per-arm dispatch: on the ring Up commits
 `Item`, Left `Attack`, Right the magic arm, Down `Spirit`
-(`battle_input::ring_seat`), and on both two-chip prompts Left is always the
-left chip and Right the right chip (`battle_input::pair_seat`). Cross
+(`battle_input::ring_pick`), and on both two-chip prompts Left is always the
+left chip and Right the right chip (`battle_input::pair_press`). Cross
 additionally commits whatever the cursor rests on - the route a scripted
 harness that cannot aim a direction drives - and Circle keeps its back-out /
 outright-`Run` roles.

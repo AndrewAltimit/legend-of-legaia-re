@@ -313,6 +313,10 @@
     <li><code>roaming.rs</code> - a guest walking moves its avatar on the host, trailing it and never backwards; chat and emotes reach the room.</li>
     <li><code>sockets.rs</code> - a host and a guest on the threaded relay over real TCP on an ephemeral port play poker frames; the port is closed after shutdown.</li>
     <li><code>party.rs</code> - the built-in night end to end: four peers through golf, poker, a race and the Grid Duel ladder ending on one scoreboard hash, every guest verifying every round, each world granted its own prize; a player dropping mid-round; a desynced golf round voided while the night goes on; a late joiner watching to the end.</li>
+    <li><code>field_hunt.rs</code> - prop hunt in the field: two worlds in one scene, tags by Cross next to a prop, a decoy&rsquo;s penalty, disguises, and the match ending in the lobby.</li>
+    <li><code>trades.rs</code> - card trades the host settles move the cards on both worlds&rsquo; collections, or on neither.</li>
+    <li><code>build_check.rs</code> - peers of one release share a room, two releases are refused, and development builds join each other but no release build.</li>
+    <li><code>keys.rs</code> - a key press in a room goes through one table, <code>NetPlay::room_key</code>, that both play hosts ask.</li>
   </ul>
   <div class="see-also"><span class="see-also-label">See also</span> <a href="expansion-modes.html">Expansion game modes</a> <a href="../guides/playing-online.html">Playing online</a> <a href="../guides/expansion-packs.html">Expansion packs</a> <a href="../tooling/determinism-replay.html">Determinism replay</a></div>
 </section>
