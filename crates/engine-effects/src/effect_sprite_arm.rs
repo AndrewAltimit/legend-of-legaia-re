@@ -156,6 +156,7 @@ pub fn sprite_arm_draw_row(
         row,
     );
     Some(crate::effect_ribbon::RibbonDraw {
+        builder: crate::effect_ribbon::Kind4Builder::Sprite,
         mesh,
         node: None,
         world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],

@@ -139,6 +139,13 @@ pub const MESH_BUILD_SEGMENT_CYCLES: u32 = 59;
 /// See [`MESH_BUILD_CYCLES`].
 pub const MESH_BUILD_SHAPE3_CYCLES: u32 = 46_577;
 
+/// The render dispatcher's `0x4000` sprite arm `FUN_8002A5A4` (`jal` at
+/// `0x8001B0E8`), one textured quad's build, in place of the ring builder a
+/// draw-kind-`4` node without the bit runs. `retail-exec battle-cost --mode
+/// reached` on a Dragon Fangs state from mid-strike (`0x1E`, twelve sprite
+/// nodes live) reads `12` calls in `5664` cycles; priced at
+/// [`MESH_BUILD_CYCLES`] they ran some `33` hblanks over the frame.
+pub const SPRITE_ARM_CYCLES: u32 = 472;
 /// A live move-VM part's node tick `FUN_80021DF4`, mean. It runs the part's
 /// bytecode, so a frame's mean spreads `650..28000` with the op mix.
 pub const PART_TICK_CYCLES: u32 = 1578;
@@ -235,6 +242,24 @@ mod tests {
         let h = frame_hblanks(&u, 0, &w, 0);
         // The base, the list walks, the template tick and an idle walk.
         assert!((30..45).contains(&h), "{h}");
+    }
+
+    /// A sprite-arm node (`+0x9E & 0x4000`) costs `FUN_8002A5A4`'s quad,
+    /// not the ring builder's fixed part and segment.
+    #[test]
+    fn a_sprite_arm_node_costs_its_own_quad() {
+        let base = units_cycles(&DerivedUnits::default());
+        let sprite = DerivedUnits {
+            sprite_builds: 12,
+            ..Default::default()
+        };
+        assert_eq!(units_cycles(&sprite) - base, 12 * 472);
+        let ring = DerivedUnits {
+            builds: 12,
+            build_segments: 12,
+            ..Default::default()
+        };
+        assert_eq!(units_cycles(&ring) - base, 12 * (6386 + 59));
     }
 
     #[test]
@@ -341,9 +366,13 @@ pub struct DerivedUnits {
     pub ghost_objects: u32,
     /// The ground grid's visible cells, `None` while it does not draw.
     pub grid_cells: Option<u32>,
-    /// Kind-4 mesh builds (the shadows' among them) and their segments.
+    /// Kind-4 mesh builds (the shadows' among them) and their segments:
+    /// the ring builder `FUN_80028158`'s.
     pub builds: u32,
     pub build_segments: u32,
+    /// Kind-4 nodes the sprite arm `FUN_8002A5A4` builds (`+0x9E & 0x4000`),
+    /// one quad each, at [`SPRITE_ARM_CYCLES`].
+    pub sprite_builds: u32,
     /// Packets the swept bands link (weapon trails, streaks, ribbons).
     pub trail_packets: u32,
     /// Primitives of floor-clipped bodies, walked by `FUN_8002735C`.
@@ -369,6 +398,7 @@ pub fn units_cycles(u: &DerivedUnits) -> u64 {
         + c(draws, KEYFRAME_DECODE_CYCLES)
         + c(u.builds, MESH_BUILD_CYCLES)
         + c(u.build_segments, MESH_BUILD_SEGMENT_CYCLES)
+        + c(u.sprite_builds, SPRITE_ARM_CYCLES)
         + c(u.trail_packets, TRI_LINKED_CYCLES)
         + c(
             u.floor_clip_prims,

@@ -123,6 +123,7 @@ pub fn battle_ground_shadow(
     // The disc rides the drawn body (`World::battle_draw_shift`).
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
+        builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
         mesh,
         node: None,
         world_pos: [

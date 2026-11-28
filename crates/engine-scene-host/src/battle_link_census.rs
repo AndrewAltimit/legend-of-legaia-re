@@ -890,10 +890,7 @@ fn count_effects(
         let tris = (k.mesh.indices.len() / 3) as u32;
         let links = if k.tessellated { tris } else { tris / 2 };
         n += links;
-        // Each node's mesh is built every frame (`FUN_80028158`), a segment
-        // a quad of it (the ring's), and linked as one object.
-        units.builds += 1;
-        units.build_segments += if k.tessellated { tris / 32 } else { tris / 2 };
+        tally_kind4_build(k.builder, tris, k.tessellated, units);
         units.objects += 1;
         if k.tessellated {
             units.prims.tris_linked += links;
@@ -902,6 +899,29 @@ fn count_effects(
         }
     }
     n
+}
+
+/// A draw-kind-`4` node's build, by the emitter its `+0x9E` word picks
+/// (`FUN_8001ADA4`, `0x8001B0B8..0x8001B15C`): the ring builder
+/// `FUN_80028158` runs every frame at a segment a quad of the node's mesh
+/// (`tris` triangles, sixteen to a quad under the tessellating bank), the
+/// sprite arm `FUN_8002A5A4` builds its one quad at its own price.
+///
+/// REF: FUN_8001ADA4
+fn tally_kind4_build(
+    builder: legaia_engine_effects::effect_ribbon::Kind4Builder,
+    tris: u32,
+    tessellated: bool,
+    units: &mut DerivedUnits,
+) {
+    use legaia_engine_effects::effect_ribbon::Kind4Builder;
+    match builder {
+        Kind4Builder::Sprite => units.sprite_builds += 1,
+        Kind4Builder::Ring | Kind4Builder::Ribbon => {
+            units.builds += 1;
+            units.build_segments += if tessellated { tris / 32 } else { tris / 2 };
+        }
+    }
 }
 
 impl crate::scene_host::SceneHost {
@@ -1198,6 +1218,19 @@ mod tests {
         let near = tri(40.0, 0.2, [0.0, 0.0]);
         let t = tally_object(&near, None, false, &EYE, Faces::Both, false, &mut retail());
         assert_eq!((t.tris_culled, t.near_culled), (1, 1));
+    }
+
+    /// A sprite-arm node counts its own build, not the ring builder's.
+    #[test]
+    fn a_sprite_arm_node_is_not_a_ring_build() {
+        use legaia_engine_effects::effect_ribbon::Kind4Builder;
+        let mut u = DerivedUnits::default();
+        tally_kind4_build(Kind4Builder::Sprite, 2, false, &mut u);
+        assert_eq!((u.sprite_builds, u.builds, u.build_segments), (1, 0, 0));
+        tally_kind4_build(Kind4Builder::Ring, 48, false, &mut u);
+        assert_eq!((u.sprite_builds, u.builds, u.build_segments), (1, 1, 24));
+        tally_kind4_build(Kind4Builder::Ring, 64, true, &mut u);
+        assert_eq!((u.builds, u.build_segments), (2, 26));
     }
 
     #[test]
