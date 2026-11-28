@@ -308,9 +308,9 @@
 
 <section class="doc-section" id="how-it-stays-true">
   <h2>How the map stays true</h2>
-  <p>The page draws from <code>site/crate-map.json</code>, which <code>scripts/ci/gen-crate-map.py</code> builds out of what the workspace already states: the edges and binaries from each crate's <code>Cargo.toml</code>, the public modules from its <code>src/lib.rs</code>, the one-line scope from the crate tables in <code>CLAUDE.md</code>, and the kernel ranks, roles and coupling reasons from <code>scripts/ci/crate-layering.toml</code>. Only placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>.</p>
+  <p>The page draws from <code>site/crate-map.json</code>, which <code>scripts/ci/gen-crate-map.py</code> builds out of what the workspace already states: the edges and binaries from each crate's <code>Cargo.toml</code>, the public modules from its <code>src/lib.rs</code>, the one-line scope from the crate tables in <code>crates/README.md</code>, and the kernel ranks, roles and coupling reasons from <code>scripts/ci/crate-layering.toml</code>. Only placement is written by hand, in <code>scripts/ci/crate-map-layout.toml</code>.</p>
   <ul>
-    <li><strong>Nothing points up.</strong> The generator fails if a crate depends on a crate in a band above its own, if a crate sits in no band or two, or if a crate has no line in <code>CLAUDE.md</code>.</li>
+    <li><strong>Nothing points up.</strong> The generator fails if a crate depends on a crate in a band above its own, if a crate sits in no band or two, or if a crate has no line in <code>crates/README.md</code>.</li>
     <li><strong>A stale map fails the commit.</strong> <code>gen-crate-map.py --check</code> runs in the pre-commit hook and in CI, so a new crate, edge or module cannot land without the page and the README diagrams being regenerated with it.</li>
     <li><strong>The kernel ranks are not drawn by hand either.</strong> They are the stack <a href="subsystems/engine.html#crate-layout">the layering gate</a> derives from its committed table of allowed edges.</li>
   </ul>
