@@ -1,0 +1,22 @@
+# Interpreter-wide coverage rows: field VM, menus, minigames, shops, item apply, title, save, text.
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0C24..0x801E0C24"
+verdict = "unreachable"
+reason = "PROT 0899 info panel: skips the member columns when the summary's party count +0x28 is zero; the summary writer stores it from the party count 0x80084594 (sb v1,0x28(s6) at 0x801E1A50), which a game that reaches a save never holds at zero"
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0D2C..0x801E0D2C"
+verdict = "unreachable"
+reason = "PROT 0899 info panel HP ink: the round-toward-zero fix-up of max HP / 4 for a negative signed halfword; the summary copies the record's max HP, which the game caps at 9999, so the lh is never negative"
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0DB4..0x801E0DB4"
+verdict = "unreachable"
+reason = "PROT 0899 info panel MP ink: the round-toward-zero fix-up of max MP / 4 for a negative signed halfword; the summary copies the record's max MP, which the game caps at 999, so the lh is never negative"

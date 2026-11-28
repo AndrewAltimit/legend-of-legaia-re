@@ -470,6 +470,12 @@ const DIALOG_TEXT_BASELINE_DY: i32 = 7;
 /// The prompt is centred at `param_3 + 0x1a`, right of the dialog's centre -
 /// the left of the bar carries the `No.NN` block badge.
 const CONFIRM_PROMPT_CENTER_DX: i32 = 26;
+/// The blanks the confirm's question opens with, ahead of the question mode
+/// 3 appends (`lw` / `lb` of the template at `0x801CF4F8` into the line at
+/// `0x801E24FC..0x801E2508`).
+const CONFIRM_PROMPT_LEAD: &str = "    ";
+/// The blanks the `No` row's string carries after the word.
+const CONFIRM_NO_TRAIL: &str = "  ";
 /// Both option rows are centred at `param_3 + 4` (they are stacked, not
 /// flanking), at `param_4 + 0x20` and `param_4 + 0x30`.
 const CONFIRM_OPTION_CENTER_DX: i32 = 4;
@@ -640,15 +646,25 @@ pub fn confirm_dialog_text_draws_for(
     };
 
     // Retail's emitter centres on the passed x and drops the glyphs 7px:
-    // (x - width/2, y + 7).
-    let centered_at = |font: &legaia_font::Font, text: &str, center_x: i32| {
-        center_x - (font.layout_ascii(text).advance_x as i32 / 2)
-    };
+    // (x - width/2, y + 7). The width is the whole line's, its blanks
+    // included: the question opens with four spaces (the room the `No.NN`
+    // badge sits in, `0x801E24F4..0x801E2508`, the question `strcat`-ed on)
+    // and the `No` row's string carries two trailing ones, so the glyphs
+    // land two spaces right of a bare centre on the question and one left
+    // on `No`.
+    let centered_at =
+        |font: &legaia_font::Font, lead: &str, text: &str, trail: &str, center_x: i32| {
+            let line = format!("{lead}{text}{trail}");
+            center_x - (font.layout_ascii(&line).advance_x as i32 / 2)
+                + font.layout_ascii(lead).advance_x as i32
+        };
     emit(
         prompt,
         centered_at(
             font,
+            CONFIRM_PROMPT_LEAD,
             prompt,
+            "",
             CONFIRM_DIALOG_CENTER_X + CONFIRM_PROMPT_CENTER_DX,
         ),
         slide_y + DIALOG_TEXT_BASELINE_DY,
@@ -664,9 +680,12 @@ pub fn confirm_dialog_text_draws_for(
         1.0,
     ];
     let option_center_x = CONFIRM_DIALOG_CENTER_X + CONFIRM_OPTION_CENTER_DX;
-    for (i, (opt, dy)) in [("Yes", CONFIRM_OPTION_YES_DY), ("No", CONFIRM_OPTION_NO_DY)]
-        .iter()
-        .enumerate()
+    for (i, (opt, trail, dy)) in [
+        ("Yes", "", CONFIRM_OPTION_YES_DY),
+        ("No", CONFIRM_NO_TRAIL, CONFIRM_OPTION_NO_DY),
+    ]
+    .iter()
+    .enumerate()
     {
         let color = if i as u8 == cursor {
             SAVE_SELECT_TITLE_COLOR
@@ -675,7 +694,7 @@ pub fn confirm_dialog_text_draws_for(
         };
         emit(
             opt,
-            centered_at(font, opt, option_center_x),
+            centered_at(font, "", opt, trail, option_center_x),
             slide_y + dy + DIALOG_TEXT_BASELINE_DY,
             color,
         );

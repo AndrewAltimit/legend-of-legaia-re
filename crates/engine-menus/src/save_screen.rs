@@ -1015,7 +1015,7 @@ impl SaveScreenFlow {
     /// save or a block it cannot read.
     pub fn confirm_prompt(&self, session: &SaveSelectSession) -> &'static str {
         if session.mode() == SaveSelectMode::Load {
-            return "Do you wish to load?";
+            return save_confirm_prompt(SaveSelectMode::Load, false);
         }
         let free = if session.card_slots_mode() {
             self.focused_block().is_none_or(|b| {
@@ -1028,11 +1028,23 @@ impl SaveScreenFlow {
                 .get(usize::from(session.current_slot()))
                 .is_none_or(|b| !b.present)
         };
-        if free {
-            "Do you wish to save?"
-        } else {
-            "Do you wish to overwrite?"
-        }
+        save_confirm_prompt(SaveSelectMode::Save, free)
+    }
+}
+
+/// The confirm messagebox's question for a screen mode and whether the
+/// focused block is free: mode 3 of `FUN_801E1C1C` asks "Do you wish to
+/// load?" whenever the op flag `0x801F0200` is set (the Load path,
+/// `0x801E2548`), and on the Save path "Do you wish to save?" only for the
+/// block class `3` its inline copy of `FUN_801E3F74` names a free block
+/// (`0x801E2558..0x801E25B4`), "Do you wish to overwrite?" for every other.
+///
+/// PORT: FUN_801E1C1C (mode `3`, `0x801E2540..0x801E2600`, the question)
+pub fn save_confirm_prompt(mode: SaveSelectMode, free: bool) -> &'static str {
+    match (mode, free) {
+        (SaveSelectMode::Load, _) => "Do you wish to load?",
+        (SaveSelectMode::Save, true) => "Do you wish to save?",
+        (SaveSelectMode::Save, false) => "Do you wish to overwrite?",
     }
 }
 
