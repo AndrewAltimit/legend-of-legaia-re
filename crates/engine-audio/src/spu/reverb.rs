@@ -488,94 +488,115 @@ impl Reverb {
         self.regs[reg] as i32 * 4
     }
 
-    /// Run one 22.05 kHz reverb step over the work buffer.
+    /// Run one 22.05 kHz reverb step over the work buffer: the left channel's
+    /// network, then the right's, on one buffer position. Returns the two
+    /// all-pass outputs before the output volume, which [`Self::tick`]
+    /// applies after the up-sampler, as the hardware's mix does.
+    ///
+    /// The arithmetic is the hardware's decomposition, not the textbook
+    /// `(a * b) >> 15` formula: every product is taken `>> 14` and each sum
+    /// of two halved with `>> 1`, the IIR's `(in - prev) * vIIR + prev` is
+    /// split into `in * vIIR + prev * (0x8000 - vIIR)`, and the comb sum stays
+    /// an unclamped 32-bit accumulator folded into the first all-pass. The two
+    /// agree on any loud signal; they part where the network decays, because
+    /// a floored `(-1 * c) >> 15` is `-1` for every positive `c` and the
+    /// textbook IIR holds a tank of `-1`s forever, a constant `-1` on the
+    /// output. Retail's network reaches `0` (`minigame_muscle_dome`, every
+    /// voice silent: mednafen's recording reads exactly `0` from `0.5` s on,
+    /// where the textbook network sat on `-1` indefinitely).
     fn step(&mut self, in_l: i16, in_r: i16) -> (i16, i16) {
+        /// `(a * b) >> 14`, the network's product.
+        #[inline]
+        fn m14(a: i32, b: u16) -> i32 {
+            (a * (b as i16 as i32)) >> 14
+        }
+        /// The all-pass coefficient negated, `-0x8000` saturating to `0x7FFF`.
+        #[inline]
+        fn neg(v: u16) -> u16 {
+            if v as i16 == i16::MIN {
+                0x7FFF
+            } else {
+                (v as i16).wrapping_neg() as u16
+            }
+        }
+        /// `prev * (0x8000 - vIIR)`, the IIR's history term; `0x10000` does
+        /// not fit the coefficient, so `vIIR = -0x8000` is a 17-bit `-0x10000`.
+        #[inline]
+        fn iiasm(alpha: u16, prev: i32) -> i32 {
+            if alpha as i16 == i16::MIN {
+                if prev == i16::MIN as i32 {
+                    0
+                } else {
+                    prev * -0x1_0000
+                }
+            } else {
+                prev * (0x8000 - alpha as i16 as i32)
+            }
+        }
+
         let r = self.regs;
+        let mut out = [0i16; 2];
+        // Per channel: (input, input coefficient, same-side source,
+        // different-side source, same / different destinations, the four comb
+        // taps, the two all-pass destinations).
+        let chans = [
+            (
+                in_l,
+                VLIN,
+                DLSAME,
+                DRDIFF,
+                MLSAME,
+                MLDIFF,
+                [MLCOMB1, MLCOMB2, MLCOMB3, MLCOMB4],
+                MLAPF1,
+                MLAPF2,
+            ),
+            (
+                in_r,
+                VRIN,
+                DRSAME,
+                DLDIFF,
+                MRSAME,
+                MRDIFF,
+                [MRCOMB1, MRCOMB2, MRCOMB3, MRCOMB4],
+                MRAPF1,
+                MRAPF2,
+            ),
+        ];
+        for (lr, &(input, vin, src_a, src_b, dest_a, dest_b, combs, apf1, apf2)) in
+            chans.iter().enumerate()
+        {
+            let rd = |s: &Self, off: i32| s.buf[s.idx(off)] as i32;
+            let down = m14(input as i32, r[vin]);
+            let in_a = sat((m14(rd(self, self.off(src_a)), r[VWALL]) + down) >> 1) as i32;
+            let in_b = sat((m14(rd(self, self.off(src_b)), r[VWALL]) + down) >> 1) as i32;
+            let iir_a = sat((m14(in_a, r[VIIR])
+                + (iiasm(r[VIIR], rd(self, self.off(dest_a) - 1)) >> 14))
+                >> 1);
+            let iir_b = sat((m14(in_b, r[VIIR])
+                + (iiasm(r[VIIR], rd(self, self.off(dest_b) - 1)) >> 14))
+                >> 1);
+            let i = self.idx(self.off(dest_a));
+            self.buf[i] = iir_a;
+            let i = self.idx(self.off(dest_b));
+            self.buf[i] = iir_b;
 
-        let lin = rmul(in_l as i32, r[VLIN]);
-        let rin = rmul(in_r as i32, r[VRIN]);
-
-        // ---- Same-side reflection (L->L, R->R) ----
-        let i_mlsame = self.idx(self.off(MLSAME));
-        let i_mlsame_m = self.idx(self.off(MLSAME) - 1);
-        let i_dlsame = self.idx(self.off(DLSAME));
-        let l = sat(rmul(
-            lin + rmul(self.buf[i_dlsame] as i32, r[VWALL]) - self.buf[i_mlsame_m] as i32,
-            r[VIIR],
-        ) + self.buf[i_mlsame_m] as i32);
-        self.buf[i_mlsame] = l;
-
-        let i_mrsame = self.idx(self.off(MRSAME));
-        let i_mrsame_m = self.idx(self.off(MRSAME) - 1);
-        let i_drsame = self.idx(self.off(DRSAME));
-        let rr = sat(rmul(
-            rin + rmul(self.buf[i_drsame] as i32, r[VWALL]) - self.buf[i_mrsame_m] as i32,
-            r[VIIR],
-        ) + self.buf[i_mrsame_m] as i32);
-        self.buf[i_mrsame] = rr;
-
-        // ---- Different-side reflection (R->L, L->R) ----
-        let i_mldiff = self.idx(self.off(MLDIFF));
-        let i_mldiff_m = self.idx(self.off(MLDIFF) - 1);
-        let i_drdiff = self.idx(self.off(DRDIFF));
-        let l = sat(rmul(
-            lin + rmul(self.buf[i_drdiff] as i32, r[VWALL]) - self.buf[i_mldiff_m] as i32,
-            r[VIIR],
-        ) + self.buf[i_mldiff_m] as i32);
-        self.buf[i_mldiff] = l;
-
-        let i_mrdiff = self.idx(self.off(MRDIFF));
-        let i_mrdiff_m = self.idx(self.off(MRDIFF) - 1);
-        let i_dldiff = self.idx(self.off(DLDIFF));
-        let rr = sat(rmul(
-            rin + rmul(self.buf[i_dldiff] as i32, r[VWALL]) - self.buf[i_mrdiff_m] as i32,
-            r[VIIR],
-        ) + self.buf[i_mrdiff_m] as i32);
-        self.buf[i_mrdiff] = rr;
-
-        // ---- Early echo (comb filters) ----
-        let mut lout = rmul(self.buf[self.idx(self.off(MLCOMB1))] as i32, r[VCOMB1])
-            + rmul(self.buf[self.idx(self.off(MLCOMB2))] as i32, r[VCOMB2])
-            + rmul(self.buf[self.idx(self.off(MLCOMB3))] as i32, r[VCOMB3])
-            + rmul(self.buf[self.idx(self.off(MLCOMB4))] as i32, r[VCOMB4]);
-        let mut rout = rmul(self.buf[self.idx(self.off(MRCOMB1))] as i32, r[VCOMB1])
-            + rmul(self.buf[self.idx(self.off(MRCOMB2))] as i32, r[VCOMB2])
-            + rmul(self.buf[self.idx(self.off(MRCOMB3))] as i32, r[VCOMB3])
-            + rmul(self.buf[self.idx(self.off(MRCOMB4))] as i32, r[VCOMB4]);
-
-        // ---- All-pass filter 1 ----
-        let dapf1 = self.regs[DAPF1] as i32 * 4;
-        let i_lapf1_tap = self.idx(self.off(MLAPF1) - dapf1);
-        let i_rapf1_tap = self.idx(self.off(MRAPF1) - dapf1);
-        let lapf1_in = self.buf[i_lapf1_tap] as i32;
-        let rapf1_in = self.buf[i_rapf1_tap] as i32;
-        lout -= rmul(lapf1_in, r[VAPF1]);
-        rout -= rmul(rapf1_in, r[VAPF1]);
-        let i_mlapf1 = self.idx(self.off(MLAPF1));
-        let i_mrapf1 = self.idx(self.off(MRAPF1));
-        self.buf[i_mlapf1] = sat(lout);
-        self.buf[i_mrapf1] = sat(rout);
-        lout = rmul(lout, r[VAPF1]) + lapf1_in;
-        rout = rmul(rout, r[VAPF1]) + rapf1_in;
-
-        // ---- All-pass filter 2 ----
-        let dapf2 = self.regs[DAPF2] as i32 * 4;
-        let i_lapf2_tap = self.idx(self.off(MLAPF2) - dapf2);
-        let i_rapf2_tap = self.idx(self.off(MRAPF2) - dapf2);
-        let lapf2_in = self.buf[i_lapf2_tap] as i32;
-        let rapf2_in = self.buf[i_rapf2_tap] as i32;
-        lout -= rmul(lapf2_in, r[VAPF2]);
-        rout -= rmul(rapf2_in, r[VAPF2]);
-        let i_mlapf2 = self.idx(self.off(MLAPF2));
-        let i_mrapf2 = self.idx(self.off(MRAPF2));
-        self.buf[i_mlapf2] = sat(lout);
-        self.buf[i_mrapf2] = sat(rout);
-        lout = rmul(lout, r[VAPF2]) + lapf2_in;
-        rout = rmul(rout, r[VAPF2]) + rapf2_in;
-
-        // ---- Output ----
-        let out_l = sat(rmul(lout, self.out_vol_l as u16));
-        let out_r = sat(rmul(rout, self.out_vol_r as u16));
+            let acc: i32 = combs
+                .iter()
+                .zip([VCOMB1, VCOMB2, VCOMB3, VCOMB4])
+                .map(|(&m, v)| m14(rd(self, self.off(m)), r[v]))
+                .sum();
+            let fb_a = rd(self, self.off(apf1) - self.regs[DAPF1] as i32 * 4);
+            let fb_b = rd(self, self.off(apf2) - self.regs[DAPF2] as i32 * 4);
+            let mda = sat((acc + m14(fb_a, neg(r[VAPF1]))) >> 1);
+            let mdb = sat(fb_a + ((m14(mda as i32, r[VAPF1]) + m14(fb_b, neg(r[VAPF2]))) >> 1));
+            let ivb = sat(fb_b + rmul(mdb as i32, r[VAPF2]));
+            let i = self.idx(self.off(apf1));
+            self.buf[i] = mda;
+            let i = self.idx(self.off(apf2));
+            self.buf[i] = mdb;
+            out[lr] = ivb;
+        }
 
         // Advance the recirculating buffer position.
         self.cur += 1;
@@ -583,7 +604,7 @@ impl Reverb {
             self.cur = 0;
         }
 
-        (out_l, out_r)
+        (out[0], out[1])
     }
 
     /// Push one stereo sample of *reverb send* signal into the processor and
@@ -609,10 +630,15 @@ impl Reverb {
             self.out_hist[1][self.out_pos] = r;
             self.out_pos = (self.out_pos + 1) % RESAMPLE_OUT_LEN;
         }
+        // The history holds the network's own samples; the output volume
+        // scales what the up-sampler makes of them (mednafen's `RUSB` holds
+        // the same, so a resumed history needs no rescale).
         let interpolate = self.run_phase;
+        let l = upsample(&self.out_hist[0], self.out_pos, interpolate) as i32;
+        let r = upsample(&self.out_hist[1], self.out_pos, interpolate) as i32;
         (
-            upsample(&self.out_hist[0], self.out_pos, interpolate),
-            upsample(&self.out_hist[1], self.out_pos, interpolate),
+            sat(rmul(l, self.out_vol_l as u16)),
+            sat(rmul(r, self.out_vol_r as u16)),
         )
     }
 }
@@ -627,6 +653,27 @@ mod tests {
         let mut r = Reverb::new(ReverbMode::Off);
         for _ in 0..1000 {
             assert_eq!(r.tick(0x4000, 0x4000), (0, 0));
+        }
+    }
+
+    /// A tank of `-1` residues with no send decays to silence: the hardware's
+    /// `>> 14` / `>> 1` decomposition does not hold the floored `-1` the
+    /// textbook `>> 15` reflection keeps forever (`minigame_muscle_dome`'s
+    /// recording reads `0` half a second in).
+    #[test]
+    fn a_residue_tank_decays_to_silence() {
+        let mut r = Reverb::new(ReverbMode::StudioC);
+        r.set_output_volume(RETAIL_OUTPUT_VOL, RETAIL_OUTPUT_VOL);
+        let tank = vec![-1i16; r.buf.len()];
+        let send = [[-1i16; RESAMPLE_IN_LEN]; 2];
+        let wet = [[-1i16; RESAMPLE_OUT_LEN]; 2];
+        r.resume(&tank, 0, true, [&send[0], &send[1]], [&wet[0], &wet[1]]);
+        // One second at 44.1 kHz is past the tank's longest tap many times.
+        for _ in 0..44_100 {
+            r.tick(0, 0);
+        }
+        for _ in 0..1000 {
+            assert_eq!(r.tick(0, 0), (0, 0));
         }
     }
 
