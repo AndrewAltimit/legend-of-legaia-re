@@ -1668,6 +1668,17 @@ fn cort_terminal_flushes_sit_past_their_gates() {
     assert!(0x801F_7870 > super::summon_holds::gate_va(940, 7).unwrap());
 }
 
+/// PROT 0944's flushing arms are Guilty Cross's body (`0x801F6E50`,
+/// `0x801F7268`); Curse All's body makes no `jal 0x80050E74`.
+#[test]
+fn curse_all_keeps_its_rings_through_guilty_cross_flush_arms() {
+    assert!(capture_arm_flushes_pool_for(944, 2, 0x37));
+    assert!(capture_arm_flushes_pool_for(944, 4, 0x37));
+    for arm in 0..=4 {
+        assert!(!capture_arm_flushes_pool_for(944, arm, CURSE_ALL_ACTION));
+    }
+}
+
 /// Big Wave's arm-6 halt walk misses the two arm-5 records whose handles the
 /// module never kept, the floor-wide water sheet among them.
 #[test]

@@ -542,6 +542,9 @@ const E940_45_COUNTED: [ModuleSpawn; 1] = [spawn(0x801F84EC, CASTER)];
 // See `ghidra/scripts/funcs/overlay_cast_glare_divide_0940_801f69f8.txt`.
 /// Glare's action id, the one PROT 0940's trampoline sends to `0x801F69F8`.
 pub const GLARE_ACTION: u8 = 0x3C;
+/// Curse All's action id, the one PROT 0944's trampoline sends to
+/// `0x801F7470` (`super::CURSE_ALL_BODY`).
+pub const CURSE_ALL_ACTION: u8 = 0x53;
 /// The record Glare's arm 0 seats (`0x8020 - 0x7A74`).
 pub const GLARE_SPHERE_RECORD: u32 = 0x801F_858C;
 const E940_GLARE_0: [ModuleSpawn; 1] = [spawn(GLARE_SPHERE_RECORD, SpawnAnchor::ShotFocus)];
@@ -1125,9 +1128,15 @@ pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
 /// [`capture_arm_flushes_pool`] for the action the cast runs: PROT 0940's
 /// table is Mystic Shield's arm 7, and Glare (`0x3C`) flushes on its arm 1
 /// instead (`jal 0x80050E74` at `0x801F6DE4`, behind the countdown gate).
+/// PROT 0944's arms 2 and 4 are Guilty Cross's (body `0x801F6A04`): Curse
+/// All's body `0x801F7470` makes no `jal 0x80050E74`, so arm 1's rings run
+/// on through arms 3 and 4 (a `--retail-parts` recording of
+/// `battle_kor_dead_bone_curse_all_mid_cast` holds them beside arm 3's
+/// record).
 pub fn capture_arm_flushes_pool_for(prot_entry: u32, phase: u8, action: u8) -> bool {
     match prot_entry {
         940 if action == GLARE_ACTION => phase == 1,
+        944 if action == CURSE_ALL_ACTION => false,
         // Arm 12's pass is Shadow Break's `FUN_80050E74` (`0x801F7920`).
         950 if action == 0xAB => phase == 12,
         _ => capture_arm_flushes_pool(prot_entry, phase),
@@ -1182,7 +1191,7 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         (945, _) if action != 0x54 => &[],
         // PROT 0944's per-arm tables are Guilty Cross's; Curse All (`0x53`)
         // seats its two records through its director.
-        (944, _) if action == 0x53 => &[],
+        (944, _) if action == CURSE_ALL_ACTION => &[],
         // PROT 0962's arms are per body: Ultra Charge (`0xA5`) seats on
         // arms 0 and 1, the three charge bodies on arm 3.
         (962, 3) if action == 0xA2 => &super::blade_breath::E962_A2_3,
