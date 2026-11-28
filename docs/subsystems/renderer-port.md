@@ -1091,7 +1091,10 @@ this variant is where the halves meet.
 **A cast's frames build on earlier ones.** A retail battle frame's farthest bucket
 holds an opaque black rect, and an arm that arms the wash has it hold the subtractive
 quad instead, so that frame's additive layers sum over the frames before
-([cast modules](cast-module.md#presentation-calls)). `Renderer::set_frame_persist`
+([cast modules](cast-module.md#presentation-calls)). The quad's colour is the armed
+one times the frame's step, each lane clamped to `0xFF` (`FUN_80046978`,
+`0x80046994..0x800469EC`): Ozma's `0x101010` drains `(64, 64, 64)` on a step-`4`
+frame and `(48, 48, 48)` on a step-`3` one (`World::cast_armed_wash_prim`). `Renderer::set_frame_persist`
 reproduces it on the native target, which is the one target that outlives its
 frame: while `World::cast_frame_persists` holds, each frame loads an earlier
 frame instead of clearing, and a capture seeds from the same one. Retail's
