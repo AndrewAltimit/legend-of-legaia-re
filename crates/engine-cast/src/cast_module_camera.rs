@@ -240,6 +240,13 @@ pub struct ModuleCamState {
     /// after the tick, so the store waits for the seat; the host takes it
     /// once.
     pub creature_impact: Option<u8>,
+    /// The colour word `+0x04` and render flag `+0x21C` a tick body stored
+    /// on the creature behind its installer on the same pass (PROT 0906's
+    /// arm 4 hide, `sw zero,4(s4)` / `sb 0xFF,0x21C(s4)` at
+    /// `0x801F6D34..0x801F6D38`, right after `jal 0x801F19EC`). The host
+    /// seats the creature after the tick, whose reset would light it again,
+    /// so the stores wait for the seat; the host takes them once.
+    pub creature_tint: Option<(u32, u8)>,
     /// The [`Self::creature_stage`] store came with the `+0x1DC` bump (the
     /// paired `lbu; addiu 1; sb` on both bytes), whose bit 0 cuts the
     /// playing clip at once; without it the staged byte waits for the

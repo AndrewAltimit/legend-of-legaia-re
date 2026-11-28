@@ -2243,6 +2243,17 @@ impl World {
         {
             self.casting.module_cam.creature_impact = Some(seat.render_21f);
         }
+        // And for the colour word and render flag a tick stores behind the
+        // installer (PROT 0906's arm 4 hide, `0x801F6D10..0x801F6D38`): the
+        // seat's reset would light the creature through the phase-5 hole.
+        if self.casting.summon_actor_slot != Some(seat_slot)
+            && (self.casting.summon_seat_owed.is_some()
+                || self.casting.pending_summon_spawn.is_some())
+            && (seat.present_04 != seat_orig.present_04
+                || seat.render_flag != seat_orig.render_flag)
+        {
+            self.casting.module_cam.creature_tint = Some((seat.present_04, seat.render_flag));
+        }
         // PROT 0903's depth stores: arm 10's pass parks the walk-in's
         // `ctx[+0x6D0] = 0x800` (`0x801F7380`), and arm 11's pass - the hit -
         // re-runs the target-size framing `FUN_801F0348` (`jal` at

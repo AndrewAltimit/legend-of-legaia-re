@@ -2247,7 +2247,11 @@ past their step. Arm 4 hides the creature behind both its flag and its colour wo
 neither draws nor ticks its node: retail's clip waits on its first frames
 until stager arm 1 lights it. With the flag alone the port drew the creature
 at the caster through arm 5, which on the Gobu Gobu film (`0x84`) read `.887`
-against `.985` with both.
+against `.985` with both. Both stores sit right behind the installer
+`FUN_801F19EC` on the same pass (`jal` at `0x801F6D10`), which the host runs after
+the tick, so they wait for the seat as Theeder's impact selector does
+(`ModuleCamState::creature_tint`); landed on the unseated slot, the installer's
+reset lit the creature again and it stood at the caster through the hole.
 
 The other arms are countdowns on `ctx[+0x6D8]`: arm 3 waits on the band
 timer, arms 6, 8, 11 and 12 arm `scalar * 180`, `170`, `40` and `<< 8`, arm 9
