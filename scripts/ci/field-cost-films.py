@@ -60,9 +60,23 @@ def film_set(only):
     return {k: v for k, v in out.items() if not only or any(fnmatch.fnmatchcase(k, g) for g in only)}
 
 
+def patched_labels():
+    """States captured on a patched disc (`resident_patch` in `scripts/scenarios.toml`):
+    their executable is not retail's, so their rings and films say nothing about it."""
+    import tomllib
+
+    with open(REPO / "scripts" / "scenarios.toml", "rb") as f:
+        manifest = tomllib.load(f)
+    return {s["label"] for s in manifest.get("scenarios", []) if s.get("resident_patch")}
+
+
 def state_set(only):
+    patched = patched_labels()
     out = [x[0] for x in lines(STATES)]
-    return [k for k in out if not only or any(fnmatch.fnmatchcase(k, g) for g in only)]
+    for k in out:
+        if k in patched:
+            print(f"  [patched disc, not scored] {k}")
+    return [k for k in out if k not in patched and (not only or any(fnmatch.fnmatchcase(k, g) for g in only))]
 
 
 def step_of(c):

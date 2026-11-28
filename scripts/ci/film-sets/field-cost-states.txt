@@ -1,8 +1,8 @@
 # The field states whose saved frame-time ring the model's price is scored against
 # (scripts/ci/field-cost-films.py --states): each state's ring, read off its save, against
 # the price of the engine's first frames seated on it. No emulator run. World-map scenes
-# are skipped by the scorer (their step is pinned, not priced).
-baka_fighter_entry_pretransition
+# are skipped by the scorer (their step is pinned, not priced). States captured on a
+# patched disc (`resident_patch`) are left out, and the scorer refuses one.
 balden2_field_door_hop
 balden_field_route_walk
 bubu1_field_door_hop
@@ -10,8 +10,6 @@ bubu2_field_door_hop
 bylon_field_door_hop
 bylon_mist_gala_goes_ahead
 bylon_mist_noa_vahn
-casino_ticket_counter
-casino_ticket_counter_dialog
 cave01_attached_light
 chapter2_garmel_post_zeto
 chapter2_garmel_pre_songi
@@ -26,14 +24,12 @@ concend_field_door_hop
 conc_field_card_boot
 concnow_field_door_hop
 concnow_field_door_hop_settled
-cort_evolved_approach_cutscene
 cort_evolved_pre_battle
 deene_field_card_walk
 deroa_field_door_hop
 deroa_field_route_walk
 dohaty_field_card_walk
 dolk2_field_door_hop
-dolk2_market_noa
 doman_arrival_from_korb2
 doman_field_card_boot
 doman_pre_entry_card_boot
@@ -62,7 +58,6 @@ jouinc_field_door_hop
 jouinc_field_door_hop_settled
 jouind_field_card_boot
 karisto_overworld_resident
-karisto_sol_pre_encounter
 keikoku_chest_open
 keikoku_chest_pre
 keikoku_chest_preload
@@ -119,9 +114,6 @@ retona_field_card_boot
 rikuroa2_field_door_hop
 rikuroa_field_card_walk
 rikuroa_field_cave_exit_arrival
-rikuroa_post_caruban
-rikuroa_post_genesis_tree
-rikuroa_pre_caruban
 rimelm_npc_press_tetsu
 rim_elm_queen_bee_battle
 rimelm_wall_press_down
