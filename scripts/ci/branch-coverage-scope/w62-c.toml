@@ -48,3 +48,21 @@ image = "4612e100f59ba766"
 range = "0x801DEFF8..0x801DEFF8"
 verdict = "unported"
 reason = "PROT 0899 title tick 0x12: skips the Now formatting / Do not remove MEMORY CARD messagebox (FUN_801E3EE0, FUN_801E36C4 at 0x801DF000..0x801DF02C) on op phase 0xC; the port's title draws carry no format-screen text, and the tick test compares the op words around it"
+
+[[arm]]
+entry = "0x801EAD98"
+range = "0x801EC2A4..0x801EC2DC"
+verdict = "unported"
+reason = "PROT 0897 dev row drawer, row 0x11 under the cursor: the flag grid's per-cell ink (0x118888 below 0x140, 0x118811 below 0x40, 0x888811 below 0x20 into _DAT_8007B7B8 after each cell's print at 0x801EC298); the grid is the 0x40-flag page the engine's EVENT_FLAG row replaces with the field overlay's editor page"
+
+[[arm]]
+entry = "0x801D6E18"
+range = "0x801D7530..0x801D7AC4"
+verdict = "unported"
+reason = "PROT 0899 character-parameter editor: the renderer half (0x801D7524 to the epilogue) - the row labels, the stat readouts through the numeral writer FUN_80034B78 and the 999 clamp on the readout it loads at 0x801D7AB8; the port keeps the input and clamp halves and draws the dev menu's own page, not this renderer"
+
+[[arm]]
+entry = "0x801CEFD4"
+range = "0x801CF4F8..0x801CF4F8"
+verdict = "unported"
+reason = "PROT 0895 sequencer hand-off: the _DAT_8007B868 gate over the XA clip-table fill FUN_801CFA78 and FUN_8003F120 (0x801CF500..0x801CF50C); the port resolves XA clips from the disc's directory itself and keeps no clip table"
