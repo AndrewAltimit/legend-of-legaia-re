@@ -170,7 +170,7 @@ Every film that parts before its end parts on one of four causes, read off that 
 | Cause | Films | Kind |
 |---|---|---|
 | The ambient parts the state holds and the seed does not: a spawner part's children live longer than the seed's settle, so the engine stands fewer of them (`garmel`: nine of retail's twenty-nine), and their random operands go undrawn | the five `garmel` films, `dohaty_field_card_walk`, `jagaroom_field_door_hop`, `koin1_field_route_walk`, `map02_field_door_hop`, `uru2_field_door_hop` | harness seat |
-| A wanderer's stream on another phase than the state's | `doman_field_card_boot` | harness seat |
+| A wanderer's stream on another phase than the state's: flat `21` stands under its prologue's turn `38 80 3C` at the save (`+0x54` at `39` of `60`) and its stream defers to it ([below](#a-turn-in-flight-at-the-save)) | `doman_field_card_boot` | engine (the turn) and seat |
 | The fog pool: a burst point the spawner seats on one side and rejects on the other, the pools having parted earlier with no draw to show it | `tower_field_walk`, `concnow_field_door_hop`, `teien_field_run`, `son_arrival_from_doman` | engine (fog pool) or seat, film by film |
 | The measured step changing inside the film | `korout_field_door_hop`, `field_walled_collision_pin` | retail's frame time |
 
@@ -179,6 +179,18 @@ Every film that parts before its end parts on one of four causes, read off that 
 Five more films parted on the fog pool until the emitter took its centre from the camera translation rather than the player ([field-ambient-fx](../subsystems/field-ambient-fx.md#mechanism-4---the-ambient-particle-emitter)): `taiku2_field_door_hop` (`51` to `150` of `151`), `rikuroa2_field_door_hop` (`46` to `150`), `rikuroa_field_cave_exit_arrival` (`71` to `150`), `map01_tree_revival_cutscene` (`2` to `76` of `76`) and `s2_rimelm_town01` (`5` to `17` of `18`). The probe's `spawner_calls.csv` (every spawner entry with its tile, the walk-region box and the emitter's span) named it: on `taiku2` the box and span matched on both sides, and the tiles did not.
 
 The pass clock is the cause only in the last row: with the ring seated, every other film whose emitter draws each pass opens its passes on retail's vsyncs up to the pass it parts on.
+
+### A turn in flight at the save
+
+A placement's own budgeted turn (`38 <op0> <op1>`, `op1 & 0x7F` non-zero) raises its halt bit, and the walk kernel `FUN_8003774C` turns the actor from the next tick (its case `0x38`, landing when the budget less `+0x54` is at most the frame step) and clears the bit as it lands; the actor tick runs the kernel before the ambient stream (`0x8003BD50`, `0x8003BD98`), and a stream whose `+0x8A & 1` is up defers while the bit stands (`0x800381BC..0x800381C8`).
+The port ran no turn for a placement's own op, so the bit stood for good and `doman`'s flat `21` never wandered; it now arms the kernel's leg (`World::arm_npc_rotate_leg`) and a landed turn clears the bit. 
+A film seats a turn the state holds in flight as far along as retail's (`RetailObs::held_turns`, `World::seed_npc_turn`): the seed's own run had armed and landed it long before. A harness seat; `LEGAIA_RC_NO_TURN_SEAT=1` keeps the seed's. Flat `21`'s first draw then lands at vsync `101` against retail's `103`, a frame early, so the film parts there; left frozen, the port had agreed to `103` by never drawing for it at all.
+
+## Menus and shops in a film
+
+A film replays retail's pad, and retail's menu accept opens the menu on Select as on Triangle (`FUN_801D01B0`, `0x801D0258..0x801D0284`); the hosts leave Select to their settings chord, so the film's session takes retail's mask (`RETAIL_MENU_BUTTONS`; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts').
+A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
+Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's, so a menu film's `cues` column still reads none of them.
 
 ## The rand ratchet
 
@@ -248,7 +260,7 @@ The films are listed in
 [`film-sets/field-cost-states.txt`](../../scripts/ci/film-sets/field-cost-states.txt). A
 film is `--pad 900-901:L2` for `300` vsyncs on the PCSX-Redux recompiler, or on the
 interpreter when the recompiler wedges (`rim_elm_queen_bee_battle`); the `extra` set
-is scored over its first `150`. States captured on a patched disc are not filmed. A
+is scored over its first `150`. States captured on a patched disc are neither filmed nor scored on their rings: the scorer refuses a `resident_patch` state, whose resident `SCUS` differs from the disc's (`rikuroa_pre_caruban`, `rikuroa_post_caruban`, `rikuroa_post_genesis_tree`, `dolk2_market_noa` and `cort_evolved_approach_cutscene` carry the shiny-Seru or rename patches, `baka_fighter_entry_pretransition`, both `casino_ticket_counter` states and `karisto_sol_pre_encounter` the new-game seed code). A
 state saved inside a load (`doman_pre_entry_card_boot` and two more) parks the pacer
 for the whole film and scores no frame. The price scored is the engine's own
 (`engine.cost.csv`'s `cost`), cycler uploads included. Re-filmed, the retail side

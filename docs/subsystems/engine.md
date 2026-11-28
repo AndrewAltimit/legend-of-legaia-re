@@ -822,6 +822,9 @@ Retail's VRAM survives a scene load and the port's does not. A PCSX-Redux breakp
 
 The same term moves every scene with a cycler. Over the PCSX-Redux walk films with no cost anchor, `casino_ticket_counter` steps as retail does on every frame (`49` to `300` of `300`), `jou`'s and `kor3`'s prices rise toward their measured `642`, and `korb3_field_walk`, priced over retail before (`468` against `448`), now crosses the `0x1FE` rung on `63` frames where retail does not.
 
+A frame is priced off its own draw. The engine prices it as it opens and re-prices it on the vsync after, once its scripts have run (`World::reprice_field_frame_in_flight`, `WorldToggles::field_cost_own_draw`, on; `LEGAIA_FIELD_COST_OWN_DRAW=0` off), and the new price sets the wait still to run and replaces the frame's ring sample: retail's ring holds the time of the frame whose draw walk `FUN_8001ADA4` runs after its actor ticks, so what a frame's scripts stage, that frame pays for.
+`garmel`'s Zeto's-defeat record arms the op-`0x4B` lanes on placement flat `30` (`2637` morph vertices) on the frame retail's work steps from `317` to `435` hblanks, and that frame runs `6` vsyncs to the `5` before it; priced off the frame before, the port ran it at `5` and every later frame of the line a vsync behind. Re-priced, the line's `545` vsyncs run on retail's grid end to end, and the frame-cost gates hold (unanchored step `30000` of `30188`, rungs and rings unchanged).
+
 A field entered from a priced field opens on the departing scene's step: the field init stores only the floor (`0x801D6990`) and the load's mode-`2` frames run no pacer, so `opstati` opens at `opdeene`'s `3` and `opurud` at `opstati`'s `2`.
 
 ### The derived field frame-cost model
@@ -873,7 +876,8 @@ The derived model matches or beats the fitted one on every gate. The films it st
 - **`doman_field_card_boot`** (`23` frames): retail crosses the `0x1FE` rung about `241` vsyncs in as the scene's CLUT cycler fills; the derived price (`456` against a median `483`) crosses later.
 - **`nilboa_delilas_family_after_pose`** (`16`) and **`garmel_zeto_appears_rising`** (`6`): the two models miss the same frames (nilboa `418` and `417` against a median `441`, garmel `366` and `371` against `312`), so the miss is not in anything the derived table prices differently; it is open.
 
-Five rings miss under both: `concend_field_door_hop`, `ending_vignette_fullscreen`, `garmel_zeto_appears_rising`, `rikuroa_post_caruban` and `rim_elm_zoom_intro`, whose library state holds a lighter moment of the shot than the PCSX-Redux state (`774` hblanks of work, which the model prices at `771`).
+Four rings miss under both: `concend_field_door_hop`, `ending_vignette_fullscreen`, `garmel_zeto_appears_rising` and `rim_elm_zoom_intro`, whose library state holds a lighter moment of the shot than the PCSX-Redux state (`774` hblanks of work, which the model prices at `771`).
+The state set leaves out states captured on a patched disc (`resident_patch`), whose executable is not retail's (their resident `SCUS` code words differ from the disc's where a retail state's all match), and the scorer refuses one; over the `125` retail states the rings agree on `121`, price rms `44.9` hblanks.
 A ring sampled soon after scene entry can also catch the engine short of retail's steady state: `uru2_field_door_hop`'s mist emitter holds `33` sprite parts on the engine's ring frame against retail's `68`, and reaches `62..68` within `130` frames.
 
 The fitted model stays one toggle away. The battle side has its own switch (`battle_derived_frame_cost`, off).

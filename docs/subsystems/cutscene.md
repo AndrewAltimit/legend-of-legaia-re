@@ -1828,6 +1828,23 @@ step stayed `2`, and every loaded frame of the line ran on another grid than ret
 camera rows off retail fall from `531` to `204` over Zeto's defeat (`700` vsyncs), `281` to `38`
 over the shorter defeat film and `112` to `48` over the approach.
 
+The rest of those rows were two defects in the record's timing and the frame's price. The
+record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
+extended form with a frame count raises `0x400` on its target and hands that context to the
+emitter as its owner (`0x801E1B9C..0x801E1C58`), whose teardown clears it
+(`FUN_801E4794`, `0x801E4B08..0x801E4B24`), so the second fade waits at the dispatcher's
+prologue until the first has run its frames. Retail's record parks there three frames
+(`+0x9E` reads `0x2FD` from vsync `167` to `182`); the port ran through it and every later op ran
+two frames early, the swap of flats `29` and `30` and the morph arm with them (`World::spawn_held_clut_cell_fx`,
+`ClutFadeHolder`). And the frame that arms flat `30`'s morph pays for it on its own draw
+([engine](engine.md#the-field-frame-cost-model)). With both, the record's ops land on
+retail's vsyncs and the line's `545` vsyncs run on retail's frame grid; camera rows off fall
+from `193` to `122` and placements off from `20` to `0`, the other `garmel` defeat film from
+`38` to `0`. What is left is the line's end: the drive word clears about three vsyncs into the
+frame that opens at `544` on retail (its polls `532` hblanks), and the port's read tail
+(`XA_READ_TAIL_VSYNCS`, `20` past the clip's span) holds it four vsyncs longer, so that frame
+runs `6` vsyncs to retail's `4` and the dolly after it trails a frame.
+
 The appearance's shortfall is the actor draw pass. A per-routine profile of the same line
 ([`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua),
 Cross every 20 vsyncs as the trace ran) reads `FUN_8001D140`, called once a frame for each
