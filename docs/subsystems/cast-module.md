@@ -3511,7 +3511,13 @@ a shake on the low bit of a pass word, and draw eight streak ribbons on a ring,
 whose `rand()` words the pass deals ahead of its two rumble words
 ([effect VM](effect-vm.md)); the rumble words are drawn once a battle frame.
 Meta's closing arms keep the creature on its idle clip and raise it
-(`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames.
+(`y = (cursor - 800) * 16`) with two effect-`0xB` puffs per pair of retail frames:
+the tail reads the pass word `0x801F8F1C` for its low bit and bumps it once a pass
+(`0x801F83EC..0x801F8400`), so the puffs follow the pass count at any frame step.
+Counted in vsyncs at a fixed step of `4`, the port's puffs drifted off retail's on the
+step-`3` and step-`2` frames of arms `9..0xF`, and the `0x9E` film read `.951`; on the
+pass count it reads `.978` (arms `0xA`, `0xE` and `0xF` `.88..93` to `.98`). Grade
+`disassembly` + `capture`.
 Ozma's arm `0x18` hits four times on its way down: the word falling to a threshold
 that arm `0x17` leaves at `0x60` and each hit lowers by `0x20` hits every living,
 targetable monster for a quartered roll plus `0x40 + rand() % 0x40`, clamped to

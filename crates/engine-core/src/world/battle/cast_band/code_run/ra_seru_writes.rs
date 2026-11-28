@@ -14,9 +14,6 @@ const WORD_NEUTRAL: u32 = 0x2008_0200;
 /// The render flag that parks the tint machine on its word
 /// (`FUN_80050120`'s default arm).
 const FLAG_PARKED: u8 = 0xFF;
-/// The vsyncs one retail frame takes through PROT 0932's arms: its capture
-/// reads a frame step of `4` on most of them.
-const META_TAIL_TICKS: u32 = 4;
 /// The colour word PROT 0934's arm `0x18` keeps on the row.
 const OZMA_HIT_WORD: u32 = 0x3FF0_03FF;
 /// The word PROT 0919's arm 2 gives the creature.
@@ -591,8 +588,11 @@ impl World {
     /// every other pass, at `(word, -0x280, -0x1E3 - word / 2)` and `(-0x96,
     /// -0x380, -0x240)`, the word `-0x96` until arm `0xF` makes it `-0xD6`.
     ///
-    /// A pass is a frame and the frame step reads `4` through these arms, so
-    /// the puffs count per [`META_TAIL_TICKS`] engine ticks.
+    /// The pass word `0x801F8F1C` is read for its low bit and bumped once a
+    /// pass (`lw` / `andi` / `addiu` / `sw` at `0x801F83EC..0x801F8400`), so
+    /// the puffs follow the pass count at any frame step: the tick that opens
+    /// the pass reads and bumps it. Counted in vsyncs at a fixed step of `4`,
+    /// a step-`3` or step-`2` pass shed them a frame or more off retail's.
     fn meta_tail(&mut self, phase: u8, creature: u8) {
         if phase <= 4 {
             self.casting.module_meta_tail = 0;
@@ -606,12 +606,12 @@ impl World {
             Some(p) if clip == 0 => ((i32::from(p.cursor_sixteenths()) - 800) * 16) as i16,
             _ => 0,
         };
-        if phase >= 0x16 || clip == 0 {
+        if phase >= 0x16 || clip == 0 || !self.module_tick_opens_pass() {
             return;
         }
-        let tick = self.casting.module_meta_tail;
-        self.casting.module_meta_tail = tick.wrapping_add(1);
-        if tick.is_multiple_of(2 * META_TAIL_TICKS) {
+        let pass = self.casting.module_meta_tail;
+        self.casting.module_meta_tail = pass.wrapping_add(1);
+        if pass & 1 == 0 {
             let word: i16 = if phase >= 0xF { -0xD6 } else { -0x96 };
             self.try_spawn_effect(0xB, [word, -0x280, -0x1E3 - word / 2], 0);
             self.try_spawn_effect(0xB, [-0x96, -0x380, -0x240], 0);
