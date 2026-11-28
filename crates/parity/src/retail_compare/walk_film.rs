@@ -433,9 +433,17 @@ impl WalkFilm {
         // The pad the state's last frame latched: the frame after the save
         // reads it, not the film's first pad (`kor3_field_route_walk` holds
         // the route walk's Left and steps once more under it before the
-        // film's Up). A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1` keeps the
-        // pipeline empty.
+        // film's Up). Only a state saved inside the pacer's wait
+        // (`vsync_phase` past `0`) opens its next pass on the film's first
+        // vsyncs, on the buffer as saved; one saved on the vblank its frame
+        // opened on has built that frame's pad already, and its next build
+        // reads the film's. `kor_field_route_walk` and `kor4_field_route_walk`
+        // (phase `0`, the buffer holding another press than the held word)
+        // stood still on retail and stepped once under the seat, which put
+        // every camera row off. A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1`
+        // keeps the pipeline empty.
         if !session.host.world.toggles.immediate_pad
+            && retail.vsync_phase != 0
             && std::env::var_os("LEGAIA_RC_NO_PAD_SEAT").is_none()
         {
             session.host.world.seat_retail_frame_pad(retail.pad_buffer);
