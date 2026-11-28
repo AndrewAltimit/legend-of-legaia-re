@@ -117,6 +117,11 @@ reads `extracted/SCUS_942.54` (or `$LEGAIA_SCUS`).
   anchor's pinned facts).
 - `crates/pcsx-redux/tests/structural_matches_anchor.rs` - the structural and
   anchor RAM routes agree on every library state.
+- `crates/pcsx-redux/tests/scratchpad_read.rs` - a `.sstate` carries the PSX
+  scratchpad, and the reader gets at it.
+- `crates/pcsx-redux/tests/resident_patch_manifest.rs` - every catalogued
+  state's `resident_patch` field in `scripts/scenarios.toml` agrees with the
+  executable the state holds in RAM.
 
 Depends only on `psx-ram-image` (the anchor search and the profile trait), `flate2` and
 `serde_json` (plus `clap` behind the default `cli` feature); never on

@@ -33,7 +33,7 @@ crate with `extern crate` so its exports are linked.
 
 ## Tests
 
-`cargo test -p legaia-web-expansion` runs disc-free the sample pack round trip,
+`cargo test -p legaia-web-expansion` runs disc-free the sample pack round trip (`tests/sample_pack_round_trip.rs`),
 the palette's exports (`tests/palette.rs`), the rename and flow-graph exports
 (`tests/xref_page.rs`) and the validation worker's second session
 (`tests/worker_session.rs`). `tests/disc_catalog.rs`,

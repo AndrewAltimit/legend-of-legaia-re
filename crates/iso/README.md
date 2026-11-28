@@ -67,6 +67,10 @@ volume space / path tables / directory records / `PROT.DAT` record size. Generic
 ISO9660 + ECMA-130 (no game bytes). See
 [`docs/formats/disc.md` § Full-ISO relayout](../../docs/formats/disc.md#full-iso-relayout).
 
+`tests/iso_fuzz.rs` feeds the ISO9660 walker and raw sector reader
+hand-built malformed, truncated and cyclic images and asserts they fail
+without panicking; it needs no disc.
+
 `tests/disc_pipeline.rs` is a disc-gated integration test: it asserts file
 count, key file SHA-256s, and that the ISO9660 walk reaches every entry.
 `tests/ecc_real.rs` is the write-side disc-gated test: it confirms the EDC/ECC

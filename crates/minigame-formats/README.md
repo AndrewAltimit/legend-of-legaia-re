@@ -28,7 +28,7 @@ Entry points, CLI subcommands (`asset ...` is the binary in
 | Module | Covers |
 |---|---|
 | `ringside_still` | The two headerless 16bpp stills (extraction 1221 / 1222): `0x28000` bytes of raw BGR555 uploaded as four 320x64 bands to VRAM `(384, 0)`. The rectangle is immediates in `FUN_801F6B24`, not a field, so the module carries the layout the file does not state. See [`ringside-still.md`](../../docs/formats/ringside-still.md). |
-| `dance_art` / `dance_cast` | Dance-minigame presentation art (PROT 1230 TIM pack, HUD widget table, face-stamp rig) and cast / choreography tables. |
+| `dance_art` / `dance_cast` | Dance-minigame presentation art (PROT 1230 TIM pack, HUD widget table, face-stamp rig) and cast / choreography tables. Disc-gated `dance_art_real`. |
 | `fishing_captions` / `fishing_sprites` | The fishing HUD's lure-row caption strings (`FUN_801D13F0`) and its 20-byte HUD sprite table drawn by the shared quad emitter `FUN_801D63B0` (PROT 0972). |
 | `minigame_art` / `minigame_sfx` | Minigame texture packs and the runtime SFX bank the minigame overlays fire into. |
 
@@ -113,7 +113,9 @@ it carries no `cop2` op of its own.
   COP2, not main RAM), solved on the five payline lamps and then verified by
   predicting every other element's rect. No Sony bytes committed (disc-gated
   `the_slot_machines_3d_scene_decodes_and_projects_onto_the_retail_frame` in
-  `crates/web-minigames/tests/minigames_wasm_api.rs`).
+  `crates/web-minigames/tests/minigames_wasm_api.rs`). The cabinet body itself,
+  PROT 1200's untextured `TMD`, is pinned by the disc-gated
+  `slot_cabinet_mesh_disc`.
 
 ### `baka_opponents`
 
@@ -126,7 +128,8 @@ offset `0x8EA4`).
 
 - `parse` → 17 `BakaOpponent` records; `attack_at(cursor)` plays the CPU pattern
   (`pattern[cursor % len] - 1`). `ROUND_WIN_TARGET = 2` (best of 3). No Sony
-  bytes committed (disc-gated `baka_opponents_real`). See
+  bytes committed (disc-gated `baka_opponents_real`; the duel's presentation
+  assets are `baka_presentation_real`). See
   [`minigame-baka-fighter.md`](../../docs/subsystems/minigame-baka-fighter.md).
 
 ### `muscle_dome`

@@ -113,7 +113,8 @@ finished or cancelled run with *Show folder*, a failure on the error banner
   field-character atlas (PROT 874 section 2 entries 1..=3, strip CLUTs) for
   field and world-map loads, and the effect-texture pool (`etim`) laid
   under every load. Built on a worker, cached per block.
-- **Actors** are `legaia_actor_formats` end to end (`actors`):
+- **Actors** are `legaia_actor_formats` end to end (`actors`, with the
+  Tactical Arts clip naming in `arts`):
   `battle_char_assembly::loadout::build` gives a character's assembled mesh,
   its VRAM band and its clip bank (record[0] actions, the equipment-spliced
   swings, and the Tactical Arts `loadout::decode_art_clips` resolves from
