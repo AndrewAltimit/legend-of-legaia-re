@@ -763,33 +763,59 @@ any that reach the net.
 
 `jou`'s flesh moves in retail through its placed objects, not its ambient
 tree. Nine `.MAP` objects bind partition-0 records whose prologues arm op
-`0x4B` lanes over the scene's VDF pack: objects `0` and `11` both draw env-pack
+`0x4B` lanes over the scene's VDF pack: records `0` and `11` both draw env-pack
 slot `1`, the mound beside the save statue, on sub-entry `0` (up `204`, down
-`204` and `136`); objects `1` and `2` draw slots `4` and `5` on sub-entries
+`204` and `136`); records `1` and `2` draw slots `4` and `5` on sub-entries
 `1..=5` and `6..=10` (`+0x62 = 0x5000`, recycle plus reset-on-complete);
-objects `3..=6` share slot `8` on `11..=13`; object `9` draws slot `14` on
-`14`, `15`. `FUN_8001ADA4` stages each actor's own lanes onto its own draw
-(`0x8001B424..0x8001B43C`), so each mound keeps its own rhythm, and an
-envelope's trough (lane `0` drained, weight `0`) draws the rest pose.
+records `3..=6` share slot `8` on `11..=13`; record `9` draws slot `14` on
+`14`, `15`.
 
-The port's draws of one pack slot share one mesh, so the slot takes the lanes
-of one owner, the first armed object in record order
-(`World::object_morph_lanes_for`), whatever its weights. At its trough the
-slot draws the rest pose, as that object's draw does in retail. Choosing the
-first owner with a non-zero weight instead handed slot `1` to object `11` on
-the one frame object `0` drained, every `41` vsyncs: the mound snapped to the
-other envelope's phase and back, and as the two periods (`41` and `52`
-vsyncs) beat, the snap rose and fell over about `205` vsyncs. A PCSX-Redux film
-of `jou_field_card_walk` shows the mound moving smoothly through every trough.
-The object beside it on the same slot (`11`) still draws object `0`'s envelope
-in the port, where retail gives it its own.
+The draw walk `FUN_8001ADA4` copies each actor's `+0x10` into scratchpad
+`0x1F8002C0` (`0x8001ADF4..0x8001ADFC`) and, per TMD group, calls
+`FUN_8001C604(actor, group)` when that copy carries `0x1000`
+(`0x8001B434..0x8001B448`). `FUN_8001C604` copies the group's rest vertices
+into scratch below the asset buffer top (`0x8001C680..0x8001C6A0`), points the
+group at the copy (`0x8001C6C0`), and blends the actor's own lanes into it: the
+`+0x6C` count, each `+0xB0` sub-entry through the pointer table `0x80083E58`
+and its `+0xA0` weight (`0x8001C6C4..0x8001C734`, `FUN_8005B038`). So every
+actor draws its own lanes on its own draw, and an envelope's trough (every
+weight `0`) draws the rest pose.
+
+The port's draws of one pack slot share one mesh, which carries the lanes of
+the first armed object in record order (`World::object_morph_lanes_for`),
+whatever its weights: at its trough the slot draws the rest pose. A placed
+object whose own lanes part from that owner's draws a mesh of its own
+(`World::object_morph_splits`, `object_own_morph_lanes`); objects on equal
+lanes (`town01`'s tide, `jou`'s four slot-`8` mounds) keep the shared mesh.
+Both hosts build one mesh per distinct `(mesh, lane set)`: the native window
+keys its uploads by a hash of the lane set, and the play page asks
+`field_object_morph_draws` which placements changed and re-stages their
+positions through the memoised hybrid build.
+
+Before either, the slot took the first owner with a non-zero weight, so on the
+one frame record `0` drained it drew record `11`'s envelope: a snap every `41`
+vsyncs that rose and fell as the two envelopes beat (about `205` vsyncs), and
+record `11`'s own draw followed record `0`'s rhythm. A PCSX-Redux film of
+`jou_field_card_walk` moves smoothly through every trough.
 
 `FUN_80020740` steps each lane by its rate times the frame step
-`DAT_1F800393` (`0x800208D4`, `0x80020A0C`), once a game frame from the actor
-tick `FUN_800204F8` (`0x8002051C`). The port steps the placed objects'
-envelopes once a vsync at rate times one (`World::tick_npc_morphs`): the same
-wall-clock rate, with clamp and drain edges that can land a vsync apart from
-retail's.
+`DAT_1F800393`, read at `0x800208D4` / `0x80020A0C`, once a game frame from the
+actor tick `FUN_800204F8` (`0x8002051C`). The port steps the placed objects'
+envelopes on the same game-frame grid at the same scale
+(`World::tick_npc_morphs_scaled`). The walk film reads each object's `+0x62`,
+`+0x7C` and `+0xA0..` on the retail side (`walk_film_actors.csv`) and seats
+them on the engine side (`RetailObs::morphs_ram`): over 400 vsyncs of
+`jou_field_card_walk` at frame step `3` every jou object's lane-`0` weight
+equals retail's on 399 vsyncs, with troughs every `39` vsyncs for record `0`,
+`51` for record `11` and `18` for record `1`. Stepped once a vsync at rate
+times one, the same film matched on 26 to 271 vsyncs, the troughs every `41`,
+`52` and `26`.
+
+A disc sweep of every field scene (`shared_morph_slot_census_disc.rs`) finds
+slots with more than one armed owner in `jou`, the `jouin*` interiors,
+`noaru`, `jagaroom`, `concnow`, `deroa`, `balden`, and the `town01` family's
+shoreline slot `82`; owners part from the shared lanes in `jou`, `jouinb`,
+`jouinc`, `noaru`, `jagaroom`, `concnow` and `deroa`.
 
 #### town0e's installer is a placed actor, not an effect actor
 
