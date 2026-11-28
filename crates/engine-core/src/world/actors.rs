@@ -1276,11 +1276,13 @@ impl World {
     /// hosts build their screen primitives from
     /// (`legaia_engine_ui::battle_numerals::arts_banner_prims`).
     ///
-    /// Retail re-reads `ctx[+0x28C]` per layer *inside* the emitter, so a
-    /// layer emitted later in the frame still sees the pre-walk value; the
-    /// step above writes the walked value back, so this read has to recompute
-    /// the layer set from the pre-walk clock rather than reuse the stepped
-    /// one. Empty outside battle and on an idle banner.
+    /// Retail's `FUN_801E2524` draws every layer from `ctx[+0x28C]` and only
+    /// then advances the clock by the frame step. The port advances the clock
+    /// in the world tick and this read draws the *advanced* value (layer set
+    /// recomputed at `frame_delta = 0`); the hosts' display lag puts that on
+    /// the frame retail shows, and drawing the pre-walk clock instead scores
+    /// worse on the arts films (`docs/subsystems/battle-hud.md`). Empty
+    /// outside battle and on an idle banner.
     pub fn battle_arts_banner_quads(
         &self,
     ) -> Vec<legaia_engine_battle_vm::battle_action::FlashQuad> {
