@@ -440,30 +440,50 @@ fn place_cue_group<H: BattleActionHost + ?Sized>(host: &mut H, class: u8, tier: 
         vec![target]
     };
     for s in slots {
-        let yaw = host.actor(s).map(|a| a.facing_angle as i16).unwrap_or(0);
-        // The table borrow ends with the statement, so the plan is owned by
-        // the time the spawn sink needs `&mut host`.
-        let Some(plan) = host.cue_tables().map(|(groups, clut_map)| {
-            expand_cue_group(
-                site.tint,
-                site.actor_state,
-                yaw,
-                site.group,
-                &CueTables { groups, clut_map },
-            )
-        }) else {
+        if !expand_cue_group_on(host, site.tint, site.actor_state, site.group, s) {
             return;
-        };
-        if let Some(actor) = host.actor_mut(s) {
-            actor.render_color = plan.actor_state;
-            if let Some(flags) = plan.actor_blend {
-                actor.render_blend = flags;
-            }
-        }
-        for spawn in plan.spawns {
-            host.spawn_cue(s, spawn);
         }
     }
+}
+
+/// One `FUN_801E22C8(tint, actor_state, slot, group)` call on engine slot
+/// `slot`: the group expanded at the seat's heading, the seat's colour word
+/// and blend written, each spawn placed through
+/// [`BattleActionHost::spawn_cue`](super::BattleActionHost::spawn_cue).
+/// `false` when the host has no cue tables.
+///
+/// REF: FUN_801E22C8
+pub fn expand_cue_group_on<H: BattleActionHost + ?Sized>(
+    host: &mut H,
+    tint: u32,
+    actor_state: u32,
+    group: u8,
+    slot: u8,
+) -> bool {
+    let yaw = host.actor(slot).map(|a| a.facing_angle as i16).unwrap_or(0);
+    // The table borrow ends with the statement, so the plan is owned by
+    // the time the spawn sink needs `&mut host`.
+    let Some(plan) = host.cue_tables().map(|(groups, clut_map)| {
+        expand_cue_group(
+            tint,
+            actor_state,
+            yaw,
+            group,
+            &CueTables { groups, clut_map },
+        )
+    }) else {
+        return false;
+    };
+    if let Some(actor) = host.actor_mut(slot) {
+        actor.render_color = plan.actor_state;
+        if let Some(flags) = plan.actor_blend {
+            actor.render_blend = flags;
+        }
+    }
+    for spawn in plan.spawns {
+        host.spawn_cue(slot, spawn);
+    }
+    true
 }
 
 /// State `0x40`, the applier's afterglow (`0x801E4148..0x801E4294`).

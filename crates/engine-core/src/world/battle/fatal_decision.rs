@@ -412,6 +412,21 @@ impl World {
         }
         if step.status_cleared {
             self.battle.status_effects.cure_all(victim);
+            // `0x801F80A0..0x801F8114`: a party victim's full heal reloads its
+            // CLUT row (the status-word sync's restore here), re-arms the four
+            // latches and expands cue group `2` on its seat with tint
+            // `0x808080` and colour word `0xFFFFF`.
+            let seats = legaia_engine_battle_vm::battle_slot::SeatMap::new(self.party.party_count);
+            if seats.is_party(victim) {
+                let mut host = crate::world::vm_hosts::BattleHostImpl { world: self };
+                legaia_engine_battle_vm::battle_action::expand_cue_group_on(
+                    &mut host,
+                    fd::FULL_HEAL_CUE_TINT,
+                    fd::FULL_HEAL_CUE_STATE,
+                    fd::FULL_HEAL_CUE_GROUP,
+                    victim,
+                );
+            }
         }
         self.install_fatal_status(victim, step.status_set);
         if step.cancels_action {

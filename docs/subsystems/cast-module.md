@@ -1652,10 +1652,10 @@ credits a kill: past the clamp it increments the word at `+0x664` of the
 caster's per-character record in the `0x80084140 + n * 0x414` block
 (`0x801F87D4..0x801F881C`).
 
-The summon ticks of PROT 0914..0917, 0920, 0921, 0923, 0928..0934 are not
-ported as tick bodies: a director carries each one's whole phase chain
-([summon-creature directors](#summon-creature-directors)), and the band folds
-the damage on the director's hit arm.
+The summon ticks of PROT 0914..0917, 0920, 0921, 0923, 0928..0934 are ported
+as directors, not as tick bodies: a director carries each one's whole phase
+chain ([summon-creature directors](#summon-creature-directors)), and the band
+folds the damage on the director's hit arm.
 
 #### Twelve capture-class bodies with full ports
 
@@ -3468,11 +3468,17 @@ copies the channel's entry there. Without the entry the native window drew the w
 unposed at the body's origin and the browser page, which poses an object only from its
 own entry, drew nothing (`web-play` `summon_channel_object_page`).
 
-The summon modules whose tick bodies are not ported (PROT 0914..0917, 0921,
-0923, 0928..0934, with 0920 above) each run a director that carries the
-body's whole phase chain, read off its own disassembly
-(`cast_module_camera::gola_mushura_barra`, `gilium_palma_horn`,
-`jedo_iota_mule`, `meta_terra_ozma`, `aluru`). Every arm is a gate on the
+PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920 above) are ported as
+directors rather than as tick bodies: each director carries the body's whole
+phase chain, read off its own disassembly (`gola_gola_direct`,
+`mushura_direct`, `barra_direct`, `aluru_direct`, `iota_direct`,
+`gilium_direct`, `palma_direct`, `mule_direct`, `horn_direct`, `jedo_direct`,
+`meta_direct`, `terra_direct`, `ozma_direct` in
+`cast_module_camera::gola_mushura_barra`, `aluru`, `jedo_iota_mule`,
+`gilium_palma_horn` and `meta_terra_ozma`). The other summon modules run a
+ported tick body (`seru_magic_ticks` for 0903..0913, `cast_module_ticks` for
+0918, 0919, 0922, 0924, 0925 and 0927) beside their hold tables; 0926 is a
+null stub. Every arm is a gate on the
 module's countdown word plus writes, so the director is the phase chain: it
 drains the word by the module's own product (the delta alone, `8 * delta`, or
 the scalar times the delta), holds `0x36` while the gate holds, stores the
@@ -4964,9 +4970,15 @@ the three read arm 12 `.928` to `.975`, `0x50` `.898` to `.988` and `0x51`
 hold on step `1` for most of its `1202` vsyncs, which is the frame's cost and
 not the body's. Grade `disassembly` + `capture`.
 
-Not ported: the full heal's party-seat CLUT reload and effect-list spawn
-(`FUN_800583C8`, `FUN_801E22C8`). Arm 12's settle wait has no bound in retail;
-the port lets go after `600` ticks.
+The full heal on a party victim (`0x801F80A0..0x801F8114`) reloads the seat's
+CLUT row from `ctx[+0x894 + seat * 0x1E0]` (`FUN_800583C8`), re-arms the four
+status latches `+0x220..+0x223` and expands cue group `2` on the seat
+(`FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)`). In the port the reload is the
+status-word sync's restore (a mark leaving `+0x16E` uploads the pristine row and
+re-arms the latches, as `FUN_8005133C` does), and `World::apply_fatal_outcome`
+expands the group through `battle_action::expand_cue_group_on`, the item
+applier's expander. Arm 12's settle wait has no bound in retail; the port lets
+go after `600` ticks.
 
 **The icon art is the caster's own side-band page.** The icons sample texture
 page `0x8A` (8bpp at `(640, 0)`) through CLUT row `490`, the side-band
@@ -5139,7 +5151,8 @@ off for the rest of the cast. PROT 0966 (Evil Seru Magic) makes the same call on
 `0x801FA2B8`'s four handles, the deal and the swap words are
 `cast_module_camera::DeathGame`; `World::feed_death_game` makes the draws and reads
 the pad ahead of a pass, and `carry_death_game_pass` plays the cues and writes through
-the handles after it. Result `4`'s `FUN_801E22C8` is not drawn yet.
+the handles after it. Result `4`'s two `FUN_801E22C8` calls expand cue group `2` on
+the caster and the victim through `battle_action::expand_cue_group_on`.
 
 **The labels** (arm 3, `0x801F7F50..0x801F810C`) draw while the drained word is in
 `0x180..=0x580`: two `FUN_80036888` lines under each card, at `y = 0x90` and `0x9C`, each

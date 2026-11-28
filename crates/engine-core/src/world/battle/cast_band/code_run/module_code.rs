@@ -569,6 +569,22 @@ impl World {
                     });
                     run.aoe_hits.extend(pops);
                 }
+                // Result 4's two `FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)`
+                // calls, the caster's then the victim's (`0x801F97CC`,
+                // `0x801F97E8`), ahead of cue `0x20F`.
+                if outcome == legaia_engine_cast::cast_module_camera::DeathGameOutcome::BothHeal {
+                    use legaia_engine_cast::cast_fatal_decision as fd;
+                    let mut host = crate::world::vm_hosts::BattleHostImpl { world: self };
+                    for seat in [caster_slot, victim_slot] {
+                        legaia_engine_battle_vm::battle_action::expand_cue_group_on(
+                            &mut host,
+                            fd::FULL_HEAL_CUE_TINT,
+                            fd::FULL_HEAL_CUE_STATE,
+                            fd::FULL_HEAL_CUE_GROUP,
+                            seat,
+                        );
+                    }
+                }
             }
         }
         if let Some(reach) = capture_arm.as_ref().and_then(|a| a.caster_reach) {
