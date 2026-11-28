@@ -347,6 +347,16 @@ impl World {
         }
     }
 
+    /// `owner`'s armed lanes - the envelope gate up and at least one lane -
+    /// whatever their weights; `None` when it carries none.
+    fn armed_morph_lanes(&self, owner: MorphOwner) -> Option<Vec<(u8, u16)>> {
+        let st = self.npcs.morphs.get(&owner)?;
+        if st.flags & STATUS_FLAG_ENVELOPE_ACTIVE == 0 || st.keyframe_count == 0 {
+            return None;
+        }
+        Some(vdf_morph::actor_morph_lanes(st))
+    }
+
     /// `owner`'s live lanes, or `None` when it carries no armed lane with a
     /// weight - its mesh then draws the authored pose.
     fn live_morph_lanes(&self, owner: MorphOwner) -> Option<Vec<(u8, u16)>> {
@@ -411,11 +421,23 @@ impl World {
         // one owner's lanes - summing them multiplied the delta by the number
         // of objects (town01's four shoreline objects all bind slot 82 and
         // run the same tide envelope).
+        //
+        // The owner is the first armed one, whatever its weights: at the
+        // trough of its envelope its lanes read zero and the slot draws the
+        // rest pose (no lane), as that actor's own draw does in retail. Passing over a
+        // zero-weight owner to the next live one handed the slot another
+        // actor's envelope for that one frame: `jou`'s flesh mound by the
+        // save statue (slot 1, objects 0 and 11, down rates 204 and 136)
+        // snapped to object 11's phase on object 0's trough every 41 vsyncs,
+        // by an amount that rose and fell as the two envelopes beat.
         for &record in self.npcs.object_pack_slots.keys() {
             if !self.object_morph_draws_slot(record, pack_slot) {
                 continue;
             }
-            if let Some(l) = self.live_morph_lanes(MorphOwner::Object(record)) {
+            if let Some(l) = self.armed_morph_lanes(MorphOwner::Object(record)) {
+                if l.iter().all(|&(_, w)| w == 0) {
+                    return Vec::new();
+                }
                 return l;
             }
         }
@@ -568,4 +590,56 @@ pub(in crate::world) fn step_channel_morph_op(
         c.ctx = target_ctx;
     }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A one-sub-entry VDF buffer: `[count=1][offset=8]` then one record
+    /// moving `n` vertices of group 0 up by `dy` each.
+    fn vdf_buffer(n: u32, dy: i16) -> Vec<u8> {
+        let mut b = 1u32.to_le_bytes().to_vec();
+        b.extend_from_slice(&8u32.to_le_bytes());
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&n.to_le_bytes());
+        for _ in 0..n {
+            b.extend_from_slice(&0i16.to_le_bytes());
+            b.extend_from_slice(&dy.to_le_bytes());
+            b.extend_from_slice(&[0; 4]);
+        }
+        b
+    }
+
+    /// `jou`'s flesh mound by the save statue: placed objects 0 and 11 both
+    /// draw env-pack slot 1 and run sub-entry 0 on envelopes of their own.
+    /// The slot follows the first armed owner through its trough, where its
+    /// lane reads zero and the mesh is the rest pose; it must not borrow the
+    /// other owner's weight for that frame.
+    #[test]
+    fn a_shared_slot_keeps_its_owner_through_the_trough() {
+        let mut w = World::default();
+        w.set_vdf_buffer(Some(vdf_buffer(4, 100)));
+        w.set_object_morph_targets([(0u16, vec![1usize]), (11u16, vec![1usize])].into());
+        let frames = [204u16.to_le_bytes(), 204u16.to_le_bytes()].concat();
+        w.arm_field_morph(MorphOwner::Object(0), 1, 0, &frames);
+        w.arm_field_morph(MorphOwner::Object(11), 1, 0, &frames);
+        let set = |w: &mut World, rec: u16, weight: u16| {
+            let st = w.npcs.morphs.get_mut(&MorphOwner::Object(rec)).unwrap();
+            vdf_morph::set_keyframe_weight(st, 0, weight);
+        };
+        // Mid-swing: the slot carries object 0's weight (half: 50 units).
+        set(&mut w, 0, 0x800);
+        set(&mut w, 11, 0xC00);
+        assert_eq!(w.current_morph_deltas(1, 0, 4).unwrap()[0], [0, 50, 0]);
+        // Object 0's trough: the rest pose, not object 11's 75 units.
+        set(&mut w, 0, 0);
+        assert_eq!(w.current_morph_deltas(1, 0, 4), None);
+        // An owner whose gate drops gives the slot to the next armed one.
+        w.npcs.morphs.get_mut(&MorphOwner::Object(0)).unwrap().flags &=
+            !STATUS_FLAG_ENVELOPE_ACTIVE;
+        assert_eq!(w.current_morph_deltas(1, 0, 4).unwrap()[0], [0, 75, 0]);
+    }
 }

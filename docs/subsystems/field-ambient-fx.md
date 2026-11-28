@@ -759,6 +759,38 @@ Disc-gated `engine-session/tests/ropeway_ruins_report_disc.rs` pins the walk
 back; `talk_spin_net_census_disc.rs` runs every talk with a `2D` wait and lists
 any that reach the net.
 
+#### Two objects on one mesh
+
+`jou`'s flesh moves in retail through its placed objects, not its ambient
+tree. Nine `.MAP` objects bind partition-0 records whose prologues arm op
+`0x4B` lanes over the scene's VDF pack: objects `0` and `11` both draw env-pack
+slot `1`, the mound beside the save statue, on sub-entry `0` (up `204`, down
+`204` and `136`); objects `1` and `2` draw slots `4` and `5` on sub-entries
+`1..=5` and `6..=10` (`+0x62 = 0x5000`, recycle plus reset-on-complete);
+objects `3..=6` share slot `8` on `11..=13`; object `9` draws slot `14` on
+`14`, `15`. `FUN_8001ADA4` stages each actor's own lanes onto its own draw
+(`0x8001B424..0x8001B43C`), so each mound keeps its own rhythm, and an
+envelope's trough (lane `0` drained, weight `0`) draws the rest pose.
+
+The port's draws of one pack slot share one mesh, so the slot takes the lanes
+of one owner, the first armed object in record order
+(`World::object_morph_lanes_for`), whatever its weights. At its trough the
+slot draws the rest pose, as that object's draw does in retail. Choosing the
+first owner with a non-zero weight instead handed slot `1` to object `11` on
+the one frame object `0` drained, every `41` vsyncs: the mound snapped to the
+other envelope's phase and back, and as the two periods (`41` and `52`
+vsyncs) beat, the snap rose and fell over about `205` vsyncs. A PCSX-Redux film
+of `jou_field_card_walk` shows the mound moving smoothly through every trough.
+The object beside it on the same slot (`11`) still draws object `0`'s envelope
+in the port, where retail gives it its own.
+
+`FUN_80020740` steps each lane by its rate times the frame step
+`DAT_1F800393` (`0x800208D4`, `0x80020A0C`), once a game frame from the actor
+tick `FUN_800204F8` (`0x8002051C`). The port steps the placed objects'
+envelopes once a vsync at rate times one (`World::tick_npc_morphs`): the same
+wall-clock rate, with clamp and drain edges that can land a vsync apart from
+retail's.
+
 #### town0e's installer is a placed actor, not an effect actor
 
 The install op is the same one every other ambience uses - `0x34` sub-3
@@ -798,7 +830,10 @@ envelope over the pack at entry - one lane per sub-entry, cascading up and back
 down forever, each sub-entry targeting the pack meshes its records fit exactly
 (`dst + count == n_vert`). The delta arithmetic is the retail kernel chain; the
 arming is the engine's own, so jou's fused-Juggernaut ground throbs at plain
-entry instead of only during its cutscene set pieces. It is **opt-in per
+entry instead of only during its cutscene set pieces. jou's placed objects
+already morph most of those meshes in retail
+([two objects on one mesh](#two-objects-on-one-mesh)), and the pulse stands
+aside on every slot they own. It is **opt-in per
 scene** (the jou family and Rim Elm's shoreline slots): most populated packs
 hold set-piece morphs that retail arms from a cutscene, a placed object's op
 `0x4B`, or an op-`0x4C 0xD8` morph-weight actor spawned at rest, and keep still
