@@ -483,9 +483,10 @@ pub(super) enum Cmd {
         #[arg(long, default_value_t = false)]
         only_hits: bool,
     },
-    /// Inspect a single PROT entry for the effect-bundle container shape
-    /// (28-entry schema after `0x02018B0C` magic). Reports preamble size,
-    /// constant header words, and the schema slot summary.
+    /// Inspect a single PROT entry for the "effect-bundle" shape: a type-0x02
+    /// (TMD pack) DATA_FIELD chunk header `0x02018B0C` over a pack of 29 TMDs
+    /// (see docs/formats/effect.md). Reports preamble size, the header words,
+    /// and the slot summary.
     EffectBundle {
         input: PathBuf,
         /// Print all 28 slot offsets/sizes (otherwise only first/last 8).

@@ -75,8 +75,9 @@ pub enum Class {
     /// Contains a stage-geometry table (12-byte fixed prefix + 8-byte
     /// payload at 20-byte stride). See [`legaia_scene_formats::stage_geom`].
     StageGeometry,
-    /// Effect-bundle container - magic `0x02018B0C` + constant header words +
-    /// 28-entry schema followed by packed TMD primitive groups + TIMs.
+    /// The "effect bundle": a type-0x02 (TMD pack) DATA_FIELD chunk header
+    /// `0x02018B0C` over a pack of 29 TMDs, not an effect format
+    /// (docs/formats/effect.md).
     /// See [`legaia_container_formats::effect_bundle`].
     EffectBundle,
     /// PsyQ SEQ sequenced-music file - leads with the 4-byte ASCII magic
