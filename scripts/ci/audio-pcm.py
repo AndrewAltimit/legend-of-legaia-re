@@ -113,10 +113,12 @@ STATES = [
     "menu_equipment_field",
     "menu_options_field",
     "door_warp_rim_elm_to_mei_house",
+    "noa_levelup_banner",
 ]
 CORE_STATES = ["mei_house_inside", "keikoku_chest_pre", "title_screen_new_game"]
-# The title screen times out into the attract sequence past this.
-SHORT_WINDOWS = {"title_screen_new_game": 10}
+# The title screen times out into the attract sequence past this; the level-up
+# banner's script leaves the victory theme seven seconds in.
+SHORT_WINDOWS = {"title_screen_new_game": 10, "noa_levelup_banner": 7}
 # A state with a CD-XA one-shot sounding: the decoded channel it reads, where in
 # that channel the state stands, and the stereo samples before the clip's stop.
 # The start is on the converter's own six-step phase: it repeats every 6 samples,

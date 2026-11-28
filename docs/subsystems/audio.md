@@ -4216,6 +4216,7 @@ nor the speed: the emulator is not being held back by its throttle here.
 | `menu_equipment_field` | | `0.9993` | `-28` dB | `0.00` dB | the field's track under the Equipment page |
 | `menu_options_field` | | `0.9993` | `-29` dB | `0.00` dB | under the Options page |
 | `door_warp_rim_elm_to_mei_house` | | `0.9991` | `-28` dB | `0.00` dB | across a door into a house |
+| `noa_levelup_banner` | | `0.9991` | `-28` dB | `+0.02` dB | the victory theme (`2026`) under the level-up banner, its first `7` s: the script then leaves the theme, which this channel does not run. Seconds `0..4` read `0.97..0.99`, retail's release tails of two older notes that the render from the score's top does not hold |
 | `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it |
 
 The other mednafen states the channel was run over stay out of it, each for a reason the score does
