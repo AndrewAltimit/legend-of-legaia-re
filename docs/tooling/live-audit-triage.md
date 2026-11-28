@@ -226,7 +226,8 @@ and receivers are untyped, so a field name two structs share is skipped unless
 `--shared` asks for it, and a kernel input struct filled by a literal `0` reads as
 tier C by design. A literal written through a `use ... as` alias counts for the
 aliased struct, and a `const fn` builder that a `const` table calls counts as
-setup, like the table's own keys. `--soft` judges writers on the receiver-gated graph, which
+setup, like the table's own keys. A write through a `RefCell`'s `borrow_mut()` counts as a write to
+the field it borrows, so a host's per-frame carry cell is not a tier C row. `--soft` judges writers on the receiver-gated graph, which
 finds more and invents some; `--loose-readers` counts readers on parked kernels.
 
 A row settles the way any audit row does, from the disassembly:
