@@ -32,11 +32,15 @@
 //! Those two rows are driven from `nivora_duel_pre_megaton_press` instead
 //! (Che Delilas, twelve entries), where both complete with no unmapped access.
 //!
-//! Neither Curse id has a retail caster: no monster record's `+0x21..+0x23`
-//! magic slots name `0x40` or `0x53` (asserted below, disc-gated), and the
-//! formation switch in the AI picker queues neither
-//! (`docs/formats/spell-table.md`). The two dwells are therefore the modules'
-//! own countdowns measured on a forced cast, not a retail timing anyone sees.
+//! Neither Curse id comes from a monster record's `+0x21..+0x23` magic
+//! slots; the AI picker's per-id switch queues them. Its case for formation id
+//! `0x0E` (Skull Knight) stores `0x40` and its case for `0x0F` (Dead Bone)
+//! stores `0x53`, each on a `rand() % 100 < 13` roll with MP to spare
+//! (`li v0,0x40` at `0x801EAF04`, `li v0,0x53` at `0x801EAFF8`; asserted
+//! below, disc-gated). Both monsters carry twelve spell entries, which is what
+//! clip `0x0B` needs. `battle_kor_dead_bone_curse_all_mid_cast` is a retail
+//! Curse All. The dwells above are still the forced casts' countdowns on Che
+//! Delilas, not a Dead Bone recording.
 //!
 //! REF: FUN_801F2160
 //! REF: FUN_8004AD80
@@ -322,12 +326,9 @@ fn all_fourteen_arms_are_measured() {
     assert_eq!(measured.len(), ARMS.len());
 }
 
-/// The two Curse ids have no retail caster: no monster record's `+0x21..+0x23`
-/// magic slots name them. Their measured rows above are forced casts on a
-/// caster with enough spell entries for the staged clip, and this is the
-/// disc-side half of why no retail state could have produced them (the other
-/// half, the AI picker's formation switch, is a static read on
-/// `docs/formats/spell-table.md`).
+/// The two Curse ids are not in any monster record's `+0x21..+0x23` magic
+/// slots: their casters are the AI picker's per-id switch cases, so the
+/// record walk names neither while the switch does.
 #[test]
 fn no_monster_record_names_either_curse_id() {
     let Some(entry) = entry_867() else {
@@ -354,7 +355,61 @@ fn no_monster_record_names_either_curse_id() {
         recs.iter().any(|r| r.magic_attacks.contains(&0x37)),
         "no record names Guilty Cross 0x37 - the slot reading is off"
     );
+    // The switch's two casters carry the twelve spell entries clip `0x0B` needs.
+    for id in [14u16, 15] {
+        let r = recs
+            .iter()
+            .find(|r| r.id == id)
+            .expect("Skull Knight / Dead Bone");
+        assert!(
+            r.magic_count >= 12,
+            "{} has {} entries",
+            r.name,
+            r.magic_count
+        );
+    }
     eprintln!("[ok] {} records, none names 0x40 / 0x53", recs.len());
+}
+
+/// The AI picker `FUN_801E9FD4` (PROT 0898, loaded at `0x801CE818`) switches
+/// on the formation monster id through the table at `0x801CF1CC` (index
+/// `id - 4`). Skull Knight's case (`0x0E`, `0x801EAE14`) leaves through
+/// `j 0x801EB400` with `li v0,0x40` in its delay slot and Dead Bone's (`0x0F`,
+/// `0x801EAF08`) through `j 0x801EBD20` with `li v0,0x53`; both targets store
+/// `v0` to `+0x1DF`. So both Curse ids have a retail caster.
+#[test]
+fn the_ai_switch_queues_both_curse_ids() {
+    let Some(img) = entry_898() else {
+        eprintln!("[skip] extracted/PROT/0898_xxx_dat.BIN or LEGAIA_DISC_BIN missing");
+        return;
+    };
+    const BASE: u32 = 0x801C_E818;
+    let word = |va: u32| {
+        let o = (va - BASE) as usize;
+        u32::from_le_bytes(img[o..o + 4].try_into().unwrap())
+    };
+    let case = |id: u32| word(0x801C_F1CC + (id - 4) * 4);
+    assert_eq!(case(0x0E), 0x801E_AE14, "Skull Knight's case");
+    assert_eq!(case(0x0F), 0x801E_AF08, "Dead Bone's case");
+    // `j 0x801EB400` / `li v0,0x40`, `j 0x801EBD20` / `li v0,0x53`.
+    assert_eq!(word(0x801E_AF00), 0x0807_AD00);
+    assert_eq!(word(0x801E_AF04), 0x2402_0040);
+    assert_eq!(word(0x801E_AFF4), 0x0807_AF48);
+    assert_eq!(word(0x801E_AFF8), 0x2402_0053);
+    // Both targets are `sb v0,0x1df(s4)`.
+    assert_eq!(word(0x801E_B400), 0xA282_01DF);
+    assert_eq!(word(0x801E_BD20), 0xA282_01DF);
+}
+
+fn entry_898() -> Option<Vec<u8>> {
+    std::env::var_os("LEGAIA_DISC_BIN")?;
+    for p in ["extracted/PROT", "../../extracted/PROT"] {
+        let f = std::path::PathBuf::from(p).join("0898_xxx_dat.BIN");
+        if f.is_file() {
+            return std::fs::read(f).ok();
+        }
+    }
+    None
 }
 
 fn entry_867() -> Option<Vec<u8>> {

@@ -149,7 +149,7 @@
     <li><b>Queue</b><span>The chosen id is written to the actor's action byte.</span></li>
     <li><b>Banner</b><span>The action SM reads this table at that id - the same row a party cast would use.</span></li>
   </ol>
-  <p>The monster archive's own local action ids (<code>0x0C..=0x1F</code>) only gate action cost - they are <strong>not</strong> this table's id space. Two spells, Curse <code>0x40</code> and Curse All <code>0x53</code>, are sourced by neither mechanism and are casterless in retail.</p>
+  <p>The monster archive's own local action ids (<code>0x0C..=0x1F</code>) only gate action cost - they are <strong>not</strong> this table's id space. Two spells, Curse <code>0x40</code> and Curse All <code>0x53</code>, come from the switch alone: no record's array names them, and the cases for Skull Knight and Dead Bone queue them.</p>
   <details class="disclosure">
     <summary>Notable special-cast switch cases</summary>
     <div class="disclosure-body">
@@ -160,6 +160,7 @@
       <tr><td><code>0x4B</code> Zeto</td><td>Call Wave <code>0x55</code> &rarr; Big Wave <code>0x56</code> via a chain cell</td><td>40% + MP &ge; 100</td></tr>
       <tr><td><code>0x8B</code> Xain</td><td>Bull Charge <code>0x5E</code> &rarr; Terio Punch <code>0x5D</code>; Bloody Horns <code>0x5C</code> from the record array</td><td>rand % 3</td></tr>
       <tr><td><code>0xA2..0xA4</code> Gi / Che / Lu Delilas</td><td>spell = formation id &minus; <code>0x29</code> (Blazing Slash / Megaton Press / Plasma Strike)</td><td>every third round</td></tr>
+      <tr><td><code>0x0E</code> Skull Knight / <code>0x0F</code> Dead Bone</td><td>Curse <code>0x40</code> / Curse All <code>0x53</code></td><td>13% + MP &ge; 99 / 130</td></tr>
       <tr><td><code>0xA6</code> Sim-Seru Gaza</td><td>Neo Star Slash <code>0xA6</code></td><td>odd rounds, MP &ge; 200</td></tr>
       <tr><td><code>0xA8</code> Rogue</td><td>Element Change <code>0xAF</code>, then Rogue Wind / Thunder / Flame</td><td>element-cycling counter</td></tr>
       <tr><td><code>0xB3</code> Songi (Seru-Kai)</td><td>Genocidal Cannon <code>0xB3</code></td><td>two-turn charge</td></tr>

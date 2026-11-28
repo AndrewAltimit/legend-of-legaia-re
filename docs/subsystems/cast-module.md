@@ -1808,15 +1808,17 @@ Notes on individual arms:
   crossings (2 against 1); restoring the run to `3, 2, 4, 5` with the handle
   still set returns both counts to normal. Mule (PROT 0929) tests the handle at
   `0x801F7E34` in front of its roll.
-- **Neither `0x40` (Curse) nor `0x53` (Curse All) has a retail caster.** No
-  monster record's `+0x21..+0x23` magic slots name them (disc-gated assertion
-  in `crates/engine-cast/tests/cast_arm_retail_gating.rs`, with Cort's `0x37`
-  as the positive control), and the AI picker's formation switch queues
-  neither ([`spell-table.md`](../formats/spell-table.md)). Arm 0 of both
-  stages clip `0x0B` on the caster (`sb 0x0B, 0x1DA(s1)` at `0x801F6FBC`;
-  Curse All's at `0x801F758C`), which only a monster record with twelve or
-  more spell entries can resolve (see
-  [measured arm timing](#clip-index-overrun)).
+- **`0x40` (Curse) and `0x53` (Curse All) are cast by the AI switch, not by a
+  record.** No monster record's `+0x21..+0x23` magic slots name them; the AI
+  picker's per-id switch queues Curse for Skull Knight (`0x0E`) and Curse All
+  for Dead Bone (`0x0F`) ([`spell-table.md`](../formats/spell-table.md); both
+  halves are disc-gated assertions in
+  `crates/engine-cast/tests/cast_arm_retail_gating.rs`).
+  `battle_kor_dead_bone_curse_all_mid_cast` is a retail Curse All. Arm 0 of
+  both stages clip `0x0B` on the caster (`sb 0x0B, 0x1DA(s1)` at
+  `0x801F6FBC`; Curse All's at `0x801F758C`), which only a monster record
+  with twelve or more spell entries can resolve; both casters carry twelve
+  (see [measured arm timing](#clip-index-overrun)).
 
 #### Fourteen phase-chain bodies
 

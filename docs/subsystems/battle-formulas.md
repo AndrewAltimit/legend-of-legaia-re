@@ -912,7 +912,7 @@ spell** on `actor[+0x1DF]` at the module head.
 | Module | Spell | Known caster | Wrapper |
 |---|---|---|---|
 | PROT 944 | Guilty Cross `0x37` (dispatcher `+0x1510` -> `+0x2C` tick) | Cort (humanoid phases) | **bypass** (playtest: an Ebony Jewel makes no difference) |
-| PROT 944 | Curse All `0x53` (`+0xA98` tick) | none - casterless | no damage-wrapper call |
+| PROT 944 | Curse All `0x53` (`+0xA98` tick) | Dead Bone (the AI switch's `0x0F` case) | no damage-wrapper call |
 | PROT 952 | Bloody Horns `0x5C` (dispatcher `+0x1150` -> `+0x740` tick, hit `0x1D0`) | Xain; Gaza (first fight) | **bypass** |
 | PROT 952 | Astral Slash `0xB8` (`+0x34` tick) | Gaza (first fight) | no wrapper call: the [melee kernel](#melee-hit---fun_801ec3e4) on the staged clip's four beats, guard ladder keyed on Gaza's light element (Luminous Jewel halves it, 1570 -> 781) |
 | PROT 953 | Terio Punch `0x5D` (`0x274`), Bull Charge `0x5E` - one shared tick | Xain | **bypass** |
