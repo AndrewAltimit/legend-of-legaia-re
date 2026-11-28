@@ -110,6 +110,9 @@ STATES = [
     "noa_levelup_field_post",
     "ending_vignette_biron",
     "v0_1_battle_command_menu",
+    "menu_equipment_field",
+    "menu_options_field",
+    "door_warp_rim_elm_to_mei_house",
 ]
 CORE_STATES = ["mei_house_inside", "keikoku_chest_pre", "title_screen_new_game"]
 # The title screen times out into the attract sequence past this.
