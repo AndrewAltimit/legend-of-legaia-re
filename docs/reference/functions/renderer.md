@@ -117,7 +117,7 @@ Part of the [key function directory](../functions.md) - the conventions for read
 
 ## ANM animation container
 
-The container parser is documented in [`formats/anm.md`](../../formats/anm.md). The per-record bytecode dispatcher is overlay-resident (not yet captured); the public SCUS entry point only stages the per-record state on an actor.
+The container parser is documented in [`formats/anm.md`](../../formats/anm.md). The type-`0x06` asset the loader labels "ANM" is the scene's CLUT-walk table, not clip bytecode: the SCUS entry point below spawns one walker actor per record, and the actor tick `FUN_8001ADA4` case `0xB` runs it ([field-ambient-fx](../../subsystems/field-ambient-fx.md#mechanism-1---the-scene-walker-table-bundle-type-6-slot)).
 
 | Address | Role |
 |---|---|

@@ -195,7 +195,7 @@ The same film shows the return's held passes arming case 8 on the knocked-back t
 
 ### The party arts' frame cost
 
-What is left of the party arts' films (`scripts/ci/film-sets/arts.txt`) is the frame step, in three terms. Each is read off a PCSX-Redux recording; none is ported.
+What is left of the party arts' films (`scripts/ci/film-sets/arts.txt`) is the frame step, in three terms. Each is read off a PCSX-Redux recording. The polygon base below and the voice line's span are ported, as the census and the span law, both on by default (`WorldToggles::battle_poly_frame_cost`, `battle_frame_span_law`); the close-shot base and the shout's own pass are not.
 
 **The base under a close shot.** `battle_jou_party_gala_super_ironhead_super_open` stands with one Theeder alive and costs `442` hblanks a bare `0x1E` frame where the table's full-party row is `622`. Its two-ghost frames cost `615` to `647` and run step `3`; the port's read over `0x2D0` and run `4`. Sonic Javelin's return frames (`665` to `714` under both ghosts) and Dragon Fangs' first slow motion (`673` to `707`) part the same way. The table knows the party's size and the action state, not which bodies the shot holds ([a party member's ghosts](../subsystems/battle-stage-camera.md#a-frames-cost-is-its-own-node-ticks)).
 
@@ -203,9 +203,9 @@ What is left of the party arts' films (`scripts/ci/film-sets/arts.txt`) is the f
 
 **The base is the polygons a shot links.** On the arts and strike films retail's unloaded frames read `35 + .181` a linked polygon (rms `39` hblanks, the step right on `.93` of frames held out by film) against the table's rms `84` and `.76`, and the enemy casts' Done-band settles run from `300` to `688` on a full party along the same line. Body triangles, their on-screen share and the ground grid's drawn cells, the counts the world holds, do not predict the linked count held out by film ([the step agreement table](../tooling/cast-sequence-oracle.md#the-step-agreement-table)).
 
-The polygon pricing exists as an opt-in fed by the native window; a default needs the linked count computed where every host and a headless run agree on it, which is a draw-list builder outside the renderer and not yet written.
+The polygon pricing is the [census](../subsystems/battle-stage-camera.md#the-census), on by default on both hosts.
 
-**A voice line's span in passes.** A frame under the polls runs `6` to `9` vsyncs on the recordings and `5` on the port's default law, so Tornado Flame's `357`-vsync line covers about `50` of retail's passes and `70` of the port's: its return state `0x20` runs on under the polls and reads `.795`, and the *HYPER ARTS!!* banner, timed on vsyncs, outlasts retail's against the action. The [span law](../subsystems/battle-stage-camera.md#a-frames-span) is the fix and is opt-in.
+**A voice line's span in passes.** A frame under the polls runs `6` to `9` vsyncs on the recordings and `5` on the port's default law, so Tornado Flame's `357`-vsync line covers about `50` of retail's passes and `70` of the port's: its return state `0x20` runs on under the polls and reads `.795`, and the *HYPER ARTS!!* banner, timed on vsyncs, outlasts retail's against the action. The [span law](../subsystems/battle-stage-camera.md#a-frames-span) is the fix and is on by default.
 
 Counting the span in passes off the table's work (each loaded pass draining the line by the vsyncs retail's frame would run) lifts the enemy sample's step agreement from `.817` to `.860` and lowers its films (`.9417` to `.9388`): the table's work is too far from a frame's own, and Aluru Cannon's `0x2B`, loaded through all of retail's `317` vsyncs, runs out of line early. What holds is the narrow case: the same count read only at the Done band ([a spent voice line loads no Done-band frame](../subsystems/battle-stage-camera.md#a-voice-line-loads-no-done-band-frame)).
 
