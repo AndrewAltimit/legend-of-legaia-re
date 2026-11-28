@@ -2049,6 +2049,13 @@ the bag and its own spell list give it:
 - **Every heal is a single heal.** For a lone member a party heal (a
   Healing Fruit, all-party) restores the same as a single one, and it is on
   the heal arm's list.
+- **A single-target heal spell waits for the bag.** The duellist's spell heal
+  comes ahead of the bag only when it is a group heal (Spoon); a lone Vera
+  (about 270 a cast) is cast once the bag holds no restorative. A Noa who knew
+  no Spoon, her Vera ahead of ten Healing Flowers,
+  lost Lu's duel on all twelve reloads of one run's `nivora` save: Lu's
+  rounds took more than the cast gave back, so she never rose over the heal
+  line to swing an Arts round. With the bag first she won it on the first.
 - **The stance waits on a heal that can come.** The hold below five eighths
   lasts only while the bag holds a restorative; with none left the member
   goes on alternating Spirit and Arts rounds.

@@ -891,8 +891,13 @@ pub(super) fn spell_heal(w: &legaia_engine_core::world::World, actor: u8) -> Opt
             let d = w.tables.spell_catalog.get(id)?;
             let amount = match d.effect {
                 SpellEffect::HealAll { amount } => amount,
-                // A single heal's target is the duellist itself.
-                SpellEffect::Heal { amount } if duel => amount,
+                // A single heal's target is the duellist itself, and it
+                // waits for the bag to run dry: a Noa with no Spoon, her
+                // Vera (~270 a cast) ahead of ten Healing Flowers (800), lost
+                // Lu Delilas's duel on every reload of one run's `nivora`
+                // save - the heals never outpaced Lu's ~350 a round, so she
+                // stayed under the heal line and never swung an Arts round.
+                SpellEffect::Heal { amount } if duel && !bag_can_heal(w) => amount,
                 _ => return None,
             };
             (u32::from(d.mp_cost) <= u32::from(a.mp)).then_some((amount, id))
