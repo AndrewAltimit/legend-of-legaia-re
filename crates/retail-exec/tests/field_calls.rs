@@ -834,3 +834,120 @@ fn a_reseat_spawns_only_the_placement_retail_cannot_find() {
         "{ran} {reseated}"
     );
 }
+
+/// `4C 13`, the field clear colour, stepped by the real `World`: the op
+/// stores its three bytes into `0x8007B636 / 35 / 34`, and with a zero frame
+/// count (`bnez s2` at `0x801E0D8C`) writes them straight into both draw
+/// environments' `r0 / g0 / b0` (`0x8007BF5D..5F` and the `+0x74` mirror
+/// `0x8007BFD1..D3`); any other count hands the ramp scheduler
+/// `FUN_8003C5F0` six jobs, one per byte of each environment, from the byte
+/// it holds to the op's (`0x801E0DB8..0x801E0E7C`). Compared: both
+/// environments against `ScreenFxState::clear_rgb` when instant, and the six
+/// jobs against `clear_ramp` otherwise. The `0x8007B634` copy has no reader
+/// in the field (the world-map panel's fade keeps its own), so it is not.
+#[test]
+fn a_clear_colour_write_fills_both_draw_environments_as_retail_does() {
+    use legaia_engine_core::world::World;
+    differential!(prot(897, VM));
+    let Some(mut cpu) = retail_vm() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const ENV_A: u32 = 0x8007_BF5D;
+    const ENV_B: u32 = 0x8007_BFD1;
+    /// `(byte, kind, from, to, ticks)`, as `FUN_8003C5F0` takes a job.
+    type Job = (u32, u32, u32, u32, u32);
+    let ramps: Rc<RefCell<Vec<Job>>> = Default::default();
+    {
+        let ramps = ramps.clone();
+        cpu.hook(0x8003_C5F0, move |r, m| {
+            let sp = r.r[29];
+            ramps
+                .borrow_mut()
+                .push((r.r[5], r.r[6], r.r[7], m.rd32(sp + 0x10), m.rd32(sp + 0x14)));
+        });
+    }
+    let gp = cpu.regs.r[GP];
+    let clean = cpu.mem.clone();
+    let mut rng = Rng(0x434C_5252);
+    let (mut instant, mut ramped) = (0u32, 0u32);
+    let mut differ: BTreeMap<String, u32> = BTreeMap::new();
+    for _ in 0..4000 {
+        let rgb: [u8; 3] = std::array::from_fn(|_| rng.next() as u8);
+        let frames = match rng.below(3) {
+            0 => 0,
+            1 => 1 + rng.below(0x80) as u16,
+            _ => rng.below(0x8000) as u16,
+        };
+        let held: [u8; 3] = std::array::from_fn(|_| rng.next() as u8);
+        let mut script = vec![0x4C, 0x13, rgb[0], rgb[1], rgb[2]];
+        script.extend_from_slice(&frames.to_le_bytes());
+        script.push(0x21);
+        cpu.mem = clean.clone();
+        cpu.regs.r[GP] = gp;
+        cpu.mem.load(SCRIPT, &script);
+        cpu.mem.wr32(CTX + 0x94, SCRIPT);
+        for (i, &b) in held.iter().enumerate() {
+            cpu.mem.wr8(ENV_A + i as u32, b);
+            cpu.mem.wr8(ENV_B + i as u32, b);
+        }
+        ramps.borrow_mut().clear();
+        assert_eq!(cpu.call(VM, &[SCRIPT, 0, CTX]), Stop::Returned);
+        let mut w = World::new();
+        w.presentation.clear_rgb = held;
+        w.field_bytecode = script.clone();
+        w.field_pc = 0;
+        let _ = w.step_field();
+        let env = |cpu: &mut Cpu, base: u32| -> [u8; 3] {
+            std::array::from_fn(|i| cpu.mem.rd8(base + i as u32))
+        };
+        let retail = (
+            env(&mut cpu, ENV_A),
+            env(&mut cpu, ENV_B),
+            ramps.borrow().clone(),
+        );
+        let p = &w.presentation;
+        let port_jobs: Vec<Job> = p
+            .clear_ramp
+            .iter()
+            .flat_map(|r| {
+                [ENV_A, ENV_B].into_iter().flat_map(move |base| {
+                    (0..3).map(move |i| {
+                        (
+                            base + i as u32,
+                            1,
+                            u32::from(r.start[i]),
+                            u32::from(r.end[i]),
+                            u32::from(r.total),
+                        )
+                    })
+                })
+            })
+            .collect();
+        // Ramping, both environments hold their bytes until the jobs run.
+        let now = if p.clear_ramp.is_some() {
+            held
+        } else {
+            p.clear_rgb
+        };
+        let port = (now, now, port_jobs);
+        instant += u32::from(frames == 0);
+        ramped += u32::from(frames != 0);
+        if retail != port {
+            *differ
+                .entry(format!(
+                    "{:02x?}: retail {retail:x?} port {port:x?}",
+                    &script[..7]
+                ))
+                .or_default() += 1;
+        }
+    }
+    let report: Vec<String> = differ.keys().take(12).cloned().collect();
+    assert!(
+        report.is_empty(),
+        "{} differ\n{}",
+        differ.len(),
+        report.join("\n")
+    );
+    assert!(instant > 1000 && ramped > 2000, "{instant} {ramped}");
+}
