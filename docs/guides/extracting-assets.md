@@ -34,7 +34,8 @@ common cases with buttons:
    builds), *Audio* (play samples, play a sequence with a sound bank; the
    row above the list has *Stop* and shows how far the sound is),
    *Text* (scene dialog and MES messages, with the accented letters of the
-   French, German and Italian discs; *Find* keeps the lines holding every
+   French, German and Italian discs, an item named where the line names
+   one unless *Item names* is cleared; *Find* keeps the lines holding every
    word you type), *Hex* (*Go to* jumps to a hex offset). *Overview* says
    what the entry is in plain words, the place it belongs to and what it
    holds; *Show technical details* adds the PROT index, CDNAME block, disc

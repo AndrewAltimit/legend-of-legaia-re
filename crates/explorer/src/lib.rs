@@ -117,6 +117,44 @@ pub fn bundle_texture_note(kind: &str, textures: usize) -> Option<&'static str> 
     )
 }
 
+/// A dialog line in the language-pack markup with its item-name tokens
+/// spliced: `{c2:XX}` and `{c4:XX}` are the game's item-name substitutions
+/// (`docs/formats/dialog-font.md`), which the Text tab shows as the item
+/// `name` gives for `XX`. A token with no name, and every other token, is
+/// left as written.
+pub fn splice_item_names(text: &str, name: impl Fn(u8) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('{') {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at..];
+        let token = tail
+            .get(..7)
+            .filter(|t| (t.starts_with("{c2:") || t.starts_with("{c4:")) && t.ends_with('}'))
+            .and_then(|t| Some((t, u8::from_str_radix(t.get(4..6)?, 16).ok()?)));
+        match token.and_then(|(t, id)| name(id).map(|n| (t, n))) {
+            Some((t, n)) => {
+                out.push_str(&n);
+                rest = &tail[t.len()..];
+            }
+            None => {
+                out.push('{');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Where a map-side entry's dialog and scripts are: a "Maps and scripts"
+/// entry this program shows nothing of has its place's dialog and field
+/// scripts in the scene bundle of the same block (the bundle's MAN), which
+/// the Overview names so the reader does not stop at the empty tabs.
+pub fn scripts_live_in_bundle(kind: &str, shown_nothing: bool) -> bool {
+    kind == "Maps and scripts" && shown_nothing
+}
+
 #[cfg(test)]
 mod bundle_note_tests {
     use super::*;
@@ -127,6 +165,31 @@ mod bundle_note_tests {
         assert!(bundle_texture_note("Scene textures and models", 18).is_none());
         assert!(bundle_texture_note("Packed data", 0).is_none());
         assert!(KINDS.contains(&"Scene textures and models"));
+    }
+
+    #[test]
+    fn item_tokens_take_the_item_name() {
+        let name = |id: u8| (id == 0x77).then(|| "Healing Leaf".to_string());
+        assert_eq!(
+            splice_item_names("There's a {c2:77}|in the cupboard!", name),
+            "There's a Healing Leaf|in the cupboard!"
+        );
+        assert_eq!(
+            splice_item_names("{c4:77} {c1:63}", name),
+            "Healing Leaf {c1:63}"
+        );
+        // No name for the id, a short token, a lone brace: left as written.
+        assert_eq!(splice_item_names("a {c2:7c} b", name), "a {c2:7c} b");
+        assert_eq!(splice_item_names("x {c2:7", name), "x {c2:7");
+        assert_eq!(splice_item_names("{", name), "{");
+    }
+
+    #[test]
+    fn only_an_empty_map_entry_points_at_its_bundle() {
+        assert!(scripts_live_in_bundle("Maps and scripts", true));
+        assert!(!scripts_live_in_bundle("Maps and scripts", false));
+        assert!(!scripts_live_in_bundle("Scene textures and models", true));
+        assert!(KINDS.contains(&"Maps and scripts"));
     }
 }
 
@@ -145,10 +208,12 @@ pub fn kind_blurb(kind: &str) -> &'static str {
         "Characters" => "A fighter's battle data: model, textures and moves.",
         "Effects" => "The flashes, sparks and spell graphics a battle shows.",
         "Scene textures and models" => {
-            "The main bundle of one place: the pictures and shapes it is drawn with."
+            "The main bundle of one place: the pictures and shapes it is drawn with, \
+             its dialog and the scripts that run its people."
         }
         "Maps and scripts" => {
-            "The layout of a place and the scripts that run its events and its people."
+            "The layout of a place: its floor and wall map, the tiles that start its \
+             events, and its event tables."
         }
         "Game code" => {
             "Program code the game loads when it needs it: a battle, a menu, a minigame."
