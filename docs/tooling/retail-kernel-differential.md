@@ -2337,3 +2337,14 @@ and `No` one right. The move projectile's streak loop and its list spawns'
 CLUT copies, compared once the test logged the afterimage and `MoveImage`
 it had stubbed, agree, and so do the shop buy list's cancel and waiting
 verdicts against the shop runtime.
+
+The tile board's render tail, its model draws hooked on the fade-in frames,
+showed the windowed arm leaving the event tiles to a fixed-slot pass that
+draws each at the point the fill scattered it to, inside the window or not;
+the port drew them only as cells inside the window. The status renderer's
+more-rows arrows, held against its pictograms, showed the Magic page's row
+count stored only with a Ra-Seru seated, so a page with none draws no down
+arrow; the port counted the spells regardless. The dialog pager's drawn
+rows, the Baka round SM's result banners and round clock, the launch
+tails' clone loops on an empty log, and the logo sequencer's hand-off on
+both entry-word routes agree with the port.
