@@ -8,6 +8,7 @@
 //! `cargo test -p legaia-web-play --lib integration::<name>::`.
 
 mod attached_light_page_prims;
+mod battle_body_color_parity;
 mod battle_hud_badges;
 mod battle_overlay_parity;
 mod battle_render_ladder;
