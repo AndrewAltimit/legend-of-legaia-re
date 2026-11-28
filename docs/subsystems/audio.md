@@ -1946,8 +1946,9 @@ door warp reaches the mix core).
 Each SPU voice resamples its ADPCM stream through the hardware's fixed
 512-entry Gaussian coefficient ROM: pitch-counter fraction bits 4..11 form the
 8-bit interpolation index, and the output mixes the four most recent decoded
-samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`, each
-product `>> 15`). Table + formula are the published PSX hardware spec (no$psx
+samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`, the four
+products summed before one `>> 15`, as mednafen sums them: [the SPU core is mednafen's to the
+sample](#the-spu-core-is-mednafens-to-the-sample)). The table is the published PSX hardware spec (no$psx
 "4-Point Gaussian Interpolation") - the same provenance class as the libspu
 reverb presets. This matters audibly: Legaia's VAG bodies are 22.05 kHz played
 through the 44.1 kHz SPU, so *every* voice runs at a non-unity pitch step -
@@ -4865,10 +4866,28 @@ reverb's up-sampler reads its interpolated phase on the tick that steps the netw
 outright, where the port stepped it `-5` every `2^20` samples; and the page's own
 `0x4000` pitch cap was not in the code.
 
-Still open on the core: ADPCM's rounding. The port rounds the predictor
-(`(a*f0 + b*f1 + 32) >> 6`, the published formula), mednafen floors each term, and a
-small model that floors matches the recording exactly while the port's residual sits
-at `-44` dB. Which one the hardware does is not something this oracle can settle.
+<a id="the-spu-core-is-mednafens-to-the-sample"></a>
+**The SPU core is mednafen's to the sample.** Three roundings held the core at `-43` to `-46` dB:
+the decoder's prediction, the resampler's products and the reverb network's decomposition
+([the network's arithmetic](#the-networks-arithmetic-decays-to-zero)). psx-spx writes the
+prediction as one rounded sum, `(a*f0 + b*f1 + 32) >> 6`, and the Gaussian as four products
+each `>> 15`; mednafen floors each prediction weight on its own, `(a*f0 >> 6) + (b*f1 >> 6)`,
+and sums the four Gaussian products before one `>> 15`. PCSX-Redux's decoder floors the two
+weights the same way. With all three on mednafen's form the resumed SPU against the recording
+(output taken through the recorder's own `(x * 3 + 2) >> 2`):
+
+| State | Residual before | after | Samples exact after |
+|---|---|---|---|
+| `mei_house_inside` | `-43.8` dB | `-66.7` dB | `95.5` % |
+| `keikoku_chest_pre` | `-43.2` dB | `-73.5` dB | `97.3` % |
+| `title_screen_new_game` | `-46.1` dB | `-78.5` dB | `98.8` % |
+
+The misses are `±1` and fall to none by the third second: a resume transient (the
+envelope's divider and the decoder's ring are not part of the seat), not the model. The
+decoder alone took the residual to `-60..-67` dB, the Gaussian the rest; the envelope's
+order against the output (mednafen mixes on the level before its step) moves nothing at
+this precision and stays as it was. The forms are the emulators', which these recordings
+measure; no hardware capture separates them from psx-spx's.
 
 ### Below the mix: the output stage
 
@@ -4958,8 +4977,9 @@ timer throttling does not touch.
   `FUN_800250D4` releases voices and keys none, so a battle cue is on the ring or it
   is a CD-XA clip (`FUN_8003D53C`), and only the ring half is in the cast oracle's
   sound channel.
-- **ADPCM rounding** is the remaining difference on the
-  [real retail PCM](#real-retail-pcm) core channel; the track channel's rest is a fraction of a
+- **The core's last misses are the resume's.** The [real retail PCM](#real-retail-pcm) core
+  channel misses `±1` in its first seconds only ([to the sample](#the-spu-core-is-mednafens-to-the-sample));
+  the envelope divider is not seated. The track channel's rest is a fraction of a
   sample per flush ([the flush's own cost](#the-flushs-own-cost)) and retail's own cues.
 - **Two emitter inputs are constants.** The per-row scale pair is set once:
   the boot-time mode initialiser `FUN_8001DCF8` stores `0x80`, `0x80`, `0` at
