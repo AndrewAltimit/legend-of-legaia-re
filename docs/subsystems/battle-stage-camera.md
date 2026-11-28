@@ -1725,10 +1725,13 @@ arm 5's table holds `694` where the census counts `369` (and arm 6's `335`, the 
 and arm 11's `1399` against `1541`. Arm 5's extra primitives are not the party seat its arms 5
 and 6 hide (`+0x21C = 0xFF` on seat 0 from arm 5's first frame on both sides) and cost the
 frame about `17` hblanks over arm 6's. The `345` the recorder's `work` reads on arms 5 and 7 is
-the arm table's measured base, not the census's. What the census cannot read is where the
-frame waits: arm 15 is unpolled and costs `736` where its census work is `385`, because the
-GPU draws its `2331` polygons in about `690` hblanks and the frame waits on `DrawSync`; the
-polled arms 9 to 11 stretch past their census by the polls' share. Both run on the arm table's
+the arm table's measured base, not the census's. What the census cannot read is arm 15: it is
+unpolled and costs `736` where its census work is `385`. It is not a `DrawSync` wait, though a
+console's GPU would take some `690` hblanks over its `2331` polygons: RAM images of a
+PCSX-Redux recording through arm 15 hold `gp+0x3A8` (the CPU's finish) and `gp+0x3AC` (the
+entry, after `DrawSync(0)`) within `0` to `2` hblanks of each other at `505` to `797`, so on
+that machine the stretch is CPU work the census does not count. The polled arms 9 to 11
+stretch past their census by the polls' share. Both run on the arm table's
 step, so neither the GPU wait (`WorldToggles::battle_gpu_cost_step`) nor a poll ratio moves the
 film's timing, only the line's wall-clock span: on the census ratio over the leaves' work
 Megaton Press reads `.943` to `.933` and Plasma Strike, the same duel, `.923` to `.906`, while

@@ -890,6 +890,17 @@ step drop and the ring's one-pass lag were found
 with both in, the draws hold word for word through `0x34` and part at the
 module's CD-seek hold.
 
+### An arts film's sparks
+
+The party arts films deal their hit words (`--strike-deal`) and nothing else, and an art's
+effect-pool children take their spawn points from `rand()`. Thunder Punch
+(`garmel_gala_thunder_punch_open`) spawns `241` children in state `0x20` on both sides,
+on the same frames and with the same lifetimes, and their spawn points spread the same way
+(retail x `-60 ± 207`, y `-260 ± 146`, z `61 ± 377`; the port `-52 ± 199`, `-250 ± 148`,
+`48 ± 372`), but no one child stands where retail's does. The lightning its worst frames
+part on is that stream, not a placement rule: a harness seat (`--rand-track` reads only a
+module band's words). Grade `capture`.
+
 ### The cast-begin seat
 
 A spell film (`--spell`, not `--physical`) seats the stream by default: the driver

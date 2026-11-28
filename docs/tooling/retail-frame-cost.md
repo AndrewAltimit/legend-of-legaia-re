@@ -449,7 +449,8 @@ length: the interrupts the runner leaves out, which the count of vblanks inside 
 frame does not decide alone. The `DrawSync(0)` wait the ring
 entry includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
 at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on every
-Dragon Fangs state: on PCSX-Redux the GPU has drawn the last table before the CPU
+Dragon Fangs state and on fifteen through Megaton Press (`nivora_duel_pre_megaton_press`,
+its arm 15 among them): on PCSX-Redux the GPU has drawn the last table before the CPU
 finishes the next.
 
 ### Command-surface frames
