@@ -2142,6 +2142,16 @@ frame retail shows. Tri-Somersault's banner still stands some `10` pixels off re
 its worst frames (`0x1E`, about `317` game ticks in) at the same letter height, so the
 clock is not what parts them. Grade `capture`.
 
+The emitter's travel term, its four seat rows and its texel rows match the routine
+(`0x801E26F0..0x801E2908`), so the geometry does not part them either. What the film
+shows is the clock's phase: the slide walks `8 * step` a frame, `32` on that stretch's
+step-`4` frames, so a draw can only part from retail's by a frame's walk or by the step
+of the frame that raised it. Retail runs the frame ahead of the banner's first big draw
+at step `3` (nine vsyncs long) and the engine its matching frame at step `3` and then
+`4` a vsync apart, and a raise on a step-`3` frame leaves the clock `8` units (`16`
+pixels of travel, under `3` of height a side) off a raise on a step-`4` one for the
+whole slide. Grade `capture` for the steps, `inference` for the raise frame.
+
 <a id="battle-hud-model"></a>
 ## Engine port: the battle HUD model
 
