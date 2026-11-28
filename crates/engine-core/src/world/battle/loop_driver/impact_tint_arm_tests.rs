@@ -107,3 +107,59 @@ fn no_playing_clip_reads_class_zero() {
     }
     assert_eq!(w.actors[1].battle.impact_state, 0);
 }
+
+/// A party duel whose acting member is Noa (roster slot `1`), past her first
+/// hit, playing a clip tagged `attach_key`, with the anim pass spanning
+/// `vsyncs`.
+fn noa_acting_with_tag(attach_key: u8, vsyncs: u8) -> World {
+    let mut w = duel_with_attacker_clip(0, 0);
+    w.party.active_party = vec![1];
+    let mut c = clip(0);
+    c.attach_key = attach_key;
+    w.actors[0].battle_animation = MonsterAnimPlayer::new(&c);
+    w.actors[0].battle.input_cursor = 1;
+    w.battle.anim_pass_vsyncs = vsyncs;
+    w
+}
+
+/// The per-clip sweep `FUN_8004CE2C` runs once a battle frame (the template
+/// tick calls it once, `jal 0x8004CE2C` at `0x8004DC4C`), so Noa's
+/// tag-`0x29` arm draws one `rand()` (`0x8004D0EC`) a pass whatever the
+/// frame step: the pass on her tag lies exactly one draw past the same pass
+/// on an untagged clip.
+#[test]
+fn the_clip_sweep_draws_noas_rand_once_a_pass_at_any_step() {
+    for vsyncs in [1u8, 2, 3, 4] {
+        let mut tagged = noa_acting_with_tag(0x29, vsyncs);
+        let mut plain = noa_acting_with_tag(0, vsyncs);
+        tagged.tick_battle_animations_walk_of(true, None);
+        plain.tick_battle_animations_walk_of(true, None);
+        let one_more = legaia_engine_system::rand::world_lcg_step(plain.rng_state);
+        assert_eq!(
+            tagged.rng_state, one_more,
+            "step {vsyncs}: the tagged pass draws one rand() more"
+        );
+    }
+}
+
+/// The tint pass `FUN_80050120` runs once a frame and scales by the frame
+/// step: arm 0 drains a neutral body's blend by `step * 0x20` in one call
+/// (`0x800501E4..0x80050200`) and retires the `+0x21F` selector only on a
+/// later call that finds the blend already zero (`0x8005020C`). A step-`3`
+/// pass on a `0x40` blend therefore leaves the blend at zero and the
+/// selector up; three one-vsync calls would have retired it too.
+#[test]
+fn the_tint_pass_drains_by_the_step_and_retires_one_phase_a_pass() {
+    let mut w = duel_with_attacker_clip(0, 0);
+    w.battle.anim_pass_vsyncs = 3;
+    let b = &mut w.actors[1].battle;
+    b.render_flag = 0;
+    b.render_color = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
+    b.render_blend = 0x40;
+    b.impact_state = 1;
+    w.tick_battle_animations_walk_of(true, None);
+    assert_eq!(w.actors[1].battle.render_blend, 0);
+    assert_eq!(w.actors[1].battle.impact_state, 1, "one phase a pass");
+    w.tick_battle_animations_walk_of(true, None);
+    assert_eq!(w.actors[1].battle.impact_state, 0);
+}

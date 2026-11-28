@@ -50,7 +50,7 @@
 //! (`crate::battle_action`) - neither is a colour law.
 //!
 //! The frame delta `dt` is the scratchpad byte `DAT_1F800393`; the engine
-//! ticks one retail frame per tick, so callers pass `1`.
+//! runs the pass once a battle frame and passes the vsyncs it spans.
 
 use super::actor_tween::packed3_approach_target;
 
