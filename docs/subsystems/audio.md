@@ -4004,6 +4004,33 @@ So the channel counts a PCSX-Redux state's records that agree on tone page, prog
 VAB slot once (`RetailAudio::cue_sounds`); a mednafen state brings the SPU's own envelopes and
 every sounding voice counts.
 
+<a id="the-ambient-misses-are-mid-sample"></a>
+**The `ambient` channel's misses are voices mid-sample.** A PCSX-Redux state also carries its SPU
+thread's own channel records (the `spu` message's `channel` list: `on`, the `start` and `current`
+pointers, the envelope's state and level), so whether a record's `7FFF` is the hold above can be
+read off the state. In the seven states the channel misses on (`garmel_zeto_defeat_pre_line`,
+`map01_tree_revival_cutscene`, `conc3_ceremony_lab`, both `doman_mrs_usha_quiz_picker` states,
+`urudre2_rampart_flyer`, `minigame_fishing_retail_shore`), every counted voice is `on`, in its
+sustain, with its current pointer partway through its sample: `6` of `10` vsyncs into it on
+`conc3`, `17` and `24` of `46` on the two quiz-picker states (one key-on, the states seven vsyncs
+apart). None is a one-shot held past its end. What they show is when retail keyed each sound
+against the instant the seed samples:
+
+- **The quiz picker is the drive's press.** The engine pushes `0x207` eleven ticks after the page
+  at `+0x4C8` opens, types the page, and waits `95` ticks for the gate's press before the picker
+  slides; retail's player pressed as the page finished, so its picker had slid by the time the cue
+  was `24` vsyncs old. The cue sits on the same beat on both sides; the seat is the harness's.
+- **Gala's line at `garmel` keys on time.** The gate stands on the record's op `0x36` at `+0x1C1`;
+  the engine pushed `0x20F` `86` ticks before it, and retail's two one-shot voices of that row are
+  `87` vsyncs into their sample. Retail also holds two looping voices (tones `0` and `1` of slot `3`,
+  voices `19` and `20`) that no engine cue keys.
+- **`conc3_ceremony_lab`** holds a one-shot keyed six vsyncs before the state, while the record
+  (flat `90`) steps from `+0x7C6` to the gate at `+0x810`; the engine pushes no cue in that stretch.
+
+The looping pair on `garmel`, the `conc3` cue, `map01`'s four voices (two looping, two one-shots, where
+the engine peaks at two) and the fishing shore's three one-shots (`7` to `16` vsyncs old, no engine
+cue) have no producer named yet.
+
 ## The keying differential
 
 The PCM channels score a window of a state's own music against an emulator's output, and
