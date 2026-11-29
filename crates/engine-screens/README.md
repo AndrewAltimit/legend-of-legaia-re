@@ -33,7 +33,7 @@ nothing. This crate is the projection between them for:
   `battle_value_readout_layout`): the
   combo cluster and the newest numeral per struck actor, seated through the
   host's camera;
-- smaller projections each host used to carry a copy of: the battle item
+- smaller projections both hosts draw from one copy: the battle item
   window's frame (`with_battle_item_frame`), the command-menu chip cluster
   (`battle_command`), the inventory item-use screen
   (`inventory_use_session_draws`), the developer menu's row list and Records

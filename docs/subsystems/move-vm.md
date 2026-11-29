@@ -694,7 +694,7 @@ context's own `+0x16`; the port's arm stores it too
 ([`4C 42`](script-vm-menuctrl.md#0x4c-nibble-4---immediate-or-ramp-cluster)),
 and the context holds `Y = -480`, then follows the beat's 80-frame tween to
 `-250` (`engine-scene-host/tests/kor5_genesis_figure_height_disc.rs`). The
-port's copy now holds the figure on its flower; retail's library crop frames
+port's copy holds the figure on its flower; retail's library crop frames
 it a little higher, a later frame of the same beat.
 
 ### A mesh-bearing part draws its pack mesh

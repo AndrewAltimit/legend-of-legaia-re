@@ -960,7 +960,7 @@ either way. Pushed back by half a percent of its depth, a flat cell still hid
 every `conc` strip from the blend pass, which tests against the opaque depth
 without writing it (`conc_field_card_boot`, the dark band along the back
 wall). The cost falls on the one post pass that reads the depth buffer, the
-volumetric fog's soft edge, which no longer fades a sheet against a far-bucket
+volumetric fog's soft edge, which does not fade a sheet against a far-bucket
 floor.
 
 Disc-gated pin: `crates/engine-scene/tests/field_ground_far_bucket_disc.rs`.
@@ -2530,7 +2530,7 @@ A scene that only ever plays a cutscene can ship a map whose rooms have nothing 
 `taiku2` reuses `taiku`'s whole `.MAP` (the same object grid, terrain cells and teleports, the save statue at tile `(76, 12)` included), but its own pack (PROT 426) replaces 78 of the 123 room meshes `taiku`'s pack carries with a three-vertex, `32`-unit stub - the rooms its arrival beat never frames. The tower round the save room is pack slots `48..=51` in `taiku` and stubs in `taiku2`; the throne room the beat plays in keeps its meshes.
 
 The port draws what the disc holds, so a free roam in `taiku2` shows the rooms' floors (the ground layer, which comes from the walk grid) with no walls, and `taiku` draws the same room whole.
-Retail never shows those rooms in `taiku2`: the scene is a [pass-through](engine.md#pass-through-scenes), and the scene picker now plays it as one. A retail capture of the save room (`taiku_field_card_walk`, the player poked onto the `(71, 34)` teleport into it) matches the port's `taiku` frame.
+Retail never shows those rooms in `taiku2`: the scene is a [pass-through](engine.md#pass-through-scenes), and the scene picker plays it as one. A retail capture of the save room (`taiku_field_card_walk`, the player poked onto the `(71, 34)` teleport into it) matches the port's `taiku` frame.
 
 The arrival beat's first dialogue line pans the camera low past the throne-room stair block at tile `(48, 20)`, and black slabs cover up to 85% of the lower three quarters of the frame for about a thousand frames. Retail draws the same slabs.
 The block is pack slot 63 (PROT 426 `+0xC0B0`), one object of two groups: four textured treads (mode `0x3D`) and six untextured flat quads (group mode `0x29`, every colour word `0x28000000`, flat black) for the block's inner risers and walls. They face the eye on that pan, sit well clear of the near cut, and are not stubs, so nothing rejects them.

@@ -628,7 +628,7 @@ Retail also keeps a **commit log** up through the whole command phase - see
 
 **Port.** `battle_input::CommandPhase::CommitConfirm` (step
 `step_commit_confirm`); `World::open_commit_confirm` raises it where
-`commit_party_command` used to begin the round, and
+`commit_party_command` would otherwise begin the round, and
 `World::reselect_battle_commands` is the `Reselect` step (the same
 `FUN_801D32BC(1)` kernel the ring's cancel uses, started from the party
 count). Both hosts draw it through `battle_hud::battle_command_chips`

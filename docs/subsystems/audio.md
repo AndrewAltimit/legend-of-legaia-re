@@ -340,7 +340,7 @@ init has closed the slot, and the scene is silent. `juui1`'s entry starts `2011`
 (`+0x0C`) and, arriving through `conc2`'s vortex with `0x445` up, parks (`+0x21`)
 before its first `0x21`; every `juui1_vortex_*` state holds the word `4096`, the
 barrier pair on the park's index (`3086`) and the slot silent. The engine's install
-slice routes both words in one drain, and a park there now takes back the start
+slice routes both words in one drain, and a park there takes back the start
 attached in that drain (`SceneHost::route_bgm_events`), so the vortex is silent as
 on retail. A picker entry is the exception: a picked scene whose own start dropped
 the inherited track keeps that start sounding, as below
@@ -357,7 +357,7 @@ that raised sub-op 6 that is the music the door brought (`retock`'s rec-18
 door into `retockin` raises it), behind a plain door the field init has
 closed the slot and the park is silence
 ([below](#a-door-keeps-its-music-only-behind-sub-op-6)). A scene-picker
-entry has no previous scene, so the park left it silent on a first pick and kept the previously picked scene's track on a
+entry has no previous scene, so a bare park would leave it silent on a first pick and keep the previously picked scene's track on a
 later one.
 
 The port's picker seat is a door of another scene
@@ -659,15 +659,15 @@ in this order:
 `_DAT_8007B8B8` at `0` (`0x801D6A5C`, `0x801D6BA0`): a battle return has its own
 ramp, of the battle source ([below](#the-battle-music-timeline)).
 
-The engine's load is instant. Its close used to be a bare key-off of the score
-and of voices `0x10..0x17` at full level, and the next scene's head start
-uploaded its bank on the next frame under the release tails. A door
-`retock -> town01` left eight of `retock`'s voices reading `town01`'s freshly
-uploaded bank from the frame after the change, the last for 22 frames; a pick
-`retock -> town01` left all fifteen, and `town01 -> rikuroa` left `town01`'s
-ambient loop reading the side-band bank `rikuroa` staged in its place.
+The engine's load is instant. Closed by a bare key-off of the score and of voices
+`0x10..0x17` at full level, with the next scene's head start uploading its bank on
+the next frame under the release tails, a door `retock -> town01` would leave eight
+of `retock`'s voices reading `town01`'s freshly uploaded bank from the frame after
+the change, the last for 22 frames; a pick `retock -> town01` all fifteen, and
+`town01 -> rikuroa` `town01`'s ambient loop reading the side-band bank `rikuroa`
+stages in its place.
 
-Both kinds of scene change now take retail's order. The field init's voice
+Both kinds of scene change take retail's order. The field init's voice
 teardown mutes before it keys off (`World::take_sfx_voice_mutes`,
 `AudioDirector::mute_sfx_voices`), and its close
 (`BgmDirector::close_field_source`) runs the ramp as a 30 ms fade of the SPU
@@ -2534,8 +2534,8 @@ tears it down before its scene change. The port keeps the latch
 (`AudioState::sfx_forced_bank`, raised by the sub-`1` arm when the request resolves
 to slot 6, lowered by `World::release_field_audio`); both hosts' director keys
 ring cues and emitters through slot 6 while `World::sfx_forced_slot` names it.
-Without it the tree's cues read slot 3, which no longer held the request's bank,
-and the whole revival was silent of its chimes. Retail's latch outlives a fight, in
+Without it the tree's cues would read slot 3, which no longer holds the request's bank,
+and the whole revival would be silent of its chimes. Retail's latch outlives a fight, in
 which slot 6 is closed and a forced cue keys nothing; every shipped request is torn
 down inside its own cutscene, and the port applies the latch in the field and on
 the overworld only.
@@ -4489,7 +4489,7 @@ be two; `cast` keeps that, because a hold on the engine's own steps is a hold on
 | `theeder_summon_mid_cast` | `0.954` | `0.964` |
 | `swordie_summon_mid_cast` | `0.990` | `0.990` |
 
-These states are Mednafen's, and the `cast` channel's child now runs Mednafen's own CD timing
+These states are Mednafen's, and the `cast` channel's child runs Mednafen's own CD timing
 (`CdTiming::Mednafen`, [emulator timing](../tooling/emulator-timing.md#cd-response-psxcdccpp)):
 Theeder, Zenoir and Swordie on the steps their recordings ran, every other arm on a console's
 table. Still on the engine's own clock, `cast` reads Guilty Cross `0.981` (`0.859` on
@@ -4587,8 +4587,7 @@ What it found on Call Wave, both from the disassembly and both confirmed by the 
   the score alone there. Call Wave's branch never reaches the module's one damage site
   ([cast module](cast-module.md#capture-band-camera)).
 
-Over the six seconds the per-second levels went from `+7.5`, `+0.7`, `-1.1`, `+3.1`, `+5.5`, `-2.2`
-dB to within `0.15` dB, and second six from `-13.7` to `-0.4` dB. The first second keeps `+0.65` dB in
+Over the six seconds the per-second levels sit within `0.15` dB, and second six at `-0.4` dB. The first second keeps `+0.65` dB in
 its first `100` ms, which is the recorder's start: the track channel skips that window for the same
 reason.
 
@@ -4731,7 +4730,7 @@ as soon as the drive was idle, while the countdown still held the arm, and the v
 - under a duck still ramping, so the level step lifted it to full CD volume where retail's plays at the cue
 level. That is the `-1.35` dB the row read. `head_cue_waits_arm_gate` reads the shape off the image (a branch
 to the poll's busy return ahead of the poll, within the arm); of the band only PROT 0923 has it, and its cue
-now lands on the pass the arm's hold lets through.
+lands on the pass the arm's hold lets through.
 
 <a id="the-selector-seeks-when-the-side-band-drops"></a>
 **The selector seeks when the side-band drops.** Frame-stepped, every summon state shows the same order:
@@ -4795,8 +4794,8 @@ after the voice's sample in hand, holds the voice for four samples with neither 
 counter running, plays one more at envelope `0` where both take their first step, and reads its
 interpolator from the decoder's read position, whose four taps are the stream's samples `0..=3`. So
 a voice's first sounding output is the seventh after the write, at sample `3 + pitch`, with real
-history behind it. The port had the first output at once, on a history of three zeros and sample
-`0`. On a low note that is `10` samples against the next voice up, every note: `-0.15` dB of level
+history behind it, and the port's too; a first output at once, on a history of three zeros and sample
+`0`, would be `10` samples off against the next voice up on a low note, every note, and `-0.15` dB of level
 as well, because two voices on one pitch beat against each other differently. Port: `Voice::key_on`,
 `KEY_ON_START_DELAY`. What this settles is the oracle's retail, an emulator's model: no real-console
 recording has been compared, the same limit as the rounding below.
@@ -4937,9 +4936,9 @@ and the Gaussian to `95..99` % exact; three envelope and voice rules close the r
 
 - **The envelope paces on a divider.** Each tick adds the rate's increment and the level steps
   when the divider carries, which zeroes it, as key-on and key-off do. A phase's first step lands
-  one period after the phase starts: the port had stepped a new phase on its first tick, so a
-  decay that crossed into a sustain of rate `0x34` stepped three samples early (`mei_house_inside`'s
-  misses from `0.14` s on, near where its voices `6` and `7` leave their decay, went with it). The exponential increase past `0x6000`
+  one period after the phase starts, in the port as in mednafen; stepped on its first tick, a
+  decay that crosses into a sustain of rate `0x34` would step three samples early (`mei_house_inside`'s
+  voices `6` and `7` leave their decay near `0.14` s). The exponential increase past `0x6000`
   quarters its rate as mednafen's `CalcVCDelta` does (by the step below rate `0x28`, by the
   divider from `0x2C`); rate `0x7C` holds a release. Port: `AdsrState::tick`.
 - **A tick sounds the level it entered with.** The hardware mixes a voice and then steps its

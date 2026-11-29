@@ -235,10 +235,10 @@ itself is the GPU's 5-bit arithmetic too, on the console's rule or the
 PCSX-Redux instrument's, and the native target presents and captures the
 frame as the 15-bit framebuffer it models (`fs_scanout15`). The play page's PSX
 target copies its frame to the canvas through the same readout, on the same gate:
-no SSAO, no bloom, no fog drawn over the frame. Read raw, a blended pixel kept the
-background's low bits and stood up to seven levels off the window's; on the host
-pair's `cast` scene at a 4-level threshold the share of pixels apart fell from
-about 17% to under 3%. The instrument stays the window's alone: the page scores
+no SSAO, no bloom, no fog drawn over the frame. Read raw, a blended pixel keeps the
+background's low bits and stands up to seven levels off the window's; on the host
+pair's `cast` scene at a 4-level threshold the share of pixels apart is under 3%
+through the readout against about 17% read raw. The instrument stays the window's alone: the page scores
 no PCSX-Redux capture.
 
 **The screen-space pass dithers its Gouraud quads too.** The GPU dithers a
@@ -375,7 +375,7 @@ hands the vertex stage the quad's four UVs on the normal lane, and
 primitive's kind (`TSB_FLAT_QUAD_BIT`): a Gouraud quad of four equal colours is
 common, and it splits. `noaru_field_card_walk`'s ice floor shows it largest: a
 raster of the state's own table reads `.921` against its frame by triangles and
-`.996` by the walk, and the port's frame moves from `.913` to `.998`.
+`.996` by the walk, and the port's frame reads `.998` by the walk (`.913` by triangles).
 
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands
@@ -800,8 +800,8 @@ on [renderer.md](renderer.md#volumetric-ground-fog-enhancement).
 (`engine-scene::fog_ground::source_for_scene`, captured at scene load by both
 hosts over their static draw lists, and built the first time the raised toggle
 ticks the bank) puts the sheet mesh on the drawn
-floor and stops it over open air, so a tower top such as `teien` no longer
-carries a flat bank across the sky around it. Past a rim the mesh keeps
+floor and stops it over open air, so a tower top such as `teien` carries
+no flat bank across the sky around it. Past a rim the mesh keeps
 going as a near-vertical spill curtain hugging the wall face, carrying a
 third of the bank (`SPILL_SHARE`), then, further out and far below the rim,
 as a faint distant haze layer (a negative mesh weight) that lies only where

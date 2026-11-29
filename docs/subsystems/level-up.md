@@ -210,7 +210,7 @@ Three per-character multi-level observations come from the mednafen save corpus.
 
 These pin the write **footprint** and the phase split. They are not a per-level growth oracle: their HP deltas are far below the validated ≈ +38 per level, so the level count attached to them is unreliable. Use the single-level Noa capture above for growth arithmetic.
 
-They are codified as `LevelUpObservation` associated functions in [`engine-battle::levelup`](../../crates/engine-battle/src/levelup/observation.rs): `vahn_4_level_jump` (its source saves are no longer in the active corpus), `noa_4_level_jump` and `gala_4_level_jump`. `LevelUpObservation::stat_deltas` is an 18-byte window covering `+0x11C..+0x12D` (9 u16 LE values: HP_max, MP_max, the per-stat cap, six record-side stats); `record_stats_u16()` lifts it as `[u16; 9]`.
+They are codified as `LevelUpObservation` associated functions in [`engine-battle::levelup`](../../crates/engine-battle/src/levelup/observation.rs): `vahn_4_level_jump` (its source saves are not in the active corpus), `noa_4_level_jump` and `gala_4_level_jump`. `LevelUpObservation::stat_deltas` is an 18-byte window covering `+0x11C..+0x12D` (9 u16 LE values: HP_max, MP_max, the per-stat cap, six record-side stats); `record_stats_u16()` lifts it as `[u16; 9]`.
 
 ### Phase split (multi-frame writes)
 

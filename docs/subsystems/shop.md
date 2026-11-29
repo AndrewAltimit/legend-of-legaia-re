@@ -459,7 +459,7 @@ session against `FUN_801DC1CC` frame by frame.
 **Up and Down only, and only once the windows land.** Both the list and the
 Yes / No prompt step through `FUN_801D688C` (`0x801DC354`, `0x801DC454`), which
 reads Up (`0x1000`) and Down (`0x4000`) of the held pad and nothing on the
-other axis; the port's counter took Left and Right as well and no longer does.
+other axis, and the port's counter reads the same two.
 Each input phase first loads the window-slide latch `_DAT_8007BB80` and reads
 nothing while a window moves (`0x801DC334`, `0x801DC438`): the opening
 program `0x801E4F18` slides the exchange set in, an affordable row's confirm

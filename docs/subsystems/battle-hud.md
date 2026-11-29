@@ -1072,7 +1072,7 @@ opening: PROT 0915's rolls store `0` there and its arm `0xC`'s pass raises it
 (`0x801F7DA0`), so `0x8D` holds `75`, then `2574`, in the window from arm 8 on and
 shows the rows only at arm `0xD`. PROT 0904's sweep does the same: each ray hit in
 arm 12 stores `0` (`0x801F7D58`) and the pass that leaves the arm raises it
-(`0x801F7F00`), so Theeder's rows open with arm 13, where the port had opened them on
+(`0x801F7F00`), so Theeder's rows open with arm 13 in the port as in retail, not on
 the first ray's fold (the `0x82` film's retail frames show no plate until arm 13).
 Zenoir's slam raises it on its own exit pass (`0x801F8104`), the fold's pass.
 A held cluster or row set opens two battle frames after the pass that lets it go:

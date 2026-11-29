@@ -444,8 +444,8 @@ does not match before the stream steps, as it adopts the published seat. A
 ramp's raw out-of-range heading publishes as its own masked value and is kept.
 `town01_npc16_dialogue_first_page` (Cross every `40` vsyncs) closes the talk on
 flat `52`, a wanderer saved at `0xE80` and snapped to `0x800`: retail restores
-`0xE80` and turns up through `0` to its pick `0x400`; the engine had turned down
-from `0x800` the short way round, and now takes retail's path to the vsync.
+`0xE80` and turns up through `0` to its pick `0x400`, and the engine takes retail's path to the vsync
+rather than turning down from `0x800` the short way round.
 
 ## Per-frame speed
 

@@ -1195,7 +1195,7 @@ Four rules follow from the card being the pager's box:
   whose rows the blank card scrolls out), and an ordinary line that loads into the box replaces
   it. The engine draws a card as an overlay and the play hosts give the field a neutral pad while
   one is up (`BootSession::claim_tick`), so a card left drawn past its box leaves the next box
-  waiting for a press no button delivers. That is the softlock a helper's cards used to cause on
+  waiting for a press no button delivers - the softlock a helper's card left drawn would cause on
   Gala's line. Pinned by `engine-session/tests/uru_tieg_fire_droplet_disc.rs`, which drives the
   record through `claim_tick` as both hosts do, and for every other helper record with a card
   (`concend` P2[0], `dream` P2[1..4], `jouine` P2[16], `noaru` P2[31], `urudre2` P2[9]) by
@@ -2769,7 +2769,7 @@ then only says there is nothing more to learn: nothing on the disc raises `0x20C
 retail can never leave Rim Elm. The port's Tetsu spar order fix lets that spar count; see
 [`field-sequence-breaks.md`](../reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring).
 
-Two of the beats lean on ops the port had to get exactly right:
+Two of the beats lean on ops the port has to get exactly right:
 
 - `P2[4]` opens Mei's front door (`P0[1]`) as she walks out and closes it behind her with
   `CC 01 A0 00 05 00` (skip the `JmpRel` while the door's `+0x10` bit 0 is up),

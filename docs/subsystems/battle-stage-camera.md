@@ -169,12 +169,12 @@ screen-aligned billboard rolled by `+0x28`). Retail's frame fans them all the
 way round Zeto over the floor, which a depth-tested grid cut to the half
 pointing up.
 
-Retail's grid hides nothing, so engine geometry that a depth-tested floor
-covered now shows. `rim_elm_gimard_seru_capture_before` showed this at the
+Retail's grid hides nothing, so engine geometry a depth-tested floor
+would cover shows. `rim_elm_gimard_seru_capture_before` showed this at the
 Gimard's feet: a bright patch was eight live effect-pool dust puffs.
 The replay reaches the capture with the Gimard still on its approach clip.
 Retail's body is fourteen keyframes into the next clip, and its pool holds no
-live child (master 0 spent, all eight records). The capture harness now seats
+live child (master 0 spent, all eight records). The capture harness seats
 an empty pool too
 ([retail-compare](../tooling/retail-compare.md#the-effect-pools-billboards-are-stream-history)).
 
@@ -219,7 +219,7 @@ three, all under `0.07`. The grid was also not the cause of
 `battle_vell_lippian_strike`'s `.001` drop when the capture child's span
 rule was corrected: that is a ghosted near-lens prim of monster seat 4
 (retail order `1360`, a `POLY_FT4` on tpage `0x76`, ABR `3`), which the
-emulator draws and the port now draws too, a little brighter.
+emulator draws and the port draws too, a little brighter.
 
 <a id="the-grids-near-colour-and-cue-depth"></a>
 
@@ -1630,7 +1630,7 @@ step instead, the port's arms let the line, a span of vsyncs, outlive them, and 
 arms 13 to 17 on step `4` where retail's run `2`. Over the enemy films the step agreement
 goes `.892` to `.904` (the capture band `.915` to `.926`, the finalize `0x71` `.630` to
 `.777`, the Done band `.869` to `.885`), the image mean `.9474` to `.9476` and the cues
-hold; the arts, strike and Seru sets read the same. Evil Seru Magic's whole cast now runs
+hold; the arts, strike and Seru sets read the same. Evil Seru Magic's whole cast runs
 retail's length (its recording's `0x70` spans `4578` vsyncs), though its arms 23 and 24 run
 longer than retail's (`484` and `530` vsyncs against `281` and `386`): their census counts
 the gather's effect parts high. The harness's
@@ -1745,7 +1745,7 @@ Port: `frame_clock::polygon_frame_work` (`POLY_FRAME_BASE`, `POLY_WORK_MILLI`) a
 `linked_frame_work`); the native window's own count of its drawn table stays a diagnostic
 source (`LEGAIA_BATTLE_POLY_SOURCE=window`, priced by `polygon_frame_work`, the line above). A priced
 frame's work replaces the state's base and draw load and a capture-band module's line loads it
-like the funnel's. Under the window's count a capture arm's table step no longer stands in for
+like the funnel's. Under the window's count a capture arm's table step does not stand in for
 its cost (the ring reads the priced cost); under the census every arm table keeps its step
 ([below](#the-census)). A summon module's arms keep their table: their clips poll on
 PCSX-Redux too (`84` to `676` polls a frame from the line's arm on), but the engine's linked
@@ -2347,7 +2347,7 @@ two together and the default, and each is closed:
 - **The cue tolerance.** A cue's distance on the engine side is counted on its game clock:
   a frame's overrun ticks drain no game time (`Side::live_clock`), as retail's game clock
   spreads a slow frame's step over its vsyncs, so a cue keyed on the next pass of an
-  eight-vsync frame no longer reads a pass late (Astral Wave's `0x2B`). A harness rule.
+  eight-vsync frame does not read a pass late (Astral Wave's `0x2B`). A harness rule.
 
 The stills take both lead-in holds (`battle_run`'s child, and the headless seed runs the
 table and the default overrun), so a still's replay reaches its capture on the rounds it
@@ -2859,7 +2859,7 @@ Kiss of Death's arm-4 roll comes up odd, the miss that keys no cue (the victim's
 `1133`); Plasma Strike's hits key other cues (`0x4A`, `0x60` and `0x61` where retail keys `0x0C`
 and `0x249`); Doomsday keys two more in arm 6 (`0x62`, `0x10`). Aluru Cannon keeps all six cues, and one, `0x56` in
 state `0x2C`, lands `7` ticks off retail's where the score allows `6`: a cue on a pass the films
-place on PCSX-Redux's lattice. Glare's cue no longer moves. So the cue losses are the deal and
+place on PCSX-Redux's lattice. Glare's cue holds its pass. So the cue losses are the deal and
 the pass lattice, both the harness's to seat, and not a defect of the timing. On the default
 timing each film reads the base engine's score and the cue ratchet passes on all three sets.
 
@@ -3145,7 +3145,7 @@ first pool children carry them over: retail runs the breath at step `3`. Costed 
 and the pool's children lift it to `3`, and the film's step agreement with retail goes
 from `.32` to `.96` (frames `.854` to `.862`). On a full party (`battle_rugi_caruban_2`
 and `_3_fire_breath_mid_cast`) the same load takes the breath's frames over `0x2D0` as
-the flames peak, retail's step `4`, which the engine now reaches (`.47` to `.77`). With
+the flames peak, retail's step `4`, which the engine reaches on the mesh cost (`.77` against `.47` on the flat one). With
 the breath's step the yaw counter gains `4` a pass: the lone Vahn's camera ends the HP-bar
 settle `0x51` at yaw `410` against retail's `416` (`338` on the flat cost), so the stage's
 horizon mist arc sweeps across the view near the settle's end as retail's does, and the
