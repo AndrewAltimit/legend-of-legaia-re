@@ -36,15 +36,15 @@ impl SceneHost {
         }
         self.world.pending_named_scene_transition = None;
         while self.world.take_world_map_transition().is_some() {}
-        let dt = self
-            .world
-            .clock
-            .display_frame_step
-            .clamp(1, u16::from(u8::MAX)) as u8;
+        // The actor runs from the actor-list walk, once a game frame with the
+        // frame step; the chunk read runs on every vsync
+        // (`SceneTransitionHold::tick_vsync`).
+        let dt = self.world.clock.script_frame_delta();
+        let frame = (dt > 0).then(|| dt.clamp(1, u16::from(u8::MAX)) as u8);
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
             return false;
         };
-        if !hold.tick(dt) {
+        if !hold.tick_vsync(frame) {
             return true;
         }
         let hold = self
@@ -77,7 +77,7 @@ impl SceneHost {
     /// busy on a departure to `request`'s scene: the chunk is raw TOC entry
     /// `define + 3` (`DAT_8007B768 + 3`), the fourth of the destination's
     /// extraction block, read at
-    /// [`legaia_engine_field::scene_transition_actor::CHUNK_SECTORS_PER_VSYNC_X100`].
+    /// [`legaia_engine_field::scene_transition_actor::chunk_stream_vsyncs`].
     /// `0` for a destination the index cannot place.
     ///
     /// REF: FUN_80021934 (state 2 `0x800219BC`, states 1 / 3 `0x800219FC`)

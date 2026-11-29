@@ -284,6 +284,13 @@ pub const DOOR_FIELD_INIT_HOLD_RELOAD_VSYNCS: u16 = 241;
 /// [`FIELD_INIT_FLOOR_VSYNCS`] (the counter is zeroed a vsync in).
 pub const DOOR_FIELD_INIT_LOADS_VSYNCS: u32 = 52;
 
+/// Vsyncs a door's field init spends on its reads outside the streamed pack
+/// when the destination streams one: `map01` -> `town01` enters
+/// `FUN_8002541C(0x14)` `38.3` vsyncs into mode `2` and reaches the floor
+/// test `16.8` after it returns, three more than a scene with no pack spends
+/// ([`DOOR_FIELD_INIT_LOADS_VSYNCS`]).
+pub const DOOR_FIELD_INIT_PACK_LOADS_VSYNCS: u32 = 55;
+
 /// The vsync of a door's mode `2` at which the floor
 /// ([`FIELD_INIT_FLOOR_VSYNCS`]) lets the init on.
 pub const DOOR_FIELD_INIT_FLOOR_END_VSYNCS: u32 = FIELD_INIT_FLOOR_VSYNCS as u32 + 1;
@@ -306,7 +313,10 @@ pub const DOOR_FIELD_INIT_FLOOR_END_VSYNCS: u32 = FIELD_INIT_FLOOR_VSYNCS as u32
 ///
 /// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`), FUN_8002541C, FUN_800255B8
 pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32) -> u16 {
-    let end = DOOR_FIELD_INIT_LOADS_VSYNCS.saturating_add(pack_read_vsyncs);
+    if pack_read_vsyncs == 0 {
+        return 0;
+    }
+    let end = DOOR_FIELD_INIT_PACK_LOADS_VSYNCS.saturating_add(pack_read_vsyncs);
     u16::try_from(end.saturating_sub(DOOR_FIELD_INIT_FLOOR_END_VSYNCS)).unwrap_or(u16::MAX)
 }
 
@@ -924,14 +934,11 @@ mod tests {
         assert_eq!(field_init_hold_vsyncs(false, true, false, 88), 0);
         assert_eq!(field_init_hold_vsyncs(false, false, true, 0), 184);
         assert_eq!(field_init_hold_vsyncs(false, false, false, 0), 241);
-        // A pack the floor hides (`doman`'s 56 sectors, about 28 vsyncs)
-        // costs nothing; town01's 180 sectors (88 vsyncs) run past it,
-        // within two vsyncs of the measured 256.
-        assert_eq!(field_init_hold_vsyncs(false, false, false, 28), 241);
-        assert_eq!(
-            field_init_hold_vsyncs(false, false, false, 88).abs_diff(256),
-            2
-        );
+        // A pack the floor hides (`doman`'s 56 sectors, about 36 vsyncs)
+        // costs nothing; town01's 180 sectors (86 vsyncs) run past it,
+        // a vsync short of the measured 256.
+        assert_eq!(field_init_hold_vsyncs(false, false, false, 36), 241);
+        assert_eq!(field_init_hold_vsyncs(false, false, false, 86), 255);
         // A battle's return follows the block: the four measured returns
         // within six vsyncs, none in the default mode.
         for (sectors, measured) in [(209, 325), (291, 346), (319, 363), (491, 424)] {
