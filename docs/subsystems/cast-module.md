@@ -6083,6 +6083,17 @@ dive (focus z `+2s`, TR z `+28s`, the caster walked `-s/4` in z), arm
 landing. Arm `0x11` stands the pair at `z = 0x200` / `-0x200`. The anim-rate
 stores ride the same seat writes; the director's table carries each one.
 
+Arm `0x0A`'s passing pass sinks the victim by its whole step ahead of the gate
+(`0x801F75BC..0x801F75C8`) and only then stores its height `-0x780`
+(`0x801F7674`). The port's pass hands over on its first tick and repeats the
+held arm's seat moves for the ticks it owes (`World::repeat_module_seat_moves`),
+so it sank the victim again after the store: Gala stood `24` units under Che
+through arms `0x0B`..`0x0E`, a body the frame holds beside Che's, which read as
+Che drawn `8` pixels off. A passing tick's store now takes that axis out of
+the repeat. On retail's steps the film's arms `0x0B` and `0x0C` read `.950` and
+`.899` to `.999`, the cast `.966` to `.978`. Grade `disassembly` + `capture`
+(a `LEGAIA_RAM_AT` image of the victim's `+0x36`).
+
 The body's `+0x1DA` stores are arm 4 (`0x0A`, `0x801F6F40`), arm 7's victim knockdown (`0x801F7278`), arm `0x0A` (one up, `0x801F768C`), arm `0x0F` (`0`, `0x801F7FDC`) and arm `0x11` (the victim, `0x801F81AC`). Arms 5 and 6 bump `+0x1DC` with the byte unchanged (`0x801F7038`, `0x801F7120`): bit 0 commits the staged byte, so clip `0x0A` restarts on each and is still playing through arm 10. Only arm 7 stages a reaction, so the hits at `0x801F7A90` and `0x801F7EBC` land on the victim still parked in its get-up clip and sound nothing. `nivora_duel_pre_megaton_press` reads `.647` to `.730` with cues `.46` to `1.00`; `--rand-track` `.671` to `.772`. Grade `disassembly` + `capture`.
 
 Arm `0xF` lands a hit (`FUN_801DD6B4(0x30)`) on every pass the threshold word
@@ -6391,7 +6402,12 @@ two; TR `(0, 0x400, 0x800)` for all three. From there:
   the height is below the floor, so the pillar and its disc stand that deep:
   stood on the floor instead, the disc lay edge-on under arm 4's low camera
   (`CaptureCamArm::spawn_caster_y`; Koru's Gigaton Press film, arm 4 `.875`
-  to `.887`). Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
+  to `.887`). The height is the passing pass's: the word steps by the whole
+  frame step ahead of the cursor gate, so on a step-`4` pass the records stand
+  on `w = 128 + 4` (`50` deep, a `--retail-parts` recording's pillar at
+  `y = 50`), where the port's pass, handing over on its first tick, read
+  `w = 129` (`12`) and stood the pillar's base `38` units high, which read as
+  the floor covering it. Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
   a pass and the word falling `s d / 2`, until the victim settles: its playing
   clip `+0x1D9` on idle `0` or the down clip `8`, whatever its HP
   (`0x801F7440..0x801F7454`, and Blade Breath's arm 4 the same). The host

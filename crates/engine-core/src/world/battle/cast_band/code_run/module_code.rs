@@ -2603,6 +2603,31 @@ impl World {
                         ],
                         focus_z: arm.focus_z,
                     });
+            } else if let Some(moves) = self.casting.module_held_moves.as_mut()
+                && moves.phase == phase_in
+            {
+                // The passing pass moves the whole step ahead of the arm's
+                // gate and stores after it, so the rest of the pass
+                // (`World::repeat_module_seat_moves`) moves no axis this
+                // tick stored: PROT 0959's arm `0x0A` sinks the victim
+                // `3 s / 2` a vsync (`0x801F75BC..0x801F75C8`) and then
+                // stores its height `-0x780` (`0x801F7674`), which a sink
+                // repeated after the store left `24` units under.
+                for (slot, w) in [
+                    (caster_slot, &arm.caster_write),
+                    (victim_slot, &arm.victim_write),
+                ] {
+                    for (s, dz, dy) in moves.seats.iter_mut().flatten() {
+                        if *s == slot {
+                            if w.z.is_some() {
+                                *dz = 0;
+                            }
+                            if w.y.is_some() {
+                                *dy = 0;
+                            }
+                        }
+                    }
+                }
             }
             if !arm.party_write.is_empty() {
                 for slot in 0..self.party.party_count {
