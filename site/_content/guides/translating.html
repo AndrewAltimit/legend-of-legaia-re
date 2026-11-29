@@ -74,13 +74,23 @@
     <li><b>Make a shareable pack</b><span><em>Make a shareable pack (.yaml, no English)</em> - the file to pass around.</span></li>
   </ol>
   <h3 id="workbench">Editing in the workbench</h3>
-  <p>Steps 3 to 7 can also happen on the <a href="../tooling/translation-workbench.html">translation workbench</a> page instead of in a text editor. Pick your disc there, then load a published pack, your own <code>.yaml</code>, or start fresh. The page is one working screen: a compact list of lines on the left (filter by section or status, search, and see how much of the pack is translated), and an editor on the right for the line you picked, holding its English, the other rows of its dialog box, a box for your translation and live feedback as you type:</p>
+  <p>Steps 3 to 7 can also happen on the <a href="../tooling/translation-workbench.html">translation workbench</a> page instead of in a text editor. Pick your disc there, then load a published pack, your own <code>.yaml</code>, or start fresh.</p>
+  <p>The page is one working screen. On the left is a compact list of lines: filter by section or status, search, and see how much of the pack is translated. On the right is an editor for the line you picked, holding its English, the other rows of its dialog box, a box for your translation and live feedback as you type:</p>
   <ul class="bullets">
     <li>its size in bytes against its room (for a name, also the free bytes it could move into), with any character the game cannot draw highlighted and the reason beside it, plus one-click fixes (fold the accents, or switch the pack to the accent font);</li>
     <li>its width on screen in the game's own font, against the width its box or menu column allows, and a picture of the dialog box as the game draws it;</li>
     <li>a moment after you stop typing, whether its scene still fits.</li>
   </ul>
-  <p>Right under the translation box sit a character palette per language and a <em>Symbols</em> palette with every button and icon the game can draw inside text, taken from your own disc; click one to insert it at your cursor (see <a href="#buttons-and-icons">buttons and icons</a>). Beside the palette, <em>Accents</em> sets how accented letters reach the disc (see <a href="#accents">accents</a>); the list says how many lines still hold a character the game will not draw. <kbd>Ctrl+Enter</kbd> or <kbd>Alt+Down</kbd> moves to the next line, <kbd>Alt+Up</kbd> to the previous one. The collapsed <em>Space and budgets</em> section shows where the room is: per section, per name table, per menu pool, and every scene from the fullest down. Click a row to list its lines. <em>Check against my disc</em> runs the full check. Your edits are saved in the browser as you type, and the page offers to resume them next time. Download the working pack to keep your own copy, and the shareable pack to share. The workbench does not patch a disc; load the shareable pack on the ROM patcher page for that.</p>
+  <p>The rest of the screen, from the translation box outward:</p>
+  <ul class="bullets">
+    <li><strong>Palettes.</strong> Right under the translation box sit a character palette per language and a <em>Symbols</em> palette with every button and icon the game can draw inside text, taken from your own disc; click one to insert it at your cursor (see <a href="#buttons-and-icons">buttons and icons</a>).</li>
+    <li><strong>Accents.</strong> Beside the palette, <em>Accents</em> sets how accented letters reach the disc (see <a href="#accents">accents</a>); the list says how many lines still hold a character the game will not draw.</li>
+    <li><strong>Moving between lines.</strong> <kbd>Ctrl+Enter</kbd> or <kbd>Alt+Down</kbd> moves to the next line, <kbd>Alt+Up</kbd> to the previous one.</li>
+    <li><strong>Space and budgets.</strong> This collapsed section shows where the room is: per section, per name table, per menu pool, and every scene from the fullest down. Click a row to list its lines.</li>
+    <li><strong>Check against my disc</strong> runs the full check.</li>
+  </ul>
+  <p>Your edits are saved in the browser as you type, and the page offers to resume them next time. Download the working pack to keep your own copy, and the shareable pack to share.</p>
+  <p>The workbench does not patch a disc; load the shareable pack on the ROM patcher page for that.</p>
 </section>
 
 <section class="doc-section" id="cli">
@@ -111,7 +121,9 @@
   <p>A name longer than its slot <strong>moves automatically</strong>: the tools pack the names tighter, collect the bytes shorter translations give up, and place the longer names there. Nothing to switch on. It fails only when the whole table has run out of room (<code>no free run</code>) - then shorten that name or others in the same table.</p>
   <p>Monster names grow their record instead, up to 15 bytes, the longest name the game already uses. Party names (9 bytes) and world-map place names (31 bytes) are fixed fields. A name that fits in bytes can still be too wide on screen: an item list has a fixed quantity column.</p>
   <h3 id="labels-room">Menu and battle labels</h3>
-  <p>Menu commands, battle messages and system prompts are reached straight from the game code. A translation longer than its slot <strong>moves automatically</strong>: the tools find every place in the code that points at the label and point it at the new copy. The room comes from other labels in the same part of the game that your translation made shorter, and for the pause, shop and save menus from a block of spare bytes kept for translations (no mod uses it). A few labels cannot move; for those the slot is a hard limit, so abbreviate. The translation workbench's <em>Room per category</em> card and <code>legaia-patcher translate space</code> show how much room each category has left.</p>
+  <p>Menu commands, battle messages and system prompts are reached straight from the game code. A translation longer than its slot <strong>moves automatically</strong>: the tools find every place in the code that points at the label and point it at the new copy.</p>
+  <p>The room for the moved copy comes from two places: other labels in the same part of the game that your translation made shorter, and, for the pause, shop and save menus, a block of spare bytes kept for translations (no mod uses it).</p>
+  <p>A few labels cannot move; for those the slot is a hard limit, so abbreviate. The translation workbench's <em>Room per category</em> card and <code>legaia-patcher translate space</code> show how much room each category has left.</p>
   <h3 id="dialog-room">Dialog</h3>
   <p>For dialog the budget on each line is only a hint. The real limit is the <strong>scene</strong>: each scene's dialog is stored compressed, and on the USA disc each compressed scene fills its space exactly.</p>
   <p>So one line longer than the English usually still fits - the tools move the rest of the scene along to make room. What cannot grow is the scene as a whole, and translated text compresses a little worse than English, so a scene can overflow even when no line got longer. When it does, the tools put some of its lines back in English, starting with the ones that cost the most room, and report each. Shorten them (or other lines of the same scene) and check again.</p>
@@ -186,7 +198,9 @@
   </table>
   <p>The substituted names come from the tables you are also translating, so write sentences that stay grammatical whichever name appears.</p>
   <h3 id="buttons-and-icons">Buttons and icons</h3>
-  <p><code>{ce:NN}</code> draws a picture inside the text: a controller button (<code>{ce:00}</code> is the X button), a gold or target badge, an equipment-slot icon, an element icon, or a number. Each has a name you can type instead, which reads better and imports as exactly the same bytes: <code>{btn:x}</code>, <code>{btn:circle}</code>, <code>{icon:gold}</code>, <code>{icon:legs}</code>, <code>{icon:fire}</code>, <code>{icon:fire2}</code>, and so on. On the workbench, the <em>Symbols</em> palette shows every one as your disc draws it (hover for its name) and inserts it where your cursor is; the dialog preview draws them in place. The full list, with every name, is in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#symbols">pack format reference</a>.</p>
+  <p><code>{ce:NN}</code> draws a picture inside the text: a controller button (<code>{ce:00}</code> is the X button), a gold or target badge, an equipment-slot icon, an element icon, or a number.</p>
+  <p>Each has a name you can type instead, which reads better and imports as exactly the same bytes: <code>{btn:x}</code>, <code>{btn:circle}</code>, <code>{icon:gold}</code>, <code>{icon:legs}</code>, <code>{icon:fire}</code>, <code>{icon:fire2}</code>, and so on.</p>
+  <p>On the workbench, the <em>Symbols</em> palette shows every one as your disc draws it (hover for its name) and inserts it where your cursor is; the dialog preview draws them in place. The full list, with every name, is in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#symbols">pack format reference</a>.</p>
   <h3 id="accents">Accents</h3>
   <p>The game's own font draws plain English letters only. Type accents as you normally would and pick, once per pack, what happens to them:</p>
   <ul class="bullets">
