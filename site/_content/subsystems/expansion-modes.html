@@ -6,6 +6,17 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
+  <p>Each mode is a small game with its own rules, played by <em>seats</em> that are humans or AIs. The rules know nothing about the rest of the engine: a play host feeds a running game one controller reading per seat per frame and draws what it reports back. The page leans on these terms:</p>
+  <dl class="kv">
+    <dt>Mode, instance</dt><dd>A mode is one of the five games. An instance is one configured game of a mode - a particular course, table or track - defined by a pack or by the built-in practice set.</dd>
+    <dt>Session</dt><dd>A running instance: the object that holds its state and advances it one tick at a time.</dd>
+    <dt>Seat</dt><dd>A player position in a session, held by a human or an AI. The <em>host seat</em> (<code>PackModeSeat</code>) is a different thing: the one slot on the <code>World</code> that holds whichever session is running.</dd>
+    <dt>Pad word</dt><dd>One frame of controller state for one seat.</dd>
+    <dt>Pack</dt><dd>An expansion pack, the add-on whose <code>modes.toml</code> and <code>cards.toml</code> configure the modes.</dd>
+    <dt><code>World</code>, play hosts</dt><dd><code>World</code> is the engine's whole running game. The two play hosts are the programs that run it: the native window and the browser play page.</dd>
+    <dt>Retail</dt><dd>The original game, as shipped on the disc.</dd>
+  </dl>
+  <p>Where each piece lives:</p>
   <dl class="kv">
     <dt>Crate</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-modes/README.md" target="_blank" rel="noopener"><code>crates/engine-modes</code></a> (<code>legaia_engine_modes</code>), depending on <code>engine-system</code> (pad layout) and <code>expansion-format</code> (pack schema).</dd>
     <dt>Contract</dt><dd><code>session::ModeSession</code>: <code>tick(&amp;[PadWord]) -&gt; Vec&lt;Event&gt;</code>, <code>view()</code>, <code>state_hash()</code>, <code>is_finished()</code>, <code>results()</code>.</dd>
@@ -17,13 +28,17 @@
     <dt>Built-in set</dt><dd><code>crates/engine-modes/builtin/</code>: one practice instance per mode, offered with no pack.</dd>
     <dt>Host seat</dt><dd><code>legaia_engine_expansion::modes::PackModeSeat</code> on <code>World::expansion</code>, under <code>SceneMode::Expansion</code>.</dd>
     <dt>Screens</dt><dd><code>legaia_engine_ui::expansion_modes</code>, projected by <code>legaia_engine_screens::expansion_modes</code>.</dd>
-    <dt>Tests</dt><dd>Per-module rule tests; <code>crates/engine-modes/tests/</code> determinism, random-pad soak and the sample pack conversion (<a href="#tests">below</a>).</dd>
+    <dt>Tests</dt><dd>Per-module rule tests; <code>crates/engine-modes/tests/</code> determinism, random-pad soak and the sample pack conversion (<a href="#tests">tests</a>).</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="session-contract" data-doc="the-session-contract">
-  <h2>The session contract</h2>
-  <p>A mode session is a pure function of three things: its config (including the seed), the order of its ticks, and the pad words fed to each tick. <code>tick</code> takes one raw pad word per seat (<code>PadButton</code> layout); a short slice reads as released pads. A seat is a human or an AI of a tier (<code>Novice</code>, <code>Regular</code>, <code>Expert</code>); an AI seat ignores its pad word and decides from the session's own RNG, so a missing player becomes an AI seat without changing the input shape.</p>
+  <h2>The session contract: config, ticks and pad words in, a view out</h2>
+  <p>A mode session is a pure function of three things: its config (including the seed), the order of its ticks, and the pad words fed to each tick.</p>
+  <ul class="bullets">
+    <li><strong>Input.</strong> <code>tick</code> takes one raw pad word per seat (<code>PadButton</code> layout); a short slice reads as released pads.</li>
+    <li><strong>Seats.</strong> A seat is a human or an AI of a tier (<code>Novice</code>, <code>Regular</code>, <code>Expert</code>). An AI seat ignores its pad word and decides from the session's own RNG, so a missing player becomes an AI seat without changing the input shape.</li>
+  </ul>
   <figure class="diagram">
     <svg viewBox="0 0 700 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Session contract: a config with its seed builds the session; each frame the host feeds one pad word per seat to tick; the host draws from view, peers compare state_hash, and when the session is finished results gives placements and rewards, which the host grants to the save">
       <defs><marker id="xm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -48,11 +63,19 @@
     </svg>
     <figcaption>The whole surface a host sees. Nothing outside the config, the tick order and the pad words reaches the rules, which is what lets the same session run under lockstep netplay.</figcaption>
   </figure>
-  <p>A host draws only from <code>view()</code>, an owned snapshot, and changes the session only through <code>tick</code>. Each mode also exposes its rule entry points (such as <code>PokerSession::act</code> or <code>GolfSession::strike</code>), which the pad path itself ends in; tests and alternative hosts use them directly. When <code>is_finished()</code> turns true, <code>results()</code> gives placements (1-based, ties sharing a place) and the rewards each seat takes away: a currency change, a booster pack or a card, all by pack id. Granting them to a save is the host's job.</p>
+  <p>A host draws only from <code>view()</code>, an owned snapshot, and changes the session only through <code>tick</code>. Each mode also exposes its rule entry points (such as <code>PokerSession::act</code> or <code>GolfSession::strike</code>), which the pad path itself ends in; tests and alternative hosts use them directly.</p>
+  <p>When <code>is_finished()</code> turns true, <code>results()</code> gives placements (1-based, ties sharing a place) and the rewards each seat takes away: a currency change, a booster pack or a card, all by pack id. Granting them to a save is the host's job.</p>
   <h3 id="why-lockstep-holds">Why lockstep holds</h3>
-  <p>Lockstep netplay sends only pad words between peers; every peer runs the full session and must arrive at the same state after every tick. The kernels hold to four rules:</p>
+  <p>Lockstep is the <a href="netplay.html">netplay</a> model in which only pad words travel between peers (the players' games); every peer runs the full session and must arrive at the same state after every tick. The kernels - the rule code of each mode - hold to four rules:</p>
   <ul class="bullets">
-    <li><strong>No floats in state.</strong> Positions, velocities and speeds are 20.12 fixed point (<code>fixed::Fx</code>). <code>f64::sin</code> and <code>f64::sqrt</code> can round differently across libm builds, CPUs and wasm, so the trig is a literal quarter-wave sine table with linear interpolation, <code>atan2</code> is a binary search over it, and square roots are integer Newton. Products that could overflow widen to <code>i64</code> / <code>i128</code>.</li>
+    <li><strong>No floats in state.</strong> Positions, velocities and speeds are 20.12 fixed point (<code>fixed::Fx</code>). <code>f64::sin</code> and <code>f64::sqrt</code> can round differently across libm builds, CPUs and wasm, so:
+      <ul class="bullets">
+        <li>the trig is a literal quarter-wave sine table with linear interpolation;</li>
+        <li><code>atan2</code> is a binary search over it;</li>
+        <li>square roots are integer Newton;</li>
+        <li>products that could overflow widen to <code>i64</code> / <code>i128</code>.</li>
+      </ul>
+    </li>
     <li><strong>No ambient randomness.</strong> Each session owns a <code>ModeRng</code>; AI decisions, shuffles, Monte Carlo equity samples and booster rolls all draw from it. No clock, no global generator, no host state.</li>
     <li><strong>No unordered iteration.</strong> State is <code>Vec</code> and <code>BTreeMap</code>, never a hash map.</li>
     <li><strong>A checkable digest.</strong> <code>state_hash()</code> is FNV-1a 64 over every field the rules read, written field by field (not <code>std</code>'s <code>DefaultHasher</code>, whose algorithm is not stable across Rust releases). Peers compare it to detect a desync; the determinism tests compare it frame by frame.</li>
@@ -95,8 +118,81 @@
   <p>Prop hunt is geometry-agnostic: its built-in <code>Arena</code> (bounds and rectangle blockers) is enough to play and test the rules, and a host with real scene collision feeds positions through <code>PropHuntSession::tick_with_positions</code>, which makes those positions part of the lockstep input.</p>
 </section>
 
+<section class="doc-section" id="hosts" data-doc="hosts">
+  <h2>How a play host runs a mode: the seat, entry, controls and screens</h2>
+  <p>Both play hosts run the modes inside the running game, through one seat on the <code>World</code> and one screen composition.</p>
+  <h3 id="the-seat">The seat</h3>
+  <p><code>active::ActiveMode</code> is any one of the five sessions behind a common surface: build an instance by id from a mode section and a card section, tick it, read its view, settle it.</p>
+  <p><code>PackModeSeat</code> (in <code>engine-expansion</code>) holds one <code>ActiveMode</code> at a time, or the instance picker, or a finished session's results, and the mode the world returns to.</p>
+  <ul class="bullets">
+    <li><strong>Enter.</strong> <code>World::open_pack_mode_picker</code> and <code>World::enter_pack_mode(id)</code> seat it and switch the world to <code>SceneMode::Expansion</code>.</li>
+    <li><strong>Tick.</strong> The mode tick then runs <code>World::tick_pack_mode</code> in place of field and battle dispatch, feeding seat 0 the frame's pad word.</li>
+    <li><strong>Exit.</strong> <code>World::exit_pack_mode</code> closes it from outside (a session still in play is forfeited).</li>
+  </ul>
+  <p>The instances are the active pack's <code>modes.toml</code> (with its <code>cards.toml</code> as the duel's card book) when the pack defines any mode, else the built-in practice set.</p>
+  <ul class="bullets">
+    <li>A pack duel deals the player their collection's deck; the practice duel, and a pack duel before the player owns five cards, deal the first five cards of the card section.</li>
+    <li>A golf round seats one regular AI beside the player.</li>
+  </ul>
+  <p class="callout callout-tip"><code>SceneMode::Expansion</code> is not a retail mode: <code>GameMode::for_scene_mode</code> answers <code>None</code> for it, as for <code>Title</code>, and nothing reaches it without a host entering the seat, so a world that never does plays exactly as before.</p>
+  <h3 id="rewards">Rewards</h3>
+  <p>When a session finishes, the seat settles it: the session's own rewards, plus, when the player placed first, every <code>cards.toml</code> reward rule whose source is that mode's id.</p>
+  <p>Seat 0's grants land at once:</p>
+  <ul class="bullets">
+    <li>a currency change in the party gold purse or the casino coin bank (clamped to <code>0..=9,999,999</code>);</li>
+    <li>boosters and cards in <code>ExpansionState::pending_card_rewards</code> for the card economy to collect.</li>
+  </ul>
+  <p>Quitting through the quit prompt grants nothing, a lost poker stack included.</p>
+  <h3 id="entry">Entry</h3>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Host</th><th>Entry</th></tr></thead>
+    <tbody>
+      <tr><td>Native window</td><td><code>`</code> (backquote) on the field or overworld opens the picker; pressed again inside, it leaves. <code>--mode &lt;INSTANCE&gt;</code> enters an instance once the launch scene is entered, <code>--mode picker</code> opens the picker.</td></tr>
+      <tr><td>Browser play page</td><td>The Game mode select in the play tools: the picker, every instance by name, and Leave the mode.</td></tr>
+      <tr><td>Card screens</td><td>Native: <code>\</code> (backslash) opens and closes the card menu; <code>--mode cards</code>, <code>cards-binder</code> and <code>cards-dealer[:ID]</code> open one at launch. Browser: <code>play_cards_open</code> / <code>play_cards_close</code>, with <code>play_cards_json</code> and <code>play_card_notices_json</code>. A pack map opens a dealer through its <code>card_dealer</code> trigger.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="controls">Controls</h3>
+  <p>Inside every mode, Start raises the quit prompt (Cross leaves, Circle resumes). The picker takes Up / Down and Cross, and Circle or Start backs out; the results card leaves on Cross.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Mode</th><th>Controls</th></tr></thead>
+    <tbody>
+      <tr><td>Poker</td><td>Left / Right: Fold, Check-Call, Raise, All-in. Up / Down: raise size in big blinds. Cross: act, or skip the showdown.</td></tr>
+      <tr><td>Grid Duel</td><td>Left / Right: hand card. Cross: lift it, then D-pad to a cell and Cross to place. Circle: put it back.</td></tr>
+      <tr><td>Golf</td><td>Left / Right: aim (hold Square for fine steps). Cross: start the power meter, Cross again to strike. Circle: back to aiming.</td></tr>
+      <tr><td>Racing</td><td>Cross: accelerate. Square: brake. Left / Right: steer. R1: boost. Triangle: use the power-up carried.</td></tr>
+      <tr><td>Prop hunt</td><td>Choose: Left / Right and Cross. Then the D-pad moves; a hunter inspects with Cross, a hider taunts with Triangle.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="screens">Screens</h3>
+  <p><code>legaia_engine_ui::expansion_modes</code> builds every screen in the 320x240 stage as flat panels plus dialog-font labels; <code>mode_screen_prims</code> and <code>mode_screen_texts</code> keep the two halves of one composition, and no panel's geometry depends on a label's measured width.</p>
+  <p><code>legaia_engine_screens::expansion_modes</code> projects the seat into it. While the seat owns the frame:</p>
+  <ul class="bullets">
+    <li><code>screen_layers::compose_screen_prims</code> returns its panels as the whole under-text list (only the pause wipe may cover it);</li>
+    <li>each host's text layer appends <code>pack_mode_stage_texts</code>, scaled with the rest of its stage group.</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Screen</th><th>Shows</th></tr></thead>
+    <tbody>
+      <tr><td>Picker</td><td>Every instance with its mode kind, the cursor row, the last entry error.</td></tr>
+      <tr><td>Poker</td><td>Opponent plates along the far rail (chips, dealer button, card backs, bets, revealed hands at showdown), the board and pot, the player's hole cards and stack, the action menu, the event log.</td></tr>
+      <tr><td>Grid Duel</td><td>The 3x3 grid on its board with elemental cells, both hands fanned down the sides, the score plates, the turn line and the selected card's panel; cards are the card page's faces.</td></tr>
+      <tr><td>Golf</td><td>The hole top-down from its tiles (surfaces, height shading, slope arrows), cup and flag, every ball, the aim line, the power meter and the scorecard.</td></tr>
+      <tr><td>Racing</td><td>A functional top-down track map with boost segments, the start and finish lines and the ready power-ups, every racer, and the lap or gate / place / speed / boost / power-up panel.</td></tr>
+      <tr><td>Prop hunt</td><td>A functional top-down arena with blockers, decoys, hunters and hiders, and the round / timer / role / score panel. A hidden hider draws exactly like a decoy while the player hunts.</td></tr>
+      <tr><td>Results</td><td>Placements with each mode's score, and what was won.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
 <section class="doc-section" id="poker" data-doc="poker">
-  <h2>Poker</h2>
+  <h2>Poker: no-limit Texas Hold'em</h2>
   <p>No-limit Texas Hold'em, 2 to 6 seats. Every seat buys in for the table's chips; a pack's <code>chip_value</code> and <code>currency</code> (gold or casino coins) turn the final stack into the currency reward, <code>(chips - buy_in) * chip_value</code>.</p>
   <details class="disclosure">
     <summary>The table rules: blinds, betting, pots, showdown</summary>
@@ -111,13 +207,21 @@
       </ul>
     </div>
   </details>
-  <p>The pad menu: Left / Right choose Fold, Check-Call, Raise or All-in; Up / Down size the raise in big-blind steps; Cross commits. AI seats reduce a spot to a win equity: the novice guesses it from its hand category and calls loosely; the regular and the expert sample it by Monte Carlo against random holdings (60 and 200 deals), compare it with pot odds and their fair share of the pot, and the expert bluffs now and then.</p>
+  <p><strong>The pad menu.</strong> Left / Right choose Fold, Check-Call, Raise or All-in; Up / Down size the raise in big-blind steps; Cross commits.</p>
+  <p><strong>The AI.</strong> AI seats reduce a spot to a win equity:</p>
+  <ul class="bullets">
+    <li>the novice guesses it from its hand category and calls loosely;</li>
+    <li>the regular and the expert sample it by Monte Carlo against random holdings (60 and 200 deals), compare it with pot odds and their fair share of the pot;</li>
+    <li>the expert also bluffs now and then.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="trading-cards" data-doc="trading-cards">
-  <h2>Trading cards</h2>
-  <p>A pack's <code>cards.toml</code> defines the cards. Each has an id, a name and flavour text of the pack's own, a rarity (common, uncommon, rare, legendary), an optional element, four side strengths for the duel, and a disc coordinate for its art (a retail monster by id, an item). <code>cards::CardBook</code> wraps the section:</p>
-  <table>
+  <h2>Trading cards: the collection, its economy and Grid Duel</h2>
+  <p>A pack's <code>cards.toml</code> defines the cards. Each has an id, a name and flavour text of the pack's own, a rarity (common, uncommon, rare, legendary), an optional element, four side strengths for the duel, and a disc coordinate for its art (a retail monster by id, an item).</p>
+  <p><code>cards::CardBook</code> wraps the section:</p>
+  <div class="table-wrap">
+  <table class="data-table">
     <thead><tr><th>Piece</th><th>Rule</th></tr></thead>
     <tbody>
       <tr><td>Boosters</td><td>A set has a size, an optional pool (default every card), rarity weights and an optional guaranteed rarity for the last slot. Each slot rolls a rarity on the weights (a rarity the pool lacks weighs zero), then a card uniformly within it.</td></tr>
@@ -127,26 +231,44 @@
       <tr><td>Trades</td><td>A <code>TradeOffer</code> lists what each side gives; <code>execute</code> validates both collections first, then moves every line. A refused trade changes nothing.</td></tr>
     </tbody>
   </table>
+  </div>
 
   <h3 id="the-card-economy">The card economy</h3>
   <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state.</p>
-  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes. Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
+  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes.</p>
+  <p>Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
   <p><code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
   <ul class="bullets">
-    <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are drained by <code>World::collect_card_grants</code>, which the quest settle and the mode settle both call; battle drops are credited where they roll. An id the book does not know is dropped. Each credited grant raises a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest queue behind it), one row under the quest toast, and kept for a host to take (<code>World::take_card_notices</code>).</li>
+    <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are drained by <code>World::collect_card_grants</code>, which the quest settle and the mode settle both call; battle drops are credited where they roll. An id the book does not know is dropped.
+      <ul class="bullets">
+        <li><strong>The toast.</strong> Each credited grant raises a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest queue behind it), one row under the quest toast, and kept for a host to take (<code>World::take_card_notices</code>).</li>
+      </ul>
+    </li>
     <li><strong>Starter.</strong> The section's <code>starter</code> cards are handed over once, the first time the card screen opens or a pack duel is dealt.</li>
     <li><strong>Battle drops.</strong> <code>World::apply_battle_loot</code>, after the retail spoils and the pack boss reward, makes one call into <code>expansion_card_drops</code>: the sources are each defeated seat's retail monster id, the pack formation's local key and the pack boss whose formation was fought. A no-reward fight rolls nothing.</li>
     <li><strong>The card stream.</strong> Every card roll draws from <code>CardProgress::rng</code>, a SplitMix stream saved with the collection, seeded once from the world's frame counter and RNG word mixed with the pack id. It never touches the game's RNG: a fight's spoils, its item drop and the world's RNG word come out identical with a pack active or not, and a reloaded save opens the same boosters.</li>
     <li><strong>Shop.</strong> <code>buy_booster</code> charges a dealer's priced stock out of the party purse; <code>open_booster</code> consumes one and adds its cards; <code>sell_card</code> pays the dealer's <code>sell_percent</code> of the card's sell value, clamped at 9,999,999.</li>
-    <li><strong>Decks and stakes.</strong> A pack Grid Duel deals the player <code>CardProgress::duel_deck</code>: the chosen deck while all five are still owned, else the strongest five owned cards, else - with fewer than five owned - the duel's lent starter (the first five cards of the section). Under <code>stakes</code> the winner's take is real: a won card arrives as a pending reward, and a card the opponent takes leaves the collection (<code>settle_card_stakes</code>; a lent card costs nothing). The built-in practice duel keeps the starter deck.</li>
+    <li><strong>Decks and stakes.</strong> A pack Grid Duel deals the player <code>CardProgress::duel_deck</code>, which is the first of these that applies:
+      <ol class="bullets">
+        <li>the chosen deck while all five are still owned;</li>
+        <li>else the strongest five owned cards;</li>
+        <li>else - with fewer than five owned - the duel's lent starter (the first five cards of the section).</li>
+      </ol>
+      Under <code>stakes</code> the winner's take is real: a won card arrives as a pending reward, and a card the opponent takes leaves the collection (<code>settle_card_stakes</code>; a lent card costs nothing). The built-in practice duel keeps the starter deck.</li>
   </ul>
 
   <h3 id="trading-between-players">Trading between players</h3>
-  <p><code>cards::trade::TradeTable</code> runs one trade on an authority - the netplay host. The proposer puts an offer on the table, which bumps its revision and clears both confirmations; each side confirms that revision; once both have, the host's <code>settle</code> validates the offer against its own collection and the partner's last reported holdings and swaps, every line or none. A failed validation reopens the table with the confirmations cleared. The partner then applies its half with <code>TradeOffer::apply_one_side</code>, validated against its own collection.</p>
+  <p><code>cards::trade::TradeTable</code> runs one trade on an authority - the netplay host, the player whose game owns the room. A trade goes through four steps:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Offer</b><span>The proposer puts an offer on the table, which bumps its revision and clears both confirmations.</span></li>
+    <li><b>Confirm</b><span>Each side confirms that revision.</span></li>
+    <li><b>Settle</b><span>Once both have, the host's <code>settle</code> validates the offer against its own collection and the partner's last reported holdings and swaps, every line or none. A failed validation reopens the table with the confirmations cleared.</span></li>
+    <li><b>Apply</b><span>The partner then applies its half with <code>TradeOffer::apply_one_side</code>, validated against its own collection.</span></li>
+  </ol>
   <p>The wire form is <code>TradeMsg</code> (holdings, offer, confirm, cancel, settled, refused) with its own byte codec. It travels as the payload of the netplay protocol's existing host-authoritative messages - <code>Action</code> from a client, <code>Event</code> from the host - so trades need no message of their own.</p>
 
   <h3 id="card-screens">Card screens</h3>
-  <p><code>cards::screen::CardScreen</code> is one pad-driven state machine over a <code>CardProgress</code>, the party purse and the card book; <code>World</code> seats it as <code>ExpansionState::cards.seat</code> under <code>SceneMode::Expansion</code>, and <code>World::tick_pack_mode</code> hands it the frame before the mode seat.</p>
+  <p><code>cards::screen::CardScreen</code> is one pad-driven state machine over a <code>CardProgress</code>, the party purse and the card book. <code>World</code> seats it as <code>ExpansionState::cards.seat</code> under <code>SceneMode::Expansion</code>, and <code>World::tick_pack_mode</code> hands it the frame before the mode seat. Its stages, in brief and then in full:</p>
   <ol class="steps">
     <li><b>Card menu</b><span>Binder, Open boosters, Sell cards, Duel deck &middot; <code>World::open_card_menu</code></span></li>
     <li><b>Dealer counter</b><span>priced stock as Buy rows, then Sell, Open, Binder &middot; a map's <code>card_dealer</code> trigger</span></li>
@@ -155,7 +277,8 @@
     <li><b>Boosters &rarr; Reveal</b><span>open a set; Cross turns the next card, Triangle all</span></li>
     <li><b>Sell / Deck builder</b><span>sell one copy; build the five-card duel deck</span></li>
   </ol>
-  <table>
+  <div class="table-wrap">
+  <table class="data-table">
     <thead><tr><th>Stage</th><th>Shows and does</th></tr></thead>
     <tbody>
       <tr><td>Card menu</td><td>Binder, Open boosters, Sell cards, Duel deck. Opened by <code>World::open_card_menu</code>.</td></tr>
@@ -168,14 +291,24 @@
       <tr><td>Deck builder</td><td>Owned cards with copies in the deck, and its five slots; Cross adds, Square removes the last, Triangle fills with the strongest, Circle keeps a full deck.</td></tr>
     </tbody>
   </table>
-  <p>Circle backs out a stage and Start leaves from any; the header shows the purse and the set completion. <code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage, routed through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> calls as the mode screens, so both hosts draw them with no code of their own. Toasts ride <code>pack_mode_stage_texts</code> in every mode: over play at the top of the stage, above the footer inside a mode screen; the card screen marks new cards with its own NEW tags and shows none.</p>
+  </div>
+  <p>Circle backs out a stage and Start leaves from any; the header shows the purse and the set completion.</p>
+  <p><code>legaia_engine_ui::expansion_modes::card_screen_prims</code> / <code>card_screen_texts</code> draw every stage, routed through the same <code>pack_mode_prims</code> / <code>pack_mode_stage_texts</code> calls as the mode screens, so both hosts draw them with no code of their own.</p>
+  <p>Toasts ride <code>pack_mode_stage_texts</code> in every mode: over play at the top of the stage, above the footer inside a mode screen; the card screen marks new cards with its own NEW tags and shows none.</p>
 
   <h3 id="portraits">Portraits</h3>
-  <p>A card whose art is a retail monster shows that monster. The first time the card screen opens with a pack whose portraits are not built, the scene host renders one <code>64 x 48</code> RGBA image per monster off the player's own disc (<code>legaia_actor_formats::monster_portrait</code>): the battle mesh and texture pool staged as battle slot 0 (boss effect page included), posed in the idle action's first frame, drawn by the <code>mesh_raster</code> software rasteriser from a three-quarter view. The images stay in memory on the world (<code>ExpansionState::cards.portraits</code>); a pack carries only the monster id.</p>
-  <p>The card screens draw an image as flat stage-pixel runs of equal 15-bit colour, scaled nearest to its box, so it reaches both hosts through the ordinary screen-prim pass with no texture upload. Without a disc a card shows its element colour in the art box. A Grid Duel draws its cards from a texture page instead (below), and opening a duel builds the portraits as the card screen does.</p>
+  <p>A card whose art is a retail monster shows that monster. The first time the card screen opens with a pack whose portraits are not built, the scene host renders one <code>64 x 48</code> RGBA image per monster off the player's own disc (<code>legaia_actor_formats::monster_portrait</code>):</p>
+  <ul class="bullets">
+    <li>the battle mesh and texture pool are staged as battle slot 0 (boss effect page included);</li>
+    <li>the monster is posed in the idle action's first frame;</li>
+    <li>the <code>mesh_raster</code> software rasteriser draws it from a three-quarter view.</li>
+  </ul>
+  <p>The images stay in memory on the world (<code>ExpansionState::cards.portraits</code>); a pack carries only the monster id.</p>
+  <p>The card screens draw an image as flat stage-pixel runs of equal 15-bit colour, scaled nearest to its box, so it reaches both hosts through the ordinary screen-prim pass with no texture upload. Without a disc a card shows its element colour in the art box.</p>
+  <p>A Grid Duel draws its cards from a texture page instead (<a href="#the-card-page">the card page</a>), and opening a duel builds the portraits as the card screen does.</p>
 
-  <h3 id="grid-duel">Grid Duel</h3>
-  <p>The card battle. Two players, five cards each with both hands face up, a 3x3 grid; a seeded coin flip picks who starts. Players alternate placing a card on an empty cell (the starter places five, the other four).</p>
+  <h3 id="grid-duel">Grid Duel: the card battle</h3>
+  <p>Two players, five cards each with both hands face up, a 3x3 grid; a seeded coin flip picks who starts. Players alternate placing a card on an empty cell (the starter places five, the other four).</p>
   <ul class="bullets">
     <li><strong>Capture.</strong> A placed card takes each orthogonally adjacent opponent card whose facing side is strictly lower than its own.</li>
     <li><strong>Elemental cells</strong> (optional). One to three cells carry an element; a card of that element plays every side at +1 there, a card of another element at -1 (never below 1).</li>
@@ -183,11 +316,12 @@
     <li><strong>Score.</strong> Owned grid cards plus unplayed hand cards; more wins, equal draws.</li>
     <li><strong>Stakes</strong> (optional). The winner takes one card of the loser's deck: picked with the pad, or the strongest for an AI winner. In a pack the card moves between collections.</li>
   </ul>
-  <p>The novice AI plays a random legal move; the regular maximises immediate captures while not exposing weak sides; the expert also subtracts the opponent's best reply.</p>
-  <p>A duel with no table in the world draws as its 2D board: the grid on a gold-rimmed felt, each hand fanned down its side with the selected card slid out, the score plates, the turn line and the selected card's panel - its full name, rarity, the four strengths, and what the cursor's elemental cell does to it.</p>
+  <p><strong>The AI.</strong> The novice AI plays a random legal move; the regular maximises immediate captures while not exposing weak sides; the expert also subtracts the opponent's best reply.</p>
+  <p><strong>The 2D board.</strong> A duel with no table in the world draws as its 2D board: the grid on a gold-rimmed felt, each hand fanned down its side with the selected card slid out, the score plates, the turn line and the selected card's panel - its full name, rarity, the four strengths, and what the cursor's elemental cell does to it.</p>
 
-  <h3 id="the-card-page">The card page</h3>
-  <p>Every card a duel shows, on the 2D board and on the table alike, is a textured quad sampling one 15-bit texture page the world writes into VRAM while a duel is seated (<code>cards::table_art</code>, written by <code>World::step_duel_card_page</code> inside the field VRAM step both hosts already run and re-upload after): seat 0's five faces, seat 1's five, and the card back.</p>
+  <h3 id="the-card-page">The card page: one texture for every card a duel shows</h3>
+  <p>Every card a duel shows, on the 2D board and on the table alike, is a textured quad sampling one 15-bit texture page the world writes into VRAM (the PlayStation's video memory, which the port models) while a duel is seated. The page holds seat 0's five faces, seat 1's five, and the card back.</p>
+  <p>It is built by <code>cards::table_art</code> and written by <code>World::step_duel_card_page</code> inside the field VRAM step both hosts already run and re-upload after.</p>
   <ul class="bullets">
     <li><strong>A face</strong> is <code>52 x 72</code> texels: a bevelled frame in its rarity's metal (bronze, silver, blue steel, gold), the monster's portrait box-filtered into a window over a vignette in its element's colour, an element gem, the four strengths on a cross, and rarity pips.</li>
     <li><strong>The owner's colour</strong> shows through the face's transparent body from a quad drawn under it, so a captured card changes colour with no second texture.</li>
@@ -196,8 +330,8 @@
 </section>
 
 <section class="doc-section" id="golf" data-doc="golf">
-  <h2>Golf</h2>
-  <p>A course is a list of holes, each a tile grid written as strings in <code>modes.toml</code>, with an optional height-digit grid of the same shape. A tile is 32 world units.</p>
+  <h2>Golf: tile courses and a rolling ball</h2>
+  <p>A course is a list of holes, each a tile grid written as strings in <code>modes.toml</code>, with an optional height-digit grid of the same shape. A tile is 32 world units. One character is one tile:</p>
   <table class="compact narrow">
     <thead><tr><th>Char</th><th>Tile</th></tr></thead>
     <tbody>
@@ -212,7 +346,15 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Ball.</strong> A point integrated in four sub-steps per frame: arrow slopes and the negative height gradient accelerate it, surface friction (fairway, then rough, then sand, each stronger) and a small constant drag slow it, each axis moves separately and reflects off walls at 60 %, and a ball inside the cup radius below a speed limit drops. A ball that settles below a rest speed for 20 frames, or rolls for 20 seconds, stops.</li>
+    <li><strong>Ball.</strong> A point integrated in four sub-steps per frame:
+      <ul class="bullets">
+        <li>arrow slopes and the negative height gradient accelerate it;</li>
+        <li>surface friction (fairway, then rough, then sand, each stronger) and a small constant drag slow it;</li>
+        <li>each axis moves separately and reflects off walls at 60 %;</li>
+        <li>a ball inside the cup radius below a speed limit drops;</li>
+        <li>a ball that settles below a rest speed for 20 frames, or rolls for 20 seconds, stops.</li>
+      </ul>
+    </li>
     <li><strong>Hazards.</strong> Water or out of bounds costs a penalty stroke and replays from where the ball was struck.</li>
     <li><strong>Stroke.</strong> Left / Right aim (Square held for fine steps), Cross starts a power meter that climbs to 100 and falls back, Cross again strikes (Circle returns to aiming).</li>
     <li><strong>Order.</strong> Tee shots in seat order on the first hole, then lowest previous-hole score first; afterwards the ball farthest from the cup plays. A player who reaches the hole's cap (<code>max_strokes</code>, default par + 5) picks up and scores the cap.</li>
@@ -222,7 +364,7 @@
 </section>
 
 <section class="doc-section" id="racing" data-doc="racing">
-  <h2>Racing</h2>
+  <h2>Racing: checkpoints along a centerline</h2>
   <p>A track is a centerline polyline with a half-width: a <strong>circuit</strong> closes back on its first point and is run for laps, a <strong>sprint</strong> runs once from the first point to the last. Every point within the half-width of a segment is drivable, and every centerline point is a checkpoint gate.</p>
   <ul class="bullets">
     <li><strong>Checkpoints.</strong> A racer passes the next checkpoint when the segment nearest to it becomes the segment leaving that checkpoint. The switch happens on the corner's bisector, so a cut corner still counts and a skipped segment never does; only the next checkpoint in order counts. On a circuit, passing checkpoint 0 closes a lap; a sprint finishes on crossing the line through its last point.</li>
@@ -233,7 +375,7 @@
   <p>AI racers steer by pure pursuit at a point two half-widths ahead along the centerline, offset by a per-racer line; tiers cap their top speed, brake for sharp turns and use the boost.</p>
   <h3 id="power-ups">Power-ups</h3>
   <p>A race's <code>pickups</code> lie on and beside the course. A racer with nothing in hand takes one by running over it, carries it and uses it with Triangle; the spot stands empty for its respawn delay (600 frames by default) and comes back.</p>
-  <table>
+  <table class="data-table compact narrow">
     <thead><tr><th>Power-up</th><th>Effect</th></tr></thead>
     <tbody>
       <tr><td>Boost</td><td>100 frames at boost speed</td></tr>
@@ -242,42 +384,35 @@
       <tr><td>Slow</td><td>Every rival runs 120 frames at 55% of its top speed; a shielded rival loses its shield instead</td></tr>
     </tbody>
   </table>
-  <p>AI racers reach for a ready power-up lying on the track just ahead and use what they carry by rule: a boost on a straight, a hop into a sharp turn or over a rival, a shield at once, a slow when not leading. The spots and every racer's power-ups are in the state hash, so a race with them replays and runs in lockstep like any other.</p>
+  <p>AI racers reach for a ready power-up lying on the track just ahead and use what they carry by rule: a boost on a straight, a hop into a sharp turn or over a rival, a shield at once, a slow when not leading.</p>
+  <p>The spots and every racer's power-ups are in the state hash, so a race with them replays and runs in lockstep like any other.</p>
 </section>
 
 <section class="doc-section" id="prop-hunt" data-doc="prop-hunt">
-  <h2>Prop hunt</h2>
-  <p>Seats split into hunters and hiders, rotating each round so every seat hunts in turn.</p>
+  <h2>Prop hunt: hiders, hunters and decoys</h2>
+  <p>Seats split into hunters and hiders, rotating each round so every seat hunts in turn. A hider takes the shape of a prop, among decoys of the same props, and a round runs in three phases.</p>
   <ol class="steps">
     <li><b>Choose</b><span>hiders pick a prop from the arena's list; the cursor's prop is taken when the timer runs out</span></li>
     <li><b>Hide</b><span>hiders move; hunters are held at the spawn until the hide timer ends</span></li>
     <li><b>Hunt</b><span>hunters inspect the nearest prop in reach; hiders may taunt</span></li>
   </ol>
-  <p>An inspect checks the nearest prop within reach (its radius plus a fixed reach), a hider winning a distance tie. A disguised hider is found and out for the round; a decoy costs the hunter <code>miss_penalty</code> health, and a hunter at zero is out; nothing in reach is a free whiff. Inspects have a cooldown. A taunt (Triangle) earns a few points and reports the hider's position to every host.</p>
-  <p>The round ends when every hider is found (hunters win), every hunter is out, or the timer expires (hiders win). Hiders score a point per second of hunt survived and a bonus for surviving; hunters score per find and a bonus for a won round. After the last round the highest total wins.</p>
-  <p>AI hiders stand beside a decoy of their own prop (the expert picks the prop with the most decoys), and novices fidget and taunt. AI hunters inspect unchecked props nearest first; regulars and experts prefer a prop they saw move.</p>
-</section>
-
-<section class="doc-section" id="in-world-golf-and-racing" data-doc="in-world-golf-and-racing">
-  <h2>In-world golf and racing</h2>
-  <p>A golf course or a race that names a pack map (<code>map = "&lt;id&gt;"</code> in <code>modes.toml</code>) is played in the 3D field scene that map builds instead of on a top-down board; a race may instead name a kingdom overworld (<code>scene = "map01"</code>) and run across it. The session stays the only authority: the map only lays the course or track out, and what is drawn is read off the session's view each frame and never fed back. An instance with no map is always the top-down screen.</p>
   <ul class="bullets">
-    <li><strong>Laying it out.</strong> A map hole is the map's tile grid inside the hole's <code>area</code>, one golf tile per map tile: a walled tile is a wall, a void tile or anything outside the area is out of bounds, and an open tile plays as its legend surface. A race's centerline is its waypoints' tile centres. <code>MapFrame</code> places the mode units on the field - four world units a mode unit for golf, two for racing.</li>
-    <li><strong>The stage.</strong> <code>WorldStage</code> turns the view into a frame: in golf the party leader stands at the player's ball facing the aim, swings and walks to the new lie, other seats stand at their balls, and the camera sits behind the ball looking down its aim; in a race the leader is the player's racer, lifted through a hop, and the camera chases from behind; the track carries a gate over every checkpoint, the next in gold, and the power-ups floating over their spots. Banners carry the hole, par, countdown, laps and results.</li>
-    <li><strong>Bodies and online play.</strong> The leader is the session's local seat, so a networked peer stands its own golfer or racer. An instance's <code>bodies</code> names map NPCs that stand in for the other seats, posed and animated by <code>World::stage_pack_mode</code>.</li>
-    <li><strong>Entering the map.</strong> <code>World::pack_mode_wants_map</code> names the map and the scene host enters it at the instance's spawn, then puts the seat back under the expansion mode; a map that fails to enter falls back to the top-down screen.</li>
-    <li><strong>On the overworld.</strong> <code>World::pack_mode_wants_scene</code> names a race's overworld; the scene host enters it under the seat, noting where the party stood, and takes the party back there - scene, pack map, pose and mode - when the seat closes. The racers, kerbs, gates and power-ups follow the overworld's heightfield through the floor sampler, the native window draws the overworld under the seat as in the overworld walk, and nothing of the walk runs (no encounters, no entrances). The sample pack's courses are checked against <code>map01</code>'s collision grid by a disc-gated test.</li>
-    <li><strong>Drawing it.</strong> Both hosts draw the field as for any scene, with the camera from the shared resolver's venue arm, and the balls, cup, aim arrow, bodies and boost trail as depth-tested screen primitives built in code from no disc bytes, under the in-world HUD.</li>
+    <li><strong>Inspecting.</strong> An inspect checks the nearest prop within reach (its radius plus a fixed reach), a hider winning a distance tie. A disguised hider is found and out for the round; a decoy costs the hunter <code>miss_penalty</code> health, and a hunter at zero is out; nothing in reach is a free whiff. Inspects have a cooldown.</li>
+    <li><strong>Taunting.</strong> A taunt (Triangle) earns a few points and reports the hider's position to every host.</li>
+    <li><strong>End of a round.</strong> The round ends when every hider is found (hunters win), every hunter is out, or the timer expires (hiders win).</li>
+    <li><strong>Scoring.</strong> Hiders score a point per second of hunt survived and a bonus for surviving; hunters score per find and a bonus for a won round. After the last round the highest total wins.</li>
+    <li><strong>The AI.</strong> AI hiders stand beside a decoy of their own prop (the expert picks the prop with the most decoys), and novices fidget and taunt. AI hunters inspect unchecked props nearest first; regulars and experts prefer a prop they saw move.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="party-night" data-doc="party-night">
-  <h2>Party night</h2>
+  <h2>Party night: rounds of the other modes on one scoreboard</h2>
   <p><code>party::PartyNight</code> chains short rounds of the other modes into one points-based night: a round-intro card, a scoreboard after every round, a podium and prizes.</p>
   <p>It plays no round itself. A host ticks it once a frame, builds each cued round from <code>party::round_section</code> (the base instance cut short by the round's knobs, widened to seat everyone), plays it and reports the placements back.</p>
   <p>Two machines that build the night from the same definition, players and seed and report the same results hold the same scoreboard, which <code>scoreboard_hash</code> digests (timers excluded).</p>
   <p>A night is a <code>[[party_nights]]</code> table in <code>modes.toml</code>; the built-in set carries <strong>Practice Night</strong>, so a night is playable with no pack.</p>
-  <table>
+  <div class="table-wrap">
+  <table class="data-table">
     <thead><tr><th>Rule</th><th>How it scores</th></tr></thead>
     <tbody>
       <tr><td>Placement</td><td><code>points[place - 1]</code>; tied seats share a place and its points; a place past the table scores 0.</td></tr>
@@ -290,94 +425,138 @@
       <tr><td>Prizes</td><td>By final place: gold, coins, boosters, cards. None for a night ended early or one whose every round was void.</td></tr>
     </tbody>
   </table>
+  </div>
   <h3 id="party-alone">Played alone</h3>
-  <p><code>World::enter_pack_mode</code> with a night's id (a map trigger's <code>mode</code> event, a dialogue choice) opens the night against its AI rivals under <code>SceneMode::Expansion</code>. Between rounds the mode screen draws the party card; a round plays on the seat like any instance but settles nothing of its own, and its results stand three seconds before the night scores them. A Grid Duel match between two rivals plays out at once. Start on a party card ends the night early; any button closes the podium. Online, the room's host directs one copy per player (<a href="netplay.html#party-night">netplay</a>).</p>
-  <p>The party card is one <code>engine-ui</code> composition for both hosts: the intro card slides in with the round's kind, title, detail and tags over the standings; the scoreboard's rows step in with each player's last-round points; the podium raises 2nd / 1st / 3rd blocks with a figure in each player's colour under falling confetti.</p>
+  <p><code>World::enter_pack_mode</code> with a night's id (a map trigger's <code>mode</code> event, a dialogue choice) opens the night against its AI rivals under <code>SceneMode::Expansion</code>.</p>
+  <ul class="bullets">
+    <li>Between rounds the mode screen draws the party card.</li>
+    <li>A round plays on the seat like any instance but settles nothing of its own, and its results stand three seconds before the night scores them.</li>
+    <li>A Grid Duel match between two rivals plays out at once.</li>
+    <li>Start on a party card ends the night early; any button closes the podium.</li>
+  </ul>
+  <p>Online, the room's host directs one copy per player (<a href="netplay.html#party-night">netplay</a>).</p>
+  <h3>The party card and the podium</h3>
+  <p>The party card is one <code>engine-ui</code> composition for both hosts:</p>
+  <ul class="bullets">
+    <li>the intro card slides in with the round's kind, title, detail and tags over the standings;</li>
+    <li>the scoreboard's rows step in with each player's last-round points;</li>
+    <li>the podium raises 2nd / 1st / 3rd blocks with a figure in each player's colour under falling confetti.</li>
+  </ul>
   <p>A night whose pack names a <code>podium</code> ends on it in the world, alone or online. Online every peer raises it from its own verified copy of the night at the pack's anchor (<code>World::show_net_podium</code>), so the blocks agree everywhere; each peer stands its own leader on its block, and the others are their roaming avatars, or stand-ins where they are not in view. Nothing about it travels.</p>
 </section>
 
-<section class="doc-section" id="grid-duel-at-a-table" data-doc="grid-duel-at-a-table">
-  <h2>Grid Duel at a table</h2>
-  <p>A duel that names a pack map and a table (<code>map</code> and <code>[card_duels.table]</code> in <code>modes.toml</code>) is played on a board laid on a table in the 3D field scene: the opponent seated across it, the party leader standing at the player's side, spectators around, and the camera taking its shots. The session is unchanged and the only authority; the table reads its view each frame and feeds nothing back.</p>
+<section class="doc-section" id="in-world-golf-and-racing" data-doc="in-world-golf-and-racing,grid-duel-at-a-table,poker-at-a-table">
+  <h2>Modes staged in the 3D world</h2>
+  <p>Golf, racing, Grid Duel and poker can each be played inside a 3D field scene instead of on a flat screen. In every case the session stays the only authority: the scene is a way of drawing its view, and nothing in the scene is fed back into the rules.</p>
+  <h3>Golf and racing on a map</h3>
+  <p>A golf course or a race that names a pack map (<code>map = "&lt;id&gt;"</code> in <code>modes.toml</code>) is played in the 3D field scene that map builds instead of on a top-down board; a race may instead name a kingdom overworld (<code>scene = "map01"</code>) and run across it.</p>
+  <p>The session stays the only authority: the map only lays the course or track out, and what is drawn is read off the session's view each frame and never fed back. An instance with no map is always the top-down screen.</p>
   <ul class="bullets">
-    <li><strong>The layout.</strong> <code>DuelTableFrame</code> places the table in its own axes - across from the player's seat toward the opponent's, and the player's right hand. Each hand is fanned on its seat's edge of the board, tilted toward its holder: the player reads their faces, the opponent's show their backs (whether a card shows its face is the projected quad's winding). The layout is made from the local seat, so each networked peer sits in the near seat and sees the table from their own chair.</li>
-    <li><strong>The timeline</strong> (<code>duel_stage::DuelStage</code>, its own frame clock, deterministic): the deal flies the ten cards from the dealer's pile into the hands; a placed card slides from the hand in an arc and drops onto its cell with a dust ring; each captured card then turns over about its long axis, its owner's colour changing at the half turn with a burst of sparks; a chain capture follows a beat later with a larger burst and "Chain!"; at the end the last flips play out and the result banner goes up.</li>
+    <li><strong>Laying it out.</strong> <code>MapFrame</code> places the mode units on the field - four world units a mode unit for golf, two for racing.
+      <ul class="bullets">
+        <li><strong>Golf.</strong> A map hole is the map's tile grid inside the hole's <code>area</code>, one golf tile per map tile: a walled tile is a wall, a void tile or anything outside the area is out of bounds, and an open tile plays as its legend surface.</li>
+        <li><strong>Racing.</strong> A race's centerline is its waypoints' tile centres.</li>
+      </ul>
+    </li>
+    <li><strong>The stage.</strong> <code>WorldStage</code> turns the view into a frame. Banners carry the hole, par, countdown, laps and results.
+      <ul class="bullets">
+        <li><strong>In golf</strong> the party leader stands at the player's ball facing the aim, swings and walks to the new lie, other seats stand at their balls, and the camera sits behind the ball looking down its aim.</li>
+        <li><strong>In a race</strong> the leader is the player's racer, lifted through a hop, and the camera chases from behind.</li>
+        <li><strong>The track</strong> carries a gate over every checkpoint, the next in gold, and the power-ups floating over their spots.</li>
+      </ul>
+    </li>
+    <li><strong>Bodies and online play.</strong> The leader is the session's local seat, so a networked peer stands its own golfer or racer. An instance's <code>bodies</code> names map NPCs that stand in for the other seats, posed and animated by <code>World::stage_pack_mode</code>.</li>
+    <li><strong>Entering the map.</strong> <code>World::pack_mode_wants_map</code> names the map and the scene host enters it at the instance's spawn, then puts the seat back under the expansion mode; a map that fails to enter falls back to the top-down screen.</li>
+    <li><strong>On the overworld.</strong> <code>World::pack_mode_wants_scene</code> names a race's overworld; the scene host enters it under the seat, noting where the party stood, and takes the party back there - scene, pack map, pose and mode - when the seat closes.
+      <ul class="bullets">
+        <li>The racers, kerbs, gates and power-ups follow the overworld's heightfield through the floor sampler.</li>
+        <li>The native window draws the overworld under the seat as in the overworld walk, and nothing of the walk runs (no encounters, no entrances).</li>
+        <li>The sample pack's courses are checked against <code>map01</code>'s collision grid by a disc-gated test (one that runs only when a disc image is supplied).</li>
+      </ul>
+    </li>
+    <li><strong>Drawing it.</strong> Both hosts draw the field as for any scene, with the camera from the shared resolver's venue arm (its case for a mode venue), and the balls, cup, aim arrow, bodies and boost trail as depth-tested screen primitives built in code from no disc bytes, under the in-world HUD.</li>
+  </ul>
+  <h3 id="grid-duel-at-a-table">Grid Duel at a table</h3>
+  <p>A duel that names a pack map and a table (<code>map</code> and <code>[card_duels.table]</code> in <code>modes.toml</code>) is played on a board laid on a table in the 3D field scene: the opponent seated across it, the party leader standing at the player's side, spectators around, and the camera taking its shots.</p>
+  <p>The session is unchanged and the only authority; the table reads its view each frame and feeds nothing back.</p>
+  <ul class="bullets">
+    <li><strong>The layout.</strong> <code>DuelTableFrame</code> places the table in its own axes - across from the player's seat toward the opponent's, and the player's right hand.
+      <ul class="bullets">
+        <li>Each hand is fanned on its seat's edge of the board, tilted toward its holder: the player reads their faces, the opponent's show their backs (whether a card shows its face is the projected quad's winding).</li>
+        <li>The layout is made from the local seat, so each networked peer sits in the near seat and sees the table from their own chair.</li>
+      </ul>
+    </li>
+    <li><strong>The timeline</strong> (<code>duel_stage::DuelStage</code>, its own frame clock, deterministic) plays these beats:
+      <ol class="bullets">
+        <li>the deal flies the ten cards from the dealer's pile into the hands;</li>
+        <li>a placed card slides from the hand in an arc and drops onto its cell with a dust ring;</li>
+        <li>each captured card then turns over about its long axis, its owner's colour changing at the half turn with a burst of sparks;</li>
+        <li>a chain capture follows a beat later with a larger burst and "Chain!";</li>
+        <li>at the end the last flips play out and the result banner goes up.</li>
+      </ol>
+    </li>
     <li><strong>The NPCs.</strong> The opponent stands on its seat facing the board and plays its <code>think</code> clip while choosing; spectators keep their tiles and turn to the board. A move taking two or more cards, and the result, set their moods: the spectators cheer for the player and slump against them, the opponent the reverse.</li>
-    <li><strong>The shots.</strong> An establishing shot of the room while the cards are dealt, easing into a close shot over the board from behind the player's seat that drifts slowly; a push in over the cell being chosen, a pull back while captures flip, and at the end a low reaction shot across the board on the opponent. The results card waits for it and then draws over the table.</li>
+    <li><strong>The shots.</strong> The results card waits for the last shot and then draws over the table. In order:
+      <ol class="bullets">
+        <li>an establishing shot of the room while the cards are dealt;</li>
+        <li>easing into a close shot over the board from behind the player's seat that drifts slowly;</li>
+        <li>a push in over the cell being chosen, a pull back while captures flip;</li>
+        <li>at the end a low reaction shot across the board on the opponent.</li>
+      </ol>
+    </li>
     <li><strong>Sound.</strong> Retail cue ids for the deal, the place, the flip and the result, pushed on the field's SFX ring (the table's <code>sfx</code>, or menu cues).</li>
-    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands: a wooden table on four legs (or a prop of the map), the gold-rimmed felt board (or a texture of the base scene), pulsing rings on the elemental cells and the cursor's frame, the cards' shadows, the cards themselves (owner quad, face or back subdivided so the affine mapping bends with the card, a raised card's rim light) and additive sparks. The HUD is only the score plates, the turn prompt and the selected card's panel.</li>
+    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the ordering table is the array of depth buckets every drawn packet is linked into). The HUD is only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
+      <ul class="bullets">
+        <li>a wooden table on four legs (or a prop of the map);</li>
+        <li>the gold-rimmed felt board (or a texture of the base scene);</li>
+        <li>pulsing rings on the elemental cells and the cursor's frame;</li>
+        <li>the cards' shadows;</li>
+        <li>the cards themselves (owner quad, face or back subdivided so the affine mapping bends with the card, a raised card's rim light);</li>
+        <li>additive sparks.</li>
+      </ul>
+    </li>
   </ul>
   <p>The sample pack plays the Warden's Duel at the card room's table on its 5F floor (<code>--expansion packs/sample --map genesis_5f --mode wardens-duel</code>); the <code>duel_table</code> test pack is the minimal case.</p>
-</section>
-
-<section class="doc-section" id="poker-at-a-table" data-doc="poker-at-a-table">
-  <h2>Poker at a table</h2>
-  <p>A poker instance that names a pack map and a table (<code>map</code> and <code>[poker.table]</code>) is dealt on an oval felt table in the 3D field scene, the other seats' NPCs in chairs round it. The session is unchanged and the only authority; <code>poker::table::PokerTableFrame</code> places the table and <code>poker_stage::PokerStage</code> turns each frame's view into cards, chips, NPC poses, sounds and a shot.</p>
+  <h3 id="poker-at-a-table">Poker at a table</h3>
+  <p>A poker instance that names a pack map and a table (<code>map</code> and <code>[poker.table]</code>) is dealt on an oval felt table in the 3D field scene, the other seats' NPCs in chairs round it.</p>
+  <p>The session is unchanged and the only authority; <code>poker::table::PokerTableFrame</code> places the table and <code>poker_stage::PokerStage</code> turns each frame's view into cards, chips, NPC poses, sounds and a shot.</p>
   <ul class="bullets">
-    <li><strong>Chairs and hidden cards.</strong> Each peer sits in the near chair and the others keep their seat order round the oval, so a networked game shows every player the table from their own chair. A hole card shows its face only to its own seat, and to everyone at a showdown while its seat is still in; every other card lies face down and the card page holds no face for it at all.</li>
-    <li><strong>What plays.</strong> Each hand deals two rounds from the dealer's deck beside the button; the flop, turn and river fly to the board and turn up; bets slide out with the amount floating over them and into the pot when the street closes; folded cards slide in face down; at a showdown the live hands turn over while the camera sweeps half round the table, then holds on the winner; the pot slides to its winner with a burst and a banner naming the hand.</li>
+    <li><strong>Chairs and hidden cards.</strong> Each peer sits in the near chair and the others keep their seat order round the oval, so a networked game shows every player the table from their own chair.
+      <ul class="bullets">
+        <li>A hole card shows its face only to its own seat, and to everyone at a showdown while its seat is still in.</li>
+        <li>Every other card lies face down and the card page holds no face for it at all.</li>
+      </ul>
+    </li>
+    <li><strong>What plays.</strong> A hand runs through these beats:
+      <ol class="bullets">
+        <li>each hand deals two rounds from the dealer's deck beside the button;</li>
+        <li>the flop, turn and river fly to the board and turn up;</li>
+        <li>bets slide out with the amount floating over them and into the pot when the street closes;</li>
+        <li>folded cards slide in face down;</li>
+        <li>at a showdown the live hands turn over while the camera sweeps half round the table, then holds on the winner;</li>
+        <li>the pot slides to its winner with a burst and a banner naming the hand.</li>
+      </ol>
+    </li>
     <li><strong>The NPCs.</strong> Each plays its <code>think</code> clip on its turn, <code>fold</code> as it folds, <code>all_in</code> while all in, <code>cheer</code> on a won pot and <code>slump</code> when it busts.</li>
     <li><strong>Drawing it.</strong> An oval felt lit brightest in the middle, a gold betting line, a padded rail on four legs; chips as stacked discs coloured by the stack's size against the big blind; the dealer button and a pulsing ring at the chair to act. The HUD is a plate per other seat, the pot, the player's own plate with the hand it makes, and the action menu.</li>
   </ul>
   <p>The sample pack deals the Tower High Table in the Gambler's Rest hall (<code>--expansion packs/sample --map genesis_5f --mode tower-high-table</code>).</p>
 </section>
 
-<section class="doc-section" id="hosts" data-doc="hosts">
-  <h2>Hosts</h2>
-  <p>Both play hosts run the modes inside the running game, through one seat on the <code>World</code> and one screen composition.</p>
-  <h3 id="the-seat">The seat</h3>
-  <p><code>active::ActiveMode</code> is any one of the five sessions behind a common surface: build an instance by id from a mode section and a card section, tick it, read its view, settle it.</p>
-  <p><code>PackModeSeat</code> (in <code>engine-expansion</code>) holds one <code>ActiveMode</code> at a time, or the instance picker, or a finished session's results, and the mode the world returns to.</p>
-  <ul class="bullets">
-    <li><strong>Enter.</strong> <code>World::open_pack_mode_picker</code> and <code>World::enter_pack_mode(id)</code> seat it and switch the world to <code>SceneMode::Expansion</code>.</li>
-    <li><strong>Tick.</strong> The mode tick then runs <code>World::tick_pack_mode</code> in place of field and battle dispatch, feeding seat 0 the frame's pad word.</li>
-    <li><strong>Exit.</strong> <code>World::exit_pack_mode</code> closes it from outside (a session still in play is forfeited).</li>
-  </ul>
-  <p>The instances are the active pack's <code>modes.toml</code> (with its <code>cards.toml</code> as the duel's card book) when the pack defines any mode, else the built-in practice set. A pack duel deals the player their collection's deck; the practice duel, and a pack duel before the player owns five cards, deal the first five cards of the card section. A golf round seats one regular AI beside the player.</p>
-  <p class="callout callout-tip"><code>SceneMode::Expansion</code> is not a retail mode: <code>GameMode::for_scene_mode</code> answers <code>None</code> for it, as for <code>Title</code>, and nothing reaches it without a host entering the seat, so a world that never does plays exactly as before.</p>
-  <h3 id="rewards">Rewards</h3>
-  <p>When a session finishes, the seat settles it: the session's own rewards, plus, when the player placed first, every <code>cards.toml</code> reward rule whose source is that mode's id. Seat 0's grants land at once - a currency change in the party gold purse or the casino coin bank (clamped to <code>0..=9,999,999</code>), boosters and cards in <code>ExpansionState::pending_card_rewards</code> for the card economy to collect. Quitting through the quit prompt grants nothing, a lost poker stack included.</p>
-  <h3 id="entry">Entry</h3>
-  <table>
-    <thead><tr><th>Host</th><th>Entry</th></tr></thead>
-    <tbody>
-      <tr><td>Native window</td><td><code>`</code> (backquote) on the field or overworld opens the picker; pressed again inside, it leaves. <code>--mode &lt;INSTANCE&gt;</code> enters an instance once the launch scene is entered, <code>--mode picker</code> opens the picker.</td></tr>
-      <tr><td>Browser play page</td><td>The Game mode select in the play tools: the picker, every instance by name, and Leave the mode.</td></tr>
-      <tr><td>Card screens</td><td>Native: <code>\</code> (backslash) opens and closes the card menu; <code>--mode cards</code>, <code>cards-binder</code> and <code>cards-dealer[:ID]</code> open one at launch. Browser: <code>play_cards_open</code> / <code>play_cards_close</code>, with <code>play_cards_json</code> and <code>play_card_notices_json</code>. A pack map opens a dealer through its <code>card_dealer</code> trigger.</td></tr>
-    </tbody>
-  </table>
-  <h3 id="controls">Controls</h3>
-  <p>Inside every mode, Start raises the quit prompt (Cross leaves, Circle resumes). The picker takes Up / Down and Cross, and Circle or Start backs out; the results card leaves on Cross.</p>
-  <table>
-    <thead><tr><th>Mode</th><th>Controls</th></tr></thead>
-    <tbody>
-      <tr><td>Poker</td><td>Left / Right: Fold, Check-Call, Raise, All-in. Up / Down: raise size in big blinds. Cross: act, or skip the showdown.</td></tr>
-      <tr><td>Grid Duel</td><td>Left / Right: hand card. Cross: lift it, then D-pad to a cell and Cross to place. Circle: put it back.</td></tr>
-      <tr><td>Golf</td><td>Left / Right: aim (hold Square for fine steps). Cross: start the power meter, Cross again to strike. Circle: back to aiming.</td></tr>
-      <tr><td>Racing</td><td>Cross: accelerate. Square: brake. Left / Right: steer. R1: boost. Triangle: use the power-up carried.</td></tr>
-      <tr><td>Prop hunt</td><td>Choose: Left / Right and Cross. Then the D-pad moves; a hunter inspects with Cross, a hider taunts with Triangle.</td></tr>
-    </tbody>
-  </table>
-  <h3 id="screens">Screens</h3>
-  <p><code>legaia_engine_ui::expansion_modes</code> builds every screen in the 320x240 stage as flat panels plus dialog-font labels; <code>mode_screen_prims</code> and <code>mode_screen_texts</code> keep the two halves of one composition, and no panel's geometry depends on a label's measured width. <code>legaia_engine_screens::expansion_modes</code> projects the seat into it: while the seat owns the frame, <code>screen_layers::compose_screen_prims</code> returns its panels as the whole under-text list (only the pause wipe may cover it), and each host's text layer appends <code>pack_mode_stage_texts</code>, scaled with the rest of its stage group.</p>
-  <table>
-    <thead><tr><th>Screen</th><th>Shows</th></tr></thead>
-    <tbody>
-      <tr><td>Picker</td><td>Every instance with its mode kind, the cursor row, the last entry error.</td></tr>
-      <tr><td>Poker</td><td>Opponent plates along the far rail (chips, dealer button, card backs, bets, revealed hands at showdown), the board and pot, the player's hole cards and stack, the action menu, the event log.</td></tr>
-      <tr><td>Grid Duel</td><td>The 3x3 grid on its board with elemental cells, both hands fanned down the sides, the score plates, the turn line and the selected card's panel; cards are the card page's faces.</td></tr>
-      <tr><td>Golf</td><td>The hole top-down from its tiles (surfaces, height shading, slope arrows), cup and flag, every ball, the aim line, the power meter and the scorecard.</td></tr>
-      <tr><td>Racing</td><td>A functional top-down track map with boost segments, the start and finish lines and the ready power-ups, every racer, and the lap or gate / place / speed / boost / power-up panel.</td></tr>
-      <tr><td>Prop hunt</td><td>A functional top-down arena with blockers, decoys, hunters and hiders, and the round / timer / role / score panel. A hidden hider draws exactly like a decoy while the player hunts.</td></tr>
-      <tr><td>Results</td><td>Placements with each mode's score, and what was won.</td></tr>
-    </tbody>
-  </table>
-</section>
-
 <section class="doc-section" id="tests" data-doc="tests">
   <h2>Tests</h2>
   <ul class="bullets">
-    <li><strong>Rules.</strong> Each module tests its rules directly: hand categories, kickers, ties, the wheel and the exhaustive five-card census; blinds, the big blind's option, minimum raises, short all-ins, side pots and odd chips; booster guarantees, reward chances, trade atomicity and binder order; captures, chains and elemental cells; golf surfaces, walls, hazards, slopes and turn order; checkpoint order, edge sliding and boost; inspect, misses, taunts and role rotation.</li>
+    <li><strong>Rules.</strong> Each module tests its rules directly:
+      <ul class="bullets">
+        <li>hand categories, kickers, ties, the wheel and the exhaustive five-card census;</li>
+        <li>blinds, the big blind's option, minimum raises, short all-ins, side pots and odd chips;</li>
+        <li>booster guarantees, reward chances, trade atomicity and binder order;</li>
+        <li>captures, chains and elemental cells;</li>
+        <li>golf surfaces, walls, hazards, slopes and turn order;</li>
+        <li>checkpoint order, edge sliding and boost;</li>
+        <li>inspect, misses, taunts and role rotation.</li>
+      </ul>
+    </li>
     <li><strong>Determinism.</strong> <code>tests/determinism.rs</code> runs each sample-pack mode twice with the same seed and scripted pads and asserts identical <code>state_hash</code> sequences and results, then that a different seed diverges, so the hash cannot be vacuous (compare <a href="../tooling/determinism-replay.html">determinism replay</a> for the whole <code>World</code>).</li>
     <li><strong>Soak.</strong> <code>tests/soak.rs</code> drives every mode with random pads over many seeds and asserts no panic, termination within a frame bound, chip conservation, a full duel grid, a complete golf scorecard within the stroke cap, and no avatar inside a wall.</li>
     <li><strong>Pack.</strong> <code>tests/sample_pack.rs</code> parses the sample pack's <code>cards.toml</code> / <code>modes.toml</code> and converts every instance into a session config.</li>
