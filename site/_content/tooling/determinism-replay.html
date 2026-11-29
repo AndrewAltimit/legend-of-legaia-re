@@ -1,16 +1,19 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; determinism + replay</div>
   <h1>Engine determinism + scripted-input replay</h1>
-  <p class="lede">Play the engine with the recorder armed and every button press lands in a small, human-readable <code>.toml</code> text file. Hand that file back to <code>legaia-engine replay</code> and the engine re-runs the session frame for frame - the same inputs always produce exactly the same game, down to the last random number. That guarantee makes bug reports reproducible and regressions catchable: a disc-free test replays a canned input file twice and asserts the two state traces are bit-identical, so any change that sneaks in non-determinism fails CI.</p>
+  <p class="lede">Can a play session be run again and come out exactly the same? Play the engine with the recorder armed and every button press lands in a small, human-readable <code>.toml</code> text file. Hand that file back to <code>legaia-engine replay</code> and the engine re-runs the session frame for frame: the same inputs always produce exactly the same game, down to the last random number.</p>
+  <p class="lede">That guarantee makes bug reports reproducible and regressions catchable. A test that needs no disc replays a canned input file twice and asserts the two state traces are bit-identical, so any change that sneaks in non-determinism fails CI.</p>
 </header>
 
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
+  <p>A replay file has three uses:</p>
   <ul class="bullets">
     <li><strong>Reproduce a bug</strong> - record the session that shows it, attach the <code>.toml</code>, and anyone can replay it.</li>
     <li><strong>Turn a session into a regression fixture</strong> - add <code>[[expected]]</code> rows and <code>replay --strict</code> fails the moment the engine stops reaching the same scene on the same frame.</li>
-    <li><strong>Measure how far the engine can be played</strong> with the pad as the only actuator - the two ladders below score chapter 1 that way.</li>
+    <li><strong>Measure how far the engine can be played</strong> with the pad as the only actuator. The two ladders below score chapter 1 that way.</li>
   </ul>
+  <p>The round trip has four stages:</p>
   <ol class="steps">
     <li><b>Record</b><span>play in the window; every pad-mask change is logged, Escape flushes the file <code>legaia-engine record</code></span></li>
     <li><b>Replay file</b><span><code>j-replay-v1</code> TOML: meta + sparse pad events + optional checkpoints <code>replay.rs</code></span></li>
@@ -33,15 +36,24 @@
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <div class="cli"><code>legaia-engine record --out my.replay.toml --disc "Legend of Legaia (USA).bin" --scene town01</code></div>
-  <div class="cli"><code>legaia-engine replay --input my.replay.toml --out trace.jsonl</code></div>
-  <div class="cli"><code>legaia-engine replay --input my.replay.toml --strict</code></div>
-  <p>Play in the window; Escape or closing the window flushes the file - a mid-session close still produces a usable replay. <code>--strict</code> exits non-zero on the first divergence from the file's <code>[[expected]]</code> rows; no disc is needed for replay.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Record</b><span>Play in the window. Escape or closing the window flushes the file, so a mid-session close still produces a usable replay.
+      <div class="cli"><code>legaia-engine record --out my.replay.toml --disc "Legend of Legaia (USA).bin" --scene town01</code></div></span></li>
+    <li><b>Replay</b><span>Re-run the session headless and write its per-frame trace. No disc is needed for replay.
+      <div class="cli"><code>legaia-engine replay --input my.replay.toml --out trace.jsonl</code></div></span></li>
+    <li><b>Assert</b><span><code>--strict</code> exits non-zero on the first divergence from the file's <code>[[expected]]</code> rows.
+      <div class="cli"><code>legaia-engine replay --input my.replay.toml --strict</code></div></span></li>
+  </ol>
 </section>
 
 <section class="doc-section" id="format">
   <h2>File format (<code>j-replay-v1</code>)</h2>
-  <p>A replay is plain TOML: a <code>[meta]</code> header, a sparse list of controller events (the PSX pad's buttons packed into one 16-bit mask; only frames where the mask changes are stored), and optional expected checkpoints.</p>
+  <p>A replay is plain TOML in three parts:</p>
+  <ul class="bullets">
+    <li>a <code>[meta]</code> header;</li>
+    <li>a sparse list of controller events. The PlayStation pad's buttons are packed into one 16-bit mask, and only frames where the mask changes are stored;</li>
+    <li>optional expected checkpoints.</li>
+  </ul>
 <pre><code>[meta]
 schema = "j-replay-v1"
 scenario = "title_attract"    # optional; resolves into scripts/scenarios.toml
@@ -60,6 +72,7 @@ pad = 0x0000                   # released
 frame = 600                    # frame value, not slice index
 scene_mode = "Field"
 active_scene = "town01"</code></pre>
+  <p>The mask bits of the buttons a replay most often carries:</p>
   <table>
     <thead><tr><th>Button</th><th>Mask</th><th>Button</th><th>Mask</th></tr></thead>
     <tbody>
@@ -69,33 +82,79 @@ active_scene = "town01"</code></pre>
       <tr><td></td><td></td><td>Right</td><td><code>0x0020</code></td></tr>
     </tbody>
   </table>
-  <p>Pad bits match <code>legaia_engine_system::input::PadButton::mask</code>, stored as a plain <code>u16</code> so the on-disk form stays byte-readable. The dense per-frame stream is reconstructed by <code>ReplayFile::expand_pad_stream</code> - the mask in slot N is the mask in force on frame N. <code>ReplayFile::validate</code> rejects schema mismatches, out-of-order events, and frame indices past <code>meta.frames</code>; writers emit events in frame-ascending order, readers don't sort.</p>
-  <h3>Compact pad runs</h3>
-  <p>A replay with many transitions carries them as a <code>[pad_runs]</code> table instead of <code>[[event]]</code> rows. A soak run changes the pad almost every frame, so one row per transition costs four lines a frame. Each token is <code>delta:mask</code>: the decimal frame count since the previous transition, and the mask in hex without a prefix. Sixteen tokens make a line.</p>
+  <ul class="bullets">
+    <li>Pad bits match <code>legaia_engine_system::input::PadButton::mask</code>, stored as a plain <code>u16</code> so the on-disk form stays byte-readable.</li>
+    <li>The dense per-frame stream is reconstructed by <code>ReplayFile::expand_pad_stream</code>: the mask in slot N is the mask in force on frame N.</li>
+    <li><code>ReplayFile::validate</code> rejects schema mismatches, out-of-order events, and frame indices past <code>meta.frames</code>. Writers emit events in frame-ascending order; readers don't sort.</li>
+  </ul>
+  <h3 id="pad-runs">Compact pad runs, for files with many events</h3>
+  <p>A replay with many transitions carries them as a <code>[pad_runs]</code> table instead of <code>[[event]]</code> rows. A <a href="soak-harness.html">soak run</a> changes the pad almost every frame, so one row per transition costs four lines a frame.</p>
+  <p>Each token is <code>delta:mask</code>: the decimal frame count since the previous transition, and the mask in hex without a prefix. Sixteen tokens make a line.</p>
 <pre><code>[pad_runs]
 runs = [
     "0:4000 1:0 1:2000 1:0 40:10 2:0",   # Cross, release, Circle, release, Up from 43, release
 ]</code></pre>
-  <p>The tokens are the rows one for one: both forms parse to the same events, a file round-trips byte-identically, and a file carries one form, never both. Writers switch to runs above <code>replay::PAD_RUNS_FROM</code> events and keep rows for short or hand-written replays. <code>legaia-engine replay-compact &lt;files&gt;</code> rewrites existing files. It keeps each file's leading <code>#</code> header, and it checks that each rewrite expands to the same per-frame pad stream before writing.</p>
+  <ul class="bullets">
+    <li>The tokens are the rows one for one: both forms parse to the same events, a file round-trips byte-identically, and a file carries one form, never both.</li>
+    <li>Writers switch to runs above <code>replay::PAD_RUNS_FROM</code> events and keep rows for short or hand-written replays.</li>
+    <li><code>legaia-engine replay-compact &lt;files&gt;</code> rewrites existing files. It keeps each file's leading <code>#</code> header, and it checks that each rewrite expands to the same per-frame pad stream before writing.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="subcommands">
   <h2>The three subcommands</h2>
-  <p><strong><code>replay</code></strong> drives a synthetic <code>World</code> from the file and emits the per-frame mode trace as JSONL (same shape as <code>legaia-engine mode-trace</code>). Every argument is a flag - <code>--input</code> is not positional - and <code>--out</code> defaults to stdout. The driver mirrors the determinism-gate harness: <code>World::new</code> + an 8-slot actor pool, RNG seeded from <code>meta.rng_seed</code>, ticked once per replay frame.</p>
-  <p><strong><code>record</code></strong> is a thin wrapper over <code>play-window</code>: assets come from <code>--extracted-root</code> (default <code>extracted</code>) unless <code>--disc</code> supersedes it; <code>--no-audio</code>, <code>--world-map</code> and <code>--save-dir</code> behave as on the host it wraps. Every keyboard transition that changes the pad mask is appended to a <code>RecordLog</code>; auto-repeat deduplication collapses identical-mask press streams; <code>meta.frames</code> reflects the actual session duration.</p>
-  <p><strong><code>replay-compact</code></strong> rewrites replay files with many events into the <code>[pad_runs]</code> form (<code>--check</code> reports without writing).</p>
-  <p class="hint"><strong>Interactive-toggle caveat.</strong> <code>j-replay-v1</code> captures the pad stream only - the camera distance preset, left-mouse drag-orbit and the precise-movement toggle are not recorded. The defaults are safe: distance and orbit are pure render framing, and replays run with <code>precise_movement</code> off. The play hosts default precise movement on, so <code>record</code> pins it off for the session; a session that turns it back on with <kbd>R</kbd>, or records a non-zero drag-orbit compass, is not replay-stable.</p>
+  <h3 id="cmd-replay"><code>replay</code></h3>
+  <p>Drives a synthetic <code>World</code> (the engine's live game state, built without a disc) from the file and emits the per-frame mode trace as JSONL, the same shape as <code>legaia-engine mode-trace</code>.</p>
+  <ul class="bullets">
+    <li>Every argument is a flag (<code>--input</code> is not positional), and <code>--out</code> defaults to stdout.</li>
+    <li>The driver mirrors the determinism-gate harness: <code>World::new</code> + an 8-slot actor pool, RNG seeded from <code>meta.rng_seed</code>, ticked once per replay frame.</li>
+  </ul>
+  <h3 id="cmd-record"><code>record</code></h3>
+  <p>A thin wrapper over <code>play-window</code>, the engine's native game window.</p>
+  <ul class="bullets">
+    <li>Assets come from <code>--extracted-root</code> (default <code>extracted</code>) unless <code>--disc</code> supersedes it. <code>--no-audio</code>, <code>--world-map</code> and <code>--save-dir</code> behave as on the host it wraps.</li>
+    <li>Every keyboard transition that changes the pad mask is appended to a <code>RecordLog</code>.</li>
+    <li>Auto-repeat deduplication collapses identical-mask press streams.</li>
+    <li><code>meta.frames</code> reflects the actual session duration.</li>
+  </ul>
+  <h3 id="cmd-replay-compact"><code>replay-compact</code></h3>
+  <p>Rewrites replay files with many events into the <code>[pad_runs]</code> form (<code>--check</code> reports without writing).</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a replay does not record</p>
+    <p><code>j-replay-v1</code> captures the pad stream only. The camera distance preset, left-mouse drag-orbit and the precise-movement toggle are not recorded.</p>
+    <p>The defaults are safe: distance and orbit are pure render framing, and replays run with <code>precise_movement</code> off. The play hosts default precise movement on, so <code>record</code> pins it off for the session. A session that turns it back on with <kbd>R</kbd>, or records a non-zero drag-orbit compass, is not replay-stable.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="gate">
-  <h2>Determinism gate</h2>
-  <p><code>determinism_j2.rs</code> drives a synthetic <code>World</code> twice through the same <code>ReplayFile</code> and asserts the per-frame state-trace bytes are bit-identical. The digest covers <code>frame</code>, <code>scene_mode</code>, <code>pad</code>, <code>rng_state</code> (the single most important drift signal), <code>money</code>, <code>party_hp_total</code> and <code>dialog_active</code>. Three companion tests double-lock it: a different pad stream produces a different trace, a different RNG seed produces a different trace, and an <code>[[expected]]</code> fixture round-trips through <code>ReplayFile::diff</code>.</p>
-  <p>The replay format is a peer to the parity oracles: <code>vram_oracle_e1</code> compares engine VRAM against retail captures, <code>mode_trace_e3</code> compares engine <code>(scene_mode, active_scene)</code> per frame against retail snapshots, and <code>determinism_j2</code> compares engine traces against <em>themselves</em> - the disc-free side of the stack. Recorded replays bind a scenario label in <code>meta.scenario</code>, pairing a session back to its retail starting state via <code>scripts/scenarios.toml</code>; the <code>v0_1_playthrough</code> oracle composes a disc-free determinism check with a disc-gated convergence check over a cold boot into a live field scene.</p>
+  <h2>The determinism gate: the same file twice must give the same bytes</h2>
+  <p><code>determinism_j2.rs</code> drives a synthetic <code>World</code> twice through the same <code>ReplayFile</code> and asserts the per-frame state-trace bytes are bit-identical. The digest covers seven values per frame:</p>
+  <ul class="bullets">
+    <li><code>frame</code>, <code>scene_mode</code> and <code>pad</code>;</li>
+    <li><code>rng_state</code>, the running state of the game's random number generator and the single most important drift signal;</li>
+    <li><code>money</code>, <code>party_hp_total</code> and <code>dialog_active</code>.</li>
+  </ul>
+  <p>Three companion tests keep the gate from passing vacuously:</p>
+  <ul class="bullets">
+    <li>a different pad stream produces a different trace;</li>
+    <li>a different RNG seed produces a different trace;</li>
+    <li>an <code>[[expected]]</code> fixture round-trips through <code>ReplayFile::diff</code>.</li>
+  </ul>
+  <h3 id="peers">Where it sits beside the parity oracles</h3>
+  <p>The replay format is a peer to the parity <a href="../reference/glossary.html#t-oracle">oracles</a>, the checks that compare the engine with retail:</p>
+  <ul class="bullets">
+    <li><code>vram_oracle_e1</code> compares engine VRAM against retail captures;</li>
+    <li><code>mode_trace_e3</code> compares engine <code>(scene_mode, active_scene)</code> per frame against retail snapshots;</li>
+    <li><code>determinism_j2</code> compares engine traces against <em>themselves</em>. It is the disc-free side of the stack.</li>
+  </ul>
+  <p>Recorded replays bind a scenario label in <code>meta.scenario</code>, pairing a session back to its retail starting state via <code>scripts/scenarios.toml</code>. The <code>v0_1_playthrough</code> oracle composes a disc-free determinism check with a disc-gated convergence check over a cold boot into a live field scene.</p>
 </section>
 
 <section class="doc-section" id="critical-path">
-  <h2>Critical-path replay: the game-denominated sibling</h2>
-  <p>Every other progression oracle moves the player with <code>seat_player_at_tile</code> - a teleport that synthesises the tile crossing. That answers <em>does the scene graph connect</em>, and is structurally blind to locomotion speed, the collision probe, the walkability grid, and the camera-relative pad remap. <code>crates/engine-shell/tests/critical_path_replay.rs</code> drives the chapter-1 spine with the <strong>pad as the only actuator</strong> and scores how far it gets, against <code>scripts/replays/critical_path_baseline.toml</code>. Nothing is seated.</p>
+  <h2>Critical-path replay: can the story route be walked on the pad alone?</h2>
+  <p>Every other progression oracle moves the player with <code>seat_player_at_tile</code>, a teleport that synthesises the tile crossing. That answers <em>does the scene graph connect</em>, and is structurally blind to locomotion speed, the collision probe, the walkability grid, and the camera-relative pad remap.</p>
+  <p><code>crates/engine-shell/tests/critical_path_replay.rs</code> drives the chapter-1 spine (the chain of scenes the story requires) with the <strong>pad as the only actuator</strong> and scores how far it gets, against <code>scripts/replays/critical_path_baseline.toml</code>. Nothing is teleported.</p>
+  <p>Six design rules make a pad-only walk possible:</p>
   <table>
     <thead><tr><th>Design rule</th><th>Why</th></tr></thead>
     <tbody>
@@ -112,9 +171,11 @@ runs = [
 </section>
 
 <section class="doc-section" id="frontier">
-  <h2>Scene-frontier ladder: the breadth-denominated sibling</h2>
-  <p>The critical-path ladder walks one route well; <code>crates/parity/tests/chapter1_frontier_ladder.rs</code> enumerates the whole chapter-1 reachable scene set and gives every member a verdict, against <code>scripts/replays/chapter1_frontier_baseline.toml</code> - because "the engine cannot get past the Ravine" and "no fixture drives past the Ravine" read identically until something scores the scenes one at a time.</p>
-  <p>The set is the BFS closure of <code>town01</code> over each scene's decoded <code>0x3F</code> destinations, stopped at the kingdom boundary; scenes reached by the sibling <code>0x3E</code> door warp are outside it. Six rungs per scene, ordered and cumulative:</p>
+  <h2>Scene-frontier ladder: how far does every chapter-1 scene get?</h2>
+  <p>The critical-path ladder walks one route well. <code>crates/parity/tests/chapter1_frontier_ladder.rs</code> goes wide instead: it enumerates the whole chapter-1 reachable scene set and gives every member a verdict, against <code>scripts/replays/chapter1_frontier_baseline.toml</code>.</p>
+  <p>The reason is that "the engine cannot get past the Ravine" and "no fixture drives past the Ravine" read identically until something scores the scenes one at a time.</p>
+  <p>The set is the BFS closure of <code>town01</code> over each scene's decoded <code>0x3F</code> destinations (the script op that changes scene), stopped at the kingdom boundary. Scenes reached by the sibling <code>0x3E</code> door warp are outside it.</p>
+  <p>Each scene is scored on six rungs, ordered and cumulative:</p>
   <table>
     <thead><tr><th>Rung</th><th>Verdict</th></tr></thead>
     <tbody>
@@ -126,7 +187,15 @@ runs = [
       <tr><td>6</td><td>an exit record fires and lands in the scene it names</td></tr>
     </tbody>
   </table>
-  <p>A scene whose script leaves on its own is marked not-applicable on the last two rather than failed. Failures are self-describing: a script park reports <code>(pc, opcode)</code> off the live field VM, a locomotion stall reports the tile. Two guards decide what the numbers mean: "control released" waits for spawned first-visit records too, not only cutscene timelines; and the locomotion rung needs a released-pad control, because without one "the player walked" and "a script moved the player" are the same measurement.</p>
+  <ul class="bullets">
+    <li>A scene whose script leaves on its own is marked not-applicable on the last two rather than failed.</li>
+    <li>Failures are self-describing: a script park reports <code>(pc, opcode)</code> off the live <a href="../reference/glossary.html#t-field-vm">field VM</a>, and a locomotion stall reports the tile.</li>
+  </ul>
+  <p>Two guards decide what the numbers mean:</p>
+  <ul class="bullets">
+    <li>"control released" waits for spawned first-visit records too, not only cutscene timelines;</li>
+    <li>the locomotion rung needs a released-pad control run, because without one "the player walked" and "a script moved the player" are the same measurement.</li>
+  </ul>
   <details class="disclosure">
     <summary>Where the frontier stops: the one-way scenes</summary>
     <div class="disclosure-body">
