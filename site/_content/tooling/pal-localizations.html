@@ -78,6 +78,8 @@
 
 <section class="doc-section" id="region-ids" data-doc="region-ids">
   <h2>Region ids</h2>
+  <p>A disc's region is read from the name of its boot executable, which <code>SYSTEM.CNF</code> gives on its <code>BOOT</code> line. A <em>pinned</em> build is one whose name-table addresses have been measured and recorded; an unpinned build has them found by search when the lift runs.</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Region</th><th>Boot exe (<code>SYSTEM.CNF</code>)</th><th>exe <code>t_addr</code></th><th>Name-table bases</th></tr></thead>
     <tbody>
@@ -89,44 +91,64 @@
       <tr><td>Europe, English (PAL)</td><td><code>SCES_017.52</code></td><td>-</td><td>located at run time</td></tr>
     </tbody>
   </table>
-  <p>All measured builds are <code>PS-X EXE</code>. The PAL executables are 2-4 KB larger (extra code), so <code>pc0</code> and the data segment shift up relative to USA. Unpinned builds are accepted and their tables found by search, and a fan-patched disc of any of these builds - the USA disc included - lifts the same way. The JP discs (<code>SCPS_*</code>) are refused: their text is not the Latin codec.</p>
-  <h3 id="mastering-metadata-quirks">Mastering-metadata quirks</h3>
-  <ul>
-    <li><strong>The PAL executables carry the North America region mark.</strong> The <code>PS-X EXE</code> header string at <code>+0x4C</code> names the North America area on all three PAL discs. The system-area licence text (sectors 0..15) is the authority - it names Europe, and it is what the console validates. Region identification must not trust the exe header string.</li>
+  </div>
+  <ul class="bullets">
+    <li>All measured builds are <code>PS-X EXE</code>, with <code>t_addr</code> (the address the header loads the code at) the same as USA's.</li>
+    <li>The PAL executables are 2-4 KB larger (extra code), so <code>pc0</code> (the entry point) and the data segment shift up relative to USA.</li>
+    <li>Unpinned builds are accepted and their tables found by search. A fan-patched disc of any of these builds, the USA disc included, lifts the same way.</li>
+    <li>The JP discs (<code>SCPS_*</code>) are refused: their text is not the Latin codec.</li>
+  </ul>
+  <h3 id="mastering-metadata-quirks">Two quirks in the mastering metadata</h3>
+  <p>Both matter to anything that identifies a disc from its headers.</p>
+  <ul class="bullets">
+    <li><strong>The PAL executables carry the North America region mark.</strong> The <code>PS-X EXE</code> header string at <code>+0x4C</code> names the North America area on all three PAL discs. The system-area licence text (sectors 0..15) is the authority: it names Europe, and it is what the console validates. So region identification must not trust the exe header string.</li>
     <li><strong>France's PVD creation date has a zeroed year</strong> (<code>0000</code>). A parser treats a <code>0000</code> year as absent, not as data.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="structural-parity" data-doc="structural-parity-with-usa">
   <h2>Structural parity with USA</h2>
-  <p>The PAL discs are <strong>1:1 with USA at the container level</strong>:</p>
-  <ul>
+  <p>The PAL discs are <strong>1:1 with USA at the container level</strong>: the same files, the same archive layout, the same entries in the same order. Four measurements say so:</p>
+  <ul class="bullets">
     <li>identical ISO 9660 file tree (<code>SYSTEM.CNF</code>, the boot exe, <code>PROT.DAT</code>, <code>DMY.DAT</code>, <code>CDNAME.TXT</code>, the <code>MOV</code> movies and <code>XA</code> streams);</li>
     <li>identical <code>PROT.DAT</code> header (<code>file_num=1236</code>, <code>header_sectors=3</code>, 1233 usable entries), identical TOC head, the same scene-block boundaries;</li>
     <li><code>CDNAME.TXT</code> byte-identical between USA and Germany; France and Italy differ only in a few in-place label bytes, with the same <code>#define</code> block structure;</li>
-    <li>about 95% of PROT entries have the USA size. Nearly every difference is exactly <strong>+1 sector</strong> - a scene whose localized MAN recompresses slightly larger - with a few larger deltas in the audio, <code>battle_data</code> and overlay carriers. No entry is added, removed or reordered.</li>
+    <li>about 95% of PROT entries have the USA size. Nearly every difference is exactly <strong>+1 sector</strong>, a scene whose localized <a href="../reference/glossary.html#t-man">MAN</a> recompresses slightly larger, with a few larger deltas in the audio, <code>battle_data</code> and overlay carriers. No entry is added, removed or reordered.</li>
   </ul>
   <div class="callout callout-tip">
     <p class="callout-title">Consequence</p>
-    <p>A USA PROT coordinate names the same logical asset on every PAL disc: entry <code>i</code> (scene block, MAN, overlay) is the same thing on all four. Absolute LBAs are <em>not</em> a parity signal - the sector growth of the differing entries shifts every later LBA even though the index space is identical.</p>
+    <p>A USA PROT coordinate names the same logical asset on every PAL disc: entry <code>i</code> (scene block, MAN, overlay) is the same thing on all four.</p>
+    <p>Absolute LBAs (sector addresses on the disc) are <em>not</em> a parity signal. The sector growth of the differing entries shifts every later LBA even though the index space is identical.</p>
   </div>
   <h3 id="disc-size-delta">Disc size delta</h3>
-  <p>The PAL discs are about 34 MB larger than USA, almost entirely in <strong>XA streamed audio</strong> (PAL 50 Hz re-timing). The movies and <code>DMY.DAT</code> are byte-identical, <code>PROT.DAT</code> grows about 150 KB and the executable about 4 KB. The localization did not restructure or re-author assets.</p>
+  <p>The PAL discs are about 34 MB larger than USA, almost entirely in <strong><a href="../reference/glossary.html#t-xa">XA</a> streamed audio</strong> (PAL 50 Hz re-timing).</p>
+  <ul class="bullets">
+    <li>The movies and <code>DMY.DAT</code> are byte-identical.</li>
+    <li><code>PROT.DAT</code> grows about 150 KB.</li>
+    <li>The executable grows about 4 KB.</li>
+  </ul>
+  <p>The localization did not restructure or re-author assets.</p>
 </section>
 
 <section class="doc-section" id="executables" data-doc="what-the-executables-do-not-share">
   <h2>What the executables do not share</h2>
   <p>Container parity says nothing about code. The boot executable differs, and two of the differences change play:</p>
-  <ul>
+  <ul class="bullets">
     <li><strong>No battle-load stat boost.</strong> <code>SCUS_942.54</code>'s <code>FUN_80054CB0</code> multiplies ATK / UDF / LDF / INT as it installs each enemy (two profiles keyed on the boss switch). Every PAL executable copies the record in untouched - see <a href="../subsystems/battle.html">battle</a>.</li>
     <li><strong>Larger victory spoils.</strong> The PAL spoils routine has neither the second gold halving nor the 3/4 EXP cut of the USA build: half the record gold and the whole record EXP reach the party - see <a href="../subsystems/battle-formulas.html">battle formulas</a>.</li>
   </ul>
-  <p>Both are code-only: the monster archive (PROT 0867) carries the same stats and rewards on all four discs. The JP original behaves like PAL on both counts, so both are USA additions rather than PAL removals. Anything that fingerprints a disc by its executable bytes (<code>scus-pokes</code>, the static-overlay map, the port-catalog denominators) is USA-only by construction.</p>
+  <p>Both are code-only: the monster archive (PROT 0867) carries the same stats and rewards on all four discs. The JP original behaves like PAL on both counts, so both are USA additions rather than PAL removals.</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">Executable fingerprints are USA-only</p>
+    <p>Anything that fingerprints a disc by its executable bytes (<code>scus-pokes</code>, the static-overlay map, the port-catalog denominators) is USA-only by construction.</p>
+  </div>
 </section>
 
 <section class="doc-section" id="name-tables" data-doc="name-table-alignment-sces-data-segment">
   <h2>Name-table alignment</h2>
-  <p>The five executable name tables exist in each <code>SCES</code> executable at shifted, language-specific addresses. The pointer region shifts by roughly a constant per language with small local drift, so each table is <strong>located</strong> - its language-independent stats and meta columns fingerprinted against USA - rather than shift-computed.</p>
+  <p>The five executable name tables exist in each <code>SCES</code> executable at shifted, language-specific addresses.</p>
+  <p>The pointer region shifts by roughly a constant per language with small local drift. So each table is <strong>located</strong>, by fingerprinting its language-independent stats and meta columns against USA, rather than computed from a shift.</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Table (USA VA)</th><th>France</th><th>Germany</th><th>Italy</th></tr></thead>
     <tbody>
@@ -137,13 +159,21 @@
       <tr><td><a href="../formats/new-game-table.html">new-game party</a> <code>0x80078C4C</code></td><td class="hex">0x80079508</td><td class="hex">0x80079C78</td><td class="hex">0x80079A14</td></tr>
     </tbody>
   </table>
-  <p>Record layout (stride, count, field order) is unchanged, and each record carries the address of its own string, so once the base is located <strong>id <var>N</var> maps to the localized name for id <var>N</var></strong>. The string pool itself repacks per language, so only the pointer tables are followed - never a constant string offset.</p>
+  </div>
+  <p>Record layout (stride, count, field order) is unchanged, and each record carries the address of its own string. So once the base is located, <strong>id <var>N</var> maps to the localized name for id <var>N</var></strong>.</p>
+  <p>The string pool itself repacks per language, so only the pointer tables are followed, never a constant string offset.</p>
 </section>
 
 <section class="doc-section" id="dialog" data-doc="dialog-corpus-alignment">
   <h2>Dialog-corpus alignment</h2>
-  <p>The <code>0x1F</code>-segment <a href="../formats/mes.html">dialog corpus</a> (scene-bundle MANs plus raw event-script carriers) is walked by PROT entry index - the same index space on every disc. Segment byte offsets never match, because a localized line has a different length and the MAN repacks. Line <em>order</em> is the script's, not the text's, so <strong>lines pair by position</strong>: the <var>N</var>th qualifying segment of entry <var>i</var> on USA is the <var>N</var>th on the PAL disc.</p>
-  <p>Measured with <code>diff-disc</code>, corpus totals match within about 1% and about 99% of lines are order-pairable per entry. The rest needs reconciliation: scanner-marginal short runs, coincidental hits, the occasional localizer line split or merge. A strict "whole entry must match exactly" metric reads far lower and is only a lower bound.</p>
+  <p>A dialog line is a segment that opens with the byte <code>0x1F</code> and ends at <code>0x00</code>. The <a href="../formats/mes.html">dialog corpus</a> is every such segment in the scene-bundle MANs plus the raw event-script carriers, and it is walked by PROT entry index, the same index space on every disc.</p>
+  <ul class="bullets">
+    <li><strong>Byte offsets never match.</strong> A localized line has a different length, and the MAN repacks.</li>
+    <li><strong>Order does.</strong> Line <em>order</em> is the script's, not the text's, so <strong>lines pair by position</strong>: the <var>N</var>th qualifying segment of entry <var>i</var> on USA is the <var>N</var>th on the PAL disc.</li>
+  </ul>
+  <p>Measured with <code>diff-disc</code>, corpus totals match within about 1% and about 99% of lines are order-pairable per entry. The rest needs reconciliation: scanner-marginal short runs, coincidental hits, the occasional localizer line split or merge.</p>
+  <p>A strict "whole entry must match exactly" metric reads far lower and is only a lower bound.</p>
+  <p>Pairing by position is the fallback the lift keeps; its first choice walks each script record by record (<a href="#lifting">below</a>).</p>
 </section>
 
 <section class="doc-section" id="accents" data-doc="accented-text-encoding">
@@ -162,8 +192,13 @@
       <tr><td class="hex">0x87</td><td>ç</td><td class="hex">0x93</td><td>ô</td><td class="hex">0xE1</td><td>ß</td></tr>
     </tbody>
   </table>
-  <p>The accented capitals CP437 lacks sit at their <strong>CP850</strong> positions: <code>Â</code> <code>0xB6</code>, <code>È</code> <code>0xD4</code>, <code>Î</code> <code>0xD7</code>, <code>Ì</code> <code>0xDE</code>, <code>Ô</code> <code>0xE2</code>. Two of these bytes draw a placeholder box on the PAL disc itself - its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either - so retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font.html">dialog font</a>). The French executable also folds <code>oe</code> / <code>OE</code> to its ligature cells at draw time; the script itself spells both letters.</p>
-  <p>No accent byte falls in the <code>0xC0..0xCF</code> two-byte-opcode window, so glyph space and control space stay disjoint. German needs 7 cells, French about 14, Italian about 10; the union is about 40.</p>
+  <p>The accented capitals CP437 lacks sit at their <strong>CP850</strong> positions: <code>Â</code> <code>0xB6</code>, <code>È</code> <code>0xD4</code>, <code>Î</code> <code>0xD7</code>, <code>Ì</code> <code>0xDE</code>, <code>Ô</code> <code>0xE2</code>.</p>
+  <ul class="bullets">
+    <li><strong>Two bytes draw a placeholder box on the PAL disc itself.</strong> Its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either. So retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font.html">dialog font</a>).</li>
+    <li><strong>The French executable folds <code>oe</code> / <code>OE</code></strong> to its ligature cells at draw time; the script itself spells both letters.</li>
+    <li><strong>Glyph space and control space stay disjoint.</strong> No accent byte falls in the <code>0xC0..0xCF</code> two-byte-opcode window.</li>
+    <li><strong>How many cells each language needs.</strong> German needs 7, French about 14, Italian about 10; the union is about 40.</li>
+  </ul>
   <h3 id="font-patch-scope-for-ntsc">Font-patch scope for NTSC</h3>
   <p>The dialog font is one 4bpp TIM at <code>PROT.DAT</code> offset <code>0x7F40</code> (uploaded to VRAM <code>(896, 0)</code>) plus the 256-byte width table at <code>0x80073F1C</code>; the PAL discs carry theirs at the same offset.</p>
   <p>The USA page already holds some accented glyphs in the high cells but with zero widths, so they overprint the next letter. Rendering PAL text on NTSC therefore needs no structural change - only glyphs in the layout's cells and a width for each.</p>
@@ -174,30 +209,59 @@
 <section class="doc-section" id="lifting" data-doc="lifting-an-official-translation">
   <h2>Lifting an official translation</h2>
   <p><code>translate lift-official</code> re-keys the official text onto the USA coordinate space the importer patches (<code>legaia_translate::lift</code>):</p>
-  <ol class="steps">
-    <li><strong>Detect the source build</strong> from <code>SYSTEM.CNF</code>'s <code>BOOT</code> line. A measured build brings pinned bases; an unmeasured one none.</li>
-    <li><strong>Locate each name-table base.</strong> A pinned base is accepted when it validates against the USA-populated id set (the same ids resolve to name-shaped strings), else a window around it is searched. Pointer validity alone does not pick a base - the item table's records read as the accessory table's four bytes in - so candidates are ranked by how many <strong>meta bytes</strong> (stats, ids, scope) equal the USA table's. The unpinned search lands on every pinned base of the measured discs. The party template is found by the same fingerprint.</li>
-    <li><strong>Re-key.</strong> Name tables id for id; party names by fixed field; dialog <strong>structurally</strong>: each MAN is walked record by record with the field-VM disassembler, and a line's coordinate is <code>(record ordinal, ordinal among the record's text leads)</code> - the same on every build, because the script is one program with different strings. The scan-ordinal pairing is only the fallback for a line the walk does not place.</li>
+  <ol class="seq">
+    <li><p><strong>Detect the source build</strong> from <code>SYSTEM.CNF</code>'s <code>BOOT</code> line. A measured build brings pinned bases; an unmeasured one none.</p></li>
+    <li><p><strong>Locate each name-table base.</strong> A pinned base is accepted when it validates against the USA-populated id set (the same ids resolve to name-shaped strings), else a window around it is searched.</p>
+      <p>Pointer validity alone does not pick a base, because the item table's records read as the accessory table's four bytes in. So candidates are ranked by how many <strong>meta bytes</strong> (stats, ids, scope) equal the USA table's.</p>
+      <p>The unpinned search lands on every pinned base of the measured discs. The party template is found by the same fingerprint.</p></li>
+    <li><p><strong>Re-key.</strong> Each kind of text takes its own key:</p>
+      <ul class="bullets">
+        <li>name tables, id for id;</li>
+        <li>party names, by fixed field;</li>
+        <li>dialog, <strong>structurally</strong>: each MAN is walked record by record with the <a href="../reference/glossary.html#t-field-vm">field-VM</a> disassembler, and a line's coordinate is <code>(record ordinal, ordinal among the record's text leads)</code>. That coordinate is the same on every build, because the script is one program with different strings.</li>
+      </ul>
+      <p>The scan-ordinal pairing is only the fallback for a line the walk does not place.</p></li>
   </ol>
   <div class="callout callout-trap">
     <p class="callout-title">Why the walk, not the scan</p>
-    <p>A scan gates segments on prose quality. Where one build reduces a line to a bare item token and the gate drops it on that side only, every later scan ordinal names the <em>previous</em> line - a shift the pair counts never show. The lift report counts lines placed <code>structural</code>, <code>by scan ordinal</code> and <code>shifted</code>. A walked MAN lead skips the gate entirely.</p>
+    <p>A scan gates segments on prose quality. Where one build reduces a line to a bare item token and the gate drops it on that side only, every later scan ordinal names the <em>previous</em> line, a shift the pair counts never show. A walked MAN lead skips the gate entirely.</p>
+    <p>The lift report counts lines placed <code>structural</code>, <code>by scan ordinal</code> and <code>shifted</code>.</p>
   </div>
-  <p>Narration <strong>crawls</strong> are the one place the program itself differs: the page count is part of the script, and the PAL builds reflow a block into more pages with blank pages between paragraphs. A crawl page is keyed <code>(record, block, page)</code> apart from the record's other lines; an equal-length block pairs page for page, a reflowed one pairs its text pages in order when both builds carry the same number, and anything else pairs nothing.</p>
+  <p>Narration <strong>crawls</strong> are the one place the program itself differs: the page count is part of the script, and the PAL builds reflow a block into more pages with blank pages between paragraphs. A crawl page is keyed <code>(record, block, page)</code>, apart from the record's other lines, and pairs by one of three rules:</p>
+  <ul class="bullets">
+    <li>an equal-length block pairs page for page;</li>
+    <li>a reflowed block pairs its text pages in order when both builds carry the same number;</li>
+    <li>anything else pairs nothing.</li>
+  </ul>
   <p>The output is a <strong>filled working pack</strong> (source = USA text, translation = official text, USA byte budgets). Across French, German and Italian, every pooled table locates at full validity with no unmapped string, and the dialog corpus pairs at 98.5-99.8% per PROT entry.</p>
   <h3 id="accent-folding">Accent folding</h3>
-  <p>By default the pack keeps the accent bytes verbatim (as <code>{82}</code>-style escapes the codec round-trips) and is stamped <code>accents: font</code>, so import writes the accent font and they draw - <code>0xD7</code> and <code>0xF8</code> included, which the PAL disc they came from draws as boxes. <code>--fold-accents</code> (the default in the browser) instead folds accent cells onto ASCII: <code>é</code> to <code>e</code>, <code>ß</code> to <code>ss</code>, <code>Ü</code> to <code>U</code>, via <code>legaia_font::latin</code>. Folding is one byte for one except <code>ß</code>, <code>æ</code> / <code>Æ</code> and <code>œ</code> / <code>Œ</code>, which can push a line over budget. Non-accent high cells are left alone, and both counts - folded and left raw - are reported.</p>
+  <p>The lift treats accents in one of two ways:</p>
+  <dl class="kv terms">
+    <dt>Keep (the default)</dt><dd>The pack keeps the accent bytes verbatim, as <code>{82}</code>-style escapes the codec round-trips, and is stamped <code>accents: font</code>. Import then writes the accent font and they draw, <code>0xD7</code> and <code>0xF8</code> included, which the PAL disc they came from draws as boxes.</dd>
+    <dt><code>--fold-accents</code> (the default in the browser)</dt><dd>Folds accent cells onto ASCII instead: <code>é</code> to <code>e</code>, <code>ß</code> to <code>ss</code>, <code>Ü</code> to <code>U</code>, via <code>legaia_font::latin</code>. Folding is one byte for one except <code>ß</code>, <code>æ</code> / <code>Æ</code> and <code>œ</code> / <code>Œ</code>, which can push a line over budget.</dd>
+  </dl>
+  <p>Non-accent high cells are left alone, and both counts, folded and left raw, are reported.</p>
   <h3 id="how-the-string-pools-pair">How the string pools pair</h3>
   <p>Menu, system and place-name pools are lifted by their own pairing. A pool is pinned by a USA-coordinate window, and the same pool on the other build sits near the same offset but not at it.</p>
-  <p>Both windows are cut into NUL-delimited chunks; chunks byte-identical and unique on both sides are <strong>anchors</strong> that partition the lists. Inside a partition chunks pair by ordinal when the counts match, otherwise by an in-order alignment that lets the source carry extra chunks anywhere and requires each pair to agree in shape.</p>
+  <ol class="seq">
+    <li>Both windows are cut into NUL-delimited chunks.</li>
+    <li>Chunks that are byte-identical and unique on both sides are <strong>anchors</strong>, which partition the two lists.</li>
+    <li>Inside a partition, chunks pair by ordinal when the counts match. Otherwise they pair by an in-order alignment that lets the source carry extra chunks anywhere and requires each pair to agree in shape.</li>
+  </ol>
   <p>A head or tail alignment is the wrong model: one extra label variant in the middle of a pool slides every later label by one.</p>
-  <p>Two more rules keep a pool's tail from sliding. A fragment the NUL scan cuts at a name token's <code>0x00</code> argument (the <code>@{c1}</code> head of <code>@{c1:00} will equip</code>) is not a string: it never anchors and pairs only with a fragment of the same side. And skipping source chunks is cheap only past the pool's end, where the widened window runs on; a skip before or between pairs costs more.</p>
+  <p>Two more rules keep a pool's tail from sliding:</p>
+  <ul class="bullets">
+    <li><strong>A cut fragment is not a string.</strong> A fragment the NUL scan cuts at a name token's <code>0x00</code> argument (the <code>@{c1}</code> head of <code>@{c1:00} will equip</code>) never anchors and pairs only with a fragment of the same side.</li>
+    <li><strong>Skips are cheap only past the pool's end.</strong> Skipping source chunks costs little where the widened window runs on; a skip before or between pairs costs more.</li>
+  </ul>
   <p>The French, German and Italian menu overlays are laid out differently from USA's, so the menu pool pairs by these rules alone; every label and confirm prompt the port reads pairs on all three. The two notice templates in the overlay's data segment pair on none and are filled by hand.</p>
-  <p>A pool string is also paired through the <strong>code and data that reference it</strong> (<code>translation::refpair</code>). A localized build lays its pools out by length - short strings in the <code>$gp</code> small-data pool, longer ones in read-only data - so a translation can sit in a different pool from the USA string while the record pointing at it is the same record. Each reference's surrounding words, with every address masked out, form a signature, and a USA reference pairs with the closest source reference. An unpaired label stays vanilla. Monster names pair record for record.</p>
+  <p>A pool string is also paired through the <strong>code and data that reference it</strong> (<code>translation::refpair</code>).</p>
+  <p>A localized build lays its pools out by length: short strings in the <a href="../reference/glossary.html#t-gp"><code>$gp</code></a> small-data pool, longer ones in read-only data. So a translation can sit in a different pool from the USA string while the record pointing at it is the same record.</p>
+  <p>Each reference's surrounding words, with every address masked out, form a signature, and a USA reference pairs with the closest source reference. An unpaired label stays vanilla. Monster names pair record for record.</p>
   <h3 id="lifting-a-fan-translation">Lifting a fan translation</h3>
   <p>A fan translation shipped as a binary patch (xdelta, PPF) cannot become a pack by reading the patch - a patch is bytes, not text. The disc it produces can:</p>
   <div class="cli"><code>legaia-patcher translate lift-official --from &lt;patched.bin&gt; --baseline &lt;retail.bin&gt; --target &lt;USA.bin&gt; --language pt-BR --fold-accents -o &lt;pack.yaml&gt;</code></div>
-  <ul>
+  <ul class="bullets">
     <li><code>--language</code> stamps the pack, since a patch's language is not on the disc.</li>
     <li><code>--baseline</code> names the retail disc the patch was built on and blanks every line that disc also carries, so lines the patch left untranslated stay vanilla on import instead of lifting the underlying build's text. A line with no prose of its own (control tokens and punctuation only) is kept even when the baseline carries it.</li>
     <li>The baseline compare runs on raw bytes before the fold, so a line the patch only re-accented survives as the translator's work. Trailing pad spaces are dropped; a cell outside the fold tables stays a raw <code>{xx}</code> escape and is reported.</li>
@@ -208,18 +272,19 @@
 
 <section class="doc-section" id="fit" data-doc="fit-rate-against-the-usa-target">
   <h2>Fit rate against the USA target</h2>
-  <p><code>translate fit-report --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt;</code> measures fit under two budgets, counts only:</p>
+  <p>A lifted line has to go back into the space its USA line occupied. <code>translate fit-report --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt;</code> measures how much fits under two budgets, counts only:</p>
   <dl class="kv">
     <dt>Per string</dt><dd>A line fits when its encoded bytes are within its own USA segment span: about half the MAN dialog lines, 36-60% of name-table entries (Italian lowest)</dd>
     <dt>Per MAN</dt><dd>A whole scene MAN fits when all its lines, grown to full length, relocate, validate and recompress within the MAN's on-disc footprint at the same LBA (<a href="../formats/man-relocation.html">MAN relocation</a>)</dd>
   </dl>
   <div class="callout callout-provenance">
     <p class="callout-title">The constraint is sector alignment, not string length</p>
-    <p>USA scene-bundle entries are sector-aligned with <strong>zero</strong> compressed slack, so growing any line overflows and whole-MAN growth in place fits only a small fraction. The residual is the large scene MANs, each needing a <strong>sub-sector</strong> amount of extra room - every residual deficit is under one 2048-byte sector. That is exactly the +1-sector-per-entry growth the PAL discs applied at mastering.</p>
+    <p>USA scene-bundle entries are sector-aligned with <strong>zero</strong> compressed slack, so growing any line overflows and whole-MAN growth in place fits only a small fraction.</p>
+    <p>The residual is the large scene MANs, each needing a <strong>sub-sector</strong> amount of extra room: every residual deficit is under one 2048-byte sector. That is exactly the +1-sector-per-entry growth the PAL discs applied at mastering.</p>
   </div>
   <h3 id="full-iso-relayout">Full-ISO relayout</h3>
-  <p><code>translate import --allow-relayout</code> grows each sector-crossing scene MAN by whole sectors so its full-length dialog imports byte-faithfully - the operation the official discs did at mastering. Two structural facts make it safe:</p>
-  <ul>
+  <p><code>translate import --allow-relayout</code> grows each sector-crossing scene MAN by whole sectors so its full-length dialog imports byte-faithfully, which is the operation the official discs did at mastering. Two structural facts make it safe:</p>
+  <ul class="bullets">
     <li>The <code>PROT.DAT</code> TOC stores <strong>PROT-relative</strong> LBAs, so growing an interior entry shifts only later entries' internal start LBAs.</li>
     <li><strong>No file is located by a hardcoded absolute LBA</strong>: every file is found by ISO 9660 directory lookup, so files after <code>PROT.DAT</code> can move once the directory records, path tables and PVD are fixed.</li>
   </ul>
@@ -243,17 +308,32 @@
     </svg>
     <figcaption>The whole reference graph reduces to one rule, so the relayout is a mechanical cascade rather than a search. The PROT entry index space is preserved, so every index-keyed randomizer edit still resolves afterwards.</figcaption>
   </figure>
-  <p>The disc layer is <code>psx_iso::relayout::grow_prot_dat</code> (generic ISO 9660 + ECMA-130), driven by <code>DiscPatcher::grow_prot_entries</code>. Above it the importer inserts the sectors after the MAN, shifts the later sub-assets and bumps their descriptor offsets. What the rewriter still refuses is a handful of keyed lines whose <code>0x1F &hellip; 0x00</code> framing is a coincidence inside an instruction's operands; the importer skips them with a diagnostic.</p>
-  <p>The raw corpus has no residual: every raw line lives in the uncompressed MAN leading one of the ten <a href="../formats/data-field.html">streaming dungeon scenes</a>, which the importer rewrites with the same relocator. Growth lands in the entry's trailing sector slack when it fits (a same-size write) and otherwise in the relayout, bounded by the loader's <code>0x62C00</code>-byte asset arena with 64 KiB of headroom.</p>
+  <p>The work is split across two layers:</p>
+  <ul class="bullets">
+    <li><strong>The disc layer</strong> is <code>psx_iso::relayout::grow_prot_dat</code> (generic ISO 9660 + ECMA-130), driven by <code>DiscPatcher::grow_prot_entries</code>.</li>
+    <li><strong>Above it, the importer</strong> inserts the sectors after the MAN, shifts the later sub-assets and bumps their descriptor offsets.</li>
+  </ul>
+  <p>What the rewriter still refuses is a handful of keyed lines whose <code>0x1F &hellip; 0x00</code> framing is a coincidence inside an instruction's operands; the importer skips them with a diagnostic.</p>
+  <p>The raw corpus has no residual. Every raw line lives in the uncompressed MAN leading one of the ten <a href="../formats/data-field.html">streaming dungeon scenes</a>, which the importer rewrites with the same relocator. Growth lands in the entry's trailing sector slack when it fits (a same-size write) and otherwise in the relayout, bounded by the loader's <code>0x62C00</code>-byte asset arena with 64 KiB of headroom.</p>
   <h3 id="in-the-browser">In the browser</h3>
-  <p>The <a href="rom-patcher.html">ROM patcher</a> offers the lift as a second language path: pick the official translation from your own PAL disc, supply it beside your USA disc, and <code>lift_official_pack(usa, pal, fold_accents)</code> runs in the tab. Neither disc is uploaded; the lifted pack lives in page memory and feeds straight into the patch with the same coverage report every pack gets. Folding is on by default there, and the relayout is the page's <em>give translated dialog more room</em> checkbox. Without it, roughly a third of the dialog corpus lands in place; the rest is reported, never dropped quietly.</p>
+  <p>The <a href="rom-patcher.html">ROM patcher</a> offers the lift as a second language path: pick the official translation from your own PAL disc, supply it beside your USA disc, and <code>lift_official_pack(usa, pal, fold_accents)</code> runs in the tab.</p>
+  <ul class="bullets">
+    <li>Neither disc is uploaded. The lifted pack lives in page memory and feeds straight into the patch with the same coverage report every pack gets.</li>
+    <li>Folding is on by default there.</li>
+    <li>The relayout is the page's <em>give translated dialog more room</em> checkbox. Without it, roughly a third of the dialog corpus lands in place; the rest is reported, never dropped quietly.</li>
+  </ul>
   <h3 id="recommended-path">Recommended path to a distributable pack</h3>
-  <ol class="steps">
-    <li><code>translate lift-official --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt; -o &lt;pack.yaml&gt;</code> - the working pack, kept local.</li>
-    <li><code>translate fit-report --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt;</code> - the residual budget picture.</li>
-    <li><code>translate import --input &lt;USA.bin&gt; --pack &lt;pack.yaml&gt; --allow-relayout --output &lt;patched.bin&gt;</code> - byte-faithful dialog for every scene MAN. No <code>--patch</code>: a relayout grows the image, so it is not a same-size PPF overlay.</li>
-    <li>The accent font, so accents render instead of folding to ASCII.</li>
-    <li><code>translate strip --pack &lt;pack.yaml&gt; -o &lt;lang&gt;.yaml</code> - a source-free, distributable pack.</li>
+  <p>Every command below is a subcommand of <code>legaia-patcher</code>.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Lift</b><span>Produces the working pack, which is kept local.
+      <div class="cli"><code>legaia-patcher translate lift-official --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt; -o &lt;pack.yaml&gt;</code></div></span></li>
+    <li><b>Measure the fit</b><span>Prints the residual budget picture.
+      <div class="cli"><code>legaia-patcher translate fit-report --from &lt;PAL.bin&gt; --target &lt;USA.bin&gt;</code></div></span></li>
+    <li><b>Import with relayout</b><span>Byte-faithful dialog for every scene MAN. No <code>--patch</code>: a relayout grows the image, so it is not a same-size PPF overlay.
+      <div class="cli"><code>legaia-patcher translate import --input &lt;USA.bin&gt; --pack &lt;pack.yaml&gt; --allow-relayout --output &lt;patched.bin&gt;</code></div></span></li>
+    <li><b>Keep the accent font</b><span>So accents render instead of folding to ASCII.</span></li>
+    <li><b>Strip</b><span>Produces a source-free, distributable pack.
+      <div class="cli"><code>legaia-patcher translate strip --pack &lt;pack.yaml&gt; -o &lt;lang&gt;.yaml</code></div></span></li>
   </ol>
 </section>
 
