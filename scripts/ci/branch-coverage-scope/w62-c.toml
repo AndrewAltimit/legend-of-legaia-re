@@ -176,3 +176,30 @@ image = "7426a256870493ac"
 range = "0x801D0904..0x801D0904"
 verdict = "unreachable"
 reason = "PROT 0895 PROKION pair draw: clamps its level argument to 0x80. Its two callers already hand it at most 0x80: the fade-in clamps first (slti 0x81 at 0x801CF294..0x801CF2A0) and the wash-out passes the literal 0x80 (0x801CF344)"
+
+[[arm]]
+entry = "0x8003C764"
+range = "0x8003C798..0x8003C798"
+verdict = "unported"
+reason = "The text balloon spawn's null test on the actor allocator FUN_80020DE0 (pool exhausted: no balloon). The engine's balloon is one value its owner holds and replaces (TextBalloon::spawn), not a pool actor, so there is no allocation to fail"
+
+[[arm]]
+entry = "0x801E57F0"
+image = "f5db5caa814e0d02"
+range = "0x801E5814..0x801E5814"
+verdict = "unported"
+reason = "PROT 0897 CLUT blend spawn: the null test on the actor allocator FUN_80020DE0 (pool exhausted: no fade). World::spawn_clut_blend_fx pushes onto the ambient effect list, which has no PSX actor pool to run out"
+
+[[arm]]
+entry = "0x801CF00C"
+image = "ff9c3a27e10c31b1"
+range = "0x801CF10C..0x801CF164"
+verdict = "unported"
+reason = "PROT 0976 duel init's loads: the source pick on the PROT flag 0x8007B8C2 (a named file through FUN_8003E6BC, or PROT 0x4B5 through FUN_8003EB98) and the streaming-driver call FUN_8002541C on the descriptor walk's high bits (0x801CF160). The port reads the duel's assets off PROT and makes no stream loads (duel_overlay_init's note), so only the constants are ported"
+
+[[arm]]
+entry = "0x801D65F8"
+image = "e90247d1125d39b5"
+range = "0x801D65FC..0x801D65FC"
+verdict = "unreachable"
+reason = "PROT 0976 cameo blit helper: skips the table and rect seats for a non-zero mode. Both callers pass mode 0 (move a0,a1 after a1 = 0 at 0x801D631C / 0x801D6358, and move a0,zero at 0x801D63AC), so the seats always run"
