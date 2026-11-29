@@ -18,7 +18,7 @@
   <aside class="callout">
     <p class="callout-title">Words this page uses</p>
     <ul class="bullets">
-      <li>An <strong>actor</strong> is one combatant's record; offsets such as <code>actor[+0x1DA]</code> are bytes of it. A <strong>seat</strong> is the combatant's slot in the fight.</li>
+      <li>An <strong>actor</strong> is one combatant's record; offsets such as <code>actor[+0x1DA]</code> are bytes of it. A <strong>seat</strong> here is the combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters).</li>
       <li>A <strong>clip</strong> is one animation, an <strong>entry</strong> its record in the actor's animation table, and the <strong>cursor</strong> the position within it. To <strong>stage</strong> a clip is to write its id as the one to play next; to <strong>commit</strong> is to start playing it.</li>
       <li>A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the battle code (one battle frame), held on screen for a <em>step</em> of one to four vsyncs.</li>
       <li><a href="../reference/glossary.html#t-retail"><strong>Retail</strong></a> is the shipped game, <a href="../reference/glossary.html#t-port"><strong>the port</strong></a> this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> the desktop window and the browser page. A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame retail recording the port is compared against.</li>
@@ -184,7 +184,7 @@
   <h3>A monster's death, and a Seru's absorb</h3>
   <p>A monster&rsquo;s death runs through an earlier arm of the same routine: the knockdown is held on its last frame, the spoils run, and the actor takes the capture / defeat fade.</p>
   <p>With a Seru staged for capture the monster is stood back up for the absorb:</p>
-  <ol>
+  <ol class="seq">
     <li>It rises lit, glowing, while the camera holds the wide shot.</li>
     <li>It fades only once the get-up ends on idle.</li>
     <li>At that point a puff of smoke rises from it with the absorb sound.</li>
@@ -222,7 +222,7 @@
   <h3>The after-images are two ghost copies of the mesh</h3>
   <p>The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
   <ul class="bullets">
-    <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (scanline periods of CPU time) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
+    <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (horizontal blanks, the unit a frame's cost is counted in) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
     <li><strong>When a ghost appears.</strong> The pass that commits a clip stamps the ring with that clip, since the commit runs ahead of the ring shift inside the animation tick. An art&rsquo;s first ghost therefore draws two passes after its install at half rate, and the trail shuts one pass after the swing that follows it commits.</li>
     <li><strong>A breaking body's ghosts break too.</strong> A body that is breaking up takes its ghosts with it: the ghost re-draw goes through the same node, so each ghost shatters too, at its own pose. Both the desktop window and the browser page build those ghosts in shards from the same shatter code.</li>
   </ul>
@@ -230,8 +230,8 @@
 
 <section class="doc-section" id="tint">
   <h2>Tint and blend: every colour effect is a depth cue</h2>
-  <p>The tint pass packs the actor&rsquo;s colour lanes into the render node and the draw pass stages them as the GTE far colour and <code>IR0</code> (the blend weight register). The primitive&rsquo;s modulation colour becomes</p>
-<pre><code>baked + (tint - baked) * blend / 0x1000</code></pre>
+  <p>The tint pass packs the actor&rsquo;s colour lanes into the render node and the draw pass stages them as the GTE far colour and <code>IR0</code>: the tint and the blend weight of the formula below. The primitive&rsquo;s modulation colour becomes</p>
+<pre class="formula">baked + (tint - baked) * blend / 0x1000</pre>
   <p>and the GPU still multiplies the texel through it.</p>
   <ul class="bullets">
     <li><strong>No blend weight set:</strong> the same word is derived from depth instead - the distance fade.</li>
@@ -265,7 +265,7 @@
   <h3>Where the weapon trail lands</h3>
   <p>The sweep is retail&rsquo;s cursor walk: the playing clip decoded again at the live cursor and then <code>2 * record[+0x78]</code> back a step, sixteen steps at most, down to the clip&rsquo;s first keyframe. That is clip time, not frames, so the trail spans the same stretch of the swing under an art&rsquo;s slow motion and never reaches into the strike before.</p>
   <p>Each control point is then placed in three moves:</p>
-  <ol>
+  <ol class="seq">
     <li>It is turned by the body&rsquo;s facing and set on its slot&rsquo;s ground base with retail&rsquo;s integer arithmetic (products round toward zero, no base height).</li>
     <li>It is placed the way the hosts place a battle body - the frame flip and the 4x world scale.</li>
     <li>It is projected through the battle view-projection.</li>
