@@ -7,13 +7,15 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>What it is</dt><dd>Extraction PROT <code>1221</code> / <code>1222</code>, each exactly <code>0x28000</code> bytes of raw BGR555 with no TIM header</dd>
-    <dt>Shape</dt><dd>One 320 &times; 256 image, uploaded as four 320 &times; 64 bands to VRAM <code>(384, 0)</code></dd>
-    <dt>Who reads it</dt><dd><code>FUN_801F6B24</code> in the PROT <code>0978</code> <code>field_back_read</code> overlay, at slot-B base <code>0x801F69D8</code></dd>
-    <dt>Which entry</dt><dd>Chosen at load time from the party leader's live HP - <a href="#which-entry">below</a></dd>
+    <dt>Where</dt><dd>Extraction PROT <code>1221</code> (<code>int.tim</code>) / <code>1222</code> (<code>int2.tim</code>)</dd>
+    <dt>Reached by</dt><dd>computed raw TOC index <code>0x4C7 + (HP &lt; max / 2)</code>, from the party leader's live HP - <a href="#which-entry">below</a></dd>
+    <dt>Magic</dt><dd>None, and no header: raw BGR555</dd>
+    <dt>Size / stride</dt><dd>exactly <code>0x28000</code> bytes: one 320 &times; 256 image, read as four 320 &times; 64 bands of <code>0xA000</code> bytes (20 sectors)</dd>
+    <dt>In RAM</dt><dd>VRAM <code>(384, 0)</code>, 320 &times; 256; upload rect at <code>0x801F735C</code></dd>
+    <dt>Retail reader</dt><dd><code>FUN_801F6B24</code> in the PROT <code>0978</code> <code>field_back_read</code> overlay, at slot-B base <code>0x801F69D8</code> (upload); <code>FUN_801D00F8</code> in PROT <code>0977</code> (draw)</dd>
     <dt>Parser</dt><dd><code>legaia_minigame_formats::ringside_still</code></dd>
   </dl>
-  <p>The behavioural side - what the stills are for, which module owns them and what else is in that bundle - is on the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/minigame-muscle-dome.md"><code>minigame-muscle-dome.md</code></a>.</p>
+  <p>The behavioural side - what the stills are for, which module owns them and what else is in that bundle - is on <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> (source: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/minigame-muscle-dome.md"><code>minigame-muscle-dome.md</code></a>).</p>
 </section>
 
 <section class="doc-section" id="layout">
@@ -60,7 +62,7 @@
     <figcaption>Only <code>rect.y</code> changes between the four uploads; <code>x</code>, <code>w</code> and <code>h</code> are written once.</figcaption>
   </figure>
   <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x00000</span><span class="bm-name">band 0 &rarr; y 0</span><span class="bm-size">0xA000</span></div>
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x00000</span><span class="bm-name">band 0 &rarr; y 0</span><span class="bm-size">0xA000 = 20 sectors</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x0A000</span><span class="bm-name">band 1 &rarr; y 64</span><span class="bm-size">0xA000</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x14000</span><span class="bm-name">band 2 &rarr; y 128</span><span class="bm-size">0xA000</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x1E000</span><span class="bm-name">band 3 &rarr; y 192</span><span class="bm-size">0xA000</span></div>
@@ -79,7 +81,7 @@
 
 <section class="doc-section" id="what-names-the-rectangle">
   <h2>What names the rectangle</h2>
-  <p>The rect lives at <code>0x801F735C</code> and is built by one arm of <code>FUN_801F6B24</code>. Three of its four halfwords are written once and never touched again:</p>
+  <p><code>FUN_801F6B24</code> is a phase machine on a jump table; four of its arms read one band each. The rect lives at <code>0x801F735C</code> and is built by one arm. Three of its four halfwords are written once and never touched again:</p>
 <details class="disclosure"><summary>The stores, from the disassembly</summary>
 <pre><code>801f6be4  li   v0,0x180         ; rect.x = 384
 801f6bec  sh   v0,0x735c(at)
@@ -89,7 +91,7 @@
 801f6c04  sh   v0,0x7362(at)
 801f6c20  sh   zero,0x735e(at)  ; rect.y = 0, then 0x40 / 0x80 / 0xC0</code></pre>
 </details>
-  <p>The read is <code>FUN_8003E964(sector, 0)</code> seeking <code>0 / 0x14 / 0x28 / 0x3C</code>, then <code>FUN_8003E800(dst, 0x14, 1)</code> for 20 sectors; the upload is <code>FUN_800583C8</code>, which is <code>LoadImage</code> - it hands the literal at <code>0x800156D4</code> to the debug hook before the libgpu vtable call.</p>
+  <p>The read is <code>FUN_8003E964(sector, 0)</code> seeking <code>0 / 0x14 / 0x28 / 0x3C</code>, then <code>FUN_8003E800(dst, 0x14, 1)</code> for 20 sectors; the upload is <code>FUN_800583C8</code>, which is <code>LoadImage</code> - it hands the literal at <code>0x800156D4</code> to the debug hook before the libgpu vtable call. Dump: <code>ghidra/scripts/funcs/overlay_field_back_read_0978_801f6b24.txt</code>.</p>
   <p>Those arms are one of <strong>two</strong> jump tables in the same routine. A <code>beqz</code> on the special-battle word <code>_DAT_8007BAC0</code> at <code>0x801F6BA8</code> picks between them: non-zero takes the 12-arm panel-still table at <code>0x801F6AA8</code> (these stills), zero takes the 19-arm field-restore table at <code>0x801F6AD8</code>, which uploads the field party's texture pages instead. So an ordinary battle teardown never reaches this rectangle - it reads a different table.</p>
 </section>
 
@@ -105,28 +107,172 @@
 801f6c3c  addiu a0,s0,0x4c7     ; raw TOC 0x4C7 + s0
 801f6c40  jal  0x8003e8a8       ; the LBA resolver</code></pre>
 </details>
-  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch - which is what ties each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
+  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html#numbering-space">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch - which is what ties each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
   <p>Two details there are the kind a backward-only or literal-only scan loses: the index is formed by <code>addiu</code> <em>in the <code>jal</code>'s delay slot</em>, and the comparison reads the character record through <code>lhu</code> at a <code>gp</code>-free absolute pair rather than through any table.</p>
 </section>
 
 <section class="doc-section" id="what-draws-it">
   <h2>What draws it, and when</h2>
-  <p>The still is loaded at a battle's end and drawn a screen later, by the Muscle Dome's contest hub. The hub draws it as two textured quads that address it by <em>texture page</em> (<code>0x106</code> and <code>0x109</code>, VRAM x 384 and 576) rather than by pixel column: one 320x240 image split at x = 192.</p>
-  <p>The hub draws them only when it is <strong>re-entered</strong> after a finished leg, as the backdrop of the INTERVAL score tally and the ROUND card that follows. The first visit draws a different backdrop (a 3 &times; 2 tiling of a brick-wall sprite under a full-screen gradient quad).</p>
-  <p>The still's brightness is the hub's backdrop fade level, which moves in four stages:</p>
-  <ol class="bullets">
-    <li>it climbs to full with the INTERVAL heading,</li>
-    <li>dims to half while the tally rolls,</li>
-    <li>returns to full,</li>
-    <li>and fades out with the ROUND card.</li>
-  </ol>
-  <p>Checkpoints from a dome contest played through three hub visits show both packets in the frame's primitive pool on the second and third visits, at the level the first of those arms had reached.</p>
-  <p>Why a search for the rectangle once found nothing: the draw never materialises 384. A textured primitive addresses VRAM by <em>page index</em> (<code>384 / 64 = 6</code>), so the constants in the code are <code>0x106</code> / <code>0x109</code> (<code>0x100</code> = 16-bit direct colour), not <code>0x180</code>.</p>
-  <p><strong>In the port:</strong> the format is <code>legaia_minigame_formats::ringside_still</code>; the HP pick, fade envelope and first-visit arms live in <code>legaia_engine_minigames::muscle_ringside</code>, and both play hosts draw the hub through one shared decomposition, <code>legaia_engine_screens::minigame_hud::muscle_hub_sprites</code>. The native window bakes both stills into its hub atlas; the play page samples them out of the hub&rsquo;s own VRAM image through a 15-bit texture page, as retail&rsquo;s packets do.</p>
+  <p>The upload puts the still in VRAM at <code>(384, 0)</code>. What puts it on screen is two textured quads in the Muscle Dome's contest hub, PROT <code>0977</code> (<code>arena_init</code>, slot-A base <code>0x801CE818</code>), emitted by <code>FUN_801D00F8</code> at file <code>+0x18E0</code>. The hub draws them only when it is <strong>re-entered</strong> after a finished leg, as the backdrop of the INTERVAL score tally and the ROUND card that follows.</p>
+
+  <h3 id="the-emitter-fork">The emitter is a fork</h3>
+  <p>The latch <code>_DAT_801D1AE0</code> - zeroed in the hub's init at <code>0x801CEB54</code>, stored non-zero at <code>0x801CEC04</code> - selects between two backdrops:</p>
   <ul class="bullets">
-    <li><strong>The first visit&rsquo;s shade is subtractive, at 5 bits.</strong> The gradient over the brick wall is a <code>B &minus; F</code> quad, and the GPU applies it one display row at a time at that row&rsquo;s Gouraud value. Its draw mode leaves dither off, so the GPU drops the value&rsquo;s low three bits before subtracting; every host takes each row&rsquo;s <code>F</code> as <code>F &amp; ~7</code>, and an 8-bit <code>F</code> would read the wall one 5-bit step too dark on most rows.</li>
-    <li><strong>The hub records carry their own vertical gradient.</strong> The course-title face runs dark at the top to past neutral at the bottom, because the GPU modulates each row by its Gouraud colour. A sprite pass with one colour per draw sends such a packet as one draw per display row; the browser pages build the same ramp into the sprite they draw.</li>
+    <li><strong>latch zero:</strong> rebuild the hub's live scene (six tiled prims through <code>FUN_801D08EC</code>, then a 320&times;240 fill);</li>
+    <li><strong>latch non-zero:</strong> re-present the still.</li>
   </ul>
+  <p>On the still arm it writes two <code>POLY_FT4</code> primitives (GPU code <code>0x2C</code>, tag length 9 words) into the ordering table, one <code>jal 0x8003D2C4</code> each. It takes the table's base from the scratchpad block at <code>0x1F800314</code> (<code>+0xE0</code> = OT, <code>+0x8C</code> = the running primitive cursor).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>tpage</th><th>screen <code>(x0,y0)-(x3,y3)</code></th><th><code>u</code> span</th><th>VRAM <code>x</code></th></tr></thead>
+    <tbody>
+      <tr><td>quad 1</td><td><code>0x106</code></td><td><code>(0,-20) - (192,220)</code></td><td><code>0..192</code></td><td><code>384..576</code></td></tr>
+      <tr><td>quad 2</td><td><code>0x109</code></td><td><code>(192,-20) - (320,220)</code></td><td><code>0..128</code></td><td><code>576..704</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Both carry <code>v</code> <code>0..240</code>, so the pair is one 320&times;240 image split down the middle. Between them they sample VRAM <code>(384, 0)..(704, 240)</code>: the still's own rectangle, minus the bottom 16 rows the upload writes and the draw does not read.</p>
+  <p>The screen <code>y</code> span is <code>-20..220</code> rather than <code>0..240</code>; where that lands is the draw environment's offset, which this routine does not set.</p>
+  <p>The routine's <code>a0</code> is clamped to <code>0..0xFF</code> and broadcast into all three colour bytes of each primitive's <code>code+rgb</code> word. So the caller's <code>*(0x801D1A7C)</code> is a <strong>fade level</strong> on the still rather than a selector, and the call is skipped entirely when that word is zero.</p>
+
+  <h3 id="when-the-latch-is-raised">When the latch is raised</h3>
+  <p><code>_DAT_801D1AE0</code> is not written by the match teardown. It is written by the arena init <code>FUN_801CEA6C</code>, which tests the arena word <code>_DAT_8007BAC0</code> (<code>lw v1, -0x4540(s1)</code>, <code>s1 = 0x80080000</code>) and forks:</p>
+  <ul class="bullets">
+    <li>on zero - the state field-VM op <code>0x3E</code> leaves when it warps into the minigame - it stores zero to the latch at <code>0x801CEB54</code> and <code>1</code> to the arena word;</li>
+    <li>on non-zero it stores <code>s2 = 1</code> to the latch at <code>0x801CEC04</code>.</li>
+  </ul>
+  <p>So the still is a <strong>re-entry</strong> draw: the hub presents it when a finished round returns to a hub that has already been initialised once.</p>
+  <p><code>*(0x801D1A7C)</code> is a countdown as well as a level. The hub tail at <code>0x801D002C..0x801D0040</code> subtracts <code>2 &times; *(0x1F800393)</code> from it each frame and clamps at zero, and the call site guards on it (<code>beqz a0, 0x801D00B8</code> at <code>0x801D00A4</code>). The still therefore fades out over a bounded number of frames rather than holding for the whole hub screen.</p>
+
+  <h3 id="on-a-natural-re-entry">The fade level on a re-entered hub</h3>
+  <p>The still is the backdrop of every re-entered hub, and the level it is drawn at is the hub's <code>*(0x801D1A7C)</code> across six arms of <code>FUN_801CF870</code>. The re-entry init seeds arm <code>0x0A</code> at <code>0x801CEE2C</code> and zeroes the level at <code>0x801CECD0</code>. In the table <code>dt</code> is the frame-step count.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>arm</th><th>level</th><th>ends when</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x0A</code></td><td><code>+= 4 dt</code> to <code>0x80</code> (<code>0x801CFCF8</code>)</td><td>the INTERVAL heading is at full</td></tr>
+      <tr><td><code>0x0B</code></td><td><code>-= 2 dt</code> to <code>0x40</code> while tally lane 0 is at its clamp (<code>0x801CFD84..0x801CFDB8</code>)</td><td>the tally has stopped and the level is <code>0x40</code></td></tr>
+      <tr><td><code>0x0C</code></td><td>held at <code>0x40</code></td><td>the heading has drained</td></tr>
+      <tr><td><code>0x14</code></td><td><code>+= 4 dt</code> to <code>0x80</code> (<code>0x801CFEF4</code>), on the latch-<code>1</code> arm only</td><td>the level is full</td></tr>
+      <tr><td><code>0x15</code></td><td>held</td><td>the ROUND banner's fade-in and hold</td></tr>
+      <tr><td><code>0x16</code></td><td><code>-= 2 dt</code> to <code>0</code> beside the banner (<code>0x801D002C</code>)</td><td>the banner has drained; the next fight starts</td></tr>
+    </tbody>
+  </table></div>
+  <p>In reading order: the level climbs to full with the INTERVAL heading, dims to half while the tally rolls, returns to full, and fades out with the ROUND card.</p>
+  <p>The checkpoints of <code>autorun_muscle_hud_capture.lua</code> (a dome contest played forward through three hub visits) hold the arm without any forcing. At the first mode-<code>0x19</code> checkpoint of the second and third visits:</p>
+  <ul class="bullets">
+    <li>the latch reads <code>1</code>;</li>
+    <li>the hub arm <code>*(0x801D1A78)</code> reads <code>0x0A</code>;</li>
+    <li>the backdrop level reads <code>8</code>, in lockstep with the heading level <code>*(0x801D1A84)</code>;</li>
+    <li>the primitive pool holds both packets with code word <code>0x2C080808</code>.</li>
+  </ul>
+  <p>The first visit's checkpoints read latch <code>0</code>, and by the next fight's mode-<code>0x14</code> checkpoint the arm is <code>0x16</code> and the level <code>0</code>.</p>
+
+  <h3 id="measured-live">Measured live</h3>
+  <p>The first arena visit never draws the still; forcing the latch makes the still arm emit exactly the two packets above.</p>
+  <details class="disclosure">
+    <summary>The probe run: entry counts, packet words and the one caller</summary>
+    <div class="disclosure-body">
+      <p><code>scripts/pcsx-redux/autorun_w3b_dome_still.lua</code> taps the emitter entry, both fork arms and the two packet-fill sites. At each fill site <code>a1</code> still holds that packet's base, so the <code>0x28</code> bytes are read straight out of the pool. It gates every hit on the image's own word at <code>0x801D00F8</code>, so a run before <code>0977</code> pages in reports nothing rather than counting a stranger's code.</p>
+      <p>On <code>minigame_muscle_dome_pcsx</code> the emitter is entered 79 times over 3600 vsyncs, <strong>every one on the six-tile arm</strong>: <code>_DAT_801D1AE0</code> is zero for the whole first arena visit, so the still arm never runs and no primitive in the frame carries a 15-bit texture page.</p>
+      <p>The one catalogued save with <code>0977</code> resident (<code>minigame_muscle_dome</code>) is in the same position - fork zero, fade <code>0x80</code> - and its ordering table decodes with no <code>tp = 2</code> family at all. The still is not a first-visit draw.</p>
+      <p>Forcing the latch to <code>1</code> at the entry tap and letting the same run continue gives the arm 190 entries, and every one emits exactly the two packets this page describes:</p>
+      <ul class="bullets">
+        <li>tpage <code>0x106</code> at screen <code>(0,-20)-(192,220)</code> and <code>0x109</code> at <code>(192,-20)-(320,220)</code>;</li>
+        <li><code>code+rgb</code> words <code>0x2C</code> with the fade byte in all three colour lanes (<code>0x2C040404</code> up to <code>0x2C808080</code> as the level ramps);</li>
+        <li>one caller throughout: <code>ra = 0x801D00B4</code>, the hub's <code>jal</code> at <code>0x801D00AC</code>.</li>
+      </ul>
+    </div>
+  </details>
+
+  <h3 id="the-first-visits-arm">The first visit's arm</h3>
+  <p>With the latch zero the same emitter draws a brick wall under a shaded quad instead (<code>0x801D0148..0x801D01B4</code>):</p>
+  <ol class="bullets">
+    <li>it sets the OT depth <code>*(0x801D1AA8) = 0x3E8</code>;</li>
+    <li>it tiles sprite-table record <code>2</code> - a brick wall - as a <code>3 x 2</code> grid through the corner-anchored emitter <code>FUN_801D08EC</code> at <code>(i &lt;&lt; 7, j &lt;&lt; 7)</code>, scale <code>0x1000</code>, at the same level;</li>
+    <li>it ends with a full-screen <code>0x3A</code> gouraud quad through <code>FUN_801D1610(0, 0, 0x140, 0xF0)</code> at OT slot <code>0x384</code>, top corners shaded <code>0x64</code>, bottom corners <code>0</code>.</li>
+  </ol>
+  <p>The level that arm runs at comes from the hub's first-visit arms (jump table <code>0x801CE990</code>):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>arm</th><th>level <code>*(0x801D1A7C)</code></th><th>what else runs</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code> / <code>1</code></td><td><code>0</code></td><td>the intro card fades in at <code>4 dt</code> and holds <code>0x7B</code> ticks</td></tr>
+      <tr><td><code>2</code></td><td><code>+= 4 dt</code> to <code>0x80</code> (<code>0x801CF9E4..0x801CFA2C</code>)</td><td>the intro card fades out at the same <code>4 dt</code></td></tr>
+      <tr><td><code>3</code></td><td>held</td><td>the title art zooms from scale <code>0x1640</code> to <code>0x1000</code></td></tr>
+      <tr><td><code>4</code></td><td>held</td><td>the course card <code>FUN_801D042C</code> (records <code>5 + course</code> and <code>8</code>) fades in at <code>2 dt</code></td></tr>
+      <tr><td><code>5</code></td><td>held</td><td>a <code>0xB4</code>-tick hold, ended early by a <code>0xF4</code> pad bit; the course card clears on exit</td></tr>
+      <tr><td><code>6</code></td><td><code>-= 4 dt</code> to <code>0</code> (<code>0x801CFC48..0x801CFC78</code>)</td><td>nothing else draws; at zero the battle load is kicked and the arm becomes <code>0x14</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The <code>shot_00500_m19</code> frame of the <code>captures/w1e/dome_vram</code> run is arm <code>4</code> or <code>5</code>: the wall behind "Muscle Dome!" and the course name.</p>
+
+  <h3 id="why-a-search-for-the-rectangle-did-not-find-it">Why a search for the rectangle finds nothing</h3>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: the draw never materialises 384</p>
+    <p>33 sites disc-wide materialise <code>0x180</code> and none pairs it with <code>y = 0</code>. That does not exclude a consumer. A textured primitive addresses VRAM through the packed <code>tpage</code> halfword, where the x coordinate is a <em>page index</em> - <code>384 / 64 = 6</code>, <code>576 / 64 = 9</code> - so the constants in the code are <code>0x106</code> and <code>0x109</code>, the <code>0x100</code> being <code>tp = 2</code> (16-bit direct colour).</p>
+    <p>Searching the disc for those five words instead (<code>0x106..0x10A</code>, pages 6..10 at page-y 0) leaves one image holding more than one of them, and it is this one.</p></aside>
+</section>
+
+<section class="doc-section" id="which-hub-packets-blend">
+  <h2>Which hub packets blend, and how they stack</h2>
+  <p>The hub draws its cards, title art and banner as pairs of semi-transparent packets. Two facts decide how those pairs look: which texels the GPU blends, and the order the packets paint in.</p>
+  <h3 id="upload-stp">The upload, not the file, sets the blend bit</h3>
+  <p>The hub emitters mark every variant packet semi-transparent: variant 1 with ABR 1 (<code>B + F</code>), variant 2 with ABR 2 (<code>B - F</code>) through <code>clut + 1</code>. The GPU applies the equation only to texels whose CLUT colour carries STP (bit 15).</p>
+  <p>The arena's entry routine <code>FUN_801CEA6C</code> raises the upload STP flag <code>_DAT_8007B998</code> (<code>sw s2,-0x4668(v0)</code> with <code>s2 = 1</code> at <code>0x801CEB00</code>, the delay slot of the <code>jal 0x80020DE0</code> that reads the dome data). So <code>FUN_800198E0</code> writes the hub CLUTs as <code>entry | 0x8000</code> for every non-zero entry.</p>
+  <p>A live dome VRAM snapshot shows exactly that on rows 502 and 503, although the file carries STP on only four row-502 palettes (<code>0</code>, <code>2</code>, <code>6</code>, <code>8</code>). So every hub variant packet blends.</p>
+  <ul class="bullets">
+    <li>The variant-2 pass samples an all-white knockout palette (the <code>clut + 1</code> sibling: <code>7</code> under <code>6</code>, <code>9</code> under <code>8</code>, row 503's <code>1</code> under <code>0</code>), and <code>B - white</code> clamps to black under every texel it covers.</li>
+    <li>The variant-1 face then adds its own colours over that black.</li>
+  </ul>
+  <p>The pair reads as the face drawn opaque - the plate behind each tally label included - which is the point of the pair.</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: taking the file's STP classes for the GPU's</p>
+    <p>With the file's STP bits, the knockout draws opaque instead, as solid white plates, and the additive face over white stays white: "white blocks" where the INTERVAL tally labels should be.</p></aside>
+  <p><code>legaia_minigame_formats::muscle_dome::hub_page_tims</code> is the one decoder all three hosts use, and it applies the upload STP; <code>ringside_backdrop::HubPaletteStp</code> classifies its palettes and resolves each quad's equation. The browser pages have no subtractive canvas composite, so they draw an ABR 2 hub quad as the sprite's black silhouette - exact for a white knockout palette at full fade. The pin is <code>crates/web-viewer/tests/hub_palette_stp_real.rs</code>.</p>
+
+  <h3 id="the-hub-screens-share-one-ot-slot">The hub screens share one OT slot</h3>
+  <p>Every hub emitter links at slot <code>3</code> (<code>DAT_801D1AA8</code> is reset to <code>3</code> after each packet), and the link <code>FUN_8003D2C4</code> pushes onto the slot's head, so the last packet emitted is the first drawn.</p>
+  <p>The course card, the title art and the ROUND banner each draw a variant-2 copy (<code>clut + 1</code>, marked ABR 2) and a variant-1 copy (marked ABR 1) of the same record. Emitted variant 1 first, they paint variant 2 underneath: the knockout to black, then the face added over it.</p>
+  <p><code>muscle_dome_hud::hub_screen_quads</code> takes draws in emit order and returns paint order. Painting in emit order puts the shadow over the face.</p>
+  <p>The title art has one more step: the shadow draw writes back into record 4 (<code>semi = 1</code>, page <code>2</code>), and retail clears that byte before each face draw (<code>sb zero,0x176b</code> at <code>0x801CFAF8</code>). <code>title_art_quads</code> does too; listed shadow-first without the clear, the face inherits the shadow's write-back.</p>
+  <p>The ROUND card itself runs once per leg, as retail's arms <code>0x15</code> / <code>0x16</code> run it once. A re-entered hub plays it over the still, and the leg the player then walks into through the dome door does not raise it a second time (<code>muscle_ringside::leg_open_raises_round_card</code>).</p>
+
+  <h3 id="hub-sound-waits">Two first-visit waits come from the hub's own sound</h3>
+  <p>Arms <code>3</code>, <code>4</code> and <code>0x16</code> hold on <code>_DAT_8007BC20</code>, the <strong>CD-XA in-flight</strong> word. The clip starter <code>FUN_8003D53C</code> raises it (<code>li s1,2</code> / <code>sw s1,0x908(gp)</code> at <code>0x8003D658</code>), and the hub starts two lines itself:</p>
+  <ul class="bullets">
+    <li><code>FUN_8003D53C(0x1E, 0xB, 0xA9)</code> on arm <code>0</code>'s first tick;</li>
+    <li><code>FUN_8003D53C(0x1F, round, 0x54)</code> on arm <code>0x15</code>'s, where <code>round</code> is <code>(_DAT_8007BAC0 - 1) &amp; 0xF</code> (<code>0</code> on a first visit).</li>
+  </ul>
+  <p>So the title zoom, the course card and the fight start wait for the announcer to finish. <code>FirstVisitHub</code> models the word as the line's read span in frames (the battle voice legs' model) and hands each start to the host's XA path (<code>take_xa</code>).</p>
+  <p>Arm <code>6</code> holds on <code>_DAT_8007B648 == 0x80</code>, which is the state byte of the SCUS loader machine <code>FUN_80052770</code>. Arm <code>4</code> zeroes it to start a load, and the machine writes <code>0x80</code> when the drive is idle (<code>0x8005285C</code>, <code>0x80052F14</code>), a tick or two later and well inside arm <code>5</code>'s hold. The port loads synchronously, so that wait is already satisfied.</p>
+</section>
+
+<section class="doc-section" id="in-the-port">
+  <h2>In the port</h2>
+  <p>Both play hosts (the native window and the browser play page) draw the still, and the standalone minigames page draws it too. The format is <code>legaia_minigame_formats::ringside_still</code>; the pick, the fade envelope and the first-visit arms live in <code>legaia_engine_minigames::muscle_ringside</code>.</p>
+  <h3 id="port-pick">Picking the variant</h3>
+  <p>The pick runs at the port's battle end for a dome leg, <code>World::exit_muscle_dome</code>, over the fighter's live HP and the lead record's <code>+0x11C</code> maximum (<code>legaia_engine_minigames::muscle_ringside::still_prot_index</code>, through the loader port's <code>backread_texture_variant</code>). The world keeps the answer as <code>MinigameState::muscle_ringside_still</code>.</p>
+  <p>The pick reads the lead record the way the loader does. The dome door warp seeds the lead fighter from the record's live HP <code>+0x106</code> (and its maximum <code>+0x104</code>), and <code>World::exit_muscle_dome</code> writes the fight's HP back into <code>+0x106</code> before it picks <code>+0x106 &lt; +0x11C / 2</code>.</p>
+  <p>The warp's opponent is the contest's own ladder rung - the arena overlay's <code>(course, round)</code> naming an ordinary PROT 867 record - so a real lead meets a real rung rather than a 400-HP stand-in.</p>
+  <h3 id="port-reentry">Drawing the re-entered hub</h3>
+  <p>When a finished leg raises the INTERVAL screen, the shared hub timers arm a <code>muscle_ringside::ReentryHub</code>: arms <code>0x0A..0x0C</code> and <code>0x14..0x16</code> whole, the level table above among them.</p>
+  <p>Both play hosts draw <code>legaia_engine_ui::ringside_backdrop::ringside_still_quads</code> at its level, first in the hub's list, then the ROUND banner over it on arms <code>0x15</code> / <code>0x16</code>, through the one decomposition both play hosts draw (<code>legaia_engine_screens::minigame_hud::muscle_hub_sprites</code>).</p>
+  <ul class="bullets">
+    <li>The quads resolve onto the still's sheet <strong>through their texture pages</strong> (<code>StillDraw::from_quad</code>), and the sheet is laid down band by band at the loader's own rects (<code>still_sheet_rgba</code> over <code>backread_slice_rect</code>).</li>
+    <li>The native window bakes both stills into its hub atlas.</li>
+    <li>The play page samples them out of the hub's own VRAM image (<code>ringside_backdrop::hub_vram</code>, the bands written at the same rects from <code>(384, 0)</code>) through a 15-bit page, as retail's packets do.</li>
+    <li>The standalone minigames page draws the same pair under its INTERVAL screen (HUD sheet <code>7</code>, <code>muscle_interval_still_json</code>). It replays the same <code>ReentryHub</code> to the screen's tick, picks the variant through <code>still_prot_index</code> over the fighter's HP as the leg ended, and blacks out the arena behind it, since the hub draws no arena.</li>
+  </ul>
+  <p>The frame-sliced read schedule itself is not ported as a schedule: the port reads the whole entry at once.</p>
+  <h3 id="port-first-visit">Drawing the first visit</h3>
+  <p>The first visit runs as retail runs it, on all three hosts. The arms are <code>legaia_engine_minigames::muscle_ringside::FirstVisitHub</code>: intro strip, wall rising under it, title zoom, course card (<code>FUN_801D042C</code>), wall draining, then arms <code>0x14..0x16</code>.</p>
+  <p>A first visit's arm <code>0x14</code> raises nothing (it tests the latch, <code>0x801CFEEC</code>, and passes straight to <code>0x15</code>), so the first ROUND card plays over black.</p>
+  <p>Each frame is composed by one kernel, <code>legaia_engine_ui::ringside_backdrop::first_visit_hub_draw</code>: the wall tiles, then the shade (<code>backdrop_shade</code>, the <code>FUN_801D1610</code> port), then the arm's screens in paint order. The native window and the play page draw that frame off the world's leg edges; the standalone minigames page replays the same walk through <code>muscle_first_visit_json</code> and hands over to its own ROUND banner at arm <code>0x15</code>.</p>
+  <h3 id="port-shade">The first visit's shade is subtractive, at 5 bits</h3>
+  <p>The shade is subtractive (<code>B - F</code>, draw-mode tpage <code>0x46</code>), and all three hosts subtract it, one row per display line at that row's Gouraud value, which the GPU blends at the framebuffer's 5 bits (<code>F &gt;&gt; 3</code> steps).</p>
+  <ul class="bullets">
+    <li>The play hosts take the rows from <code>muscle_hub_sprites</code>. The native window draws them through the sprite pass's <code>ABR 2</code> pipeline (<code>OverlayBlendSpan</code> in <code>legaia-engine-render</code>), which switches equation mid-list; the play page draws them as flat <code>ABR 2</code> screen primitives. Either way the shade stays between the wall tiles and the screens over them.</li>
+    <li>The standalone minigames page reads back the pixels its 2D layer already holds and subtracts the ramp row by row, clamped at zero (<code>subtractShade</code> in <code>minigame-muscle.js</code>).</li>
+  </ul>
+  <p>The packet's draw mode <code>0x46</code> leaves dither off, so the GPU drops the Gouraud value's low 3 bits before <code>B - F</code>, and the hosts take each row's <code>F</code> as <code>F &amp; !7</code>. An 8-bit <code>F</code> takes one 5-bit step more off the wall on most rows, and the brick wall then reads a step dark against <code>minigame_muscle_dome_retail_title</code>.</p>
+  <h3 id="port-gradient">The hub records carry their own vertical gradient</h3>
+  <p>The hub records carry a vertical two-stop colour gradient of their own (the course-title face's runs dark at the top to past neutral at the bottom), and the GPU modulates each display row by its row's Gouraud colour.</p>
+  <p>The native window's sprite pass carries one colour per draw, so a gradient packet goes out as one draw per display row, each sampling the texel row the GPU steps to. The browser pages build the same ramp into the sprite they draw (<code>modulatedSprite</code> in <code>site-util.js</code>).</p>
 </section>
 
 <section class="doc-section" id="why-no-magic">
@@ -139,6 +285,8 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="tim.html">PSX TIM</a>
+    <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a>
+    <a href="../subsystems/renderer.html">Renderer</a>
     <a href="../minigames.html">Minigames</a>
     <a href="save-record.html">Per-character save record</a>
     <a href="cdname.html">CDNAME numbering</a>
