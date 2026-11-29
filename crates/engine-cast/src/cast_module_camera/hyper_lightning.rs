@@ -147,16 +147,25 @@ pub fn hyper_lightning_camera(
             arm.drift = Some(push(s));
             arm.hold = st.countdown.drain_above(0);
             if !arm.hold {
-                // `0x801F7548..0x801F7558`: the hit word and the hit count.
+                // `0x801F7548..0x801F7558`: the hit word and the hit count,
+                // then the countdown re-armed `scalar << 7` (`0x801F7550..
+                // 0x801F7564`), which arm 7 never reads.
                 st.module_words = [0, 0];
+                st.countdown.add(1 << 7);
             }
         }
         7 => {
             // `0x801F757C..0x801F77A0`. Once a hit has landed every pass
             // re-cuts to the victim's display pair; before it the arm only
-            // pushes TR z.
+            // pushes TR z. The arm tests the count as the pass opens
+            // (`0x801F7588`), ahead of the drain that lands this pass's hit,
+            // so at a frame step above 1 a pass whose hit lands mid-pass
+            // still pushes, and the cut waits for the next pass.
             let hits = st.module_words[0];
-            if hits != 0 {
+            if st.opens_pass {
+                st.pass_latch = hits != 0;
+            }
+            if st.pass_latch {
                 let body = st.victim_body.unwrap_or(v);
                 arm.shot = Some(ModuleShot {
                     angles: [-0x20, yaw_from(0xA80, v.facing), 0],

@@ -396,6 +396,10 @@ pub struct ModuleCamState {
     /// Whether this tick opens a battle frame, fed by the host: an arm whose
     /// state steps once a pass (PROT 0959's shake toggle) steps on it.
     pub opens_pass: bool,
+    /// A director's verdict taken on the tick that opened the pass, for an
+    /// arm that decides once a pass on a word it steps later in the same
+    /// pass (PROT 0937's arm 7 cuts on the hit count as the pass opens).
+    pub pass_latch: bool,
     /// The host calls a body-paced director (PROT 0910..0913) a second
     /// time on a tick whose tick body has just let its arm through, for
     /// that arm's **pass** alone: the shot, caption and spawns retail makes
