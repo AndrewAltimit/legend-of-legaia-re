@@ -119,7 +119,12 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x02</span><span class="bm-name">advance px</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x03</span><span class="bm-name">y_offset / counter</span><span class="bm-size">i8</span></div>
   </div>
-  <p>A non-zero first field is <strong>not a string</strong>: it is a UI-icon sprite id into the 12-byte sprite records at <code>0x800732A4</code>, drawn untinted from the system-UI sheet at VRAM <code>(896, 256)</code> at <code>y + y_offset</code>. A zero first field prints a number instead: the signed halfword at script-counter slot <code>y_offset</code> (the field VM's counter table, written by <code>4C CA/CB/CC</code>), at 8 px per digit - but only for <code>y_offset &lt; 4</code>; a larger operand draws nothing and advances nothing. Leading zeros are suppressed and the units digit always draws, so any value <code>&lt;= 0</code> prints a single <code>0</code>.</p>
+  <p>The first field picks between two behaviours:</p>
+  <ul class="bullets">
+    <li>A non-zero first field is <strong>not a string</strong>: it is a UI-icon sprite id into the 12-byte sprite records at <code>0x800732A4</code>, drawn untinted from the system-UI sheet at VRAM <code>(896, 256)</code> at <code>y + y_offset</code>.</li>
+    <li>A zero first field prints a number instead: the signed halfword at script-counter slot <code>y_offset</code> (the field VM's counter table, written by <code>4C CA/CB/CC</code>), at 8 px per digit - but only for <code>y_offset &lt; 4</code>; a larger operand draws nothing and advances nothing.</li>
+  </ul>
+  <p>Leading zeros are suppressed and the units digit always draws, so any value <code>&lt;= 0</code> prints a single <code>0</code>.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Index</th><th>Sprite id</th><th>Size</th><th>Advance</th><th><code>y_offset</code></th><th>Draws</th></tr></thead>
@@ -143,7 +148,10 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
 
 <section class="doc-section" id="line-width-and-wrapping" data-doc="line-width-and-wrapping">
   <h2>Line width: nothing wraps</h2>
-  <p><strong>No retail text surface wraps.</strong> Every line break is an authored <code>0x7C</code> or a new dialog line; an over-long line is drawn in full, over the box frame and off it. The renderer has no clip and no width test, and none of its callers measure a line first. Its only bound is an optional cap on the number of units drawn (glyphs, numeric escapes and line breaks), which is the typewriter: the pager passes its reveal counter for the row being typed and no cap anywhere else. That is why a translation has to fit the box <em>by pixels</em>, not only its byte slot. A string whose <em>first</em> byte is below <code>0x20</code> draws nothing at all; a control byte later in the string is skipped.</p>
+  <p><strong>No retail text surface wraps.</strong> Every line break is an authored <code>0x7C</code> or a new dialog line; an over-long line is drawn in full, over the box frame and off it. The renderer has no clip and no width test, and none of its callers measure a line first.</p>
+  <p>Its only bound is an optional cap on the number of units drawn (glyphs, numeric escapes and line breaks), which is the typewriter: the pager passes its reveal counter for the row being typed and no cap anywhere else.</p>
+  <p>That is why a translation has to fit the box <em>by pixels</em>, not only its byte slot.</p>
+  <p>A string whose <em>first</em> byte is below <code>0x20</code> draws nothing at all; a control byte later in the string is skipped.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Surface</th><th>Pad</th><th>Room</th><th>Notes</th></tr></thead>
@@ -160,7 +168,9 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </table>
   </div>
   <h3 id="typewriter-pacing">Typewriter pacing</h3>
-  <p>Dialogue types in. The pager keeps a reveal counter per row, and the draw shows only that many units. A unit is a glyph, a <code>0x7C</code> or a whole <code>0xCE</code> escape; a colour change costs nothing, and a substitution costs the length of what it splices in. The counter gains one unit per vsync. A row shorter than <code>0x22</code> units then holds for a moment before the next starts, so short lines do not flash past; the last row of a page never holds. Confirm while a row types completes the page. Rows scroll inside the box rather than clearing per page - see <a href="mes.html">MES dialog</a>.</p>
+  <p>Dialogue types in. The pager keeps a reveal counter per row, and the draw shows only that many units. A unit is a glyph, a <code>0x7C</code> or a whole <code>0xCE</code> escape; a colour change costs nothing, and a substitution costs the length of what it splices in.</p>
+  <p>The counter gains one unit per vsync. A row shorter than <code>0x22</code> units then holds for a moment before the next starts, so short lines do not flash past; the last row of a page never holds. Confirm while a row types completes the page.</p>
+  <p>Rows scroll inside the box rather than clearing per page - see <a href="mes.html">MES dialog</a>.</p>
 </section>
 
 <section class="doc-section" id="rendering-pipeline" data-doc="rendering-pipeline">
@@ -232,9 +242,18 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <li><strong>PAL pages</strong> (French / German / Italian). A different, smaller drawing of every glyph, with CP437 accents plus accented capitals and <code>&szlig;</code> mostly at CP850 positions. The French preprocessor alone folds <code>oe</code> / <code>OE</code> to the ligature cells at draw time. The three PAL pages differ from each other only in cell <code>0x24</code>, the level mark a monster variant&rsquo;s <code>$N</code> suffix draws: &ldquo;Lv&rdquo; on the USA, German and Italian pages, &ldquo;Nv&rdquo; on the French one.</li>
     <li><strong>Byte range limits.</strong> <code>0xC0..=0xCF</code> are two-byte dialog opcodes, never glyphs, so those cells are unreachable from text.</li>
   </ul>
-  <p>The <a href="../tooling/translation.html">translation tools</a> share one byte-to-character layout, <code>legaia_font::latin::LATIN_CELLS</code> (CP437 for the lowercase block, CP850 for the rest, so text lifted from a <a href="../tooling/pal-localizations.html">PAL disc</a> and text typed by hand land on the same cells). Three cells are the tools&rsquo; own choice, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
-  <code>&atilde;</code> is <code>0x9B</code>, <code>&Atilde;</code> is <code>0xD0</code>, <code>&OElig;</code> is <code>0x9E</code>. Their <strong>accent font</strong> rebuilds every layout cell on the user's own disc at patch time: it copies the base letter from the same page, paints a small diacritic mask in the page's two ink indices, and sets the width to the base letter's advance. It is two same-size in-place edits (the font TIM rows in <code>PROT.DAT</code> and the SCUS width table), and no glyph pixels are committed - the recipes run against the disc being patched.</p>
-  <p>A capital shifts down as far as its mark needs, the way the retail accented capitals do; ligatures join two base letters with a one-column overlap; <code>&iquest;</code> and <code>&iexcl;</code> are <code>?</code> and <code>!</code> turned half a turn onto the descender line. Every mark pixel uses the page&rsquo;s fill index with its shadow as the fill dilated one pixel right, down and diagonally - the rule almost every retail glyph follows. Because the result is a function of the input page alone, an import can tell a disc already carries the font by rebuilding it and comparing (<code>legaia_font::accent_font::accent_font_state</code>).</p>
+  <p>The <a href="../tooling/translation.html">translation tools</a> share one byte-to-character layout, <code>legaia_font::latin::LATIN_CELLS</code> (CP437 for the lowercase block, CP850 for the rest, so text lifted from a <a href="../tooling/pal-localizations.html">PAL disc</a> and text typed by hand land on the same cells).</p>
+  <p>Three cells are the tools&rsquo; own choice, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
+  <code>&atilde;</code> is <code>0x9B</code>, <code>&Atilde;</code> is <code>0xD0</code>, <code>&OElig;</code> is <code>0x9E</code>.</p>
+  <p>Their <strong>accent font</strong> rebuilds every layout cell on the user's own disc at patch time: it copies the base letter from the same page, paints a small diacritic mask in the page's two ink indices, and sets the width to the base letter's advance. It is two same-size in-place edits (the font TIM rows in <code>PROT.DAT</code> and the SCUS width table), and no glyph pixels are committed - the recipes run against the disc being patched.</p>
+  <p>The recipes follow the retail glyphs' own conventions:</p>
+  <ul class="bullets">
+    <li>A capital shifts down as far as its mark needs, the way the retail accented capitals do.</li>
+    <li>Ligatures join two base letters with a one-column overlap.</li>
+    <li><code>&iquest;</code> and <code>&iexcl;</code> are <code>?</code> and <code>!</code> turned half a turn onto the descender line.</li>
+    <li>Every mark pixel uses the page&rsquo;s fill index with its shadow as the fill dilated one pixel right, down and diagonally - the rule almost every retail glyph follows.</li>
+  </ul>
+  <p>Because the result is a function of the input page alone, an import can tell a disc already carries the font by rebuilding it and comparing (<code>legaia_font::accent_font::accent_font_state</code>).</p>
   <p>What does not fit: Latin letters with no cell in the layout (Polish <code>&#322;</code>, Czech <code>&#269;</code>) fold to ASCII, and Cyrillic, Greek and CJK need more cells than the 224-cell sheet has - a second glyph bank plus a multi-byte encoding in the renderer.</p>
 </section>
 
