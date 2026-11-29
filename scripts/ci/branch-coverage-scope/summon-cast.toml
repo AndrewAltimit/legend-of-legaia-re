@@ -1,0 +1,29 @@
+# Summon (PROT 0905..0934) and cast (PROT 0935..0970) module images: arms out of scope, by image.
+
+[[arm]]
+entry = "0x801F74A0"
+image = "a8258a9218bd0746"
+range = "0x801F7578..0x801F7578"
+verdict = "unreachable"
+reason = "PROT 0962 0xA3 body 0x801F74A0: the phase compare tree's last test (`li 0xFF` / `beq` at 0x801F7578), reached only with a phase past every arm the tree names; falling through needs such a phase other than `0xFF`, and the body's only phase stores are 0x801F7588 (arm 0, `1`), 0x801F760C / 0x801F770C / 0x801F7960 (`+1` in arms 1..3) and 0x801F7AA0 (arm 4, `0xFF`), so the phase is always one of its arms or `0xFF`."
+
+[[arm]]
+entry = "0x801F7AE4"
+image = "f94b2ba0c4a1c3ca"
+range = "0x801F7BB8..0x801F7BB8"
+verdict = "unreachable"
+reason = "PROT 0962 0xA2 body 0x801F7AE4: the phase compare tree's last test (`li 0xFF` / `beq` at 0x801F7BB8), reached only with a phase past every arm the tree names; falling through needs such a phase other than `0xFF`, and the body's only phase stores are 0x801F7BC8 (arm 0, `1`), 0x801F7C4C / 0x801F7D4C / 0x801F7FFC (`+1` in arms 1..3) and 0x801F8038 (arm 4, `0xFF`), so the phase is always one of its arms or `0xFF`."
+
+[[arm]]
+entry = "0x801F6D54"
+image = "1d53e8fa3dd589ee"
+range = "0x801F6E1C..0x801F6E1C"
+verdict = "unreachable"
+reason = "PROT 0962 0xA4 body 0x801F6D54: the phase compare tree's last test (`li 0xFF` / `beq` at 0x801F6E1C), reached only with a phase past every arm the tree names; falling through needs such a phase other than `0xFF`, and the body's only phase stores are 0x801F6E2C (arm 0, `1`), 0x801F7068 (`+1` in arms 1..3) and 0x801F746C (arm 4, `0xFF`), so the phase is always one of its arms or `0xFF`."
+
+[[arm]]
+entry = "0x801F6A28"
+image = "0140be4c85153e3a"
+range = "0x801F6AFC..0x801F6AFC"
+verdict = "unreachable"
+reason = "PROT 0955 body 0x801F6A28 (arms 0..4): the phase compare tree's last test (`li 0xFF` / `beq` at 0x801F6AFC), reached only with a phase past every arm the tree names; falling through needs such a phase other than `0xFF`, and the body's only phase stores are `+1`s in arms 0..3 (0x801F6C28, 0x801F6E5C, 0x801F707C among them) and arm 4's `0xFF` (0x801F70D0), so the phase is always one of its arms or `0xFF`."

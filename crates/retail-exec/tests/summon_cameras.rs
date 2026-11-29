@@ -368,26 +368,35 @@ struct Layout {
     /// The victim seat a seat-target body is cast at.
     victim: u32,
     retail_seats: bool,
+    /// Turned off the axes by this much: party seats face `0x800 + skew`,
+    /// monster seats `skew`. On the axes every sine and cosine of a facing is
+    /// `0` or `+-0x1000` and every bearing between seats a multiple of a
+    /// quarter turn, so the bodies' negative-dividend fix-ups (`bgez` over
+    /// `addiu 2^n - 1` ahead of an `sra`) never run.
+    facing_skew: u16,
 }
 
-const LAYOUTS: [Layout; 4] = [
+const LAYOUTS: [Layout; 5] = [
     Layout {
         caster: CASTER,
         monsters: MONSTERS,
         victim: VICTIM,
         retail_seats: false,
+        facing_skew: 0,
     },
     Layout {
         caster: 2,
         monsters: 4,
         victim: 6,
         retail_seats: true,
+        facing_skew: 0,
     },
     Layout {
         caster: 1,
         monsters: 3,
         victim: 3,
         retail_seats: true,
+        facing_skew: 0,
     },
     // A lone monster: the row walks over a row of one, and PROT 0933's
     // orbit runs on the one-monster seat (`0x801F7644..0x801F77B4`).
@@ -396,6 +405,15 @@ const LAYOUTS: [Layout; 4] = [
         monsters: 1,
         victim: 3,
         retail_seats: true,
+        facing_skew: 0,
+    },
+    // Off the axes: the second row, every seat turned `0x1A3`.
+    Layout {
+        caster: 2,
+        monsters: 4,
+        victim: 6,
+        retail_seats: true,
+        facing_skew: 0x1A3,
     },
 ];
 
@@ -472,7 +490,10 @@ fn seed(cpu: &mut Cpu, module: &[u8], action: u8, code: u8, layout: Layout) {
         for (o, v) in [(0x34u32, x), (0x38, z), (0x3C, x), (0x40, z)] {
             cpu.mem.wr16(a + o, v as u16);
         }
-        cpu.mem.wr16(a + 0x46, if s < 3 { 0x800 } else { 0 });
+        cpu.mem.wr16(
+            a + 0x46,
+            (if s < 3 { 0x800 } else { 0 } + layout.facing_skew) & 0xFFF,
+        );
         cpu.mem.wr16(a + 0x14C, if live { 300 } else { 0 });
         // Max HP above it, so a restore has room (PROT 0905's clamp and
         // PROT 0930's full heal read `+0x14E`).
