@@ -187,30 +187,64 @@
     }
     /* A draw list carrying the save screen's subtractive darkening
      * (`darken: {at, level}`, the engine's `SaveScreenDarken`): retail pushes
-     * one `B - F` quad under its active panel. A 2D canvas has no subtract
-     * composite, so blit the sprites under the quad, subtract `level` from
-     * every channel of what the canvas holds, then blit the rest past the quad
-     * itself. The native window draws the same quad through its ABR-2
-     * pipeline. */
+     * one `B - F` quad under its active panel. Blit the sprites under the
+     * quad, subtract `level` from every channel of what the canvas holds
+     * (`subtractFlat`, on the GPU), then blit the rest past the quad itself.
+     * The native window draws the same quad through its ABR-2 pipeline. */
     blitDarkened(ctx, draws, darken) {
       if (!draws) return;
       if (!darken || !(darken.level > 0)) { this.blit(ctx, draws); return; }
       const at = Math.max(0, Math.min(draws.length, darken.at | 0));
       this.blit(ctx, draws.slice(0, at));
-      const w = ctx.canvas.width, h = ctx.canvas.height, g = darken.level;
-      if (w > 0 && h > 0) {
-        const img = ctx.getImageData(0, 0, w, h);
-        const d = img.data;
-        for (let i = 0; i < d.length; i += 4) {
-          d[i] = d[i] > g ? d[i] - g : 0;
-          d[i + 1] = d[i + 1] > g ? d[i + 1] - g : 0;
-          d[i + 2] = d[i + 2] > g ? d[i + 2] - g : 0;
-        }
-        ctx.putImageData(img, 0, 0);
-      }
+      subtractFlat(ctx, Math.min(255, darken.level | 0));
       this.blit(ctx, draws.slice(at + 1));
     }
   }
+
+  /* `max(0, B - g)` on every channel of `ctx`'s whole canvas, without reading
+   * a pixel back: `max(0, B - g)` is `1 - min(1, (1 - B) + g)`, so invert
+   * ('difference' with white), add g ('lighter'), invert back, all on the
+   * GPU and exact in 8-bit on opaque pixels (`LegaiaUtil.subtractShade` is
+   * the same law over a banded ramp). It runs on a scratch canvas so the
+   * canvas's own alpha can be put back ('destination-in' with the original):
+   * the inverts make every pixel opaque. The save screen draws it every frame
+   * its panel is up; reading the canvas back instead (getImageData /
+   * putImageData) stalled each of those frames for hundreds of milliseconds
+   * on a GPU-backed canvas, the Load screen running at a few frames a
+   * second. */
+  let darkScratch = null;
+  function subtractFlat(ctx, g) {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    if (!(g > 0) || w <= 0 || h <= 0) return;
+    if (!darkScratch) darkScratch = document.createElement('canvas');
+    const o = darkScratch;
+    if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
+    const og = o.getContext('2d');
+    if (!og) return;
+    og.save();
+    og.globalAlpha = 1;
+    og.globalCompositeOperation = 'copy';
+    og.drawImage(ctx.canvas, 0, 0);
+    og.globalCompositeOperation = 'difference';
+    og.fillStyle = '#fff';
+    og.fillRect(0, 0, w, h);
+    og.globalCompositeOperation = 'lighter';
+    og.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+    og.fillRect(0, 0, w, h);
+    og.globalCompositeOperation = 'difference';
+    og.fillStyle = '#fff';
+    og.fillRect(0, 0, w, h);
+    og.globalCompositeOperation = 'destination-in';
+    og.drawImage(ctx.canvas, 0, 0);
+    og.restore();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(o, 0, 0);
+    ctx.restore();
+  }
+  AtlasBlitter.subtractFlat = subtractFlat;
 
   /* Shared by the boot-title controller in play.html, which renders the retail
    * title card onto the same overlay canvas before a scene exists. */

@@ -595,7 +595,11 @@ atlas (`legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_*`). The darkening quad is
 `SaveScreenDarken`, a white texel tinted `grey / 255`, with the grey also
 subtracted from the ink of text already emitted (both hosts draw text after
 sprites); the native window blends it through its ABR-2 overlay span, the
-browser page subtracts it from canvas pixels (`AtlasBlitter::blitDarkened`).
+browser page subtracts it from the 2D canvas on the GPU (`AtlasBlitter::blitDarkened`:
+invert, add the grey, invert back, exact in 8 bits on opaque pixels). It never
+reads the canvas back: a full-canvas `getImageData` on every frame the panel is
+up held the Load screen to a few frames a second on a GPU-backed canvas, and
+`check-pages.mjs --only darken` fails on any canvas read in that path.
 
 ### The card check under "Now checking"
 
