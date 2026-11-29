@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="move-vm.html">move-table VM</a> &middot; op 0x2F extension</div>
   <h1>Move VM: the 0x2F overlay extension</h1>
-  <p class="lede">The <a href="move-vm.html">move VM</a>&rsquo;s opcode <code>0x2F</code> hands the instruction to a second dispatcher that lives in the field overlay rather than the main executable. Its 61 sub-opcodes are the vocabulary field effects need and battle effects do not: player-relative tests, story-flag branches, shared scratch slots, self-modifying bytecode, curve motion and colour ramps. Every field scene&rsquo;s <a href="field-ambient-fx.html">ambient effect tree</a> is written in it.</p>
+  <p class="lede">The <a href="move-vm.html">move VM</a> is the small interpreter that animates every effect part, prop and body part from a per-actor program. Its opcode <code>0x2F</code> hands the instruction to a second dispatcher that lives in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (code loaded only while a town or dungeon is running) rather than the main executable. Its 61 sub-opcodes are the vocabulary field effects need and battle effects do not: player-relative tests, story-flag branches, shared scratch slots, self-modifying bytecode, curve motion and colour ramps. Every field scene&rsquo;s <a href="field-ambient-fx.html">ambient effect tree</a> is written in it.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -18,7 +18,8 @@
 </section>
 
 <section class="doc-section" id="dispatch">
-  <h2>Dispatch</h2>
+  <h2>How op 0x2F reaches a sub-opcode</h2>
+  <p>The move VM's <code>0x2F</code> arm calls the extension dispatcher with the actor and the instruction. The dispatcher bounds-checks the sub-opcode in <code>op[1]</code>, jumps through its table, and returns the instruction's width so the move VM can advance its program counter. Widths count in halfwords (16-bit units), as everything in the move VM does.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch of move-VM opcode 0x2F. The move VM in the main executable reaches its 0x2F arm, which calls the fixed address 0x801D362C in the field overlay. The dispatcher loads the sub-opcode from the second halfword, bounds-checks it below 0x3D with an unsigned compare, and jumps through the 61-entry table at 0x801CE868. Every arm returns the instruction width in halfwords through one shared epilogue. Sub-opcode 0x2C alone calls out, to the strip emitter.">
       <defs><marker id="mvx-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -61,16 +62,20 @@
     </svg>
     <figcaption>The call is to a <strong>fixed address</strong>, so opcode <code>0x2F</code> is only executable while the field overlay is resident: in any other overlay generation the same address holds unrelated bytes. Battle-side move records therefore cannot use it.</figcaption>
   </figure>
+  <p>Two properties of the dispatcher shape everything below, and one rule applies to reading it:</p>
   <ul class="bullets">
-    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value reads as huge and is rejected with a width of 1. That matters because the bytecode is writable by the program itself.</li>
+    <li><strong>No out-of-bounds jump exists.</strong> The sub-opcode is loaded sign-extended and compared unsigned, so a negative value reads as huge and is rejected with a width of 1. That matters because the bytecode is writable by the program itself (<a href="#self-mod">below</a>).</li>
     <li><strong>One copy, one caller.</strong> The six capture-derived dumps of this address disassemble byte-identically to the static one: it is one function seen under different scenario labels, not a per-overlay family. A five-form reference scan over the executable, every overlay image and every raw archive entry finds one reference to it.</li>
-    <li><strong>Read each width from the disassembly.</strong> The decompiled C hides it; each arm loads its own return value before the shared epilogue.</li>
   </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Read each width from the disassembly</p>
+    <p>The decompiled C hides the width; each arm loads its own return value before the shared epilogue.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="families">
-  <h2>Sub-opcode families</h2>
-  <p>Operands start at <code>op[2]</code>. Width is the fall-through width in halfwords.</p>
+  <h2>The 61 sub-opcodes, by family</h2>
+  <p>The sub-opcodes group into families by what they touch. Operands start at <code>op[2]</code>. Width is the fall-through width in halfwords, which is the width the instruction has when it does not branch.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Sub-ops</th><th>Width</th><th>Family</th></tr></thead>
@@ -82,7 +87,7 @@
       <tr><td><code>0x08..0x0B</code></td><td>2..3</td><td>Set, clear and branch on the global predicate</td></tr>
       <tr><td><code>0x13</code> <code>0x14</code> <code>0x1C</code> <code>0x1D</code></td><td>3..4</td><td>Branch on, set and clear a flag in the system flag bank</td></tr>
       <tr><td><code>0x0C..0x0E</code>, <code>0x12</code></td><td>3..11</td><td>Curve parameter and quadratic Bezier position</td></tr>
-      <tr><td><code>0x23</code> <code>0x24</code> <code>0x2A</code></td><td>6..8</td><td>Position lerps: toward operand coordinates, the camera focus (<code>0x24</code>; noaru's ice-floor backdrop rides it, and kor5's sky does too, hidden by the field actor cull its op-<code>0x43</code> bit turns on), or the player</td></tr>
+      <tr><td><code>0x23</code> <code>0x24</code> <code>0x2A</code></td><td>6..8</td><td>Position lerps: toward operand coordinates, the camera focus (<code>0x24</code>), or the player</td></tr>
       <tr><td><code>0x25..0x28</code>, <code>0x31..0x35</code></td><td>3..5</td><td>Save / load pairs over the shared scratch table</td></tr>
       <tr><td><code>0x0F..0x11</code></td><td>2</td><td>Cycle counter: clear, wrap mod 16 and latch, save coordinates by it</td></tr>
       <tr><td><code>0x17..0x1A</code></td><td>5..8</td><td>Object-effect parameter table: write, reset, add, yaw seat</td></tr>
@@ -95,22 +100,40 @@
     </tbody>
   </table>
   </div>
-  <p>The random draws in <code>0x05</code> and <code>0x30</code> are the BIOS <code>rand</code>. <code>0x05</code>&rsquo;s divide is signed, and a zero divisor traps on retail.</p>
+  <p>Two notes on rows of the table:</p>
+  <ul class="bullets">
+    <li><strong>Random draws.</strong> The random draws in <code>0x05</code> and <code>0x30</code> are the BIOS <code>rand</code>. <code>0x05</code>&rsquo;s divide is signed, and a zero divisor traps on retail.</li>
+    <li><strong>The camera-focus lerp in use.</strong> noaru's ice-floor backdrop rides <code>0x24</code>, and kor5's sky does too, hidden by the field actor cull its op-<code>0x43</code> bit turns on.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="scratch">
-  <h2>The shared scratch table</h2>
-  <p>Sixteen slots of eight bytes at <code>0x801F3498</code>, shared <em>across actors</em>. That is how parts of one effect tree hand each other positions, tween sources, render banks and scales: one part saves, a sibling loads. The cycle counter wraps mod 16 for the same reason - it indexes this table.</p>
+  <h2>The shared scratch table: how parts talk to each other</h2>
+  <p>The scratch table is sixteen slots of eight bytes at <code>0x801F3498</code>, shared <em>across actors</em>.</p>
+  <p>That sharing is how the parts of one effect tree hand each other positions, tween sources, render banks and scales: one part saves, a sibling loads. The cycle counter wraps mod 16 for the same reason - it indexes this table.</p>
 </section>
 
 <section class="doc-section" id="self-mod">
   <h2>Why programs rewrite themselves</h2>
-  <p>Seven sub-ops write a value computed at run time - a world position, a random value, a copy, an increment, the angle to the player, a party member&rsquo;s position - into the operands of a later instruction of the same program. A program can therefore fly a part toward where the player <em>is</em> by writing that position into the lerp that follows it. A static disassembly of such a program shows the placeholder, not the value; the bounds check above is what keeps a rewritten sub-opcode from jumping out of the table.</p>
+  <p>Seven sub-ops write a value computed at run time into the operands of a later instruction of the same program. The values are:</p>
+  <ul class="bullets">
+    <li>a world position;</li>
+    <li>a random value;</li>
+    <li>a copy;</li>
+    <li>an increment;</li>
+    <li>the angle to the player;</li>
+    <li>a party member&rsquo;s position.</li>
+  </ul>
+  <p>A program can therefore fly a part toward where the player <em>is</em> by writing that position into the lerp that follows it.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A static listing shows the placeholder</p>
+    <p>A static disassembly of such a program shows the placeholder, not the value. The <a href="#dispatch">bounds check</a> is what keeps a rewritten sub-opcode from jumping out of the table.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>Every sub-opcode with its width and effect, the ten conditional-branch arms, the object-effect table, the HSV ramps and the strip emitter are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm-overlay-ext.md</code></a>.</p>
+  <p>This page is the overview. Every sub-opcode with its width and effect, the ten conditional-branch arms, the object-effect table, the HSV ramps and the strip emitter are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/move-vm-overlay-ext.md" target="_blank" rel="noopener"><code>docs/subsystems/move-vm-overlay-ext.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="move-vm.html">Move VM</a>
