@@ -4527,3 +4527,80 @@ td .tag, th .tag { white-space: nowrap; }
   .content a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.8em; color: #555; overflow-wrap: anywhere; }
   .card[href*="github.com"]::after { content: none; }
 }
+
+/* ===================================================================
+   Register thread list  (.reg-table, emitted by site/_registers.py)
+   -------------------------------------------------------------------
+   The three reverse-engineering registers hold one thread per <tr>. A
+   thread is a question, a status or grade, a short answer and a long
+   body, and three narrow columns squeeze the long body into a ribbon.
+   So each <tr> is laid out as a card instead:
+
+       .reg-q      the question                .reg-meta   status / grade tags
+       .reg-short  the short answer (label + one line)
+       .reg-body   the long text, full card width (paragraphs, or a
+                   details.reg-why disclosure)
+
+   .reg-label is the small caption inside a cell. The markup stays a
+   table because the mirror gate and the page filter both address <tr>.
+   =================================================================== */
+.table-wrap.reg-wrap { border: 0; border-radius: 0; background: none; overflow: visible; }
+table.reg-table, .reg-table > tbody { display: block; width: 100%; }
+.reg-table > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "q meta" "short short" "body body";
+  gap: 0.4rem 1rem;
+  margin: 0 0 0.7rem;
+  padding: 0.85rem 1rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-hi);
+  border-radius: 6px;
+  background: var(--bg-card);
+}
+.reg-table > tbody > tr:nth-child(even),
+.reg-table > tbody > tr:hover { background: var(--bg-card); }
+.reg-table > tbody > tr:target { border-left-color: var(--accent); }
+.reg-table > tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; }
+.reg-table > tbody > tr > td:empty { display: none; }
+.reg-table .reg-q { grid-area: q; color: var(--text-bright); font-weight: 600; line-height: 1.45; }
+.reg-table .reg-meta { grid-area: meta; text-align: right; line-height: 1.9; }
+.reg-table .reg-meta .tag { white-space: nowrap; }
+.reg-table .reg-meta { max-width: 24rem; }
+.reg-table .reg-note { color: var(--text-muted); font-size: 0.88rem; }
+.reg-table .reg-short { grid-area: short; color: var(--text); }
+.reg-table .reg-body { grid-area: body; color: var(--text-muted); }
+.reg-table .reg-body > p { margin: 0.5rem 0 0; max-width: 82ch; line-height: 1.6; }
+.reg-table .reg-body > .reg-label + p { margin-top: 0; }
+.reg-table .reg-label {
+  display: block;
+  margin: 0 0 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.reg-table .reg-q .reg-label { font-weight: 600; }
+.reg-table .reg-body > .reg-label { margin-top: 0.35rem; }
+.reg-table details.reg-why { margin: 0.15rem 0 0; background: transparent; }
+.reg-table details.reg-why > summary { padding: 0.3rem 0.6rem; font-size: 0.74rem; }
+.reg-table details.reg-why .disclosure-body { padding: 0.7rem 0.85rem; font-size: 0.9rem; }
+.reg-table details.reg-why .disclosure-body > p { max-width: 82ch; line-height: 1.6; }
+.reg-table.reg-open > tbody > tr:has(.tag-open)    { border-left-color: var(--open); }
+.reg-table.reg-open > tbody > tr:has(.tag-partial) { border-left-color: var(--partial); }
+.reg-table.reg-open > tbody > tr:has(.tag-mostly)  { border-left-color: var(--mostly); }
+@media (pointer: coarse) { .reg-table details.reg-why > summary { padding-block: 0.7rem; } }
+@media (max-width: 640px) {
+  .reg-table > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "q" "meta" "short" "body";
+    padding: 0.75rem 0.8rem 0.8rem;
+  }
+  .reg-table .reg-meta { text-align: left; }
+}
+@media print {
+  .reg-table > tbody > tr { break-inside: avoid; }
+  .reg-table details.reg-why > .disclosure-body { display: block !important; }
+}

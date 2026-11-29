@@ -8,25 +8,11 @@
 /* Register pages: a filterable, scannable thread list. */
 .reg-tools { position: sticky; top: var(--topbar-h, 0); z-index: 2; background: var(--bg); padding: 0.6rem 0 0.7rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
 .reg-nav { margin: 0 0 1.25rem; }
-table td .tag { white-space: nowrap; }
 .reg-filter { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .reg-filter input { flex: 1 1 16rem; min-width: 0; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-hi); border-radius: 4px; padding: 0.4rem 0.6rem; font: inherit; }
 .reg-filter .reg-count { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
-.reg-table td:first-child { color: var(--text); width: 38%; }
-.reg-table td:nth-child(3) { white-space: nowrap; }
-.reg-table details.reg-why { margin: 0.4rem 0 0; background: transparent; }
-.reg-table details.reg-why > summary { padding: 0.2rem 0.5rem; font-size: 0.72rem; }
-.reg-table details.reg-why .disclosure-body { padding: 0.5rem 0.6rem; font-size: 0.85rem; }
-@media (pointer: coarse) { .reg-table details.reg-why > summary { padding-block: 0.7rem; } }
 .reg-kw { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
 .reg-area.reg-empty, .reg-table tr.reg-hide { display: none; }
-@media (max-width: 640px) {
-  .reg-table thead { display: none; }
-  .reg-table, .reg-table tbody, .reg-table tr, .reg-table td { display: block; width: auto !important; }
-  .reg-table tr { border-bottom: 1px solid var(--border); padding: 0.4rem 0; }
-  .reg-table td { border: 0; padding: 0.15rem 0.6rem; }
-  .reg-table td:nth-child(3) { white-space: normal; }
-}
 details.reg-writeup { margin: 0.35rem 0; }
 details.reg-writeup > summary { font-size: 0.9rem; }
 .reg-src { color: var(--text-dim); font-size: 0.8rem; }
