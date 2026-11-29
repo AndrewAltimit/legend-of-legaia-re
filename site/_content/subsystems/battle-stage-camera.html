@@ -209,11 +209,11 @@
 
   <h3>An art can override the framing with a tighter shot</h3>
   <p><code>FUN_801D71B8</code>, the per-art attack camera, is an override, called from the dispatcher's shared tail after whichever case has armed its tween. It therefore overrides cases 7 and 8 as well as 6 - which matters, because the strike loop where most art swings are filmed is case 7.</p>
-  <ol class="steps steps-vertical">
-    <li><b>Test the target</b><span>its first test is the target's live HP, so a death re-frame is never overridden</span></li>
-    <li><b>Seed</b><span>a fresh, tighter pose from the actor</span></li>
-    <li><b>Run the arm</b><span>a per-character, per-art arm; an art with no arm returns without arming anything and the case's framing stands</span></li>
-    <li><b>Re-arm</b><span>a much shorter tween</span></li>
+  <ol>
+    <li><strong>Test the target:</strong> its first test is the target's live HP, so a death re-frame is never overridden.</li>
+    <li><strong>Seed:</strong> a fresh, tighter pose from the actor.</li>
+    <li><strong>Run the arm:</strong> a per-character, per-art arm; an art with no arm returns without arming anything and the case's framing stands.</li>
+    <li><strong>Re-arm:</strong> a much shorter tween.</li>
   </ol>
   <p>The arm offsets come from the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
 
