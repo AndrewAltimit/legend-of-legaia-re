@@ -4,6 +4,30 @@
   <p class="lede">Legaia has two kinds of cutscene. The six pre-rendered movies on the disc are STR files - the PlayStation's standard movie container, video frames for the MDEC video-decompressor chip interleaved with XA audio the CD drive plays by itself. The famous creation-myth opening is not one of them: it is the ordinary field engine running scripts with the controller ignored. This page covers how a movie is started, streamed and decoded, then how the scripted opening is built; the register-level detail lives on <a href="cutscene-internals.html">cutscene internals</a>.</p>
 </header>
 
+<section class="doc-section" id="what-is-this" data-doc="game-modes">
+  <h2>What counts as a cutscene</h2>
+  <p>Three things on this page take the controller away and play something. Two are cutscenes in the usual sense. The third is the transition into a fight, which is covered here because it loads into the same slot of memory as the movie player.</p>
+  <table>
+    <thead><tr><th>Kind</th><th>Examples</th><th>Runs in</th><th>Skippable</th></tr></thead>
+    <tbody>
+      <tr><td>Pre-rendered movie (STR)</td><td>Title attract reel, the seven mid-game movies</td><td>Movie overlay PROT 0970, modes 26/27</td><td>Only the attract reel (<code>fmv_id 0</code>)</td></tr>
+      <tr><td>Scripted 3D scene</td><td>New Game opening (<code>opdeene</code> &rarr; <code>town01</code>), door and story beats</td><td>Field engine, mode 3, field-VM records</td><td>Opening: confirm press after the first crawl</td></tr>
+      <tr><td>Battle-intro transition</td><td>The shatter / swirl before a fight</td><td>PROT 0979, same overlay slot</td><td>No</td></tr>
+    </tbody>
+  </table>
+  <p>A few terms recur on this page:</p>
+  <dl class="kv">
+    <dt>Overlay</dt><dd>Code streamed from the disc into a shared RAM window on demand. The movie player is an <em>overlay</em>, which is why its addresses sit in the <code>0x801C0000+</code> band alongside the field, battle and menu overlays.</dd>
+    <dt><code>FUN_80xxxxxx</code></dt><dd>Function names of this form are RAM addresses of routines traced in the original executable.</dd>
+    <dt>PROT <em>nnnn</em></dt><dd>A numbered entry of the disc's main archive. The movie overlay is entry 0970.</dd>
+    <dt>Game mode</dt><dd>A numbered top-level state of the main loop: the field is mode 3, the movie player modes 26 and 27.</dd>
+    <dt>Field VM, record</dt><dd>The field VM is the bytecode interpreter that runs a scene's scripts. A <em>record</em> is one of those scripts, stored in the scene's MAN (its script-and-data bundle).</dd>
+    <dt>Vsync, game frame</dt><dd>A vsync is one display refresh, a sixtieth of a second. A game frame is one step of game logic; the <em>frame step</em> is how many vsyncs it lasts.</dd>
+    <dt>Arm</dt><dd>One numbered case of a state machine or jump table.</dd>
+    <dt>Retail, port, hosts</dt><dd>Retail is the original game. The port is this project's engine, which runs in two play hosts: the native window and the browser page.</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
   <h2>At a glance</h2>
   <dl class="kv">
@@ -61,22 +85,9 @@
   </figure>
 </section>
 
-<section class="doc-section" id="what-is-this" data-doc="game-modes">
-  <h2>Two kinds of cutscene</h2>
-  <table>
-    <thead><tr><th>Kind</th><th>Examples</th><th>Runs in</th><th>Skippable</th></tr></thead>
-    <tbody>
-      <tr><td>Pre-rendered movie (STR)</td><td>Title attract reel, the seven mid-game movies</td><td>Movie overlay PROT 0970, modes 26/27</td><td>Only the attract reel (<code>fmv_id 0</code>)</td></tr>
-      <tr><td>Scripted 3D scene</td><td>New Game opening (<code>opdeene</code> &rarr; <code>town01</code>), door and story beats</td><td>Field engine, mode 3, field-VM records</td><td>Opening: confirm press after the first crawl</td></tr>
-      <tr><td>Battle-intro transition</td><td>The shatter / swirl before a fight</td><td>PROT 0979, same overlay slot</td><td>No</td></tr>
-    </tbody>
-  </table>
-  <p>Function names of the form <code>FUN_80xxxxxx</code> are RAM addresses of routines traced in the original executable. The movie player is an <em>overlay</em> - code streamed from the disc into a shared RAM window on demand - which is why its addresses sit in the <code>0x801C0000+</code> band alongside the field, battle and menu overlays.</p>
-</section>
-
 <section class="doc-section" id="fmv-trigger-op" data-doc="field-vm-fmv-trigger-op">
   <h2>How a movie starts</h2>
-  <p>Every route into a movie ends the same way: two globals are written, and on the next frame the main mode dispatcher boots mode 26. Scene scripts do it with a 7-byte field-VM instruction; the title screen does it from its idle countdown.</p>
+  <p>Every route into a movie ends the same way: two globals are written, and on the next frame the main mode dispatcher boots mode 26. Scene scripts do it with a 7-byte field-VM instruction, laid out in the table that follows; the title screen does it from its idle countdown.</p>
   <table class="layout">
     <thead><tr><th>Byte</th><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -103,11 +114,13 @@
       <tr><td>8</td><td><code>jouine</code></td><td><code>MV6.STR</code></td><td><code>town0e</code></td></tr>
     </tbody>
   </table>
-  <p>Slots 9 and above name dev files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc. Retail writes the return-scene globals whether or not the picture played, so the port moves the player on even when a movie is skipped or cannot be decoded.</p>
+  <p>Slots 9 and above name dev files (<code>MOV15.STR</code>, <code>MV1A.STR</code>, <code>\DATA\MOV.STR</code>) that are not on the disc.</p>
+  <p>Retail writes the return-scene globals whether or not the picture played, so the port moves the player on even when a movie is skipped or cannot be decoded.</p>
 </section>
 
 <section class="doc-section" id="retail-playback" data-doc="retail-playback-engine-str-overlay--scus-st-streaming-library,strmdec-fmv-overlay-residency">
   <h2>Playing a movie: the retail path</h2>
+  <p>The original player runs a movie in six stages.</p>
   <ol class="steps">
     <li><b>Mode 26</b><span>Pick the 32-byte slot <code>0x801D0A6C + fmv_id &times; 0x20</code>, clear the letterbox bands, select the Iki decoder (<code>FUN_801CEA3C</code>).</span></li>
     <li><b>Seek</b><span><code>CdSearchFile</code> resolves the path; seek <code>(start_frame &minus; 1) &times; 10</code> sectors in and open the SPU CD input (<code>FUN_801CF098</code>).</span></li>
@@ -116,12 +129,19 @@
     <li><b>Decode</b><span>The Iki bitstream becomes MDEC codes, DMA'd to the chip; each 32-px strip is blitted to VRAM as it comes out.</span></li>
     <li><b>Exit</b><span>End of stream, or a pad press when <code>fmv_id == 0</code>: mute the CD mix, pause, write the return scene.</span></li>
   </ol>
-  <p>Only the intro is skippable - the mid-game movies ignore the pad. Every retail movie takes the Iki path; the overlay also carries an STRv2/v3 decoder that only the dev slots select. The demux state machine, ring layout and MDEC feed are on <a href="cutscene-internals.html#demux">cutscene internals</a>. While a movie plays, RAM also holds the CD library&rsquo;s cache of the <code>MOV</code> directory, the overlay&rsquo;s path-string table (including the dev paths that do not ship) and its return-scene label table.</p>
+  <p>Only the intro is skippable - the mid-game movies ignore the pad (the controller).</p>
+  <p>Every retail movie takes the Iki path; the overlay also carries an STRv2/v3 decoder that only the dev slots select. The demux state machine, ring layout and MDEC feed are on <a href="cutscene-internals.html#demux">cutscene internals</a>.</p>
+  <p>While a movie plays, RAM also holds:</p>
+  <ul class="bullets">
+    <li>the CD library&rsquo;s cache of the <code>MOV</code> directory;</li>
+    <li>the overlay&rsquo;s path-string table (including the dev paths that do not ship);</li>
+    <li>its return-scene label table.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="str-sector" data-doc="str-sector-format,mdec-decoder-iki-bitstream">
   <h2>What is on the disc: STR sectors and the Iki frame</h2>
-  <p>A movie is a run of 2048-byte Mode 2 Form 1 sectors, each tagged with the frame it belongs to and its position within that frame. Concatenating the payloads of one frame's sectors in arrival order gives the demuxed bitstream.</p>
+  <p>A movie is a run of 2048-byte Mode 2 Form 1 sectors, each tagged with the frame it belongs to and its position within that frame. Concatenating the payloads of one frame's sectors in arrival order gives the demuxed bitstream. Each sector opens with a 32-byte header:</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">magic 0x0160</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">type 0x8001</span><span class="bm-size">u16</span></div>
@@ -132,11 +152,14 @@
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x10</span><span class="bm-name">width, height</span><span class="bm-size">u16 &times; 2</span></div>
     <div class="bm-cell bm-pad" style="--w:6"><span class="bm-off">+0x14</span><span class="bm-name">header copy, padding</span><span class="bm-size">12 B</span></div>
   </div>
+  <p>The whole sector is that header followed by the payload:</p>
   <div class="byte-map">
-    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">32-byte header</span><span class="bm-size">above</span></div>
+    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">32-byte header</span><span class="bm-size">first map</span></div>
     <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">+0x20</span><span class="bm-name">payload chunk - concatenate a frame's chunks in order</span><span class="bm-size">2016 B</span></div>
   </div>
-  <p id="mdec">The demuxed frame is the PSX <strong>Iki</strong> layout: a 10-byte header, then an LZSS-compressed table holding every block's quantisation scale and DC value, then an AC-only entropy stream. Legaia puts the frame width and height where a strict STRv2 parser expects version and qscale, which is why generic tools reject these movies. One frame decodes in six steps:</p>
+  <p id="mdec">The demuxed frame is the PSX <strong>Iki</strong> layout: a 10-byte header, then an LZSS-compressed table holding every block's quantisation scale and DC value, then an AC-only entropy stream.</p>
+  <p>Legaia puts the frame width and height where a strict STRv2 parser expects version and qscale, which is why generic tools reject these movies.</p>
+  <p>One frame decodes in six steps:</p>
   <ol class="steps">
     <li><b>Header</b><span>10 bytes: code count, magic <code>0x3800</code>, width, height, LZSS size.</span></li>
     <li><b>DC table</b><span>LZSS inflates to one 6-bit qscale + 10-bit DC per 8&times;8 block.</span></li>
@@ -150,7 +173,7 @@
 
 <section class="doc-section" id="xa" data-doc="xa-audio,xa-channel-selection">
   <h2>XA audio and the sync clock</h2>
-  <p>The soundtrack never touches the CPU in retail: the drive decodes the XA-ADPCM sectors as they stream past and feeds the SPU. The port decodes them itself and uses the result as the clock the picture follows.</p>
+  <p>The soundtrack never touches the CPU in retail: the drive decodes the XA-ADPCM sectors as they stream past and feeds the SPU (the sound chip). The port decodes them itself and uses the result as the clock the picture follows.</p>
   <ul class="bullets">
     <li><strong>Where it is.</strong> Mode 2 Form 2 sectors with <code>submode &amp; 0x24 == 0x24</code>, sharing the movie's LBA range with the video; every movie carries exactly one track at <code>(file 1, channel 0)</code>.</li>
     <li><strong>Why the extract is silent.</strong> The Form-1 extract under <code>extracted/MOV/</code> truncates each audio sector from 2324 to 2048 bytes. Faithful playback reads the raw 2352-byte sectors from the disc image (<code>cutscene_av::decode_str_av_from_disc</code>).</li>
@@ -166,12 +189,20 @@
       <tr><td>Clip (<code>XA&lt;n&gt;.XA</code>)</td><td><code>CdlSetfilter {file 1, chan}</code> in the clip starter's CdSync state machine, from a 34-slot <code>[CdlLOC][len]</code> table at <code>0x801C6ED8</code> filled at boot</td><td>Per cue: slot <code>(id &minus; 0x100) &gt;&gt; 3</code>, channel <code>id &amp; 7</code></td></tr>
     </tbody>
   </table>
-  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>; the CD-control state machines stay hardware-side. Per-channel content extracts with <code>xa demux-disc-all</code>; the cue census lives on <a href="audio.html">audio</a>.</p>
+  <p>The clip-side arithmetic (slot/channel mapping, the duration scale, the end-LBA clamp) is ported in <code>legaia_engine_shell::xa_clip</code>; the CD-control state machines stay hardware-side.</p>
+  <p>Per-channel content extracts with <code>xa demux-disc-all</code>; the cue census lives on <a href="audio.html">audio</a>.</p>
 </section>
 
 <section class="doc-section" id="playback" data-doc="playback-loop-play-str,cli-reference,cdname--str-override-map">
   <h2>The engine player</h2>
-  <p><code>legaia-engine play-str</code> is the from-scratch player on its own. It decodes the video (and, from a disc image, the audio) up front, stages the PCM on the first redraw so cursor and picture start together, and on each redraw shows the frame due at the current position. The movie plays at its real rate, not the display refresh rate. Inside a game session <code>play-window</code> uses the same <code>cutscene_av</code> module: it pauses the scene BGM, suspends world ticks, shows one frame per redraw, then calls <code>finish_cutscene()</code>.</p>
+  <p><code>legaia-engine play-str</code> is the from-scratch player on its own. It works in three steps:</p>
+  <ul class="bullets">
+    <li>it decodes the video (and, from a disc image, the audio) up front;</li>
+    <li>it stages the PCM on the first redraw so cursor and picture start together;</li>
+    <li>on each redraw it shows the frame due at the current position.</li>
+  </ul>
+  <p>The movie plays at its real rate, not the display refresh rate.</p>
+  <p>Inside a game session <code>play-window</code> uses the same <code>cutscene_av</code> module: it pauses the scene BGM (background music), suspends world ticks, shows one frame per redraw, then calls <code>finish_cutscene()</code>.</p>
   <pre class="cli"><code># Frame inventory + detected frame rate
 mdec scan-str cutscene.str
 
@@ -185,7 +216,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
 
 <section class="doc-section" id="opdeene" data-doc="in-engine-3d-opening-the-five-scene-new-game-chain">
   <h2>The 3D opening: five scenes, zero input</h2>
-  <p>Start a new game and the creation myth scrolls over a rendered grove, then the Seru, then the Mist, then a fly-in to Rim Elm. It looks like a movie; it is field scenes in the ordinary field mode, each carrying a <strong>timeline record</strong> - a field-VM script that stages the camera, pokes the background actors and ends with a scene change. There is no dedicated cutscene executor.</p>
+  <p>Start a new game and the creation myth scrolls over a rendered grove, then the Seru, then the Mist, then a fly-in to Rim Elm. It looks like a movie. It is field scenes in the ordinary field mode, each carrying a <strong>timeline record</strong> - a field-VM script that stages the camera, pokes the background actors and ends with a scene change. There is no dedicated cutscene executor.</p>
   <table>
     <thead><tr><th>Scene</th><th>What plays</th><th>Timeline spawned by</th><th>Next</th></tr></thead>
     <tbody>
@@ -196,26 +227,43 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <tr><td><code>town01</code></td><td>Establishing pan, name entry, Vahn's walk-out</td><td>Walk-on tile trigger at <code>(0x1D, 0x5B)</code>, one-shot gate</td><td>play</td></tr>
     </tbody>
   </table>
-  <p>Once the first crawl arms story flag 26, a held Select fires the <code>town01</code> packet - the <strong>intro skip</strong>. The engine drives the whole chain by executing the same records (<code>World::step_cutscene_timeline</code>), pinned against a cold-boot pixel capture.</p>
+  <p>Once the first crawl arms story flag 26, a held Select fires the <code>town01</code> packet (the scene-change request) - the <a href="#intro-skip"><strong>intro skip</strong></a>.</p>
+  <p>The engine drives the whole chain by executing the same records (<code>World::step_cutscene_timeline</code>), pinned against a cold-boot pixel capture.</p>
   <h3 id="narration-format">The narration crawl</h3>
   <ul class="bullets">
-    <li><strong>Text.</strong> Inline ASCII pages inside the timeline record, each framed <code>0x1F &hellip; 0x00</code>, introduced by <code>CC F8 80 N</code> (<code>N</code> = page count). A sibling op <code>CC F8 89</code> shows a title card: it is the dialog pager&rsquo;s automatic press, so its lines are a box that holds whichever record runs it (the modal timeline or a helper) until the press lands, and the press closes the card unless its page ends on a <code>0x24</code> continuation. Parser <code>legaia_scene_formats::cutscene_text</code>; no text is committed.</li>
-    <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone. Terra&rsquo;s speech to Noa on Mt. Rikuroa after the Genesis Tree revives is a partition-2 record the scene&rsquo;s entry script spawns, which the engine runs as a helper context beside the field, and its arm opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm.html">script VM</a>).</li>
-    <li><strong>Presentation.</strong> A bottom-up roller actor (handler <code>FUN_80037174</code>) spawned as a child, so the camera cuts authored between crawl blocks play <em>under</em> the text. Retail's per-scene geometry (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>. Lines are centred and enter and leave a clip window a pixel at a time.
+    <li><strong>Text.</strong> Inline ASCII pages inside the timeline record, each framed <code>0x1F &hellip; 0x00</code>, introduced by <code>CC F8 80 N</code> (<code>N</code> = page count). Parser <code>legaia_scene_formats::cutscene_text</code>; no text is committed.
+      <ul class="bullets">
+        <li><strong>The title card.</strong> A sibling op <code>CC F8 89</code> shows a title card. It is the dialog pager&rsquo;s automatic press, so its lines are a box that holds whichever record runs it (the modal timeline or a helper) until the press lands, and the press closes the card unless its page ends on a <code>0x24</code> continuation.</li>
+      </ul>
+    </li>
+    <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone. Terra&rsquo;s speech to Noa on Mt. Rikuroa after the Genesis Tree revives is a partition-2 record (partition 2 is the part of a MAN that holds named script records such as the timelines) the scene&rsquo;s entry script spawns, which the engine runs as a helper context beside the field, and its arm opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm.html">script VM</a>).</li>
+    <li><strong>Presentation.</strong> A bottom-up roller actor (handler <code>FUN_80037174</code>) spawned as a child, so the camera cuts authored between crawl blocks play <em>under</em> the text. Lines are centred and enter and leave a clip window a pixel at a time. Retail's per-scene geometry (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.
       <ul class="bullets">
         <li><strong>One pixel left of centre.</strong> The roller measures each page with its <code>0x1F</code> lead byte still on, which adds one pixel, then draws the text without it, so every line sits one pixel left of true centre. The port places lines the same way, and on Ozma's crawl in East Voz Forest the text columns now line up with retail's exactly.</li>
         <li><strong>The clip window.</strong> The roller links a draw-area pair after its lines, which runs before them, and a second pair restoring the full area ahead of them.</li>
       </ul>
     </li>
-    <li><strong>&ldquo;It was the Seru.&rdquo;</strong> is not text at all: a pre-rendered 112&times;32 image in the <code>opdeene</code> geometry pack (PROT 0749). Two move-VM stager parts draw it, spawned as children down a chain the opening timeline installs: both camera-locked sprites over the same rect, one the face and one a shadow a pixel down-right in a different blend mode, each starting fully cued to black and ramping to full colour - the fade-in. A cold-boot capture holds both nodes on the actor lists and their two packets in the ordering table, shadow first. The engine spawns and draws the same two parts (<code>engine-effects::effect_sprite_arm</code>).</li>
+    <li><strong>&ldquo;It was the Seru.&rdquo;</strong> is not text at all: a pre-rendered 112&times;32 image in the <code>opdeene</code> geometry pack (PROT 0749).
+      <ul class="bullets">
+        <li><strong>How it is drawn.</strong> Two move-VM stager parts draw it, spawned as children down a chain the opening timeline installs. Both are camera-locked sprites over the same rect, one the face and one a shadow a pixel down-right in a different blend mode.</li>
+        <li><strong>The fade-in.</strong> Each starts fully cued to black and ramps to full colour.</li>
+        <li><strong>Evidence and port.</strong> A cold-boot capture holds both nodes on the actor lists and their two packets in the ordering table (the PlayStation's per-frame draw list), shadow first. The engine spawns and draws the same two parts (<code>engine-effects::effect_sprite_arm</code>).</li>
+      </ul>
+    </li>
     <li><strong>Pacing.</strong> Retail counts every wait in display frames at 60 Hz, through the adaptive frame-skip factor: a logic tick that spans two or three display frames credits two or three. One engine tick is one vsync, and the script's frame delta is the game frame's length on the vsyncs that are game frames and zero between them, so a wait's sum moves exactly as retail's does (<a href="cutscene-internals.html#pacing">the wait law</a>).</li>
   </ul>
   <h3 id="timeline-execution-engine-port">Camera, actors and the engine port</h3>
-  <p>Camera Configure (op <code>0x45</code>) writes up to ten masked parameters - pitch, yaw, roll, an eye-space offset trio, the focus point and the GTE projection distance <code>H</code> - and either snaps or hands a mover actor a glide over <code>apply</code> display frames with one of four easing curves. Nothing latches: a shot the record never hands back stands while the record holds the player, then the follow ease takes it on the first step the player walks. Talks and doors end on their own shots that way, and the port leaves them standing and eases off them the same way.</p>
-  <p>
-  The vignette actors are per-placement script channels the timeline halt-acquires and pokes beat by beat, waiting on a completion flag each raises. The port runs the record as a second field-VM context, merges each beat's parameters into a persistent camera state, spawns the channels (<code>field_channels</code>) and renders through the exact retail GTE model. The full model - record header, parameter table, mover curves, channel handshake and the engine's completion rules - is on <a href="cutscene-internals.html#timeline">cutscene internals</a>.</p>
+  <p><strong>Camera.</strong> Camera Configure (op <code>0x45</code>) writes up to ten masked parameters - pitch, yaw, roll, an eye-space offset trio, the focus point and the projection distance <code>H</code> of the GTE (the PlayStation's geometry coprocessor). It then either snaps or hands a mover actor a glide over <code>apply</code> display frames with one of four easing curves.</p>
+  <p>Nothing latches: a shot the record never hands back stands while the record holds the player, then the follow ease takes it on the first step the player walks. Talks and doors end on their own shots that way, and the port leaves them standing and eases off them the same way.</p>
+  <p><strong>Actors.</strong> The vignette actors are per-placement script channels the timeline halt-acquires and pokes beat by beat, waiting on a completion flag each raises.</p>
+  <p><strong>Port.</strong> The port runs the record as a second field-VM context, merges each beat's parameters into a persistent camera state, spawns the channels (<code>field_channels</code>) and renders through the exact retail GTE model. The full model - record header, parameter table, mover curves, channel handshake and the engine's completion rules - is on <a href="cutscene-internals.html#timeline">cutscene internals</a>.</p>
   <h3 id="walk-out">Vahn&rsquo;s walk-out: one clip bound three times</h3>
-  <p>As Vahn steps out of his house before the name entry he raises a hand to his head, holds it there and lowers it. That is one scene clip bound three times: record 45 plays the hand up and clamps on its last frame, record 46 holds it, and record 45 is bound again with its <strong>restart</strong> and <strong>reverse</strong> bits raised, so it plays backwards from its last frame and the hand comes down.</p>
+  <p>As Vahn steps out of his house before the name entry he raises a hand to his head, holds it there and lowers it. That is one scene clip bound three times:</p>
+  <ol class="bullets">
+    <li>record 45 plays the hand up and clamps on its last frame;</li>
+    <li>record 46 holds it;</li>
+    <li>record 45 is bound again with its <strong>restart</strong> and <strong>reverse</strong> bits raised, so it plays backwards from its last frame and the hand comes down.</li>
+  </ol>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: the walk-out as three clip binds in time order: record 45 forward, the hand rising, its cursor stepping 8 on every second vsync; record 46, the hand held; record 45 again with restart and reverse raised, playing from cursor 136 down to 0, the hand lowering. Bottom: the vsync the reversed clip binds. Retail binds, seats the restart at cursor 136, steps and then draws, so the hand stays up. The port before the fix drew first, from the freshly bound cursor 0, the hand at Vahn's side, and only then seated the restart, a one-vsync pop.">
       <defs><marker id="cs-wo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -245,12 +293,66 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>Retail&rsquo;s clip tick <code>FUN_800204F8</code> binds, seats a restart and steps in one call, all before the frame&rsquo;s draw reads the cursor. A PCSX-Redux film from a retail state at the beat draws the reversed clip from cursor 136 on its first frame.</figcaption>
   </figure>
+  <p>Two things had to match retail for this beat to draw correctly:</p>
   <ul class="bullets">
-    <li><strong>The pop.</strong> Drawn from the bound cursor before the restart is consumed, the pose would show record 45&rsquo;s frame 0 for one vsync, hand at his side and head up, in the default mode and under <code>--retail</code> alike. The port seats the restart before the pose is drawn (<code>FieldClipPlayer::tick_with</code>), and a disc-gated test walks the opening from New Game to the name entry in both modes and fails on any one-vsync pose pop.</li>
-    <li><strong>The player steps on the game-frame grid.</strong> Retail runs that tick once a game frame with its step multiplied by the frame step, as it does for every villager. The port stepped the player half a step every vsync and drew before the step, so every pose of Vahn&rsquo;s was a vsync behind retail&rsquo;s and a one-shot clip&rsquo;s end landed a vsync late. The player&rsquo;s clip now steps once a game frame and draws after the step; the opening&rsquo;s cursor matches the retail film on every vsync, and a walk film of the player in Koru agrees with retail&rsquo;s cursor on about half its rows, up from a sixth.</li>
+    <li><strong>The pop.</strong> Drawn from the bound cursor before the restart is consumed, the pose would show record 45&rsquo;s frame 0 for one vsync, hand at his side and head up, in the default mode and under <code>--retail</code> (the port's retail-faithful mode) alike. The port seats the restart - moves the cursor to where the reversed clip starts - before the pose is drawn (<code>FieldClipPlayer::tick_with</code>), and a disc-gated test walks the opening from New Game to the name entry in both modes and fails on any one-vsync pose pop.</li>
+    <li><strong>The player steps on the game-frame grid.</strong> Retail runs that tick once a game frame with its step multiplied by the frame step, as it does for every villager.
+      <ul class="bullets">
+        <li>The port stepped the player half a step every vsync and drew before the step, so every pose of Vahn&rsquo;s was a vsync behind retail&rsquo;s and a one-shot clip&rsquo;s end landed a vsync late.</li>
+        <li>The player&rsquo;s clip now steps once a game frame and draws after the step; the opening&rsquo;s cursor matches the retail film on every vsync, and a walk film of the player in Koru agrees with retail&rsquo;s cursor on about half its rows, up from a sixth.</li>
+      </ul>
+    </li>
   </ul>
-  <h3 id="frame-order">Who moves first: the actor-list walk</h3>
-  <p>Retail ticks a field frame by walking its actor lists in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>): list 0, then the ambient parts on list 1, then the placements on list 2. The player is list 0&rsquo;s first live node, so Vahn&rsquo;s pad step, settle, clip tick and camera update all run before any script of the frame, and a record reads the player as this frame left him. The walk also reads each node&rsquo;s <em>next</em> pointer before it calls that node&rsquo;s tick, and that one detail decides when a camera glide starts.</p>
+  <h3 id="intro-skip">The intro skip: a held Select, then black</h3>
+  <p>The opening skips on Select <em>held</em>, not on a press of Cross or Start: the field controller <code>FUN_801D1344</code> tests the held pad word against Select once <code>opdeene</code>&rsquo;s timeline has raised story flag 26.</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsync</th><th>What happens in retail</th></tr></thead>
+    <tbody>
+      <tr><td>The press frame</td><td>The controller clears the flag, locks the player and asks for a <code>0x3C</code>-frame subtractive fade to black, held there. The scene packet for <code>town01</code> goes out the same frame.</td></tr>
+      <tr><td>About 50 vsyncs after the press</td><td>The screen reads black.</td></tr>
+      <tr><td>The next 380 vsyncs or so</td><td>The disc load behind the packet keeps the screen black.</td></tr>
+      <tr><td>After the load</td><td>Rim Elm (<code>town01</code>) fades in.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines from the Select press. Retail: the fade reaches black about 50 vsyncs after the press, then the disc load holds black for about 380 vsyncs before town01 fades in. Port: the same 60-frame fade to black, then town01 is entered when the fade lands; the load hold is not modelled.">
+      <text class="dg-label dg-start" x="16" y="50">retail</text>
+      <rect class="dg-node-accent" x="100" y="30" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="50">Select held</text>
+      <rect class="dg-node" x="220" y="30" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="50">fade to black, 0x3C</text>
+      <rect class="dg-node" x="370" y="30" width="360" height="32" rx="4"/><text class="dg-sub" x="550" y="50">black while the disc loads (about 380 vsyncs)</text>
+      <rect class="dg-node-ok" x="730" y="30" width="114" height="32" rx="4"/><text class="dg-sub" x="787" y="50">town01</text>
+      <text class="dg-label dg-start" x="16" y="110">port</text>
+      <rect class="dg-node-accent" x="100" y="90" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="110">Select held</text>
+      <rect class="dg-node" x="220" y="90" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="110">fade to black, 0x3C</text>
+      <rect class="dg-node-ok" x="370" y="90" width="114" height="32" rx="4"/><text class="dg-sub" x="427" y="110">town01</text>
+      <text class="dg-edge-label" x="16" y="154">press frame: flag 26 cleared, player locked (+0x10 |= 0x80000), FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x3C, -1)</text>
+    </svg>
+    <figcaption>The skip as retail runs it and as the port runs it. A PCSX-Redux film of a New Game state with Select held reads black about 50 vsyncs after the press.</figcaption>
+  </figure>
+  <p>The port runs the same fade and lock (<code>World::step_prologue_skip</code>) and enters <code>town01</code> when the fade lands; its loads take no time, so the long black hold has nothing to stand for.</p>
+  <p>Retail says nothing about the skip on screen, so both hosts name it while it would work (<code>World::prologue_skip_ready</code>): the native window at its bottom left, the play page on its status line, each with the key or button bound to Select.</p>
+  <h3 id="color-fade">Fades and the gold grade</h3>
+  <ul class="bullets">
+    <li><strong>Screen fade</strong> (op <code>0x4C 0x12</code>): a global multiply tint, optionally ramped over N frames. Every scene's entry script arms an instant black then a 68-frame ramp to neutral - the fade-in that opens the prologue. It darkens the 3D scene only; the crawl stays white. Engine <code>fade::SceneTintRamp</code>.</li>
+    <li><strong>Effect colour</strong> (op <code>0x34</code> sub-0): a separate ramp on the effect layer, driven in the crawl gaps. It is <em>not</em> a screen fade - the capture holds the lit tableau across it.</li>
+    <li id="sepia-grade"><strong>Sepia grade.</strong> <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> render gold because four CLUT-cell cyclers in the scene&rsquo;s effect scripts rewrite two rects of the CLUT (the colour look-up table, the palette in video memory), <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code>, as <code>L = max(r,g,b) &rarr; (L, (L&middot;247)&gt;&gt;8, L&gt;&gt;1)</code>.
+      <ul class="bullets">
+        <li>That is a palette-space luminance collapse, not a per-frame tint and not a depth cue. The engine applies the same law in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau.</li>
+        <li>A packet built at draw time keeps its colour, because it is made after the rewrite and outside the resident meshes it walks: the <a href="#narration-format">caption sprites</a> are such packets, so both hosts&rsquo; shaders skip the grade for them. Detail on <a href="cutscene-internals.html#grade">internals</a>.</li>
+      </ul>
+    </li>
+  </ul>
+  <h3 id="battle-intro">Five helpers the scripted scenes share</h3>
+  <p>The scripted <code>op*</code> / <code>ed*</code> scenes also lean on five shared per-frame helpers in the dialogue overlay (party-leader swap, position tween, teardown, particle emitter, colour rotate). They are tabulated, with the battle-intro overlay, on <a href="cutscene-internals.html#battle-intro">internals</a>.</p>
+</section>
+
+<section class="doc-section" id="frame-order" data-doc="-">
+  <h2>Who moves first: the order inside one field frame</h2>
+  <p>Several timing facts about scripted scenes come from one thing: the order in which retail runs the pieces of a field frame. Retail ticks a field frame by walking its actor lists in order (<code>FUN_80016444</code> into <code>FUN_8002519C</code>): list 0, then the ambient parts on list 1, then the placements on list 2.</p>
+  <p>The player is list 0&rsquo;s first live node, so Vahn&rsquo;s pad step, settle, clip tick and camera update all run before any script of the frame, and a record reads the player as this frame left him.</p>
+  <p>The walk also reads each node&rsquo;s <em>next</em> pointer before it calls that node&rsquo;s tick, and that one detail decides when a camera glide starts.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three actor lists walked top to bottom. List 0: the player first, then the dialogue pager, the system channel and the scene's record contexts. A camera glide armed by the last record context links a new mover node at the tail of list 0, behind the node the walk is ticking; the walk already read that node's next pointer, which was empty, so the mover's first step is on the next frame. List 1 holds the ambient parts and list 2 the placements.">
       <defs><marker id="cs-fo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -285,45 +387,37 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>One field frame, top to bottom. The player leads; a mover linked behind the node the walk is ticking is not reached until the next frame.</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>The player ticks before the scripts.</strong> The port runs the player&rsquo;s step, settle, motion test and clip tick ahead of the record contexts, as retail&rsquo;s list does, so a record that waits for Vahn&rsquo;s clip to land sees it on the same frame; the opening&rsquo;s three beats around the hand-raise hold <code>38</code>, <code>34</code> and <code>36</code> vsyncs, retail&rsquo;s counts.</li>
-    <li><strong>A fresh glide waits a frame when nothing follows its arm.</strong> Camera Configure&rsquo;s mover links at the tail of list 0, so when it first steps depends on who armed it:
-      <ul class="bullets">
-        <li>armed by the system script, it lands ahead of the node being ticked and steps that frame;</li>
-        <li>armed by the last record context, or by a placement&rsquo;s record on list 2, it lands behind the walk and first steps on the next;</li>
-        <li>a re-arm of a mover that is already live steps at once, and so does one armed while a pool actor the record spawned still sits behind it.</li>
-      </ul>
-      The port stepped every fresh glide on its arming frame; with the rule, the camera rows that disagree with retail&rsquo;s film fall from <code>360</code> to none in the Biron Monastery mist cutscene, and from <code>455</code> to <code>189</code> on the approach to Zeto in his dungeon.</li>
-    <li><strong>A box opens on the frame after its line.</strong> The dialogue pager sits on list 0 ahead of the record contexts, so the frame a record reaches a line leaves the pager waiting, and the box&rsquo;s first call (one character, no press read) is the next frame&rsquo;s. A Cross on that frame is spent; the page types on. The port opened the box a vsync early and took that press as a skip: on the approach to Zeto the Meta box closed a press early and the scene ran twenty vsyncs ahead, camera rows off retail <code>276</code> to <code>112</code>.</li>
-    <li><strong>A cutscene&rsquo;s last shot stands.</strong> When a timeline ends with no hand-back op, the follow camera keeps the shot until Vahn moves, then eases from it. The port snapped to the zone pose and the focus clamp; at the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Camera rows off retail <code>364</code> to <code>16</code>.</li>
-    <li><strong>A voice line slows the frame that starts it.</strong> The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer steps up from the next. The port priced the frame before its scripts ran and fell two vsyncs off retail&rsquo;s grid for the whole line; over Zeto&rsquo;s defeat the camera rows off retail fall from <code>531</code> to <code>204</code>.</li>
-    <li><strong>Neither is a timing knob.</strong> Both are the order retail&rsquo;s own loop runs in, read from the disassembly and confirmed on PCSX-Redux films; the port has no setting for them, in the default mode or under <code>--retail</code>.</li>
-  </ul>
-  <h3 id="intro-skip">The intro skip: a held Select, then black</h3>
-  <p>The opening skips on Select <em>held</em>, not on a press of Cross or Start: the field controller <code>FUN_801D1344</code> tests the held pad word against Select once <code>opdeene</code>&rsquo;s timeline has raised story flag 26. On that frame it clears the flag, locks the player and asks for a <code>0x3C</code>-frame subtractive fade to black, held there; the scene packet for <code>town01</code> goes out the same frame, and the disc load behind it keeps the screen black for a long while before Rim Elm fades in.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines from the Select press. Retail: the fade reaches black about 50 vsyncs after the press, then the disc load holds black for about 380 vsyncs before town01 fades in. Port: the same 60-frame fade to black, then town01 is entered when the fade lands; the load hold is not modelled.">
-      <text class="dg-label dg-start" x="16" y="50">retail</text>
-      <rect class="dg-node-accent" x="100" y="30" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="50">Select held</text>
-      <rect class="dg-node" x="220" y="30" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="50">fade to black, 0x3C</text>
-      <rect class="dg-node" x="370" y="30" width="360" height="32" rx="4"/><text class="dg-sub" x="550" y="50">black while the disc loads (about 380 vsyncs)</text>
-      <rect class="dg-node-ok" x="730" y="30" width="114" height="32" rx="4"/><text class="dg-sub" x="787" y="50">town01</text>
-      <text class="dg-label dg-start" x="16" y="110">port</text>
-      <rect class="dg-node-accent" x="100" y="90" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="110">Select held</text>
-      <rect class="dg-node" x="220" y="90" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="110">fade to black, 0x3C</text>
-      <rect class="dg-node-ok" x="370" y="90" width="114" height="32" rx="4"/><text class="dg-sub" x="427" y="110">town01</text>
-      <text class="dg-edge-label" x="16" y="154">press frame: flag 26 cleared, player locked (+0x10 |= 0x80000), FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x3C, -1)</text>
-    </svg>
-    <figcaption>The skip as retail runs it and as the port runs it. A PCSX-Redux film of a New Game state with Select held reads black about 50 vsyncs after the press.</figcaption>
-  </figure>
-  <p>The port runs the same fade and lock (<code>World::step_prologue_skip</code>) and enters <code>town01</code> when the fade lands; its loads take no time, so the long black hold has nothing to stand for. Retail says nothing about the skip on screen, so both hosts name it while it would work (<code>World::prologue_skip_ready</code>): the native window at its bottom left, the play page on its status line, each with the key or button bound to Select.</p>
-  <h3 id="color-fade">Fades and the gold grade</h3>
-  <ul class="bullets">
-    <li><strong>Screen fade</strong> (op <code>0x4C 0x12</code>): a global multiply tint, optionally ramped over N frames. Every scene's entry script arms an instant black then a 68-frame ramp to neutral - the fade-in that opens the prologue. It darkens the 3D scene only; the crawl stays white. Engine <code>fade::SceneTintRamp</code>.</li>
-    <li><strong>Effect colour</strong> (op <code>0x34</code> sub-0): a separate ramp on the effect layer, driven in the crawl gaps. It is <em>not</em> a screen fade - the capture holds the lit tableau across it.</li>
-    <li id="sepia-grade"><strong>Sepia grade.</strong> <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> render gold because four CLUT-cell cyclers in the scene&rsquo;s effect scripts rewrite the CLUT rects <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> as <code>L = max(r,g,b) &rarr; (L, (L&middot;247)&gt;&gt;8, L&gt;&gt;1)</code>. That is a palette-space luminance collapse, not a per-frame tint and not a depth cue. The engine applies the same law in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau.<br>A packet built at draw time keeps its colour, because it is made after the rewrite and outside the resident meshes it walks: the caption sprites above are such packets, so both hosts&rsquo; shaders skip the grade for them. Detail on <a href="cutscene-internals.html#grade">internals</a>.</li>
-  </ul>
-  <h3 id="ending-credits">The ending credits</h3>
+  <h3>The player ticks before the scripts</h3>
+  <p>The port runs the player&rsquo;s step, settle, motion test and clip tick ahead of the record contexts, as retail&rsquo;s list does, so a record that waits for Vahn&rsquo;s clip to land sees it on the same frame; the opening&rsquo;s three beats around the hand-raise hold <code>38</code>, <code>34</code> and <code>36</code> vsyncs, retail&rsquo;s counts.</p>
+  <h3>A fresh glide waits a frame when nothing follows its arming</h3>
+  <p>Camera Configure&rsquo;s mover links at the tail of list 0, so when it first steps depends on who armed it:</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Armed by</th><th>First step</th></tr></thead>
+    <tbody>
+      <tr><td>The system script</td><td>That frame: it lands ahead of the node being ticked.</td></tr>
+      <tr><td>The last record context, or a placement&rsquo;s record on list 2</td><td>The next frame: it lands behind the walk.</td></tr>
+      <tr><td>A re-arm of a mover that is already live</td><td>At once.</td></tr>
+      <tr><td>One armed while a pool actor the record spawned still sits behind it</td><td>At once.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The port stepped every fresh glide on its arming frame; with the rule, the camera rows that disagree with retail&rsquo;s film fall from <code>360</code> to none in the Biron Monastery mist cutscene, and from <code>455</code> to <code>189</code> on the approach to Zeto in his dungeon.</p>
+  <h3>A box opens on the frame after its line</h3>
+  <p>The dialogue pager sits on list 0 ahead of the record contexts, so the frame a record reaches a line leaves the pager waiting, and the box&rsquo;s first call (one character, no press read) is the next frame&rsquo;s. A Cross on that frame is spent; the page types on.</p>
+  <p>The port opened the box a vsync early and took that press as a skip: on the approach to Zeto the Meta box closed a press early and the scene ran twenty vsyncs ahead, camera rows off retail <code>276</code> to <code>112</code>.</p>
+  <h3>A cutscene&rsquo;s last shot stands</h3>
+  <p>When a timeline ends with no hand-back op, the follow camera keeps the shot until Vahn moves, then eases from it. The port snapped to the zone pose and the focus clamp; at the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Camera rows off retail <code>364</code> to <code>16</code>.</p>
+  <h3>A voice line slows the frame that starts it</h3>
+  <p>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer (the routine that sets the frame step) steps up from the next. The port priced the frame before its scripts ran and fell two vsyncs off retail&rsquo;s grid for the whole line; over Zeto&rsquo;s defeat the camera rows off retail fall from <code>531</code> to <code>204</code>.</p>
+  <aside class="callout callout-provenance">
+    <p class="callout-title">Not a timing knob</p>
+    <p>Neither of the last two rules is a timing knob. Both are the order retail&rsquo;s own loop runs in, read from the disassembly and confirmed on PCSX-Redux films (per-vsync captures from the emulator); the port has no setting for them, in the default mode or under <code>--retail</code>.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="ending-credits" data-doc="-">
+  <h2>The ending credits: the same machinery, with the music running</h2>
   <p>The credits are the same machinery run the other way round: each <code>ed*</code> scene&rsquo;s entry script spawns one long vignette record, and the ending theme plays on across every scene change.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One scene change in the credits, left to right in time. The ending theme runs across the whole span. A vignette plays with the pad held, its record ends in the scene-change packet, the streaming actor's hand-off takes 72 vsyncs, then the field init holds a black screen for 130 vsyncs before the next vignette starts. The port holds the same 130 black vsyncs while the credits theme plays, so the vignettes stay on the music.">
@@ -337,15 +431,44 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>One of the eight scene changes, as a per-vsync film of retail reads it. Without the hold the port reached the last vignette some 17 seconds ahead of the score.</figcaption>
   </figure>
+  <h3>What a scene change costs in time</h3>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Span</th><th>Vsyncs</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Vignette</td><td>-</td><td>The record runs with the pad held, and ends in the scene-change packet.</td></tr>
+      <tr><td>Hand-off</td><td>72</td><td>The streaming actor hands the change to the field init.</td></tr>
+      <tr><td>Black</td><td>130</td><td>Retail spends its field init on a black screen: exactly 130 vsyncs at all eight changes, whatever the size of the scene it loads.</td></tr>
+      <tr><td>Next vignette</td><td>-</td><td>The new scene&rsquo;s record starts.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Port default.</strong> The default loads at once, which put the last vignette some 17 seconds ahead of the music, so while the credits theme plays a scene change holds the frame black for those 130 vsyncs. Everywhere else the default load is instant.</li>
+    <li><strong>Retail-faithful mode</strong> (<code>--retail</code>) also holds each door for retail's measured time: 184 to 242 vsyncs behind the doors measured. That time is made of
+      <ul class="bullets">
+        <li>the frame the door left on;</li>
+        <li>the 126-vsync floor;</li>
+        <li>the outgoing track's close when one is sounding;</li>
+        <li>the reads of the next track and its sound bank.</li>
+      </ul>
+      The mode also opens the destination's first frame the moment the load ends, waits out a long departure's chunk read, and holds a battle's way back for its reads.</li>
+  </ul>
+  <h3>A door waits on the disc before the black</h3>
+  <p>The actor that hands a door to the field init runs once a game frame and polls the CD between its countdown's frames. Its read is the drive's. As PCSX-Redux times it, counting vsyncs from the read command:</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsyncs</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>About 12.8</td><td>The first sector lands.</td></tr>
+      <tr><td>Every 0.4 after that</td><td>One more sector, at double speed.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>So a large destination holds the departure past the 70-frame countdown to the frame after the poll that finds the read done (<code>rayman2</code>'s 181 sectors: 92 vsyncs). The retail-faithful mode holds a door for it; the default reads the destination at once.</p>
+  <h3>What else the credits need</h3>
   <ul class="bullets">
     <li><strong>The pad is held.</strong> Retail raises the player&rsquo;s engaged bit for as long as a vignette runs, so no walk input reaches the field; the port&rsquo;s helper pad lock does the same, and the mouse camera knobs and the distance preset sit out while the vignette&rsquo;s shot owns the camera.</li>
-    <li><strong>Each scene load is a black hold.</strong> Between two vignettes retail spends its field init on a black screen: a per-vsync film reads exactly 130 vsyncs at all eight changes, whatever the size of the scene it loads.
-      <ul class="bullets">
-        <li><strong>Port default.</strong> The default loads at once, which put the last vignette some 17 seconds ahead of the music, so while the credits theme plays a scene change holds the frame black for those 130 vsyncs. Everywhere else the default load is instant.</li>
-        <li><strong>Retail-faithful mode</strong> (<code>--retail</code>) also holds each door for retail's measured time (the frame the door left on, the 126-vsync floor, the outgoing track's close when one is sounding, and the reads of the next track and its sound bank: 184 to 242 vsyncs behind the doors measured), opens the destination's first frame the moment the load ends, waits out a long departure's chunk read, and holds a battle's way back for its reads.</li>
-      </ul>
-    </li>
-    <li><strong>A door waits on the disc before the black.</strong> The actor that hands a door to the field init runs once a game frame and polls the CD between its countdown's frames. Its read is the drive's: on PCSX-Redux the first sector lands about 12.8 vsyncs after the read command, then one every 0.4 vsyncs at double speed, so a large destination holds the departure past the 70-frame countdown to the frame after the poll that finds the read done (<code>rayman2</code>'s 181 sectors: 92 vsyncs). The retail-faithful mode holds a door for it; the default reads the destination at once.</li>
     <li><strong>Screen widgets belong to the scene.</strong> The masks, panels and credit sprites are nodes on the scene&rsquo;s actor list, so a load frees them; kept, a vignette&rsquo;s corner panel drew the next scene&rsquo;s video memory over it.</li>
     <li><strong>A record waits where retail waits.</strong> Besides waiting for a clip to end, a record can spin on an actor&rsquo;s morph envelope (the lily closing in <code>edlast</code>) or on an NPC still mid-arc (the white flash in <code>eddoman</code>); the port holds the record in both places, so each shot lasts as long as in the retail film.</li>
     <li><strong>The window shot.</strong> In <code>edkorout</code> the camera glides through a wall to the sky: a scripted shot keeps the eye depth&rsquo;s sign through zero, and the two sky shells outside carry the map flag that exempts them from the near-eye object cut, so the sky shows through the window instead of black.</li>
@@ -354,25 +477,23 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
 
 <section class="doc-section" id="rim-elm-day" data-doc="rim-elms-day-before-the-hunt">
   <h2>Rim Elm&rsquo;s day before the hunt</h2>
-  <p>After the naming, <code>town01</code> plays its story beats in a fixed order, each a scene record gated on the flags the one before raised:</p>
-  <ul class="bullets">
+  <p>After the naming, <code>town01</code> plays its story beats in a fixed order, each a scene record gated on the flags the one before raised. <code>P2[n]</code> names record <code>n</code> of the scene MAN&rsquo;s partition 2.</p>
+  <ol class="bullets">
     <li><strong>The Elder at the Genesis Tree</strong> (<code>P2[3]</code>), raising <code>0x225</code>.</li>
     <li><strong>Mei below the garden gate</strong> (<code>P2[4]</code>, a walk-on band), raising <code>0x226</code>. She walks out of her house and her door closes behind her.</li>
     <li><strong>The measuring at Vahn&rsquo;s house</strong> (<code>P2[5]</code>, spawned by the front door), raising <code>0x227</code>.</li>
-    <li><strong>The hunters&rsquo; return</strong> (<code>P2[6]</code>), spawned only by Tetsu&rsquo;s talk after a spar fought once the measuring is done. Stepping out of the house starts nothing; a retail state outside the house after the measuring has the return&rsquo;s flag clear. A spar fought before the measuring never counts in the original, which then cannot go on; the port&rsquo;s Tetsu spar order fix lets it count.</li>
-  </ul>
-  <p>The garden&rsquo;s blackboard (the panoramic map) is a talk that leaves the field view and comes back through a staged mode switch; the talk waits on it rather than ending. While the overview runs, the villagers round the map are parked off the map and re-seated on the way out. Detail and addresses on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene.md#rim-elms-day-before-the-hunt">the cutscene reference</a>.</p>
+    <li><strong>The hunters&rsquo; return</strong> (<code>P2[6]</code>), spawned only by Tetsu&rsquo;s talk after a spar fought once the measuring is done. Stepping out of the house starts nothing; a retail state outside the house after the measuring has the return&rsquo;s flag clear.
+      <ul class="bullets"><li>A spar fought before the measuring never counts in the original, which then cannot go on; the port&rsquo;s Tetsu spar order fix lets it count.</li></ul>
+    </li>
+  </ol>
+  <p>The garden&rsquo;s blackboard (the panoramic map) is a talk that leaves the field view and comes back through a staged mode switch; the talk waits on it rather than ending.</p>
+  <p>While the overview runs, the villagers round the map are parked off the map and re-seated on the way out. Detail and addresses on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene.md#rim-elms-day-before-the-hunt">the cutscene reference</a>.</p>
 </section>
 
-<section class="doc-section" id="battle-intro" data-doc="script-cutscene-helpers-overlay_cutscene_dialogue">
-  <h2>Battle intro and script helpers</h2>
-  <p>The shatter or swirl before a fight is a third overlay, <strong>PROT 0979</strong>, sharing the movie player's slot. Its init picks a style from the battle flags byte, the formation's first monster id and (two arms) the scene index - style 2 is the ordinary shatter, 3 and 4 are reached by a handful of formations - and its per-frame tick owns the whole frame until the battle scene takes over. The port has it as <code>render-kernels::battle_intro_styles</code> + <code>render-kernels::battle_intro</code>.</p>
-  <p>The scripted <code>op*</code> / <code>ed*</code> scenes also lean on five shared per-frame helpers in the dialogue overlay (party-leader swap, position tween, teardown, particle emitter, colour rotate); both are tabulated on <a href="cutscene-internals.html#battle-intro">internals</a>.</p>
-</section>
-
-<section class="doc-section" id="battle-transition" data-doc="field-to-battle-transition-the-battle-intro-overlay">
+<section class="doc-section" id="battle-transition" data-doc="field-to-battle-transition-the-battle-intro-overlay,script-cutscene-helpers-overlay_cutscene_dialogue">
   <h2>From field to battle: one overlay owns the frame</h2>
   <p>Between the encounter and the battle scene the screen shatters, scatters or swirls. For those two to four seconds nothing else is drawn: the transition overlay's init captures the field's last frame, switches the game to its own mode, and from then on every visible pixel is a transition primitive sampling that capture.</p>
+  <p>The transition is a third overlay, <strong>PROT 0979</strong>, sharing the movie player's slot. Its init picks a style from the battle flags byte, the formation's first monster id and (two arms) the scene index - style 2 is the ordinary shatter, 3 and 4 are reached by a handful of formations - and its per-frame tick owns the whole frame until the battle scene takes over. The port has it as <code>render-kernels::battle_intro_styles</code> + <code>render-kernels::battle_intro</code>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow of the field-to-battle transition. Init picks a style, sets the duration, captures the field frame into a texture page and sets game mode 9. The tick then runs once per frame and does three things in parallel: a phase counter steps through the start cue, battle mesh assembly, and the battle music plus scene bundle load; the chosen style emitter draws that frame's primitives; and a per-style fade ramps in near the end. When the timer reaches the duration and both ready bits are set, the tick writes game mode 0x14 and the battle begins.">
       <defs><marker id="cs-bt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -405,6 +526,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>The loading happens <em>under</em> the effect: the battle's meshes, music and scene bundle are staged by the phase counter while the style plays.</figcaption>
   </figure>
+  <h3>The five styles</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Style</th><th>Look</th><th>Length</th><th>Fade tail</th></tr></thead>
@@ -417,12 +539,15 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </tbody>
   </table>
   </div>
+  <h3>How the transition is built</h3>
   <ul class="bullets">
-    <li><strong>Which style.</strong> The init reads the battle flags byte, the formation's first monster and, for two arms, the scene index. Three formations get the curtain and one gets the swirl. Two of its stores sit in branch delay slots and land on both arms, which is why a flagged battle defaults to style 1 and not 2.</li>
+    <li><strong>Which style.</strong> The init reads the battle flags byte, the formation's first monster and, for two arms of its selection, the scene index. Three formations get the curtain and one gets the swirl. Two of its stores sit in branch delay slots and land on both arms, which is why a flagged battle defaults to style 1 and not 2.</li>
     <li><strong>The base colour is black, not the field.</strong> The capture is taken once and the frame is cleared; a particle at rest reproduces its patch exactly only over that cleared frame, and each patch that flies away leaves black behind. Drawing the live field underneath gets both halves wrong - resting patches read at double brightness, and the tail shows a still-animating field. The port emits an opaque backdrop quad on every frame of the window to stand in for the clear.</li>
-    <li><strong>The duration is the denominator of everything.</strong> Each fade is a lead before the end, the ready bits rise 30 and 6 frames before it, and the shatter's tiles start on random delays that reach about frame 84. A transition shorter than that leaves part of the grid parked; one shorter than twenty frames draws as a whitening fade over a statically re-tiled screen.</li>
+    <li><strong>The duration is the denominator of everything.</strong> Each fade is a lead before the end, the ready bits rise 30 and 6 frames before it, and the shatter's tiles start on random delays that reach about frame 84.
+      <ul class="bullets"><li>A transition shorter than that leaves part of the grid parked; one shorter than twenty frames draws as a whitening fade over a statically re-tiled screen.</li></ul>
+    </li>
     <li><strong>The same white ramp ends two ways.</strong> The fade helper's second argument is a blend mode: under additive it whites out, under subtractive it blacks out. Read as a depth, every style would half-blend and never reach either end.</li>
-    <li><strong>The starburst is not a style&rsquo;s draw.</strong> Every arm of the init also seats one or more move-VM parts out of the overlay&rsquo;s own records:
+    <li><strong>The starburst is not a style&rsquo;s draw.</strong> Every arm of the init also seats (installs on the actor lists) one or more move-VM parts - small scripted effect actors - out of the overlay&rsquo;s own records:
       <ul class="bullets">
         <li>the scatter&rsquo;s white starburst with a blue core, its crown and its blue, green and red rings;</li>
         <li>the spin-up&rsquo;s and swirl&rsquo;s discs;</li>
@@ -432,6 +557,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     <li><strong>The display is double-buffered.</strong> The particle styles never clear the screen, and retail keeps two display buffers, so each takes every second frame&rsquo;s particles. A single buffer stepped every frame doubled what the additive patches and the starburst piled up; the port keeps both, and a vacated pixel fades 31, 31, 25, 25, 19, 19 as in the film.</li>
     <li><strong>Sound.</strong> Phase 0 writes the battle-start cue straight into slot 0 of the pending effects ring, and for an ordinary fight re-applies the live music level to the field track over a ramp. Phase 2 starts the battle track during the effect, which is where the port starts it too.</li>
   </ul>
+  <h3>The port, and how closely it is held</h3>
   <p>In the port the state machine is the encounter session's transition phase (<code>battle_intro_transition::tick_transition</code>); the per-record simulation of each style and the packet builders are shared by both hosts.</p>
   <ul class="bullets">
     <li><strong>Held packet for packet.</strong> The particle fields, the tile shatter and the early swirl are held to retail packet for packet by the <a href="../tooling/retail-kernel-differential.html">kernel differential</a>: a tile that has started to fly fades toward black by its progress, as retail's depth-cue bank fades it.</li>
