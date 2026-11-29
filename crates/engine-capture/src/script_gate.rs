@@ -694,6 +694,7 @@ impl ScriptGate {
         // PC on the first page's lead; retail's record PC steps onto each
         // page's lead on the press that turns to it, so a text gate on a
         // later page is met on that page (`concend` `P2[0]`'s `+0x73E`).
+        let step = u16::from(world.clock.frame_step.max(1));
         let passed = |tl: &legaia_engine_field::cutscene_timeline::CutsceneTimeline| {
             let on_page = text
                 && tl
@@ -704,10 +705,22 @@ impl ScriptGate {
             // ([`arrival_frame_pc`]): the glide is not waited out there.
             let arrival =
                 tl.pc == self.pc && clip_reached && arrival_frame_pc(&tl.bytecode, self.pc);
+            // Retail's wait on its last frame (`wait + step` reaches the
+            // target) names that frame too: the record leaves the PC on the
+            // next one, so a glide still behind retail's there is never
+            // waited out on it, and the gate ran on to the visited test a
+            // frame past retail's, with that frame's ops already run
+            // (`vozz_tree_revival_return`: the `A2 09 23` after `P2[17]`'s
+            // `4A 46 00` bound flat `9`'s clip `35` before the film's first
+            // frame, which retail binds on it). The seat stands the glide on
+            // retail's frames left (`Camera::align_glide_frames_left`).
+            let last_wait_frame = tl.pc == self.pc
+                && clip_reached
+                && last_wait_frame(&tl.bytecode, self.pc, self.wait, step);
             head_of(&tl.bytecode) == self.head
                 && (((tl.pc == self.pc || on_page)
                     && tl.ctx.wait_accum >= self.wait
-                    && (glide_landed || arrival)
+                    && (glide_landed || arrival || last_wait_frame)
                     && (!text || tl.dialog.as_ref().is_some_and(|d| self.text_shown(d))))
                     || (tl.pc != self.pc
                         && !on_page
@@ -1034,6 +1047,19 @@ pub fn arrival_frame_pc(bc: &[u8], pc: usize) -> bool {
     let waited = decode(bc, lead)
         .is_ok_and(|i| i.size == 3 && matches!(i.info, InsnInfo::WaitFrames { .. }));
     waited && matches!(bc.get(pc), Some(0xA2 | 0xA3 | 0xAB | 0xAC | 0xB1 | 0xB2))
+}
+
+/// Whether the `WaitFrames` at `pc` ends on the frame after one whose count
+/// stands at `wait`: the frame step `step` takes the count to the op's
+/// target, so the record stands on `pc` for no later frame.
+pub fn last_wait_frame(bc: &[u8], pc: usize, wait: i16, step: u16) -> bool {
+    use legaia_scene_formats::field_disasm::{InsnInfo, decode};
+    decode(bc, pc).is_ok_and(|i| match i.info {
+        InsnInfo::WaitFrames { target } => {
+            wait > 0 && i32::from(wait) + i32::from(step) >= i32::from(target)
+        }
+        _ => false,
+    })
 }
 
 /// Ticks after the seed at which a record the engine is not running is
@@ -1460,6 +1486,18 @@ mod tests {
         // A walk wait behind a wait parks for the walk.
         let body = [0x4A, 0x0A, 0x00, 0xB3, 0x24, 0x0A];
         assert!(!arrival_frame_pc(&body, 3));
+    }
+
+    #[test]
+    fn a_wait_one_step_short_of_its_target_is_its_last_frame() {
+        // 4A 46 00: seventy frames, as `vozz` `P2[17]` `+0x24B` holds it.
+        let body = [0x4A, 0x46, 0x00, 0x36, 0x00, 0x80, 0x0D, 0x02];
+        assert!(last_wait_frame(&body, 0, 68, 2));
+        assert!(!last_wait_frame(&body, 0, 66, 2));
+        assert!(last_wait_frame(&body, 0, 67, 3));
+        // No count yet, and a PC that is not a wait, name no last frame.
+        assert!(!last_wait_frame(&[0x4A, 0x02, 0x00], 0, 0, 2));
+        assert!(!last_wait_frame(&body, 3, 68, 2));
     }
 
     #[test]
