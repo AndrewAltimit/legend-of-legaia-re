@@ -4433,6 +4433,11 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `zora_glare_petrify_pre` | `0.947` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](#the-capture-bands-seek)); the voice `XA23` channel `7` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `-0.03` dB | | not split window by window |
+| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `-0.06` dB | | Blazing Slash from inside the capture band's seek; the voice `XA20` channel `0` |
+| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.00` dB | | Megaton Press, the same; channel `1` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
+| `cort_evolved_final_crisis_mid_cast` | `0.927` | `-0.12` dB | | Final Crisis from inside its voice, `XA25` |
+| `cort_evolved_ultra_charge_mid_cast` | `0.145` | `-1.96` dB | | two windows: the gate stands `37` vsyncs earlier in the voice than the state, and the engine's arm `1` closes the cast first ([below](#ultra-charges-gate-is-inside-a-long-arm)) |
 
 The channel also scores the rest of the Seru the library holds mid-cast, and Evil Medallion's Rage.
 Five of them first read `0.14..0.33` with their level envelopes matching retail only `0.62..1.35` s
@@ -4585,6 +4590,10 @@ its engine-clock rows read `0.506` and `0.518`, the rest of that gap the
 | `zora_glare_petrify_pre` | `0.947` | `0.996` | `0.79` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `0.999` | `0.60` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `0.977` | `0.24` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `0.998` | `0.61` |
+| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.9995` | `0.97` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
+| `cort_evolved_final_crisis_mid_cast` | `0.927` | `0.999` | `0.40` |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `0.984`, `0.971` | two windows each |
 
 Taken out of the score, every summon and boss cast reads `0.99` or better at the median but Mystic Circle
@@ -4680,6 +4689,16 @@ seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only), and Ra
 drive: outside a summon's arms it runs no selector
 ([the census](#streamed-cue-census-fun_8003eae4--fun_80019794)), so a party action whose seek is
 still in flight starts that much early on a drive with mednafen's seek times.
+
+<a id="ultra-charges-gate-is-inside-a-long-arm"></a>
+**Ultra Charge's gate is inside a long arm.** `cort_evolved_ultra_charge_mid_cast` stands in `0x70`
+arm `1` with the voice (`XA25` channel `0`) `344` vsyncs into its clip: mednafen's head is `865`
+sectors past the read's start, `150` a second. The gate places a state by its action and arm,
+and this arm runs `387` vsyncs in the engine, so the child's recording opens `311` vsyncs in,
+`306` into the clip. Retail's arm `1` then runs another `95` vsyncs, the engine's `76`: the arm is
+about `57` vsyncs longer on mednafen, at step `4`. The row's two windows score a voice `37` vsyncs
+apart and an engine cast that ends early. Neither is a sound defect: the first is the gate
+(harness), the second the arm's frame step.
 
 <a id="plasma-strikes-voice-starts-inside-its-file"></a>
 **Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from
