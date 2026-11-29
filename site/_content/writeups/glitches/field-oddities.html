@@ -4,6 +4,25 @@
   <p class="lede">Five community-reported oddities that live in the field and battle runtime rather than in one attack or item: a debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop in Jette's Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends the Gaza rematch, and three small slips in the English script. One section is a mechanic rather than a fault: the two springs in Rogue's Tower that change the encounter rate. One is a freeze that needs an emulator to trigger it: the heap running out in Conkram's mirror scene when the emulated CPU is too fast. Each is explained from the game's own code and data, with the addresses to check.</p>
 </header>
 
+<section class="doc-section" id="entries">
+  <h2>The entries</h2>
+  <p>Each entry stands alone; read the one you came for. The notes under this table say how the page was made and define the notation the entries share.</p>
+  <table class="stack">
+    <thead><tr><th>Entry</th><th>In one line</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#work-err-rikuroa">WORK ERR on Mt. Rikuroa</a></td><td>A debug counter that reaches the screen on Mt. Rikuroa.</td><td>Oddity</td></tr>
+      <tr><td><a href="#fortress-no-encounters">No encounters in Jette's Absolute Fortress</a></td><td>The random battles that stop in Jette's Absolute Fortress.</td><td>Oddity</td></tr>
+      <tr><td><a href="#rogues-tower-water">Rogue's Tower water changes the encounter rate</a></td><td>The two springs in Rogue's Tower that change the encounter rate.</td><td>A mechanic, not a fault</td></tr>
+      <tr><td><a href="#spikefish-flute-freeze">Spikefish Flute escape can freeze the game</a></td><td>The freeze after a Spikefish Flute escape.</td><td>Oddity</td></tr>
+      <tr><td><a href="#gaza-2-softlock">Gaza 2 softlock</a></td><td>The camera orbit that ends the Gaza rematch.</td><td>Oddity</td></tr>
+      <tr><td><a href="#dialogue-inconsistencies">Dialogue inconsistencies</a></td><td>Three small slips in the English script.</td><td>Oddity</td></tr>
+      <tr><td><a href="#conkram-mirror-freeze">Conkram mirror freeze</a></td><td>The heap running out in Conkram's mirror scene when the emulated CPU is too fast.</td><td>Needs an emulator to trigger</td></tr>
+      <tr><td><a href="#summon-flutes">Appendix: the two summon flutes</a></td><td>Which flute item is which action, and which cast module it loads.</td><td>Support data</td></tr>
+    </tbody>
+  </table>
+</section>
+
+
 <div class="notice">
   <div class="notice-title">How this page was made</div>
   <p>The base of every section is static analysis of the USA disc: disassembly of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable) and its <a href="../../reference/glossary.html#t-overlay">overlays</a> (code the game streams into RAM for one mode, such as the field or a battle), and data decoded from the disc. Several sections also rest on emulator captures, and each says which kind.</p>
