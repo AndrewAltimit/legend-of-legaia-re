@@ -2324,7 +2324,15 @@ runs the call on the module's next tick, whose fade step it has already taken, a
 spawned the pair there unstepped: the flash's tail at the end of arm 5 stood one step
 brighter than retail's on every pass (`.03` to `.86` within, the `0x84` film's lowest
 pairs). Stepped once as it spawns (`World::run_gizam_record_calls`), the film reads
-`.977` for `.966`. PROT 0927's stager fades take the same path and the same step
+`.977` for `.966`.
+
+Arm 13's bubbles agree part for part with a `--retail-parts` recording of `0x84`:
+the six points and their `rand()` offsets in the same order, one bubble a pass, the
+sixteen-pass flipbook of `0x801F7C8C`, its closing `+0x78` / `+0x7A` ramps (`1024` and
+`32` a pass) and the nineteen live at once. Arm 13's lower score (`.927`) is
+therefore not the layout writer: what is left is how those camera-locked
+draw-kind-4 sprites reach the screen, where the port's read larger in the film's
+stills (inference from the stills, unmeasured). PROT 0927's stager fades take the same path and the same step
 (`World::run_juggernaut_stager_calls`). Grade `disassembly` + `capture`.
 
 ### PROT 0907 (Nighto)
