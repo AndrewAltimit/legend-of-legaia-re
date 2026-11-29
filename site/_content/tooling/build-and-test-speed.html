@@ -1,11 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; build and test speed</div>
   <h1>Build and test speed</h1>
-  <p class="lede">What a build and a test run spend their time on, and what to run so an edit does not wait for them. Everything here changes how fast a result arrives, never the result: the optimiser&rsquo;s choices do not move a simulation that runs on integers, and the ladder&rsquo;s trace comes out byte-identical under every profile below.</p>
+  <p class="lede">How long does it take to see the result of a change, and which command gives the shortest wait? This page says what a build and a test run spend their time on, and what to run so an edit does not wait for them.</p>
+  <p class="lede">Everything here changes how fast a result arrives, never the result. The optimiser&rsquo;s choices do not move a simulation that runs on integers, and the trace of the <a href="full-game-ladder.html">full-game ladder</a> (the automated playthrough from New Game to the credits) comes out byte-identical under every profile below.</p>
 </header>
 
 <section class="doc-section" id="profiles" data-doc="contents,which-profile">
-  <h2>Which profile</h2>
+  <h2>Which profile to build with</h2>
+  <p>A cargo <em>profile</em> is a named set of compiler settings. The workspace defines three that matter here, and they differ in how much work the compiler repeats after an edit. Two settings carry the difference: <em>LTO</em> (link-time optimisation, a slow whole-program pass at the end of a build) and <em>codegen units</em> (the pieces a crate is split into so they compile in parallel and, with the incremental cache, are reused when unchanged).</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Profile</th><th>Use it for</th><th>What it is</th></tr></thead>
@@ -16,13 +18,20 @@
     </tbody>
   </table>
   </div>
+  <p>The edit loop for one test file of one crate:</p>
   <div class="cli"><code>cargo test -p legaia-engine-shell --profile dev-fast --test integration foo::</code></div>
-  <p><code>dev-fast</code> binaries lose some inlining across codegen units and run a few percent slower for it on the ladder, with the whole suite&rsquo;s outcomes the same, test for test. CI stays on <code>release-test</code>, and a change is not verified until it has run there. <code>dev-fast</code> is a local choice and no script or workflow names it.</p>
+  <ul class="bullets">
+    <li><code>dev-fast</code> binaries lose some inlining across codegen units and run a few percent slower for it on the ladder. The whole suite&rsquo;s outcomes are the same, test for test.</li>
+    <li>CI stays on <code>release-test</code>, and a change is not verified until it has run there.</li>
+    <li><code>dev-fast</code> is a local choice, and no script or workflow names it.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="edit-cost" data-doc="what-an-edit-costs">
-  <h2>What an edit costs</h2>
-  <p>A crate is compiled whole when it or anything under it changes, because cargo has no early cut-off on an unchanged interface. So the cost of an edit is the crates above it. An edit in <code>engine-core</code> recompiles everything from <code>engine-scene-host</code> up to <code>engine-shell</code>&rsquo;s <code>integration</code> test binary, each from scratch under <code>release-test</code>. <code>dev-fast</code> recompiles the same crates, and each reuses the codegen units the edit did not reach; that is the whole difference, and it is an order of magnitude on a mid-graph edit.</p>
+  <h2>What an edit costs: every crate above it</h2>
+  <p>A crate is compiled whole when it or anything under it changes, because cargo has no early cut-off on an unchanged interface. So the cost of an edit is the crates above it in the dependency graph.</p>
+  <p>An edit in <code>engine-core</code> recompiles everything from <code>engine-scene-host</code> up to <code>engine-shell</code>&rsquo;s <code>integration</code> test binary, each from scratch under <code>release-test</code>.</p>
+  <p><code>dev-fast</code> recompiles the same crates, and each reuses the codegen units the edit did not reach. That is the whole difference, and it is an order of magnitude on an edit in the middle of the graph.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An edit in engine-core recompiles the chain above it: engine-scene-host, engine-session, engine-netplay, web-play, parity, engine-shell and its integration binary. Under release-test each is compiled whole; under dev-fast each reuses the codegen units the edit did not reach.">
       <defs><marker id="bs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -40,6 +49,7 @@
     </svg>
     <figcaption>The chain is why profile choice matters more than any one crate&rsquo;s compile time.</figcaption>
   </figure>
+  <p>Four measurements say where the compile time itself goes:</p>
   <ul class="bullets">
     <li>LLVM dominates. Type-checking and borrow-checking are a small part of nearly every crate.</li>
     <li><code>legaia-expansion-format</code> costs the most of anything in the graph, for its derived TOML types, but it is low in the graph and changes rarely, so it weighs on a clean build and not on an edit.</li>
@@ -49,11 +59,13 @@
 </section>
 
 <section class="doc-section" id="wasm" data-doc="the-wasm-bundle">
-  <h2>The wasm bundle</h2>
-  <p>The shipped bundles are <code>scripts/ci/build-wasm.sh</code>: <code>release</code> plus <code>wasm-opt</code> stripping, the tool bundle into <code>site/wasm/</code> and the play bundle into <code>site/wasm/play/</code>. They share every rlib, so the second costs one more link and strip. A one-line edit in <code>engine-core</code> costs three quarters of a clean build, and no one step is why: it is the chain above the edit, each crate compiled whole, then the link. So the iteration path is a separate build.</p>
+  <h2>The wasm bundle: a fast build for iterating, the shipped build for claims</h2>
+  <p>The site's browser pages run Rust compiled to WebAssembly, in two bundles. The shipped bundles come from <code>scripts/ci/build-wasm.sh</code>: the <code>release</code> profile plus <code>wasm-opt</code> stripping, with the tool bundle written into <code>site/wasm/</code> and the play bundle into <code>site/wasm/play/</code>. They share every compiled library (rlib), so the second costs one more link and strip.</p>
+  <p>A one-line edit in <code>engine-core</code> costs three quarters of a clean build, and no one step is why: it is the chain above the edit, each crate compiled whole, then the link. So the iteration path is a separate build:</p>
   <div class="cli"><code>scripts/ci/build-wasm.sh --fast   # both bundles from the wasm-fast profile, no wasm-opt
 scripts/ci/build-wasm.sh --fast --only play   # one bundle; --strict refuses the mix
 scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
+  <p>What the two builds cost and produce:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>What</th><th>Shipped</th><th><code>--fast</code></th></tr></thead>
@@ -66,24 +78,33 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
     </tbody>
   </table>
   </div>
-  <p><code>wasm-fast</code> lands in <code>site/wasm/</code> where a page expects it, and the freshness stamp records the profile: <code>check-wasm-freshness.py --strict</code> refuses it, so neither a claim that a fix is live nor the full gate can rest on it. <code>scripts/ci/check-wasm-target.sh</code> stays the cheapest question, whether the browser host compiles at all.</p>
+  <p>A <code>wasm-fast</code> bundle lands in <code>site/wasm/</code> where a page expects it, and the freshness stamp records the profile. <code>check-wasm-freshness.py --strict</code> refuses it, so neither a claim that a fix is live nor the full gate can rest on a fast bundle.</p>
+  <p><code>scripts/ci/check-wasm-target.sh</code> stays the cheapest question: whether the browser host compiles at all.</p>
 </section>
 
 <section class="doc-section" id="linker" data-doc="the-linker">
-  <h2>The linker</h2>
-  <p>The <code>aarch64-unknown-linux-gnu</code> toolchain links with the system <code>cc</code>, which runs GNU <code>ld</code>. <code>rust-lld</code>, which rustup ships, takes well under half the time on the test binaries. Set it per shell and not in <code>~/.cargo/config.toml</code>: on a machine that is also the CI runner, that file applies to the release builds as well, and <code>release-build.sh</code> is the only thing that should decide how a shipped binary links.</p>
+  <h2>The linker: <code>rust-lld</code> halves the link, set per shell</h2>
+  <p>The <code>aarch64-unknown-linux-gnu</code> toolchain links with the system <code>cc</code>, which runs GNU <code>ld</code>. <code>rust-lld</code>, which rustup ships, takes well under half the time on the test binaries.</p>
+  <p>Set it per shell and not in <code>~/.cargo/config.toml</code>. On a machine that is also the CI runner, that file applies to the release builds as well, and <code>release-build.sh</code> is the only thing that should decide how a shipped binary links.</p>
 </section>
 
 <section class="doc-section" id="test-run" data-doc="where-a-test-run-goes,page-faults">
-  <h2>Where a test run goes</h2>
-  <p>The suite&rsquo;s wall clock is set by the slowest binary, since cargo runs binaries one at a time and tests within one in parallel. With a disc, that is <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html">full-game ladder</a>. <code>patcher</code>&rsquo;s <code>integration</code> is the most CPU, nearly all of it in the tests that apply a whole mod to a whole disc. libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>
-  <p><strong>Page faults.</strong> A test that holds the disc image in a <code>Vec</code> pays twice: the copy, and a page fault for every 4 KiB of the allocation. On the patcher suite those faults are more CPU than the tests&rsquo; own code. The repo&rsquo;s <code>.cargo/config.toml</code> sets <code>GLIBC_TUNABLES=glibc.malloc.hugetlb=1</code> for everything cargo spawns, so glibc asks for transparent huge pages behind its large allocations and one fault covers 2 MiB. It moves nothing a program computes, and it reaches only what cargo runs.</p>
+  <h2>Where a test run's time goes</h2>
+  <p>The suite&rsquo;s wall clock is set by the slowest test binary, since cargo runs binaries one at a time and the tests within one in parallel.</p>
+  <ul class="bullets">
+    <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html">full-game ladder</a> (the single unbroken run of the whole game).</li>
+    <li><strong>Most CPU:</strong> <code>patcher</code>&rsquo;s <code>integration</code>, nearly all of it in the tests that apply a whole mod to a whole disc.</li>
+  </ul>
+  <p>To time individual tests, libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>
+  <h3 id="page-faults">Page faults cost more than the tests</h3>
+  <p>A test that holds the disc image in a <code>Vec</code> pays twice: the copy, and a page fault for every 4 KiB of the allocation. On the patcher suite those faults are more CPU than the tests&rsquo; own code.</p>
+  <p>The repo&rsquo;s <code>.cargo/config.toml</code> sets <code>GLIBC_TUNABLES=glibc.malloc.hugetlb=1</code> for everything cargo spawns, so glibc asks for transparent huge pages behind its large allocations and one fault covers 2 MiB. It moves nothing a program computes, and it reaches only what cargo runs.</p>
 </section>
 
 <section class="doc-section" id="commit-gates" data-doc="the-commit-time-gates">
-  <h2>The commit-time gates</h2>
-  <p>The pre-commit hook runs the same checks in the same tree whatever the order, so the order is chosen for how fast a failure reports.</p>
-  <ol class="steps">
+  <h2>The commit-time gates run cheapest first</h2>
+  <p>A <a href="../reference/glossary.html#t-gate">gate</a> is a check that fails a commit. The pre-commit hook runs the same checks in the same tree whatever the order, so the order is chosen for how fast a failure reports.</p>
+  <ol class="steps steps-vertical">
     <li>The sub-second gates, one after another.</li>
     <li><code>cargo fmt</code>, with its auto-fix, when Rust is staged: whatever reads source below reads what the commit will hold.</li>
     <li>The gates that take seconds, side by side: the dump-corpus ratchets, the port catalog, and on a Rust commit the host-drift gates. Every failure is reported, not only the first.</li>
@@ -93,13 +114,14 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
 </section>
 
 <section class="doc-section" id="full-gate" data-doc="the-full-gate">
-  <h2>The full gate</h2>
-  <p><code>scripts/ci/full-gate.py</code> is the end-of-work gate as one command. It reports and never decides: nothing it runs blesses, proposes or pushes, and a command that carries such a flag is refused before the run starts.</p>
+  <h2>The full gate: every check as one command</h2>
+  <p><code>scripts/ci/full-gate.py</code> is the end-of-work gate as one command. It reports and never decides: nothing it runs blesses (accepts a new baseline), proposes or pushes, and a command that carries such a flag is refused before the run starts.</p>
   <div class="cli"><code>scripts/ci/full-gate.py                       # everything
 scripts/ci/full-gate.py --list                # the gates, their groups and commands
 scripts/ci/full-gate.py --only repo,lint-*    # gate names, globs or groups; needs come along
 scripts/ci/full-gate.py --skip 'ladder-seed-*'
 scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree</code></div>
+  <p>Its gates are sorted into seven groups, which <code>--only</code> and <code>--skip</code> select by name:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Group</th><th>What runs</th></tr></thead>
@@ -114,15 +136,36 @@ scripts/ci/full-gate.py --resume              # rerun what did not pass, on the 
     </tbody>
   </table>
   </div>
-  <p>The workflow&rsquo;s steps are read from the file on every run, so a step added there is a gate here with no edit. Every failure is reported with its log: a gate whose prerequisite failed shows as <code>BLOCKED</code>, and the rest still run. A driver&rsquo;s <code>[skip]</code> line reads as <code>SKIP</code> and the verdict as <code>PARTIAL</code>, since a skip is not a pass; only the <code>repo</code> group is exempt, where a ratchet skipping for want of the disc is what the runner does. <code>preflight</code> fails when the data a gate needs is missing, and <code>tree-unchanged</code> runs last and fails if a tracked file moved during the run.</p>
-  <p>Output goes under <code>--out</code> (default <code>target/full-gate</code>): one log per gate, <code>timing.md</code> (each gate&rsquo;s start, length and CPU seconds, which are what a critical path and a gate&rsquo;s real share of the budget are read from) and <code>state.json</code>. <code>--max-cpu</code>, <code>--jobs</code>, <code>--cargo-jobs</code> and <code>--memory-max</code> set the load on a shared box.</p>
-  <p>At the default budget of twelve and six jobs, two heavy gates run side by side. What sets the wall clock is the chain the <code>display</code> lock serialises: <code>retail-compare</code>, the two smokes, <code>pages</code>, <code>quality-ladder</code>, <code>cost-ratchet</code>. The scheduler offers that chain and the <code>cargo-rt</code> chain under the tests the budget first, with the lints among them, and the seeds last: they block nothing and each takes one core.</p>
+  <p>The CI workflow&rsquo;s steps are read from the workflow file on every run, so a step added there is a gate here with no edit.</p>
+  <h3 id="full-gate-verdicts">How to read its verdicts</h3>
+  <p>Every failure is reported with its log, and one failure does not stop the rest.</p>
+  <dl class="kv terms">
+    <dt><code>BLOCKED</code></dt><dd>A gate whose prerequisite failed. The rest still run.</dd>
+    <dt><code>SKIP</code>, <code>PARTIAL</code></dt><dd>A driver&rsquo;s <code>[skip]</code> line reads as <code>SKIP</code> and the verdict as <code>PARTIAL</code>, since a skip is not a pass. Only the <code>repo</code> group is exempt, where a ratchet skipping for want of the disc is what the runner does.</dd>
+    <dt><code>preflight</code></dt><dd>Fails when the data a gate needs is missing.</dd>
+    <dt><code>tree-unchanged</code></dt><dd>Runs last and fails if a tracked file moved during the run.</dd>
+  </dl>
+  <h3 id="full-gate-output">What it writes, and how it shares the machine</h3>
+  <p>Output goes under <code>--out</code> (default <code>target/full-gate</code>):</p>
+  <ul class="bullets">
+    <li>one log per gate;</li>
+    <li><code>timing.md</code>, with each gate&rsquo;s start, length and CPU seconds, which are what a critical path and a gate&rsquo;s real share of the budget are read from;</li>
+    <li><code>state.json</code>.</li>
+  </ul>
+  <p><code>--max-cpu</code>, <code>--jobs</code>, <code>--cargo-jobs</code> and <code>--memory-max</code> set the load on a shared box.</p>
+  <p>At the default budget of twelve and six jobs, two heavy gates run side by side. What sets the wall clock is the chain the <code>display</code> lock serialises: <code>retail-compare</code>, the two smokes, <code>pages</code>, <code>quality-ladder</code>, <code>cost-ratchet</code>.</p>
+  <p>The scheduler offers that chain and the <code>cargo-rt</code> chain under the tests the budget first, with the lints among them, and the seeds last: they block nothing and each takes one core.</p>
 </section>
 
 <section class="doc-section" id="profiling" data-doc="profiling-without-perf">
   <h2>Profiling without perf</h2>
-  <p>Where <code>perf</code> is refused, <code>scripts/profile/sampler.c</code> gets the same answer with no privilege and no rebuild: a preload library that takes a stack every 10 ms of CPU time, and <code>scripts/profile/report.py</code> to read it. On a shared machine compare CPU seconds, not wall clock, and compare two binaries by running them side by side.</p>
-  <p>A speedup is proved by the output, not the timing. For part C of the ladder, that is the trace with its wall-clock fields stripped, which repeats on one binary, so a difference is the change's; for a patcher feature, the <code>.ppf</code> from a fixed seed must hash the same.</p>
+  <p>Where <code>perf</code> is refused, <code>scripts/profile/sampler.c</code> gets the same answer with no privilege and no rebuild. It is a preload library that takes a stack every 10 ms of CPU time, and <code>scripts/profile/report.py</code> reads what it wrote.</p>
+  <p>On a shared machine compare CPU seconds, not wall clock, and compare two binaries by running them side by side.</p>
+  <h3 id="proving-a-speedup">A speedup is proved by the output, not the timing</h3>
+  <ul class="bullets">
+    <li>For part C of the ladder, the proof is the trace with its wall-clock fields stripped. It repeats on one binary, so a difference is the change's.</li>
+    <li>For a patcher feature, the <code>.ppf</code> from a fixed seed must hash the same.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
