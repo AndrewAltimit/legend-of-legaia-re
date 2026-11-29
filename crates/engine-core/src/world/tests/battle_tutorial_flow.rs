@@ -659,9 +659,9 @@ fn the_completion_countdown_takes_the_sparring_fight_back_to_the_field() {
     while world.mode == SceneMode::Battle && frames < 2000 {
         world.set_pad(0);
         let _ = world.tick();
-        // Both counters drain by the frame step `DAT_1F800393` per battle
+        // Both counters drain by the frame step `DAT_1F800393` once a battle
         // pass, and a pass spans that many vsyncs: the world ticks once a
-        // vsync, so each tick is one.
+        // vsync, so the span counts vsyncs to within a pass at each end.
         vsyncs += 1;
         saw_phase3 |= world.battle.sideband.phase == 3;
         frames += 1;
@@ -679,9 +679,10 @@ fn the_completion_countdown_takes_the_sparring_fight_back_to_the_field() {
         SceneMode::Field,
         "the sparring fight never exited"
     );
-    // 360 vsyncs of countdown, then `ctx[+0x6CE]` counts to 0x43.
+    // 360 vsyncs of countdown, then `ctx[+0x6CE]` counts to 0x43, each
+    // drained a pass at a time (the arming pass's own step included).
     assert!(
-        (360 + 0x43..=360 + 0x43 + 8).contains(&vsyncs),
+        (360 + 0x43 - 6..=360 + 0x43 + 8).contains(&vsyncs),
         "exit after {vsyncs} vsyncs"
     );
     assert_eq!(
@@ -1007,4 +1008,31 @@ fn the_tutorial_reads_the_two_option_words() {
         ..inputs
     };
     assert!(!dispatch(90, TutorialLesson::HyperArts, &auto).rewind);
+}
+
+/// The hook runs once a battle pass (`jal 0x801F6B70` at `0x80056418`): the
+/// sign-off countdown drains by the pass's frame step and stands between
+/// passes, and a press made between two passes is the next pass's.
+#[test]
+fn the_completion_countdown_drains_once_a_pass_by_the_step() {
+    let mut world = closed_sparring_world();
+    world.battle.tutorial_boxes.clear();
+    let countdown = |w: &World| w.battle.tutorial.as_ref().unwrap().countdown;
+    let start = countdown(&world);
+    let mut seen = Vec::new();
+    for vsync in 0..9u32 {
+        world.battle.anim_pass_vsyncs = if vsync.is_multiple_of(3) { 3 } else { 0 };
+        world.run_sparring_hook_frame();
+        seen.push(start - countdown(&world));
+    }
+    assert_eq!(seen, [3, 3, 3, 6, 6, 6, 9, 9, 9]);
+    // A press between passes: the countdown stands until the pass takes it.
+    world.battle.anim_pass_vsyncs = 0;
+    world.set_pad(legaia_engine_system::input::PadButton::Circle.mask());
+    world.run_sparring_hook_frame();
+    assert_eq!(world.battle.sideband.phase, 2, "no pass yet");
+    world.set_pad(0);
+    world.battle.anim_pass_vsyncs = 3;
+    world.run_sparring_hook_frame();
+    assert_eq!(world.battle.sideband.phase, 3, "the pass skips the wait");
 }

@@ -1230,7 +1230,11 @@ suppressed by a box - then reaches the countdown section at `0x801F71F0`:
 ```
 
 The rate cancels, so the hold is 360 vsyncs; a press skips it once the
-sign-off box has gone. The tail stores `0xC8` over the flow byte (a value no
+sign-off box has gone. The side-band calls the hook once a battle pass
+(`jal 0x801F6B70` at `0x80056418`), so the countdown drains a frame step at a
+time and the pad word it tests is the pass's: the port drains it on the tick
+that opens a battle frame and holds a press made between passes for the next
+one (`World::run_sparring_hook_frame`). The tail stores `0xC8` over the flow byte (a value no
 `FUN_801D0748` case tests), so `0x14` never reaches `0x1E` and no prompt
 opens; `World::begin_battle_round` runs the tail instead of the round's
 setup and leaves the flow at `Idle`. The same routine serves the wrong-lesson rewinds,

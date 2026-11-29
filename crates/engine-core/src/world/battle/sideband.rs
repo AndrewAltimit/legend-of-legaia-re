@@ -159,7 +159,7 @@ impl World {
     /// is idle until the fourth lesson is done; then it holds the fight until
     /// the countdown runs out (or a press lands with the sign-off box gone),
     /// and its expiry is the fight's exit arm.
-    fn run_sparring_hook_frame(&mut self) {
+    pub(in crate::world) fn run_sparring_hook_frame(&mut self) {
         use legaia_engine_battle::battle_tutorial::{COMPLETION_FADE, CountdownTick};
         // The completion tail runs on every hook frame, not only on a flow
         // edge: a lesson counter bumped to `4` outside a flow change (the
@@ -189,8 +189,20 @@ impl World {
         // the sign-off box is aged here (Cross skips it; it is non-waiting
         // style 9).
         self.tick_battle_tutorial_boxes();
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // The side-band calls the hook once a battle pass (`jal 0x801F6B70`
+        // at `0x80056418`), and its countdown drains by the pass's frame
+        // step times the rate byte (`0x801F7244..0x801F7274`): between passes
+        // it stands. The pad word it tests is the pass's, so a press made on
+        // a tick between passes is held for the next pass's test; the masks
+        // it clears (`0x801F7240..0x801F726C`) eat every press meanwhile.
+        // REF: FUN_801F6B70
+        let step = self.battle.pass_step();
+        self.battle.sparring_countdown_press |= pad_edge;
+        if step == 0 {
+            self.input.clear_edges();
+            return;
+        }
+        let pad_edge = std::mem::take(&mut self.battle.sparring_countdown_press);
         let Some(tut) = self.battle.tutorial.as_mut() else {
             return;
         };
