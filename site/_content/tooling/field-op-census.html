@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; field-op census</div>
   <h1>The field-VM opcode census: does any scene on the disc use op X?</h1>
-  <p class="lede"><code>asset field-op-census</code> walks every field-VM bytecode carrier on the disc, decodes it, and counts opcode occurrences, with the sub-dispatched opcodes (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) broken out by sub-arm. It answers one question for any opcode: does a shipped scene carry it at a decoded instruction boundary? Its zeros are the point - they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
+  <p class="lede">The census answers one question for any opcode of the <a href="../reference/glossary.html#t-field-vm">field VM</a>, the game's scene-script interpreter: does a shipped scene carry it at a decoded instruction boundary? <code>asset field-op-census</code> walks every field-VM bytecode carrier on the disc, decodes it, and counts opcode occurrences, with the sub-dispatched opcodes (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) broken out by sub-arm. Its zeros are the point - they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
 </header>
 
 <section class="doc-section" id="running" data-doc="-">

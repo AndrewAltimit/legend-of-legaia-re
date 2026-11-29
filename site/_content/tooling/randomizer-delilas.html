@@ -277,7 +277,9 @@
     <li><strong>A win pose loops.</strong> Every retail record carries a loop window the tick replays up to 255 times before the results sequencer moves on, authored as a seamless cycle. A one-shot flourish resampled into that shape snaps on every wrap.</li>
     <li><strong>So the lead-in stays retail, verbatim.</strong> The base streams are not victory-only: entry 0 is the Spirit power-up flourish the battle plays after every charge. Only the loop window carries the sibling's post-win cycle, phase-picked against the retail lead-in's last frame. The window bytes themselves are never written.</li>
   </ul>
-  <p><strong>Battle idle.</strong> The player idle is raw packed inline in the character's base record, so it is rewritten at its exact retail length; the sibling's cycle is resampled to the host's frame count and plays faster than authored. Its re-anchor is <strong>one rigid whole-body translation</strong> - battle poses are flat absolute transforms, so moving one channel alone shears the torso off the body - with x / z from the torso and y from the deepest ankle pivot over the cycle. The idle rides the same single re-compressed write as the signature-art edits, and an overflow is a hard error rather than a silent drop. The run-in stays the host's.</p>
+  <p><strong>Battle idle.</strong> The player idle is raw packed inline in the character's base record, so it is rewritten at its exact retail length; the sibling's cycle is resampled to the host's frame count and plays faster than authored.</p>
+  <p>Its re-anchor is <strong>one rigid whole-body translation</strong> - battle poses are flat absolute transforms, so moving one channel alone shears the torso off the body - with x / z from the torso and y from the deepest ankle pivot over the cycle.</p>
+  <p>The idle rides the same single re-compressed write as the signature-art edits, and an overflow is a hard error rather than a silent drop. The run-in stays the host's.</p>
   <p><strong>Hands follow a wrist-attitude law.</strong> Mapping each part's orientation independently preserves neither rig's hand-to-forearm relation, which points a fused weapon across the torso, so each hand is slaved to its forearm at the host's rest wrist attitude. Hand rotations feed no translation term, so only orientation changes. The head's bob is carried across.</p>
 </section>
 
@@ -307,7 +309,9 @@
     </tbody>
   </table>
   </div>
-  <p>The fanfares follow the same contract because a Hyper Art fires <strong>no</strong> shout - its fanfare is its only audio. <code>adjusted</code> runs a deterministic DSP chain (time-stretch, resample, a cepstral formant and timbre pass, pitch bend, tone filters) per clip, laid back at its original start so cue timing holds. Two properties matter to anyone retuning it: <code>pitch</code> is a resample and drags the formants with it, so the audible formant shift is <code>pitch + formant_st</code>; and the browser tuning dashboard applies its spectral pass before the resample, so a bake must order the passes the same way to honour the values tuned there.</p>
+  <p>The fanfares follow the same contract because a Hyper Art fires <strong>no</strong> shout - its fanfare is its only audio.</p>
+  <p><code>adjusted</code> runs a deterministic DSP chain (time-stretch, resample, a cepstral formant and timbre pass, pitch bend, tone filters) per clip, laid back at its original start so cue timing holds.</p>
+  <p>Two properties matter to anyone retuning it: <code>pitch</code> is a resample and drags the formants with it, so the audible formant shift is <code>pitch + formant_st</code>; and the browser tuning dashboard applies its spectral pass before the resample, so a bake must order the passes the same way to honour the values tuned there.</p>
 </section>
 
 <section class="doc-section" id="signature-art" data-doc="-">
@@ -332,7 +336,9 @@
     <li><strong>Effects.</strong> As an enemy, a signature draws its visuals from a per-spell code module a one-byte art id cannot name, so the burst is borrowed from the sibling's ordinary casts, or - for the first hero slot - from an <strong>effect transplant</strong>: a cast module's part prototype copied into one of the few unreferenced effect-prototype slots, an 88-byte cave that holds exactly one.</li>
   </ul>
   <h3>The swing camera</h3>
-  <p>The attack camera (<code>FUN_801D71B8</code>, see the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>) dispatches per character and art through three per-character jump tables; no live arm is shared across characters. An arm is a cascade of tests on the animation cursor whose highest threshold is keyframe 17, while a signature chain runs 46 to 100 frames, so an unedited camera finishes inside the wind-up. Each threshold is scaled so the <strong>last</strong> shot change lands where the payoff stage begins. Vahn's host arm reads no cursor at all, so its slot swaps with Tornado Flame's arm - a swap rather than a retarget, since every arm is live somewhere and a retarget would alias it.</p>
+  <p>The attack camera (<code>FUN_801D71B8</code>, see the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>) dispatches per character and art through three per-character jump tables; no live arm is shared across characters.</p>
+  <p>An arm is a cascade of tests on the animation cursor whose highest threshold is keyframe 17, while a signature chain runs 46 to 100 frames, so an unedited camera finishes inside the wind-up. Each threshold is scaled so the <strong>last</strong> shot change lands where the payoff stage begins.</p>
+  <p>Vahn's host arm reads no cursor at all, so its slot swaps with Tornado Flame's arm - a swap rather than a retarget, since every arm is live somewhere and a retarget would alias it.</p>
 </section>
 
 <section class="doc-section" id="element-bank" data-doc="-">
@@ -454,7 +460,9 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The cast bed.</strong> Plasma Strike's 16.9-second cast bed is fired through a jingle wrapper that drops the cue whenever XA is busy, so a preempt cave calls the guard-free player directly; and the walk to the damage stage is held on a tick counter kept in a dead word of the module image itself, so the bed's blast lands on the damage whiteout. The bed's own slow intro is front-shifted in place with a short linear dissolve chosen by local waveform correlation, converging back onto the retail bytes within the written span. The signature's fanfare channels are silenced, since they would pre-play the bed's head at commit.</p>
+  <p><strong>The cast bed.</strong> Plasma Strike's 16.9-second cast bed is fired through a jingle wrapper that drops the cue whenever XA is busy, so a preempt cave calls the guard-free player directly; and the walk to the damage stage is held on a tick counter kept in a dead word of the module image itself, so the bed's blast lands on the damage whiteout.</p>
+  <p>The bed's own slow intro is front-shifted in place with a short linear dissolve chosen by local waveform correlation, converging back onto the retail bytes within the written span.</p>
+  <p>The signature's fanfare channels are silenced, since they would pre-play the bed's head at commit.</p>
   <p><strong>Staged caster rows.</strong> The module stages the caster's clips by raw index; on a party caster retail row <code>0x0A</code> is empty and <code>0x0B</code> is the Block clip. The swap authors real rows from the sibling's wind-up and smash, <strong>inserted below the palette offsets</strong> of the base record - everything above is battle-load scratch, and rows parked there pass every post-load RAM probe yet are destroyed before the first turn. Block moves byte-unchanged to a placeholder row and the one party-init literal that seeds it follows.</p>
   <p>The punch sounds ride each action entry's cue track, re-authored so a player volley produces byte-identical sound-ring traffic to a retail one. Where the file's budget allows, the stage walks are un-folded to the full retail chains through small staging caves, and Lu's strike is hosted as an identity copy because module 0960 tests its cursor against absolute thresholds.</p>
 </section>

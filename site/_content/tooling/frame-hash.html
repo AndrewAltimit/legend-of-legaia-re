@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; browser frame hash</div>
   <h1>Browser frame hash: did this bundle draw the same picture?</h1>
-  <p class="lede"><code>scripts/ci/frame-hash-web.mjs</code> is the browser&rsquo;s equivalence proof for a change that should move how fast a frame arrives and nothing else. It steps the play page one sim tick at a time on a scripted pad, reads every frame back, hashes it and compares two bundles line for line. Hashes are never committed: they differ between drivers.</p>
+  <p class="lede">Some changes to the browser build should move how fast a frame arrives and nothing else. <code>scripts/ci/frame-hash-web.mjs</code> is the browser&rsquo;s equivalence proof for such a change: did the new bundle (the built WebAssembly engine and its page) draw exactly what the old one drew? It steps the play page one sim tick at a time on a scripted pad, reads every frame back, hashes it and compares two bundles line for line. Hashes are never committed: they differ between drivers.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">

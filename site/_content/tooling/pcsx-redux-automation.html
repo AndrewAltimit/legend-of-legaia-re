@@ -207,7 +207,9 @@
     </tbody>
   </table>
   </div>
-  <p><strong>A recording is not byte-repeatable, at any speed.</strong> The emulator&rsquo;s SPU runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync, and the likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds. When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift. Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
+  <p><strong>A recording is not byte-repeatable, at any speed.</strong> The emulator&rsquo;s SPU runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync, and the likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds.</p>
+  <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
+  <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
   <p><code>--turbo</code> is <code>--headless</code> with the disc in memory and the scaler at <code>LEGAIA_SCALER</code>. It is for <strong>making states</strong>, such as a door hop or a harvest, and never for a recording that gets compared.</p>
   <p><strong>The debugger core pauses itself.</strong> Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it, so a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout; the cast-sequence probe resumes on the pause and logs it. The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed and stops the emulator if the log shows it dying at load; Lua&rsquo;s cap of 60 upvalues per function is the usual cause. The emulator quits 30 vsyncs after the capture ends.</p>
 </section>
@@ -252,7 +254,9 @@
         </tbody>
       </table>
       <p>Toggles: <code>LEGAIA_TRACE_POS/_BGM/_INPUT/_BATTLE/_OVERLAY/_VRAM=0</code>, <code>LEGAIA_AUTOSNAP=0</code>, <code>LEGAIA_SNAP_FLAGS</code>, <code>LEGAIA_SNAP_MAX</code>, <code>LEGAIA_WATCH_WRITES="0xADDR:width[:name],..."</code>, <code>LEGAIA_FLAG</code> (comma list of target flags for read-watches and first-hit snapshots). <code>LEGAIA_POINT_CARD_MAX=1</code> pins the Point Card counter so a strike one-shots any boss on a maintainer's own pass.</p>
-      <p><code>analyze_state_poll.py</code> renders a scene timeline, battle windows with formation ids (lone-enemy fights starred as likely bosses), a story-flag census that separates beats from bulk load frames, XP / equipment / counter changes, BGM and FMV timelines, arts commits and unlabelled sticky beats as <code>[lead]</code>s. <code>analyze_reader_watch.py</code> builds per-flag site tables labelled against the catalogued helpers (<code>0x801E35E8</code> field-VM TEST return, <code>0x801D218C</code> walk-on trigger dispatch, <code>FUN_8003BDE0</code> gate reads), prints uncatalogued sites as <code>[NEW]</code> with overlay residency, and merges runs with <code>--merged-out</code>. Both are pure functions with synthetic-row tests.</p>
+      <p><code>analyze_state_poll.py</code> renders a scene timeline, battle windows with formation ids (lone-enemy fights starred as likely bosses), a story-flag census that separates beats from bulk load frames, XP / equipment / counter changes, BGM and FMV timelines, arts commits and unlabelled sticky beats as <code>[lead]</code>s.</p>
+      <p><code>analyze_reader_watch.py</code> builds per-flag site tables labelled against the catalogued helpers (<code>0x801E35E8</code> field-VM TEST return, <code>0x801D218C</code> walk-on trigger dispatch, <code>FUN_8003BDE0</code> gate reads), prints uncatalogued sites as <code>[NEW]</code> with overlay residency, and merges runs with <code>--merged-out</code>.</p>
+      <p>Both are pure functions with synthetic-row tests.</p>
     </div>
   </details>
 </section>
