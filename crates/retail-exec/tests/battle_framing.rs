@@ -355,7 +355,7 @@ fn the_action_framings_are_retails() {
         // which way the tween swings. The other cases hand the builder an
         // unreduced sum the port keeps in one turn.
         let (ryaw, pyaw) = if case == 7 {
-            (i32::from(rot[1] as i16), pose.yaw as i32)
+            (i32::from(rot[1]), pose.yaw as i32)
         } else {
             (
                 i32::from(rot[1] as u16 & 0xFFF),
