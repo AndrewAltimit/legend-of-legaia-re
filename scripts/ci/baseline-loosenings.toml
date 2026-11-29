@@ -2144,3 +2144,13 @@ changes = [
   ["shortcuts/walked/seed_14/examine_seat", 4, 6],
   ["shortcuts/walked/seed_14/restore_xz", 47, 54],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Seed 13's walked run wipes to Zora (taiku, monster 169) on its first attempt at zora_castle -> conkram_past on this deal and wins on the Stone Guard reload; the reload replays that stretch's 15 shortcuts (examine_face 4, examine_far 6, examine_seat 1, restore_xz 4) over the stream's 115. The same party wins Zora first time on 16 of 16 other deals resumed from its zora_castle save, so the rise is the deal's reload, not a lost press."
+changes = [
+  ["shortcuts/walked/seed_13/examine_face", 26, 28],
+  ["shortcuts/walked/seed_13/examine_far", 30, 34],
+  ["shortcuts/walked/seed_13/examine_seat", 4, 5],
+  ["shortcuts/walked/seed_13/restore_xz", 47, 50],
+]
