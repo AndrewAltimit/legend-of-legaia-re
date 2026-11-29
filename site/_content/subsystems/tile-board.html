@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>The field overlay is the chunk of code, streamed into RAM on demand, that runs towns and dungeons; it is entry 0897 of PROT, the disc's main archive of numbered entries. The field VM is its script interpreter. This page calls one numbered case of a state machine an <em>arm</em> or a state, and one pass of the game's update a <em>tick</em>.</p>
   <dl class="kv">
     <dt>Installed by</dt><dd>Field-VM op <code>0x49</code> sub-op <code>0x05</code>, a fixed 14-byte inline header (<code>_DAT_8007B450</code>)</dd>
     <dt>Controller</dt><dd>Walk state machine <code>FUN_801EF2B0</code> in PROT 0897, fifteen states, jump table <code>0x801CF65C</code></dd>
@@ -23,6 +24,12 @@
 
 <section class="doc-section" id="board">
   <h2>The board and its state machine</h2>
+  <p>A board is a byte per cell, and one controller runs it from install to teardown:</p>
+  <ul class="bullets">
+    <li><strong>In.</strong> Init allocates the cells, spawns the actors and fills the board; the tiles fade in; the player walks to the start cell.</li>
+    <li><strong>Loop.</strong> Each arrival cycles the animated cells, then the input state reads the pad, tests the destination and commits a step, which walks the player to the next cell.</li>
+    <li><strong>Out.</strong> An event tile, a trigger tile or the Triangle quit prompt leads to the fade-out, where the tile actors shrink away; teardown frees the board and the script resumes.</li>
+  </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A tile board. Left: an example eight by five grid of cells showing walls (value 2), terrain (3 to 6), a trigger tile (7), three event tiles (8 to 10), animated tiles (0xB to 0xE) and the player start at column 4, row 0. Right: the walk state machine from init through fade in, walk in, arrival, input, and out through event, trigger or quit to fade out and teardown.">
       <defs><marker id="tb-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -151,14 +158,15 @@
       <path class="dg-edge-dim" d="M860 160 L872 160 L872 322 L790 322 L790 338" marker-end="url(#tb-arrow)"/>
       <path class="dg-edge-dim" d="M860 220 L872 220"/>
     </svg>
-    <figcaption>Left, an illustrative board: the fill is procedural, so no two boards match and none of this layout is disc data. Right, the fifteen-state walk machine. State 0 seats the player at column 4, row 0 without moving the actor, so the walk-in walks them there from wherever they stood.</figcaption>
+    <figcaption>Left, an illustrative board: the fill is procedural, so no two boards match and none of this layout is disc data. Right, the fifteen-state walk machine. State 0 sets the player's cell to column 4, row 0 without moving the actor, so the walk-in walks them there from wherever they stood.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="cells">
   <h2>Cell values</h2>
+  <p>A cell's value decides whether it can be entered and what arriving on it does:</p>
   <div class="table-wrap">
-  <table>
+  <table class="data-table">
     <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>2</code></td><td><strong>wall</strong>: a destination cell of 2 rejects the move</td></tr>
@@ -175,17 +183,25 @@
 
 <section class="doc-section" id="input">
   <h2>One step</h2>
-  <ol>
-    <li>A Triangle edge opens the quit prompt.</li>
-    <li>The held pad is remapped through a quantised 45-degree rotation, so &ldquo;screen up&rdquo; follows the octant the scene authored.</li>
-    <li>One direction is decoded, the destination cell is bounds-checked and tested against <code>2</code>; a wall or the edge is a bonk and the state stays put.</li>
-    <li>An accepted step commits the new cell and walks the actor to its centre, each axis clamped to <code>0x20</code> a tick.</li>
+  <p>The input state (state 4) handles one press in this order:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Quit</b><span>A Triangle edge (a new press) opens the quit prompt.</span></li>
+    <li><b>Remap</b><span>The held pad is remapped through a quantised 45-degree rotation, so &ldquo;screen up&rdquo; follows the octant the scene authored.</span></li>
+    <li><b>Test</b><span>One direction is decoded, the destination cell is bounds-checked and tested against <code>2</code>; a wall or the edge is a bonk and the state stays put.</span></li>
+    <li><b>Commit</b><span>An accepted step commits the new cell and walks the actor to its centre, each axis clamped to <code>0x20</code> a tick.</span></li>
   </ol>
 </section>
 
 <section class="doc-section" id="flags">
   <h2>What an event tile writes</h2>
-  <p>With <code>v = cell - 8</code> and the header&rsquo;s two bases <code>A</code> and <code>B</code>, state 8 <strong>sets</strong> system flag <code>A + v + 1</code>, <strong>tests</strong> flag <code>B + v</code>, and when that test is clear also sets flag <code>A</code>. Each of the three event cells owns one flag above the base, the base records &ldquo;an event cell was reached&rdquo;, and the <code>B</code> bank lets a script pre-mark cells whose reach should not raise it.</p>
+  <p>With <code>v = cell - 8</code> and the header&rsquo;s two bases <code>A</code> and <code>B</code>, state 8 does three things:</p>
+  <ul class="bullets">
+    <li>it <strong>sets</strong> system flag <code>A + v + 1</code>;</li>
+    <li>it <strong>tests</strong> flag <code>B + v</code>;</li>
+    <li>when that test is clear it also sets flag <code>A</code>.</li>
+  </ul>
+  <p>Each of the three event cells owns one flag above the base, the base records &ldquo;an event cell was reached&rdquo;, and the <code>B</code> bank lets a script pre-mark cells whose reach should not raise it.</p>
+  <h3>How the board hands control back</h3>
   <p>The board ends by zeroing a byte in the scene control block. The op-<code>0x49</code> subsystem actor polls it, retires, and the parked opcode reads that as done and advances past its operand block.</p>
 </section>
 

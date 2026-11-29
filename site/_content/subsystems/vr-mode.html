@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>WebXR is the browser API that hands a web page a headset's display and tracking. In this page's terms, the <em>rig</em> is the tracked viewer - the headset and controllers together, placed in the game's world - and a <em>tick</em> is one step of the running game's simulation.</p>
   <dl class="kv">
     <dt>Where</dt><dd>The browser's three WebGL2 scene pages; native <code>play-window</code> has no VR path</dd>
     <dt>What forks</dt><dd>Only the framebuffer / viewport and the view-projection matrix - geometry, shaders and draw order are the flat renderer's, untouched</dd>
@@ -43,12 +44,43 @@
   </figure>
 </section>
 
+<section class="doc-section" id="availability">
+  <h2>Entering VR: availability and session lifecycle</h2>
+  <p>The VR button is always rendered - availability only changes what it says.</p>
+  <ul class="bullets">
+    <li>With WebXR supported and a scene loaded it is the working <strong>Enter VR</strong>.</li>
+    <li>Otherwise it reads <strong>VR unavailable</strong> with the specific diagnostic on hover and click.</li>
+    <li>The probe re-runs on the device-change event, so starting SteamVR after page load arms the button without a reload.</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>No <code>navigator.xr</code></td><td>WebXR needs a secure context - plain <code>http://</code> from a LAN IP has none. In a secure context: the browser has no WebXR.</td><td>Browse via <code>localhost</code> (SSH port-forward) or https; use Chrome / Edge.</td></tr>
+      <tr><td>"Session not supported"</td><td>WebXR present, but no usable VR runtime.</td><td>Start SteamVR; set it as the active OpenXR runtime.</td></tr>
+      <tr><td>"XR device check timed out"</td><td>A browser can expose <code>navigator.xr</code> with no backing runtime and leave the probe pending forever; it is raced against a timeout.</td><td>Install / start a runtime, click to re-check.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A session then runs in three stages:</p>
+  <ul class="bullets">
+    <li><strong>On entry</strong> the page pauses its own animation loop - the XR frame loop drives the draw, and on the play page also the engine tick, so NPCs keep moving and the keyboard still steers.</li>
+    <li><strong>Across a scene swap</strong> a live session survives on pages that keep one canvas (a door transition, the town navigator): same GL context, same renderer, the viewer is simply re-placed.</li>
+    <li><strong>On exit</strong> the flat camera is restored.</li>
+  </ul>
+  <details class="disclosure">
+    <summary>Deep dive: context compatibility</summary>
+    <div class="disclosure-body"><p>Only after the support probe answers yes does the module install its <code>getContext</code> hook, adding <code>xrCompatible: true</code> to WebGL context creation from then on - contexts built after the probe never need the retro-fit <code>makeXRCompatible()</code> call, which is allowed to drop the context when it must move to another GPU adapter. Contexts predating the probe get the retro-fit call raced against a timeout, since a runtime-less browser can leave the promise pending forever and a hung await would wedge the button.</p></div>
+  </details>
+</section>
+
 <section class="doc-section" id="fork">
   <h2>Where the render path forks</h2>
-  <p>Putting on a headset does not load a different renderer; it asks the existing one to draw the same scene twice, once per eye, through matrices the device supplies. <code>TmdRenderer</code> is untouched: VR uploads no mesh, compiles no shader, reorders no draw. A browser with no VR device runs exactly the flat code it always ran. Two things fork, both <em>around</em> the page's draw closure:</p>
+  <p>Putting on a headset does not load a different renderer; it asks the existing one to draw the same scene twice, once per eye, through matrices the device supplies. <code>TmdRenderer</code> (the pages' mesh renderer) is untouched: VR uploads no mesh, compiles no shader, reorders no draw. A browser with no VR device runs exactly the flat code it always ran.</p>
+  <p>Two things fork, both <em>around</em> the page's draw closure:</p>
   <ul class="bullets">
     <li><strong>Framebuffer + viewport.</strong> The XR loop binds the <code>XRWebGLLayer</code> framebuffer and draws once per eye, scissored to that eye's viewport rect - the scissor is what confines the page's unconditional clear, so the second eye does not wipe the first. The viewport is shadowed on the context for the duration of the call; both shadows are removed in a <code>finally</code>.</li>
-    <li><strong>View-projection.</strong> The page's VP builder is a top-level function on the global object, resolved at call time - so VR replaces it with a pass-through that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is drawing and delegates to the original otherwise. The renderer multiplies by each draw's model matrix exactly as it always has.</li>
+    <li><strong>View-projection.</strong> The page's view-projection (VP) builder is a top-level function on the global object, resolved at call time - so VR replaces it with a pass-through that returns <code>P &middot; V&#8315;&#185; &middot; W</code> while an eye is drawing and delegates to the original otherwise. The renderer multiplies by each draw's model matrix exactly as it always has.</li>
   </ul>
 </section>
 
@@ -62,26 +94,51 @@
     <li><b>MirrorX</b><span>Carry the retail screen-X flip the device matrices cannot.</span></li>
   </ol>
   <p>Composed right to left: <code>W = MirrorX &middot; RotY(&minus;yaw) &middot; Scale(1/u) &middot; Translate(&minus;p)</code>.</p>
-  <p>The XR reference space is <code>local-floor</code>, so the headset reports itself ~1.6 m above the physical floor - which becomes <code>1.6 &middot; u</code> world units above the scene's floor. The <em>only</em> thing deciding whether you stand in a town or tower over a continent is <code>u</code>.</p>
+  <p>The XR reference space is <code>local-floor</code>, so the headset reports itself ~1.6 m above the physical floor - which becomes <code>1.6 &middot; u</code> world units above the scene's floor.</p>
+  <p>The <em>only</em> thing deciding whether you stand in a town or tower over a continent is <code>u</code>.</p>
   <details class="disclosure">
     <summary>Why the world is mirrored</summary>
-    <div class="disclosure-body"><p>Both flat projections mirror screen X - the retail horizontal flip - and the fragment shader compensates with a hardcoded <code>u_normal_sign = -1</code>, because the mirror flips the handedness of the screen-space derivatives it builds its shading normal from. An XR view-projection <em>cannot</em> mirror (the matrices come from the device), so the mirror moves into the world transform. That keeps the net world&rarr;clip determinant sign matching the flat path, and keeps the VR image oriented like the page. Stereo is unaffected: both eyes view the same mirrored scene from their true positions, so depth and parallax are exactly as the device intends.</p></div>
+    <div class="disclosure-body">
+      <p>Both flat projections mirror screen X - the retail horizontal flip - and the fragment shader compensates with a hardcoded <code>u_normal_sign = -1</code>, because the mirror flips the handedness of the screen-space derivatives it builds its shading normal from.</p>
+      <p>An XR view-projection <em>cannot</em> mirror (the matrices come from the device), so the mirror moves into the world transform. That keeps the net world&rarr;clip determinant sign matching the flat path, and keeps the VR image oriented like the page.</p>
+      <p>Stereo is unaffected: both eyes view the same mirrored scene from their true positions, so depth and parallax are exactly as the device intends.</p>
+    </div>
   </details>
 </section>
 
 <section class="doc-section" id="scale">
   <h2>World scale and viewing modes</h2>
+  <p>Each page offers two modes, and a mode is mostly a choice of <code>u</code>, the world units per metre:</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Page</th><th>Mode</th><th>Units/m</th><th>What it is</th></tr></thead>
     <tbody>
       <tr><td rowspan="2">World overview</td><td>Diorama</td><td>2000</td><td>A 16320-unit continent becomes an ~8 m tabletop model; eye height puts you 3200 world units above the sea.</td></tr>
       <tr><td>On the ground</td><td>76</td><td>Human scale <strong>on</strong> the terrain: a bilinear sampler over the walk heightfield snaps the rig's floor to the surface every frame; you walk up hills and down to the coast.</td></tr>
       <tr><td rowspan="2">Play</td><td>Spectator</td><td>~76</td><td>Free-flying camera in the running world, spawned where the follow camera sits.</td></tr>
-      <tr><td>First-person</td><td>live</td><td><em>What Vahn sees.</em> The rig's floor is pinned to the player's feet each frame, read back <em>after</em> the engine tick - the engine, not the headset, owns the walk. The left stick routes into the engine's collision-checked movement controller, aimed along your gaze; trigger / A map to Cross, B to Circle, so NPC dialogue works from inside the world. The player mesh is dropped from the eye draws.</td></tr>
+      <tr><td>First-person</td><td>live</td><td><em>What Vahn sees.</em> The rig's floor is pinned to the player's feet each frame.</td></tr>
     </tbody>
   </table>
-  <p>The human-scale figure is anchored on the character mesh: the field-form player stands ~130 world units tall, so a 1.7 m human puts a metre at ~76 units - which independently makes the 128-unit walkability tile a believable stride and a village house a believable 8 m. First-person derives it live from the posed mesh height. Modes are cycled by a <code>VR: &lt;mode&gt;</code> button, usable before entry and mid-session; grips rescale the world live (clamped 8..20000 units/m), around the <em>head</em> so the scene does not lurch through you.</p>
-  <p><strong>Spawn placement:</strong> a field scene spawns at the component-wise <em>median</em> of the placed objects, not the bounding-box centre - a town usually occupies one corner of its 128&times;128-tile map, so the box centre lands on empty ground while the median lands in the village. Y comes from the same set, because a placement's world Y <em>is</em> its floor tile. The world overview spawns at the framing centre; the play page where its follow camera sits.</p>
+  </div>
+
+  <h3>First-person: the engine owns the walk</h3>
+  <ul class="bullets">
+    <li>The rig's floor is read back <em>after</em> the engine tick - the engine, not the headset, owns the walk.</li>
+    <li>The left stick routes into the engine's collision-checked movement controller, aimed along your gaze.</li>
+    <li>Trigger / A map to Cross, B to Circle, so NPC dialogue works from inside the world.</li>
+    <li>The player mesh is dropped from the eye draws.</li>
+  </ul>
+
+  <h3>Where the human-scale figure comes from</h3>
+  <p>The human-scale figure is anchored on the character mesh: the field-form player stands ~130 world units tall, so a 1.7 m human puts a metre at ~76 units - which independently makes the 128-unit walkability tile a believable stride and a village house a believable 8 m. First-person derives it live from the posed mesh height.</p>
+  <p>Modes are cycled by a <code>VR: &lt;mode&gt;</code> button, usable before entry and mid-session; grips rescale the world live (clamped 8..20000 units/m), around the <em>head</em> so the scene does not lurch through you.</p>
+
+  <h3>Spawn placement</h3>
+  <ul class="bullets">
+    <li>A field scene spawns at the component-wise <em>median</em> of the placed objects, not the bounding-box centre - a town usually occupies one corner of its 128&times;128-tile map, so the box centre lands on empty ground while the median lands in the village. Y comes from the same set, because a placement's world Y <em>is</em> its floor tile.</li>
+    <li>The world overview spawns at the framing centre.</li>
+    <li>The play page spawns where its follow camera sits.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="controls">
@@ -97,32 +154,17 @@
       <tr><td>A / X (right hand)</td><td>Return to the entry pose.</td></tr>
     </tbody>
   </table>
-  <p>There is no teleport arc: the browser pages carry no collision or ground-height query (the walkability grid lives in the engine, not the viewer's draw list), so a teleport marker could not be validated against the floor - free flight is honest about that and the right tool for a diorama.</p>
-</section>
-
-<section class="doc-section" id="availability">
-  <h2>Availability + session lifecycle</h2>
-  <p>The VR button is always rendered - availability only changes what it says. With WebXR supported and a scene loaded it is the working <strong>Enter VR</strong>; otherwise it reads <strong>VR unavailable</strong> with the specific diagnostic on hover and click. The probe re-runs on the device-change event, so starting SteamVR after page load arms the button without a reload.</p>
-  <table class="data-table">
-    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
-    <tbody>
-      <tr><td>No <code>navigator.xr</code></td><td>WebXR needs a secure context - plain <code>http://</code> from a LAN IP has none. In a secure context: the browser has no WebXR.</td><td>Browse via <code>localhost</code> (SSH port-forward) or https; use Chrome / Edge.</td></tr>
-      <tr><td>"Session not supported"</td><td>WebXR present, but no usable VR runtime.</td><td>Start SteamVR; set it as the active OpenXR runtime.</td></tr>
-      <tr><td>"XR device check timed out"</td><td>A browser can expose <code>navigator.xr</code> with no backing runtime and leave the probe pending forever; it is raced against a timeout.</td><td>Install / start a runtime, click to re-check.</td></tr>
-    </tbody>
-  </table>
-  <p>On entry the host pauses its own animation loop - the XR frame loop drives the draw, and on the play page also the engine tick, so NPCs keep moving and the keyboard still steers. On exit the flat camera is restored. A live session survives a scene swap on pages that keep one canvas (a door transition, the town navigator): same GL context, same renderer, the viewer is simply re-placed.</p>
-  <details class="disclosure">
-    <summary>Deep dive: context compatibility</summary>
-    <div class="disclosure-body"><p>Only after the support probe answers yes does the module install its <code>getContext</code> hook, adding <code>xrCompatible: true</code> to WebGL context creation from then on - contexts built after the probe never need the retro-fit <code>makeXRCompatible()</code> call, which is allowed to drop the context when it must move to another GPU adapter. Contexts predating the probe get the retro-fit call raced against a timeout, since a runtime-less browser can leave the promise pending forever and a hung await would wedge the button.</p></div>
-  </details>
+  <aside class="callout callout-warn">
+    <p class="callout-title">No teleport arc</p>
+    <p>The browser pages carry no collision or ground-height query (the walkability grid lives in the engine, not the viewer's draw list), so a teleport marker could not be validated against the floor - free flight is honest about that and the right tool for a diorama.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="verification">
   <h2>How it is verified</h2>
   <p>Headless Chromium has no XR runtime, so the VR path is exercised against an injected mock <code>navigator.xr</code> that hands back synthetic frames with two eye views rasterising side-by-side into the page canvas. The mock pins:</p>
   <ul class="bullets">
-    <li>Both eye rects rasterise and the second clear does not wipe the first; the halves differ, and diverge hugely at an absurd IPD (each eye really uses its own view matrix).</li>
+    <li>Both eye rects rasterise and the second clear does not wipe the first; the halves differ, and diverge hugely at an absurd IPD (interpupillary distance, the spacing between the two eye views), so each eye really uses its own view matrix.</li>
     <li>A stick push moves the viewer along the synthetic head's facing; a 90&deg; head yaw rotates it 90&deg;; the snap turn is exactly 30&deg;.</li>
     <li>The engine keeps ticking under the XR loop; in first-person the rig sits at the player's feet, the scale equals mesh height over 1.7 m, and a stick push moves the <em>engine's</em> player (<code>window.__vrDebug()</code>).</li>
   </ul>
