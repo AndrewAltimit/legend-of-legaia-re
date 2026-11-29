@@ -291,9 +291,9 @@ impl PlayWindowApp {
                     .popups
                     .iter_mut()
                     .filter(|p| p.slot == slot && p.status.is_none())
-                    .min_by_key(|p| p.frames_total.saturating_sub(p.frames_remaining))
+                    .min_by_key(|p| p.vsyncs)
             {
-                p.frames_remaining = p.frames_total.saturating_sub(age);
+                p.vsyncs = age;
                 // The renderer draws `0x10 * (age + step)` on a frame of
                 // `step` vsyncs, its anchor `0x10 * age`.
                 let w = &self.session.host.world;

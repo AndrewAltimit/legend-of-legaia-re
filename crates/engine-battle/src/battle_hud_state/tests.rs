@@ -42,23 +42,27 @@ fn slot_hud_status_icons_dedup_repeated_kinds() {
 }
 
 #[test]
-fn damage_popup_default_is_60_frames_no_crit() {
+fn damage_popup_starts_live_on_a_zeroed_timer_no_crit() {
     let p = DamagePopup::damage(2, 100);
     assert_eq!(p.slot, 2);
     assert_eq!(p.amount, 100);
-    assert_eq!(p.frames_remaining, DEFAULT_POPUP_FRAMES);
-    assert_eq!(p.frames_total, DEFAULT_POPUP_FRAMES);
+    assert_eq!((p.timer, p.vsyncs), (0, 0));
     assert!(!p.is_heal);
     assert!(!p.is_crit);
+    assert!(!p.retired());
     assert_eq!(p.alpha(), 1.0);
 }
 
+/// Retail's numeral quads are opaque (`0x2C808080`): no fade, then gone once
+/// the stepped timer passed `0x240` (`slti v0,v0,0x241` at `0x801DFD94`).
 #[test]
-fn damage_popup_alpha_scales_with_remaining_frames() {
-    let mut p = DamagePopup::damage(0, 50).with_lifetime(20);
-    p.frames_remaining = 10;
-    assert!((p.alpha() - 0.5).abs() < 1e-5);
-    p.frames_remaining = 0;
+fn damage_popup_is_opaque_until_its_timer_passes_the_limit() {
+    let mut p = DamagePopup::damage(0, 50);
+    p.timer = 0x240;
+    assert_eq!(p.alpha(), 1.0);
+    assert!(!p.retired());
+    p.timer = 0x241;
+    assert!(p.retired());
     assert_eq!(p.alpha(), 0.0);
 }
 
@@ -69,13 +73,13 @@ fn damage_popup_with_status_carries_kind() {
 }
 
 #[test]
-fn hud_push_damage_appends_popup_with_default_lifetime() {
+fn hud_push_damage_appends_popup_on_a_zeroed_timer() {
     let mut h = BattleHud::new();
     h.push_damage(3, 250);
     assert_eq!(h.popups.len(), 1);
     assert_eq!(h.popups[0].slot, 3);
     assert_eq!(h.popups[0].amount, 250);
-    assert_eq!(h.popups[0].frames_remaining, DEFAULT_POPUP_FRAMES);
+    assert_eq!(h.popups[0].timer, 0);
 }
 
 /// `FUN_801DF6B8` steps the timer in the frame's draw, once a battle frame:
@@ -140,11 +144,12 @@ fn the_overwrite_target_is_the_cursor_slot_not_the_oldest_live_popup() {
     // FIRST popup - even though a dead slot exists elsewhere.
     let mut h = BattleHud::new();
     for i in 0..8u16 {
-        let life = if i == 4 { 1 } else { 60 };
-        h.push_popup(DamagePopup::damage(0, 100 + i).with_lifetime(life));
+        h.push_popup(DamagePopup::damage(0, 100 + i));
     }
-    h.tick(); // decrements the short-lived fifth popup to zero
-    h.tick(); // drops it - slot 4 is now dead
+    // The fifth popup's last draw has stepped it past the limit; the next
+    // frame's renderer retires it - slot 4 is now dead.
+    h.popups[4].timer = 0x250;
+    h.tick();
     assert_eq!(h.popups.len(), 7);
     h.push_popup(DamagePopup::damage(0, 999));
     assert_eq!(h.popups.len(), 7, "slot 0 is replaced, not appended");
@@ -168,33 +173,44 @@ fn clear_popups_resets_the_ring_cursor_with_the_display_list() {
     assert_eq!(h.popup_ring.cursor, 1, "a fresh encounter starts at slot 0");
 }
 
+/// A numeral's life is a count of battle frames, not of vsyncs: retail's
+/// renderer steps the timer `0x10 * step` a frame and retires the entry after
+/// the draw that passed `0x240` - thirteen draws at step `3`, thirty-seven at
+/// step `1` (`battle_deene_lapis_strike`'s `--popup-trace` recording: timers
+/// `48..=624` three vsyncs apart, every hit).
 #[test]
-fn hud_tick_decrements_and_expires_popups() {
-    let mut h = BattleHud::new();
-    h.push_popup(DamagePopup::damage(0, 50).with_lifetime(3));
-    // Tick 1: 3 -> 2.
-    h.tick();
-    assert_eq!(h.popups[0].frames_remaining, 2);
-    // Tick 2: 2 -> 1.
-    h.tick();
-    assert_eq!(h.popups[0].frames_remaining, 1);
-    // Tick 3: 1 -> 0; still kept (the retain pass on this tick
-    // keeps non-zero, then decrements).
-    h.tick();
-    // Tick 4: filter at 0 drops it.
-    h.tick();
-    assert!(h.popups.is_empty());
+fn a_popup_lives_a_count_of_battle_frames_set_by_the_step() {
+    for (step, draws) in [(3u8, 13usize), (2, 19), (1, 37)] {
+        let mut h = BattleHud::new();
+        h.push_damage(0, 50);
+        let mut drawn = 0;
+        for _ in 0..100 {
+            h.tick_frame(Some(step));
+            if h.popups.is_empty() {
+                break;
+            }
+            drawn += 1;
+            for _ in 1..step {
+                h.tick_frame(None);
+            }
+        }
+        assert_eq!(drawn, draws, "step {step}");
+    }
 }
 
+/// Between battle frames - and while the renderer does not run at all - the
+/// timer holds and nothing retires, however many vsyncs go by.
 #[test]
-fn hud_tick_keeps_popup_with_remaining_frames() {
+fn a_popup_holds_while_no_battle_frame_draws_it() {
     let mut h = BattleHud::new();
-    h.push_popup(DamagePopup::damage(0, 50).with_lifetime(60));
-    for _ in 0..30 {
-        h.tick();
+    h.push_damage(0, 50);
+    h.tick_frame(Some(2));
+    for _ in 0..200 {
+        h.tick_frame(None);
     }
     assert_eq!(h.popups.len(), 1);
-    assert_eq!(h.popups[0].frames_remaining, 30);
+    assert_eq!(h.popups[0].timer, 0x20);
+    assert_eq!(h.popups[0].vsyncs, 201);
 }
 
 #[test]

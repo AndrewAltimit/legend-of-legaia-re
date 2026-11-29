@@ -159,7 +159,11 @@ impl<S: AudioSink> BootSession<S> {
         }
         let routed_effect_spawns = world.route_battle_effect_spawns();
         sync_battle_hud(hud, world);
-        hud.tick_frame(pass_step);
+        // The numeral renderer is one of the draw tick's once-a-frame passes,
+        // which run only while the battle is live (`DAT_8007BD71 == 0xFF`,
+        // `0x80048114..0x80048138`): from the end signal on, no entry steps
+        // or retires (nor draws, `battle_value_readout_layout`).
+        hud.tick_frame(pass_step.filter(|_| world.battle.end.is_none()));
         if let Some((frames, _)) = banner {
             *frames = frames.saturating_sub(1);
             if *frames == 0 {
