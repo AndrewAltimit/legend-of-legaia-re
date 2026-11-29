@@ -133,13 +133,13 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   <p>The catalogue is grouped by what a script is for. Each entry gives the script, then what it does.</p>
   <h3 id="cat-symbols">Symbols</h3>
   <p>Naming known functions on a fresh import, and the data-symbol names the emulator probes resolve against.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>symbols/apply_known_symbols.py</code></dt><dd>Re-apply the project's pinned function names and one-line comments to a fresh import (SCUS range only).</dd>
     <dt><code>dump/dump_globals.py</code></dt><dd>Authoritative <code>DAT_</code> names + lengths for the probe symbol resolver.</dd>
   </dl>
   <h3 id="cat-dumps">Dumps</h3>
   <p>Disassembly and decompiled C, for the executable and each overlay, and the repairs for a dump that came out wrong.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>dump/dump_funcs.py</code></dt><dd>Disassembly + C for a <code>TARGETS</code> list of SCUS entry points.</dd>
     <dt><code>dump/dump_&lt;label&gt;_overlay.py</code>, <code>lib/lib_dump.py</code></dt><dd>The per-overlay dumper family (title, shop / menu, dialog, cutscene, level-up, world map, save UI, minigames, ...) over one shared <code>dump_targets</code> body.</dd>
     <dt><code>dump/dump_wave_closeout.py</code></dt><dd>Works the <a href="port-catalog.html">port catalog</a>'s <code>--missing-dumps</code> worklist, separating real function entries from citation artifacts such as interior addresses.</dd>
@@ -151,7 +151,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   </dl>
   <h3 id="cat-address">Address resolution</h3>
   <p>References the reference manager misses.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>find/find_lui_writers.py</code></dt><dd>Generic LUI+ADDIU resolver over a <code>[LO, HI]</code> range.</dd>
     <dt><code>find/find_addr_materializers.py</code></dt><dd>Per-address materializer sites with use-classification context.</dd>
     <dt><code>find/find_addr_data_xref.py</code>, <code>find/find_addr_const_allprogs.py</code></dt><dd>One address as a data word or a <code>lui</code>+<code>addiu</code> / <code>lui</code>+<code>ori</code> target in one pass - in the current program, or swept across every program.</dd>
@@ -161,7 +161,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   </dl>
   <h3 id="cat-callers">Callers</h3>
   <p>Who calls a function, in one program or all of them.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>find/find_callers_of.py</code></dt><dd>Direct callers of <code>TARGETS_HEX</code>.</dd>
     <dt><code>find/find_jal_target.py</code>, <code>find/find_jal_allprogs.py</code></dt><dd>Every <code>jal</code> to a target in the current program, or <code>jal</code> / jump / branch across every program, independent of the reference manager.</dd>
     <dt><code>find/find_jal_rawbytes_allprogs.py</code>, <code>find/find_refs_allprogs.py</code></dt><dd>Raw-byte <code>jal TARGET</code> sweep (catches never-disassembled regions); reference-manager query in every program.</dd>
@@ -170,7 +170,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   </dl>
   <h3 id="cat-overlays">Overlays</h3>
   <p>Finding, importing and inventorying overlays.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>find/find_overlay_candidates.py</code></dt><dd>Host-side: ranks PROT entries by MIPS-code likelihood.</dd>
     <dt><code>import/import_overlay.sh</code>, <code>import/dump_overlay.lua</code></dt><dd>Import a captured RAM window as raw binary; the PCSX-Redux dumper that captures it.</dd>
     <dt><code>find/find_overlay_calls.py</code>, <code>find/find_overlay_asset_loads.py</code></dt><dd>Every call into the overlay region; every <code>jal</code> to a known asset loader with its constant PROT index.</dd>
@@ -179,18 +179,18 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   </dl>
   <h3 id="cat-modes">Game modes</h3>
   <p>The mode register, the mode table and the dispatcher.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>find/find_game_mode_*.py</code>, <code>find/find_gp_init_and_mode_table.py</code>, <code>find/find_per_mode_callers.py</code></dt><dd>The game-mode dispatcher, its writers, the 28-entry mode table at <code>0x8007078C</code> and its handlers' callers.</dd>
   </dl>
   <h3 id="cat-whole">Whole-program</h3>
   <p>One report over a whole program.</p>
-  <dl class="kv terms gh-cat">
+  <dl class="kv terms stack">
     <dt><code>inventory/explore.py</code></dt><dd>JSON report: LZSS-fingerprint score per function, every string and its inbound xrefs.</dd>
   </dl>
   <details class="disclosure">
     <summary>Subsystem-targeted scanners (one global or buffer each)</summary>
     <div class="disclosure-body">
-      <dl class="kv terms gh-cat">
+      <dl class="kv terms stack">
         <dt><code>find/find_sound_path_builders.py</code></dt><dd>Sound-driver string cluster <code>0x8007B380..0x8007B3D0</code>.</dd>
         <dt><code>find/find_debug_flag_writers.py</code></dt><dd>Debug-flag band <code>0x8007B400..0x8007BCFF</code>, writers and readers.</dd>
         <dt><code>find/find_move_table_consumers.py</code></dt><dd>MOVE / MOVE2 buffers <code>0x8007B888</code> / <code>0x8007B840</code>.</dd>
@@ -284,10 +284,3 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/ghidra.md">Full doc on GitHub</a>
   </div>
 </section>
-
-<style>
-  /* Script catalogue: the script on its own line, its purpose under it, so a long path never breaks mid-name. */
-  dl.kv.gh-cat { grid-template-columns: minmax(0, 1fr); gap: 0.1rem 0; }
-  dl.kv.gh-cat dd { margin-bottom: 0.6rem; }
-  dl.kv.gh-cat dd:last-child { margin-bottom: 0; }
-</style>

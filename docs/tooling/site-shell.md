@@ -105,6 +105,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Card index | `.card-grid` (+ `.cols-2..4`, `.compact`) of `a.card` | A section index; a card is the link. |
 | Spec list | `dl.kv` | A fact sheet at the top of a page (key, value). |
 | Terms box | `dl.kv.terms` | The words a page uses, defined once before the page uses them. |
+| Stacked list | `dl.kv.stack` (with `.terms`) | A catalogue of named things (scripts, probes, files): the name on its own line, the description under it, at every width. |
 | Retail / port / evidence | `dl.rpe` with `dt.rpe-retail` / `.rpe-port` / `.rpe-evidence` | A point where the game and the port have to be told apart. |
 | Sequence | `ol.seq` | Numbered steps that need sentences; an item may hold paragraphs. |
 | Pipeline | `ol.steps` (+ `.steps-vertical`) | A linear sequence of short labelled stages. |
@@ -116,17 +117,39 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Register cards | `table.reg-table` | Emitted by `site/_registers.py`; not hand-written. |
 | Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
+| Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
-| Phone alternate | `figure.diagram.dg-has-alt` followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure too wide for a phone. |
+| Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
 
 `.notice`, `.hint` and `.tag-*` are older names for the callout and the badge
 and render through the same rules. A card is itself the link, so it never
 contains one: a link nested in a link is closed early by the HTML parser and
 the card's remaining content lands outside it.
 
+Three of these carry a rule their class name does not state:
+
+- **A `dl.kv` key is an uppercase label, but a `<code>` in it is not.** The
+  list uppercases its `dt`, which is right for `TOOL` or `OUTPUT` and wrong
+  for a test name or a flag, where case is part of the name. The transform
+  stops at the code span. In a `dl.kv.stack` a `<code>` in the name is also
+  an inline block, so a path moves to the next line whole; one longer than
+  the line still breaks.
+- **A phone alternate is a list.** The figure or table shows from 700px up
+  and the `.dg-alt-narrow` block below it. Write the alternate as a `ul`,
+  an `ol` or a `dl.kv.stack`: a four-column table as the alternate clips at
+  390px, the width the alternate exists for. A table takes the class on the
+  `<table>` itself, and the rule hides the `.table-wrap` the shell puts
+  around it.
+- **The breadcrumb follows the path, not the sidebar.** `syncBreadcrumb()`
+  rebuilds each docs page's trail from `NAV`. The sidebar may file a page
+  under a section other than its directory's (the method pages under
+  `tooling/` are listed with the write-ups); the section crumb is the one
+  whose index page is `<directory>/index`, so it agrees with the URL and
+  with the fragment's own no-JS breadcrumb.
+
 ### What the generator and the shell add to a doc page
 
-Four things happen to a docs fragment without its author writing them, and
+Five things happen to a docs fragment without its author writing them, and
 each has a way to steer it.
 
 - **Unbreakable inline code.** A line may break after any hyphen, so
@@ -150,6 +173,14 @@ each has a way to steer it.
   holds more than an offset. The stylesheet gives the first two a minimum
   width, so a table that cannot fit scrolls inside its `.table-wrap` instead
   of setting its prose one word per line.
+- **Command tables.** The same pass classes a two-column table `.cmd` when
+  its first column holds a lone `<code>` of 24 characters or more. Such a
+  cell is held on one line, which on a phone left the description a ribbon
+  or pushed it off the screen; under 560px a `.cmd` table's rows become
+  blocks, the command first and free to wrap, the description beneath, and
+  the header row is kept for assistive technology but takes no space.
+  `class="cmd"` written by hand stacks a table the rule misses, and
+  `data-no-stack` on a table keeps its columns.
 - **Search and the page rail.** The search index holds a page's `h2` and `h3`
   headings, and an `h4` only when it carries an `id`. The "On this page" rail
   lists `h2` and `h3`.

@@ -608,11 +608,19 @@ function syncBreadcrumb(active, depth) {
   const pages = section.items.filter(i => i.key);
   const byKey = new Map(pages.map(i => [i.key, i]));
   const sectionIndex = pages.find(i => /^[^/]+\/index$/.test(i.key));
+  /* The sidebar may file a page under a section other than the one its path
+     names (the method pages under tooling/ are listed with the write-ups).
+     The trail follows the path: the section crumb is the one whose index
+     page is `<directory>/index`, so it agrees with the URL and with the
+     fragment's own no-JS breadcrumb. */
+  const homeKey = active.split('/')[0] + '/index';
+  const home = NAV.find(s => DOCS_SECTIONS.has(s.label) && s.items.some(i => i.key === homeKey)) || section;
+  const homeIndex = home === section ? sectionIndex : home.items.find(i => i.key === homeKey);
   const trail = [{ text: 'Home', href: 'index.html' }];
   if (sectionIndex && sectionIndex.key === active) {
     trail.push({ text: section.title });
   } else {
-    trail.push({ text: section.title, href: sectionIndex && sectionIndex.href });
+    trail.push({ text: home.title, href: homeIndex && homeIndex.href });
     /* A nested series index: writeups/glitches/x sits under writeups/glitches/index. */
     const parts = active.split('/');
     for (let n = 2; n < parts.length; n++) {
@@ -677,10 +685,13 @@ function wrapWideTables() {
  *   .tc-text   a phrase  (24..59)           - keeps a short minimum width
  *   .tc-long   on a FIRST column whose cells run past an offset or a name
  *              (28+): `table.layout` stops holding it on one line
+ * and a two-column table whose first column is a command line (a lone
+ * `<code>` of 24+ characters) is classed `.cmd`, which stacks its rows on a
+ * phone; `data-no-stack` on the table opts it out.
  * The widths live in styles.css ("Phone tables"). A table that cannot give
  * its columns those widths scrolls inside its `.table-wrap`. Docs zone only,
  * static markup only, and never the register cards (`.reg-table`). */
-const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28;
+const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28, TC_CMD = 24;
 function classifyTableColumns() {
   document.querySelectorAll('.zone-docs .content .table-wrap > table:not(.reg-table)').forEach(table => {
     const longest = [];
@@ -710,6 +721,18 @@ function classifyTableColumns() {
         if (col === 0 && n >= TC_LONG_FIRST) cell.classList.add('tc-long');
       });
     });
+    /* A command table: two columns, the first holding a command line that the
+       stylesheet keeps on one line (`td:first-child > code:only-child`). At
+       TC_CMD characters that line is wider than half a phone, so the table
+       takes `.cmd` and its rows stack there (see `table.cmd`). */
+    if (cellsByCol.length === 2 && !table.hasAttribute('data-no-stack') && !table.classList.contains('keys')) {
+      const cmd = (cellsByCol[0] || []).some(cell => {
+        if (cell.tagName !== 'TD' || cell.children.length !== 1 || cell.firstElementChild.tagName !== 'CODE') return false;
+        const text = (cell.textContent || '').trim();
+        return text === cell.firstElementChild.textContent.trim() && text.length >= TC_CMD;
+      });
+      if (cmd) table.classList.add('cmd');
+    }
   });
 }
 

@@ -111,14 +111,14 @@
   <h2>Probe catalogue</h2>
   <p>Grouped by the kind of question a probe answers; each entry gives the script, then what it answers. Each Lua file's header comment carries its full invocation; a probe marked <em>superseded</em> is kept for provenance only. Longer write-ups are in the <a href="#probe-details">per-probe detail</a> disclosure.</p>
   <h3 id="cat-navigation-state-identification">Navigation + identity</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_identify_state.lua</code></dt><dd>What a save state <em>is</em>: game mode, scene, which overlay ticks.</dd>
     <dt><code>autorun_pad_walk.lua</code></dt><dd>Drives a scripted pad sequence and traces the mode transitions it reaches; the distinct-pad-word census proves presses arrived.</dd>
     <dt><code>autorun_walk_route.lua</code></dt><dd>Walks a route planned offline (<code>plan_walk_route.py</code> over <code>asset scene-nav</code>) through several scenes, pad only, and saves a state in each scene it enters and in the minigame a cabinet or counter opens - how the retail Sol Tower, dance-hall and fishing states were reached.</dd>
     <dt><code>autorun_confirm_dialog_dump.lua</code></dt><dd>Captures the save screen's confirm prompt at rest plus the panel drawer's live arguments.</dd>
   </dl>
   <h3 id="cat-world-map-slot-4">World map + slot 4</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_world_map_probe.lua</code></dt><dd>The world-map sprite emitter's one-shot gate flag and its three-parameter block.</dd>
     <dt><code>autorun_ocean_moveimage.lua</code></dt><dd>Every VRAM transfer with tick + rects; confirms the ocean CLUT-walk cadence on all three kingdoms.</dd>
     <dt><code>autorun_world_map_fog_probe.lua</code></dt><dd>Dumps the per-depth fog-tint lookup table the overlay consults per vertex.</dd>
@@ -129,7 +129,7 @@
     <dt><code>autorun_xp_table_reader.lua</code></dt><dd><em>Superseded</em> - the XP curve lives elsewhere; re-target before re-running.</dd>
   </dl>
   <h3 id="cat-field-scenes-doors-locomotion">Field scenes, doors, locomotion</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_player_pos_watch.lua</code></dt><dd>Who moves the player: the free-movement integrator and its collision helper.</dd>
     <dt><code>autorun_house_door_writer.lua</code></dt><dd>How a house door works: a field-VM <code>MOVE_TO</code>, not a scene change.</dd>
     <dt><code>autorun_man_source.lua</code></dt><dd>Where a scene's runtime MAN (script-and-data bundle) is streamed from.</dd>
@@ -137,7 +137,7 @@
     <dt><code>autorun_field_pack_projection.lua</code></dt><dd>The scene loader's disc-to-RAM projection, diffed slot by slot against the disc.</dd>
   </dl>
   <h3 id="cat-battle">Battle</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_monster_record_source.lua</code></dt><dd>The monster stat archive's PROT entry and per-id slot size.</dd>
     <dt><code>autorun_battle_reward_source.lua</code></dt><dd>The victory reward path and the record fields it reads.</dd>
     <dt><code>autorun_super_art_action_queue.lua</code>, <code>_input_replay</code>, <code>_queue_builder</code></dt><dd>The per-actor action-parameter queue Super / Miracle Arts expand into; injected directions append 1:1. <code>_queue_builder</code> is a turn-order diagnostic only.</dd>
@@ -152,14 +152,14 @@
     <dt><code>autorun_player_special_cast.lua</code> + the <code>_special_cast_*</code> and <code>_cast_hook_live</code> family</dt><dd>Can a party actor run a capture-class boss cast, and where a forced cast hangs; live test of the cast-route hook.</dd>
   </dl>
   <h3 id="cat-story-flag-provenance-whole-playthrough-capture">Story-flag provenance</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_state_poll.lua</code> (+ <code>_selftest</code>)</dt><dd>Tier 1: full-speed per-frame diff of every progression cell across a whole playthrough - see <a href="#two-tier-capture">two tiers</a>.</dd>
     <dt><code>autorun_flag_reader_watch.lua</code></dt><dd>Tier 2: reader + writer return address for every flag touched, plus VRAM uploads, battle identity and overlay residency.</dd>
     <dt><code>autorun_flag_firehose.lua</code>, <code>autorun_spine_flag_writers.lua</code></dt><dd>Writer of every flag SET / CLEAR; the three chapter-1 spine writes in one interactive session.</dd>
     <dt><code>autorun_dump_storyflags.lua</code></dt><dd>Dump the flag bank so two states can be diffed for a missed story beat.</dd>
   </dl>
   <h3 id="cat-title-boot-ground-truth-captures">Title, boot, ground truth</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_countdown_trigger.lua</code></dt><dd>RAM + screenshot at the exact write of a watched cell; pinned the title-overlay tick.</dd>
     <dt><code>autorun_title_overlay_writer_hunt.lua</code>, <code>autorun_title_staging_capture.lua</code></dt><dd>The SCUS-side title-overlay loader and its PROT source (cold boot).</dd>
     <dt><code>autorun_dump_full_ram.lua</code>, <code>autorun_boot_walk_snapshots.lua</code></dt><dd>One-shot 2 MiB dump; multi-point dumps across a boot (degrades past ~10 chunks).</dd>
@@ -167,24 +167,24 @@
     <dt><code>autorun_audio_trace.lua</code></dt><dd>Per-vsync SPU state stream for the audio parity oracle.</dd>
   </dl>
   <h3 id="cat-patched-disc-verification-memory-card-tier">Patched-disc verification</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_battle_mesh_dump.lua</code></dt><dd>Cold boot, memory-card load, forced battle, RAM dump - the <a href="#memory-card-tier">card tier</a>.</dd>
     <dt><code>autorun_super_arts_pack_load.lua</code></dt><dd>Does the Super Arts Pack stub stream its block at battle start on the patched disc.</dd>
     <dt><code>autorun_delilas_battle_load.lua</code>, <code>_formation_cell_writers</code>, <code>_natural_encounter_cells</code>, the <code>_delilas_*</code> family</dt><dd>Can the loader stage three distinct bosses (battle-heap budget); who rewrites the formation cells; the Delilas dome-course instrumentation.</dd>
   </dl>
   <h3 id="cat-ace-hunt-patched-disc-recon">ACE hunt + recon</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_debug_bit_poke.lua</code></dt><dd>Poking the debug-menu byte brings up the dev menu on SELECT + Triangle.</dd>
     <dt><code>autorun_inventory_fill.lua</code>, <code>_inventory_oob_writer</code>, <code>_key_item_consumer_hunt</code>, <code>_flag_bank_watcher</code></dt><dd>Fill the bag, catch the out-of-bounds item-id store and every native reader of the bytes it reaches.</dd>
     <dt><code>autorun_shiny_recon.lua</code></dt><dd>Detour-site status and live shiny-Seru markers on a patched disc.</dd>
   </dl>
   <h3 id="cat-minigames">Minigames</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_minigame_fishing.lua</code>, <code>_dance</code>, <code>_slot_machine</code>, <code>_baka</code>, <code>_muscle_dome</code></dt><dd>Each minigame's controller state machine, scoring write and static tables (scenarios <code>minigame_*_pcsx</code>).</dd>
     <dt><code>autorun_minigame_overlay_capture.lua</code>, <code>autorun_muscle_arena_shots.lua</code></dt><dd>The minigame overlay entry window (refutes "PROT 0896 is the mode-24 overlay"); arena screenshots.</dd>
   </dl>
   <h3 id="cat-trace-driven-coverage-boot-driver-s3-s5-input-replay">Trace-driven coverage</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_play_from_boot.lua</code>, <code>autorun_trace_segment.lua</code>, <code>trace_scenario.sh</code></dt><dd>Play an opening segment with a breakpoint on every not-yet-understood function; which ones ran.</dd>
     <dt><code>autorun_s3_recon.lua</code>, <code>_s3_pc</code>, <code>_s3_capture</code></dt><dd>What a stalled scene is parked on (field-VM dispatcher histogram); completes name entry.</dd>
     <dt><code>autorun_s4_gridrecon.lua</code>, <code>_s4_doornav</code></dt><dd>Grid-BFS door navigation over the walkability grid. The other <code>_s4_*</code> probes are superseded.</dd>
@@ -193,7 +193,7 @@
     <dt><code>autorun_record_inputs.lua</code>, <code>autorun_replay_inputs.lua</code>, <code>autorun_btnmap.lua</code></dt><dd>Record human input, replay it headlessly through the pad (not RAM writes); the pad-mask layout.</dd>
   </dl>
   <h3 id="cat-other-captures">Other captures</h3>
-  <dl class="kv terms px-cat">
+  <dl class="kv terms stack">
     <dt><code>autorun_movie_state.lua</code></dt><dd>Makes op <code>4C E2</code>'s two stores from a field state and saves states into the movie.</dd>
     <dt><code>autorun_kon_cycle_watch.lua</code></dt><dd>The CPU cycle of each per-frame flush and each KON write: where inside a vsync key-ons reach the SPU.</dd>
   </dl>
@@ -509,10 +509,3 @@ name_fmt = "xp+0x%03X"</code></pre>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/pcsx-redux-automation.md">Full doc on GitHub</a>
   </div>
 </section>
-
-<style>
-  /* Probe catalogue: the script on its own line, what it answers under it. */
-  dl.kv.px-cat { grid-template-columns: minmax(0, 1fr); gap: 0.1rem 0; }
-  dl.kv.px-cat dd { margin-bottom: 0.6rem; }
-  dl.kv.px-cat dd:last-child { margin-bottom: 0; }
-</style>

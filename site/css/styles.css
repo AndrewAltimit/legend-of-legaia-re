@@ -19,8 +19,13 @@
                      a.card > .card-kicker? .card-title .card-body .card-meta?
      Spec list       dl.kv  (dt = key, dd = value; stacks on phones; the key
                      column stops at 12.5rem; a dd may hold <p>s and a list)
+                     a <code> in a dt keeps its case (an identifier)
      Terms box       dl.kv.terms: the words a page uses, each dt a plain
                      bold term instead of an uppercase label
+     Stacked list    dl.kv.stack (with .terms): a catalogue of named things
+                     (scripts, probes, files); the name on its own line and
+                     the description under it at every width, a <code> path
+                     in the name kept whole
      Retail / port   dl.rpe > dt.rpe-retail | .rpe-port | .rpe-evidence + dd:
                      what the game does, what the port does, what tells
                      the two readings apart
@@ -44,6 +49,11 @@
                      layout.js classes columns by their text (.tc-prose /
                      .tc-text / .tc-long) so prose keeps a readable width
                      and the table scrolls instead - see "Phone tables"
+     Command table   table.cmd: command | what it does; under 560px each row
+                     stacks (command on its own line, description beneath).
+                     layout.js adds the class to a two-column table whose
+                     first column is a one-line <code> of 24+ characters;
+                     data-no-stack on the table opts out
      Register cards  table.reg-table (emitted by site/_registers.py): one
                      thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
@@ -55,7 +65,9 @@
                      ol.steps (+ .steps-vertical) for a linear pipeline;
                      figure.diagram.dg-has-alt + a following .dg-alt-narrow
                      block: the SVG from 700px up, the stacked HTML
-                     restatement below it
+                     restatement below it. table.dg-has-alt switches a wide
+                     table the same way. The alternate is a list, never a
+                     multi-column table (four columns clip at 390px)
      Disclosure      details.disclosure > summary + .disclosure-body
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
@@ -4723,7 +4735,9 @@ dl.kv.terms dt code { font-size: 0.9em; }
    A wide figure whose columns cannot survive a phone carries a stacked HTML
    restatement beside it: `figure.diagram.dg-has-alt` (the SVG) shows from
    700px up, `.dg-alt-narrow` (any block) below it. Both state the same
-   content; exactly one is displayed. */
+   content; exactly one is displayed. The alternate is a list (ul / ol /
+   dl.kv.stack), not a multi-column table: four columns clip at 390px.
+   `table.dg-has-alt` (further down) switches a wide table the same way. */
 .dg-alt-narrow { display: none; }
 @media (max-width: 700px) {
   figure.diagram.dg-has-alt { display: none; }
@@ -5081,3 +5095,72 @@ table.keys td:last-child { min-width: 14rem; }
    rather than one type word; the middle cells wrap instead of pushing the
    meaning column out of view. */
 table.keys.wrap td[data-label] { white-space: normal; min-width: 9rem; }
+
+/* ---------- dl.kv: an identifier in a key keeps its spelling ----------
+   `dl.kv dt` is an uppercase label (TOOL / MODULE / OUTPUT). A `<code>` in
+   it is a test name, a flag or a path, where case is part of the name, so
+   the transform and the label tracking stop at the code span. */
+dl.kv dt code { text-transform: none; letter-spacing: 0; }
+
+/* ---------- dl.kv.stack: name over description at every width ----------
+   <dl class="kv terms stack"> <dt><code>dump/dump_funcs.py</code></dt>
+   <dd>What it does.</dd> ... </dl>
+   A catalogue of named things (scripts, probes, files), each with a line or
+   two about it. The two-column grid squeezes either the name or the
+   sentence; here the term always sits on its own line with the description
+   under it, which is the layout every `dl.kv` takes on a phone.
+   A `<code>` in the term is an inline block, so a path moves to the next
+   line whole instead of breaking inside a word; one longer than the line
+   still breaks, because the box stops at the line's width. */
+dl.kv.stack { grid-template-columns: minmax(0, 1fr); gap: 0.1rem 0; }
+dl.kv.stack > dt { min-width: 0; }
+dl.kv.stack > dt code { display: inline-block; max-width: 100%; vertical-align: baseline; }
+dl.kv.stack > dd { margin-bottom: 0.6rem; }
+dl.kv.stack > dd:last-child { margin-bottom: 0; }
+
+/* ---------- table phone alternate ----------
+   `table.dg-has-alt` followed by a `.dg-alt-narrow` block: the same switch
+   as a figure's, for a table too wide to read on a phone. The table (and the
+   `.table-wrap` layout.js puts around it) shows from 700px up, the alternate
+   below it.
+   The alternate is a LIST (ul / ol / dl.kv.stack), never another
+   multi-column table: a four-column alternate clips at 390px, which is the
+   width it exists for. */
+@media (max-width: 700px) {
+  table.dg-has-alt,
+  .table-wrap:has(> table.dg-has-alt) { display: none; }
+}
+
+/* ---------- table.cmd: a command table that stacks on a phone ----------
+   <table class="cmd"> Command | What it does </table>
+   A two-column table whose first column is a command line. The command is
+   held on one line (a first-column `<code>` does not wrap), so on a phone it
+   took the whole screen and pushed its description off the right edge, or
+   left it a ribbon one word wide. Under 560px each row becomes a block: the
+   command on its own line, free to wrap, and the description beneath it. The
+   header row is kept for assistive technology and taken out of the layout,
+   since "Command / Does" labels nothing once the cells stack.
+   layout.js `classifyTableColumns()` adds the class to every two-column docs
+   table whose first column holds a one-line `<code>` of 24 characters or
+   more; write it by hand to stack a table the rule misses, or
+   `data-no-stack` on a table to keep its columns. */
+@media (max-width: 560px) {
+  .content .table-wrap > table.cmd,
+  .content .table-wrap > table.cmd > tbody,
+  .content .table-wrap > table.cmd > tbody > tr,
+  .content .table-wrap > table.cmd > tbody > tr > td { display: block; width: auto; min-width: 0; }
+  .content .table-wrap > table.cmd > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .content .table-wrap > table.cmd > tbody > tr { padding: 0.55rem 0; border-bottom: 1px solid var(--line-soft); }
+  .content .table-wrap > table.cmd > tbody > tr:last-child { border-bottom: 0; }
+  .content .table-wrap > table.cmd > tbody > tr > td { border: 0; padding: 0.1rem 0.8rem; overflow-wrap: anywhere; }
+  .content .table-wrap > table.cmd > tbody > tr > td:first-child { padding-bottom: 0.3rem; }
+  .content .table-wrap > table.cmd > tbody > tr > td:first-child > code:only-child { white-space: normal; }
+  .zone-docs .content .table-wrap > table.cmd :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+}
