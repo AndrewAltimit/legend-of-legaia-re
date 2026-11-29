@@ -10,7 +10,7 @@
     <dt>File</dt><dd><code>cutscenes.toml</code> at the pack root; optional.</dd>
     <dt>Parser</dt><dd><code>legaia_expansion_format::cutscene</code> (the step shapes, the reachability and spin checks, the validator rules).</dd>
     <dt>Runtime</dt><dd>The sequencer <code>legaia_engine_expansion::cutscene</code> (<code>CutsceneRun</code>, its camera and screen layer, the workbench's <code>preview</code>); <code>engine-core</code>'s <code>world::expansion_cutscene</code> runs its commands on the <code>World</code>.</dd>
-    <dt>Hosts</dt><dd>Both play hosts frame the shot through <code>camera_view::pack_cutscene_view</code> and draw the fades and letterbox through <code>screen_layers::expansion_cutscene_prims</code>; nothing of a cutscene is host-side.</dd>
+    <dt>Hosts</dt><dd>Both play hosts frame the shot through <code>legaia_engine_world_views::camera_view::pack_cutscene_view</code> and draw the fades and letterbox through <code>legaia_engine_screens::screen_layers::expansion_cutscene_prims</code>; nothing of a cutscene is host-side.</dd>
     <dt>Ids</dt><dd>Declares <code>cutscene</code>; references <code>line</code>, <code>formation</code>, <code>boss</code>, <code>quest</code>, <code>map</code>.</dd>
     <dt>Seen flag</dt><dd><code>cutscene.&lt;id&gt;</code>, a pack flag saved with the pack's progress.</dd>
   </dl>
@@ -18,12 +18,14 @@
 
 <section class="doc-section" id="why" data-doc="why-a-step-list-not-field-vm-bytecode">
   <h2>Why a step list, not field-VM bytecode</h2>
-  <p>Retail's own cutscenes are field-VM records (<a href="../subsystems/cutscene.html">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves, inline dialogue, flag ops. A pack cutscene is a list of named steps on a sequencer of its own instead, for three reasons:</p>
+  <p>Retail's own cutscenes are field-VM records (MAN partition 2, <a href="../subsystems/cutscene.html">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves through op <code>0x23</code>, inline dialogue, flag ops.</p>
+  <p>A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:</p>
   <ul class="bullets">
-    <li><strong>A pack never writes a retail story flag.</strong> Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state; a step list has no op for any of them, and its flags are pack flags, exactly as a pack dialogue line's are.</li>
-    <li><strong>It is checked as a whole.</strong> Every actor, line, label, track, flag, fight and tile is known before the cutscene runs, so the validator refuses a broken one.</li>
-    <li><strong>It is written by hand and edited in the workbench.</strong> A step reads as what it does; the workbench's step-list editor is a form over the same shape.</li>
+    <li><strong>A pack never writes a retail story flag.</strong> Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>
+    <li><strong>It can be checked as a whole.</strong> Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one (<a href="#validation">validation</a>). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.</li>
+    <li><strong>It is written by hand and edited in the workbench.</strong> A step reads as what it does (<code>move</code>, <code>say</code>, <code>camera</code>); the workbench's step-list editor is a form over the same shape.</li>
   </ul>
+  <p>Retail bytecode stays the faithful path for retail's own scenes; nothing here runs on it.</p>
 </section>
 
 <section class="doc-section" id="cutscenestoml" data-doc="cutscenestoml">
@@ -53,108 +55,172 @@ do = "camera"
 focus = { tile = [7, 1] }
 zoom = 2.3
 frames = 300</code></pre>
+  <p>A step list can also be written inline, one step per line: <code>steps = [ { do = "wait", frames = 30 }, ... ]</code>. Both forms parse to the same thing.</p>
   <p>A cutscene takes these keys:</p>
-  <table>
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>title</code></td><td>Display title.</td></tr>
-      <tr><td><code>map</code></td><td>The pack map it plays on: its tiles and NPCs, and the engine refuses it elsewhere. Without it, tiles are the scene's field-grid tiles and actors the player and <code>retail:&lt;slot&gt;</code>.</td></tr>
-      <tr><td><code>skippable</code></td><td>Start skips it once seen (default on).</td></tr>
-      <tr><td><code>lock_player</code></td><td>The player is held throughout (default on).</td></tr>
-      <tr><td><code>letterbox</code></td><td>Cinematic bars while it runs.</td></tr>
-      <tr><td><code>steps</code></td><td>The main track; the cutscene ends when it does.</td></tr>
-      <tr><td><code>tracks.&lt;name&gt;.steps</code></td><td>Tracks a <code>start_track</code> step runs beside it.</td></tr>
+      <tr><td><code>title</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display title (workbench, logs).</td></tr>
+      <tr><td><code>map</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The pack map it plays on. Tiles are then that map's local tiles, actors that map's NPCs, and the engine refuses to start it elsewhere. Without it, tiles are the running scene's field-grid tiles and the actors are the player and <code>retail:&lt;slot&gt;</code> placements.</td></tr>
+      <tr><td><code>skippable</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Start skips it once it has been seen.</td></tr>
+      <tr><td><code>lock_player</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>The player is held from the first frame to the last.</td></tr>
+      <tr><td><code>letterbox</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Cinematic bars slide in while it runs.</td></tr>
+      <tr><td><code>steps</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The main track. The cutscene ends when it does.</td></tr>
+      <tr><td><code>tracks.&lt;name&gt;.steps</code></td><td data-label="type">list of tables</td><td data-label="default">none</td><td>Named tracks a <code>start_track</code> step runs beside the main one.</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="steps" data-doc="steps">
   <h2>Steps</h2>
-  <p>A step's <code>do</code> key names it. Frames are display frames, 60 a second; a step that takes time accepts <code>wait = false</code> to let the next one start at once.</p>
+  <p>Each step is a table whose <code>do</code> key names it. Frames are display frames, 60 a second.</p>
+  <p>A step that can take time (<code>move</code>, <code>camera</code>, <code>camera_reset</code>, <code>fade</code>) takes <code>wait = false</code> to start and let the next step run at once; <code>wait</code> defaults to <code>true</code>.</p>
   <table>
-    <thead><tr><th><code>do</code></th><th>What it does</th></tr></thead>
+    <thead><tr><th><code>do</code></th><th>Fields</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>wait</code></td><td>Waits <code>frames</code>.</td></tr>
-      <tr><td><code>say</code></td><td>Shows a line and waits for it to close; <code>on_choice</code> names a label per option.</td></tr>
-      <tr><td><code>move</code></td><td>Walks an actor through <code>to</code> / <code>path</code> tiles (optional <code>speed</code>, <code>run</code>, <code>clip</code>); a leg that would cross a wall goes round it on the collision grid.</td></tr>
-      <tr><td><code>face</code>, <code>clip</code>, <code>teleport</code></td><td>Turn an actor (sector or toward another), play a clip, put it on a tile.</td></tr>
-      <tr><td><code>show</code>, <code>hide</code></td><td>Bring a pack NPC on or take it off.</td></tr>
-      <tr><td><code>camera</code>, <code>camera_reset</code>, <code>shake</code></td><td>Move the shot, ease it back, shake it.</td></tr>
-      <tr><td><code>fade</code>, <code>flash</code>, <code>tint</code></td><td>The screen layer: fade to black / white / clear, a dying flash, a held colour.</td></tr>
-      <tr><td><code>banner</code></td><td>A title across the lower screen in the place-name banner's balloon: a dialog line's first page.</td></tr>
-      <tr><td><code>set_flag</code>, <code>clear_flag</code>, <code>counter</code></td><td>Pack flags and counters.</td></tr>
-      <tr><td><code>label</code>, <code>goto</code>, <code>branch</code></td><td>Jump targets and jumps; a branch reads the quest gate shape and a counter.</td></tr>
-      <tr><td><code>start_track</code>, <code>join</code></td><td>Start a track; wait for one.</td></tr>
-      <tr><td><code>lock</code>, <code>unlock</code></td><td>Hold or free the player midway.</td></tr>
-      <tr><td><code>battle</code>, <code>boss</code></td><td>End on a <code>battle.toml</code> fight.</td></tr>
-      <tr><td><code>give_item</code>, <code>take_item</code>, <code>gold</code>, <code>give_card</code></td><td>Rewards.</td></tr>
-      <tr><td><code>start_quest</code></td><td>Start a quest.</td></tr>
-      <tr><td><code>sfx</code>, <code>bgm</code></td><td>A sound effect from the static table; switch the music.</td></tr>
-      <tr><td><code>sound</code>, <code>music</code>, <code>music_release</code></td><td>A retail cue or pack sound; a held music pick (a pack track too) cross-fading over <code>fade</code> frames; the music back to the map (<a href="expansion-pack-audio.html">audio</a>).</td></tr>
-      <tr><td><code>end</code></td><td>End here.</td></tr>
+      <tr><td><code>wait</code></td><td><code>frames</code></td><td>Waits.</td></tr>
+      <tr><td><code>say</code></td><td><code>line</code>, <code>on_choice</code></td><td>Shows a <code>dialog.toml</code> line and waits for it to close. <code>on_choice</code> names a label per option (<code>""</code> goes on).</td></tr>
+      <tr><td><code>move</code></td><td><code>actor</code>, <code>to</code> / <code>path</code>, <code>speed</code>, <code>run</code>, <code>clip</code>, <code>wait</code></td><td>Walks an actor through the tiles in order.</td></tr>
+      <tr><td><code>face</code></td><td><code>actor</code>, <code>facing</code> / <code>toward</code></td><td>Turns an actor to a compass sector (<code>0..8</code>) or toward another actor.</td></tr>
+      <tr><td><code>clip</code></td><td><code>actor</code>, <code>clip</code>, <code>frames</code></td><td>Plays a clip; with <code>frames</code>, waits and puts the idle clip back.</td></tr>
+      <tr><td><code>teleport</code></td><td><code>actor</code>, <code>tile</code>, <code>facing</code></td><td>Puts an actor on a tile at once.</td></tr>
+      <tr><td><code>show</code> / <code>hide</code></td><td><code>npc</code>, <code>tile</code></td><td>Brings a pack NPC on (optionally on a tile) or takes it off.</td></tr>
+      <tr><td><code>camera</code></td><td><code>focus</code>, <code>yaw</code>, <code>pitch</code>, <code>zoom</code>, <code>frames</code>, <code>wait</code></td><td>Moves the shot (<a href="#camera">camera</a>).</td></tr>
+      <tr><td><code>camera_reset</code></td><td><code>frames</code>, <code>wait</code></td><td>Eases back to the follow camera.</td></tr>
+      <tr><td><code>shake</code></td><td><code>amplitude</code>, <code>frames</code></td><td>Shakes the shot, dying out.</td></tr>
+      <tr><td><code>fade</code></td><td><code>to</code>, <code>frames</code>, <code>wait</code></td><td>Fades the screen to <code>black</code>, <code>white</code> or <code>clear</code>.</td></tr>
+      <tr><td><code>flash</code></td><td><code>color</code>, <code>frames</code></td><td>An additive flash that dies out.</td></tr>
+      <tr><td><code>tint</code></td><td><code>color</code>, <code>frames</code>, <code>mode</code></td><td>Holds a colour over the frame, added (<code>add</code>) or taken off (<code>subtract</code>); <code>[0, 0, 0]</code> clears it.</td></tr>
+      <tr><td><code>banner</code></td><td><code>line</code></td><td>A title in the place-name banner's balloon: the line's first page, rows joined. Does not wait.</td></tr>
+      <tr><td><code>set_flag</code> / <code>clear_flag</code></td><td><code>flag</code></td><td>A pack flag.</td></tr>
+      <tr><td><code>counter</code></td><td><code>counter</code>, <code>add</code></td><td>Adds to a pack counter; <code>add</code> defaults to <code>1</code>.</td></tr>
+      <tr><td><code>label</code></td><td><code>name</code></td><td>A jump target.</td></tr>
+      <tr><td><code>goto</code></td><td><code>label</code></td><td>Jumps.</td></tr>
+      <tr><td><code>branch</code></td><td><code>requires</code>, <code>counter</code>, <code>at_least</code>, <code>goto</code>, <code>otherwise</code></td><td>Jumps when the gate holds (the quest prerequisite shape, plus a counter test).</td></tr>
+      <tr><td><code>start_track</code> / <code>join</code></td><td><code>track</code></td><td>Starts a named track; waits for one to finish.</td></tr>
+      <tr><td><code>lock</code> / <code>unlock</code></td><td></td><td>Holds or frees the player midway.</td></tr>
+      <tr><td><code>battle</code> / <code>boss</code></td><td><code>formation</code> / <code>boss</code></td><td>Ends the cutscene on a <code>battle.toml</code> fight.</td></tr>
+      <tr><td><code>give_item</code> / <code>take_item</code></td><td><code>item</code>, <code>count</code></td><td>A retail item; <code>count</code> defaults to <code>1</code>.</td></tr>
+      <tr><td><code>gold</code></td><td><code>amount</code></td><td>Gives (or takes) gold.</td></tr>
+      <tr><td><code>give_card</code></td><td><code>card</code></td><td>A <code>cards.toml</code> card.</td></tr>
+      <tr><td><code>start_quest</code></td><td><code>quest</code></td><td>Starts a quest (its start line and fight follow as usual).</td></tr>
+      <tr><td><code>sfx</code></td><td><code>id</code></td><td>A sound effect from the static table (<a href="sfx-table.html">SFX table</a>).</td></tr>
+      <tr><td><code>bgm</code></td><td><code>bgm</code></td><td>Switches the music (<code>{ kind = "bgm", id = N }</code>).</td></tr>
+      <tr><td><code>sound</code></td><td><code>sound</code></td><td>A retail cue or a pack sound (<a href="expansion-pack-audio.html">audio</a>).</td></tr>
+      <tr><td><code>music</code></td><td><code>music</code>, <code>fade</code></td><td>Cross-fades over <code>fade</code> frames (default <code>30</code>) to a retail cue, a pack track or silence, held over the map's music zones (<code>World::expansion_set_music</code>).</td></tr>
+      <tr><td><code>music_release</code></td><td></td><td>Hands the music back to the map and its zones.</td></tr>
+      <tr><td><code>end</code></td><td></td><td>Ends the cutscene.</td></tr>
     </tbody>
   </table>
+
   <h3 id="actors-and-walks">Actors and walks</h3>
-    <p>An actor is <code>"player"</code>, a pack NPC of the cutscene's map, or <code>"retail:&lt;slot&gt;"</code>.</p>
+  <p>An actor is <code>"player"</code> (the party leader the field draws), a pack NPC id of the cutscene's <code>map</code>, or <code>"retail:&lt;slot&gt;"</code> for a retail scene's placement.</p>
   <ul class="bullets">
-    <li><strong>Pace.</strong> The player walks at the pad walk's pace (8 world units a frame, 12 running) and plays its walk clip; an NPC walks each leg on the motion VM.</li>
-    <li><strong>Route.</strong> A walk goes straight from stop to stop where that keeps to open ground, and round a wall on the collision grid where it would not; a leg with no way round walks straight.</li>
-    <li><strong>Presence.</strong> A pack NPC's <code>present</code> gate keeps it off the map until it holds; <code>hide</code> parks it on retail's own off-map hide box, out of every draw, the talk probe and the collision boxes.</li>
+    <li><strong>Pace.</strong> The player walks at the pad walk's pace (8 world units a frame, 12 with <code>run</code>) and plays its walk clip; an NPC walks each leg on the motion VM at its own glide speed.</li>
+    <li><strong>Straight where it can.</strong> A walk goes straight from stop to stop where that line keeps to open ground.</li>
+    <li><strong>Round a wall where it must.</strong> Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
+    <li><strong>No way round.</strong> A leg with no way round - its end on a wall, or a region the grid does not join - walks straight as before, so a <code>path</code> still steers a walk exactly where the author wants it.</li>
+    <li><strong>Presence.</strong> A pack NPC's <code>present</code> gate (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
+    <li><strong>Hiding.</strong> <code>hide</code> parks it on retail's own off-map hide box (<code>FIELD_OFFMAP_HIDE_XZ</code>), which keeps it out of every draw, the talk probe and the collision boxes on both hosts.</li>
   </ul>
+
   <h3 id="camera">Camera</h3>
-    <p>A camera step moves the shot from the follow camera's own:</p>
-  <ul class="bullets">
-    <li><code>focus</code> replaces the follow focus (a tile, or an actor followed while it moves).</li>
-    <li><code>yaw</code> and <code>pitch</code> are degrees added to the follow shot's.</li>
-    <li><code>zoom</code> scales the eye-space translation so the shot pulls straight back along its line of sight.</li>
-  </ul>
-  <p>A glide eases still at both ends; <code>frames = 0</code> cuts. A cutscene that never moves the camera looks exactly like the field.</p>
+  <p>The camera steps move the shot from the follow camera's own, so a cutscene that never moves the camera looks exactly like the field:</p>
+  <table class="keys">
+    <thead><tr><th>Camera key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>focus</code></td><td data-label="type">inline table</td><td>Replaces the follow focus: <code>{ tile = [c, r] }</code> a tile's centre, <code>{ actor = "id" }</code> an actor, followed while it moves.</td></tr>
+      <tr><td><code>yaw</code>, <code>pitch</code></td><td data-label="type">float</td><td>Degrees added to the follow shot's yaw and pitch (positive pitch looks further down).</td></tr>
+      <tr><td><code>zoom</code></td><td data-label="type">float</td><td>Scales the eye-space translation, so the shot pulls straight back along its own line of sight (<code>&gt; 1</code> is further out).</td></tr>
+      <tr><td><code>frames</code></td><td data-label="type">integer</td><td>How long the glide takes; <code>frames = 0</code>, the default, cuts.</td></tr>
+    </tbody>
+  </table>
+  <p>A step glides from the current pose to the new one over <code>frames</code> with a smoothstep ease (still at both ends). When the cutscene ends the shot is the follow camera's again.</p>
+
+  <h3 id="choices-and-branches">Choices and branches</h3>
+  <p>A <code>say</code> waits until the box closes. When its line ends on a menu, the option the player committed picks a label from <code>on_choice</code>.</p>
+  <p>The option's own effects (<code>set_flags</code>, <code>next</code>, a fight) apply as they do for any pack line, before the branch runs.</p>
+  <p><code>branch</code> reads the same gates a quest's prerequisites do, so a cutscene can play differently once a boss has fallen.</p>
 </section>
 
 <section class="doc-section" id="hooks" data-doc="hooks">
   <h2>Hooks</h2>
   <p>A cutscene plays when a hook names it. The hooks are keys of the pack's other files:</p>
   <table>
-    <thead><tr><th>Hook</th><th>Plays</th></tr></thead>
+    <thead><tr><th>Hook</th><th>Where</th><th>Plays</th></tr></thead>
     <tbody>
-      <tr><td>A map trigger, <code>kind = "cutscene"</code></td><td>When the player steps into the zone (<code>once</code>, <code>requires</code> as usual).</td></tr>
-      <tr><td>A map's <code>enter_cutscenes</code></td><td>On arrival: the first unseen entry whose gate holds, or one with <code>repeat</code>.</td></tr>
-      <tr><td>A pack NPC's <code>cutscene</code></td><td>When the player talks to it, in place of its line.</td></tr>
-      <tr><td>A quest's <code>start_cutscene</code> / <code>complete_cutscene</code></td><td>After the quest's line, once back in the field.</td></tr>
-      <tr><td>A boss's <code>intro</code> / <code>outro</code></td><td>As its fight is called (the fight follows), and back on the field after a win.</td></tr>
+      <tr><td><code>kind = "cutscene"</code> trigger</td><td>a map's <code>[[triggers]]</code></td><td>When the player steps into the zone (<code>once</code> and <code>requires</code> as for any trigger).</td></tr>
+      <tr><td><code>enter_cutscenes</code></td><td>a map</td><td>On arrival: the first entry whose <code>requires</code> holds and which is unseen (or has <code>repeat = true</code>). A save resumed on the map plays none.</td></tr>
+      <tr><td><code>cutscene</code></td><td>a pack NPC</td><td>When the player talks to it, in place of its line.</td></tr>
+      <tr><td><code>start_cutscene</code>, <code>complete_cutscene</code></td><td>a quest</td><td>After the quest's start or completion line, once the player is back in the field.</td></tr>
+      <tr><td><code>intro</code>, <code>outro</code></td><td>a <code>battle.toml</code> boss</td><td>As its fight is called, the fight starting when it ends; after a won fight, back on the field (<a href="expansion-pack-battle.html#bosses">bosses</a>).</td></tr>
     </tbody>
   </table>
-  <p>A hook queues the cutscene; it starts on the first field frame with no box open, no fight waiting and no scene change in flight.</p>
+  <p>A hook queues the cutscene; it starts on the first field frame with no dialogue box open, no fight waiting and no scene change in flight.</p>
 </section>
 
 <section class="doc-section" id="runtime" data-doc="runtime">
   <h2>Runtime</h2>
-    <p>The sequencer is a deterministic interpreter: each frame it advances its clocks, clears the waits that are over and runs each track to its next wait.</p>
-  <p>It reads the world only through a narrow environment (is this actor walking, is the box closed, which option was picked, does this gate hold) and writes it only through commands, so the same answers give the same commands frame for frame. Each command uses a path the world already has - the faithful dialogue runner for a line, the motion VM for an NPC leg, the pack's queued fight for a battle.</p>
-  <p>While a cutscene holds the player, the one predicate the walk, the talk probe, the menu button and the encounter roll already read answers that the player is engaged; the map's zones and exits fire nothing under it and its patrols pause.</p>
-  <div class="callout callout-tip">
-    <p class="callout-title">Skipping and saves</p>
-        <p>A cutscene seen to the end once raises <code>cutscene.&lt;id&gt;</code>; from then on Start skips it: walks land, glides arrive, unshown lines are skipped, and every flag, item and quest step still happens. A line ending on a menu stops the skip, since the choice is the player's.</p>
-    <p>A cutscene is never a save state: a host save is refused while one runs and the pause menu cannot open; a loaded save starts outside any cutscene.</p>
-  </div>
+  <p>The sequencer (<code>CutsceneRun</code>) is a deterministic interpreter. Each frame it does three things:</p>
+  <ol class="bullets">
+    <li>advances its clocks by the display frames the world ran;</li>
+    <li>clears the waits that are over;</li>
+    <li>runs each track forward to its next wait.</li>
+  </ol>
+  <p>It reads the world only through <code>CutsceneEnv</code> (is this actor walking, is the box closed, which option was picked, does this gate hold) and writes it only through <code>Command</code>s, so the same answers give the same commands frame for frame.</p>
+  <p>A track that runs <code>STEP_BUDGET</code> steps in one frame without waiting ends the cutscene rather than hang the frame.</p>
+  <h3 id="commands">What a command does to the world</h3>
+  <p>Each command uses a path the world already has:</p>
+  <table>
+    <thead><tr><th>Command</th><th>Path it uses</th></tr></thead>
+    <tbody>
+      <tr><td>A line</td><td>The faithful inline runner's (<code>World::expansion_say</code>)</td></tr>
+      <tr><td>An NPC leg</td><td>The motion VM's (<code>World::start_field_npc_motion</code>)</td></tr>
+      <tr><td>The player's walk</td><td>Moves its anchor and binds its walk clip, as the in-world mode stage does</td></tr>
+      <tr><td>A fight</td><td>The pack's queued fight</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>The player hold.</strong> While a cutscene holds the player, <code>World::script_context_engages_player</code> answers <code>true</code>: the walk, the talk probe, the menu button and the encounter roll all already read it.</li>
+    <li><strong>The map under it.</strong> The pack map's zones and exits fire nothing under a cutscene (<code>ActiveMap::observe</code>), its NPC patrols pause, and the tile a cutscene leaves the player on counts as already seen.</li>
+    <li><strong>The shot.</strong> The camera pose, shake, fades, flash, tint and letterbox are the sequencer's own state. Both hosts read them through the shared frame resolver and screen-layer builder; nothing of the shot is host-side.</li>
+  </ul>
+
+  <h3 id="skipping">Skipping</h3>
+  <p>A cutscene seen to the end (or skipped) once raises the pack flag <code>cutscene.&lt;id&gt;</code> (<code>seen_flag</code>), saved with the pack's progress. From then on Start skips it, if <code>skippable</code>.</p>
+  <ul class="bullets">
+    <li><strong>What a skip does.</strong> Every track runs to its end at once: a walk lands where it was going, a glide arrives, a line not yet shown is not shown, and every flag, item and quest step still happens.</li>
+    <li><strong>A menu stops it.</strong> A line that ends on a menu stops the skip there, since its choice is the player's; the cutscene plays on from it.</li>
+    <li><strong>The press is consumed.</strong> The skipped run holds until Start is let go, so the same press does not open the pause menu.</li>
+  </ul>
+
+  <h3 id="saves">Saves</h3>
+  <p>A cutscene is not a state a save resumes into. <code>World::host_save_allowed</code> refuses a host save while one runs, and the pause menu cannot open (the player is held), so no save is ever made mid-cutscene.</p>
+  <p>A loaded save starts outside any cutscene; the seen flags record what was watched.</p>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
   <h2>Validation</h2>
-    <p>The validator knows every actor, line, label, track, flag, fight and tile before the cutscene runs. It raises an <strong>error</strong> for:</p>
-  <ul class="bullets">
-    <li>an actor or tile the cutscene's map does not have;</li>
-    <li>a line, fight, quest or card that does not exist;</li>
-    <li><code>on_choice</code> on a line without a menu or with more labels than options;</li>
-    <li>a jump to an undefined label, a label defined twice;</li>
-    <li>a step no flow reaches;</li>
-    <li>a loop that never waits a frame;</li>
-    <li>an unknown track;</li>
-    <li>a malformed <code>face</code>;</li>
-    <li>a zoom, pitch, frame count or shake out of range;</li>
-    <li>a hook naming a missing cutscene, or an arrival cutscene bound to another map.</li>
-  </ul>
-  <p>It raises a <strong>warning</strong> for a track nothing starts.</p>
+  <p>The validator knows every actor, line, label, track, flag, fight and tile before the cutscene runs. Errors stop the pack loading; warnings do not.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td>An actor that is not <code>player</code>, a <code>retail:&lt;slot&gt;</code> (without <code>map</code>), or an NPC of the cutscene's map</td><td>error</td></tr>
+      <tr><td>A tile off the cutscene map's grid</td><td>error</td></tr>
+      <tr><td>A line, formation, boss, quest or card that does not exist</td><td>error</td></tr>
+      <tr><td><code>on_choice</code> on a line with no menu, or more labels than options</td><td>error</td></tr>
+      <tr><td>A jump to a label the track does not define, or a label defined twice</td><td>error</td></tr>
+      <tr><td>A step no flow reaches (past a <code>goto</code>, <code>end</code> or fight with no label)</td><td>error</td></tr>
+      <tr><td>A loop that never waits a frame</td><td>error</td></tr>
+      <tr><td><code>start_track</code> / <code>join</code> of a track that does not exist</td><td>error</td></tr>
+      <tr><td>A <code>face</code> with both or neither of <code>facing</code> / <code>toward</code>; a facing past <code>7</code></td><td>error</td></tr>
+      <tr><td>A zoom outside <code>0.25..=4</code>, a pitch outside <code>-60..=60</code>, more than ten minutes in one step, a shake over 64</td><td>error</td></tr>
+      <tr><td>A track no <code>start_track</code> starts</td><td>warning</td></tr>
+      <tr><td>A hook naming a cutscene that does not exist, or an arrival cutscene bound to another map</td><td>error</td></tr>
+      <tr><td>A boss <code>intro</code> or <code>outro</code> that starts a fight of its own</td><td>error</td></tr>
+      <tr><td>A <code>banner</code> line past 40 characters</td><td>warning</td></tr>
+    </tbody>
+  </table>
   <p>The workbench's Cutscenes tab edits the step lists and shows a text timeline of each cutscene played on the engine's own sequencer against a stand-in world (<a href="../tooling/expansion-workbench.html">workbench</a>).</p>
 </section>
 
@@ -162,10 +228,10 @@ frames = 300</code></pre>
   <h2>Gaps</h2>
   <p>What a cutscene cannot do:</p>
   <ul class="bullets">
-    <li>The field draws the party leader only, so the other members cannot be moved.</li>
-    <li>The path round a wall is the collision grid's: a prop with no wall bits under it is walked through.</li>
-    <li>A scene change ends a cutscene, so no step changes map midway.</li>
-    <li>A player <code>clip</code> names a clip base of the party bank, not a free animation.</li>
+    <li>The field draws the party leader only, so the other party members cannot be moved.</li>
+    <li>The path round a wall is the collision grid's: a prop with no wall bits under it (a pack prop the map gives no wall) is walked through.</li>
+    <li>A cutscene plays on one scene: a scene change ends it, so there is no step that changes map midway.</li>
+    <li><code>clip</code> on the player names a clip base of the party bank (idle, walk, run, ...), not a free animation.</li>
   </ul>
-  <div class="see-also"><span class="see-also-label">See also</span> <a href="expansion-pack.html">Pack format</a> &middot; <a href="expansion-pack-quests.html">Quests and dialogue</a> &middot; <a href="expansion-pack-maps.html">Maps</a> &middot; <a href="../subsystems/cutscene.html">Retail cutscenes</a> &middot; <a href="../guides/expansion-packs.html">Expansion packs hub</a></div>
+  <div class="see-also"><span class="see-also-label">See also</span> <a href="expansion-pack.html">Pack format</a> &middot; <a href="expansion-pack-quests.html">Quests and dialogue</a> &middot; <a href="expansion-pack-battle.html">Battles</a> &middot; <a href="expansion-pack-audio.html">Audio</a> &middot; <a href="expansion-pack-maps.html">Maps</a> &middot; <a href="../subsystems/cutscene.html">Retail cutscenes</a> &middot; <a href="../guides/expansion-packs.html">Expansion packs hub</a></div>
 </section>
