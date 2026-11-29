@@ -49,7 +49,10 @@ mod shop;
 pub mod title_screens;
 
 pub use banners::banner_stage_draws;
-pub use battle_item::{with_battle_item_frame, with_battle_spell_frame};
+pub use battle_item::{
+    battle_item_window_slide, battle_spell_window_slide, with_battle_item_frame,
+    with_battle_item_frame_at, with_battle_spell_frame, with_battle_spell_frame_at,
+};
 pub use fishing::{
     FishingVenueScreen, VenueChrome, fishing_banner_frame, fishing_hud_items,
     fishing_line_screen_prims, fishing_venue_screen, venue_chrome_sprites,

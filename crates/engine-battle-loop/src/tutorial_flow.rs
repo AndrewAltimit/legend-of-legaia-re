@@ -177,6 +177,10 @@ impl BattleState {
             }
         }
         self.surface_step_pinned = false;
+        // An aborted entry's chips leave only on the abort's own steps.
+        if !matches!(self.surface_step, Some(0x0A | 0x2F)) {
+            self.arts_input_closing = None;
+        }
         let Some(tut) = self.tutorial.as_mut() else {
             return false;
         };

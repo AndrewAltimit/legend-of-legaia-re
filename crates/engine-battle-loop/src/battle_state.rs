@@ -476,6 +476,14 @@ pub struct BattleState {
     /// meanwhile. The saved-chain list ([`crate::battle_state::BattleState::arts_menu`]) is the
     /// legacy path, kept reachable via `WorldToggles::arts_saved_list`.
     pub arts_input: Option<legaia_engine_battle::arts_command_input::ArtsCommandInputSession>,
+    /// The entry an abort closed, kept while its step's records leave: the
+    /// entry's cancel back to the ring or the attack-mode prompt (steps
+    /// `0xA` / `0x2F`) re-raises the four chips and the AP bar in mode `1`
+    /// (`1B/1 .. 1E/1`, `0F/1`), so they slide off the right and bottom
+    /// edges over [`Self::surface_hold_glide`] while the next surface comes
+    /// in. Dropped once that glide lands.
+    pub arts_input_closing:
+        Option<legaia_engine_battle::arts_command_input::ArtsCommandInputSession>,
     /// The Triangle arts list's window after its entry ended, sliding out
     /// ([`legaia_engine_battle::arts_command_input::ArtsListWindow`]).
     pub arts_list_window: Option<legaia_engine_battle::arts_command_input::ArtsListWindow>,
@@ -1916,6 +1924,7 @@ impl BattleState {
             spell_menu: None,
             arts_menu: None,
             arts_input: None,
+            arts_input_closing: None,
             arts_list_window: None,
             swing_costs: [[legaia_engine_battle::arts_command_input::FAVORED_COST; 4]; 3],
             flow: legaia_engine_battle_menus::battle_flow::BattleFlowState::Idle,
@@ -2241,6 +2250,7 @@ impl BattleState {
         self.surface_hold_glide = None;
         self.surface_step = None;
         self.surface_step_pinned = false;
+        self.arts_input_closing = None;
         self.action_hud_wiped = false;
         self.action_hud_close = None;
         self.target_plate_cleared = false;

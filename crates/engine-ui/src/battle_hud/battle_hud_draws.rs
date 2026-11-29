@@ -872,12 +872,26 @@ pub fn battle_hud_draws_for(
             && let Some(label) = frame.third_tab.filter(|l| !l.is_empty())
         {
             let tab_x = content_x + lead + name_w + PLATE_CAP_W;
+            // On its step's glide the chip comes from the arm's seat: the
+            // stepper's `from + (to - from) * elapsed / total` toward the
+            // tab's rest, the record's row `14` standing for the plate's.
+            let (dx, dy) = match frame.third_tab_glide {
+                Some(((fx, fy), e, t)) if e < t && t > 0 => {
+                    let (e, t) = (i32::from(e), i32::from(t));
+                    let rest = (tab_x, THIRD_TAB_RECORD_Y);
+                    (
+                        fx + (rest.0 - fx) * e / t - rest.0,
+                        fy + (rest.1 - fy) * e / t - rest.1,
+                    )
+                }
+                _ => (0, 0),
+            };
             let label_w = font.layout_ascii(label).advance_x as i32;
             plate_run(
                 &mut text,
                 &mut sprites,
-                tab_x,
-                PLAQUE_Y,
+                tab_x + dx,
+                PLAQUE_Y + dy,
                 THIRD_TAB_INTERIOR_W.max(label_w),
                 true,
             );
@@ -885,8 +899,8 @@ pub fn battle_hud_draws_for(
                 &mut text,
                 font,
                 label,
-                tab_x + PLATE_CAP_W,
-                PLAQUE_Y + PLAQUE_CONTENT_DY,
+                tab_x + dx + PLATE_CAP_W,
+                PLAQUE_Y + dy + PLAQUE_CONTENT_DY,
                 ink,
             );
         }

@@ -507,6 +507,11 @@ pub struct BattleHudFrame<'a> {
     /// `engine-battle-hud::battle_breadcrumb_third_tab`). Drawn only
     /// with [`Self::begin_tab`], abutting the plaque's right cap.
     pub third_tab: Option<&'a str>,
+    /// The third tab's glide onto the trail while its sub-draw step runs:
+    /// `(seat it rose on, elapsed, total)` in placement-record space - the
+    /// chosen arm's own seat, so the chip flies from the ring to the trail
+    /// (`engine-battle-hud::battle_third_tab_glide`). `None` at rest.
+    pub third_tab_glide: Option<((i32, i32), u8, u8)>,
     /// The art / spell / item name retail draws under the action
     /// (placement records 76 / 77): centred on `x = 0xA0` by
     /// [`crate::battle_name_banner::banner_x`], pen row `148`.

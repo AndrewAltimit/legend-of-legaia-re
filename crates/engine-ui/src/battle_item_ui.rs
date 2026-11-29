@@ -193,6 +193,9 @@ pub struct BattleItemTargetView<'a> {
 /// Everything one frame of the battle item window draws from.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BattleItemMenuFrame<'a> {
+    /// Where the two windows stand on their sub-draw step's glide
+    /// ([`WindowSlide`]).
+    pub slide: WindowSlide,
     pub rows: &'a [BattleItemRowView<'a>],
     /// Row index (into `rows`) under the item cursor, if any.
     pub cursor: Option<usize>,
@@ -229,6 +232,29 @@ impl BattleItemMenuFrame<'_> {
     }
 }
 
+/// Where the item / magic window's parts stand this frame, offset from
+/// their seats: each is a placement record a sub-draw step glides
+/// (`engine-battle-hud::surface_record_offset`). The list window is record
+/// `0x16` (item) / `0x18` (magic), sliding in from `x = 332` onto `174`; the
+/// description window `0x17` / `0x19`, from `x = -152` onto `16`; the magic
+/// window's `Lv` and `MP` tabs `0x64` / `0x1F`, down from `y = -24` onto
+/// `14`. All zero at rest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WindowSlide {
+    pub list: (i32, i32),
+    pub desc: (i32, i32),
+    /// `Lv`, then `MP`.
+    pub tabs: [(i32, i32); 2],
+    /// The windows are leaving under a target step that does not draw them
+    /// (item `0x5B` / `0x64`: steps `0x12` / `0x16` send `16/1 17/1`), so
+    /// they draw with the browse rows until they are off.
+    pub leaving: bool,
+}
+
+fn shifted(origin: (i32, i32), (dx, dy): (i32, i32), scale: i32) -> (i32, i32) {
+    (origin.0 + dx * scale, origin.1 + dy * scale)
+}
+
 // ---------------------------------------------------------------- builders
 
 fn scaled(
@@ -261,21 +287,24 @@ pub fn battle_item_window_sprites(
 ) -> Vec<SpriteDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::with_capacity(64);
+    let list_origin = shifted(stage_origin, frame.slide.list, scale);
+    let desc_origin = shifted(stage_origin, frame.slide.desc, scale);
     // State 0x64: the item windows close and the target strip at the
     // screen's foot is the party bar (placement record 7), which the HUD
     // builder draws for the pointed-at member - nothing of it is this
-    // window's (module doc).
-    if frame.targets.is_none() {
+    // window's (module doc). They draw while they leave.
+    let browsing = frame.targets.is_none() || frame.slide.leaving;
+    if browsing {
         out.extend(crate::menu_window_chrome_draws_for(
             rects,
             LIST_WINDOW,
-            stage_origin,
+            list_origin,
             stage_scale,
         ));
         out.extend(crate::menu_window_chrome_draws_for(
             rects,
             DESC_WINDOW,
-            stage_origin,
+            desc_origin,
             stage_scale,
         ));
     }
@@ -289,7 +318,7 @@ pub fn battle_item_window_sprites(
             (HAND_SEAT.0, HAND_SEAT.1 + row as i32 * ROW_PITCH, w, h),
             rects.cursor,
             [1.0, 1.0, 1.0, 1.0],
-            stage_origin,
+            list_origin,
             scale,
         ));
     }
@@ -374,15 +403,18 @@ pub fn battle_item_window_text(
 ) -> Vec<TextDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::new();
+    let list_origin = shifted(stage_origin, frame.slide.list, scale);
+    let desc_origin = shifted(stage_origin, frame.slide.desc, scale);
+    let browsing = frame.targets.is_none() || frame.slide.leaving;
 
-    match frame.targets {
-        None => {
+    match browsing {
+        true => {
             list_header_draws(
                 &mut out,
                 font,
                 (frame.page() + 1, frame.pages()),
                 page_arrows,
-                stage_origin,
+                list_origin,
                 scale,
             );
             // The cursor's page of rows.
@@ -398,16 +430,16 @@ pub fn battle_item_window_text(
                     row.name,
                     (ROW_TEXT_SEAT.0, y),
                     ink,
-                    stage_origin,
+                    list_origin,
                     scale,
                 );
                 let mut cells =
                     crate::num_field_draws(font, u64::from(row.count), COUNT_CELLS_X, y, 3, ink);
-                to_stage(&mut cells, stage_origin, scale);
+                to_stage(&mut cells, list_origin, scale);
                 out.append(&mut cells);
             }
         }
-        Some(_) => {
+        false => {
             // State-0x64 target strip: the pointed-at member's name + HP +
             // MP on the party bar's pens - drawn by the HUD builder as
             // placement record 7 (`battle_readout_bar_slot`), not here.
@@ -417,9 +449,7 @@ pub fn battle_item_window_text(
 
     // The description lives in the description window, which closes with
     // the list at target select (state 0x64 carries neither).
-    if frame.targets.is_none()
-        && let Some(desc) = frame.description
-    {
+    if browsing && let Some(desc) = frame.description {
         for (i, line) in desc_lines(desc).enumerate() {
             emit(
                 &mut out,
@@ -427,7 +457,7 @@ pub fn battle_item_window_text(
                 line,
                 (DESC_SEAT.0, DESC_SEAT.1 + i as i32 * DESC_LINE_PITCH),
                 DESC_INK,
-                stage_origin,
+                desc_origin,
                 scale,
             );
         }
@@ -484,6 +514,9 @@ pub struct BattleSpellRowView<'a> {
 /// Everything one frame of the battle magic window (`0x46`) draws from.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BattleSpellMenuFrame<'a> {
+    /// Where the windows and the tabs stand on their step's glide
+    /// ([`WindowSlide`]).
+    pub slide: WindowSlide,
     pub rows: &'a [BattleSpellRowView<'a>],
     pub cursor: Option<usize>,
     /// The highlighted spell's info lines (spell name, then its scope).
@@ -519,21 +552,28 @@ pub fn battle_spell_window_sprites(
 ) -> Vec<SpriteDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::with_capacity(64);
-    for rect in [LIST_WINDOW, DESC_WINDOW] {
+    let list_origin = shifted(stage_origin, frame.slide.list, scale);
+    for (rect, d) in [
+        (LIST_WINDOW, frame.slide.list),
+        (DESC_WINDOW, frame.slide.desc),
+    ] {
         out.extend(crate::menu_window_chrome_draws_for(
             rects,
             rect,
-            stage_origin,
+            shifted(stage_origin, d, scale),
             stage_scale,
         ));
     }
     if frame.level_mp.is_some() {
-        for (pen, interior) in [SPELL_LV_TAB, SPELL_MP_TAB] {
+        for ((pen, interior), d) in [SPELL_LV_TAB, SPELL_MP_TAB]
+            .into_iter()
+            .zip(frame.slide.tabs)
+        {
             out.extend(crate::tab_banner_draws(
                 rects,
                 pen,
                 interior,
-                stage_origin,
+                shifted(stage_origin, d, scale),
                 stage_scale,
             ));
         }
@@ -544,7 +584,7 @@ pub fn battle_spell_window_sprites(
             (HAND_SEAT.0, HAND_SEAT.1 + row as i32 * ROW_PITCH, w, h),
             rects.cursor,
             [1.0, 1.0, 1.0, 1.0],
-            stage_origin,
+            list_origin,
             scale,
         ));
     }
@@ -564,12 +604,14 @@ pub fn battle_spell_window_text(
 ) -> Vec<TextDraw> {
     let scale = stage_scale.max(1) as i32;
     let mut out = Vec::new();
+    let list_origin = shifted(stage_origin, frame.slide.list, scale);
+    let desc_origin = shifted(stage_origin, frame.slide.desc, scale);
     list_header_draws(
         &mut out,
         font,
         (frame.page() + 1, frame.pages()),
         page_arrows,
-        stage_origin,
+        list_origin,
         scale,
     );
     let base = frame.page() * ROWS_PER_PAGE;
@@ -587,7 +629,7 @@ pub fn battle_spell_window_text(
                 &font.layout(&bytes),
                 (SPELL_ICON_PEN_X, y),
                 ink,
-                stage_origin,
+                list_origin,
                 scale,
             );
             continue;
@@ -603,27 +645,29 @@ pub fn battle_spell_window_text(
             row.name,
             (SPELL_ICON_PEN_X + advance, y),
             ink,
-            stage_origin,
+            list_origin,
             scale,
         );
     }
     for (i, line) in frame.description.iter().enumerate() {
         let pen = (DESC_SEAT.0, DESC_SEAT.1 + i as i32 * DESC_LINE_PITCH);
-        emit(&mut out, font, line, pen, DESC_INK, stage_origin, scale);
+        emit(&mut out, font, line, pen, DESC_INK, desc_origin, scale);
     }
     if let Some((lv, mp)) = frame.level_mp {
-        for (((pen, interior), label), value) in [SPELL_LV_TAB, SPELL_MP_TAB]
+        for ((((pen, interior), label), value), d) in [SPELL_LV_TAB, SPELL_MP_TAB]
             .into_iter()
             .zip(["Lv", "MP"])
             .zip([lv.to_string(), mp.to_string()])
+            .zip(frame.slide.tabs)
         {
+            let tab_origin = shifted(stage_origin, d, scale);
             emit(
                 &mut out,
                 font,
                 label,
                 pen,
                 crate::READOUT_NORMAL,
-                stage_origin,
+                tab_origin,
                 scale,
             );
             let vw = font.layout_ascii(&value).advance_x as i32;
@@ -633,7 +677,7 @@ pub fn battle_spell_window_text(
                 &value,
                 (pen.0 + interior - vw, pen.1),
                 crate::READOUT_NORMAL,
-                stage_origin,
+                tab_origin,
                 scale,
             );
         }
@@ -681,6 +725,7 @@ mod tests {
 
     fn frame<'a>(rows: &'a [BattleItemRowView<'a>], cursor: usize) -> BattleItemMenuFrame<'a> {
         BattleItemMenuFrame {
+            slide: Default::default(),
             rows,
             cursor: Some(cursor),
             description: Some("Recover 200HP. Ally."),
@@ -762,6 +807,7 @@ mod tests {
         assert_eq!(hand.dst.1, 45 + ROW_PITCH); // row 9 = page row 1
         // An empty bag still has one page, like retail's PAGE 1/1 header.
         let empty = BattleItemMenuFrame {
+            slide: Default::default(),
             rows: &[],
             cursor: None,
             description: None,
@@ -778,6 +824,7 @@ mod tests {
     fn description_break_starts_a_second_line_at_the_pen() {
         let font = legaia_font::Font::placeholder();
         let f = BattleItemMenuFrame {
+            slide: Default::default(),
             description: Some("Increase speed for\none battle. Ally."),
             ..Default::default()
         };
@@ -794,6 +841,7 @@ mod tests {
         let one_line = battle_item_window_text(
             &font,
             &BattleItemMenuFrame {
+                slide: Default::default(),
                 description: Some("Increase speed for"),
                 ..Default::default()
             },
@@ -971,6 +1019,7 @@ mod tests {
         ];
         let desc = ["Inferno", "Attack all enemies."];
         let frame = BattleSpellMenuFrame {
+            slide: Default::default(),
             rows: &rows,
             cursor: Some(1),
             description: &desc,
@@ -1007,6 +1056,7 @@ mod tests {
         }
         // Without a level / cost the tabs stay down.
         let bare = BattleSpellMenuFrame {
+            slide: Default::default(),
             level_mp: None,
             ..frame
         };
@@ -1040,6 +1090,7 @@ mod tests {
             icon: Some(0x1D),
         }];
         let frame = BattleSpellMenuFrame {
+            slide: Default::default(),
             rows: &rows,
             cursor: None,
             description: &[],

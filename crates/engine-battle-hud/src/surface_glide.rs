@@ -83,3 +83,18 @@ pub fn surface_record_offset(
 pub fn surface_record_leaving(world: &legaia_engine_core::world::World, record: u8) -> bool {
     surface_record_motion(world, record).is_some_and(|(m, _, _)| seat_off_screen(m.to))
 }
+
+/// The third breadcrumb tab's glide onto the trail: the chosen arm's chip
+/// record (`0x0C` Item, `0x0D` Attack, `0x0E` the magic arm) rising on the
+/// arm's own seat and gliding to the trail (mode `0` in steps 5, 7, 9,
+/// `0x2A`, `0x30`), as `(seat it rose on, elapsed, total)`. The trail seat
+/// itself is written at run time (`width(name) + 0x54`), so the draw lands
+/// it where it rests the tab.
+pub fn battle_third_tab_glide(
+    world: &legaia_engine_core::world::World,
+) -> Option<((i32, i32), u8, u8)> {
+    [0x0C, 0x0D, 0x0E].into_iter().find_map(|r| {
+        let (m, e, t) = surface_record_motion(world, r)?;
+        (!m.leaves).then_some((m.from, e, t))
+    })
+}

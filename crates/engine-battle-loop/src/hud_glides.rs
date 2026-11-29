@@ -285,6 +285,10 @@ impl BattleState {
             }
         }
         self.widget_glide_return = ret;
+        // An aborted entry's chips have left with the step's other records.
+        if matches!(self.surface_step, Some(0x0A | 0x2F)) && self.surface_glide().is_none() {
+            self.arts_input_closing = None;
+        }
         // The message line's record retires like the others; an unload's
         // takes the line with it.
         self.retire_landed_message_banner();

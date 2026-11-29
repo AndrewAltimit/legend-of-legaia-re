@@ -12,6 +12,16 @@ pub fn with_battle_item_frame<R>(
     model: &BattleItemMenuModel,
     f: impl FnOnce(&bii::BattleItemMenuFrame<'_>) -> R,
 ) -> R {
+    with_battle_item_frame_at(model, Default::default(), f)
+}
+
+/// [`with_battle_item_frame`] with the windows where their sub-draw step's
+/// glide stands ([`battle_item_window_slide`]).
+pub fn with_battle_item_frame_at<R>(
+    model: &BattleItemMenuModel,
+    slide: bii::WindowSlide,
+    f: impl FnOnce(&bii::BattleItemMenuFrame<'_>) -> R,
+) -> R {
     let rows: Vec<bii::BattleItemRowView<'_>> = model
         .view
         .rows
@@ -39,6 +49,7 @@ pub fn with_battle_item_frame<R>(
         })
         .unwrap_or_default();
     let frame = bii::BattleItemMenuFrame {
+        slide,
         rows: &rows,
         cursor: model.view.cursor_row,
         description: model.description.as_deref(),
@@ -58,6 +69,16 @@ pub fn with_battle_spell_frame<R>(
     model: &legaia_engine_battle::battle_magic::BattleSpellMenuModel,
     f: impl FnOnce(&bii::BattleSpellMenuFrame<'_>) -> R,
 ) -> R {
+    with_battle_spell_frame_at(model, Default::default(), f)
+}
+
+/// [`with_battle_spell_frame`] with the windows and tabs where their step's
+/// glide stands ([`battle_spell_window_slide`]).
+pub fn with_battle_spell_frame_at<R>(
+    model: &legaia_engine_battle::battle_magic::BattleSpellMenuModel,
+    slide: bii::WindowSlide,
+    f: impl FnOnce(&bii::BattleSpellMenuFrame<'_>) -> R,
+) -> R {
     let rows: Vec<bii::BattleSpellRowView<'_>> = model
         .rows
         .iter()
@@ -71,10 +92,41 @@ pub fn with_battle_spell_frame<R>(
         .collect();
     let description: Vec<&str> = model.description.iter().map(String::as_str).collect();
     let frame = bii::BattleSpellMenuFrame {
+        slide,
         rows: &rows,
         cursor: model.cursor,
         description: &description,
         level_mp: model.level_mp,
     };
     f(&frame)
+}
+
+/// The item window's two windows on their step's glide: records `0x16`
+/// (the list) and `0x17` (the description) slide in as the window opens or
+/// a target step hands back (steps 5, `0x13`, `0x17`, `0x1E`), and out
+/// under the target steps (`0x12`, `0x16`, `0x1D`).
+pub fn battle_item_window_slide(world: &legaia_engine_core::world::World) -> bii::WindowSlide {
+    use legaia_engine_battle_hud::{surface_record_leaving, surface_record_offset};
+    let at = |r| surface_record_offset(world, r).unwrap_or((0, 0));
+    bii::WindowSlide {
+        list: at(0x16),
+        desc: at(0x17),
+        tabs: [(0, 0); 2],
+        leaving: surface_record_leaving(world, 0x16),
+    }
+}
+
+/// The magic window's windows and tabs on their step's glide: records
+/// `0x18` / `0x19` (list, description) and `0x64` / `0x1F` (the `Lv` / `MP`
+/// tabs) come in as the window opens or a target step hands back (steps 7,
+/// `0x1A`, `0x1C`).
+pub fn battle_spell_window_slide(world: &legaia_engine_core::world::World) -> bii::WindowSlide {
+    use legaia_engine_battle_hud::surface_record_offset;
+    let at = |r| surface_record_offset(world, r).unwrap_or((0, 0));
+    bii::WindowSlide {
+        list: at(0x18),
+        desc: at(0x19),
+        tabs: [at(0x64), at(0x1F)],
+        leaving: false,
+    }
 }

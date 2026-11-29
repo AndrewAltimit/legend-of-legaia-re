@@ -165,3 +165,46 @@ fn a_side_press_on_the_raised_cursor_steps_it_and_a_cross_commits_the_new_seat()
         Some(PendingPartyAction::Art { target_slot, .. }) if *target_slot == slot
     ));
 }
+
+/// The entry's empty-buffer cancel back to the ring (`FUN_801D0748`'s `0x50`
+/// arm, step `0xA` at `0x801D21AC`): the step re-raises the four chips and
+/// the AP bar in mode `1` (`1B/1 .. 1E/1`, `0F/1`), so the closed entry's
+/// chips slide out over the step's glide while the ring comes in, and are
+/// gone once it lands. The pad hold is the step's own, as before.
+#[test]
+fn an_aborted_entry_slides_its_chips_out_under_the_ring() {
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
+    let mut w = seated_battle();
+    w.open_arts_command_input(0);
+    w.battle.set_battle_flow(Flow::ArtsCommandEntry);
+    // Out of the entry's own chip slide-in and its hold.
+    for _ in 0..40 {
+        tick(&mut w, None);
+        w.battle.step_action_plate_glides();
+    }
+    assert!(w.arts_input_closing_view().is_none());
+    tick(&mut w, Some(PadButton::Circle));
+    assert!(w.battle.arts_input.is_none(), "the entry closed");
+    // The abort's own frame: the records stand where they rose.
+    assert_eq!(
+        w.arts_input_closing_view().and_then(|v| v.chip_exit),
+        Some(0)
+    );
+    // The ring's tick records the edge (`0x50 -> 0x28`, step `0xA`).
+    let phase = w.battle.command.as_ref().map(|c| c.phase.clone());
+    w.battle.sync_battle_flow(phase.as_ref());
+    assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(0x0A));
+    let view = w.arts_input_closing_view().expect("the chips leave");
+    assert_eq!(view.chip_exit, Some(0));
+    for e in 1..0x10u8 {
+        w.battle.step_action_plate_glides();
+        assert_eq!(
+            w.arts_input_closing_view().and_then(|v| v.chip_exit),
+            Some(e),
+            "pass {e}"
+        );
+    }
+    w.battle.step_action_plate_glides();
+    assert!(w.arts_input_closing_view().is_none(), "landed");
+    assert!(w.battle.arts_input_closing.is_none());
+}

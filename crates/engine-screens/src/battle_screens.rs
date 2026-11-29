@@ -308,6 +308,7 @@ pub fn battle_hud_frame_draws(
             run_tab: bh::battle_run_tab_alone(w),
             begin_tab_offset: bh::battle_begin_tab_offset(w),
             third_tab: third_tab.as_deref(),
+            third_tab_glide: bh::battle_third_tab_glide(w),
             move_name: move_name.as_deref(),
             move_name_module_line: bh::battle_move_name_is_module_line(w),
             move_name_pen: match bh::battle_move_name_module_pen(w) {
@@ -396,11 +397,15 @@ pub fn battle_chrome_sprite_draws(
         inputs.chrome,
         legaia_engine_battle_hud::battle_item_menu_model(w),
     ) {
-        out.extend(crate::with_battle_item_frame(&model, |frame| {
-            legaia_engine_ui::battle_item_ui::battle_item_window_sprites(
-                rects, frame, origin, scale,
-            )
-        }));
+        out.extend(crate::with_battle_item_frame_at(
+            &model,
+            crate::battle_item_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_item_window_sprites(
+                    rects, frame, origin, scale,
+                )
+            },
+        ));
     }
     // The magic window (`0x46`): the item window's two windows, the `Lv` /
     // `MP` tabs and the hand; its breadcrumb trail is the HUD's.
@@ -408,11 +413,15 @@ pub fn battle_chrome_sprite_draws(
         inputs.chrome,
         legaia_engine_battle_hud::battle_spell_menu_model(w),
     ) {
-        out.extend(crate::with_battle_spell_frame(&model, |frame| {
-            legaia_engine_ui::battle_item_ui::battle_spell_window_sprites(
-                rects, frame, origin, scale,
-            )
-        }));
+        out.extend(crate::with_battle_spell_frame_at(
+            &model,
+            crate::battle_spell_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_spell_window_sprites(
+                    rects, frame, origin, scale,
+                )
+            },
+        ));
     }
     // The command chips sample the same blue plate 3-slice the party bar
     // does, so they ride this list rather than a second one.
@@ -521,13 +530,25 @@ pub fn arts_input_chrome_draws(
         }
         _ => Vec::new(),
     };
-    let entry = world.arts_input_view();
-    // A Spirit turn's bar and plate glide in on their raise; the entry
-    // session's draw at rest.
+    // An aborted entry's chips and bar still leave under the next surface.
+    let entry = world
+        .arts_input_view()
+        .or_else(|| world.arts_input_closing_view());
+    // A Spirit turn's bar and plate glide in on their raise; the entry's AP
+    // bar (record `0x0F`) rises with the step that opens the entry (`0F/0`
+    // in steps 9 and `0x2C`) and sinks with the abort's (`0F/1` in `0xA` /
+    // `0x2F`).
     let (bar_dy, plate_dx) = if entry.is_none() {
         world.battle.spirit_gauge_glide_offsets()
     } else {
-        (0, 0)
+        (
+            bh::surface_record_offset(
+                world,
+                legaia_engine_battle::battle_hud_state::placement_record::AP_BAR,
+            )
+            .map_or(0, |o| o.1),
+            0,
+        )
     };
     let Some(view) = entry.or_else(|| world.spirit_gauge_view()) else {
         return list_frame;
@@ -947,15 +968,19 @@ pub fn battle_text_draws(
                 // description and `Lv` / `MP` tabs, not a text column. The
                 // window chrome rides `battle_chrome_sprite_draws`.
                 if let Some(model) = legaia_engine_battle_hud::battle_spell_menu_model(w) {
-                    out.extend(crate::with_battle_spell_frame(&model, |frame| {
-                        legaia_engine_ui::battle_item_ui::battle_spell_window_text(
-                            font,
-                            frame,
-                            crate::pause_screens::list_arrows_blink(Some(w)),
-                            origin,
-                            scale,
-                        )
-                    }));
+                    out.extend(crate::with_battle_spell_frame_at(
+                        &model,
+                        crate::battle_spell_window_slide(w),
+                        |frame| {
+                            legaia_engine_ui::battle_item_ui::battle_spell_window_text(
+                                font,
+                                frame,
+                                crate::pause_screens::list_arrows_blink(Some(w)),
+                                origin,
+                                scale,
+                            )
+                        },
+                    ));
                 }
             }
             SpellPhase::Targeting { picker, .. } => {
@@ -984,15 +1009,19 @@ pub fn battle_text_draws(
         // description windows and the hand cursor. Text half
         // here; the window chrome + hand ride `battle_chrome_sprite_draws`.
         if let Some(model) = legaia_engine_battle_hud::battle_item_menu_model(w) {
-            out.extend(crate::with_battle_item_frame(&model, |frame| {
-                legaia_engine_ui::battle_item_ui::battle_item_window_text(
-                    font,
-                    frame,
-                    crate::pause_screens::list_arrows_blink(Some(w)),
-                    origin,
-                    scale,
-                )
-            }));
+            out.extend(crate::with_battle_item_frame_at(
+                &model,
+                crate::battle_item_window_slide(w),
+                |frame| {
+                    legaia_engine_ui::battle_item_ui::battle_item_window_text(
+                        font,
+                        frame,
+                        crate::pause_screens::list_arrows_blink(Some(w)),
+                        origin,
+                        scale,
+                    )
+                },
+            ));
         }
     } else if let Some(cmd) = &w.battle.command {
         use legaia_engine_battle_menus::battle_input::CommandPhase;
