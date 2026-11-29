@@ -294,6 +294,8 @@ const NAV = [
       { href: 'formats/expansion-pack-quests.html', text: 'Quests, dialogue, saves', key: 'formats/expansion-pack-quests', indent: true },
       { href: 'formats/expansion-pack-cutscenes.html', text: 'Cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true },
       { href: 'formats/expansion-pack-maps.html', text: 'Maps', key: 'formats/expansion-pack-maps', indent: true },
+      { href: 'formats/expansion-pack-map-dressing.html', text: 'Maps: dressing', key: 'formats/expansion-pack-map-dressing', indent: true },
+      { href: 'formats/expansion-pack-map-terrain.html', text: 'Maps: terrain and surroundings', key: 'formats/expansion-pack-map-terrain', indent: true },
       { href: 'formats/expansion-pack-items.html', text: 'Items and shops', key: 'formats/expansion-pack-items', indent: true },
       { href: 'formats/expansion-pack-arts.html', text: 'Arts and Seru', key: 'formats/expansion-pack-arts', indent: true },
       { href: 'formats/expansion-pack-audio.html', text: 'Audio', key: 'formats/expansion-pack-audio', indent: true },

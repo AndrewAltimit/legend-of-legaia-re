@@ -1049,6 +1049,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/expansion-pack-quests.html", "Expansion packs: quests", "formats/expansion-pack-quests", "formats/expansion-pack-quests.html"),
     ("formats/expansion-pack-cutscenes.html", "Expansion packs: cutscenes", "formats/expansion-pack-cutscenes", "formats/expansion-pack-cutscenes.html"),
     ("formats/expansion-pack-maps.html", "Expansion packs: maps",   "formats/expansion-pack-maps", "formats/expansion-pack-maps.html"),
+    ("formats/expansion-pack-map-dressing.html", "Expansion packs: map dressing", "formats/expansion-pack-map-dressing", "formats/expansion-pack-map-dressing.html"),
+    ("formats/expansion-pack-map-terrain.html", "Expansion packs: map terrain and surroundings", "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-terrain.html"),
     ("formats/expansion-pack-items.html", "Expansion packs: items", "formats/expansion-pack-items", "formats/expansion-pack-items.html"),
     ("formats/expansion-pack-audio.html", "Expansion packs: audio", "formats/expansion-pack-audio", "formats/expansion-pack-audio.html"),
     ("formats/expansion-pack-arts.html", "Expansion packs: arts and Seru", "formats/expansion-pack-arts", "formats/expansion-pack-arts.html"),
