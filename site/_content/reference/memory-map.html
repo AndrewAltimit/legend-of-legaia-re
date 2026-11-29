@@ -152,7 +152,15 @@
         <li><strong><code>main()</code> sets the heap</strong> from <code>DAT_8007B414 = 0x80091800</code> with size <code>0x134800</code> (<code>0x200000</code> on the 8 MB development console), so the heap ends at <code>0x801C6000</code>.</li>
         <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a>).</li>
       </ul>
-      <p>The previous version of this map split the executable at <code>0x80060000</code>, gave it ~960 KB, placed a 256 KB overlay window at <code>0x801C0000</code> with a title overlay at its base and an "extended overlay region" past <code>0x80200000</code>. None of that survives the header and the overlay bases: the title screen is PROT 0899 code at <code>0x801CE818</code>, <code>0x801C0000..0x801C5FFF</code> is heap, and there is no RAM past <code>0x801FFFFF</code>.</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">A layout that does not survive the header</p>
+        <p>A layout that splits the executable at <code>0x80060000</code>, gives it ~960 KB, places a 256 KB overlay window at <code>0x801C0000</code> with a title overlay at its base, and adds an "extended overlay region" past <code>0x80200000</code> is wrong on every count. The header and the overlay bases are what show it:</p>
+        <ul>
+          <li>the title screen is PROT 0899 code at <code>0x801CE818</code>;</li>
+          <li><code>0x801C0000..0x801C5FFF</code> is heap;</li>
+          <li>there is no RAM past <code>0x801FFFFF</code>.</li>
+        </ul>
+      </aside>
     </div>
   </details>
 </section>

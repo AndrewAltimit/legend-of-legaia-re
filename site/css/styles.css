@@ -4604,3 +4604,53 @@ table.reg-table, .reg-table > tbody { display: block; width: 100%; }
   .reg-table > tbody > tr { break-inside: avoid; }
   .reg-table details.reg-why > .disclosure-body { display: block !important; }
 }
+
+/* ===================================================================
+   Plain lists in nested contexts
+   -------------------------------------------------------------------
+   `ul, ol { list-style: none }` is global, and the bullet / number
+   styling above reaches only `ul.bullets` and the direct children of a
+   `.doc-section`. A class-less list inside a disclosure body, a callout
+   or another list item therefore rendered with no markers, its items
+   running together as loose lines (and an `ol` nested in `ul.bullets`
+   inherited the parent's dots instead of numbers). This gives those
+   lists the same dot / number the top-level ones have. It applies only
+   to lists with no class, so every named list component is untouched.
+   =================================================================== */
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > :is(ul, ol):not([class]) {
+  margin: 0.45rem 0;
+  padding: 0;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > :is(ul, ol):not([class]) > li {
+  position: relative;
+  padding-left: 1.2rem;
+  margin: 0.3rem 0;
+  line-height: 1.6;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ul:not([class]) > li::before {
+  content: "\00B7";
+  position: absolute;
+  left: 0.3rem;
+  color: var(--accent);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: inherit;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) {
+  counter-reset: nested-ol;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) > li {
+  counter-increment: nested-ol;
+  padding-left: 1.8rem;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) > li::before {
+  content: counter(nested-ol) ".";
+  position: absolute;
+  left: 0;
+  width: 1.4rem;
+  text-align: right;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
