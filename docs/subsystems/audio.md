@@ -4392,7 +4392,7 @@ splash keying ahead of retail's ([a ring cue keys at its frame's end](#a-ring-cu
 flag `_DAT_801CE330 = 1`, and every sounding voice in them has `L == R`, the larger of the two sides.
 That is the fold `FUN_80067E9C` and the key-on make after the three pan stages (`lh v1,-0x1cd0(v1)`
 at `0x800682BC`, the `sltu` / `move` pair to `0x800682E8`), and `Spu::mono` is the port's. The
-oracle rendered all of them in stereo. The track render now takes the flag off the state
+track render takes the flag off the state
 (`RetailSeqPosition::mono`), and the retail comparison corpus hands the child the state's Sound word
 (`LEGAIA_SOUND_OPTION`, pinned like the Battle Camera word). The cast recordings came out
 byte-identical with the word set: the cue voices these casts key are centred, so only the score
@@ -4627,17 +4627,17 @@ module, and the band ahead of it parks the drive the same way: state `0x6E` call
 runs. Frame-stepped, `zora_glare_petrify_pre` and `cort_evil_seru_magic_mid_cast` both stand in `0x6F`
 with mednafen's `CdlSeekL` in flight to `XA23` and `XA22`'s first sectors, the files Glare's and Evil Seru
 Magic's head cues then play from, and `0x70` follows `20` and `31` vsyncs on, as the physical seek's
-cycles left (`9.64M`, `15.58M`) and the logical seek put it. The port held `0x6F` for PCSX-Redux's `4`
-vsyncs, a drive that answers any seek at once; it now takes the drive law from the module's head
+cycles left (`9.64M`, `15.58M`) and the logical seek put it. The port does not hold `0x6F` for PCSX-Redux's `4`
+vsyncs, a drive that answers any seek at once; it takes the drive law from the module's head
 (`battle_cd_drive::capture_seek_vsyncs`, `CAPTURE_MODULE_LBA`), `33` vsyncs to `XA23` and `32` to `XA22`,
 the file read off the module's head cue (`voice_cue_clip`). Every capture child (film, retail
 comparison, this channel) keeps PCSX-Redux's hold, which its seeds stand on
 ([capture band's reads](../tooling/cast-sequence-oracle.md#the-capture-bands-reads)); the seat below
 places a state inside the seek.
 
-A state inside that seek seeds with an idle drive, so the engine's band ran the module `18` and `27`
-vsyncs ahead of the recording and every sound of the cast with it: the two rows read `0.60` and `0.37`.
-The cast channel now seats what the seek has left off the state's own CD controller (`PSRCounter`
+Seeded with an idle drive, a state inside that seek would run the engine's band `18` and `27`
+vsyncs ahead of the recording and every sound of the cast with it.
+The cast channel seats what the seek has left off the state's own CD controller (`PSRCounter`
 while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, a harness seat), and the
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).

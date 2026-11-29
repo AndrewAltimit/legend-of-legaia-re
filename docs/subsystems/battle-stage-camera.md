@@ -2733,14 +2733,13 @@ Power Up's arm 2 take the row and still run `4`: the census prices their frames 
 at `890` and `720`, over retail's. Grade `disassembly` for the end sector and the `Pause`,
 `capture` for the tail and the arms.
 
-The same recordings caught two lines the port picked wrong. The split body of PROT 0940 calls
+The same recordings fix two lines. The split body of PROT 0940 calls
 `0x141` for Divide and `0x1A9` for any other action (the `li a0,0x1a9` in the branch's delay
-slot at `0x801F7994`), and Jette's Clone dispatches `0x1A9` (`473` vsyncs) where the port
-played the scan's nearest `0x141` (`286`), so its arm 3 ran out of the line at step `3` where
-retail's holds `4` to the Done band. PROT 0962's fork on the head monster sits in the body
+slot at `0x801F7994`), and Jette's Clone dispatches `0x1A9` (`473` vsyncs), not the scan's nearest `0x141` (`286`),
+so its arm 3 holds step `4` to the Done band on the line, as the port's does. PROT 0962's fork on the head monster sits in the body
 Ultra Charge (`0xA5`) runs; Blade Breath, Thunder Needle and Gigaton Press call their own
-`0x18B`, `0x18C` and `0x18D`, and the port had played the fork's `0x18E` (`702`) for all four:
-Thunder Needle's arm 4 ran `302` vsyncs for retail's `255` and now runs `272`
+`0x18B`, `0x18C` and `0x18D`, not the fork's `0x18E` (`702`), and the port calls the same:
+Thunder Needle's arm 4 runs `272` vsyncs for retail's `255`
 (`battle_cast_cue::forked_head_cue`). Grade `disassembly` and `capture` (`--sfx-callers`).
 
 <a id="an-arts-shouts-seek"></a>

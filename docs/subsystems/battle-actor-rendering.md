@@ -592,11 +592,11 @@ The emitter is a loop of four (`0x801E0C64..0x801E0CE8`): a party acting actor (
 
 The packet builder `afterimage::build_afterimage_quad` carries retail's jitter law, brightness band, UVs, CLUT (`0x7700 + trail id`) and texpage (`0x0027`).
 
-The hosts used to rebuild one ribbon at draw time on a private generator for every move whose effect scene staged, whatever its list byte; no capture holds a retail streak from these three moves, so the gates are `disassembly`-grounded.
+No host rebuilds a ribbon at draw time or runs one for a move whose list byte does not gate it; no capture holds a retail streak from these three moves, so the gates are `disassembly`-grounded.
 
 Both hosts draw it through one function, `engine-screens::battle_fx::battle_fx_prims`: the packets as semi-transparent screen prims at `streak_pass::MOVE_FX_STREAK_OT`, projected through the battle VP with the 4x world scale composed.
 
-The layer composites under the text layer (`engine-screens::screen_layers`, split at `screen_prim::push_covers_text` as the screen-effect pushes are): its buckets, `0x18` and deeper, lie behind the HUD's `1` and `0`, so the status panels and the caption draw over a ribbon. Composited over the text, a Thunder Storm ribbon crossed Noa's panel and tinted the caption's last word; the `noaru_gilium_lv2_thunder_storm` film reads arm 5 `.977` to `.981` and arm 6 `.915` to `.919` under it.
+The layer composites under the text layer (`engine-screens::screen_layers`, split at `screen_prim::push_covers_text` as the screen-effect pushes are): its buckets, `0x18` and deeper, lie behind the HUD's `1` and `0`, so the status panels and the caption draw over a ribbon. Composited over the text, a Thunder Storm ribbon would cross Noa's panel and tint the caption's last word; the `noaru_gilium_lv2_thunder_storm` film reads arm 5 `.981` and arm 6 `.919` with the layer under it.
 
 Differences from retail:
 

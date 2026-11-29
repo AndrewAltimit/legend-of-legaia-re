@@ -5287,8 +5287,7 @@ close to a minute. It is ported whole.
   (`0x801F8624`, behind `0x801F8610`) push each rolled seat's raw roll through
   the popup push before the clamp, and the band's fold is waived for these
   hits, so nothing else raises them. The recording shows the numbers over the
-  party after each sweep and through arm 27; the port had landed the HP with no
-  number. Port `World::push_sweep_popups` from both. Grade `disassembly` +
+  party after each sweep and through arm 27, and so does the port. Port `World::push_sweep_popups` from both. Grade `disassembly` +
   `capture`.
 - **Arms 12..15 cut each get-up two keyframes short.** Each arm opens, ahead
   of its countdown, on the same walk over the party row (`0x801F7418` in arm

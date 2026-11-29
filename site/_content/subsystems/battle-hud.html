@@ -88,7 +88,7 @@
   <ul>
     <li><strong>Mode bits.</strong> Bit 0 picks the spawn seat (A for 0, B for 1) and the glide runs to the other; bit 1 suppresses the glide. Which seat is on screen is per record, so mode 0 means <em>appear</em> for the bar and <em>unfold</em> for a chip.</li>
     <li><strong>The glide counts vsyncs.</strong> Its elapsed counter grows by the frame step each battle pass, so the sixteen-frame raise lasts sixteen vsyncs at any cadence. The port steps them the same way, by the frame step on the vsync that opens a battle frame and not between, so a slide stands on retail&rsquo;s pass positions instead of drawing between them on two vsyncs of every three at step 3; the combo cluster, the value window and the target plaques rose on every arts recording when they moved to the pass.</li>
-    <li><strong>A menu window gates its frame on the pass.</strong> The command menu&rsquo;s plates, the round prompt, the ring and the result windows glide by the frame step once a pass too, and the menu waits while any of them moves. The wait is decided on the pass and holds the frame, so the first press a surface reads is on the pass after its window lands, as in retail; stepping a vsync at a time, the port had opened the surface on the vsync the window landed.</li>
+    <li><strong>A menu window gates its frame on the pass.</strong> The command menu&rsquo;s plates, the round prompt, the ring and the result windows glide by the frame step once a pass too, and the menu waits while any of them moves. The wait is decided on the pass and holds the frame, so the first press a surface reads is on the pass after its window lands, in retail and in the port alike (a vsync-at-a-time step would open the surface on the vsync the window lands).</li>
   </ul>
 </section>
 
@@ -238,7 +238,7 @@
 
 <section class="doc-section" id="heal-count-up" data-doc="-">
   <h2>A heal counts the figure up</h2>
-  <p>A Healing Leaf in the original throws no number. The patient&rsquo;s HP figure counts up instead, each battle frame by a quarter of what is left to go, rounded up, so it rises fast and settles. A retail capture of a leaf on Gala at 300 reads the figures below; the port draws the same ones in both modes. It used to jump straight to the healed figure when no hit had touched that member yet, because its readout only came alive on the first hit; the original&rsquo;s is set up as the battle loads.</p>
+  <p>A Healing Leaf in the original throws no number. The patient&rsquo;s HP figure counts up instead, each battle frame by a quarter of what is left to go, rounded up, so it rises fast and settles. A retail capture of a leaf on Gala at 300 reads the figures below; the port draws the same ones in both modes. The readout is set up as the battle loads, in the original and the port, so a member no hit has touched yet still counts up rather than jumping to the healed figure.</p>
   <figure class="diagram">
     <svg viewBox="0 0 540 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Step chart of the HP figure after a Healing Leaf restores 200 HP to Gala at 300, one step per battle frame: 300, 350, 388, 416, 437, 453, 465, 474, 481, then on to 500. The rise is steep at first and flattens as it nears 500. No damage-style number rises over Gala in the original.">
       <path class="dg-edge-dim" d="M60 214.0 L520 214.0"/><text class="dg-edge-label" x="52" y="218.0" text-anchor="end">300</text>

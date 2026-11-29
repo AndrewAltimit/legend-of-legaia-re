@@ -1756,8 +1756,8 @@ What the handle carries is a cast clip's ray burst. Songi's Hyper Wave seats
 code `0xA` (record `0x801F55F8`) and steps forward through its clip, and a
 PCSX-Redux recording of `battle_garmel_songi_hyper_wave_mid_cast` reads the
 burst node moving with Songi's `+0x34` pair, `(-32, +160)` over the cast;
-seated once and left there, the burst stood behind a caster that had walked
-on, and the film read `.960` where it reads `.985` with the re-seat. Port:
+seated once and left there, the burst stands behind a caster that has walked
+on (the film reads `.960` without the re-seat, `.985` with it). Port:
 `World::reseat_effect_follow_handle` runs ahead of every stepper call
 (`action_effect_script::follow_reseat` on the scene whose `follow_legs` the
 route set for a follow code, `FOLLOW_HANDLE_CODES`); the differential
