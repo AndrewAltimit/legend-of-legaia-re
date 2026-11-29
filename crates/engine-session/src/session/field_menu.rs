@@ -53,7 +53,8 @@ impl<S: AudioSink> BootSession<S> {
         // Menu-open state 0 (`FUN_801DC6B4`, `0x801DC7EC..0x801DC800`): a
         // non-zero casino coin bank raises the system flag the money box's
         // coin row tests. The flag is never cleared.
-        if world.minigames.casino_coins != 0 {
+        if legaia_engine_menus::field_menu::menu_open_raises_coin_row(world.minigames.casino_coins)
+        {
             world.system_flag_set(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
         }
         // The same state zeroes the menu's cursor words (`0x801DC8E8..
