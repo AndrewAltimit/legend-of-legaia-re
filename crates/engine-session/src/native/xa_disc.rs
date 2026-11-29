@@ -127,8 +127,9 @@ impl XaChannelSource for XaDiscSource {
         duration_sectors: u32,
     ) -> Option<(legaia_engine_audio::XaClip, u8)> {
         let &(lba, file_sectors) = self.files.get(&slot)?;
-        let span = legaia_engine_audio::xa_clip_bank::read_span_sectors(duration_sectors)
-            .min(file_sectors);
+        let span =
+            legaia_engine_audio::xa_clip_bank::read_end_sectors(slot, channel, duration_sectors)
+                .min(file_sectors);
         let raw = self.read_sectors(lba, span)?;
         legaia_engine_audio::xa_clip_bank::decode_channel_span(&raw, channel)
     }
@@ -137,7 +138,7 @@ impl XaChannelSource for XaDiscSource {
 /// Read one cast-voice clip straight off a disc image: channel `channel` of
 /// `XA<clip_slot + 1>.XA`, from the file's first sector to the clip
 /// starter's stop point for `duration_sectors`
-/// (`legaia_engine_audio::xa_clip_bank::read_span_sectors`). This is the
+/// (`legaia_engine_audio::xa_clip_bank::read_end_sectors`). This is the
 /// read the director performs the first time a cast names a clip; exposed
 /// so the disc-gated oracle can pin it without an audio device. `None` when
 /// the disc, the file or the channel is absent.

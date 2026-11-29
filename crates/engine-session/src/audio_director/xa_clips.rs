@@ -185,7 +185,7 @@ impl<S: AudioSink> AudioDirector<S> {
 
     /// Stage `(slot, channel)` from the disc for a request the bank does
     /// not hold: read the file's sectors from its start to the starter's
-    /// stop point (`read_span_sectors(dur)`, capped at the file), decode that
+    /// stop point (`read_end_sectors`, capped at the file), decode that
     /// one channel and stage it lazily. Returns whether the clip is staged
     /// afterwards.
     fn stage_xa_channel_lazily(&mut self, slot: u8, channel: u8, duration_sectors: u32) -> bool {
@@ -198,7 +198,7 @@ impl<S: AudioSink> AudioDirector<S> {
         log::debug!(
             "XA lazy stage: XA{}.XA channel {channel} over {} sectors -> {} frames",
             u32::from(slot) + 1,
-            legaia_engine_audio::xa_clip_bank::read_span_sectors(duration_sectors),
+            legaia_engine_audio::xa_clip_bank::read_end_sectors(slot, channel, duration_sectors),
             clip.frames()
         );
         self.xa_clip_bank
@@ -237,7 +237,7 @@ impl<S: AudioSink> AudioDirector<S> {
     }
 
     /// Queue a stage request for `(slot, channel)` when the disc carries
-    /// `XA<slot + 1>.XA`: the file's first `read_span_sectors(dur)` sectors
+    /// `XA<slot + 1>.XA`: the file's first `read_end_sectors(slot, channel, dur)` sectors
     /// (capped at the file), the span the clip starter would have read. One
     /// request per `(slot, channel)` at a time. `false` when no extent is
     /// known for the slot.
@@ -251,9 +251,10 @@ impl<S: AudioSink> AudioDirector<S> {
         let Some(&(lba, file_sectors)) = self.xa_extents.get(&slot) else {
             return false;
         };
-        let sectors = legaia_engine_audio::xa_clip_bank::read_span_sectors(duration_sectors)
-            .min(file_sectors)
-            .max(1);
+        let sectors =
+            legaia_engine_audio::xa_clip_bank::read_end_sectors(slot, channel, duration_sectors)
+                .min(file_sectors)
+                .max(1);
         if let Some(p) = self
             .xa_pending
             .iter_mut()

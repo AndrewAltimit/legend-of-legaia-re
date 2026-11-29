@@ -3135,7 +3135,11 @@ descriptor word copied into the CD-read staging window):
 - `FUN_8003D53C(clip_id, chan, dur)` - one-shot clip player. `clip_id` is the
   descriptor slot, `chan` the CD-XA channel inside that clip's interleave, `dur`
   the physical read span (clamped `<= 0x2A30`). Issues CD command `2`
-  (see `ghidra/scripts/funcs/8003d53c.txt`).
+  (see `ghidra/scripts/funcs/8003d53c.txt`). One request reads from inside
+  its file: clip `0x13` on channel `2` moves the `CdlSetloc` position `0x10`
+  sectors past the file's start (`0x8003D670..0x8003D690`), and the stop point
+  is taken from the moved start. That request is Plasma Strike's voice
+  ([the moved start](#plasma-strikes-voice-starts-inside-its-file)).
 - `FUN_8003EAE4(_, clip_id)` - **seek-ahead** to one descriptor slot: it
   issues `CdlSetloc` (`a0 = 2`, the slot's MSF) and then `CdlSeekL` (`li
   a0,0x15` at `0x8003EB68`), sets the drive-state word `gp+0x908` to `1` and
@@ -4661,6 +4665,21 @@ The cast channel seats what the seek has left off the state's own CD controller 
 while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, a harness seat), and the
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).
+
+<a id="plasma-strikes-voice-starts-inside-its-file"></a>
+**Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from
+`XA20.XA`, clip `0x13`: Blazing Slash on channel `0`, Megaton Press on `1`, Plasma Strike on `2`.
+The clip starter moves that last request alone: it converts the slot's position to a sector, and
+when the clip is `0x13` and the channel `2` it adds `0x10` and converts back before the `CdlSetloc`
+(`li v0,0x13` / `bne s3,v0` / `bne s4,s1` / `addiu a0,a0,0x10` at `0x8003D670..0x8003D690`), then
+takes the stop point from the moved start. Frame-stepped from `lu_delilas_plasma_strike_mid_cast`,
+the arm's `CdlSetloc` targets `104521` with the file at `104505`. In an eight-channel interleave
+the first sixteen sectors hold two of channel `2`'s, `0.107` s of the voice. The port read every
+clip from its file's first sector, so Plasma Strike's line sounded that much late and opened on
+audio retail never plays. The module's phases agree within two vsyncs, and the voice ran `7.8` vsyncs
+behind the recording. The `cast` row read `0.447`; with the moved start it reads `0.996`, and
+`cast_core` reads `0.995`. Port: `xa_clip_bank::read_start_sectors`, which both lazy readers and
+the clip cut take.
 
 <a id="the-cast-channels-seek-window"></a>
 **The cast channel's seek window.** The drive's seek time is not one number: it varies across drives and
