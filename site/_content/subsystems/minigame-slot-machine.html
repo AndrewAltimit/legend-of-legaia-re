@@ -14,7 +14,7 @@
     <dt>Bonus round</dt><dd>Pays the product of the three centre numerals, <code>1</code> to <code>1000</code>; the machine does not steer it</dd>
     <dt>Coins</dt><dd>Copied from the casino coin bank on entry, assigned back on exit</dd>
   </dl>
-  <p class="dg-note">Provenance: overlay extraction PROT 975 at base <code>0x801CE818</code> (init <code>FUN_801CEC94</code>, reel state machine <code>FUN_801CF0D8</code>, win evaluation <code>FUN_801D13E8</code>). The reel layout, RNG, bet charge, feature odds, payout lookup, entry seed and coin commit are confirmed from the disassembly. The payout <em>values</em> decode from your own disc and are not reproduced here.</p>
+  <p class="dg-note">Provenance: the machine&rsquo;s code is an overlay (a chunk the game streams into RAM on demand), extraction PROT 975 at base <code>0x801CE818</code> (init <code>FUN_801CEC94</code>, reel state machine <code>FUN_801CF0D8</code>, win evaluation <code>FUN_801D13E8</code>). The reel layout, RNG, bet charge, feature odds, payout lookup, entry seed and coin commit are confirmed from the disassembly. The payout <em>values</em> decode from your own disc and are not reproduced here.</p>
   <div class="callout callout-tip">
     <p class="callout-title">Not the prize counter</p>
     <p>Trading coins for items is a separate static table and a separate screen at the koin1 / balden prize counters. Buying coins with gold is a third screen, in the field overlay. The slot machine only pays <em>into</em> the coin balance; the exchange spends it.</p>
@@ -22,7 +22,7 @@
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
-  <h2>Getting to the machine</h2>
+  <h2>Getting there</h2>
   <p>A disc-wide walk of every scene finds five slot doors: three in the Sol casino (<code>koin1</code>) and the Vidna cabinet, present in both variants of that scene. The three Sol cabinets are interchangeable doors to one machine; the script byte that names the cabinet is never read.</p>
   <ol class="steps steps-vertical">
     <li><b>Door gate</b><span>The cabinet record compares the casino coin bank against <code>1</code>. With no coins the script jumps to the refusal line and the machine never loads.</span></li>
@@ -30,13 +30,14 @@
     <li><b>Seat</b><span>The player walks onto the stool, turns to the machine, plays the sit clip, and the screen washes white.</span></li>
     <li><b>Warp</b><span>Field-VM op <code>0x3E</code> with <code>op0 = 103</code> (minigame sub-id 3) switches to game mode 24 and loads the overlay. It is the ordinary scene-backup / overlay-load / return sequence, so you come back to the exact field state you left.</span></li>
     <li><b>Entry seed</b><span>The slot generator is seeded with the literal <code>0x6C0A2AF0</code>, the machine&rsquo;s balance is set equal to the coin bank, and the state word is cleared. A launch outside the casino door path falls back to a 70-coin dev balance.</span></li>
-    <li><b>Return pass</b><span>Every exit - the quit row, an empty machine, the port&rsquo;s Start escape - lands in a second script pass that clears the wash and stands the player up, as at the <a href="minigame-baka-fighter.html">Baka Fighter</a> cabinets.</span></li>
+    <li><b>Return pass</b><span>Every exit - the quit row, an empty machine, the port&rsquo;s Start escape - lands in a second pass (a second run of the cabinet&rsquo;s script, after the field is back) that clears the wash and stands the player up, as at the <a href="minigame-baka-fighter.html">Baka Fighter</a> cabinets.</span></li>
   </ol>
   <p>The mechanism behind the warp is on the <a href="script-vm.html">field / event VM</a> page.</p>
 </section>
 
 <section class="doc-section" id="states" data-doc="reel-state-machine">
   <h2>How a spin flows</h2>
+  <p>The machine is one state machine. A spin runs from the bet, through the spin-up and the three stops, to the evaluation and the payout tally, and back to Idle.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reel state machine. State 0 Init builds the strips and fades in. State 1 Idle charges the bet on a face button and runs the feature roll, then state 2 Spin-up turns the reels until the spin timer expires, state 3 Stopping takes one stop press per reel and evaluates the win when all three are in, and state 4 Payout tallies the win into the balance and returns to Idle. From Idle, Triangle or Select opens the 0x32 cash-out picker, whose rows return to play, quit or open the rules pages 0x33 to 0x39. A balance under three leads to the 0x5A no-coins prompt, which can only leave. State 100 Exit writes the balance into the coin bank and runs the return warp.">
       <defs><marker id="slt-st-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -114,7 +115,12 @@
 x = (x &lt;&lt; 16) + (x &gt;&gt; 16)        fold the 16-bit halves</code></pre></li>
     <li><strong>The BIOS <code>rand</code></strong> drives the per-spin feature roll and the landing-line pick - the parts that should not be replayable from the visible reels alone.</li>
   </ul>
-  <p>At every spin start, in this draw order, the roll picks the payline a forced stop will land on (<code>rand % 5</code>), the normal-mode target symbol (<code>rand % 6 + 2</code>, so symbols 2 to 7), and, if no feature is already running, rolls for feature modes 1, 2 and 3:</p>
+  <p>The <strong>feature mode</strong> is a number the machine keeps, 0 for normal play up to 6 for the bonus round, and it decides what a stop steers toward (the modes are listed under <a href="#stops">what a stop press does</a>). At every spin start, in this draw order, the roll:</p>
+  <ol class="bullets">
+    <li>picks the payline a forced stop will land on (<code>rand % 5</code>);</li>
+    <li>picks the normal-mode target symbol (<code>rand % 6 + 2</code>, so symbols 2 to 7);</li>
+    <li>if no feature is already running, rolls for feature modes 1, 2 and 3:</li>
+  </ol>
 <pre><code>widen = press_latch ? rand % 100 + 200 : 0
 mode 1 if rand % (widen + N1)  == 0
 mode 2 if rand % (widen + N2)  == 0
@@ -313,7 +319,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
 </section>
 
 <section class="doc-section" id="tips" data-doc="-">
-  <h2>What the rules imply</h2>
+  <h2>Tips that follow from the rules</h2>
   <div class="callout callout-tip">
     <p class="callout-title">Following from the traced rules</p>
     <ul class="bullets">
@@ -327,7 +333,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
 </section>
 
 <section class="doc-section" id="render" data-doc="rendering---a-3d-scene">
-  <h2>A 3D scene</h2>
+  <h2>How the machine is drawn: a 3D scene</h2>
   <p>Every element on the machine&rsquo;s face is a quad in a 3D scene, projected through the geometry coprocessor and depth-sorted. The overlay carries no coprocessor instruction of its own - it reaches it through shared executable wrappers - which is why a scan for one inside the overlay wrongly calls the machine 2D.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -358,7 +364,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
 </section>
 
 <section class="doc-section" id="art" data-doc="art-pack-prot-1200">
-  <h2>The art pack</h2>
+  <h2>The art pack the scene samples</h2>
   <p>The init loads extraction PROT 1200: a container of five textures, the cabinet mesh and a two-record animation bundle. Each texture&rsquo;s framebuffer destination <em>is</em> the texture page the renderers sample, and every image block is byte-identical to a retail VRAM dump at the machine.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -395,7 +401,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
 
 <section class="doc-section" id="port" data-doc="engine-port">
   <h2>Where this is in the port</h2>
-  <p>The rules engine (<code>engine-minigames::slot_machine</code>) runs on all three hosts: the native play window, the browser play page and the standalone <a href="../minigames.html#play">minigames page</a>, where you can play it now with your own disc. Walking up to a cabinet in either play host runs the record&rsquo;s script through the field VM, including the coin-bank compare that refuses an empty bank. The standalone page racks its own 60 coins.</p>
+  <p>The rules engine (<code>engine-minigames::slot_machine</code>) runs on all three hosts: the native play window, the browser play page and the standalone <a href="../minigames.html#play">minigames page</a>, where you can play it now with your own disc. Walking up to a cabinet in either play host (the native window or the browser play page) runs the record&rsquo;s script through the field VM, including the coin-bank compare that refuses an empty bank. The standalone page racks its own 60 coins.</p>
   <ul class="bullets">
     <li><strong>Faithful:</strong> strip construction in retail&rsquo;s draw order, the feature roll with its exact draw order and bracket edges, the bet charge and net-take accrual, the spin-up&rsquo;s one-reel-at-a-time ramp to its top speed, each stopped reel&rsquo;s roll-in to its landing row (which can stop it short), the stop plan and landing search including the bonus round&rsquo;s free stop, the five-line evaluation and bonus product, the claimed-column tally and marquee, the cash-out picker and the bank commit on exit.</li>
     <li><strong>Checked against a retail spin:</strong> started from a retail state at rest with that state&rsquo;s two generator words, and fed the presses the recording made, the engine decides the spin on the same frame with the same three reels, the same claims, the same net take and balance, and both generators on retail&rsquo;s next words.</li>
@@ -414,6 +420,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
 
 <section class="doc-section" id="internals" data-doc="ram-state,key-functions,open">
   <h2>Internals</h2>
+  <p>For modders and anyone reading the dumps: the machine&rsquo;s RAM words, its key functions and what is still open.</p>
   <details class="disclosure">
     <summary>Key RAM words</summary>
     <div class="disclosure-body">

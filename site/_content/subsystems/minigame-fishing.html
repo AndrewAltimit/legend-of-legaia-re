@@ -21,13 +21,22 @@
     <dt>Currency</dt><dd>Fishing points, capped at 999,999, one pool both venues spend</dd>
     <dt>Saved</dt><dd>Points, best catch and its fish, lure, rod, cast counter, one-time prize bits (<code>0x8008444C..0x8008446C</code>)</dd>
   </dl>
-  <p class="dg-note">Provenance: overlay PROT 0972 (<code>data\OTHER1</code>) at base <code>0x801CE818</code>; mode driver <code>FUN_801CF3BC</code>, lure / bite tick <code>FUN_801D26CC</code>, fish AI and tension <code>FUN_801D4004</code>, cadence recogniser <code>FUN_801D3DB4</code>, scoring <code>FUN_801D5298</code>. Venue scene bundle <code>other1</code>.</p>
+  <p class="dg-note">Provenance: the fishing overlay (the minigame&rsquo;s own code, a chunk the game streams into RAM on demand) is PROT 0972 (<code>data\OTHER1</code>) at base <code>0x801CE818</code>; mode driver <code>FUN_801CF3BC</code>, lure / bite tick <code>FUN_801D26CC</code>, fish AI and tension <code>FUN_801D4004</code>, cadence recogniser <code>FUN_801D3DB4</code>, scoring <code>FUN_801D5298</code>. Venue scene bundle <code>other1</code>.</p>
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
   <h2>Getting there</h2>
-  <p>The door is the <strong>mode-24 minigame warp</strong>: field-VM op <code>0x3E</code> with <code>op0 = 100</code> (sub-id 0) sets game mode <code>0x18</code> and loads the overlay. It is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game returns to the exact field state it suspended. There is no menu entry and no dedicated opcode; the mechanism is on the <a href="script-vm.html">field / event VM</a> page.</p>
-  <p>A disc-wide walk of every scene finds the door at exactly two sites, both signboards on the overworld. The warp is the last op of the signboard&rsquo;s own talk record, which the action button runs like any town conversation. Before it, the board refuses on a frozen lake (Karisto&rsquo;s map only, system flag <code>0x378</code> clear), on no rod and on no lure; then it asks whether to fish, and a yes fades the screen to white and waits 48 frames before the warp. The record is laid out on the <a href="world-map-internals.html">world-map internals</a> page.</p>
+  <p>The player reaches fishing by reading a signboard. A disc-wide walk of every scene finds the door at exactly two sites, both signboards on the overworld; there is no menu entry and no dedicated opcode.</p>
+  <p>The board&rsquo;s script is its own talk record, which the action button runs like any town conversation. It runs these checks in order, and the warp is its last op:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Frozen lake</b><span>the board refuses on a frozen lake (Karisto&rsquo;s map only, system flag <code>0x378</code> clear)</span></li>
+    <li><b>Rod and lure</b><span>it refuses on no rod, and on no lure</span></li>
+    <li><b>Question</b><span>it asks whether to fish</span></li>
+    <li><b>Fade</b><span>a yes fades the screen to white and waits 48 frames</span></li>
+    <li><b>Warp</b><span>the <strong>mode-24 minigame warp</strong>: field-VM op <code>0x3E</code> with <code>op0 = 100</code> (sub-id 0) sets game mode <code>0x18</code> and loads the overlay</span></li>
+  </ol>
+  <p>The warp is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game returns to the exact field state it suspended. The mechanism is on the <a href="script-vm.html">field / event VM</a> page, and the signboard record is laid out on the <a href="world-map-internals.html">world-map internals</a> page.</p>
+  <p>Which signboard you read decides which pond you fish:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Departure scene</th><th>Venue</th><th>Pond</th><th>Prize page</th></tr></thead>
@@ -38,22 +47,13 @@
   </table>
   </div>
   <p>The departure scene picks the venue, and the venue picks the spawn page and the prize page. Both ponds are halves of one map in the bundle.</p>
-  <ul class="bullets">
-    <li><strong>Your tackle is corrected on entry.</strong> The init keeps the saved rod when the party still holds it, otherwise steps forward to the next one it owns. The lure check does the same to the saved lure, so the HUD&rsquo;s lure label can change without the player touching the menu.</li>
-    <li><strong>The venue's own music, and battle music on the hook.</strong> The fishing venue loads two tracks of its own as it opens.
-      <ul class="bullets">
-        <li><strong>The venue theme</strong> (track 2017) starts when you first reach the shore, whatever the place you came from was playing.</li>
-        <li><strong>The hook theme</strong> is battle theme 2 (track 2027), which a strike switches to.</li>
-        <li><strong>The return.</strong> The venue's theme comes back when the catch is shown, about four and a half seconds after the fish lands, once the close-up and the rod's swing back are over, or when the line returns to the shore with a fish lost.</li>
-        <li><strong>The fade.</strong> The hook theme does not wait for the showcase at full level: on the first frame of the landed fish&rsquo;s celebration the line actor (<code>FUN_801D4948</code>, sub-state 4) hands the battle source a decrescendo of its whole volume over 200 vsyncs, so it fades out under the lift.</li>
-      </ul>
-      The port plays the same two tracks and the same fade, through the music director both hosts share. The reel, water and cast sounds are a positional voice on top.</li>
-    <li><strong>Vibration.</strong> With the options screen's Events vibration On, the controller rumbles with the hooked fish's pull: the small motor at an eighth of the surge, the large one at a quarter. With it Off the motors are held still while you fish.</li>
-  </ul>
+  <p><strong>Your tackle is corrected on entry.</strong> The init keeps the saved rod when the party still holds it, otherwise steps forward to the next one it owns. The lure check does the same to the saved lure, so the HUD&rsquo;s lure label can change without the player touching the menu.</p>
+  <p>The venue also loads its own music as it opens; see <a href="#music">what you see and hear</a>.</p>
 </section>
 
 <section class="doc-section" id="states" data-doc="state-machine">
   <h2>How a session flows</h2>
+  <p>A session is a state machine on one state word. The diagram follows one cast from the shore to the catch; the table under it says what each state does.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fishing state machine. From the idle shore, Cross or Square starts the wind-up, then the power meter, then the lure flies and lands in the water. In the water there are three exits: reeled in with no fish returns to the run loop, reeled in with a fish on leads to rod recover and the landing and result screens, and a line break shows a banner. Triangle or Select from the idle shore opens the hub menu, which can leave through the exit fade. With no lure owned the fade-in goes to the no-lure screen, which also leaves through the exit fade.">
       <defs><marker id="fsh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -132,6 +132,7 @@
   </table>
   </div>
   <h3 id="pace">The venue&rsquo;s pace</h3>
+  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, and the game&rsquo;s frame driver sets it from how long recent frames took.</p>
   <p>The venue never runs faster than one game frame every two vsyncs: its init stores a frame-step floor of <code>2</code>. Above that the step is the frame driver&rsquo;s measure of how long each frame took, the longest of the last sixteen.</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Phase</th><th>Frame step</th><th>Why</th></tr></thead>
@@ -143,14 +144,28 @@
     </tbody>
   </table>
   <p>Every per-frame roll (the strike, the band, the line break) comes once a game frame, so a fight at step <code>3</code> rolls two thirds as often a second as one at the floor.</p>
+  <p>Where this page counts a timer in <strong>frame-steps</strong>, the timer moves by the frame step each game frame.</p>
   <p>The port prices each frame by its phase and the live rings and runs the same law, so a cast, a wait and a fight take as many vsyncs as on the retail films; the old fixed pace is one switch away (<code>LEGAIA_FISHING_FRAME_COST=0</code>).</p>
   <h3 id="hub">The hub menu</h3>
   <p>Triangle or Select at the idle shore opens a five-row picker: back to fishing, help (two pages), the rod / lure select, the prize counter, and leave. The tackle screen opens on the equipped lure; accept equips the highlighted lure or rod (rods are listed only when owned). The help pages are 14 and 15 lines of text read from the overlay.</p>
   <p class="dg-note">Provenance: jump table <code>0x801CEBE0</code>; picker <code>FUN_801D0474</code>, help <code>FUN_801D72A0</code>, tackle <code>FUN_801D0F5C</code>; abandon edge <code>_DAT_8007B874 &amp; 0x21</code> at <code>0x801D0318</code>. State <code>0x2D</code> (a miss / retry timer) has a case but no store on the disc ever selects it.</p>
 </section>
 
+<section class="doc-section" id="cast-and-line" data-doc="the-cast-and-the-line">
+  <h2>The cast and the line</h2>
+  <p>The cast is the first thing a session asks of the player, and its length is what the rest of the cast depends on.</p>
+  <p>The cast releases at the power meter's lock: the lure spawns 200 units per frame step behind the angler's facing, and that spawn point stays as the line's anchor. The line record is the lure's distance from it, measured every frame, so a stronger cast really is a longer line.</p>
+  <p>In flight the lure travels on the locked power until the power is spent. In the water it moves by a pull that presses set: Cross and Square set different strengths, and the pull fades each frame until it drops out. A line reeled in below the landing distance returns the angler to the shore with nothing, which is why a weak throw comes straight back.</p>
+  <h3 id="cast-pace">The pace is in the cast</h3>
+  <p>The spawn distance scales with the frame step, so <a href="#pace">the venue&rsquo;s pace</a> shows in the cast itself. The venue&rsquo;s init sets the frame-step floor to 2, so the pond thinks 30 times a second at most, and a retail cast spawns its lure 400 units out. Every roll made once a game frame (the bite, the band, the line break at the ceiling) comes half as often as it would at 60.</p>
+  <p>The port runs the pond on the same step on every host; a press between two game frames waits for the next.</p>
+  <p>A retail catch filmed frame by frame and replayed through the port on retail&rsquo;s own frame steps and presses agrees on every game frame of the cast, the wait, the strike, the fight and the landing: the meter, the line, every band and strike roll, the fish that bites, its strength, the tension and the points.</p>
+  <p>What the film also shows is that retail&rsquo;s step is not always the floor: a reeled wait and the whole fight ran at 3 in the emulator. The step is the game measuring its own frame cost, which an emulator does not pin for a real console; the port prices each frame the same way, phase by phase, as the emulator films read it (<a href="#pace">the venue&rsquo;s pace</a>).</p>
+</section>
+
 <section class="doc-section" id="reel" data-doc="reel-input">
   <h2>Reeling and the four rhythms</h2>
+  <p>With the lure in the water, two buttons reel. How you alternate them is itself an input: the game recognises four rhythms.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Button</th><th>Retail meaning</th></tr></thead>
@@ -164,7 +179,8 @@
     </tbody>
   </table>
   </div>
-  <p>The game reduces the held pad to one reel state: Cross wins, Square alone is reel B, neither is idle. <strong>Holding both is reel A.</strong> A <strong>cadence recogniser</strong> then keeps a 16-entry ring of <code>{button, frames held}</code> and compares the recent history against four rhythm templates, allowing &plusmn;10 frame-steps of slack per step. A full match resets the ring and <em>chooses the cast band</em>: the template&rsquo;s number is the band.</p>
+  <p>The game reduces the held pad to one reel state: Cross wins, Square alone is reel B, neither is idle. <strong>Holding both is reel A.</strong></p>
+  <p>A <strong>cadence recogniser</strong> then keeps a 16-entry ring of <code>{button, frames held}</code> and compares the recent history against four rhythm templates, allowing &plusmn;10 frame-steps of slack per step. A full match resets the ring and <em>chooses the cast band</em>: the template&rsquo;s number is the band.</p>
   <figure class="diagram dg-fit">
     <svg viewBox="0 0 620 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four reel rhythms drawn to scale in frame-steps. Band 0: idle 40, Cross 25, idle 40, Square 15. Band 1: Square 15, Cross 25, then release. Band 2: Square 15, idle 40, Square 15. Band 3: Cross 25, idle 40, Cross 25.">
       <text class="dg-label dg-start" x="10" y="36">band 0</text>
@@ -204,7 +220,7 @@
       <text class="dg-sub" x="410" y="244">80</text>
       <text class="dg-sub" x="570" y="244">120 frame-steps</text>
     </svg>
-    <figcaption>The four templates, drawn to scale left to right in the order you play them (Cross blue, Square green, idle dashed). Band 3 is the natural &ldquo;pump Cross&rdquo; motion, so unprompted reeling tends to land on the most common band. Band 0 is the only band you can pin on purpose that leads to the rare-fish gate below.</figcaption>
+    <figcaption>The four templates, drawn to scale left to right in the order you play them (Cross blue, Square green, idle dashed). Band 3 is the natural &ldquo;pump Cross&rdquo; motion, so unprompted reeling tends to land on the most common band. Band 0 is the only band you can pin on purpose that leads to the <a href="#band-4">rare-fish gate</a>.</figcaption>
   </figure>
   <p class="dg-note">Provenance: decoder <code>FUN_801D7450</code> (<code>m &amp; 0x40 ? 1 : (m &gt;&gt; 6) &amp; 2</code>), recogniser <code>FUN_801D3DB4</code>, ring reset <code>FUN_801D746C</code>, templates at <code>DAT_801D87D4</code> (four <code>0x40</code>-byte records).</p>
 </section>
@@ -283,7 +299,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
     </tbody>
   </table>
   </div>
-  <p>The water class is read from the pond map under the lure. Position and bait-twitching change <em>how often</em> a strike is rolled, never <em>which</em> species results; the class&rsquo;s second half is the size of the fish (below).</p>
+  <p>The water class is read from the pond map under the lure. Position and bait-twitching change <em>how often</em> a strike is rolled, never <em>which</em> species results; the class&rsquo;s second half is the size of the fish (<a href="#weight">fish weight</a>).</p>
 
   <h3 id="band-4">Band 4: the rare-fish gate</h3>
   <p>Band 4 is only reachable through a gate inside the hook-success branch, checked just before the species lookup. All conditions are required:</p>
@@ -296,7 +312,8 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
     </tbody>
   </table>
   </div>
-  <p>The cast counter goes up once per landed cast. Each venue&rsquo;s gate hardwires its lure row, so the band-4 cells on the other rows are dead data. A debug shortcut in the same branch (the debug print flag set, R1 held at the strike) stores band 4 unconditionally; it is not reachable in a retail session. The hunt for species 9 is followed end to end in the <a href="../writeups/spirit-fish.html">Spirit Fish write-up</a>.</p>
+  <p>The cast counter goes up once per landed cast. Each venue&rsquo;s gate hardwires its lure row, so the band-4 cells on the other rows are dead data.</p>
+  <p>A debug shortcut in the same branch (the debug print flag set, R1 held at the strike) stores band 4 unconditionally; it is not reachable in a retail session. The hunt for species 9 is followed end to end in the <a href="../writeups/spirit-fish.html">Spirit Fish write-up</a>.</p>
 
   <h3 id="weight">Fish weight</h3>
   <p>At the hook the game sums a <strong>fight strength</strong> from four terms, which the score and the rank plate read later:</p>
@@ -321,7 +338,13 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
 <section class="doc-section" id="tension" data-doc="tension-and-the-fight">
   <h2>The fight and the tension gauge</h2>
   <p>A hooked fish is a tug-of-war on one gauge from <code>0</code> to <code>0x1000</code>. Holding a reel button raises it by the fish&rsquo;s <em>load</em> divided by a rod-dependent divisor; letting go lowers it at a rod-dependent rate. The gauge is clamped at both ends.</p>
-  <p>The load is the fish&rsquo;s pull scaled by what it is doing and how deep the line is: <code>load = (k * (pull / 16) * depth + 0x200) &gt;&gt; 12</code>, where the pull is <code>((rand &amp; 0xFF) + weight + 0x400) * f / 150</code> and <code>k</code> is the behaviour&rsquo;s factor. The line depth rises <code>0x14</code> a frame and is held at half a ceiling that starts at <code>0x2000</code>; reeling lowers it.</p>
+  <p>The load is the fish&rsquo;s pull scaled by what it is doing and how deep the line is:</p>
+  <ul class="bullets">
+    <li><code>load = (k * (pull / 16) * depth + 0x200) &gt;&gt; 12</code>;</li>
+    <li>the pull is <code>((rand &amp; 0xFF) + weight + 0x400) * f / 150</code>;</li>
+    <li><code>k</code> is the behaviour&rsquo;s factor.</li>
+  </ul>
+  <p>The line depth rises <code>0x14</code> a frame and is held at half a ceiling that starts at <code>0x2000</code>; reeling lowers it.</p>
   <figure class="diagram">
     <svg viewBox="0 0 935 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The tension gauge runs from 0 to 0x1000. Holding reel A or reel B raises it by a third of the fish load divided by a rod-dependent divisor; releasing lowers it by a rod-dependent amount. At the ceiling each frame rolls a one in ten chance of the line breaking. A fish run far out adds strain on its own.">
       <defs><marker id="fsh2-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -394,6 +417,14 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   <p class="dg-note">Provenance: gauge <code>DAT_801D9168</code> updated at the tail of <code>FUN_801D4004</code>; exits in <code>FUN_801D26CC</code> at <code>0x801D3AFC..0x801D3CD4</code>.</p>
 </section>
 
+<section class="doc-section" id="no-lure" data-doc="the-no-lure-screen">
+  <h2>Running out of lures</h2>
+  <p>A <a href="#exits">line break</a> spends a lure, and the session cannot go on without one.</p>
+  <p>Every time the angler comes back to the shore, the game checks the tackle: if the equipped lure is gone it switches to one the bag still holds. Only a broken line spends a lure, so the check only bites after the last one snaps. With nothing left it shows the &ldquo;lost the lure&rdquo; line, and any face button leaves the venue.</p>
+  <p>The port runs the same check on the native window, the play page and the minigames page. The play hosts draw the line on its panel.</p>
+  <p>Leaving the venue waits for the CD&rsquo;s XA voice stream to fall idle. Nothing in the venue starts one, the Leave row clears the flag itself, and loading the venue stops any stream still playing, so in practice the wait never holds the screen.</p>
+</section>
+
 <section class="doc-section" id="species" data-doc="per-species-parameter-table">
   <h2>What each species record controls</h2>
   <p>Ten species share one 10-word record layout. Every field has a reader in the fish AI or the scoring; the values and names decode from the player&rsquo;s disc. The score value and the pull factor both climb with rarity, so <strong>a more valuable fish is also the harder fight</strong>.</p>
@@ -418,7 +449,9 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
 <section class="doc-section" id="scoring" data-doc="catch-scoring-and-the-result-plate">
   <h2>What a catch is worth</h2>
 <pre><code>points = species_value * (strength + 0x9C0) / 0x32000</code></pre>
-  <p>The points go into the saved pool, clamped to 999,999, on the result plate&rsquo;s first frame, not on the landing frame: the pool stands still through the whole close-up. A per-catch latch scores a fish once, and weighs it against the saved best a little later, on the frame the plate finishes fading up; a catch that beats the best replaces the best value and its fish id. The result plate fades up as the fish is lifted, with the species name rising into view, and its rank badge is chosen by the fight strength:</p>
+  <p>The points go into the saved pool, clamped to 999,999, on the result plate&rsquo;s first frame, not on the landing frame: the pool stands still through the whole close-up.</p>
+  <p>A per-catch latch scores a fish once, and weighs it against the saved best a little later, on the frame the plate finishes fading up; a catch that beats the best replaces the best value and its fish id.</p>
+  <p>The result plate fades up as the fish is lifted, with the species name rising into view, and its rank badge is chosen by the fight strength:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Fight strength</th><th>Rank plate</th></tr></thead>
@@ -479,6 +512,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
 
 <section class="doc-section" id="tips" data-doc="-">
   <h2>Tips that follow from the rules</h2>
+  <p>Each of these follows from a rule in the sections before it.</p>
   <ul class="bullets">
     <li><strong>Cast long.</strong> A line readout under 200 cannot bite at all.</li>
     <li><strong>Reel in a rhythm, and keep holding.</strong> A matched rhythm makes a strike roughly twenty times likelier for 64 frame-steps, but a strike only lands on a frame with a reel button held. Completing the band-0 rhythm (idle, Cross, idle, Square) and holding the final Square is the best sequence the game offers: band 0 pinned, bite boosted, reel held by the same press.</li>
@@ -491,71 +525,90 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   </ul>
 </section>
 
+<section class="doc-section" id="presentation" data-doc="fishing-actors-and-scene-render,hud">
+  <h2>What you see and hear</h2>
+  <p>The venue is a small 3D scene with its own music: three party members on the shore, a camera the game moves for you, a rod and a line, and a HUD of gauges and banners. The geometry helpers and the saved words behind them are under <a href="#internals">Internals</a>.</p>
+  <h3 id="music">The venue&rsquo;s own music, and battle music on the hook</h3>
+  <p>The fishing venue loads two tracks of its own as it opens.</p>
+  <ul class="bullets">
+    <li><strong>The venue theme</strong> (track 2017) starts when you first reach the shore, whatever the place you came from was playing.</li>
+    <li><strong>The hook theme</strong> is battle theme 2 (track 2027), which a strike switches to.</li>
+    <li><strong>The return.</strong> The venue's theme comes back when the catch is shown, about four and a half seconds after the fish lands, once the close-up and the rod's swing back are over, or when the line returns to the shore with a fish lost.</li>
+    <li><strong>The fade.</strong> The hook theme does not wait for the showcase at full level: on the first frame of the landed fish&rsquo;s celebration the line actor (<code>FUN_801D4948</code>, sub-state 4) hands the battle source a decrescendo of its whole volume over 200 vsyncs, so it fades out under the lift.</li>
+  </ul>
+  <p>The port plays the same two tracks and the same fade, through the music director that both play hosts (the native window and the browser play page) share. The reel, water and cast sounds are a positional voice on top.</p>
+  <h3 id="vibration">Vibration</h3>
+  <p>With the options screen's Events vibration On, the controller rumbles with the hooked fish's pull: the small motor at an eighth of the surge, the large one at a quarter. With it Off the motors are held still while you fish.</p>
+  <h3 id="scene">The shore party, the camera, the sky, the rod and the line</h3>
+  <ul class="bullets">
+    <li><strong>The shore party.</strong> Setup spawns three actors on the venue&rsquo;s anchor tile: Vahn in the middle, the second member <code>0x60</code> to his right, the third <code>0x60</code> to his left and a step nearer the camera. The lead&rsquo;s tick rolls a point out in the water every so often and spawns a ripple there; nothing moves him.</li>
+    <li><strong>The camera</strong> is never the player&rsquo;s. Every host runs the one engine camera; the minigames page has no free camera.
+  <ul class="bullets">
+    <li><strong>At the shore</strong> it is a level view behind the party with <code>H = 0x140</code> in place of the field&rsquo;s <code>0x200</code>, its yaw and focus following the lead as the D-pad aims him.</li>
+    <li><strong>The cast press takes it from him:</strong> the wind-up pulls <code>TR.z</code> from <code>0x974</code> to <code>0x514</code>, drops <code>TR.y</code> to <code>0x5DC</code>, tilts it down to <code>0x50</code> and walks the focus out over the water.</li>
+    <li><strong>In the water</strong> its pitch tips further down as the line record shortens (<code>0x50 + (0x7D0 - record) &times; 0x17E / 2000</code>) and its yaw turns a quarter of the way toward the lure. The retail <code>lure_cast</code> state reads exactly that pose: the cast&rsquo;s <code>TR</code> and the in-water pitch for its own line record.</li>
+    <li><strong>A catch</strong> swings it round the landed fish, then cuts to a fixed shot of the party.</li>
+  </ul>
+</li>
+    <li><strong>The rod and the party never share the frame.</strong> The rod exists only while the cast camera is out over the water, with the party behind the eye, so its draw order against Vahn is never tested; it draws over the water and the line.</li>
+    <li><strong>The sky is not geometry.</strong> It is a screen-space strip of six 128 &times; 256 textured quads drawn behind everything, positioned on the projected horizon and scrolled by the lead&rsquo;s aim, over a blue clear colour <code>(0x17, 0x50, 0xA0)</code>. The lead draws it before the lure and the landed fish move the camera, so through the fight and the catch close-up it follows the camera a frame late.</li>
+    <li><strong>The rod</strong> is one of three untextured 42-vertex models (scene models <code>0x19..0x1B</code>, one per rod), posed in view space and bent by a morph. D-pad down lifts it, the sides roll it, a held reel or a fish on bends it; a hooked rod bent past its cap creaks.</li>
+    <li><strong>The line</strong> is one Gouraud line packet a frame from the lure (dark end) to the rod model&rsquo;s vertex 37 (light end), clipped to the 320 &times; 224 drawing area.</li>
+    <li><strong>Each venue stands its own half.</strong> Both ponds are one map. The setup's floor pass spawns props only inside a box latched at the venue's own tile, so Buma's mountains and bank are absent at Vidna. The port's venue keeps to the same box.</li>
+    <li><strong>The floor</strong> is the shared minigame ground solver: a 128-unit cell grid with a 16-step height ramp, bilinear blending and step-layer patches, also used by the slot machine and the dance floor.</li>
+    <li><strong>The water heaves through the height ramp.</strong> Every frame the driver rewrites the first four steps of that ramp: step 0 to zero, steps 1 to 3 to one sine wave at three phases, each swinging between about 26 units up and 6 down. The pond&rsquo;s water cells sit on steps 1 to 3 and the shore on step 0, and the ground is redrawn from the ramp every frame, so neighbouring corners rise and fall out of step while the shore stays put. No texture or palette moves.</li>
+  </ul>
+  <p class="dg-note">Rod actor <code>FUN_801D1C5C</code>, lead <code>FUN_801D2050</code> / <code>FUN_801D2278</code>, flanking members <code>FUN_801D70EC</code>, line / landed-fish actor <code>FUN_801D4948</code>, sky <code>FUN_801D24EC</code>, floor pass <code>FUN_801D6BBC</code>, ground solver <code>FUN_801D6028</code>, pond swell <code>FUN_801D03B0</code> (ramp at <code>0x1F80035C</code>, angle <code>0x801D9118</code>).</p>
+  <h3 id="hud">The HUD: gauges, readouts and banners</h3>
+  <p>The persistent HUD draws the best catch, the point total (capped at 999,999), the equipped lure&rsquo;s label and the number of that lure left. While a cast is out, the catch HUD adds the line length, the cast-power bar, the depth gauge and, once hooked, the tension gauge. The catch clears the catch HUD: it is drawn on the landing frame and gone through the close-up and the plate.</p>
+<pre><code>length  = max(record - 300, 0) * 100 &gt;&gt; 9  +  max(lure_height &gt;&gt; 9, 0)
+          drawn as  length / 10 . length % 10
+power % = power * 100 &gt;&gt; 12</code></pre>
+  <p>The tension gauge fills along a ramp against its complement; the depth gauge is constant red against the ramp.</p>
+  <h4>Banners</h4>
+  <p>Five one-shot banners share one motion:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Frame</th><th>What the banner does</th></tr></thead>
+    <tbody>
+      <tr><td>from its first frame</td><td>slides in at 8 px a frame</td></tr>
+      <tr><td>from frame <code>0x14</code></td><td>holds at the centre</td></tr>
+      <tr><td>from frame <code>0x8C</code></td><td>slides off</td></tr>
+      <tr><td>frame <code>0xC8</code></td><td>gone</td></tr>
+    </tbody>
+  </table>
+  <p>Each banner&rsquo;s own direction, and what raises it:</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Banner</th><th>Motion</th><th>Raised by</th></tr></thead>
+    <tbody>
+      <tr><td>hooked</td><td>from the left</td><td>the hook</td></tr>
+      <tr><td>caught</td><td>from the right</td><td>reel-in complete with a fish on</td></tr>
+      <tr><td>LINE BREAK</td><td>two copies converging on the centre, then parting</td><td>the line break</td></tr>
+      <tr><td>strike splash</td><td>rises one pixel every 32 frames, fades in and out</td><td>a rhythm match before the hook</td></tr>
+      <tr><td>miss</td><td>from the right</td><td>state <code>0x2D</code>, which nothing selects</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4>Why the HUD draws opaque</h4>
+  <p>Every HUD record is a semi-transparent quad whose palette carries no STP bit, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, which is why the port&rsquo;s screen-primitive passes split them per texel.</p>
+  <p class="dg-note">Persistent HUD <code>FUN_801D13F0</code>, catch HUD <code>FUN_801D1580</code>, bars <code>FUN_801D1870</code> / <code>FUN_801D1A90</code>, digit field <code>FUN_801D76E0</code>, sprite emitter <code>FUN_801D63B0</code> over the 29-record table at <code>0x801D8590</code>.</p>
+</section>
+
 <section class="doc-section" id="port" data-doc="engine-port">
   <h2>Where this is in the port</h2>
-  <p>The port runs the whole game as one session type, <code>PondSession</code> (crate <code>engine-fishing</code>), on all three hosts: the native <code>play-window</code>, the browser play page, and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can fish in the browser against your own disc. No game data is baked in: the species, spawn, rhythm, sprite, prize and caption tables are all read from the disc you supply.</p>
+  <p>The port runs the whole game as one session type, <code>PondSession</code> (crate <code>engine-fishing</code>), on all three hosts (the places the port runs): the native <code>play-window</code>, the browser play page, and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can fish in the browser against your own disc. No game data is baked in: the species, spawn, rhythm, sprite, prize and caption tables are all read from the disc you supply.</p>
   <ul class="bullets">
     <li><strong>Controls differ by choice.</strong> In the port Circle casts and locks the meter, Cross reels (reel A) and Square reels harder (reel B).</li>
-    <li>The door warp and both play hosts&rsquo; launchers (<code>L</code> in <code>play-window</code>, the Fish button on the play page) enter the same session; leaving banks points, best catch, tackle, cast count and prize bits back into the world&rsquo;s saved words.</li>
+    <li>The door warp and the launchers of both play hosts, the native window and the play page (<code>L</code> in <code>play-window</code>, the Fish button on the play page) enter the same session; leaving banks points, best catch, tackle, cast count and prize bits back into the world&rsquo;s saved words.</li>
     <li>The prize counter opens from the hub&rsquo;s prize row (or <code>P</code> in the native window): Up / Down move, Cross or L1 opens &ldquo;Trade how many?&rdquo;, Left / Right set the amount, Cross asks &ldquo;Are you sure?&rdquo; and Yes trades; Circle or L2 backs out a screen. On the list, Left / Right switch the venue page (a port affordance). The native window&rsquo;s arrows, Enter and Backspace and the play page&rsquo;s panel buttons walk the same three screens.</li>
-    <li>The shore party, the venue camera, the scrolling sky strip, the rod model and the fishing line are drawn from the retail rules on every host; the details are under <a href="#internals">Internals</a>.</li>
+    <li>The shore party, the venue camera, the scrolling sky strip, the rod model and the fishing line are drawn from the retail rules on every host; the details are under <a href="#scene">what you see and hear</a>.</li>
   </ul>
   <p class="dg-note">Kernels: <code>CastPower</code>, <code>TensionGauge</code>, <code>FishAi</code>, <code>ReelCadence</code>, <code>BandCheck</code>, <code>band4_gate</code>, <code>FishingRecord</code>, <code>PrizeExchange</code>; draws in <code>engine-ui::fishing</code>.</p>
 </section>
 
-<section class="doc-section" id="internals" data-doc="fishing-actors-and-scene-render,hud,scene-geometry-helpers,va-aliasing-in-this-band,ram-state,open">
+<section class="doc-section" id="internals" data-doc="scene-geometry-helpers,va-aliasing-in-this-band,ram-state,open">
   <h2>Internals</h2>
-  <p>For modders and anyone reading the dumps: the actors, the HUD, the geometry helpers, the save-block words, and what the port still reconstructs.</p>
-
-  <details class="disclosure">
-    <summary>Actors and the scene: shore party, camera, sky, rod and line</summary>
-    <div class="disclosure-body">
-      <ul class="bullets">
-        <li><strong>The shore party.</strong> Setup spawns three actors on the venue&rsquo;s anchor tile: Vahn in the middle, the second member <code>0x60</code> to his right, the third <code>0x60</code> to his left and a step nearer the camera. The lead&rsquo;s tick rolls a point out in the water every so often and spawns a ripple there; nothing moves him.</li>
-    <li><strong>The camera</strong> is never the player&rsquo;s. Every host runs the one engine camera; the minigames page has no free camera.
-      <ul class="bullets">
-        <li><strong>At the shore</strong> it is a level view behind the party with <code>H = 0x140</code> in place of the field&rsquo;s <code>0x200</code>, its yaw and focus following the lead as the D-pad aims him.</li>
-        <li><strong>The cast press takes it from him:</strong> the wind-up pulls <code>TR.z</code> from <code>0x974</code> to <code>0x514</code>, drops <code>TR.y</code> to <code>0x5DC</code>, tilts it down to <code>0x50</code> and walks the focus out over the water.</li>
-        <li><strong>In the water</strong> its pitch tips further down as the line record shortens (<code>0x50 + (0x7D0 - record) &times; 0x17E / 2000</code>) and its yaw turns a quarter of the way toward the lure. The retail <code>lure_cast</code> state reads exactly that pose: the cast&rsquo;s <code>TR</code> and the in-water pitch for its own line record.</li>
-        <li><strong>A catch</strong> swings it round the landed fish, then cuts to a fixed shot of the party.</li>
-      </ul>
-    </li>
-        <li><strong>The rod and the party never share the frame.</strong> The rod exists only while the cast camera is out over the water, with the party behind the eye, so its draw order against Vahn is never tested; it draws over the water and the line.</li>
-        <li><strong>The sky is not geometry.</strong> It is a screen-space strip of six 128 &times; 256 textured quads drawn behind everything, positioned on the projected horizon and scrolled by the lead&rsquo;s aim, over a blue clear colour <code>(0x17, 0x50, 0xA0)</code>. The lead draws it before the lure and the landed fish move the camera, so through the fight and the catch close-up it follows the camera a frame late.</li>
-        <li><strong>The rod</strong> is one of three untextured 42-vertex models (scene models <code>0x19..0x1B</code>, one per rod), posed in view space and bent by a morph. D-pad down lifts it, the sides roll it, a held reel or a fish on bends it; a hooked rod bent past its cap creaks.</li>
-        <li><strong>The line</strong> is one Gouraud line packet a frame from the lure (dark end) to the rod model&rsquo;s vertex 37 (light end), clipped to the 320 &times; 224 drawing area.</li>
-        <li><strong>Each venue stands its own half.</strong> Both ponds are one map. The setup's floor pass spawns props only inside a box latched at the venue's own tile, so Buma's mountains and bank are absent at Vidna. The port's venue keeps to the same box.</li>
-        <li><strong>The floor</strong> is the shared minigame ground solver: a 128-unit cell grid with a 16-step height ramp, bilinear blending and step-layer patches, also used by the slot machine and the dance floor.</li>
-        <li><strong>The water heaves through the height ramp.</strong> Every frame the driver rewrites the first four steps of that ramp: step 0 to zero, steps 1 to 3 to one sine wave at three phases, each swinging between about 26 units up and 6 down. The pond&rsquo;s water cells sit on steps 1 to 3 and the shore on step 0, and the ground is redrawn from the ramp every frame, so neighbouring corners rise and fall out of step while the shore stays put. No texture or palette moves.</li>
-      </ul>
-      <p class="dg-note">Rod actor <code>FUN_801D1C5C</code>, lead <code>FUN_801D2050</code> / <code>FUN_801D2278</code>, flanking members <code>FUN_801D70EC</code>, line / landed-fish actor <code>FUN_801D4948</code>, sky <code>FUN_801D24EC</code>, floor pass <code>FUN_801D6BBC</code>, ground solver <code>FUN_801D6028</code>, pond swell <code>FUN_801D03B0</code> (ramp at <code>0x1F80035C</code>, angle <code>0x801D9118</code>).</p>
-    </div>
-  </details>
-
-  <details class="disclosure">
-    <summary>HUD: gauges, readouts and banners</summary>
-    <div class="disclosure-body">
-      <p>The persistent HUD draws the best catch, the point total (capped at 999,999), the equipped lure&rsquo;s label and the number of that lure left. While a cast is out, the catch HUD adds the line length, the cast-power bar, the depth gauge and, once hooked, the tension gauge. The catch clears the catch HUD: it is drawn on the landing frame and gone through the close-up and the plate.</p>
-<pre><code>length  = max(record - 300, 0) * 100 &gt;&gt; 9  +  max(lure_height &gt;&gt; 9, 0)
-          drawn as  length / 10 . length % 10
-power % = power * 100 &gt;&gt; 12</code></pre>
-      <p>The tension gauge fills along a ramp against its complement; the depth gauge is constant red against the ramp. Five one-shot banners share one motion: slide in at 8 px a frame, hold at the centre from frame <code>0x14</code>, slide off from frame <code>0x8C</code>, gone at frame <code>0xC8</code>.</p>
-      <div class="table-wrap">
-      <table>
-        <thead><tr><th>Banner</th><th>Motion</th><th>Raised by</th></tr></thead>
-        <tbody>
-          <tr><td>hooked</td><td>from the left</td><td>the hook</td></tr>
-          <tr><td>caught</td><td>from the right</td><td>reel-in complete with a fish on</td></tr>
-          <tr><td>LINE BREAK</td><td>two copies converging on the centre, then parting</td><td>the line break</td></tr>
-          <tr><td>strike splash</td><td>rises one pixel every 32 frames, fades in and out</td><td>a rhythm match before the hook</td></tr>
-          <tr><td>miss</td><td>from the right</td><td>state <code>0x2D</code>, which nothing selects</td></tr>
-        </tbody>
-      </table>
-      </div>
-      <p>Every HUD record is a semi-transparent quad whose palette carries no STP bit, so on the GPU every texel draws opaque. The catch HUD relies on it: a stray <code>m</code> glyph drawn over the line readout&rsquo;s units digit is hidden under the plate&rsquo;s opaque band. A renderer that blends every texel of a semi-transparent quad shows <code>22m4 m</code> for <code>22.4 m</code>, which is why the port&rsquo;s screen-primitive passes split them per texel.</p>
-      <p class="dg-note">Persistent HUD <code>FUN_801D13F0</code>, catch HUD <code>FUN_801D1580</code>, bars <code>FUN_801D1870</code> / <code>FUN_801D1A90</code>, digit field <code>FUN_801D76E0</code>, sprite emitter <code>FUN_801D63B0</code> over the 29-record table at <code>0x801D8590</code>.</p>
-    </div>
-  </details>
+  <p>For modders and anyone reading the dumps: the geometry helpers, the save-block words, and what the port still reconstructs. The actors and the HUD are under <a href="#presentation">what you see and hear</a>.</p>
 
   <details class="disclosure">
     <summary>Geometry helpers and VA aliasing</summary>
@@ -595,21 +648,6 @@ power % = power * 100 &gt;&gt; 12</code></pre>
       </ul>
     </div>
   </details>
-</section>
-
-<section class="doc-section" id="cast-and-line" data-doc="the-cast-and-the-line">
-  <h2>The cast and the line</h2>
-  <p>The cast releases at the power meter's lock: the lure spawns 200 units per frame step behind the angler's facing, and that spawn point stays as the line's anchor. The line record is the lure's distance from it, measured every frame, so a stronger cast really is a longer line.</p>
-  <p>The venue never runs faster than one game tick every two vsyncs: its init sets the frame-step floor to 2, so the pond thinks 30 times a second at most, and a retail cast spawns its lure 400 units out. Every roll made once a tick (the bite, the band, the line break at the ceiling) comes half as often as it would at 60. The port runs the pond on the same step on every host; a press between two ticks waits for the next.</p>
-  <p>A retail catch filmed frame by frame and replayed through the port on retail&rsquo;s own frame steps and presses agrees on every game frame of the cast, the wait, the strike, the fight and the landing: the meter, the line, every band and strike roll, the fish that bites, its strength, the tension and the points. What the film also shows is that retail&rsquo;s step is not always the floor: a reeled wait and the whole fight ran at 3 in the emulator, where the port keeps 2. The step is the game measuring its own frame cost, which an emulator does not pin for a real console, so the port keeps the floor.</p>
-  <p>In flight the lure travels on the locked power until the power is spent. In the water it moves by a pull that presses set: Cross and Square set different strengths, and the pull fades each frame until it drops out. A line reeled in below the landing distance returns the angler to the shore with nothing, which is why a weak throw comes straight back.</p>
-</section>
-
-<section class="doc-section" id="no-lure" data-doc="the-no-lure-screen">
-  <h2>Running out of lures</h2>
-  <p>Every time the angler comes back to the shore, the game checks the tackle: if the equipped lure is gone it switches to one the bag still holds. Only a broken line spends a lure, so the check only bites after the last one snaps. With nothing left it shows the &ldquo;lost the lure&rdquo; line, and any face button leaves the venue.</p>
-  <p>The port runs the same check on the native window, the play page and the minigames page. The play hosts draw the line on its panel.</p>
-  <p>Leaving the venue waits for the CD&rsquo;s XA voice stream to fall idle. Nothing in the venue starts one, the Leave row clears the flag itself, and loading the venue stops any stream still playing, so in practice the wait never holds the screen.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

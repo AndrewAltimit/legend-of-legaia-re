@@ -13,26 +13,32 @@
     <dt>Between rounds</dt><dd>The INTERVAL tally: part of your max HP comes back, and the round&rsquo;s score cell goes into the running coin total</dd>
     <dt>Payout</dt><dd>A full clear pays 818 / 1,532 / 13,830 coins; a loss pays half the running total; Run pays nothing</dd>
     <dt>One-off prize</dt><dd>The <strong>War God Icon</strong> for the first clear of Master&rsquo;s 13th fight</dd>
-    <dt>Code</dt><dd>Contest hub PROT 0977; each round runs on the shared battle overlay PROT 0898</dd>
+    <dt>Code</dt><dd>Contest hub PROT 0977; each round runs on the shared battle overlay PROT 0898. An overlay is a chunk of code the game streams into RAM on demand.</dd>
   </dl>
   <p>Three things it is <strong>not</strong>:</p>
   <ul class="bullets">
     <li><strong>Not a card battle.</strong> The four &ldquo;cards&rdquo; are the four direction commands, always the same four, each at that fighter&rsquo;s own AP cost. Nothing is drawn, discarded or reshuffled.</li>
-    <li><strong>Not turn-limited.</strong> A round ends on a knockout and on nothing else. The &ldquo;Turns Left / HP Left&rdquo; strip in the same overlay belongs to the Koru boss fight (<a href="#koru-strip">below</a>).</li>
+    <li><strong>Not turn-limited.</strong> A round ends on a knockout and on nothing else. The &ldquo;Turns Left / HP Left&rdquo; strip in the same overlay belongs to the Koru boss fight (<a href="#koru-strip">the Koru strip</a>).</li>
     <li><strong>Not part of the minigame-hub family.</strong> It shares no controller code with fishing, the slot machine, the dance or Baka Fighter.</li>
   </ul>
   <p class="dg-note">Contest init <code>FUN_801CEA6C</code>, per-frame hub <code>FUN_801CF870</code> (state byte <code>DAT_801D1A78</code>, 51-entry jump table at <code>0x801CE990</code>), opponent installer <code>FUN_801D1510</code>, settlement <code>FUN_801D0F60</code>, all in PROT 0977; round driver <code>FUN_801D0748</code> and action SM <code>FUN_801E295C</code> in PROT 0898.</p>
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
-  <h2>Getting in</h2>
-  <p>Every dome door on the disc is in one record of the <code>koin1</code> scene: the <strong>course menu</strong>. Each of its three arms takes its entry fee, sets its own course flag and clears the other two, then runs the mode-24 minigame door warp (field-VM op <code>0x3E</code>, sub-id 5), which loads the arena overlay. So exactly one course flag is set when the arena starts, and that flag is the course pick. The <code>taiku</code> scene, despite its label, carries no arena door.</p>
+  <h2>Getting there</h2>
+  <p>Every dome door on the disc is in one record of the <code>koin1</code> scene: the <strong>course menu</strong>. Each of its three arms (one branch per course) takes its entry fee, sets its own course flag and clears the other two, then runs the mode-24 minigame door warp (field-VM op <code>0x3E</code>, sub-id 5), which loads the arena overlay. So exactly one course flag is set when the arena starts, and that flag is the course pick. The <code>taiku</code> scene, despite its label, carries no arena door.</p>
   <p>The warp is the ordinary minigame round trip: the field is backed up, the overlay runs, and the game returns to the exact field state it left. The mechanism is on the <a href="script-vm.html">field / event VM</a> page.</p>
-  <p>Two pieces of code run the contest, one inside the other. The <strong>contest hub</strong> owns the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the payout. Each <strong>round</strong> is a normal battle on the shared battle round driver, which every battle in the game steps; the battle&rsquo;s exit selector sends a finished round back to the arena (mode <code>0x18</code>) instead of to the field when the contest bit <code>0x100</code> is set in the special-battle word <code>_DAT_8007BAC0</code>.</p>
+  <p>Two pieces of code run the contest, one inside the other:</p>
+  <ul class="bullets">
+    <li>The <strong>contest hub</strong> owns the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the payout.</li>
+    <li>Each <strong>round</strong> is a normal battle on the shared battle round driver, which every battle in the game steps. These docs also call one round&rsquo;s battle a <strong>leg</strong>, as in the leg outcome word and the port&rsquo;s leg session.</li>
+  </ul>
+  <p>The battle&rsquo;s exit selector sends a finished round back to the arena (mode <code>0x18</code>) instead of to the field when the contest bit <code>0x100</code> is set in the special-battle word <code>_DAT_8007BAC0</code>.</p>
 </section>
 
 <section class="doc-section" id="contest" data-doc="the-contest-hub">
   <h2>How a contest runs</h2>
+  <p>A contest alternates between the hub&rsquo;s screens and a battle. The hub shows its intro once, hands each round to the battle, and decides what comes next each time the battle returns.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Muscle Dome contest flow. The koin1 course menu takes the fee and sets a course flag, then warps to the arena. A fresh contest plays the first-visit screens, then the ROUND card, then the round is fought as an ordinary battle. A knockout or Run re-enters the arena: if the fighter survived and the course has rounds left, the INTERVAL tally heals and banks coins and the next ROUND card follows; otherwise the contest settles and returns to the field.">
       <defs><marker id="mdm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -106,7 +112,7 @@
   <details class="disclosure">
     <summary>The hub&rsquo;s fourteen states</summary>
     <div class="disclosure-body">
-      <p>Fourteen of the 51 jump-table entries are real; the other 37 go to the default arm. Every state but <code>0x32</code> ends by re-packing <code>(course, round)</code> into the word.</p>
+      <p>The hub&rsquo;s state byte indexes a jump table; an <strong>arm</strong> is one case of it. Fourteen of the 51 jump-table entries are real; the other 37 go to the default arm. Holds are counted in ticks, frames at the normal cadence (<a href="#hub-screens">the hub screens and their timing</a>). Every state but <code>0x32</code> ends by re-packing <code>(course, round)</code> into the word.</p>
       <div class="table-wrap">
       <table class="compact">
         <thead><tr><th>State</th><th>Screen</th><th>What it does</th><th>Next</th></tr></thead>
@@ -128,7 +134,8 @@
         </tbody>
       </table>
       </div>
-      <p><strong>Arm <code>0x15</code> can step twice.</strong> Once the card is at full level the arm stores <code>state + 1</code> when its hold runs out, then tests the pad and stores <code>state + 1</code> again off a reloaded state word. A skip press on the one frame the hold runs out leaves the hub at <code>0x17</code>, an arm the jump table does not have: the hub then redraws its backdrop every frame and never starts the fight. The window is a single game frame of each ROUND card. The port takes that frame as one step to <code>0x16</code>; the hub differential runs retail&rsquo;s routine through it and reads <code>0x17</code> back.</p>
+      <p><strong>Arm <code>0x15</code> can step twice.</strong> Once the card is at full level the arm stores <code>state + 1</code> when its hold runs out, then tests the pad and stores <code>state + 1</code> again off a reloaded state word.</p>
+      <p>A skip press on the one frame the hold runs out leaves the hub at <code>0x17</code>, an arm the jump table does not have: the hub then redraws its backdrop every frame and never starts the fight. The window is a single game frame of each ROUND card. The port takes that frame as one step to <code>0x16</code>; the hub differential runs retail&rsquo;s routine through it and reads <code>0x17</code> back.</p>
     </div>
   </details>
 </section>
@@ -279,13 +286,14 @@
     </tbody>
   </table>
   </div>
-  <p>Accessories and the Seru setting are never touched, so a stripped fighter keeps its accessories. Everything comes back at the end: the arena copies the party block out on a contest&rsquo;s first entry, ahead of the strip, and settlement copies it back, so gear, HP, MP, items and gold all return to where the contest found them. Only two words of the lead&rsquo;s record keep what the contest did. The port saves the party window on entering the dome and restores it at settlement. The curated course rules in <code>casino.toml</code> (no equipment, no items, magic forbidden on Master) are walkthrough labels that agree with these bits.</p>
+  <p>Accessories and the Seru setting are never touched, so a stripped fighter keeps its accessories. Everything comes back at the end: the arena copies the party block out on a contest&rsquo;s first entry, ahead of the strip, and settlement copies it back, so gear, HP, MP, items and gold all return to where the contest found them. Only two words of the lead&rsquo;s record keep what the contest did. The port saves the party window on entering the dome and restores it at settlement.</p>
+  <p>The curated course rules in <code>casino.toml</code> (no equipment, no items, magic forbidden on Master) are walkthrough labels that agree with these bits.</p>
   <p class="dg-note">Ladder tables in PROT 0977: score table <code>0x801D1860</code> (3 x 16 <code>i32</code>), round roster <code>0x801D1920</code> (29 x <code>{name_ptr, monster_id}</code>), course descriptors <code>0x801D1A08</code> (3 x <code>{round_count, first_round}</code>). Master clamp at <code>0x801CED28..0x801CEDA4</code>; course seed at <code>0x801CEB8C..0x801CEBC8</code>.</p>
 </section>
 
 <section class="doc-section" id="round" data-doc="the-leg-an-ordinary-battle">
   <h2>A round is an ordinary battle</h2>
-  <p>Nothing in a round&rsquo;s damage, input or ending is dome-specific. The fighter is the lead party member alone, in the normal assembled battle form; the opponent is the rung&rsquo;s monster, acting on the ordinary <strong>monster AI</strong> from its own action entries in the monster archive (PROT 867). There is no dome-specific AI table and no dome-local damage scaling.</p>
+  <p>Nothing in a round&rsquo;s damage, input or ending is dome-specific. The fighter is the lead party member alone, in the normal assembled battle form; the opponent is the round&rsquo;s monster, acting on the ordinary <strong>monster AI</strong> from its own action entries in the monster archive (PROT 867). There is no dome-specific AI table and no dome-local damage scaling.</p>
 
   <h3>A turn</h3>
   <ol class="steps">
@@ -372,7 +380,8 @@
     </tbody>
   </table>
   </div>
-  <p>The three HP rows drain into one accumulator, and the restore state adds it to <strong>current</strong> HP, capped at max. So a later round can open hurt, and the longer the run, the more each interval gives back. Each row drains one step per frame with a voice blip per step; one button press fast-forwards the whole roll. The INTERVAL heading stays up until the roll has finished, so a big round holds the screen longer than a small one.</p>
+  <p>The three HP rows drain into one accumulator, and the restore state adds it to <strong>current</strong> HP, capped at max. So a later round can open hurt, and the longer the run, the more each interval gives back.</p>
+  <p>Each row drains one step per frame with a voice blip per step; one button press fast-forwards the whole roll. The INTERVAL heading stays up until the roll has finished, so a big round holds the screen longer than a small one.</p>
   <h3>The contest-start refill</h3>
   <ul class="bullets">
     <li>HP, MP and SP are refilled to max when the contest starts.</li>
@@ -401,11 +410,25 @@
   <p class="dg-note">Settlement <code>FUN_801D0F60</code> (PROT 0977 file <code>+0x2748</code>), tail-calling <code>FUN_80026018</code>: <code>coins += tally</code> on the bank at <code>0x800845A4</code>; running total <code>_DAT_80084440</code>; War God Icon through <code>FUN_800421D4(0xCD, 1)</code>.</p>
 </section>
 
+<section class="doc-section" id="tips" data-doc="-">
+  <h2>Tips that follow from the rules</h2>
+  <p>Each of these follows from a rule in the sections before it.</p>
+  <ul class="bullets">
+    <li><strong>Losing still pays half.</strong> A knockout halves the running total; Run voids it. Unless you want the Chicken King flag, never Run once coins are banked.</li>
+    <li><strong>Only HP comes back between rounds.</strong> MP and SP are refilled once, at the contest start. Budget Ra-Seru casts for the whole course.</li>
+    <li><strong>Long rounds heal more.</strong> The turns row gives back 1% of max HP per turn, up to 8%, and the round row 2% per round number, so late rounds are the most forgiving between fights.</li>
+    <li><strong>Plan Expert and Master without gear.</strong> Armour, head, weapon and leg slots are emptied at the start; accessories stay, so they are the only build you bring.</li>
+    <li><strong>Master needs the story.</strong> Missing story flags end Master early at 8, 11 or 12, and the War God Icon needs the 13th fight.</li>
+    <li><strong>Skipping screens.</strong> The Welcome hold (123 ticks) cannot be skipped; the course card and every ROUND card hold can, and one press during the tally rolls it out.</li>
+    <li><strong>Saved strings carry over.</strong> Auto replays the last confirmed string, and a bare confirm on the entry screen replays it too.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="hub-screens" data-doc="hub-screens">
   <h2>The hub screens and their timing</h2>
   <p>Each hub screen is a fade-in at its own rate, a hold, and a fade-out. Every step is scaled by the adaptive frame-skip factor, so the figures are ticks: frames at the normal cadence. Brightness climbs to <code>0x80</code>, a PSX textured primitive&rsquo;s neutral level.</p>
-  <p>The hub&rsquo;s screen routine also stores <code>2</code> to the game&rsquo;s frame-step floor on every call, so retail runs the hub at a game tick every two vsyncs or slower, and both parked hub captures read that step.</p>
-  <p>The port&rsquo;s hub timers run on the same step on both play hosts. The arms tick once every two vsyncs on a step of <code>2</code>, so every fade moves at 30 frames a second as retail&rsquo;s does, the tally&rsquo;s rows come as often as retail draws them, and a press between two ticks waits for the next.</p>
+  <p>The hub&rsquo;s screen routine also stores <code>2</code> to the game&rsquo;s frame-step floor on every call. The frame step is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so retail runs the hub at a game tick every two vsyncs or slower, and both parked hub captures read that step.</p>
+  <p>The port&rsquo;s hub timers run on the same step on both play hosts (the native window and the browser play page). The arms tick once every two vsyncs on a step of <code>2</code>, so every fade moves at 30 frames a second as retail&rsquo;s does, the tally&rsquo;s rows come as often as retail draws them, and a press between two ticks waits for the next.</p>
   <p>The <a href="../minigames.html#play">minigames page</a>&rsquo;s dome panel steps its hub on the same cadence kernel, so its first visit holds each arm for the vsyncs retail&rsquo;s does.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the first-visit hub screens in ticks: Welcome fades in over 32, holds 123 and cannot be skipped, fades out; the title zooms for 13; the course card fades in over 64 and holds 180, skippable; the wall drains; the ROUND card fades in over 64, holds 61, skippable, and fades out. Between rounds: INTERVAL fades in over 32, the tally rolls for a data-dependent time that one press finishes, then the ROUND card plays again.">
@@ -471,8 +494,17 @@
   <ul class="bullets">
     <li><strong>Skip.</strong> A skippable hold leaves on any pad-edge bit of mask <code>0xF4</code>.</li>
     <li><strong>Tally fast-forward is a latch.</strong> A press during the roll raises the step scaler&rsquo;s bypass, after which each lane moves its whole remainder in one step. Only the arena init clears it, so one press rolls out everything left on that screen.</li>
-    <li><strong>Tally cues.</strong> The INTERVAL screen queues four &ldquo;ka-ching&rdquo; cues (ids <code>0x202</code>, <code>0x202</code>, <code>0x202</code>, <code>0x203</code>) staggered 0 / 30 / 60 / 90 frames, played from the arena&rsquo;s own sound bundle.</li>
+    <li><strong>Tally cues.</strong> The INTERVAL screen queues four &ldquo;ka-ching&rdquo; cues, staggered and played from the arena&rsquo;s own sound bundle:</li>
   </ul>
+  <table class="data-table compact narrow">
+    <thead><tr><th class="num">Frame</th><th>Cue queued</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">30</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">60</td><td><code>0x202</code></td></tr>
+      <tr><td class="num">90</td><td><code>0x203</code></td></tr>
+    </tbody>
+  </table>
 
   <h3>The ringside still</h3>
   <p>The first visit stands on black. The hub runs in the mode-<code>0x19</code> overlay with the field swapped out and no 3D scene, and the arena loads only when the fight is kicked, so nothing but the hub&rsquo;s own wall and screens reaches the frame until then (port: <code>HubTimers::first_visit_up</code>, on both hosts).</p>
@@ -516,24 +548,11 @@
   </ul>
 </section>
 
-<section class="doc-section" id="tips" data-doc="-">
-  <h2>Tips that follow from the rules</h2>
-  <ul class="bullets">
-    <li><strong>Losing still pays half.</strong> A knockout halves the running total; Run voids it. Unless you want the Chicken King flag, never Run once coins are banked.</li>
-    <li><strong>Only HP comes back between rounds.</strong> MP and SP are refilled once, at the contest start. Budget Ra-Seru casts for the whole course.</li>
-    <li><strong>Long rounds heal more.</strong> The turns row gives back 1% of max HP per turn, up to 8%, and the round row 2% per round number, so late rounds are the most forgiving between fights.</li>
-    <li><strong>Plan Expert and Master without gear.</strong> Armour, head, weapon and leg slots are emptied at the start; accessories stay, so they are the only build you bring.</li>
-    <li><strong>Master needs the story.</strong> Missing story flags end Master early at 8, 11 or 12, and the War God Icon needs the 13th fight.</li>
-    <li><strong>Skipping screens.</strong> The Welcome hold (123 ticks) cannot be skipped; the course card and every ROUND card hold can, and one press during the tally rolls it out.</li>
-    <li><strong>Saved strings carry over.</strong> Auto replays the last confirmed string, and a bare confirm on the entry screen replays it too.</li>
-  </ul>
-</section>
-
 <section class="doc-section" id="port" data-doc="engine-port">
   <h2>Where this is in the port</h2>
   <p>The port models the same two layers, and the same rules run on the native <code>play-window</code>, the browser play page and the site&rsquo;s <a href="../minigames.html#play">minigames page</a>, where you can play it.</p>
   <ul class="bullets">
-    <li><strong>A round is the ordinary battle</strong> on both play hosts. The fight start becomes a one-slot formation, a scripted-fight flag, the arena stage (extraction 1225) and a battle that returns to the dome; the command ring, Arts input, monster AI, hit sparks, victory pose and battle camera are the battle&rsquo;s.</li>
+    <li><strong>A round is the ordinary battle</strong> on both play hosts (the native window and the browser play page). The fight start becomes a one-slot formation, a scripted-fight flag, the arena stage (extraction 1225) and a battle that returns to the dome; the command ring, Arts input, monster AI, hit sparks, victory pose and battle camera are the battle&rsquo;s.</li>
     <li><strong>Run</strong> raises the contest&rsquo;s &ldquo;ran&rdquo; outcome and settles it as given up.</li>
     <li><strong>The theme</strong> is held through the hub screens and started on the tick the hub hands the round over.</li>
     <li><strong>The minigames page</strong> runs the contest on the play page&rsquo;s runtime (&ldquo;in the game&rsquo;s battle&rdquo;): it opens <code>koin1</code>, makes the course menu&rsquo;s pick and arms the same door warp. The party level defaults to 1, matching the one retail dome capture (Vahn alone, level 1). The dome panel stays for free play against any archive monster.</li>
@@ -544,6 +563,7 @@
 
 <section class="doc-section" id="internals" data-doc="arena-data-file-other6-extraction-12201225,hud-chrome-texture-sources,shared-battle-code-in-the-overlay_muscle_dome_-dumps,ram-state,key-functions,open">
   <h2>Internals</h2>
+  <p>For modders and anyone reading the dumps: the arena&rsquo;s data file, where the HUD art comes from, what the dump names mean, the RAM words and what is still open.</p>
   <details class="disclosure">
     <summary>The arena data file (<code>other6</code>, extraction 1220..1225)</summary>
     <div class="disclosure-body">
