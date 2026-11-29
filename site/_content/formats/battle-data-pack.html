@@ -815,17 +815,6 @@
       <p>Parsers: <code>legaia_actor_formats::me_archive</code> (<code>parse</code> + <code>decode_channel_delta</code>) and <code>legaia_actor_formats::battle_char_assembly::art_me_archive</code> (the readef slot slicing); <code>legaia_actor_formats::summon_readef</code> classifies these slots as <code>SlotKind::MeArchive</code>.</p>
       <h5 id="art-bank-which-archive-is-resident">Which archive is resident</h5>
       <p>The main-vs-base pick is <strong>per battle phase, not per record</strong>. The resident <code>*0x8007BD74</code> buffer holds one <code>0x10800</code> slot at a time, and which archive is resident when <code>FUN_8004AD80</code> commits decides the read.</p>
-<pre><code>sequenceDiagram
-    participant S as Scheduler FUN_801DABA4
-    participant A as Applier SM FUN_801F12D0
-    participant B as Buffer at 0x8007BD74
-    participant C as Anim commit FUN_8004AD80
-    S-&gt;&gt;A: each turn, group base into ctx+0x277, ctx+0x276 = 1
-    A-&gt;&gt;B: request slot base+0 (texture page), upload
-    A-&gt;&gt;B: request slot base+1 (main archive), stop
-    C-&gt;&gt;B: mid-turn art decodes from main
-    S-&gt;&gt;B: battle end, FUN_80055B4C requests slot 3*char+2 (base archive)
-    C-&gt;&gt;B: win pose 0x11..0x18 decodes from base</code></pre>
       <ul class="bullets">
         <li><p><strong>Main archive (<code>3*char+1</code>) - resident during turns.</strong> Every scheduled turn the initiative scheduler <code>FUN_801DABA4</code> writes the acting entity's group base into <code>ctx+0x277</code> and kicks the applier SM <code>FUN_801F12D0</code> (<code>ctx+0x276 = 1</code>). The group base is <code>3*(char−1)</code> from <code>DAT_8007BD10</code> for a party actor and <code>3 * monster_record[+0x1C]</code> (the monster's readef group byte) for an enemy; an AI-delegated party attacker substitutes the delegate's group.</p><p>The SM requests slot <code>base+0</code>, uploads it, requests slot <code>base+1</code>, and <strong>stops there for readef groups</strong> (the stage-4 tail resets the SM unless bit 7 is set or <code>base == 0x36</code>).</p></li>
         <li><p><strong>Base archive (<code>3*char+2</code>) - resident at battle end.</strong> The battle-end arms request it directly through <code>FUN_80055B4C</code> (one slot, bypassing the group SM): the scheduler's no-living-enemy branch and the battle-action SM's victory arm (<code>FUN_801E295C</code>, which first re-rolls <code>ctx+0x13</code> onto a living party member).</p><p>The victory sequencer then stages the win poses - ids <code>0x11..=0x18</code> = bank records 1..8, exactly the eight <code>loop_count == 0xFF</code> records with <code>stream_source</code> <code>0..=7</code> in all four retail files.</p></li>
