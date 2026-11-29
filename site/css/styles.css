@@ -4653,7 +4653,8 @@ table.reg-table, .reg-table > tbody { display: block; width: 100%; }
   font-family: var(--font-mono);
   font-size: 0.85rem;
   font-weight: 400;
-=======
+}
+
 /* ---------- dl.kv.terms: a page's vocabulary box ----------
    `dl.kv` labels a fact sheet (TOOL / MODULE / OUTPUT) in uppercase mono.
    A list of *terms being defined* reads better with the term set as an
@@ -4701,7 +4702,7 @@ dl.kv.terms dt code { font-size: 0.9em; }
 dl.kv dd > p { margin: 0 0 0.5rem; }
 dl.kv dd > ul, dl.kv dd > ol { margin: 0.3rem 0 0.5rem; }
 dl.kv dd > :last-child { margin-bottom: 0; }
-=======
+
 /* ===================================================================
    Doc-prose components (provenance line, sequence list, sub-subheading,
    formula block, retail / port / evidence block). All sit on the theme
