@@ -777,6 +777,13 @@ impl BakaFight {
         self.f[slot].committed
     }
 
+    /// Seat `slot`'s held-type timer, block `+0x8C`: the frames its chosen
+    /// attack (types `1..=3`) has stood, zero otherwise (`0x801D4438..
+    /// 0x801D446C`). The HUD's lit type icon flashes off it.
+    pub fn type_hold(&self, slot: usize) -> i32 {
+        self.f[slot & 1].hold
+    }
+
     /// The duel's pause gate `DAT_801DBEC4` as the frame's combat ticks
     /// leave it. Only a tick that runs its logic half touches it
     /// ([`Self::combat_tick`]): the player's raises or drops it on whether
