@@ -441,7 +441,9 @@ The duel state only *reads* the hold timer `DAT_801DBF88` against `0xB5` (`0x801
 
 Port: the cabinet advances the word on those frames (`CabinetInput::round_clock`), and `BakaFight` holds `RoundOver` until the cabinet has left the duel state.
 
-The hold is not a freeze. The pool walk keeps calling both combat ticks and the round SM, so the rumble levels run out at the SM's prologue (step 1 above, ahead of its duel-state gate), a downed fighter steps its knockdown at the rate its last clip left (the down arm `0x801D4088..0x801D40BC` steps the selector without rewriting `+0x6A`), and the standing fighter returns to idle at its clip's end and commits nothing (`0x801D4488..0x801D4490` refuse a commit while either seat is down). Port: `BakaFight` runs both combat ticks and the rumble decay through a knockdown's hold. A double KO leaves no seat down, so retail's fighters can still trade blows into its hold; the port keeps that hold still.
+The hold is not a freeze. The pool walk keeps calling both combat ticks and the round SM, so the rumble levels run out at the SM's prologue (step 1 above, ahead of its duel-state gate), a downed fighter steps its knockdown at the rate its last clip left (the down arm `0x801D4088..0x801D40BC` steps the selector without rewriting `+0x6A`), and the standing fighter returns to idle at its clip's end and commits nothing (`0x801D4488..0x801D4490` refuse a commit while either seat is down).
+
+Port: `BakaFight` runs both combat ticks and the rumble decay through a knockdown's hold. A double KO leaves no seat down, so retail's fighters go on trading blows through its hold: the round SM's resolver call (`0x801D366C`) follows the KO's round-clock step unconditionally, and the port runs it through a double KO's hold too.
 
 <a id="exchange-resolution-fun_801d3a14"></a>
 ### Exchange resolver (`FUN_801D3A14`)

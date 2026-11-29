@@ -336,10 +336,9 @@ fn whole_rounds_play_out_as_retail_plays_them() {
                     rounds += 1;
                 }
                 after += 1;
-                // A double KO's hold is not run on past its first frame (the
-                // round clock's first step): no seat is down, so both still
-                // commit and the round SM books on into it.
-                if after > TAIL || !(retail.down[0] || retail.down[1]) && after > 1 {
+                // A double KO's hold runs on as well: no seat is down, so
+                // both still commit and the round SM books on into it.
+                if after > TAIL {
                     break;
                 }
             }
@@ -357,6 +356,7 @@ fn whole_rounds_play_out_as_retail_plays_them() {
         "results raised {results:?}"
     );
     assert!(clocked > 1000, "round clock frames {clocked}");
+    assert!(ko_draws > 2000, "double KO frames {ko_draws}");
     eprintln!(
         "rounds {rounds} finishers {finishers} chains {chains} crits {crits} double KO frames {ko_draws}"
     );

@@ -514,10 +514,20 @@ impl BakaFight {
                     // its last clip left, the standing seat returns to idle
                     // at its clip's end and commits nothing against a downed
                     // foe (`0x801D4488..0x801D4490`), and the round SM's
-                    // prologue runs the rumble levels out.
+                    // prologue runs the rumble levels out. A double KO
+                    // downs neither seat, so retail's round SM goes on
+                    // resolving through the hold (its resolver call at
+                    // `0x801D366C` follows the KO's timer step
+                    // `0x801D3614..0x801D3668` unconditionally): both
+                    // fighters keep committing and striking until the
+                    // round setup.
                     if self.strike.is_some() {
                         self.combat_tick(0, frame_step);
-                        self.decay_rumble(frame_step);
+                        if self.f[0].hp == 0 && self.f[1].hp == 0 {
+                            self.round_sm(frame_step);
+                        } else {
+                            self.decay_rumble(frame_step);
+                        }
                         self.combat_tick(1, frame_step);
                         self.clips_stepped = true;
                     } else {

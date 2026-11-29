@@ -225,7 +225,7 @@ impl BakaFight {
     /// commits.
     ///
     /// PORT: FUN_801d3468
-    fn round_sm(&mut self, frame_step: i32) {
+    pub(super) fn round_sm(&mut self, frame_step: i32) {
         self.decay_rumble(frame_step);
         if self.cabinet.state() != crate::baka_cabinet::ST_DUEL {
             return;
