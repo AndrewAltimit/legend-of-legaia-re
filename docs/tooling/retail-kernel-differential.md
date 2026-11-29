@@ -300,6 +300,26 @@ rerun skips the rows already there. A mutant costs about one run of its tests,
 so a sample of a thousand or so directions runs inside an hour, and `--all`
 over the whole population takes most of a day.
 
+**Paired samples.** The default `--sample` draws by index
+(`random.Random(seed).sample`), so a population that gains or loses one
+direction reshuffles about half the sample, and two trees' seed-N samples
+share few directions: a wave-to-wave move under about three points (one
+sample's standard deviation near 87% is about 1.7) is noise. `--paired`
+draws instead the `--sample` directions of lowest
+`sha256("seed:entry:image:pc:dir")`, a rank that does not depend on the
+population's size or order: two trees' samples share every direction both
+populations hold, and a scope row added removes only its own. A paired run
+writes `target/checked-arms/paired-<seed>.tsv` (or `--results`), whose first
+line stamps the tree (`git rev-parse HEAD`, with `+dirty` and a diff hash for
+a dirty tree) and the flags that shape a verdict (`--tests`, `--more`,
+`--timeout`, `--sample`, `--seed`); it refuses to add rows to a file stamped
+for another tree or other flags unless `--mix-trees` is given. Compare two
+trees' paired files direction by direction, not their two percentages.
+
+```bash
+python3 scripts/ci/checked-arms.py --sample 400 --seed 63 --paired
+```
+
 An unchecked direction falls in one of these, read from the disassembly:
 
 - **Equivalent mutant.** Both directions compute the same result. The common

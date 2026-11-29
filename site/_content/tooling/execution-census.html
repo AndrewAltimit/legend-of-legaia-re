@@ -16,13 +16,25 @@
     <li><strong>Keyed by address and image hash</strong> (FNV-1a over the 32 bytes at the entry, the differential's own branch-coverage key): two overlays at one address never merge, and the census joins the differential's branch record directly.</li>
     <li><strong>Frames cut at the master loop's per-frame call</strong> <code>FUN_8003D254</code>, before every mode dispatch, so field, battle, world map, menu and minigame modes all run under one cut. The vblank interrupt is taken, so the kernel's dispatch and libetc's callbacks run too.</li>
     <li><strong>A scripted pad</strong> written into the SIO receive buffer before each read by the pad packer <code>FUN_8001822C</code>: idle for 60 vsyncs, then a walk, Cross taps or cursor moves by phase.</li>
-    <li><strong>A frame that never ends is a stall</strong>: nothing answers the CD-ROM, so a load ends the run, and the stalled frame's routines count once each.</li>
+    <li><strong>The CD-ROM answers from the disc</strong>: a drive stand-in behind the controller's registers reads the image, so a scene load, a module stream or an XA start completes and the run goes on past it.</li>
+    <li><strong>A frame that never ends is a stall</strong>: a wait on something nothing answers ends the run once its frame passes a budget (long enough for a whole scene load), and the stalled frame's routines count once each.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="why" data-doc="why-the-interpreter">
   <h2>Why the interpreter</h2>
-  <p>A PCSX-Redux probe could break on every known function start, but only the known ones, at the cost of a Lua callback per call, and no PCSX-Redux recording repeats exactly. Sampling the PC once a vsync is cheap and blind to anything short. The interpreter sees every call, counts it exactly, runs the same way twice, and costs a few seconds a state for a few hundred vsyncs. It gives up what lies outside the CPU and the vblank: the CD-ROM, the pad port and the GPU's time.</p>
+  <p>A PCSX-Redux probe could break on every known function start, but only the known ones, at the cost of a Lua callback per call, and no PCSX-Redux recording repeats exactly. Sampling the PC once a vsync is cheap and blind to anything short. The interpreter sees every call, counts it exactly, runs the same way twice, and costs a few seconds a state for a few hundred vsyncs. What it gives up is the devices outside the CPU: the census stands in for the CD-ROM, the SPU's handshake and the pad, and leaves out the GPU's time.</p>
+</section>
+
+<section class="doc-section" id="cd-rom" data-doc="the-cd-rom-stand-in">
+  <h2>The CD-ROM stand-in</h2>
+  <p>Every read the game makes goes through three libcd routines (the command writer, the interrupt-cause reader and the sector fetch), whatever sits above them: the chunk reader, the overlay loaders, the XA clip player. So the stand-in is the hardware those three talk to, the controller's four registers at <code>0x1F801800</code>, its interrupt and DMA channel 3, answered from the disc image.</p>
+  <ul>
+    <li><strong>Commands</strong> answer <code>INT3</code> with the status byte, and the ones that finish later (pause, init, the seeks) answer <code>INT2</code> after a delay; the next response appears only after the previous one is acknowledged.</li>
+    <li><strong>Reads</strong> run at the mode's 75 or 150 sectors a second, one <code>INT1</code> each. A second request for the same sector keeps the data FIFO where it was, because the game's callback takes a sector's header and body in two DMA reads. An XA audio sector moves the head and raises nothing.</li>
+    <li><strong>The head is where the state left it</strong>: the drive takes up the save state's CD-ROM record (mode, filter, status, a pending response, the sector after the one in the transfer buffer).</li>
+  </ul>
+  <p>The same runs needed smaller stand-ins: the SPU's registers hold what is written so libspu's transfer handshake completes, the SPU DMA raises its completion interrupt, the interlaced field bit flips each vblank, a transfer saved mid-flight completes, and RAM repeats through the 8 MiB window. None of it is a timing model; it lets loads finish.</p>
 </section>
 
 <section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
@@ -39,10 +51,17 @@
       <tr><td>(a) executed, never cited</td><td>no doc, code mention, PORT tag or ignore row: logic nobody has looked at</td></tr>
       <tr><td>(a2) executed, not ported</td><td>the ignore rows play reaches; a "no routine begins here" row a call lands on is contradicted</td></tr>
       <tr><td>(b) executed and ported, driven narrowly</td><td>branch directions play takes that no differential takes, or a differential that runs another image at the address</td></tr>
+      <tr><td>(a3) dispatch arms, never cited</td><td>executed jump-table arms outside ported and library code whose address no doc, code or script cites</td></tr>
+      <tr><td>(a4) arms no test enters</td><td>arms of ported dispatchers whose conditional branches play takes and no differential does</td></tr>
       <tr><td>(c) ported or documented, never executed</td><td>grouped by image: an image that ran means a rare path or dead code; one that never ran is a corpus hole</td></tr>
     </tbody>
   </table>
   </div>
+</section>
+
+<section class="doc-section" id="arms" data-doc="dispatch-arms-and-pointer-callers">
+  <h2>Dispatch arms and pointer callers</h2>
+  <p>A field-VM op arm, a battle state-machine case or a cast module's phase arm is reached by a jump table, not a call, so no routine-entry list sees it. The census also records every <code>jr</code> through a register (the dispatch site, the arm it lands on and the arm's image) and every <code>jalr</code> call site. Two more committed tables hold them: the arms, each with the dispatcher it sits in, and the pointer callers, so a routine reached only through a function table still has a call site to seat a test from.</p>
 </section>
 
 <section class="doc-section" id="running" data-doc="running-it">
@@ -55,7 +74,7 @@ python3 scripts/ci/execution-census.py --top 40</code></pre>
 
 <section class="doc-section" id="limits" data-doc="limits">
   <h2>Limits</h2>
-  <p>The census is bounded by its corpus, so rare content under-counts. Nothing behind a CD read runs. A routine reached only by a jump or a jump table is not an entry. The pad script walks and moves cursors but does not play. Citations are matched by address, so an overlay address cited for one overlay can stand for another overlay's routine at the same VA.</p>
+  <p>The census is bounded by its corpus, so rare content under-counts. The drive is a stand-in, so a load-bound frame's length differs from the console's, XA audio is never decoded, and the MDEC has no stand-in, so the FMV decoder stays unrun. A routine reached only by a plain jump is in neither table. The pad script walks and moves cursors but does not play. Citations are matched by address, so an overlay address cited for one overlay can stand for another overlay's routine at the same VA.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

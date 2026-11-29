@@ -22,8 +22,13 @@ differential's `branch-coverage.py --record` writes.
 The lists:
 
   (a) executed, never cited: no doc, no code mention, no PORT tag, no ignore row
+  (a3) dispatch arms (`jr` targets) executed, never cited, outside ported and library code
+  (a4) arms of ported dispatchers whose branches play takes and no differential does
   (b) executed and ported: the directions play takes that no differential takes
   (c) cited or ported, never executed in the corpus, grouped by where they live
+
+With a disc the census runs a CD-ROM drive stand-in, so loads complete; `--no-cd`
+runs without it.
 
 The raw tables (`census.tsv`, `play-branches.tsv`) stay under `--data`
 (gitignored); the committed summary holds addresses, image hashes, counts and
@@ -557,6 +562,57 @@ def dispatcher_of(site: str, where: str, by_where) -> str:
     return f"{es[i]:08x}" if i >= 0 and a - es[i] < 0x8000 else "?"
 
 
+def arm_spans(arms):
+    """Each arm's span: from its address to the next arm the same `jr` site
+    reaches (or 0x200 bytes), where its own conditional branches lie."""
+    by_site = defaultdict(set)
+    for a in arms:
+        by_site[a["site"]].add(int(a["target"], 16))
+    out = {}
+    for site, ts in by_site.items():
+        ts = sorted(ts)
+        for i, t in enumerate(ts):
+            out[(site, t)] = (t, min(ts[i + 1] if i + 1 < len(ts) else t + 0x200, t + 0x200))
+    return out
+
+
+def arm_tested(arms, test_path: Path, images=None):
+    """For each arm of a ported dispatcher: `yes` when a differential takes a
+    conditional branch inside its span, `no` when none does, `-` when the
+    span holds no branch the walk knows."""
+    if not test_path.exists():
+        return {}
+    spans = arm_spans(arms)
+    want = defaultdict(list)
+    for a in arms:
+        want[a["dispatcher"]].append(a)
+    img = images or {}
+    pcs = defaultdict(set)   # dispatcher -> branch pcs a test reached
+    known = defaultdict(set)  # dispatcher -> branch pcs the walk found
+    with test_path.open() as fh:
+        for ln in fh:
+            if not ln.startswith("B\t"):
+                continue
+            f = ln.split("\t")
+            if f[2] in want and f[3] in img.get(f[2], {f[3]}):
+                known[f[2]].add(int(f[4], 16))
+                if int(f[5]):
+                    pcs[f[2]].add(int(f[4], 16))
+    scope = defaultdict(list)
+    for row in load_bc().load_scope():
+        if not row["image"] or row["image"] in img.get(row["entry"], {row["image"]}):
+            scope[row["entry"]].append((row["lo"], row["hi"]))
+    out = {}
+    for d, xs in want.items():
+        for a in xs:
+            lo, hi = spans[(a["site"], int(a["target"], 16))]
+            inside = [pc for pc in known[d] if lo <= pc < hi]
+            live = [pc for pc in inside if not any(a0 <= pc <= b0 for a0, b0 in scope[d])]
+            out[(a["site"], a["target"])] = ("-" if not inside else "scoped" if not live else
+                                             "yes" if any(pc in pcs[d] for pc in live) else "no")
+    return out
+
+
 def arm_report(L, rows, arms, docs, ports, ignore, code, ranges, top):
     """Dispatch arms: executed `jr` targets, joined against the citations."""
     by_where = defaultdict(list)
@@ -583,10 +639,32 @@ def arm_report(L, rows, arms, docs, ports, ignore, code, ranges, top):
         a["dispatcher"] = dispatcher_of(a["site"], a["where"], by_where)
         out.append(a)
     table = [a for a in out if a["kind"] == "arm"]
-    unc = [a for a in table if not a["cite"]]
+    for a in table:
+        d = a["dispatcher"]
+        ig = ignore.get(d)
+        a["home"] = ("ported" if d in ports else "library" if ig and ignore_kind(ig[0]) == "library"
+                     else "ignored" if ig else "cited" if (d in docs or code.get(d)) else "none")
+    images = defaultdict(set)
+    disp = {(a["dispatcher"], a["where"]) for a in table}
+    for r in rows:
+        if (r["entry"], r["where"]) in disp:
+            images[r["entry"]].add(r["image"])
+    tested = arm_tested([a for a in table if a["home"] == "ported"], TEST_BRANCHES, images)
+    for a in table:
+        a["tested"] = tested.get((a["site"], a["target"]), "")
+    unc_all = [a for a in table if not a["cite"]]
+    unc = [a for a in unc_all if a["home"] not in ("ported", "library")]
+    by = Counter(a["home"] for a in unc_all)
     L.append(f"  dispatch arms executed (game-code `jr` targets that are no call's entry): {len(table)} at "
-             f"{len({a['dispatcher'] for a in table})} dispatcher(s); cited {len(table) - len(unc)}, "
-             f"never cited {len(unc)} ({sum(a['hits'] for a in unc)} of {sum(a['hits'] for a in table)} arm hits)")
+             f"{len({a['dispatcher'] for a in table})} dispatcher(s); arm address cited {len(table) - len(unc_all)}; "
+             f"uncited {len(unc_all)}: in a ported dispatcher {by['ported']}, in library code {by['library']}, "
+             f"elsewhere (list a3) {len(unc)} ({sum(a['hits'] for a in unc)} of {sum(a['hits'] for a in table)} "
+             f"arm hits)")
+    pt = [a for a in table if a["home"] == "ported"]
+    tn = Counter(a["tested"] for a in pt)
+    L.append(f"  arms of ported dispatchers: {len(pt)}; a differential takes a branch inside {tn['yes']}, "
+             f"none inside {tn['no']} (list a4), every branch inside a scope row {tn['scoped']}, "
+             f"no branch to tell {tn['-']}")
     return table, unc
 
 
@@ -659,17 +737,31 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
 
     if unc_arms is not None:
         L.append("")
-        L.append("## (a3) dispatch arms executed, never cited - by hits")
+        L.append("## (a3) dispatch arms executed, never cited, outside ported and library code - by hits")
         L.append("")
         L.append("A `jr` through a register landing on an address no call enters: a jump-table arm (a field-VM op, "
                  "a state-machine case). Cited means the address, or a range holding it, appears in a doc, code "
-                 "or script.")
+                 "or script. An arm of a ported dispatcher is the port's (branch coverage measures it), an arm of "
+                 "ignore-listed library code is the library's; this list is the rest. `home` is the dispatcher's: "
+                 "`ignored` (a scope or address row), `cited` (documented, unported), `none`.")
         L.append("")
-        L.append("| arm | where | dispatcher | jr site | hits | states | phases |")
-        L.append("|---|---|---|---|---:|---:|---|")
+        L.append("| arm | where | dispatcher | home | jr site | hits | states | phases |")
+        L.append("|---|---|---|---|---|---:|---:|---|")
         for a in sorted(unc_arms, key=lambda a: -a["hits"])[:top]:
-            L.append(f"| `{a['target']}` | {a['where']} | `{a['dispatcher']}` | `{a['site']}` | {a['hits']} | "
-                     f"{a['states']} | {a['phases']} |")
+            L.append(f"| `{a['target']}` | {a['where']} | `{a['dispatcher']}` | {a['home']} | `{a['site']}` | "
+                     f"{a['hits']} | {a['states']} | {a['phases']} |")
+        L.append("")
+        L.append("## (a4) arms of ported dispatchers that play runs and no differential enters - by hits")
+        L.append("")
+        L.append("The arm's span (to the next arm the same `jr` reaches) holds conditional branches the walk "
+                 "found, and no test takes any of them: the dispatcher's port covers the arm, no comparison does.")
+        L.append("")
+        L.append("| arm | where | dispatcher | jr site | cited | hits | states | phases |")
+        L.append("|---|---|---|---|---|---:|---:|---|")
+        a4 = [a for a in arm_rows if a["home"] == "ported" and a["tested"] == "no"]
+        for a in sorted(a4, key=lambda a: -a["hits"])[:top]:
+            L.append(f"| `{a['target']}` | {a['where']} | `{a['dispatcher']}` | `{a['site']}` | {a['cite'] or '-'} | "
+                     f"{a['hits']} | {a['states']} | {a['phases']} |")
         per = defaultdict(lambda: [0, 0, 0])
         for a in arm_rows:
             k = (a["dispatcher"], a["where"], a["site"])
@@ -679,10 +771,11 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
         L.append("")
         L.append("### dispatch sites by arms executed")
         L.append("")
-        L.append("| dispatcher | where | jr site | arms run | never cited | hits |")
-        L.append("|---|---|---|---:|---:|---:|")
+        L.append("| dispatcher | home | where | jr site | arms run | uncited | hits |")
+        L.append("|---|---|---|---|---:|---:|---:|")
+        home = {a["dispatcher"]: a["home"] for a in arm_rows}
         for (dsp, w, site), (n, u, h) in sorted(per.items(), key=lambda kv: (-kv[1][1], -kv[1][0]))[:top]:
-            L.append(f"| `{dsp}` | {w} | `{site}` | {n} | {u} | {h} |")
+            L.append(f"| `{dsp}` | {home.get(dsp, '?')} | {w} | `{site}` | {n} | {u} | {h} |")
 
     def bext(r):
         if not r["differential"]:
