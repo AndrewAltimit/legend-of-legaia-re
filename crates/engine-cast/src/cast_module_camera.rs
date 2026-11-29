@@ -813,6 +813,11 @@ pub enum SpawnAnchor {
     /// 14's last four calls (`0x801F79E8..0x801F7A54`) and arm 15's first
     /// (`0x801F7C00..0x801F7C40`).
     CreatureBody,
+    /// The creature seat's display trio `+0x3C..+0x40` on its own angle
+    /// trio `+0x44`: `a0 = creature + 0x3C`, `a1 = creature + 0x44`. PROT
+    /// 0906 arm 7's spray record (`0x801F6F28..0x801F6F38`). Without a
+    /// creature body it takes the creature seat.
+    CreatureBodyFacing,
     /// The caster seat's `+0x34..+0x3B` copied to the stack (`lwl` / `lwr`)
     /// with `dy` / `dz` added to its height and depth halfwords, on the
     /// caster's angle trio `+0x44`: PROT 0961 arms 2 and 3
@@ -995,6 +1000,9 @@ pub fn spawn_anchor_point_with(
             let c = seats.creature_body?;
             ([c.x, c.y, c.z], [0; 3])
         }
+        // A host with no creature body (the module run without its actor)
+        // falls back on the seat the body stands on.
+        SpawnAnchor::CreatureBodyFacing => seat_at(seats.creature_body.or(creature)?),
         SpawnAnchor::CasterShifted { dy, dz } => {
             let c = seats.caster?;
             (

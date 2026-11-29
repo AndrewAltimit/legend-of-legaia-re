@@ -1368,6 +1368,37 @@ fn a_creature_body_anchor_takes_the_display_trio_unturned() {
     );
 }
 
+/// PROT 0906 arm 7 seats its spray record on the creature's display trio
+/// and its own angle trio (`a0 = creature + 0x3C`, `a1 = creature + 0x44`,
+/// `0x801F6F28..0x801F6F38`), not on the seat.
+#[test]
+fn gizams_spray_record_stands_on_the_creature_body_point() {
+    let body = ModuleSeat {
+        x: 63,
+        y: -133,
+        z: -543,
+        facing: 13,
+    };
+    let seat = ModuleSeat {
+        x: 63,
+        y: 0,
+        z: -591,
+        facing: 13,
+    };
+    let seats = AnchorSeats {
+        creature_body: Some(body),
+        ..Default::default()
+    };
+    assert_eq!(
+        GIZAM_SPRAY_SPAWNS[0].anchor,
+        SpawnAnchor::CreatureBodyFacing
+    );
+    assert_eq!(
+        spawn_anchor_point_with(GIZAM_SPRAY_SPAWNS[0].anchor, Some(seat), None, None, seats),
+        Some(([63, -133, -543], [0, 13, 0]))
+    );
+}
+
 /// Mule's swim-in: arm 5's pass stages clip 1 as an at-once cut (`+0x1DA`
 /// and `+0x1DC` bumped together), and the cuts of arms 6 and 7 set the
 /// creature's clip cursor to `0x78` and `0x20` - the frames a retail RAM

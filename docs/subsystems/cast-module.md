@@ -2328,12 +2328,23 @@ pairs). Stepped once as it spawns (`World::run_gizam_record_calls`), the film re
 
 Arm 13's bubbles agree part for part with a `--retail-parts` recording of `0x84`:
 the six points and their `rand()` offsets in the same order, one bubble a pass, the
-sixteen-pass flipbook of `0x801F7C8C`, its closing `+0x78` / `+0x7A` ramps (`1024` and
-`32` a pass) and the nineteen live at once. Arm 13's lower score (`.927`) is
-therefore not the layout writer: what is left is how those camera-locked
-draw-kind-4 sprites reach the screen, where the port's read larger in the film's
-stills (inference from the stills, unmeasured). PROT 0927's stager fades take the same path and the same step
-(`World::run_juggernaut_stager_calls`). Grade `disassembly` + `capture`.
+sixteen-pass flipbook of `0x801F7C8C` (UVs, tpage and CLUT, read off the RAM at the
+frame), its closing `+0x78` / `+0x7A` ramps (`1024` and `32` a pass) and the nineteen
+live at once, over a VRAM page that matches retail's word for word. They also reach the
+screen at retail's size: a bubble that reads larger in a film pair is the next
+flipbook frame, the pair standing a pass apart where retail's frames run slow, and
+the engine frame a pass earlier holds retail's bubbles to the pixel.
+
+What held arm 13 low (`.927`) was its ray fan. The spray record `0x801F7EBC` and the
+part its stager arm 6 seats on it (`0x801F7F44`) are `+0x52 = 0x380` billboards, and
+arm 7 seats the record on the creature's display trio and angle trio (`addiu
+a0,s4,0x3c` / `addiu a1,s4,0x44` at `0x801F6F28`), which stands on the arm-13 shot's
+view axis: retail's twenty rays converge on the screen's centre. The port seated it
+on the seat (`+0x34`), `133` units lower, so every ray converged twenty to thirty rows
+below retail's. On the body point (`SpawnAnchor::CreatureBodyFacing`) arm 13 reads
+`.999` and the `0x84` film `.998` for `.979`. PROT 0927's stager fades take the same
+path and the same step (`World::run_juggernaut_stager_calls`). Grade `disassembly` +
+`capture`.
 
 ### PROT 0907 (Nighto)
 

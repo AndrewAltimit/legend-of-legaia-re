@@ -401,10 +401,14 @@ pub const GIZAM_POOL_SPAWNS: [ModuleSpawn; 3] = [
 ];
 
 /// PROT 0906 arm 7's spawn on its pass (`0x801F6F28..0x801F6F38`): record
-/// `0x801F7EBC` on the creature's `+0x3C` / `+0x44`, whose program calls
-/// stager arm `5` twelve times and arm `6` once
-/// ([`crate::cast_module_ticks::gizam_stager_spawns`]).
-pub const GIZAM_SPRAY_SPAWNS: [ModuleSpawn; 1] = [gizam_spawn(0x801F_7EBC, SpawnAnchor::Creature)];
+/// `0x801F7EBC` on the creature's `+0x3C` / `+0x44` (`addiu a0,s4,0x3c` at
+/// `0x801F6F28`), whose program calls stager arm `5` twelve times and arm
+/// `6` once ([`crate::cast_module_ticks::gizam_stager_spawns`]). The record
+/// is arm 13's ray fan (a `+0x52 = 0x380` billboard): on the body point it
+/// stands on the view axis of the arm's shot, where on the seat it stood
+/// below it and every ray converged twenty to thirty rows low.
+pub const GIZAM_SPRAY_SPAWNS: [ModuleSpawn; 1] =
+    [gizam_spawn(0x801F_7EBC, SpawnAnchor::CreatureBodyFacing)];
 
 /// PROT 0906 arm 12's two spawns on its pass (`0x801F7230..0x801F7264`):
 /// record `0x801F7C44` on the arm's own shot trios (`sp+0x30` / `sp+0x20`),
