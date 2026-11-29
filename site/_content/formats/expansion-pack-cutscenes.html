@@ -28,6 +28,7 @@
 
 <section class="doc-section" id="cutscenestoml" data-doc="cutscenestoml">
   <h2><code>cutscenes.toml</code></h2>
+  <p>Each cutscene is a table <code>[cutscenes.&lt;id&gt;]</code>. Its <code>steps</code> are the main track, and any named track sits under <code>tracks.&lt;name&gt;</code>:</p>
 <pre><code>[cutscenes.tower_intro]
 title = "The Tower Wakes"
 map = "genesis_1f"
@@ -52,6 +53,7 @@ do = "camera"
 focus = { tile = [7, 1] }
 zoom = 2.3
 frames = 300</code></pre>
+  <p>A cutscene takes these keys:</p>
   <table>
     <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -92,14 +94,26 @@ frames = 300</code></pre>
       <tr><td><code>end</code></td><td>End here.</td></tr>
     </tbody>
   </table>
-  <h3>Actors and walks</h3>
-  <p>An actor is <code>"player"</code>, a pack NPC of the cutscene's map, or <code>"retail:&lt;slot&gt;"</code>. The player walks at the pad walk's pace (8 world units a frame, 12 running) and plays its walk clip; an NPC walks each leg on the motion VM. A walk goes straight from stop to stop where that keeps to open ground, and round a wall on the collision grid where it would not; a leg with no way round walks straight. A pack NPC's <code>present</code> gate keeps it off the map until it holds; <code>hide</code> parks it on retail's own off-map hide box, out of every draw, the talk probe and the collision boxes.</p>
-  <h3>Camera</h3>
-  <p>A camera step moves the shot from the follow camera's own: <code>focus</code> replaces the follow focus (a tile, or an actor followed while it moves), <code>yaw</code> and <code>pitch</code> are degrees added to the follow shot's, and <code>zoom</code> scales the eye-space translation so the shot pulls straight back along its line of sight. A glide eases still at both ends; <code>frames = 0</code> cuts. A cutscene that never moves the camera looks exactly like the field.</p>
+  <h3 id="actors-and-walks">Actors and walks</h3>
+    <p>An actor is <code>"player"</code>, a pack NPC of the cutscene's map, or <code>"retail:&lt;slot&gt;"</code>.</p>
+  <ul class="bullets">
+    <li><strong>Pace.</strong> The player walks at the pad walk's pace (8 world units a frame, 12 running) and plays its walk clip; an NPC walks each leg on the motion VM.</li>
+    <li><strong>Route.</strong> A walk goes straight from stop to stop where that keeps to open ground, and round a wall on the collision grid where it would not; a leg with no way round walks straight.</li>
+    <li><strong>Presence.</strong> A pack NPC's <code>present</code> gate keeps it off the map until it holds; <code>hide</code> parks it on retail's own off-map hide box, out of every draw, the talk probe and the collision boxes.</li>
+  </ul>
+  <h3 id="camera">Camera</h3>
+    <p>A camera step moves the shot from the follow camera's own:</p>
+  <ul class="bullets">
+    <li><code>focus</code> replaces the follow focus (a tile, or an actor followed while it moves).</li>
+    <li><code>yaw</code> and <code>pitch</code> are degrees added to the follow shot's.</li>
+    <li><code>zoom</code> scales the eye-space translation so the shot pulls straight back along its line of sight.</li>
+  </ul>
+  <p>A glide eases still at both ends; <code>frames = 0</code> cuts. A cutscene that never moves the camera looks exactly like the field.</p>
 </section>
 
 <section class="doc-section" id="hooks" data-doc="hooks">
   <h2>Hooks</h2>
+  <p>A cutscene plays when a hook names it. The hooks are keys of the pack's other files:</p>
   <table>
     <thead><tr><th>Hook</th><th>Plays</th></tr></thead>
     <tbody>
@@ -115,24 +129,38 @@ frames = 300</code></pre>
 
 <section class="doc-section" id="runtime" data-doc="runtime">
   <h2>Runtime</h2>
-  <p>The sequencer is a deterministic interpreter: each frame it advances its clocks, clears the waits that are over and runs each track to its next wait. It reads the world only through a narrow environment (is this actor walking, is the box closed, which option was picked, does this gate hold) and writes it only through commands, so the same answers give the same commands frame for frame. Each command uses a path the world already has - the faithful dialogue runner for a line, the motion VM for an NPC leg, the pack's queued fight for a battle. While a cutscene holds the player, the one predicate the walk, the talk probe, the menu button and the encounter roll already read answers that the player is engaged; the map's zones and exits fire nothing under it and its patrols pause.</p>
+    <p>The sequencer is a deterministic interpreter: each frame it advances its clocks, clears the waits that are over and runs each track to its next wait.</p>
+  <p>It reads the world only through a narrow environment (is this actor walking, is the box closed, which option was picked, does this gate hold) and writes it only through commands, so the same answers give the same commands frame for frame. Each command uses a path the world already has - the faithful dialogue runner for a line, the motion VM for an NPC leg, the pack's queued fight for a battle.</p>
+  <p>While a cutscene holds the player, the one predicate the walk, the talk probe, the menu button and the encounter roll already read answers that the player is engaged; the map's zones and exits fire nothing under it and its patrols pause.</p>
   <div class="callout callout-tip">
     <p class="callout-title">Skipping and saves</p>
-    <p>A cutscene seen to the end once raises <code>cutscene.&lt;id&gt;</code>; from then on Start skips it: walks land, glides arrive, unshown lines are skipped, and every flag, item and quest step still happens. A line ending on a menu stops the skip, since the choice is the player's. A cutscene is never a save state: a host save is refused while one runs and the pause menu cannot open; a loaded save starts outside any cutscene.</p>
+        <p>A cutscene seen to the end once raises <code>cutscene.&lt;id&gt;</code>; from then on Start skips it: walks land, glides arrive, unshown lines are skipped, and every flag, item and quest step still happens. A line ending on a menu stops the skip, since the choice is the player's.</p>
+    <p>A cutscene is never a save state: a host save is refused while one runs and the pause menu cannot open; a loaded save starts outside any cutscene.</p>
   </div>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
   <h2>Validation</h2>
+    <p>The validator knows every actor, line, label, track, flag, fight and tile before the cutscene runs. It raises an <strong>error</strong> for:</p>
   <ul class="bullets">
-    <li>Errors: an actor or tile the cutscene's map does not have; a line, fight, quest or card that does not exist; <code>on_choice</code> on a line without a menu or with more labels than options; a jump to an undefined label, a label defined twice; a step no flow reaches; a loop that never waits a frame; an unknown track; a malformed <code>face</code>; a zoom, pitch, frame count or shake out of range; a hook naming a missing cutscene, or an arrival cutscene bound to another map.</li>
-    <li>Warnings: a track nothing starts.</li>
+    <li>an actor or tile the cutscene's map does not have;</li>
+    <li>a line, fight, quest or card that does not exist;</li>
+    <li><code>on_choice</code> on a line without a menu or with more labels than options;</li>
+    <li>a jump to an undefined label, a label defined twice;</li>
+    <li>a step no flow reaches;</li>
+    <li>a loop that never waits a frame;</li>
+    <li>an unknown track;</li>
+    <li>a malformed <code>face</code>;</li>
+    <li>a zoom, pitch, frame count or shake out of range;</li>
+    <li>a hook naming a missing cutscene, or an arrival cutscene bound to another map.</li>
   </ul>
+  <p>It raises a <strong>warning</strong> for a track nothing starts.</p>
   <p>The workbench's Cutscenes tab edits the step lists and shows a text timeline of each cutscene played on the engine's own sequencer against a stand-in world (<a href="../tooling/expansion-workbench.html">workbench</a>).</p>
 </section>
 
 <section class="doc-section" id="gaps" data-doc="gaps">
   <h2>Gaps</h2>
+  <p>What a cutscene cannot do:</p>
   <ul class="bullets">
     <li>The field draws the party leader only, so the other members cannot be moved.</li>
     <li>The path round a wall is the collision grid's: a prop with no wall bits under it is walked through.</li>
