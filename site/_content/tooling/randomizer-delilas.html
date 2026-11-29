@@ -27,20 +27,26 @@
   </ul>
   <p>The page takes the features in that order: the challenge (its menu, its arena course, its battle rules and its reward), then the party swap (models, field form, poses, voices, the signature art, the move set, the enemy side, saves), then the cast route the signature arts share.</p>
   <h3 id="terms">Words this page uses</h3>
-  <p>The sections below are written for someone changing or extending these mods, and they use the patcher's vocabulary. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF).</p>
+  <p>The sections below are written for someone changing or extending these mods, and they use the patcher's vocabulary. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF), and the glossary has <a href="../reference/glossary.html#t-hook">hook, detour and cave</a> and <a href="../reference/glossary.html#t-arena">arena</a> in one place.</p>
   <dl class="kv terms">
     <dt>PROT</dt><dd>the disc archive <code>PROT.DAT</code>, addressed by entry number; 0898 is the battle overlay, 0977 the Muscle Dome arena overlay</dd>
     <dt>SCUS</dt><dd>the executable <code>SCUS_942.54</code></dd>
-    <dt>Cave</dt><dd>injected code hosted in bytes nothing references</dd>
+    <dt><a href="../reference/glossary.html#t-cave">Cave</a></dt><dd>injected code hosted in bytes nothing references</dd>
     <dt><code>koin1</code></dt><dd>the Sol casino scene that holds the dome clerk</dd>
-    <dt>MAN</dt><dd>a scene's script-and-placement file</dd>
+    <dt><a href="../reference/glossary.html#t-man">MAN</a></dt><dd>a scene's script-and-placement file</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="delilas-challenge" data-doc="delilas-challenge">
   <h2>Delilas Challenge</h2>
   <p><code>--delilas-challenge</code> adds a new dome <em>course</em> of two rounds - <strong>Che and Lu together (1v2), then Gi (1v1)</strong> - paying 5000 coins into the dome winnings counter on a full clear, plus a <a href="#reward">reward item</a>. Retail has no such fight: the Nivora Ravine duels are solo, and no retail formation fields two distinct Delilas.</p>
-  <p>It is a dome course rather than a scripted battle because a normal battle staged from <code>koin1</code> freezes on any spell: that scene never installs battle-effect, summon or player-magic asset residency - the same reason the <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> disables magic. The feature is two halves that always ship together: a <code>koin1</code> script edit and an arena code injection. It is seedless, re-applying it is a no-op, and it is on in the web patcher's Balanced and Full Chaos presets.</p>
+  <p>It is a dome course rather than a scripted battle because a normal battle staged from <code>koin1</code> freezes on any spell: that scene never installs battle-effect, summon or player-magic asset residency - the same reason the <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> disables magic.</p>
+  <p>The feature is two halves that always ship together:</p>
+  <ul class="bullets">
+    <li>a <code>koin1</code> script edit (<a href="#koin1-menu">the menu and warp</a>);</li>
+    <li>an arena code injection (<a href="#arena-course">the arena course</a>).</li>
+  </ul>
+  <p>It is seedless, re-applying it is a no-op, and it is on in the web patcher's Balanced and Full Chaos presets.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Delilas Challenge flow. The koin1 clerk's fourth who-menu option, gated on story flag 0x378, shows a confirm picker that sets the dome-active flag 0x509 and the course-3 request flag 0x539 and clears the three course-unlock flags, then runs the retail arena warp. The arena's seed hook turns the request into course 3, course word 0x131. Round 0 fields Che and Lu as slim clones; a win leads to round 1 against Gi, course word 0x132; a win there settles through the cleared latch and pays 5000 coins plus the reward and sets flag 0x50A, and the koin1 award ceremony names the reward. A loss in either round goes through the dome's own loss scenes, winnings halved, back to Sol.">
       <defs><marker id="rdl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -156,7 +162,8 @@
 
 <section class="doc-section" id="sharing-verification" data-doc="-">
   <h2>Arena sharing and verification</h2>
-  <p>The course's seed routine and template cave live in the verified-dead SCUS region at <code>0x8007AE00</code>, which shiny Seru and the arts AP override also use (<a href="randomizer-internals.html#arena">the arena budget</a>). Requested with <code>--shiny-seru</code>, the challenge installs and shiny Seru yields with a note; the AP override, Super Arts list and pack, and oscillating AP are refused up front.</p>
+  <p>The course's seed routine and template cave live in the <a href="../reference/glossary.html#t-arena">verified-dead</a> SCUS region at <code>0x8007AE00</code>, which shiny Seru and the arts AP override also use (<a href="randomizer-internals.html#arena">the arena budget</a>).</p>
+  <p>Requested with <code>--shiny-seru</code>, the challenge installs and shiny Seru yields with a note; the AP override, Super Arts list and pack, and oscillating AP are refused up front.</p>
   <ul>
     <li><strong>Disc oracles</strong> <code>delilas_challenge_real</code>, <code>delilas_dome_real</code> and <code>delilas_dome_compose_real</code> check the patched picker and branch at decode level, the seed hook, descriptor and roster, determinism, idempotence and EDC/ECC validity of every touched sector.</li>
     <li><strong>Played:</strong> the clerk reaches the option, the warp lands in the arena, the course runs its roster round by round, a lost leg routes back through the dome's loss scenes.</li>
@@ -176,23 +183,22 @@
     </tbody>
   </table>
   </div>
-  <p><code>--custom-items</code> is a standalone feature. It installs records, descriptors, jump-table arms, item-machinery caves and battle-overlay hooks, and no arena writes; a <code>random</code> drop / chest / steal mode adds the three ids to its fill pool. With neither that nor the challenge, the items exist but nothing hands them out. The items claim the item table's only free slots - three empty-name records left by cut content - after a census shows every other named id is reachable in retail.</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Item</th><th>Usable</th><th>Effect</th><th>Mechanism</th></tr></thead>
-    <tbody>
-      <tr><td>Nature's Elixir</td><td>field and battle</td><td>full HP and MP for one ally</td><td>a new applier arm fills MP, then tail-jumps into the retail HP-restore arm so the popup accounting is retail's</td></tr>
-      <tr><td>Ra-Seru Tear</td><td>battle</td><td>a free cast of the user's own Ra-Seru summon</td><td>hooks the action-seed dispatch; a one-shot flag turns the summon leg's MP deduct into a zero-cost write</td></tr>
-      <tr><td>Fury Bloom</td><td>battle</td><td>Fury Boost on every living party member</td><td>a custom arm writes the action-gauge extension per member, since group targeting lives inside each retail class arm</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <p><code>--custom-items</code> is a standalone feature. It installs records, descriptors, jump-table arms, item-machinery caves and battle-overlay hooks, and no arena writes; a <code>random</code> drop / chest / steal mode adds the three ids to its fill pool.</p>
+  <p>With neither that nor the challenge, the items exist but nothing hands them out.</p>
+  <p>The items claim the item table's only free slots - three empty-name records left by cut content - after a census shows every other named id is reachable in retail.</p>
+  <dl class="kv terms">
+    <dt>Nature's Elixir</dt><dd><p>Full HP and MP for one ally. Usable in the field and in battle.</p><p><strong>Mechanism:</strong> a new applier arm fills MP, then tail-jumps into the retail HP-restore arm so the popup accounting is retail's.</p></dd>
+    <dt>Ra-Seru Tear</dt><dd><p>A free cast of the user's own Ra-Seru summon. Usable in battle.</p><p><strong>Mechanism:</strong> hooks the action-seed dispatch; a one-shot flag turns the summon leg's MP deduct into a zero-cost write.</p></dd>
+    <dt>Fury Bloom</dt><dd><p>Fury Boost on every living party member. Usable in battle.</p><p><strong>Mechanism:</strong> a custom arm writes the action-gauge extension per member, since group targeting lives inside each retail class arm.</p></dd>
+  </dl>
   <p>The Tear is caster-matched by necessity: the big summons stream the caster's own choreography, and a mismatched pair parks the battle in the summon driver's completion poll. All three play the heal chime from their own arms, because the cast-audio dispatcher maps item classes through a fixed table and a new class would be silent.</p>
   <div class="callout callout-trap">
     <p class="callout-title">A cave must survive a cold boot</p>
     <p>A zero-reference libapi slot passes every static scan and every save-state probe, yet the kernel calls it during boot init, and a disc that overwrites it parks at the PS1 logo. A cold-boot watcher is part of the cave verification standard; the falsified candidate is recorded on <a href="../reference/re-do-not-re-walk.html">Do not re-walk</a>.</p>
   </div>
-  <p><strong>The award ceremony names the reward.</strong> The course sits outside the token table retail's ceremony substitutes from, so an unedited script would award "0 tokens" and never mention the items. Four flag tests spliced at the narration record's own branch point - before the message run, since control ops inside it cut the ceremony short - keep the retail flow whenever a course-unlock flag is set, and otherwise route a won Delilas course to a parallel flow that names the items. A Delilas loss falls through into the retail box. Oracle: <code>custom_items_real</code>.</p>
+  <p><strong>The award ceremony names the reward.</strong> The course sits outside the token table retail's ceremony substitutes from, so an unedited script would award "0 tokens" and never mention the items.</p>
+  <p>Four flag tests spliced at the narration record's own branch point - before the message run, since control ops inside it cut the ceremony short - keep the retail flow whenever a course-unlock flag is set, and otherwise route a won Delilas course to a parallel flow that names the items. A Delilas loss falls through into the retail box.</p>
+  <p class="provenance">Oracle: <code>custom_items_real</code>.</p>
 </section>
 
 <section class="doc-section" id="delilas-party-swap" data-doc="delilas-party-swap">
@@ -259,7 +265,9 @@
     <li><strong>Texel re-layout</strong>, bit-exact: islands shelf-pack between the monster page and the party band's section tiles; palettes are union-merged into the palette columns the character's base record does not claim.</li>
     <li><strong>Every equipment-section record</strong> is rewritten, so the swap survives any equipment; the swing records and the character's own animation source are kept. New-game names follow the mapping; existing saves keep their stored names.</li>
   </ul>
-  <p><strong><code>R_align</code> reads the rig as a whole, not joint by joint.</strong> It turns the whole rig onto the host's facing (up = pelvis to head, lateral = the two shoulders) and then swings each part minimally onto its own host bone. A per-joint bend-plane reference fails because the two sides do not always find the same kind of reference: Che's torso rolled almost half a turn about his own spine that way, and Gi's upper arm likewise. It shows only in a per-part affine fit against the sibling's own mesh - no joint gap ever opens, so gap-based probes are blind to it.</p>
+  <p><strong><code>R_align</code> reads the rig as a whole, not joint by joint.</strong> It turns the whole rig onto the host's facing (up = pelvis to head, lateral = the two shoulders) and then swings each part minimally onto its own host bone.</p>
+  <p>A per-joint bend-plane reference fails because the two sides do not always find the same kind of reference: Che's torso rolled almost half a turn about his own spine that way, and Gi's upper arm likewise.</p>
+  <p>It shows only in a per-part affine fit against the sibling's own mesh - no joint gap ever opens, so gap-based probes are blind to it.</p>
   <h3>Welded weapons and the host's weapon</h3>
   <p>Che's hammer-fist and Gi's blade-fist are <strong>welded weapons</strong>, several times the radius of a hand; a host clip that assumes a hand-sized part sweeps them across the body. Each is replaced with the sibling's other fist, mirrored, and the <strong>host's own equipped weapon</strong> goes in the hand: the curated item-alone cut the equipment viewer uses recovers that record's weapon prims verbatim and merges them into the baked hand.</p>
   <p>The weapon keeps its real texture on three measured invariants (UVs inside its own section tile, at most two palette columns, a fixed-size tile upload), so only the prims' palette column is remapped. Ra-Seru weapon records keep a bare arm. <code>--delilas-che-hammer</code> is a comparison option that keeps Che's hammer and skips the fusion for his file.</p>
@@ -352,7 +360,9 @@
 
 <section class="doc-section" id="element-bank" data-doc="-">
   <h2>Elements and the bank the runtime walks</h2>
-  <p>Each slot fights in its sibling's <strong>element</strong>. The battle overlay's per-character element table is the only per-character element on the disc, and both affinity readers index the matrix with it, so the byte decides what every attack from that slot deals and what it takes. The siblings' own elements come off their monster records - <strong>Gi fire, Che earth, Lu thunder</strong> - read from an archive image captured before the model loop, so a re-skinned block cannot feed itself back. Effect scripts and the hit-flash byte are cosmetic, not the element.</p>
+  <p>Each slot fights in its sibling's <strong>element</strong>. The battle overlay's per-character element table is the only per-character element on the disc, and both affinity readers index the matrix with it, so the byte decides what every attack from that slot deals and what it takes.</p>
+  <p>The siblings' own elements come off their monster records - <strong>Gi fire, Che earth, Lu thunder</strong> - read from an archive image captured before the model loop, so a re-skinned block cannot feed itself back.</p>
+  <p>Effect scripts and the hit-flash byte are cosmetic, not the element.</p>
   <p>The art-record edits reach the runtime through one pointer chain, from the per-character base record to its art bank and on to the action entry. Against a live battle capture, two characters' banks are byte-identical to the patcher's decode of the disc and the third differs only in a field the tick writes - so a same-size edit inside a bank record is an edit the runtime sees.</p>
 </section>
 
@@ -367,8 +377,16 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The archive is rebuilt, not extended.</strong> A character's art streams share one fixed <code>readef.DAT</code> slot that retail mostly fills, and several art records already point at one stream, so the archive is re-emitted with the signature stream, the sibling's locomotion clip and one entry per distinct sibling swing, and every record that reads it is repointed round-robin and re-timed in the same pass. Each record's name becomes the label of the clip it now plays - repeated strings compress far better, which keeps the rewritten base record inside its LZS footprint.</p>
-  <p><strong>What survives.</strong> An art is listed only after it has been performed once, so an art whose combo is blanked is simply never listed - retail's own mechanism for the Super and Miracle finisher rows. Four groups keep a working combo: the signature host; bank row 11, the Miracle Art, whose combo is the only route to the wholesale queue overwrite; every art a Super Art trigger names, since a Super is matched against the finished action queue; and every art at or below the innate cap, which arrives through a script grant and would otherwise be a listed art that can never fire.</p>
+  <p><strong>The archive is rebuilt, not extended.</strong> A character's art streams share one fixed <code>readef.DAT</code> slot that retail mostly fills, and several art records already point at one stream, so the archive is re-emitted with the signature stream, the sibling's locomotion clip and one entry per distinct sibling swing, and every record that reads it is repointed round-robin and re-timed in the same pass.</p>
+  <p>Each record's name becomes the label of the clip it now plays - repeated strings compress far better, which keeps the rewritten base record inside its LZS footprint.</p>
+  <p><strong>What survives.</strong> An art is listed only after it has been performed once, so an art whose combo is blanked is simply never listed - retail's own mechanism for the Super and Miracle finisher rows.</p>
+  <p>Four groups keep a working combo:</p>
+  <ul class="bullets">
+    <li>the signature host;</li>
+    <li>bank row 11, the Miracle Art, whose combo is the only route to the wholesale queue overwrite;</li>
+    <li>every art a Super Art trigger names, since a Super is matched against the finished action queue;</li>
+    <li>every art at or below the innate cap, which arrives through a script grant and would otherwise be a listed art that can never fire.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="enemy-side" data-doc="-">
@@ -454,7 +472,11 @@
     </svg>
     <figcaption>Base-or-defer is exhaustive because it follows the matcher's own emission shapes: the only queues with raw inputs before the starter are chains whose leading art the AP admission gate dropped, and those are basic strikes the player entered. A missed morph fails soft - the marker plays as an ordinary art row.</figcaption>
   </figure>
-  <p>The route halves the Hyper admission tier so an art-then-special chain clears admission at realistic mid-battle AP. The per-slot markers double as the replaced host art's own constant, so performing that host art alone still casts. Retail raises the spell-name banner for monster casters only; a two-word in-place gate change makes every Magic cast run the retail label block, so player Seru casts gain the banner enemy casts always had. The route shares its caves with shiny Seru and the arts AP features; on a conflict the patch keeps the art-side signature and says so.</p>
+  <ul class="bullets">
+    <li><strong>Admission.</strong> The route halves the Hyper admission tier so an art-then-special chain clears admission at realistic mid-battle AP. The per-slot markers double as the replaced host art's own constant, so performing that host art alone still casts.</li>
+    <li><strong>The spell-name banner.</strong> Retail raises the spell-name banner for monster casters only; a two-word in-place gate change makes every Magic cast run the retail label block, so player Seru casts gain the banner enemy casts always had.</li>
+    <li><strong>Shared space.</strong> The route shares its caves with shiny Seru and the arts AP features; on a conflict the patch keeps the art-side signature and says so.</li>
+  </ul>
   <h3>Module edits by defect class</h3>
   <div class="table-wrap">
   <table>
