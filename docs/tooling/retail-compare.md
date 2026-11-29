@@ -1780,6 +1780,20 @@ the child miss the same turns and take the same rescue. The party's seats are
 not named: a film's party stands on its guard clip from the first prompt
 (`LEGAIA_BATTLE_GUARD`), which is never clip `0`.
 
+A monster strike's drive also carries the capture's round, `ctx[+0x28A]`
+(`ActionSteer::round`, the drive's `R<round>` token). Past the first round the
+phase is met only on a round at least that late, since a replay whose first
+round already put the swing on the capture's seat framed the opening
+formation (`battle_deene_lapis_strike`). In the first round it is met only
+there: a swing in a later round stands on rounds the capture never played.
+`battle_garmel_zenoir_strike` is a round-`0` capture whose first reaching stream
+met it some `2500` ticks in (`image` `.988`, `camera` `.997`), where a stream
+reaching it in the first round reads `1.000` on both. The search tries every
+stream with the round held, then again without it when none reaches
+(`RetailBattle::round_pin`): `battle_rugi_puera_v2_strike`'s Puera strikes Gala
+in the first round on no listed stream (on most it casts there) and keeps a
+later round's swing.
+
 The headless search takes the same aim once no stream reached the phase on the
 targets the replay picked itself (`RetailBattle::strike_aim_steer`, carried on the
 drive as `ActionSteer::strike_aim`), so a strike the replay only ever aims at another

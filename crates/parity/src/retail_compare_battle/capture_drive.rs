@@ -2309,7 +2309,6 @@ impl RetailBattle {
                     // sequencer's gate frames its pose seat, whatever round
                     // the last swing fell in.
                     round: (self.round_pin
-                        && self.round > 0
                         && seat >= 3
                         && self.queued_category == 3
                         && !self.span_gate.is_end())

@@ -302,4 +302,9 @@ fn a_round_pin_reads_back_and_widens_the_budget() {
     assert_eq!(BattleDrive::from_env(&d.to_env()), Some(d));
     let unpinned = BattleDrive::from_env("action,3,30,3,7,1,0,6,0,3,t1").unwrap();
     assert_eq!(d.budget(), unpinned.budget() + ROUND_DRIVE_EXTRA_TICKS);
+    // A first-round capture's pin rides as `R0`, on no wider budget.
+    let first = BattleDrive::from_env("action,3,30,3,7,1,0,6,0,3,t1,R0").unwrap();
+    assert_eq!(first.steering().and_then(|s| s.round), Some(0));
+    assert_eq!(BattleDrive::from_env(&first.to_env()), Some(first));
+    assert_eq!(first.budget(), unpinned.budget());
 }
