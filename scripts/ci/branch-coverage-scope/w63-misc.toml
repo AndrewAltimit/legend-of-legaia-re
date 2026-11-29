@@ -144,3 +144,15 @@ entry = "0x80065BAC"
 range = "0x80065E28..0x80065F04"
 verdict = "unported"
 reason = "libsnd's deferred attribute flush: per voice, the dirty byte at 0x801CE060 picks the shadow volume (bit 1), pitch (4), ADSR rate (8) and ADSR pair (0x10) at 0x801CE080 into one SpuSetVoiceAttr call (0x80065F0C) and clears the byte; the engine sequencer writes those attributes to its Spu when the event happens and keeps no shadow, and the events' dirty marks are compared where they are set (libsnd_voices' dirty masks)"
+
+[[arm]]
+entry = "0x80016444"
+range = "0x80016530..0x80016530"
+verdict = "unported"
+reason = "a fresh press (pad edge word gp+0x55C non-zero) zeroes the two dev counters 0x8007BA40 / 0x8007BA44 that the dev prints just above show when non-zero (0x800164F4..0x80016524, through 0x8001A068); the engine carries no dev print and master_frame_plan models the passes only"
+
+[[arm]]
+entry = "0x8002519C"
+range = "0x80025200..0x80025200"
+verdict = "unported"
+reason = "the release arm of a retiring node (+0x10 & 8 and & 0x02000000): with +0x10 & 0x800 the node owns a heap buffer at +0x44 and frees it through 0x80017B94 before the unlink (0x80025208..0x8002520C); the engine keeps no PSX heap, so the free has no counterpart, and the unlink and frees after it are the arm the tests take"
