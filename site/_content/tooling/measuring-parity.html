@@ -8,7 +8,7 @@
   <h2>The four instruments at a glance</h2>
   <p>Each row is one instrument. "Retail's side" is where its picture of the original game comes from; "Scores" is what it compares the port against.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Grain</th><th>Instrument</th><th>Retail's side</th><th>Scores</th></tr></thead>
     <tbody>
       <tr><td>One routine</td><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>The routine's own bytes, run off the disc in an R3000 interpreter</td><td>Every byte the routine wrote, against the Rust kernel</td></tr>
@@ -43,7 +43,8 @@
 
 <section class="doc-section" id="the-picture">
   <h2>Where each one takes retail from</h2>
-  <figure class="diagram">
+  <p>Every instrument has the same three parts: something of retail's to read, the engine put in the same position, and a score. They differ in where retail's side comes from.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four instruments and their sources. The user's disc feeds the retail kernel differential: a routine's bytes run in an R3000 interpreter beside the Rust kernel, and the regions each wrote are compared. A library save state feeds the other three. The comparison corpus reads its RAM and VRAM offline, seeds the engine into the same situation and scores one frame. The film oracles resume the state in PCSX-Redux, record every vsync, run the seeded engine on the same input and pair frames on the action state and module phase. The PCM oracle resumes the state in mednafen, records its audio, stands the engine's SPU where the state's stands, and compares waveforms.">
       <defs><marker id="mp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-sub" x="95" y="18">source</text>
@@ -99,6 +100,31 @@
     </svg>
     <figcaption>Only the kernel differential needs no save state, and only the corpus runs no emulator: a state's memory already holds every observable it scores. The film and PCM oracles resume a state in an emulator because they need what happens after its instant. Every recording is Sony-derived and stays under the gitignored <code>captures/</code>; only scores are committed.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>One instrument starts from <strong>the user's disc</strong> (the executable and the overlays):</p>
+    <dl class="kv terms stack">
+      <dt>Kernel differential</dt>
+      <dd><p><strong>Retail's side.</strong> The routine in the R3000 interpreter, with seeded inputs and <code>rand()</code> hooked.</p>
+        <p><strong>Engine's side.</strong> The Rust kernel on the same inputs.</p>
+        <p><strong>Scored.</strong> The written regions, byte for byte.</p></dd>
+    </dl>
+    <p>The other three start from <strong>a library save state</strong> (retail disc only; its RAM, VRAM and SPU):</p>
+    <dl class="kv terms stack">
+      <dt>Comparison corpus</dt>
+      <dd><p><strong>Retail's side.</strong> The state read offline: its RAM observables and the displayed VRAM crop.</p>
+        <p><strong>Engine's side.</strong> Seed and settle, then PSX mode on the native <code>320 x 240</code> target with <code>--retail</code>.</p>
+        <p><strong>Scored.</strong> The corpus channels, at one instant.</p></dd>
+      <dt>Films</dt>
+      <dd><p><strong>Retail's side.</strong> A PCSX-Redux run with the cast injected or a pad schedule, recorded every vsync.</p>
+        <p><strong>Engine's side.</strong> The seeded <code>play-window</code> on the same input, every tick.</p>
+        <p><strong>Scored.</strong> Film pairs, on the action state or the module phase.</p></dd>
+      <dt>Real PCM</dt>
+      <dd><p><strong>Retail's side.</strong> A mednafen run, its own audio output recorded as WAV.</p>
+        <p><strong>Engine's side.</strong> The SPU stood where the state's stands; the track, the cues, the cast.</p>
+        <p><strong>Scored.</strong> Waveforms: correlation, level, residual.</p></dd>
+    </dl>
+    <p class="caption">Only the kernel differential needs no save state, and only the corpus runs no emulator: a state's memory already holds every observable it scores. The film and PCM oracles resume a state in an emulator because they need what happens after its instant. Every recording is Sony-derived and stays under the gitignored <code>captures/</code>; only scores are committed.</p>
+  </div>
 </section>
 
 <section class="doc-section" id="routine">
@@ -152,7 +178,7 @@
   <h3 id="time-kinds">Two kinds of film</h3>
   <ul class="bullets">
     <li>The <strong>cast-sequence oracle</strong> records one spell, summon or monster cast on both sides, from cast begin to past its Done band. On retail, a PCSX-Redux probe injects the cast into a retail state and dumps the displayed frame and per-vsync metadata. On the port, the seeded <code>play-window</code> writes the same per tick.</li>
-    <li>The <strong>walk film</strong> does the same for a field walk under a fixed pad schedule: player, follow camera, staging pose and placements, pass by pass.</li>
+    <li>The <strong>walk film</strong> does the same for a field walk under a fixed pad schedule: player, follow camera, staging pose and placements, <a href="../reference/glossary.html#t-pass">pass</a> by pass (a pass is one run of the game's per-frame logic).</li>
   </ul>
   <h3 id="time-pairing">Frames pair on the game's clock, never on wall time</h3>
   <p>Frames never pair on wall time. A cast's rows fold into runs of one key - the <a href="../subsystems/battle-action.html">action state</a>, or inside a cast module the module's own phase byte - and the two key lists align by longest common subsequence. An arm one side skips therefore shows as a one-sided row instead of shifting everything after it.</p>
@@ -161,6 +187,10 @@
   <p>Two retail recordings of one cast are not byte-identical, so a residual smaller than two retail runs differ from each other is noise, not a finding. A film's image score is therefore reported before and after a change and never committed.</p>
   <p>Its sound cues are the exception. A cue plays on the same clock or it does not, so <code>film-cues.py</code> holds the committed film sets' cue channel to a baseline, and a cue that stops playing fails there while the picture barely moves.</p>
   <p>A low film score is not always a wrong routine. An arm whose look is its random draws plays another pattern when the engine reaches it after another number of <code>rand()</code> calls. The film logs retail's seed word every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>), which tells a wrong routine from a different deal.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a film cannot see</p>
+    <p>A difference smaller than retail's own spread: two retail recordings of one cast already differ, and a residual under that is noise. And anything outside what it recorded: a cast film is one cast from one state, and a walk film is one walk under one pad schedule.</p>
+  </aside>
   <h3 id="time-gate-replay">Gate replay covers the stretch a film does not</h3>
   <p><a href="gate-replay.html">Gate replay</a> plays one engine run's pad on retail beat by beat, resynchronised at each state gate (a scene change, a dialogue page, a battle command), and reports the gap, the positions and the random draws per beat. It is report-only, like the walk film.</p>
 </section>
@@ -174,6 +204,10 @@
     <li><strong>Whole scores and cues.</strong> The keying differential runs retail's sequencer off a state's RAM in the R3000 interpreter beside the port's, comparing every sounding voice at every vsync; the cue differential keys every sound-effect row both ways in one state per scene.</li>
     <li><strong>Waveforms.</strong> Real retail PCM: mednafen's own audio output, recorded while it plays on from a state, against the engine's mix of the same bars. No listening is involved: every statement is a number off the two waveforms.</li>
   </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What each level cannot see</p>
+    <p>The first three levels read registers, records and keyed voices, so none of them hears the mixed sound; only the waveform level does. The waveform level in turn needs a recording, so it speaks for the states and bars that have one.</p>
+  </aside>
   <h3 id="sound-channels">The waveform level's channels</h3>
   <p>The waveform comparison is split into channels, each comparing one part of the sound path.</p>
   <div class="table-wrap">
