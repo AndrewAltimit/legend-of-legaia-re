@@ -495,6 +495,16 @@ fn the_card_pills_slide_where_the_port_draws_them() {
     let linked = Rc::new(RefCell::new(Vec::<u32>::new()));
     let l = linked.clone();
     cpu.hook(0x8003_D2C4, move |r, _| l.borrow_mut().push(r.r[A1]));
+    // The hand `FUN_8002C488(x, y, 0x4E)` the browsing row draws once the
+    // pre-roll is done (`0x801E1DE0..0x801E1E08`).
+    let hands = Rc::new(RefCell::new(Vec::<(i32, i32, u32)>::new()));
+    let h = hands.clone();
+    cpu.hook(0x8002_C488, move |r, _| {
+        h.borrow_mut()
+            .push((r.r[A0] as i32, r.r[A1] as i32, r.r[psx_retail_exec::A2]))
+    });
+    let mut hand_offset: Option<(i32, i32)> = None;
+    let mut handed = 0;
     let tile = (0, 0, 8, 8);
     let rects = SaveMenuAtlasRects {
         panel_tl: tile,
@@ -521,6 +531,10 @@ fn the_card_pills_slide_where_the_port_draws_them() {
             _ => rng.below(0x1001),
         };
         let card = rng.below(2);
+        // The browsing row's slot, which the hand points at.
+        let row = rng.below(2);
+        cpu.mem.wr32(0x801E_F164, row);
+        hands.borrow_mut().clear();
         cpu.mem.wr32(PILL_T, t);
         cpu.mem.wr32(PORT, card);
         cpu.mem.wr32(
@@ -572,13 +586,16 @@ fn the_card_pills_slide_where_the_port_draws_them() {
             })
             .collect();
         let pills: Vec<u8> = if t == 0 { vec![0, 1] } else { vec![card as u8] };
+        // The port's hand: the browsing row's, once the pre-roll has
+        // finished (`SaveScreen::overlay_model`'s `faded_in`).
+        let pill_cursor = (t == 0 && fade == 0x1000).then_some(row as usize);
         let view = SaveSelectOverlayView {
             title: "Load",
             rows: &[],
             cursor: 0,
             single_pill: t != 0,
             pills: &pills,
-            pill_cursor: None,
+            pill_cursor,
             pill_shade: legaia_engine_menus::save_screen::save_pill_shade(fade),
             slide_t: t as u16,
             info_t: 0,
@@ -616,9 +633,34 @@ fn the_card_pills_slide_where_the_port_draws_them() {
         retail.sort();
         port.sort();
         assert_eq!(retail, port, "case {case}: t {t:#x} card {card}");
+        // The hand: drawn on the same frames, and at one fixed offset from
+        // retail's pen on either row (the port draws the cursor record's
+        // quad where `FUN_8002C488` draws its sprite).
+        let port_hand: Vec<(i32, i32)> = draws
+            .sprites
+            .iter()
+            .filter(|s| s.src == rects.cursor)
+            .map(|s| (s.dst.0, s.dst.1))
+            .collect();
+        let retail_hand = hands.borrow().clone();
+        assert_eq!(
+            retail_hand.len(),
+            port_hand.len(),
+            "case {case}: t {t:#x} pre-roll {fade:#x}: the hand {retail_hand:?}"
+        );
+        if let (Some(&(x, y, kind)), Some(&(px, py))) = (retail_hand.first(), port_hand.first()) {
+            assert_eq!(kind, 0x4E, "case {case}");
+            let off = (px - x, py - y);
+            assert_eq!(
+                *hand_offset.get_or_insert(off),
+                off,
+                "case {case}: row {row}"
+            );
+            handed += 1;
+        }
         slid += usize::from(t != 0 && t != 0x1000);
     }
-    assert!(slid > 500, "{slid}");
+    assert!(slid > 500 && handed > 50, "{slid} {handed}");
 }
 
 /// The darkening every panel mode pushes under itself, `FUN_80024EE4(1, 2,
