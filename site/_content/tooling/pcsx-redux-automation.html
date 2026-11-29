@@ -1,12 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pcsx-redux automation</div>
   <h1>PCSX-Redux automation</h1>
-  <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU. A probe script boots Legaia, jumps to a saved moment, plants traps on the addresses in question and logs what the running game actually does - which routine writes a cell, which caller reaches an overlay function, what a patched disc really loads.</p>
+  <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU.</p>
+  <p class="lede">A <a href="../reference/glossary.html#t-probe">probe</a> is a Lua script that runs inside it. The probe boots Legaia, jumps to a saved moment, plants breakpoints on the addresses in question and logs what the running game actually does: which routine writes a memory cell, which caller reaches an overlay function, what a patched disc really loads.</p>
 </header>
 
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
-  <p>Most of Legaia's logic lives in overlays - code the game streams into RAM on demand - so a static search of the executable often finds no caller at all. A live probe sidesteps that: it lets the game run and records the program counter and return address at the moment of interest. Every probe is the same short lifecycle, factored into a shared library so a new one is a few dozen lines.</p>
+  <p>Most of Legaia's logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game streams into RAM on demand, so a static search of the executable often finds no caller at all.</p>
+  <p>A live probe sidesteps that. It lets the game run and records the program counter (the instruction executing) and the return address (who called it) at the moment of interest.</p>
+  <p>Every probe has the same short lifecycle, factored into a shared library so a new one is a few dozen lines. It counts in <em>vsyncs</em>, the emulated screen refreshes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 300" role="img" aria-label="Probe lifecycle: WAIT_BOOT counts vsyncs while the BIOS boots; ARMED_LOADED loads the save state, reads registers and arms breakpoints; the capture loop runs N vsyncs while breakpoint hits append CSV rows; DONE disarms, writes a final snapshot and quits">
       <defs><marker id="px-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -44,9 +47,17 @@
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <div class="cli"><code>bash scripts/pcsx-redux/run_probe.sh --scenario party_basic_attack_vs_gobu_gobu --lua scripts/pcsx-redux/autorun_battle_state_stream.lua</code></div>
-  <div class="cli"><code>LEGAIA_NO_SSTATE=1 bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_countdown_trigger.lua</code></div>
-  <p>The first resolves a catalogued save state by label and runs a breakpoint probe on the interpreter; the second cold-boots for a title-screen question. Output lands in a fresh <code>captures/&lt;probe-stem&gt;/&lt;timestamp&gt;/</code> directory and the wrapper echoes the probe's own hit summary when the emulator exits. Wrap long runs in <code>timeout --kill-after=10s</code> - <code>PCSX.quit(0)</code> does not always end the process, and the data is already on disk by then.</p>
+  <p>Every probe runs through one wrapper, <code>run_probe.sh</code>. There are two ways to start one:</p>
+  <ol class="steps steps-vertical">
+    <li><b>From a saved moment</b><span>Resolve a catalogued <a href="../reference/glossary.html#t-save-state">save state</a> by its label and run a breakpoint probe on the interpreter.
+      <div class="cli"><code>bash scripts/pcsx-redux/run_probe.sh --scenario party_basic_attack_vs_gobu_gobu --lua scripts/pcsx-redux/autorun_battle_state_stream.lua</code></div></span></li>
+    <li><b>From power-on</b><span>Cold-boot, for a title-screen question.
+      <div class="cli"><code>LEGAIA_NO_SSTATE=1 bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_countdown_trigger.lua</code></div></span></li>
+  </ol>
+  <ul class="bullets">
+    <li><strong>Where the output goes.</strong> A fresh <code>captures/&lt;probe-stem&gt;/&lt;timestamp&gt;/</code> directory. The wrapper echoes the probe's own hit summary when the emulator exits.</li>
+    <li><strong>Bound long runs.</strong> Wrap them in <code>timeout --kill-after=10s</code>: <code>PCSX.quit(0)</code> does not always end the process, and the data is already on disk by then.</li>
+  </ul>
   <details class="disclosure">
     <summary>Wrapper flags and environment variables</summary>
     <div class="disclosure-body">
@@ -69,7 +80,7 @@
 
 <section class="doc-section" id="setup">
   <h2>Setup and save states</h2>
-  <p>Quicksave slots (<code>&lt;TITLE_ID&gt;.sstate&lt;N&gt;</code>, F-keys in the emulator) are ephemeral: the next save in that slot erases the state a probe was written against. Back up anything worth keeping into the fingerprint-named library and reference it by label.</p>
+  <p>Quicksave slots (<code>&lt;TITLE_ID&gt;.sstate&lt;N&gt;</code>, F-keys in the emulator) are ephemeral: the next save in that slot erases the state a probe was written against. Back up anything worth keeping into the fingerprint-named library and reference it by label. The first command backs a slot up; the second lists what the library holds for each scenario:</p>
   <div class="cli"><code>scripts/manage-states.py backup pcsx-redux ~/Tools/pcsx-redux/SCUS94254.sstate6 --label field_walled_collision_pin</code></div>
   <div class="cli"><code>scripts/manage-states.py library --audit</code></div>
   <ul class="bullets">
@@ -82,7 +93,8 @@
 
 <section class="doc-section" id="cores">
   <h2>Which CPU core fires breakpoints</h2>
-  <p>Lua breakpoints reach the CPU only through the interpreter's debug hook. The wrapper forces the core explicitly in every mode and exports <code>LEGAIA_CORE</code>; breakpoint probes refuse to arm on the wrong core, and the provenance probe adds a liveness canary for hand launches.</p>
+  <p>The emulator has more than one CPU core: a slow <em>interpreter</em> that executes one instruction at a time, and a fast <em>recompiler</em> (dynarec) that translates blocks of code. Lua breakpoints reach the CPU only through the interpreter's debug hook, so a probe on the wrong core runs and logs nothing.</p>
+  <p>The wrapper forces the core explicitly in every mode and exports <code>LEGAIA_CORE</code>. Breakpoint probes refuse to arm on the wrong core, and the provenance probe adds a liveness canary for hand launches.</p>
   <table>
     <thead><tr><th>Mode</th><th>Flags passed</th><th>Breakpoints</th><th>Speed</th><th>Use for</th></tr></thead>
     <tbody>
@@ -91,7 +103,8 @@
       <tr><td><code>--timing</code></td><td><code>-interpreter -no-debugger</code></td><td>silent</td><td>fast interpreter</td><td>Is a repro timing-sensitive across cores?</td></tr>
     </tbody>
   </table>
-  <p><code>--fast</code> also isolates the config: a minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings cannot ride in. <code>--no-isolate-config</code> opts out. Always confirm the emulator's top bar reads <code>CPU: Dynarec</code>.</p>
+  <p><code>--fast</code> also isolates the config. A minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings cannot ride in. <code>--no-isolate-config</code> opts out.</p>
+  <p>Always confirm the emulator's top bar reads <code>CPU: Dynarec</code>.</p>
 </section>
 
 <section class="doc-section" id="catalogue">
@@ -194,7 +207,13 @@
 
 <section class="doc-section" id="headless-runs">
   <h2>Headless runs</h2>
-  <p><code>--headless</code> runs the emulator with <code>-no-ui</code>: no window and no display, the Null audio backend, a private profile, and private copies of the memory cards. It keeps the 1x pace and the guest timing of a windowed run, so it is the default for the <a href="retail-compare.html#cast-sequence">cast-sequence oracle</a>, and several run side by side with no display lock. A run that has to write a memory card names its card with <code>LEGAIA_MCD1</code>; a shared card still takes the shared lock.</p>
+  <p><code>--headless</code> runs the emulator with <code>-no-ui</code>: no window and no display, the Null audio backend, a private profile, and private copies of the memory cards.</p>
+  <ul class="bullets">
+    <li>It keeps the 1x pace and the guest timing of a windowed run, so it is the default for the <a href="retail-compare.html#cast-sequence">cast-sequence oracle</a>.</li>
+    <li>Several headless runs go side by side with no display lock.</li>
+    <li>A run that has to write a memory card names its card with <code>LEGAIA_MCD1</code>; a shared card still takes the shared lock.</li>
+  </ul>
+  <p>What a windowed run costs, and what removes each cost:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Cost of a windowed run</th><th>Where</th><th>What removes it</th></tr></thead>
@@ -207,16 +226,25 @@
     </tbody>
   </table>
   </div>
-  <p><strong>A recording is not byte-repeatable, at any speed.</strong> The emulator&rsquo;s SPU runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync, and the likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds.</p>
-  <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
-  <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a recording cannot promise: it is not byte-repeatable, at any speed</p>
+    <p>The emulator&rsquo;s SPU (the sound chip) runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync. The likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds.</p>
+    <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
+    <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
+  </aside>
+  <h3 id="turbo"><code>--turbo</code> is for making states, never for comparing</h3>
   <p><code>--turbo</code> is <code>--headless</code> with the disc in memory and the scaler at <code>LEGAIA_SCALER</code>. It is for <strong>making states</strong>, such as a door hop or a harvest, and never for a recording that gets compared.</p>
-  <p><strong>The debugger core pauses itself.</strong> Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it, so a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout; the cast-sequence probe resumes on the pause and logs it. The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed and stops the emulator if the log shows it dying at load; Lua&rsquo;s cap of 60 upvalues per function is the usual cause. The emulator quits 30 vsyncs after the capture ends.</p>
+  <h3 id="debugger-pauses">The debugger core pauses itself</h3>
+  <ul class="bullets">
+    <li>Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it. So a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout. The cast-sequence probe resumes on the pause and logs it.</li>
+    <li>The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed, and stops the emulator if the log shows it dying at load. Lua&rsquo;s cap of 60 upvalues per function is the usual cause.</li>
+    <li>The emulator quits 30 vsyncs after the capture ends.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="two-tier-capture">
   <h2>Whole-playthrough capture: two tiers</h2>
-  <p>"Which story flag, item or party change happens where" over a long play session needs a human at the pad. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
+  <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a human at the pad, and nobody plays for hours at the interpreter's 10 fps. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
   <table>
     <thead><tr><th>Tier</th><th>Probe</th><th>Core</th><th>Captures</th><th>Analyse with</th></tr></thead>
     <tbody>
@@ -224,13 +252,17 @@
       <tr><td>2</td><td><code>autorun_flag_reader_watch.lua</code></td><td>interpreter</td><td>Reader + writer return address per flag, deduped; write-watch allowlist; VRAM upload log; per-fight identity with spawn tile; overlay-residency checksums; field-VM script offset of the flag op</td><td><code>analyze_reader_watch.py</code> (merges runs into one provenance map)</td></tr>
     </tbody>
   </table>
+  <p>A tier-1 session, cold-booted and bounded at four hours:</p>
   <div class="cli"><code>LEGAIA_NO_SSTATE=1 timeout --kill-after=15s 14400s bash scripts/pcsx-redux/run_probe.sh --fast --lua scripts/pcsx-redux/autorun_state_poll.lua</code></div>
   <ul class="bullets">
     <li><strong>Version guard.</strong> Both tiers fingerprint six code words at each flag helper and refuse a non-USA or wrong-revision disc (<code>LEGAIA_FP_RECORD=1</code> prints the fingerprint for relocking).</li>
     <li><strong>The flag window is exactly <code>0x200</code> bytes</strong> - the largest span that is pure story flags, with the character records ending at its base and the inventory starting at its end.</li>
     <li><strong>Self-test before any volunteer handoff:</strong> <code>run_state_poll_selftest.sh</code> pokes every watched cell and asserts every stream fired. The volunteer runbook is <code>scripts/pcsx-redux/COMMUNITY-CAPTURE.md</code>.</li>
-    <li><strong>The poll cannot see the battle-id staging byte</strong> - it is written and consumed within one frame; Tier 2 catches its writer.</li>
   </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the poll cannot see</p>
+    <p>The battle-id staging byte: it is written and consumed within one frame, and the poll samples once a frame. Tier 2 catches its writer.</p>
+  </aside>
   <details class="disclosure">
     <summary>Details: the cells each tier watches, and the analyser sections</summary>
     <div class="disclosure-body">
@@ -263,7 +295,14 @@
 
 <section class="doc-section" id="memory-card-tier">
   <h2>Patched discs: the memory-card tier</h2>
-  <p>A save state replays the RAM of the disc that produced it, so anything the loader builds at load time - battle meshes, staged records, rebased modules - comes from the <em>old</em> disc until the game reloads it. To observe what a patched disc really loads, cold-boot it, load a save from a memory card, force the battle and dump RAM: <code>capture_battle_mesh.sh</code> chains this and <code>decode_battle_mesh.py</code> decodes the result.</p>
+  <p>A save state replays the RAM of the disc that produced it. So anything the loader builds at load time (battle meshes, staged records, rebased modules) comes from the <em>old</em> disc until the game reloads it. To observe what a patched disc really loads, start from the disc and a memory-card save instead:</p>
+  <ol class="steps">
+    <li><b>Cold-boot</b><span>Boot the patched disc from power-on.</span></li>
+    <li><b>Load a card save</b><span>Load a save from a memory card through the game's own load screen.</span></li>
+    <li><b>Force the battle</b><span>Start the fight under test.</span></li>
+    <li><b>Dump RAM</b><span>Write the 2 MiB of main RAM out.</span></li>
+  </ol>
+  <p><code>capture_battle_mesh.sh</code> chains these and <code>decode_battle_mesh.py</code> decodes the result.</p>
   <ul class="bullets">
     <li><strong>PCSX-Redux auto-applies a sibling <code>.ppf</code></strong> next to the image it is handed. Point <code>--iso</code> at a scratch copy in a directory you control.</li>
     <li><strong>Cards are env-only</strong> (<code>LEGAIA_MCD1/2</code>); <code>isolate_card_save.py</code> copies one save onto an otherwise blank card.</li>
@@ -273,7 +312,12 @@
 
 <section class="doc-section" id="patched-disc-taint">
   <h2>Patched-disc taint</h2>
-  <p>A capture can measure a patched game while its log names the retail image. Two routes carry a patch in. The <strong>image route</strong>: PCSX-Redux applies <code>&lt;image&gt;.ppf</code> from beside the image, and the randomizer writes its <code>.ppf</code> beside its input disc, so every unstaged run on that path read patched sectors. The <strong>state route</strong>: the executable is read from the disc once, at boot, so a save state made on a patched disc keeps the patched executable forever - staging the disc does nothing for it.</p>
+  <p>A capture can measure a patched game while its log names the retail image. Two routes carry a patch in:</p>
+  <dl class="kv terms">
+    <dt>The image route</dt><dd>PCSX-Redux applies <code>&lt;image&gt;.ppf</code> from beside the image, and the randomizer writes its <code>.ppf</code> beside its input disc. So every unstaged run on that path read patched sectors.</dd>
+    <dt>The state route</dt><dd>The executable is read from the disc once, at boot. So a save state made on a patched disc keeps the patched executable forever, and staging the disc does nothing for it.</dd>
+  </dl>
+  <p>Three tools find and bound the damage:</p>
   <ul class="bullets">
     <li><code>patch_taint_audit.py states</code> checks every library state's resident executable at the patcher's own hook sites; the manifest records the result as <code>resident_patch</code>, so a probe can refuse a tainted state.</li>
     <li><code>patch_taint_audit.py logs</code> lists every run the emulator patched, and <code>ppf</code> decodes a patch file into disc files, PROT entries and executable addresses.</li>
@@ -283,7 +327,8 @@
 
 <section class="doc-section" id="gdb-bridge">
   <h2>One-shot queries: the GDB bridge</h2>
-  <p>PCSX-Redux also exposes a GDB remote stub on TCP 3333. <code>gdb_probe.py</code> speaks it directly for ad-hoc reads, register dumps and single "break here, read there" questions - no scenario, no state machine. Use a <code>.probe.toml</code> instead when the capture must be repeatable and gated.</p>
+  <p>PCSX-Redux also exposes a GDB remote stub on TCP 3333. <code>gdb_probe.py</code> speaks it directly for ad-hoc reads, register dumps and single "break here, read there" questions, with no scenario and no state machine. Use a <code>.probe.toml</code> instead when the capture must be repeatable and gated.</p>
+  <p>For example, break when the title tick runs and read 16 bytes at a global:</p>
   <div class="cli"><code>scripts/pcsx-redux/gdb_probe.py when-pc-hits FUN_801DD35C --read-mem _DAT_801EF16C,16</code></div>
   <details class="disclosure">
     <summary>Subcommands</summary>
@@ -304,8 +349,12 @@
 
 <section class="doc-section" id="authoring">
   <h2>Authoring a new probe</h2>
-  <p>Two shapes, in order of preference. A declarative spec covers "arm N breakpoints, log K columns" and "settle then dump"; a Lua autorun covers per-hit logic that depends on register state or dynamic arming.</p>
-  <ol class="steps">
+  <p>A probe takes one of two shapes, in order of preference:</p>
+  <ul class="bullets">
+    <li>a <strong>declarative spec</strong> covers "arm N breakpoints, log K columns" and "settle then dump";</li>
+    <li>a <strong>Lua autorun</strong> covers per-hit logic that depends on register state or dynamic arming.</li>
+  </ul>
+  <ol class="steps steps-vertical">
     <li><b>Pick the shape</b><span>Fixed breakpoints and CSV columns: a <code>.probe.toml</code> under <code>probes/</code>. Anything conditional: copy <code>autorun_slot4_consumer_pcs.lua</code>, the canonical thin probe.</span></li>
     <li><b>Name addresses symbolically</b><span>Write <code>FUN_801DA51C</code> / <code>_DAT_801EF16C</code>, not hex: the resolver fails loudly on a typo, where a hex slip arms nothing and logs zero hits. Regenerate with <code>build-symbols.py</code> after new dumps.</span></li>
     <li><b>Arm in <code>on_arm</code></b><span>Read <code>gp</code> from the live registers after the load, compute relative targets, arm with the width the access uses (1/2/4).</span></li>
@@ -337,7 +386,11 @@ length   = 196
 stride   = 4
 kind     = "Read"
 name_fmt = "xp+0x%03X"</code></pre>
-      <p>Column vocabulary: <code>tick</code>, <code>addr</code>, <code>offset</code>, <code>pc</code>, <code>ra</code>, <code>sp</code>, <code>width</code>, <code>value_u8/u16/u32</code>. <code>probes/_check_specs.py</code> validates every spec's schema and symbol references without launching the emulator; with <code>lua5.1</code> present it also cross-checks the Lua TOML reader against Python's. <code>probe.py summary | fingerprint | diff | regress</code> operate on the CSVs (<code>--ignore tick</code> drops order-dependent columns) so a spec can gate against a committed baseline.</p>
+      <ul>
+        <li><strong>Column vocabulary:</strong> <code>tick</code>, <code>addr</code>, <code>offset</code>, <code>pc</code>, <code>ra</code>, <code>sp</code>, <code>width</code>, <code>value_u8/u16/u32</code>.</li>
+        <li><strong>Validation:</strong> <code>probes/_check_specs.py</code> validates every spec's schema and symbol references without launching the emulator. With <code>lua5.1</code> present it also cross-checks the Lua TOML reader against Python's.</li>
+        <li><strong>Regression:</strong> <code>probe.py summary | fingerprint | diff | regress</code> operate on the CSVs (<code>--ignore tick</code> drops order-dependent columns), so a spec can gate against a committed baseline.</li>
+      </ul>
     </div>
   </details>
   <details class="disclosure">
@@ -361,6 +414,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 
 <section class="doc-section" id="gotchas">
   <h2>Things that catch people out</h2>
+  <p>Each row is a way a probe fails without an error message, and what to do instead.</p>
   <table>
     <thead><tr><th>Trap</th><th>Symptom</th><th>Do this</th></tr></thead>
     <tbody>
@@ -390,6 +444,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each row is one claim on this page and the emulator source file or game address that shows it.</p>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>
     <tbody>
