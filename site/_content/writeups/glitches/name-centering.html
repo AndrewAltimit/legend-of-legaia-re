@@ -13,8 +13,12 @@
 
 <section class="doc-section" id="how-names-are-placed">
   <h2>How a battle name is placed</h2>
-  <p>The dialog font is proportional. The width routine <code>FUN_80035F04</code> in <code>SCUS_942.54</code> adds up one advance per character: the character's entry in the 256-byte width table at <code>0x80073F1C</code> plus one pixel (<a href="../../formats/dialog-font.html">dialog font</a>). A correctly placed name then gets its left edge from three instructions: halve the width, load <code>0xA0</code> (160), subtract.</p>
-  <p>Two draw paths carry attack names. Summon cast modules call the text-label routine <code>FUN_8003541C</code> directly, passing the pen X as its fourth argument. Arts, items and monster moves write the X into four fields of the HUD placement table at <code>0x80076C10</code> (<code>+0x722</code>, <code>+0x72A</code>, <code>+0x73A</code>, <code>+0x742</code>) and raise the banner through <code>FUN_801D8DE8</code> in the battle overlay, PROT entry 0898.</p>
+  <p>The dialog font is proportional: each character has its own width. The width routine <a href="../../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80035F04</code></a> in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the US game executable, adds up one advance per character: the character's entry in the 256-byte width table at <code>0x80073F1C</code> plus one pixel (<a href="../../formats/dialog-font.html">dialog font</a>). A correctly placed name then gets its left edge from three instructions: halve the width, load <code>0xA0</code> (160), subtract.</p>
+  <p>Two draw paths carry attack names:</p>
+  <ul>
+  <li><strong>Summon captions.</strong> Each summon's <a href="../../reference/glossary.html#t-cast-module">cast module</a> - the small program, loaded from the disc for that one spell, that plays its animation - calls the text-label routine <code>FUN_8003541C</code> directly, passing the pen X (the left edge of the text) as its fourth argument.</li>
+  <li><strong>The name banner.</strong> Arts, items and monster moves write the X into four fields of the HUD placement table at <code>0x80076C10</code> (<code>+0x722</code>, <code>+0x72A</code>, <code>+0x73A</code>, <code>+0x742</code>) and raise the banner through <code>FUN_801D8DE8</code> in the battle <a href="../../reference/glossary.html#t-overlay">overlay</a> (code loaded into RAM for battles), <a href="../../reference/glossary.html#t-prot-dat">PROT</a> entry 0898.</li>
+  </ul>
   <p>The width model used for every number on this page reproduces a position the project's notes record from an earlier capture: "Poisonous Sting" sums to 86 pixels, giving X = 117. It also reproduces the X of all seventeen summon captions logged at <code>FUN_8003541C</code>.</p>
 <h3 id="japanese-build">The Japanese build</h3>
 <p>The Japanese build (<code>SCPS_100.59</code>) has no width routine at all. A name is stored as a length byte followed by that many two-byte characters, and every character occupies a 12-pixel cell. Centring is arithmetic on the length byte: <strong>X = C - 6 &times; length</strong>, with C = <code>0xA0</code> (160) for a screen-centred name. Where the US code measures a string and halves the width, the Japanese code loads the first byte of the string and multiplies by six. The Lippian cast module calls the width routine twice on the US disc and has no counterpart call on the Japanese one.</p>
@@ -32,7 +36,6 @@
 <h3 id="what-was-captured">What was captured</h3>
 <p>A breakpoint at <code>FUN_8003541C</code> on the US disc logged the string, the pen X and the Y of seventeen caption draws across eight summon casts. Every measured X equals 160 (or that module's own centre constant) minus half the width of the logged string, and every fixed X equals its typed-in number.</p>
 <p>These were <strong>injected casts</strong>, not played ones: at the start of a party member's action the queued action was rewritten to the summon's spell, after which the game loaded and ran the cast module itself. HP values were poked to keep the fight alive, and some casts ran in a fight started from a forced formation. One row - Nighto's rarer outcome - is captured on a poked state: the outcome word was overwritten with zero to take that branch. What is logged is the pen position handed to the text routine, not a screenshot. The arts, item and "Points returned" banners go through the HUD table and were not captured.</p>
-<p>The port draws every summon caption on its module's own pen, the shifted centres and the typed-in numbers alike, so the off-centre captions stay where retail puts them. Cast films of Gimard, Theeder, Nighto and Juggernaut put the port's glyph pixels on retail's columns. The one exception is Nighto's rarer outcome: the port does not roll that branch and always draws the module's first caption.</p>
 </section>
 <section class="doc-section" id="ultimate-rave">
 <h2>"Ultimate Rave" is drawn off-centre</h2>
@@ -123,6 +126,8 @@
 <tr><td><code>0x80037AE0</code></td><td>SCPS_100.59</td><td>Pen advance of the Japanese draw routine <code>0x80036FC0</code>: 12 px a character</td><td>disassembly</td></tr>
 </tbody>
 </table>
+<h3>What the port draws</h3>
+<p>The <a href="../../reference/glossary.html#t-port">port</a> (this project's Rust engine) draws Ultimate Rave on the same literal X = 100, so the caption stays where <a href="../../reference/glossary.html#t-retail">retail</a> (the shipped game) puts it. The rule it follows for every summon caption is under <a href="#port-captions">what the port draws</a> in the next section.</p>
 <h3>Verifying it</h3>
 <p>Break on <code>0x801F751C</code> during a Lippian Flute cast (it only runs on the failed roll): <code>a2 = 0x801F69D8</code>, <code>a3 = 0x64</code>. Or log <code>a2</code> / <code>a3</code> at <code>0x8003541C</code> for the whole cast: three hits with X = 126, 119 and 100, which is what the injected cast logged. Changing the halfword at <code>0x801F7508</code> from <code>0x0064</code> to <code>0x0079</code> before that phase runs centres the caption.</p>
 <p>On the Japanese disc the equivalent check is a breakpoint on the register call after <code>0x801FA900</code>; that build was read, not run.</p>
@@ -266,6 +271,8 @@
 <tr><td><code>0x80077200</code></td><td>SCPS_100.59</td><td>Japanese spell table name pointers, <code>+ id*0xC</code>; the names carry no icon escape</td><td>disc data</td></tr>
 </tbody>
 </table>
+<h3 id="port-captions">What the port draws</h3>
+<p>The port draws every summon caption on its module's own pen, the shifted centres and the typed-in numbers alike, so the off-centre captions stay where retail puts them. <a href="../../reference/glossary.html#t-still-film">Cast films</a> of Gimard, Theeder, Nighto and Juggernaut put the port's glyph pixels on retail's columns. The one exception is Nighto's rarer outcome: the port does not roll that branch and always draws the module's first caption.</p>
 <h3>Verifying it</h3>
 <p>Log <code>a2</code> (string), <code>a3</code> (X) and the word at <code>sp+0x10</code> (Y) at <code>0x8003541C</code> across one cast of each summon; any X that is not 160 minus half the string width is on the lists here. Eight injected casts logged this way produced the table of pen positions above, with no X off the lists. For Nighto the common outcome logs X = 106 at Y = 150; the other (one cast in eight, reached in the capture by writing zero to <code>0x801F8534</code> at the load at <code>0x801F7964</code>) logs X = 127 at Y = 170.</p>
 <p>"Points returned" goes through the HUD placement table, not <code>FUN_8003541C</code>, and is not captured: read the halfwords at <code>0x80076C10 + 0x722</code> / <code>+0x72A</code> while the banner is up and expect <code>0x007C</code>.</p>
