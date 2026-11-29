@@ -54,10 +54,14 @@
       <p>In file order the chunk starts <code>20 82 00 01</code>; the leading <code>0x20</code> is the
       <em>low byte of the size field</em>, not a type byte. The type is the high byte of the LE u32
       (<code>0x01</code>) - the same packing the standard <a href="asset-type.html">asset-type dispatcher</a>
-      uses, but with different semantics: the standard dispatcher's case 1 means <code>TIM_LIST</code>
-      (a <code>[count + offsets + TIMs]</code> pack), while the battle-init walker's case 1 means "single bare
-      TIM via <code>LoadImage</code>". Feeding these chunks to the standard streaming walker mis-reads the TIM
-      magic <code>0x10</code> as a 16-entry pack count and crashes.</p>
+      uses, but with different semantics.</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">Trap: type 1 means two different things</p>
+        <p>The standard dispatcher's case 1 means <code>TIM_LIST</code>
+        (a <code>[count + offsets + TIMs]</code> pack), while the battle-init walker's case 1 means "single bare
+        TIM via <code>LoadImage</code>". Feeding these chunks to the standard streaming walker mis-reads the TIM
+        magic <code>0x10</code> as a 16-entry pack count and crashes.</p>
+      </aside>
       <p><code>legaia_container_formats::tim_scan</code> detects these TIMs by the inner magic alone;
       <code>scene_tmd_stream::battle_tim_chunks</code> is the walker that understands the wrapper. It tags each
       chunk <code>WalkSource::Tail</code> (inside the walker's reach - every retail chunk) or
@@ -68,10 +72,13 @@
 
 <section class="doc-section" id="multi-tim-clut-merge">
   <h2>Sharing the row: merge-zeros</h2>
-  <p>A town carries <strong>several</strong> row-479 TIMs - town01's entries 6..9 hold four, one per entry
-  (each entry has two TIM chunks; the other one puts its CLUT on row 473), all targeting the same VRAM cells.
-  Entries 7 and 8 are "full" (slots 0..14 populated); entries 6 and 9 are "partial" (slots 0..5 + 7, and
-  0..7, the rest zero-padded on disc). The engine's targeted upload resolves the race with
+  <p>A town carries <strong>several</strong> row-479 TIMs, all targeting the same VRAM cells. town01's entries 6..9 hold four, one per entry
+  (each entry has two TIM chunks; the other one puts its CLUT on row 473):</p>
+  <ul class="bullets">
+    <li>Entries 7 and 8 are "full": slots 0..14 populated.</li>
+    <li>Entries 6 and 9 are "partial": slots 0..5 + 7, and 0..7, the rest zero-padded on disc.</li>
+  </ul>
+  <p>The engine's targeted upload resolves the race with
   <strong>merge-zeros semantics</strong>: a
   <code>0x0000</code> halfword in a later upload never overwrites a non-zero halfword from an earlier one.
   The row ends up as the union of every TIM's non-zero slots.</p>
@@ -181,13 +188,16 @@
     <summary>Bundle details: readers and row patches</summary>
     <div class="disclosure-body">
       <p>The bundle lives at raw TOC entry 0 (CDNAME <code>init_data</code>, <code>PROT.DAT</code> sectors 3..55
-      - the region the extraction index space skips, since extraction entry 0 is raw entry 2); a second
-      single-TIM pack at raw entry 1 is the GAME OVER overlay's, not boot-resident. Parser <code>legaia_ui_formats::system_ui_bundle</code> reads both packs
+      - the region the extraction index space skips, since extraction entry 0 is raw entry 2). A second
+      single-TIM pack at raw entry 1 is the GAME OVER overlay's, not boot-resident.</p>
+      <p>Parser <code>legaia_ui_formats::system_ui_bundle</code> reads both packs
       straight out of <code>PROT.DAT</code> and reproduces the full upload (<code>legaia_ui_formats::interior_page</code>
-      is the atlas-only reader). The pack's six 532-byte non-TIM members are bare <strong>row patches</strong> -
+      is the atlas-only reader).</p>
+      <p>The pack's six 532-byte non-TIM members are bare <strong>row patches</strong> -
       <code>[u32, u32]</code> preamble + TIM-style <code>[u32 bnum][u16 x,y,w,h]</code> blocks declaring
       <code>(960, 456..458/460..462, 256, 1)</code> - that overlay the atlas image rows in place, byte-exact vs
-      live captures in every phase. Env-pack samplers pinned on the row: town01 slots 21/26/74 and rikuroa slots
+      live captures in every phase.</p>
+      <p>Env-pack samplers pinned on the row: town01 slots 21/26/74 and rikuroa slots
       50/51/63, CBA <code>(64,510)</code>, texpage <code>(960,256)</code>.</p>
     </div>
   </details>
