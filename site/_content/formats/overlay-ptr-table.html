@@ -31,8 +31,8 @@
       </style>
       <text class="op-off" x="16" y="18">+0x00</text>
       <text class="op-off" x="136" y="18">+0x04</text>
-      <text class="op-off" x="296" y="18">+N*4</text>
-      <text class="op-off" x="416" y="18">+(N+1)*4</text>
+      <text class="op-off" x="296" y="18">+(N-1)*4</text>
+      <text class="op-off" x="416" y="18">+N*4</text>
       <rect class="op-box" x="16" y="26" width="120" height="64" rx="3"/>
       <text class="op-lab" x="76" y="52" text-anchor="middle">ptr_0</text>
       <text class="op-sub" x="76" y="72" text-anchor="middle">u32 LE</text>
@@ -53,10 +53,10 @@
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">ptr_0</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">ptr_1</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-accent" style="--w:6"><span class="bm-off">&hellip;</span><span class="bm-name">ptr_2 .. ptr_N-1</span><span class="bm-size">N = 4..64</span></div>
-    <div class="bm-cell bm-dim" style="--w:12"><span class="bm-off">+N*4</span><span class="bm-name">body: first word outside the window</span><span class="bm-size">rest</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:6"><span class="bm-off">+0x08</span><span class="bm-name">ptr_2 .. ptr_N-1</span><span class="bm-size">(N &minus; 2) &times; 4, N = 4..64</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:12"><span class="bm-off">+N*4</span><span class="bm-name">body: first word outside the window</span><span class="bm-size">to end of entry</span></div>
   </div>
-  <p>Every <code>ptr</code> is an address inside the overlay window <code>0x801C0000..=0x801FFFFF</code>. The body is typically MIPS code, sometimes a <code>jr ra; nop</code> stub.</p>
+  <p>Every <code>ptr</code> is an address inside the overlay window <code>0x801C0000..=0x801FFFFF</code>. The last pointer <code>ptr_N-1</code> sits at <code>+(N-1)*4</code> and the body starts at <code>+N*4</code>. The body is typically MIPS code, sometimes a <code>jr ra; nop</code> stub or a leading ASCII string.</p>
   <p>Tables come in three shapes:</p>
   <table>
     <thead><tr><th>Shape</th><th>Size</th><th>Tell</th></tr></thead>
@@ -76,7 +76,13 @@
     <li>The run of consecutive overlay-pointer u32s is between 4 and 64 long.</li>
   </ol>
   <p>Monotonicity is <strong>not</strong> required - switch dispatch tables legitimately repeat handler addresses.</p>
-<p>In the port: <code>legaia_overlay_images::overlay_ptr_table::detect</code> returns the run's length and its first and last pointers; the recovered load bases live in <code>crates/asset/data/static-overlays.toml</code>.</p>
+<p id="reading-the-format">In the port: <code>legaia_overlay_images::overlay_ptr_table::detect</code> returns the run's length and its first and last pointers; the recovered load bases live in <code>crates/asset/data/static-overlays.toml</code>.</p>
+<pre><code>use legaia_overlay_images::overlay_ptr_table;
+
+if let Some(t) = overlay_ptr_table::detect(buf) {
+    println!("Overlay pointer table: {} entries, first=0x{:08x}, last=0x{:08x}",
+             t.count, t.first_ptr, t.last_ptr);
+}</code></pre>
   <p>Once the load address is known (the pointer values bound it from above: base <code>&lt;= min_ptr</code>), the entry can be imported into Ghidra via <a href="../tooling/overlay-capture.html"><code>scripts/ghidra-analysis/bulk-import-overlays.sh</code></a>.</p>
 </section>
 
@@ -101,7 +107,13 @@
       <tr><td><code>0957_xxx_dat</code></td><td>(string table)</td><td>The <code>summon_effect_table</code> overlay - a summon / effect / target label table, then an absolute-pointer table and code</td><td>-</td><td>Static overlay map</td></tr>
     </tbody>
   </table>
-  <p>0924 and 0927 have computed rather than constant loader call sites, which is why their identities come from captures instead of a static loader constant.</p>
+  <p>Notes on each row:</p>
+  <ul class="bullets">
+    <li><strong>0907.</strong> The name appears in the SCUS spell table as <code>Hell's Music|Kill or confuse enemy.</code> and in <code>summon.dat</code>'s attack-name records, exactly parallel to Gimard's <code>Burning Attack</code>.</li>
+    <li><strong>0924 and 0927.</strong> They are the same attack-titled, stager-shaped family: their part-spawn call census matches the pinned stagers. Their loader call sites are computed, not constant, which is why their identities come from captures and not from a static loader constant. All three titled stagers are in the static overlay map.</li>
+    <li><strong>0957.</strong> Its head strings are <code>Dies</code> / <code>Puera</code> / <code>Both</code> / <code>Damage</code> / <code>Recover</code>: the summon <code>Puera</code> plus effect and target labels.</li>
+  </ul>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: "Hell's Music" is not a dance-minigame song</p><p>The title reads like a track for the "Disco King" dance minigame. It is an attack name. The dance overlay (0980) contains zero slot-B loader call sites; its music is sequenced BGM played through the sound streaming loader.</p></aside>
 </section>
 
 <section class="doc-section" id="how-we-know">
