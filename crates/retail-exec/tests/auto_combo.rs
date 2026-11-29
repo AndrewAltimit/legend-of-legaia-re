@@ -259,28 +259,49 @@ fn an_auto_round_builds_the_queue_retail_builds() {
 /// on the first passes), the cost halved, a full gauge and Spirit, every art
 /// learned. The tail's later picks then meet the tier floor a placed low-tier
 /// art raises (`0x11` for Noa, `0xF` otherwise, `0x801F1164..0x801F11A4`).
-/// Noa's low arts take so many arrows that a gauge of 140 leaves none of
-/// them a second pick, so the floor's Noa arm (`0x801F1184`) only bars one
-/// on the larger gauges a late-game AGL buys: the rounds draw 140 to 330.
 #[test]
 fn a_rich_round_places_its_arts_behind_the_tier_floor() {
     differential!(prot(898, ASSEMBLER));
-    let rich = |r: &mut Round| {
-        for s in 0..3 {
-            r.flagged[s] = true;
-            r.category[s] = 3;
-            r.armed[s] = true;
-            r.halved[s] = true;
-            r.spirit[s] = 100;
-            r.gauge[s] = [140, 200, 270, 330][(r.seed >> (2 * s)) as usize & 3];
-            r.known[s] = (0..15).collect();
-        }
-    };
-    let Some((spent, _)) = auto_rounds(0x5249_4348, 6_000, 200_000, rich) else {
+    let Some((spent, _)) = auto_rounds(0x5249_4348, 6_000, 200_000, |r| rich(r, None)) else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
     assert!(spent > 1000, "{spent}");
+}
+
+/// Rich rounds on the gauges a late-game AGL buys, `200` to `330`. Noa's low
+/// arts take so many arrows that a gauge of `140` leaves none of them a second
+/// pick, so her floor (`0x801F1184`) bars one only here. Every command costs
+/// `0x1E`: mixed costs strand the spend loop on a command the gauge cannot
+/// buy (its own hang), and the rounds stay whole.
+#[test]
+fn a_late_game_gauge_meets_noas_tier_floor() {
+    differential!(prot(898, ASSEMBLER));
+    let gauges = |r: &mut Round| rich(r, Some([200, 270, 330, 330]));
+    let Some((spent, hangs)) = auto_rounds(0x4E4F_4121, 6_000, 200_000, gauges) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    assert!(spent > 1000 && hangs == 0, "{spent} {hangs}");
+}
+
+/// Every member flagged on an Attack with the Miracle marker, the cost halved,
+/// Spirit full, every art learned; the gauge `140`, or one of `gauges` (each
+/// command then costing `0x1E`).
+fn rich(r: &mut Round, gauges: Option<[u16; 4]>) {
+    for s in 0..3 {
+        r.flagged[s] = true;
+        r.category[s] = 3;
+        r.armed[s] = true;
+        r.halved[s] = true;
+        r.spirit[s] = 100;
+        r.gauge[s] = 140;
+        r.known[s] = (0..15).collect();
+        if let Some(g) = gauges {
+            r.gauge[s] = g[(r.seed >> (2 * s)) as usize & 3];
+            r.costs[s] = [0x1E; 4];
+        }
+    }
 }
 
 /// Run `rounds` seeded rounds through retail's assembler and the port's pool
