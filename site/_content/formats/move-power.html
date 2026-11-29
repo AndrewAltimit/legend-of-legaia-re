@@ -31,15 +31,6 @@
         </tbody>
       </table></div>
       <p>The whole <code>0x801F4F5C..0x801F69D8</code> window is static overlay data, not built per battle: the raw PROT 0898 bytes match the in-RAM table, and two unrelated battle save states are byte-identical there. Confidence: <strong>Confirmed</strong>.</p>
-<pre><code>flowchart LR
-    A["actor+0x1DF move id"] --&gt; M["map 0x801F4E63"]
-    M --&gt;|"record index"| T["record, 26 bytes"]
-    T --&gt;|"+0x00 power"| K["damage kernel FUN_801DD0AC"]
-    T --&gt;|"+0x0d cue"| S["FUN_8004FCC8 sound cue"]
-    T --&gt;|"+0x0a"| I["impact config 0x801F53D4"]
-    T --&gt;|"+0x12 / +0x16 lists"| E{"bit 7 of id"}
-    E --&gt;|"clear"| P["prototype 0x801F6324 -&gt; FUN_80021B04"]
-    E --&gt;|"set"| B["efect.dat pack1 billboard"]</code></pre>
       <p>Dumps under <code>ghidra/scripts/funcs/</code> are labelled <code>overlay_battle_action_*</code>. The aliases <code>overlay_0897_*</code> / <code>overlay_magic_*</code> / <code>overlay_muscle_dome_*</code> carry the same bytes at wrong printed addresses (wrong load base); take addresses from the extracted overlay image (dump-corpus-integrity.md).</p>
     </div>
   </details>
