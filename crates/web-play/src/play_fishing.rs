@@ -15,8 +15,9 @@
 //! 2. **A cast / reel input path.** None is added here, and that is the point:
 //!    the driver is `World::tick_fishing`, which reads the *pad*
 //!    ([`legaia_engine_system::input::PadButton`]) the page already routes through
-//!    `LegaiaRuntime::set_pad` every frame. Circle casts and locks the power
-//!    meter, Cross reels (reel A), Square reels harder (reel B). The ported
+//!    `LegaiaRuntime::set_pad` every frame. Cross or Square casts and locks the
+//!    power meter, Cross reels (reel A), Square reels harder (reel B), Circle
+//!    or L2 goes back to the shore. The ported
 //!    reel decoder `ReelInput::from_pad_mask` classifies the two held bits, so
 //!    holding both resolves the way retail does.
 //! 3. **A persistent record.** `World::minigames` keeps the save-block words
