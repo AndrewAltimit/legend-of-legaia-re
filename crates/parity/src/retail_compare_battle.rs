@@ -666,8 +666,8 @@ pub struct RetailBattle {
     /// ([`displayed_popup_cells`]).
     pub popup_cells: Option<Vec<DigitQuad>>,
     /// A Spirit turn's AP bar width and AP plate value as the displayed
-    /// frame shows them (`spirit_gauge::retail_spirit_gauge`); `None`
-    /// outside one.
+    /// frame shows them (`spirit_gauge::retail_spirit_gauge`), through the
+    /// pair's closing glides past the band; `None` with neither up.
     pub spirit_gauge: Option<(i16, i16)>,
     /// The arts entry's Triangle list, open: its page (the row offset
     /// `_DAT_8007B458` over five) and the window's slide counter

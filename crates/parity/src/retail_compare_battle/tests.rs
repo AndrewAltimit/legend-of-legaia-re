@@ -1940,6 +1940,17 @@ fn the_spirit_gauge_is_read_off_its_widgets() {
     );
     put8(&mut ram, actor + 0x1DE, 1);
     assert_eq!(retail_spirit_gauge(&ram, ctx, Some(actor), 6), None);
+    // The teardown's close (mode `1`, the records' seats swapped) still
+    // names the widgets in the next action's `0x0A`, whoever acts: the bar
+    // is read as it stands, no longer growing.
+    put8(&mut ram, ctx + 7, 0x0A);
+    seat(&mut ram, 0, [16, 234, 16, 192], 0x8009_E540);
+    seat(&mut ram, 1, [328, 172, 208, 172], 0x8009_E500);
+    assert_eq!(
+        retail_spirit_gauge(&ram, ctx, Some(actor), 6),
+        Some((200, 100))
+    );
+    assert_eq!(retail_spirit_gauge(&ram, ctx, None, 6), Some((200, 100)));
 }
 
 /// A pass whose own history entry reads the `0x2BC` clamp stepped `4`

@@ -13,6 +13,13 @@
 //! image child seats both on the retail widgets' values
 //! (`LEGAIA_SEAT_SPIRIT_GAUGE`), the bar's taken back across the display lag
 //! while it grows.
+//!
+//! The teardown sends the pair back out on mode `1` (`FUN_801D8DE8(0x0F, 1)`
+//! / `(0x52, 1)` at `0x801E61DC..0x801E61E8`), and the closing glide records
+//! still name the widgets past the band, into the next action's `0x0A`. Which
+//! member's Spirit turn closed last is the replay's turn order, not
+//! retail's, so a capture past the band seats the widths the closing widgets
+//! hold too; the bar no longer grows there.
 
 use super::*;
 
@@ -20,6 +27,9 @@ use super::*;
 /// `(16, 192)`, the plate slides `(328, 172)` -> `(208, 172)`.
 const BAR_SEATS: [i16; 4] = [16, 192, 16, 234];
 const PLATE_SEATS: [i16; 4] = [208, 172, 328, 172];
+/// The same records on the teardown's mode-`1` close: seat B back to seat A.
+const BAR_CLOSE_SEATS: [i16; 4] = [16, 234, 16, 192];
+const PLATE_CLOSE_SEATS: [i16; 4] = [328, 172, 208, 172];
 /// The handle table the glide records' widgets sit in (`ctx[+0x1074]`).
 const HUD_GLIDE_HANDLES: u32 = 0x1074;
 /// Action category byte `actor[+0x1DE]` of a Spirit action.
@@ -37,12 +47,6 @@ pub(super) fn retail_spirit_gauge(
     active: Option<u32>,
     lag: u16,
 ) -> Option<(i16, i16)> {
-    let actor = active?;
-    if game_anchors::u8_at(ram, actor + 0x1DE) != SPIRIT_CATEGORY
-        || !SPIRIT_STATES.contains(&game_anchors::u8_at(ram, ctx + 7))
-    {
-        return None;
-    }
     let widget = |seats: [i16; 4]| {
         (0..HUD_GLIDE_SLOTS).find_map(|s| {
             let r = ctx + HUD_GLIDE_TABLE + s * HUD_GLIDE_STRIDE;
@@ -52,6 +56,19 @@ pub(super) fn retail_spirit_gauge(
             (rec == seats && in_ram(h)).then_some(h)
         })
     };
+    // Past the band: the closing pair, whoever acts now.
+    if let (Some(bar), Some(plate)) = (widget(BAR_CLOSE_SEATS), widget(PLATE_CLOSE_SEATS)) {
+        return Some((
+            game_anchors::i16_at(ram, bar + 0x0E),
+            game_anchors::i16_at(ram, plate + 0x10),
+        ));
+    }
+    let actor = active?;
+    if game_anchors::u8_at(ram, actor + 0x1DE) != SPIRIT_CATEGORY
+        || !SPIRIT_STATES.contains(&game_anchors::u8_at(ram, ctx + 7))
+    {
+        return None;
+    }
     let bar = widget(BAR_SEATS)?;
     let plate = widget(PLATE_SEATS)?;
     let width = i32::from(game_anchors::i16_at(ram, bar + 0x0E));
