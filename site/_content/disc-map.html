@@ -180,7 +180,7 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
 <section class="doc-section" id="about">
   <h2>What the boxes are</h2>
   <p>
-    The outer square is the whole Mode 2/2352 image, one unit of area per 2048-byte sector. Its
+    The outer square is the whole <a href="reference/glossary.html#t-disc-image">Mode 2/2352 image</a>, one unit of area per 2048-byte sector. Its
     children are the ISO9660 directory extents and files in disc order: the boot configuration,
     the <code>SCUS_942.54</code> executable, <code>CDNAME.TXT</code>, the <code>PROT.DAT</code>
     asset archive, the CD-XA audio streams, the STR movies and the <code>DMY.DAT</code> fixture
@@ -188,7 +188,7 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
     record claims. See <a href="formats/disc.html">disc geometry</a>.
   </p>
   <p>
-    Inside <code>PROT.DAT</code>, the first boxes are the header and TOC and the two raw TOC rows
+    Inside <code>PROT.DAT</code>, the first boxes are the header and TOC (the archive's <a href="reference/glossary.html#t-extraction-index">table of contents</a>) and the two raw TOC rows
     below extraction entry 0; the rest are the 1233 TOC entries, each sized by the sector gap to the
     next entry (<a href="formats/prot.html">PROT.DAT TOC</a>), grouped by the
     <a href="formats/cdname.html">CDNAME block</a> they belong to. An entry's index is its
@@ -202,7 +202,7 @@ dl.dm-kv dd { margin: 0; font-family: var(--font-mono); color: var(--text); over
     that. Grey boxes are padding, filler slots and entries no named detector claims yet.
   </p>
   <p>
-    The map is drawn from <code>disc-map.json</code>, layout metadata only - names, LBAs, sector
+    The map is drawn from <code>disc-map.json</code>, layout metadata only - names, LBAs (a sector's index on the disc), sector
     counts and class names, no disc bytes - written by <code>asset disc-map &lt;disc.bin&gt; --out
     site/disc-map.json</code>.
   </p>

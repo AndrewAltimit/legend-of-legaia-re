@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; player FAQ</div>
   <h1>Player FAQ</h1>
-  <p class="lede">Short answers to what players ask most about the port: which disc image it needs, where saves go, how to play the original game with no enhancements, controllers, the scene selector, changing your party, expansion packs and other languages, how the port differs from the PlayStation game, what to try when something goes wrong, and what to put in a bug report. Each answer links to the page with the full detail. The same engine runs in two places, the <a href="desktop-apps.html">desktop download</a> and the <a href="../play.html">browser play page</a>, and the answers name both where they differ.</p>
+  <p class="lede">Short answers to what players ask most about the port: which disc image it needs, where saves go, how to play the original game with no enhancements, controllers, the scene selector, changing your party, expansion packs and other languages, how the port differs from the PlayStation game, what to try when something goes wrong, and what to put in a bug report. Each answer links to the page with the full detail. The same engine runs in two places, the <a href="desktop-apps.html">desktop download</a> and the <a href="../play.html">browser play page</a>, and the answers name both where they differ; "both hosts" below means those two.</p>
 </header>
 
 <section class="doc-section" id="disc">
@@ -150,7 +150,7 @@
   <p>You arrive where the game's own doors put you. With no save loaded, a picked scene starts with Vahn, Noa and Gala at level 1, a convenience of the port; a real New Game starts with Vahn alone.</p>
 
   <h3 id="scene-cutscene">Why did a cutscene start when I picked a scene?</h3>
-  <p>Because the story opens that scene on one: a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream among them. The selector seats the party where the beat plays and raises the story flags the door in would have raised, so it plays as it does when you walk in. With a save already past that point, nothing fires, as in the original. Some picks are cutscene-only scenes that the game only ever passes through (the second form of Zora's castle is one); they play that passage and move on. More in <a href="playing-and-viewing.html#scenes">Pick a scene</a>.</p>
+  <p>Because the story opens that scene on one: a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream among them. The selector puts the party where that story moment plays and raises the story flags the door in would have raised, so it plays as it does when you walk in. With a save already past that point, nothing fires, as in the original. Some picks are cutscene-only scenes that the game only ever passes through (the second form of Zora's castle is one); they play that passage and move on. More in <a href="playing-and-viewing.html#scenes">Pick a scene</a>.</p>
 
   <h3 id="scene-refused">The selector says no. Why?</h3>
   <p>It refuses on the title screen, in the pause menu, in a fight, a movie or a minigame, and says which. Go back to the map and pick again.</p>
@@ -162,11 +162,11 @@
   <h3 id="pick-party">Can I change who is in my party mid-game?</h3>
   <p>Yes, as a port tool the original does not have. Up to three fight.</p>
   <ul class="bullets">
-    <li><strong>In the desktop game,</strong> <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) to the <em>Tools</em> page: the <em>Party</em> row picks who fights and in which order (Vahn alone, Vahn and Noa, all three in any of a few orders, Noa or Gala alone), Left / Right to choose and Cross to seat it.</li>
-    <li><strong>On the play page,</strong> the <em>Battle tools</em> box takes the names in battle order (<code>noa,vahn,gala</code>) and <em>Apply party</em> seats them.</li>
+    <li><strong>In the desktop game,</strong> <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) to the <em>Tools</em> page: the <em>Party</em> row picks who fights and in which order (Vahn alone, Vahn and Noa, all three in any of a few orders, Noa or Gala alone), Left / Right to choose and Cross to apply it.</li>
+    <li><strong>On the play page,</strong> the <em>Battle tools</em> box takes the names in battle order (<code>noa,vahn,gala</code>) and <em>Apply party</em> makes that the party.</li>
     <li><strong>From a terminal,</strong> <code>play-window --party noa,gala</code> starts with that party.</li>
   </ul>
-  <p>Terra is not on the desktop list: in the original she is never a party member on the field, only the computer-controlled companion who joins Noa's fights while the story calls for her, and the game seats her that way by itself. Naming her on the play page or with <code>--party</code> (<code>noa,terra</code>) seats her the same way: last, computer-controlled, in battle only, beside one or two others. That raises her companion flag, which stays up until the story lowers it.</p>
+  <p>Terra is not on the desktop list: in the original she is never a party member on the field, only the computer-controlled companion who joins Noa's fights while the story calls for her, and the game adds her that way by itself. Naming her on the play page or with <code>--party</code> (<code>noa,terra</code>) adds her the same way: last, computer-controlled, in battle only, beside one or two others. That raises her companion flag, which stays up until the story lowers it.</p>
   <p>A character who has not joined yet in your game joins with the stats the game gives them when they first join; one who has keeps their level, equipment and arts. Only the party changes: story flags stay as they are, so the story does not know who joined early.</p>
   <p>The scene selector is the other way the party changes: a picked scene keeps your party, and with no save loaded it starts Vahn, Noa and Gala at level 1 (<a href="#jump">above</a>). Levels, money and items are on the <a href="playing-and-viewing.html#cheats">cheats</a> pages.</p>
 </section>
