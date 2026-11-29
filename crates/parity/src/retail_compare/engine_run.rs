@@ -108,6 +108,12 @@ impl BgmDirector for RecordingDirector {
     fn decrescendo(&mut self, _amount: i16, _ticks: i32) {}
 }
 
+/// The settle tick an audio seed spawns retail's missing emitters on
+/// ([`super::retail_obs::seat_missing_emitters`]): past the entry's
+/// installs, inside the first half of the settle window, so the emitter has
+/// keyed by the half the listener counts.
+const EMITTER_SEAT_TICK: u64 = 20;
+
 /// Seed the engine from a retail state and sample it after [`SETTLE_TICKS`].
 /// How the retail save is applied around the scene entry.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -621,6 +627,7 @@ fn seed_and_settle_cut(
     // so their picks are not one value repeated for the whole window.
     session.host.world.npcs.ambient_rng_detour = retail.rand_seed.map(|s| s ^ 0x5A5A_5A5A);
     let mut kept_word: Option<(u16, u16)> = None;
+    let mut seated_emitters: Vec<usize> = Vec::new();
     for t in 1..=deadline {
         if let Some(g) = &gate {
             let pad = g.advance_pad(&session.host.world, t);
@@ -649,6 +656,18 @@ fn seed_and_settle_cut(
                 latch_bgm_word(&mut session, &mut director, word)?;
                 kept_word = None;
             }
+        }
+        // The emitters retail holds that the card load's history never
+        // spawned, once the entry has installed the scene's own tree; one
+        // the seed's own replay spawns again is the replay's from then on.
+        if listen.is_some() && t == EMITTER_SEAT_TICK {
+            seated_emitters = super::retail_obs::seat_missing_emitters(&mut session, retail);
+        }
+        if !seated_emitters.is_empty() {
+            session
+                .host
+                .world
+                .retire_seated_emitter_duplicates(&mut seated_emitters);
         }
         if let Some(audio) = listen.as_deref_mut() {
             crate::audio_sweep::listen_frame(&mut session, audio);

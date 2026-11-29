@@ -1525,6 +1525,36 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
         .collect()
 }
 
+/// The live positional sound emitters: [`retail_part_vm`]'s parts whose
+/// part-tick mode `+0x5A` is `5`, with their world position and levels.
+pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::AmbientEmitterSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::u16_at(ram, n + 0x5A) == 5
+        })
+        .filter_map(|n| {
+            let rec = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
+            (rec < 0x10_0000).then_some(())?;
+            let h = |o: u32| game_anchors::i16_at(ram, n + o);
+            Some(legaia_engine_core::world::ambient::AmbientEmitterSeed {
+                vm: legaia_engine_core::world::ambient::AmbientVmSeed {
+                    record_off: rec,
+                    pc: h(0x70),
+                    wait_timer: h(0x54),
+                    loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+                    field_5c: h(0x5C),
+                },
+                pos: [h(0x14), h(0x16), h(0x18)],
+                levels: (h(0x90), h(0x92)),
+            })
+        })
+        .collect()
+}
+
 /// What the ordering table the frame on the CPU is building holds, as
 /// `(packets, fog sheets)`: `None` without a scratchpad image.
 ///

@@ -280,6 +280,10 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// The live positional sound emitters ([`retail_emitters`]), which an
+    /// audio seed spawns where the engine's history did not
+    /// ([`seat_missing_emitters`]).
+    pub emitters: Vec<legaia_engine_core::world::ambient::AmbientEmitterSeed>,
     /// The text balloon the displayed frame drew ([`retail_balloon`]) - the
     /// place-name banner a door leaves up - for a field state, handed to the
     /// image child as `LEGAIA_SEAT_BALLOON` (`none` when it drew none).
@@ -631,6 +635,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_emitters(ram)
+            } else {
+                Vec::new()
+            },
             scroll_rects: Vec::new(),
             cell_sources: if class == StateClass::Minigame {
                 retail_cell_sources(ram)
@@ -855,6 +864,16 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// retail's next tick draws. The ambient-stream analogue of
 /// [`hold_rand_seed`], for a run that lets the stream run on past the seat
 /// (the walk film and its test).
+/// Spawn the positional sound emitters retail holds that the seed's history
+/// never spawned ([`legaia_engine_core::world::World::seat_missing_emitters`]):
+/// a scene beat before the save installed them, which a card load does not
+/// replay. Run for an audio seed only - an emitter draws nothing. Returns the
+/// records seated, for
+/// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
+pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
+    session.host.world.seat_missing_emitters(&retail.emitters)
+}
+
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     let world = &mut session.host.world;
     let order: Vec<u16> = retail.ambient_streams.iter().map(|s| s.seat.flat).collect();
