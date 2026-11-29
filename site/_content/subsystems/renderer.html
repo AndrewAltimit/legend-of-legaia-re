@@ -58,10 +58,18 @@
     </svg>
     <figcaption>One frame, retail side. The CPU never touches a pixel: it fills an ordering table with packets, and the GPU walks the table from the farthest bucket to the nearest once the frame is complete.</figcaption>
   </figure>
-  <p>A town is a few hundred small meshes - houses, fences, terrain tiles, the party. For each primitive the dispatcher asks the GTE to rotate, translate and project the corners (<code>RTPT</code>), drop it if it faces away (<code>NCLIP</code>), average its depth (<code>AVSZ3</code>/<code>AVSZ4</code>) and run the colour through the depth cue (<code>DPCS</code>). The result is wrapped in a GPU packet and linked into the ordering-table bucket its depth picks. Textures and palettes are rectangles inside video memory, addressed by their top-left corner, and the GPU looks them up per pixel as it paints.</p>
+  <p>A town is a few hundred small meshes - houses, fences, terrain tiles, the party. Each mesh is a list of primitives (triangles and quads), and a routine called the dispatcher handles them one at a time. For each primitive it asks the GTE to do four things:</p>
+  <ul class="bullets">
+    <li>rotate, translate and project the corners (<code>RTPT</code>);</li>
+    <li>drop the primitive if it faces away (<code>NCLIP</code>);</li>
+    <li>average its depth (<code>AVSZ3</code>/<code>AVSZ4</code>);</li>
+    <li>run the colour through the depth cue (<code>DPCS</code>).</li>
+  </ul>
+  <p>The result is wrapped in a GPU packet and linked into the ordering-table bucket its depth picks. Textures and palettes are rectangles inside video memory, addressed by their top-left corner, and the GPU looks them up per pixel as it paints.</p>
   <p>The field's ground plane is a separate pass in the field render library (PROT 0900): a per-tile emitter over the camera's visible tile window, which sends most floor cells to the farthest bucket so everything else draws over them.</p>
   <h3 id="per-mode-table">The descriptor table</h3>
-  <p>A mesh mixes flat and smooth-shaded (gouraud), textured and plain polygons. Each group's 8-byte header <code>[count][flags][olen][ilen][flag][mode]</code> is followed by <code>count &times; ilen &times; 4</code> bytes of primitives. The table row is <code>((flags &gt;&gt; 1) &minus; 8) &gt;&gt; 1</code>; because it shifts twice, each row covers four <code>flags</code> values - a triangle pair and a quad pair - and the legal span is <code>0x10..=0x27</code>.</p>
+  <p>A mesh mixes flat and smooth-shaded (gouraud), textured and plain polygons, so its primitives are stored in groups of one kind each. Each group's 8-byte header <code>[count][flags][olen][ilen][flag][mode]</code> is followed by <code>count &times; ilen &times; 4</code> bytes of primitives, and a six-row table says how each kind is laid out.</p>
+  <p>The table row is <code>((flags &gt;&gt; 1) &minus; 8) &gt;&gt; 1</code>. Because that shifts twice, each row covers four <code>flags</code> values - a triangle pair and a quad pair - and the legal span is <code>0x10..=0x27</code>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th><code>flags</code> (tri &middot; quad)</th><th>Row</th><th>Shape</th><th>Vertex offset</th><th>Colour</th></tr></thead>
@@ -83,10 +91,14 @@
   <p>Legaia's towns look lit - shadowed alleys, bright plazas, a glow around lamps - but almost none of it is computed at run time. The artists painted a colour word into every polygon, and the GPU multiplies the texture by it: <code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; across the field environment packs about four in five components sit below it, which is where retail's contrast comes from. A renderer that adds its own "helpful" light makes the game look wrong.</p>
   <ul class="bullets">
     <li><strong>The depth cue.</strong> Before the multiply, <code>DPCS</code> pulls the colour word toward a far colour by <code>IR0</code>. An unfogged field scene passes <code>IR0 = 0</code>, so the cue is the identity - a retail capture's corner colours leave the op byte-unchanged.</li>
-    <li><strong>The light-source rows.</strong> Rows 0 and 1 carry a normal instead of a colour word. The dispatcher sends them (kinds 8..11) to its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner from the scene light against its world normal: back colour plus the first light's intensity, times the object colour. Under the scene-load light a face turned away keeps an eighth of its texel; a face square to it a little over the whole. Most packs hold few or none; <code>cave01</code>'s rock walls are nothing else, and their dark and bright sides are this light.</li>
+    <li><strong>The light-source rows.</strong> Rows 0 and 1 carry a normal instead of a colour word. The dispatcher sends them (kinds 8..11) to its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner from the scene light against its world normal: back colour plus the first light's intensity, times the object colour. Under the scene-load light a face turned away keeps an eighth of its texel, and a face square to it a little over the whole. Most packs hold few or none of these rows; <code>cave01</code>'s rock walls are nothing else, and their dark and bright sides are this light.</li>
     <li><strong>Where the light comes from.</strong> Every scene load resets the light angles to <code>(0x994, 0x9CC, -0x62C)</code> and the back colour to <code>0x202020</code>; field-VM op <code>4C 8A</code> sets other values (<code>town01</code> uses a white back colour, which is why its few lit rows look unlit). The kingdom overworlds carry no light-source rows at all.</li>
   </ul>
-  <p class="hint">The trap that keeps a synthetic light alive in a port: an unbound colour attribute defaults to white, and white is <code>texel &times; 255/128</code> - a missing colour stream reads as "too bright", not as "unlit". Both site shader paths upload the packet colour for that reason. Formulas and register sources: <a href="renderer-internals.html#light-rows">internals</a>.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a missing colour reads as too bright</p>
+    <p>This is what keeps a synthetic light alive in a port. An unbound colour attribute defaults to white, and white is <code>texel &times; 255/128</code> - so a missing colour stream reads as "too bright", not as "unlit". Both site shader paths upload the packet colour for that reason.</p>
+  </aside>
+  <p>Formulas and register sources: <a href="renderer-internals.html#light-rows">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="frame-setup">
@@ -121,16 +133,53 @@
     </tbody>
   </table>
   </div>
-  <p>Where two map cells overlap on one plane, the smaller or later one wins by standing a fraction of a unit nearer. Moved in space, that lift also opened a step wherever the lifted cell met a neighbour it did not overlap, and from the angles that look into the step the ground showed a dashed crack along the seam. Both hosts now take the lift in depth only, in PSX mode as on a clean frame: the cell stays where it stands and tests its depth a fraction nearer the eye, so it still wins its tie and its edges meet its neighbours'.</p>
-  <p>The play page's enhanced mode draws on an antialiased canvas, where a pixel a polygon only partly covers used to be textured from a point outside the polygon. On the battle ground grid that point read the blank VRAM beside the tile, so every grid seam showed as a dashed bright line (green on the overworld's grass). The page now samples its texture coordinates inside the polygon (centroid sampling); the PSX frame, drawn without antialiasing, is unchanged.</p>
+  <h3 id="coplanar-lift">The lift is taken in depth, not in space</h3>
+  <p>Where two map cells overlap on one plane, the smaller or later one wins by standing a fraction of a unit nearer.</p>
+  <p>Moved in space, that lift also opened a step wherever the lifted cell met a neighbour it did not overlap, and from the angles that look into the step the ground showed a dashed crack along the seam. Both hosts (the native window and the browser page) now take the lift in depth only, in PSX mode as on a clean frame: the cell stays where it stands and tests its depth a fraction nearer the eye. It still wins its tie, and its edges meet its neighbours'.</p>
+  <h3 id="centroid-sampling">Antialiased edges sample inside the polygon</h3>
+  <p>The play page's enhanced mode draws on an antialiased canvas, where a pixel a polygon only partly covers used to be textured from a point outside the polygon. On the battle ground grid that point read the blank VRAM beside the tile, so every grid seam showed as a dashed bright line (green on the overworld's grass).</p>
+  <p>The page now samples its texture coordinates inside the polygon (centroid sampling). The PSX frame, drawn without antialiasing, is unchanged.</p>
   <h3 id="no-culling">No distance culling</h3>
-  <p>The port adds no frustum cull, draw distance or level of detail of its own; a field scene's draw list is resolved once at load. What it removes is what retail removes. Retail's field render library never draws the whole map: it walks only the map cells inside the camera's visible tile window, clipped to the walk region, and culls placed actors against the same view. Both hosts reproduce that crop while the camera holds retail's own framing; under the port's wider default camera, the zoom and tilt knobs or the debug orbit, the map is drawn whole, because the window was sized for retail's frustum and would open black edges. The per-primitive rejects (back faces, a near-plane test) apply everywhere. The browser host also leaves out a draw that cannot land a fragment, a body wholly off screen outside PSX mode: the picture stays the one every body drawn would give, and the frame-hash oracle pins that.</p>
+  <p>The port adds no frustum cull, draw distance or level of detail of its own; a field scene's draw list is resolved once at load. What it removes is what retail removes.</p>
+  <p>Retail's field render library never draws the whole map. It walks only the map cells inside the camera's visible tile window, clipped to the walk region, and culls placed actors against the same view.</p>
+  <ul class="bullets">
+    <li><strong>At retail's framing</strong> both hosts reproduce that crop.</li>
+    <li><strong>Under the port's wider default camera, the zoom and tilt knobs or the debug orbit</strong> the map is drawn whole, because the window was sized for retail's frustum and would open black edges.</li>
+  </ul>
+  <p>The per-primitive rejects (back faces, a near-plane test) apply everywhere.</p>
+  <p>The browser host also leaves out a draw that cannot land a fragment: a body wholly off screen, outside PSX mode. The picture stays the one every body drawn would give, and the frame-hash oracle pins that.</p>
   <h3 id="gpu-span-limit">The GPU polygon-size limit</h3>
-  <p>One more per-primitive reject is the GPU's, not the game's. The prim leaves hand the GPU the GTE's screen coordinates with no clip of their own, and the GPU skips any polygon whose corners lie more than 1023 pixels apart horizontally or 511 vertically. A corner just in front of the eye, or behind it, projects far off screen, so in battle this removes the primitives of a body whose limbs reach past the camera - a summon close-up that seats a monster between the eye and the caster - where a per-pixel clip would paint them as long shards. Both hosts run the same span test in the vertex stage beside the near reject (<code>prim_near_reject::gpu_span_rejected</code>), armed in battle and on the field; a split quad is dropped only when both halves exceed the limit.</p>
-  <p>A frame captured in PCSX-Redux follows that emulator's limit instead, which drops both more and less. It measures a corner pair only from a corner with a negative coordinate, and one pair past the limit drops a whole quad, where the console skips one triangle; a primitive with no negative coordinate is drawn at any size. The <code>rikuroa</code> tunnel capture shows both: the emulator leaves out a near wall quad (one corner above the screen's top) and draws the floor quad beside it, whose halves span 693 rows with every corner below the top, as the light wedge in the frame's bottom-left. When the port scores such a capture it applies the emulator's rule in place of the console's, on the packet's own screen axes (Y down).</p>
-  <p>The clean and enhanced renderers are not bound by the console's hardware limit. What the limit keeps off a retail screen is the projection artefact: a polygon with a corner the GTE garbles, one at, behind or just in front of the eye, or one whose screen coordinate saturates. Outside PSX mode both hosts skip an oversize polygon only when one of its corners is garbled, or when it runs past the limit from a corner off the screen's top or left edge, as PCSX-Redux's limit measures it (a pillar just beside the camera in one ceremony shot is hidden that way); a long polygon drawn wholly in front of the eye and inside those edges stays at any size. The Genesis Tree's burst of light is the case: it throws two rays off the bottom of the screen, 620 and 855 rows tall, which the console's limit removes along with the white centre they add to; the clean frame draws them, as PCSX-Redux does. PSX mode keeps the console's limit.</p>
+  <p>One more per-primitive reject is the GPU's, not the game's. The primitive handlers hand the GPU the GTE's screen coordinates with no clip of their own, and the GPU skips any polygon whose corners lie more than 1023 pixels apart horizontally or 511 vertically.</p>
+  <p>A corner just in front of the eye, or behind it, projects far off screen. In battle the limit therefore removes the primitives of a body whose limbs reach past the camera - a summon close-up that seats a monster between the eye and the caster - where a per-pixel clip would paint them as long shards.</p>
+  <p>Both hosts run the same span test in the vertex stage beside the near reject (<code>prim_near_reject::gpu_span_rejected</code>), armed in battle and on the field. A split quad is dropped only when both halves exceed the limit.</p>
+  <h4>A PCSX-Redux capture follows that emulator's limit instead</h4>
+  <p>The emulator's limit drops both more and less than the console's:</p>
+  <ul class="bullets">
+    <li>It measures a corner pair only from a corner with a negative coordinate.</li>
+    <li>One pair past the limit drops a whole quad, where the console skips one triangle.</li>
+    <li>A primitive with no negative coordinate is drawn at any size.</li>
+  </ul>
+  <p>The <code>rikuroa</code> tunnel capture shows both. The emulator leaves out a near wall quad (one corner above the screen's top), and it draws the floor quad beside it, whose halves span 693 rows with every corner below the top, as the light wedge in the frame's bottom-left.</p>
+  <p>When the port scores such a capture it applies the emulator's rule in place of the console's, on the packet's own screen axes (Y down).</p>
+  <h4>The clean and enhanced renderers skip only the artefact</h4>
+  <p>The clean and enhanced renderers are not bound by the console's hardware limit. What the limit keeps off a retail screen is the projection artefact: a polygon with a corner the GTE garbles (one at, behind or just in front of the eye) or one whose screen coordinate saturates.</p>
+  <p>Outside PSX mode both hosts skip an oversize polygon in two cases only:</p>
+  <ul class="bullets">
+    <li>one of its corners is garbled; or</li>
+    <li>it runs past the limit from a corner off the screen's top or left edge, as PCSX-Redux's limit measures it. A pillar just beside the camera in one ceremony shot is hidden that way.</li>
+  </ul>
+  <p>A long polygon drawn wholly in front of the eye and inside those edges stays at any size. The Genesis Tree's burst of light is the case: it throws two rays off the bottom of the screen, 620 and 855 rows tall, which the console's limit removes along with the white centre they add to. The clean frame draws them, as PCSX-Redux does. PSX mode keeps the console's limit.</p>
   <h3 id="gte-limits">The GTE's register limits</h3>
-  <p>The screen corners themselves come out of saturated registers: the GTE clamps a corner's eye-space X and Y to 16 bits and its depth <code>SZ</code> to 0..65535 before it divides, and the primitive leaves draw whatever it wrote. The field camera folds a 6x world scale into its rotation, which brings those limits within reach of ordinary geometry. The ice floor in Noa's cavern (<code>noaru</code>) is a bowl twenty thousand units across: its far rim saturates <code>SZ</code> and lands further out than a plain projection puts it, its off-screen corners saturate X or Y and land further in, and the floor's texture is laid across the six screen-sized quads those corners make. A corner at or behind the eye falls under the same limits: its depth saturates at zero, the capped divide puts it at twice its eye-space offset from the screen centre, and the GPU draws the primitive to that point, where a near-plane clip would trim the primitive at the eye. Under PSX mode both hosts apply the same limits in the vertex stage before the vertex snap, seating a corner behind the eye at that screen point; a corner inside them is untouched, and clean rendering is unchanged. The near reject runs at the GTE's own sixfold field depth; the near tunnel wall in <code>rikuroa</code> that the reference capture leaves out is the capturing emulator's polygon limit, above.</p>
+  <p>The screen corners themselves come out of saturated registers. The GTE clamps a corner's eye-space X and Y to 16 bits and its depth <code>SZ</code> to 0..65535 before it divides, and the primitive handlers draw whatever it wrote.</p>
+  <p>The field camera folds a 6x world scale into its rotation, which brings those limits within reach of ordinary geometry. The ice floor in Noa's cavern (<code>noaru</code>) is a bowl twenty thousand units across:</p>
+  <ul class="bullets">
+    <li>its far rim saturates <code>SZ</code> and lands further out than a plain projection puts it;</li>
+    <li>its off-screen corners saturate X or Y and land further in;</li>
+    <li>the floor's texture is laid across the six screen-sized quads those corners make.</li>
+  </ul>
+  <p>A corner at or behind the eye falls under the same limits. Its depth saturates at zero, the capped divide puts it at twice its eye-space offset from the screen centre, and the GPU draws the primitive to that point, where a near-plane clip would trim the primitive at the eye.</p>
+  <p>Under PSX mode both hosts apply the same limits in the vertex stage before the vertex snap, seating a corner behind the eye at that screen point. A corner inside the limits is untouched, and clean rendering is unchanged.</p>
+  <p>The near reject runs at the GTE's own sixfold field depth. The near tunnel wall in <code>rikuroa</code> that the reference capture leaves out is the capturing emulator's polygon limit, <a href="#gpu-span-limit">above</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One corner through RTPS, left to right. The eye-space X and Y land in IR1 and IR2, clamped to minus 0x8000 through 0x7FFF; the depth lands in SZ, clamped to 0 through 0xFFFF. The divide H over SZ has its quotient clamped at 0x1FFFF, at most 2. The screen position SX, SY is clamped to minus 0x400 through 0x3FF. The primitive leaf links whatever the FIFO holds. On the field the 6x camera scale puts SZ saturation at an eye depth of about 10,900 port units, so a far corner lands further out than a plain projection puts it, and an IR clamp pulls an off-screen corner further in.">
       <defs><marker id="gte-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -164,7 +213,8 @@
     <figcaption>Every limit an <code>RTPS</code> corner passes through. On the field <code>SZ</code> saturates at an eye depth of about 10&#8201;900 port units; in battle the divide cap is what shows, on a camera-locked part close to the eye (Puera's edge glow). Under PSX mode the port applies the same clamps on both passes ahead of the vertex snap, from one per-frame word (<code>camera_frame::gte_saturation</code>).</figcaption>
   </figure>
   <h3 id="facing-cells">Camera-facing decoration cells</h3>
-  <p>About a third of the field maps carry decoration cells whose record flags (<code>+0x12 &amp; 0x380</code>) drop camera pitch, yaw or roll from the cell's matrix: the candle glows in <code>rugi</code> stay square to the lens, the Voz forest trees (<code>vell</code>, <code>vozz</code>) and the billboards of <code>deene</code> and <code>retona</code> turn with the view. The field decoration pass <code>FUN_801F7088</code> builds that matrix per cell; drawn under the full camera instead, the glows lie flat as ellipses. Both play hosts rebuild a flagged cell every frame through one kernel (<code>gte::decoration_cell_basis</code>).</p>
+  <p>About a third of the field maps carry decoration cells whose record flags (<code>+0x12 &amp; 0x380</code>) drop camera pitch, yaw or roll from the cell's matrix, so the cell keeps facing the camera. The candle glows in <code>rugi</code> stay square to the lens; the Voz forest trees (<code>vell</code>, <code>vozz</code>) and the billboards of <code>deene</code> and <code>retona</code> turn with the view.</p>
+  <p>The field decoration pass <code>FUN_801F7088</code> builds that matrix per cell. Drawn under the full camera instead, the glows lie flat as ellipses. Both play hosts rebuild a flagged cell every frame through one kernel (<code>gte::decoration_cell_basis</code>).</p>
 </section>
 
 <section class="doc-section" id="view-matrix">
@@ -214,7 +264,14 @@
   <ul class="bullets">
     <li><strong>The window is the crop.</strong> Four signed bytes in the scratchpad give the tile window as offsets around the camera's tile, so the pass runs a fixed-size double loop - 32 by 48 cells in one measured scene - and nothing outside it exists that frame.</li>
     <li><strong>A far-bucket cell is painted under everything, nearer or not.</strong> A depth buffer agrees for a flat cell but not for a sloped one: where a cell's corners are a cliff apart it is a near-vertical sheet of ground texture that retail never shows, because the cliff mesh in front paints over it. The port carries the bit per cell and its ground shader pushes such cells to the back of the depth range, flat ones by a hair and sloped ones into a thin far slice.</li>
-    <li><strong>Off retail&rsquo;s vantage the floor is tested a few units lower.</strong> The two buckets are only faithful under retail&rsquo;s steep follow camera: the scenes keep meshes under the floor (the sky shell beneath <code>taiku2</code>&rsquo;s throne room, a brick triangle under a <code>town01</code> path) that a swung, tilted or pulled-back camera would see painted over the ground. So whenever the view leaves retail&rsquo;s framing - the default <em>Far</em> distance preset included - both hosts depth-test every far-bucket cell as a level plane 8 units below it, along each pixel&rsquo;s own ray: a flat cell as the plane under itself, a sloped one as the plane under its corner farthest from the eye. A sloped cell left in the far slice there lost to the beach 192 units below a <code>town01</code> plateau ramp. The buckets also need retail&rsquo;s whole-primitive ordering, so the clean rasteriser, which depth-tests a mesh per pixel, takes the dropped floor at every vantage: under it a face buried beneath a bucketed floor would win the pixels its near edge reaches, and <code>bylon</code>&rsquo;s fan pits stood their inner walls over the grate as spikes. Only PSX rasterisation at retail&rsquo;s framing, which is what the comparison corpus scores, keeps the buckets as retail draws them.</li>
+    <li><strong>Off retail&rsquo;s vantage the floor is tested a few units lower.</strong> The two buckets are only faithful under retail&rsquo;s steep follow camera. The scenes keep meshes under the floor (the sky shell beneath <code>taiku2</code>&rsquo;s throne room, a brick triangle under a <code>town01</code> path) that a swung, tilted or pulled-back camera would see painted over the ground.
+      <ul class="bullets">
+        <li><strong>The rule.</strong> Whenever the view leaves retail&rsquo;s framing - the default <em>Far</em> distance preset included - both hosts depth-test every far-bucket cell as a level plane 8 units below it, along each pixel&rsquo;s own ray: a flat cell as the plane under itself, a sloped one as the plane under its corner farthest from the eye.</li>
+        <li><strong>Why not the far slice.</strong> A sloped cell left in the far slice there lost to the beach 192 units below a <code>town01</code> plateau ramp.</li>
+        <li><strong>The clean rasteriser always takes the dropped floor.</strong> The buckets also need retail&rsquo;s whole-primitive ordering, so the clean rasteriser, which depth-tests a mesh per pixel, takes the dropped floor at every vantage. Under it a face buried beneath a bucketed floor would win the pixels its near edge reaches, and <code>bylon</code>&rsquo;s fan pits stood their inner walls over the grate as spikes.</li>
+        <li><strong>Where the buckets survive.</strong> Only PSX rasterisation at retail&rsquo;s framing, which is what the comparison corpus scores, keeps the buckets as retail draws them.</li>
+      </ul>
+    </li>
     <li><strong>Why the hair matters.</strong> A decal authored on the floor plane - a subtractive shadow strip a tenth of a unit above the ground - ties with the floor at float rounding and loses every pixel without it.</li>
   </ul>
   <figure class="diagram">
@@ -251,8 +308,27 @@
     </tbody>
   </table>
   </div>
-  <p><strong>Effect quads that split into triangles.</strong> A colour word on texture bank 3 sends an effect quad through a leaf that cuts it into sixteen <code>GT3</code>s. The leaf first rejects the whole quad - a back-facing one (unless the word is double-sided), or one whose four projected corners all lie off one edge of the frame - and then each kept triangle takes only the near reject, links on its own depth average and maps its texels affinely on its own. The port splits a mesh part's quads on such a word too: V-Windhash's blade trail is four quads that run past the screen, and drawn as two triangles each its texture smeared across the frame. Split, the newest pair lands on retail's sub-triangle corners with matching colours.</p>
-  <p>Which passes cull back faces is itself a table: the field, the dance hall and battle <em>bodies</em> do, and so does an effect mesh (a procedural ring, disc or sprite quad, or a summon or move part's library mesh) whose colour word lacks the double-sided bit, in battle and in the field alike; the world map, the battle stage and the other minigame venues draw both sides. The word, not the winding, decides an effect sheet: the camera-facing steam sheets on the Sol Tower stairs carry the double-sided bit and keep both faces on both hosts, and a field light cone with the same bit is never dropped by the field pass's cull. The debug orbit camera is exempt from the near cuts.</p>
+  <h3 id="effect-quad-split">Effect quads that split into triangles</h3>
+  <p>A colour word on texture bank 3 sends an effect quad through a handler that cuts it into sixteen <code>GT3</code>s (gouraud-shaded textured triangles). The handler works in two steps:</p>
+  <ol class="bullets">
+    <li>It rejects the whole quad if it is back-facing (unless the word is double-sided), or if its four projected corners all lie off one edge of the frame.</li>
+    <li>Each kept triangle then takes only the near reject, links on its own depth average and maps its texels affinely on its own.</li>
+  </ol>
+  <p>The port splits a mesh part's quads on such a word too. V-Windhash's blade trail is four quads that run past the screen, and drawn as two triangles each its texture smeared across the frame. Split, the newest pair lands on retail's sub-triangle corners with matching colours.</p>
+  <h3 id="backface-table">Which passes cull back faces</h3>
+  <p>Which passes cull back faces is itself a table:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Pass</th><th>Back faces</th></tr></thead>
+    <tbody>
+      <tr><td>The field, the dance hall and battle <em>bodies</em></td><td>culled</td></tr>
+      <tr><td>An effect mesh whose colour word lacks the double-sided bit, in battle and in the field alike</td><td>culled</td></tr>
+      <tr><td>The world map, the battle stage and the other minigame venues</td><td>both sides drawn</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>An effect mesh here is a procedural ring, disc or sprite quad, or a summon or move part's library mesh. The word, not the winding, decides an effect sheet: the camera-facing steam sheets on the Sol Tower stairs carry the double-sided bit and keep both faces on both hosts, and a field light cone with the same bit is never dropped by the field pass's cull.</p>
+  <p>The debug orbit camera is exempt from the near cuts.</p>
   <h3 id="on-screen-probes">Two &ldquo;is it on screen&rdquo; tests that are not the same test</h3>
   <p>Retail has two GTE-backed visibility probes, and they are not interchangeable. The field one projects a box around an actor and accepts any corner inside a real rectangle. The battle one tests only the box's <em>horizontal span</em> against the screen band - it reads no Y at all, so a body a full screen above the viewport still counts as visible. The battle probe also has no reference of any kind anywhere on the disc, so nothing consults its verdict; the port's lack of a cull there is parity.</p>
 </section>
@@ -354,7 +430,9 @@
     </tbody>
   </table>
   </div>
-  <p>Mode 0's factor sits just under one half so a background at the top of an odd bin does not round into the next. A second rule set matches the PCSX-Redux software GPU the retail captures come from, which differs in places (it halves untextured flat polygons and sprites as <code>(B &gt;&gt; 1) + (F &gt;&gt; 1)</code> and sums a Gouraud foreground before its dither). Because a blended channel can sit anywhere in its bin, the native target's present and capture read the frame as the 15-bit framebuffer it models, unless an enhancement pass (SSAO, bloom, fog) has laid a smooth term over it. The browser play page writes the console's terms.</p>
+  <p>Mode 0's factor sits just under one half so a background at the top of an odd bin does not round into the next.</p>
+  <p>A second rule set matches the PCSX-Redux software GPU the retail captures come from, which differs in places: it halves untextured flat polygons and sprites as <code>(B &gt;&gt; 1) + (F &gt;&gt; 1)</code>, and it sums a Gouraud foreground before its dither.</p>
+  <p>Because a blended channel can sit anywhere in its bin, the native target's present and capture read the frame as the 15-bit framebuffer it models, unless an enhancement pass (SSAO, bloom, fog) has laid a smooth term over it. The browser play page writes the console's terms.</p>
 </section>
 
 <section class="doc-section" id="vram-emulation">
