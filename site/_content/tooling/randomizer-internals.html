@@ -140,20 +140,15 @@
 <section class="doc-section" id="ladder">
   <h2>The technique ladder: seven ways to change the disc</h2>
   <p>Every feature uses one of seven techniques, called <em>tiers</em> and lettered A to G. They run from "overwrite a byte in a table" up to "park a block of new code on the disc and load it into free memory", and each tier is what the one before it could not do. The <a href="../writeups/disc-patching/index.html">disc-patching write-ups</a> give each tier a page with a worked example.</p>
-  <div class="table-wrap">
-  <table class="layout">
-    <thead><tr><th>Tier</th><th>Technique</th><th>What changes</th><th>Features</th></tr></thead>
-    <tbody>
-      <tr><td>A</td><td>Static table</td><td>Bytes in a <code>SCUS_942.54</code> data table, same size</td><td>Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name</td></tr>
-      <tr><td>B</td><td>LZS slot</td><td>Decompress, mutate, recompress, pad back into a fixed slot</td><td>Drops, monster stats, arts power and combos, difficulty scale, custom monster models, Delilas party swap</td></tr>
-      <tr><td>C</td><td>Script operand</td><td>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed</td><td>Chests, shops, encounters, house doors, inn costs, Earth Egg threshold</td></tr>
-      <tr><td>D</td><td>MAN relocation</td><td>A record grows or shrinks; every dependent offset is fixed</td><td>Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration</td></tr>
-      <tr><td>E</td><td>Code in the executable's dead space</td><td>A hand-assembled routine hosted in bytes of the executable the game never uses, reached by a two-word detour</td><td>Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items</td></tr>
-      <tr><td>F</td><td>Overlay dead region</td><td>Code hosted inside a resident overlay: in a reference-free zero run, or over a routine nothing on the disc references</td><td>Seru trading, enemy HP bars</td></tr>
-      <tr><td>G</td><td>RAM payload carried on disc</td><td>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader</td><td>Super Arts Pack</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <dl class="kv terms">
+    <dt>A &middot; Static table</dt><dd><p>Bytes in a <code>SCUS_942.54</code> data table, same size.</p><p><strong>Features:</strong> Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name.</p></dd>
+    <dt>B &middot; LZS slot</dt><dd><p>Decompress, mutate, recompress, pad back into a fixed slot.</p><p><strong>Features:</strong> Drops, monster stats, arts power and combos, difficulty scale, custom monster models, Delilas party swap.</p></dd>
+    <dt>C &middot; Script operand</dt><dd><p>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed.</p><p><strong>Features:</strong> Chests, shops, encounters, house doors, inn costs, Earth Egg threshold.</p></dd>
+    <dt>D &middot; MAN relocation</dt><dd><p>A record grows or shrinks; every dependent offset is fixed.</p><p><strong>Features:</strong> Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration.</p></dd>
+    <dt>E &middot; Code in the executable's dead space</dt><dd><p>A hand-assembled routine hosted in bytes of the executable the game never uses, reached by a two-word detour.</p><p><strong>Features:</strong> Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items.</p></dd>
+    <dt>F &middot; Overlay dead region</dt><dd><p>Code hosted inside a resident overlay: in a reference-free zero run, or over a routine nothing on the disc references.</p><p><strong>Features:</strong> Seru trading, enemy HP bars.</p></dd>
+    <dt>G &middot; RAM payload carried on disc</dt><dd><p>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader.</p><p><strong>Features:</strong> Super Arts Pack.</p></dd>
+  </dl>
   <p>Tier E has three kinds of host in the executable: preserved SCUS padding (the <a href="../reference/glossary.html#t-rodata-gap">rodata gap</a>), the verified-dead SCUS <a href="../reference/glossary.html#t-arena">arena</a>, and the body of a SCUS function nothing on the disc references.</p>
   <p>A feature is filed under its main technique, as the <a href="../writeups/disc-patching/index.html">mod catalog</a> files it, and some reach into a second tier:</p>
   <ul class="bullets">
