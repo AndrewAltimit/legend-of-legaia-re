@@ -229,10 +229,16 @@ pub fn thunder_needle_camera(
             }
         }
         4 => {
-            // The word climbs by the frame step a pass (`lbu 0x393` / `addu`
-            // at `0x801F796C..0x801F7978`), one a tick on the engine's
-            // vsync clock, and the ring draws ahead of the cursor gate.
-            let w = st.module_words[0] + 1;
+            // The word climbs by the frame step once a pass (`lbu 0x393` /
+            // `addu` at `0x801F796C..0x801F7978`), ahead of the ring the pass
+            // draws and of the cursor gate. Stepped one a tick, a pass's ring
+            // stood on the word its first tick held, `step - 1` short of
+            // retail's: at step `4` every streak ran shorter by three
+            // 128ths of the radius and drew fewer `rand()` words.
+            let mut w = st.module_words[0];
+            if st.opens_pass || st.frame_step <= 1 {
+                w += i32::from(st.frame_step.max(1));
+            }
             st.module_words[0] = w;
             if w <= THUNDER_NEEDLE_RING_SPAN {
                 arm.ribbons = Some(CastRibbonRing {
@@ -545,7 +551,11 @@ mod tests {
     #[test]
     fn thunder_needle_arm_four_draws_the_ring_for_its_span_only() {
         let seats = ModuleCamSeats::default();
-        let mut st = ModuleCamState::default();
+        let mut st = ModuleCamState {
+            opens_pass: true,
+            frame_step: 1,
+            ..Default::default()
+        };
         thunder_needle_camera(&mut st, 2, seats);
         let drawn = (0..100)
             .filter(|_| thunder_needle_camera(&mut st, 4, seats).ribbons.is_some())
