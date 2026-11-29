@@ -285,6 +285,15 @@ impl World {
         // record's folded step (`bind_npc_clip_cursor`), not by `+0x6A`:
         // handing it the raw word played a gated clip at twice its speed.
         let live = slot.is_some_and(|s| self.npcs.clip_rate_live.contains(&s));
+        // The clip is the actor's `+0x5C`, the one request word the
+        // ambient stream's VM also holds a copy of
+        // ([`Self::script_npc_move`]): left on the seed's copy, the stream's
+        // next tick re-requested it and the anim consumer took the seated
+        // clip back (`retock_innkeeper_talk_open`'s innkeeper, seated on
+        // retail's `8`, back on the seed's `9` a tick later).
+        if let Some(s) = slot {
+            self.script_npc_move(s, clip);
+        }
         if let Some(c) = slot
             .and_then(|s| self.npcs.clip_cursors.get_mut(&s))
             .filter(|c| c.anim_id == clip)
