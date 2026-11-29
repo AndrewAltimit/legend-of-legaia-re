@@ -2040,7 +2040,24 @@ The creature is seated once, in arm 4 (`0x801F6EEC..0x801F6F8C`, right after
 `FUN_801F19EC`): facing `atan2(victim -> caster) + 0x800`, standing half a
 unit (`sin / 2`, `cos / 2`) short of the victim on the caster-victim line. No
 later arm stores to the seat's `+0x34` / `+0x38`. Port:
-`seru_magic_ticks::theeder_seat_placement`, pinned from arm 4 on.
+`seru_magic_ticks::theeder_seat_placement`, re-seated on every pass of arm 4.
+
+The creature still moves once, through arm 11, and the module moves it by its
+clip rather than its seat. Arm 10 stores the root speed `-2` into the creature
+record's second part entry (`lw v0,-0x6CA8(v0)` the record pointer `0x801C9358`,
+`lw v1,0x50(v0)`, `sh v0,0xc(v1)` at `0x801F7774..0x801F7780`), clip `1`, the
+attack clip it holds on its last frame from arm 8 on; arm 11's pass stores `0`
+back (`0x801F794C`). A negative speed steps every pass without a range test
+(`bltz` at `0x80047D3C`), so the creature backs off along its facing through
+arm 11: a `--watch` of its live pair holds the root-motion stores
+(`0x80047DC0`, `0x80047E18`) at `-4` in `z` a step-`4` pass, from `(30, -2307)` to
+`(9, -2374)`, and no other writer after arm 4. Arm 12's sweep and its camera both
+read the moved stand (`lhu v0,0x34(s4)` with `s4` the table's slot 7). The port
+held the arm-4 seat for the whole cast, so the creature stood `21` units forward
+through arms 11 to 14 and the fan, framed on the held seat, swung off retail's
+(`THEEDER_BACKOFF_SPEED`, `World::write_clip_root_speed`). `s82` reads `.9734` to
+`.9804` on `--retail-steps --rand-track` and `.9708` to `.9774` on its own steps.
+Grade `disassembly` + `capture`.
 
 Arm 3 spawns record `0x801F8EE4` on that point at `y = 0`, turned to the
 facing (`0x801F6D64`): the glow on the ground and the light column the

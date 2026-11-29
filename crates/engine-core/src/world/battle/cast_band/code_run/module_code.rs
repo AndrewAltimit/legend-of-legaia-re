@@ -1765,9 +1765,11 @@ impl World {
                             let mut rolled: Vec<(u8, u32)> = Vec::new();
                             // Arm 4 seats the creature between the caster and
                             // the victim, facing the victim (`0x801F6EEC`).
-                            // No later arm writes the seat's position, so it
-                            // stays pinned there for the rest of the cast.
-                            if ctx.phase == ticks_a::THEEDER_RISE_ARM {
+                            // No later arm writes the seat's position: from
+                            // there only the root-motion term moves it, on the
+                            // speed arm 10 stores (below).
+                            let rise = ctx.phase == ticks_a::THEEDER_RISE_ARM;
+                            if rise {
                                 // A replayed capture hands the seat its
                                 // creature already held
                                 // (`BattleState::summon_seat_seed`); arm 4
@@ -1779,10 +1781,21 @@ impl World {
                                     .or_else(|| self.theeder_seat_for(caster_slot, victim_slot));
                             }
                             if let Some(seat) = self.casting.module_theeder.seat {
-                                self.pin_theeder_seat(seat_slot, seat);
-                                // The camera arms frame slot 7 as arm 4 left
-                                // it: one seat, which the director reads.
-                                let (x, z, facing) = seat;
+                                if rise {
+                                    self.pin_theeder_seat(seat_slot, seat);
+                                }
+                                // The camera arms frame slot 7 where it stands
+                                // (`lhu v0,0x34(s4)` / `lhu v1,0x38(s4)`, `s4`
+                                // the table's slot 7): arm 4's seat, and from
+                                // arm 11 on wherever the back-off took it.
+                                let (x, z, facing) =
+                                    self.actors.get(usize::from(seat_slot)).map_or(seat, |a| {
+                                        (
+                                            a.move_state.world_x,
+                                            a.move_state.world_z,
+                                            a.battle.facing_angle & 0xFFF,
+                                        )
+                                    });
                                 self.casting.module_cam.creature =
                                     Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
                                         x,
@@ -1802,6 +1815,7 @@ impl World {
                                     .then_some(!self.casting.module_pass_repeat),
                             );
                             let attack_in = ctx.phase == ticks_a::THEEDER_ATTACK_ARM;
+                            let phase_in = ctx.phase;
                             let mut struck = false;
                             let mut faced: Vec<u8> = Vec::new();
                             let tick = ticks_a::theeder_tick(
@@ -1850,6 +1864,25 @@ impl World {
                                     legaia_engine_cast::cast_module_ticks::THEEDER_HIT_SPRITE_SCALE;
                             }
                             self.casting.module_theeder = fx;
+                            // Arm 10 stores the root speed `-2` into the
+                            // creature record's attack entry and arm 11's pass
+                            // stores `0` back (`0x801F7780`, `0x801F794C`): the
+                            // creature, held on that clip's last frame, backs
+                            // off along its facing through arm 11.
+                            let backoff = match phase_in {
+                                ticks_a::THEEDER_RAMP_RESET_ARM => {
+                                    Some(ticks_a::THEEDER_BACKOFF_SPEED)
+                                }
+                                ticks_a::THEEDER_RETARGET_ARM if ctx.phase != phase_in => Some(0),
+                                _ => None,
+                            };
+                            if let Some(speed) = backoff {
+                                self.write_clip_root_speed(
+                                    seat_slot,
+                                    ticks_a::THEEDER_BACKOFF_CLIP,
+                                    speed,
+                                );
+                            }
                             // Arm 7's shot is armed on the pass its clip wait
                             // lets through (`0x801F7274`).
                             if attack_in
