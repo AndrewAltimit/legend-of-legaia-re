@@ -1068,6 +1068,12 @@ pub struct BattleState {
     pub shadow_price_due: bool,
     /// What that undone push stored.
     pub shadow_cost: u16,
+    /// The last ring push's raw cost (before the history's `0x2BC` clamp) and
+    /// what priced it, for the cast recorder: bit `0` a clip's polls loaded it,
+    /// `1` the census was set aside for the state's table, `2` an arm table's
+    /// step, `3` a command surface's work, `4` an `"ME"` decode, `5` a held
+    /// seek, `6` no census priced it. A diagnostic.
+    pub push_diag: (u16, u8),
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
@@ -2054,6 +2060,7 @@ impl BattleState {
             price_diag: None,
             shadow_price_due: false,
             shadow_cost: 0,
+            push_diag: (0, 0),
             me_decode_work: 0,
             cast_arm_pass: None,
             pending_frame_step: None,

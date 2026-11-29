@@ -327,6 +327,16 @@ impl World {
             (loaded, cost)
         };
         let (loaded, cost) = price(poly, work, work_line);
+        self.battle.push_diag = (
+            cost,
+            u8::from(loaded.is_some())
+                | u8::from(table_kept) << 1
+                | u8::from(arm_step.is_some()) << 2
+                | u8::from(surface > 0) << 3
+                | u8::from(me_decode > 0) << 4
+                | u8::from(seek_held) << 5
+                | u8::from(poly.is_none()) << 6,
+        );
         self.battle.frame_cost_ring_before =
             matches!((arm_step, poly), (Some(_), None)).then_some(self.battle.frame_cost_ring);
         let before = self.battle.frame_cost_ring;
