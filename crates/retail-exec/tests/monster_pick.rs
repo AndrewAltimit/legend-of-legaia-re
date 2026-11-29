@@ -119,13 +119,19 @@ fn gen_monster(rng: &mut Rng) -> Monster {
             ][rng.below(26) as usize],
             _ => 1 + rng.below(0xC0) as u8,
         },
-        hp: match rng.below(3) {
+        // The half-HP tests (`max_hp >> 1` against the live HP) at both
+        // sides of their edge, and the MP tests' thresholds (`> 99`,
+        // `sltiu 0xFF`) the same.
+        hp: match rng.below(5) {
             0 => max_hp,
             1 => 1 + (u32::from(max_hp) / 3) as u16,
+            2 => (max_hp >> 1).max(1),
+            3 => (max_hp >> 1) + 1,
             _ => 1 + rng.below(u32::from(max_hp)) as u16,
-        },
+        }
+        .min(max_hp),
         max_hp,
-        mp: [0, 5, 40, 0x62, 0x63, 0x81, 0x82, 999][rng.below(8) as usize],
+        mp: [0, 5, 40, 0x62, 0x63, 0x64, 0x81, 0x82, 0xFE, 0xFF, 999][rng.below(11) as usize],
         atk: rng.below(500) as u16,
         int: rng.below(500) as u16,
         gauge: [0, 1, 8, 50, 288][rng.below(5) as usize],
