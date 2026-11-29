@@ -71,6 +71,17 @@
   </figure>
 
   <h3 id="token-layout">Token layout</h3>
+  <p>The control byte is read one bit per item, least-significant bit first:</p>
+  <div class="byte-map" role="img" aria-label="Control byte: bit 0 flags the first item, bit 7 the eighth; a set bit is a literal and a clear bit is a back-reference">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">bit 0</span><span class="bm-name">item 1</span><span class="bm-size">1 = lit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 1</span><span class="bm-name">item 2</span><span class="bm-size">0 = ref</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 2</span><span class="bm-name">item 3</span><span class="bm-size">1 bit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 3</span><span class="bm-name">item 4</span><span class="bm-size">1 bit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 4</span><span class="bm-name">item 5</span><span class="bm-size">1 bit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 5</span><span class="bm-name">item 6</span><span class="bm-size">1 bit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 6</span><span class="bm-name">item 7</span><span class="bm-size">1 bit</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bit 7</span><span class="bm-name">item 8</span><span class="bm-size">1 bit</span></div>
+  </div>
   <table class="layout">
     <thead><tr><th>Item</th><th>Size</th><th>Bits</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -85,6 +96,8 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">b1 [7:4]</span><span class="bm-name">position high 4 bits</span><span class="bm-size">4 bits</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">b1 [3:0]</span><span class="bm-name">length &minus; 3</span><span class="bm-size">4 bits</span></div>
   </div>
+  <p><code>position = b0 | ((b1 &amp; 0xF0) &lt;&lt; 4)</code> and <code>length = (b1 &amp; 0x0F) + 3</code>, so a match is 3..=18 bytes. The position is an index into the ring, not a distance back from the write cursor.</p>
+  <p>The output length is supplied by the caller; it is not in the stream. Every property in this section is Confirmed.</p>
 </section>
 
 <section class="doc-section" id="pseudocode">
@@ -122,8 +135,17 @@ while out.len() &lt; expected_output_size {
 }</code></pre>
   <p>The <code>0xFF00</code> mask is how the control register knows when to refill. Each shift right moves one of the eight set high bits down; after eight shifts bit 8 is clear, and the test at the top of the loop reads the next flag byte.</p>
   <p>A back-reference copies byte by byte and writes each byte to the ring as it goes, so a reference may overlap its own output (the run-length case). The copy stops early if it reaches the expected output size.</p>
-  <p>The port's decoder produces the same bytes without keeping the ring: the output is the ring. With <code>i</code> bytes out, a reference at position <code>p</code> reads one fixed distance behind the cursor for its whole length, <code>d = ((0xFEE + i - p - 1) &amp; 0xFFF) + 1</code>, and a read from before the start of the output is a zero, the ring's initial state.</p>
-  <p>A plain ring decoder stays in the tree as test code, and the two are compared on bytes, consumed length and error text across the disc's streams and synthetic garbage.</p>
+  <h3 id="the-ports-decoder">The port's decoder keeps no ring</h3>
+  <p><code>decompress_tracked</code> produces what the loop above produces without keeping the ring: the output is the ring. With <code>i</code> bytes out, the write cursor is <code>(0xFEE + i) &amp; 0xFFF</code>, and ring cell <code>r</code> holds the newest output byte whose position has that residue, or zero if no byte has it yet.</p>
+  <p>So a reference at position <code>p</code> reads one fixed distance <code>d</code> behind the cursor for its whole length:</p>
+<pre><code>d = ((0xFEE + i - p - 1) &amp; 0xFFF) + 1        1..=4096
+byte at output position k = k &gt;= d ? output[k - d] : 0</code></pre>
+  <p>A position equal to the cursor is the <code>d = 4096</code> case: the read comes before the write, so it sees the oldest cell. A read from before the start of the output is a zero, which is the ring's initial state, and a reference can straddle that start.</p>
+  <p>The straightforward ring decoder stays in the tree as test code (<code>crates/lzs/src/reference_decoder.rs</code>). The two are compared on bytes, <code>consumed</code> and error text in two places:</p>
+  <ul class="bullets">
+    <li>over synthetic garbage and reference-heavy streams (<code>crates/lzs/src/tests.rs</code>);</li>
+    <li>disc-gated, over the byte accounting's census of the disc's streams, with each one also truncated and stopped short (<code>crates/disc-audit/tests/lzs_decoder_reference_real.rs</code>).</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="container-format">
@@ -145,17 +167,17 @@ while out.len() &lt; expected_output_size {
   <p>The retail game ships only the <em>decoder</em>; there is no Sony encoder to reverse. <code>psx_lzs::compress</code> is an encoder written fresh for re-packing edited assets - it is what lets the <a href="../tooling/randomizer.html">randomizer / disc patcher</a> put a modified monster, script or texture back into the same slot on the disc:</p>
   <ul class="bullets">
     <li>An LZSS matcher with one-step lazy matching (defer a match by a byte when the next position yields a strictly longer one) whose output the retail decoder accepts byte-for-byte - <strong>not</strong> a bit-exact clone of Sony's packer.</li>
-    <li>Correctness criterion: <code>decompress(compress(x)) == x</code>, checked by round-tripping every compressed entry on the disc.</li>
+    <li>Correctness criterion: <code>decompress(compress(x)) == x</code>, checked by a disc-gated round-trip over every compressed entry of the real PROT corpus.</li>
     <li>The lazy step matters for in-place editing. A purely greedy parse overshoots a scene MAN's original footprint by a handful of bytes, and those footprints have no compressed slack; with the lazy step every scene MAN but one fits its exact original span.</li>
     <li><code>compress_optimal</code> is a slower shortest-encoding parse (a dynamic program over the token graph). Its output is never longer than <code>compress</code>'s, and it closes the last couple of bytes on the few retail streams whose footprint has zero slack.</li>
   </ul>
-  <p>A linear-history match at distance <code>d</code> maps onto the ring-buffer back-reference position <code>(0xFEE + i - d) &amp; 0xFFF</code>, where <code>i</code> is the output position. Capping the emitted distance at <code>4096 - 18</code> keeps every in-copy read (including the self-overlapping run-length case where <code>d &lt; len</code>) unambiguous.</p>
+  <p>A linear-history match at distance <code>d</code> maps onto the ring-buffer back-reference position <code>(0xFEE + i - d) &amp; 0xFFF</code>, where <code>i</code> is the output position. Capping the emitted distance at <code>4096 - 18</code> keeps every in-copy read (including the self-overlapping run-length case where <code>d &lt; len</code>) unambiguous, so a plain linear match decodes byte-for-byte.</p>
   <p>The encoder does real compression (not literal-only), so re-packed streams fit the slack in fixed-size slots like the monster archive's <code>0x14000</code>-byte records - the story told in <a href="../writeups/disc-patching/b-lzs-slots.html">the disc-patching write-up on LZS slots</a>.</p>
 </section>
 
 <section class="doc-section" id="where-lzs-is-consumed">
   <h2>Where LZS is consumed</h2>
-  <p>The asset-type dispatcher - the routine that routes each loaded asset to its format handler - calls the LZS path when its <code>copy_only</code> flag is zero. See <a href="asset-type.html">asset type dispatcher</a>. The descriptor-pair containers above are walked by <code>FUN_80020224</code> (<a href="asset-descriptor.html">asset descriptor</a>).</p>
+  <p>The asset-type dispatcher <code>FUN_8001F05C</code> - the routine that routes each loaded asset to its format handler - calls the LZS path when its <code>copy_only</code> flag is zero. See <a href="asset-type.html">asset type dispatcher</a>. The descriptor-pair containers above are walked by <code>FUN_80020224</code> (<a href="asset-descriptor.html">asset descriptor</a>).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
