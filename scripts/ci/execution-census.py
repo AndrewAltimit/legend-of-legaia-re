@@ -392,6 +392,31 @@ def flags(r) -> str:
         ("X" if r["differential"] else ".") + ("D" if r["dumped"] else ".") + ("I" if r["ignored"] else ".")
 
 
+# Ignore sections whose rows say no routine begins at the address.
+CONTRADICTED = frozenset({"ghidra_phantoms", "worklist_phantom", "worklist_interior", "worklist_shared_tail"})
+
+
+def class_of(addr: str, ports, docs, dumped, prot_label) -> str:
+    """Where a catalog address belongs, for grouping list (c): the overlay
+    its dump names, else the crate its PORT tag lives in, else its first
+    subsystem page."""
+    stem = dumped.get(addr, "")
+    m = re.match(r"overlay_(.+)_[0-9a-f]{8}$", stem)
+    if m:
+        x = m.group(1)
+        n = re.match(r"^(\d{4})", x)
+        if n and int(n.group(1)) in prot_label:
+            return prot_label[int(n.group(1))]
+        return re.sub(r"_\d{4}.*$", "", x)
+    if addr in ports:
+        return "crate " + sorted(ports[addr])[0]
+    pages = sorted(docs.get(addr, ()))
+    sub = [p for p in pages if p.startswith("docs/subsystems/")]
+    if sub:
+        return "doc " + Path(sub[0]).stem
+    return "scus" if int(addr, 16) < 0x801C0000 else "overlay (unlabelled)"
+
+
 def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path | None, detail=None, callers=None):
     game = [r for r in rows if r["where"] not in ("kernel", "bios")]
     total = sum(r["hits"] for r in rows)
@@ -444,6 +469,13 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
           ("dumped", lambda r: "yes" if r["dumped"] else "no"))
     table("(a) executed, never cited - by distinct states", unc, lambda r: (-r["states"], -r["hits"]),
           ("dumped", lambda r: "yes" if r["dumped"] else "no"))
+    # Executed game code with no port: the ignore rows play reaches. A row
+    # that says no routine begins at the address is contradicted by a
+    # `jal` / `jalr` landing there.
+    unported = [r for r in game if not r["ported"] and r["ignored"] != "library"]
+    table("(a2) executed, not ported, not library - by hits", unported, lambda r: -r["hits"],
+          ("ignore row", lambda r: f"{r['ignored'] or '-'} `{ignore.get(r['entry'], ('-',))[0]}`"
+           + (" CONTRADICTED: a call lands here" if ignore.get(r["entry"], ("",))[0] in CONTRADICTED else "")))
 
     def bext(r):
         if not r["differential"]:
@@ -468,35 +500,44 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
             ds = ", ".join(f"{pc}{'T' if m & 1 else ''}{'F' if m & 2 else ''}" for pc, m in d[:12])
             L.append(f"- `{r['entry']}` ({r['hits']} hits, {r['states']} states): {ds}{' ...' if len(d) > 12 else ''}")
 
-    # (c): cited or ported, never executed.
-    cited = set(docs) | set(ports)
-    never = sorted(a for a in cited if a not in addrs)
-    seen_ovl = Counter(r["where"].split(":")[0] for r in rows if r["where"].startswith(tuple("abcdefghijklmnopqrstuvwxyz")))
+    # (c): ported, or dumped and documented, never executed. Addresses an
+    # ignore row says are no routine entry are left out.
+    prot_label = {}
+    if OVERLAYS.exists():
+        for o in tomllib.loads(OVERLAYS.read_text()).get("overlays", []):
+            prot_label.setdefault(o["prot_index"], o["label"])
+    pop = {a for a in set(ports) | (set(docs) & set(dumped))
+           if not (a in ignore and ignore_kind(ignore[a][0]) == "address")}
+    never = sorted(a for a in pop if a not in addrs)
+    ran = Counter(r["where"].split(":")[0] for r in rows if ":" in r["where"])
+    ran_crate = Counter()
+    for r in rows:
+        for c in ports.get(r["entry"], ()):
+            ran_crate[c] += 1
     groups = defaultdict(list)
     for a in never:
-        stem = dumped.get(a, "")
-        m = re.match(r"overlay_(.+)_[0-9a-f]{8}$", stem)
-        if m:
-            g = m.group(1)
-        elif int(a, 16) < 0x801C0000:
-            g = "scus"
-        else:
-            g = "overlay (unnamed)"
-        groups[g].append(a)
+        groups[class_of(a, ports, docs, dumped, prot_label)].append(a)
     L.append("")
-    L.append("## (c) cited or ported, never executed in the corpus")
+    L.append("## (c) ported, or dumped and documented, never executed in the corpus")
     L.append("")
-    L.append(f"{len(never)} of {len(cited)} documented or ported addresses never ran "
-             f"({sum(1 for a in never if a in ports)} of them ported).")
+    L.append(f"{len(never)} of {len(pop)} addresses never ran ({sum(1 for a in never if a in ports)} of "
+             f"{sum(1 for a in pop if a in ports)} ported).")
     L.append("")
-    L.append("| class | addresses | ported | ignore rows | class ran in corpus | reading |")
+    L.append("| class | never ran | ported | library rows | class ran in corpus | reading |")
     L.append("|---|---:|---:|---:|---|---|")
-    for g, xs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+    for g, xs in sorted(groups.items(), key=lambda kv: (-sum(1 for a in kv[1] if a in ports), -len(kv[1]))):
         np_ = sum(1 for a in xs if a in ports)
-        ni = sum(1 for a in xs if a in ignore)
-        ran = "yes" if (g == "scus" or seen_ovl.get(g)) else "no"
-        reading = ("rare path or dead (its image ran)" if ran == "yes" else "corpus hole (image never loaded)")
-        L.append(f"| {g} | {len(xs)} | {np_} | {ni} | {ran} | {reading} |")
+        ni = sum(1 for a in xs if a in ignore and ignore_kind(ignore[a][0]) == "library")
+        if g.startswith("crate "):
+            seen = ran_crate.get(g[6:], 0)
+        elif g.startswith(("doc ", "scus")):
+            seen = 1
+        else:
+            seen = ran.get(g, 0)
+        reading = "rare path or dead: its image ran" if seen else "corpus hole: its image never ran"
+        L.append(f"| {g} | {len(xs)} | {np_} | {ni} | {'yes' if seen else 'no'} | {reading} |")
+        if len(L) > 2000:
+            break
     text = "\n".join(L) + "\n"
     if out_md:
         out_md.write_text(text)
