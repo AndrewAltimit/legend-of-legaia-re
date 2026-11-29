@@ -225,14 +225,20 @@ impl World {
         else {
             return false;
         };
+        let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
+        let parked = x >= hide - 64 && z >= hide - 64;
+        // A placement the load already parks keeps the load's heading, which
+        // is not the beat's: `garmel` `P2[10]` parks Noa and Gala with
+        // `CC 1B 51 7F 7F 84 ..` (compass index `4`), and a card load past
+        // it hides them facing their spawn's `0`. The heading is still the
+        // beat's history, so a parked seat takes it.
         match self.npcs.positions.get(&slot) {
             Some(&p) if p != (x, z) => {}
+            Some(_) if parked => {}
             _ => return false,
         }
         self.npcs.positions.insert(slot, (x, z));
         self.npcs.motions.remove(&slot);
-        let hide = legaia_engine_field::man_field_scripts::FIELD_OFFMAP_HIDE_XZ;
-        let parked = x >= hide - 64 && z >= hide - 64;
         if parked {
             self.npcs
                 .headings
