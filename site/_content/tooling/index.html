@@ -18,7 +18,7 @@
     <li><a href="#more"><strong>More tooling docs</strong></a> - CI gates and triage ledgers, on GitHub only.</li>
   </ul>
   <h3 id="terms">Words these pages share</h3>
-  <p>The tooling pages lean on a handful of terms. These are the ones worth knowing before you pick a card.</p>
+  <p>The tooling pages lean on a handful of terms. These are the ones worth knowing before you pick a card; the <a href="../reference/glossary.html">glossary</a> has the rest.</p>
   <dl class="kv">
     <dt>Disc image</dt><dd>The <code>.bin</code> file read off your own Legend of Legaia disc. Every tool starts from it, and none of its contents are in this repository.</dd>
     <dt>Retail</dt><dd>The original game as it shipped, run on a PlayStation or in an emulator. It is what the port is measured against.</dd>
@@ -26,7 +26,7 @@
     <dt>Overlay</dt><dd>Code the game pages into RAM on demand instead of keeping it in the executable. Most of the game's logic lives in overlays.</dd>
     <dt>Save state</dt><dd>An emulator's snapshot of the running game, memory included. The capture and measurement tools read retail's behaviour out of save states.</dd>
     <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse.</dd>
-    <dt>Oracle</dt><dd>A check whose expected answer comes from retail itself (its bytes, its memory, or its code run directly) and not from a value someone wrote down.</dd>
+    <dt>Oracle</dt><dd>A check that compares the port with something retail produced, as opposed to with the port's own earlier output.</dd>
   </dl>
 </section>
 
