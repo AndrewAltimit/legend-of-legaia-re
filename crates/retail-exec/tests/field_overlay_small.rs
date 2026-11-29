@@ -268,6 +268,43 @@ fn the_actor_clone_matches_retail() {
             "case {case}"
         );
     }
+    // The allocator answering null: the helper has already written the
+    // template's `+4` (`0x801D8384`, ahead of the call) and writes nothing
+    // after; the world's clone on an exhausted pool seats nothing.
+    cpu.hook(SPAWN, |r, _| r.r[V0] = 0);
+    for case in 0..64 {
+        let junk: Vec<u8> = (0..0x100).map(|_| rng.next() as u8).collect();
+        cpu.mem.load(SRC, &junk);
+        cpu.mem.load(DST, &[0xA5; 0x100]);
+        let args = [SRC, rng.next() & 0x00FF_FFFF, rng.next() & 0xFFFF];
+        assert_eq!(cpu.call(CLONE, &args), Stop::Returned, "null case {case}");
+        assert_eq!(
+            cpu.mem.read(DST, 0x100),
+            vec![0xA5; 0x100],
+            "null case {case}"
+        );
+        assert_eq!(cpu.mem.rd16(DESCRIPTOR + 4), cpu.mem.rd16(SRC + 0x64));
+
+        let mut w = legaia_engine_core::world::World::new();
+        w.player_actor_slot = Some(0);
+        w.actors[0].active = true;
+        let free = w
+            .spawn_actor_clone(0xF8, args[1], args[2] as i16)
+            .expect("a free pool seats the clone");
+        w.actors[free].active = false;
+        w.drive_exhaust_actor_pool();
+        assert_eq!(
+            w.spawn_actor_clone(0xF8, args[1], args[2] as i16),
+            None,
+            "null case {case}"
+        );
+        assert!(
+            w.actors
+                .iter()
+                .all(|a| a.handler != legaia_engine_field::actor_handler::ActorHandler::ClipFade),
+            "null case {case}: nothing seated"
+        );
+    }
 }
 
 /// The morph-weight spawner `FUN_801D77F4` over generated VDF blocks (one to
