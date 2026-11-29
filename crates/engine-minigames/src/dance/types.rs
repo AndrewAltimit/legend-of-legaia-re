@@ -239,6 +239,8 @@ pub struct DancerProbe {
     pub tri_cursor: usize,
     pub tri_meter: i32,
     pub clip: i16,
+    /// The clip driver's hold bit (`+0x62 & 8`).
+    pub clamp: bool,
 }
 
 /// One dancer's live state (the per-player arrays of the retail overlay).
@@ -273,6 +275,12 @@ pub(super) struct Dancer {
     pub(super) move_just_ended: bool,
     /// The clip id that move bound.
     pub(super) last_move: u16,
+    /// The clip driver's hold bit (`+0x62 & 8`): the bound clip holds its
+    /// last frame instead of wrapping. The award block recomputes it each
+    /// tick it runs, set unless the bound clip is the kind's idle or dance
+    /// loop (`0x801D16D0..0x801D1718`); [`super::DanceBodyFrame::move_clip`]
+    /// is the display track's side of the same bit.
+    pub(super) clamp: bool,
     /// The actor flag word (`+0x10`). Only the bits the dance overlay writes
     /// are modelled: [`crate::minigame_actor::FLAG_PARTY_CLIP_BANK`] (the anim
     /// word's `0x200`) and [`crate::minigame_actor::FLAG_DRIVE_CLIP`].
@@ -337,6 +345,7 @@ impl Dancer {
         self.show_loop = show;
         self.clip = id;
         self.clip_rate = clip.rate;
+        self.clamp = false;
         if clip.party_bank {
             self.flags |= crate::minigame_actor::FLAG_PARTY_CLIP_BANK;
         } else {

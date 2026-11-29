@@ -71,6 +71,7 @@ struct Row {
     tri_cursor: u32,
     tri_meter: i32,
     clip: i16,
+    clamp: bool,
 }
 
 /// A CPU with the dance overlay in, `rand()` on a shared stream, the hall's
@@ -232,6 +233,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
                     tri_cursor: word(&mut cpu, TRI_CURSOR),
                     tri_meter: word(&mut cpu, TRI_METER) as i32,
                     clip: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x5C) as i16,
+                    clamp: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x62) & 8 != 0,
                 };
                 let p = g.dancer_probe(s);
                 let port = Row {
@@ -247,6 +249,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
                     tri_cursor: p.tri_cursor as u32,
                     tri_meter: p.tri_meter,
                     clip: p.clip,
+                    clamp: p.clamp,
                 };
                 assert_eq!(
                     retail, port,
@@ -286,6 +289,7 @@ fn row_of(cpu: &mut Cpu, s: usize) -> Row {
         tri_cursor: word(cpu, TRI_CURSOR),
         tri_meter: word(cpu, TRI_METER) as i32,
         clip: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x5C) as i16,
+        clamp: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x62) & 8 != 0,
     }
 }
 
@@ -304,6 +308,7 @@ fn port_row(g: &DanceGame, s: usize) -> Row {
         tri_cursor: p.tri_cursor as u32,
         tri_meter: p.tri_meter,
         clip: p.clip,
+        clamp: p.clamp,
     }
 }
 
@@ -387,15 +392,18 @@ fn probe_leaves(cpu: &mut Cpu, g: &DanceGame, n: u32, press: u32) -> (u32, [u32;
     if let (Some(dir), Some(_)) = (dir, accepted) {
         cpu.mem.wr32(PAD_EDGE, edge);
         assert_eq!(cpu.call(AWARD, &[0]), Stop::Returned);
-        // The clip the award stores is a staging value the tick rebinds;
-        // the port's press binds the final clip, so it is left out here.
+        // The clip the award stores is a staging value the tick rebinds, and
+        // the tick sets its hold bit; the port's press binds the final clip,
+        // so both are left out here.
         let retail = Row {
             clip: 0,
+            clamp: false,
             ..row_of(cpu, 0)
         };
         restore(cpu);
         let port = Row {
             clip: 0,
+            clamp: false,
             ..port_row(&c, 0)
         };
         assert_eq!(retail, port, "award {dir:?}");
@@ -538,6 +546,8 @@ fn whole_songs_run_as_retail_runs_them() {
     let mut finals = Vec::new();
     let mut anchored = false;
     let mut graded = [0usize; 2];
+    // Frames a dancer's bound move holds its last frame (`+0x62 & 8`).
+    let mut held = 0;
     for scenario in 0..24 {
         let mode = [
             DanceMode::Qualifier,
@@ -643,6 +653,7 @@ fn whole_songs_run_as_retail_runs_them() {
             }
             let retail: Vec<Row> = (0..n as usize).map(|s| row_of(&mut cpu, s)).collect();
             let port: Vec<Row> = (0..n as usize).map(|s| port_row(&g, s)).collect();
+            held += retail.iter().filter(|r| r.clamp).count();
             assert_eq!(
                 (retail, now == 0x14, (10..=12).contains(&now) && now != 10),
                 (port, g.finished(), g.in_finale()),
@@ -707,6 +718,7 @@ fn whole_songs_run_as_retail_runs_them() {
     eprintln!("closing tallies {finals:?}");
     assert!(anchored, "the hands-off run passed the capture's point");
     assert!(graded.iter().all(|&n| n > 0), "won / lost {graded:?}");
+    assert!(held > 100, "held {held}");
 }
 
 /// The count-in, states `3..=7` of `FUN_801CF470` from the READY banner to

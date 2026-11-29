@@ -1522,6 +1522,7 @@ impl DanceGame {
             let same = d.move_just_ended && d.last_move == clip.anim_id & 0x1FF;
             d.last_move = clip.anim_id & 0x1FF;
             d.bind_move(&clip);
+            d.clamp = !loops.contains(&(clip.anim_id & 0x1FF));
             d.move_left = if same { len.min(1) } else { len };
         }
     }
@@ -1589,6 +1590,7 @@ impl DanceGame {
             tri_cursor: d.tri_cursor,
             tri_meter: d.tri_meter,
             clip: d.clip,
+            clamp: d.clamp,
         }
     }
 
