@@ -403,6 +403,10 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   </table>
   </div>
   <p>The port stepped every fresh glide on its arming frame; with the rule, the camera rows that disagree with retail&rsquo;s film fall from <code>360</code> to none in the Biron Monastery mist cutscene, and from <code>455</code> to <code>189</code> on the approach to Zeto in his dungeon.</p>
+  <aside class="callout callout-provenance">
+    <p class="callout-title">Not a timing knob</p>
+    <p>Neither of these two rules - the player ticking first, and the fresh glide&rsquo;s wait - is a timing knob. Both are the order retail&rsquo;s own loop runs in, read from the disassembly and confirmed on PCSX-Redux films (per-vsync captures from the emulator); the port has no setting for them, in the default mode or under <code>--retail</code>.</p>
+  </aside>
   <h3>A box opens on the frame after its line</h3>
   <p>The dialogue pager sits on list 0 ahead of the record contexts, so the frame a record reaches a line leaves the pager waiting, and the box&rsquo;s first call (one character, no press read) is the next frame&rsquo;s. A Cross on that frame is spent; the page types on.</p>
   <p>The port opened the box a vsync early and took that press as a skip: on the approach to Zeto the Meta box closed a press early and the scene ran twenty vsyncs ahead, camera rows off retail <code>276</code> to <code>112</code>.</p>
@@ -410,10 +414,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   <p>When a timeline ends with no hand-back op, the follow camera keeps the shot until Vahn moves, then eases from it. The port snapped to the zone pose and the focus clamp; at the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Camera rows off retail <code>364</code> to <code>16</code>.</p>
   <h3>A voice line slows the frame that starts it</h3>
   <p>The clip&rsquo;s start issues its CD commands mid-frame and its polls load the rest, so in retail that frame already runs five vsyncs and the pacer (the routine that sets the frame step) steps up from the next. The port priced the frame before its scripts ran and fell two vsyncs off retail&rsquo;s grid for the whole line; over Zeto&rsquo;s defeat the camera rows off retail fall from <code>531</code> to <code>204</code>.</p>
-  <aside class="callout callout-provenance">
-    <p class="callout-title">Not a timing knob</p>
-    <p>Neither of the last two rules is a timing knob. Both are the order retail&rsquo;s own loop runs in, read from the disassembly and confirmed on PCSX-Redux films (per-vsync captures from the emulator); the port has no setting for them, in the default mode or under <code>--retail</code>.</p>
-  </aside>
+  <p>Unlike the two list-order rules above, this one is a priced cost with settings behind it: the engine prices a field frame under a clip&rsquo;s read (<code>World::field_xa_polled_cost</code>) behind <code>WorldToggles::field_frame_span_law</code>, on the machine that <code>WorldToggles::field_cd_timing</code> names. Play runs a console&rsquo;s timing; the harnesses, films and comparison runs use PCSX-Redux&rsquo;s, the recordings&rsquo; machine.</p>
 </section>
 
 <section class="doc-section" id="ending-credits" data-doc="-">
