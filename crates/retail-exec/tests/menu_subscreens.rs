@@ -650,6 +650,23 @@ fn the_buy_recipient_picker_steps_as_retail_steps() {
                         .collect();
                     assert!(after.contains(&(item as u8)), "{what}: equipped");
                     assert!(changed.len() <= 1, "{what}");
+                    // The slot the class picks (`0x801DB5D0..0x801DB690`):
+                    // the weapon category's for a weapon, else the class
+                    // table's, and the piece it displaces back in the bag
+                    // (`0x801DB694..0x801DB6A8`), as the runtime's equip buy
+                    // places them.
+                    let category = info.entry(item as u8).expect("an equip record").category;
+                    let slot = legaia_engine_menus::equip_session::record_byte_for_category(
+                        category, id as u8,
+                    );
+                    let old = before[usize::from(party_index)][slot];
+                    assert_eq!(after[slot], item as u8, "{what}: slot {slot}");
+                    let want_given: Vec<(u32, u32)> = if old != 0 {
+                        vec![(u32::from(old), 1)]
+                    } else {
+                        Vec::new()
+                    };
+                    assert_eq!(*given.borrow(), want_given, "{what}: the displaced piece");
                     assert_eq!(gold_before - gold_now, cost as u32, "{what}");
                     points_now = apply_point_card(points_now as i32, point_credit) as u32;
                     equips += 1;
