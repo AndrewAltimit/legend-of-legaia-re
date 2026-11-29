@@ -7,44 +7,110 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Extraction PROT entry 888 (raw TOC index <code>0x37A</code>); 297 records</dd>
+    <dt>Where</dt><dd>Extraction PROT entry 888 (raw TOC index <code>0x37A</code>); 2 sectors, 297 records</dd>
     <dt>Loader</dt><dd><code>FUN_8001FA88</code>, whose only caller on the disc is battle init <code>FUN_800513F0</code></dd>
     <dt>Record</dt><dd>8 bytes, the same columns as the static SFX descriptor</dd>
     <dt>Index</dt><dd>Row = cue id &minus; <code>0x200</code></dd>
+    <dt>In RAM</dt><dd>A <code>0x1800</code>-byte buffer whose address lands in the shared current-bundle slot <code>gp+0x5B8</code> (<code>_DAT_8007B8D0</code>)</dd>
     <dt>Session handle</dt><dd><code>gp+0x678</code> (<code>0x8007B990</code>): pointer to this bank's record table</dd>
-    <dt>Parser</dt><dd><code>legaia_container_formats::bse_bank</code>; detection class <code>bse_bank</code></dd>
+    <dt>Parser</dt><dd><code>legaia_container_formats::bse_bank</code> (<code>crates/container-formats/src/bse_bank.rs</code>); detection class <code>bse_bank</code></dd>
+    <dt>Confidence</dt><dd>Confirmed from the disassembly: the identification, the header word, the stride, the record columns and the row-to-cue-id mapping</dd>
     <dt>Used by</dt><dd>battle cue router <code>FUN_8004FE5C</code>, the sound drainer <code>FUN_80016B6C</code></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="when">
   <h2>A battle load, not a boot load</h2>
-  <p>The loader looks like a sound-init routine, and it has exactly one caller anywhere on the disc: battle init, run once at battle-scene setup. So the bank is loaded for each battle rather than once at start-up.</p>
-  <p>The loader names the file two ways on a dev / retail flag - by path string in the dev branch, by archive index in the retail branch - and both write the same buffer. That is what ties the file name <code>bse.dat</code> to the archive entry.</p>
-  <h3>Two pointers, two jobs</h3>
+  <p>The loader looks like a sound-init routine, and it has exactly one caller anywhere on the disc: battle init, run once at battle-scene setup. So the bank is loaded for each battle rather than once at start-up and kept for the session.</p>
+
+  <h3 id="which-entry">The loader names the file two ways</h3>
+  <p><code>FUN_8001FA88</code> allocates a <code>0x1800</code>-byte buffer into <code>_DAT_8007B8D0</code> (<code>jal 0x80017888</code>, <code>a1 = 0x1800</code>), then fills it down one of two branches on the dev / retail flag <code>_DAT_8007B8C2</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Branch</th><th>How it names the file</th></tr></thead>
+    <tbody>
+      <tr><td>dev (<code>== 0</code>)</td><td>path opener on <code>0x8007B3AC</code> (<code>lui a0,0x8008</code> / <code>addiu a0,a0,-0x4c54</code>), the <code>"bse.dat"</code> string in the <a href="sound-driver.html">sound-driver path cluster</a></td></tr>
+      <tr><td>retail (<code>!= 0</code>)</td><td><code>byindex_sync_loader(0x37A, &hellip;, 1)</code> - <code>li a0,0x37a</code> in the branch-delay slot at <code>0x8001FAD0</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Both branches write the same destination buffer, so the dev file name and the retail TOC index name the same asset. Raw TOC <code>0x37A</code> is <strong>extraction entry 888</strong> under the <a href="cdname.html#numbering-space">+2 numbering correction</a> (<code>ghidra/scripts/funcs/8001fa88.txt</code>).</p>
+  <p>The size agrees. <code>byindex_sync_loader</code> resolves through <code>FUN_8003E8A8</code>, whose sector count is the entry's size: 2 sectors for entry 888, which fits the <code>0x1800</code>-byte destination. The expression <code>toc[p+5] - toc[p+3] + 4</code> gives 88 sectors there, which would not fit; it <a href="prot.html#deep-dive">is not an entry's size</a>.</p>
+
+  <h3 id="caller-chain">One caller: battle init</h3>
+  <ol class="bullets">
+    <li>The battle-scene per-frame tick <code>FUN_80046A20</code> calls battle init once, at <code>0x80046F74</code>, under the setup-phase gate <code>ctx[+0x11] == 0</code> (<code>ctx = gp[0xA0C]</code>). The same block then increments that byte.</li>
+    <li>Battle init <code>FUN_800513F0</code> - the routine that also installs the battle-form party meshes (<a href="battle-data-pack.html">battle data pack</a>) - calls the loader with <code>jal 0x8001fa88</code> at <code>0x80051A3C</code>.</li>
+    <li><code>FUN_8001FA88</code> loads <code>bse.dat</code>, and also the per-set <code>.dpk</code> sound pack (<code>byindex_sync_loader(param_1 + 5, &hellip;)</code>), which is why it reads as sound init.</li>
+  </ol>
+  <p>So the bank is loaded at battle-scene setup and reloaded on every battle (<code>ghidra/scripts/funcs/8001fa88.txt</code>, <code>800513f0.txt</code>, <code>80046a20.txt</code>).</p>
+  <details class="disclosure"><summary>The sweep behind "exactly one caller"</summary><div class="disclosure-body">
+    <p><code>find-address-word-refs.py 8001fa88 --prot</code> runs over <code>SCUS_942.54</code>, the 31 based overlay images and all 1233 PROT entries. It returns that one <code>jal</code> and no word, <code>j</code>, branch or materialisation pair.</p>
+  </div></details>
+
+  <h3 id="the-two-pointers">Two pointers, two jobs</h3>
+  <p>The address the loader allocates into and the address the battle code writes through are different words, and each has its own users.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Pointer</th><th>What it is</th><th>Who uses it</th></tr></thead>
+    <thead><tr><th>Pointer</th><th>Absolute</th><th>What it is</th><th>What its users do</th></tr></thead>
     <tbody>
-      <tr><td><code>gp+0x5B8</code> (<code>0x8007B8D0</code>)</td><td>the sound subsystem's shared <em>current-bundle</em> slot; whatever loaded last owns it</td><td>the drainer <strong>reads</strong> a descriptor for a cue <code>&gt;= 0x200</code> out of whatever bundle is current</td></tr>
-      <tr><td><code>gp+0x678</code> (<code>0x8007B990</code>)</td><td>the session handle to <em>this</em> bank's record table</td><td>the battle cue router <strong>writes</strong> one descriptor column before enqueueing the cue</td></tr>
+      <tr><td><code>gp+0x5B8</code></td><td><code>0x8007B8D0</code></td><td>the sound subsystem's shared <em>current-bundle</em> slot; whatever loaded last owns it</td><td><strong>read</strong> a descriptor for a cue <code>&gt;= 0x200</code> out of whatever bundle is current</td></tr>
+      <tr><td><code>gp+0x678</code></td><td><code>0x8007B990</code></td><td>the session handle to <em>this</em> bank's record table</td><td><strong>write</strong> one descriptor column before enqueueing the cue</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The current-bundle slot holds this bank only until the next field scene loads and repoints it. Because every caller of the router is battle-side, the write and the read land on the same row.</p>
-  <p>The second pointer looks consumer-less to an ordinary address sweep: a <code>gp</code>-relative access carries no address at all. Finding its readers takes a scan for that form - see the <a href="../tooling/address-reference-scan.html">address-reference scan</a>.</p>
+  <p><code>_DAT_8007B8D0</code> is where the bank lands, and it holds this bank only until the next field scene loads. The field asset loader repoints the slot at the scene's prescript bundle on every field load: <code>FUN_8001F7C0</code> at <code>0x8001F840..0x8001F864</code> computes <code>*(0x1F800314 + 0xD8) + 0x12800</code> and stores it to <code>0x8007B8D0</code> (<code>sw v0,-0x4730(at)</code>). The slot-machine and arena overlays do the same.</p>
+  <p>That is why the loader does not leave the address only there. Its tail (<code>0x8001FB8C..0x8001FBC0</code>) re-reads the buffer, resolves <code>base + offsets[0]</code> through the <code>+0x02</code> header word, and stores that to <code>gp+0x678</code> with <code>sw a0,0x678(gp)</code> - the one and only writer (<code>ghidra/scripts/funcs/8001fa88.txt</code>, <code>8001f7c0.txt</code>).</p>
+  <p>Every caller of the router is battle-side, so the writer only ever runs while <code>gp[0x5B8]</code> still holds this bank, and the write and the read land on the same row. The debug sound test in overlay 0971 writes the same column through the same pointer without that guarantee.</p>
+  <details class="disclosure"><summary>Every site that touches the two pointers</summary><div class="disclosure-body">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Pointer</th><th>Routine</th><th>Site</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td><code>gp+0x5B8</code></td><td>drainer <code>FUN_80016B6C</code></td><td><code>0x80016C30</code></td><td>read</td></tr>
+        <tr><td><code>gp+0x5B8</code></td><td>per-actor trigger <code>FUN_800250D4</code></td><td><code>0x80025104</code></td><td>read</td></tr>
+        <tr><td><code>gp+0x678</code></td><td>loader <code>FUN_8001FA88</code></td><td><code>sw a0,0x678(gp)</code> in the tail <code>0x8001FB8C..0x8001FBC0</code></td><td>the only store of the pointer itself</td></tr>
+        <tr><td><code>gp+0x678</code></td><td>router <code>FUN_8004FE5C</code></td><td><code>0x8004FFAC</code>, <code>0x8004FFE0</code>, <code>0x80050078</code></td><td>loads the pointer, writes a category byte through it</td></tr>
+        <tr><td><code>gp+0x678</code></td><td>debug sound test, overlay 0971</td><td><code>0x801CEE48</code>, <code>0x801CEFC0</code>, <code>0x801CF038</code>, <code>0x801CF0A0</code></td><td>loads the pointer, writes a category byte through it</td></tr>
+      </tbody>
+    </table></div>
+    <p>The router <code>FUN_8004FE5C</code> has five call sites, all battle-side:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Caller</th><th>Routine</th><th>Call site</th></tr></thead>
+      <tbody>
+        <tr><td>arts-voice cue</td><td><code>FUN_8004C140</code></td><td><code>0x8004C614</code></td></tr>
+        <tr><td>per-frame actor maintenance pass</td><td><code>FUN_8004CE2C</code></td><td><code>0x8004D660</code></td></tr>
+        <tr><td>per-frame anim sound-cue player</td><td><code>FUN_800508DC</code></td><td><code>0x80050B3C</code></td></tr>
+        <tr><td>melee kernel</td><td>overlay 0898</td><td><code>0x801EEBE8</code></td></tr>
+        <tr><td>summon effect table</td><td>overlay 0957</td><td><code>0x801F814C</code></td></tr>
+      </tbody>
+    </table></div>
+  </div></details>
+
+  <aside class="callout callout-trap" id="how-the-consumer-was-found">
+    <p class="callout-title">Trap: an address sweep does not see <code>gp+0x678</code>'s writer</p>
+    <p>A <code>disp(gp)</code> access carries no address at all, so an absolute-address sweep for <code>0x8007B990</code> finds no store and the pointer reads as consumer-less. The seven sites that load it are <code>lui rX, hi</code> + <code>lw rY, lo(rX)</code> pairs, which put the low half on the <em>load</em>.</p>
+    <p>Two scans cover the forms: <a href="../tooling/address-reference-scan.html"><code>find-address-word-refs.py</code></a> finds those seven for <code>0x8007B990</code>, and <a href="../tooling/address-reference-scan.html#gp-relative"><code>find-gp-relative-refs.py</code></a> finds the writer and all seven.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
+  <p>The file is a four-byte header followed by a flat run of 8-byte records.</p>
   <div class="byte-map" role="img" aria-label="bse.dat header: a u16 tag, a u16 body offset, then 8-byte records until a record whose first four bytes are zero">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">tag</span><span class="bm-size">u16 = 1</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">body offset</span><span class="bm-size">u16 = 4</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+body</span><span class="bm-name">record[0]</span><span class="bm-size">8 bytes</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">&hellip;</span><span class="bm-name">record[n]</span><span class="bm-size">8 bytes each</span></div>
+    <div class="bm-cell bm-var" style="--w:12"><span class="bm-off">+body</span><span class="bm-name">record[]</span><span class="bm-size">8 bytes each, to a zero record</span></div>
   </div>
-  <p>The second header word is consumed as a <strong>byte offset</strong>, not a count. The walk ends at a record whose first four bytes are zero.</p>
-  <h3>Record columns</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>2</td><td><code>u16</code></td><td><code>tag</code>: 1 in both retail carriers</td></tr>
+      <tr><td><code>+0x02</code></td><td>2</td><td><code>u16</code></td><td><code>body_offset</code>: 4, the byte offset of the record table</td></tr>
+      <tr><td><code>+body</code></td><td>8 each</td><td>record</td><td>The descriptor rows; the walk ends at a record whose first four bytes are zero</td></tr>
+    </tbody>
+  </table></div>
+  <p>The <code>+0x02</code> word is consumed as a <strong>byte offset</strong>, not a count. The tail of <code>FUN_8001FA88</code> computes <code>gp[0x678] = base + ((s16)u16@+2 / 2) * 2</code>: <code>lhu v1,0x2(a0)</code>, sign-extend, round toward zero, <code>&gt;&gt; 1</code>, <code>&lt;&lt; 1</code>. That is a round-to-even of the offset, and it leaves <code>gp[0x678]</code> pointing at the record table.</p>
+  <p>The drainer <code>FUN_80016B6C</code> applies the identical expression to <code>gp[0x5B8]</code> (<code>0x80016C38..0x80016C58</code>), and <code>FUN_800252EC</code> / <code>FUN_800250D4</code> apply it to the same slot. That is why <a href="#occupants">both occupants of the bank</a> are decoded by one piece of code.</p>
+
+  <h3 id="record-columns">Record columns</h3>
   <div class="byte-map" role="img" aria-label="SFX record, 8 bytes: program, tone base, note level, voice count and sustain flag, category, three unused bytes">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">p: program</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">t: tone base</span><span class="bm-size">u8</span></div>
@@ -53,34 +119,159 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+4</span><span class="bm-name">id: category</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+5</span><span class="bm-name">unused</span><span class="bm-size">3 bytes</span></div>
   </div>
-  <p>These are the static table's columns not by analogy but because <strong>one block of code decodes both tables</strong>: the drainer picks the static row or this bank's row on a single compare against <code>0x200</code>, then falls into the same field reads. In <code>n</code> the low five bits are the voice count and bit <code>0x20</code> marks a sustained cue. The category selects a mixer record whose own fields are the enable gate and the <a href="vab.html">VAB</a> slot the cue keys.</p>
-  <p>An earlier reading took <code>+4</code> for a 32-bit value. It is a one-byte category followed by three bytes nothing reads.</p>
+  <p>These are the <a href="sfx-table.html">static table's</a> columns not by analogy but because <strong>one block of code decodes both tables</strong>. The drainer <code>FUN_80016B6C</code> picks the arm at <code>0x80016C24</code> (<code>slti v0,s0,0x200</code>), resolves either the static row <code>0x8006F198 + id*8</code> (<code>0x80016CA4</code>) or this bank's <code>record[id - 0x200]</code> (<code>0x80016C5C..0x80016C70</code>), and then falls into the same field reads at <code>0x80016CB0</code> onward.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Name</th><th>Field</th><th>Load site in <code>FUN_80016B6C</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td><code>p</code></td><td>program / VAG index</td><td><code>lbu a2,0x0(s2)</code> at <code>0x80016D48</code> &rarr; arg 3 of <code>FUN_80065034</code></td></tr>
+      <tr><td><code>+1</code></td><td><code>t</code></td><td>tone / ADSR-region base</td><td><code>lbu a3,0x1(s2)</code> at <code>0x80016D4C</code>, <code>+i</code> per voice at <code>0x80016D6C</code></td></tr>
+      <tr><td><code>+2</code></td><td><code>l</code></td><td>note-level voice attribute</td><td><code>lbu t0,0x2(s2)</code> at <code>0x80016D50</code> &rarr; arg 5</td></tr>
+      <tr><td><code>+3</code></td><td><code>n</code></td><td>low 5 bits = voice count; bit <code>0x20</code> = sustained</td><td><code>lbu s4,0x3(s2)</code> at <code>0x80016CBC</code>, split at <code>0x80016CFC</code> / <code>0x80016D00</code></td></tr>
+      <tr><td><code>+4</code></td><td><code>id</code></td><td>category: picks a mixer record</td><td><code>lbu s3,0x4(s2)</code> at <code>0x80016CB0</code></td></tr>
+      <tr><td><code>+5..7</code></td><td>-</td><td>no runtime reader; zero in every row of both carriers</td><td>-</td></tr>
+    </tbody>
+  </table></div>
+  <p>The category selects the 12-byte mixer record <code>0x80091508 + id*12</code>. That record's <code>+0xB</code> is the enable gate (<code>0x80016CE4</code>) and its <code>+8</code> is the <a href="vab.html">VAB</a> slot the cue keys (<code>lb a1,0x8(s0)</code> at <code>0x80016D44</code>).</p>
+  <p>The field names are the designer's own. They come from the runtime debug format string <code>FUN_80016B6C</code> prints off <code>+0..+4</code> at <code>0x80016C74..0x80016C98</code> - the same string the <a href="sfx-table.html">static table's page</a> records.</p>
+
+  <h3 id="column-statistics">What entry 888's 297 rows hold</h3>
+  <p>The disc bears the layout out.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Column</th><th>Values across the 297 rows</th></tr></thead>
+    <tbody>
+      <tr><td><code>p</code></td><td>spans <code>0..76</code></td></tr>
+      <tr><td><code>t</code></td><td>spans <code>0..12</code></td></tr>
+      <tr><td><code>l</code></td><td><code>60..69</code>, and equal to <code>60 + t</code> in all but a handful of rows</td></tr>
+      <tr><td><code>n</code></td><td>only <code>0x01</code>, <code>0x02</code>, <code>0x21</code>, <code>0x22</code>: voice count 1 or 2, with or without the sustained bit</td></tr>
+      <tr><td><code>id</code></td><td><code>0</code> in 289 rows, <code>2</code> in 8</td></tr>
+      <tr><td><code>+5..7</code></td><td>zero in all 297</td></tr>
+    </tbody>
+  </table></div>
+
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: <code>+4</code> is one byte, not a <code>u32</code></p>
+    <p>The record was once read by shape as <code>[a][b][key][flags][u32 v]</code>. Those names described column behaviour, and one was wrong about the type: <code>+4</code> is a <code>u8</code> category followed by three bytes nothing reads. "Only 0 and 2 occur" is a real observation about the authored defaults, not about the field's range.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rewrite">
   <h2>The category is rewritten per cue</h2>
-  <p>The authored category column is a <em>default</em>. Before it enqueues a cue, the battle cue router writes that row's category from a byte on the actor that fired it, so <strong>a live cue's sound-bank slot is chosen by the actor</strong> - which is how one cue plays from a party member's bank or a monster's. Both of the router's legs reduce to the same expression: byte <code>+4</code> of row <code>cue_id - 0x200</code>, exactly the row the drainer will resolve.</p>
+  <p>The authored category column is a <em>default</em>. Before it enqueues a cue, the battle cue router <code>FUN_8004FE5C</code> writes that row's category, so <strong>a live cue's sound-bank slot is chosen by the actor that fired it</strong> - which is how one cue plays from a party member's bank or a monster's.</p>
+  <p>The value written is a per-actor byte, <code>*(0x801C9370[category] + 0x22C) + 0x80</code>, or the literal <code>2</code>. The router then pushes the cue id into the 4-slot ring <code>DAT_8007B6D8</code>. It has two legs, selected by the incoming id:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Leg</th><th>Store</th><th>Address written</th><th>Ring id</th><th>Row</th></tr></thead>
+    <tbody>
+      <tr><td>high (<code>id &gt;= 0x64</code>)</td><td><code>sb v1,-0x31c(v0)</code> at <code>0x8004FFEC</code></td><td><code>gp[0x678] + id*8 - 0x31C</code></td><td><code>id + 0x19C</code></td><td><code>id - 100</code></td></tr>
+      <tr><td>low (<code>0x1B &lt;= id &lt; 0x48</code>, non-party)</td><td><code>sb v1,0x40c(v0)</code> at <code>0x80050084</code></td><td><code>gp[0x678] + id*8 + 0x40C</code></td><td><code>id + 0x281</code></td><td><code>id + 129</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Written against the ring id, both legs reduce to the same expression: <code>gp[0x678] + ring_id*8 - 0x1000 + 4</code>, which is <strong><code>record[ring_id - 0x200] + 4</code></strong> - byte <code>+4</code> of row <code>cue_id - 0x200</code>, exactly the row the drainer will resolve for that cue.</p>
+  <p>The two legs tile the table: ids <code>0x64..0xFF</code> land on rows <code>0..155</code> and ids <code>0x1B..0x47</code> on rows <code>156..200</code>.</p>
+  <p>The high leg also takes <code>id &gt;= 0x100</code> when the attacker is not a party seat (<code>category &gt;= 3</code>); the arts-voice leg claims those ids only for <code>category &lt; 3</code>. Its <code>row = id - 100</code> keeps climbing there, which is what the 297-row table leaves headroom for.</p>
+  <h3 id="debug-sound-test">The debug sound test confirms the mapping without arithmetic</h3>
+  <p>The debug sound test in overlay 0971 writes the same column through the same pointer.</p>
+  <ul class="bullets">
+    <li>At <code>0x801CEE44..0x801CEE5C</code> it stores <code>7</code> at <code>0xDC(gp[0x678])</code> - byte <code>+4</code> of row 27 - and enqueues cue <code>0x21B</code>, which is <code>0x200 + 27</code>.</li>
+    <li>Its other three arms (<code>0x801CEFD0</code>, <code>0x801CF048</code>, <code>0x801CF0B0</code>) write categories <code>7</code>, <code>8</code> and <code>2</code> through the <code>-0x31C</code> expression for a menu-selected id, then enqueue <code>id + 0x19C</code>.</li>
+  </ul>
+  <p>Sources: <code>ghidra/scripts/funcs/8004fe5c.txt</code>, <code>80016b6c.txt</code>; overlay 0971 read with <code>disasm-overlay-fn.py --base 0x801CE818 --addr 0x801CEDF0</code>.</p>
 </section>
 
 <section class="doc-section" id="occupants">
   <h2>One format, two occupants</h2>
-  <p>The <code>&gt;= 0x200</code> bank is a <em>role</em>, and this format is what fills it; which file fills it depends on the mode. In battle it is <code>bse.dat</code>. In the field it is the scene's own prescript record 0, authored per scene. A second archive entry the detector matches (extraction 1195, seven rows) is one such per-scene bank, not a rival copy of <code>bse.dat</code>.</p>
+  <p>The <code>&gt;= 0x200</code> bank is a <em>role</em>, and this format is what fills it; which file fills it depends on the mode. Two archive entries match the format, and they are not rival readings of one asset.</p>
+  <div class="table-wrap" id="888-vs-1195"><table>
+    <thead><tr><th>Extraction entry</th><th>Extent (bytes)</th><th>Records</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td>888</td><td class="num">4096</td><td class="num">297</td><td><code>bse.dat</code>: the battle occupant of the bank, loaded by <code>FUN_8001FA88</code> (<code>0x37A</code>)</td></tr>
+      <tr><td>1195</td><td class="num">2048</td><td class="num">7</td><td>one scene block's prescript record 0: the same bank format, per scene</td></tr>
+    </tbody>
+  </table></div>
+  <p>In battle the occupant is <code>bse.dat</code>. In the field it is the scene's own <a href="../subsystems/field-ambient-fx.html">prescript record 0</a>, authored per scene: the scene <code>jou</code> reserves 96 rows and fills 40, and <code>rugi</code> carries 21.</p>
+  <h3 id="entry-1195">Entry 1195 is a scene's bank</h3>
+  <p>Entry 1195 is <code>other1 + 2</code>, a <a href="scene-bundles.html#scene-event-scripts-prescript-only"><code>scene_event_scripts</code></a> prescript slot, and its whole payload is one such bank.</p>
+  <ul class="bullets">
+    <li>Its header is <code>[u16 count = 1][u16 offsets[0] = 4]</code> - the same four bytes a <code>[tag][body_offset]</code> header would be.</li>
+    <li>Seven rows follow, then zero fill to the sector end; the last non-zero byte is at <code>0x38</code>.</li>
+    <li>Every row carries <code>id = 2</code>. One constant category is what a per-scene bank keying one variable VAB slot looks like. The town prescripts carry <code>3</code>, so the constant is per scene, not global.</li>
+  </ul>
+  <p>So the question "which of the two is <code>bse.dat</code>?" is settled by the format being one format with two occupants, not by position alone.</p>
+  <p>The detector keeps matching 1195, and should: it is this record format. The class name <code>bse_bank</code> means <em>the format</em>, not <em>the file</em>; <code>bse.dat</code> is the carrier that named it.</p>
 </section>
 
 <section class="doc-section" id="residue">
   <h2>The bytes past the table are not this bank's</h2>
-  <p>The table ends well before the entry does, and the remaining bytes are neither padding nor a second record family. They are sound-bank tone-attribute rows left in the sector by whatever occupied this disc slot before <code>bse.dat</code> was written over its head - byte-identical to a neighbouring entry's tone table at the same file offsets. Nothing in them indexes the bank above.</p>
-  <p>One consequence: the entry has no authored terminator. The walk stops on four zero bytes that are really a field of the first leftover row - a field that is structurally zero on every retail tone, so the stop is reliable, but it is a foreign row's field.</p>
+  <p>Entry 888's table ends at <code>0x94C</code> (<code>4 + 297*8</code>), well before the entry does. The remaining 1,716 bytes are neither padding nor a second record family.</p>
+  <p>They are <strong>PsyQ <code>VagAtr</code> tone rows</strong> - the 32-byte per-tone attribute records of a <a href="vab.html">VAB</a> sound bank - left in the sector by whatever occupied this disc slot before <code>bse.dat</code> was written over its head. They are byte-identical to a neighbouring entry's tone table at the same file offsets, and nothing in them indexes the bank above.</p>
+
+  <h3 id="residue-grid">The row grid is a tone table's</h3>
+  <p>Every row start is <code>&equiv; 4 (mod 0x20)</code>. That is exactly where a VAB laid out from file offset 4 puts its tone table: <code>0x04</code> + <code>0x20</code> header + <code>0x800</code> program table = <code>0x824</code>. The fields land where <code>VagAtr</code> puts them:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Row offset</th><th><code>VagAtr</code> field</th><th>What the residue rows hold</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x08..+0x0B</code></td><td><code>vibW vibT porW porT</code></td><td>zero, as on every retail tone</td></tr>
+      <tr><td><code>+0x0E..+0x0F</code></td><td><code>b1 b2</code></td><td>the bank builder's fill</td></tr>
+      <tr><td><code>+0x10</code> / <code>+0x12</code></td><td>ADSR pair</td><td>the <code>0x80FF</code> / <code>0x5FC0</code> default</td></tr>
+      <tr><td><code>+0x14</code></td><td>program number</td><td>steps once per 16 rows</td></tr>
+      <tr><td><code>+0x18..+0x1F</code></td><td>reserved</td><td>the builder's <code>00C0 00C1 00C2 00C3</code> fill</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="residue-corpus">The archive agrees: 221 entries, one phase</h3>
+  <p>Sweeping every extracted PROT entry for the <code>+0x18</code> fill run finds it in <strong>221</strong> entries. In every one the hit sits at a file offset <code>&equiv; 0x1C (mod 0x20)</code> - the <code>VagAtr[k] + 0x18</code> phase - with no exceptions.</p>
+  <p>All but two of those entries are live VAB carriers. The two that are not are 888 and 1062, and both are byte-exact copies of a neighbour's tone table at the same file offsets:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Entry</th><th>Residue</th><th>Donor</th><th>Match</th></tr></thead>
+    <tbody>
+      <tr><td>888</td><td><code>0x94C..0x1000</code>, 1,716 bytes</td><td><code>0886</code> / <code>1063</code> (identical files)</td><td>1,716 / 1,716 bytes</td></tr>
+      <tr><td>1062</td><td><code>0x51B0..0x5800</code>, 1,616 bytes</td><td><code>1056</code></td><td>1,614 / 1,616 bytes</td></tr>
+    </tbody>
+  </table></div>
+  <p>Entry 1062's two differing bytes are at <code>0x51B2..0x51B3</code>, where its own SEQ's tail padding clipped that row's <code>b1 b2</code>. PROT 0968 over 0967 has the same shape (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk register</a>).</p>
+
+  <aside class="callout callout-warn" id="entry-888-has-no-authored-terminator">
+    <p class="callout-title">Entry 888 has no authored terminator</p>
+    <p>The walk stops at 297 records because the four bytes at <code>0x94C</code> are zero - and those four bytes are the first residue row's <code>vibW vibT porW porT</code>, zero on every retail tone. The stop is correct and reliable, because the field is structurally zero rather than incidentally so. But it is a foreign row's field, not a terminator the bank's author wrote. Entry 1195 does carry a real zero trailer.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="detection">
+  <h2>How the detector recognises the format</h2>
+  <p>The <code>bse_bank</code> class matches a buffer that passes all of these tests:</p>
+  <ul class="bullets">
+    <li><code>u16@+0x02 == 4</code>, and a small <code>u16@+0x00</code>.</li>
+    <li>At least six 8-byte records whose <code>+5..+7</code> are zero.</li>
+    <li>The run ends at a record whose first four bytes are zero: an authored trailer in 1195, a foreign <code>VagAtr</code> field in 888.</li>
+  </ul>
+  <p>Across the PROT corpus that matches entries 888 and 1195 and nothing else. The per-scene banks do not match, because in a scene bundle record 0 sits inside the prescript container rather than at offset 0 of the PROT entry.</p>
+  <p>The zero-trailer test is the whole discriminator. "The <code>u32</code> at <code>+4</code> is under <code>0x100</code>" is the same predicate: a category byte can never exceed <code>0xFF</code>, so that bound can only fail on a non-zero trailer.</p>
+</section>
+
+<section class="doc-section" id="how-we-know">
+  <h2>How we know</h2>
+  <p>Everything on this page is read from the disassembly and checked against the disc bytes; the source of record is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/bse-dat.md" target="_blank" rel="noopener"><code>docs/formats/bse-dat.md</code></a>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Claim</th><th>Evidence</th><th>Dump</th></tr></thead>
+    <tbody>
+      <tr><td>The file is extraction entry 888</td><td>The dev and retail branches of <code>FUN_8001FA88</code> fill one buffer; the retail one passes <code>0x37A</code></td><td><code>funcs/8001fa88.txt</code></td></tr>
+      <tr><td>It loads per battle</td><td>One <code>jal</code> on the whole disc, at <code>0x80051A3C</code> in battle init, itself called once from the battle tick</td><td><code>funcs/800513f0.txt</code>, <code>80046a20.txt</code></td></tr>
+      <tr><td>The current-bundle slot is repointed in the field</td><td><code>FUN_8001F7C0</code> stores a scene-bundle address to <code>0x8007B8D0</code></td><td><code>funcs/8001f7c0.txt</code></td></tr>
+      <tr><td>The columns are the static table's</td><td>The drainer's two arms share the field reads from <code>0x80016CB0</code></td><td><code>funcs/80016b6c.txt</code></td></tr>
+      <tr><td>Row = cue id &minus; <code>0x200</code>; <code>+4</code> is rewritten</td><td>Both router legs and the overlay 0971 sound test write <code>record[ring_id - 0x200] + 4</code></td><td><code>funcs/8004fe5c.txt</code></td></tr>
+      <tr><td>The tail is another bank's tone table</td><td>The <code>VagAtr</code> grid, the 221-entry sweep and the byte-exact donor match</td><td>disc bytes</td></tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/bse-dat.md" target="_blank" rel="noopener"><code>docs/formats/bse-dat.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="sfx-table.html">SFX descriptor table</a>
-    <a href="vab.html">VAB sound bank</a>
+    <a href="../subsystems/field-ambient-fx.html">Field ambient effects</a>
     <a href="sound-driver.html">Sound-driver paths</a>
+    <a href="vab.html">VAB sound bank</a>
+    <a href="prot.html">PROT entry extents</a>
     <a href="../subsystems/audio.html">Audio</a>
     <a href="../subsystems/battle.html">Battle</a>
     <a href="../tooling/address-reference-scan.html">Address-reference scan</a>
