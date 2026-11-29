@@ -164,17 +164,9 @@ impl SlotMachine {
         // pad says), then re-runs the scanner while exactly two stops are in
         // (the `DAT_801d3d2c == 2` test at `0x801CF7EC`).
         if self.phase == SlotPhase::Stopping {
-            self.anticipation = if self.reels_stopped() == 2 {
-                self.anticipation_scan()
-            } else {
-                0
-            };
-            // The first sighting per spin stings (ring slot 2) and swaps the
-            // motor voice onto the reach loop, behind `DAT_801d3ca8`.
-            if self.anticipation != 0 && !self.anticipation_sounded {
-                self.anticipation_sounded = true;
-                self.sounds.ring.push((2, CUE_REACH));
-                self.sounds.voice_on.push(spin_voice(1));
+            self.anticipation = 0;
+            if self.reels_stopped() == 2 {
+                self.reach_scan();
             }
             // The spin is evaluated once all three stops are in and every
             // reel stands on a whole row (the three `lbu` of the positions'

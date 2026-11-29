@@ -702,15 +702,48 @@ impl SlotMachine {
         }
     }
 
+    /// The bonus-symbol scanner `FUN_801D1AF4` whole: the latch it raises
+    /// and, on the spin's first sighting, the reach sting into ring slot 2
+    /// and the motor voice swapped onto the reach loop, behind the
+    /// once-per-spin guard `DAT_801d3ca8` (`0x801D202C..0x801D20F0`). A
+    /// frame with no pair leaves the latch as it stood; state 3 zeroes it
+    /// ahead of the call.
+    pub(super) fn reach_scan(&mut self) {
+        let hit = self.anticipation_scan();
+        if hit == 0 {
+            return;
+        }
+        self.anticipation = hit;
+        if !self.anticipation_sounded {
+            self.anticipation_sounded = true;
+            self.sounds.ring.push((2, CUE_REACH));
+            self.sounds.voice_on.push(spin_voice(1));
+        }
+    }
+
     /// Run the bonus-symbol scanner over the seated strips with `landed`
-    /// standing in for the reels' landed flags (`DAT_801d3d10`), as the
-    /// retail kernel differential seats them.
+    /// standing in for the reels' landed flags (`DAT_801d3d10`), the latch
+    /// cleared and the once-per-spin guard at `sounded`, as the retail kernel
+    /// differential seats them; the latch it leaves, the guard, and the
+    /// sounds it raised.
     #[doc(hidden)]
-    pub fn scan_anticipation_landed(&mut self, landed: [bool; REEL_COUNT]) -> i32 {
+    pub fn scan_anticipation_landed(
+        &mut self,
+        landed: [bool; REEL_COUNT],
+        sounded: bool,
+    ) -> (i32, bool, SlotSounds) {
         for (r, &l) in landed.iter().enumerate() {
             self.stopped[r] = l.then(|| self.payline_row(r));
         }
-        self.anticipation_scan()
+        self.anticipation = 0;
+        self.anticipation_sounded = sounded;
+        self.sounds = SlotSounds::default();
+        self.reach_scan();
+        (
+            self.anticipation,
+            self.anticipation_sounded,
+            self.take_sounds(),
+        )
     }
 
     /// How many reels have taken their Stop press this spin (`DAT_801d3d2c`),
