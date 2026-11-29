@@ -1756,6 +1756,38 @@ mod tests {
         assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
     }
 
+    /// A track install the swap poller runs while the model is off owes no
+    /// frame its price once the model comes on (a retail-compare seed replays
+    /// the install with the model off and films with it on); with the model
+    /// on, the frame after the walk leaves stage 4 pays it.
+    #[test]
+    fn an_install_while_the_model_is_off_prices_no_later_frame() {
+        let run = |model_on: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Field;
+            w.install_field_cost_table(Some(FieldCostTable::default()));
+            w.npcs.cull_view = Some(town01_view());
+            w.toggles.field_frame_cost = model_on;
+            w.set_bgm_install_cycles(400_000);
+            w.audio.bgm_swap.start(1);
+            for _ in 0..80 {
+                w.tick_bgm_swap(1);
+            }
+            assert!(!w.audio.bgm_swap.in_flight(), "the walk installed");
+            w.toggles.field_frame_cost = true;
+            let mut costs = Vec::new();
+            for _ in 0..3 {
+                w.price_field_frame();
+                costs.push(w.clock.frame_cost.unwrap());
+            }
+            costs
+        };
+        let off = run(false);
+        assert!(off.iter().all(|&c| c == off[0]), "{off:?}");
+        let on = run(true);
+        assert!(on.iter().any(|&c| c > off[0] + 100), "{on:?}");
+    }
+
     /// The derived per-unit table prices the frame under its toggle (the
     /// default); down, the fitted weights do.
     #[test]
