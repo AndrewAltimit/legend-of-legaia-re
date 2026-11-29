@@ -1,7 +1,8 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; porting by reimplementation</div>
   <h1>Porting a game by engine reimplementation</h1>
-  <p class="lede">How this project ports Legend of Legaia, and why it goes about it this way: a playable port and modding hub standing on Ghidra-traced reverse engineering, fresh Rust written from format docs and the traced disassembly, with Ghidra's decompiled C as a pointer to where to read. That is the ScummVM / OpenRCT2 model, not a decompilation and not a static recompilation of <code>SCUS_942.54</code>. This page is the method; <a href="decomp-recomp-reimplementation.html">the case study</a> sets it beside the other routes, using a static recompilation of this same game built over the same months.</p>
+  <p class="lede">How do you port a console game by writing a new engine for it, and how do you know the result plays like the original? This page is how this project does it for Legend of Legaia, and why: a playable port and modding hub standing on reverse engineering traced in Ghidra (a disassembler), with fresh Rust written from format docs and the traced disassembly, and Ghidra's decompiled C used only as a pointer to where to read.</p>
+  <p class="lede">That is the ScummVM / OpenRCT2 model, not a decompilation and not a static recompilation of the game's executable, <code>SCUS_942.54</code>. This page is the method; <a href="decomp-recomp-reimplementation.html">the case study</a> sets it beside the other routes, using a static recompilation of this same game built over the same months. <em>Retail</em> throughout means the original game as it shipped.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents,the-method-at-a-glance,the-feedback-loops">
@@ -106,6 +107,7 @@
       </ol>
     </div>
   </div>
+  <h3 id="loop-notes">Three things the loops also do</h3>
   <p><strong>Disproved readings are kept.</strong> Every loop can end in a reading that turns out wrong, and each newcomer finds the same wrong readings plausible for the same reasons, so <a href="../reference/re-do-not-re-walk.html">the register</a> holds the tempting reading, the decisive instruction, capture or count, and what is true instead. A rising worklist after a dump pass means the measurement got wider, not that the work went backwards (<a href="disc-coverage.html#why">disc coverage</a>).</p>
   <p><strong>Measurement gets corrected this way as much as the game does.</strong> The Sol Tower stair walks miss on <code>camera</code> by a position-shaped amount, which reads as a defect in the follow compose. The engine's seat equals retail's staging descriptor to the unit, and retail's live pose is short of it, because the ease only runs while the player moves. The answer is in what the channel compares against, and the wrong reading goes in the register.</p>
   <p><strong>Branch coverage hands the host's half to a shadow.</strong> An arm whose effect lives in the engine's host code counts as covered once retail takes it, so that half goes to a shadow walk, which compares it pass by pass (<a href="#step-6">step 6</a>).</p>
@@ -212,7 +214,12 @@
 
 <section class="doc-section" id="why" data-doc="why-this-project-reimplements">
   <h2>Why this project reimplements</h2>
-  <p>The project has two coordinated tracks: preserving and documenting every asset, and a port the user runs over their own disc. Format documentation is a deliverable here regardless of the porting method, and the disc patcher and language packs are built on it. The port aims to go past the original with retail one toggle away (<a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a>). And Legaia is heavily data-driven: field scripts, effects and moves are bytecode on the disc, so porting a <a href="../subsystems/vm-inventory.html">VM</a> brings along every script the disc holds for it.</p>
+  <p>The project has two coordinated tracks: preserving and documenting every asset, and a port the user runs over their own disc. Three facts about it point at reimplementation:</p>
+  <ul class="bullets">
+    <li><strong>Format documentation is a deliverable here regardless of the porting method,</strong> and the disc patcher and language packs are built on it.</li>
+    <li><strong>The port aims to go past the original,</strong> with retail one toggle away (<a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a>).</li>
+    <li><strong>Legaia is heavily data-driven.</strong> Field scripts, effects and moves are bytecode on the disc, so porting a <a href="../subsystems/vm-inventory.html">VM</a> (the interpreter for one kind of script) brings along every script the disc holds for it.</li>
+  </ul>
   <div class="pr-twoup">
     <div>
       <h3>What it costs</h3>
@@ -265,6 +272,7 @@
 
 <section class="doc-section" id="step-1" data-doc="step-1-document-the-disc-and-parse-its-formats">
   <h2>Step 1: document the disc and parse its formats</h2>
+  <p>Each step below is laid out the same way: what is <em>done</em>, what it <em>produces</em>, the <em>gate</em> that keeps it from regressing, and one <em>example</em> from this project.</p>
   <dl class="kv">
     <dt>Done</dt><dd>Walk the disc from sectors to sub-assets. Trace each format to the routine that reads it in Ghidra, write the byte-level page, and write a parser with a way back to bytes where a tool needs one. Every format carries a <a href="../formats/index.html">confidence level</a>: Confirmed, Inferred or Unknown.</dd>
     <dt>Produces</dt><dd>Format pages, one parser per format, the <a href="extraction.html">extraction pipeline</a>, viewers, and the disc patcher on the same parsers. All of it is useful before any engine exists.</dd>
