@@ -109,7 +109,9 @@
       <tr><td>11..=22</td><td><code>\DATA\MOV.STR;1</code></td><td>1..0x64</td><td>dev multi-window display-test slots (varying <code>fb_x</code>/<code>fb_y</code>/width)</td></tr>
     </tbody>
   </table>
-  <p><code>MV3.STR</code>'s four segments abut exactly. The <code>scene + spawn word</code> hand-offs write the next-scene name global (from the label table of seven CDNAME-shape names: <code>town0b</code>, <code>map01</code>, <code>chitei2</code>, <code>map02</code>, <code>jou</code>, <code>uru2</code>, <code>town0e</code>) plus a spawn/door word, then set field mode - so each mid-game FMV returns to a <em>specific</em> scene rather than the trigger scene. Every movie on the retail disc is dispatched. The path strings live in a packed null-terminated table at the overlay start; three of the nine (<code>MOV.STR</code>, <code>MOV15.STR</code>, <code>MV1A.STR</code>) are dev-only.</p>
+  <p><code>MV3.STR</code>'s four segments abut exactly.</p>
+  <p>The <code>scene + spawn word</code> hand-offs write the next-scene name global (from the label table of seven CDNAME-shape names: <code>town0b</code>, <code>map01</code>, <code>chitei2</code>, <code>map02</code>, <code>jou</code>, <code>uru2</code>, <code>town0e</code>) plus a spawn/door word, then set field mode - so each mid-game FMV returns to a <em>specific</em> scene rather than the trigger scene.</p>
+  <p>Every movie on the retail disc is dispatched. The path strings live in a packed null-terminated table at the overlay start; three of the nine (<code>MOV.STR</code>, <code>MOV15.STR</code>, <code>MV1A.STR</code>) are dev-only.</p>
 </section>
 
 <section class="doc-section" id="per-scene-triggers">
@@ -133,7 +135,11 @@
 
 <section class="doc-section" id="dir-cache">
   <h2>The look-alike table: libcd's directory cache</h2>
-  <p>A second, unrelated table shares the overlay's data section and has been mistaken for the FMV table: libcd's <code>CdSearchFile</code> per-directory file cache (libcd is the CD-ROM library of PsyQ, the PlayStation SDK) at <code>0x801CAE08</code> - one 24-byte <code>CdlFILE</code> record per file of the last-searched directory: 4-byte BCD location, 4-byte size, 16-byte name. It starts with the <code>.</code> / <code>..</code> entries; the contents change with whatever directory was searched last (the <code>XA</code> directory at the title screen, <code>MOV</code> during a movie). It describes the disc filesystem, not the cutscenes.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the neighbouring table is libcd's file cache</p>
+    <p>A second, unrelated table shares the overlay's data section and has been mistaken for the FMV table: libcd's <code>CdSearchFile</code> per-directory file cache (libcd is the CD-ROM library of PsyQ, the PlayStation SDK) at <code>0x801CAE08</code>. It holds one 24-byte <code>CdlFILE</code> record per file of the last-searched directory: 4-byte BCD location, 4-byte size, 16-byte name.</p>
+    <p>It starts with the <code>.</code> / <code>..</code> entries; the contents change with whatever directory was searched last (the <code>XA</code> directory at the title screen, <code>MOV</code> during a movie). It describes the disc filesystem, not the cutscenes.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rust-api">
