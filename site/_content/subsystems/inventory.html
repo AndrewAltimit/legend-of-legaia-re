@@ -172,7 +172,13 @@
   <details class="disclosure">
     <summary>Details: reaching the leak, and the probe trap</summary>
     <div class="disclosure-body">
-      <p>The stray id lands at <code>0x80085958 + end&middot;2</code>: <code>0x80085A58</code> when <code>end = 128</code>, <code>0x80085B58</code> when <code>end = 256</code>. Demonstrating it needs a bag genuinely filled to <code>end</code> (256 slots with a multi-member party) with the hit shown to land past the guard. An execution probe at <code>pc = 0x800422BC</code> fires on <strong>every</strong> successful add, before the guard, so a hit there is not out-of-bounds evidence by itself. The two windows fail differently: the merge pass keys on the id byte, so at most 255 distinct ids can be live and the <strong>full</strong> 256-slot window always keeps a hole. The <strong>half</strong> windows are 128 slots, and the id space does not save them - the <a href="../formats/item-table.html">item-name table</a> carries 250 non-empty names over its 256 ids, so 128 distinct live ids is arithmetically reachable; what bounds the half-window case is how much of that population is obtainable while a character travels alone - a progress bound, not a capacity one, and not measured.</p>
+  <p>The stray id lands at <code>0x80085958 + end&middot;2</code>: <code>0x80085A58</code> when <code>end = 128</code>, <code>0x80085B58</code> when <code>end = 256</code>.</p>
+  <p>Demonstrating it needs a bag genuinely filled to <code>end</code> (256 slots with a multi-member party) with the hit shown to land past the guard. An execution probe at <code>pc = 0x800422BC</code> fires on <strong>every</strong> successful add, before the guard, so a hit there is not out-of-bounds evidence by itself.</p>
+  <p>The two windows fail differently:</p>
+  <ul class="bullets">
+    <li><strong>The full 256-slot window always keeps a hole.</strong> The merge pass keys on the id byte, so at most 255 distinct ids can be live.</li>
+    <li><strong>The half windows are 128 slots, and the id space does not save them.</strong> The <a href="../formats/item-table.html">item-name table</a> carries 250 non-empty names over its 256 ids, so 128 distinct live ids is arithmetically reachable. What bounds the half-window case is how much of that population is obtainable while a character travels alone - a progress bound, not a capacity one, and not measured.</li>
+  </ul>
     </div>
   </details>
   <details class="disclosure">
@@ -185,7 +191,14 @@
   <h2>Two use legs that are not a heal</h2>
   <p>The item-use applier <code>FUN_800402F4</code> dispatches on the effect descriptor&rsquo;s <strong>class</strong> byte, and two of its arms are not target effects.</p>
   <ul class="bullets">
-    <li><strong>The Hyper-Art books</strong> (classes 11 / 12 / 13, the Fire / Wind / Thunder Books I..III, arm <code>0x80041FB4</code>) write a character record&rsquo;s displayed-skill list. The record written is <code>class &minus; 11</code> - roster slot 0, 1 or 2 from the descriptor alone - so the picked target is never read: a Fire Book used on Noa still teaches Vahn. The descriptor&rsquo;s <code>tier</code> byte is the art id, not a book level, and the insert keeps the list ascending by id. The books are field-usable, not battle-usable. Neither the arm nor the menu validator checks whether the art is already listed, so in retail a second copy of a book lists its art twice; the engine keeps the list a set, and a save that already lists an art twice loads with the repeat dropped.</li>
+    <li><strong>The Hyper-Art books</strong> (classes 11 / 12 / 13, the Fire / Wind / Thunder Books I..III, arm <code>0x80041FB4</code>) write a character record&rsquo;s displayed-skill list.
+      <ul class="bullets">
+        <li>The record written is <code>class &minus; 11</code> - roster slot 0, 1 or 2 from the descriptor alone - so the picked target is never read: a Fire Book used on Noa still teaches Vahn.</li>
+        <li>The descriptor&rsquo;s <code>tier</code> byte is the art id, not a book level, and the insert keeps the list ascending by id.</li>
+        <li>The books are field-usable, not battle-usable.</li>
+        <li>Neither the arm nor the menu validator checks whether the art is already listed, so in retail a second copy of a book lists its art twice; the engine keeps the list a set, and a save that already lists an art twice loads with the repeat dropped.</li>
+      </ul>
+    </li>
     <li><strong>The Point Card strike</strong> (class 14, arm <code>0x8004209C</code>) spends <code>min(bank, 9999)</code> of the Point Card counter as HP damage. No item row resolves to class 14; the arm is reached by id instead - battle action state <code>0x3E</code> tests for item <code>0xFE</code> (<code>0x801E4080</code>) and forces the selector to <code>0x0E</code> (<code>0x801E40C0</code>). The purse is the one a <a href="shop.html">shop</a> buy credits.</li>
   </ul>
 </section>
