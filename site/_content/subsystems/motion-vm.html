@@ -81,10 +81,10 @@
 <section class="doc-section" id="how-it-works">
   <h2>The pursue VM: scripted walks and turns</h2>
   <p>This is the walk kernel the <a href="script-vm.html">field VM</a> (the interpreter for a scene&rsquo;s event scripts) hands its motion ops to. One scripted movement - a walk to a tile, a turn to an angle - is a <strong>leg</strong>.</p>
-  <ol class="steps steps-vertical">
-    <li><b>Park</b><span>a script runs <code>0x37</code>, <code>0x41</code> or <code>0x47</code>; the field VM parks the op's address on the actor and sets the halt bit</span></li>
-    <li><b>Interpret in place</b><span>each frame this VM interprets those same bytes until the leg finishes</span></li>
-    <li><b>Resume</b><span>the VM clears the halt bit so the script can resume</span></li>
+  <ol class="seq">
+    <li><strong>Park.</strong> A script runs <code>0x37</code>, <code>0x41</code> or <code>0x47</code>; the field VM parks the op's address on the actor and sets the halt bit.</li>
+    <li><strong>Interpret in place.</strong> Each frame this VM interprets those same bytes until the leg finishes.</li>
+    <li><strong>Resume.</strong> The VM clears the halt bit so the script can resume.</li>
   </ol>
   <p>There is no separately synthesised motion bytecode: the pursue VM reads the field script&rsquo;s own bytes, laid out as below.</p>
   <div class="byte-map">
@@ -93,7 +93,7 @@
     <div class="bm-cell" style="--w:3"><span class="bm-off">+N</span><span class="bm-name">operands</span><span class="bm-size">per opcode</span></div>
   </div>
   <p>With the op byte's high bit set, the target resolves first: <code>0xF8</code> means the player, <code>0xFB</code> the system actor, and any other id matches the actor's placement bind index at <code>+0x50</code>.</p>
-  <p>Each tick spends the frame scalar's worth of progress (the per-frame scalar <code>_DAT_1F800393</code>, the same catch-up factor the other VMs scale their timers by), and the leg returns "still running" or "done".</p>
+  <p>Each tick spends the frame scalar's worth of progress (the per-frame speed scalar <code>_DAT_1F800393</code>: the number of vsyncs one game tick spans, which the <a href="move-vm.html">move VM</a>'s wait drain and the <a href="effect-vm.html">effect VM</a>'s walker also count by), and the leg returns "still running" or "done".</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Byte</th><th>Name</th><th>What it does</th></tr></thead>
@@ -134,14 +134,14 @@
     <li><strong>Snap (walking).</strong> A <code>0x47</code> leg writes the heading outright, on every frame the leg runs.</li>
     <li><strong>Ramp (the rotate ops).</strong> <code>0x38</code> and <code>0x4C</code> interpolate the heading over a frame budget.</li>
   </ul>
-  <p><strong>The snap.</strong> A <code>0x47</code> leg reduces its step to axis signs and maps them through the eight-entry compass LUT (lookup table) at <code>0x80073F04</code>. Entry <code>i</code> is <code>i &times; 0x200</code> in a 4096-unit turn, so a walking actor's facing is always a compass point, one value per leg - there is no walk-turn interpolation anywhere in retail. A cold-boot town sample confirms it: every on-field heading is a multiple of <code>0x200</code>.</p>
+  <p><strong>The snap.</strong> A <code>0x47</code> leg reduces its step to axis signs and maps them through the eight-entry compass LUT (lookup table) at <code>0x80073F04</code>. Entry <code>i</code> is <code>i &times; 0x200</code> of the 12-bit heading (<code>0x1000</code> is one turn), so a walking actor's facing is always a compass point, one value per leg - there is no walk-turn interpolation anywhere in retail. A cold-boot town sample confirms it: every on-field heading is a multiple of <code>0x200</code>.</p>
   <p><strong>The ramp.</strong> Each tick, <code>heading += arc &times; speed / remaining</code>, measured from the <em>live</em> heading. The terminal frame snaps exactly onto the target, so rounding never leaves the actor short.</p>
   <h3 id="talk-facing">Talk-time facing is not this VM</h3>
   <p>The NPC turning to face you on the action button is easy to mis-attribute to Face target (<code>0x4C</code>), and it is not that op. It is a save / snap / restore triple in the per-actor dialog state machine:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Save</b><span>the heading is saved aside</span></li>
-    <li><b>Snap</b><span>one store snaps it toward the player in a single frame (no ramp)</span></li>
-    <li><b>Restore</b><span>the exit paths write the saved heading back</span></li>
+  <ol class="seq">
+    <li><strong>Save.</strong> The heading is saved aside.</li>
+    <li><strong>Snap.</strong> One store snaps it toward the player in a single frame (no ramp).</li>
+    <li><strong>Restore.</strong> The exit paths write the saved heading back.</li>
   </ol>
   <p>It runs only for moving-class actors - static props never turn.</p>
   <aside class="callout callout-trap">
@@ -192,8 +192,8 @@
     <li><strong>Walk ops collide with the player only</strong> - not the walkability grid, not other NPCs. A wanderer can stroll through a fence; it cannot stroll through Vahn.</li>
     <li><strong>The binding byte is a suppression mask, not an enable.</strong> With bit 0 set the stream defers while the player is engaged (talk, menu, beat), while the actor is busy, or while it is parked off-map; a zero byte keeps choreographing through a cutscene.</li>
     <li><strong>The ambient facing ops have no shortest-arc override</strong>, so an authored idle turn can deliberately take the long way round.</li>
-    <li><strong>The tint fade starts from whatever the actor wears.</strong> An actor has one tint record, which the field script and this op both write, and op <code>0x0C</code> ramps from it.
-      <br>In frozen Buma one of the frozen figures stands tinted blue from the scene&rsquo;s entry script, and once a story flag is up its stream pulses that blue between two strengths without ever dropping it.</li>
+    <li><p><strong>The tint fade starts from whatever the actor wears.</strong> An actor has one tint record, which the field script and this op both write, and op <code>0x0C</code> ramps from it.</p>
+      <p>In frozen Buma one of the frozen figures stands tinted blue from the scene&rsquo;s entry script, and once a story flag is up its stream pulses that blue between two strengths without ever dropping it.</p></li>
   </ul>
   <h3 id="world-stream">Random walks draw from the game&rsquo;s one random stream</h3>
   <p>The two ops that roll dice - the <code>0x18</code> wander and the <code>0x06</code> home step - call the BIOS <code>rand()</code>, so they advance the one process-wide seed and nothing per actor.</p>
@@ -228,14 +228,16 @@
     <li><strong>The spawner draws too.</strong> Binding a placement's header clip seats a random clip phase, <code>(rand() % frames) &lt;&lt; 4</code>, once per animated placement at scene entry and once per re-seat.</li>
     <li><strong>In the port</strong> the channel borrows <code>World::rng_state</code> for each tick and hands it back; <code>FieldNpcState::ambient_order</code> keeps the list order and the seat ops move it. Seeded from a retail capture's seed and stream state, the engine's seed equals retail's and each draw names the same actor across the capture's free-walk stretch.</li>
   </ul>
-  <p><strong>What moves a node in the list.</strong> Three things do:</p>
+  <h4 id="node-moves">What moves a node in the list</h4>
+  <p>Three things do:</p>
   <ul class="bullets">
     <li>At scene entry partition 1's records are seated in order.</li>
     <li>A re-seat allocates a fresh node at the tail.</li>
     <li>The non-player arms of the field VM's <code>MOVE_TO</code> and <code>4C 51</code> seat ops unlink the actor and link it back at the tail.</li>
   </ul>
   <p>During a scene's spawn prologue the list is still being built, so a placement seating an earlier one puts it just behind the running slot.</p>
-  <p><strong>The engagement release lands mid-walk.</strong> A stream bound with mask bit 0 defers while the player is engaged (in a talk, a menu or a story beat). The deferral gate reads the player's engaged bit on each stream's own tick, and the bit is cleared inside the list walk, on the node of the context whose script ended the engagement.</p>
+  <h4 id="engagement-release">The engagement release lands mid-walk</h4>
+  <p>A stream bound with mask bit 0 defers while the player is engaged (in a conversation, a menu or a scripted beat). The deferral gate reads the player's engaged bit on each stream's own tick, and the bit is cleared inside the list walk, on the node of the context whose script ended the engagement.</p>
   <p>So on that pass the streams ahead of the owner skip one more tick, and the owner and the streams behind it start: the owner's node runs its script before its stream. In <code>town01</code> the villager you talked to turns away on the frame the box's script ends, and the villagers behind it in the list walk off with it.</p>
   <p>The port ticks the streams after the talk's teardown for the same reason; ticked ahead of it, every villager resumes a frame late.</p>
   <details class="disclosure">
