@@ -9,6 +9,51 @@
   Every case starts from the disassembly and the disc's data. Many have also been watched in a running game, and several were checked against the Japanese and French discs. Each case says which kind of evidence it rests on, and where a capture used poked values or an edited save instead of ordinary play. Where an outcome is still a prediction from the code, the case names the breakpoint or memory watch that would settle it.
 </div>
 
+<section class="doc-section" id="reading">
+  <h2>How to read a case</h2>
+  <p>A case is one reported glitch or oversight. Each has its own section on one of the eight pages listed under <a href="#cases">The cases</a>, and every section answers the same questions in the same order.</p>
+  <ol class="steps">
+    <li><strong>The report</strong>, in the community's words: what a player sees.</li>
+    <li><strong>The cause</strong> in one line.</li>
+    <li><strong>The mechanism</strong>: the code path that produces it, with the addresses it rests on.</li>
+    <li><strong>What else the same cause affects</strong>, and what the project's own engine does about it.</li>
+    <li><strong>How to check it</strong> in a debugger: the breakpoint or memory watch that shows it happening.</li>
+  </ol>
+
+  <h3>The status says how completely the cause is pinned down</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag tag-done">explained</span></td><td>The cause is located in the code and accounts for the report.</td></tr>
+      <tr><td><span class="tag tag-partial">partially explained</span></td><td>The mechanism is located but a quantity or a trigger is not.</td></tr>
+      <tr><td>not confirmed</td><td>No cause was found that produces the report as described.</td></tr>
+      <tr><td>intended behaviour</td><td>The code does what its data says and the report describes a design choice.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>The evidence label says what a claim rests on</h3>
+  <p>Each claim inside a case carries one of these labels (the project's <a href="../../reference/glossary.html#t-evidence-grade">evidence grades</a>).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Label</th><th>The claim rests on</th></tr></thead>
+    <tbody>
+      <tr><td><em>capture</em></td><td>It was observed under an emulator. The case says whether the state was played, <a href="../../reference/glossary.html#t-capture-provenance">poked</a> or an edited save.</td></tr>
+      <tr><td><em>disassembly</em></td><td>The instructions were read.</td></tr>
+      <tr><td><em>disc data</em></td><td>The value was decoded from the game's records.</td></tr>
+      <tr><td><em>repo doc</em></td><td>It comes from an existing page and was not re-read.</td></tr>
+      <tr><td><em>inference</em></td><td>Reasoning from the labels above.</td></tr>
+      <tr><td><em>community report</em></td><td>It is the community&#x27;s account of what happens.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Addresses and game data</h3>
+  <ul>
+    <li>Addresses are PlayStation virtual addresses for the North American release. Other regional releases use different addresses.</li>
+    <li><code>0x8000xxxx</code> is the always-resident executable, <code>SCUS_942.54</code>.</li>
+    <li><code>0x801CE818</code> and up is <a href="../../reference/glossary.html#t-overlay">overlay</a> space: code loaded from the disc's main archive when a mode needs it. An address there only holds that code while the named <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a> is loaded.</li>
+    <li>No game data appears on these pages, only addresses, offsets, names and the project's own diagrams.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="explorer" data-doc="-">
   <h2>Browse them interactively</h2>
   <p>The same cases are collected in a single navigable explainer, with a diagram and an address table per case: <a href="https://claude.ai/artifact/6iFdbAaDrpepojhKRnVuCM">Legaia Glitch Casebook</a>.</p>
@@ -16,7 +61,8 @@
 
 <section class="doc-section" id="cases">
   <h2>The cases</h2>
-  <p>Grouped by the part of the game that causes them. The status says how completely the cause is pinned down.</p>
+  <p>The cases fill eight pages, grouped by the part of the game that causes them. The first five are about battle: the caption text, the turn order and attack strings, damage and status effects, two particular bosses, and the summons. The sixth covers items, stats and equipment. The last two cover the field (the maps the party walks around) and the oddities that surface there.</p>
+  <p>Each table row is one case: its name links to the case, the status is one of the four <a href="#reading">defined above</a>, and the last column is the cause in one sentence.</p>
   <h3><a href="name-centering.html">Off-centre attack names</a></h3>
   <p>Battle captions drawn at a position worked out for a different string.</p>
   <div class="table-wrap"><table>
@@ -113,16 +159,6 @@
       <tr><td><a href="field-oddities.html#conkram-mirror-freeze">Conkram mirror freeze (emulators)</a></td><td><span class="tag tag-done">explained</span></td><td>The scene runs on a nearly full heap; an emulated CPU faster than a console&#x27;s keeps more effect parts alive, an allocation fails, and the move VM writes through the NULL pointer over the CPU&#x27;s exception vector. Fixed on disc by <code>--conkram-freeze-fix</code>.</td></tr>
     </tbody>
   </table></div>
-</section>
-
-<section class="doc-section" id="reading">
-  <h2>How to read a case</h2>
-  <ul>
-    <li>Each case opens with the report in the community's words, then the cause in one line, then the mechanism.</li>
-    <li>Addresses are PlayStation virtual addresses for the North American release. <code>0x8000xxxx</code> is the always-resident executable; <code>0x801C0000+</code> is overlay space and only holds that code while the named PROT entry is loaded. Other regional releases use different addresses.</li>
-    <li>Evidence labels: <em>capture</em> means it was observed under an emulator; <em>disassembly</em> means the instructions were read; <em>disc data</em> means the value was decoded from the game's records; <em>repo doc</em> means it comes from an existing page and was not re-read; <em>inference</em> is reasoning from those.</li>
-    <li>No game data appears on these pages, only addresses, offsets, names and the project's own diagrams.</li>
-  </ul>
 </section>
 
 <section class="doc-section" id="credits">
