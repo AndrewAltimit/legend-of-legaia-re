@@ -15,6 +15,25 @@
   </dl>
 </section>
 
+<section class="doc-section" id="layout">
+  <h2>Layout</h2>
+  <p>The container is the <a href="prot.html">PROT.DAT TOC format</a>: the same header and the same start-LBA table, read by the same <code>legaia_prot::Archive</code>.</p>
+  <div class="byte-map" role="img" aria-label="DMY.DAT header: an unused zero word, the row count minus one, then sixteen start-LBA words">
+    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">unused (0)</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">rows &minus; 1 = 15</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell bm-accent" style="--w:16"><span class="bm-off">+0x08</span><span class="bm-name">toc[16] start LBAs</span><span class="bm-size">u32 &times; 16</span></div>
+  </div>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u32</td><td>unused</td><td>Zero</td></tr>
+      <tr><td><code>+0x04</code></td><td>u32</td><td><code>lba_row_count - 1</code></td><td>15: 16 TOC rows, resolving to 13 entries</td></tr>
+      <tr><td><code>+0x08</code></td><td>u32 &times; 16</td><td><code>toc[]</code></td><td>Start LBAs relative to <code>DMY.DAT</code>; an entry's size is the gap to the next row</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every field is Confirmed.</p>
+</section>
+
 <section class="doc-section" id="contents">
   <h2>What is inside</h2>
   <p>Behind the TOC, two discernable patterns:</p>
