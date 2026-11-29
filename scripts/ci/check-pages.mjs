@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Headless page checks over a built site: what a green `build-wasm.sh` does not say.
 //
-//   scripts/ci/check-pages.mjs [--site site] [--out dir] [--tabs 4] [--only phone,shell,play,modes]
+//   scripts/ci/check-pages.mjs [--site site] [--out dir] [--tabs 4] [--only phone,shell,play,modes,darken]
 //       [--gl swiftshader|egl] [--no-disc]
 //
 // Every generated page under `site/` loads with no uncaught exception, no console error
@@ -452,6 +452,49 @@ async function main() {
       .catch(() => failures.push('modes.html: no mode cards'));
     await context.close();
     console.log('[check-pages] modes page lists its cards');
+  }
+
+  // 3b. The save screen's darkening, which needs no disc: `blitDarkened` subtracts its
+  // level from every channel on the GPU, exactly, and never reads the canvas back (a
+  // full-canvas getImageData each frame held the Load screen to a few frames a second).
+  if (want('darken')) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    watch(page, base, failures, 'play.html darken');
+    await page.goto(base + 'play.html', { waitUntil: 'load' });
+    const r = await page.evaluate(() => {
+      const w = 640, h = 480, out = [];
+      const blitter = new window.LegaiaAtlasBlitter(new Uint8Array(4 * 4 * 4).fill(255), 4, 4);
+      for (const g of [1, 8, 37, 80, 255]) {
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        const src = new Uint8ClampedArray(w * h * 4);
+        let seed = g * 2654435761 >>> 0;
+        for (let i = 0; i < src.length; i++) { seed = (seed * 1103515245 + 12345) >>> 0; src[i] = seed >>> 24; }
+        // Opaque everywhere but one fully transparent block, whose alpha must survive.
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const o = (y * w + x) * 4;
+          if (x < 32 && y < 32) { src[o] = src[o + 1] = src[o + 2] = src[o + 3] = 0; } else src[o + 3] = 255;
+        }
+        ctx.putImageData(new ImageData(src, w, h), 0, 0);
+        const want = ctx.getImageData(0, 0, w, h).data.slice();
+        for (let i = 0; i < want.length; i += 4) for (let k = 0; k < 3; k++) want[i + k] = Math.max(0, want[i + k] - g);
+        let reads = 0;
+        const read = ctx.getImageData;
+        ctx.getImageData = function (...a) { reads++; return read.apply(this, a); };
+        blitter.blitDarkened(ctx, [], { at: 0, level: g });
+        ctx.getImageData = read;
+        const got = ctx.getImageData(0, 0, w, h).data;
+        let bad = 0;
+        for (let i = 0; i < want.length; i++) if (want[i] !== got[i]) bad++;
+        if (bad || reads) out.push(`level ${g}: ${bad} bytes off max(0, B - level), ${reads} canvas reads`);
+      }
+      return out;
+    });
+    for (const f of r) failures.push(`play.html darken: ${f}`);
+    await context.close();
+    if (!r.length) console.log('[check-pages] the save screen darkening subtracts on the GPU, exactly');
   }
 
   // 4. A disc in the play page, a scene entered, frames drawn.
