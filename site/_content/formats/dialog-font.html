@@ -139,7 +139,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
       <tr><td>any other <code>0x21..=0xFF</code></td><td>-</td><td>Glyph: one sprite, from the cell formula above</td></tr>
     </tbody>
   </table></div>
-  <p>The field pager restages ink <code>7</code> once a frame before its rows, so an ink set by <code>0xCF</code> carries from row to row (<a href="mes.html#bytecode-encoding">MES speaker tags</a>).</p>
+  <p>The field pager restages ink <code>7</code> once a frame before its rows, so an ink set by <code>0xCF</code> carries from row to row (<a href="mes.html#colour-pairs-and-the-speaker-tag">MES speaker tags</a>).</p>
   <p>Before drawing, a preprocessor expands the string into a line buffer: authoring-time <code>^X</code> becomes <code>0xCE (X - 0x2D)</code>, and the substitution tokens <code>0xC1..=0xC5</code> / <code>0xC7</code> are replaced by the text they name (a party member's name, an item, spell or arts name). The renderer only ever sees the expanded string.</p>
 
   <h3 id="escape-table-0x80074050">Escape table</h3>
