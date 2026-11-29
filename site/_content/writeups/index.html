@@ -4,6 +4,17 @@
   <p class="lede">Each write-up starts from something a player has seen - a randomizer seed, a battle that never ends, a fish that never bites - and follows it down into the disc. The rest of the site is reference; these pages are the narrative: what the finding is, how the mechanism works, and what the project built on it.</p>
 </header>
 
+<section class="doc-section" id="conventions">
+  <h2>How to read these</h2>
+  <p>The three groups below share one shape, so what holds for one page holds for all of them.</p>
+  <ul>
+    <li>Each page opens with the finding in plain words, then the mechanism, then a <strong>How we know</strong> table with the function addresses and dump files.</li>
+    <li>Addresses are PlayStation virtual addresses. <code>0x8001xxxx</code> to <code>0x8007xxxx</code> is the executable, which is always loaded; <code>0x801CE818</code> and up is where the game loads an <a href="../reference/glossary.html#t-overlay">overlay</a>, the block of code for the current mode (field, battle, menu), so the same address there means different code in different modes.</li>
+    <li>Register-level walkthroughs sit in collapsed <em>Details</em> blocks - open them when you want the proof.</li>
+    <li>No Sony-owned bytes appear here or anywhere in the repo - only addresses, offsets, and the project's own from-scratch code.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="index">
   <h2>Investigations</h2>
   <p>Single findings followed from the symptom down to the instruction. No reference page is required reading first - each article links out to the byte-level detail where it lives.</p>
@@ -39,16 +50,6 @@
       <div class="card-body"><p><strong>What it is about.</strong> How the randomizer rewrites a retail Legaia disc with no source and no SDK - a ladder of seven injection techniques, from same-size byte edits up to hosting a whole new screen in an overlay's dead space and carrying a community RAM patch on disc behind an injected loader.</p><p><strong>Why you might care.</strong> If you have wondered how a randomizer can exist for a game that was never meant to be modified, this is the answer, one technique per page, with a generated mod catalog + roadmap.</p></div>
     </a>
   </div>
-</section>
-
-<section class="doc-section" id="conventions">
-  <h2>How to read these</h2>
-  <ul>
-    <li>Each page opens with the finding in plain words, then the mechanism, then a <strong>How we know</strong> table with the function addresses and dump files.</li>
-    <li>Addresses are PlayStation virtual addresses. <code>0x8000xxxx</code> is the always-resident executable; <code>0x801C0000+</code> is the window the game pages its per-mode overlays into.</li>
-    <li>Register-level walkthroughs sit in collapsed <em>Details</em> blocks - open them when you want the proof.</li>
-    <li>No Sony-owned bytes appear here or anywhere in the repo - only addresses, offsets, and the project's own from-scratch code.</li>
-  </ul>
 </section>
 
 <section class="doc-section" id="see-also">
