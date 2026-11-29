@@ -614,6 +614,15 @@ had opened the surface on the tick the record landed. A glide a surface raises
 between passes holds the gate at once, as the next pass's stepper would. Grade
 `disassembly`.
 
+A state arm spawns its records behind that pass's stepper, so they draw the
+spawn pass at `elapsed = 0`. The fight's first round prompt is one: `0x0B`
+stores `0x14` on the pass its intro timer expires, and the next pass runs
+`0x14`, whose sub-draw step `0` (`FUN_801D388C(0, 0)` at `0x801D0EE4`) spawns
+the prompt after `jal 0x801D9BBC` at `0x801D0B2C`. That pass dispatched `0x14`,
+not `0x1E`, so it reads no press (`World::open_first_round_on_pass`); the
+sparring fight's round start after its caption drains takes the same pass.
+Grade `disassembly`.
+
 Which seat is on screen is per record, so "mode 0" means *appear* for the bar
 and *unfold* for a chip. The port's `SubdrawStep::shows` reads it as "seat B is
 the on-screen one", which holds for every record the battle HUD draws.

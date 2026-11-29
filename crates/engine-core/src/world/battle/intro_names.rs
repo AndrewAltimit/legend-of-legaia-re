@@ -71,6 +71,30 @@ impl World {
         }
     }
 
+    /// The fight's first round start: flow `0x14`'s arm, on the first pass
+    /// after the one whose intro timer expired. `0x0B` stores `0x14` on its
+    /// expiry pass and leaves (`0x801D0EB4..0x801D0EBC`); the next pass's
+    /// switch runs `0x14` (`0x801D0EC4..`), whose sub-draw step `0`
+    /// (`FUN_801D388C(0, 0)` at `0x801D0EE4`) spawns the round prompt's
+    /// records - behind the glide stepper the same pass already ran
+    /// (`jal 0x801D9BBC` at `0x801D0B2C`), so they draw that pass at
+    /// `elapsed = 0`. `true` when it ran: that pass dispatched `0x14`, so no
+    /// `0x1E` arm reads the pad on it.
+    ///
+    /// PORT: FUN_801D0748 (`0x801D0B2C` ahead of the state switch; state
+    /// `0x14` one pass behind `0x0B`'s expiry)
+    pub(in crate::world) fn open_first_round_on_pass(&mut self) -> bool {
+        if !self.battle.round_open_pending
+            || self.battle.battle_open_held()
+            || self.battle.pass_step() == 0
+        {
+            return false;
+        }
+        self.battle.round_open_pending = false;
+        self.begin_battle_round();
+        true
+    }
+
     /// Tick with an idle pad until the battle open has let the first round
     /// start, for a script that drives a fight from its first prompt.
     pub fn run_out_battle_open(&mut self) {

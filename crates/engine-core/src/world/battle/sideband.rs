@@ -89,12 +89,9 @@ impl World {
     /// REF: FUN_80056208 (called by the frame driver `FUN_80046A20` at
     /// `0x80046D60`, ahead of both battle state machines)
     pub(in crate::world) fn tick_battle_sideband(&mut self) -> bool {
-        // The fight's first round start, once the battle open lets the flow
-        // reach `0x14` ([`BattleState::battle_open_held`]).
-        if self.battle.round_open_pending && !self.battle.battle_open_held() {
-            self.battle.round_open_pending = false;
-            self.begin_battle_round();
-        }
+        // The fight's first round start is the menu SM's `0x14` arm, behind
+        // the glide stepper (`World::open_first_round_on_pass`), not the
+        // side-band's.
         // Cort's arrival starts after the entry sweep. Its flow byte reaches
         // `0x0C` only in state `0x0A`'s `0xB5` arm, which the battle tick
         // runs once the frame driver's counter has parked at `0xFF`
@@ -613,13 +610,14 @@ impl World {
 
     /// `DrainFloatingElements` (`FUN_800355F0`) at the caption's expiry:
     /// the caption goes, the hold drops, and the flow SM's `0x14` arm - held
-    /// since the round start - runs.
+    /// since the round start - runs on the menu SM's pass, behind its glide
+    /// stepper (`World::open_first_round_on_pass`).
     fn drain_sparring_caption(&mut self) {
         // The caption is the one box any press dismisses.
         self.battle
             .tutorial_boxes
             .retain(|b| !b.any_press_dismisses);
-        self.begin_battle_round();
+        self.battle.round_open_pending = true;
         // The press that ended the caption is spent on it. The side-band runs
         // ahead of the tutorial-box ticker in the same frame, so without this
         // the one edge would also confirm the lesson box the round start just

@@ -92,3 +92,44 @@ fn an_ambush_raises_its_banner_after_the_lead_and_strikes_after_the_hold() {
     assert!(!world.battle.tutorial_boxes.is_empty(), "banner up");
     assert_ne!(world.battle.round_flow.phase, RoundPhase::Execute);
 }
+
+/// `0x0B` stores `0x14` on its expiry pass and the next pass runs `0x14`,
+/// whose sub-draw step `0` spawns the round prompt behind that pass's glide
+/// stepper (`jal 0x801D9BBC` at `0x801D0B2C`): at step `2` the prompt opens
+/// two vsyncs after the expiry and draws its spawn pass at `elapsed = 0`,
+/// and that pass reads no press.
+#[test]
+fn the_first_prompt_opens_a_pass_after_the_expiry_unstepped() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = open_world();
+    let mut vsync = 0u32;
+    let mut tick = |world: &mut World, pad: u16| {
+        world.battle.anim_pass_vsyncs = if vsync.is_multiple_of(2) { 2 } else { 0 };
+        vsync += 1;
+        world.set_pad(pad);
+        world.live_battle_tick();
+    };
+    while world.battle.intro_names_frames > 0 || world.battle.intro_lead_ticks > 0 {
+        tick(&mut world, 0);
+        assert!(world.battle.command.is_none());
+    }
+    // The tick between: no pass, no `0x14`.
+    tick(&mut world, 0);
+    assert!(
+        world.battle.round_prompt_glide.is_none(),
+        "0x14 waits for a pass"
+    );
+    // The next pass runs `0x14`; a press on it is not the prompt's.
+    tick(&mut world, PadButton::Left.mask());
+    let glide = world.battle.round_prompt_glide.expect("spawned");
+    assert_eq!(glide.elapsed, 0, "drawn unstepped on its spawn pass");
+    assert!(world.battle.menu_gate_held);
+    assert!(matches!(
+        world.battle.command.as_ref().map(|c| &c.phase),
+        Some(legaia_engine_battle_menus::battle_input::CommandPhase::RoundPrompt { .. })
+    ));
+    tick(&mut world, 0);
+    assert_eq!(world.battle.round_prompt_glide.expect("glide").elapsed, 0);
+    tick(&mut world, 0);
+    assert_eq!(world.battle.round_prompt_glide.expect("glide").elapsed, 2);
+}
