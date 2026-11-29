@@ -225,6 +225,54 @@ const LOAD_BUDGET: u64 = 1200 * PCSX_CYCLES_PER_VBLANK / 2;
 /// DMA channels' `CHCR` registers: channel `n` at `+0x10 * n`.
 const DMA_CHCR: u32 = 0x1F80_1088;
 
+/// The vblanks from `state` to each of the first `count` entries of the
+/// field mode's per-frame handler (`0x80025EEC`, one a game frame), run as
+/// [`run`] runs a state: interrupts taken, the CD-ROM answered from `disc`
+/// when given, no pad. A state saved at phase `0` of its frame opens its next
+/// pass `step` vsyncs in unless that frame's work outlasts it; this reads
+/// where retail's first passes land without a model of either. `None` where
+/// the run stalls first.
+pub fn first_passes(
+    state: &PcsxState,
+    count: usize,
+    disc: Option<&std::path::Path>,
+) -> Vec<Option<u64>> {
+    let mut runner = FrameRunner::with_routines(state, &[]);
+    runner.take_interrupts();
+    let cpu = &mut runner.cpu;
+    for ch in 0..7 {
+        let top = DMA_CHCR + 0x10 * ch + 3;
+        let v = cpu.mem.rd8(top);
+        cpu.mem.wr8(top, v & !0x11);
+    }
+    if let Some(path) = disc
+        && let Ok(mut d) = cdrom::Drive::open(path)
+    {
+        d.resume(&state.cdrom, cpu.mem.clock);
+        cpu.mem.cd = Some(Box::new(d));
+    }
+    cpu.mem.stand_ins = true;
+    let start = cpu.vblanks;
+    let mut pc = state.pc;
+    let mut out = Vec::new();
+    for _ in 0..count {
+        let stop = cpu.resume(pc, crate::frame_runner::FRAME_HANDLER, 1, LOAD_BUDGET);
+        if !matches!(stop, Stop::Returned) {
+            out.push(None);
+            break;
+        }
+        out.push(Some(cpu.vblanks - start));
+        pc = crate::frame_runner::FRAME_HANDLER;
+        // Step off the entry so the next resume runs to the next frame's.
+        let stop = cpu.resume(pc, crate::frame_runner::FRAME_HANDLER + 4, 1, LOAD_BUDGET);
+        if !matches!(stop, Stop::Returned) {
+            break;
+        }
+        pc = crate::frame_runner::FRAME_HANDLER + 4;
+    }
+    out
+}
+
 /// Run `state` for `vsyncs` vsyncs under `pad`. With `disc` (a raw `.bin`)
 /// a [`cdrom::Drive`] answers the game's CD-ROM commands from it, taken up
 /// where the state left the drive, so a load completes instead of stalling

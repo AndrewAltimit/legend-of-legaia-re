@@ -100,6 +100,8 @@ halfword once the state's frame in progress has run out: a what-if on a retail
 state, such as `--poke '*8007C364+42=1'`, which sends the player's model through
 the object-effect clip arm for every frame after.
 
+`actor-draws` and `actor-ticks` take `--skip N` to list the frame after `N` more whole frames, where a film's change lands later than the first. `first-passes` resumes a state as the census does (vblank interrupt taken, the CD-ROM answered from `LEGAIA_DISC_BIN`) and prints the state's frame phase and step beside the vblanks to each of the next frame-handler entries: where retail's first game frames open after the save, read off the code rather than a seat's rule.
+
 ## Held against the emulator
 
 [`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua)

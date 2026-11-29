@@ -92,6 +92,19 @@ enum Cmd {
     /// (vblank interrupt taken, pad scripted) and append every routine entry
     /// it executed, `(entry, image hash) -> calls`, to `--out` (see
     /// `census` and `docs/tooling/execution-census.md`).
+    /// The vblanks from a state to each of the first frame-handler entries
+    /// (`0x80025EEC`), interrupts taken and the CD-ROM answered from the disc:
+    /// where retail's first game frames open after the save.
+    FirstPasses {
+        #[command(flatten)]
+        state: StateArg,
+        #[arg(long, default_value_t = 6)]
+        count: usize,
+        /// Answer the game's CD-ROM from this raw disc image
+        /// (`LEGAIA_DISC_BIN` by default).
+        #[arg(long)]
+        disc: Option<PathBuf>,
+    },
     Census {
         /// Labels in `scripts/scenarios.toml` with a PCSX-Redux state.
         #[arg(long, value_delimiter = ',')]
@@ -140,6 +153,10 @@ enum Cmd {
 struct UnitsArgs {
     #[command(flatten)]
     state: StateArg,
+    /// Whole frames to run first (`actor-draws`, `actor-ticks`): the rows
+    /// are the frame after them.
+    #[arg(long, default_value_t = 0)]
+    skip: u32,
 }
 
 #[derive(clap::Args)]
@@ -207,10 +224,27 @@ fn main() -> Result<()> {
             disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from))
                 .filter(|_| !no_cd),
         )?,
+        Cmd::FirstPasses { state, count, disc } => {
+            let s = state.load()?;
+            let disc = disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from));
+            let v = psx_retail_exec::census::first_passes(&s, count, disc.as_deref());
+            let ram = |va: u32| s.ram[(va & 0x1F_FFFF) as usize];
+            let rd32 =
+                |va: u32| u32::from_le_bytes([ram(va), ram(va + 1), ram(va + 2), ram(va + 3)]);
+            println!(
+                "phase {} step {} first passes {}",
+                rd32(0x8007_A894).wrapping_sub(rd32(0x8007_97D4)),
+                s.hardware.get(0x393).copied().unwrap_or(0),
+                v.iter()
+                    .map(|x| x.map_or("stall".into(), |n| n.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
         Cmd::ActorTicks(a) => {
             let s = a.state.load()?;
             println!("actor,handler,kind,submode,flags,cycles");
-            for t in psx_retail_exec::field_units::actor_ticks(&s)? {
+            for t in psx_retail_exec::field_units::actor_ticks_after(&s, a.skip)? {
                 println!(
                     "{:08X},{:08X},{},{},{:08X},{}",
                     t.actor, t.handler, t.kind, t.submode, t.flags, t.cycles
@@ -222,7 +256,7 @@ fn main() -> Result<()> {
             println!(
                 "actor,kind,flags,flags52,x,y,z,depth,draws,groups,prims,cycles,view_x,view_y,morph_vertices,colour"
             );
-            for d in psx_retail_exec::field_units::actor_draws(&s)? {
+            for d in psx_retail_exec::field_units::actor_draws_after(&s, a.skip)? {
                 println!(
                     "{:08X},{},{:08X},{:04X},{},{},{},{},{},{},{},{},{},{},{},{:08X}",
                     d.actor,
