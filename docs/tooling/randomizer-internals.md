@@ -229,12 +229,13 @@ register is never used by the next instruction.
 
 ```mermaid
 flowchart LR
-    subgraph gap["SCUS rodata gap 0x8007AB38..0x8007AF40"]
+    subgraph gap["SCUS rodata gap 0x8007AB38..0x8007AF38"]
         g0["name injection (Seru Bell)"]
         g1["0x8007AB80 equipment drops"]
         g2["0x8007ACA0 enemy ally"]
         g3["0x8007AD00 flee EXP"]
         a1["ARENA1 0x8007AE00 (256 B)"]
+        st["0x8007AF00 seru-trade blob (24 B)"]
     end
     sg["SCUS_GAP 0x80077728 (256 B)"]
     a2["ARENA2 0x8007AFF8 (72 B)"]
@@ -263,10 +264,57 @@ regions, which add up to **652 bytes**:
 | `ARENA2` | `0x8007AFF8..0x8007B040` | 72 B | 64 B |
 | `SLOT6` | `0x80078A88..0x80078ACC` | 68 B | 56 B |
 
-`ARENA1` is the top of the preserved rodata gap; the SsAPI I/O table begins
-exactly at `0x8007AF00` (read-watch-confirmed), so all 256 bytes below it are
-usable. `ARENA2` is a dead pocket between two SsAPI tables, and `SLOT6` a
-read-watch-verified padding gap between the `0x80078xxx` tables.
+`ARENA1` sits in the preserved rodata gap below the seru-trade blob; `ARENA2`
+is reverb preset `0` of libspu's preset table, and `SLOT6` a
+read-watch-verified padding gap between the `0x80078xxx` tables. What the first
+two are, and the watch that backs them, is [below](#the-rodata-gap-is-libspus-zero-buffer).
+
+### The rodata gap is libspu's zero buffer
+
+The shared gap `0x8007AB38..0x8007AF38` is the 1 KB zero buffer libspu's
+`SpuClearReverbWorkArea` (`FUN_8006B6A8`) DMAs into SPU RAM to clear the reverb
+work area: `addiu a1,a1,-0x54c8` at `0x8006B7C4` hands `0x8007AB38` to the
+transfer, `0x400` bytes a pass. No instruction loads or stores inside it, in
+any image the disc loads: the lui-pair, `$gp` and base-plus-displacement scans
+(`find-address-word-refs.py`, `find-gp-relative-refs.py`) find only the one
+`addiu` above, and a store to `0x8007AF08` in PROT 0896, the foreign-build
+options image this disc never loads. The DMA runs only for a reverb mode set
+with the clear flag (`mode | 0x100`, tested at `0x8006AD24`), which a negative
+type to `FUN_800654D8` asks for; the one SCUS caller sets type `4` at sound init
+(`0x800266A8`) and the only other is the dev module OTHER3 (PROT 0974). Code
+placed in the gap would reach SPU reverb RAM only on that path.
+
+libspu's own words begin at `0x8007AF38`, not `0x8007AF00`: `0x8007AF38` is
+written at `0x800694B8` and read on every SPU call by `FUN_8006A7C8` and
+`FUN_8006B854` (the two routines an earlier note said read `0x8007AF00`),
+`0x8007AF3C` sits beside it, and the SPU register pointer table (`0x1F801C00`,
+...) starts at `0x8007AF40`. So the ledger's gap region ends at `0x8007AF38`.
+
+`ARENA2` (`0x8007AFF8`) is the first record of `SpuSetReverbModeParam`'s preset
+table (`FUN_8006ACBC`, base `0x8007AFF8 + 0x44 * mode` at `0x8006ADA8`), preset
+`0`, all zero, plus preset `1`'s first word at `0x8007B03C`. The routine copies a
+preset only when handed a mode, and retail hands it one once: type `4` at sound
+init, preset `0x8007B108`.
+
+The watch, on the retail disc (a scratch copy, PCSX-Redux headless), read and
+write breakpoints over every SCUS mod region at once and Exec breakpoints on the
+two reverb routines and the four function bodies the enemy HP bar overwrites
+([`autorun_arena_read_watch.lua`](../../scripts/pcsx-redux/autorun_arena_read_watch.lua)):
+
+| Run | State | What it covered | Hits in the mod regions |
+|---|---|---|---|
+| summon | `gimard_summon_start` | Gimard's cast `0x33..0x38`, the victory band, MAIN INIT | none |
+| fight | `battle_item_target_gaza2_retail`, Cross every 45 vsyncs | two attack strings, an item `0x28..0x2E`, a `0x3C..0x40` action | none |
+| victory | `rim_elm_gimard_victory` | the strike string, the results, the field return and town01 | none in SCUS |
+| menu | `town01_field_card_boot`, Triangle then Cross / Circle | the pause menu's open and close (game modes `0x16`, `0x17`) | none in SCUS |
+| field | `map01_field_door_hop` | an overworld walk with its music | none |
+
+Every run hit the control word `0x8007AF38` on every frame, so the watch sees
+libspu's reads; neither reverb routine ran after boot in any of them. The menu
+overlay's PROT 0899 regions saw only the overlay's own sector DMA at load. A
+cold boot, where sound init sets type `4`, does not run headless on this
+emulator (it faults at the game's `init work` print with no breakpoint armed),
+so that read of preset `4` rests on the disassembly.
 
 **Why the arena features exclude each other.** Shiny Seru alone occupies **618
 of the 652 bytes**, leaving 34 bytes in fragments of 4, 5, 8 and 12.

@@ -103,7 +103,7 @@ pub const DISPLACED: [u32; 2] = [0x3C03_801D, 0x2464_9070];
 /// so both hooks can coexist (the planner re-checks the region is all-zero).
 pub const ROUTINE_VA: u32 = 0x8007_AD00;
 /// End of the preserved zero gap (exclusive); the routine must fit below this.
-pub const GAP_END_VA: u32 = 0x8007_AF40;
+pub const GAP_END_VA: u32 = crate::arenas::RODATA_GAP_END_VA;
 
 /// Live battle context pointer (`*0x8007BD24`): `actor[+0]` = party member count,
 /// `actor[+1]` = enemy count.

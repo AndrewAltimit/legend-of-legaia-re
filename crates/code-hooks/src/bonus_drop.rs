@@ -82,7 +82,7 @@ pub const DISPLACED: [u32; 2] = [0x3c02_8008, 0x8c42_bac0];
 pub const ROUTINE_VA: u32 = 0x8007_AB80;
 /// End of the preserved zero gap (exclusive). The routine + table must fit below
 /// this; the planner additionally checks the region is all-zero.
-pub const GAP_END_VA: u32 = 0x8007_AF40;
+pub const GAP_END_VA: u32 = crate::arenas::RODATA_GAP_END_VA;
 
 /// Battle RNG (`FUN_80056798`, the LCG used for drop / tiebreak rolls).
 pub const RAND_FN: u32 = 0x8005_6798;

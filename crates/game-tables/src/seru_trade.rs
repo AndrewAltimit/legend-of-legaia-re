@@ -34,12 +34,16 @@ pub const CONFIG_MAGIC: [u8; 4] = *b"STRD";
 /// Config blob version. Bump if the on-disc layout ever changes.
 pub const CONFIG_VERSION: u8 = 1;
 
-/// Virtual address the config blob is written to inside the preserved 1028-byte
-/// rodata zero gap at `0x8007AB38` (see [`item_names`] /
+/// Virtual address the config blob is written to inside the preserved 1 KB
+/// rodata zero gap `0x8007AB38..0x8007AF38` (see [`item_names`] /
 /// `legaia_game_tables::move_power`). Placed near the top of the gap, clear of the two
 /// MIPS-injection routines that live lower in it (the bonus-equipment routine at
 /// `0x8007AB80` and the flee-EXP routine at `0x8007AD00`), so the seru-trade
-/// config and those features coexist without overlap.
+/// config and those features coexist without overlap. The gap is libspu's
+/// reverb-clear zero buffer, which retail never sends; no instruction
+/// addresses it, and a retail read + write watch over `0x8007AF00..0x8007AF18`
+/// records no access. The first live libspu word is `0x8007AF38`
+/// (`legaia_code_hooks::arenas::ARENA1_VA` has the evidence).
 pub const CONFIG_VA: u32 = 0x8007_AF00;
 
 /// Byte length of the on-disc config blob (magic + fields + reserved padding).
