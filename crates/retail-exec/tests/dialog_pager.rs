@@ -1,9 +1,11 @@
 //! The field dialog pager `FUN_801D84D0` (PROT 0897) call by call against the
 //! panel's row window: typewriter pacing, the short-row hold, scrolling, page
 //! turns, confirm taps and the rows each call draws, over generated pages at
-//! every frame step and window size. The script feed `_DAT_801F3538` is the test's; transitional load states
-//! are dropped on both sides, so what compares is the record of states the
-//! player can see. Text is generated; no disc text is read.
+//! every frame step and window size. The script feed `_DAT_801F3538` is the
+//! test's. The state record compares at the states a box rests in; the frame
+//! (box and rows) compares on every call, the transitional states `3..=0xA`
+//! included, each a frame the player sees. Text is generated; no disc text
+//! is read.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_dialog::dialog::OwnedDialogPanel;
@@ -199,6 +201,7 @@ fn the_pager_pages_as_retail_pages() {
     let mut ends = std::collections::BTreeMap::<u32, u32>::new();
     let mut idles = [0u32; 2];
     let mut resumes = 0usize;
+    let mut transitional = 0usize;
     for scenario in 0..1500 {
         let (text, _) = gen_text(&mut rng);
         let dt = [1u8, 2, 2, 3, 5][rng.below(5) as usize];
@@ -259,6 +262,10 @@ fn the_pager_pages_as_retail_pages() {
             );
             let mut drawn = boxes.borrow().clone();
             let mut rows_drawn = texts.borrow().clone();
+            // Every call's frame, the transitional states' included: each
+            // call is a frame the player sees.
+            let mut retail_frames = vec![(drawn.clone(), rows_drawn.clone())];
+            let mut retail_states = vec![cpu.mem.rd32(STATE) as u8];
             cpu.mem.wr32(PRESSED, 0);
             // The script feed sees a free state as the call returns - or a
             // call later, when the record runs ops first.
@@ -281,6 +288,8 @@ fn the_pager_pages_as_retail_pages() {
                 assert_eq!(cpu.call(PAGER, &[ACTOR]), Stop::Returned);
                 drawn = boxes.borrow().clone();
                 rows_drawn = texts.borrow().clone();
+                retail_frames.push((drawn.clone(), rows_drawn.clone()));
+                retail_states.push(cpu.mem.rd32(STATE) as u8);
                 resumed |= idle_call(&mut cpu, &text, &retail_prev, &mut rng, &mut idles);
                 feed(&mut cpu, &text, &retail_prev);
                 retail_calls += 1;
@@ -297,6 +306,7 @@ fn the_pager_pages_as_retail_pages() {
             }
             let mut ours;
             let mut port_calls = 0;
+            let mut port_frames = Vec::new();
             loop {
                 port_calls += 1;
                 for _ in 0..dt {
@@ -319,6 +329,7 @@ fn the_pager_pages_as_retail_pages() {
                     }
                 }
                 ours = port_record(&port);
+                port_frames.push(port_frame(&world, &port));
                 if port_calls > 256 || ours.as_ref().is_some_and(|r| SEEN.contains(&r.0)) {
                     break;
                 }
@@ -336,6 +347,23 @@ fn the_pager_pages_as_retail_pages() {
                 "scenario {scenario} dt {dt}: calls"
             );
             resumes += usize::from(resumed);
+            // The transitional calls (states `3..=0xA`) draw a frame each; the
+            // last call is compared below with its state's record.
+            if !resumed {
+                for (k, (retail_frame, port_frame)) in
+                    retail_frames.iter().zip(&port_frames).enumerate()
+                {
+                    if k + 1 == retail_frames.len() {
+                        break;
+                    }
+                    let retail_frame = retail_frame_rows(&text, retail_frame);
+                    assert_eq!(
+                        retail_frame, *port_frame,
+                        "scenario {scenario} call {call} cap {capacity}: transitional frame {k} of states {retail_states:x?}"
+                    );
+                    transitional += 1;
+                }
+            }
             // The frame: every state the player sees draws the box
             // (`0x801D9938`, the flag `0x801D9674..0x801D969C` raises), at
             // the port's stage layout for the panel.
@@ -467,6 +495,7 @@ fn the_pager_pages_as_retail_pages() {
     );
     assert!(idles.iter().all(|&n| n > 50), "{idles:?}");
     assert!(resumes > 100, "{resumes}");
+    assert!(transitional > 10_000, "{transitional}");
     assert!(framed > 5000, "{framed}");
     // Typing with no row above, one, and two or more (`0x801D96B8`,
     // `0x801D9714`).
@@ -475,6 +504,56 @@ fn the_pager_pages_as_retail_pages() {
 
 /// One `FUN_80036888` row: `(lead, unit cap, x, y)`.
 type RowDraw = (usize, u32, i32, i32);
+
+/// A frame as both sides draw it: the box frames and the rows `(bytes, x, y)`.
+type Frame = (Vec<StageBox>, Vec<(Vec<u8>, i32, i32)>);
+
+/// A retail call's frame, its rows cut at their unit cap.
+fn retail_frame_rows(text: &[u8], (boxes, rows): &(Vec<StageBox>, Vec<RowDraw>)) -> Frame {
+    let rows = rows
+        .iter()
+        .map(|&(at, cap, x, y)| {
+            let row: Vec<u8> = text[at + 1..]
+                .iter()
+                .take_while(|&&b| b != 0)
+                .copied()
+                .collect();
+            let n = if cap == 0 {
+                row.len()
+            } else {
+                (cap as usize).min(row.len())
+            };
+            (row[..n].to_vec(), x, y)
+        })
+        .filter(|(row, _, _)| !row.is_empty())
+        .collect();
+    (boxes.clone(), rows)
+}
+
+/// The frame the hosts draw from the panel after a call: the reading box
+/// and the page's rows at the box's pen, or nothing without a snapshot.
+fn port_frame(world: &legaia_engine_core::world::World, port: &OwnedDialogPanel) -> Frame {
+    let Some(snap) =
+        legaia_engine_screens::dialog_screens::dialog_snapshot_from_panel(world, port, true)
+    else {
+        return (Vec::new(), Vec::new());
+    };
+    let main = legaia_engine_screens::dialog_screens::dialog_stage_layout(&snap).main;
+    let rows = port
+        .page_bytes()
+        .split(|&b| b == legaia_font::NEWLINE)
+        .enumerate()
+        .map(|(i, row)| {
+            (
+                row.to_vec(),
+                main.0,
+                main.1 + snap.scroll_px + i as i32 * 0xF,
+            )
+        })
+        .filter(|(row, _, _)| !row.is_empty())
+        .collect();
+    (vec![main], rows)
+}
 
 /// A pager call in a free state before the feed, as when the record runs
 /// ops between two lines: the idle arm (`0x801D8708..0x801D8768`) clears the

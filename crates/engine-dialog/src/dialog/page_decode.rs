@@ -50,7 +50,12 @@ impl OwnedDialogPanel {
             }
         }
         if let Some(w) = self.window.as_mut() {
-            w.capacity = self.window_rows;
+            // A box turn keeps the old box's row count through its press
+            // call, whose frame still draws at it: state 9 puts the count
+            // back on the next call (`0x801D9234`, `RowWindow::step`).
+            if keep_rows != Some(false) {
+                w.capacity = self.window_rows;
+            }
             w.instant |= std::mem::take(&mut self.window_instant);
         }
         let serial = self.window.as_ref().map_or(0, |w| w.page());

@@ -73,8 +73,9 @@ pub fn dialog_snapshot_from_panel(
     require_text: bool,
 ) -> Option<DialogSnapshot> {
     let page = legaia_engine_ui::dialog_page_string(&panel.page_bytes());
-    // A collapsing box has no rows left and still draws.
-    if require_text && page.is_empty() && panel.box_ramp() == 0 {
+    // A collapsing box has no rows left and still draws, the call that
+    // clears its rows at full height included.
+    if require_text && page.is_empty() && !panel.box_collapsing() {
         return None;
     }
     let (options, cursor) = match (panel.menu_active(), panel.picker()) {

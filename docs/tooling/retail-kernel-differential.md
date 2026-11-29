@@ -2382,3 +2382,13 @@ arrow; the port counted the spells regardless. The dialog pager's drawn
 rows, the Baka round SM's result banners and round clock, the launch
 tails' clone loops on an empty log, and the logo sequencer's hand-off on
 both entry-word routes agree with the port.
+
+The dialog pager's frames between two boxes, compared call by call rather
+than only at the states a box rests in, showed a box that a press ends on a
+new box drawing at the default three rows on the press frame, where retail
+still draws it at the row count op `4C E0` set (state `9` puts the count back
+on the next call), and no box at all on the call that clears the rows, where
+retail draws the empty box at full height before the collapse ramp. The
+battle HUD's plate runs, the blue and gold skins `FUN_8002C69C` tiles every
+chip, plaque and commit-log element in, match the port's tiles sprite for
+sprite.

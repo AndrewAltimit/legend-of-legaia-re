@@ -337,6 +337,16 @@ impl OwnedDialogPanel {
         })
     }
 
+    /// Whether the reading box is collapsing (state `9`'s call and the
+    /// `0xA` ramp): the box draws with no rows in it, at full height on the
+    /// call that clears them (`0x801D920C`), where [`Self::box_ramp`] still
+    /// reads `0`.
+    pub fn box_collapsing(&self) -> bool {
+        self.window
+            .as_ref()
+            .is_some_and(|w| w.phase == crate::dialog_window::WindowPhase::Collapse)
+    }
+
     /// Rows the reading box is tall: the window's capacity
     /// (`_DAT_801F2740`, [`crate::dialog_window::WINDOW_ROWS`] unless op
     /// `4C E0` set it) on the box path (the page buffer can hold one more
