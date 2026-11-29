@@ -424,7 +424,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
     <li><strong>A carried player reads as still, and its focus trails a pass</strong> (same page).</li>
     <li><strong>The d-pad remap reads the authored octant</strong> (<a href="../subsystems/field-locomotion.html">field locomotion</a>).</li>
     <li><strong>A held walk&rsquo;s clip runs at retail&rsquo;s rate:</strong> <code>kor_field_route_walk</code> steps <code>16</code> a pass through the same ten frames on both sides.</li>
-    <li><strong><code>kor_field_route_walk</code>&rsquo;s displayed frame is its pass-two-back pose exactly,</strong> filmed over the passes before the save by <code>autorun_walk_route.lua</code> with <code>LEGAIA_FILM_SCENE</code> (<a href="retail-compare.html#the-walk-film-before-the-save">the walk film before the save</a>).</li>
+    <li><strong><code>kor_field_route_walk</code>&rsquo;s displayed frame is its pass-two-back pose exactly,</strong> filmed over the passes before the save by <code>autorun_walk_route.lua</code> with <code>LEGAIA_FILM_SCENE</code> (<a href="retail-compare-divergence.html#the-walk-film-before-the-save">the walk film before the save</a>).</li>
   </ul>
   <h4 id="settled-stair-warp"><code>kor3</code>&rsquo;s stair warp lands the camera on the destination block</h4>
   <p>With the state&rsquo;s queued first pass replayed (<code>--pad "0-3:LEFT,3-120:UP" --run</code>) the engine walks retail&rsquo;s path into the kind-0 tile, lands a vsync apart, and stands on retail&rsquo;s shot from the landing on (<a href="../subsystems/field-locomotion.html">the timed warp</a>).</p>

@@ -115,6 +115,14 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
   </ul>
   <p>A state is a valid run of the game whichever way it was reached, so state-making runs take <code>run_probe.sh --fast --turbo</code>: no display, several at once, well above 1x (<a href="pcsx-redux-automation.html#headless-runs">headless runs</a>).</p>
   <p>A harvested state is a candidate until its census row shows the seat, category and id its label claims, its retail frame shows that attacker (and the spell's name banner, for a cast), and it is backed up with its scenario block naming the source state, the probe, the vsync and any poke it inherits. The scores of that scratch run are what it adds to the corpus at the next reviewed baseline update.</p>
+
+  <h3 id="corpus-probes">The three probes behind the retail comparison corpus</h3>
+  <p>Three probes fill the corpus&rsquo;s own worklist. Each is a valid run of the game, and state-making runs can take <code>run_probe.sh --fast --turbo</code>, since any valid run is as good as another.</p>
+  <dl class="kv terms">
+    <dt>The battle harvest</dt><dd><p>Walks until an encounter, plays each round with Spirit and saves a state when a monster&rsquo;s action sits mid-action.</p><p><code>LEGAIA_WANT</code> names formations by monster id: the probe points the live region table at the scene&rsquo;s row holding them and lets retail&rsquo;s own roll pick it. A heal-class spell runs its own flow, so it counts as well.</p></dd>
+    <dt>The door hop</dt><dd>Crosses a chain of doors by holding the player on each door&rsquo;s walk-on tile. The door&rsquo;s own record runs with its gates and flag writes, so a door the story has not opened refuses and ends the run, unless the scenario names the flags it pokes.</dd>
+    <dt>The movie probe</dt><dd>Makes the op <code>4C E2</code> stores from a field state and saves states inside the movie.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

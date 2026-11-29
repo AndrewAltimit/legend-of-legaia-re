@@ -83,6 +83,14 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     </tbody>
   </table>
   </div>
+
+  <h3 id="cso-runs">How a run behaves</h3>
+  <ul class="bullets">
+    <li>A retail recording is a <a href="pcsx-redux-automation.html#headless-runs">headless</a> emulator at 1x (<code>--window</code> opens one). It holds no display lock, and several run side by side through <code>cast-sequence-batch.py</code>; the engine runs follow one at a time.</li>
+    <li>Each stage is reused until something it depends on changes, so an <code>--engine-only</code> with nothing changed goes straight to the score.</li>
+    <li>Two recordings of one cast are not byte-identical, in a window or not, because the emulator&rsquo;s SPU runs on wall-clock time and moves the game&rsquo;s adaptive frame step. A residual smaller than two retail runs differ from each other is noise.</li>
+    <li>What holds across runs: the action-state and module-phase path, the HP columns, the sound cues and the game-frame count to within one.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="what-each-side-records" data-doc="what-each-side-records">
@@ -231,6 +239,35 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <li>a Paralyzing Wave whose paralysed victim played a reaction (and its three cues) that retail's marking branch never stages;</li>
     <li>a Glare whose Stone roll the engine drew a pass late, on another word, so the landing cue retail plays never sounded.</li>
   </ul>
+
+  <h3 id="cso-sound">How a cue is counted on each side, and how two cues match</h3>
+  <p>Each side writes one row per sound cue played.</p>
+  <ul class="bullets">
+    <li><strong>On retail</strong> the probe samples the four-slot cue ring every vsync - the cue ids and their countdowns - and counts a cue when a slot reaches zero with its id live and the drainer&rsquo;s gate open. A cue that came due behind a closed gate was not heard and is not scored.</li>
+    <li><strong>On the engine</strong> the recorder reads the audio director&rsquo;s due cues each tick, through an output with no device.</li>
+  </ul>
+  <p>Both ids are indices into the same descriptor table, so they compare directly.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sound cue matching. A retail cue is placed into engine time by its segment and its offset on the game clock. It matches the nearest unmatched engine cue of the same id within 6 ticks. What is left pairs within 120 ticks as a timing miss with its offset. The rest are missing, retail only, or extra, engine only.">
+      <defs><marker id="rc-snd-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect x="20" y="20" width="190" height="56" rx="4" class="dg-node"/><text x="115" y="43" class="dg-label">Retail cue</text><text x="115" y="61" class="dg-sub">id, segment, offset</text>
+      <rect x="250" y="20" width="190" height="56" rx="4" class="dg-node-accent"/><text x="345" y="43" class="dg-label">Matched</text><text x="345" y="61" class="dg-sub">same id within 6 ticks</text>
+      <rect x="480" y="20" width="170" height="56" rx="4" class="dg-node-warn"/><text x="565" y="43" class="dg-label">Timing miss</text><text x="565" y="61" class="dg-sub">same id within 120</text>
+      <rect x="690" y="20" width="150" height="56" rx="4" class="dg-node-warn"/><text x="765" y="43" class="dg-label">Missing / extra</text><text x="765" y="61" class="dg-sub">one side only</text>
+      <path d="M210 48 L248 48" class="dg-edge" marker-end="url(#rc-snd-ah)"/>
+      <path d="M440 48 L478 48" class="dg-edge-dim" marker-end="url(#rc-snd-ah)"/>
+      <path d="M650 48 L688 48" class="dg-edge-dim" marker-end="url(#rc-snd-ah)"/>
+      <text x="459" y="96" class="dg-edge-label" text-anchor="middle">second pass</text>
+      <text x="669" y="96" class="dg-edge-label" text-anchor="middle">the rest</text>
+      <rect x="20" y="120" width="820" height="62" rx="4" class="dg-group"/>
+      <text x="430" y="146" class="dg-label">score = 2 &times; matched / (retail cues + engine cues)</text>
+      <text x="430" y="166" class="dg-sub">a separate id score compares the two multisets of ids, whatever the time</text>
+    </svg>
+    <figcaption>A retail cue is placed into engine time the way a frame is: its segment, and the same offset into the aligned engine segment. The tolerance is a command-line knob.</figcaption>
+  </figure>
+  <p>A missing cue is traced back with a second probe mode that breakpoints the cue producers, the battle router and the dispatcher and logs who called each.</p>
+  <p>That is how a missing Zenoir cue was found to come from the <em>victim&rsquo;s</em> animation track: the summon&rsquo;s module drops the victim&rsquo;s clip, and the engine had applied the drop to the creature. With that put right the cue still does not sound, and why is not yet traced.</p>
+  <p>One static cue near the end of every summon arrives through none of the four logged entries, so it is a ring store made inline somewhere not yet located.</p>
   <h3 id="sound-blind-spot">The sampler's blind spot</h3>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
