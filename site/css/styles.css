@@ -54,6 +54,10 @@
                      layout.js adds the class to a two-column table whose
                      first column is a one-line <code> of 24+ characters;
                      data-no-stack on the table opts out
+     Stack table     table.stack: a table of three or four columns of words;
+                     under 560px each row is a card, the first cell its
+                     title and the others under their column header
+                     (layout.js copies it into data-label). Opt-in
      Register cards  table.reg-table (emitted by site/_registers.py): one
                      thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
@@ -1749,6 +1753,8 @@ kbd {
   font-size: 0.82rem;
   color: var(--text);
   border-radius: 3px;
+  /* A key is one thing: `Print Screen` and `Page Up` broke at their space. */
+  white-space: nowrap;
 }
 
 /* ===================================================================
@@ -5164,3 +5170,49 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
   .content .table-wrap > table.cmd > tbody > tr > td:first-child > code:only-child { white-space: normal; }
   .zone-docs .content .table-wrap > table.cmd :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
 }
+
+/* ---------- table.stack: a table whose rows become cards on a phone ----------
+   <table class="stack"> Check | How | Result </table>
+   For a table of three or four columns of words, where scrolling sideways
+   on a phone hides the column the row exists for. Under 560px each row is
+   a block: the first cell is its title, and every other cell sits beneath
+   under its column's header, which layout.js copies into `data-label`
+   (write `data-label` by hand to say something else, or `data-label=""`
+   for none). From 560px up it is an ordinary table. Opt-in: an offset
+   table, or one a reader compares down a column, should keep scrolling. */
+@media (max-width: 560px) {
+  .content .table-wrap > table.stack,
+  .content .table-wrap > table.stack > tbody,
+  .content .table-wrap > table.stack > tbody > tr,
+  .content .table-wrap > table.stack > tbody > tr > td { display: block; width: auto; }
+  .content .table-wrap > table.stack > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .content .table-wrap > table.stack > tbody > tr { padding: 0.6rem 0; border-bottom: 1px solid var(--line-soft); }
+  .content .table-wrap > table.stack > tbody > tr:last-child { border-bottom: 0; }
+  .content .table-wrap > table.stack > tbody > tr > td { border: 0; padding: 0.1rem 0.8rem; overflow-wrap: anywhere; text-align: left; }
+  .content .table-wrap > table.stack > tbody > tr > td:first-child { font-weight: 600; color: var(--text-bright); }
+  .content .table-wrap > table.stack > tbody > tr > td:first-child > code:only-child { white-space: normal; }
+  .content .table-wrap > table.stack > tbody > tr > td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    display: block;
+    margin-top: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .zone-docs .content .table-wrap > table.stack :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+}
+
+/* ---------- dl.kv: a code key keeps a readable size ----------
+   The uppercase label is set small (0.78rem); a flag or a path in the key
+   is read character by character, so it takes the table-code size. */
+dl.kv:not(.terms) > dt code { font-size: 0.82rem; }

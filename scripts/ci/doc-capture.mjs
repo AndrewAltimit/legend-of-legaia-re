@@ -4,6 +4,7 @@
 //   scripts/ci/doc-capture.mjs --page subsystems/battle.html[,formats/tmd.html,..]
 //       [--widths 1280,390] [--themes dark,light] [--section id[,id..]] [--selector css]
 //       [--out dir] [--site site] [--keep-chrome] [--height 900] [--metrics]
+//       [--clip [px]] [--allow-offhost]
 //
 // One PNG per (page, width, theme[, section]) lands in --out (default target/doc-capture),
 // named <page>--<section|full>--<width>-<theme>.png, and the path is printed.
@@ -18,6 +19,15 @@
 //     id (h2 / h3 / h4) captures from that heading to the next heading of its level or
 //     higher. `--selector` crops to the first match of a CSS selector instead.
 //   - `--themes` sets the stored theme before first paint, the way the top-bar toggle does.
+//
+// A capture taller than the browser will hand back in one piece (a long section, a whole
+// page) times out. `--clip` takes it as viewport-sized tiles instead: the page is scrolled
+// and each screenful saved as `...--<width>-<theme>.<nn>.png`, `--clip 1600` setting the
+// tile height. The tiles of one capture abut, with no overlap.
+//
+// Requests that leave the served site (the web fonts) are refused, so a capture does not
+// wait on the network and reads the same offline; text falls back to the stack's next
+// face. `--allow-offhost` lets them through when the real fonts matter.
 //
 // `--metrics` prints, per capture, the document's scroll width against the viewport (a
 // page wider than its screen) and the measured characters per line of the first long
@@ -46,6 +56,8 @@ const selector = arg('selector') === true ? null : arg('selector', null);
 const keepChrome = !!arg('keep-chrome');
 const height = +arg('height', 900);
 const metrics = !!arg('metrics');
+const clip = arg('clip') ? (arg('clip') === true ? 1400 : +arg('clip')) : 0;
+const allowOffhost = !!arg('allow-offhost');
 
 if (!pages.length) {
   console.error('usage: doc-capture.mjs --page <path.html>[,..] [--widths 1280,390] [--themes dark,light] [--section id,..] [--out dir]');
@@ -119,6 +131,9 @@ try {
   for (const theme of themes) {
     for (const width of widths) {
       const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+      if (!allowOffhost) {
+        await context.route((url) => url.hostname !== '127.0.0.1', (route) => route.abort());
+      }
       await context.addInitScript((t) => { try { localStorage.setItem('site-theme', t); } catch (e) { /* private */ } }, theme);
       for (const rel of pages) {
         const page = await context.newPage();
@@ -131,22 +146,38 @@ try {
         const stem = rel.replace(/\.html$/, '').replace(/\//g, '_');
         for (const sec of sections) {
           const file = path.join(outDir, `${stem}--${sec || (selector ? 'sel' : 'full')}--${width}-${theme}.png`);
-          if (sec || selector) {
-            let target;
-            if (sec) {
-              const id = await page.evaluate(isolateHeadingRun, sec);
-              if (!id) { console.error(`  MISSING  ${rel}#${sec}`); failed++; continue; }
-              target = page.locator(`[data-capture="${sec}"]`).first();
-            } else {
-              target = page.locator(selector).first();
-              if (!(await target.count())) { console.error(`  MISSING  ${rel} ${selector}`); failed++; continue; }
+          let target = null;
+          if (sec) {
+            const id = await page.evaluate(isolateHeadingRun, sec);
+            if (!id) { console.error(`  MISSING  ${rel}#${sec}`); failed++; continue; }
+            target = page.locator(`[data-capture="${sec}"]`).first();
+          } else if (selector) {
+            target = page.locator(selector).first();
+            if (!(await target.count())) { console.error(`  MISSING  ${rel} ${selector}`); failed++; continue; }
+          }
+          if (clip) {
+            /* Tiles: scroll the page and save each screenful of the target's box. */
+            const box = target
+              ? await target.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height }; })
+              : await page.evaluate(() => ({ x: 0, y: 0, w: document.documentElement.clientWidth, h: document.documentElement.scrollHeight }));
+            await page.setViewportSize({ width, height: clip });
+            let n = 0;
+            for (let y = box.y; y < box.y + box.h; y += clip, n++) {
+              const h = Math.min(clip, box.y + box.h - y);
+              await page.evaluate((top) => window.scrollTo(0, top), y);
+              const at = await page.evaluate(() => scrollY);
+              const tile = file.replace(/\.png$/, `.${String(n).padStart(2, '0')}.png`);
+              await page.screenshot({ path: tile, clip: { x: Math.max(0, box.x), y: y - at, width: Math.max(1, Math.min(box.w, width)), height: Math.max(1, h) } });
+              console.log(tile);
             }
+            await page.setViewportSize({ width, height });
+          } else if (target) {
             await target.screenshot({ path: file });
           } else {
             await page.screenshot({ path: file, fullPage: true });
           }
           const m = metrics ? ' ' + JSON.stringify(await page.evaluate(pageMetrics)) : '';
-          console.log(file + m);
+          if (!clip || m) console.log((clip ? file.replace(/\.png$/, '.*.png') : file) + m);
         }
         await page.close();
       }

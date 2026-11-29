@@ -8,7 +8,9 @@ should start.
 
 For every fragment under `site/_content/<section>/` it measures the visible
 text of each `<p>`, `<li>`, `<dd>` and `<td>` (tags stripped, inline SVG
-ignored) and prints, per page: the characters held in blocks over the
+ignored). A block is an element's own text: a list item, a definition or a
+cell that holds several `<p>`s counts as that many blocks, not as one. It
+prints, per page: the characters held in blocks over the
 threshold, how many blocks are over it, how many are over the second
 threshold, the longest block and the page's total text.
 
@@ -24,6 +26,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,23 +34,65 @@ CONTENT = ROOT / "site" / "_content"
 SECTIONS = ("subsystems", "formats", "reference", "tooling", "guides", "writeups")
 
 SVG = re.compile(r"<svg\b.*?</svg>", re.S)
-BLOCK = re.compile(r"<(p|li|dd|td)\b[^>]*>(.*?)</\1>", re.S)
 TAG = re.compile(r"<[^>]+>")
 SPACE = re.compile(r"\s+")
+MEASURED = {"p", "li", "dd", "td"}
 
 
 def visible(html: str) -> str:
     return SPACE.sub(" ", TAG.sub("", html)).strip()
 
 
+class _Blocks(HTMLParser):
+    """Text per measured element, each element holding only its OWN text.
+
+    A list item, a definition or a cell that holds several `<p>`s is several
+    blocks, one per paragraph: text inside a nested measured element belongs
+    to that element, and the container keeps whatever sits directly in it.
+    Counting the container whole ranked a well-split list item as one block
+    of a thousand characters.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.open: list[list] = []  # [tag, line, text parts]
+        self.out: list[tuple[int, str, str]] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in MEASURED:
+            if tag == "p" and self.open and self.open[-1][0] == "p":
+                self._close()  # an unclosed <p> ends at the next one
+            self.open.append([tag, self.getpos()[0], []])
+
+    def handle_endtag(self, tag):
+        if tag in MEASURED and any(entry[0] == tag for entry in self.open):
+            while self.open[-1][0] != tag:
+                self._close()
+            self._close()
+
+    def handle_data(self, data):
+        if self.open:
+            self.open[-1][2].append(data)
+
+    def _close(self) -> None:
+        tag, line, parts = self.open.pop()
+        text = SPACE.sub(" ", "".join(parts)).strip()
+        if text:
+            self.out.append((line, tag, text))
+
+    def close(self):
+        super().close()
+        while self.open:
+            self._close()
+
+
 def blocks(source: str) -> list[tuple[int, str, str]]:
     """(line number, tag, visible text) for each measured block."""
-    out = []
     stripped = SVG.sub(lambda m: "\n" * m.group(0).count("\n"), source)
-    for match in BLOCK.finditer(stripped):
-        line = stripped.count("\n", 0, match.start()) + 1
-        out.append((line, match.group(1), visible(match.group(2))))
-    return out
+    parser = _Blocks()
+    parser.feed(stripped)
+    parser.close()
+    return sorted(parser.out)
 
 
 def main() -> int:

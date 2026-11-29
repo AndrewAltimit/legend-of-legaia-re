@@ -118,6 +118,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
 | Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
 | Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
+| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
 | Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
 | Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
 
@@ -149,7 +150,7 @@ Three of these carry a rule their class name does not state:
 
 ### What the generator and the shell add to a doc page
 
-Five things happen to a docs fragment without its author writing them, and
+Six things happen to a docs fragment without its author writing them, and
 each has a way to steer it.
 
 - **Unbreakable inline code.** A line may break after any hyphen, so
@@ -181,6 +182,13 @@ each has a way to steer it.
   the header row is kept for assistive technology but takes no space.
   `class="cmd"` written by hand stacks a table the rule misses, and
   `data-no-stack` on a table keeps its columns.
+- **Stack-table labels.** A `table.stack` is opt-in, for a table of words
+  where a sideways scroll on a phone hides the column the row exists for.
+  Under 560px each row is a block: the first cell is its title, and each
+  other cell sits beneath under its column's header, which the same pass
+  copies into `data-label` (a hand-written `data-label` wins, and an empty
+  one prints none). A two-column table gets no labels. An offset table, or
+  one a reader compares down a column, should keep its columns and scroll.
 - **Search and the page rail.** The search index holds a page's `h2` and `h3`
   headings, and an `h4` only when it carries an `id`. The "On this page" rail
   lists `h2` and `h3`.
@@ -191,6 +199,14 @@ each has a way to steer it.
 review needs: full pages or named sections, at several widths, in both
 themes. It makes the top bar and the sticky table headers static from the
 script side, since a tall capture otherwise paints them over the text.
+`--clip` takes a capture as viewport-sized tiles, which is the way to take a
+whole page or a long section: one tall screenshot times out, or comes back
+with its top repeated past the browser's texture limit. Requests that leave
+the served site are refused unless `--allow-offhost` is given, so a capture
+does not wait on the web fonts and reads the same offline.
+[`doc-paragraph-report.py`](../../scripts/ci/doc-paragraph-report.py) ranks
+pages by the prose they hold in long blocks; a block is an element's own
+text, so a list item that holds several paragraphs counts as that many.
 [`doc-mirror-subheadings.py`](../../scripts/ci/doc-mirror-subheadings.py)
 lists the `###` headings of a mirrored doc that have no counterpart on the
 site page. Both are reports and never fail a build.

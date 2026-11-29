@@ -725,13 +725,26 @@ function classifyTableColumns() {
        stylesheet keeps on one line (`td:first-child > code:only-child`). At
        TC_CMD characters that line is wider than half a phone, so the table
        takes `.cmd` and its rows stack there (see `table.cmd`). */
-    if (cellsByCol.length === 2 && !table.hasAttribute('data-no-stack') && !table.classList.contains('keys')) {
+    if (cellsByCol.length === 2 && !table.hasAttribute('data-no-stack') && !table.classList.contains('keys') && !table.classList.contains('stack')) {
       const cmd = (cellsByCol[0] || []).some(cell => {
         if (cell.tagName !== 'TD' || cell.children.length !== 1 || cell.firstElementChild.tagName !== 'CODE') return false;
         const text = (cell.textContent || '').trim();
         return text === cell.firstElementChild.textContent.trim() && text.length >= TC_CMD;
       });
       if (cmd) table.classList.add('cmd');
+    }
+    /* `table.stack`: each body cell past the first is labelled with its
+       column's header, which the phone layout prints above it. A two-column
+       table needs none: the second cell reads as the first one's text. */
+    if (table.classList.contains('stack') && cellsByCol.length > 2 && table.tHead && table.tHead.rows.length) {
+      const heads = [...table.tHead.rows[0].cells].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
+      for (const body of table.tBodies) {
+        for (const row of body.rows) {
+          [...row.cells].forEach((cell, col) => {
+            if (col > 0 && !cell.hasAttribute('data-label') && heads[col]) cell.setAttribute('data-label', heads[col]);
+          });
+        }
+      }
     }
   });
 }
