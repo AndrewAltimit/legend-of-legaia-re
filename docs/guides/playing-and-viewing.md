@@ -831,7 +831,10 @@ to, so pair it with `--seed-party`:
 system/story-flag bank - retail's `DAT_80085758`, the one the field VM's op
 `0x07` writes and `FUN_8003CE64` reads - before the scene is entered, and
 again after `--seed-party` resets the bank. A raised bit is indistinguishable
-from one a script raised. The Muscle Dome's course unlocks are the worked
+from one a script raised. In a running game the `F12` Tools page's *Story
+flag* row does the same (Left / Right pick the index, Square steps `0x40`,
+Cross raises or clears it), as the play page's *Flag* box does. The Muscle
+Dome's course unlocks are the worked
 example: the arena seeds its special-battle word from flags `0x536` / `0x537`
 / `0x538`, last one set winning, and `0x538` seeds `0x321` - course 2 plus the
 bit that crosses the Ra-Seru chip out of the command ring

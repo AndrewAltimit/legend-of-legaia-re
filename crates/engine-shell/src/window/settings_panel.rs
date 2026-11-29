@@ -556,6 +556,7 @@ impl PlayWindowApp {
             PanelInput::Move(d) if page == PanelPage::Tools => self.tools_page.move_cursor(d),
             PanelInput::Change(dir) if page == PanelPage::Tools => self.tools_change(dir),
             PanelInput::Confirm if page == PanelPage::Tools => self.tools_apply(),
+            PanelInput::Reset if page == PanelPage::Tools => self.tools_square(),
             PanelInput::Confirm if page == PanelPage::Keys => self.keys_reset_press(),
             // Any other press on the Keys page takes the armed reset back.
             _ if page == PanelPage::Keys => self.keys_reset = Default::default(),
