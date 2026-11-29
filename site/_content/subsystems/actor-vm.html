@@ -120,15 +120,15 @@
       <p><code>legaia_engine_vm::Opcode</code> is written under the sprite-engine reading and keeps its variant names:</p>
       <div class="table-wrap">
       <table class="compact">
-        <thead><tr><th>Opcode</th><th>Variant name</th><th>What it really is</th></tr></thead>
+        <thead><tr><th>Opcode</th><th>Variant name</th><th>What the opcode does</th></tr></thead>
         <tbody>
           <tr><td><code>01</code></td><td><code>SpawnDefault</code></td><td>open, slide home</td></tr>
           <tr><td><code>02</code></td><td><code>SpawnAt</code></td><td>open, slide to a position</td></tr>
           <tr><td><code>03</code></td><td><code>SetField1d</code></td><td>style byte</td></tr>
-          <tr><td><code>04</code></td><td><code>DeleteSprite</code></td><td>really begin-close</td></tr>
-          <tr><td><code>05</code></td><td><code>GlobalUpdate</code></td><td>really close-all</td></tr>
+          <tr><td><code>04</code></td><td><code>DeleteSprite</code></td><td>begin-close (the name is wrong)</td></tr>
+          <tr><td><code>05</code></td><td><code>GlobalUpdate</code></td><td>close-all (the name is wrong)</td></tr>
           <tr><td><code>06</code></td><td><code>ClearField20</code></td><td>clear the motion flag</td></tr>
-          <tr><td><code>08</code></td><td><code>Effect</code></td><td>really immediate destroy</td></tr>
+          <tr><td><code>08</code></td><td><code>Effect</code></td><td>immediate destroy (the name is wrong)</td></tr>
           <tr><td><code>09</code></td><td><code>MotionAt</code></td><td>open, snap</td></tr>
           <tr><td><code>0A</code></td><td><code>EffectMotion</code></td><td>re-create in place</td></tr>
         </tbody>
@@ -166,11 +166,11 @@
   <p>In the port the tick is <code>engine-vm::actor_tick</code>, a layered pipeline with a typed <code>ActorPhysics</code> struct; the keyframe arm is <code>legaia_anm::AnimPlayer</code>.</p>
   <h3 id="per-arm-physics-tick">What one tick does, stage by stage</h3>
   <p>Every dispatch byte shares a common pre-update (timer drain, rotation accumulator) and late-update (envelope caps, optional move-VM kick, visibility cull, per-arm render); the arms differ in the middle.</p>
-  <ol class="steps steps-vertical">
-    <li><b>Pre-update</b><span>Every byte: drain the per-frame timer at <code>+0x54</code> and the rotation accumulator at <code>+0x22</code>.</span></li>
-    <li><b>Arm</b><span><code>0x02</code> / <code>0x06</code> fold acceleration into the shake envelopes; <code>0x05</code> runs the SFX emitter; <code>0x03</code> integrates the path velocity.</span></li>
-    <li><b>Default movement</b><span>Every byte except <code>0x03</code> and <code>0x05</code>: add the angular rates, the trig-LUT world update, and step render scale and depth-cue by their rates.</span></li>
-    <li><b>Late-update</b><span>Cap the envelopes; kick the move VM; cull; render the arm (line draws for <code>0x04</code>, a triangle for <code>0x07</code>, the keyframe pose for <code>0x06</code>).</span></li>
+  <ol class="seq">
+    <li><strong>Pre-update.</strong> Every byte: drain the per-frame timer at <code>+0x54</code> and the rotation accumulator at <code>+0x22</code>.</li>
+    <li><strong>Arm.</strong> <code>0x02</code> / <code>0x06</code> fold acceleration into the shake envelopes; <code>0x05</code> runs the SFX emitter; <code>0x03</code> integrates the path velocity.</li>
+    <li><strong>Default movement.</strong> Every byte except <code>0x03</code> and <code>0x05</code>: add the angular rates, the trig-LUT world update, and step render scale and depth-cue by their rates.</li>
+    <li><strong>Late-update.</strong> Cap the envelopes; kick the move VM; cull; render the arm (line draws for <code>0x04</code>, a triangle for <code>0x07</code>, the keyframe pose for <code>0x06</code>).</li>
   </ol>
   <details class="disclosure">
     <summary>The arms field by field</summary>
@@ -190,7 +190,7 @@
   <h2>One pointer, several meanings (actor+0x4C)</h2>
   <p>The field at <code>+0x4C</code> is a multi-purpose pointer whose meaning depends on the spawn path that created the actor:</p>
   <ul class="bullets">
-    <li>A <strong>morph actor</strong> spawned from a VDF record (a vertex-delta morph) keeps its spawn bytes there. They are read once, at spawn, to size and fill the vertex pool.</li>
+    <li>A <strong>morph actor</strong> spawned from a VDF record keeps its spawn bytes there. They are read once, at spawn, to size and fill the vertex pool.</li>
     <li>A <strong>keyframe-animated actor</strong> keeps its pose-output buffer there, read by the renderer's per-bone interpolator.</li>
   </ul>
   <p>Retail relies on the actor classes never colliding. The window VM above <em>never</em> reads <code>+0x4C</code>, and nothing ticks a VDF body's bytes as opcodes.</p>
@@ -231,7 +231,7 @@
     <li><strong>The height.</strong> The arc height is how far above the higher endpoint the hop peaks - a lob, not a straight tween.</li>
     <li><strong>The pace.</strong> The per-frame step is <code>0x1000 / duration</code>.</li>
   </ul>
-  <p class="dg-note"><code>FUN_801D25EC</code>, reached only from field-VM op <code>0x43</code>; its standalone spawn half is <code>FUN_801D5780</code>.</p>
+  <p class="provenance"><code>FUN_801D25EC</code>, reached only from field-VM op <code>0x43</code>; its standalone spawn half is <code>FUN_801D5780</code>.</p>
   <h3 id="attached-light">Attached light: a light pool that follows its parent</h3>
   <p>Each frame the light adds the parent's world position to its own offset, screen-projects it, and draws an untextured semi-transparent light pool.</p>
   <p>Of the parent's state it reads only two bits of <code>+0x10</code> (<code>0x801E4490..0x801E44B8</code>):</p>
@@ -241,7 +241,7 @@
   </ul>
   <p>A zero render scale hides nothing, so a light can hang on an invisible marker: the light Noa follows in her first dream (<code>dream</code> <code>P2[1]</code>) rides a marker whose prologue zeroes its scale.</p>
   <p>The family is ported in <code>engine-vm::field_actor_billboard</code> and drawn on both play hosts.</p>
-  <p class="dg-note">Tick <code>FUN_801E4470</code>, spawned by field-VM op <code>0x34</code> sub-1.</p>
+  <p class="provenance">Tick <code>FUN_801E4470</code>, spawned by field-VM op <code>0x34</code> sub-1.</p>
   <h3 id="rehydration">What scene load rebuilds for a freshly loaded actor</h3>
   <p>At scene load, the re-hydration pass <code>FUN_801D7518</code> walks each of the seven actor lists and allocates the runtime side-buffers a freshly loaded actor record does not carry:</p>
   <ul class="bullets">
