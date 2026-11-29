@@ -53,6 +53,16 @@
 //! The increase/decrease distinction is carried by `step_bits` interpretation
 //! plus the explicit direction sign (sustain can go either way).
 //!
+//! The port paces the wait as the hardware's divider does (mednafen's
+//! `RunEnvelope` / `CalcVCDelta`, which the library's recordings measure):
+//! each tick adds `0x8000 >> (shift - 11)` and the level steps when that
+//! carries, the divider zeroed on the carry, at key-on and at key-off. So a
+//! phase's first step lands one whole period after the phase starts, not on
+//! its first tick, and a tick sounds the level it entered with. The
+//! exponential increase past `0x6000` quarters its rate by the step below rate
+//! `0x28` and by the divider from `0x2C` (half each between), where psx-spx's
+//! `cycles *= 4` holds the full step; rate `0x7C` holds a release outright.
+//!
 //! Source: this is the standard textbook PSX ADSR formula from the libspu
 //! reference and nocash psx-spx; no Sony bytes here. The `crates/vab` parser
 //! reads `adsr1`/`adsr2` directly off the VAB tone metadata (which is
@@ -134,9 +144,12 @@ pub struct AdsrState {
     pub phase: Phase,
     /// Envelope level, 0..=0x7FFF.
     pub level: u16,
-    /// Remaining wait ticks before the next step applies (the hardware's
-    /// `cycles - 1` countdown; slow rates wait longer, they never step by 0).
-    wait: u32,
+    /// The rate divider: every tick adds the phase's increment (`0x8000`
+    /// for a full-speed rate, half that for a rate stepping every second
+    /// tick, ...) and the level steps when it carries past `0x7FFF`, which
+    /// zeroes it. Key-on and key-off zero it too, so a phase's first step
+    /// lands one whole period after the phase starts.
+    divider: u32,
 }
 
 impl Default for AdsrState {
@@ -144,7 +157,7 @@ impl Default for AdsrState {
         Self {
             phase: Phase::Off,
             level: 0,
-            wait: 0,
+            divider: 0,
         }
     }
 }
@@ -153,67 +166,94 @@ impl AdsrState {
     pub fn key_on(&mut self) {
         self.phase = Phase::Attack;
         self.level = 0;
-        self.wait = 0;
+        self.divider = 0;
     }
 
     pub fn key_off(&mut self) {
         // libspu KeyOff transitions any phase to Release.
         if self.phase != Phase::Off {
             self.phase = Phase::Release;
-            self.wait = 0;
+            self.divider = 0;
         }
     }
 
-    /// Advance the envelope by one sample tick. Returns the new level.
+    /// Stand the divider where an emulator's capture has it (`0..0x8000`).
+    /// Harness-only: a resumed state's voice, not anything the engine keys.
+    pub fn seat_divider(&mut self, divider: u32) {
+        self.divider = divider & 0x7FFF;
+    }
+
+    /// The step the current phase and level take, and the divider increment
+    /// that paces it.
+    fn step_spec(&self, cfg: &AdsrConfig) -> EnvStep {
+        let speed = |shift: u8, step: u8| (shift << 2) | (step & 3);
+        match self.phase {
+            Phase::Off => EnvStep {
+                step: 0,
+                divinco: 0,
+            },
+            Phase::Attack => vc_delta(
+                0x7F,
+                speed(cfg.attack_shift, cfg.attack_step),
+                cfg.attack_exp,
+                false,
+                self.level,
+            ),
+            // Decay is always exponential decrease with step=-8 (step_bits=0).
+            Phase::Decay => vc_delta(0x7C, speed(cfg.decay_shift, 0), true, true, self.level),
+            Phase::Sustain => vc_delta(
+                0x7F,
+                speed(cfg.sustain_shift, cfg.sustain_step),
+                cfg.sustain_exp,
+                cfg.sustain_decrease,
+                self.level,
+            ),
+            Phase::Release => vc_delta(
+                0x7C,
+                speed(cfg.release_shift, 0),
+                cfg.release_exp,
+                true,
+                self.level,
+            ),
+        }
+    }
+
+    /// Advance the envelope by one sample tick. Returns the level this
+    /// sample sounds at, the one the envelope held entering the tick: the
+    /// hardware mixes the voice and then steps its envelope.
     pub fn tick(&mut self, cfg: &AdsrConfig) -> u16 {
         if self.phase == Phase::Off {
             self.level = 0;
             return 0;
         }
-        // Cycle-wait countdown: a slow rate is a long wait between full-size
-        // steps, never a zero-size step.
-        if self.wait > 0 {
-            self.wait -= 1;
-            return self.level;
+        let out = self.level;
+        if self.phase == Phase::Attack && self.level == 0x7FFF {
+            self.phase = Phase::Decay;
         }
-        let spec = match self.phase {
-            Phase::Off => unreachable!("handled above"),
-            Phase::Attack => env_step(
-                cfg.attack_exp,
-                false,
-                cfg.attack_shift,
-                cfg.attack_step,
-                self.level,
-            ),
-            // Decay is always exponential decrease with step=-8 (step_bits=0).
-            Phase::Decay => env_step(true, true, cfg.decay_shift, 0, self.level),
-            Phase::Sustain => env_step(
-                cfg.sustain_exp,
-                cfg.sustain_decrease,
-                cfg.sustain_shift,
-                cfg.sustain_step,
-                self.level,
-            ),
-            Phase::Release => env_step(cfg.release_exp, true, cfg.release_shift, 0, self.level),
+        let spec = self.step_spec(cfg);
+        // A rate that never carries (`0x7F` on attack and sustain: the
+        // increment shifts to zero) holds: a sustain written with it never
+        // moves. Every sustaining `0x...5Fxx` tone in the save-state library
+        // sits at its decay's end level however long it has rung.
+        self.divider += spec.divinco;
+        if self.divider & 0x8000 == 0 {
+            return out;
+        }
+        self.divider = 0;
+        let rising = match self.phase {
+            Phase::Attack => true,
+            Phase::Sustain => !cfg.sustain_decrease,
+            _ => false,
         };
-        // Rate `0x7F` (shift `0x1F`, step `3`) holds: a sustain written with it
-        // never moves. Every sustaining `0x...5Fxx` tone in the save-state
-        // library sits at its decay's end level however long it has rung.
-        let held = matches!(self.phase, Phase::Sustain)
-            && cfg.sustain_shift == 0x1F
-            && cfg.sustain_step == 3;
-        if !held {
-            self.level = (i32::from(self.level) + spec.step).clamp(0, 0x7FFF) as u16;
-        }
-        self.wait = spec.cycles.saturating_sub(1);
+        let next = i32::from(self.level) + spec.step;
+        self.level = if next > 0x7FFF {
+            if rising { 0x7FFF } else { 0 }
+        } else if next < 0 {
+            0
+        } else {
+            next as u16
+        };
         match self.phase {
-            Phase::Attack => {
-                if self.level >= 0x7FFF {
-                    self.level = 0x7FFF;
-                    self.phase = Phase::Decay;
-                    self.wait = 0;
-                }
-            }
             Phase::Decay => {
                 // Decay ends on the step that takes the level below
                 // `(SL + 1) * 0x800` (`level >> 11 <= SL`), and the level
@@ -225,79 +265,105 @@ impl AdsrState {
                 // for SL 10.
                 if u32::from(self.level) < u32::from(cfg.sustain_level) {
                     self.phase = Phase::Sustain;
-                    self.wait = 0;
                 }
             }
-            Phase::Sustain => {
-                if cfg.sustain_decrease && self.level == 0 {
-                    self.phase = Phase::Off;
-                    self.wait = 0;
-                }
+            Phase::Sustain if cfg.sustain_decrease && self.level == 0 => {
+                self.phase = Phase::Off;
             }
-            Phase::Release => {
-                if self.level == 0 {
-                    self.phase = Phase::Off;
-                    self.wait = 0;
-                }
+            Phase::Release if self.level == 0 => {
+                self.phase = Phase::Off;
             }
-            Phase::Off => {}
+            _ => {}
         }
-        self.level
+        out
     }
 }
 
-/// One envelope step: how many ticks it spans and the **signed** level delta
-/// it applies at the end.
+/// One envelope step: the **signed** level delta and the divider increment
+/// that paces it (`0x8000` steps every tick).
 struct EnvStep {
-    cycles: u32,
     step: i32,
+    divinco: u32,
 }
 
-/// The hardware rate resolver (nocash psx-spx "AdsrCycles / AdsrStep").
+/// The hardware rate resolver for a 7-bit rate `speed` (`shift << 2 | step`).
 ///
-/// `decrease` selects the `-8 + step_bits` StepValue row (increase uses
-/// `7 - step_bits`). The exponential-decrease scale multiplies the SIGNED
-/// step by `level` and arithmetic-shifts right, so its floor is -1 - the
-/// property that lets a release tail actually land on 0.
-fn env_step(exp: bool, decrease: bool, shift: u8, step_bits: u8, level: u16) -> EnvStep {
-    let mut cycles: u32 = 1 << (shift as u32).saturating_sub(11);
-    let base = if decrease {
-        -8 + step_bits as i32
-    } else {
-        7 - step_bits as i32
-    };
-    let mut step = base << 11u32.saturating_sub(shift as u32);
-    if exp {
-        if !decrease && level > 0x6000 {
-            cycles = cycles.saturating_mul(4);
-        }
-        if decrease {
-            step = (step * i32::from(level)) >> 15;
+/// The increment is `7 - step` (`-8 + step` decreasing), shifted up by
+/// `11 - shift` below shift 11; at and past shift 12 the divider increment
+/// halves per shift instead (`cycles = 1 << (shift - 11)` in psx-spx terms).
+/// The exponential decrease scales the SIGNED step by the level and floors,
+/// so a release tail reaches 0. The exponential increase from `0x6000` up
+/// quarters the rate: below rate `0x28` by quartering the step, at `0x28..
+/// 0x2B` by halving step and divider increment both, from `0x2C` by
+/// quartering the divider increment. A rate that shifts the increment to 0
+/// below the phase's `zs` paces at 1 (attack and sustain `0x7F`, decay and
+/// release `0x7C` hold exactly). This is mednafen's `CalcVCDelta`, which
+/// the library's recordings measure; psx-spx writes the same rates as a
+/// cycle count and a `* 4` on the exponential increase past `0x6000`.
+fn vc_delta(zs: u8, speed: u8, log: bool, dec: bool, level: u16) -> EnvStep {
+    let mut step = 7 - i32::from(speed & 3);
+    if dec {
+        step = !step;
+    }
+    let mut divinco: u32 = 0x8000;
+    if speed < 0x2C {
+        step <<= (0x2F - u32::from(speed)) >> 2;
+    }
+    if speed >= 0x30 {
+        divinco >>= (u32::from(speed) - 0x2C) >> 2;
+    }
+    if log {
+        if dec {
+            step = (i32::from(level as i16) * step) >> 15;
+        } else if level & 0x7FFF >= 0x6000 {
+            if speed < 0x28 {
+                step >>= 2;
+            } else if speed >= 0x2C {
+                divinco >>= 2;
+            } else {
+                step >>= 1;
+                divinco >>= 1;
+            }
         }
     }
-    EnvStep { cycles, step }
+    if divinco == 0 && speed < zs {
+        divinco = 1;
+    }
+    EnvStep { step, divinco }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// One tick, read as the level the envelope stands on after it.
+    fn step(s: &mut AdsrState, cfg: &AdsrConfig) -> u16 {
+        s.tick(cfg);
+        s.level
+    }
+
     /// Default ADSR (all-zero shifts) ramps to peak in three ticks: each
     /// tick adds delta = 7 << 11 = 0x3800, so 0 -> 0x3800 -> 0x7000 ->
-    /// (0x7000 + 0x3800).min(0x7FFF) = 0x7FFF -> Decay.
+    /// (0x7000 + 0x3800).min(0x7FFF) = 0x7FFF; the phase turns to Decay at
+    /// the head of the next tick, the first that finds the peak.
     #[test]
     fn default_adsr_attacks_to_peak_in_three_ticks() {
         let cfg = AdsrConfig::default();
         let mut s = AdsrState::default();
         s.key_on();
         assert_eq!(s.phase, Phase::Attack);
-        assert_eq!(s.tick(&cfg), 0x3800);
+        assert_eq!(step(&mut s, &cfg), 0x3800);
         assert_eq!(s.phase, Phase::Attack);
-        assert_eq!(s.tick(&cfg), 0x7000);
+        assert_eq!(step(&mut s, &cfg), 0x7000);
         assert_eq!(s.phase, Phase::Attack);
-        let lvl = s.tick(&cfg);
+        let lvl = step(&mut s, &cfg);
         assert_eq!(lvl, 0x7FFF);
-        assert_eq!(s.phase, Phase::Decay);
+        assert_eq!(s.phase, Phase::Attack);
+        // The next tick turns to Decay, whose first step (shift 0: the
+        // exponential `-0x4000 * level >> 15`) lands under the default
+        // sustain level `0x8000` on the same tick.
+        assert_eq!(step(&mut s, &cfg), 0x3FFF);
+        assert_eq!(s.phase, Phase::Sustain);
     }
 
     /// A configured ADSR with slow attack actually ramps slowly.
@@ -331,7 +397,7 @@ mod tests {
         };
         let mut s = AdsrState::default();
         s.key_on();
-        for _ in 0..3 {
+        for _ in 0..4 {
             s.tick(&cfg);
         }
         assert_eq!(s.phase, Phase::Decay);
@@ -413,9 +479,9 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Release,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
-        assert_eq!(s.tick(&cfg), 0x3FFF);
+        assert_eq!(step(&mut s, &cfg), 0x3FFF);
     }
 
     /// Linear sustain-*decrease* uses the same `-8 + step_bits` decrease table.
@@ -433,9 +499,9 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Sustain,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
-        assert_eq!(s.tick(&cfg), 0x3FFF);
+        assert_eq!(step(&mut s, &cfg), 0x3FFF);
     }
 
     /// A higher `sustain_step` shrinks the linear-decrease magnitude by the
@@ -453,9 +519,9 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Sustain,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
-        assert_eq!(s.tick(&cfg), 0x7FFF - 0x2800);
+        assert_eq!(step(&mut s, &cfg), 0x7FFF - 0x2800);
     }
 
     /// Every release configuration must land the envelope on 0 and free the
@@ -466,7 +532,9 @@ mod tests {
     #[test]
     fn release_always_reaches_off_for_every_rate() {
         for &exp in &[false, true] {
-            for shift in 0..=31u8 {
+            // Shift 31 (rate `0x7C`) never carries the divider: the hardware
+            // holds there, a release of minutes in psx-spx's cycle terms.
+            for shift in 0..=30u8 {
                 let cfg = AdsrConfig {
                     release_exp: exp,
                     release_shift: shift,
@@ -475,14 +543,14 @@ mod tests {
                 let mut s = AdsrState {
                     phase: Phase::Release,
                     level: 0x7FFF,
-                    wait: 0,
+                    divider: 0,
                 };
                 // Generous budget: the slowest hardware release (exp,
                 // shift 31) is minutes long; ticking steps of the wait
                 // counter directly keeps the test O(steps), not O(ticks).
                 let mut steps = 0u64;
                 while s.phase != Phase::Off && steps < 5_000_000 {
-                    s.wait = 0; // collapse the wait; only convergence matters
+                    s.divider = 0x7FFF; // collapse the wait; only convergence matters
                     s.tick(&cfg);
                     steps += 1;
                 }
@@ -508,21 +576,20 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Release,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
-        assert_eq!(s.tick(&cfg), 0x3FFF);
+        assert_eq!(step(&mut s, &cfg), 0x3FFF);
         assert_eq!(s.phase, Phase::Release);
-        assert_eq!(s.tick(&cfg), 0);
+        assert_eq!(step(&mut s, &cfg), 0);
         assert_eq!(s.phase, Phase::Off);
-        assert_eq!(s.tick(&cfg), 0, "off stays off");
+        assert_eq!(step(&mut s, &cfg), 0, "off stays off");
     }
 
-    /// Tick-exact linear release at shift 15 (nocash: `AdsrCycles = 1 << 4
-    /// = 16`, `AdsrStep = -8`): the level drops by 8 once every 16 samples -
-    /// a long **wait**, never a zero step - so the full-scale drain is
-    /// 4096 steps, the first on the first tick and fifteen ticks of wait
-    /// between each pair: `1 + 4095 x 16 = 65521` samples, 1.49 s at
-    /// 44.1 kHz.
+    /// Tick-exact linear release at shift 15 (rate `0x3C`: the divider gains
+    /// `0x800` a sample): the level drops by 8 once every 16 samples - a
+    /// long **wait**, never a zero step - and the divider starts at 0 on the
+    /// key-off, so the first step lands on the sixteenth tick and the
+    /// full-scale drain is `4096 x 16 = 65536` samples, 1.49 s at 44.1 kHz.
     #[test]
     fn linear_release_shift_fifteen_steps_eight_every_sixteen_ticks() {
         let cfg = AdsrConfig {
@@ -533,19 +600,67 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Release,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
-        assert_eq!(s.tick(&cfg), 0x7FF7, "the step lands on the first tick");
         for _ in 0..15 {
-            assert_eq!(s.tick(&cfg), 0x7FF7, "then fifteen ticks of wait");
+            assert_eq!(step(&mut s, &cfg), 0x7FFF, "fifteen ticks of wait");
         }
-        assert_eq!(s.tick(&cfg), 0x7FEF);
-        let mut ticks = 17u32;
+        assert_eq!(
+            step(&mut s, &cfg),
+            0x7FF7,
+            "the step lands on the sixteenth"
+        );
+        let mut ticks = 16u32;
         while s.phase != Phase::Off {
             s.tick(&cfg);
             ticks += 1;
         }
-        assert_eq!(ticks, 1 + 4095 * 16);
+        assert_eq!(ticks, 4096 * 16);
+    }
+
+    /// The tick returns the level the sample sounds at, the one entering the
+    /// tick: the hardware mixes the voice and then steps its envelope.
+    #[test]
+    fn a_tick_sounds_the_level_before_its_step() {
+        let cfg = AdsrConfig::default();
+        let mut s = AdsrState::default();
+        s.key_on();
+        assert_eq!(s.tick(&cfg), 0);
+        assert_eq!(s.level, 0x3800);
+    }
+
+    /// The exponential increase past `0x6000` quarters its rate: at rate
+    /// `0x2C` and up by the divider (four ticks a step), below `0x28` by the
+    /// step (a quarter step every tick).
+    #[test]
+    fn exponential_attack_quarters_past_0x6000() {
+        let slow = AdsrConfig {
+            attack_exp: true,
+            attack_shift: 11,
+            attack_step: 0,
+            ..AdsrConfig::default()
+        };
+        let mut s = AdsrState {
+            phase: Phase::Attack,
+            level: 0x6000,
+            divider: 0,
+        };
+        for _ in 0..3 {
+            assert_eq!(step(&mut s, &slow), 0x6000);
+        }
+        assert_eq!(step(&mut s, &slow), 0x6007);
+        let fast = AdsrConfig {
+            attack_exp: true,
+            attack_shift: 9,
+            attack_step: 0,
+            ..AdsrConfig::default()
+        };
+        let mut s = AdsrState {
+            phase: Phase::Attack,
+            level: 0x6000,
+            divider: 0,
+        };
+        assert_eq!(step(&mut s, &fast), 0x6000 + ((7 << 2) >> 2));
     }
 
     /// Tick-exact exponential release at shift 0: the signed step
@@ -562,13 +677,13 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Release,
             level: 0x7FFF,
-            wait: 0,
+            divider: 0,
         };
         let mut expect = 0x7FFFu16;
         let mut ticks = 0;
         while s.phase != Phase::Off {
             expect >>= 1;
-            assert_eq!(s.tick(&cfg), expect);
+            assert_eq!(step(&mut s, &cfg), expect);
             ticks += 1;
         }
         assert_eq!(ticks, 15);
@@ -599,7 +714,7 @@ mod tests {
         let mut s = AdsrState {
             phase: Phase::Sustain,
             level: 0x7FF7,
-            wait: 0,
+            divider: 0,
         };
         for _ in 0..(1 << 21) + 8 {
             s.tick(&cfg);
