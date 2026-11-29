@@ -110,6 +110,7 @@
 
   <h3>In the port: two slot numberings meet at the settle check</h3>
   <p>&ldquo;Party side&rdquo; is retail's slot numbering: the battle loader seats the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code> whatever the party size. The port compacts the monster row to sit right after the party, so it maps each slot back to retail's numbering before the settle check and the drain test it. The same map serves every other place the battle code meets retail's numbering (<a href="battle.html#slot-numbering">two slot numberings</a>).</p>
+  <p>The port also carries a guard retail does not have. The HP-readout guard (<code>WorldToggles::hp_readout_guard</code>, on by default, off in retail mode) re-seeds the accumulator of a party slot found in the broken state, so the park cannot hold (<a href="gameplay-tweaks.html#freeze-guard">battle freeze guard</a>).</p>
   <p>Without that map a two-member party's first monster reads as a party seat, and a monster killed by Nighto's instant death - which zeroes live HP without seeding the readout, harmless in retail - parks the action for good. That park is the port's, not retail's.</p>
 </section>
 

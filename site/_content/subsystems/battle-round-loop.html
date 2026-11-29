@@ -161,7 +161,7 @@
   <h3>Initiative keys, from seed to round end</h3>
   <dl class="kv">
     <dt>Key seed</dt><dd><code>(speed + rand() % (speed/2 + 1) + 1) &amp; 0xFFFF</code>, stored in 16 bits with no ceiling, plus a wounded bonus that grows as HP falls, then halved under Slow</dd>
-    <dt>Pick</dt><dd>Highest unspent key over seats 1 to 6. The compare is mixed-sign: a key of <code>0x8000</code> or more never wins</dd>
+    <dt>Pick</dt><dd>Highest unspent key over the seven pool seats 0 to 6: the running maximum starts at seat 0 and the loop walks seats 1 to 6. The compare is mixed-sign: a key of <code>0x8000</code> or more never wins</dd>
     <dt>Round end</dt><dd>No living actor holds a key: the action SM's <code>0xFF</code> arm bumps the round index and returns the flow byte to <code>0x14</code></dd>
     <dt>Round start</dt><dd>Actor sweep <code>FUN_801D88CC</code>, key re-seed if none is live, the per-round poison ticker <code>FUN_801E752C</code> on every round but the first</dd>
   </dl>
