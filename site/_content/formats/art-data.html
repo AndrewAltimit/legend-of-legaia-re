@@ -83,7 +83,7 @@
         <li><strong>The matcher</strong> (what fires the art) reads the art record's <code>+0</code> run: <code>1=L, 2=R, 3=D, 4=U</code>, 0-terminated.</li>
         <li><strong>The display</strong> is the SCUS arts-name table's <code>+8</code> glyph string (below): only the arrows shown in the menu.</li>
       </ol>
-      <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so a faithful edit changes both. The arts-combo randomizer does - see <a href="../tooling/randomizer.html"><code>docs/tooling/randomizer.md</code></a>.</p>
+      <p>Editing the SCUS glyph copy changes the menu arrows but the art still triggers on the old combo (emulator-verified), so a faithful edit changes both. The arts-combo randomizer does - see <a href="../tooling/randomizer.html">randomizer</a>.</p>
     </div>
   </details>
 </section>
@@ -350,7 +350,7 @@
         <li>Art ids <code>0x1B+</code> also drive the HUD art-name display and <code>FUN_8004C650(char, id - 0x1B)</code>.</li>
         <li>Ids <code>0x11..0x18</code> reappear at runtime in <code>actor[+0x1DB]</code> (last staged id), where the battle camera driver <code>FUN_801D5854</code> dispatches per-art camera variants.</li>
       </ul>
-      <p>See <a href="battle-data-pack.html">battle-data-pack.md &sect; Battle animations</a>.</p>
+      <p>See <a href="battle-data-pack.html">battle data pack &sect; Battle animations</a>.</p>
       <p>A per-character byte (<code>0x8008488D</code> Vahn, <code>0x80084CA1</code> Noa, <code>0x8008506C</code> Gala) tracks the highest learned art slot. Slot indices <code>0..=0x10</code> resolve to action constants through a per-character table with <strong>holes</strong>: Noa skips slots <code>0x02</code> and <code>0x03</code> because her Hurricane Kick covers all three on-disc levels through one learned slot.</p>
       <p>API: <code>legaia_art::learned_art_action(character, slot)</code> returns the action constant, or <code>None</code> for holes / out-of-range.</p>
       <div class="table-wrap"><table>
@@ -605,7 +605,7 @@ Replace: 19 27 0F 19 1F 0E 1A 2B 2B 2B
       <p>It is not an AP mirror: Noa's 70-AP and Vahn's 50-AP index-1 arts both carry <code>50000</code>, and Gala's index-3 and index-4 arts share AP <code>30</code> across <code>30000</code> and <code>15000</code>. It is not the input count: five-input arts appear at both <code>40000</code> (Fire Blow) and <code>10000</code> (Cyclone), and Tempest Break's seven inputs sit below the six-input band. It is not damage power either; that is the art record's <code>+0x24</code> run.</p>
       <h4 id="name-table-the-ap-byte-is-a-display-mirror">The AP byte is a display mirror</h4>
       <p>The <code>+2</code> byte is not what the battle engine spends. Its single reader in the whole image is <code>lbu a0,0x2(s2)</code> at <code>0x801D4524</code>, inside the menu overlay's status-panel renderer <code>FUN_801D33D8</code> (PROT 0899), which halves it under the actor's <code>0x800</code> flag and draws a 3-cell decimal. The battle path <em>computes</em> the cost as <code>multiplier x command_count</code>, the multiplier taken from three code immediates keyed on the art's position in its character's list.</p>
-      <p>For all 45 arts the byte equals that product, Noa's index gap included. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html"><code>arts-command-gauge.md</code> &sect; What an art costs in AP</a>.</p>
+      <p>For all 45 arts the byte equals that product, Noa's index gap included. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html">arts command gauge &sect; What an art costs in AP</a>.</p>
       <h4 id="name-table-command-glyph-string-8">Command-glyph string (<code>+8</code>)</h4>
       <p>The <code>+8</code> pointer is the arrow sequence shown in the arts menu - the display copy of the combo. Encoding: <code>[count u8]</code> then <code>count</code> two-byte glyph codes. A one-off <code>0xFF XX</code> marker (<code>0xFF06</code> for regular arts, <code>0xFF09</code> for Miracle arts) is not a direction, and its position varies (it can sit mid-combo).</p>
       <div class="table-wrap"><table>
@@ -679,7 +679,7 @@ Replace: 19 27 0F 19 1F 0E 1A 2B 2B 2B
         <li>A cue code's high bit (<code>0x80</code>) is the "spawn a digit" flag; the low 7 bits select the glyph.</li>
         <li><code>FUN_801dea50</code> gates its <code>0x801F6418</code> read on <code>code &lt; 0x32</code> (<code>sltiu</code> at <code>0x801df0d8</code>); <code>FUN_801e22c8</code> consults it for any plain code.</li>
         <li>Neither bounds the <code>0x801F6324</code> read against its 61 entries. A plain code past <code>0x3C</code> reads into the next table as a "pointer": the schema's <code>0x4C</code> "hit effect" constant lands on the zero word at <code>0x801F6454</code> and stages a part from a NULL record. So <code>0x4C</code> names no sound and no authored effect; the visible hit comes from the in-range codes, the digit spawns and the impact freeze / tint.</li>
-        <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html"><code>battle-action.md</code> &sect; the per-action effect script</a>.</li>
+        <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html">battle action &sect; the per-action effect script</a>.</li>
       </ul>
     </div>
   </details>

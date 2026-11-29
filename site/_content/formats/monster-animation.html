@@ -295,7 +295,7 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
         </tbody>
       </table></div>
       <p>There is no remap table and no special case for id 6: retail's idle id is <strong>0</strong>. The battle SM's <code>FUN_801D5854(actor, 6..9)</code> "pose" calls are a separate camera / presentation program space that never touches the anim fields.</p>
-      <p>Party ids <code>&gt;= 0x10</code> trigger the dynamic-slot path instead. Basic swings staged as direction bytes <code>0x0C..0x0F</code> are still table-direct; art starters <code>0x19</code>/<code>0x1A</code> and art constants <code>0x1B+</code> are not. The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack.html"><code>battle-data-pack.md</code> &sect; Battle animations</a>.</p>
+      <p>Party ids <code>&gt;= 0x10</code> trigger the dynamic-slot path instead. Basic swings staged as direction bytes <code>0x0C..0x0F</code> are still table-direct; art starters <code>0x19</code>/<code>0x1A</code> and art constants <code>0x1B+</code> are not. The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack.html">battle data pack &sect; Battle animations</a>.</p>
     </div>
   </details>
   <h3 id="move-name">A monster clip names its move</h3>
@@ -340,7 +340,7 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
   <details class="disclosure" id="chain-detail">
     <summary>Detail and provenance: the chain&rsquo;s staging sites, module by module</summary>
     <div class="disclosure-body">
-      <p>An action id is one entry, but a <strong>move</strong> need not be. The per-spell cast modules paged into the slot-B overlay window for a capture-class cast (<a href="spell-table.html"><code>spell-table.md</code> &sect; Capture-class module index</a>; module anatomy on <a href="../subsystems/cast-module.html">cast module</a>) drive the caster's clip themselves, writing <code>actor[+0x1DA]</code> directly, and a boss signature attack is several archive entries staged in sequence - a wind-up, a carry and a strike - rather than one long clip.</p>
+      <p>An action id is one entry, but a <strong>move</strong> need not be. The per-spell cast modules paged into the slot-B overlay window for a capture-class cast (<a href="spell-table.html">spell table &sect; Capture-class module index</a>; module anatomy on <a href="../subsystems/cast-module.html">cast module</a>) drive the caster's clip themselves, writing <code>actor[+0x1DA]</code> directly, and a boss signature attack is several archive entries staged in sequence - a wind-up, a carry and a strike - rather than one long clip.</p>
       <p>Nothing in the archive marks the grouping: the chain lives in the module's code.</p>
       <p>The staging sites are <code>sb ?,0x1DA(&lt;caster&gt;)</code> in the module image, at module VA = the slot-B link base <code>0x801F69D8</code> + file offset. Sites that store <code>&lt;target&gt;[+0x1F1]</code> (the knockdown index from the reaction map) are the victim's clip, not the caster's, and the ~936-byte tail the modules share - including a <code>sb zero,0x1DA(s0)</code> at <code>0x801F96F4</code> - is a common epilogue rather than a per-move stage. For the three Delilas siblings:</p>
       <div class="table-wrap"><table>
