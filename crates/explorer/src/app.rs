@@ -2,6 +2,7 @@
 
 mod actors_ui;
 mod media_ui;
+mod script_ui;
 mod viewport;
 
 use std::collections::HashMap;
@@ -54,16 +55,18 @@ pub enum Tab {
     Model,
     Audio,
     Text,
+    Script,
     Hex,
 }
 
 impl Tab {
-    const ALL: [Tab; 6] = [
+    const ALL: [Tab; 7] = [
         Tab::Overview,
         Tab::Textures,
         Tab::Model,
         Tab::Audio,
         Tab::Text,
+        Tab::Script,
         Tab::Hex,
     ];
 
@@ -74,6 +77,7 @@ impl Tab {
             Tab::Model => "3D model",
             Tab::Audio => "Audio",
             Tab::Text => "Text",
+            Tab::Script => "Script",
             Tab::Hex => "Hex",
         }
     }
@@ -86,6 +90,7 @@ impl Tab {
             Tab::Model => "model",
             Tab::Audio => "audio",
             Tab::Text => "text",
+            Tab::Script => "script",
             Tab::Hex => "hex",
         }
     }
@@ -127,8 +132,8 @@ pub struct Automation {
     pub media: Option<String>,
     /// `LEGAIA_EXPLORER_SEARCH`: start with this text in the archive search.
     pub search: Option<String>,
-    /// `LEGAIA_EXPLORER_FIND`: start with this text in the Text tab's find
-    /// field.
+    /// `LEGAIA_EXPLORER_FIND`: start with this text in the Text and Script
+    /// tabs' find fields.
     pub find: Option<String>,
     /// `LEGAIA_EXPLORER_PLAY`: press Play once the disc has loaded;
     /// `options` presses *Game options* instead, the game's launcher screen
@@ -400,6 +405,8 @@ pub struct App {
     text_filter: String,
     /// The Text tab shows item-name tokens as the item's name.
     text_item_names: bool,
+    /// The Script tab's record pick and find field.
+    script: script_ui::ScriptState,
     /// The open disc's item names (`ItemNameTable::from_exe`), keyed by the
     /// disc path they were read from; `None` inside when the executable has
     /// no table this program knows.
@@ -554,6 +561,7 @@ impl App {
             seek_drag: None,
             text_filter: String::new(),
             text_item_names: true,
+            script: Default::default(),
             item_names: None,
             hex_goto: String::new(),
             out_text,
@@ -621,6 +629,7 @@ impl App {
             app.filter = q;
         }
         if let Some(q) = app.auto.find.clone() {
+            app.script.filter = q.clone();
             app.text_filter = q;
         }
         if let Some(dir) = app.auto.extract_to.clone() {
@@ -2205,6 +2214,7 @@ impl App {
             Tab::Model => Some(a.tmds.len()),
             Tab::Audio => Some(a.vabs.len() + a.seqs.len()),
             Tab::Text => Some(a.mes.len() + a.dialog.len()),
+            Tab::Script => Some(a.scripts.len()),
             _ => None,
         };
         // The chosen tab stays the preference while walking entries; an entry
@@ -2242,12 +2252,16 @@ impl App {
         // row to one line at the minimum window width.
         ui.horizontal_wrapped(|ui| {
             // Tabs sit closer than ordinary buttons: a selectable tab needs
-            // no gap to read as separate, and the six fit one row of the
+            // no gap to read as separate, and the seven fit one row of the
             // narrowest pane.
             ui.spacing_mut().item_spacing.x = 2.0;
             // An entry with big counts would wrap the last tab onto a row of
-            // its own at the narrowest pane; the counts go first.
+            // its own at the narrowest pane; the counts go first, and the
+            // tabs' padding narrows with them.
             let room_for_counts = ui.available_width() >= TAB_COUNTS_MIN_WIDTH;
+            if !room_for_counts {
+                ui.spacing_mut().button_padding.x = TAB_PADDING_NARROW;
+            }
             for t in Tab::ALL {
                 let n = count(t);
                 let label = tab_label(t.name(), n.filter(|_| room_for_counts));
@@ -2270,6 +2284,7 @@ impl App {
             Tab::Model => self.model_tab(ui, &lib, &a),
             Tab::Audio => self.audio(ui, &lib, &a),
             Tab::Text => self.text(ui, &lib, &a),
+            Tab::Script => self.script_tab(ui, &lib, &a),
             Tab::Hex => {
                 if self.take_export_key() {
                     let name = format!("{}.BIN", lib.stem(a.index));
@@ -4406,6 +4421,10 @@ fn cycle_tab(from: Tab, forward: bool, enabled: impl Fn(Tab) -> bool) -> Tab {
 /// The preview pane's width below which the tab labels leave out their counts.
 const TAB_COUNTS_MIN_WIDTH: f32 = 430.0;
 
+/// A tab's side padding below [`TAB_COUNTS_MIN_WIDTH`], where the seven tabs
+/// share one row of the narrowest pane.
+const TAB_PADDING_NARROW: f32 = 3.0;
+
 /// The hover line on each view's main export button.
 const EXPORT_KEY_HINT: &str = "Ctrl+E";
 
@@ -4986,7 +5005,7 @@ mod layout_tests {
 
     #[test]
     fn tab_cycling_skips_empty_tabs_and_wraps() {
-        let has = |t: Tab| !matches!(t, Tab::Audio | Tab::Text);
+        let has = |t: Tab| !matches!(t, Tab::Audio | Tab::Text | Tab::Script);
         assert_eq!(cycle_tab(Tab::Model, true, has), Tab::Hex);
         assert_eq!(cycle_tab(Tab::Hex, true, has), Tab::Overview);
         assert_eq!(cycle_tab(Tab::Overview, false, has), Tab::Hex);
