@@ -104,6 +104,10 @@ pub struct Drive {
     next_sector: Option<u64>,
     /// The sector the last `INT1` delivered (raw), and the data FIFO.
     ready: Vec<u8>,
+    /// The raw header and subheader of the last sector the head read,
+    /// audio or data: what `GetlocL` answers, so a clip's stop watch sees
+    /// the head move through an XA stream that delivers no data.
+    loc: Option<[u8; 8]>,
     /// The ready sector is in the FIFO already: a second request with bit
     /// 7 set does not reload it (the game's callback takes a sector's
     /// header and its body in two DMA reads, each behind its own request).
@@ -165,6 +169,7 @@ impl Drive {
             next_sector: None,
             ready: Vec::new(),
             loaded: false,
+            loc: None,
             fifo: Vec::new(),
             fifo_pos: 0,
             due: u64::MAX,
@@ -290,8 +295,8 @@ impl Drive {
 
     fn last_header(&self) -> [u8; 8] {
         let mut h = [0u8; 8];
-        if self.ready.len() >= 20 {
-            h.copy_from_slice(&self.ready[12..20]);
+        if let Some(l) = self.loc {
+            h = l;
         } else {
             let [m, s, f] = lba_msf(self.head.saturating_sub(1));
             h[..4].copy_from_slice(&[m, s, f, 2]);
@@ -521,6 +526,9 @@ impl Drive {
         let raw = self.sector(self.head);
         self.head += 1;
         self.next_sector = Some(now + self.sector_period());
+        let mut loc = [0u8; 8];
+        loc.copy_from_slice(&raw[12..20]);
+        self.loc = Some(loc);
         if self.mode & 0x40 != 0 && raw[15] == 2 && raw[18] & 0x04 != 0 {
             return false;
         }
