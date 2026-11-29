@@ -46,7 +46,7 @@ const TEXT_WIDTH: u32 = 0x8003_5F04;
 const BANNER_DESCRIPTOR: u32 = 0x8007_431C;
 /// Everything else the installer calls: spawners, the overlay's scene
 /// hooks, the stat rebuild, the floor sampler.
-const STUBS: [u32; 26] = [
+const STUBS: [u32; 25] = [
     0x8002_71A8,
     0x801D_E37C,
     0x8003_A110,
@@ -70,7 +70,6 @@ const STUBS: [u32; 26] = [
     0x8001_72C0,
     0x8003_D344,
     0x8003_AB2C,
-    0x801D_5A24,
     0x8002_4E80,
     0x8001_FA00,
 ];
@@ -141,6 +140,15 @@ fn the_man_installer_is_retails() {
         cpu.stub(s, 0);
     }
     cpu.stub(ALLOC, BLOCK);
+    // The scripted-scene closers the loader re-spawns (`FUN_801D5A24(n)`,
+    // `0x8003BAF0..0x8003BB3C`), by program.
+    let programs = Rc::new(RefCell::new(Vec::<u16>::new()));
+    {
+        let programs = programs.clone();
+        cpu.hook(0x801D_5A24, move |r, _| {
+            programs.borrow_mut().push(r.r[A0] as u16)
+        });
+    }
     let placed = Rc::new(RefCell::new(Vec::new()));
     {
         let placed = placed.clone();
@@ -183,6 +191,7 @@ fn the_man_installer_is_retails() {
     let mut rng = Rng(0x4D41_4E49);
     let (mut banners, mut game_overs, mut returns, mut failures) = (0, 0, 0, Vec::new());
     let (mut retired, mut stamped, mut detached, mut restarts, mut raised) = (0, 0, 0, 0, 0);
+    let mut resumed = 0;
     let mut prerun = 0;
     for case in 0..4000 {
         let bank: [u8; 4] = std::array::from_fn(|_| rng.next() as u8 & rng.next() as u8);
@@ -288,6 +297,7 @@ fn the_man_installer_is_retails() {
         }
         cpu.mem.load(PLAYER, &[0u8; 0x100]);
         cpu.mem.wr32(FOG_CAP, 0xDEAD);
+        programs.borrow_mut().clear();
         spawned.borrow_mut().clear();
         placed.borrow_mut().clear();
         *width.borrow_mut() = (text_width, Vec::new());
@@ -452,6 +462,16 @@ fn the_man_installer_is_retails() {
                 })
             })
             .collect();
+        // The closers, off the same bank: the port's loader pass over the
+        // flags the install leaves.
+        if retail_bank == port_bank {
+            assert_eq!(
+                *programs.borrow(),
+                w.man_load_resume_programs(),
+                "{ctx}: the resumed programs"
+            );
+            resumed += usize::from(!programs.borrow().is_empty());
+        }
         if retail_bank != port_bank && failures.len() < 8 {
             failures.push(format!(
                 "{ctx}\n retail {retail_bank:02x?}\n port   {port_bank:02x?}"
@@ -550,7 +570,8 @@ fn the_man_installer_is_retails() {
             && detached > 500
             && restarts > 200
             && prerun > 300
-            && raised > 1000,
-        "{retired} {stamped} {detached} {restarts} {prerun} {raised}"
+            && raised > 1000
+            && resumed > 500,
+        "{retired} {stamped} {detached} {restarts} {prerun} {raised} {resumed}"
     );
 }
