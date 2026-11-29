@@ -192,7 +192,9 @@ impl SceneHost {
                 self.world.toggles.skip_load_holds,
                 sectors,
             );
-        self.world.field_init_hold_opens_frame = false;
+        // The return's init is the door's routine on its `== 2` arm, and it
+        // returns into the main loop's field frame as the door's does.
+        self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
     }
 
     /// The exit fade of the overworld entrance at entity `slot`, on the
@@ -276,7 +278,9 @@ impl SceneHost {
                     legaia_engine_system::mode_entry_init::new_game_field_init_hold_vsyncs(
                         self.world.toggles.skip_load_holds,
                     );
-                self.world.field_init_hold_opens_frame = false;
+                // The init returns into the field's first frame, as a door's
+                // does (`World::open_game_frame_after_field_init`).
+                self.world.field_init_hold_opens_frame = self.world.field_init_hold > 0;
             }
             return Ok(SceneTickEvent::Stepped);
         }
