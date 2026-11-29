@@ -252,3 +252,60 @@ fn each_leaf_path_costs_what_the_table_says() {
         );
     }
 }
+
+/// A culled triangle leaves its leaf down one of two fixed paths: the winding
+/// reject (`derived_cost::TRI_CULLED_CYCLES`), or past it to the near floor
+/// (`TRI_NEAR_CULLED_CYCLES`, the leaves' weighted mean). A quad's winding
+/// reject is `QUAD_CULLED_CYCLES`.
+#[test]
+fn a_culled_primitive_runs_the_winding_or_the_near_path() {
+    not_a_differential!(
+        "times the dispatcher leaves' culled passes off library states against the derived table; compares no port"
+    );
+    use psx_retail_exec::battle_cost::{BattleRunner, CONTEXTS, LeafProbe};
+    let tri_leaf = |leaf: u32| dc::leaf_cost(leaf).is_some_and(|l| l.kind % 2 == 0);
+    // (winding passes, their cycles), (near passes, their cycles).
+    let (mut tw, mut tn, mut qw) = ((0u64, 0u64), (0u64, 0u64), (0u64, 0u64));
+    for (label, fp) in STATES {
+        let Some(state) = library_state(fp) else {
+            continue;
+        };
+        let mut run =
+            BattleRunner::new(&state, CONTEXTS).unwrap_or_else(|e| panic!("{label}: {e}"));
+        let probe = LeafProbe::arm(&mut run.run);
+        for _ in 0..2 {
+            run.frame().unwrap_or_else(|e| panic!("{label}: {e}"));
+            for v in probe.take() {
+                if v.fate != PrimFate::Culled || dc::leaf_cost(v.leaf).is_none() {
+                    continue;
+                }
+                let slot = match (tri_leaf(v.leaf), v.cycles > 100) {
+                    (true, false) => &mut tw,
+                    (true, true) => &mut tn,
+                    (false, false) => &mut qw,
+                    (false, true) => continue,
+                };
+                slot.0 += 1;
+                slot.1 += v.cycles;
+            }
+        }
+    }
+    if tw.0 == 0 {
+        return;
+    }
+    let mean = |(n, c): (u64, u64)| c as f64 / n.max(1) as f64;
+    assert!(
+        (mean(tw) - f64::from(dc::TRI_CULLED_CYCLES)).abs() <= 2.0,
+        "winding {}",
+        mean(tw)
+    );
+    assert!(
+        (mean(qw) - f64::from(dc::QUAD_CULLED_CYCLES)).abs() <= 2.0,
+        "quad winding {}",
+        mean(qw)
+    );
+    if tn.0 > 100 {
+        let want = f64::from(dc::TRI_NEAR_CULLED_CYCLES);
+        assert!((mean(tn) - want).abs() / want <= 0.06, "near {}", mean(tn));
+    }
+}
