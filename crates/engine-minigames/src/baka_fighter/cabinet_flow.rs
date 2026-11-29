@@ -90,7 +90,7 @@ impl BakaFight {
             tally_draining: self.tally.as_ref().is_some_and(|t| !t.done()),
             // The pause gate the combat ticks leave: the player on the idle
             // clip, no knockdown latch up.
-            pause_ready: self.motion[0].record == 0 && !self.motion[0].down && !self.motion[1].down,
+            pause_ready: self.pause_ready(),
             camera_hold,
             // The drive word the all-clear beat `0xFB` and its announcer
             // wait on, from the lines the pacer has cued.
