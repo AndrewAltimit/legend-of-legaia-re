@@ -642,10 +642,9 @@ title and in the pause menu, in a fight, a movie or a minigame, and says so
 under the rows. **Tools** holds what otherwise takes a launch switch or a
 keyboard key: the developer menu (`LEGAIA_DEV_MENU`), the diagnostic rows
 (`F1`), the debug camera (`F3`), auto-battle (`--no-player-battle`), the battle
-cadence (`LEGAIA_BATTLE_FRAME_CADENCE`) and the overworld markers, as switches
-that last this session only and are written nowhere, then one press for each
-minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the game-mode
-picker and the trading-card menu, then the play page's other debug controls:
+cadence (`LEGAIA_BATTLE_FRAME_CADENCE`), the field and battle voice pacing
+(PCSX-Redux's CD pace or a console's) and the overworld markers, as switches
+that last this session only and are written nowhere, then the play page's other debug controls:
 effect outlines, the party, the fight music, teaching the lead a spell, and a
 GameShark file (`--cheat-file`'s path, or `legaia-codes.txt` in the settings
 folder; the page's box is a text field, a window has none), *Memory card 2*
@@ -656,9 +655,11 @@ saves folder; the play page's button, and a file the page imports and
 `--resume-save` lands), *Copy report* (what a bug report needs - version,
 system, scene, settings and the end of the log, no game data - on the
 clipboard, or in `legaia-report.txt` in the saves folder where there is no
-clipboard), and *Start a
+clipboard), *Start a
 battle here*, the scene's first encounter formation through the normal
-transition (`--battle first`, the page's button of the same name). The list scrolls
+transition (`--battle first`, the page's button of the same name), and last one
+press for each minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the
+game-mode picker and the trading-card menu. The list scrolls
 under the cursor, with a bar on the plate's edge showing where the view is, as
 the settings page has. The play page has the debug camera and the diagnostics bar as
 boxes as well as `F3` and `F1`. **Keys** lists every toggle key with its current state (`F11`
@@ -736,8 +737,8 @@ bindable key deletes that button from the keyboard entirely. The bindable
 vocabulary is the table above plus `C`, `V`, `D` and `E`. Every window toggle
 is an F-key or `Home` / `End`, which the pad lookup never resolves, or a letter outside
 that vocabulary (`I`, `R`, `T`, `Y`, the dev triggers, and the minigame entries below), so no
-rebinding can collide with one. With an expansion pack, `\` opens its card menu and `` ` `` its
-game-mode picker over the field (a line under its list says what the focused
+rebinding can collide with one. With an expansion pack that has cards, `\` opens its card menu; `` ` `` opens the
+game-mode picker over the field, the pack's modes or the built-in practice set without a pack (a line under its list says what the focused
 mode is played as); `Tab` opens the [multiplayer screen](#playing-online).
 
 `--boot-ui` starts at the title screen → save-select flow instead of jumping
@@ -963,8 +964,8 @@ in the strip under the canvas on the browser play page, fullscreen included.
 
 On the browser play page fishing starts where the game starts it: a fishing
 spot's own script hands over through the field VM's minigame warp, as on the
-console - the page has no launcher button of its own. Cross casts and reels, Square reels harder, Cross recasts once a
-catch resolves - the same pad the field controller reads, because the driver is
+console - the page has no launcher button of its own. Cross or Square casts, holding Cross reels and holding Square reels
+harder, and Circle or L2 goes back to the shore - the same pad the field controller reads, because the driver is
 the shared per-frame fishing tick rather than a per-host input handler. Points
 bank into the world's persistent pool, so they survive leaving and re-entering,
 and the prize-exchange rows come off the same overlay with retail availability
@@ -1032,7 +1033,9 @@ of everyone's points in a pot, and with some nights last place picks the
 next game. The podium hands out each player's prize in their own game
 (gold, boosters). A player who drops keeps their score; a round that
 desyncs is void and the night goes on. The number keys `1` to `5` send a
-quick reaction (wave, cheer, bow, dance, laugh) even mid-round. Played
+quick reaction (wave, cheer, bow, dance, laugh) even mid-round; a number key
+bound to a pad button stays that button, so with the default keys (`1` / `2`
+are L2 / R2) the reactions are on `3`, `4` and `5`. Played
 alone, the sample pack's 5F games-room table runs Tower Game Night against the
 keeper and two regulars.
 
