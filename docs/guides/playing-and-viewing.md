@@ -306,7 +306,9 @@ A value is drawn green when the original game does not have it (an
 enhancement, a fix or a tweak in effect) and dim when it is the original's,
 whatever the value's words: *PlayStation pixel look: Off* reads green,
 because the original's picture is the PlayStation's own, and *Smarter
-monsters: Off* reads dim. The help box names the original's value under a
+monsters: Off* reads dim. A row the original game has no setting for
+(window size, menu colours, time of day) draws a choice of words in gold.
+The help box names the original's value under a
 row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
 Off.*). The window,
@@ -445,7 +447,11 @@ read, newest first, then offers the file dialog, so moving between two
 emulators' cards takes no browsing. While the game runs, dropping a card
 file on the game window swaps it into card 2 for the rest of the session
 (the notice line names it, or says the file is not a card); the launcher's
-remembered card is left as it was. The `F12` panel's Tools page does the same
+remembered card is left as it was. A `.lgsf` save file dropped there (the
+*Export session* file of the Tools page or the play page's export) loads in
+place, from the title screen or the field, as the play page's *Import save*
+does; a fight, a movie, an open menu or a multiplayer room refuses it and the
+notice line says why. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
 picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and

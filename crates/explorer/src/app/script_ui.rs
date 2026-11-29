@@ -268,8 +268,7 @@ impl App {
         ui.label(
             RichText::new(if terms.is_empty() {
                 format!(
-                    "{}; offsets count from the record's start, as its jumps do; \
-                     click a go to link to follow a jump",
+                    "{}; offsets count from the record's start; go to follows a jump",
                     count_noun(total, "instruction")
                 )
             } else {
