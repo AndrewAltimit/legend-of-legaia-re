@@ -56,7 +56,10 @@
       <tr><td><strong>Data</strong></td><td>format recognition</td><td>an entry's format class is known; its bytes are not individually accounted for</td></tr>
     </tbody>
   </table>
-  <p>The data figure is an <strong>upper bound</strong>: knowing an entry is a <code>scene_vab_stream</code> is not the same as consuming every byte inside it. That gap has its own measurement, a third denominator rather than a refinement of this one: <a href="byte-accounting.html">byte accounting</a> reports, per entry, which bytes a parser actually claims, and <code>scripts/ci/byte-account-coverage.py --check</code> ratchets it the way this page's gate ratchets the code figure. The data denominator also counts some disc bytes more than once - entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html">PROT TOC</a>) - so the totals run to roughly 2.5&times; the archive's real size. <strong>Quote the shares, not the totals</strong>; when a single entry's weight makes a residue look significant, check its footprint first.</p>
+  <p>The data figure is an <strong>upper bound</strong>: knowing an entry is a <code>scene_vab_stream</code> is not the same as consuming every byte inside it.</p>
+  <p>That gap has its own measurement, a third denominator rather than a refinement of this one: <a href="byte-accounting.html">byte accounting</a> reports, per entry, which bytes a parser actually claims, and <code>scripts/ci/byte-account-coverage.py --check</code> ratchets it the way this page's gate ratchets the code figure.</p>
+  <p>The data denominator also counts some disc bytes more than once - entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html">PROT TOC</a>) - so the totals run to roughly 2.5&times; the archive's real size.</p>
+  <p><strong>Quote the shares, not the totals</strong>; when a single entry's weight makes a residue look significant, check its footprint first.</p>
   <h3>A statistical class is not a verdict</h3>
   <p><code>asset categorize</code> ends in a statistical fallback that buckets unclaimed entries by zero fraction and entropy (<code>mostly_zeros</code>, <code>unknown_low_entropy</code>, ...). When reading the per-class table:</p>
   <ul class="bullets">
@@ -70,7 +73,9 @@
 
 <section class="doc-section" id="code">
   <h2>How code coverage is computed</h2>
-  <p>Every Ghidra dump header carries an entry address and a byte length (<code>== FUN_800402f4 ... size=7904 bytes, 1976 instructions ==</code>), so the dumped functions are real intervals over an image's address space. The script merges them, subtracts them from the image's extent, and splits the remainder into <strong>code</strong> and <strong>data</strong> - a PS-X EXE's text segment carries read-only data in the same span, and counting string tables as "un-decompiled code" would understate coverage badly. Each gap is classified statistically (share of plausible MIPS opcodes, density of <code>0x80xxxxxx</code> pointer words), checked against a known-code control region.</p>
+  <p>Every Ghidra dump header carries an entry address and a byte length (<code>== FUN_800402f4 ... size=7904 bytes, 1976 instructions ==</code>), so the dumped functions are real intervals over an image's address space.</p>
+  <p>The script merges them, subtracts them from the image's extent, and splits the remainder into <strong>code</strong> and <strong>data</strong> - a PS-X EXE's text segment carries read-only data in the same span, and counting string tables as "un-decompiled code" would understate coverage badly.</p>
+  <p>Each gap is classified statistically (share of plausible MIPS opcodes, density of <code>0x80xxxxxx</code> pointer words), checked against a known-code control region.</p>
   <h3>A code gap is not automatically un-analysed code</h3>
   <p>The report classifies each code gap by <em>shape</em>, and only one of them is work:</p>
   <table>
@@ -88,7 +93,10 @@
     </tbody>
   </table>
   <p>The end-of-body and linker shapes persist however much is dumped, which is why the figure asymptotes short of 100%. Most shapes are <strong>reported, not subtracted</strong> - the denominator keeps them, so the ratcheted figure stays comparable across classifier changes. The padding shapes are the exception, excluded by a structural rule rather than by the opcode statistic: a word of zeros decodes to <code>nop</code>, so a majority-zero run passes the code test outright and would otherwise sit at the top of the worklist while the census called it padding.</p>
-  <p>The same encoding defeats the <em>attribution</em> sweep, one level up. That sweep names the image an ambiguous extent belongs to by asking which image's own bytes reproduce the dump's opening instruction window at that address - and a window of <code>nop</code>s reproduces inside any image's zero fill, at any base. A window's usable length is therefore its <strong>non-<code>nop</code></strong> instruction count. Two shapes of false credit came out of the corpus when that guard was added: an all-<code>nop</code> window read as byte-identical across two images that agreed about nothing but being empty, and a 24-instruction window carrying one lone non-<code>nop</code> word in a run of zeros read as a unique attribution, crediting one image with a 20 KB extent that is over nine-tenths zero fill. Removing the credit moved most images' floors <em>up</em> - extents the zero windows had made ambiguous for several images stopped being ambiguous at all - and only the images the zero fill had been credited to down.</p>
+  <p>The same encoding defeats the <em>attribution</em> sweep, one level up. That sweep names the image an ambiguous extent belongs to by asking which image's own bytes reproduce the dump's opening instruction window at that address - and a window of <code>nop</code>s reproduces inside any image's zero fill, at any base.</p>
+  <p>A window's usable length is therefore its <strong>non-<code>nop</code></strong> instruction count.</p>
+  <p>Two shapes of false credit came out of the corpus when that guard was added: an all-<code>nop</code> window read as byte-identical across two images that agreed about nothing but being empty, and a 24-instruction window carrying one lone non-<code>nop</code> word in a run of zeros read as a unique attribution, crediting one image with a 20 KB extent that is over nine-tenths zero fill.</p>
+  <p>Removing the credit moved most images' floors <em>up</em> - extents the zero windows had made ambiguous for several images stopped being ambiguous at all - and only the images the zero fill had been credited to down.</p>
   <h3>What the executable's gap turned out to be</h3>
   <p>Working the <code>SCUS_942.54</code> gap list until it stopped yielding produced on the order of a hundred function entries. A five-form reference sweep (<a href="address-reference-scan.html">address-reference scan</a>) over them splits three ways:</p>
   <table>
@@ -135,7 +143,20 @@
           <tr><td>two dumps at one extent resolving to different images</td><td>already answered: several routines share the range - a finding, not a gap</td></tr>
         </tbody>
       </table>
-      <p>The sweep asks two questions with opposite sensitivities to window length - <em>does this image reproduce the window at this VA</em> (fixed-offset test, three-instruction floor) and <em>do these bytes appear anywhere</em> (a search over millions of positions, eight-instruction floor); <code>--validate-short-floor</code> sets the relaxation from its own control. The code table carries three counts, and the unit matters: <strong>dumps</strong> is per dump <em>file</em>; <strong>VA-ambiguous</strong> is the share of an image's covered <em>bytes</em> the attribution could not place, which is the unit the coverage figure itself is stated in; <strong>by extent</strong> is the same question counted in whole extents. Reading the extent count as the discount on a byte figure withheld an upper bound from most of the slot-B band over fractions of a percent of its bytes - the corpus carries a long tail of 4-to-36-byte Ghidra fragments, and an extent count weighs each of those like a 6 KB module. Neither is per dump file: one extent can back dozens, and weighting by how often the same bytes were dumped measures the corpus, not the image.</p>
+      <p>The sweep asks two questions with opposite sensitivities to window length:</p>
+      <ul class="bullets">
+        <li><em>does this image reproduce the window at this VA</em> (fixed-offset test, three-instruction floor);</li>
+        <li><em>do these bytes appear anywhere</em> (a search over millions of positions, eight-instruction floor).</li>
+      </ul>
+      <p><code>--validate-short-floor</code> sets the relaxation from its own control. </p>
+      <p>The code table carries three counts, and the unit matters:</p>
+      <ul class="bullets">
+        <li><strong>dumps</strong> is per dump <em>file</em>;</li>
+        <li><strong>VA-ambiguous</strong> is the share of an image's covered <em>bytes</em> the attribution could not place, which is the unit the coverage figure itself is stated in;</li>
+        <li><strong>by extent</strong> is the same question counted in whole extents.</li>
+      </ul>
+      <p>Reading the extent count as the discount on a byte figure withheld an upper bound from most of the slot-B band over fractions of a percent of its bytes - the corpus carries a long tail of 4-to-36-byte Ghidra fragments, and an extent count weighs each of those like a 6 KB module.</p>
+      <p>Neither is per dump file: one extent can back dozens, and weighting by how often the same bytes were dumped measures the corpus, not the image.</p>
     </div>
   </details>
   <p class="hint">"Unresolvable by address" is a statement about one method, not about an image: byte attribution still places most extents of a nested overlay span. Superseded readings are on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>

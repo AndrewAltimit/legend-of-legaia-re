@@ -79,7 +79,19 @@
 
 <section class="doc-section" id="precision" data-doc="precision-measured">
   <h2>Precision, measured</h2>
-  <p>The first run raised seven citation findings. Triaged by hand against the disassembly, six were checker defects and one was real. Among the defects: a tag line naming several routines was checked against every address on it, a dump's header size was read as its extent, and the indexed jump-table idiom lost its base register. Triage of the other signals found more of the same kind - calls to a sibling not counted as corroboration, a function-reference exemption keyed on whether a dump existed rather than on how the citation was written, and a tracker carrying an address through a pointer load and reporting a runtime field as a global the routine owns.</p>
+  <p>The first run raised seven citation findings. Triaged by hand against the disassembly, six were checker defects and one was real. </p>
+  <p>Among the defects:</p>
+  <ul class="bullets">
+    <li>a tag line naming several routines was checked against every address on it;</li>
+    <li>a dump's header size was read as its extent;</li>
+    <li>the indexed jump-table idiom lost its base register.</li>
+  </ul>
+  <p>Triage of the other signals found more of the same kind:</p>
+  <ul class="bullets">
+    <li>calls to a sibling not counted as corroboration;</li>
+    <li>a function-reference exemption keyed on whether a dump existed rather than on how the citation was written;</li>
+    <li>a tracker carrying an address through a pointer load and reporting a runtime field as a global the routine owns.</li>
+  </ul>
   <div class="callout callout-tip"><p class="callout-title">The lesson generalises</p><p>When a new measurement's first output is a pile of findings, the first hypothesis to test is that the measurement is wrong, and hand-triage of the top rows is how you test it.</p></div>
 </section>
 
@@ -111,13 +123,31 @@ python3 scripts/ci/check-port-provenance.py \
       <tr><td>wrong routine</td><td class="num">6 / 316</td><td>The tagged address is not what the Rust implements.</td></tr>
     </tbody>
   </table></div>
-  <p>The wrong addresses share a few shapes: a print at the wrong load base, a word that is not a function entry (a prologue word, an exit label), a module tag over code the module does not port, and the composite named for the leaf it inlines. <code>non-entry</code> reads the first two from verdicts already committed elsewhere (the ignore list, the dump-extent attribution, the overlay-band floor). An image-qualified tag (<code>overlay_&lt;label&gt;_&lt;NNNN&gt;_&lt;addr&gt;</code>) is checked from the bytes: it is accepted when that image, at its recorded base, opens a stack frame at the address. A second address named in passing on a tag line counts as a port of it, so spell it <code>0x&lt;addr&gt;</code> or move it to a <code>REF:</code> line; a faithful copy of one fragment of a routine is a <code>REF:</code> naming the instruction range, not a <code>PORT:</code>.</p>
+  <p>The wrong addresses share a few shapes:</p>
+  <ul class="bullets">
+    <li>a print at the wrong load base;</li>
+    <li>a word that is not a function entry (a prologue word, an exit label);</li>
+    <li>a module tag over code the module does not port;</li>
+    <li>the composite named for the leaf it inlines.</li>
+  </ul>
+  <p><code>non-entry</code> reads the first two from verdicts already committed elsewhere (the ignore list, the dump-extent attribution, the overlay-band floor).</p>
+  <p>An image-qualified tag (<code>overlay_&lt;label&gt;_&lt;NNNN&gt;_&lt;addr&gt;</code>) is checked from the bytes: it is accepted when that image, at its recorded base, opens a stack frame at the address.</p>
+  <p>A second address named in passing on a tag line counts as a port of it, so spell it <code>0x&lt;addr&gt;</code> or move it to a <code>REF:</code> line; a faithful copy of one fragment of a routine is a <code>REF:</code> naming the instruction range, not a <code>PORT:</code>.</p>
   <p class="hint">A waiver can check the operands and miss the owner: a misbased print is byte-for-byte the real routine, so a review of what it does without asking which image holds it answers a question the signal did not ask.</p>
 </section>
 
 <section class="doc-section" id="caller-sites" data-doc="a-caller-site-citation-is-checkable-from-the-bytes">
   <h2>A caller-site citation is checkable from the bytes</h2>
-  <p>A row saying "called from the <code>jal</code> at <code>0x801E4B1C</code>" cites evidence that lives in somebody else's body, so the dump corpus always read it as unsupported and each such row carried a waiver. The word at that address either is a call to the subject or it is not, so the checker now decodes the extracted images at their recorded bases and accepts six byte-derived relations: the citation <em>reaches</em> the subject, is the <em>return address</em> of a call to it, sits in an <em>adjacent</em> <code>jr ra</code>-delimited body, is <em>co-sited</em> with a citation that reaches it, holds it in a <em>jump table</em>, or <em>sets up an argument</em> a few words before a call to it.</p>
+  <p>A row saying "called from the <code>jal</code> at <code>0x801E4B1C</code>" cites evidence that lives in somebody else's body, so the dump corpus always read it as unsupported and each such row carried a waiver.</p>
+  <p>The word at that address either is a call to the subject or it is not, so the checker now decodes the extracted images at their recorded bases and accepts six byte-derived relations. The citation:</p>
+  <ul class="bullets">
+    <li><em>reaches</em> the subject;</li>
+    <li>is the <em>return address</em> of a call to it;</li>
+    <li>sits in an <em>adjacent</em> <code>jr ra</code>-delimited body;</li>
+    <li>is <em>co-sited</em> with a citation that reaches it;</li>
+    <li>holds it in a <em>jump table</em>;</li>
+    <li>or <em>sets up an argument</em> a few words before a call to it.</li>
+  </ul>
   <ul class="bullets">
     <li>A waiver that matches no current finding is listed on every run and counted by the ratchet; it is a claim nobody can check.</li>
     <li>Dumps with no image tag were once left out of the evidence map, which silenced two signals over the whole executable while the run reported zero findings. One executable ships on the disc, so an untagged executable dump withholds nothing.</li>

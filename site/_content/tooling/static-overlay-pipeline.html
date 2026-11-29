@@ -18,7 +18,14 @@
 
 <section class="doc-section" id="why">
   <h2>What this solves</h2>
-  <p>A save-state capture answers "what is in RAM right now" - and that is also its weakness. The 256 KB overlay window is a buffer, not a container: a capture holds the overlay that is up <em>plus</em> the tails of whatever loaded before it, and several overlays load at the very same address, so a bare <code>FUN_801xxxxx</code> can name a battle routine in one capture and a menu routine in another. The static pipeline gives you an overlay's <em>clean</em> bytes (exactly one PROT entry), a disc-pinned identity for every function, and a result anyone can reproduce from their own disc - including overlays nobody has captured live.</p>
+  <p>A save-state capture answers "what is in RAM right now" - and that is also its weakness.</p>
+  <p>The 256 KB overlay window is a buffer, not a container: a capture holds the overlay that is up <em>plus</em> the tails of whatever loaded before it, and several overlays load at the very same address, so a bare <code>FUN_801xxxxx</code> can name a battle routine in one capture and a menu routine in another. </p>
+  <p>The static pipeline gives you three things a capture cannot:</p>
+  <ul class="bullets">
+    <li>an overlay's <em>clean</em> bytes (exactly one PROT entry);</li>
+    <li>a disc-pinned identity for every function;</li>
+    <li>a result anyone can reproduce from their own disc - including overlays nobody has captured live.</li>
+  </ul>
   <ol class="steps">
     <li><b>PROT entry</b><span>the overlay's on-disc bytes, exactly <code>[entry start, next entry start)</code> <code>legaia-prot</code></span></li>
     <li><b>Recover the base</b><span>vote <code>B = jal_target - prologue_offset</code> over the internal call graph; cross-check with an anchor function <code>asset overlay scan</code></span></li>
@@ -49,7 +56,13 @@
 <section class="doc-section" id="base-recovery">
   <h2>Base recovery</h2>
   <p>The load base is recovered from the overlay's own internal <code>jal</code> call graph (<code>static_overlay::recover_base</code>): for the true base <code>B</code>, every internal call target <code>T</code> maps to file offset <code>T - B</code>, which must begin a function prologue (<code>addiu sp, sp, -X</code>). Tallying <code>B = T - prologue_offset</code> over every pair, the true base wins by a landslide - the field overlay recovers <code>0x801CE818</code> with dozens of corroborating targets. <code>asset overlay scan</code> prints the winning base and vote count per entry, so the recovery is reproducible rather than taken on trust.</p>
-  <p>Some images call nothing inside themselves, so there is no call graph to vote with and no entry point for analysis to follow - most of the slot-B cast / summon modules are like this. Their functions still come out of the bytes, by <strong>frame matching</strong>: walk from each prologue to the first <code>jr ra</code> whose delay slot restores that same frame. What makes the result evidence rather than a guess is that each recovered head is named by a row of the host overlay's own entry tables, and named in that image and no other. Two cautions: an entry can sit a few instructions <em>above</em> its prologue (where the routine materialises a global before setting up the frame), so the table is the authority and a prologue scan reports the later address; and a pointer that leaves the image - into the host overlay's data, or the <code>.bss</code> past the image's own end - is not evidence against the base.</p>
+  <p>Some images call nothing inside themselves, so there is no call graph to vote with and no entry point for analysis to follow - most of the slot-B cast / summon modules are like this.</p>
+  <p>Their functions still come out of the bytes, by <strong>frame matching</strong>: walk from each prologue to the first <code>jr ra</code> whose delay slot restores that same frame. What makes the result evidence rather than a guess is that each recovered head is named by a row of the host overlay's own entry tables, and named in that image and no other. </p>
+  <p>Two cautions:</p>
+  <ul class="bullets">
+    <li>An entry can sit a few instructions <em>above</em> its prologue (where the routine materialises a global before setting up the frame), so the table is the authority and a prologue scan reports the later address.</li>
+    <li>A pointer that leaves the image - into the host overlay's data, or the <code>.bss</code> past the image's own end - is not evidence against the base.</li>
+  </ul>
   <p>The recovery is decisive enough to pin overlay identity. The menu overlay is PROT 0899 at <code>0x801CE818</code> - found by byte-searching the corpus for a function signature, corroborated by jal-recovery, RAM-verified across six menu-open states. 0899 and the field overlay 0897 are <strong>VA-alias siblings</strong>: both load at <code>0x801CE818</code> at different times, so <code>0x801CF650</code> is a string in 0897 but the equipment aggregator in 0899. That is the exact ambiguity this pipeline exists to resolve.</p>
   <ul class="bullets">
     <li><strong>Subtract aliased regions first.</strong> When an image carries bytes of a known overlay - a previous slot occupant, or a neighbour in an over-read window - those bytes are self-consistent at their <em>own</em> base and fix the vote by construction. Restricted to its own entry, a sparse-call-graph overlay may yield no landslide; the map then records a <code>capture</code> or <code>cross_ref</code> base instead. Do not read a low resolution <em>ratio</em> as "no base fits": that metric rewards a base that catches few pairs.</li>
@@ -80,7 +93,9 @@
   </table>
   <p>Each boundary is exactly the previous occupant's length, which makes the reading structural. Consequences: a capture's slot-A bytes are not one overlay's - resolve the bytes per VA; and the strata are the same mechanism that makes jal-recovery mis-fire on mixed images.</p>
   <h3>Slot B - summon / effect / minigame-data blobs</h3>
-  <p><strong>Slot B</strong> (link base <code>0x801F69D8</code>) holds the player-summon / effect / minigame-data blobs from the <code>0900..0969</code> PROT cluster. These <strong>timeshare one buffer</strong>, so a save state catches an inseparable mix of two overlays - there is no clean whole-overlay RAM prefix, and most have too sparse a call graph to recover. Their base comes from a capture anchor or a cross-referenced RE result, cross-checked the slot-B way: a high fraction of the overlay's internal absolute self-pointers (<code>lui</code>+<code>addiu</code>) must resolve in-file at the committed base. This is where static extraction earns its keep: the <em>disc</em> entry disassembles cleanly at the link base even though the <em>runtime</em> buffer is unusable.</p>
+  <p><strong>Slot B</strong> (link base <code>0x801F69D8</code>) holds the player-summon / effect / minigame-data blobs from the <code>0900..0969</code> PROT cluster. These <strong>timeshare one buffer</strong>, so a save state catches an inseparable mix of two overlays - there is no clean whole-overlay RAM prefix, and most have too sparse a call graph to recover.</p>
+  <p>Their base comes from a capture anchor or a cross-referenced RE result, cross-checked the slot-B way: a high fraction of the overlay's internal absolute self-pointers (<code>lui</code>+<code>addiu</code>) must resolve in-file at the committed base.</p>
+  <p>This is where static extraction earns its keep: the <em>disc</em> entry disassembles cleanly at the link base even though the <em>runtime</em> buffer is unusable.</p>
   <p>The summon-stager entries follow one loader arithmetic - extraction entry = loader param + <code>0x37F</code> - and both spell blocks are capture-pinned per spell id, zero exceptions:</p>
   <table>
   <thead><tr><th>Spell id(s)</th><th>Cast</th><th>Extraction entries</th></tr></thead>
@@ -95,7 +110,10 @@
   <details class="disclosure">
     <summary>Why pointer resolution alone can pin the wrong slot</summary>
     <div class="disclosure-body">
-      <p><code>pointer_resolution</code> is one-sided: it counts any in-window hit for pointers whose <code>lui</code> half matches the candidate base, so an overlay that densely references fixed structures of a co-resident overlay in the rival slot's VA band can score high at a base it never loads to. The GAME OVER overlay (0902) proved it: 44/48 of its pointers are external references to battle-band structures that fall inside the slot-B window, scoring 91% there - but its true base is slot A <code>0x801CE818</code>, pinned by the mode-18 loader chain and in-file string anchors. The hardened check, <code>static_overlay::string_anchor_votes</code>, counts pointers that decode to the <em>start</em> of one of the file's own string literals - a vote only the true base can win - and the reproducibility test fails any anchor-less row the rival slot out-votes. Caveat: a co-resident overlay's head string table can alias onto this file's own head strings at matching small offsets, so a pinned prologue anchor outranks the raw vote count.</p>
+      <p><code>pointer_resolution</code> is one-sided: it counts any in-window hit for pointers whose <code>lui</code> half matches the candidate base, so an overlay that densely references fixed structures of a co-resident overlay in the rival slot's VA band can score high at a base it never loads to.</p>
+      <p>The GAME OVER overlay (0902) proved it: 44/48 of its pointers are external references to battle-band structures that fall inside the slot-B window, scoring 91% there - but its true base is slot A <code>0x801CE818</code>, pinned by the mode-18 loader chain and in-file string anchors.</p>
+      <p>The hardened check, <code>static_overlay::string_anchor_votes</code>, counts pointers that decode to the <em>start</em> of one of the file's own string literals - a vote only the true base can win - and the reproducibility test fails any anchor-less row the rival slot out-votes.</p>
+      <p>Caveat: a co-resident overlay's head string table can alias onto this file's own head strings at matching small offsets, so a pinned prologue anchor outranks the raw vote count.</p>
     </div>
   </details>
   <p class="hint">Superseded slot labels (0973 as the slot machine, 0905 as Gimard, 0902 and 0957 as slot-B images, 0907 as a dance song) are recorded on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
