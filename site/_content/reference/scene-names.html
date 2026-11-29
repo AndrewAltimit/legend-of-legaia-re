@@ -7,8 +7,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>What it is</dt><dd>One row per <code>CDNAME.TXT</code> block, in disc order, from <code>data/gamedata/scenes.toml</code>.</dd>
-    <dt>Ground truth</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and writes into a save slot (<a href="../formats/place-names.html">place names</a>, site 3). Every banner in the table is checked against the disc byte for byte.</dd>
+    <dt>What it is</dt><dd>One row per <code>CDNAME.TXT</code> block, in disc order, from <code>data/gamedata/scenes.toml</code>. A block is the run of archive entries that makes up one <a href="glossary.html#t-scene">scene</a>, and <a href="glossary.html#t-cdname"><code>CDNAME.TXT</code></a> is the developers' name map for them.</dd>
+    <dt>Ground truth</dt><dd>The scene's own <strong>banner</strong> - the name the game draws on entering it and writes into a save slot (one of the game's three <a href="../formats/place-names.html">place-name carriers</a>). Every banner in the table is checked against the disc byte for byte.</dd>
     <dt>Where a banner is shared</dt><dd>Thirteen Sol scenes all say "Sol Tower"; the table adds a qualifier - <em>Sol Tower (stairs A)</em> - so no two playable scenes share a name.</dd>
     <dt>Who reads it</dt><dd>The play page's scene picker, the asset viewer's scene filter, the world and NPC pages, and <code>gamedata-tool list scenes</code>.</dd>
     <dt>Contributor</dt><dd>Scene identifications by <a href="https://github.com/Stann0xus" target="_blank" rel="noopener">Stann0x</a>; his reading of each scene is kept in its own column.</dd>
@@ -17,6 +17,15 @@
 
 <section class="doc-section breakout" id="table">
   <h2>The table</h2>
+  <p>Each row is one block, and the columns read left to right from the disc's label to what pinned the name:</p>
+  <ul class="bullets">
+    <li><strong>Scene id</strong> - the developer label, which is what every other page and tool takes as input.</li>
+    <li><strong>Name</strong> - what this site calls the scene.</li>
+    <li><strong>Banner on the disc</strong> - the text the game itself draws on entering.</li>
+    <li><strong>Stann0x's reading</strong> - the contributor's identification from playing the scene.</li>
+    <li><strong>Note</strong> - what pinned a name the banner does not settle.</li>
+  </ul>
+  <p>The filter matches any of the first four columns. The table starts with the scenes a player can stand in (towns, fields, world maps and cutscenes); the checkbox adds the battle, audio and system blocks.</p>
   <p>
     <label>Filter <input type="search" id="sn-filter" placeholder="id or name" autocomplete="off"></label>
     <label style="margin-left:0.75rem"><input type="checkbox" id="sn-all"> include battle / audio / system blocks</label>
@@ -32,7 +41,7 @@
 
 <section class="doc-section" id="name-source">
   <h2>Where a name comes from</h2>
-  <p>The banner is MAN section 2 - the name the loader puts on screen as the player walks in and the one the save screen writes into a slot. <strong>Name</strong> keeps its spelling; where several scenes share one banner (the Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants) the name adds a qualifier. Where a scene has no readable banner, the name rests on its contents - dialogue, shops, doors - and the note says what pinned it; the other two <a href="../formats/place-names.html">place-name carriers</a>, the quick-travel cells and the world-map labels, supply the spelling (<em>Usha Research Center</em>, <em>Hunter's Spring</em>).</p>
+  <p>The banner is section 2 of the scene's <a href="glossary.html#t-man">MAN</a> (its script-and-placement file) - the name the loader puts on screen as the player walks in and the one the save screen writes into a slot. <strong>Name</strong> keeps its spelling; where several scenes share one banner (the Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants) the name adds a qualifier. Where a scene has no readable banner, the name rests on its contents - dialogue, shops, doors - and the note says what pinned it; the other two <a href="../formats/place-names.html">place-name carriers</a>, the quick-travel cells and the world-map labels, supply the spelling (<em>Usha Research Center</em>, <em>Hunter's Spring</em>).</p>
 </section>
 
 <section class="doc-section" id="misleading-labels">
@@ -50,13 +59,13 @@
       <tr><td><code>taiku</code>, <code>taiku2</code></td><td>Zora's Floating Castle</td><td>banner on <code>taiku2</code>; the throne-room lever puzzle in both</td></tr>
       <tr><td><code>chitei2</code></td><td>Jette's Fortress</td><td>banner; the Rapid Transport System switches</td></tr>
       <tr><td><code>deroa</code></td><td>Jette's Fortress entrance</td><td>banner; dialogue calls it the Absolute Fortress</td></tr>
-      <tr><td><code>dolk</code>, <code>dolk2</code></td><td>Drake Castle (with / after the Mist)</td><td>banner on <code>dolk</code>; <code>map01</code> picks one on flag <code>0x142</code></td></tr>
+      <tr><td><code>dolk</code>, <code>dolk2</code></td><td>Drake Castle (with / after the Mist)</td><td>banner on <code>dolk</code>; <code>map01</code> picks one on <a href="glossary.html#t-story-flag">story flag</a> <code>0x142</code></td></tr>
       <tr><td><code>suimon</code> / <code>jiji</code> / <code>garmel</code></td><td>Water Gate / Ancient Wind Cave / Zeto's Dungeon</td><td>banners</td></tr>
       <tr><td><code>bubu1</code> / <code>bubu2</code></td><td>Buma (thawed) / Buma (frozen)</td><td>both bannered Buma; <code>bubu2</code>'s doors are frozen shut, <code>bubu1</code> carries the shops</td></tr>
       <tr><td><code>conc</code>, <code>conc2</code>, <code>conc3</code> / <code>concnow</code></td><td>Conkram in the past / in the present</td><td>banners "Conkram (Past)" / "Conkram"</td></tr>
       <tr><td><code>jou</code></td><td>Rim Elm under the Juggernaut</td><td>banner "Rim Elm"; its door leads into <code>jouina</code></td></tr>
       <tr><td><code>jouina</code>..<code>jouine</code></td><td>Bio Castle (inside the Juggernaut)</td><td>banner on all five</td></tr>
-      <tr><td><code>juui1</code>, <code>juui2</code></td><td>Ra-Seru scenes (Terra, Meta, Ozma speak)</td><td>no banner; reached from <code>conc2</code> and <code>uru2</code>, their <code>0x3F</code> warps lead to <code>rugi</code> / <code>noaru</code> and <code>uru2</code> / <code>noaru</code></td></tr>
+      <tr><td><code>juui1</code>, <code>juui2</code></td><td>Ra-Seru scenes (Terra, Meta, Ozma speak)</td><td>no banner; reached from <code>conc2</code> and <code>uru2</code>, their scene-change instructions (field-VM op <code>0x3F</code>) lead to <code>rugi</code> / <code>noaru</code> and <code>uru2</code> / <code>noaru</code></td></tr>
       <tr><td><code>kor*</code>, <code>koin*</code>, <code>korout</code></td><td>Sol Tower</td><td>banner on all thirteen; <code>koin1</code> hosts the Muscle Dome and Baka Fighter doors, <code>koin3</code> the dance</td></tr>
       <tr><td><code>edbubu</code> / <code>eddoman</code></td><td>Buma's ending / Usha's ending</td><td>the label</td></tr>
     </tbody>
