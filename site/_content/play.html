@@ -745,6 +745,10 @@ div.play-vis-head { cursor: default; }
                  title="Photosensitivity guard: slew-limit the palette light animations so scenes like the koin3 dance floor cannot strobe (the native launcher's Reduce flashing row, persisted with the other options). Off restores retail's full-swing palette steps.">
             <input type="checkbox" id="play-reduce-flashing"> Reduce flashing
           </label>
+          <label class="play-dev-menu"
+                 title="Pause when not focused: hold the game still while you are in another window or tab (the native launcher's row of the same name, persisted with the other options). Off, the default, keeps the game running, for streaming.">
+            <input type="checkbox" id="play-pause-on-blur"> Pause when not focused
+          </label>
           <label class="play-volume" title="Music level, 0-10 (8 is the retail mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
             Music <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
             <span id="play-bgm-volume-value">8</span>
@@ -3913,6 +3917,7 @@ div.play-vis-head { cursor: default; }
   const bgmVolValEl = document.getElementById('play-bgm-volume-value');
   const sfxVolValEl = document.getElementById('play-sfx-volume-value');
   const downmixEl = document.getElementById('play-downmix-mono');
+  const pauseOnBlurEl = document.getElementById('play-pause-on-blur');
   function syncAudioOptions() {
     const rt = window.__playRuntime;
     if (!rt) return;
@@ -3921,6 +3926,7 @@ div.play-vis-head { cursor: default; }
       if (typeof rt.bgm_volume === 'function') bgmVolEl.value = String(rt.bgm_volume());
       if (typeof rt.sfx_volume === 'function') sfxVolEl.value = String(rt.sfx_volume());
       if (typeof rt.downmix_mono === 'function') downmixEl.checked = !!rt.downmix_mono();
+      if (typeof rt.pause_on_focus_loss === 'function') pauseOnBlurEl.checked = !!rt.pause_on_focus_loss();
       if (typeof rt.stick_dead_zone === 'function') deadZoneEl.value = String(rt.stick_dead_zone());
     } catch (e) {}
     deadZoneValEl.textContent = deadZoneEl.value + '%';
@@ -3930,6 +3936,25 @@ div.play-vis-head { cursor: default; }
   }
   flashEl.addEventListener('change', () => { rtCall('set_reduce_flashing', !!flashEl.checked); canvas.focus(); });
   downmixEl.addEventListener('change', () => { rtCall('set_downmix_mono', !!downmixEl.checked); canvas.focus(); });
+  pauseOnBlurEl.addEventListener('change', () => { rtCall('set_pause_on_focus_loss', !!pauseOnBlurEl.checked); canvas.focus(); });
+  /* *Pause when not focused* (`OptionsState::pause_on_focus_loss`, the
+   * native window's `Focused(false)`): the window losing the focus holds the
+   * view's ticks (`focusPaused`, play-view-frame.js) until it comes back. A
+   * multiplayer room never pauses: its peers wait on this page's ticks. */
+  window.addEventListener('blur', () => {
+    const rt = window.__playRuntime;
+    if (!view || !rt || typeof rt.play_focus_loss_pauses !== 'function') return;
+    let on = false;
+    try { on = rt.play_focus_loss_pauses(); } catch (e) { on = false; }
+    if (!on) return;
+    view.focusPaused = true;
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Paused: click the game to play');
+  });
+  window.addEventListener('focus', () => {
+    if (!view || !view.focusPaused) return;
+    view.focusPaused = false;
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Resumed');
+  });
   /* The stick dead zone (`OptionsState::stick_dead_zone`, the launcher's
    * row): the engine stores it and the controller fold reads it. */
   const deadZoneEl = document.getElementById('play-stick-dead-zone');

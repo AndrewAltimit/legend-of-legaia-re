@@ -177,6 +177,13 @@ pub struct OptionsState {
     /// fold only and leaves the CD input stereo. An output choice like the
     /// volume levels, so `pin_retail` leaves it alone. Both hosts apply it.
     pub downmix_mono: bool,
+    /// Hold the game still while its window (the native window, the play
+    /// page's tab or window) does not have the focus (engine-only, `false`
+    /// = off, the default: a streamer who clicks over to their capture
+    /// software keeps the game running). A host behaviour with no retail
+    /// counterpart and no effect on the simulation's rules, so `pin_retail`
+    /// leaves it alone. Both hosts read it.
+    pub pause_on_focus_loss: bool,
     /// 1..=8 (1 = slowest). Reserved: **no host reads it**. Retail's options
     /// screen has no message-speed row (the menu overlay's row descriptors at
     /// `0x801E44B8` cover camera, select attack, command, move, HP display,
@@ -366,6 +373,7 @@ impl Default for OptionsState {
             sfx_volume: 8,
             master_volume: MASTER_VOLUME_DEFAULT,
             downmix_mono: false,
+            pause_on_focus_loss: false,
             message_speed: 5,
             muted: false,
             camera_distance: legaia_engine_camera::camera_distance::CameraDistance::Far,
@@ -1945,6 +1953,7 @@ mod tests {
             audio: AudioMode::Mono,
             bgm_volume: 3,
             downmix_mono: true,
+            pause_on_focus_loss: true,
             ..Default::default()
         };
         st.save(&path).expect("save");

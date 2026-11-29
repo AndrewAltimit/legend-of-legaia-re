@@ -643,6 +643,27 @@ impl LegaiaRuntime {
         self.options_state.downmix_mono
     }
 
+    /// *Pause when not focused* (`OptionsState::pause_on_focus_loss`, the
+    /// native launcher's row): the page holds its ticks while its window is
+    /// not focused. Persisted with the other options.
+    pub fn set_pause_on_focus_loss(&mut self, on: bool) {
+        if self.options_state.pause_on_focus_loss != on {
+            self.options_state.pause_on_focus_loss = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether [`Self::set_pause_on_focus_loss`] is on.
+    pub fn pause_on_focus_loss(&self) -> bool {
+        self.options_state.pause_on_focus_loss
+    }
+
+    /// Whether the page losing the focus holds the game now: the option, and
+    /// no multiplayer room (whose peers wait on this page's ticks).
+    pub fn play_focus_loss_pauses(&self) -> bool {
+        self.options_state.pause_on_focus_loss && self.netplay.is_none()
+    }
+
     /// Whether the master mute (`OptionsState::muted`, `F2` on both hosts)
     /// holds. The engine output applies it itself; the page's fallback movie
     /// output (no engine audio up yet) reads it here.

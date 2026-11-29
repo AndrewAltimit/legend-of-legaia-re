@@ -1139,6 +1139,10 @@ pub(super) struct PlayWindowApp {
     /// `Print Screen` is down: its release then takes no second shot. A
     /// platform that delivers only the release (Windows) shoots on it.
     pub(super) player_shot_key_down: bool,
+    /// The window lost the focus with the *Pause when not focused* option
+    /// on (`OptionsState::pause_on_focus_loss`): the world's ticks are held
+    /// until it is focused again.
+    pub(super) focus_paused: bool,
     /// The `F12` / `?` panel is up (`window::settings_panel`).
     pub(super) hotkey_help: bool,
     /// Which page of that panel is up.

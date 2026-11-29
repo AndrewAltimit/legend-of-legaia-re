@@ -272,6 +272,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Reduce flashing | `legaia-options.toml` | - | on |
+| Play | Pause when not focused: the game holds still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
 | Play | Stick dead zone: how far a controller's stick moves before it walks (20% to 80%) | `legaia-options.toml` | - | 50% |
 | Gameplay tweaks | Shiny Seru (off = `--no-shiny-seru`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Run-away EXP (`--flee-exp`) | `launcher.toml` | - | off |

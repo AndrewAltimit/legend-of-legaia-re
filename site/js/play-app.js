@@ -597,6 +597,7 @@ void main() { o_color = texture(u_layer, v_uv); }
       this.opts = opts || {};
       this.raf = 0;
       this.paused = false;
+      this.focusPaused = false;
       this.stepOnce = false;
       this.pad = 0;
       this.held = new Set();

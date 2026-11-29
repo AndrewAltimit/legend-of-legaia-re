@@ -258,6 +258,7 @@ impl PlayWindowApp {
             notice: None,
             player_shot_pending: false,
             player_shot_key_down: false,
+            focus_paused: false,
             hotkey_help: false,
             panel_page: Default::default(),
             settings_cursor: 0,

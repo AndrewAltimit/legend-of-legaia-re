@@ -1443,6 +1443,8 @@ pub enum OptionRow {
     MusicVolume,
     SfxVolume,
     MonoDownmix,
+    /// Hold the game still while its window is not focused.
+    PauseOnFocusLoss,
     /// How far the controller's stick goes before it holds a direction.
     StickDeadZone,
     EntryPulse,
@@ -1475,7 +1477,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 48] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 49] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1500,6 +1502,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 48] = [
     (None, OptionRow::SmartMonsters),
     (None, OptionRow::ArtsSavedList),
     (None, OptionRow::ReduceFlashing),
+    (None, OptionRow::PauseOnFocusLoss),
     (None, OptionRow::StickDeadZone),
     (Some("Gameplay tweaks"), OptionRow::ShinySeru),
     (None, OptionRow::FleeExp),
@@ -1631,6 +1634,7 @@ impl OptionRow {
             Self::MusicVolume => "Music volume",
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
+            Self::PauseOnFocusLoss => "Pause when not focused",
             Self::StickDeadZone => "Stick dead zone",
             Self::EntryPulse => "Living ground pulse",
             Self::SmoothMotion => "Smooth motion",
@@ -1723,6 +1727,10 @@ impl OptionRow {
             Self::StickDeadZone => {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
+            }
+            Self::PauseOnFocusLoss => {
+                "Hold the game still while you are in another window. Off (the \
+                 default) keeps it running, for streaming."
             }
             Self::MonoDownmix => {
                 "Mix everything, voices and movies included, down to one channel for \
@@ -1883,6 +1891,7 @@ impl OptionRow {
                 | Self::MusicVolume
                 | Self::SfxVolume
                 | Self::MonoDownmix
+                | Self::PauseOnFocusLoss
                 | Self::StickDeadZone
                 | Self::Fullscreen
                 | Self::WindowSize
@@ -1921,6 +1930,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume.to_string(),
             Self::SfxVolume => opts.sfx_volume.to_string(),
             Self::MonoDownmix => on_off(opts.downmix_mono),
+            Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
             Self::EntryPulse => on_off(!s.switches.no_entry_pulse),
             Self::SmoothMotion => on_off(!s.switches.no_smooth_motion),
@@ -1978,6 +1988,7 @@ impl OptionRow {
             | Self::MusicVolume
             | Self::SfxVolume
             | Self::MonoDownmix
+            | Self::PauseOnFocusLoss
             | Self::StickDeadZone
             | Self::Retail => None,
             _ => {
@@ -2093,6 +2104,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume = o.bgm_volume,
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
+            Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::EntryPulse => w.no_entry_pulse = d.no_entry_pulse,
             Self::SmoothMotion => w.no_smooth_motion = d.no_smooth_motion,
@@ -2200,6 +2212,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume = step(opts.bgm_volume),
             Self::SfxVolume => opts.sfx_volume = step(opts.sfx_volume),
             Self::MonoDownmix => opts.downmix_mono ^= true,
+            Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::EntryPulse => s.switches.no_entry_pulse ^= true,
             Self::SmoothMotion => s.switches.no_smooth_motion ^= true,
@@ -3292,6 +3305,7 @@ mod tests {
             MusicVolume => "play-bgm-volume",
             SfxVolume => "play-sfx-volume",
             MonoDownmix => "play-downmix-mono",
+            PauseOnFocusLoss => "play-pause-on-blur",
             StickDeadZone => "play-stick-dead-zone",
             EntryPulse => "play-entry-pulse",
             SmartMonsters => "play-smart-monsters",

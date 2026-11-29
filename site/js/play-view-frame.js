@@ -115,7 +115,8 @@
         this._repack();
       }
       const stepping = this.stepOnce;
-      const advance = !this.paused || stepping;
+      /* `focusPaused`: the page's *Pause when not focused* (play.html). */
+      const advance = (!this.paused && !this.focusPaused) || stepping;
       this.stepOnce = false;
 
       /* Opening-chain / cutscene presentation state (narration crawl, title
