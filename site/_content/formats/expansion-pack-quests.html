@@ -397,6 +397,7 @@ line    = text 0x21                  no menu: the talk ends
       <tr><td><code>2</code></td><td>Map</td><td>The save is made on a pack map</td><td><code>map::MapLocation</code></td></tr>
       <tr><td><code>3</code></td><td>Cards</td><td>The player has any card state</td><td><code>CardProgress</code></td></tr>
       <tr><td><code>4</code></td><td>Pack items</td><td>The player holds or wears a pack item</td><td><code>ItemProgress</code> (<a href="expansion-pack-items.html#saves">items</a>)</td></tr>
+      <tr><td><code>5</code></td><td>Pack arts and spells</td><td>A pack art or spell is known</td><td>The arts and spells runtimes (<a href="expansion-pack-arts.html#saves">arts</a>)</td></tr>
     </tbody>
   </table>
   <p>Each record's body:</p>
@@ -424,7 +425,7 @@ line    = text 0x21                  no menu: the talk ends
     <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">deck</span><span class="bm-size">list</span></div>
     <div class="bm-cell bm-var" style="--w:4"><span class="bm-off"></span><span class="bm-name">seen</span><span class="bm-size">list</span></div>
   </div>
-  <p>Each card list is a <code>u16</code> count and then that many entries:</p>
+  <p>Each list in a tail record is, like the four above, a <code>u16</code> count and then that many entries:</p>
   <table>
     <thead><tr><th>Card field</th><th>Holds</th></tr></thead>
     <tbody>
@@ -438,14 +439,27 @@ line    = text 0x21                  no menu: the talk ends
   <p><strong>Tag 4 - pack items</strong> (the player holds or wears a pack item; <code>ItemProgress</code>, <a href="expansion-pack-items.html#saves">items</a>):</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">04</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">the bag</span><span class="bm-size">u16 count + entries</span></div>
-    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">the worn gear</span><span class="bm-size">u16 count + entries</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">the bag</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">the worn gear</span><span class="bm-size">list</span></div>
   </div>
   <table>
     <thead><tr><th>Item field</th><th>Per entry</th></tr></thead>
     <tbody>
       <tr><td>the bag</td><td><code>str</code> key + <code>u8</code> count</td></tr>
       <tr><td>the worn gear</td><td><code>u8</code> roster slot + <code>u8</code> equipment byte + <code>str</code> key</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Tag 5 - pack arts and spells</strong> (a pack art or spell is known; <a href="expansion-pack-arts.html#saves">arts and spells</a>):</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">05</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+1</span><span class="bm-name">learned arts</span><span class="bm-size">list</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off"></span><span class="bm-name">known spells</span><span class="bm-size">list</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Arts field</th><th>Per entry</th></tr></thead>
+    <tbody>
+      <tr><td>learned arts</td><td><code>str</code> key</td></tr>
+      <tr><td>known spells</td><td><code>u8</code> roster slot + <code>str</code> key + <code>u8</code> magic level + <code>u32</code> spell XP</td></tr>
     </tbody>
   </table>
   <div class="callout callout-trap">
