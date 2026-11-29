@@ -162,6 +162,12 @@ CAST_STATES = [
     "cort_evil_seru_magic_mid_cast",
     "cort_mystic_circle_mid_cast",
     "evil_medallion_rage_battle",
+    # The Delilas trio's duel finishers and the evolved Cort's two casts.
+    "gi_delilas_blazing_slash_mid_cast",
+    "che_delilas_megaton_press_mid_cast",
+    "lu_delilas_plasma_strike_mid_cast",
+    "cort_evolved_ultra_charge_mid_cast",
+    "cort_evolved_final_crisis_mid_cast",
     # The rest of the Seru the library holds mid-cast.
     "vera_summon_mid_cast",
     "gizam_summon_mid_cast",
