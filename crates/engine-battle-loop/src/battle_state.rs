@@ -1002,6 +1002,16 @@ pub struct BattleState {
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
     pub derived_units: Option<crate::derived_cost::DerivedUnits>,
+    /// What the last ring push's census priced the frame at under both
+    /// pricings, whichever one the push took, for the cast recorder:
+    /// `(pushes, leaf work, derived work, derived terms)`. A diagnostic.
+    pub price_diag: Option<(u32, u16, u16, crate::derived_cost::DerivedTerms)>,
+    /// A pass a retail step track runs whose cost is still priced, for
+    /// [`Self::price_diag`] alone: the push is undone behind it, so the
+    /// track's steps stand. A harness seat's diagnostic.
+    pub shadow_price_due: bool,
+    /// What that undone push stored.
+    pub shadow_cost: u16,
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
@@ -1965,6 +1975,9 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             derived_units: None,
+            price_diag: None,
+            shadow_price_due: false,
+            shadow_cost: 0,
             me_decode_work: 0,
             cast_arm_pass: None,
             pending_frame_step: None,

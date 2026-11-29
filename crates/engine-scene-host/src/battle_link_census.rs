@@ -335,6 +335,7 @@ fn tally_object(
         }
         let fate = if behind || sz < BATTLE_NEAR_SZ * k as f32 {
             t.near_culled += 1;
+            t.near_tris += u32::from(!p.quad);
             Fate::Culled
         } else if offscreen_reject && {
             // The leaves' off-screen reject (`FUN_80044798` on the quad
@@ -519,6 +520,7 @@ fn tally_retail(
                         Fate::OffScreen
                     } else if near {
                         t.near_culled += 1;
+                        t.near_tris += u32::from(!p.quad);
                         Fate::Culled
                     } else {
                         Fate::Linked
@@ -527,6 +529,7 @@ fn tally_retail(
                 RetailLeaf::Tri { off_screen } | RetailLeaf::QuadStrict { off_screen } => {
                     if near {
                         t.near_culled += 1;
+                        t.near_tris += u32::from(!p.quad);
                         Fate::Culled
                     } else if off_screen && off() {
                         Fate::OffScreen

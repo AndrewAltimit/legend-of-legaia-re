@@ -196,6 +196,18 @@ pub const FRAME_BASE_BODY_CYCLES: u32 = 4394;
 /// (`docs/tooling/retail-frame-cost.md`, "What the interrupts cost").
 pub const VBLANK_IRQ_CYCLES: u32 = 24_900;
 
+/// The interrupt time a battle frame takes besides one [`VBLANK_IRQ_CYCLES`]
+/// a vblank its window crosses: `10.3` hblanks. The ring entry PCSX-Redux
+/// records for a frame runs over the interpreter's interrupt-free run of the
+/// same frame by `18..22` hblanks on frames under two vblanks and `33..35`
+/// on frames across two (the library's film states, `894` frames over `114`
+/// films, and `220` frames resumed from inside six films), a step at each
+/// vblank and none with the frame's length between them, so a
+/// per-vblank term alone read `10` hblanks under on every frame. With this
+/// term the interpreter's own work plus the interrupts lands on the
+/// recording at rms `4.6` hblanks.
+pub const FRAME_IRQ_CYCLES: u32 = 22_100;
+
 /// The `"ME"` keyframe reader `FUN_8002B28C` (an art's commit pass) on
 /// PCSX-Redux: `2.27` cycles an instruction with its data accesses, where
 /// [`crate::frame_clock::me_decode_work`] charges `2`.
@@ -221,18 +233,38 @@ mod tests {
 
     #[test]
     fn interrupts_land_once_a_vblank() {
-        assert_eq!(with_vblank_irqs(1000), 1000);
+        let frame = u64::from(FRAME_IRQ_CYCLES);
+        let vblank = u64::from(VBLANK_IRQ_CYCLES);
+        assert_eq!(with_vblank_irqs(1000), 1000 + frame);
         let one = VBLANK_CYCLES + 10;
-        assert_eq!(with_vblank_irqs(one), one + u64::from(VBLANK_IRQ_CYCLES));
-        // Done short of the vblank: no interrupt lands inside it.
-        let near = VBLANK_CYCLES - 100;
-        assert_eq!(with_vblank_irqs(near), near);
+        assert_eq!(with_vblank_irqs(one), one + frame + vblank);
+        // Done short of the vblank with the frame's own interrupts in: no
+        // vblank's lands inside it.
+        let near = VBLANK_CYCLES - frame - 100;
+        assert_eq!(with_vblank_irqs(near), near + frame);
+        // The frame's own interrupts carry it past the vblank.
+        let carried = VBLANK_CYCLES - frame + 100;
+        assert_eq!(with_vblank_irqs(carried), carried + frame + vblank);
         // Past two vblanks once the first interrupt is in.
-        let two = 2 * VBLANK_CYCLES - 10_000;
-        assert_eq!(
-            with_vblank_irqs(two),
-            two + 2 * u64::from(VBLANK_IRQ_CYCLES)
-        );
+        let two = 2 * VBLANK_CYCLES - frame - 10_000;
+        assert_eq!(with_vblank_irqs(two), two + frame + 2 * vblank);
+    }
+
+    /// A near-floor reject runs the leaf past the winding test.
+    #[test]
+    fn a_near_reject_costs_its_longer_path() {
+        let winding = PrimTally {
+            tris_culled: 10,
+            quads_culled: 10,
+            ..Default::default()
+        };
+        let near = PrimTally {
+            near_culled: 6,
+            near_tris: 4,
+            ..winding
+        };
+        assert_eq!(winding.cycles(), 10 * 68 + 10 * 92);
+        assert_eq!(near.cycles(), 6 * 68 + 4 * 149 + 8 * 92 + 2 * 124);
     }
 
     #[test]
@@ -240,8 +272,9 @@ mod tests {
         let u = DerivedUnits::default();
         let w = crate::frame_clock::EffectWalkCounts::default();
         let h = frame_hblanks(&u, 0, &w, 0);
-        // The base, the list walks, the template tick and an idle walk.
-        assert!((30..45).contains(&h), "{h}");
+        // The base, the list walks, the template tick, an idle walk and
+        // the frame's interrupts.
+        assert!((40..55).contains(&h), "{h}");
     }
 
     /// A sprite-arm node (`+0x9E & 0x4000`) costs `FUN_8002A5A4`'s quad,
@@ -280,14 +313,23 @@ mod tests {
 pub const TRI_LINKED_CYCLES: u32 = 270;
 /// See [`TRI_LINKED_CYCLES`].
 pub const TRI_OFF_SCREEN_CYCLES: u32 = 254;
-/// See [`TRI_LINKED_CYCLES`].
-pub const TRI_CULLED_CYCLES: u32 = 78;
+/// A triangle the winding test drops (`68` on every triangle leaf).
+pub const TRI_CULLED_CYCLES: u32 = 68;
+/// A triangle the near floor drops: it runs the leaf's `AVSZ3` and the
+/// floor's compare past the winding test, `127..152` cycles by leaf
+/// (`140` kind `16`, `152` kind `18`), against [`TRI_CULLED_CYCLES`] for
+/// the winding reject. Their weighted mean over the film states' frames;
+/// one culled triangle in six was a near reject there, so the two-path
+/// mean the table once held (`78`) under-priced a close shot's stage.
+pub const TRI_NEAR_CULLED_CYCLES: u32 = 149;
 /// See [`TRI_LINKED_CYCLES`].
 pub const QUAD_LINKED_CYCLES: u32 = 230;
 /// See [`TRI_LINKED_CYCLES`].
 pub const QUAD_OFF_SCREEN_CYCLES: u32 = 211;
-/// See [`TRI_LINKED_CYCLES`].
+/// A quad the winding test drops (`92` on every quad leaf).
 pub const QUAD_CULLED_CYCLES: u32 = 92;
+/// A quad the near floor drops (`120..144` by leaf; rare).
+pub const QUAD_NEAR_CULLED_CYCLES: u32 = 124;
 /// A drawn object's primitive groups, in hundredths: the measured ratio of
 /// dispatcher groups to dispatcher calls (`13900` to `7246`), for a count
 /// that knows objects but not their groups.
@@ -320,14 +362,18 @@ pub struct PrimTally {
     pub quads_off_screen: u32,
     pub quads_culled: u32,
     /// Of the culled, those the near floor (or a corner behind the eye)
-    /// dropped rather than the winding test: a diagnostic split, priced as
-    /// culled.
+    /// dropped rather than the winding test.
     pub near_culled: u32,
+    /// Of [`Self::near_culled`], the triangles; the rest are quads. Each is
+    /// priced on the near path ([`TRI_NEAR_CULLED_CYCLES`],
+    /// [`QUAD_NEAR_CULLED_CYCLES`]).
+    pub near_tris: u32,
 }
 
 impl PrimTally {
     pub fn add(&mut self, o: &Self) {
         self.near_culled += o.near_culled;
+        self.near_tris += o.near_tris;
         self.tris_linked += o.tris_linked;
         self.tris_off_screen += o.tris_off_screen;
         self.tris_culled += o.tris_culled;
@@ -340,12 +386,19 @@ impl PrimTally {
     }
     pub fn cycles(&self) -> u64 {
         let c = |n: u32, per: u32| u64::from(n) * u64::from(per);
+        let near_tris = self.near_tris.min(self.tris_culled);
+        let near_quads = self
+            .near_culled
+            .saturating_sub(self.near_tris)
+            .min(self.quads_culled);
         c(self.tris_linked, TRI_LINKED_CYCLES)
             + c(self.tris_off_screen, TRI_OFF_SCREEN_CYCLES)
-            + c(self.tris_culled, TRI_CULLED_CYCLES)
+            + c(self.tris_culled - near_tris, TRI_CULLED_CYCLES)
+            + c(near_tris, TRI_NEAR_CULLED_CYCLES)
             + c(self.quads_linked, QUAD_LINKED_CYCLES)
             + c(self.quads_off_screen, QUAD_OFF_SCREEN_CYCLES)
-            + c(self.quads_culled, QUAD_CULLED_CYCLES)
+            + c(self.quads_culled - near_quads, QUAD_CULLED_CYCLES)
+            + c(near_quads, QUAD_NEAR_CULLED_CYCLES)
     }
 }
 
@@ -430,10 +483,11 @@ pub const fn me_decode_cycles(parts: u32, frames: u32) -> u64 {
     parts as u64 * frames as u64 * ME_DECODE_CYCLES_PER_PART_FRAME as u64
 }
 
-/// `work` cycles with the vblank interrupts that land inside them: the
-/// window opens on a `VSync` return, just past one, and each later vblank
-/// the work (interrupts in) reaches adds [`VBLANK_IRQ_CYCLES`].
+/// `work` cycles with the interrupts that land inside them: the frame's own
+/// ([`FRAME_IRQ_CYCLES`]), and each vblank the work (interrupts in) reaches
+/// past the `VSync` return the window opens on adds [`VBLANK_IRQ_CYCLES`].
 pub fn with_vblank_irqs(work: u64) -> u64 {
+    let work = work + u64::from(FRAME_IRQ_CYCLES);
     let mut total = work;
     loop {
         let n = total / VBLANK_CYCLES;
@@ -443,6 +497,36 @@ pub fn with_vblank_irqs(work: u64) -> u64 {
         }
         total = next;
     }
+}
+
+/// A frame's derived price by term, in cycles, for a recorder that holds
+/// each term against retail's (interrupts apart).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DerivedTerms {
+    pub units: u64,
+    pub parts: u64,
+    pub walker: u64,
+    pub extra: u64,
+    pub irqs: u64,
+}
+
+/// [`frame_hblanks`]'s terms.
+pub fn frame_terms(
+    units: &DerivedUnits,
+    parts: u32,
+    walker: &crate::frame_clock::EffectWalkCounts,
+    extra_cycles: u64,
+) -> DerivedTerms {
+    let mut t = DerivedTerms {
+        units: units_cycles(units),
+        parts: u64::from(parts) * u64::from(PART_TICK_CYCLES),
+        walker: walker_cycles(walker),
+        extra: extra_cycles,
+        irqs: 0,
+    };
+    let work = t.units + t.parts + t.walker + t.extra;
+    t.irqs = with_vblank_irqs(work) - work;
+    t
 }
 
 /// A battle frame's work in hblanks on PCSX-Redux's clock: the census's

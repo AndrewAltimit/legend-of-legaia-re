@@ -109,6 +109,7 @@ impl World {
             || state == ActionState::SummonActorFreeze.as_byte();
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
+        let mut diag = None;
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -170,21 +171,34 @@ impl World {
                     0
                 };
                 let (w, line) = (w.saturating_add(wash_work), line.saturating_add(wash_work));
+                // Both pricings of this census for the recorder, whichever
+                // one the push takes (`BattleState::price_diag`).
+                if let Some(units) = self.battle.derived_units {
+                    diag = Some((w, self.derived_battle_terms(&units, wash)));
+                }
                 // Under the derived pricing the census's units are priced
                 // from retail's instruction counts instead, the wash an
-                // instruction count already.
+                // instruction count already. The poll ratios still read the
+                // line they were fitted over: Death Game's capture band polls
+                // its line's clip on frames retail's ring clamps, the line's
+                // `251` under the ratio reaching the clamp where the derived
+                // `245` read `681` and step `3`.
                 match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
                 ) {
                     (true, Some(units)) => {
                         let d = self.derived_battle_work(&units, wash);
-                        (d, d)
+                        (d, line)
                     }
                     _ => (w, line),
                 }
             })
         };
+        if let Some((leaf, (derived, terms))) = diag {
+            let n = self.battle.price_diag.map_or(0, |p| p.0) + 1;
+            self.battle.price_diag = Some((n, leaf, derived, terms));
+        }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
         // over the HUD the line's base holds
@@ -346,6 +360,26 @@ impl World {
     /// priced pass, the pass's `"ME"` decodes and the scanline wash, with the
     /// vblank interrupts the work spans, in hblanks of PCSX-Redux's clock
     /// (`2146.3` cycles, not [`CYCLES_PER_HBLANK`](legaia_engine_battle_loop::frame_clock::CYCLES_PER_HBLANK)).
+    fn derived_battle_terms(
+        &self,
+        units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
+        wash: bool,
+    ) -> (u16, legaia_engine_battle_loop::derived_cost::DerivedTerms) {
+        use legaia_engine_battle_loop::derived_cost as dc;
+        let (parts, _) = self.battle_frame_load();
+        let wash = if wash {
+            u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
+        } else {
+            0
+        };
+        let walker = self.effect_walk_counts();
+        let extra = self.battle.me_decode_cycles + wash;
+        (
+            dc::frame_hblanks(units, u32::from(parts), &walker, extra),
+            dc::frame_terms(units, u32::from(parts), &walker, extra),
+        )
+    }
+
     fn derived_battle_work(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -892,6 +926,7 @@ impl World {
                 .frame_clock
                 .retime_span(self.clock.display_frames, 0);
             self.apply_retail_step_track();
+            self.battle.shadow_price_due = true;
             return;
         }
         if self
@@ -977,6 +1012,25 @@ impl World {
     /// costs `692`, and frame `1551` runs step `3`; priced a pass late, the
     /// ghost's cost reached the ring one frame on and the step with it.
     pub(in crate::world) fn close_pass_frame_cost(&mut self) {
+        if std::mem::take(&mut self.battle.shadow_price_due) {
+            // A step track's pass: price it for the recorder
+            // (`BattleState::price_diag`) and undo the push.
+            let saved = (
+                self.battle.frame_cost_ring,
+                self.battle.frame_cost_ring_before,
+                self.battle.last_push,
+                self.battle.frame_cost_step,
+            );
+            self.push_frame_cost(None);
+            self.battle.shadow_cost = self.battle.frame_cost_ring.newest();
+            (
+                self.battle.frame_cost_ring,
+                self.battle.frame_cost_ring_before,
+                self.battle.last_push,
+                self.battle.frame_cost_step,
+            ) = saved;
+            return;
+        }
         let Some(measured) = self.battle.pass_frame_cost_due.take() else {
             return;
         };
