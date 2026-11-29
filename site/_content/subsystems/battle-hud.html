@@ -87,7 +87,8 @@
   </figure>
   <ul>
     <li><strong>Mode bits.</strong> Bit 0 picks the spawn seat (A for 0, B for 1) and the glide runs to the other; bit 1 suppresses the glide. Which seat is on screen is per record, so mode 0 means <em>appear</em> for the bar and <em>unfold</em> for a chip.</li>
-    <li><strong>The glide counts vsyncs.</strong> Its elapsed counter grows by the frame step each battle pass, so the sixteen-frame raise lasts sixteen vsyncs at any cadence. The port steps every tracked glide by one a tick.</li>
+    <li><strong>The glide counts vsyncs.</strong> Its elapsed counter grows by the frame step each battle pass, so the sixteen-frame raise lasts sixteen vsyncs at any cadence. The port steps them the same way, by the frame step on the vsync that opens a battle frame and not between, so a slide stands on retail&rsquo;s pass positions instead of drawing between them on two vsyncs of every three at step 3; the combo cluster, the value window and the target plaques rose on every arts recording when they moved to the pass.</li>
+    <li><strong>A menu window gates its frame on the pass.</strong> The command menu&rsquo;s plates, the round prompt, the ring and the result windows glide by the frame step once a pass too, and the menu waits while any of them moves. The wait is decided on the pass and holds the frame, so the first press a surface reads is on the pass after its window lands, as in retail; stepping a vsync at a time, the port had opened the surface on the vsync the window landed.</li>
   </ul>
 </section>
 
