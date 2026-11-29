@@ -979,16 +979,76 @@ impl World {
         let inc =
             f32::from(legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(step));
         let per_vsync = f32::from(speed) * f32::from(scale) / 8.0;
-        let back = units * per_vsync * f32::from(step) / inc;
+        // A walk still on its clip at the capture whose passes ran on steps
+        // other than the replay's: the ring's newest passes, back to where
+        // their increments add up to the counter units from here to the
+        // capture's reading, are the walk's.
+        let walk = app
+            .walk_phase
+            .zip(app.ring_steps)
+            .and_then(|((yaw, _), ring)| {
+                capture_walk_schedule(
+                    &ring,
+                    i32::from(yaw) - counter,
+                    i32::from(app.arrive) - counter,
+                )
+            })
+            .filter(|(full, _)| full.iter().any(|&s| s != step));
+        // The walk steps on this pass too, at its own step, and its arrival
+        // pass - the last whose increment the units count - stands still:
+        // the range test reads `0` there.
+        let back = match &walk {
+            Some((_, arrival)) => {
+                let before: u32 = arrival[..arrival.len() - 1]
+                    .iter()
+                    .map(|&s| u32::from(s))
+                    .sum();
+                per_vsync * (before + u32::from(step)) as f32
+            }
+            None => units * per_vsync * f32::from(step) / inc,
+        };
         let ms = &mut self.actors[slot].move_state;
         ms.world_x = (px as f32 + ux / len * back).round() as i16;
         ms.world_z = (pz as f32 + uz / len * back).round() as i16;
-        if let Some((yaw, cursor)) = app.walk_phase {
+        if let (Some((_, cursor)), Some((full, _))) = (app.walk_phase, &walk) {
+            self.seat_capture_walk_phase_on_steps(slot, cursor, full);
+            // The walk's passes run on the ring's steps
+            // (`World::stage_pass_frame_cost` hands each on), and the pass
+            // the capture holds prices its own frame as any other. This
+            // pass has staged its frame already, so the first goes in as
+            // the step the next frame claims.
+            self.battle.capture_walk_steps = full.iter().copied().collect();
+            self.claim_capture_walk_step();
+        } else if let Some((yaw, cursor)) = app.walk_phase {
             self.seat_capture_walk_phase(slot, counter, yaw, cursor, step);
         } else if let Some(cursor) = app.arrival_walk {
             self.seat_capture_arrival_phase(slot, counter, app.arrive, cursor, step);
         }
         self.refresh_battle_body_pairs_now();
+    }
+
+    /// [`Self::seat_capture_walk_phase`] on a walk whose passes run the
+    /// ring's own steps (`steps`, oldest first): the cursor stands as many
+    /// sixteenths back of the capture's as those passes advance it. A
+    /// harness seat.
+    fn seat_capture_walk_phase_on_steps(&mut self, slot: usize, cursor: u16, steps: &[u8]) {
+        let a = &mut self.actors[slot];
+        let rate = a.battle.anim_rate;
+        let Some(p) = a.battle_animation.as_mut().filter(|p| p.is_looping()) else {
+            return;
+        };
+        let Some(&first) = steps.first() else {
+            return;
+        };
+        let back: i32 = steps
+            .iter()
+            .map(|&s| i32::from(p.pass_advance_sixteenths(rate, s)))
+            .sum();
+        let advance = i32::from(p.pass_advance_sixteenths(rate, first));
+        let total = (p.frame_count() * 16) as i32;
+        if let Some(want) = capture_walk_cursor(i32::from(cursor) - back, 0, advance, total) {
+            a.pose_frame = Some(p.seat_cursor(want));
+        }
     }
 
     /// The walk half of [`Self::seat_capture_approach_start`], for a capture
@@ -1322,6 +1382,38 @@ impl World {
     }
 }
 
+/// The walk's passes off a capture's ring of pass steps (`ring`, newest
+/// first): the newest passes whose yaw increments (`max(1, 4 * step / 3)` a
+/// pass, `0x801E29E4..0x801E2A24`) add up to `units`, the counter's climb
+/// from the walk's first step to the capture, oldest first; and of those the
+/// leading passes that climb `arrival` units, the walk up to its arrival.
+/// `None` when the ring does not add up to either exactly, or the walk reaches
+/// the ring's oldest entry, whose step is only a floor.
+fn capture_walk_schedule(ring: &[u8; 16], units: i32, arrival: i32) -> Option<(Vec<u8>, Vec<u8>)> {
+    use legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment;
+    if units <= 0 || arrival <= 0 || arrival > units {
+        return None;
+    }
+    let mut sum = 0i32;
+    let n = ring[..15].iter().position(|&s| {
+        sum += i32::from(action_yaw_pass_increment(s.max(1)));
+        sum >= units
+    })? + 1;
+    if sum != units {
+        return None;
+    }
+    let full: Vec<u8> = ring[..n].iter().rev().map(|&s| s.max(1)).collect();
+    let mut climb = 0i32;
+    let m = full.iter().position(|&s| {
+        climb += i32::from(action_yaw_pass_increment(s));
+        climb >= arrival
+    })? + 1;
+    (climb == arrival).then(|| {
+        let arrive = full[..m].to_vec();
+        (full, arrive)
+    })
+}
+
 /// The cursor a looping clip stands on `passes` passes of `advance`
 /// sixteenths before it reads `cursor`, on a cycle of whole passes: the
 /// natural end's re-commit zeroes the cursor (`sh zero,0x68` at
@@ -1354,6 +1446,26 @@ mod tests {
     /// fourteenth pass (`312 + 24 = 336`) and restarts at `0`, so its cycle
     /// is `336`. Saved at cursor `72`, thirty passes after the walk's first
     /// step, it stood on `24` there.
+    /// `battle_nilboa_gi_delilas_strike`: the frame history reads five
+    /// step-`3` passes over four step-`2` ones (newest first), and the walk
+    /// climbs `28` counter units from its first step to the capture, where it
+    /// arrives. Those nine passes are the walk: `4 * 2 + 5 * 4` units over
+    /// `23` vsyncs, where one step of `2` would take fourteen passes.
+    #[test]
+    fn a_capture_walk_takes_the_ring_passes_its_units_climb() {
+        let ring = [3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2];
+        let (full, arrival) = capture_walk_schedule(&ring, 28, 28).unwrap();
+        assert_eq!(full, vec![2, 2, 2, 2, 3, 3, 3, 3, 3]);
+        assert_eq!(arrival, full);
+        assert_eq!(full.iter().map(|&s| u32::from(s)).sum::<u32>(), 23);
+        // Arrived three passes before the capture: the walk is the older six.
+        let (_, arrival) = capture_walk_schedule(&ring, 28, 16).unwrap();
+        assert_eq!(arrival, vec![2, 2, 2, 2, 3, 3]);
+        // Units the ring cannot add up to exactly, or a walk older than it.
+        assert_eq!(capture_walk_schedule(&ring, 27, 27), None);
+        assert_eq!(capture_walk_schedule(&[2; 16], 40, 40), None);
+    }
+
     #[test]
     fn a_capture_walk_cursor_steps_back_on_whole_passes() {
         assert_eq!(capture_walk_cursor(72, 30, 24, 320), Some(24));

@@ -95,6 +95,13 @@ pub struct EngineBattle {
     /// against the capture's tween endpoints - a diagnostic the `camera`
     /// detail carries under `LEGAIA_RC_CAM_TRACE`.
     pub cam_trace: Option<String>,
+    /// The backdrop pair's depth-cue weight (`+0x78`'s twin) and the latch
+    /// `ctx[+0x243]` at the sample, beside the capture's in the `phase`
+    /// detail: the stage dims on that ramp.
+    pub backdrop_cue: (u16, u8),
+    /// The ambient base the ground grid is coloured from, one channel
+    /// (`World::battle_ambient_base`), beside the capture's ambient word.
+    pub ambient_base: u8,
 }
 
 /// The smallest replay drift, on either axis, [`RetailBattle::undrift`]
@@ -687,7 +694,8 @@ pub fn run_engine_battle(
     if let Some(seat) = battle.reseat_engine_seat(battle.party_count) {
         if std::env::var_os("LEGAIA_RC_SEED_TRACE").is_some() {
             eprintln!(
-                "[seed] reseat seat {seat}: retail yaw counter {} accum {:?} clip {:#04X}, approach {:?}",
+                "[seed] reseat seat {seat}: retail round {} yaw counter {} accum {:?} clip {:#04X}, approach {:?}",
+                battle.round,
                 battle.walk_yaw_base,
                 battle.span_gate,
                 battle.caster_clip,
@@ -1223,6 +1231,11 @@ pub fn run_engine_battle(
         ground_drift,
         idle_advance,
         cam_trace,
+        backdrop_cue: (
+            world.battle.backdrop_cue,
+            world.battle_ctx.gauge_rearm_latch,
+        ),
+        ambient_base: world.battle_ambient_base()[0],
     })
 }
 

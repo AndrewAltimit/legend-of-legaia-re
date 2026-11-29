@@ -1704,6 +1704,9 @@ impl RetailBattle {
                     arrival_walk: self
                         .arrival_walk_cursor
                         .filter(|_| !self.walk_clock_capture()),
+                    // The passes' own steps: a history that left the step
+                    // walked its units in other vsyncs than one step does.
+                    ring_steps: (self.step_run.1 < 16).then_some(self.recent_steps),
                 },
             )
     }
@@ -1778,6 +1781,7 @@ impl RetailBattle {
             target_ground,
             walk_phase: None,
             arrival_walk: None,
+            ring_steps: None,
         })
     }
 

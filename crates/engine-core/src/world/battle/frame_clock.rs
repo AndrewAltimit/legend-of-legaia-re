@@ -873,6 +873,10 @@ impl World {
         if self.battle.surface_pass_frame == Some(self.battle_frame_id()) {
             return;
         }
+        // A capture-seated walk runs its passes on the capture's ring.
+        if self.claim_capture_walk_step() {
+            return;
+        }
         // A recording's own steps outrank a capture's seeded one: the track
         // holds every frame the seed's one state does. Before the film begins
         // the fight runs on its own rules.
@@ -1214,6 +1218,23 @@ impl World {
         self.battle.frame_cost_ring = ring;
         self.battle.frame_cost_step = next;
         self.battle.pending_frame_step = Some(next);
+    }
+
+    /// Hand a capture-seated walk's next pass step on as the step of the
+    /// frame the next pass opens
+    /// ([`BattleState::capture_walk_steps`](legaia_engine_battle_loop::battle_state::BattleState::capture_walk_steps),
+    /// `World::seat_capture_approach_start`); `false` once the walk's steps
+    /// are spent. A harness seat.
+    pub(in crate::world) fn claim_capture_walk_step(&mut self) -> bool {
+        let Some(want) = self.battle.capture_walk_steps.pop_front() else {
+            return false;
+        };
+        self.battle.pending_frame_step = Some(want);
+        self.battle.pending_frame_step_from = self.battle_frame_id();
+        self.battle
+            .frame_clock
+            .retime_span(self.clock.display_frames, 0);
+        true
     }
 
     /// Install the step the last pass left ([`BattleState::pending_frame_step`])

@@ -1598,6 +1598,11 @@ pub struct BattleState {
     /// The seed armed [`Self::capture_approach_yaw`]'s placement and the walk
     /// has not taken it yet.
     pub capture_approach_due: bool,
+    /// The steps of the passes a capture-seated walk has still to run, oldest
+    /// first (the walk-start seat's, [`CaptureApproach::ring_steps`]); each
+    /// pass hands the next one on as the step of the frame it opens. A
+    /// harness seat, never in play.
+    pub capture_walk_steps: std::collections::VecDeque<u8>,
 }
 
 /// [`BattleState::capture_approach_yaw`]: where a driven monster-melee
@@ -1669,6 +1674,14 @@ pub struct CaptureApproach {
     /// whose effect-script walk fires the cycle's last record and no new
     /// cycle's first.
     pub arrival_walk: Option<u16>,
+    /// The capture's last sixteen pass steps, newest first (the frame-time
+    /// ring read back, `recent_pass_steps`). Retail's step changes with each
+    /// frame's cost, so a walk whose passes ran on mixed steps covered its
+    /// counter units in another number of vsyncs than a replay on one step:
+    /// the newest passes whose yaw increments add up to the units left are
+    /// the walk's, and the seat stands the attacker back by their vsyncs and
+    /// runs the walk on their steps (`World::seat_capture_approach_start`).
+    pub ring_steps: Option<[u8; 16]>,
 }
 
 impl CaptureApproach {
@@ -1689,6 +1702,12 @@ impl CaptureApproach {
         } else if let Some(cursor) = self.arrival_walk {
             s.push_str(&format!(":a{cursor}"));
         }
+        if let Some(steps) = self.ring_steps {
+            s.push_str(":r");
+            for st in steps {
+                s.push(char::from(b'0' + st.min(9)));
+            }
+        }
         s
     }
 
@@ -1700,9 +1719,20 @@ impl CaptureApproach {
         let target = next()?.parse().ok()?;
         let strike = [next()?.parse().ok()?, next()?.parse().ok()?];
         let target_ground = [next()?.parse().ok()?, next()?.parse().ok()?];
-        let (walk_phase, arrival_walk) = match (next(), next()) {
-            (Some(a), _) if a.starts_with('a') => (None, Some(a[1..].parse().ok()?)),
-            (Some(y), Some(c)) => (Some((y.parse().ok()?, c.parse().ok()?)), None),
+        let mut rest: Vec<&str> = std::iter::from_fn(next).collect();
+        let ring_steps = match rest.iter().position(|t| t.starts_with('r')) {
+            Some(i) => {
+                let digits = rest.remove(i).as_bytes()[1..].to_vec();
+                if digits.len() != 16 || !digits.iter().all(u8::is_ascii_digit) {
+                    return None;
+                }
+                Some(std::array::from_fn(|k| digits[k] - b'0'))
+            }
+            None => None,
+        };
+        let (walk_phase, arrival_walk) = match rest[..] {
+            [a, ..] if a.starts_with('a') => (None, Some(a[1..].parse().ok()?)),
+            [y, c, ..] => (Some((y.parse().ok()?, c.parse().ok()?)), None),
             _ => (None, None),
         };
         Some(Self {
@@ -1712,6 +1742,7 @@ impl CaptureApproach {
             target_ground,
             walk_phase,
             arrival_walk,
+            ring_steps,
         })
     }
 }
@@ -1726,6 +1757,7 @@ fn capture_approach_env_round_trips() {
         target_ground: [0, -12],
         walk_phase: None,
         arrival_walk: None,
+        ring_steps: None,
     };
     assert_eq!(CaptureApproach::from_env(&a.to_env()), Some(a));
     assert_eq!(CaptureApproach::from_env("656:2:168"), None);
@@ -1741,6 +1773,15 @@ fn capture_approach_env_round_trips() {
     };
     assert_eq!(arrived.to_env(), "656:2:168:290:0:-12:a200");
     assert_eq!(CaptureApproach::from_env(&arrived.to_env()), Some(arrived));
+    let stepped = CaptureApproach {
+        ring_steps: Some([3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]),
+        ..walking
+    };
+    assert_eq!(
+        stepped.to_env(),
+        "656:2:168:290:0:-12:638:72:r3333322222222222"
+    );
+    assert_eq!(CaptureApproach::from_env(&stepped.to_env()), Some(stepped));
 }
 
 /// One combatant of [`BattleState::capture_reseat_bars`]: engine slot, HP,
@@ -2019,6 +2060,7 @@ impl BattleState {
             capture_yaw_coin: std::collections::VecDeque::new(),
             capture_approach_yaw: None,
             capture_approach_due: false,
+            capture_walk_steps: std::collections::VecDeque::new(),
         }
     }
 

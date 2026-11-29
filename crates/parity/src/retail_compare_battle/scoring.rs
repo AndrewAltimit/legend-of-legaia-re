@@ -153,6 +153,15 @@ pub fn compare_battle(
         (_, Some(Some(t))) => format!("; driven by pad, reached at +{t}"),
         (_, Some(None)) => "; driven by pad, never reached".to_string(),
     };
+    // The stage-dim ramp's weight on both sides, where the capture's
+    // backdrop record is live.
+    let driven = match battle.backdrop_cue {
+        Some(w) => format!(
+            "{driven}; backdrop cue retail {w} engine {} (latch {}); ambient word retail {} engine base {}",
+            engine.backdrop_cue.0, engine.backdrop_cue.1, battle.ambient_word, engine.ambient_base
+        ),
+        None => driven,
+    };
     put(
         "phase",
         f64::from(u8::from(phase_ok)),
