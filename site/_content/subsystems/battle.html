@@ -9,7 +9,7 @@
   <dl class="kv">
     <dt>Where</dt><dd>Battle overlay = PROT entry 0898, loaded at <code>0x801CE818</code> (the slot the town overlay also uses, so the two never coexist); scene loader, seats and archive streamers are static <code>SCUS_942.54</code> code.</dd>
     <dt>Battle state</dt><dd>One <a href="../reference/glossary.html#t-battle-context-ctx">context struct</a> reached through the global pointer <code>0x8007BD24</code> (resolves to <code>0x800EB654</code>); two byte cursors inside it drive the menu half (<code>+0x06</code>) and the action half (<code>+0x07</code>).</dd>
-    <dt>Roster</dt><dd>8-slot actor pointer table at <code>0x801C9370</code> - slots 0..2 party, 3..7 monsters.</dd>
+    <dt>Roster</dt><dd>8-slot actor pointer table at <code>0x801C9370</code> - slots 0..2 party, 3..7 monsters. A <em>slot</em> is an index into this table; a <em>seat</em> is a stage position.</dd>
     <dt>Per-frame tick</dt><dd><code>FUN_80046A20</code> (SCUS) drives one fixed order every battle frame: scene loader, seat stager, party-file loader, menu dispatcher, action state machine, separation pass, actor presentation (<a href="#per-frame">below</a>).</dd>
     <dt>Monster data</dt><dd>Monster archive, PROT entry 867: one LZS slot per species (stats, mesh, textures, spells, rewards).</dd>
     <dt>Confidence</dt><dd>Loader, roster, seats, flow states, wipe path: Confirmed (disassembly + live captures). Some actor-struct fields: Inferred.</dd>
@@ -103,16 +103,16 @@
   </aside>
 
   <h3>Party meshes are assembled, not loaded whole</h3>
-  <p>The player battle files (<code>data\battle\PLAYER1..4</code>) carry per-equipment sections. The loader splices the equipped pieces into one mesh per member and relocates its textures into the seat's VRAM band (the member's own region of video memory). Details: <a href="../formats/battle-data-pack.html">battle data pack</a>, <a href="../formats/character-mesh.html">character mesh</a>.</p>
+  <p>The player battle files (<code>data\battle\PLAYER1..4</code>) carry per-equipment sections. The loader splices the equipped pieces into one mesh per member and relocates its textures into that party slot's VRAM band (the region of video memory reserved for party slot 0, 1 or 2). Details: <a href="../formats/battle-data-pack.html">battle data pack</a>, <a href="../formats/character-mesh.html">character mesh</a>.</p>
 
   <h3>The heap is the real formation limit</h3>
-  <p>Everything the loader places comes from one 1234 KiB best-fit heap, and the monster streamer copies through the returned pointer unchecked. About 141 KiB is left for distinct monster blocks; retail never authors more than two distinct species per formation, and the randomizer enforces the same cap. Ledger on <a href="battle-internals.html#heap-budget">internals</a>.</p>
-  <p><strong>Duplicates are free.</strong> Only the first occurrence of a species id streams; repeated seats share the record and mesh.</p>
+  <p>Everything the loader places comes from one 1234 KiB best-fit heap, and the monster streamer copies through the returned pointer unchecked. About 141 KiB (144,812 bytes) is left for two distinct monster blocks; retail never authors more than two distinct species per formation, and the randomizer enforces the same cap. Ledger on <a href="battle-internals.html#heap-budget">internals</a>.</p>
+  <p><strong>Duplicates are free.</strong> Only the first occurrence of a species id streams; a species repeated in the formation shares the record and mesh.</p>
 
   <h3>Each species owns its VRAM band</h3>
   <p>A species gets a texture-page column and a palette row per slot, so distinct enemies never contend for video memory.</p>
   <ul class="bullets">
-    <li><strong>The slot follows the monster's id, not its seat.</strong> The loader uploads one pool per distinct id in ascending id order, and a repeated species shares the first one&rsquo;s slot.</li>
+    <li><strong>The VRAM slot follows the monster's id, not its place in the formation.</strong> The loader uploads one pool per distinct id in ascending id order, and a repeated species shares the first one&rsquo;s slot.</li>
     <li><strong>Slot 2 is shared with summons.</strong> It is the one every summoned Seru creature&rsquo;s texture overwrites, so only a fight with three or more distinct species has a monster under it.</li>
     <li><strong>One upload breaks the pattern.</strong> For the late boss formations the monster loader reads one more archive slot after the block, a bare TIM, and uploads it into the slot-1 column and the next palette row whatever its own header says. Cort&rsquo;s two forms are the fights that sample it; the Mystic Shield&rsquo;s sphere draws from it (<a href="cast-module.html">cast modules</a>). Both hosts upload it beside the monster mesh.</li>
   </ul>
@@ -129,7 +129,7 @@
   <p>The orbit camera is pinned exactly: pitch 32 (of 4096), a fixed translation 7680 deep, a 4x world scale composed under each actor. Constants on <a href="battle-internals.html#camera">internals</a>; the per-phase framing (far shot for the menu, close-up for arts input) is on <a href="battle-action.html">battle action</a>.</p>
 
   <h3>Seats are authored data</h3>
-  <p>Two static tables of <code>(x, y, z)</code> entries, picked by combatant <em>count</em>, are stamped into every actor at setup. The party faces +Z, the monsters -Z.</p>
+  <p>A <strong>seat</strong> on this page is a stage position: where a combatant stands. Two static tables of <code>(x, y, z)</code> entries, picked by combatant <em>count</em>, are stamped into every actor at setup. The party faces +Z, the monsters -Z.</p>
   <table class="data-table">
     <thead><tr><th>Count</th><th>Party seats (x, z)</th><th>Monster seats (x, z)</th></tr></thead>
     <tbody>
@@ -167,7 +167,7 @@
       <tr><td id="monster-init">Monster record</td><td>Stats, three castable spell ids, gold / EXP / drop, mesh + texture pool, action entries</td><td>Monster archive slot, one per species</td><td><a href="battle-internals.html#monster-record">monster record</a></td></tr>
     </tbody>
   </table>
-  <p>The party side is read straight out of the character record and written back (HP / MP and the Spirit gauge) when the fight ends. The monster side is decoded once per species: the loader keeps the record pointer in a side table so the spoils routine can read gold, EXP and the drop roll without copying them into the actor. Each monster's mesh is a <a href="../formats/tmd.html">Legaia TMD</a> inside the same block, textured from a 15-palette pool that the loader relocates into the seat's own VRAM column - which is what the <a href="../monsters.html">monster viewer</a> reproduces.</p>
+  <p>The party side is read straight out of the character record and written back (HP / MP and the Spirit gauge) when the fight ends. The monster side is decoded once per species: the loader keeps the record pointer in a side table so the spoils routine can read gold, EXP and the drop roll without copying them into the actor. Each monster's mesh is a <a href="../formats/tmd.html">Legaia TMD</a> inside the same block, textured from a 15-palette pool that the loader relocates into its VRAM slot's own column - which is what the <a href="../monsters.html">monster viewer</a> reproduces.</p>
 </section>
 
 <section class="doc-section" id="round-flow" data-doc="battle-main-dispatcher-fun_801d0748,battle-action-state-machine-fun_801e295c,hottest-battle-utility-fun_801d8de8,per-frame-actor-maintenance-fun_8004ce2c,additional-scus-battle-band-helpers">
@@ -346,11 +346,11 @@
     <li><strong>EXP</strong> is summed x3/4 and split among the living.</li>
     <li><strong>Drops:</strong> every enemy rolls its drop chance, the last winner decides, and at most one item drops per battle (three times in four nothing does, unless a chance is 100% or Items Up applies).</li>
   </ul>
-  <p>The member who finished the fight strikes the win pose (a downed finisher hands it to a standing member; Songi's two fights fix the seat), then the spoils banner, then back to the field. Formula: <a href="battle-formulas.html#victory-spoils">victory spoils</a>.</p>
+  <p>The member who finished the fight strikes the win pose (a downed finisher hands it to a standing member; Songi's two fights fix which party slot poses), then the spoils banner, then back to the field. Formula: <a href="battle-formulas.html#victory-spoils">victory spoils</a>.</p>
 
   <h3 id="seru-capture">Seru capture</h3>
   <p>Chance = the record's catch-rate percent, +30 flat with Magic Boost, one d100. There is no HP-fraction term - "weakened Seru" is only the killing-blow condition.</p>
-  <p>An unknown Seru is learned in the same action: the Done band (the action machine's closing states) teaches its spell and raises the learn banner. A Seru the character already knows, or a character without their Ra-Seru, absorbs nothing.</p>
+  <p>An unknown Seru is learned in the same action: the Done band (action states <code>0x50..0x52</code>, the cleanup every action leaves through; see <a href="battle-action.html">battle action</a>) teaches its spell and raises the learn banner. A Seru the character already knows, or a character without their Ra-Seru, absorbs nothing.</p>
   <p>The catch-rate byte is the <a href="../tooling/rom-patcher.html">ROM patcher</a>'s <code>--seru-catch-rate</code> target.</p>
 
   <h3 id="battle-escape">Escape</h3>
@@ -418,15 +418,15 @@
   <ul class="bullets">
     <li><strong>Retire two gates.</strong> Retail's render and animation systems clear two gates the action machine waits on - the advance-done flag at attack recovery and the caster's spell iterator at magic sustain - so a renderer-free port has to retire them itself.</li>
     <li><strong>Write HP / MP back.</strong> Post-battle HP / MP is written into the character records before the field snapshot is restored.</li>
-    <li><strong>Seat from the record.</strong> The battle entry seats each member's HP and MP from its character record, as retail's init does, never from a field actor a scene script may have blanked.</li>
+    <li><strong>Start from the record.</strong> The battle entry loads each member's HP and MP from its character record, as retail's init does, never from a field actor a scene script may have blanked.</li>
     <li><strong>Absorb from the monster record.</strong> A killing blow's Seru absorb reads the monster record's own Seru id and catch chance, as retail does. The separate registry the capture spells feed teaches the pinned retail spell ids (<code>SeruRegistry::retail</code>), but its per-monster Seru attachment is an engine-side approximation, Inferred, not Confirmed.</li>
   </ul>
 
   <h3 id="slot-numbering">Two slot numberings</h3>
-  <p>Retail seats the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code> whatever the party size, so every <code>slot &lt; 3</code> test in the battle code means "a party member". The port seats the monsters straight after the party instead, so for a party of one or two its slot numbers and retail's disagree.</p>
+  <p>A <strong>slot</strong> is an index into the roster table, not a stage position. Retail puts the party at slots <code>0..2</code> and monster <code>k</code> at <code>3 + k</code> whatever the party size, so every <code>slot &lt; 3</code> test in the battle code means "a party member". The port puts the monsters straight after the party instead, so for a party of one or two its slot numbers and retail's disagree.</p>
   <p>Every place a retail slot test or a retail slot-indexed table meets an engine slot goes through one map (<code>battle_slot::SeatMap</code>), and the kernels whose test is on retail's numbering take a <code>RetailSlot</code> type that an unconverted slot cannot pass for.</p>
-  <p>The one crossing a real party reaches without the map is Terra's: as the AI companion of the Noa + Terra pair, she aims one seat past the monster she means to hit, and against a lone monster she stands by every turn.</p>
-  <p>Per-character tables are a second, related split - they key on which character sits in a seat, not on the seat number. The full list is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#slot-numbering-in-the-port" target="_blank" rel="noopener">the reference</a>.</p>
+  <p>The one crossing a real party reaches without the map is Terra's: as the AI companion of the Noa + Terra pair, she aims one slot past the monster she means to hit, and against a lone monster she stands by every turn.</p>
+  <p>Per-character tables are a second, related split - they key on which character occupies a slot, not on the slot number. The full list is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#slot-numbering-in-the-port" target="_blank" rel="noopener">the reference</a>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know" data-doc="runtime-residency-windows">
@@ -440,7 +440,7 @@
       <tr><td>Monster streamer + init</td><td><code>FUN_800542C8</code> / <code>FUN_80054CB0</code></td><td>Archive slot per species, record-to-actor field map</td><td><code>800542c8.txt</code>, <code>80054cb0.txt</code>; <code>autorun_monster_record_source.lua</code></td></tr>
       <tr><td>Battle setup + species rebuild</td><td><code>FUN_80055B6C</code></td><td>Formation cells, 50% species-order shuffle, per-formation stage id override</td><td><code>80055b6c.txt</code>; <code>autorun_formation_cell_writers.lua</code></td></tr>
       <tr><td>Formation advantage</td><td><code>FUN_80051D84</code></td><td>Back-attack / pre-emptive roll on mean SPD; the first-round lockout</td><td><code>80051d84.txt</code></td></tr>
-      <tr><td>Heap</td><td><code>FUN_8002B3D4</code></td><td>Best-fit heap, NULL on exhaustion, the ~145 KB monster budget</td><td><code>8002b3d4.txt</code>; <code>autorun_delilas_battle_load.lua</code></td></tr>
+      <tr><td>Heap</td><td><code>FUN_8002B3D4</code></td><td>Best-fit heap, NULL on exhaustion, the monster budget: 144,812 bytes (141.4 KiB, about 145 KB)</td><td><code>8002b3d4.txt</code>; <code>autorun_delilas_battle_load.lua</code></td></tr>
       <tr><td>Menu state machine</td><td><code>FUN_801D0748</code></td><td>Flow-byte comparison ladder, Begin / Run every round, D-pad chip masks</td><td><code>overlay_0898_801d0748.txt</code>; <code>autorun_battle_item_window_capture.lua</code></td></tr>
       <tr><td>Action state machine</td><td><code>FUN_801E295C</code></td><td>Per-category state bands, end-of-action wipe scans, round hand-back</td><td><code>overlay_0898_801e295c.txt</code></td></tr>
       <tr><td>Initiative</td><td><code>FUN_801DA780</code> / <code>FUN_801DABA4</code></td><td>Key seed from SPD; highest-key-acts selection</td><td><code>overlay_0897_801daba4.txt</code></td></tr>

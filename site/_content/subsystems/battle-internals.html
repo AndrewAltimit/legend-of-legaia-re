@@ -12,7 +12,7 @@
     <dt>Formation</dt><dd>Four monster-id cells at <code>0x8007BD0C</code>, a 3-byte party roster at <code>0x8007BD10</code>, per-battle flags byte <code>0x8007BD60</code></dd>
     <dt>Character record</dt><dd><code>0x414</code> bytes per member at <code>0x80084708 + n*0x414</code> (the save-file block)</dd>
     <dt>Monster record</dt><dd>Decoded archive slot (PROT 867), stat head at <code>+0x00</code>, mesh at <code>+0x04</code>, texture pool at <code>+0x08</code></dd>
-    <dt>Heap</dt><dd>One ~1.23 MB best-fit heap; ~145 KB workable for distinct monster blocks</dd>
+    <dt>Heap</dt><dd>One best-fit heap of 1,263,616 bytes (1234 KiB); 144,812 bytes (141.4 KiB, about 145 KB) fit two distinct monster blocks</dd>
     <dt>Parser</dt><dd><code>legaia_actor_formats::monster_archive</code> (monster records); engine mirrors in <code>engine-core</code> (<code>battle_seats</code>, <code>MonsterMesh</code>)</dd>
     <dt>Confidence</dt><dd>Roster, context cursors, seats, camera, heap ledger, wipe path: Confirmed. A few actor-struct fields (<code>+0x3C/+0x40</code> mid-battle role): Inferred</dd>
   </dl>
@@ -20,7 +20,7 @@
 
 <section class="doc-section" id="actor-struct">
   <h2>Roster and actor struct</h2>
-  <p>Every combatant is one <strong>actor struct</strong>, and the battle names a combatant only by its slot in an eight-entry pointer table. Slots are filled at setup in formation order; an empty seat holds a null pointer.</p>
+  <p>Every combatant is one <strong>actor struct</strong>, and the battle names a combatant only by its slot in an eight-entry pointer table. Slots are filled at setup in formation order; an empty slot holds a null pointer.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 8-slot battle actor pointer table: slots 0 to 2 are the party, 3 to 7 the monsters; the context byte at offset 0x13 names the acting slot, whose pointer leads to one actor struct">
       <defs><marker id="bi-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -55,7 +55,7 @@
       <tr><td>+0x07</td><td>u8</td><td>Per-actor state byte; drives the action state machine</td></tr>
       <tr><td>+0x1F</td><td>u8</td><td>Hit-radius / size byte read by the range check (party sizes from a static table, monster size from the record)</td></tr>
       <tr><td>+0x34 / +0x38</td><td>i16</td><td>Live world X / Z (Y in the adjacent halfwords, 0 on the flat stage)</td></tr>
-      <tr><td>+0x3C / +0x40</td><td>i16</td><td>Authored seat, stamped at setup and copied into the live position; the b-actor position for the range check. Its mid-battle role is Inferred</td></tr>
+      <tr><td>+0x3C / +0x40</td><td>i16</td><td>Authored seat (the combatant's stage position), stamped at setup and copied into the live position; the b-actor position for the range check. Its mid-battle role is Inferred</td></tr>
       <tr><td>+0x4A / +0x4C</td><td>u8 / ptr</td><td>Action-entry count and entry pointer array (each entry: id byte first, AGL cost at <code>+0x74</code>)</td></tr>
       <tr><td>+0x58</td><td>u8</td><td>Monster size <code>&lt;&lt; 5</code></td></tr>
       <tr><td>+0x14C / +0x150 / +0x154</td><td>u16 pairs</td><td>HP, MP, AGL (cur, max); mirrored at <code>+0x172..+0x174</code></td></tr>
@@ -102,11 +102,11 @@
     </tbody>
   </table>
   <h3 id="formation-cells">Formation cells</h3>
-  <p>A <strong>formation</strong> is the set of monsters one fight seats. A handful of small globals beside the context carry it from the trigger to every later stage:</p>
+  <p>A <strong>formation</strong> is the set of monsters one fight fields. A handful of small globals beside the context carry it from the trigger to every later stage:</p>
   <table class="layout">
     <thead><tr><th>Address</th><th>Size</th><th>Field</th></tr></thead>
     <tbody>
-      <tr><td>0x8007BD0C</td><td>u8[4]</td><td>Monster ids per seat, copied from the encounter row by the entity confirm state. Only the first occurrence of an id streams a record; the setup routine shuffles species order on a 50% coin flip</td></tr>
+      <tr><td>0x8007BD0C</td><td>u8[4]</td><td>Monster ids, one per formation cell, copied from the encounter row by the entity confirm state. Only the first occurrence of an id streams a record; the setup routine shuffles species order on a 50% coin flip</td></tr>
       <tr><td>0x8007BD10</td><td>u8[3]</td><td>Party roster (character ids per party slot) - the win-pose staging indexes it by acting slot</td></tr>
       <tr><td>0x8007BD60</td><td>u8</td><td>Per-battle flags. Bit <code>0x80</code> does double duty: set from the row's header byte it selects the alternate seat family, the particle intro and the no-escape flag; during the fight it is the party-survived latch (<a href="#wipe-path">below</a>)</td></tr>
       <tr><td>0x8007B64A</td><td>u8</td><td>Stage id: <code>0</code> for every retail fight except Tetsu (1) and Cort (2, then 3 once the first form dies). Non-zero pages a code overlay at extraction <code>966 + id</code></td></tr>
@@ -123,7 +123,7 @@
       </ul>
       <p>On the other half of the flip all three stream verbatim, which turns an over-budget trio into a probabilistic load hang. The randomizer caps every formation at two distinct species for this reason.</p>
       <p>The port runs the same walk at battle entry, on the same <code>rand()</code> stream, so a two-species formation opens with either species in front.</p>
-      <p>The setup that follows draws once more for each body it seats and starts that body's first clip at a random frame (<code>(rand() % frames) &lt;&lt; 4</code> into the anim cursor), which is why three of the same monster never idle in step.</p>
+      <p>The setup that follows draws once more for each body it places and starts that body's first clip at a random frame (<code>(rand() % frames) &lt;&lt; 4</code> into the anim cursor), which is why three of the same monster never idle in step.</p>
     </div>
   </details>
 </section>
@@ -133,7 +133,7 @@
   <p>Everything the loader places lives in one best-fit heap of 1,263,616 bytes (1234 KiB, arena <code>0x80091800..0x801C6000</code>). Stage init re-initialises the heap at battle entry, so nothing from the field survives into the fight.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">An over-budget formation locks the machine</p>
-    <p>The malloc wrapper returns NULL on exhaustion and the monster streamer copies through that pointer unchecked, so an over-budget formation writes a decoded block over kernel RAM and the machine locks. Neither VRAM (each seat owns its own texture column) nor the AI bounds a formation - the heap does.</p>
+    <p>The malloc wrapper returns NULL on exhaustion and the monster streamer copies through that pointer unchecked, so an over-budget formation writes a decoded block over kernel RAM and the machine locks. Neither VRAM (each distinct species owns its own texture column) nor the AI bounds a formation - the heap does.</p>
   </aside>
   <h3>What is resident once a fight has settled</h3>
   <p>The table lists every node resident once the fight has settled. It comes from an allocator-breakpoint trace with each caller resolved, for formation <code>[108,3]</code> (Mad Ogre + Demon Fly) on the Karisto world map with a one-member party:</p>
@@ -157,15 +157,15 @@
   <p>Two allocations are transient during the load: the party-mesh decode temp (<code>0x19000</code>) and the LZS decoder's <code>0x1014</code> ring, taken and freed around every decode.</p>
   <p>After the last allocation the free ring is one node of 17,472 bytes (17.1 KiB), and the nodes, headers and free space sum to the arena exactly.</p>
   <h3>How much is left for monsters</h3>
-  <p>164,412 bytes (160.6 KiB) remain when the first monster block allocates, and the tail after the blocks takes 19,576 bytes (19.1 KiB). Two distinct monster blocks therefore fit in about <strong>141.4 KiB</strong>.</p>
+  <p>164,412 bytes (160.6 KiB) remain when the first monster block allocates, and the tail after the blocks takes 19,576 bytes (19.1 KiB). Two distinct monster blocks therefore fit in 144,812 bytes, about <strong>141.4 KiB</strong> (about 145 KB in decimal kilobytes).</p>
   <ul class="bullets">
     <li>Retail's largest authored formations cost 124.4 KiB.</li>
     <li>The three Delilas blocks cost 81-84 KiB each, so any two together overshoot by 22-25 KiB - which is why the Delilas Challenge fields them one per round.</li>
   </ul>
-  <p class="dg-note">Instruments: <code>autorun_battle_heap_ledger.lua</code> (the attributed trace) with <code>battle-heap-ledger.py</code>, <code>autorun_delilas_battle_load.lua</code> (formation install + free-ring walk), <code>battle-heap-walk.py</code> (offline from a save-state).</p>
+  <p class="provenance">Instruments: <code>autorun_battle_heap_ledger.lua</code> (the attributed trace) with <code>battle-heap-ledger.py</code>, <code>autorun_delilas_battle_load.lua</code> (formation install + free-ring walk), <code>battle-heap-walk.py</code> (offline from a save-state).</p>
   <h3>Where each block lands</h3>
-  <p>The monster loader walks ids in ascending order and the allocator carves each block from the top of the free node, so the blocks stack downward from a fixed end: <code>0x800B9A50</code> with one party member seated, <code>0xA8</code> (one render node) lower per further member.</p>
-  <p>A block's address is therefore a function of the seated count, the formation's ids and each block's <code>+0x08</code> cost - 145 placements across 86 retail battle states match. The address matters because it decides the byte a four-slot event list reads (<a href="../formats/monster-animation.html">monster animation</a>).</p>
+  <p>The monster loader walks ids in ascending order and the allocator carves each block from the top of the free node, so the blocks stack downward from a fixed end: <code>0x800B9A50</code> with a one-member party, <code>0xA8</code> (one render node) lower per further party member.</p>
+  <p>A block's address is therefore a function of the party size, the formation's ids and each block's <code>+0x08</code> cost - 145 placements across 86 retail battle states match. The address matters because it decides the byte a four-slot event list reads (<a href="../formats/monster-animation.html">monster animation</a>).</p>
 </section>
 
 <section class="doc-section" id="camera">
@@ -199,10 +199,10 @@
 
   <h3>The frame driver rebuilds the step from what frames cost</h3>
   <p>The frame driver <code>FUN_80016B6C</code> rebuilds the byte every frame. The measure of cost is the frame time in <strong>hblanks</strong> (horizontal blanking intervals, one per scanline).</p>
-  <ol class="steps steps-vertical">
-    <li><b>Record</b><span>The newest frame time (an hblank count) goes into a sixteen-entry ring at <code>0x80084098</code>.</span></li>
-    <li><b>Bin</b><span>The step is the ring&rsquo;s maximum binned at <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> into <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</span></li>
-    <li><b>Floor</b><span>The step is raised to the floor at <code>0x8007B9D8</code>.</span></li>
+  <ol class="seq">
+    <li><strong>Record.</strong> The newest frame time (an hblank count) goes into a sixteen-entry ring at <code>0x80084098</code>.</li>
+    <li><strong>Bin.</strong> The step is the ring&rsquo;s maximum binned at <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> into <code>1</code> / <code>2</code> / <code>3</code>, else <code>4</code>.</li>
+    <li><strong>Floor.</strong> The step is raised to the floor at <code>0x8007B9D8</code>.</li>
   </ol>
   <p>A frame of <code>0x2D0</code> hblanks or more is stored as <code>0x2BC</code> but compared raw, so <code>0x2D0</code> still reads <code>3</code> and anything longer <code>4</code>.</p>
   <figure class="diagram">
@@ -309,7 +309,12 @@
 
   <h3>A party art pays for its own animation</h3>
   <p>The commit of an art decodes the art&rsquo;s keyframe stream out of the side-band slot (<code>FUN_8002B28C</code> from the anim commit <code>FUN_8004AD80</code>), at about <code>510</code> instructions a decoded part-frame. A <code>28</code>-frame Vahn art therefore adds some <code>200</code> hblanks to its commit pass, and a <code>13</code>-frame Gala art about <code>93</code>. The census links nothing for it, and the port prices it on the commit pass.</p>
-  <p>That decode is what keeps a Super Art&rsquo;s camera on retail&rsquo;s. Tri-Somersault&rsquo;s first commit pass costs <code>818</code> hblanks in retail, step <code>4</code>. Priced at <code>701</code> without the decode, it runs at <code>3</code>, and the error compounds:</p>
+  <p>That decode is what keeps a Super Art&rsquo;s camera on retail&rsquo;s:</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Tri-Somersault&rsquo;s first commit pass costs <code>818</code> hblanks, step <code>4</code>.</dd>
+    <dt class="rpe-port">Port</dt><dd>It prices the decode on the commit pass. Priced at <code>701</code> without the decode, the pass runs at <code>3</code>.</dd>
+  </dl>
+  <p>At step <code>3</code> the error compounds:</p>
   <ul class="bullets">
     <li>Vahn&rsquo;s root motion falls four units short for the rest of the art;</li>
     <li>his heading (the bearing from his pair to the target&rsquo;s body) turns with it;</li>
@@ -338,7 +343,12 @@
   </div>
   <p>Read the console&rsquo;s way, the summon arms agree with mednafen&rsquo;s steps on <code>.69</code> of the band&rsquo;s vsyncs, against <code>.13</code> for the PCSX-Redux table. On mednafen&rsquo;s recorded sound Cort&rsquo;s Guilty Cross then plays its cues at <code>.98</code> correlation against <code>.86</code>.</p>
   <p>Players run the console&rsquo;s timing on both play hosts. The films, stills and harnesses keep PCSX-Redux&rsquo;s (<code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code> restores it in play), since the recordings they score against are PCSX-Redux&rsquo;s, and switching machines deals the full-game ladder&rsquo;s rolls again.</p>
-  <p>Five enemy casts lose sound cues under console timing, and none to a cue test on the frame step: longer frames change how many passes draw before an arm&rsquo;s roll, so the roll is dealt again, and held on retail&rsquo;s draws the cues play again. Of the other two, Glare keeps its cue, and Aluru Cannon lands one a tick outside the score&rsquo;s window (<a href="battle-stage-camera.html">battle stage and camera</a>).</p>
+  <p>Five enemy casts lose sound cues under console timing, and none to a cue test on the frame step. The five films are Medusa&rsquo;s Glare, Lip King&rsquo;s Kiss of Death, Plasma Strike, Doomsday and Aluru Cannon.</p>
+  <ul class="bullets">
+    <li><strong>Kiss of Death, Plasma Strike and Doomsday</strong> lose cues because longer frames change how many passes draw before an arm&rsquo;s roll, so the roll is dealt again. Held on retail&rsquo;s draws, their cues play again.</li>
+    <li><strong>Of the other two,</strong> Glare keeps its cue, and Aluru Cannon lands one a tick outside the score&rsquo;s window.</li>
+  </ul>
+  <p class="provenance">Per-film scores: <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
   <p>Not every clip holds the ring the same way. On PCSX-Redux a battle CD-XA clip that an item or a Spirit cues holds the ring at its clamp for the clip&rsquo;s whole read span - the stop watch above. A summon module&rsquo;s own voice clip does not: the summon films run frames of <code>250</code> to <code>460</code> hblanks while it plays, so the arms the arm table leaves to the ring, and the Done band after them, run step <code>2</code> or <code>3</code> as retail&rsquo;s do rather than <code>4</code>.</p>
 
   <h3>Where the polls begin depends on where the drive&rsquo;s head stands</h3>
@@ -422,8 +432,8 @@
   </div>
   <p>The three global ids at <code>+0x21</code> are what appear on screen; the local entry ids only gate the pose.</p>
   <h3>Texture pool</h3>
-  <p>The pool is uploaded to CLUT row <code>484 + slot</code> and page column <code>(320 + slot &times; 64, 256)</code>. The slot is the rank of the monster&rsquo;s id among the formation&rsquo;s distinct ids, not its seat; a repeated species shares its slot, and slot 2 is the one a summoned Seru&rsquo;s texture overwrites.</p>
-  <p>The on-disc CBA / TSB words (the palette and texture-page selectors in each primitive) are nominal and relocated per slot. Width is 128 texels unless the wide flag is set: <code>width = (pool_len &minus; 0x1E0) / 256 &times; 2</code>.</p>
+  <p>The pool is uploaded to CLUT row <code>484 + slot</code> and page column <code>(320 + slot &times; 64, 256)</code>. The slot is the rank of the monster&rsquo;s id among the formation&rsquo;s distinct ids, not its place in the formation; a repeated species shares its slot, and slot 2 is the one a summoned Seru&rsquo;s texture overwrites.</p>
+  <p>The on-disc CBA / TSB words (each textured primitive's palette selector and texture-page selector, <a href="../formats/tmd.html">Legaia TMD</a>) are nominal and relocated per slot. Width is 128 texels unless the wide flag is set: <code>width = (pool_len &minus; 0x1E0) / 256 &times; 2</code>.</p>
   <p>The <a href="../monsters.html">monster viewer</a> reproduces the same relocation.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Steal data is not in the monster record</p>
@@ -457,7 +467,7 @@
     <li><strong>Bit <code>0x400</code></strong> has one setter on the disc, in a cast image: PROT 0955's Kiss of Death <strong>miss</strong> arm (<code>ori v0,v0,0x400</code> at <code>0x801F8CFC</code>). Every other write that touches it is a clear (accessory cure, the per-round waker, item cures, the on-hit strip, battle exit).</li>
     <li><strong>Rot</strong> (kind 5 in the art-record space) sets one random bit of <code>0x38</code>, greying out the rolled limb's attack command.</li>
   </ul>
-  <p class="dg-note">Full writer inventory: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#the-0x16e-status-halfword---retail-writer-inventory" target="_blank" rel="noopener">battle.md</a>.</p>
+  <p class="provenance">Full writer inventory: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#the-0x16e-status-halfword---retail-writer-inventory" target="_blank" rel="noopener">battle.md</a>.</p>
 </section>
 
 <section class="doc-section" id="cast-modules">
@@ -486,17 +496,17 @@
   </table>
   </div>
   <p>PROT 0910's applier picks between the last two per hit, from its own slash counter.</p>
-  <p>In the three decoded exemplars the victim load is hardcoded to seat 0 at every apply site; the sweeps index by their own loop counter instead.</p>
+  <p>In the three decoded exemplars the victim load is hardcoded to party slot 0 at every apply site; the sweeps index by their own loop counter instead.</p>
   <p>Module anatomy and the patcher mirror are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener">cast-module.md</a>.</p>
 </section>
 
 <section class="doc-section" id="wipe-path">
   <h2>The party-wipe path</h2>
   <p>The battle always exits the same way - into MAIN INIT, the game mode that loads the field - and the wipe fork lives one mode later. Three steps carry a wipe from the fight to the title screen:</p>
-  <ol class="steps">
-    <li><b>Detect</b><span>The end-of-action gate counts living, non-petrified party members; none sets the end signal <code>0xFE</code> and wipe cause <code>5</code>, and clears the survived latch &middot; <code>FUN_801E295C</code> state <code>0x5A</code></span></li>
-    <li><b>Exit</b><span>The exit selector writes <code>game_mode = 2</code> (MAIN INIT) wipe or no wipe, with the back-from-battle marker set; it never reads the wipe cause &middot; <code>FUN_80046A20</code></span></li>
-    <li><b>Fork</b><span>With the survived latch and story flag 0 both clear, MAIN INIT writes <code>game_mode = 0x16</code> (CARD), entry context <code>1</code>: the title screen, cursor on Continue &middot; <code>FUN_8003AEB0</code></span></li>
+  <ol class="seq">
+    <li><p><strong>Detect.</strong> The end-of-action gate counts living, non-petrified party members; none sets the end signal <code>0xFE</code> and wipe cause <code>5</code>, and clears the survived latch.</p><p class="provenance"><code>FUN_801E295C</code> state <code>0x5A</code></p></li>
+    <li><p><strong>Exit.</strong> The exit selector writes <code>game_mode = 2</code> (MAIN INIT) wipe or no wipe, with the back-from-battle marker set; it never reads the wipe cause.</p><p class="provenance"><code>FUN_80046A20</code></p></li>
+    <li><p><strong>Fork.</strong> With the survived latch and story flag 0 both clear, MAIN INIT writes <code>game_mode = 0x16</code> (CARD), entry context <code>1</code>: the title screen, cursor on Continue.</p><p class="provenance"><code>FUN_8003AEB0</code></p></li>
   </ol>
   <p>Three latches decide where MAIN INIT sends the game:</p>
   <table class="data-table">
@@ -529,7 +539,7 @@
       <tr><td>Range check</td><td><code>FUN_8004E2F0</code></td><td>Distance + size-byte hit radius</td><td><code>8004e2f0.txt</code></td></tr>
       <tr><td>Stat aggregator</td><td><code>FUN_80042558</code></td><td>999 cap, ability bitmask OR</td><td><code>80042558.txt</code></td></tr>
       <tr><td>Status ticker + appliers</td><td><code>FUN_801E752C</code> / <code>FUN_801EC3E4</code> / <code>FUN_801E09F8</code></td><td>Poison tick formulas; the kind-to-bit map on both legs</td><td><code>overlay_0898_801e752c.txt</code>, <code>overlay_0898_801ec3e4.txt</code>, <code>overlay_0898_801e09f8.txt</code></td></tr>
-      <tr><td>Cast-module tick</td><td>PROT 958..960 at <code>0x801F69D8</code></td><td>Phase byte, tick ABI, seat-0 victim</td><td><code>8004ad80.txt</code> (materialiser); <code>autorun_delilas_enemy_cast_watch.lua</code>; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener">cast-module.md</a></td></tr>
+      <tr><td>Cast-module tick</td><td>PROT 958..960 at <code>0x801F69D8</code></td><td>Phase byte, tick ABI, party-slot-0 victim</td><td><code>8004ad80.txt</code> (materialiser); <code>autorun_delilas_enemy_cast_watch.lua</code>; <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md" target="_blank" rel="noopener">cast-module.md</a></td></tr>
       <tr><td>Exit selector + wipe gate</td><td><code>FUN_80046A20</code> / <code>FUN_8003AEB0</code></td><td>Always MAIN INIT; the CARD fork and its three latches</td><td><code>80046a20.txt</code>, <code>8003aeb0.txt</code>; <code>autorun_gameover_mode_writer.lua</code></td></tr>
       <tr><td>Forced-battle id</td><td><code>0x8007B7FC</code></td><td>No store or materialised address in SCUS or any static overlay</td><td>capstone store sweep; <code>autorun</code> boss-entry captures</td></tr>
     </tbody>
