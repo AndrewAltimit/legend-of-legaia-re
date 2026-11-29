@@ -575,6 +575,9 @@ pub struct RetailBattle {
     pub cam_tween_steps: [u16; 9],
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
+    /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by
+    /// the action SM's round-end arm (`0x801E6800..0x801E6810`).
+    pub round: u8,
     /// The newest sixteen passes' frame steps ([`recent_pass_steps`]),
     /// newest first.
     pub recent_steps: [u8; 16],

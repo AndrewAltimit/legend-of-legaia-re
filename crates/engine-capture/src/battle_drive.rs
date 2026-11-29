@@ -17,6 +17,9 @@ pub const MENU_HOLD_TICKS: u32 = 32;
 /// state: long enough for several rounds, since the seat's turn comes up in
 /// initiative order.
 pub(crate) const ACTION_DRIVE_TICKS: u32 = 4000;
+/// Ticks added to [`ACTION_DRIVE_TICKS`] per round a capture's round pin
+/// ([`ActionSteer::round`]) makes the drive play through first.
+pub(crate) const ROUND_DRIVE_EXTRA_TICKS: u32 = 1500;
 /// The extra ticks a drive to the results frame or the exit fade gets past
 /// [`ACTION_DRIVE_TICKS`]: the fight has to end first, and a finisher chain
 /// that confirms each turn's own default target (as the retail film's pad
@@ -376,6 +379,17 @@ pub struct ActionSteer {
     /// (`World::seat_battle_clip_cursor`) before the approach polls it. A
     /// seat of the capture's history; no play path reads it.
     pub approach_idle: Option<(u8, i32)>,
+    /// The capture's round counter `ctx[+0x28A]` (`0` in the first round;
+    /// the action SM's round-end arm bumps it, `0x801E6800..0x801E6810`),
+    /// when it is past the first. The phase is met only on a round at least
+    /// that late: the seat, its state and its target recur every round, and
+    /// a replay whose earlier round already put the same monster's swing on
+    /// the same seat opened the gate a round ahead of the capture
+    /// (`battle_deene_lapis_strike`: retail's Lapis strikes Noa in round
+    /// `1`, the replay's first round did too, and the film framed the
+    /// opening formation's bodies). A pacing of the capture's own fight;
+    /// no play path reads it.
+    pub round: Option<u8>,
 }
 
 /// Where inside a state that spans many frames a capture sits.
@@ -1024,6 +1038,9 @@ impl BattleDrive {
                 if let Some((t, c)) = steer.approach_idle {
                     s.push_str(&format!(",i{t}/{c}"));
                 }
+                if let Some(r) = steer.round {
+                    s.push_str(&format!(",R{r}"));
+                }
                 if let Some(n) = steer.rung {
                     s.push_str(&format!(",n{n}"));
                 }
@@ -1124,6 +1141,8 @@ impl BattleDrive {
                 steer.approach_idle = Some((t.parse().ok()?, c.parse().ok()?));
             } else if let Some(r) = last.strip_prefix('r') {
                 steer.drift_step = Some(r.parse().ok()?);
+            } else if let Some(r) = last.strip_prefix('R') {
+                steer.round = Some(r.parse().ok()?);
             } else if let Some(n) = last.strip_prefix('n') {
                 steer.rung = Some(n.parse().ok()?);
             } else if let Some(l) = last.strip_prefix('l') {
@@ -1257,7 +1276,9 @@ impl BattleDrive {
                 end: SpanGate::Results { .. } | SpanGate::Exit { .. },
                 ..
             } => ACTION_DRIVE_TICKS + RESULTS_DRIVE_EXTRA_TICKS,
-            Self::Action { .. } => ACTION_DRIVE_TICKS,
+            Self::Action { steer, .. } => {
+                ACTION_DRIVE_TICKS + u32::from(steer.round.unwrap_or(0)) * ROUND_DRIVE_EXTRA_TICKS
+            }
         }
     }
 
@@ -1487,6 +1508,7 @@ impl BattleDrive {
                             .get(usize::from(engine_seat(seat, pc)))
                             .is_some_and(|a| a.battle.active_target == engine_seat(t, pc))
                     })
+                    && steer.round.is_none_or(|r| world.battle_mode() >= r)
                     && (0..8u8)
                         .filter(|s| steer.idle_bystanders & (1 << s) != 0)
                         .all(|s| {
