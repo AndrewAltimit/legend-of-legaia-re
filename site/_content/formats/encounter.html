@@ -12,10 +12,10 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd>section 0 of each scene's MAN (the scene's script-and-data bundle, descriptor 2 of its <a href="scene-bundles.html">scene bundle</a>), or inline in field-VM bytecode</dd>
+    <dt>Magic</dt><dd>no magic word; the pointer slot <code>actor[+0x94]</code> names the armed record</dd>
     <dt>Size / stride</dt><dd>4 + <code>count</code> bytes; MAN rows use a fixed 8-byte stride</dd>
-    <dt>Pointer slot</dt><dd><code>actor[+0x94]</code> names the armed record; no magic word</dd>
-    <dt>Destination</dt><dd>formation cell <code>0x8007BD0C..0F</code> (four monster-id slots)</dd>
-    <dt>Parser / engine</dt><dd><code>legaia_scene_formats::man_section</code>, <code>scene-formats::encounter_record</code>, <code>engine-battle::region_encounter</code></dd>
+    <dt>In RAM</dt><dd>copied to the formation cell <code>0x8007BD0C..0F</code> (four monster-id slots)</dd>
+    <dt>Parser</dt><dd><code>legaia_scene_formats::man_section</code>, <code>scene-formats::encounter_record</code>, <code>engine-battle::region_encounter</code></dd>
     <dt>Confidence</dt><dd>Confirmed (record, reader, both arming paths); Inferred for how each inline opcode packs its three header bytes</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle.html">battle loader</a>, <a href="../subsystems/world-map.html">world-map entity tick</a>, <a href="../tooling/randomizer.html#encounters">encounter randomizer</a></dd>
   </dl>
@@ -36,13 +36,14 @@
   <table>
     <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td>scripted-fight predicate</td><td>Non-zero raises the "scripted fight" bit in the <a href="#flags-byte">per-battle flags byte</a>. On a MAN row it is authored per row; for an inline arm it is the install opcode itself. The raised bit is what makes a fight a "boss" fight: it picks the harder enemy stat-boost profile, blocks the escape roll, and gates the Seru-magic side-effects (see the <a href="../monsters.html#side-effects">enemy table</a>).</td></tr>
+      <tr><td>scripted-fight predicate</td><td>Non-zero raises the "scripted fight" bit in the <a href="#flags-byte">per-battle flags byte</a>.</td></tr>
       <tr><td>reserved</td><td>Not consumed (opcode operands, or scratch on a MAN row).</td></tr>
       <tr><td><code>monster_count</code></td><td><code>0..=4</code>.</td></tr>
       <tr><td><code>monster_ids[]</code></td><td>Each id indexes the <a href="../monsters.html">monster archive</a> (PROT 867).</td></tr>
     </tbody>
   </table>
 
+  <p>The scripted-fight predicate has two sources. On a MAN row it is authored per row; for an inline arm it is the install opcode itself. The bit it raises is what makes a fight a "boss" fight: it picks the harder enemy stat-boost profile, blocks the escape roll, and gates the Seru-magic side-effects (see the <a href="../monsters.html#side-effects">enemy table</a>).</p>
   <p>The reader clears all four slots of the formation cell at <code>0x8007BD0C..0F</code>, then copies <code>count</code> ids into slots 0 upward; trailing slots stay zero. Bytes <code>+0x01..+0x02</code> are never read, and <code>+0x00</code> only feeds the flags byte.</p>
 </section>
 
@@ -88,7 +89,13 @@
   <details class="disclosure">
     <summary>Inline install sites in the script VM</summary>
     <div class="disclosure-body">
-      <p>The field-VM dispatcher installs the pointer with one 5-instruction pattern: <code>sw s0,0x94(s5)</code>, <code>sh zero,0x54(s5)</code>, then <code>ori</code> bit <code>0x400</code> into <code>actor[+0x10]</code>. <code>s0</code> is the current opcode pointer (<code>bytecode + pc</code>); <code>s5</code> is the resolved target actor, often the player context <code>_DAT_8007C364</code>. Bit 7 of the opcode byte routes byte +1 through the system-channel resolver <code>FUN_8003C83C</code>.</p>
+      <p>The field-VM dispatcher installs the pointer with one 5-instruction pattern: <code>sw s0,0x94(s5)</code>, <code>sh zero,0x54(s5)</code>, then <code>ori</code> bit <code>0x400</code> into <code>actor[+0x10]</code>.</p>
+      <ul class="bullets">
+        <li><code>s0</code> is the current opcode pointer (<code>bytecode + pc</code>).</li>
+        <li><code>s5</code> is the resolved target actor, often the player context <code>_DAT_8007C364</code>.</li>
+        <li>Bit 7 of the opcode byte routes byte +1 through the system-channel resolver <code>FUN_8003C83C</code>.</li>
+      </ul>
+      <p>The opcodes that carry the pattern:</p>
       <table>
         <thead><tr><th>Opcode</th><th>Install line</th><th>PC advance</th><th>Notes</th></tr></thead>
         <tbody>
@@ -99,24 +106,42 @@
           <tr><td><code>0x4C</code></td><td><code>0x801E1F44</code> / <code>0x801E21C0</code> / &hellip;</td><td><code>+3</code></td><td>One install per inner sub-op.</td></tr>
         </tbody>
       </table>
-      <p>Every install shares one gate: the actor already has a record <em>or</em> is the player context, <em>and</em> the armed flag is clear <em>or</em> the scene allows re-arm (<code>*_DAT_801C6EA4[+8] != 0</code>). Case <code>0x34</code> also writes <code>actor[+0x94]</code> but does not raise <code>0x400</code> and pairs with <code>+0x9c/+0x9e</code> zero-writes - a callback pattern, not an encounter arm.</p>
+      <p>Every install shares one gate: the actor already has a record <em>or</em> is the player context, <em>and</em> the armed flag is clear <em>or</em> the scene allows re-arm (<code>*_DAT_801C6EA4[+8] != 0</code>).</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">Not an arm: case <code>0x34</code></p>
+        <p>Case <code>0x34</code> also writes <code>actor[+0x94]</code>, but it does not raise <code>0x400</code> and it pairs with <code>+0x9c/+0x9e</code> zero-writes. That is a callback pattern, not an encounter arm.</p>
+      </aside>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="random-encounter">
   <h2>The random roll</h2>
-  <p>The region roller lives in the world-map overlay and runs once per movement update:</p>
+  <p>The region roller lives in the world-map overlay and runs once per movement update. Each run does four things in order:</p>
+  <ol>
+    <li><strong>Pick the live regions.</strong> Walk the <a href="#condition-groups">condition array</a> to pick which slice of the scene's region table is live for the current story state.</li>
+    <li><strong>Find the region under the player.</strong> Match the player's tile against each live region's bounding box; the hit supplies a per-step rate increment and a formation slice (base + count).</li>
+    <li><strong>Scale the rate.</strong> Apply the <a href="#rate-setting">setting byte</a> and four modifiers: High Encounter passive (Bad Luck Bell / Nemesis Gem) <code>&times;4</code>, Low Encounter passive (Good Luck Bell / Evil Talisman) <code>&divide;2</code>, and two system flags (<code>&times;2</code> / <code>&divide;2</code>).</li>
+    <li><strong>Count down and roll.</strong> Subtract the scaled rate from a step counter; at <code>&le; 0</code>, two RNG draws pick a row in the slice, the roll installs it, and the counter resets to <code>0x3CE</code> minus a random <code>0..0x1E6</code>.</li>
+  </ol>
+  <p>The region record matched in step 2 also carries the world-map return point the Doors of Light and Wind use: <code>(+5 &amp; 0x7F) &lt;&lt; 8 | +9</code> is the overworld's map word and <code>+0xA</code> / <code>+0xB</code> its tile (<code>0x801DA104..0x801DA128</code>).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A rate-0 region can still start a fight</p>
+    <p>A counter already at zero starts a battle on the next step even in a rate-0 region, because the <code>bgtz</code> at <code>0x801DA218</code> falls through.</p>
+  </aside>
+  <h3 id="steps-that-do-not-roll">Steps that do not roll</h3>
+  <p>The roller leaves at its very top in two cases:</p>
   <ul class="bullets">
-    <li>Walk the <a href="#condition-groups">condition array</a> to pick which slice of the scene's region table is live for the current story state.</li>
-    <li>Match the player's tile against each live region's bounding box; the hit supplies a per-step rate increment and a formation slice (base + count). The same record carries the world-map return point the Doors of Light and Wind use: <code>(+5 &amp; 0x7F) &lt;&lt; 8 | +9</code> is the overworld's map word and <code>+0xA</code> / <code>+0xB</code> its tile (<code>0x801DA104..0x801DA128</code>).</li>
-    <li>Scale the rate by the <a href="#rate-setting">setting byte</a> and four modifiers: High Encounter passive (Bad Luck Bell / Nemesis Gem) <code>&times;4</code>, Low Encounter passive (Good Luck Bell / Evil Talisman) <code>&divide;2</code>, and two system flags (<code>&times;2</code> / <code>&divide;2</code>).</li>
-    <li>Subtract the scaled rate from a step counter; at <code>&le; 0</code>, two RNG draws pick a row in the slice, the roll installs it, and the counter resets to <code>0x3CE</code> minus a random <code>0..0x1E6</code>. A counter already at zero starts a battle on the next step even in a rate-0 region (the <code>bgtz</code> at <code>0x801DA218</code> falls through).</li>
+    <li>the formation table's count byte is zero;</li>
+    <li>bit <code>0x8000</code> of the transient flag word <code>0x1F800394</code> is set - a bit that is up only while a menu or op-<code>0x49</code> submode is open (set and cleared by <code>FUN_801F1278</code> / <code>FUN_801F159C</code>).</li>
   </ul>
-  <p id="steps-that-do-not-roll">The roller leaves at its very top when the formation table's count byte is zero, or when bit <code>0x8000</code> of the transient flag word <code>0x1F800394</code> is set - a bit that is up only while a menu or op-<code>0x49</code> submode is open (set and cleared by <code>FUN_801F1278</code> / <code>FUN_801F159C</code>). It also returns without touching the counter on a zero second argument: apart from op <code>0x3E</code>'s region re-read, which passes a literal <code>0</code>, that argument is the return of <code>FUN_800243F0</code>, which is <code>0</code> only on the frame the party's battle-file streaming finishes.</p>
+  <p>It also returns without touching the counter on a zero second argument. Apart from op <code>0x3E</code>'s region re-read, which passes a literal <code>0</code>, that argument is the return of <code>FUN_800243F0</code>, which is <code>0</code> only on the frame the party's battle-file streaming finishes.</p>
   <h3 id="condition-groups">Condition groups</h3>
-  <p>The region array is partitioned into consecutive groups, one per story state, and exactly one group is live. Each 4-byte condition is <code>[u16 flag_id][s16 region_count]</code>; the walk stops at the first <em>set</em> story flag or at <code>flag_id == 0xFFFF</code> (the unconditional default), skipping <code>region_count</code> regions per rejected group. Running off the end means "no encounter this step". A gated group is often a single whole-map <code>rate 0</code> row - that is how a scene is silent in one story state and noisy in another. <code>asset man --with-encounter</code> prints regions under their group.</p>
+  <p>The region array is partitioned into consecutive groups, one per story state, and exactly one group is live. Each 4-byte condition is <code>[u16 flag_id][s16 region_count]</code>.</p>
+  <p>The walk stops at the first <em>set</em> story flag or at <code>flag_id == 0xFFFF</code> (the unconditional default), skipping <code>region_count</code> regions per rejected group. Running off the end means "no encounter this step".</p>
+  <p>A gated group is often a single whole-map <code>rate 0</code> row - that is how a scene is silent in one story state and noisy in another. <code>asset man --with-encounter</code> prints regions under their group.</p>
   <h3 id="rate-setting">Encounter-rate setting byte (<code>_DAT_8007B5F8</code>)</h3>
+  <p>One global byte scales or disables the whole roll:</p>
   <table>
     <thead><tr><th>Value</th><th>Effect</th></tr></thead>
     <tbody>
@@ -132,16 +157,25 @@
 
 <section class="doc-section" id="flags-byte">
   <h2>The per-battle flags byte</h2>
-  <p>One byte at <code>0x8007BD60</code> carries two things. The random roll overwrites the whole byte with the region's stage id (low 7 bits, read back by the backdrop picker). The confirm state then ORs bit <code>0x80</code> in when the armed record's <code>+0</code> byte is non-zero - "this fight is scripted". The two writes never race: roll first, confirm after.</p>
+  <p>One byte at <code>0x8007BD60</code> carries two things, written at two moments:</p>
+  <ul class="bullets">
+    <li><strong>The stage id.</strong> The random roll overwrites the whole byte with the region's stage id (low 7 bits, read back by the backdrop picker).</li>
+    <li><strong>The scripted-fight bit.</strong> The confirm state then ORs bit <code>0x80</code> in when the armed record's <code>+0</code> byte is non-zero - "this fight is scripted".</li>
+  </ul>
+  <p>The two writes never race: roll first, confirm after. The consumers of bit <code>0x80</code>:</p>
   <table>
     <thead><tr><th>Consumer of bit <code>0x80</code></th><th>Effect when set</th></tr></thead>
     <tbody>
       <tr><td>Battle-intro style selector</td><td><code>SpinUpParticles</code> instead of the <code>TileShatter</code> default.</td></tr>
       <tr><td>Intro transition phase 0</td><td>Battle-start cue <code>0x4D</code> replaces the plain <code>0x1F</code> (<a href="../subsystems/cutscene.html">cutscene</a>).</td></tr>
       <tr><td>Enemy stat-boost profile</td><td>Picks the boost profile via <code>ctx[+0x287]</code>.</td></tr>
-      <tr><td>Summon instant-death / status resist</td><td>In a scripted fight, a monster whose record byte <code>+0x20</code> is set shrugs off the outcome of the three summons that test it. <code>+0x20</code> is not an immunity table - it is the double-width texture-page flag, reused as a "big model" proxy, and it is set on 37 of 186 records (<a href="../monsters.html#side-effects">enemy table</a>).</td></tr>
+      <tr><td>Summon instant-death / status resist</td><td>A monster whose record byte <code>+0x20</code> is set shrugs off the outcome of the three summons that test it.</td></tr>
     </tbody>
   </table>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Monster record <code>+0x20</code> is not an immunity table</p>
+    <p>The resist applies in a scripted fight only. The byte it tests is the double-width texture-page flag, reused as a "big model" proxy, and it is set on 37 of 186 records (<a href="../monsters.html#side-effects">enemy table</a>).</p>
+  </aside>
   </section>
 
 <section class="doc-section" id="man-section">
@@ -156,7 +190,7 @@
     <div class="bm-cell" style="--w:3"><span class="bm-off">next</span><span class="bm-name">conditions</span><span class="bm-size">1 + n &times; 4</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">next</span><span class="bm-name">regions</span><span class="bm-size">1 + n &times; 12</span></div>
   </div>
-  <p>A region row is twelve bytes:</p>
+  <p>A formation row is the <a href="#layout">encounter record</a> at a fixed 8-byte stride. A region row is twelve bytes:</p>
   <div class="byte-map" role="img" aria-label="Region row: tile box of four bytes, rate, a byte, formation base, formation count, then backdrop variant and extras">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">tile box x0 y0 x1 y1</span><span class="bm-size">u8 &times; 4</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x04</span><span class="bm-name">rate</span><span class="bm-size">u8</span></div>
@@ -208,16 +242,35 @@
         </tbody>
       </table>
       <p>The MAN walker writes section 0's pointer into a 100-byte <strong>encounter control block</strong> at <code>_DAT_801C6EA4</code>: formation / condition / region table bases at <code>+0x20/+0x24/+0x28</code> and their strides at <code>+0x5D/+0x5E/+0x5F</code>. Record <code>i</code> is at <code>base + 1 + i * stride</code> (the <code>+1</code> skips the count byte).</p>
-      <p>Example - <code>0086_map01</code>: <code>N0=12, N1=9, N2=42</code>; section 0 holds 37 formations, 4 conditions, 64 regions. The four conditions own 16 regions each - four story-state variants of one overworld layout differing only in rate and backdrop byte, each ending in its own <code>rate 0</code> catch-all.</p>
+      <p>Example - <code>0086_map01</code>: <code>N0=12, N1=9, N2=42</code>; section 0 holds 37 formations, 4 conditions, 64 regions.</p>
+      <p>The four conditions own 16 regions each - four story-state variants of one overworld layout differing only in rate and backdrop byte, each ending in its own <code>rate 0</code> catch-all.</p>
     </div>
   </details>
   <details class="disclosure" id="camera-region-table">
     <summary>MAN section 3: the camera-region table</summary>
     <div class="disclosure-body">
-      <p><code>[u8 count]</code> then <code>count &times; 18-byte</code> records; the query walks it first-match-wins, and the loader splits <code>bytes[5..17]</code> into the camera parameter block at <code>0x8007B607..0x8007B627</code>, which the camera composer <code>FUN_801DAB90</code> turns into the same staging slots the script-VM Camera Configure op <code>0x45</code> writes. A zone record is a per-region camera preset in the op-<code>0x45</code> parameter space. The query is <strong>script-driven</strong> (<code>FUN_801DE3E0</code> from the field-VM arms <code>[4C 38]</code>, <code>[4C 39]</code>, <code>[4C C4 x z]</code>, plus op <code>0x45</code> LOAD's inline record); the arrival actor <code>FUN_801DBE9C</code> queries only on its dev-mode leg and in retail just re-pins the focus and snaps - and only for a free player: while the player is engaged (<code>+0x10 &amp; 0x80000</code>) it counts the <code>0xF</code> countdown the MAN loader gave it, snaps on the pass the lock lifts, and retires at <code>-1</code> without a snap. Two more sites, neither of them a tile crossing: the player <strong>seat / warp</strong> path at <code>0x801D1FE8</code> runs the <code>[4C 39]</code> sequence in code, and the field per-frame update has a query at <code>0x801D17FC</code> gated on scratchpad flag bit <code>22</code> (<code>_DAT_1F800394 &amp; 0x400000</code>), which a script raises with op <code>0x2E</code> operand <code>0x16</code> in eight of the disc's scenes. With the bit clear the frame only eases and clamps the focus, so the block holds while the player walks. The composed pose then reaches the live camera globals through the per-frame ease <code>FUN_801DB510</code> (only on frames the player moved; step <code>delta &gt;&gt; s + sign(delta)</code>, <code>s</code> from a 16-entry table indexed by <code>B60B &gt;&gt; 4</code>) or the snap <code>FUN_801DB8EC</code>. The field tick reads the player&rsquo;s lock for the ease once, before the walk (<code>0x801D1694..0x801D16C0</code>, kept in <code>s3</code>), so a door the player brushes or a walk-on record the step spawns does not stop that step&rsquo;s ease, and nothing latches a staged op-<code>0x45</code> shot: once its record lets the player go, the first step eases off it.</p>
-      <p><strong>Header <code>bytes[0..5]</code>:</strong> <code>+0</code> kind (<code>0</code> = anchor + player tile inside the scratch box, <code>1</code> = inclusive tile-bbox match, <code>2..=0x1F</code> = region-type mask bit vs <code>_DAT_8007B8F4</code>); <code>+1..+4</code> = tile bbox <code>[minX, minZ, maxX, maxZ]</code> (kind 1) or anchor (kind 0).</p>
-      <p>The kind-0 scratch box is a <strong>latch</strong>, like the region-type mask: its one writer <code>FUN_800180EC</code> runs where the player lands (a re-centre, the MAN load, <code>[4C 3D]</code>), so a walk keeps the box of the last landing and a kind-0 record is tested against that box, not the walked-to tile&rsquo;s (<a href="../subsystems/field-locomotion.html#room-mask">the room you landed in</a>). The port&rsquo;s camera reads the same latch.</p>
-      <p><strong>Payload <code>bytes[5..17]</code>:</strong> <code>byte[5]</code> is the mode byte; its high nibble selects the split (low nibble = strength). Mode 6 = keep the current camera.</p>
+      <p>Section 3 gives each part of a scene its own camera. It is <code>[u8 count]</code> then <code>count &times; 18-byte</code> records, and the query walks it first-match-wins. A zone record is a per-region camera preset in the op-<code>0x45</code> parameter space: the loader splits <code>bytes[5..17]</code> into the camera parameter block at <code>0x8007B607..0x8007B627</code>, which the camera composer <code>FUN_801DAB90</code> turns into the same staging slots the script-VM Camera Configure op <code>0x45</code> writes.</p>
+      <div class="byte-map" role="img" aria-label="Camera-region record, 18 bytes: kind byte, four bytes of tile box or anchor, mode byte, then twelve payload bytes whose split depends on the mode">
+        <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">kind</span><span class="bm-size">u8</span></div>
+        <div class="bm-cell" style="--w:4"><span class="bm-off">+1</span><span class="bm-name">tile bbox / anchor</span><span class="bm-size">u8 &times; 4</span></div>
+        <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+5</span><span class="bm-name">mode</span><span class="bm-size">u8</span></div>
+        <div class="bm-cell" style="--w:10"><span class="bm-off">+6</span><span class="bm-name">camera parameters, split by mode</span><span class="bm-size">12 bytes</span></div>
+      </div>
+
+      <h4>Header <code>bytes[0..5]</code>: which region the record covers</h4>
+      <p>Byte <code>+0</code> is the record's kind, and <code>+1..+4</code> is the tile bbox <code>[minX, minZ, maxX, maxZ]</code> (kind 1) or the anchor (kind 0).</p>
+      <table>
+        <thead><tr><th>Kind <code>+0</code></th><th>The record matches when</th></tr></thead>
+        <tbody>
+          <tr><td><code>0</code></td><td>anchor + player tile inside the scratch box</td></tr>
+          <tr><td><code>1</code></td><td>inclusive tile-bbox match</td></tr>
+          <tr><td><code>2..=0x1F</code></td><td>region-type mask bit vs <code>_DAT_8007B8F4</code></td></tr>
+        </tbody>
+      </table>
+      <p>The kind-0 scratch box is a <strong>latch</strong>, like the region-type mask. Its one writer <code>FUN_800180EC</code> runs where the player lands (a re-centre, the MAN load, <code>[4C 3D]</code>), so a walk keeps the box of the last landing. A kind-0 record is therefore tested against that box, not the walked-to tile&rsquo;s (<a href="../subsystems/field-locomotion.html#room-mask">the room you landed in</a>). The port&rsquo;s camera reads the same latch.</p>
+
+      <h4>Payload <code>bytes[5..17]</code>: the camera preset</h4>
+      <p><code>byte[5]</code> is the mode byte; its high nibble selects the split (low nibble = strength). Mode 6 = keep the current camera. In the table, <code>B6xx</code> = <code>0x8007B6xx</code>; angles are in the 4096 = 360&deg; space, and one tile = <code>0x80</code> world units.</p>
       <div class="table-scroll">
       <table>
         <thead><tr><th>offset</th><th>sweep split (modes 1/2/4)</th><th>mode 3 (look-at anchor)</th><th>mode 5 (fixed shot)</th></tr></thead>
@@ -234,7 +287,52 @@
         </tbody>
       </table>
       </div>
-      <p><code>B6xx</code> = <code>0x8007B6xx</code>; angles are in the 4096 = 360&deg; space, one tile = <code>0x80</code> world units. Query-miss defaults: <code>B607 = 0x10</code>, <code>B608 = 0x10</code>, <code>B609 = 0x30</code>, <code>B60A = 0x51</code>, <code>B60B = 0x20</code>, <code>B610 = 0</code>, <code>B60C = 0x1B8</code>, <code>B614 = 0x4000</code>, <code>B618 = 0x300</code>. The per-mode sweep formulas for each global are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/encounter.md#man-section-3-the-camera-region-table" target="_blank" rel="noopener">source doc</a>. The byte splits and routing are Confirmed, and so is the mask-kind scratchpad side-write: the four signed bytes at <code>0x1F8003E8..EB</code> are the camera's <strong>visible tile window</strong> in tile offsets from the camera tile, read by the slot-B decoration pass <code>FUN_801F7088</code>, the camera-focus clamp <code>FUN_801DAA50</code>, the ambient particle emitter <code>FUN_801D6058</code> and the dev-menu <code>Coord0..Coord3</code> rows. The mirror words <code>0x801F2778/7C/80/84</code> have no reader at all. The window is set per region, not per scene, and it is <strong>not cleared at a door</strong>: across a scene change it keeps the previous scene's values for 78 more vsyncs before the incoming scene re-stamps it, so a frame drawn in between uses the window of the scene the player has left.</p>
+      <p>The per-mode sweep formulas for each global are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/encounter.md#man-section-3-the-camera-region-table" target="_blank" rel="noopener">source doc</a>. When the query matches no record, the parameter block takes these defaults:</p>
+      <table>
+        <thead><tr><th>Global</th><th>Query-miss default</th></tr></thead>
+        <tbody>
+          <tr><td><code>B607</code></td><td><code>0x10</code></td></tr>
+          <tr><td><code>B608</code></td><td><code>0x10</code></td></tr>
+          <tr><td><code>B609</code></td><td><code>0x30</code></td></tr>
+          <tr><td><code>B60A</code></td><td><code>0x51</code></td></tr>
+          <tr><td><code>B60B</code></td><td><code>0x20</code></td></tr>
+          <tr><td><code>B610</code></td><td><code>0</code></td></tr>
+          <tr><td><code>B60C</code></td><td><code>0x1B8</code></td></tr>
+          <tr><td><code>B614</code></td><td><code>0x4000</code></td></tr>
+          <tr><td><code>B618</code></td><td><code>0x300</code></td></tr>
+        </tbody>
+      </table>
+
+      <h4>When the table is queried</h4>
+      <p>The query is <strong>script-driven</strong>. Its call sites, none of them a tile crossing:</p>
+      <ul class="bullets">
+        <li><strong>Field-VM arms.</strong> <code>FUN_801DE3E0</code> from <code>[4C 38]</code>, <code>[4C 39]</code>, <code>[4C C4 x z]</code>, plus op <code>0x45</code> LOAD's inline record.</li>
+        <li><strong>The player seat / warp path</strong> at <code>0x801D1FE8</code>, which runs the <code>[4C 39]</code> sequence in code.</li>
+        <li><strong>The field per-frame update</strong>, with a query at <code>0x801D17FC</code> gated on scratchpad flag bit <code>22</code> (<code>_DAT_1F800394 &amp; 0x400000</code>). A script raises that bit with op <code>0x2E</code> operand <code>0x16</code> in eight of the disc's scenes. With the bit clear the frame only eases and clamps the focus, so the block holds while the player walks.</li>
+        <li><strong>The arrival actor <code>FUN_801DBE9C</code></strong>, which queries only on its dev-mode leg. In retail it only re-pins the focus and snaps - and only for a free player. While the player is engaged (<code>+0x10 &amp; 0x80000</code>) it counts the <code>0xF</code> countdown the MAN loader gave it, snaps on the pass the lock lifts, and retires at <code>-1</code> without a snap.</li>
+      </ul>
+
+      <h4>How the composed pose reaches the camera</h4>
+      <p>The composed pose reaches the live camera globals by one of two routes:</p>
+      <ul class="bullets">
+        <li><strong>The per-frame ease <code>FUN_801DB510</code></strong>, only on frames the player moved. Its step is <code>delta &gt;&gt; s + sign(delta)</code>, with <code>s</code> from a 16-entry table indexed by <code>B60B &gt;&gt; 4</code>.</li>
+        <li><strong>The snap <code>FUN_801DB8EC</code>.</strong></li>
+      </ul>
+      <p>The field tick reads the player&rsquo;s lock for the ease once, before the walk (<code>0x801D1694..0x801D16C0</code>, kept in <code>s3</code>). So a door the player brushes or a walk-on record the step spawns does not stop that step&rsquo;s ease. Nothing latches a staged op-<code>0x45</code> shot either: once its record lets the player go, the first step eases off it.</p>
+
+      <h4>The side-write: the camera's visible tile window</h4>
+      <p>The byte splits and routing are Confirmed, and so is the mask-kind scratchpad side-write. The four signed bytes at <code>0x1F8003E8..EB</code> are the camera's <strong>visible tile window</strong> in tile offsets from the camera tile. Their readers are:</p>
+      <ul class="bullets">
+        <li>the slot-B decoration pass <code>FUN_801F7088</code>;</li>
+        <li>the camera-focus clamp <code>FUN_801DAA50</code>;</li>
+        <li>the ambient particle emitter <code>FUN_801D6058</code>;</li>
+        <li>the dev-menu <code>Coord0..Coord3</code> rows.</li>
+      </ul>
+      <p>The mirror words <code>0x801F2778/7C/80/84</code> have no reader at all.</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">The window outlives its scene</p>
+        <p>The window is set per region, not per scene, and it is <strong>not cleared at a door</strong>. Across a scene change it keeps the previous scene's values for 78 more vsyncs before the incoming scene re-stamps it, so a frame drawn in between uses the window of the scene the player has left.</p>
+      </aside>
     </div>
   </details>
 </section>
@@ -250,7 +348,8 @@
       <tr><td>any other non-zero</td><td><code>[id, id, id, 0]</code></td></tr>
     </tbody>
   </table>
-  <p>The cell <em>shape</em> tells the paths apart: a plain id here gives <code>[id, id, id, 0]</code>, a count-1 record gives <code>[id, 0, 0, 0]</code>. Every pinned retail fight - Tetsu, Zeto, Caruban - is on the <strong>record path</strong>, and a sweep of every addressing form across SCUS and all overlays finds readers of the battle-id global but <strong>no writer</strong>: it reads 0 in every capture, so retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>).</p>
+  <p>The cell <em>shape</em> tells the paths apart: a plain id here gives <code>[id, id, id, 0]</code>, a count-1 record gives <code>[id, 0, 0, 0]</code>.</p>
+  <p>Every pinned retail fight - Tetsu, Zeto, Caruban - is on the <strong>record path</strong>. A sweep of every addressing form across SCUS and all overlays finds readers of the battle-id global but <strong>no writer</strong>, and it reads 0 in every capture. So retail battles all resolve through the record path and the expander is dev-harness residue (<a href="../subsystems/battle.html">battle scene</a>).</p>
   <details class="disclosure">
     <summary>Boss attributions and the store order</summary>
     <div class="disclosure-body">
@@ -259,7 +358,11 @@
         <li><strong>Zeto</strong> (<code>0x4B</code>, garmel) - a live capture over three runs shows the entity tick storing <code>[0x4B,0,0,0]</code> at the launch tick while a write-watch on the battle-id global stays silent. "Boss id in the bespoke band &rArr; battle-id path" does <strong>not</strong> hold. The engine enters via the beat record's <code>3E FF &lt;row&gt;</code> op.</li>
         <li><strong>Caruban</strong> (<code>0x49</code>, Mt. Rikuroa) - the rikuroa P1[3] boss-stager placement (gated on first-visit flag <code>0x142</code>, <code>3E FF 11</code> &rarr; row 17), run on approach by <code>World::run_boss_stager_record</code>.</li>
       </ul>
-      <p>Store order in the expander: slot 3 cleared at <code>0x80055690</code>, then slots 0/1/2 written at <code>0x80055698/A0/A8</code>; battle id 0 writes four explicit stores at <code>0x80055788..A4</code>. Ghidra's C reorders these and synthesises a <code>DAT_8007bd0d = DAT_8007bd0e</code> - read the disassembly.</p>
+      <p>Store order in the expander: slot 3 cleared at <code>0x80055690</code>, then slots 0/1/2 written at <code>0x80055698/A0/A8</code>; battle id 0 writes four explicit stores at <code>0x80055788..A4</code>.</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">The decompiled C gets the stores wrong</p>
+        <p>Ghidra's C reorders these and synthesises a <code>DAT_8007bd0d = DAT_8007bd0e</code> - read the disassembly.</p>
+      </aside>
       <p>History: earlier mid-cast Zeto states pinned the id but placed the fight in scene <code>jou</code>; the live forward-play settled the scene (<code>garmel</code>) and the mechanism. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </div>
   </details>
@@ -298,8 +401,12 @@
   <details class="disclosure" id="worked-example">
     <summary>Worked example: the Rim Elm training fight</summary>
     <div class="disclosure-body">
-      <p>The opening battle in <code>town01</code> is a scripted single-monster fight against archive id <code>0x4F</code> (Tetsu). The cell reads <code>00 00 00 00</code> before the fight and <code>4F 00 00 00</code> from battle-load onward. The id is <strong>not an inline script literal</strong> - it is MAN formation index 4. An opcode-aware walk of town01's field-VM scripts finds no <code>[1][0x4F]</code> operand; every window a naive byte-scan "decodes" is a <code>count=0</code> artifact of stepping into embedded dialog text (survey CLI <code>legaia-engine man-scripts</code>). The live "Come at me!" state holds the seven formation rows byte-identical to the engine's MAN parse, row 4 = <code>[count 1][0x4F]</code>. Installing that row gives the fight its retail stats (Tetsu's HP 999).</p>
-      <p><strong>The carrier entity.</strong> town01 partition 1 holds exactly one placement at tile (76, 65) with model byte <code>0x6A</code> whose interaction record carries a long multi-page dialog block - the sparring talk-menu and its battle branch. It is identified by its dialog block, not by opcode decoding: message text aliases field-VM opcodes, so linear disassembly desyncs inside it; the text is recovered structurally as <code>0x1F</code>-lead / <code>0x00</code>-terminated segments. Engagement follows the dialogue-accept (talking to the placement opens it - a button press, not an opcode; the dismiss <code>0x4C</code> n5 sub-4 engages).</p>
+      <p>The opening battle in <code>town01</code> is a scripted single-monster fight against archive id <code>0x4F</code> (Tetsu). The cell reads <code>00 00 00 00</code> before the fight and <code>4F 00 00 00</code> from battle-load onward.</p>
+      <p>The id is <strong>not an inline script literal</strong> - it is MAN formation index 4. An opcode-aware walk of town01's field-VM scripts finds no <code>[1][0x4F]</code> operand; every window a naive byte-scan "decodes" is a <code>count=0</code> artifact of stepping into embedded dialog text (survey CLI <code>legaia-engine man-scripts</code>).</p>
+      <p>The live "Come at me!" state holds the seven formation rows byte-identical to the engine's MAN parse, row 4 = <code>[count 1][0x4F]</code>. Installing that row gives the fight its retail stats (Tetsu's HP 999).</p>
+      <p><strong>The carrier entity.</strong> town01 partition 1 holds exactly one placement at tile (76, 65) with model byte <code>0x6A</code> whose interaction record carries a long multi-page dialog block - the sparring talk-menu and its battle branch.</p>
+      <p>The carrier is identified by its dialog block, not by opcode decoding: message text aliases field-VM opcodes, so linear disassembly desyncs inside it. The text is recovered structurally as <code>0x1F</code>-lead / <code>0x00</code>-terminated segments.</p>
+      <p>Engagement follows the dialogue-accept (talking to the placement opens it - a button press, not an opcode; the dismiss <code>0x4C</code> n5 sub-4 engages).</p>
     </div>
   </details>
   <details class="disclosure" id="open-questions">
