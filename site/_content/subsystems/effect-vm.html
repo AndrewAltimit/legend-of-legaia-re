@@ -262,10 +262,10 @@
   <p>The floating damage numeral is not a pool child either; it samples the third <code>etim</code> TIM through its own sub-palette.</p>
   <p>Read from retail's own display list, the digit run keeps its horizontal centre while each cell grows toward its 1:1 24-pixel size and the run rises to a fixed screen row. The quads are unmodulated, so the numeral never fades.</p>
   <p>Placing it is a host job - the seat is the struck actor's projected screen position - and both hosts emit the cells through one builder, <code>battle_numerals</code>.</p>
-  
+  <details class="disclosure">
     <summary>Readings of this data that are wrong</summary>
     <div class="disclosure-body">
-      <ul>
+      <ul class="bullets">
         <li>The atlas value <code>0x7680</code> is the entry's CLUT (row 474), not a page-(0,0) 8bpp texture page - the <code>+4</code> / <code>+6</code> fields are CLUT then page.</li>
         <li>&ldquo;Flame flicker is CLUT cycling&rdquo; is falsified: two animation-distinct frames carry a byte-identical CLUT band while the framebuffer differs.</li>
         <li>&ldquo;The summon stagers hold no move-VM records&rdquo; was a wrong-link-base artifact; they recover under base <code>0x801F69D8</code>.</li>
