@@ -77,7 +77,7 @@
     <li>the save screen and the shop are the <em>menu</em> overlay (0899) captured in different states;</li>
     <li>the world map and scripted dialogue are the <em>field</em> overlay (0897) resident in different modes.</li>
   </ul>
-<table>
+<table class="stack">
 <thead><tr><th>Overlay</th><th>Named program</th><th>Disc source</th><th>Key functions</th></tr></thead>
 <tbody>
 <tr><td>Title screen</td><td><code>overlay_title.bin</code></td><td>PROT 0899 @ <code>0x801CE818</code></td><td>Actor / sprite VM <code>FUN_801D6628</code>; title tick <code>FUN_801DD35C</code> (see <a href="../subsystems/boot.html#title-overlay-state">boot</a>)</td></tr>
@@ -187,7 +187,7 @@
 <section class="doc-section" id="capture-protocol-per-overlay">
   <h2>Capture protocol per overlay</h2>
   <p>One rule holds everywhere: the overlay is only resident while its screen is on (a dialog box, a level-up banner, a cutscene), so save <em>during</em> it, not after.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Overlay</th><th>When to save the state</th><th>Label</th></tr></thead>
     <tbody>
       <tr><td>Town / field</td><td>Standing in any town map</td><td><code>town</code></td></tr>

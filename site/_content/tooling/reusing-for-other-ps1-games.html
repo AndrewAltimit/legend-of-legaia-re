@@ -51,7 +51,7 @@
   <h2>The crates at a glance</h2>
   <p>One row per crate: its class, the functions to start from, and the command-line tool it builds, if any.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Crate</th><th>Class</th><th>Entry point</th><th>CLI</th></tr></thead>
     <tbody>
       <tr><td><code>psx-iso</code></td><td>Generic</td><td><code>RawDisc::open</code>, <code>iso9660::walk_files</code>, <code>write::patch_file_logical</code></td><td><code>disc-extract</code></td></tr>
@@ -109,7 +109,7 @@
   <h2>Generic crates with Legaia quirks</h2>
   <p>Each of these reads a Sony format or models Sony hardware, with one thing Legaia does baked in. The table names the quirk and the way round it.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Crate</th><th>The quirk</th><th>What to do on another game</th></tr></thead>
     <tbody>
       <tr><td><code>tim</code></td><td><code>Vram::upload_tim</code> lands a CLUT block as a linear run along row <code>fb_y</code> (palette <code>i</code> at <code>fb_x + 16*i</code>), as Legaia's loader does - not the rectangle a stock <code>LoadImage</code> writes.</td><td>Upload CLUTs with <code>Vram::write_block</code> until a capture shows the loader's layout.</td></tr>
@@ -202,7 +202,7 @@
   <h3 id="instruments">How far each instrument carries</h3>
   <p>The method pages transfer as method. The code behind them does not transfer evenly: some of it describes the PlayStation or nothing but git, and some of it is this game's addresses from the first line. The table says which, so a second project knows what it takes and what it writes.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Instrument</th><th>What carries</th><th>What is Legaia's</th></tr></thead>
     <tbody>
       <tr><td><a href="retail-kernel-differential.html">Routine differential</a></td><td><code>psx-retail-exec</code> as a crate: the R3000 interpreter, its GTE, call hooks and the entry ledger</td><td>The image loaders for <code>SCUS_942.54</code> and the PROT overlays, the <code>differential!</code> macro in the crate's tests, every comparison</td></tr>

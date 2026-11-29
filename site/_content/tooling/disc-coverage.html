@@ -62,7 +62,7 @@
     <li><strong>The <a href="port-catalog.html">port catalog</a></strong> measures the addresses the project cites rather than the disc.</li>
   </ul>
   <p>This page's two halves are not the same kind of number:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th></th><th>Kind</th><th>What a percentage means</th></tr></thead>
     <tbody>
       <tr><td><strong>Code</strong></td><td>byte-exact</td><td>a byte is inside a dumped function, or it is not</td></tr>
@@ -99,7 +99,7 @@
   </ol>
   <h3 id="gap-shapes">A code gap is not automatically un-analysed code</h3>
   <p>The report classifies each code gap by <em>shape</em>, and only one of them is work:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Shape</th><th>What it is</th><th>In the code denominator</th></tr></thead>
     <tbody>
       <tr><td><code>code</code></td><td>genuinely un-dumped instructions - the work</td><td>yes</td></tr>
@@ -128,7 +128,7 @@
   <p>Removing the credit moved most images' floors <em>up</em>, because extents the zero windows had made ambiguous for several images stopped being ambiguous at all. Only the images the zero fill had been credited to moved down.</p>
   <h3 id="scus-gap">What the executable's gap turned out to be</h3>
   <p>Working the <code>SCUS_942.54</code> gap list until it stopped yielding produced on the order of a hundred function entries. A five-form reference sweep (<a href="address-reference-scan.html">address-reference scan</a>) over them splits three ways:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th></th><th>Share</th><th>Why it had no dump</th></tr></thead>
     <tbody>
       <tr><td><strong>no reference of any form</strong></td><td>~3/4</td><td>Ghidra creates functions from the call graph; a routine nothing references gets no function record, no dump, no citation - invisible to any citation-denominated instrument.</td></tr>
@@ -159,7 +159,7 @@
   <p>Rather than publish a number that quietly double-counts, each overlay row carries the share of its covered bytes that could not be placed. Above 50% the figure is replaced by <em>not meaningful</em> and the row leaves the ratchet baseline. That is also why the landing page's decompilation bar quotes the executable alone.</p>
   <h3 id="attribution">Attribution: asking the bytes which image a dump belongs to</h3>
   <p>The ambiguity is resolved where the bytes can resolve it. <code>attribute-dump-extents.py</code> disassembles each extracted image at its <code>static-overlays.toml</code> base and asks which images actually hold a dump's bytes at the address (VA) it prints. Its per-extent verdict is committed as <code>scripts/ghidra-analysis/dump-extent-attribution.csv</code>:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Verdict</th><th>Meaning</th><th>What the gate does</th></tr></thead>
     <tbody>
       <tr><td><code>unique</code></td><td>one image holds those bytes there</td><td>credit only that image</td></tr>

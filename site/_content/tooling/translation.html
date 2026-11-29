@@ -44,7 +44,7 @@
   <p class="hint">Only the first and last steps need a disc; everything in between is text editing.</p>
   <h3 id="workflow-cli">On the command line</h3>
   <p>Each step is a subcommand of <code>legaia-patcher translate</code>; the table leaves the <code>legaia-patcher</code> prefix off.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Step</th><th>Command</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td>1</td><td><code>translate export --input DISC.bin -o legaia_en.yaml</code></td><td>Dumps the disc's own text into a working pack (once).</td></tr>
@@ -87,7 +87,7 @@
 <section class="doc-section" id="cli">
   <h2>CLI reference</h2>
   <p>Every subcommand lives under <code>legaia-patcher translate</code>; <code>--help</code> on any of them prints the full flag descriptions. Every disc argument takes a <code>.bin</code> or a <code>.cue</code>.</p>
-  <table class="layout">
+  <table class="stack layout">
     <thead><tr><th>Subcommand</th><th>Flags</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td><code>export</code></td><td><code>--input</code>, <code>-o</code></td><td>every cataloged string into a working pack with empty <code>translation:</code> fields</td></tr>
@@ -108,7 +108,7 @@
 <section class="doc-section" id="pack-shapes">
   <h2>Two pack shapes: working and distributable</h2>
   <p>A pack exists in two forms, and only one of them may leave your machine.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Shape</th><th><code>source:</code></th><th>Holds</th><th>Lives</th></tr></thead>
     <tbody>
       <tr><td><strong>working</strong></td><td>yes</td><td>the disc's own text, for the translator to read</td><td>your machine only</td></tr>
@@ -132,7 +132,7 @@ sections:
     source: 'Healing Berry'       # US text (working pack only)
     translation: ''               # fill me
     budget: 13                    # max encoded bytes</code></pre>
-  <table class="layout">
+  <table class="stack layout">
     <thead><tr><th>Section</th><th>Contents</th><th>Key</th><th>Patch mechanism</th></tr></thead>
     <tbody>
       <tr><td><code>items</code></td><td>item names</td><td><code>scus:str:0x&lt;va&gt;</code></td><td>overwrite the string in <code>SCUS_942.54</code> in place, re-terminate</td></tr>
@@ -175,7 +175,7 @@ sections:
 <section class="doc-section" id="markup-encoding">
   <h2>Text markup and encoding</h2>
   <p>Game text is plain ASCII plus a few control tokens (<a href="../formats/dialog-font.html">dialog font</a>). Keep every token where the source has it.</p>
-  <table class="layout">
+  <table class="stack layout">
     <thead><tr><th>Markup</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>A-Z a-z 0-9 …</code></td><td>printable ASCII maps to itself</td></tr>
@@ -187,7 +187,7 @@ sections:
     </tbody>
   </table>
   <p>Encoding reports <strong>per-character</strong> errors. Smart quotes, dashes, ellipsis and NBSP fold automatically. The retail font draws plain letters only; the pack's <code>accents:</code> header decides what happens to a typed accent on import:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th><code>accents:</code></th><th>Typed <code>&eacute;</code></th><th>The disc</th></tr></thead>
     <tbody>
       <tr><td>empty / <code>strict</code></td><td>encode error, reported per character with its fold and cell</td><td>unchanged</td></tr>
@@ -272,7 +272,7 @@ sections:
   <details class="disclosure">
     <summary>Details: the text-bearing textures and their footprints</summary>
     <div class="disclosure-body">
-  <table>
+  <table class="stack">
     <thead><tr><th>Texture</th><th>Baked text</th><th>Notes</th></tr></thead>
     <tbody>
       <tr><td>Title wordmark (PROT 0888)</td><td>logo, <code>PRESS START BUTTON</code>, copyright bands</td><td>bands are sub-rects of one 256&times;256 TIM; copyright bands must stay</td></tr>
@@ -293,7 +293,7 @@ sections:
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <table>
+  <table class="stack">
     <thead><tr><th>Component</th><th>Where</th><th>What it proves</th></tr></thead>
     <tbody>
       <tr><td>Exporter / importer</td><td><code>crates/translate/src/{export,import}.rs</code></td><td>Same-size writes, source check, per-scene rollback, two-phase ordering.</td></tr>

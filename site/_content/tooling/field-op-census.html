@@ -42,7 +42,7 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
 <section class="doc-section" id="clean-total" data-doc="clean-versus-total-and-what-a-zero-means,cross-validation">
   <h2><code>clean</code> versus <code>total</code>, and what a zero means</h2>
   <p>Each op gets two counts. An occurrence is <code>clean</code> when the walk reached it without a decode error earlier in the same record, and <code>total</code> counts every occurrence, including those after an error, where the instruction boundaries are guesses:</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One record walked from its first opcode. Instructions decode cleanly up to the first decode error; every occurrence before it counts as clean and total. After the error the walk resumes one byte on, so later boundaries are guesses, and occurrences there count only toward total.">
       <rect class="dg-node-ok" x="20" y="40" width="70" height="36" rx="3"/><text class="dg-sub" x="55" y="62">op</text>
       <rect class="dg-node-ok" x="94" y="40" width="110" height="36" rx="3"/><text class="dg-sub" x="149" y="62">op + operands</text>
@@ -60,6 +60,15 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
     </svg>
     <figcaption><code>45 6C</code> has hundreds of <code>total</code> hits and no clean one, because <code>45 6C</code> is <code>"El"</code> in ASCII.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>One record, walked from its first-opcode offset:</p>
+    <ul class="bullets">
+      <li><strong>Up to the first decode error</strong> the walk is on instruction boundaries: an op, an op with its operands, a text line, a <code>4C 52</code>. Every occurrence there counts in both <code>clean</code> and <code>total</code>.</li>
+      <li><strong>At the decode error</strong> the walk resumes one byte on.</li>
+      <li><strong>After it</strong> the boundaries are guesses, so an occurrence there (a <code>45 6C</code>, say) counts toward <code>total</code> only. It is a lead.</li>
+    </ul>
+    <p class="caption"><code>45 6C</code> has hundreds of <code>total</code> hits and no clean one, because <code>45 6C</code> is <code>"El"</code> in ASCII.</p>
+  </div>
   <p>A clean zero means no shipped scene reaches that arm through the field VM's own bytecode, so a runtime-reach row is not waiting on a replay fixture.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What a count cannot tell you</p>
@@ -75,17 +84,19 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
 <section class="doc-section" id="settled" data-doc="what-the-census-settled">
   <h2>What the census settled</h2>
   <p>Four questions it has answered, one per op:</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Op</th><th>Finding</th></tr></thead>
-    <tbody>
-      <tr><td><code>4C EA</code> scripted game-over</td><td>Three clean occurrences, one in each kingdom world-map bundle: a named scene change, a self-looping jump, the game-over, a wait and another self-loop - a hand-off that never returns. Driving it is a story-state fixture, not a missing carrier.</td></tr>
-      <tr><td><code>4C 52</code> take item</td><td>Seventy clean occurrences across twenty-five scenes, all the same shape: a "Treasure Chest!" line, then the take, then the scene-fade pair - the chest and key-item scripts consuming the item just used. An earlier walk counted three because it stopped at each record's first text segment.</td></tr>
-      <tr><td><code>4C CF</code> script camera focus</td><td>Fifty clean occurrences, every one in <code>uru</code>, beside camera applies and camera-config writes (<a href="../subsystems/script-vm-menuctrl.html">MENU_CTRL</a>).</td></tr>
-      <tr><td><code>43 0C</code>, <code>43 09</code> wipe and tween</td><td>Zero clean occurrences and 31 incoherent ones, every one inside a record that had already desynced. The row that asked for a scene issuing them has no evidence behind it, but it stays open until those 31 are read.</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <dl class="kv terms stack">
+    <dt><code>4C EA</code>, the scripted game-over</dt>
+    <dd><p>Three clean occurrences, one in each kingdom world-map bundle. Each is the same hand-off that never returns: a named scene change, a self-looping jump, the game-over, a wait and another self-loop.</p>
+      <p>So driving it is a story-state fixture, not a missing carrier.</p></dd>
+    <dt><code>4C 52</code>, take item</dt>
+    <dd><p>Seventy clean occurrences across twenty-five scenes, all the same shape: a "Treasure Chest!" line, then the take, then the scene-fade pair. These are the chest and key-item scripts consuming the item just used.</p>
+      <p>An earlier walk counted three, because it stopped at each record's first text segment.</p></dd>
+    <dt><code>4C CF</code>, script camera focus</dt>
+    <dd><p>Fifty clean occurrences, every one in <code>uru</code>, beside camera applies and camera-config writes (<a href="../subsystems/script-vm-menuctrl.html">MENU_CTRL</a>).</p></dd>
+    <dt><code>43 0C</code> and <code>43 09</code>, wipe and tween</dt>
+    <dd><p>Zero clean occurrences and 31 incoherent ones, every one inside a record that had already desynced.</p>
+      <p>The row that asked for a scene issuing them has no evidence behind it, but it stays open until those 31 are read.</p></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="summary-table" data-doc="reading-the-summary-table">

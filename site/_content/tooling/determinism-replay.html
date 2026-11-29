@@ -155,7 +155,7 @@ runs = [
   <p>Every other progression oracle moves the player with <code>seat_player_at_tile</code>, a teleport that synthesises the tile crossing. That answers <em>does the scene graph connect</em>, and is structurally blind to locomotion speed, the collision probe, the walkability grid, and the camera-relative pad remap.</p>
   <p><code>crates/engine-shell/tests/critical_path_replay.rs</code> drives the chapter-1 spine (the chain of scenes the story requires) with the <strong>pad as the only actuator</strong> and scores how far it gets, against <code>scripts/replays/critical_path_baseline.toml</code>. Nothing is teleported.</p>
   <p>Six design rules make a pad-only walk possible:</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Design rule</th><th>Why</th></tr></thead>
     <tbody>
       <tr><td>Waypoints from a BFS over the walkability grid, edges certified by <code>field_dir_blocked</code>, lattice pitch 32</td><td>The probe reaches only ~47 units ahead, and a tile centre is <code>128t + 64</code>, so the pitch must divide 64 or the planner can never stand on a doorway's centreline.</td></tr>

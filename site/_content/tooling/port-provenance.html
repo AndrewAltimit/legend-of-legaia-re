@@ -15,7 +15,7 @@
     <dt>Waiver</dt><dd>A recorded decision that a finding was read against the bytes and is not a defect, with the reason.</dd>
     <dt>Ratchet, baseline</dt><dd>A <a href="../reference/glossary.html#t-ratchet-baseline">check that fails</a> when a count rises above the committed one.</dd>
   </dl>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a PORT tag is judged. From the disassembly only, the checker recovers the data addresses each tagged routine forms and the routines it calls, weighted by how rare each is across the whole dump corpus. Four signals rank suspicion: module-orphan, dual-label, the two citation signals, and non-entry. A finding goes to a reader, who fixes the tag or waives it with what the bytes showed. The check mode ratchets the count of unwaived findings and of waivers that match nothing, so a commit that adds one fails. Separately, a retail kernel differential that runs the routine settles the tag outright as verified.">
       <defs>
         <marker id="pp-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -48,6 +48,17 @@
     </svg>
     <figcaption>The signals are cheap enough to run over the whole corpus in seconds and only rank suspicion. What gates is the delta; what proves a tag is a <a href="retail-kernel-differential.html">retail kernel differential</a> that runs the routine.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>A <code>PORT:</code> tag</strong> names an address and a module.</li>
+      <li><strong>Features.</strong> From the disassembly only, the checker recovers the tables the tagged routine addresses and the routines it calls, weighted by how rare each is across the dump corpus.</li>
+      <li><strong>Signals rank suspicion:</strong> module-orphan, dual-label, citations and non-entry. They make a worklist, not a proof.</li>
+      <li><strong>A reader</strong> takes each finding and fixes the tag, or waives it.</li>
+      <li><strong>The <code>--check</code> ratchet</strong> holds the count: findings may not rise.</li>
+    </ol>
+    <p>Separately, straight from the tag: a differential that runs the routine settles it as verified, with no waiver.</p>
+    <p class="caption">The signals are cheap enough to run over the whole corpus in seconds and only rank suspicion. What gates is the delta; what proves a tag is a <a href="retail-kernel-differential.html">retail kernel differential</a> that runs the routine.</p>
+  </div>
   <dl class="kv">
     <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/check-port-provenance.py" target="_blank" rel="noopener"><code>scripts/ci/check-port-provenance.py</code></a> over the <code>port_provenance</code> package beside it</dd>
     <dt>Inputs</dt><dd>The Ghidra dump corpus and the extracted overlay images, both gitignored</dd>
@@ -150,7 +161,7 @@ python3 scripts/ci/check-port-provenance.py \
 <section class="doc-section" id="against-bytes" data-doc="reading-the-tags-against-the-bytes">
   <h2>Reading the tags against the bytes</h2>
   <p>The measurement the signals are ranked against is a person reading a tag's Rust beside the routine's disassembly. One full pass over the live tags in the engine's VM, world, audio, camera, locomotion and scene-host code sorted each tag into one of four verdicts:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Verdict</th><th>Share</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td>match</td><td class="num">222 / 316</td><td>The Rust implements the routine and its prose fits the operands.</td></tr>

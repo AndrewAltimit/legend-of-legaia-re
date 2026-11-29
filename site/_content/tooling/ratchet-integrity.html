@@ -6,8 +6,8 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>The two ways round a ratchet</h2>
-  <p>A <em>baseline</em> is the committed number a ratchet compares against. The figure shows the ratchet on the left and, on the right, the two things that defeat it with the gate that catches each. The sections below take them in turn.</p>
-  <figure class="diagram">
+  <p>A <em>baseline</em> is the committed number a ratchet compares against. The figure shows the ratchet and the two things that defeat it, each with the gate that catches it. The sections below take them in turn.</p>
+  <figure class="diagram dg-has-alt">
     <svg class="dg-fit" viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A ratchet compares a measurement with a committed baseline. Two things defeat it. First, the baseline is edited: the gate check-baseline-loosening.py reads the baseline at a base revision and in the working tree and fails on a value that moved the wrong way unless a ledger entry records that exact step with a reason. Second, the measurement never runs: a disc-gated test with a missing input prints a skip and reports ok, so the tally script reads the test log and fails on a disc skip when the disc is present and counts every other skip.">
       <defs>
         <marker id="ri-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -38,6 +38,14 @@
     </svg>
     <figcaption>The two ways round a ratchet, and the gate on each.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>A ratchet takes a <strong>measurement</strong> (of the disc, the dumps, the save states) and a <strong>baseline</strong> (committed, plain text), and fails when the measurement is worse. Each of its two inputs is a way round it:</p>
+    <dl class="kv terms stack">
+      <dt>The baseline is edited</dt><dd>A score lowered, a list grown. The <strong>loosening gate</strong> stops it: the step needs a ledger entry and a reason.</dd>
+      <dt>The measurement never runs</dt><dd>A skip that reports "ok". The <strong>skip tally</strong> stops it: a disc skip fails, and the others are counted.</dd>
+    </dl>
+    <p class="caption">The two ways round a ratchet, and the gate on each.</p>
+  </div>
 </section>
 
 <section class="doc-section" id="loosening" data-doc="a-baseline-may-not-loosen-silently">

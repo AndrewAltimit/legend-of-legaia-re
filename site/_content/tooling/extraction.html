@@ -16,7 +16,7 @@
   <h3 id="routes">Three ways to get at the assets</h3>
   <p>This page is the command-line reference. If you only want to look at the game's art or save a few files, one of the first two routes is quicker.</p>
   <div class="table-wrap">
-  <table>
+  <table class="stack">
     <thead><tr><th>Route</th><th>Needs</th><th>Good for</th></tr></thead>
     <tbody>
       <tr><td><a href="../viewer.html">Web asset viewer</a></td><td>A browser and your disc image; nothing to install, nothing uploaded</td><td>Browsing textures, meshes, dialog and sound banks</td></tr>
@@ -51,7 +51,7 @@
     <li><b>Sub-assets</b><span>DATA_FIELD chunks split out. <code>asset extract</code></span></li>
     <li><b>Exports</b><span>PNG, OBJ, WAV, TIM catalogs, dialog font. <code>tim tmd vab xa</code></span></li>
   </ol>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 966 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The extraction pipeline. The disc image is verified, walked as ISO 9660, PROT.DAT is split into its 1233 entries, each entry is categorized, DATA_FIELD streaming sub-assets are extracted and their TIMs converted to PNG. Two branches leave the main line: CD-XA audio is demuxed from the raw disc sectors into per-channel WAVs, and the split PROT entries feed the two TIM catalogs and the dialog-font artifacts.">
       <defs><marker id="ex-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">verify SHA-256</text>
@@ -76,10 +76,27 @@
     </svg>
     <figcaption>What <code>legaia-extract</code> runs. Each later stage reads what an earlier one wrote; the CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Green nodes are outputs, each behind its own <code>--skip-*</code> flag.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>The main line, each stage reading what the one before wrote:</p>
+    <ol class="seq">
+      <li><strong>The disc <code>.bin</code></strong>: verify its SHA-256.</li>
+      <li><strong>ISO 9660 walk</strong>: copy every file.</li>
+      <li><strong>Split <code>PROT.DAT</code></strong> into its 1233 entries.</li>
+      <li><strong>Categorize</strong>: a class per entry.</li>
+      <li><strong>Streaming</strong>: extract the <code>DATA_FIELD</code> chunks.</li>
+      <li><strong>TIM to PNG</strong> (output; <code>--skip-png</code>).</li>
+    </ol>
+    <p>Two branches leave it:</p>
+    <ul class="bullets">
+      <li><strong>CD-XA demux</strong> reads the raw 2352-byte sectors of the disc image and writes <code>XA_WAV/</code>, one WAV per (file, channel).</li>
+      <li><strong>The split entries</strong> feed the TIM catalogs (two <code>.tsv</code> inventories) and the dialog font (atlas and width table).</li>
+    </ul>
+    <p class="caption">What <code>legaia-extract</code> runs. The CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Each output sits behind its own <code>--skip-*</code> flag.</p>
+  </div>
   <p class="hint">Each stage is a standalone binary; <code>legaia-extract</code> chains them. CD-XA audio skips the walk entirely and is demuxed straight from the raw disc (see below).</p>
   <h3 id="skip-flags">Skipping the slow stages</h3>
   <p>Every optional stage has a flag that leaves it out.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Flag</th><th>Skips</th></tr></thead>
     <tbody>
       <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc; it compares them against nothing.</td></tr>
@@ -124,7 +141,7 @@
 
 <section class="doc-section" id="per-stage-tools">
   <h2>Per-stage tools</h2>
-  <table>
+  <table class="stack">
     <thead><tr><th>Binary</th><th>Stage</th><th>Key commands</th><th>Format</th></tr></thead>
     <tbody>
       <tr><td><code>disc-extract</code></td><td>disc &rarr; files</td><td><code>extract DISC.bin extracted/</code></td><td><a href="../formats/disc.html">disc</a></td></tr>

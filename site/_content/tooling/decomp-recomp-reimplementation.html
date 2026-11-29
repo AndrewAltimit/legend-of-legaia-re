@@ -27,7 +27,7 @@
 <section class="doc-section" id="what-runs" data-doc="what-actually-runs">
   <h2>What actually runs</h2>
   <p>The names blur, but the question that separates them is concrete: when you press Start, whose code is executing?</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What executes at play time under each route. Decompilation runs the game's logic as rewritten C on a new platform layer. Static recompilation runs the game's machine code translated to C on a runtime that models the PlayStation hardware. Reimplementation runs new code that follows the original's rules, with any scripts the game ships running as data on new interpreters. Only the reimplementation has no original code executing.">
       <g><text class="dg-label" x="170" y="28" style="font-size:18px;font-weight:700">Decompilation</text>
       <rect class="dg-node-ok" x="30" y="46" width="280" height="62" rx="6"/><text class="dg-label" x="170" y="72">The game's assets</text><text class="dg-sub" x="170" y="92">often from the user's copy</text>
@@ -52,6 +52,29 @@
     </svg>
     <figcaption>Amber is the original's code in the running program. Decompilation and recompilation keep it in different forms. A reimplementation has none, which is its whole bargain: everything that amber box would have given for free has to be found and rebuilt.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>What executes at play time, from the game's own material down to the host (GPU, audio, OS):</p>
+    <dl class="kv terms stack">
+      <dt>Decompilation</dt>
+      <dd><ol>
+        <li><strong>The game's assets</strong>, often from the user's copy.</li>
+        <li><strong>The game's logic, as C</strong> (original code): rewritten by hand and compiled for the host. Its structure is the original's.</li>
+        <li><strong>A platform layer</strong> (new code), written new for each host.</li>
+      </ol></dd>
+      <dt>Static recompilation</dt>
+      <dd><ol>
+        <li><strong>The disc</strong>, read through a modelled CD drive.</li>
+        <li><strong>The game's machine code, as C</strong> (original code): generated, so registers and addresses survive. Overlays are compiled or interpreted.</li>
+        <li><strong>A PlayStation runtime</strong> (new code): R3000, GTE, GPU, SPU, CD. In PSXRecomp, the BIOS is recompiled too.</li>
+      </ol></dd>
+      <dt>Reimplementation</dt>
+      <dd><ol>
+        <li><strong>The game's data</strong>: models, tables and any scripts, usually from the user's copy.</li>
+        <li><strong>A new engine</strong> (new code): interpreters for the game's scripts, rules taken from the original, a renderer, audio and saves of its own, and a structure it chose for itself. This project uses Rust.</li>
+      </ol></dd>
+    </dl>
+    <p class="caption">Decompilation and recompilation keep the original's code in the running program, in different forms. A reimplementation has none, which is its whole bargain: everything that code would have given for free has to be found and rebuilt.</p>
+  </div>
   <p>Legaia suits the third column unusually well. Field scripts, effects and moves are bytecode on the disc, so porting a <a href="../subsystems/vm-inventory.html">VM</a> carries every script written for it. The same fact is why the disc has so much for a new engine to read.</p>
 </section>
 
@@ -304,7 +327,7 @@
     <li><strong>The instruments have got cheap to build.</strong> Scriptable emulators, readable save states and headless Ghidra existed already. What a small project could not afford was the software on top: state readers, scoring channels, ratchets and replay. An agent can write those too.</li>
     <li><strong>Those two fit together.</strong> An agent is a fast and confident writer, and unnoticed differences are what a fast, confident writer produces. A reimplementation with measurement gives that writer something external to answer to.</li>
   </ul>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 1000 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The working loop. An agent reads the original's code and writes an equivalent routine. Build, test and layering gates check it. Retail oracles score it against the original. A ratchet accepts a rise or requires a recorded reason for a fall. Divergences go back to the agent as the next job. Beneath the loop, a human sets goals, captures retail states, plays the game and reviews, and disproved readings go into a register that every later run reads.">
       <defs><marker id="cs-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="10" y="52" width="170" height="82" rx="6"/><text class="dg-label" x="95" y="84">Read</text><text class="dg-sub" x="95" y="106">the original's code</text><text class="dg-sub" x="95" y="122">at its most exact</text>
@@ -320,6 +343,22 @@
     </svg>
     <figcaption>The agent is inside the loop. The ground truth is not. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>The loop the agent runs:</p>
+    <ol class="seq">
+      <li><strong>Read</strong> the original's code at its most exact.</li>
+      <li><strong>Write</strong> an equivalent routine, traceable to its source.</li>
+      <li><strong>Gate</strong>: build, tests, layering, and reached by a live caller.</li>
+      <li><strong>Measure</strong> against the original, by scripted comparison.</li>
+      <li><strong>Ratchet</strong>: a rise is kept; a fall needs a recorded reason.</li>
+    </ol>
+    <p>A divergence names the next job, worst first, and the loop starts again. Two things sit under it:</p>
+    <ul class="bullets">
+      <li>a register of disproved readings and an evidence grade on every claim, read by each later run;</li>
+      <li>a person, who sets the goal, captures the original running, plays the game and decides what counts.</li>
+    </ul>
+    <p class="caption">The agent is inside the loop. The ground truth is not. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</p>
+  </div>
   <div class="cs-two">
     <div>
       <h3>What got cheaper</h3>

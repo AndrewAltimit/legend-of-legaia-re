@@ -13,7 +13,7 @@
     <li><b>Extract it.</b><span>Each archive extracts to one folder. The programs to open are at the top of it; the command-line tools are one level down.</span></li>
     <li><b>Open <code>Legend of Legaia</code> or <code>Legaia Explorer</code>.</b><span>The first is the game; the second browses and exports the disc's assets. Both ask for your disc image. <code>README-PLAY.txt</code> in the same folder covers controls and where settings and saves live, and <a href="../guides/desktop-apps.html">desktop apps</a> walks through both programs.</span></li>
   </ol>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Your computer</th><th>Archive name ends in</th></tr></thead>
     <tbody>
       <tr><td>Windows on a 64-bit Intel or AMD processor</td><td><code>x86_64-pc-windows-gnu.zip</code></td></tr>
@@ -86,7 +86,7 @@ SHA256SUMS</code></pre>
 <pre><code>git tag v0.2.0
 git push origin v0.2.0</code></pre>
   <p>That is the whole procedure. The workflow runs the test gate, builds every target, and creates the release for the tag if it does not exist yet. The figure shows its four jobs.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The release workflow. A v-star tag starts three jobs in parallel: verify runs fmt, clippy and the test suite on the self-hosted runner; build-cross builds the two Linux targets and Windows on the arm64 self-hosted runner; build-macos builds the universal macOS archive on a GitHub-hosted macOS runner. Each build job uploads its archives as workflow artifacts and never touches the release. The publish job waits for all three, checks that all four archives are present, writes SHA256SUMS and makes the one edit to the GitHub release.">
       <defs>
         <marker id="rel-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -118,6 +118,21 @@ git push origin v0.2.0</code></pre>
     </svg>
     <figcaption>Only <code>publish</code> edits the release, after the test gate and both build jobs, so a release never appears with a platform missing and <code>SHA256SUMS</code> always covers every archive. The macOS build runs beside the test gate rather than after it; nothing it builds is published until the gate is green.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>A <code>v*</code> tag</strong>, pushed with <code>git push</code>, starts three jobs in parallel:
+        <ul>
+          <li><code>verify</code>: fmt, clippy and the tests, on the self-hosted runner;</li>
+          <li><code>build-cross</code>: the two Linux targets and Windows, on the arm64 host;</li>
+          <li><code>build-macos</code>: the universal macOS archive, on a GitHub-hosted runner.</li>
+        </ul>
+      </li>
+      <li><strong>The build jobs upload their archives as workflow artifacts.</strong> Neither touches the release.</li>
+      <li><strong><code>publish</code></strong> needs all three jobs. It checks for 4 archives, or fails.</li>
+      <li><strong>The GitHub release</strong> gets the 4 archives and <code>SHA256SUMS</code> in one edit.</li>
+    </ol>
+    <p class="caption">Only <code>publish</code> edits the release, after the test gate and both build jobs, so a release never appears with a platform missing and <code>SHA256SUMS</code> always covers every archive. The macOS build runs beside the test gate rather than after it; nothing it builds is published until the gate is green.</p>
+  </div>
   <ul class="bullets">
     <li>A tag containing <code>-</code> (say <code>v0.2.0-rc1</code>) is marked as a prerelease.</li>
     <li><strong>A dry run publishes nothing.</strong> The <code>workflow_dispatch</code> trigger (<code>gh workflow run release.yml -f tag=&lt;ref&gt;</code>) runs every job and leaves the archives as workflow artifacts unless its <code>publish</code> input is checked. A dry run takes any ref, a branch included; publishing takes only an existing tag, since the release action would otherwise mint a new one.</li>
@@ -127,7 +142,7 @@ git push origin v0.2.0</code></pre>
 <section class="doc-section" id="targets" data-doc="target-matrix">
   <h2>Target matrix</h2>
   <p>The self-hosted runner is <strong>arm64 Linux</strong>, so every other target is a cross-compile - including x86_64 Linux.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Target</th><th>Toolchain</th><th>Top-level programs</th></tr></thead>
     <tbody>
       <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>Native</td><td><code>Legend of Legaia</code>, <code>Legaia Explorer</code></td></tr>

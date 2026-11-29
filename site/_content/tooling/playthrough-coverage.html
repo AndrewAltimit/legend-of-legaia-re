@@ -9,7 +9,7 @@
   <p>Static analysis cannot tell a dead function from a hot one nobody has written up; a trace of the running game can.</p>
   <p>The set of functions under watch is the <em>gap-set</em>: dumped by Ghidra (the disassembler the project reads the game's code with) but cited nowhere in the docs. A <em>segment</em> is one stretch of play between two save states.</p>
   <p>Early segments (boot, the first field frame, dialogue) mostly hit code that is already documented, and the unexplained hits concentrate in battle internals, story scripting and NPC interaction. So success is measured as the gap-set shrinking per segment, not as raw coverage.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The capture and triage loop. The port catalog gives the gap-set: functions that are dumped, not documented and not ignored, written to gap_worklist.txt. A catalogued save state anchors a segment. The trace probe arms one execution breakpoint per gap-set address, plays the segment and writes a CSV of hits plus a game-mode timeline. Overlay hits are attributed to the resident overlay by containment. A person reads the dump, documents the function and tags it; once the address is cited under docs it leaves the gap-set on the next regenerate, and the segment's end state is catalogued as the next segment's anchor.">
       <defs>
         <marker id="pc-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -39,7 +39,27 @@
     </svg>
     <figcaption>One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story, which is where a human at the pad helps.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>The gap-set.</strong> The port catalog gives the functions that are dumped, not documented and not ignored, written to <code>gap_worklist.txt</code>.</li>
+      <li><strong>A save-state anchor.</strong> A catalogued, fingerprinted save state is where the segment starts.</li>
+      <li><strong>The trace probe.</strong> It arms one execution breakpoint per gap-set address and plays the segment.</li>
+      <li><strong>Hits and modes.</strong> The probe writes a CSV of the addresses that fired and a timeline of the game mode.</li>
+      <li><strong>Attribution.</strong> Each overlay hit is attributed to the resident overlay's function by containment.</li>
+      <li><strong>Read, document, tag.</strong> A person reads the dump and cites the address in <code>docs/</code>.</li>
+    </ol>
+    <p>Two things feed the next turn: a cited address leaves the gap-set when the worklist is regenerated, and the segment's end state becomes the next segment's anchor.</p>
+    <p class="caption">One turn of the loop per segment. The only input that cannot be synthesized is a save state at a new place in the story, which is where a human at the pad helps.</p>
+  </div>
   <p>The harness under it is <a href="pcsx-redux-automation.html">PCSX-Redux automation</a>; the gap-set is defined off the <a href="port-catalog.html">port catalog</a>, whose dashboard prints its live size.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul>
+      <li><strong>Anything a segment does not play.</strong> A function that fires is reachable; one that stays silent has only not been exercised by that stretch of play. The scripted sparring fight, with its single opponent, never opens the command-menu layer, so the functions behind it surfaced in the next segment's fight instead.</li>
+      <li><strong>Anything outside the gap-set.</strong> Breakpoints sit on dumped function entries only. A hit whose address no dumped function contains lies above the dumped set, and shows up as a hit with no containing range, not as a function.</li>
+      <li><strong>Which overlay an address belonged to.</strong> A hit is an address at a moment. For the overlay window it has to be <a href="#attribution">attributed</a> afterwards, from the game mode and the resident image.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="gap-set" data-doc="the-gap-set">
@@ -64,7 +84,7 @@
   </ul>
   <p>It is passive: it records whatever runs, so an input timeline is optional.</p>
   <p>Environment variables configure a run:</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Environment</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>LEGAIA_NO_SSTATE=1</code></td><td>Cold boot from BIOS (segment S1)</td></tr>
@@ -122,7 +142,7 @@
 <section class="doc-section" id="ledger" data-doc="segment-ledger">
   <h2>Segment ledger: the six segments traced</h2>
   <p>The segments chain: each one's end state is the next one's anchor. Every anchor is a retail capture shot on an unpatched image, catalogued by fingerprint (save states are gitignored; only fingerprints are cited).</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Seg</th><th>Span</th><th>Chains from the last by</th><th>What it settled</th></tr></thead>
     <tbody>
       <tr><td>S1</td><td>Cold boot, title, NEW GAME, the opening prologue</td><td>The boot-onward driver</td><td>How to drive the game from boot headless</td></tr>
