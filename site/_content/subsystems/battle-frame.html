@@ -18,7 +18,7 @@
     <p class="callout-title">Words this page uses</p>
     <ul class="bullets">
       <li>A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the battle code, tick and draw: one <em>battle frame</em>. The <strong>frame step</strong> is how many vsyncs (vertical blanks, a sixtieth of a second each) that pass is held on screen.</li>
-      <li>A <strong>seat</strong> is a combatant's slot in the fight. A <strong>clip</strong> is one animation of a body, and its <strong>cursor</strong> is the position within it.</li>
+      <li>A <strong>seat</strong> here is a combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters). A <strong>clip</strong> is one animation of a body, and its <strong>cursor</strong> is the position within it.</li>
       <li><a href="../reference/glossary.html#t-retail"><strong>Retail</strong></a> is the shipped game; <a href="../reference/glossary.html#t-port"><strong>the port</strong></a> is this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> are the native window and the browser page.</li>
       <li>A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame recording of one action on retail, paired with the port playing the same action. A fraction such as <code>.95</code> beside one is its agreement score against retail, from 0 to 1.</li>
     </ul>
@@ -124,7 +124,7 @@
 <section class="doc-section" id="tick">
   <h2>1. The tick decides</h2>
   <p>The master frame driver <code>FUN_80016444</code> runs every list's tick pass before any of its draw passes. For a battle that means, in this order:</p>
-  <ol>
+  <ol class="seq">
     <li><strong>The action state machine</strong> <code>FUN_801E295C</code> runs one state of the acting seat's turn and drains its timers by the frame step.</li>
     <li><strong>The separation pass</strong> pushes overlapping bodies apart, <strong>the stage colour pass</strong> moves the ambient ramp, and <strong>the camera</strong> frames the shot the state asked for.</li>
     <li><strong>The anim tick</strong> <code>FUN_80047430</code> runs once for each body: it advances the clip cursor by <code>(step * rate * clip_rate) &gt;&gt; 1</code>, applies the clip's root motion, walks the clip's hit events, and only then commits a clip that was staged.</li>
@@ -141,7 +141,7 @@
   <h2>2. The cast tick runs from the draw</h2>
   <p>The cast tick is the routine that counts outstanding effects, flies projectiles and lands them. It is game logic, but it has one caller, and that caller is not the tick pass: it is the battle draw tick <code>FUN_800480D8</code>. So it runs <em>after</em> every body has ticked.</p>
   <p>The call sits in a preamble that the frame's first drawn body runs behind the latch <code>ctx+0x272</code>. That preamble also holds the effect-pool walker <code>FUN_801E0080</code>, the damage popup and the effect-node sweep.</p>
-  <p class="dg-note">Cast tick <code>FUN_801E09F8</code>; its one call is <code>jal 0x801E09F8</code> at <code>0x80048130</code>.</p>
+  <p class="provenance">Cast tick <code>FUN_801E09F8</code>; its one call is <code>jal 0x801E09F8</code> at <code>0x80048130</code>.</p>
   <p>That placement sets when each part of a landing is seen:</p>
   <div class="table-wrap">
   <table>
@@ -160,7 +160,7 @@
 <section class="doc-section" id="draw">
   <h2>3. The draw emits packets</h2>
   <p>Every battle body, whether a monster, a party member or a part of a summoned creature, goes through <code>FUN_80048A08</code> once a rendered frame. That routine does four things:</p>
-  <ol>
+  <ol class="seq">
     <li><strong>Compose:</strong> the body's matrix under the camera's.</li>
     <li><strong>Pose:</strong> the pose decoder <code>FUN_8004998C</code> turns the clip cursor into bone matrices.</li>
     <li><strong>Scale:</strong> the render scale is applied.</li>
@@ -237,7 +237,7 @@
 <section class="doc-section" id="dither">
   <h2>5. The GPU colours, and sometimes dithers</h2>
   <p>For each pixel of a textured primitive the GPU:</p>
-  <ol>
+  <ol class="seq">
     <li><strong>Reads a texel index</strong> from the texture page.</li>
     <li><strong>Looks it up in a palette</strong> that lives in <strong>VRAM</strong> (video memory), not in the texture's file.</li>
     <li><strong>Multiplies by the primitive's colour</strong> as <code>texel * colour / 128</code>.</li>
@@ -250,7 +250,7 @@
     <li><strong>A cast's armed wash</strong> goes through the fade quad <code>FUN_80024EE4</code> in the farthest bucket, and that routine links <code>SetDrawMode</code> (<code>FUN_80059010</code>) with the dither argument clear ahead of its quad. Everything behind the next packet that sets the bit is undithered.</li>
     <li><strong>The ground grid</strong> <code>FUN_80026CE4</code> brackets itself with two draw-mode packets: dither on ahead of the grid, then the frame's own setting for the rest of the table.</li>
   </ul>
-  <p>So a frame that arms the wash over a stage whose grid does not draw has no packet to set the bit again. Ozma's arms 16 to 21 (an <em>arm</em> is one phase of a cast's program) show no 4x4 pattern at all in a retail recording, where the arms before them show the full one; the stacked additive fans are where it is visible, half a 5-bit step a layer.</p>
+  <p>So a frame that arms the wash over a stage whose grid does not draw has no packet to set the bit again. Ozma's arms 16 to 21 (an <em>arm</em> is one numbered branch of a <a href="../reference/glossary.html#t-cast-module">cast module</a>'s tick) show no 4x4 pattern at all in a retail recording, where the arms before them show the full one; the stacked additive fans are where it is visible, half a 5-bit step a layer.</p>
   <p>The port carries this as one flag a frame, <code>World::frame_dither</code>, and both hosts gate PSX mode's dither on it.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Not modelled</p>
@@ -269,12 +269,12 @@
   <p>No battle routine waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the step floor. A frame that runs past its step does so on what it costs. Three things make a frame dear.</p>
 
   <h4>A voice clip's CD polls</h4>
-  <p>On the emulator the films are recorded on, the longest frames are the CD stop watch: while a voice clip plays, the clip player polls the drive from the CD interrupt back to back, and a frame's work runs in the third of the CPU the polls leave. The polls' share differs by machine:</p>
+  <p>On PCSX-Redux, the emulator the films are recorded on, the longest frames are the CD stop watch: while a voice clip plays, the clip player polls the drive from the CD interrupt back to back, and a frame's work runs in the third of the CPU the polls leave. The polls' share differs by machine, because it follows how fast the drive answers a command:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Machine</th><th>Share of the CPU the polls take</th></tr></thead>
     <tbody>
-      <tr><td>The emulator the films are recorded on</td><td>about two thirds (the work runs in the third left)</td></tr>
+      <tr><td>PCSX-Redux</td><td>about two thirds: a voiced frame's work is about a third of its cost</td></tr>
       <tr><td>A console</td><td>about a sixteenth</td></tr>
       <tr><td>Mednafen</td><td>about a fifth, measured by running the same frames with the poll callback cleared</td></tr>
     </tbody>
@@ -302,7 +302,7 @@
 
   <h3>A line is spent by the time the action settles</h3>
   <p>A voice line is timed on vsyncs, and retail&rsquo;s frames under its polls run six to nine of them, so a cast&rsquo;s line has ended by the time the action settles. Of some two thousand full-party settle frames in the recordings, seventeen are loaded, in a handful of films whose line starts late in the action.</p>
-  <p>The port&rsquo;s loaded frames run shorter, so the same line covers more of its passes. On enemy casts it would reach into the Done band (the action state machine's closing states) and pan the HP-bar settle on step 4 against retail&rsquo;s 3 or 2.</p>
+  <p>The port&rsquo;s loaded frames run shorter, so the same line covers more of its passes. On enemy casts it would reach into the Done band (states <code>0x50</code> to <code>0x52</code> of the action state machine, after the strike) and pan the HP-bar settle on step 4 against retail&rsquo;s 3 or 2.</p>
   <p>The port therefore counts a line a second time on retail&rsquo;s frames, and when the action reaches the Done band the load is cut to what that count has left: a cast&rsquo;s line is spent, a line cued a few passes earlier is not. The drive itself stays busy for the line&rsquo;s own span.</p>
 
   <h3>Frames that sit on a step threshold</h3>
