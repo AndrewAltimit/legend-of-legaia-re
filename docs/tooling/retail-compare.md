@@ -557,7 +557,12 @@ engine verdict:
   parks (`A3 <flat> 7F 7F`, or the run-to-tile `CC <flat> 51 7F 7F`), is
   stood on retail's park coordinates with retail's heading, which the beat's
   last walk turned and nothing draws there
-  ([the npcs channel](#the-npcs-channel)).
+  ([the npcs channel](#the-npcs-channel)). The heading is seated also where
+  the card load already parks the placement: `garmel` `P2[10]` parks Noa and
+  Gala with `CC 1B 51 7F 7F 84 09` / `CC 1C 51 7F 7F 84 10` (compass index
+  `4`, `0x800`), and a load past it hides them facing their spawn's `0`
+  (`chapter2_garmel_pre_songi`'s flats `27` / `28`). Every later un-park in
+  `garmel` is a `4C 51` seat, which writes its own heading.
   A beat's last turn is seated where the card load already stands the
   placement on retail's seat: a heading retail holds that is a compass
   literal a partition-2 beat turns that flat to (a targeted `0x38` CAM_CFG's
@@ -1164,7 +1169,14 @@ retail's frames left let the record run on and meet on the visit, after a
 slice retail had not run. `conc3_mist_night_free` is parked on `P2[10]`
 `+0x18C5` (`A3 24 7F 7F`) with `23` glide frames left; the engine stood
 there at `26..24`, a step-`3` frame ahead of its glide, and met at `23` with
-`+0x18C5..+0x18DE` run (`facing` `.941` to `1`, `npcs` `.929` to `1`). A text segment is met once the
+`+0x18C5..+0x18DE` run (`facing` `.941` to `1`, `npcs` `.929` to `1`). A
+`4A` wait retail holds one frame step short of its target is the record's last
+frame on that PC too (`script_gate::last_wait_frame`), and is met without the
+glide: `vozz_tree_revival_return` is parked on `P2[17]` `+0x24B` (`4A 46 00`,
+count `68` at step `2`) with `56` glide frames left, the engine's glide `20`
+frames behind there, and met on the visit the frame after, with the
+`A2 09 23` behind the wait run, which binds flat `9`'s clip `35` a frame early.
+A text segment is met once the
 engine's box has typed its page and waits for the press - the press that
 turns the page, or on the last page the press that closes the box - the
 frame every such capture shows. Counting only the page-turn wait missed
