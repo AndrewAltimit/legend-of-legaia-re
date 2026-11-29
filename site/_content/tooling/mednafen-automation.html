@@ -1,12 +1,19 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; mednafen automation</div>
   <h1>Mednafen automation</h1>
-  <p class="lede">A recurring reverse-engineering question is "what code writes to this memory address?" - normally answered with a debugger <em>watchpoint</em>. Mednafen (a PlayStation emulator) has such a debugger, but it is keyboard-only and cannot be scripted. This toolkit gets the same answers offline: each mednafen save state is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them - and the same states double as rendering and audio ground truth for the engine port.</p>
+  <p class="lede">A recurring reverse-engineering question is "what code writes to this memory address?", normally answered with a debugger <em>watchpoint</em>. Mednafen (a PlayStation emulator) has such a debugger, but it is keyboard-only and cannot be scripted.</p>
+  <p class="lede">This toolkit gets the same answers offline. Each mednafen <a href="../reference/glossary.html#t-save-state">save state</a> is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them. The same states double as rendering and audio ground truth for the engine port.</p>
 </header>
 
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
-  <p>You have played to a moment - an item pickup, a level-up, the step before an encounter - and want to know which bytes of RAM that moment changed. Save a state before, a state after, diff them: every differing byte was written by code that ran in the gap. Cluster the changes into regions and you have a ranked list of structures to look up writers for in Ghidra.</p>
+  <p>You have played to a moment (an item pickup, a level-up, the step before an encounter) and want to know which bytes of RAM that moment changed.</p>
+  <ol class="steps">
+    <li><b>Bracket</b><span>Save a state before the moment and a state after it.</span></li>
+    <li><b>Diff</b><span>Every differing byte was written by code that ran in the gap.</span></li>
+    <li><b>Cluster</b><span>Group the changes into regions, ranked by size.</span></li>
+    <li><b>Look up</b><span>Find the writers of the largest regions in Ghidra, the project's disassembler.</span></li>
+  </ol>
   <figure class="diagram">
     <svg viewBox="0 0 860 150" role="img" aria-label="Pipeline: a before state and an after state bracket one gameplay event; mednafen-state diff clusters the changed bytes into regions, and Ghidra names the writer of the largest region">
       <defs><marker id="md-head" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -42,13 +49,21 @@
     <dt>Manifest</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> - names each state by <strong>label</strong>, never slot number; shared with the PCSX-Redux harness</dd>
     <dt>Unit of analysis</dt><dd>A <em>sister pair</em> of states bracketing one gameplay event</dd>
     <dt>Beyond RAM</dt><dd>The <code>GPU</code> section holds VRAM, main RAM holds the frame's display list, the <code>SPU</code> section feeds the audio oracle</dd>
-    <dt>Cannot do</dt><dd>Name a writer's return address - for that use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a></dd>
     <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, the engine's VRAM / mode-trace oracles, <a href="../formats/save-record.html">save record</a> field pinning</dd>
   </dl>
 </section>
 
+<section class="doc-section" id="limits">
+  <h2>What a diff cannot tell you</h2>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>A diff shows <em>that</em> a byte changed between two states, not which instruction changed it: it cannot name a writer's return address. For that, use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a>.</p>
+  </aside>
+</section>
+
 <section class="doc-section" id="quick-start">
-  <h2>Quick start</h2>
+  <h2>Quick start: one diff</h2>
+  <p>List the catalogued scenarios, then diff two states over the overlay window:</p>
   <div class="cli"><code>target/release/mednafen-state scenarios --manifest scripts/scenarios.toml</code></div>
   <div class="cli"><code>target/release/mednafen-state diff "$HOME/.mednafen/mcs/Legend of Legaia (USA).&lt;HASH&gt;.&lt;BEFORE&gt;" "$HOME/.mednafen/mcs/Legend of Legaia (USA).&lt;HASH&gt;.&lt;AFTER&gt;" --start 0x801C0000 --end 0x80200000 --top 8</code></div>
 <pre><code>[diff] window 0x801C0000..0x80200000  merge_gap=16  min_changed=4
@@ -58,11 +73,18 @@
     0x801F69D8  0x801F8F02   8631       90FFBD27... -&gt; 147B1F80...
     0x801FFC28  0x801FFFBE    542       C42B0880... -&gt; FFFFFFFF...
     ...</code></pre>
-  <p>For a pair bracketing a field &rarr; battle transition, the 9 KB region is the overlay window the area-load wrote into; the small regions are scattered global-state updates. Then find the writer in Ghidra (Search &rarr; For Direct References, or <code>find_lui_writers.py</code> for <code>LUI+ADDIU</code> pairs - see <a href="ghidra.html">Ghidra in Docker</a>).</p>
+  <h3 id="reading-a-diff">How to read the output</h3>
+  <p>Each row is one region of changed bytes: where it starts and ends, how many bytes changed, and the first 16 bytes before and after. This pair brackets a field &rarr; battle transition:</p>
+  <ul class="bullets">
+    <li>the 9 KB region is the overlay window the area-load wrote into;</li>
+    <li>the small regions are scattered global-state updates.</li>
+  </ul>
+  <p>Then find the writer in Ghidra: Search &rarr; For Direct References, or <code>find_lui_writers.py</code> for <code>LUI+ADDIU</code> pairs (see <a href="ghidra.html">Ghidra in Docker</a>).</p>
 </section>
 
 <section class="doc-section" id="the-save-states">
   <h2>Capture conventions</h2>
+  <p>A diff is only as readable as the pair of states behind it. Four rules keep pairs clean:</p>
   <ul class="bullets">
     <li><strong>One event per pair.</strong> A state that captures both an encounter trigger and a level-up forces the reader to disentangle two write streams.</li>
     <li><strong>Keep one state per game mode</strong> - town, field, battle-intro, battle-active each hold a distinct RAM layout.</li>
@@ -73,6 +95,7 @@
 
 <section class="doc-section" id="quick-reference">
   <h2>Command reference</h2>
+  <p>One row per task. The disclosures under the table carry the detail for the display-list, corpus and dispatch-table commands.</p>
   <table>
     <thead><tr><th>Task</th><th>Command</th><th>Notes</th></tr></thead>
     <tbody>
@@ -92,13 +115,21 @@
       <tr><td>Pin a save-block field</td><td><code>save-tool sc-diff card1 card2 --save-index N</code></td><td>Diffs SC blocks, annotated against the <a href="../formats/save-record.html#layout">save-record layout</a></td></tr>
     </tbody>
   </table>
-  <p id="frame-cost-film"><strong>Filming a battle frame's cost.</strong> <code>frame-cost-film.py</code> steps a library state frame by frame, as <code>drive-timeline.py</code> does, and logs per frame the two frame-cost words (<code>gp+0x3A8</code>, CPU work done, and <code>gp+0x3AC</code>, after <code>DrawSync</code> as the ring holds it), the step, the action state and module phase, the GPU draw-time model of both the table the GPU was handed last and the one the CPU is building, and the PC at the frame boundary.</p>
-  <p><code>frame-cost-agreement.py --mednafen</code> then runs the step law over the CPU word alone, over the larger of CPU word and model, and over the ring entry, and scores each against the step mednafen stored - which cost a real console's frame law reads (<a href="../subsystems/battle-stage-camera.html#a-frames-span">a frame's span</a>).</p>
-  <p>Each table is priced twice, on DuckStation's measured costs and on mednafen's own GPU and DMA rules (<code>med_drawn</code>, the whole wait, texture and CLUT caches included); <code>--model mednafen</code> scores the second, which lands on mednafen's GPU-bound entries within a hblank at the median where DuckStation's costs read about twenty over.</p>
+  <h3 id="frame-cost-film">Filming a battle frame's cost</h3>
+  <p>The game measures how long each frame took, in <a href="../reference/glossary.html#t-hblank-frame-cost">hblanks</a> (scanlines of time), and uses that cost to decide how many screen refreshes the next frame spans (its <em>step</em>). <code>frame-cost-film.py</code> records those measurements. It steps a library state frame by frame, as <code>drive-timeline.py</code> does, and logs per frame:</p>
+  <ul class="bullets">
+    <li>the two frame-cost words: <code>gp+0x3A8</code>, CPU work done, and <code>gp+0x3AC</code>, after <code>DrawSync</code> as the ring holds it;</li>
+    <li>the step;</li>
+    <li>the action state and module phase;</li>
+    <li>the GPU draw-time model of both the table the GPU was handed last and the one the CPU is building;</li>
+    <li>the PC at the frame boundary.</li>
+  </ul>
+  <p><code>frame-cost-agreement.py --mednafen</code> then runs the step law three ways (over the CPU word alone, over the larger of CPU word and model, and over the ring entry) and scores each against the step mednafen stored. The result says which cost a real console's frame law reads (<a href="../subsystems/battle-stage-camera.html#a-frames-span">a frame's span</a>).</p>
+  <p>Each table is priced twice: on DuckStation's measured costs, and on mednafen's own GPU and DMA rules (<code>med_drawn</code>, the whole wait, texture and CLUT caches included). <code>--model mednafen</code> scores the second, which lands on mednafen's GPU-bound entries within a hblank at the median where DuckStation's costs read about twenty over.</p>
   <details class="disclosure">
     <summary>Reading a display list: three properties that decide whether a report means anything</summary>
     <div class="disclosure-body">
-      <p>libgpu builds each frame's primitive packets in a main-RAM work buffer and links them into an ordering table, so <strong>a RAM image is that frame's display list</strong> - "does retail draw this?" is a read, not an inference.</p>
+      <p>libgpu, the console's graphics library, builds each frame's primitive packets in a main-RAM work buffer and links them into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. So <strong>a RAM image is that frame's display list</strong>: "does retail draw this?" is a read, not an inference.</p>
       <ul class="bullets">
         <li><strong>The pool is not the frame.</strong> The packet pool holds stale packets from earlier frames; only the chain reachable from an ordering table is live. A pool census over-counts, sometimes wildly.</li>
         <li><strong>Draw order is chain order.</strong> The PSX has no depth buffer; the ordering table <em>is</em> the depth policy and a later-linked packet overwrites an earlier one.</li>
@@ -120,15 +151,26 @@
   <details class="disclosure">
     <summary>Renderer dispatch tables and SC-block pinning</summary>
     <div class="disclosure-body">
-      <p><code>prim-dispatch-table</code> decodes the SCUS-resident per-prim renderer table at <code>0x8007657C</code> (4 alpha rows &times; 20 slots) and the overlay-resident variant at <code>0x801F8968</code> (one row), surfacing the eight overlay-resident high-mode renderers at <code>0x801F7644..0x801F8690</code> the world-map top view routes its TMD prims through. <code>--overlay-targets-only</code> restricts the report.</p>
-      <p><code>prim-dispatch-survey</code> compares several saves: the SCUS table must be byte-identical (it lives in code), overlay status reads <code>POP</code> / <code>stale</code> / <code>empty</code>, and any target outside <code>0x801C0000..0x801F9000</code> flags <code>(OTHER!)</code>. The same invariants are disc-gated tests in <code>crates/mednafen/tests/dispatch_table.rs</code>.</p>
-      <p><code>save-tool sc-diff</code> takes two cards or raw 8192-byte SC blocks, <code>--coalesce N</code> (default 8) merges nearby differing bytes, and <code>--range LO..HI</code> defaults to <code>0x0000..0x05C8</code> - the global header before the per-character records. Cluster width inside the header band tells you a field's type: 4 bytes &rarr; a u32 story-flag word, 2-byte stride &rarr; an inventory array.</p>
+      <p><strong><code>prim-dispatch-table</code></strong> decodes two tables: the SCUS-resident per-prim renderer table at <code>0x8007657C</code> (4 alpha rows &times; 20 slots) and the overlay-resident variant at <code>0x801F8968</code> (one row). It surfaces the eight overlay-resident high-mode renderers at <code>0x801F7644..0x801F8690</code> the world-map top view routes its TMD prims through. <code>--overlay-targets-only</code> restricts the report.</p>
+      <p><strong><code>prim-dispatch-survey</code></strong> compares several saves:</p>
+      <ul>
+        <li>the SCUS table must be byte-identical (it lives in code);</li>
+        <li>overlay status reads <code>POP</code> / <code>stale</code> / <code>empty</code>;</li>
+        <li>any target outside <code>0x801C0000..0x801F9000</code> flags <code>(OTHER!)</code>.</li>
+      </ul>
+      <p>The same invariants are disc-gated tests in <code>crates/mednafen/tests/dispatch_table.rs</code>.</p>
+      <p><strong><code>save-tool sc-diff</code></strong> takes two cards or raw 8192-byte SC blocks.</p>
+      <ul>
+        <li><code>--coalesce N</code> (default 8) merges nearby differing bytes.</li>
+        <li><code>--range LO..HI</code> defaults to <code>0x0000..0x05C8</code>, the global header before the per-character records.</li>
+        <li>Cluster width inside the header band tells you a field's type: 4 bytes &rarr; a u32 story-flag word, 2-byte stride &rarr; an inventory array.</li>
+      </ul>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="workflow-patterns">
-  <h2>Workflow patterns</h2>
+  <h2>Workflow patterns: three questions and how to answer each</h2>
   <table>
     <thead><tr><th>Question</th><th>Steps</th></tr></thead>
     <tbody>
@@ -140,14 +182,21 @@
   <details class="disclosure">
     <summary>Recording deterministic input movies</summary>
     <div class="disclosure-body">
-      <p>Mednafen <code>.mcm</code> movies record bit-exact controller input; replaying one reproduces emulator state at every frame. <code>Shift+F5</code> starts and stops recording (file lands in <code>~/.mednafen/mcm/</code>); replay with <code>scripts/mednafen/run-mednafen.sh disc.bin --state &lt;slot&gt; --movie movie.mcm</code>, then <code>F5</code> at the frame you want to keep. The resulting slots are interchangeable with the manifest.</p>
+      <p>Mednafen <code>.mcm</code> movies record bit-exact controller input; replaying one reproduces emulator state at every frame.</p>
+      <ol>
+        <li><code>Shift+F5</code> starts and stops recording. The file lands in <code>~/.mednafen/mcm/</code>.</li>
+        <li>Replay with <code>scripts/mednafen/run-mednafen.sh disc.bin --state &lt;slot&gt; --movie movie.mcm</code>.</li>
+        <li>Press <code>F5</code> at the frame you want to keep.</li>
+      </ol>
+      <p>The resulting slots are interchangeable with the manifest.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="the-scenarios-manifest">
   <h2>The scenarios manifest</h2>
-  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> declares every scenario: its slot or library backup, overlay slice, watchpoint regions and <code>diff_against</code> sisters. <code>mednafen-state watch &lt;label&gt;</code> runs one scenario's watchpoints against each sister and writes a JSON report.</p>
+  <p>A <em>scenario</em> is one named save state with what is known about it. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> declares every scenario: its slot or library backup, overlay slice, watchpoint regions and <code>diff_against</code> sisters (the states it is paired with). <code>mednafen-state watch &lt;label&gt;</code> runs one scenario's watchpoints against each sister and writes a JSON report.</p>
+  <p>One entry looks like this:</p>
 <pre><code>[[scenarios]]
 slot = 1
 label = "pre_encounter"
@@ -166,6 +215,7 @@ end = 0x80200000
 label = "battle_overlay_window"
 start = 0x801CE808
 end = 0x801F3818</code></pre>
+  <p>Live save slots get overwritten, so each scenario carries two fingerprints that detect a slot that no longer holds what the manifest says:</p>
   <table>
     <thead><tr><th>Drift guard</th><th>What it is</th><th>Who honours it</th></tr></thead>
     <tbody>
@@ -173,7 +223,13 @@ end = 0x801F3818</code></pre>
       <tr><td><code>ram_fingerprint_sha256</code></td><td>sha256 of the first 64 KiB of main RAM, computed from the save itself</td><td>Mode-trace oracle tests: a mismatching live slot is <strong>skipped, not failed</strong></td></tr>
     </tbody>
   </table>
-  <p>To add a scenario: capture a state (<code>F5</code>), add a <code>[[scenarios]]</code> block with label and description, optional watchpoints and <code>diff_against</code>, then <code>mednafen-state watch &lt;label&gt;</code>. Optional pins (<code>phase</code>, <code>pcsx_redux_sstate</code>, <code>duckstation_sav</code>) are listed in the manifest's own header comment.</p>
+  <h3 id="add-a-scenario">Adding a scenario</h3>
+  <ol class="steps">
+    <li><b>Capture</b><span>Save a state with <code>F5</code>.</span></li>
+    <li><b>Declare</b><span>Add a <code>[[scenarios]]</code> block with label and description, optional watchpoints and <code>diff_against</code>.</span></li>
+    <li><b>Run</b><span><code>mednafen-state watch &lt;label&gt;</code>.</span></li>
+  </ol>
+  <p>Optional pins (<code>phase</code>, <code>pcsx_redux_sstate</code>, <code>duckstation_sav</code>) are listed in the manifest's own header comment.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
