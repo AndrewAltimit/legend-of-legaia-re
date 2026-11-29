@@ -229,6 +229,12 @@ pub struct RetailObs {
     /// [`Self::departure_countdown`]: `3` while it waits on the CD queue for
     /// its chunk, `4` once it only waits on the countdown.
     pub departure_state: Option<u16>,
+    /// Sectors the CD driver's read in flight still has to deliver (the count
+    /// `gp+0x968`, `0x8007BC80`, which each sector's interrupt lowers) while
+    /// the driver word `gp+0x988` (`0x8007BCA0`) holds a read the poll
+    /// `FUN_8003DE7C(1)` has not yet seen end; `Some(0)` for one that has
+    /// delivered its last sector and waits on that poll. `None` with no read.
+    pub cd_read_sectors_left: Option<u32>,
     /// The buttons libpad's port-1 buffer (`0x800840F8`, refreshed at every
     /// vblank) held at the save, in the host pad's layout (the buffer's
     /// active-low halfword at `+2`, inverted): what the frame pacer's pad
@@ -589,6 +595,8 @@ impl RetailObs {
                 }
                 _ => None,
             },
+            cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
+                .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)

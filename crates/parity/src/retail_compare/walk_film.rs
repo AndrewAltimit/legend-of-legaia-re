@@ -455,9 +455,12 @@ impl WalkFilm {
         };
         // A state saved mid-departure holds the scene-change actor's
         // countdown in RAM (`RetailObs::departure_countdown`): seat the
-        // engine's parked hold on it, in state 4, the first time one is
-        // parked inside the film's opening ticks, less the frame steps the
-        // film has already opened. Left to the engine's own fresh actor,
+        // engine's parked hold on it, the first time one is parked inside the
+        // film's opening ticks, less the frame steps the film has already
+        // opened, with the actor's state and, for one still waiting on its
+        // chunk, the driver's sectors still to arrive
+        // (`RetailObs::cd_read_sectors_left`). The hold ticks the actor on the
+        // engine's own frames. Left to the engine's own fresh actor,
         // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
         // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
         // engine's.
@@ -503,27 +506,26 @@ impl WalkFilm {
             {
                 // The frames the film already opened count down from the
                 // RAM's value, a frame step each.
-                let spent = depart_spent;
                 use legaia_engine_field::scene_transition_actor::{
-                    STATE_COUNT, TRANSITION_COUNTDOWN,
+                    STATE_COUNT, chunk_read_left_vsyncs,
                 };
                 let state = retail.departure_state.unwrap_or(STATE_COUNT - 1);
                 hold.actor.state = state.min(STATE_COUNT - 1);
-                // Retail counts down a frame step at each frame it opens and
-                // hands off on the first frame past zero; the hold here counts
-                // a vsync a tick. Seat the vsync of that frame: the first frame
-                // opens `step - phase` vsyncs into the film.
-                let step = i32::from(session.host.world.clock.frame_step.max(1));
-                let phase = (retail.vsync_phase as i32).min(step);
-                let handoff = (step - phase) + (cd.max(0) / step) * step;
-                hold.actor.countdown = handoff - spent.max(0);
-                // An actor still in state 3 waits on its chunk: what is left
-                // of the read the hold's own size law gives, counted from
-                // state 2, two frames past the seed.
+                hold.actor.countdown = cd - depart_spent.max(0);
+                // An actor still in state 3 waits on its chunk: the sectors
+                // the driver had still to deliver, less the vsyncs the film
+                // has run, and two vsyncs more: the hold's count falls on the
+                // vsync it is seated on, and the film's tick `t` runs the
+                // frame retail's row `t - 1` records (a departure's mode store
+                // reads on the row after its frame, on both sides). Seated so,
+                // `son`'s, `doman`'s and `town01`'s polls find the read done on
+                // retail's frames.
                 if state == 3 {
-                    let read_since = (TRANSITION_COUNTDOWN - cd) - 2 * step + spent;
-                    let left = i64::from(hold.stream_vsyncs) - i64::from(read_since.max(0));
-                    hold.seat_stream_left(left.max(0) as u32);
+                    let left = retail
+                        .cd_read_sectors_left
+                        .map_or(0, |n| chunk_read_left_vsyncs(n) + 2)
+                        .saturating_sub(t as u32);
+                    hold.seat_stream_left(left);
                 }
                 depart_seat = None;
             }
