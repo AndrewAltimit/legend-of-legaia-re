@@ -2598,6 +2598,7 @@ mod tests {
             frame: 0,
         };
         let a = &mut w.actors[0];
+        a.active = true;
         a.battle_pose_history = std::iter::repeat_n(frame, 8).collect();
         assert_eq!(
             w.battle_frame_load_cost(),
@@ -2644,6 +2645,7 @@ mod tests {
             variant_track: Default::default(),
             frame: 0,
         };
+        w.actors[0].active = true;
         w.actors[0].battle_pose_history = std::iter::repeat_n(frame, 8).collect();
         w.close_pass_frame_cost();
         assert_eq!(
