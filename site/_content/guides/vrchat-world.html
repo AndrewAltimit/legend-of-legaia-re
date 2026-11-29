@@ -118,8 +118,18 @@
   <h2>5 &middot; Making it feel alive</h2>
   <ul class="bullets">
     <li><strong>Wandering villagers</strong> - add the kit's <code>LegaiaNpcWander</code> behaviour to any NPC the builder placed and tune radius/speed. Movement is computed per player: fine for ambience, use synced variables if everyone must agree.</li>
-    <li><strong>Grabbable weapons</strong> - <code>export-glb --items</code> exports every equipment item in the game (all four characters' weapons, Ra-Seru, armour, headgear, footwear). Copy the <code>items/</code> folder into <code>Assets/</code>, point the builder's <strong>Equipment props</strong> section at its manifest, and <em>Place equipment rack near spawn</em> lines every weapon up grounded on the world collider - scaled (half the world ratio by default: they are battle-mode models, oversized against field proportions), wrapped in a tight convex hull collider cooked from its rest pose, and wired as <code>VRC Pickup</code> physics props, so you can walk to the rack and hold Vahn's sword. Props spawn frozen on the rack and only go physical the first time someone drops one, so world load can't scatter them or drop them through the ground. Untick <strong>Weapons only</strong> to also rack the armour and Ra-Seru.</li>
-    <li><strong>Camp props</strong> - the builder also places a settings panel and a small camp near spawn (all primitives + generated materials, no game data). The panel's world-space buttons mute the music for you alone or jump the shared day/night cycle to noon or midnight for everyone - click them while the board stands (grab it only by its bottom handle; the handle is the panel's whole grab collider so it can't swallow button clicks); the two torches and two campfires are pickups you can carry anywhere and light with <em>Use</em> - fire and smoke particles, a warm flickering point light (no visible glow orb), and a spatial synthesized crackle, with the lit state synced across the instance.</li>
+    <li><strong>Grabbable weapons</strong> - <code>export-glb --items</code> exports every equipment item in the game (all four characters' weapons, Ra-Seru, armour, headgear, footwear). To put them in the world:
+      <ol>
+        <li>Copy the <code>items/</code> folder into <code>Assets/</code>.</li>
+        <li>Point the builder's <strong>Equipment props</strong> section at its manifest.</li>
+        <li><em>Place equipment rack near spawn</em> lines every weapon up grounded on the world collider.</li>
+      </ol>
+      Each racked item is scaled (half the world ratio by default: they are battle-mode models, oversized against field proportions), wrapped in a tight convex hull collider cooked from its rest pose, and wired as a <code>VRC Pickup</code> physics prop, so you can walk to the rack and hold Vahn's sword. Props spawn frozen on the rack and only go physical the first time someone drops one, so world load can't scatter them or drop them through the ground. Untick <strong>Weapons only</strong> to also rack the armour and Ra-Seru.</li>
+    <li><strong>Camp props</strong> - the builder also places a settings panel and a small camp near spawn (all primitives + generated materials, no game data).
+      <ul>
+        <li><strong>The panel.</strong> Its world-space buttons mute the music for you alone or jump the shared day/night cycle to noon or midnight for everyone. Click them while the board stands; grab it only by its bottom handle (the handle is the panel's whole grab collider so it can't swallow button clicks).</li>
+        <li><strong>The camp.</strong> The two torches and two campfires are pickups you can carry anywhere and light with <em>Use</em>: fire and smoke particles, a warm flickering point light (no visible glow orb), and a spatial synthesized crackle, with the lit state synced across the instance.</li>
+      </ul></li>
     <li><strong>More scenes</strong> - build several exported scenes into the same Unity scene and the town-exit portals connect automatically: when a portal's target root (<code>Legaia_map01</code>, say) exists, walking out the town gate teleports you onto the world map.</li>
     <li><strong>More animation</strong> - every NPC glb carries all the scene's skeleton-matching clips as <code>record_N</code> takes; retarget the generated Animator at any of them.</li>
   </ul>
@@ -133,10 +143,21 @@
     <li>Export the machine's art and data (like every export, disc-decoded and never redistributed):
       <div class="cli"><code>./asset slot-art extracted/PROT/0975_*.BIN extracted/PROT/1200_*.BIN --out "&lt;unity project&gt;/Assets/LegaiaImports/slot-art"</code></div>
     </li>
-    <li>Put a cabinet mesh in the scene. The repo ships none (a modelled cabinet tends to carry disc-derived art on its faces, which can't be committed) - any model works: a node named <code>screen</code> (a flat face looking along the cabinet's +Z) lets the builder snap and size the display automatically, three button nodes become the reel-stop buttons, and every part has a fallback - missing buttons get generated pads, no screen node means hand placement, and no cabinet at all still builds a playable machine at the scene root. A Blender-baked cabinet often fails glTFast's import with <code>UVMulti</code> errors; the kit's <code>fix-glb-uvsets.py</code> repairs the file losslessly.</li>
+    <li>Put a cabinet mesh in the scene. The repo ships none (a modelled cabinet tends to carry disc-derived art on its faces, which can't be committed), and any model works:
+      <ul>
+        <li>a node named <code>screen</code> (a flat face looking along the cabinet's +Z) lets the builder snap and size the display automatically;</li>
+        <li>three button nodes become the reel-stop buttons;</li>
+        <li>every part has a fallback - missing buttons get generated pads, no screen node means hand placement, and no cabinet at all still builds a playable machine at the scene root.</li>
+      </ul>
+      A Blender-baked cabinet often fails glTFast's import with <code>UVMulti</code> errors; the kit's <code>fix-glb-uvsets.py</code> repairs the file losslessly.</li>
     <li>Menu <strong>Legaia &gt; Build Slot Machine...</strong>, point it at the cabinet and the art folder, <strong>Build</strong>. Accept Unity's <strong>Import TMP Essentials</strong> prompt when it appears (the HUD text is TextMeshPro), then build once more so the text picks up the font.</li>
   </ol>
-  <p>In an instance, one player holds the machine per session - ownership only changes hands while it sits idle, and outcomes plus both RNG streams sync, so onlookers watch the same spin the player sees. Two editor menus keep the port honest: <strong>Legaia &gt; Verify Slot Rules</strong> replays a committed rules-parity fixture (generated by the engine's own test suite, pure arithmetic, no game data) against the actual UdonSharp class, and <strong>Legaia &gt; Slot Screen Snapshot</strong> saves the composed screen as a PNG to eyeball against the <a href="../minigames.html">minigames page</a>'s browser port of the same machine.</p>
+  <p>In an instance, one player holds the machine per session - ownership only changes hands while it sits idle, and outcomes plus both RNG streams sync, so onlookers watch the same spin the player sees.</p>
+  <p>Two editor menus keep the port honest:</p>
+  <ul class="bullets">
+    <li><strong>Legaia &gt; Verify Slot Rules</strong> replays a committed rules-parity fixture (generated by the engine's own test suite, pure arithmetic, no game data) against the actual UdonSharp class.</li>
+    <li><strong>Legaia &gt; Slot Screen Snapshot</strong> saves the composed screen as a PNG to eyeball against the <a href="../minigames.html">minigames page</a>'s browser port of the same machine.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="realism">
@@ -144,13 +165,22 @@
   <p>The builder window's <strong>Realism enhancements</strong> foldout layers a set of passes over the built root. Every pass defaults <strong>on</strong> - untick them all for the faithful retail-shaded scene. Everything the passes create is generated from scratch (shaders, dome and grass geometry, synthesized audio), so no game data is produced beyond what the export already decoded. An <em>apply to the already-built root</em> button reruns just these passes, so tuning a slider doesn't force a rebuild.</p>
   <ul class="bullets">
     <li><strong>Realistic lighting</strong> - the exported materials are unlit and the meshes carry no normals, so the pass generates smoothed normals, swaps in lit vertex-colour shaders, and adds a warm directional sun with soft shadows and a three-colour ambient. The baked retail shading keeps modulating every surface, so the scene holds its palette - Rim Elm at golden hour still looks like Rim Elm. Villagers and props get <em>light wrap</em>: on a low-poly face the lighting terminator cuts a harsh dark band, so their shading is flattened toward even light while buildings keep the full directional response.</li>
-    <li><strong>Day / night cycle</strong> - an Udon behaviour sweeps the sun through a full day on a fixed cycle (night compressed), synced across all players from the shared server clock. Night genuinely darkens the landscape - the ambient and fog sweep down to a moonlit, blue-shifted fraction of their daytime values (a "night darkness" slider sets how far) - and <strong>night lamps</strong> light up: small warm lights in the village windows - light only, no visible bulb - anchored where the retail scene's own authored window-glow shafts meet the buildings, so light spills out of the windows exactly where retail painted it, plus burning stake torches planted beside each doorway and each tree (trees are found as green canopy clusters in the world mesh), all switched on only while the sun is down.</li>
+    <li><strong>Day / night cycle</strong> - an Udon behaviour sweeps the sun through a full day on a fixed cycle (night compressed), synced across all players from the shared server clock.
+      <ul>
+        <li><strong>Night genuinely darkens the landscape.</strong> The ambient and fog sweep down to a moonlit, blue-shifted fraction of their daytime values (a "night darkness" slider sets how far).</li>
+        <li><strong>Night lamps light up,</strong> all switched on only while the sun is down. Small warm lights sit in the village windows - light only, no visible bulb - anchored where the retail scene's own authored window-glow shafts meet the buildings, so light spills out of the windows exactly where retail painted it. Burning stake torches are planted beside each doorway and each tree (trees are found as green canopy clusters in the world mesh).</li>
+      </ul></li>
     <li><strong>Sky + distance fog</strong> - a procedural skybox that tracks the sun (so it darkens with the cycle) and linear fog scaled to the scene's size.</li>
     <li><strong>Ground foliage</strong> - procedural wind-swayed grass, scattered where the terrain reads green and tinted from the ground it grows on - ground only: green triangles floating above other geometry (tree canopies, roofs) are rejected. Density, coverage threshold and seed are sliders; each rerun rescatters instead of stacking.</li>
     <li><strong>Interior room shells</strong> - the doorway-teleport interiors are unused corners of the same map, so from inside a room you'd see the skybox above and the floating village past the doorway. The pass detects each detached room from the manifest's teleport data and wraps it in a black dome fitted tightly to the room's own geometry, facing inward only: black space from inside (retail's own framing for these rooms), invisible from outside, and shadow-free so the room stays lit - with a warm fill light so it reads window-lit.</li>
     <li><strong>Smooth textures</strong> - bilinear + anisotropic filtering instead of the PSX point sampling, for the "remaster" look.</li>
     <li><strong>Ambient audio beds</strong> - quiet synthesized loops under the BGM (generated noise and sines, not disc audio): a wind/surf base, plus a daytime bed (breeze, leaf rustle, soft birds) and a night bed (crickets) that crossfade with the sun - the atmosphere holds even with the music muted from the settings panel.</li>
-    <li><strong>Villagers wander</strong> - wires the stroll behaviour on every talk-role NPC automatically, so the whole town ambles. Strolls are collision-aware: a walk that would clip a hut re-picks instead, and a downward ray keeps feet on the floor. Movement is forward-only - a direction change pivots the whole body in place before stepping off - and facing is measured, not assumed: each NPC reads the direction its torso mesh visibly faces straight off the transform chain every walking frame (the authored facing is baked into the rig's rest pose, under a stack of mirrors), and turns until the mesh faces the walk direction.</li>
+    <li><strong>Villagers wander</strong> - wires the stroll behaviour on every talk-role NPC automatically, so the whole town ambles.
+      <ul>
+        <li><strong>Strolls are collision-aware:</strong> a walk that would clip a hut re-picks instead, and a downward ray keeps feet on the floor.</li>
+        <li><strong>Movement is forward-only:</strong> a direction change pivots the whole body in place before stepping off.</li>
+        <li><strong>Facing is measured, not assumed:</strong> each NPC reads the direction its torso mesh visibly faces straight off the transform chain every walking frame (the authored facing is baked into the rig's rest pose, under a stack of mirrors), and turns until the mesh faces the walk direction.</li>
+      </ul></li>
   </ul>
   <p class="hint">Lighting, sky and fog are per-Unity-scene render settings: the last applied root wins, and turning the options off later doesn't revert them - reset via <em>Window &gt; Rendering &gt; Lighting</em>. Grass plus realtime shadows is a PC-world budget; trim density and shadow strength for Quest.</p>
 </section>
@@ -170,7 +200,15 @@
 
 <section class="doc-section" id="faithful">
   <h2>Faithful vs. approximated</h2>
-  <p>The geometry, textures, shading, placements, floor heights, walk surface, doorway trigger/landing data, shoreline morph deltas and the music render are the engine's own retail-parity kernels - the same code this site's field-scene viewer draws with. What a static export approximates: NPCs loop a clip instead of running their scripts, non-door props free-run instead of waiting for script triggers, a door's full choreography collapses to open-on-approach + teleport, and script-door variants are frozen at the fresh-game story state. The manifest already carries each NPC's role and first dialog line, so dialog and shop counters are the natural next Udon layer to build yourself.</p>
+  <p>The geometry, textures, shading, placements, floor heights, walk surface, doorway trigger/landing data, shoreline morph deltas and the music render are the engine's own retail-parity kernels - the same code this site's field-scene viewer draws with.</p>
+  <p>What a static export approximates:</p>
+  <ul class="bullets">
+    <li>NPCs loop a clip instead of running their scripts;</li>
+    <li>non-door props free-run instead of waiting for script triggers;</li>
+    <li>a door's full choreography collapses to open-on-approach + teleport;</li>
+    <li>script-door variants are frozen at the fresh-game story state.</li>
+  </ul>
+  <p>The manifest already carries each NPC's role and first dialog line, so dialog and shop counters are the natural next Udon layer to build yourself.</p>
 </section>
 
 <section class="doc-section" id="see-also">
