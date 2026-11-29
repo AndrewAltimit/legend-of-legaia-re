@@ -14,7 +14,7 @@
     <dt>Slot B</dt><dd>The second overlay slot at <code>0x801F69D8</code> where <a href="cast-module.html">cast modules</a> page in</dd>
     <dt>Port</dt><dd><code>engine-battle-vm::battle_action</code>, <code>battle_formulas</code>, <code>battle_cam_script</code>; world glue in <code>engine-core::world::battle</code></dd>
   </dl>
-  <p>On this page an <strong>actor</strong> is one combatant&rsquo;s record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is the place on the stage a combatant is assigned at setup, and also its slot number in the actor table. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game&rsquo;s per-frame logic.</p>
+  <p>On this page an <strong>actor</strong> is one combatant&rsquo;s record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is one slot of that table: seat 0 is the first party slot, and a monster seat is slot 3 or above. The <strong>stage seat</strong> is something else, the position stamped into a slot at setup. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game&rsquo;s per-frame logic.</p>
 </section>
 
 <section class="doc-section" id="map">
@@ -78,7 +78,7 @@
   <h2>The range metric: is the attacker close enough</h2>
   <p><code>FUN_8004E2F0</code> answers &ldquo;is the attacker close enough&rdquo; for the attack chain and for the animation tick&rsquo;s root-motion gate. It returns a 16-bit distance, and <strong>zero means in range</strong>.</p>
   <ul class="bullets">
-    <li><strong>The position read is asymmetric:</strong> the attacker&rsquo;s <em>live</em> pair <code>+0x34 / +0x38</code> against the target&rsquo;s <em>seat</em> pair <code>+0x3C / +0x40</code>.</li>
+    <li><strong>The position read is asymmetric:</strong> the attacker&rsquo;s <em>live</em> pair <code>+0x34 / +0x38</code> against the target&rsquo;s <em>seat</em> pair <code>+0x3C / +0x40</code>. That pair is stamped with the stage seat at setup and rewritten each drawn frame; it is the &ldquo;body pair&rdquo; of the <a href="#spacing">separation pass</a>.</li>
     <li><strong>A monster&rsquo;s size class</strong> is its record byte <code>+0x1F</code>. Small classes compare against the thresholds <code>{256, 384, 1024}</code> at <code>DAT_80078870</code>; a larger class compares against <code>size &lt;&lt; 4</code>, unsigned.</li>
     <li><strong>Each party member carries a reach offset</strong> at <code>DAT_80078878</code>: <code>{+43, 0, -53, -100}</code> for roster ids 1 to 4. It is <em>added to the distance</em>, so a positive value is a shorter reach.</li>
     <li><strong>An unreachable target is a tool.</strong> A target code the law reads as out of range is how the flee staging walks the party away: the walk&rsquo;s root motion never finds its target.</li>
@@ -133,7 +133,7 @@
 <section class="doc-section" id="escape">
   <h2>The escape roll</h2>
   <p><code>FUN_801E791C</code> decides a flee. Both sides score from speed plus how hurt they are, and each rolls <code>rand() % score</code>:</p>
-<pre><code>party_score = sum over party   (SPD * 3) &gt;&gt; 1 + (maxHP - curHP) &gt;&gt; 4
+<pre class="formula"><code>party_score = sum over party   (SPD * 3) &gt;&gt; 1 + (maxHP - curHP) &gt;&gt; 4
 enemy_score = sum over enemies  SPD           + (maxHP - curHP) &gt;&gt; 5
 Escape Boost:  roll_p += roll_p &gt;&gt; 1
 Great Escape, a pre-emptive strike, or the forced-flee flag:  roll_p = roll_e
@@ -272,7 +272,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
   <p>Neither routine reads the frame step, so the port runs it once a battle frame on either cadence.</p>
   <p><strong>A hidden body pushes from where it was last drawn.</strong> A body pair is stored only when the body is drawn (the pose decode runs inside the draw), so a body behind the lens or hidden by a cast keeps the pair it last drew with, and the pass keeps pushing against that spot. After Doomsday&rsquo;s line-up, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it.</p>
 
-  <p class="dg-note">Ports: <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>
+  <p class="provenance">Ports: <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>
 </section>
 
 <section class="doc-section" id="audio">
