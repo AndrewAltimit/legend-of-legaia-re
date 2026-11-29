@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>Two state machines share a battle. The <strong>command flow</strong> on this page collects the party&rsquo;s commands; the <strong>action SM</strong> (the <a href="battle-action.html">action state machine</a>) then plays them out. Each is a cursor byte in the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct written <code>ctx</code> below: the flow byte is <code>ctx[+0x06]</code> and the action byte is <code>ctx[+0x07]</code>. Routines are named by their RAM address (<a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></a>); <a href="../reference/glossary.html#t-retail">retail</a> is the shipped game and the <a href="../reference/glossary.html#t-port">port</a>, or engine, is this project&rsquo;s reimplementation.</p>
   <dl class="kv">
     <dt>Driver</dt><dd><code>FUN_801D0748</code> in the battle overlay (PROT 0898, base <code>0x801CE818</code>)</dd>
     <dt>State</dt><dd>One byte, <code>ctx[+0x06]</code>. Dispatch is a comparison tree at <code>0x801D0C84..0x801D0DC8</code>, not a jump table; 22 live cases, everything else falls to a default</dd>
@@ -20,6 +21,7 @@
 
 <section class="doc-section" id="flow">
   <h2>The flow</h2>
+  <p>Each box is one value of the flow byte, and each arrow is a store that moves it.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle command flow: init and intro timer lead to round start 0x14, then the Begin or Run prompt 0x1E. Begin opens the command ring 0x28, whose four D-pad arms open the item window, the magic window, the attack-mode prompt or commit Spirit. Attack leads through the arts entry screen and the target cursor. Each member returns to the ring until the last, which raises the commit-confirm screen 0x6E; Begin there arms the round at 0xFE and the action state machine runs it, returning to 0x14.">
       <defs><marker id="bcf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -84,12 +86,20 @@
       <path class="dg-edge-dim" d="M130 200 L130 180 L660 180 L660 440 L678 440" marker-end="url(#bcf-arrow)"/>
       <text class="dg-edge-label" x="420" y="174">run confirmed</text>
     </svg>
-    <figcaption>The first prompt waits out the open: the camera's entry sweep, two passes, then the <code>0x0B</code> name hold, <code>99</code> vsyncs past the sweep's park on retail. The prompt at <code>0x1E</code> belongs to the <em>round</em>, not the turn: <code>0x14</code> is its only way in, so every round opens with Begin / Run and each member then picks from the ring in turn. The item and magic windows commit through their own target sub-cursors and return to the ring for the next member, or raise <code>0x6E</code> after the last. A back attack skips the prompt and arms the round straight from the intro timer.</figcaption>
+    <figcaption>One round of the command flow, from the intro to the hand-off at <code>0xFE</code>.</figcaption>
   </figure>
+  <p>Four things about the picture are worth saying in words:</p>
+  <ul class="bullets">
+    <li><strong>The first prompt waits out the open.</strong> The camera's entry sweep comes first, then two passes, then the <code>0x0B</code> name hold, <code>99</code> vsyncs past the sweep's park on retail.</li>
+    <li><strong>The prompt at <code>0x1E</code> belongs to the <em>round</em>, not the turn.</strong> <code>0x14</code> is its only way in, so every round opens with Begin / Run and each member then picks from the ring in turn.</li>
+    <li><strong>The item and magic windows commit through their own target sub-cursors.</strong> They return to the ring for the next member, or raise <code>0x6E</code> after the last.</li>
+    <li><strong>A back attack skips the prompt</strong> and arms the round straight from the intro timer.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="states">
   <h2>State table</h2>
+  <p>Every live value of the flow byte, the address of the handler arm that runs it, what the player sees, and the states it can store next.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th><code>ctx[+0x06]</code></th><th>Arm</th><th>On screen</th><th>Leaves to</th></tr></thead>
@@ -111,18 +121,32 @@
     </tbody>
   </table>
   </div>
-  <p>The &ldquo;leaves to&rdquo; column is the exhaustive set of byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation. Two things in it are easy to get wrong:</p>
-  <ul>
-    <li><strong>The target sub-cursors are two disjoint runs</strong>, <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. Nothing handles <code>0x5F..0x63</code>. The row's target flags pick one: <code>0x40</code> the enemy side, <code>0x20</code> every target on it. Raising an all-target state writes the side's group code into the member's target byte <code>+0x1DD</code> (<code>9</code> for every monster, <code>8</code> for the whole party), and backing out re-picks the first living monster. The Spikefish Flute is the one consumable that reaches the all-enemies state <code>0x5D</code>.</li>
+  <p class="dg-note">The &ldquo;leaves to&rdquo; column is the exhaustive set of byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
+
+  <h3>Three things in the table that are easy to get wrong</h3>
+  <ul class="bullets">
+    <li>
+      <strong>The target sub-cursors are two disjoint runs</strong>, <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. Nothing handles <code>0x5F..0x63</code>.
+      <br>The row's target flags pick one: <code>0x40</code> the enemy side, <code>0x20</code> every target on it.
+      <br>Raising an all-target state writes the side's group code into the member's target byte <code>+0x1DD</code> (<code>9</code> for every monster, <code>8</code> for the whole party), and backing out re-picks the first living monster.
+      <br>The Spikefish Flute is the one consumable that reaches the all-enemies state <code>0x5D</code>.
+    </li>
     <li><strong>The one-ally cursors open on the caster.</strong> <code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</li>
     <li><strong><code>0xFF</code> is not a case.</strong> Nothing tests for it; idle is reached by falling through to the default like any unlisted value. <code>0xFE</code> is the real &ldquo;round armed&rdquo; case.</li>
   </ul>
-  <p>This byte and the action SM's <code>ctx[+0x07]</code> are cursors over the same struct and their value spaces collide: <code>ctx[7] == 0x64</code> is the start of a party run, <code>ctx[6] == 0x64</code> is a target confirm. Say which byte a state number belongs to.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A state number means nothing without its byte</p>
+    <p>This byte and the action SM's <code>ctx[+0x07]</code> are cursors over the same struct and their value spaces collide: <code>ctx[7] == 0x64</code> is the start of a party run, <code>ctx[6] == 0x64</code> is a target confirm. Say which byte a state number belongs to.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="dpad">
   <h2>Every surface is a D-pad map</h2>
-  <p>The command UI is not one menu and not a scrolling list. It is three small clusters of plate chips, each around a D-pad glyph, and <strong>there is no face-button map</strong>: each chip sits on a D-pad arm and its handler tests the packed direction mask for that arm. Read against the raw BIOS pad word the masks look like face buttons, which is how the surface was once misread. A capture settles it: in the ring, one Up press opens the item window within three frames, while repeated Triangle presses do nothing.</p>
+  <p>The command UI is not one menu and not a scrolling list. It is three small clusters of plate chips, each around a D-pad glyph, and <strong>there is no face-button map</strong>: each chip sits on a D-pad arm and its handler tests the packed direction mask for that arm.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Read raw, the masks look like face buttons</p>
+    <p>Read against the raw BIOS pad word the masks look like face buttons, and that reading is wrong. A capture settles it: in the ring, one Up press opens the item window within three frames, while repeated Triangle presses do nothing.</p>
+  </aside>
   <div class="table-wrap">
   <table>
     <thead><tr><th>State</th><th>Arm</th><th>Chip</th><th>Goes to</th></tr></thead>
@@ -139,39 +163,121 @@
     </tbody>
   </table>
   </div>
-  <p><strong>Attack is a door, not a strike.</strong> It opens the Auto / Command prompt, and the option word decides whether that prompt is shown (<code>0</code>), skipped to auto-target (<code>1</code>) or skipped to directional entry (<code>2</code>). With the Battle Command setting's highlight widget up, the same table reads as highlight-then-confirm: a pre-dispatch block walks the highlight and rewrites the input word to the highlighted arm's mask on confirm, so each handler's direction test doubles as &ldquo;take the highlighted chip&rdquo;.</p>
-  <p><strong>An arm can refuse.</strong> Item refuses under an arena course's no-item rule; the magic arm refuses a member who carries no Ra-Seru, a cursed one, and every member in the two fights that forbid Ra-Seru; Attack refuses a fighter whose three limbs are all rotted. A refused press sounds the cancel cue and leaves the ring up - no empty window opens.</p>
+
+  <h3>Attack is a door, not a strike</h3>
+  <p>Attack opens the Auto / Command prompt, and the option word decides what happens to that prompt:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Option word</th><th>The Auto / Command prompt is</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>shown</td></tr>
+      <tr><td><code>1</code></td><td>skipped to auto-target</td></tr>
+      <tr><td><code>2</code></td><td>skipped to directional entry</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>With the Battle Command setting's highlight widget up, the same table reads as highlight-then-confirm. A pre-dispatch block walks the highlight and rewrites the input word to the highlighted arm's mask on confirm, so each handler's direction test doubles as &ldquo;take the highlighted chip&rdquo;.</p>
+
+  <h3>An arm can refuse</h3>
+  <ul class="bullets">
+    <li><strong>Item</strong> refuses under an arena course's no-item rule.</li>
+    <li><strong>The magic arm</strong> refuses a member who carries no Ra-Seru, a cursed one, and every member in the two fights that forbid Ra-Seru.</li>
+    <li><strong>Attack</strong> refuses a fighter whose three limbs are all rotted.</li>
+  </ul>
+  <p>A refused press sounds the cancel cue and leaves the ring up - no empty window opens.</p>
+
+  <h3>Cancel steps back one member</h3>
   <p>The ring's cancel is its first test and forks on the step counter <code>ctx[+0x1F]</code> - how many members the cursor has walked past this round. On the first member it returns to Begin / Run; otherwise it steps back to the previous member's ring and discards that member's commit.</p>
-  <p><strong>A press waits for the battle frame.</strong> The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>), so a press acts on the next battle frame that opens after the frame before sampled it. At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame: PCSX-Redux films of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode. The engine's default takes a press on its own vsync.</p>
-  <p><strong>A character with no spells.</strong> The magic window still opens, but with nothing to list the game turns it into a text panel holding its "no magic" message. That panel takes Cross the same as Circle: either press plays the cancel sound and returns to the command ring, so there is no row to confirm and nothing to cast. The engine does the same.</p>
-  <p><strong>A menu frame is a whole battle frame.</strong> While a menu is up, retail still runs the action state machine, draws the stage, the combatants and the HUD, and the frame pacer stores what the frame cost: a full party's prompt costs 530 to 650 scanlines a frame and runs at step 3. The windows themselves add their text and cursor packets, from about 10 scanlines for the round prompt to about 55 for the item window. The engine prices every menu frame the same way, so a prompt runs at retail's step rather than at whatever step the last action left.</p>
+
+  <h3>A character with no spells gets a text panel</h3>
+  <p>The magic window still opens, but with nothing to list the game turns it into a text panel holding its "no magic" message. That panel takes Cross the same as Circle: either press plays the cancel sound and returns to the command ring, so there is no row to confirm and nothing to cast. The engine does the same.</p>
+</section>
+
+<section class="doc-section" id="timing">
+  <h2>When a press takes effect, and what a menu frame costs</h2>
+  <p>Two timing facts follow from the menu being part of the ordinary battle frame. Both are stated in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs and frame steps</a>: a vsync is one screen refresh, and the frame step is how many vsyncs one pass of the game logic spans.</p>
+
+  <h3>A press waits for the battle frame</h3>
+  <p>The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>). A press therefore acts on the next battle frame that opens after the frame before sampled it.</p>
+  <p>At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame. PCSX-Redux films of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode. The engine's default takes a press on its own vsync.</p>
+
+  <h3>A menu frame is a whole battle frame</h3>
+  <p>While a menu is up, retail still runs the action state machine, draws the stage, the combatants and the HUD, and the frame pacer stores what the frame cost.</p>
+  <dl class="kv">
+    <dt>A full party's prompt</dt><dd>530 to 650 scanlines a frame; runs at step 3</dd>
+    <dt>The windows themselves</dt><dd>Their text and cursor packets on top: from about 10 scanlines for the round prompt to about 55 for the item window</dd>
+  </dl>
+  <p>The engine prices every menu frame the same way, so a prompt runs at retail's step rather than at whatever step the last action left.</p>
 </section>
 
 <section class="doc-section" id="commit">
   <h2>An item leaves the bag at the commit</h2>
-  <p>The item window's commit takes the copy out of the bag; the effect lands only when the member's turn runs. Until then the copy is reserved on the actor (category <code>+0x1DE == 1</code>, id <code>+0x1DF</code>), and four routines hand it back through <code>FUN_800421D4</code> when the turn cannot run: the ring's cancel stepping back onto the member, the turn picker's dead-slot sweep (<code>0x801DAC58</code>), the Stone applier, and the win arm of <code>FUN_8004E568</code> (<code>0x8004F380</code>) for a battle won before the member's turn came - the last monster killed by an earlier actor, or fleeing on its own turn.</p>
-  <p><strong>The item's one-ally cursor commits on any seat.</strong> State <code>0x64</code> takes the confirm with no test of what the item can do there (<code>0x801D2A64..0x801D2AA4</code>), so a revive on a standing member or a leaf on a full one spends the copy and the turn, and the applier at the dispatch leaves the member as it was. The field Items screen is the other way: its confirm asks the validator <code>FUN_8003FB10</code> first and buzzes on a member the item cannot help.</p>
+  <p>The item window's commit takes the copy out of the bag; the effect lands only when the member's turn runs. Until then the copy is reserved on the actor (category <code>+0x1DE == 1</code>, id <code>+0x1DF</code>).</p>
+  <p>Four routines hand the copy back through <code>FUN_800421D4</code> when the turn cannot run:</p>
+  <ul class="bullets">
+    <li>the ring's cancel stepping back onto the member;</li>
+    <li>the turn picker's dead-slot sweep (<code>0x801DAC58</code>);</li>
+    <li>the Stone applier;</li>
+    <li>the win arm of <code>FUN_8004E568</code> (<code>0x8004F380</code>), for a battle won before the member's turn came - the last monster killed by an earlier actor, or fleeing on its own turn.</li>
+  </ul>
+  <aside class="callout callout-warn">
+    <p class="callout-title">The item's one-ally cursor commits on any seat</p>
+    <p>State <code>0x64</code> takes the confirm with no test of what the item can do there (<code>0x801D2A64..0x801D2AA4</code>). A revive on a standing member or a leaf on a full one therefore spends the copy and the turn, and the applier at the dispatch leaves the member as it was.</p>
+    <p>The field Items screen is the other way: its confirm asks the validator <code>FUN_8003FB10</code> first and buzzes on a member the item cannot help.</p>
+  </aside>
+</section>
 
+<section class="doc-section" id="commit-log">
   <h2>Commit log and confirm</h2>
-  <p>Each committed member gets a row of three screen elements - name, command, target - from placement records <code>0x2B + 3n</code>, where <code>n</code> is the step counter. The commit arms of the window-choreography helper <code>FUN_801D388C</code> land them, seat them off the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
+  <p>As the party commits, the screen keeps a log of what each member chose, and the last commit raises a confirm screen.</p>
+
+  <h3>The log: one row per committed member</h3>
+  <p>Each committed member gets a row of three screen elements - name, command, target - from placement records <code>0x2B + 3n</code>, where <code>n</code> is the step counter.</p>
+  <p>The commit arms of the window-choreography helper <code>FUN_801D388C</code> land them, seat them off the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
+
+  <h3>The confirm screen: Begin or Reselect</h3>
   <p>The commit-confirm screen (<code>0x6E</code>) is raised after the <strong>last member that can act</strong> has committed, for every party size - a solo party reaches it off its only member. No option gates it. Begin arms the round (<code>0xFE</code>); Reselect reopens the ring.</p>
-  <p>A sweep target reaches the action SM as a target-group code, not a sentinel: the flow writes actor <code>+0x1DD = 8</code> for the party row and <code>9</code> for the enemy row, and a self-target writes the caster's own slot. The single-enemy cursor is not a slot-order walk either: <code>FUN_801D8A88</code> builds a ring of the seated monsters and <code>FUN_801D8D00</code> steps it, so Left and Right move to the <em>angularly</em> nearest live monster. The cursor opens on the member's last target while it stands, so a bare confirm strikes the same foe again; the magic window's one-enemy cursor opens there too. The ring covers the first four monster seats only: a fifth (a Divide clone's) can be targeted only once the four below it are down.</p>
+
+  <h3>How a target reaches the action SM</h3>
+  <p>A sweep target reaches the action SM as a target-group code, not a sentinel: the flow writes actor <code>+0x1DD = 8</code> for the party row and <code>9</code> for the enemy row, and a self-target writes the caster's own slot.</p>
+  <p>The single-enemy cursor is not a slot-order walk either:</p>
+  <ul class="bullets">
+    <li><strong>It moves by angle.</strong> <code>FUN_801D8A88</code> builds a ring of the seated monsters and <code>FUN_801D8D00</code> steps it, so Left and Right move to the <em>angularly</em> nearest live monster.</li>
+    <li><strong>It opens on the last target.</strong> The cursor opens on the member's last target while it stands, so a bare confirm strikes the same foe again; the magic window's one-enemy cursor opens there too.</li>
+    <li><strong>It covers four seats.</strong> The ring covers the first four monster seats only: a fifth (a Divide clone's) can be targeted only once the four below it are down.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="tutorial">
   <h2>The sparring tutorial (overlay 967)</h2>
-  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay. Its hook <code>FUN_801F6B70</code> is indexed by <code>ctx[+0x06]</code>, and its nine live table slots are exactly the command-flow states above <strong>minus the magic window</strong> - the spar teaches attacks, items, Spirit and Hyper Arts, never magic. The hook table and every prompt string are resident in the overlay; the battle script, the MES text and the battle overlay carry none of them. The machine exists in exactly one place on the disc.</p>
-  <p>Retail has no party override for the spar: it is Vahn against Tetsu only because the story's party is Vahn alone at that point. The port makes that a rule and seats Vahn alone whenever the fight is the spar, whatever the field party holds. The fight ends on a countdown the hook arms in <code>ctx[+0x6B4]</code>, not on a wipe.</p>
-  <p>The opening caption is a timed hold the side-band tick raises before the first prompt. Its skip reads the press <em>or</em> the pad pump&rsquo;s 32-vsync held window (<code>_DAT_8007B938</code>, tested at <code>0x80056384..0x80056398</code>), so a button held through the caption cuts it as a press does. The same window is what the failed-run message and the level-up banner skips of the action state machine read.</p>
+  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay, a piece of per-stage code paged in beside the battle overlay.</p>
+  <p>Its hook <code>FUN_801F6B70</code> is indexed by <code>ctx[+0x06]</code>, and its nine live table slots are exactly the command-flow states above <strong>minus the magic window</strong> - the spar teaches attacks, items, Spirit and Hyper Arts, never magic.</p>
+  <p>The hook table and every prompt string are resident in the overlay; the battle script, the MES text and the battle overlay carry none of them. The machine exists in exactly one place on the disc.</p>
+  <ul class="bullets">
+    <li><strong>The party.</strong> Retail has no party override for the spar: it is Vahn against Tetsu only because the story's party is Vahn alone at that point. The port makes that a rule and seats Vahn alone whenever the fight is the spar, whatever the field party holds.</li>
+    <li><strong>The ending.</strong> The fight ends on a countdown the hook arms in <code>ctx[+0x6B4]</code>, not on a wipe.</li>
+    <li>
+      <strong>The opening caption</strong> is a timed hold the side-band tick raises before the first prompt. Its skip reads the press <em>or</em> the pad pump&rsquo;s 32-vsync held window (<code>_DAT_8007B938</code>, tested at <code>0x80056384..0x80056398</code>), so a button held through the caption cuts it as a press does.
+      <br>The same window is what the failed-run message and the level-up banner skips of the action state machine read.
+    </li>
+  </ul>
 </section>
 
 <section class="doc-section" id="boss-stage">
   <h2>The Cort stage modules (overlays 968 / 969)</h2>
   <p>Both modules are one function over the whole of their own code, and each is a phase machine on <code>ctx[+0x289]</code> driving the <strong>first monster seat</strong>. Neither is a <a href="cast-module.html">cast module</a>: none of the three cast entry tables names them, and only the stage pager brings them in.</p>
-  <ul>
-    <li><strong>968 - arrival.</strong> Seven phases behind a jump table at the image base, run on a countdown word in the image's own data. It re-dresses the arena for the fight: the backdrop switches to its flesh shell, an empty strip blanks the floor's tile, and two looping effects start, one scrolling the flesh texture and one hue-cycling its palette (CLUT <code>(32, 479)</code>) for the rest of the battle.</li>
-    <li><strong>969 - form change.</strong> The mid-fight transition to the evolved form.</li>
+  <dl class="kv">
+    <dt>968 - arrival</dt><dd>Seven phases behind a jump table at the image base, run on a countdown word in the image's own data</dd>
+    <dt>969 - form change</dt><dd>The mid-fight transition to the evolved form</dd>
+  </dl>
+  <p>The arrival re-dresses the arena for the fight:</p>
+  <ul class="bullets">
+    <li>the backdrop switches to its flesh shell;</li>
+    <li>an empty strip blanks the floor's tile;</li>
+    <li>two looping effects start, one scrolling the flesh texture and one hue-cycling its palette (CLUT <code>(32, 479)</code>) for the rest of the battle.</li>
   </ul>
+
+  <h3>The arrival holds the flow byte on a value nothing handles</h3>
   <p>The evolved-Cort fight is the one battle whose intro leaves the flow byte on <code>0x0C</code>, a value the comparison tree has no arm for. The battle overlay never moves it off: the stage module does, from outside, handing back <code>0x0B</code> when its arrival sequence is done. A port that does not run the module parks there forever.</p>
   <p>The arrival begins only after the entry sweep: the flow byte reaches <code>0x0C</code> in a battle-tick state the frame driver does not run until its sweep is over. Until then the boss stays as the stage loader left it, blanked, and the camera is the sweep's own.</p>
   <p>The arrival spawns its own effect parts on the boss seat, and they are not meshless: the drop's two crystal columns rise round the boss, still standing as round one opens, and fade toward black on their own program a moment later.</p>
