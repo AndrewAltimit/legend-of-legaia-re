@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier E</div>
   <h1>Tier E - code injection via the rodata gap</h1>
-  <p class="lede">A monster drops a second piece of gear. Running away banks a slice of the EXP. An enemy turns on its own side. A captured Seru keeps a permanent +35% for the rest of the game. None of those is a value that exists on the disc to be changed - they are <em>behaviour</em>, and behaviour needs instructions. This tier parks hand-assembled MIPS in bytes the executable never uses and detours the game into it.</p>
+  <p class="lede">A monster drops a second piece of gear. Running away banks a slice of the EXP. An enemy turns on its own side. A captured <a href="../../reference/glossary.html#t-seru">Seru</a> (one of the creatures the party absorbs to learn magic) keeps a permanent +35% for the rest of the game. None of those is a value that exists on the disc to be changed - they are <em>behaviour</em>, and behaviour needs instructions. This tier parks hand-assembled <a href="../../reference/glossary.html#t-mips-ghidra">MIPS</a> (the instruction set of the PlayStation's CPU) in bytes the executable never uses and detours the game into it.</p>
 </header>
 
 <div class="notice">
@@ -12,7 +12,11 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Host</dt><dd>A 1028-byte all-zero run in <code>SCUS_942.54</code> rodata at <code>0x8007AB38</code> (always resident), plus four smaller read-watch-verified dead regions totalling 652 bytes</dd>
+    <dt>Ladder</dt><dd>Rung 5 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally or an EXP grant when the party escapes</dd>
+    <dt>Costs first</dt><dd>Hand-assembled MIPS, a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature on this rung</dd>
+    <dt>Beyond tier D</dt><dd>Tiers A-D change the data and script operands that existing logic consumes. None of them can add logic the game does not have</dd>
+    <dt>Host</dt><dd>A 1028-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the top 256 bytes of that run and the other three lie elsewhere in the executable</dd>
     <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
     <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
     <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
@@ -117,12 +121,12 @@
     </svg>
     <figcaption>An all-zero check is satisfied either way. The only safe home is one a read-watchpoint in a live emulator never fires on.</figcaption>
   </figure>
-  <p>The authoritative test is not "is this in a table I know about?" but <strong>"does any instruction read this at runtime?"</strong> The final homes are chosen by arming a read-watchpoint on each candidate under PCSX-Redux and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
+  <p>The authoritative test is not "is this in a table I know about?" but <strong>"does any instruction read this at runtime?"</strong> The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
 </section>
 
 <section class="doc-section" id="gap-map">
   <h2>The contended resource</h2>
-  <p>Every code-hook feature and two data blobs share one 1028-byte run, and four small verified-dead regions hold the rest. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
+  <p>Every code-hook feature and two data blobs share one 1028-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the top 256 bytes of the run itself; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
   <table class="layout">
     <thead><tr><th>VA</th><th>Tenant</th><th>Size</th><th>Kind</th></tr></thead>
     <tbody>
@@ -130,7 +134,7 @@
       <tr><td><code>0x8007AB80</code></td><td>bonus-equipment routine + id table (<code>--equipment-drops</code>)</td><td>~128 B</td><td>code</td></tr>
       <tr><td><code>0x8007ACA0</code></td><td>enemy-ally charm routine (<code>--enemy-ally</code>)</td><td>~76 B</td><td>code</td></tr>
       <tr><td><code>0x8007AD00</code></td><td>run-away-EXP routine (<code>--flee-exp</code>)</td><td>~237 B</td><td>code</td></tr>
-      <tr><td><code>0x8007AE00</code></td><td>arena 1: shiny Seru / Super-Art menu / arts-AP hooks (mutually exclusive)</td><td>256 B</td><td>code</td></tr>
+      <tr><td><code>0x8007AE00</code></td><td>arena 1: shiny Seru / Super-Art menu / arts-AP hooks / the <a href="g-ram-payload-carrier.html">tier G</a> loader stub (mutually exclusive)</td><td>256 B</td><td>code</td></tr>
       <tr><td><code>0x8007AF00</code></td><td>Seru-trade config blob (<code>--seru-trade</code>, the config variant) - engine-facing, inert on hardware</td><td>24 B</td><td>data</td></tr>
       <tr><td><code>0x80077728</code></td><td>gap 1: shiny-Seru setup, capture, bitmap, banner string</td><td>256 B</td><td>code + data</td></tr>
       <tr><td><code>0x8007AFF8</code></td><td>arena 2: a dead pocket between two sound tables</td><td>72 B</td><td>code</td></tr>
@@ -171,7 +175,7 @@
 </details>
 
 <details class="disclosure">
-  <summary>Details: the R3000 traps</summary>
+  <summary>Details: the R3000 traps (the PlayStation's CPU)</summary>
   <div class="disclosure-body">
     <ul>
       <li><strong>Load-delay slot.</strong> A value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
@@ -189,7 +193,7 @@
       <li>Find a hook site at the right control-flow moment; record the two words it displaces.</li>
       <li>Choose a home: all-zero, outside every catalogued table, read-watch-verified, word-aligned, and sized for the routine.</li>
       <li>Replay the displaced pair inside the routine; guard every write as dead space.</li>
-      <li>Add a disc-gated oracle. If the routine is screen-sized, it has outgrown the gap - go to <a href="f-overlay-dead-region.html">tier F</a>.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it). If the routine is screen-sized, it has outgrown the gap - go to <a href="f-overlay-dead-region.html">tier F</a>.</li>
     </ol>
   </div>
 </details>

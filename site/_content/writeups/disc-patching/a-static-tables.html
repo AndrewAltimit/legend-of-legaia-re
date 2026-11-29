@@ -6,13 +6,17 @@
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Find the routine that <em>reads</em> a stat at runtime, walk back to the table it indexes, recover the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched sector. Structural bytes - ids, masks, slot types, progression gates - never move.
+  Find the routine that <em>reads</em> a stat at runtime, walk back to the table it indexes, recover the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched <a href="../../reference/glossary.html#t-sector-edc-ecc">sector</a> (its error-detection and error-correction fields cover the payload, so they are recomputed). Structural bytes - ids, masks, slot types, progression gates - never move.
 </div>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>Fixed-width tables in <code>SCUS_942.54</code> (always resident) or in a raw overlay's data section (PROT 0898 battle, PROT 0899 menu)</dd>
+    <dt>Ladder</dt><dd>Rung 1 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image. This is the bottom rung: every later tier ends in the same in-place write</dd>
+    <dt>Lets you change</dt><dd>Any value the game keeps uncompressed in a fixed-width table: what a monster yields to Steal, a spell's MP cost, an equipment bonus, a price, a move's power, an element matchup, a casino prize</dd>
+    <dt>Costs first</dt><dd>No new tooling beyond the sector write-back. The reverse engineering is per table: find the routine that reads it, recover base, stride and field offset, and validate every record</dd>
+    <dt>Cannot reach</dt><dd>A value inside a compressed record (<a href="b-lzs-slots.html">tier B</a>), a value written into a scene script (<a href="c-field-vm-operands.html">tier C</a>), or behaviour the game has no table for (<a href="e-rodata-gap-code.html">tier E</a>)</dd>
+    <dt>Target</dt><dd>Fixed-width tables in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable, always resident) or in the data section of a raw <a href="../../reference/glossary.html#t-overlay">overlay</a>, a block of code the game loads into RAM for one mode (entries 0898 battle and 0899 menu of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive)</dd>
     <dt>Edit class</dt><dd>In place, same size - no compression, no relocation, no new code</dd>
     <dt>Mods</dt><dd><code>--steals</code> &middot; <code>--spell-cost</code> &middot; <code>--equip-bonus</code> &middot; <code>--move-power</code> &middot; <code>--element-affinity</code> &middot; item prices &middot; <code>--casino</code> &middot; <code>--starting-level</code> (variant: stamp) &middot; <code>--unused-items</code> (variant: string)</dd>
     <dt>Ground truth</dt><dd>The <a href="../../reference/gamedata.html">curated game-data tables</a> - every located table is byte-validated against them before it is trusted</dd>
@@ -25,7 +29,7 @@
   <h2>How a table is pinned</h2>
   <p>None of these tables is labelled. Each is located from its <strong>consumer</strong> - the routine that reads it while the game runs - and validated against the curated tables before a single byte is written.</p>
   <div class="flow">
-    <div class="num">1</div><div class="layer">Find the reader</div><div class="desc">The steal resolver, the cast-MP deduction, the damage kernel, the shop pricer. Most live in overlays, not the executable.</div><div class="crate">Ghidra + overlay capture</div>
+    <div class="num">1</div><div class="layer">Find the reader</div><div class="desc">The steal resolver, the cast-MP deduction, the damage kernel, the shop pricer. Most live in overlays, not the executable.</div><div class="crate"><a href="../../reference/glossary.html#t-mips-ghidra">Ghidra</a> + overlay capture</div>
     <div class="num">2</div><div class="layer">Recover the base</div><div class="desc">MIPS forms a 32-bit address as a <code>lui</code>/<code>addiu</code> pair; scan for the pair, since a plain cross-reference finds nothing.</div><div class="crate">find_lui_writers.py</div>
     <div class="num">3</div><div class="layer">Read the stride + field</div><div class="desc">The index multiply gives the stride; the load offset gives the field byte.</div><div class="crate">disassembly</div>
     <div class="num">4</div><div class="layer">Validate every record</div><div class="desc">Decode the whole table and compare it to the published walkthrough data - zero mismatches or it is not the table.</div><div class="crate">gamedata</div>
@@ -113,7 +117,7 @@
       <li>Locate the table through its consumer (overlay sweep + <code>lui</code>/<code>addiu</code> scan).</li>
       <li>Decode the whole table and byte-validate every field against <code>gamedata</code>.</li>
       <li>Move only the value column; preserve every structural byte.</li>
-      <li>Add a disc-gated oracle under <code>crates/patcher/tests/</code> that re-decodes the patched image and checks the multiset is preserved and every touched sector is EDC/ECC-valid.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) under <code>crates/patcher/tests/</code> that re-decodes the patched image and checks the multiset is preserved and every touched sector is EDC/ECC-valid.</li>
     </ol>
   </div>
 </details>

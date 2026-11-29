@@ -6,13 +6,17 @@
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  The project's own LZS encoder produces streams the retail decoder accepts. Its output is slightly longer than Sony's, and that is fine: every monster occupies a fixed <code>0x14000</code>-byte slot with padding, so the re-packed stream lands in the same slot, zero-padded to the same size. Nothing downstream moves. Decoded output is trusted only after a structural check - a clean decompress proves nothing.
+  The project's own encoder for <a href="../../reference/glossary.html#t-lzs">LZS</a> (the game's compression scheme) produces streams the retail decoder accepts. Its output is slightly longer than Sony's, and that is fine: every monster occupies a fixed <code>0x14000</code>-byte slot with padding, so the re-packed stream lands in the same slot, zero-padded to the same size. Nothing downstream moves. Decoded output is trusted only after a structural check - a clean decompress proves nothing.
 </div>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (PROT 0867) and the player battle files (PROT 0863..0865)</dd>
+    <dt>Ladder</dt><dd>Rung 2 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>A value inside a compressed record: a monster's drop and drop chance, its combat stats, a character's cost to swing each weapon class</dd>
+    <dt>Costs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
+    <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here one changed byte re-encodes the whole stream, and the stream's length can change</dd>
+    <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
     <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: greedy LZSS with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
     <dt>Slot</dt><dd><code>[u32 decompressed_size][LZS stream][zero pad]</code>, fixed <code>0x14000</code> bytes per monster</dd>
     <dt>Edit class</dt><dd>In place at the slot level; <code>repack_slot</code> rejects the rare stream that would overflow</dd>
@@ -102,7 +106,7 @@
     <ol>
       <li>Confirm the field's offset in the <em>decompressed</em> record (structural check on the decode).</li>
       <li>Edit, recompress with <code>psx_lzs::compress</code>, pad back to the slot stride, reject on overflow.</li>
-      <li>Add a disc-gated oracle that re-decodes the patched slot.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) that re-decodes the patched slot.</li>
     </ol>
   </div>
 </details>

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier C</div>
   <h1>Tier C - rewriting field-VM bytecode</h1>
-  <p class="lede">What is in a chest, what a shop sells, which monsters a zone throws at you, which house door leads where: none of it is stored as data. Each is an operand inside the scene's script - the bytecode the game's field VM runs when you walk into a town. Editing it means treating the script as code: decode it, rewrite one instruction's argument, recompress into the original footprint.</p>
+  <p class="lede">What is in a chest, what a shop sells, which monsters a zone throws at you, which house door leads where: none of it is stored as data. Each is an operand inside the scene's script - the bytecode the game's <a href="../../reference/glossary.html#t-field-vm">field VM</a> (its scene-script interpreter) runs when you walk into a town. Editing it means treating the script as code: decode it, rewrite one instruction's argument, recompress into the original footprint.</p>
 </header>
 
 <div class="notice">
@@ -12,10 +12,14 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>An opcode's inline operand in a scene's MAN (the per-scene script-and-data bundle, LZS-compressed)</dd>
+    <dt>Ladder</dt><dd>Rung 3 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>What a scene's script hands out or points at: a chest's item, a shop's stock, the monsters in a zone's encounters, where a house door leads</dd>
+    <dt>Costs first</dt><dd>A field-VM disassembler, so an operand can be found by decoding instructions and not by scanning bytes, plus tier B's encoder under a stricter bound: a scene script has no padding after it, so the recompressed stream must fit the original footprint</dd>
+    <dt>Beyond tier B</dt><dd><a href="b-lzs-slots.html">Tier B</a> edits a field at a known offset in a fixed-layout record. Here the target has no fixed offset: it is the argument of a variable-width instruction, interleaved with dialogue text</dd>
+    <dt>Target</dt><dd>An opcode's inline operand in a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (the per-scene script-and-data bundle, compressed with <a href="../../reference/glossary.html#t-lzs">LZS</a>, the game's compression scheme)</dd>
     <dt>Find</dt><dd>Opcode-aware, dialogue-skipping walk with the field-VM disassembler (<code>legaia_scene_formats::field_disasm</code>)</dd>
     <dt>Write</dt><dd>Same-size operand overwrite &rarr; recompress &rarr; must fit the footprint budget</dd>
-    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's - read from the boundary, never from a rewritten stream</dd>
+    <dt>Budget</dt><dd>Distance from the MAN's <code>data_offset</code> to the next descriptor's (the scene bundle lists each asset as a descriptor holding the offset of its compressed stream) - read from the boundary, never from a rewritten stream</dd>
     <dt>Mods</dt><dd><code>--chests</code> &middot; <code>--shops</code> &middot; <code>--encounters</code> &middot; <code>--house-doors</code></dd>
     <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - opcode encodings from the dispatcher; oracles re-decode every patched scene</dd>
     <dt>Oracles</dt><dd><code>chest_patch_real.rs</code> &middot; <code>shop_patch_real.rs</code> &middot; <code>encounter_patch_real.rs</code> &middot; <code>house_door_patch_real.rs</code></dd>
@@ -110,7 +114,7 @@
       <li>Find sites with an opcode-aware walk bounded to each record - never a raw byte scan.</li>
       <li>Patch any paired display token alongside the operand.</li>
       <li>Recompress, reading the budget from the descriptor boundary; skip scenes that overflow.</li>
-      <li>Add a disc-gated oracle that re-decodes the scene.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) that re-decodes the scene.</li>
     </ol>
   </div>
 </details>

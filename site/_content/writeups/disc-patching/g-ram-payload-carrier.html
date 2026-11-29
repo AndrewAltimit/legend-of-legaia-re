@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier G</div>
   <h1>Tier G - carrying a RAM patch on disc</h1>
-  <p class="lede">On a <code>--super-arts-pack</code> disc each character has <strong>ten</strong> Super Arts - five retail, five new, each with its own name banner, hit count and animation, fired by its own arts chain. The five new ones are the <strong>Super Arts Pack</strong>, a community mod by <strong>ZetaPhoenix</strong> - and he wrote it for a GameShark, not a disc. This page is the last rung of the <a href="index.html">disc-patching ladder</a>, a series of seven techniques in ascending order: how a RAM patch built for a cheat device becomes a cold-boot disc patch, with the author's bytes installed byte-for-byte.</p>
+  <p class="lede">On a <code>--super-arts-pack</code> disc each character has <strong>ten</strong> <a href="../../reference/glossary.html#t-tactical-arts">Super Arts</a> (special finishers triggered by a longer combo string) - five retail, five new, each with its own name banner, hit count and animation, fired by its own arts chain. The five new ones are the <strong>Super Arts Pack</strong>, a community mod by <strong>ZetaPhoenix</strong> - and he wrote it for a <a href="../../reference/glossary.html#t-gameshark">GameShark</a> (a cheat cartridge that writes values into RAM while the game runs), not a disc. This page is the last rung of the <a href="index.html">disc-patching ladder</a>, a series of seven techniques in ascending order: how a RAM patch built for a cheat device becomes a cold-boot disc patch, with the author's bytes installed byte-for-byte.</p>
 </header>
 
 <div class="notice">
@@ -12,8 +12,12 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Ladder</dt><dd>Rung 7 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>It installs a payload built to sit at a fixed RAM address outside every image the game loads, unmodified - which is how an existing cheat-device mod, here fifteen new Super Arts, ships as a disc patch</dd>
+    <dt>Costs first</dt><dd>Evidence that the target RAM is free, spare disc sectors to park the payload in, an injected loader on a load path that already waits for the CD, and a fingerprint on every hook word. The loader takes the head of tier E's arena 1, so the pack excludes the other features that claim those arenas</dd>
+    <dt>Beyond tier F</dt><dd><a href="f-overlay-dead-region.html">Tier F</a> code lives inside an overlay the game loads anyway. This payload's address is covered by no overlay, so nothing brings it into RAM unless the disc gains a loader</dd>
     <dt>Payload</dt><dd>ZetaPhoenix's 3,764-byte block at <code>0x801FD000</code>: trigger tables, fifteen names, four MIPS routines, 34 animation edit-lists</dd>
-    <dt>Parking</dt><dd>Two 2,048-byte sectors in the <code>DMY.DAT</code> annex (dev-fixture space the game never reads); disc size unchanged, PPF-safe</dd>
+    <dt>Parking</dt><dd>Two 2,048-byte sectors in the <code>DMY.DAT</code> annex (dev-fixture space the game never reads); disc size unchanged, so the edit still fits a <a href="../../reference/glossary.html#t-patcher-ppf">PPF</a> (a patch file holding only the changed bytes)</dd>
     <dt>Loader</dt><dd>12-instruction stub in verified-dead arena 1 (<code>0x8007AE00</code>), entered from battle init; calls the game's own reader <code>FUN_8005E4D4</code>, then BIOS <code>FlushCache</code></dd>
     <dt>Hooks</dt><dd>Fourteen same-size words across ten sites - the author's own hook set, installed verbatim; the battle-load detour is the carrier's one addition</dd>
     <dt>Edit class</dt><dd>In place throughout (annex sectors already exist)</dd>
@@ -33,8 +37,8 @@
   <h2>Free RAM is a claim that needs evidence</h2>
   <p>The payload's home, <code>0x801FD000</code>, is above everything the game loads - and "above everything" is exactly the kind of claim this project has been burned by before ("zero is not dead"). Three measurements back it:</p>
   <ul>
-    <li>No overlay covers it: slot A - where the battle overlay PROT 0898 loads - ends at <code>0x801F7018</code>, and nothing loads higher.</li>
-    <li>Across the project's save-state library - 60 states, battles included - <code>0x801FD000..0x801FE000</code> is all-zero in every one.</li>
+    <li>No overlay covers it: <a href="../../reference/glossary.html#t-slot-a-slot-b">slot A</a> - the RAM window where the battle overlay PROT 0898 loads - ends at <code>0x801F7018</code>, and nothing loads higher.</li>
+    <li>Across the project's <a href="../../reference/glossary.html#t-save-state">save-state</a> library (emulator snapshots of the whole console) - 60 states, battles included - <code>0x801FD000..0x801FE000</code> is all-zero in every one.</li>
     <li>The stack never reaches it. A canary fill over the band, run across boot, title, FMV, casts, Super Arts, saves, scene loads and random-pad soaks, finds the deepest use at <code>0x801FE420</code> - 1,388 bytes above the block's end - and only once, while the boot code reads <code>CDNAME.TXT</code>, before any battle has streamed the block. After boot the deepest is <code>0x801FF138</code>, the FMV decoder, 4,740 bytes clear.</li>
   </ul>
   <figure class="overlay-strip">
@@ -143,10 +147,10 @@
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
-      <tr><td><code>0x801FD000</code> is free RAM</td><td>All-zero across the 60-state save library; slot A extent from the based overlay images; stack low-water from the same states</td><td><a href="../../tooling/static-overlay-pipeline.html">static-overlay-pipeline</a></td></tr>
+      <tr><td><code>0x801FD000</code> is free RAM</td><td>All-zero across the 60-state save library; slot A extent from the based overlay images; deepest stack use from a canary fill run across boot, FMV, battles, saves and scene loads</td><td><a href="../../tooling/static-overlay-pipeline.html">static-overlay-pipeline</a>, <a href="../../reference/memory-map.html#stack">memory-map</a></td></tr>
       <tr><td>Every hook site carries its known retail word</td><td>Applier + queue builder + banner routines disassembled at their recovered bases; the plan fingerprints all ten sites before writing</td><td><a href="../../subsystems/battle-action.html">battle-action</a></td></tr>
       <tr><td>The pack actually fires</td><td>Disc-gated oracle: the <em>patched</em> applier's real instructions, with the payload read back out of the annex, run in a MIPS interpreter over all 30 trigger chains - added chains rewrite the queue and index the right name; retail chains come out untouched</td><td><code>super_arts_pack_real.rs</code></td></tr>
-      <tr><td>The CD read works live</td><td>PCSX-Redux probe: boot the patched disc, walk into a random encounter, check <code>0x801FD000</code> was clear before and holds the payload at the stub's return</td><td><a href="../../tooling/pcsx-redux-automation.html">pcsx-redux-automation</a></td></tr>
+      <tr><td>The CD read works live</td><td>PCSX-Redux probe: run the patched disc from a retail save state parked one step from a random encounter, with the resident executable poked to match the patched disc; walk into the encounter, check <code>0x801FD000</code> was clear before and holds the payload at the stub's return</td><td><a href="../../tooling/pcsx-redux-automation.html">pcsx-redux-automation</a></td></tr>
       <tr><td>Nothing else moved</td><td>Byte-diff oracle: only the planned words and the annex sectors differ from the clean image, every touched sector stays EDC-valid, and a rerun is byte-identical</td><td><code>super_arts_pack_real.rs</code></td></tr>
     </tbody>
   </table>
@@ -155,7 +159,13 @@
 <details class="disclosure">
   <summary>Details: adding a tier-G mod</summary>
   <div class="disclosure-body">
-    <p>Park the payload with <code>DiscPatcher::annex_blob</code> (whole sectors, returns the LBA the stub bakes in). Prove the target RAM free the same three ways: no overlay covers it, all-zero across the save-state library, clear of the observed stack floor. Enter the loader from a load path that already waited for its own CD read, call the game's own reader, and <code>FlushCache</code> if the payload is code. Fingerprint every hook word; if the payload is someone else's, install it verbatim, check any rows it duplicates against the disc's own tables, and keep the authorship boundary in the docs as well as the code.</p>
+    <ol>
+      <li>Park the payload with <code>DiscPatcher::annex_blob</code> (whole sectors, returns the LBA the stub bakes in).</li>
+      <li>Prove the target RAM free the same three ways: no overlay covers it, all-zero across the save-state library, clear of the observed stack floor.</li>
+      <li>Enter the loader from a load path that already waited for its own CD read, call the game's own reader, and <code>FlushCache</code> if the payload is code.</li>
+      <li>Fingerprint every hook word.</li>
+      <li>If the payload is someone else's, install it verbatim, check any rows it duplicates against the disc's own tables, and keep the authorship boundary in the docs as well as the code.</li>
+    </ol>
   </div>
 </details>
 

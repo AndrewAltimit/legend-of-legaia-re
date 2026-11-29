@@ -1,18 +1,22 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">disc patching</a> &middot; Tier F</div>
   <h1>Tier F - overlay dead-region injection</h1>
-  <p class="lede">On a <code>--seru-trade</code> seed every shop in the game has a fourth line: <strong>Buy / Sell / Trade / Quit</strong>. Pick Trade and a window slides in offering to swap one of your party's learned Seru for a different one at a stated level, rotating as play time passes. Retail has no such screen. It runs on a real PlayStation because its whole code lives in bytes the shop menu already loads and never reads.</p>
+  <p class="lede">On a <code>--seru-trade</code> seed every shop in the game has a fourth line: <strong>Buy / Sell / Trade / Quit</strong>. Pick Trade and a window slides in offering to swap one of your party's learned <a href="../../reference/glossary.html#t-seru">Seru</a> (the creatures the party absorbs to learn magic) for a different one at a stated level, rotating as play time passes. Retail has no such screen. It runs on a real PlayStation because its whole code lives in bytes the shop menu already loads and never reads.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  The game's menus are <em>overlays</em> - code paged into RAM per mode. The shop menu's overlay contains a ~3.8&nbsp;KB run of bytes that no instruction or pointer references. A new screen parked there is present exactly when a shop is open, reloads with the overlay, costs nothing from the executable's contended gap, and composes with every tier-E feature. The rest is reversing the shop picker well enough to give it a fourth row.
+  The game's menus are <a href="../../reference/glossary.html#t-overlay"><em>overlays</em></a> - code paged into RAM per mode. The shop menu's overlay contains a ~3.8&nbsp;KB run of bytes that no instruction or pointer references. A new screen parked there is present exactly when a shop is open, reloads with the overlay, costs nothing from the executable's contended gap, and composes with every tier-E feature. The rest is reversing the shop picker well enough to give it a fourth row.
 </div>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Host</dt><dd>Menu overlay, PROT 0899, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
+    <dt>Ladder</dt><dd>Rung 6 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>A whole new interactive screen or system, present whenever its host overlay is loaded - here a fourth shop command with its own window, cursor, confirm prompt and effect on the party</dd>
+    <dt>Costs first</dt><dd>The host overlay's load base, recovered and checked against live RAM; a region proven free of every reference and of every runtime buffer; and enough of the host screen reversed to splice a new entry into it</dd>
+    <dt>Beyond tier E</dt><dd><a href="e-rodata-gap-code.html">Tier E</a>'s homes in the executable are small and shared by every code hook (<a href="e-rodata-gap-code.html#gap-map">the gap map</a>). A screen-sized handler does not fit there; the overlay's ~3.8&nbsp;KB dead region holds it without taking a byte from them</dd>
+    <dt>Host</dt><dd>Menu overlay, entry 0899 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive, load base <code>0x801CE818</code>; dead region <code>0x801EA440</code>&ndash;<code>0x801EB340</code></dd>
     <dt>Picker edits</dt><dd>Row clamp 3&rarr;4, box height <code>0x26</code>&rarr;<code>0x34</code>, a label-draw detour, a confirm-dispatch detour, a per-frame entry detour</dd>
     <dt>The swap</dt><dd>Character record Seru id at <code>+0x13D</code>, level at <code>+0x161</code>; records at <code>0x80084708</code>, stride <code>0x414</code>; count never changes</dd>
     <dt>Offers</dt><dd>64-bucket schedule, a pure function of the seed; kernel <code>legaia_game_tables::seru_trade</code> shared with the from-scratch engine</dd>
@@ -113,7 +117,7 @@
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
-      <tr><td>0899 is the menu overlay at <code>0x801CE818</code></td><td>Static <code>jal</code> base recovery; RAM byte-match of a <code>0x15E8C</code>-byte clean prefix across six menu-open save states</td><td><a href="../../tooling/static-overlay-pipeline.html">static-overlay-pipeline</a></td></tr>
+      <tr><td>0899 is the menu overlay at <code>0x801CE818</code></td><td>Static <code>jal</code> base recovery; RAM byte-match of a <code>0x15E8C</code>-byte clean prefix across six menu-open <a href="../../reference/glossary.html#t-save-state">save states</a> (emulator snapshots of the whole console)</td><td><a href="../../tooling/static-overlay-pipeline.html">static-overlay-pipeline</a></td></tr>
       <tr><td>Picker clamp, box height, draw order</td><td>Renderer <code>FUN_801D4868</code> and its dispatcher <code>FUN_801DAFD4</code>, disassembled at the recovered base</td><td><a href="../../subsystems/shop.html">shop</a></td></tr>
       <tr><td>The dead region is unreferenced</td><td>Address-reference scan over the based image (no literal, <code>lui</code>/<code>addiu</code>, <code>jal</code>, <code>j</code> or branch reaches it); above both save-screen card buffers; all-zero in every library capture with the overlay resident</td><td><a href="../../tooling/address-reference-scan.html">address-reference-scan</a></td></tr>
       <tr><td>Spell list layout <code>+0x13C</code> / <code>+0x13D</code> / <code>+0x161</code></td><td>Typed save-record accessors; the engine's <code>apply_trade</code> mirrors the same offsets</td><td><a href="../../formats/save-record.html">save-record</a></td></tr>
@@ -139,7 +143,18 @@
       <li><strong>Muscle Dome spectate + betting</strong> - watch two NPCs fight and wager beforehand.</li>
       <li><strong>Blood Moon</strong> - a periodic overworld event (red tint, stronger enemies, better loot).</li>
     </ul>
-    <p>Adding a tier-F mod: find a reference-free dead region in the resident host overlay (all-zero in live RAM), keep routine + data under the ceiling with a compile-time disjointness assertion, guard every write as dead space, add a disc-gated oracle.</p>
+  </div>
+</details>
+
+<details class="disclosure">
+  <summary>Details: adding a tier-F mod</summary>
+  <div class="disclosure-body">
+    <ol>
+      <li>Find a reference-free dead region in the resident host overlay (all-zero in live RAM).</li>
+      <li>Keep routine + data under the ceiling with a compile-time disjointness assertion.</li>
+      <li>Guard every write as dead space.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it).</li>
+    </ol>
   </div>
 </details>
 
