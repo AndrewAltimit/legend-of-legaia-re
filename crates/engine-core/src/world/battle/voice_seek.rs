@@ -21,7 +21,7 @@
 //! How long a seek takes follows `WorldToggles::battle_cd_timing`, the knob
 //! that says whose drive a battle frame runs on: a console's and Mednafen's
 //! take the seek law (fitted to Mednafen's CD controller, which no console
-//! timing has contradicted); PCSX-Redux's answers any seek in a few vsyncs
+//! timing has contradicted); PCSX-Redux's has finished it before `0x0A` polls
 //! ([`legaia_engine_battle_vm::battle_cd_drive::PCSX_REDUX_SEEK_VSYNCS`]),
 //! and a film's own drive seat (`CastFxState::drive_seek_seat`) overrides
 //! either.

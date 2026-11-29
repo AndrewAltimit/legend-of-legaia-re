@@ -4691,8 +4691,9 @@ The port runs the selector on every battle frame (`World::tick_voice_seek_select
 `legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
 the head stands: `summon.dat` after each initiative pick's side-band read, since the selector declines
 while that stage is up, or the file of the last battle CD-XA clip. Which drive times it is
-`WorldToggles::battle_cd_timing`: a console's and Mednafen's take the drive law, PCSX-Redux's its
-measured `4` vsyncs (`PCSX_REDUX_SEEK_VSYNCS`), and a film's drive seat replaces either. Play runs a
+`WorldToggles::battle_cd_timing`: a console's and Mednafen's take the drive law; on PCSX-Redux each retail
+`0x0A` of `battle_item_target_gaza2_retail`'s round leaves on its first pass, so its seek holds nothing
+(`PCSX_REDUX_SEEK_VSYNCS`); a film's drive seat replaces either. Play runs a
 console's, so a player's actions wait as a console's do; every PCSX-Redux film and comparison child
 keeps PCSX-Redux's. A party seat's category is the one its commit stamps (the round flow's pending
 command, a Rage seat's Attack); the last monster seat, `7`, reads its formation cell at `0x8007BD10`,

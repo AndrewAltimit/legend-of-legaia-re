@@ -112,13 +112,14 @@ pub fn party_magic_seek_clip(slot: u8, spell_class: u8) -> u8 {
     }
 }
 
-/// PCSX-Redux's seek, vsyncs from the `CdlSeekL` to `CdSync` reporting it
-/// complete: the capture band's `0x6F` poll of its seek held `4..=6` vsyncs
-/// over the PCSX-Redux harvest-state casts whatever the distance
-/// (`World::arm_capture_read_wait`), where Mednafen's drive takes
-/// [`seek_vsyncs`]. A PCSX-Redux battle (`CdTiming::PcsxRedux`) times the
-/// battle seek-ahead selector's seek on it.
-pub const PCSX_REDUX_SEEK_VSYNCS: u32 = 4;
+/// The battle seek-ahead selector's seek on PCSX-Redux's drive, as state
+/// `0x0A`'s poll sees it: none. Through `battle_item_target_gaza2_retail`'s
+/// round (two attack strings, an item, a fourth action) every `0x0A` leaves on
+/// its first pass, `2..3` vsyncs after it opens (the arena watch's path log,
+/// `docs/tooling/randomizer-internals.md`). Mednafen's drive, and a
+/// console's, take [`seek_vsyncs`]. A PCSX-Redux battle (`CdTiming::PcsxRedux`)
+/// times the selector's seek on this.
+pub const PCSX_REDUX_SEEK_VSYNCS: u32 = 0;
 
 /// `CdSync`'s answer for a command that has completed (`CdlComplete`).
 pub const CD_SYNC_COMPLETE: u32 = 2;
