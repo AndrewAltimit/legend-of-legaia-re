@@ -204,7 +204,9 @@
   <p>The one exception is the <strong>FT3</strong> lit tri, which puts its single normal <em>before</em> the vertices - which is what row 0's <code>byte4</code> (7, byte 14) encodes. Check: an object's <code>n_normal</code> equals <code>1 &times; FT4 + 3 &times; GT3 + 4 &times; GT4</code> summed over its lit groups (Rim Elm env pack slot 36 object 0: <code>8 + 44&times;3 + 100&times;4 = 540</code>).</p>
 
   <h3 id="no-lighting">Where the light comes from</h3>
-  <p>Neither of the two table-walking renderers (<code>FUN_8002735C</code>, <code>FUN_80029888</code>) reads a normal or issues a GTE lighting op: their only colour op is the depth cue (<code>DPCS</code>), and shading is the stored colour word modulating the texel on the GPU (<code>texel &times; colour / 128</code>). The lit rows' normals are read by a different path - the field's per-primitive dispatcher <code>FUN_80043390</code>, which every measured field frame's polygons come from. Flags <code>0x10..=0x17</code> select its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner through the GTE light from the normal index in the packet. Every other row is unlit. See <a href="../subsystems/shading.html">shading</a> and <a href="../subsystems/renderer.html#lighting">renderer &sect; Lighting</a>.</p>
+  <p>Neither of the two table-walking renderers (<code>FUN_8002735C</code>, <code>FUN_80029888</code>) reads a normal or issues a GTE lighting op: their only colour op is the depth cue (<code>DPCS</code>), and shading is the stored colour word modulating the texel on the GPU (<code>texel &times; colour / 128</code>).</p>
+  <p>The lit rows' normals are read by a different path - the field's per-primitive dispatcher <code>FUN_80043390</code>, which every measured field frame's polygons come from. Flags <code>0x10..=0x17</code> select its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner through the GTE light from the normal index in the packet. Every other row is unlit.</p>
+  <p>See <a href="../subsystems/shading.html">shading</a> and <a href="../subsystems/renderer.html#lighting">renderer &sect; Lighting</a>.</p>
 
   <details class="disclosure" id="vertex-index-offset">
     <summary>Vertex-index offset: where the two retail renderers disagree</summary>
@@ -220,7 +222,9 @@
           <tr><td>5, 7</td><td>0, 1</td><td><code>byte4</code> (7 / 6)</td><td><code>byte4 + 2</code> (9 / 8)</td></tr>
         </tbody>
       </table>
-      <p>The general renderer's fallback on rows 0/1 reads past the vertex indices into the normal block. The on-disc packets put a lit textured quad's four vertex indices at byte 12 for both rows, so the parser resolves <code>6</code> u16 units for both. Across every field / town env pack, offset 12 is the only candidate with zero out-of-range indices and it leaves the quads planar (0.78 units mean out-of-plane, vs 65-166 for the alternatives). Reading at the wrong offset makes indices exceed the vertex count and mesh builders drop the prims - a town house renders as a shredded pile.</p>
+      <p>The general renderer's fallback on rows 0/1 reads past the vertex indices into the normal block. The on-disc packets put a lit textured quad's four vertex indices at byte 12 for both rows, so the parser resolves <code>6</code> u16 units for both.</p>
+  <p>Across every field / town env pack, offset 12 is the only candidate with zero out-of-range indices and it leaves the quads planar (0.78 units mean out-of-plane, vs 65-166 for the alternatives).</p>
+  <p>Reading at the wrong offset makes indices exceed the vertex count and mesh builders drop the prims - a town house renders as a shredded pile.</p>
     </div>
   </details>
 </section>
