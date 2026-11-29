@@ -218,7 +218,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · crate map</div>
   <h1>The port's crate map</h1>
-  <p class="lede">The project is a Cargo workspace of small crates stacked in bands: one crate per disc format at the bottom, the format families over them, the engine's World-free kernels, the simulation, and the hosts at the top. Hover a crate to see what it uses and what uses it, click it for its scope, binaries and modules, or follow a scene from the disc to the screen.</p>
+  <p class="lede">The project is a Cargo workspace of small crates (a crate is one Rust library) stacked in bands: one crate per disc format at the bottom, the format families over them, the engine's <code>World</code>-free kernels, the simulation, and the hosts at the top. A kernel crate holds rules and state that never touch the <code>World</code> struct, the engine's live game state, so it can be unit-tested alone; a host is a program the engine runs inside, such as the native window or the browser play page. Hover a crate to see what it uses and what uses it, click it for its scope, binaries and modules, or follow a scene from the disc to the screen.</p>
 </header>
 
 <section class="doc-section breakout" id="map">
