@@ -8,8 +8,10 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd><code>SCUS_942.54</code>, RAM <code>DAT_800754C8</code>; the name pointers are read through the shifted base <code>DAT_800754D0</code> (= stats base + 8)</dd>
-    <dt>Size</dt><dd>190 records (ids <code>0x00..=0xBD</code>), 12 bytes each. Ends exactly where the description-pointer table <code>0x80075DB0</code> begins</dd>
-    <dt>In the port</dt><dd><code>legaia_game_tables::spell_names</code> (<code>SPELL_COUNT = 190</code>); CLI <code>asset spell-names &lt;SCUS&gt; [--json]</code>; engine mirror <code>engine-battle::retail_magic</code></dd>
+    <dt>Reached by</dt><dd>spell id: record <code>id</code> sits at <code>base + id &times; 12</code></dd>
+    <dt>Magic</dt><dd>none - a fixed table in the executable</dd>
+    <dt>Size / stride</dt><dd>190 records (ids <code>0x00..=0xBD</code>), 12 bytes each. Ends exactly where the description-pointer table <code>0x80075DB0</code> begins</dd>
+    <dt>Parser</dt><dd><code>legaia_game_tables::spell_names</code> (<code>SPELL_COUNT = 190</code>); CLI <code>asset spell-names &lt;SCUS&gt; [--json]</code>; engine mirror <code>engine-battle::retail_magic</code></dd>
     <dt>Confidence</dt><dd>Confirmed - readers traced in the battle and menu overlays; the curated magic chart joins byte-exact on MP</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-action.html">Battle-action SM</a> (cast + banner), <a href="../subsystems/field-menu.html">field menu</a> (descriptions), <a href="../tooling/randomizer.html#spell-cost">spell-cost slider</a>, <a href="../magic.html">Magic viewer</a></dd>
   </dl>
@@ -40,14 +42,15 @@
     <tr><td><code>name_ptr</code></td><td>Display-name C string, prefixed by a colour-control code (<code>0xCE</code>, element colour, space)</td></tr>
   </tbody>
   </table>
-  <div class="notice warn">
-    <div class="notice-title">The extent is 190, and nothing enforces it</div>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The extent is 190, and nothing enforces it</p>
     <p>The 12-byte walk does not stop at record <code>0xBD</code>; only the reader bounds it. A tool that sweeps ids up to 255 walks straight into the neighbouring tables, and a <em>write</em> there corrupts the description pointers and the arts-name table on a patched disc. <code>SPELL_COUNT</code> is 190 (<a href="#past-the-extent">reading past the extent</a>).</p>
-  </div>
+  </aside>
 </section>
 
 <section class="doc-section" id="id-ranges">
   <h2>Id ranges</h2>
+  <p>The one shared numbering splits into these bands:</p>
   <table>
   <thead><tr><th>Ids</th><th>Contents</th></tr></thead>
   <tbody>
@@ -82,7 +85,12 @@
 
 <section class="doc-section" id="target-shape">
   <h2>Target shape (<code>+2</code>)</h2>
-  <p>Two bits, read relative to the caster: <code>0x40</code> = the caster's opponents (clear = its own side), <code>0x20</code> = every target on that side (clear = single). Both target pickers test exactly these: the monster AI branches on <code>byte &amp; 0x60</code> and the player picker on <code>0x40</code> then <code>0x20</code>.</p>
+  <p>Two bits, read relative to the caster, give the shape:</p>
+  <ul class="bullets">
+    <li><code>0x40</code> = the caster's opponents (clear = its own side);</li>
+    <li><code>0x20</code> = every target on that side (clear = single).</li>
+  </ul>
+  <p>Both target pickers test exactly these: the monster AI branches on <code>byte &amp; 0x60</code> and the player picker on <code>0x40</code> then <code>0x20</code>.</p>
   <table>
   <thead><tr><th>Value</th><th>Shape</th></tr></thead>
   <tbody>
@@ -93,7 +101,11 @@
     <tr><td><code>0x66</code>, <code>0x46</code></td><td>all / one of the party (the boss specials: Mystic Circle, Final Crisis, Evil Seru Magic, Ultra Charge)</td></tr>
   </tbody>
   </table>
-  <p>Bit <code>0x02</code> is a separate flag, <em>field-castable</em>: the field Magic list greys every spell without it. Read as the side bit it happens to agree on the four player values, and misreads the rest - it would aim Cort's Mystic Circle at Cort himself. Decoder <code>SpellEntry::target_shape</code>.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Bit <code>0x02</code> is not the side bit</p>
+    <p>Bit <code>0x02</code> is a separate flag, <em>field-castable</em>: the field Magic list greys every spell without it. Read as the side bit it happens to agree on the four player values, and misreads the rest - it would aim Cort's Mystic Circle at Cort himself.</p>
+  </aside>
+  <p>Decoder <code>SpellEntry::target_shape</code>.</p>
 </section>
 
 <section class="doc-section" id="cast-classes">
@@ -108,7 +120,12 @@
   </tbody>
   </table>
   <p>Because the sub-index is static table data, the identity of every capture-class module is readable from the executable alone (<code>spell_names::capture_class_records</code>). The 32 modules (PROT 935..966) are shared: a multi-spell module dispatches per spell id at its head.</p>
-  <p>The byte has <strong>two</strong> readers, and they agree. The pager streams the module in; the battle image&#39;s cast-tick dispatcher <code>FUN_801F2160</code> re-reads the acting actor&#39;s queued id, indexes this table, takes <code>+1</code>, bounds it with <code>sltiu &hellip;, 0x20</code> and jumps through a 32-slot table - the same PROT <code>935 + sub</code> entry, ticked once per frame while the cast runs. Outside the capture class nothing dispatches on the byte, because no other class reaches that routine.</p>
+  <p>The byte has <strong>two</strong> readers, and they agree:</p>
+  <ul class="bullets">
+    <li><strong>The pager</strong> streams the module in.</li>
+    <li><strong>The battle image&#39;s cast-tick dispatcher <code>FUN_801F2160</code></strong> re-reads the acting actor&#39;s queued id, indexes this table, takes <code>+1</code>, bounds it with <code>sltiu &hellip;, 0x20</code> and jumps through a 32-slot table - the same PROT <code>935 + sub</code> entry, ticked once per frame while the cast runs.</li>
+  </ul>
+  <p>Outside the capture class nothing dispatches on the byte, because no other class reaches that routine.</p>
   <details class="disclosure">
     <summary>Capture-class module index (PROT 935..966)</summary>
     <div class="disclosure-body">
@@ -135,7 +152,8 @@
     </tbody>
     </table>
     </div>
-    <p>The sub-id space covers <code>935..=966</code> with no orphan slots. The status-only modules (940, 954, 955) are exactly the cells with no damage spells. An older attribution of 965 as a sibling of the battle-tutorial overlay was an entry-size over-read (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
+    <p>The sub-id space covers <code>935..=966</code> with no orphan slots. The status-only modules (940, 954, 955) are exactly the cells with no damage spells.</p>
+    <p>An older attribution of 965 as a sibling of the battle-tutorial overlay was an entry-size over-read (<a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>).</p>
     </div>
   </details>
 </section>
@@ -149,7 +167,11 @@
     <li><b>Queue</b><span>The chosen id is written to the actor's action byte.</span></li>
     <li><b>Banner</b><span>The action SM reads this table at that id - the same row a party cast would use.</span></li>
   </ol>
-  <p>The monster archive's own local action ids (<code>0x0C..=0x1F</code>) only gate action cost - they are <strong>not</strong> this table's id space. Two spells, Curse <code>0x40</code> and Curse All <code>0x53</code>, come from the switch alone: no record's array names them, and the cases for Skull Knight and Dead Bone queue them.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The monster archive's action ids are a different space</p>
+    <p>The monster archive's own local action ids (<code>0x0C..=0x1F</code>) only gate action cost - they are <strong>not</strong> this table's id space.</p>
+  </aside>
+  <p>Two spells, Curse <code>0x40</code> and Curse All <code>0x53</code>, come from the switch alone: no record's array names them, and the cases for Skull Knight and Dead Bone queue them.</p>
   <details class="disclosure">
     <summary>Notable special-cast switch cases</summary>
     <div class="disclosure-body">
@@ -169,15 +191,20 @@
     </tbody>
     </table>
     </div>
-    <p>The three Delilas jump-table slots share one arm that computes the spell id arithmetically from the formation id; the whole mapping is the single instruction word <code>0x2442FFD7</code> (<code>addiu v0,v0,-0x29</code>) at PROT 0898 file offset <code>0x1CFFC</code>. Two id spaces collide on <code>0xB5</code> (spell Lapis Wave, formation Cort); the branch at <code>0x801E6D04</code> is a formation test, not a spell test - <a href="../reference/re-do-not-re-walk.html#x-battle-dat_8007bd0c--0xb5-at-0x801e6d04-is-a-test-on-the-lapis-wave-spel">do-not-re-walk</a>.</p>
+    <p>The three Delilas jump-table slots share one arm that computes the spell id arithmetically from the formation id; the whole mapping is the single instruction word <code>0x2442FFD7</code> (<code>addiu v0,v0,-0x29</code>) at PROT 0898 file offset <code>0x1CFFC</code>.</p>
+    <p>Two id spaces collide on <code>0xB5</code> (spell Lapis Wave, formation Cort); the branch at <code>0x801E6D04</code> is a formation test, not a spell test - <a href="../reference/re-do-not-re-walk.html#x-battle-dat_8007bd0c--0xb5-at-0x801e6d04-is-a-test-on-the-lapis-wave-spel">do-not-re-walk</a>.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="description-index">
   <h2>Descriptions and names</h2>
-  <p>The pause menu's spell info window reads the <code>+4</code> byte and indexes a flat pointer array at <code>0x80075DB0</code>; index 0 means no description. Player-block strings are a title line, a line break, then an effect line. Parser <code>SpellEntry::desc</code>.</p>
-  <p>Each name string is followed by NUL bytes up to the next word boundary - that padding is the whole edit budget for a rename, and it is <strong>word alignment, not a fixed slot</strong> (a 13-byte name has three spare bytes, a 15-byte name one). Names nest - a text search for one finds the longer name that contains it - so the only safe way to rewrite one is through its record's pointer (<code>spell_names::name_field</code>).</p>
+  <p><strong>Descriptions.</strong> The pause menu's spell info window reads the <code>+4</code> byte and indexes a flat pointer array at <code>0x80075DB0</code>; index 0 means no description. Player-block strings are a title line, a line break, then an effect line. Parser <code>SpellEntry::desc</code>.</p>
+  <p><strong>Names.</strong> Each name string is followed by NUL bytes up to the next word boundary. That padding is the whole edit budget for a rename, and it is <strong>word alignment, not a fixed slot</strong> (a 13-byte name has three spare bytes, a 15-byte name one).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Do not find a name by searching for its text</p>
+    <p>Names nest - a text search for one finds the longer name that contains it - so the only safe way to rewrite one is through its record's pointer (<code>spell_names::name_field</code>).</p>
+  </aside>
   <h3 id="past-the-extent">Reading past the extent</h3>
   <p>Both neighbouring tables start on exact multiples of the 12-byte stride, so an over-read lands on whole words:</p>
   <table>
@@ -187,7 +214,8 @@
     <tr><td><code>0xD5..</code></td><td>the <a href="art-data.html">arts-name table</a> (20-byte stride, name pointer at <code>+0xC</code>)</td></tr>
   </tbody>
   </table>
-  <p>Whenever the arts index is <code>1 mod 3</code>, the arts name pointer and a phantom spell record's name pointer are the same four bytes (spell <code>0xD7</code> = arts record 1, Burning Flare). A rename through either coordinate is one write. <code>asset spell-names</code> sweeps 256 ids for inspection, so the aliased rows show above <code>0xD4</code>; the patcher stops at 190.</p>
+  <p>Whenever the arts index is <code>1 mod 3</code>, the arts name pointer and a phantom spell record's name pointer are the same four bytes (spell <code>0xD7</code> = arts record 1, Burning Flare). A rename through either coordinate is one write.</p>
+  <p><code>asset spell-names</code> sweeps 256 ids for inspection, so the aliased rows show above <code>0xD4</code>; the patcher stops at 190.</p>
 </section>
 
 <section class="doc-section" id="no-power-scalar">
@@ -204,7 +232,8 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <details class="disclosure"><summary>Provenance by function</summary>
+  <p>The readers are traced in the battle and menu overlays, and the curated magic chart joins byte-exact on MP.</p>
+  <details class="disclosure"><summary>Provenance by function</summary><div class="disclosure-body">
   <div class="table-wrap"><table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -217,7 +246,7 @@
       <tr><td>Disc join</td><td>-</td><td>All 11 pinned targets + MP byte-exact; the curated chart joins on MP, target and element for all 29 spells</td><td>-</td></tr>
     </tbody>
   </table></div>
-  </details>
+  </div></details>
   <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/spell-table.md" target="_blank" rel="noopener"><code>docs/formats/spell-table.md</code></a>.</p>
 </section>
 
