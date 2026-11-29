@@ -100,6 +100,8 @@ MIRRORS = [
      "site/_content/reference/re-do-not-re-walk.html"),
     ("docs/tooling/byte-accounting.md",
      "site/_content/tooling/byte-accounting.html"),
+    ("docs/tooling/execution-census.md",
+     "site/_content/tooling/execution-census.html"),
     ("docs/reference/builds.md",
      "site/_content/reference/builds.html"),
     ("docs/tooling/retail-compare.md",

@@ -333,6 +333,7 @@ const NAV = [
       { href: 'tooling/port-catalog.html', text: 'Port catalog', key: 'tooling/port-catalog' },
       { href: 'tooling/port-provenance.html', text: 'Port provenance', key: 'tooling/port-provenance', indent: true },
       { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census', indent: true },
+      { href: 'tooling/execution-census.html', text: 'Execution census', key: 'tooling/execution-census', indent: true },
       { href: 'tooling/disc-coverage.html', text: 'Disc coverage', key: 'tooling/disc-coverage' },
       { href: 'tooling/byte-accounting.html', text: 'Byte accounting', key: 'tooling/byte-accounting', indent: true },
       { href: 'tooling/recomp-differential.html', text: 'Recomp differential', key: 'tooling/recomp-differential' },

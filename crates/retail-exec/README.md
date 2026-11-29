@@ -59,6 +59,14 @@ draws, groups, primitives, cycles, morph vertices and colour word;
 Held against the emulator's own profile in
 [`docs/tooling/retail-frame-cost.md`](../../docs/tooling/retail-frame-cost.md).
 
+`census::run` resumes a state for a stretch of vsyncs with the vblank
+interrupt taken and a pad script, and counts every `jal` / `jalr` target by
+entry and image hash (`retail-exec census --scenario <label> --out <tsv>`);
+built with `branch-cov`, it writes the run's branch directions in the
+differential's table format. `scripts/ci/execution-census.py` joins it
+against the port catalog:
+[`docs/tooling/execution-census.md`](../../docs/tooling/execution-census.md).
+
 `battle_cost::PartRunner` splits a battle frame into its units: every
 dispatcher primitive by leaf and fate (linked, off-screen, culled), every
 group, call and body draw, the grid, the template tick, the effect walker visit by

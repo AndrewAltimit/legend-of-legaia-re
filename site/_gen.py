@@ -814,6 +814,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/capture-coverage.html", "Capture coverage", "tooling/capture-coverage", "tooling/capture-coverage.html"),
     ("tooling/host-drift.html", "Host drift", "tooling/host-drift", "tooling/host-drift.html"),
     ("tooling/field-op-census.html", "Field-op census", "tooling/field-op-census", "tooling/field-op-census.html"),
+    ("tooling/execution-census.html", "Execution census", "tooling/execution-census", "tooling/execution-census.html"),
     ("tooling/vrchat-world-export.html", "World export reference", "tooling/vrchat-world-export", "tooling/vrchat-world-export.html"),
     ("tooling/full-game-ladder.html", "Full-game ladder", "tooling/full-game-ladder", "tooling/full-game-ladder.html"),
     ("tooling/soak-harness.html", "Soak harness", "tooling/soak-harness", "tooling/soak-harness.html"),

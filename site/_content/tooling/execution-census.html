@@ -1,0 +1,70 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; execution census</div>
+  <h1>Execution census: what retail actually runs</h1>
+  <p class="lede">The <a href="port-catalog.html">port catalog</a> counts the addresses someone has cited, and the <a href="retail-kernel-differential.html">differential</a> says which ported routines a test runs. Neither says what retail executes. The execution census resumes every retail save state in the R3000 interpreter, records each routine entry with its hit count and the branch directions it took, and ranks the result against what the project has cited, ported and compared.</p>
+</header>
+
+<section class="doc-section" id="question" data-doc="contents,the-question">
+  <h2>The question</h2>
+  <p>For each routine retail enters during play, the census records its calls over the whole corpus (<code>hits</code>), how many distinct save states reached it (<code>states</code>), which code image it lives in (<code>scus</code>, an overlay <code>label:prot</code>, <code>kernel</code>, <code>bios</code>) and how many branch directions play takes there that no differential takes (<code>play_only</code>). Ranking by hits finds what runs every frame; ranking by states finds what every scene runs.</p>
+</section>
+
+<section class="doc-section" id="method" data-doc="method">
+  <h2>Method</h2>
+  <ul>
+    <li><strong>Entries are executed <code>jal</code> / <code>jalr</code> targets</strong>, not the Ghidra function list, so a routine nobody has named counts as readily as a cited one.</li>
+    <li><strong>Keyed by address and image hash</strong> (FNV-1a over the 32 bytes at the entry, the differential's own branch-coverage key): two overlays at one address never merge, and the census joins the differential's branch record directly.</li>
+    <li><strong>Frames cut at the master loop's per-frame call</strong> <code>FUN_8003D254</code>, before every mode dispatch, so field, battle, world map, menu and minigame modes all run under one cut. The vblank interrupt is taken, so the kernel's dispatch and libetc's callbacks run too.</li>
+    <li><strong>A scripted pad</strong> written into the SIO receive buffer before each read by the pad packer <code>FUN_8001822C</code>: idle for 60 vsyncs, then a walk, Cross taps or cursor moves by phase.</li>
+    <li><strong>A frame that never ends is a stall</strong>: nothing answers the CD-ROM, so a load ends the run, and the stalled frame's routines count once each.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="why" data-doc="why-the-interpreter">
+  <h2>Why the interpreter</h2>
+  <p>A PCSX-Redux probe could break on every known function start, but only the known ones, at the cost of a Lua callback per call, and no PCSX-Redux recording repeats exactly. Sampling the PC once a vsync is cheap and blind to anything short. The interpreter sees every call, counts it exactly, runs the same way twice, and costs a few seconds a state for a few hundred vsyncs. It gives up what lies outside the CPU and the vblank: the CD-ROM, the pad port and the GPU's time.</p>
+</section>
+
+<section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
+  <h2>The corpus and its denominator</h2>
+  <p>Every scenario whose PCSX-Redux state is on disk, less every state that is not retail ground truth (patched or poked states, the mod families). A committed runs table states, per state, the vsyncs asked for and run, the game frames and how the run ended, so every ranked figure has its denominator beside it.</p>
+</section>
+
+<section class="doc-section" id="lists" data-doc="the-three-lists">
+  <h2>The three lists</h2>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>List</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td>(a) executed, never cited</td><td>no doc, code mention, PORT tag or ignore row: logic nobody has looked at</td></tr>
+      <tr><td>(a2) executed, not ported</td><td>the ignore rows play reaches; a "no routine begins here" row a call lands on is contradicted</td></tr>
+      <tr><td>(b) executed and ported, driven narrowly</td><td>branch directions play takes that no differential takes, or a differential that runs another image at the address</td></tr>
+      <tr><td>(c) ported or documented, never executed</td><td>grouped by image: an image that ran means a rare path or dead code; one that never ran is a corpus hole</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="running" data-doc="running-it">
+  <h2>Running it</h2>
+<pre><code>python3 scripts/ci/execution-census.py --record --data captures/&lt;dir&gt; --vsyncs 300
+python3 scripts/ci/execution-census.py --data captures/&lt;dir&gt; --write-summary
+python3 scripts/ci/execution-census.py --top 40</code></pre>
+  <p>The raw tables stay outside git; the committed summary holds addresses, image hashes, counts and labels only.</p>
+</section>
+
+<section class="doc-section" id="limits" data-doc="limits">
+  <h2>Limits</h2>
+  <p>The census is bounded by its corpus, so rare content under-counts. Nothing behind a CD read runs. A routine reached only by a jump or a jump table is not an entry. The pad script walks and moves cursors but does not play. Citations are matched by address, so an overlay address cited for one overlay can stand for another overlay's routine at the same VA.</p>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="port-catalog.html">Port catalog</a>
+    <a href="retail-kernel-differential.html">Retail kernel differential</a>
+    <a href="capture-coverage.html">Capture coverage</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/execution-census.md" target="_blank" rel="noopener">Full doc</a>
+  </div>
+</section>
