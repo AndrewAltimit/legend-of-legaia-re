@@ -2043,12 +2043,13 @@ recordings' measurement. Grade `capture`.
 off by default; the field's own `derived_frame_cost` is on) prices a census-priced battle frame from the derived table instead of the
 fitted line. The census counts the frame by the table's units as it counts its links
 (`LinkCount::units`, `World::note_derived_units`), and `derived_cost::frame_hblanks` prices
-them on PCSX-Redux's clock (`2146.3` cycles an hblank) with the vblank interrupts the work
-spans. Where the census has no count of its own the pricing reads one of two stand-ins:
+them on PCSX-Redux's clock (`2146.3` cycles an hblank) with the interrupts the frame takes:
+its own `10.3` hblanks and `11.6` a vblank the work spans
+([the interrupt term](../tooling/retail-frame-cost.md#states-from-inside-a-film)). Where the census has no count of its own the pricing reads one of two stand-ins:
 
 | Unit | Engine count | Source |
 |---|---|---|
-| A primitive's fate | each census primitive by topology: linked, off-screen (the backdrop's reject), culled (near floor, behind the eye, winding) | engine geometry |
+| A primitive's fate | each census primitive by topology: linked, off-screen (the backdrop's reject), culled by the winding test, culled by the near floor or behind the eye (the longer path) | engine geometry |
 | A primitive's leaf | the class mean over the leaves, weighted by how often each ran | measured ratio |
 | Groups | `1.92` an object (`13900` groups over `7246` calls) | measured ratio |
 | A body's off-screen primitives | linked: the census applies no off-screen test to a body, and the two paths cost within `7%` | engine geometry |
@@ -2245,6 +2246,51 @@ the ring builder's `6386` cycles; Dragon Fangs' twelve sprite-arm sparks cost `4
 (`85` films) against the line's `.9646`, `.9895` and `.9669` (Neo Grude `-.071`, Death
 Game `-.051`, King Frog `-.039`, Nova `-.038`, Caruban `+.047`), so it stays opt-in. The
 line takes no build unit and does not move.
+
+**Where the derived price erred, term by term.** Each runner frame is retail's own count of
+every unit, so the table priced on it against the runner's cycles reads each term's error
+alone, and the runner against the recording reads the interrupts. Over the first frames of
+every film's library state and the states inside Dragon Fangs, King Frog, Neo Grude,
+Caruban's strike and Death Game (`2090` unclamped frames), two terms carried the films the
+pricing lost:
+
+| Term | Error before | Grounding | Now |
+|---|---|---|---|
+| The interrupts | `-11` hblanks on every frame: a frame takes `10.3` of its own besides `11.6` a vblank crossed | the runner's work against the recording, rms `12.2` to `4.6` | `derived_cost::FRAME_IRQ_CYCLES` |
+| A near-floor cull | a culled triangle priced at the two paths' mean (`78`), where the winding reject runs `68` and the near reject `127..152` | each leaf pass's cycles; Death Game's close shot culls `244` of its `320` culled triangles under the floor, `9.5` hblanks under | `PrimTally::near_tris`, `TRI_NEAR_CULLED_CYCLES` |
+| The template tick | a fixed `89` packets, where arts frames link `22..44`, strikes `60..86` and enemy casts `0..173` | the runner's packet count of `FUN_8004DA00` (the retained widget walk `FUN_80031D00`) | unchanged: the engine keeps no count of retail's widget list |
+| A ghost's object | `1159` cycles, where most frames run `550..830` (a few `1200..5400`) | the runner's `GhostDraw` part | unchanged |
+| The actor tick pass, the list walks | fixed, where `FUN_8002519C` runs `6..18` hblanks a frame by fight and the walks `2..12` | the runner's own cycles of each | unchanged |
+
+Under a capture band's line the poll ratio still reads the census line it was fitted over,
+not the derived work: priced on the derived work, Death Game's polled frames read `681` and
+step `3` where retail's ring clamps (the line's `251` under the ratio reaches it), and the
+film fell `.902` to `.806`.
+
+On the retail trajectory (`--retail-steps`, each pass priced beside the recording) the six
+films the pricing lost or won by most read per pass, the derived against the line (mean /
+rms, hblanks): Death Game `+1.0` / `7.8` against `+5.9` / `10.1` (its step right on `.96` of
+passes, from `.17`), Neo Grude `-0.9` / `10.8` against `+2.7` / `11.8`, Nova `+2.4` / `7.2`
+against `+6.1` / `9.0`, King Frog `+8.2` / `10.9` against `+6.1` / `8.7`, Dragon Fangs `+7.8` /
+`21.2` against `+1.4` / `20.1`, Caruban `+11.1` / `16.2` against `+10.7` / `16.2`. The arts and
+strike frames left over are the template tick's: a Super Art's HUD links a third of the
+packets the table charges. Against the four film sets, one build, the same recordings (the
+line against the derived pricing):
+
+| Set | Films | Line | Derived | Up / down `.005` |
+|---|---:|---:|---:|---|
+| Party arts | `22` | `.9652` | `.9665` | `5` / `3` |
+| Monster strikes | `65` | `.9896` | `.9895` | `1` / `1` |
+| Seru casts | `29` | `.9809` | `.9809` | `0` / `0` |
+| Enemy casts | `110` | `.9713` | `.9717` | `7` / `4` |
+
+The films the derived pricing lost before move to it (Neo Grude's strike `.965` to `.985`,
+Death Game, King Frog and Nova within `.005` of the line); it loses Cort's strike
+(`jou_cort_181_strike` `.985` to `.961`, its opening passes priced `727..769` where retail's
+cost `692..698`, a count the census and the walker make `65` hblanks over retail's on those
+frames), Theeder's Thunder Blast (`-.018`), Noa's Sonic Javelin (`-.018`) and Gola Gola's
+Rolling Flare (`-.014`), so it stays opt-in. Grade `capture` (runner and recordings) for the
+terms and the leaf paths' cycles, `capture` for each film row.
 
 **The three opt-in terms under the derived pricing.** The `"ME"` decode and the walker's
 branches are the derived pricing's own terms (`derived_cost::me_decode_cycles`,

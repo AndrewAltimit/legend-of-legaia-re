@@ -343,7 +343,7 @@ table is `legaia_engine_battle_loop::derived_cost`.
 |---|---:|---:|
 | A linked primitive, by leaf | `152..301` | `.071..140` |
 | An off-screen primitive | `206..260` | `.096..121` |
-| A culled primitive | `68..130` | `.032..061` |
+| A culled primitive: the winding reject / the near floor | `68` or `92` / `120..152` | `.032` or `.043` / `.056..071` |
 | A dispatcher group / call | `226` / `252` | `.105` / `.117` |
 | A body draw, fixed / an object | `1412` / `679` | `.66` / `.32` |
 | A ghost's drawn object | `1159` | `.54` |
@@ -377,7 +377,13 @@ The leaves the battle frames reach:
 
 Each path is nearly fixed. A linked primitive spreads over a few cycles, a
 culled one over the winding reject (the cheap end) and the near reject (up to
-twice that). The kind-18 bank-2 leaf enters the off-screen test on triangles as
+twice that). The culled column is the two paths' mix; apart
+(`retail-exec battle-cost --mode primhist` prints each leaf's passes by their
+cycles), a triangle leaf's winding reject is `68` cycles on every leaf and its near
+reject `127` to `152` (`140` kind `16`, `152` kind `18` bank `1`), a quad's `92` and
+`120..144`. One culled triangle in six on the film states is a near reject, and a close
+shot of the stage runs most of its culled triangles there: Death Game's capture band
+culls `320` triangles a frame, `244` of them under the near floor. The kind-18 bank-2 leaf enters the off-screen test on triangles as
 well as quads (`jal 0x80044798` at `0x80045940`, under no colour-word test).
 
 Over the dispatcher, a linked primitive and its share of the culled and
@@ -444,9 +450,17 @@ LEGAIA_RAM_AT=320,329 scripts/ci/cast-sequence.py --physical \
 Over the unclamped frames the runner reaches from `28` such states across Dragon Fangs
 (`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King Frog's strike
 (`27`), the recorded ring entry runs `31` to `33` hblanks over the runner's on the
-median (`21..49` over frames of `440` to `711`), with no clear growth over the frame's
-length: the interrupts the runner leaves out, which the count of vblanks inside a
-frame does not decide alone. The `DrawSync(0)` wait the ring
+median (`21..49` over frames of `440` to `711`): the interrupts the runner leaves out.
+The term is a step, not a slope. Over the first frames of every film's own library state
+(`894` frames, `114` films) and `220` frames from states inside Dragon Fangs, King Frog,
+Neo Grude, Caruban's strike and Death Game, the recording runs `11` over the runner on
+frames that cross no vblank (Death Game's capture band, `232` against `243`), `18` to `22`
+on frames that cross one and `33` to `35` on frames that cross two, flat between the
+steps: `10.3` hblanks a frame of its own and `11.6` a vblank the window crosses, the
+crossing counted with the interrupts in (`derived_cost::FRAME_IRQ_CYCLES`,
+`VBLANK_IRQ_CYCLES`). The runner's own work with that term lands on the recording at rms
+`4.6` hblanks, against `12.2` with the vblanks' term alone, which read every frame `11`
+under. The `DrawSync(0)` wait the ring
 entry includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
 at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on every
 Dragon Fangs state and on fifteen through Megaton Press (`nivora_duel_pre_megaton_press`,
