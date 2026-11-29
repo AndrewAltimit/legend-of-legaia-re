@@ -439,6 +439,7 @@ Facts pinned by capture and data:
 
 - `battle_gimard_tail_fire_a` / `_b` (Tail Fire striking Vahn) hold `+0x21F = 1`, `+0x0C = 0x1000` and a red `+0x04` word eight lane-units apart between the two frames (the arm-0 ease at `1 * 8` per frame). The struck Vahn reads red `160..248` over green / blue `8..80` across his texture.
 - The impact table's five words are red, two blues, a violet and white (`0x801F53D4`, parsed by `legaia_game_tables::move_power::parse_impact_effect_table`).
+- `battle_ropeway_party_gala_flying_knee_late` (Gala's Flying Knee on a Killer Bee) puts no tint on either monster seat: a store watch on seats `3` and `4` (`+0x04`, `+0x0C`, `+0x21C`, `+0x21F`) logs only arm 0's pass over a neutral word (`0x8005059C`) and the selector clear (`0x80050210`) every pass of the film. The orange on the bee in its first frames is the hit sparks over it, not the body's colour.
 - A colour word of `0` is the summon-hide's "not drawn" value (`FUN_800480D8`'s word-zero arm), not a black tint.
 
 **Engine.** Both hosts render the whole tint pass through the per-draw depth-cue seam, one rule for every writer. `World::battle_actor_draw_plan` runs `engine-battle-vm::battle_actor_tint` (the port of `FUN_8004A908`) and the draw tick `engine-battle-vm::battle_actor_tick` (`FUN_800480D8`) per body per frame; both hosts take the far colour and `IR0` from it and skip the bodies it does not draw.
