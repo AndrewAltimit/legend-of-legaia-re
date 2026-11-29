@@ -115,11 +115,26 @@
       <tr><td>Labels</td><td><code>legaia_disc_audit::tim_labels</code></td><td>Content-fingerprint (FNV-1a-64) keyed names - a coarse category or a pinned role - shared by both tiers and shown in the viewer</td><td><code>--rollup</code> on either command for count + digest</td></tr>
     </tbody>
   </table>
-  <p>Both tiers admit a hit only through <code>parse_strict</code>: no reserved flag bits, pixel mode 0..3, block sizes exactly <code>12 + w*h*2</code>, non-zero dimensions, image rectangle inside VRAM. The CLUT rectangle is deliberately <em>not</em> bounds-checked - the <a href="npc-palette.html">row-479 palette band</a> parks legitimate blocks at rows 510..511 with heights up to 16. The deep tier additionally requires the decoded bytes to render to RGBA, because <a href="lzs.html">LZS decompresses anything without error</a>. The <a href="../viewer.html#tim-catalog">asset viewer</a> builds both catalogs live from a user-supplied disc.</p>
+  <p>Both tiers admit a hit only through <code>parse_strict</code>, which requires:</p>
+  <ul class="bullets">
+    <li>no reserved flag bits,</li>
+    <li>pixel mode 0..3,</li>
+    <li>block sizes exactly <code>12 + w*h*2</code>,</li>
+    <li>non-zero dimensions,</li>
+    <li>the image rectangle inside VRAM.</li>
+  </ul>
+  <p>The CLUT rectangle is deliberately <em>not</em> bounds-checked - the <a href="npc-palette.html">row-479 palette band</a> parks legitimate blocks at rows 510..511 with heights up to 16. The deep tier additionally requires the decoded bytes to render to RGBA, because <a href="lzs.html">LZS decompresses anything without error</a>.</p>
+  <p>The <a href="../viewer.html#tim-catalog">asset viewer</a> builds both catalogs live from a user-supplied disc.</p>
   <details class="disclosure">
     <summary>Details: how labels are assigned</summary>
     <div class="disclosure-body">
-      <p>A label is either a coarse visual category from reviewing decoded thumbnails (<code>environment</code>, <code>terrain</code>, <code>foliage</code>, <code>character</code>, <code>ui-text</code>, <code>effect</code>, <code>other</code>) or a precise role for a texture whose loader site is pinned (menu-glyph atlas, main-title sprite sheet, the four <code>init.pak</code> publisher / warning logos, the load-screen UI sheet, party portraits, empty-slot frame). <code>asset tim-render-distinct</code> decodes each distinct fingerprint to a local PNG and <code>scripts/asset-investigation/montage_tims.py</code> lays them into contact sheets; the PNGs stay local, only the fingerprint-to-label table is committed. The flat tier has an external reference decoder as its oracle; the deep tier has none.</p>
+      <p>A label is one of two kinds:</p>
+  <ul class="bullets">
+    <li>a coarse visual category from reviewing decoded thumbnails (<code>environment</code>, <code>terrain</code>, <code>foliage</code>, <code>character</code>, <code>ui-text</code>, <code>effect</code>, <code>other</code>),</li>
+    <li>or a precise role for a texture whose loader site is pinned (menu-glyph atlas, main-title sprite sheet, the four <code>init.pak</code> publisher / warning logos, the load-screen UI sheet, party portraits, empty-slot frame).</li>
+  </ul>
+  <p><code>asset tim-render-distinct</code> decodes each distinct fingerprint to a local PNG and <code>scripts/asset-investigation/montage_tims.py</code> lays them into contact sheets; the PNGs stay local, only the fingerprint-to-label table is committed.</p>
+  <p>The flat tier has an external reference decoder as its oracle; the deep tier has none.</p>
     </div>
   </details>
 </section>
