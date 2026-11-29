@@ -232,7 +232,11 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
     <li>a Glare whose Stone roll the engine drew a pass late, on another word, so the landing cue retail plays never sounded.</li>
   </ul>
   <h3 id="sound-blind-spot">The sampler's blind spot</h3>
-  <p>The sampler has one blind spot: a cue pushed into the slot that held the same id a frame earlier reads as one cue, because the slot is cleared and refilled between two samples. Three homing landings of Kemaro's Lava Breath ring the impact cue three times, and the sampler counts two. A lone engine extra of that shape is checked against the <code>--sfx-callers</code> call log before it is read as an engine defect.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>The sampler has one blind spot: a cue pushed into the slot that held the same id a frame earlier reads as one cue, because the slot is cleared and refilled between two samples.</p>
+    <p>Three homing landings of Kemaro's Lava Breath ring the impact cue three times, and the sampler counts two. A lone engine extra of that shape is checked against the <code>--sfx-callers</code> call log before it is read as an engine defect.</p>
+  </aside>
   <p>The level of the voice itself, rather than its timing, is measured against mednafen's audio output by the <a href="../subsystems/audio-internals.html#real-pcm">real-PCM cast channel</a>; how a summon's voice waits for the CD drive is on the <a href="../subsystems/cast-module.html#voice">cast module</a> page.</p>
 </section>
 
@@ -322,13 +326,16 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
   </ol>
   <p>The segment table is where pacing shows. Lengths that part are a pacing defect; a one-tick engine segment against a long retail one is an arm the engine runs through without its countdown.</p>
   <h3 id="limits">What a film does not hold fixed</h3>
-  <ul class="bullets">
-    <li><strong>The fight is the state's.</strong> A state the corpus cannot image has no engine side.</li>
-    <li><strong>The cast starts from the first prompt.</strong> Ground pairs and facings carry over (an earlier actor leaves its seat turned, and the range law measures a target by its turned body point: unturned, Gala stood out of Xain&rsquo;s reach and Bloody Horns skipped its walk-in); status, HP already lost and the camera history an earlier action left do not, so the frames before the module owns the camera can part on framing alone.</li>
-    <li><strong>Damage and <code>rand()</code> are not aligned</strong> unless <code>--rand-at</code> holds the stream on one key or <code>--rand-track</code> on every band pass, so popups and HP readouts can differ.</li>
-    <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster parks the module; the probe quits on a park and the driver reports it.</li>
-    <li><strong>An item cast (the flutes) is not injectable</strong>, and a cast longer than the grab cap is cut unless the cap is raised.</li>
-  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul class="bullets">
+      <li><strong>The fight is the state's.</strong> A state the corpus cannot image has no engine side.</li>
+      <li><strong>The cast starts from the first prompt.</strong> Ground pairs and facings carry over (an earlier actor leaves its seat turned, and the range law measures a target by its turned body point: unturned, Gala stood out of Xain&rsquo;s reach and Bloody Horns skipped its walk-in); status, HP already lost and the camera history an earlier action left do not, so the frames before the module owns the camera can part on framing alone.</li>
+      <li><strong>Damage and <code>rand()</code> are not aligned</strong> unless <code>--rand-at</code> holds the stream on one key or <code>--rand-track</code> on every band pass, so popups and HP readouts can differ.</li>
+      <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster parks the module; the probe quits on a park and the driver reports it.</li>
+      <li><strong>An item cast (the flutes) is not injectable</strong>, and a cast longer than the grab cap is cut unless the cap is raised.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

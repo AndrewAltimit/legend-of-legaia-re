@@ -131,6 +131,10 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
     </tbody>
   </table></div>
   <p>A beat with a small gap and a matching position says the two sides agree <em>there</em>, whatever came before it. That is what the resynchronisation buys. A second table, <code>page waits</code>, has a row per page gate: when each side's pager finished the page, their difference (which carries the drift of the beats before it) and the part this page added.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What a player on retail would have pressed instead. The replay plays the port's own pad, so each row says how retail answers those presses over one beat. It gates nothing.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="what-the-town01-run-shows" data-doc="what-the-town01-run-shows">

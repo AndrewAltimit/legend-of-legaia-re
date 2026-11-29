@@ -46,6 +46,11 @@
     </svg>
     <figcaption>Both drivers walk the same frames on every run and vary only in the time those frames take, so two runs on one machine compare directly.</figcaption>
   </figure>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>A regression, on its own. The drivers print tables and assert nothing, because a frame-time gate on a shared machine can only flake. A number means something only beside the same run from before the change, on the same machine.</p>
+    <p>The costs that can be gated are counts, not times: the <a href="#cost-ratchet">cost ratchet</a> holds those.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="native" data-doc="native">

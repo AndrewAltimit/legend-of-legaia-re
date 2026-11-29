@@ -25,6 +25,10 @@
     <dt>Output</dt><dd>Per-owner claims, per-shape residue, and the largest unclaimed runs - a worklist</dd>
     <dt>Sibling</dt><dd><a href="disc-coverage.html">Disc coverage</a> - format <em>recognition</em>, weighted by entry size, and an upper bound by construction</dd>
   </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What the game's code does with the bytes. A claimed range is one a parser consumes, and a correctly parsed table can still be indexed, clamped or summed differently by the routine that uses it (<a href="verification-ladder.html#rung-1">the verification ladder</a>).</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="running-it" data-doc="running-it,method">

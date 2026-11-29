@@ -408,15 +408,18 @@
 
 <section class="doc-section" id="limits" data-doc="what-it-cannot-measure">
   <h2>What it cannot measure</h2>
-  <ul>
-    <li><strong>The seated tier places the player.</strong> It proves doors, scripts, gates and the scene graph, not locomotion; the pad tier is the locomotion claim.</li>
-    <li><strong>The segmented hands do not shop, and pick conversation options by rotation.</strong> A beat that waits on a purchase or an equip reads as a stall there; only the continuous hand buys.</li>
-    <li><strong>The segmented fighter is narrow.</strong> It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
-    <li><strong>Crossings are found by trial.</strong> The pad planner does not read which side each door of a crossing scene lands on, and a crossing whose side is story state needs that beat played first.</li>
-    <li><strong>Transports a script spawns on a flag are not graph edges.</strong> Routes follow <code>0x3F</code> names and FMV hand-offs; a flight or cart an entry script spawns is taken on arrival, which the graph does not model.</li>
-    <li><strong>Waypoints are hand-set</strong> from the anchors' flag differences; a stretch whose retail path left no flag the census can place has none.</li>
-    <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so they seed faithfully to that session rather than to one canonical playthrough.</li>
-  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul>
+      <li><strong>The seated tier places the player.</strong> It proves doors, scripts, gates and the scene graph, not locomotion; the pad tier is the locomotion claim.</li>
+      <li><strong>The segmented hands do not shop, and pick conversation options by rotation.</strong> A beat that waits on a purchase or an equip reads as a stall there; only the continuous hand buys.</li>
+      <li><strong>The segmented fighter is narrow.</strong> It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
+      <li><strong>Crossings are found by trial.</strong> The pad planner does not read which side each door of a crossing scene lands on, and a crossing whose side is story state needs that beat played first.</li>
+      <li><strong>Transports a script spawns on a flag are not graph edges.</strong> Routes follow <code>0x3F</code> names and FMV hand-offs; a flight or cart an entry script spawns is taken on arrival, which the graph does not model.</li>
+      <li><strong>Waypoints are hand-set</strong> from the anchors' flag differences; a stretch whose retail path left no flag the census can place has none.</li>
+      <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so they seed faithfully to that session rather than to one canonical playthrough.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="route" data-doc="route-notes">

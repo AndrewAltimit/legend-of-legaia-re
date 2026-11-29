@@ -13,6 +13,10 @@
     <dt>Pad schedule</dt><dd>The buttons to press and the vsyncs to press them on, the same on both sides. <em>Hands off</em> means an empty schedule.</dd>
     <dt>Harness seat</dt><dd>A value the test copies from the retail capture into the port before comparing, so both start from the same place. It is disclosed wherever it is used.</dd>
   </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Anything outside the set of words it films. No pictures are compared, and the film reports and asserts nothing: a difference is read by a person.</p>
+  </aside>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A retail minigame state and a pad schedule feed two sides. Retail: a PCSX-Redux probe writes one row per vsync of the words the set names. Engine: the retail comparison corpus seeds the same state and writes the same names off the session, one row per tick. The film cuts both sides into game frames, pairs them on the minigame's own key, and writes each column's agreement and first diverging frame.">
       <defs><marker id="mf-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
