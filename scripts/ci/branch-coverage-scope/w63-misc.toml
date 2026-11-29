@@ -1,0 +1,64 @@
+# Interpreter-wide coverage rows outside summon and cast module code: field, world map, menus, minigames, text.
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CEC74..0x801CEC74"
+verdict = "unreachable"
+reason = "PROT 0981 map display: skips the fade when the mode word 0x801CF76C is zero after the mode switch; case 0 (0x801CE8B0..0x801CE8D4) raises it to 1 before the test, and no other case stores 0"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CEE58..0x801CEE58"
+verdict = "unreachable"
+reason = "PROT 0981 map display: the step-back press 0x20 in the interactive mode; the exit test at 0x801CECA8 reads the same edge word with mask 0x21, moves mode 0x32 to 3 and the mode < 0x32 test at 0x801CECE4 returns, so 0x20 is never set here"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CEF08..0x801CEF7C"
+verdict = "unreachable"
+reason = "PROT 0981 map display: the one-tile ease toward the seat target and its arrival test; 0x801CEED0..0x801CEEF4 copies the target vector 0x801CF74C into the camera 0x80089118 just before, so the camera never lies short of or past the target and always equals it"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CEF98..0x801CEFB0"
+verdict = "unreachable"
+reason = "PROT 0981 map display: the cursor wraps below -1 and at the record count; every store to the cursor 0x801CF77C goes through FUN_801CF5E8, which wraps a backward walk to count - 1 and parks a forward run off the end on -1, or the -1 the step-back leaves (0x801CEEB4)"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CF0D0..0x801CF0F8"
+verdict = "unreachable"
+reason = "PROT 0981 map display draw: the round-toward-zero fix-ups of -camera x / 128 and camera z / 128 for the view box; the clamp FUN_801CF678 (0x801CEFBC) keeps x in -0x3380..-0xD00 and z in -0x3580..-0xC00, so -x is never negative and z never positive"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CF130..0x801CF130"
+verdict = "unreachable"
+reason = "PROT 0981 map display draw: the view box's floor of 0x7B on its y; y = (z / 128) * 2 / 3 + 0xC3 with z clamped to -0x3580..-0xC00 is at least 0x7C"
+
+[[arm]]
+entry = "0x801CE850"
+image = "df6675e65e3907e6"
+range = "0x801CF368..0x801CF368"
+verdict = "unreachable"
+reason = "PROT 0981 map display draw: skips the label walk on a zero record count; the kingdom MANs' location tables (docs/formats/place-names.md) hold 29 records, and on an empty table retail's backward walk FUN_801CF5E8 reads record -1"
+
+[[arm]]
+entry = "0x801D08EC"
+image = "dcee2fae83bd04f6"
+range = "0x801D091C..0x801D091C"
+verdict = "unreachable"
+reason = "PROT 0977 Muscle Dome corner quad: the round-toward-zero fix-up of the cell word / 0x400 for a negative word; its 19 callers pass constants 2, 0x408..0x40F, 0x808..0x80F or a cell index + 5 ORed with 0x400 / 0x800 (0x801D0444..0x801D04EC), never negative"
+
+[[arm]]
+entry = "0x801D08EC"
+image = "dcee2fae83bd04f6"
+range = "0x801D09A4..0x801D0B30"
+verdict = "unreachable"
+reason = "PROT 0977 Muscle Dome corner quad: the twelve round-toward-zero fix-ups of colour byte * fade >> 8; the fade a3 is clamped to 0..0xFF at 0x801D08FC..0x801D0918 and each colour is an lbu, so the product is never negative"
