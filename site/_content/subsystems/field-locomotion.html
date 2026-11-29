@@ -11,14 +11,24 @@
     <dt>Collision grid</dt><dd>Per scene, one byte per 128-unit tile: high nibble = four sub-cell wall bits, low nibble = floor tier. Streamed from the scene's <code>.MAP</code> file at load; scripts paint story-conditional changes on top.</dd>
     <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running - counted in vsyncs, so the same on a busy frame as an empty one.</dd>
     <dt>Height</dt><dd>A second controller after the walk: floor sampled from the grid's low nibble, or from per-tile ramp records; ledges trigger a scripted hop.</dd>
-    <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the play hosts turn on by default (<a href="#engine-port">below</a>).</dd>
+    <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the play hosts turn on by default (<a href="#engine-port">in the port</a>).</dd>
     <dt>Confidence</dt><dd>Confirmed - runtime write-watchpoints on the player position, wall-press captures, disassembly (<a href="#how-we-know">how we know</a>).</dd>
   </dl>
+  <p>The page follows a walk in the order the game runs it:</p>
+  <ol class="bullets">
+    <li><a href="#per-frame">one pass of the controller</a>, <a href="#authored-octant">how it reads the pad</a>, and <a href="#frame-denomination">the two clocks</a> it runs on;</li>
+    <li><a href="#collision-tile">walls</a> and <a href="#vertical-settle">height</a>, including the <a href="#hop-arc">ledge hop</a>;</li>
+    <li>what a step can set off: <a href="#touch-interact">touching and talking</a>, then <a href="#trigger-block">doors, story beats and teleports</a>;</li>
+    <li>the edges of a walk: <a href="#spawn-seat">where a scene seats the player</a> and <a href="#post-load-hold">when the pad comes back</a>;</li>
+    <li><a href="#npc-motion">how NPCs move</a>;</li>
+    <li>the port: its two enhancements (<a href="#smooth-actors">smooth actors</a>, <a href="#action-movement">action movement</a>) and <a href="#engine-port">where the code lives</a>;</li>
+    <li><a href="#how-we-know">provenance</a> and <a href="#details">reference tables</a>.</li>
+  </ol>
 </section>
 
 <section class="doc-section" id="per-frame" data-doc="per-frame-flow">
-  <h2>How walking works</h2>
-  <p>One pass of the controller, in order. Everything below the second step is about one question: may the player move two more units this way?</p>
+  <h2>How walking works: one controller pass</h2>
+  <p>One pass of the controller, in order. Everything from the third step on is about one question: may the player move two more units this way?</p>
   <ol class="steps">
     <li><b>Gate</b><span>Skip everything while the player is held: an encounter queued, a cutscene or talk owns him (flag <code>0x80000</code>). This also blocks the pause menu.</span></li>
     <li><b>Camera remap</b><span>Rotate the held d-pad by the camera's eighth-turn so "up" means "away from the camera"; snap the heading to one of eight angles.</span></li>
@@ -75,8 +85,72 @@
   </figure>
 </section>
 
+<section class="doc-section" id="authored-octant" data-doc="-">
+  <h2>Reading the pad: the camera turn is authored, not computed</h2>
+  <p>The pad remap rotates the held direction by an eighth-turn index. Nothing in retail derives that index from the camera. Its writers across the whole disc are two, and both are content: a field-VM op that sets it to a literal, and the tile-board walker. A scene author picks the octant to match the fixed camera the same script installs; a bare tile crossing never changes it.</p>
+  <ul class="bullets">
+    <li><strong>The op turns the player with it.</strong> Under one condition the same arm rewrites the facing by the delta it applied, so the character keeps facing the same way on screen across a camera cut.</li>
+    <li><strong>The port follows it until the view turns.</strong> Under the retail follow view it reads the authored index, and a walk filmed against retail turns the pad the same way. Rounding the live camera would part from it wherever a follow camera sweeps past a step: Rim Elm's first screen sits on one such edge, and a Sol Tower stair is a whole step off. A camera the player has dragged has no authored index that fits, so there the port rounds the live azimuth to the nearest of the eight steps.</li>
+    <li><strong>The slide is measured.</strong> A probe on the resolver's return in a retail town shows it answering the held direction on 261 of 276 calls and widening it on 15 - one held-left run down a wall, where &ldquo;left&rdquo; becomes &ldquo;left and up&rdquo;. Six of those rows are the pin the port's resolver is tested against.</li>
+  </ul>
+  <h3 id="base-step">The four base steps</h3>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Step</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>5</td><td>Forced slow: the per-scene flag set on exactly the three kingdom maps. With the overworld's three-quarter scale that is 3 units per vsync, and the player never runs there</td></tr>
+      <tr><td>12</td><td>Run</td></tr>
+      <tr><td>24</td><td>A debug turbo behind the debug-mode word, a dev word and a pad bit. Retail boots the dev word to zero and only ever clears it, so the turbo is unreachable on a retail disc even with the debug-mode byte poked; the port carries the arm behind the same mirrors</td></tr>
+      <tr><td>8</td><td>Plain walk</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The walk clip is chosen the same way the step is: no direction held is the idle base, a direction under the plain walk step is the walk base, and any other step is the run base. The run button word is one of four button masks the new-game init seeds into the save block; that init is their only writer anywhere, so retail has no way to rebind them.</p>
+</section>
+
+<section class="doc-section" id="frame-denomination" data-doc="the-frame-denomination-law">
+  <h2>How fast is a frame?</h2>
+  <p>Retail runs two clocks: the <strong>vsync</strong> (60/s) and the <strong>game tick</strong>, one pass of the master frame driver. A scratchpad byte, the frame scalar, says how many vsyncs the last tick spanned (1..4, floored at 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so a cadence change moves the sample rate, never the speed.</p>
+  <table class="data-table">
+    <thead><tr><th>Base step</th><th>Selected when</th><th>Units / second</th><th>Tiles / second</th></tr></thead>
+    <tbody>
+      <tr><td><code>5</code></td><td>a kingdom world map (the run test is skipped)</td><td>300 at multiplier 1.0</td><td>2.34</td></tr>
+      <tr><td><code>8</code></td><td>plain walk</td><td><strong>480</strong></td><td>3.75</td></tr>
+      <tr><td><code>0xC</code></td><td>run</td><td><strong>720</strong></td><td>5.63</td></tr>
+      <tr><td><code>0x18</code></td><td>debug turbo (dev flags only)</td><td>1440</td><td>11.25</td></tr>
+    </tbody>
+  </table>
+  <p>The overworld step comes from a per-scene MAN flag set on exactly the three kingdom maps, and each kingdom's entry script also sets the player's multiplier to <code>0xC00</code>, so the overworld walk is <code>(5 &times; 0xC00) &gt;&gt; 12 = 3</code> units per vsync. Reading a per-frame number in the wrong clock is where "the player moves 1.67&times; too fast" comes from; the port ticks once per vsync with the scalar at 1.</p>
+</section>
+
+<section class="doc-section" id="press-latency" data-doc="the-frame-denomination-law">
+  <h2>When the game sees a press</h2>
+  <p>Retail reads the pad once a game frame, at the end of the frame, and the next frame acts on what it read. A press therefore reaches the game about two vsyncs after it happens, and a tap shorter than a frame can fall between two reads and do nothing. Emulator films pin it to the vsync: in Koru a press at vsync 20 moves Vahn at 22, a one-vsync tap at 61 is never seen and one at 140 is; on the Sebucus overworld a press at 10 moves him at 14; a Triangle tap at 30 opens the menu at 32.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vsyncs 20 to 27 in Koru at two vsyncs a game frame. In the original the pad is read once a frame, on vsyncs 20, 22, 24 and 26: a press on vsync 20 is read there and Vahn moves on 22, and a one-vsync tap on 23 falls between the reads on 22 and 24 and is never seen. With Instant controls the press moves Vahn on vsync 20 and the tap on 23 is acted on at 23.">
+      <defs><marker id="fl-press-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-sub" x="220" y="24">20</text><text class="dg-sub" x="300" y="24">21</text><text class="dg-sub" x="380" y="24">22</text><text class="dg-sub" x="460" y="24">23</text><text class="dg-sub" x="540" y="24">24</text><text class="dg-sub" x="620" y="24">25</text><text class="dg-sub" x="700" y="24">26</text><text class="dg-sub" x="780" y="24">27</text>
+      <path class="dg-group" d="M180 34 L180 200 M340 34 L340 200 M500 34 L500 200 M660 34 L660 200"/>
+      <text class="dg-label dg-start" x="10" y="62">Original</text>
+      <text class="dg-sub dg-start" x="10" y="80">read once a frame</text>
+      <rect class="dg-node" x="185" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="220" y="69">press</text>
+      <circle class="dg-node-accent" cx="220" cy="98" r="5"/><circle class="dg-node-accent" cx="380" cy="98" r="5"/><circle class="dg-node-accent" cx="540" cy="98" r="5"/><circle class="dg-node-accent" cx="700" cy="98" r="5"/>
+      <text class="dg-edge-label" x="714" y="102">pad reads</text>
+      <path class="dg-edge" d="M228 98 C280 98 320 66 343 66" marker-end="url(#fl-press-arrow)"/>
+      <rect class="dg-node-ok" x="345" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="380" y="69">moves</text>
+      <rect class="dg-node-warn" x="425" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="460" y="69">tap: lost</text>
+      <text class="dg-label dg-start" x="10" y="152">Instant controls</text>
+      <text class="dg-sub dg-start" x="10" y="170">read every vsync</text>
+      <rect class="dg-node-ok" x="185" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="220" y="159">moves</text>
+      <rect class="dg-node-ok" x="425" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="460" y="159">tap: acts</text>
+    </svg>
+    <figcaption>The Koru film at two vsyncs a frame. The original reads the pad once a frame, so a press waits for the next frame to act and a one-vsync tap between two reads does nothing; Instant controls hands the game the pad on the vsync it is pressed.</figcaption>
+  </figure>
+  <p>The walk commits once a frame as well: 16 units every two vsyncs in a town, 10 every three on the overworld. The port's default gives the game the pad on the vsync it is pressed and moves the figure every vsync, which is more responsive and smoother. Its retail mode runs the frame-paced pipeline instead, and the walk films then hold retail's position on every vsync.</p>
+</section>
+
 <section class="doc-section" id="collision-tile" data-doc="collision---fun_801cfe4c">
-  <h2>A walkability tile</h2>
+  <h2>Walls: a walkability tile</h2>
   <p>The world is cut into 128-unit tiles, and each tile is split again into four 64-unit sub-cells. One byte per tile carries both a wall bit for each sub-cell and the tile's floor height.</p>
   <figure class="diagram">
     <svg viewBox="-40 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: one 128-unit tile split into four 64-unit sub-cells. Bit 0x10 is the even-column even-row cell, 0x20 odd-column even-row, 0x40 even-column odd-row, 0x80 odd-column odd-row. The example byte 0xA3 sets 0x20 and 0x80, a wall along the odd-column half, with floor tier 3 in the low nibble. Right: the player moving toward a wall tests three probe points on its leading edge, 48 units ahead and 16 apart; any one in a wall sub-cell blocks the step. Actor probes reach further, 64 ahead and 32 apart.">
@@ -130,47 +204,6 @@
   </ul>
 </section>
 
-<section class="doc-section" id="frame-denomination" data-doc="the-frame-denomination-law">
-  <h2>How fast is a frame?</h2>
-  <p>Retail runs two clocks: the <strong>vsync</strong> (60/s) and the <strong>game tick</strong>, one pass of the master frame driver. A scratchpad byte, the frame scalar, says how many vsyncs the last tick spanned (1..4, floored at 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so a cadence change moves the sample rate, never the speed.</p>
-  <table class="data-table">
-    <thead><tr><th>Base step</th><th>Selected when</th><th>Units / second</th><th>Tiles / second</th></tr></thead>
-    <tbody>
-      <tr><td><code>5</code></td><td>a kingdom world map (the run test is skipped)</td><td>300 at multiplier 1.0</td><td>2.34</td></tr>
-      <tr><td><code>8</code></td><td>plain walk</td><td><strong>480</strong></td><td>3.75</td></tr>
-      <tr><td><code>0xC</code></td><td>run</td><td><strong>720</strong></td><td>5.63</td></tr>
-      <tr><td><code>0x18</code></td><td>debug turbo (dev flags only)</td><td>1440</td><td>11.25</td></tr>
-    </tbody>
-  </table>
-  <p>The overworld step comes from a per-scene MAN flag set on exactly the three kingdom maps, and each kingdom's entry script also sets the player's multiplier to <code>0xC00</code>, so the overworld walk is <code>(5 &times; 0xC00) &gt;&gt; 12 = 3</code> units per vsync. Reading a per-frame number in the wrong clock is where "the player moves 1.67&times; too fast" comes from; the port ticks once per vsync with the scalar at 1.</p>
-</section>
-
-<section class="doc-section" id="press-latency" data-doc="the-frame-denomination-law">
-  <h2>When the game sees a press</h2>
-  <p>Retail reads the pad once a game frame, at the end of the frame, and the next frame acts on what it read. A press therefore reaches the game about two vsyncs after it happens, and a tap shorter than a frame can fall between two reads and do nothing. Emulator films pin it to the vsync: in Koru a press at vsync 20 moves Vahn at 22, a one-vsync tap at 61 is never seen and one at 140 is; on the Sebucus overworld a press at 10 moves him at 14; a Triangle tap at 30 opens the menu at 32.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vsyncs 20 to 27 in Koru at two vsyncs a game frame. In the original the pad is read once a frame, on vsyncs 20, 22, 24 and 26: a press on vsync 20 is read there and Vahn moves on 22, and a one-vsync tap on 23 falls between the reads on 22 and 24 and is never seen. With Instant controls the press moves Vahn on vsync 20 and the tap on 23 is acted on at 23.">
-      <defs><marker id="fl-press-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <text class="dg-sub" x="220" y="24">20</text><text class="dg-sub" x="300" y="24">21</text><text class="dg-sub" x="380" y="24">22</text><text class="dg-sub" x="460" y="24">23</text><text class="dg-sub" x="540" y="24">24</text><text class="dg-sub" x="620" y="24">25</text><text class="dg-sub" x="700" y="24">26</text><text class="dg-sub" x="780" y="24">27</text>
-      <path class="dg-group" d="M180 34 L180 200 M340 34 L340 200 M500 34 L500 200 M660 34 L660 200"/>
-      <text class="dg-label dg-start" x="10" y="62">Original</text>
-      <text class="dg-sub dg-start" x="10" y="80">read once a frame</text>
-      <rect class="dg-node" x="185" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="220" y="69">press</text>
-      <circle class="dg-node-accent" cx="220" cy="98" r="5"/><circle class="dg-node-accent" cx="380" cy="98" r="5"/><circle class="dg-node-accent" cx="540" cy="98" r="5"/><circle class="dg-node-accent" cx="700" cy="98" r="5"/>
-      <text class="dg-edge-label" x="714" y="102">pad reads</text>
-      <path class="dg-edge" d="M228 98 C280 98 320 66 343 66" marker-end="url(#fl-press-arrow)"/>
-      <rect class="dg-node-ok" x="345" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="380" y="69">moves</text>
-      <rect class="dg-node-warn" x="425" y="48" width="70" height="34" rx="4"/><text class="dg-sub" x="460" y="69">tap: lost</text>
-      <text class="dg-label dg-start" x="10" y="152">Instant controls</text>
-      <text class="dg-sub dg-start" x="10" y="170">read every vsync</text>
-      <rect class="dg-node-ok" x="185" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="220" y="159">moves</text>
-      <rect class="dg-node-ok" x="425" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="460" y="159">tap: acts</text>
-    </svg>
-    <figcaption>The Koru film at two vsyncs a frame. The original reads the pad once a frame, so a press waits for the next frame to act and a one-vsync tap between two reads does nothing; Instant controls hands the game the pad on the vsync it is pressed.</figcaption>
-  </figure>
-  <p>The walk commits once a frame as well: 16 units every two vsyncs in a town, 10 every three on the overworld. The port's default gives the game the pad on the vsync it is pressed and moves the figure every vsync, which is more responsive and smoother. Its retail mode runs the frame-paced pipeline instead, and the walk films then hold retail's position on every vsync.</p>
-</section>
-
 <section class="doc-section" id="grid-source" data-doc="where-the-collision-grid-comes-from">
   <h2>The field buffer: where walls come from</h2>
   <p>Nothing in a town's script says "this is a wall". The scene loader streams the scene's <code>.MAP</code> file into a per-scene buffer, and the collision grid is one region of it.</p>
@@ -192,8 +225,6 @@
     </tbody>
   </table>
   <p>The <code>.MAP</code> is the first <code>0x12000</code> bytes, streamed by CD-DMA at scene load; a write-watchpoint on the live grid catches only the DMA writer. Scripts then paint story-conditional rectangles on top with <code>4C 7s</code> - Rim Elm's south gate stays painted shut until the story opens it.</p>
-  <p>Pressing the action button runs a separate probe: a radius-64 compass point in the facing sector against a &plusmn;72 NPC box. A hit engages the NPC's script and turns the player toward it. Props divide into two classes on one authored bit: doors open on body contact, cupboards (which run <code>31 1E</code> in their spawn prologue) only on the button.</p>
-  <p>The spawn prologue is a real run of the script, so its class bits land in order: a door may raise the pass-through bit and drop it again on the arm its story flags pick. Biron Monastery&rsquo;s airtight-chamber door does exactly that until its lever is pulled, and the wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</p>
 </section>
 
 <section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878">
@@ -209,6 +240,92 @@
   <p id="floor-two-models">The kind-2 record <em>replaces</em> the bilinear branch; it is not a fast path on top of it. Rim Elm's shore ramps sit on sea-level nibbles and hold their whole elevation in kind-2 records; interpolating their nibbles walks the player under the drawn stairs.</p>
 </section>
 
+<section class="doc-section" id="hop-arc" data-doc="-">
+  <h2>The ledge hop is its own little machine</h2>
+  <p>When the floor ahead rises a ledge, the walk does not climb it: a setup routine spawns two helper actors, raises the movement lock and hands the player to an arc controller with its own cursor, separate from the clip system.</p>
+  <figure class="diagram dg-fit">
+    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ledge hop in three stages over a side view of a step. Setup spawns the helpers, raises the movement lock, sets the take-off clip and plays the jump sound. Flight: the arc helper carries the player along a curve from the lower floor and seats it exactly on the landing; the clip changes when the cursor crosses 0x10. Recovery: six more frames on the landing clip, then at cursor 0x16 the walk clip returns, the landing sound plays and the lock is released.">
+      <defs><marker id="fl-hop-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M20 160 L330 160 L330 110 L840 110"/>
+      <text class="dg-edge-label" x="24" y="178">lower floor</text>
+      <text class="dg-edge-label" x="760" y="128">upper floor</text>
+      <path class="dg-edge" d="M210 156 C250 40 360 30 440 104" marker-end="url(#fl-hop-arrow)"/>
+      <circle class="dg-node-accent" cx="210" cy="152" r="7"/>
+      <circle class="dg-node-ok" cx="446" cy="104" r="7"/>
+      <rect class="dg-node" x="20" y="20" width="170" height="74" rx="5"/>
+      <text class="dg-label" x="105" y="42">setup</text>
+      <text class="dg-sub" x="105" y="60">lock on, two helpers,</text>
+      <text class="dg-sub" x="105" y="76">take-off clip, jump cue</text>
+      <rect class="dg-node" x="250" y="118" width="64" height="30" rx="5"/>
+      <text class="dg-sub" x="282" y="138">flight</text>
+      <rect class="dg-node" x="470" y="20" width="170" height="74" rx="5"/>
+      <text class="dg-label" x="555" y="42">cursor 0x10</text>
+      <text class="dg-sub" x="555" y="60">seated on the landing</text>
+      <text class="dg-sub" x="555" y="76">landing clip</text>
+      <rect class="dg-node" x="670" y="20" width="170" height="74" rx="5"/>
+      <text class="dg-label" x="755" y="42">cursor 0x16</text>
+      <text class="dg-sub" x="755" y="60">walk clip, landing cue</text>
+      <text class="dg-sub" x="755" y="76">lock off</text>
+      <path class="dg-edge" d="M640 57 L668 57" marker-end="url(#fl-hop-arrow)"/>
+    </svg>
+    <figcaption>The arc seats the player <em>exactly</em> on the landing point before recovery begins, so a hop never leaves a rounding error for the walk to inherit.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><strong>The probe looks along the last step.</strong> The settle controller keeps the direction of the last committed step in two globals; the hop probe samples the floor a step ahead in that direction and posts the hop only when the rise is a ledge.</li>
+    <li><strong>The lock is the same bit a cutscene holds,</strong> which is why the pad opens no menu in mid-air. The take-off also raises the flag that hides the player's ground shadow (<a href="renderer.html#battle-draw">renderer</a>).</li>
+    <li><strong>Retail never tests the landing.</strong> The probe checks the wall bits along the way, but nothing checks the cell the arc sets the player down in. A hop into an open sub-cell that is walled on every side leaves the player where all four directions are refused, and with no step committed the probe never runs again - one diagonal step-up in <code>jouind</code> lands exactly so. The port's landing guard refuses such a hop; it is an enhancement, on by default and off in the retail-faithful mode.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="touch-interact" data-doc="field-vm-actor-placement--motion-opcodes">
+  <h2>Touching and talking</h2>
+  <p>Collision asks two questions at once: is there a wall, and is there somebody. Before the wall probes, each step tests three points against every other actor - a wider sweep than the wall edge, 64 units ahead and 32 to either side, because actors block with a body box. The same step then decides whether the contact means anything.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Contact</th><th>Needs a press?</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Walking into a static prop of the touch class</td><td>no</td><td>The prop's event is posted on the spot, on every contact step</td></tr>
+      <tr><td>Anything else - an NPC, a cupboard, a sign</td><td>yes, a fresh press of the interact button</td><td>One probe at a single point 64 units ahead in the facing's 45-degree sector, box-tested against the whole actor list</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Talking is not an opcode.</strong> A talk is this button probe posting an event to the actor it found; the actor's own script takes it from there (<a href="script-vm.html">script VM</a>).</li>
+    <li><strong>The event goes to the last actor hit, not the first.</strong> The list walk has no early exit and overwrites the partner pointer on every box hit. Scene init appends story actors before placed props, so a point inside both an NPC's box and a prop's box is delivered to the prop. It is an oversight a port has to keep to match which thing answers.</li>
+    <li><strong>A touch runs its first slice in the pass that posted it.</strong> The player ticks ahead of every placed object, so the touched object's record runs later in the same pass, and a record that only pushes back and ends clears the lock before the next step. Sliding along a door the player brushes, such as Rim Elm's at tile <code>(22, 18)</code>, keeps full walking speed.</li>
+    <li><strong>The partner is the stand-in, the speaker turns at the line.</strong> The touch turns Vahn toward the actor the probe landed in, which for a stand-in is the stand-in&rsquo;s own spot. The speaker turns toward Vahn only when its record reaches a line, after any ops it runs first: at the casino ticket counter the clerk beside the speaker turns for 21 vsyncs before the speaker snaps round with the box.</li>
+    <li><strong>Spawn order decides a turn&rsquo;s first frame.</strong> A placement turns itself, in its own tick, and placements tick in spawn order. A talk that turns a placement spawned before the speaker has already passed it this frame, so the turn starts next frame and ends ahead of the speaker&rsquo;s next step.</li>
+    <li><strong>The release hold blocks talking too.</strong> The probe lives in the pad controller, which the <a href="#release-hold">release hold</a> switches off: for 16 frames after a record lets Vahn go, a Cross talks to no one.</li>
+    <li><strong>All of it is off while the player is engaged</strong> - the same flag that gates movement - or while a dialog owns field control.</li>
+  </ul>
+  <p><strong>Two prop classes on one authored bit.</strong> Pressing the action button runs a separate probe: a radius-64 compass point in the facing sector against a &plusmn;72 NPC box. A hit engages the NPC's script and turns the player toward it. Props divide into two classes on one authored bit: doors open on body contact, cupboards (which run <code>31 1E</code> in their spawn prologue) only on the button.</p>
+  <p>The spawn prologue is a real run of the script, so its class bits land in order: a door may raise the pass-through bit and drop it again on the arm its story flags pick. Biron Monastery&rsquo;s airtight-chamber door does exactly that until its lever is pulled, and the wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</p>
+  <h3 id="touch-probe-order">A door is touched from where the sub-step starts</h3>
+  <p>A walking frame moves the player in two-unit sub-steps, and each sub-step runs its probes <em>before</em> it moves, from where it starts. So the frame on which the probe point would first cross into a door&rsquo;s box does not touch the door: its last sub-step probed from outside and then moved in. The next frame&rsquo;s first sub-step probes from inside, posts the touch, and is refused.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The probe point walking toward a door box in two-unit sub-steps. Frame N: each sub-step probes where it starts; the last one starts one unit outside the box, probes outside, and moves in. Frame N plus one: its first sub-step probes from inside the box, the touch is posted and the move refused. The port used to probe from where the frame's step ended, which is inside the box on frame N, so it touched a frame early.">
+      <defs><marker id="fl-tp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-warn" x="600" y="20" width="240" height="170" rx="4"/>
+      <text class="dg-label" x="720" y="42">door's box</text>
+      <path class="dg-edge-dim" d="M600 20 L600 190"/>
+      <text class="dg-label dg-start" x="16" y="78">frame N</text>
+      <circle cx="420" cy="74" r="5" fill="var(--dg-ink-dim)"><title>probe: outside</title></circle>
+      <circle cx="500" cy="74" r="5" fill="var(--dg-ink-dim)"><title>probe: outside</title></circle>
+      <circle cx="580" cy="74" r="6" fill="var(--dg-accent)"><title>last sub-step: probes one unit outside, then moves</title></circle>
+      <path class="dg-edge" d="M424 74 L494 74" marker-end="url(#fl-tp-arrow)"/>
+      <path class="dg-edge" d="M504 74 L574 74" marker-end="url(#fl-tp-arrow)"/>
+      <path class="dg-edge" d="M586 74 L652 74" marker-end="url(#fl-tp-arrow)"/>
+      <text class="dg-edge-label" x="420" y="100">probes ran outside: no touch</text>
+      <text class="dg-label dg-start" x="16" y="148">frame N + 1</text>
+      <circle cx="660" cy="144" r="6" fill="var(--dg-accent)"><title>first sub-step: probes from inside</title></circle>
+      <text class="dg-sub dg-start" x="672" y="148">touch posted, move refused</text>
+      <text class="dg-edge-label" x="16" y="214">the port before: probed from where the whole step ended (inside on frame N), so it touched a frame early</text>
+    </svg>
+    <figcaption>Not to scale: two units a sub-step against a box tens of units wide. The touch test sits at <code>0x801d0800</code>, the post (<code>FUN_801d5b5c</code>) at <code>0x801d0750</code>.</figcaption>
+  </figure>
+  <p>A PCSX-Redux film walking into Mei&rsquo;s house in Rim Elm steps into the doorway on vsync <code>12</code> and the door engages on <code>14</code>. The port probed after the step from where it ended, so whenever the box edge fell on a frame boundary it touched one frame early and left the player a step short of retail&rsquo;s. It now takes its leading points from the step&rsquo;s last probe (<code>FieldLocomotion::walk_probe_from</code>), and, with two seats of the film harness fixed beside it, the walk film of that door agrees with retail&rsquo;s on every row.</p>
+</section>
+
 <section class="doc-section" id="trigger-block" data-doc="intra-scene-doorways---the-walk-touch-teleport-family">
   <h2>Triggers: doors, beats and teleports</h2>
   <p>Crossing onto a new tile (<code>tile = (world &minus; 0x40) &gt;&gt; 7</code>, compared against last frame's) looks the tile up in the trigger block. Scene entry marks the compare stale, so the arrival tile fires on the first tick.</p>
@@ -218,7 +335,7 @@
       <tr><td><code>0</code></td><td><code>[x][z][dest_half_x][dest_half_z]</code></td><td>Intra-scene teleport - most house exits</td></tr>
       <tr><td><code>1</code>, gate 1</td><td><code>[x][z][p2_record][1]</code></td><td>Spawn a MAN partition-2 record if its story-flag gates pass: town exits (the record runs the named scene change), walk-on story beats</td></tr>
       <tr><td><code>1</code>, gate 0</td><td><code>[x][z][record][0]</code></td><td>At scene init, bind a MAN record (a flat index: partition 0, then 1 and 2) to the object on that tile as its touch script and idle clip - house doors, cupboards</td></tr>
-      <tr><td><code>2</code></td><td><code>[x][z][coarse:i8][quads:u8]</code></td><td>Ramp / staircase height (<a href="#floor-two-models">above</a>)</td></tr>
+      <tr><td><code>2</code></td><td><code>[x][z][coarse:i8][quads:u8]</code></td><td>Ramp / staircase height (<a href="#floor-two-models">the two floor models</a>)</td></tr>
       <tr><td><code>3</code></td><td><code>[x0][z0][x1][z1][type]</code>, 8 bytes</td><td>Region boxes: camera zones, encounter regions</td></tr>
     </tbody>
   </table>
@@ -337,162 +454,6 @@
   <p><strong>A shop counter is a stand-in too.</strong> Market keepers stand a tile behind their counters, out of the probe's reach from the front. The counter is a placed object of the interact class whose record marks the keeper as touched, so a press at the counter runs the keeper's conversation and the shop opens from in front of it. Drake Castle's market (<code>dolk2</code>: arms, items, inn) is built this way, as are the counters in <code>geremi</code>, <code>retock</code>, <code>ropeway</code> and <code>station</code>.</p>
 </section>
 
-<section class="doc-section" id="hop-arc" data-doc="-">
-  <h2>The ledge hop is its own little machine</h2>
-  <p>When the floor ahead rises a ledge, the walk does not climb it: a setup routine spawns two helper actors, raises the movement lock and hands the player to an arc controller with its own cursor, separate from the clip system.</p>
-  <figure class="diagram dg-fit">
-    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ledge hop in three stages over a side view of a step. Setup spawns the helpers, raises the movement lock, sets the take-off clip and plays the jump sound. Flight: the arc helper carries the player along a curve from the lower floor and seats it exactly on the landing; the clip changes when the cursor crosses 0x10. Recovery: six more frames on the landing clip, then at cursor 0x16 the walk clip returns, the landing sound plays and the lock is released.">
-      <defs><marker id="fl-hop-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-edge-dim" d="M20 160 L330 160 L330 110 L840 110"/>
-      <text class="dg-edge-label" x="24" y="178">lower floor</text>
-      <text class="dg-edge-label" x="760" y="128">upper floor</text>
-      <path class="dg-edge" d="M210 156 C250 40 360 30 440 104" marker-end="url(#fl-hop-arrow)"/>
-      <circle class="dg-node-accent" cx="210" cy="152" r="7"/>
-      <circle class="dg-node-ok" cx="446" cy="104" r="7"/>
-      <rect class="dg-node" x="20" y="20" width="170" height="74" rx="5"/>
-      <text class="dg-label" x="105" y="42">setup</text>
-      <text class="dg-sub" x="105" y="60">lock on, two helpers,</text>
-      <text class="dg-sub" x="105" y="76">take-off clip, jump cue</text>
-      <rect class="dg-node" x="250" y="118" width="64" height="30" rx="5"/>
-      <text class="dg-sub" x="282" y="138">flight</text>
-      <rect class="dg-node" x="470" y="20" width="170" height="74" rx="5"/>
-      <text class="dg-label" x="555" y="42">cursor 0x10</text>
-      <text class="dg-sub" x="555" y="60">seated on the landing</text>
-      <text class="dg-sub" x="555" y="76">landing clip</text>
-      <rect class="dg-node" x="670" y="20" width="170" height="74" rx="5"/>
-      <text class="dg-label" x="755" y="42">cursor 0x16</text>
-      <text class="dg-sub" x="755" y="60">walk clip, landing cue</text>
-      <text class="dg-sub" x="755" y="76">lock off</text>
-      <path class="dg-edge" d="M640 57 L668 57" marker-end="url(#fl-hop-arrow)"/>
-    </svg>
-    <figcaption>The arc seats the player <em>exactly</em> on the landing point before recovery begins, so a hop never leaves a rounding error for the walk to inherit.</figcaption>
-  </figure>
-  <ul class="bullets">
-    <li><strong>The probe looks along the last step.</strong> The settle controller keeps the direction of the last committed step in two globals; the hop probe samples the floor a step ahead in that direction and posts the hop only when the rise is a ledge.</li>
-    <li><strong>The lock is the same bit a cutscene holds,</strong> which is why the pad opens no menu in mid-air. The take-off also raises the flag that hides the player's ground shadow (<a href="renderer.html#battle-draw">renderer</a>).</li>
-    <li><strong>Retail never tests the landing.</strong> The probe checks the wall bits along the way, but nothing checks the cell the arc sets the player down in. A hop into an open sub-cell that is walled on every side leaves the player where all four directions are refused, and with no step committed the probe never runs again - one diagonal step-up in <code>jouind</code> lands exactly so. The port's landing guard refuses such a hop; it is an enhancement, on by default and off in the retail-faithful mode.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="smooth-actors" data-doc="smooth-field-actors-enhancement">
-  <h2>Smooth field actors: walkers drawn every vsync</h2>
-  <p>The original moves a scripted walker, an NPC on its rounds and every character&rsquo;s walk animation once a game frame, and a frame lasts two to four vsyncs. So in a cutscene the walkers step and hold: in Hunter&rsquo;s Spring an emulator film of the original shows each hunter moving 4 units every second vsync and turning a quarter turn in one frame, and the port&rsquo;s first-visit choreography, running at three and four vsyncs a frame, moved them 12 to 16 units at a time.</p>
-  <p>The port&rsquo;s default draws them one game frame behind, a vsync further along each vsync, the way the smooth camera draws a stepped camera move. The player, the NPCs and props, their turns and the player&rsquo;s pose all ride the same phase, and a follow camera centred on the player follows the drawn player, so a walked player holds its place on screen. A warp, a half turn or a scene change draws at once, and the player walking freely, which already moves every vsync, draws as it stands.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A walker's position over nine vsyncs at three vsyncs a game frame. The stored position, what the game holds, jumps 12 units when each frame opens and holds for the two vsyncs between: 12, then 24, then 36. The drawn position starts where the last frame closed and moves 4 units every vsync, 0, 4, 8, 12 and so on, so it reaches each stored value one game frame later and never holds.">
-      <defs><marker id="fl-smooth-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-group" d="M80 40 L80 212 M320 40 L320 212 M560 40 L560 212 M800 40 L800 212"/>
-      <text class="dg-edge-label" x="86" y="36">frame 1 opens</text>
-      <text class="dg-edge-label" x="326" y="36">frame 2 opens</text>
-      <text class="dg-edge-label" x="566" y="36">frame 3 opens</text>
-      <text class="dg-edge-label" x="806" y="36">frame 4</text>
-      <path class="dg-edge-dim" d="M80 152 L320 152 L320 104 L560 104 L560 56 L800 56"/>
-      <circle class="dg-node" cx="80" cy="152" r="5"/><circle class="dg-node" cx="160" cy="152" r="5"/><circle class="dg-node" cx="240" cy="152" r="5"/>
-      <circle class="dg-node" cx="320" cy="104" r="5"/><circle class="dg-node" cx="400" cy="104" r="5"/><circle class="dg-node" cx="480" cy="104" r="5"/>
-      <circle class="dg-node" cx="560" cy="56" r="5"/><circle class="dg-node" cx="640" cy="56" r="5"/><circle class="dg-node" cx="720" cy="56" r="5"/>
-      <path class="dg-edge" d="M80 200 L792 58" marker-end="url(#fl-smooth-arrow)"/>
-      <circle class="dg-node-accent" cx="80" cy="200" r="5"/><circle class="dg-node-accent" cx="160" cy="184" r="5"/><circle class="dg-node-accent" cx="240" cy="168" r="5"/>
-      <circle class="dg-node-accent" cx="320" cy="152" r="5"/><circle class="dg-node-accent" cx="400" cy="136" r="5"/><circle class="dg-node-accent" cx="480" cy="120" r="5"/>
-      <circle class="dg-node-accent" cx="560" cy="104" r="5"/><circle class="dg-node-accent" cx="640" cy="88" r="5"/><circle class="dg-node-accent" cx="720" cy="72" r="5"/>
-      <text class="dg-edge-label" x="166" y="144">stored: +12, then holds</text>
-      <text class="dg-edge-label" x="410" y="160">drawn: +4 every vsync</text>
-      <text class="dg-sub" x="80" y="230">0</text><text class="dg-sub" x="160" y="230">1</text><text class="dg-sub" x="240" y="230">2</text>
-      <text class="dg-sub" x="320" y="230">3</text><text class="dg-sub" x="400" y="230">4</text><text class="dg-sub" x="480" y="230">5</text>
-      <text class="dg-sub" x="560" y="230">6</text><text class="dg-sub" x="640" y="230">7</text><text class="dg-sub" x="720" y="230">8</text>
-      <text class="dg-sub" x="440" y="254">vsync (three a game frame)</text>
-      <text class="dg-sub" x="40" y="156">12</text><text class="dg-sub" x="40" y="108">24</text><text class="dg-sub" x="40" y="60">36</text>
-    </svg>
-    <figcaption>One walker at three vsyncs a frame. The game stores a 12-unit step as each frame opens and holds it (grey); the drawn body (accent) starts where the last frame closed and covers the step a third at a time, so it arrives one frame late and never stands still. The animation cursor is drawn the same way, a quarter keyframe at a time. Nothing the game reads moves: only the picture does.</figcaption>
-  </figure>
-  <p>It is presentation-only: with it on and off, the intro stores the same bodies, camera and random stream on every vsync. <code>--retail</code> draws the stored bodies, bit for bit.</p>
-  <p>A walker&rsquo;s legs follow on the same phase. The original moves an NPC&rsquo;s animation cursor once a frame too, two keyframes at a time at four vsyncs a frame. The port draws the cursor in between, blended a quarter keyframe at a time: a cutscene&rsquo;s walkers, the villagers wandering a town and an NPC&rsquo;s idle loop alike.</p>
-  <p>Each pose in between is one more mesh the window builds once and keeps. The cache now remembers which clip a mesh belongs to, so a villager switching between standing and walking keeps its meshes for both. Rim Elm&rsquo;s cache levels off near 2,400 meshes; past 4,096 the window lets go of clips nobody is playing. The browser page keeps each actor&rsquo;s bones per pose the same way, so a pose it has drawn once costs no second read.</p>
-</section>
-
-<section class="doc-section" id="action-movement" data-doc="action-movement-enhancement">
-  <h2>Action movement: a platformer body, off by default</h2>
-  <p>Not retail. With <code>WorldToggles::action_movement</code> on, the walk and its settle give way to a fixed-point platformer body from <code>legaia_engine_field::action_movement</code>: momentum, a sprint, a jump and a second jump in the air, a dash, coyote time and a jump buffer, with gravity onto the scene's floor levels. It takes the player only where the walk would have: every pad lock still holds, and doors and touches still fire because the body keeps publishing the position and the pushed direction they read. Off, the walk is byte for byte the retail one.</p>
-  <figure class="diagram dg-fit">
-    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the floor the action body walks. On the left a stair, a rise of up to 48 units, is climbed without jumping. In the middle a ledge taller than a stair refuses the walk; a jump arcs over its lip and lands on top, and a lip within 40 units of the feet is climbed onto in the air. On the right the floor drops by more than 48 units and the body walks off the edge and falls, landing on the lower floor. Walls block in every case.">
-      <defs><marker id="fl-act-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-edge-dim" d="M20 170 L150 170 L150 156 L230 156 L230 96 L560 96 L560 186 L840 186"/>
-      <text class="dg-edge-label" x="96" y="194">stair: walked</text>
-      <text class="dg-edge-label" x="236" y="116">ledge: refused</text>
-      <path class="dg-edge" d="M190 152 C215 30 300 30 330 92" marker-end="url(#fl-act-arrow)"/>
-      <circle class="dg-node-accent" cx="190" cy="150" r="7"/>
-      <circle class="dg-node-ok" cx="334" cy="92" r="7"/>
-      <rect class="dg-node" x="250" y="14" width="190" height="56" rx="5"/>
-      <text class="dg-label" x="345" y="36">jump (Square)</text>
-      <text class="dg-sub" x="345" y="54">again in the air; land on top</text>
-      <path class="dg-edge" d="M520 92 C560 92 590 120 620 182" marker-end="url(#fl-act-arrow)"/>
-      <rect class="dg-node" x="600" y="20" width="220" height="56" rx="5"/>
-      <text class="dg-label" x="710" y="42">drop deeper than a stair</text>
-      <text class="dg-sub" x="710" y="60">walk off, fall, land</text>
-    </svg>
-    <figcaption>A rise of up to 48 units is a stair; a taller one is a ledge that takes a jump. Plain tiles slope their tiers across the tile, so most tier changes are slopes the body walks; the ledges are the stepped ramp tiles.</figcaption>
-  </figure>
-  <table class="data-table">
-    <thead><tr><th>Button</th><th>Under action movement</th></tr></thead>
-    <tbody>
-      <tr><td>D-pad / left stick</td><td>steer, camera-relative, with momentum</td></tr>
-      <tr><td>Square</td><td>jump; press again in the air for the double jump; let go early for a lower jump</td></tr>
-      <tr><td>R2</td><td>dash along the stick, or the facing</td></tr>
-      <tr><td>Cross / R1</td><td>sprint (inverting the Field Move option); Cross still talks</td></tr>
-    </tbody>
-  </table>
-  <ul class="bullets">
-    <li><strong>Deterministic.</strong> Positions and velocities are integers in 256ths of a unit and directions come off the retail sine table, so one pad stream is one trajectory on every host - the property lockstep play needs.</li>
-    <li><strong>Where to turn it on.</strong> <code>play-window --action-movement</code>, the launcher's Action movement row, or the Action movement box in the play page's Gameplay tweaks panel. Retail-faithful mode holds it off.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="touch-interact" data-doc="field-vm-actor-placement--motion-opcodes">
-  <h2>Touching and talking</h2>
-  <p>Collision asks two questions at once: is there a wall, and is there somebody. Before the wall probes, each step tests three points against every other actor - a wider sweep than the wall edge, 64 units ahead and 32 to either side, because actors block with a body box. The same step then decides whether the contact means anything.</p>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Contact</th><th>Needs a press?</th><th>What happens</th></tr></thead>
-    <tbody>
-      <tr><td>Walking into a static prop of the touch class</td><td>no</td><td>The prop's event is posted on the spot, on every contact step</td></tr>
-      <tr><td>Anything else - an NPC, a cupboard, a sign</td><td>yes, a fresh press of the interact button</td><td>One probe at a single point 64 units ahead in the facing's 45-degree sector, box-tested against the whole actor list</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <ul class="bullets">
-    <li><strong>Talking is not an opcode.</strong> A talk is this button probe posting an event to the actor it found; the actor's own script takes it from there (<a href="script-vm.html">script VM</a>).</li>
-    <li><strong>The event goes to the last actor hit, not the first.</strong> The list walk has no early exit and overwrites the partner pointer on every box hit. Scene init appends story actors before placed props, so a point inside both an NPC's box and a prop's box is delivered to the prop. It is an oversight a port has to keep to match which thing answers.</li>
-    <li><strong>A touch runs its first slice in the pass that posted it.</strong> The player ticks ahead of every placed object, so the touched object's record runs later in the same pass, and a record that only pushes back and ends clears the lock before the next step. Sliding along a door the player brushes, such as Rim Elm's at tile <code>(22, 18)</code>, keeps full walking speed.</li>
-    <li><strong>The partner is the stand-in, the speaker turns at the line.</strong> The touch turns Vahn toward the actor the probe landed in, which for a stand-in is the stand-in&rsquo;s own spot. The speaker turns toward Vahn only when its record reaches a line, after any ops it runs first: at the casino ticket counter the clerk beside the speaker turns for 21 vsyncs before the speaker snaps round with the box.</li>
-    <li><strong>Spawn order decides a turn&rsquo;s first frame.</strong> A placement turns itself, in its own tick, and placements tick in spawn order. A talk that turns a placement spawned before the speaker has already passed it this frame, so the turn starts next frame and ends ahead of the speaker&rsquo;s next step.</li>
-    <li><strong>The release hold blocks talking too.</strong> The probe lives in the pad controller, which the hold below switches off: for 16 frames after a record lets Vahn go, a Cross talks to no one.</li>
-    <li><strong>All of it is off while the player is engaged</strong> - the same flag that gates movement - or while a dialog owns field control.</li>
-  </ul>
-  <h3 id="touch-probe-order">A door is touched from where the sub-step starts</h3>
-  <p>A walking frame moves the player in two-unit sub-steps, and each sub-step runs its probes <em>before</em> it moves, from where it starts. So the frame on which the probe point would first cross into a door&rsquo;s box does not touch the door: its last sub-step probed from outside and then moved in. The next frame&rsquo;s first sub-step probes from inside, posts the touch, and is refused.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The probe point walking toward a door box in two-unit sub-steps. Frame N: each sub-step probes where it starts; the last one starts one unit outside the box, probes outside, and moves in. Frame N plus one: its first sub-step probes from inside the box, the touch is posted and the move refused. The port used to probe from where the frame's step ended, which is inside the box on frame N, so it touched a frame early.">
-      <defs><marker id="fl-tp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node-warn" x="600" y="20" width="240" height="170" rx="4"/>
-      <text class="dg-label" x="720" y="42">door's box</text>
-      <path class="dg-edge-dim" d="M600 20 L600 190"/>
-      <text class="dg-label dg-start" x="16" y="78">frame N</text>
-      <circle cx="420" cy="74" r="5" fill="var(--dg-ink-dim)"><title>probe: outside</title></circle>
-      <circle cx="500" cy="74" r="5" fill="var(--dg-ink-dim)"><title>probe: outside</title></circle>
-      <circle cx="580" cy="74" r="6" fill="var(--dg-accent)"><title>last sub-step: probes one unit outside, then moves</title></circle>
-      <path class="dg-edge" d="M424 74 L494 74" marker-end="url(#fl-tp-arrow)"/>
-      <path class="dg-edge" d="M504 74 L574 74" marker-end="url(#fl-tp-arrow)"/>
-      <path class="dg-edge" d="M586 74 L652 74" marker-end="url(#fl-tp-arrow)"/>
-      <text class="dg-edge-label" x="420" y="100">probes ran outside: no touch</text>
-      <text class="dg-label dg-start" x="16" y="148">frame N + 1</text>
-      <circle cx="660" cy="144" r="6" fill="var(--dg-accent)"><title>first sub-step: probes from inside</title></circle>
-      <text class="dg-sub dg-start" x="672" y="148">touch posted, move refused</text>
-      <text class="dg-edge-label" x="16" y="214">the port before: probed from where the whole step ended (inside on frame N), so it touched a frame early</text>
-    </svg>
-    <figcaption>Not to scale: two units a sub-step against a box tens of units wide. The touch test sits at <code>0x801d0800</code>, the post (<code>FUN_801d5b5c</code>) at <code>0x801d0750</code>.</figcaption>
-  </figure>
-  <p>A PCSX-Redux film walking into Mei&rsquo;s house in Rim Elm steps into the doorway on vsync <code>12</code> and the door engages on <code>14</code>. The port probed after the step from where it ended, so whenever the box edge fell on a frame boundary it touched one frame early and left the player a step short of retail&rsquo;s. It now takes its leading points from the step&rsquo;s last probe (<code>FieldLocomotion::walk_probe_from</code>), and, with two seats of the film harness fixed beside it, the walk film of that door agrees with retail&rsquo;s on every row.</p>
-</section>
-
 <section class="doc-section" id="spawn-seat" data-doc="spawn-position-on-scene-entry">
   <h2>Where you stand when a scene starts</h2>
   <p>The locomotion controller never places the player. The scene initializer does, and it picks between two behaviours from a one-shot word the <em>departing</em> mode leaves behind and the initializer clears on its way out.</p>
@@ -592,29 +553,6 @@
   <p><strong>In the port.</strong> <code>World::seat_map_install_tail</code> seats the post-load hold on every field scene entry and on the way back from a battle, and the overworld's pad step drains and tests it as the field's does. The two entry-fade actors run among the screen effects both hosts composite; before they were seated a scene cut straight in. <code>World::tick_script_release_hold</code> stores the release hold on the frame the engine's dialogue engagement falls; script contexts with no box (cutscene timelines, helper records) do not count, since their release has not been captured.</p>
 </section>
 
-<section class="doc-section" id="authored-octant" data-doc="-">
-  <h2>The camera turn is authored, not computed</h2>
-  <p>The pad remap rotates the held direction by an eighth-turn index. Nothing in retail derives that index from the camera. Its writers across the whole disc are two, and both are content: a field-VM op that sets it to a literal, and the tile-board walker. A scene author picks the octant to match the fixed camera the same script installs; a bare tile crossing never changes it.</p>
-  <ul class="bullets">
-    <li><strong>The op turns the player with it.</strong> Under one condition the same arm rewrites the facing by the delta it applied, so the character keeps facing the same way on screen across a camera cut.</li>
-    <li><strong>The port follows it until the view turns.</strong> Under the retail follow view it reads the authored index, and a walk filmed against retail turns the pad the same way. Rounding the live camera would part from it wherever a follow camera sweeps past a step: Rim Elm's first screen sits on one such edge, and a Sol Tower stair is a whole step off. A camera the player has dragged has no authored index that fits, so there the port rounds the live azimuth to the nearest of the eight steps.</li>
-    <li><strong>The slide is measured.</strong> A probe on the resolver's return in a retail town shows it answering the held direction on 261 of 276 calls and widening it on 15 - one held-left run down a wall, where &ldquo;left&rdquo; becomes &ldquo;left and up&rdquo;. Six of those rows are the pin the port's resolver is tested against.</li>
-  </ul>
-  <h3 id="base-step">The four base steps</h3>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Step</th><th>When</th></tr></thead>
-    <tbody>
-      <tr><td>5</td><td>Forced slow: the per-scene flag set on exactly the three kingdom maps. With the overworld's three-quarter scale that is 3 units per vsync, and the player never runs there</td></tr>
-      <tr><td>12</td><td>Run</td></tr>
-      <tr><td>24</td><td>A debug turbo behind the debug-mode word, a dev word and a pad bit. Retail boots the dev word to zero and only ever clears it, so the turbo is unreachable on a retail disc even with the debug-mode byte poked; the port carries the arm behind the same mirrors</td></tr>
-      <tr><td>8</td><td>Plain walk</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The walk clip is chosen the same way the step is: no direction held is the idle base, a direction under the plain walk step is the walk base, and any other step is the run base. The run button word is one of four button masks the new-game init seeds into the save block; that init is their only writer anywhere, so retail has no way to rebind them.</p>
-</section>
-
 <section class="doc-section" id="npc-motion" data-doc="npc-initial-facing,npc-dynamic-facing,npc-glide-speed">
   <h2>NPCs: facing and glide speed</h2>
   <h3 id="npc-initial-facing">Initial facing</h3>
@@ -633,6 +571,78 @@
     </tbody>
   </table>
   <p>Base steps run 32 / 16 / 8 / 4 / 2 / 1 for <code>bits</code> 0..5. There is no synthesised motion bytecode: the field VM parks the op's address on the actor and the walk kernel reads the record bytes in place each frame.</p>
+</section>
+
+<section class="doc-section" id="smooth-actors" data-doc="smooth-field-actors-enhancement">
+  <h2>Smooth field actors: walkers drawn every vsync</h2>
+  <p>The original moves a scripted walker, an NPC on its rounds and every character&rsquo;s walk animation once a game frame, and a frame lasts two to four vsyncs. So in a cutscene the walkers step and hold: in Hunter&rsquo;s Spring an emulator film of the original shows each hunter moving 4 units every second vsync and turning a quarter turn in one frame, and the port&rsquo;s first-visit choreography, running at three and four vsyncs a frame, moved them 12 to 16 units at a time.</p>
+  <p>The port&rsquo;s default draws them one game frame behind, a vsync further along each vsync, the way the smooth camera draws a stepped camera move. The player, the NPCs and props, their turns and the player&rsquo;s pose all ride the same phase, and a follow camera centred on the player follows the drawn player, so a walked player holds its place on screen. A warp, a half turn or a scene change draws at once, and the player walking freely, which already moves every vsync, draws as it stands.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A walker's position over nine vsyncs at three vsyncs a game frame. The stored position, what the game holds, jumps 12 units when each frame opens and holds for the two vsyncs between: 12, then 24, then 36. The drawn position starts where the last frame closed and moves 4 units every vsync, 0, 4, 8, 12 and so on, so it reaches each stored value one game frame later and never holds.">
+      <defs><marker id="fl-smooth-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-group" d="M80 40 L80 212 M320 40 L320 212 M560 40 L560 212 M800 40 L800 212"/>
+      <text class="dg-edge-label" x="86" y="36">frame 1 opens</text>
+      <text class="dg-edge-label" x="326" y="36">frame 2 opens</text>
+      <text class="dg-edge-label" x="566" y="36">frame 3 opens</text>
+      <text class="dg-edge-label" x="806" y="36">frame 4</text>
+      <path class="dg-edge-dim" d="M80 152 L320 152 L320 104 L560 104 L560 56 L800 56"/>
+      <circle class="dg-node" cx="80" cy="152" r="5"/><circle class="dg-node" cx="160" cy="152" r="5"/><circle class="dg-node" cx="240" cy="152" r="5"/>
+      <circle class="dg-node" cx="320" cy="104" r="5"/><circle class="dg-node" cx="400" cy="104" r="5"/><circle class="dg-node" cx="480" cy="104" r="5"/>
+      <circle class="dg-node" cx="560" cy="56" r="5"/><circle class="dg-node" cx="640" cy="56" r="5"/><circle class="dg-node" cx="720" cy="56" r="5"/>
+      <path class="dg-edge" d="M80 200 L792 58" marker-end="url(#fl-smooth-arrow)"/>
+      <circle class="dg-node-accent" cx="80" cy="200" r="5"/><circle class="dg-node-accent" cx="160" cy="184" r="5"/><circle class="dg-node-accent" cx="240" cy="168" r="5"/>
+      <circle class="dg-node-accent" cx="320" cy="152" r="5"/><circle class="dg-node-accent" cx="400" cy="136" r="5"/><circle class="dg-node-accent" cx="480" cy="120" r="5"/>
+      <circle class="dg-node-accent" cx="560" cy="104" r="5"/><circle class="dg-node-accent" cx="640" cy="88" r="5"/><circle class="dg-node-accent" cx="720" cy="72" r="5"/>
+      <text class="dg-edge-label" x="166" y="144">stored: +12, then holds</text>
+      <text class="dg-edge-label" x="410" y="160">drawn: +4 every vsync</text>
+      <text class="dg-sub" x="80" y="230">0</text><text class="dg-sub" x="160" y="230">1</text><text class="dg-sub" x="240" y="230">2</text>
+      <text class="dg-sub" x="320" y="230">3</text><text class="dg-sub" x="400" y="230">4</text><text class="dg-sub" x="480" y="230">5</text>
+      <text class="dg-sub" x="560" y="230">6</text><text class="dg-sub" x="640" y="230">7</text><text class="dg-sub" x="720" y="230">8</text>
+      <text class="dg-sub" x="440" y="254">vsync (three a game frame)</text>
+      <text class="dg-sub" x="40" y="156">12</text><text class="dg-sub" x="40" y="108">24</text><text class="dg-sub" x="40" y="60">36</text>
+    </svg>
+    <figcaption>One walker at three vsyncs a frame. The game stores a 12-unit step as each frame opens and holds it (grey); the drawn body (accent) starts where the last frame closed and covers the step a third at a time, so it arrives one frame late and never stands still. The animation cursor is drawn the same way, a quarter keyframe at a time. Nothing the game reads moves: only the picture does.</figcaption>
+  </figure>
+  <p>It is presentation-only: with it on and off, the intro stores the same bodies, camera and random stream on every vsync. <code>--retail</code> draws the stored bodies, bit for bit.</p>
+  <p>A walker&rsquo;s legs follow on the same phase. The original moves an NPC&rsquo;s animation cursor once a frame too, two keyframes at a time at four vsyncs a frame. The port draws the cursor in between, blended a quarter keyframe at a time: a cutscene&rsquo;s walkers, the villagers wandering a town and an NPC&rsquo;s idle loop alike.</p>
+  <p>Each pose in between is one more mesh the window builds once and keeps. The cache now remembers which clip a mesh belongs to, so a villager switching between standing and walking keeps its meshes for both. Rim Elm&rsquo;s cache levels off near 2,400 meshes; past 4,096 the window lets go of clips nobody is playing. The browser page keeps each actor&rsquo;s bones per pose the same way, so a pose it has drawn once costs no second read.</p>
+</section>
+
+<section class="doc-section" id="action-movement" data-doc="action-movement-enhancement">
+  <h2>Action movement: a platformer body, off by default</h2>
+  <p>Not retail. With <code>WorldToggles::action_movement</code> on, the walk and its settle give way to a fixed-point platformer body from <code>legaia_engine_field::action_movement</code>: momentum, a sprint, a jump and a second jump in the air, a dash, coyote time and a jump buffer, with gravity onto the scene's floor levels. It takes the player only where the walk would have: every pad lock still holds, and doors and touches still fire because the body keeps publishing the position and the pushed direction they read. Off, the walk is byte for byte the retail one.</p>
+  <figure class="diagram dg-fit">
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the floor the action body walks. On the left a stair, a rise of up to 48 units, is climbed without jumping. In the middle a ledge taller than a stair refuses the walk; a jump arcs over its lip and lands on top, and a lip within 40 units of the feet is climbed onto in the air. On the right the floor drops by more than 48 units and the body walks off the edge and falls, landing on the lower floor. Walls block in every case.">
+      <defs><marker id="fl-act-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <path class="dg-edge-dim" d="M20 170 L150 170 L150 156 L230 156 L230 96 L560 96 L560 186 L840 186"/>
+      <text class="dg-edge-label" x="96" y="194">stair: walked</text>
+      <text class="dg-edge-label" x="236" y="116">ledge: refused</text>
+      <path class="dg-edge" d="M190 152 C215 30 300 30 330 92" marker-end="url(#fl-act-arrow)"/>
+      <circle class="dg-node-accent" cx="190" cy="150" r="7"/>
+      <circle class="dg-node-ok" cx="334" cy="92" r="7"/>
+      <rect class="dg-node" x="250" y="14" width="190" height="56" rx="5"/>
+      <text class="dg-label" x="345" y="36">jump (Square)</text>
+      <text class="dg-sub" x="345" y="54">again in the air; land on top</text>
+      <path class="dg-edge" d="M520 92 C560 92 590 120 620 182" marker-end="url(#fl-act-arrow)"/>
+      <rect class="dg-node" x="600" y="20" width="220" height="56" rx="5"/>
+      <text class="dg-label" x="710" y="42">drop deeper than a stair</text>
+      <text class="dg-sub" x="710" y="60">walk off, fall, land</text>
+    </svg>
+    <figcaption>A rise of up to 48 units is a stair; a taller one is a ledge that takes a jump. Plain tiles slope their tiers across the tile, so most tier changes are slopes the body walks; the ledges are the stepped ramp tiles.</figcaption>
+  </figure>
+  <table class="data-table">
+    <thead><tr><th>Button</th><th>Under action movement</th></tr></thead>
+    <tbody>
+      <tr><td>D-pad / left stick</td><td>steer, camera-relative, with momentum</td></tr>
+      <tr><td>Square</td><td>jump; press again in the air for the double jump; let go early for a lower jump</td></tr>
+      <tr><td>R2</td><td>dash along the stick, or the facing</td></tr>
+      <tr><td>Cross / R1</td><td>sprint (inverting the Field Move option); Cross still talks</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Deterministic.</strong> Positions and velocities are integers in 256ths of a unit and directions come off the retail sine table, so one pad stream is one trajectory on every host - the property lockstep play needs.</li>
+    <li><strong>Where to turn it on.</strong> <code>play-window --action-movement</code>, the launcher's Action movement row, or the Action movement box in the play page's Gameplay tweaks panel. Retail-faithful mode holds it off.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="engine-port" data-doc="engine-port">
@@ -670,7 +680,7 @@
 </section>
 
 <section class="doc-section" id="details" data-doc="player-actor-fields-used,the-scripted-scene-actor---fun_801d4a60,the-submode-return-state---a-parked-word-nothing-reads">
-  <h2>Details</h2>
+  <h2>Reference: actor fields, the scripted-scene actor and a parked word</h2>
 
   <details class="disclosure">
     <summary>Player actor fields</summary>
