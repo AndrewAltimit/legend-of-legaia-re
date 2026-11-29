@@ -160,6 +160,38 @@
   </div>
 </section>
 
+<section class="doc-section" id="using">
+  <h2>How to use the workbench</h2>
+  <p>The workbench edits a <em>language pack</em>: one YAML file that holds a translation of the game's text, line by line. You need your own USA disc image (a raw <code>.bin</code>); the English beside each line is read from it. The workbench does not patch a disc. When the pack is ready, load it on the <a href="rom-patcher.html">ROM patcher</a>.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Choose your disc image.</b><span>It is read in this tab and never uploaded.</span></li>
+    <li><b>Choose a pack to work on.</b><span>Load a published pack, open a <code>.yaml</code> of your own, or start fresh. Whatever you load is laid onto your disc's own text, so every line shows its English and the room it has.</span></li>
+    <li><b>Pick a line and translate it.</b><span>The list on the left filters by section or status and has a search. The editor on the right shows the English, the other rows of the same dialog box, and a box for your translation. <strong>Ctrl+Enter</strong> or <strong>Alt+Down</strong> moves to the next line, <strong>Alt+Up</strong> to the previous one.</span></li>
+    <li><b>Read the feedback as you type.</b><span>See the table below. Your edits are saved in this browser as you type, and the page offers to resume them next time.</span></li>
+    <li><b>Check the whole pack.</b><span><em>Check against my disc</em> runs the full check.</span></li>
+    <li><b>Download.</b><span>The <em>working pack</em> is your own copy and holds the game's English text, so keep it to yourself. The <em>shareable pack</em> holds only your translations and where they go, so it is the file to pass around.</span></li>
+  </ol>
+  <h3 id="feedback">What the editor tells you about a line</h3>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Feedback</th><th>What it means</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>Size in bytes against its room</td><td>Each line has a fixed number of bytes on the disc. For a name, the free bytes it could move into are shown too.</td><td>Shorten a line that is over.</td></tr>
+      <tr><td>A highlighted character with a reason</td><td>The game's font cannot draw that character.</td><td>Use a one-click fix: fold the accents to plain letters, or switch the pack to the accent font.</td></tr>
+      <tr><td>Width on screen</td><td>The line drawn in the game's own font, against the width its dialog box or menu column allows, with a picture of the box as the game draws it.</td><td>Reword a line that is too wide, even when its bytes fit.</td></tr>
+      <tr><td>Whether its scene still fits</td><td>A scene's dialogue is stored compressed in a fixed space. A moment after you stop typing, the page says whether the scene still fits.</td><td>Shorten the scene's longest lines, or tick <em>Give translated dialog more room</em>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="palettes">Palettes, accents and the room report</h3>
+  <ul class="bullets">
+    <li><strong>Characters and Symbols.</strong> Under the translation box sit a character palette per language and a <strong>Symbols</strong> palette with every button and icon the game can draw inside text, taken from your own disc. Click one to insert it at your cursor.</li>
+    <li><strong>Accents.</strong> Beside the palette, <strong>Accents</strong> sets how accented letters reach the disc. The list says how many lines still hold a character the game will not draw.</li>
+    <li><strong>Space and budgets.</strong> The collapsed section shows where the room is: per section, per name table, per menu pool, and every scene from the fullest down. Click a row to list its lines.</li>
+  </ul>
+  <p>The step-by-step walkthrough, with what each skip message means, is <a href="../guides/translating.html">translating the game</a>; the pack format and the rules behind the numbers are on <a href="translation.html">translation packs</a>.</p>
+</section>
+
 <style>
   .wb { max-width: none; }
   .wb-header { margin-bottom: 0.6rem; }
