@@ -203,7 +203,7 @@
   <table>
     <thead><tr><th>Step</th><th>Native play window</th><th>Browser play page</th></tr></thead>
     <tbody>
-      <tr><td>Host</td><td><code>play-window --host [PORT]</code> starts <code>RelayServer::spawn</code> on <code>0.0.0.0:PORT</code> (default <code>7462</code>) and joins it over <code>127.0.0.1</code>.</td><td>Cannot host: a page cannot listen on a socket.</td></tr>
+      <tr><td>Host</td><td><code>play-window --host [PORT]</code> starts <code>RelayServer::spawn</code> on <code>0.0.0.0:PORT</code> (default <code>7462</code>) and joins it over <code>127.0.0.1</code>.</td><td>Cannot host: a page cannot listen on a socket. A native play window or <code>legaia-relay</code> hosts.</td></tr>
       <tr><td>Join</td><td><code>play-window --join ADDR --room CODE --name NAME</code>.</td><td>The Online panel: relay URL (<code>ws://host:port/</code>), room code, name.</td></tr>
       <tr><td>Room screen</td><td><code>Tab</code> (and, in a room, the backquote key); <code>T</code> types a chat line.</td><td>The Room button or <code>Tab</code>; the panel's chat box.</td></tr>
       <tr><td>Avatars</td><td>The leader mesh posed per avatar in the actor pass.</td><td>Copies of the leader rig, mesh ids above the player's.</td></tr>
@@ -236,13 +236,13 @@
   <ul class="bullets">
     <li><strong>Guest to host.</strong> A guest sends its pad word when it changes. The host feeds one change per tick to that seat, so a press and its release arriving together still give the session a pressed frame.</li>
     <li><strong>Host to guest.</strong> After a tick that changed what a guest sees, the host sends it a numbered <code>StateBlob</code>: the table as that seat may see it plus the tick's log lines worded for it. A guest's own copy of the instance is built from another seed and only labels the screen.</li>
-    <li><strong>Hidden information.</strong> Under the view stream a poker guest never receives another seat's hole cards before the showdown, and then only the live hands; Grid Duel is played with open hands and passes through unredacted.</li>
+    <li><strong>Hidden information.</strong> This is the trade-off that puts poker on the view stream. Under lockstep every peer holds the whole deal, so a modified client could read every hole card. Under the view stream a poker guest never receives another seat's hole cards before the showdown, and then only the live hands. Grid Duel is played with open hands and passes through unredacted.</li>
   </ul>
   <p>The price is a round trip of input latency, which a turn-based table does not notice, and that the session ends if its host leaves (diagram on <a href="expansion-modes.html#session-contract">expansion game modes</a>).</p>
   <h4>Rules common to a table</h4>
   <ul class="bullets">
-    <li><strong>Turn clock.</strong> The host times the seat a table waits on (the poker seat to bet, the Grid Duel seat to pick). A player seat that sits 30 seconds with no new press is warned at 20 and then handed to the AI for that turn, and is the player's again once the turn moves on, so an away player cannot stall the table.</li>
-    <li><strong>Seat names.</strong> Seats read as the room members in them ("Noa", not "Seat 2"); only the viewer's own seat is "You", and a member who holds no seat watches with no "You" at all.</li>
+    <li><strong>Turn clock.</strong> The host runs a clock over the seat a table waits on (<code>ActiveMode::waiting_on</code>: the poker seat to bet, the Grid Duel seat to pick or take its spoils). A player seat that sits 30 seconds with no new press (<code>view_stream::TURN_LIMIT_FRAMES</code>) is warned at 20 and then handed to the AI for that one turn; the seat is the player's again once the turn moves on. Every viewer's log says so in its own words ("Noa ran out of time", "Out of time - the AI moves for you"). An away player therefore cannot stall a table; a dropped one is the AI's for the rest of the session, as under lockstep.</li>
+    <li><strong>Seat names.</strong> Every peer names a session's seats after the room members in them (<code>ActiveMode::seat_names</code>), so the screens and log lines read "Noa" rather than "Seat 2"; only the viewer's own seat reads "You". A member who holds no seat (a party night's players outside a Grid Duel match, a late joiner) watches with <code>ActiveMode::watching</code> set: no seat is "You", the duel prompt names whose turn it is, and the results highlight nobody.</li>
     <li><strong>Leaving.</strong> Leaving a mode (the quit prompt, or the results screen) sends <code>EndSession</code>; another player still mid-game is returned to the lobby with a notice, while one reading the results keeps them until they leave.</li>
   </ul>
   <h3 id="roaming">Roaming</h3>
@@ -258,8 +258,53 @@
     <li><strong>Nothing but avatars is shared.</strong> Each world runs its own scripts, encounters, doors, dialogue and battles, so two players see each other walk but not each other's fights or story state; there is no collision between avatars.</li>
     <li><strong>One rig.</strong> A remote player is drawn as the local party leader (posed with the local leader's clips at the reported frame), since a field scene loads only its own leader's rig.</li>
     <li><strong>Emotes</strong> are chat lines (<code>* Vahn waves</code>), not animations.</li>
-    <li><strong>Prop hunt</strong> runs on the mode's own arena and pad movement, not on a field map.</li>
+    <li><strong>Two prop hunts.</strong> The practice prop hunt from the mode list runs on its own flat arena in lockstep; the one played in the world is the <a href="#prop-hunt-in-the-field">field prop hunt</a> below.</li>
   </ul>
+
+  <h3 id="prop-hunt-in-the-field">Prop hunt in the field: the scene the host stands in becomes the arena</h3>
+  <p>Prop hunt is hide-and-seek in disguise: hiders take the shape of a scene object and stand among real ones, and a hunter has to tell which is which. The host's room screen offers <strong>Prop hunt here</strong> while the host stands in a field scene that has props to hide as.</p>
+  <h4>What counts as a prop</h4>
+  <p>The scene is the arena. Its placed objects small enough to hide as are both the disguises and the decoys:</p>
+  <ul class="bullets">
+    <li><strong>Size.</strong> A prop has a horizontal half-extent of 24 to 200 world units - a barrel or a cart, not a house.</li>
+    <li><strong>Naming.</strong> There is one prop kind per environment-pack slot, so a prop names its mesh by the slot that every peer which loaded the scene from the same disc agrees on.</li>
+    <li><strong>Framing.</strong> The arena is framed around those props and the players.</li>
+  </ul>
+  <h4>Who runs it</h4>
+  <p>Only the host runs the session (<code>legaia_engine_modes::prop_hunt</code> through <code>ActiveMode::tick_with_positions</code>). It runs from every player's real field position - the host's own player and each guest's avatar report - scaled four world units to a session unit. The session alone decides roles, timers and tags, and its view rides the view stream to the guests.</p>
+  <p>Nothing else changes in a world. It stays in the field, with its own collision, camera and movement model (action movement too, when that toggle is on). What a hunt does take away is everything the pad does besides walking:</p>
+  <ul class="bullets">
+    <li>While a hunt runs the world sees only movement. Cross tags, so it must not also open a door or talk to a villager.</li>
+    <li>The world sees no movement at all while everyone picks a prop, or while a hunter waits out the hiding time.</li>
+  </ul>
+  <h4>Controls and presentation</h4>
+  <table>
+    <thead><tr><th>Player</th><th>Controls</th></tr></thead>
+    <tbody>
+      <tr><td>Hider, choosing</td><td>Left / Right cycles the prop, Cross takes it.</td></tr>
+      <tr><td>Hider, hiding</td><td>Walk to a spot among the props of that kind and keep still; Triangle taunts.</td></tr>
+      <tr><td>Hunter</td><td>Waits out the hiding time, then Cross next to a prop tags it: a hider is found, a decoy costs health.</td></tr>
+    </tbody>
+  </table>
+  <p>A hider is drawn as its prop's mesh in place of the leader, in every world including its own. The HUD (round, phase and time left, role, hiders still hidden, the newest event) is an <code>engine-ui</code> panel that both hosts draw.</p>
+  <p>The match runs two rounds, with the hunter role passing on. Four seconds after it ends the host closes it, and the room is back in its lobby.</p>
+
+  <h3 id="trading-cards">Trading cards: one card for one card, settled by the host</h3>
+  <p>With a card economy (an expansion pack that defines cards), the room screen gains <strong>Trade with</strong> / <strong>Give</strong> / <strong>For</strong> / <strong>Offer</strong> rows. Trades run on the cards rules' <code>TradeTable</code>, and the host settles them:</p>
+  <ol class="seq">
+    <li><strong>Holdings.</strong> Every player reports its holdings to the host when they change. The host relays them, so a proposer sees what a partner owns.</li>
+    <li><strong>Offer.</strong> An offer (one card for one card) goes to the host, which puts it on the table and confirms it for its proposer. The partner sees Accept / Decline, the proposer Withdraw.</li>
+    <li><strong>Settle.</strong> With both confirmed, the host settles the table against the holdings it was told and broadcasts the result. Each side applies it to its own collection, validating again, so the cards move on both worlds or on neither. The collection is saved with the rest of the card progress.</li>
+  </ol>
+  <p>The messages ride the same <code>Action</code> / <code>Event</code> pair as a host-authoritative mode, tagged apart from roaming reports and pad words. The relay carries the host's events in the lobby for this.</p>
+
+  <h3 id="hosting-and-joining-from-the-window">Hosting and joining from the window, without command-line flags</h3>
+  <p>Offline, <code>Tab</code> opens the Multiplayer screen. It has two paths:</p>
+  <ul class="bullets">
+    <li><strong>Host</strong> on a port: Left / Right changes it, or Cross to type one.</li>
+    <li><strong>Join</strong> by address, room code and name: each is typed after Cross on its row and kept with Enter.</li>
+  </ul>
+  <p>The launcher's <strong>Play online</strong> button starts the game with that screen open (<code>play-window --multiplayer</code>). The browser page joins from its Online panel; it cannot host.</p>
 </section>
 
 <section class="doc-section" id="party-night" data-doc="party-night">
