@@ -6,7 +6,7 @@
   <code>MOVE</code> base, one record per move id. Despite the name, that buffer is the scene's
   <a href="anm.html">ANM clip bank</a>: byte-equality against the live bank in a field save state shows the
   type-<code>0x05</code> payload is an ANM container, and its records are per-bone keyframes, not
-  <a href="../subsystems/move-vm.html">move-VM</a> bytecode. Every scene ships its own bank inside its asset
+  <a href="../subsystems/move-vm.html">move-VM</a> bytecode and not a Tactical Arts table. Every scene ships its own bank inside its asset
   bundle; there is no single global one.</p>
 </header>
 
@@ -14,11 +14,11 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Scripted actor motion in the field - the script VM's <code>0x22 EXEC_MOVE</code> binds one of these clips to an actor</dd>
-    <dt>Where</dt><dd>Each scene's <code>scene_asset_table</code> entry (the second PROT entry of the scene's CDNAME block), descriptor 4, type byte <code>0x05</code></dd>
+    <dt>Where</dt><dd>Each scene's <code>scene_asset_table</code> entry - extraction entry <code>define + 1</code>, the one whose filename label is the block's second - descriptor 4, type byte <code>0x05</code></dd>
     <dt>Magic</dt><dd>None - an ANM container: <code>u32 count</code>, then <code>count</code> byte offsets, then the records (each header carries <code>marker_1 = 0x080C</code>)</dd>
-    <dt>In RAM</dt><dd>Loaded to the <code>MOVE</code> base <code>_DAT_8007B888</code> on area transition</dd>
-    <dt>Retail reader</dt><dd><code>FUN_800204F8</code>, the ANM clip driver (binding and playhead advance); the entries are decoded by <code>FUN_8001BE80</code></dd>
-    <dt>Parser</dt><dd><code>crates/mdt</code> (<code>MoveBuffer</code>), <code>legaia_scene_formats::scene_asset_table::move_descriptor</code>, <code>engine-scene::scene_bundle::extract_move_payload</code></dd>
+    <dt>In RAM</dt><dd>Loaded to the <code>MOVE</code> base <code>_DAT_8007B888</code> on area transition, allocated with the <code>move_malloc_err</code> string</dd>
+    <dt>Retail reader</dt><dd><code>FUN_800204F8</code>, the ANM clip driver (binding and playhead advance), called by the actor tick <code>FUN_80021DF4</code> and by the script VM's <code>0x22</code>; the entries are decoded by <code>FUN_8001BE80</code></dd>
+    <dt>Parser</dt><dd><code>crates/mdt</code> (<code>MoveBuffer</code>, the offset-table reader); the record layout is decoded by <code>legaia_actor_formats::player_anm</code>; <code>legaia_scene_formats::scene_asset_table::move_descriptor</code>, <code>engine-scene::scene_bundle::extract_move_payload</code></dd>
     <dt>Confidence</dt><dd>Confirmed - consumer disassembly for the layout; per-scene source verified by mednafen save-state diff against <code>_DAT_8007B888</code></dd>
   </dl>
   <aside class="callout callout-trap">
@@ -45,24 +45,34 @@
   <div class="byte-map" role="img" aria-label="Move buffer: a record count, the record offsets, then the records">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x000</span><span class="bm-name">count</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x004</span><span class="bm-name">byte_offsets[count] - word <code>move_id</code> of the head is read</span><span class="bm-size">u32 &times; count</span></div>
-    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">offsets[0]</span><span class="bm-name">records, back to back</span><span class="bm-size">varies</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:2"><span class="bm-off">offsets[0]</span><span class="bm-name">records, back to back</span><span class="bm-size">to end of buffer</span></div>
   </div>
   <p>Each record is an ANM clip (the field names this page used before the ANM reading in brackets):</p>
-  <div class="byte-map" role="img" aria-label="Clip record header: bone count, scale bit, frame count, marker, divisor, then the per-frame entries">
+  <div class="byte-map" role="img" aria-label="Clip record header: bone count, gate bit, frame count, marker, divisor, then the per-frame entries">
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">bones</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x01</span><span class="bm-name">scale [flags]</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x01</span><span class="bm-name">gate [flags]</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">frames [max_position_x16]</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+0x04</span><span class="bm-name">marker_1 = 0x080C</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">flag; low byte = divisor</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-dim" style="--w:6"><span class="bm-off">+0x08</span><span class="bm-name">per-frame data: one 8-byte entry per (bone, frame)</span><span class="bm-size">8 &times; bones &times; frames</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:6"><span class="bm-off">+0x08</span><span class="bm-name">per-frame data: one 8-byte entry per (bone, frame)</span><span class="bm-size">8 &times; bones &times; frames</span></div>
   </div>
-  <ul class="bullets">
-    <li>Scale bit 0 = "use frame divisor" (and blend adjacent frames); the divisor is consulted only when it is set.</li>
-    <li><code>frames</code> clamps the playhead at <code>(frames * 16) - 1</code>: the cursor is in 1/16-frame units.</li>
-  </ul>
+  <table class="layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>buf + id*4</code></td><td>u32</td><td><code>offset_table[id]</code></td><td>Byte offset of the record for <code>move_id &amp; 0x3FF</code>; <code>0</code> means no record</td></tr>
+      <tr><td><code>rec + 0x00</code></td><td>u8</td><td>bone count</td><td>Animated TMD objects</td></tr>
+      <tr><td><code>rec + 0x01</code></td><td>u8</td><td>gate [<code>flags</code>]</td><td>Bit 0 = use the frame divisor (and blend adjacent frames)</td></tr>
+      <tr><td><code>rec + 0x02</code></td><td>u16</td><td>frames [<code>max_position_x16</code>]</td><td>Clamps the playhead at <code>(this * 16) - 1</code>: the cursor is in 1/16-frame units</td></tr>
+      <tr><td><code>rec + 0x04</code></td><td>u16</td><td><code>marker_1</code> [reserved]</td><td><code>0x080C</code> in every record; the driver does not read it</td></tr>
+      <tr><td><code>rec + 0x06</code></td><td>u8</td><td><code>divisor</code></td><td>Consulted only when the gate bit is set</td></tr>
+      <tr><td><code>rec + 0x08</code></td><td>8 &times; bones &times; frames</td><td>per-frame data</td><td>One 8-byte bone entry per object per frame (<a href="anm.html#bone-entry">ANM</a>)</td></tr>
+    </tbody>
+  </table>
+  <p>Every row is confirmed from the consumer's disassembly; only the meaning of the <code>+0x04</code> word is unknown.</p>
+  <p>Routing: if actor flag bit <code>0x01000000</code> is set, the base is <code>_DAT_8007B75C</code>. Otherwise <code>MOVE</code> serves <code>move_id &lt; 0x400</code> and <code>MOVE2</code> serves <code>move_id &gt;= 0x400</code>.</p>
   <p><code>FUN_800204F8</code> clamps <code>actor[0x68]</code> (the playhead) to <code>[0, frames * 16)</code>,
   advances it by <code>actor[0x6A]</code> (frame delta) optionally scaled by the divisor at <code>record[6]</code>, and binds the
-  clip for the renderer to pose. This is <a href="anm.html#playback">ANM clip playback</a> itself, not a sibling format sharing
+  clip pointer at <code>actor[+0x4C]</code>. The renderer builds the pose from the clip's bone entries at <code>frame = cursor &gt;&gt; 4</code>. This is <a href="anm.html#playback">ANM clip playback</a> itself, not a sibling format sharing
   its frame cursor.</p>
 </section>
 
@@ -71,14 +81,16 @@
   <p>PROT.DAT is the disc's single big archive, and CDNAME is the name map that groups consecutive entries into
   per-scene blocks.</p>
   <p>The <code>MOVE</code> base is <strong>populated per scene</strong> during area transitions, not from a
-  boot-time entry. Every scene block's second PROT entry - the one classified <code>scene_asset_table</code> - carries
+  boot-time entry. Every scene's <code>scene_asset_table</code> entry carries
   an <code>Asset(0x05) = Move</code> descriptor whose payload is that scene's runtime table.</p>
+  <p>The table is extraction entry <code>define + 1</code>: the entry whose filename label is the block's second, and retail slot 3 of the block under the <a href="cdname.html#numbering-space">+2 numbering shift</a>.</p>
   <div class="byte-map" role="img" aria-label="Scene asset table header: count, total size, seven descriptors, payloads">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">count = 7</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">total decompressed size (never read)</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:5"><span class="bm-off">+0x08</span><span class="bm-name">7 &times; (u32 type_size, u32 data_offset); <code>descriptor[4]</code> type <code>0x05</code> = Move</span><span class="bm-size">7 &times; 8</span></div>
-    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">data_offset</span><span class="bm-name">payloads, each its own <a href="lzs.html">LZS</a> stream decoding to exactly <code>size</code> bytes</span><span class="bm-size">varies</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:4"><span class="bm-off">data_offset</span><span class="bm-name">payloads, each its own <a href="lzs.html">LZS</a> stream decoding to exactly <code>size</code> bytes</span><span class="bm-size">to end of entry</span></div>
   </div>
+  <p>The <code>+0x04</code> word is the sum of the descriptors' decompressed sizes. Retail never reads it: <code>FUN_80020224</code> reads <code>+0x00</code> and then steps from <code>+0x08</code> (<a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a>).</p>
   <p>Examples verified by mednafen save-state diff against <code>_DAT_8007B888</code>:</p>
   <table>
     <thead><tr><th>Scene block</th><th>Slot-1 PROT entry</th><th>Move size</th><th>Notes</th></tr></thead>
@@ -88,14 +100,14 @@
       <tr><td><code>map01</code> (85)</td><td><code>0086_map01.BIN</code></td><td><code>0x7E30</code> (32304)</td><td>Loaded at <code>0x8011A624</code> (every <code>map01</code>-resident save, incl. menu and battle states layered on it)</td></tr>
     </tbody>
   </table>
-  <p>The descriptor's <code>data_offset</code> is measured from the start of the bundle entry, and the payload lies
+  <p>Each descriptor, <code>desc[4]</code> = Move included, is its own independently LZS-compressed stream. Its <code>data_offset</code> is measured from the start of the bundle entry (<code>Archive::read_entry</code>), and the payload lies
   inside that entry's own sectors (an entry's size is the <a href="prot.html">sector gap to the next TOC entry</a>).
   In the port, <code>engine-scene::scene_bundle::extract_move_payload</code> slices and decodes it, and
   <code>scene_asset_table::move_descriptor</code> is the typed slot accessor:</p>
 <pre><code>let s = legaia_scene_formats::scene_asset_table::detect(&amp;prot_bytes)?;
 let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
   <p>The <code>MOVE2</code> base (<code>_DAT_8007B840</code>) is zero across every observed save state, and no Move2 payload has been observed in a retail
-  <a href="scene-bundles.html">scene bundle</a> - the alternate table is rare or unused. (The <code>scene_scripted_asset_table</code>
+  <a href="scene-bundles.html">scene bundle</a>. Inferred: only a few scenes, if any, populate it. (The <code>scene_scripted_asset_table</code>
   that once looked like its carrier was an entry-size over-read; see <a href="prot.html">PROT.DAT</a>.)</p>
 </section>
 
@@ -108,19 +120,19 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
     <li><strong>0973</strong> is the 1-sector <code>OTHER2</code> dev module.</li>
   </ul>
   <p>The <code>move_program_no</code> define actually covers extraction <strong>0970..0971</strong> - a <code>\DATA\MOV*.STR</code> FMV
-  program / path table (the block names <strong>MOV</strong>ie program numbers; see the <a href="str-fmv-table.html">STR
-  FMV table</a>), not Tactical-Arts moves.</p>
-  <p><code>mdt classify</code> correctly reports that neither file matches the runtime layout above.</p>
+  program / path table plus debug strings (the block names <strong>MOV</strong>ie program numbers; see the <a href="str-fmv-table.html">STR
+  FMV table</a>), not Tactical-Arts moves and not this buffer.</p>
+  <p>A "flat 128-byte record array" reading of files 0972 / 0973 is a loose parse of overlay code and data. <code>crates/mdt</code> parses both layouts and reports a verdict (<code>OffsetTableLayout</code> / <code>FlatRecordTable</code> / <code>Unknown</code>); <code>mdt classify</code> reports that neither file matches the runtime buffer layout above.</p>
   <details class="disclosure" id="parse-caveat">
     <summary>Caveat: <code>MoveBuffer::parse</code> over-reads the offset table</summary>
     <div class="disclosure-body">
-      <p>Real per-scene buffers have offset tables far shorter than the 1024-word mask and pack record data densely right after the
-      real table end, so <code>MoveBuffer::parse</code> keeps reading record bytes as offsets. Most of those point past the
-      buffer and are counted as <code>bogus_offsets</code>, which makes the strict <code>fitness()</code> score
-      (<code>used - 2*bogus</code>) strongly negative for valid retail data.</p>
+      <p>Real per-scene buffers have offset tables far shorter than the 1024-word mask (most use 8-30 ids) and pack record data densely right after the
+      real table end, so <code>MoveBuffer::parse</code> keeps reading <code>u32</code>s past the real boundary, where record bytes masquerade as offsets.</p>
+      <p>Most of those over-read entries point past the buffer end and are counted as <code>bogus_offsets</code>, which makes the strict <code>MoveBuffer::fitness()</code> score
+      (<code>used - 2*bogus</code>) strongly negative for valid retail data. For <code>0086_map01.BIN</code>: used = 1020, bogus = 973, fitness = -926.</p>
       <p>Use <code>MoveBuffer::looks_like_move_buffer()</code>
-      instead - it requires <code>records.len() &gt; 0 &amp;&amp; used &gt; bogus</code>, which real per-scene buffers pass while
-      random data fails - and <code>classify()</code>'s <code>OffsetTableLayout</code> verdict routes through it, so the CLI reports
+      instead. It requires <code>records.len() &gt; 0 &amp;&amp; used &gt; bogus</code>, which 75 of 79 retail per-scene Move buffers pass while
+      random / non-Move data still fails. <code>classify()</code>'s <code>OffsetTableLayout</code> verdict routes through it, so the CLI reports
       the same shape the engine accepts.</p>
     </div>
   </details>
