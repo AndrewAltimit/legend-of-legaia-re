@@ -4874,3 +4874,15 @@ dl.rpe > dd > :last-child { margin-bottom: 0; }
 @media print {
   dl.rpe, ol.seq > li, figure.formula, pre.formula { break-inside: avoid; }
 }
+
+
+/* ---------- dl.kv key-column cap ----------
+   The key column of a `dl.kv` sizes to its longest dt, so one long key
+   squeezed every definition in the list into a ribbon. From the two-column
+   width up, the column stops growing at 12.5rem and a longer key wraps
+   instead; the 140px floor is kept on the dt. Phones keep the stacked
+   layout above. */
+@media (min-width: 561px) {
+  dl.kv { grid-template-columns: fit-content(12.5rem) 1fr; }
+  dl.kv > dt { min-width: 140px; overflow-wrap: break-word; }
+}
