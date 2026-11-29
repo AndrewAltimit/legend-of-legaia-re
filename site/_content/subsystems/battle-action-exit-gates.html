@@ -26,7 +26,7 @@
 
 <section class="doc-section" id="hp-gate">
   <h2>The <code>0x51</code> gate: waiting for the HP readout</h2>
-  <p>The party HUD counts HP down over several frames after a hit, and the Done band (states <code>0x50..0x52</code>, where every action ends) exists partly to let that count finish.</p>
+  <p>The party HUD counts HP down over several frames after a hit, and the <a href="battle-action.html#at-a-glance">Done band</a> (states <code>0x50..0x52</code>, where an action is cleaned up before the turn passes on) exists partly to let that count finish.</p>
   <ol class="steps">
     <li><b>0x50 seeds</b><span>a countdown</span></li>
     <li><b>0x51 decrements</b><span>but only on a pass where the settle check answers &ldquo;settled&rdquo;</span></li>
@@ -78,7 +78,7 @@
     <li>the item / restore applier <code>FUN_800402F4</code> assigns at all three of its seeds;</li>
     <li>the streamed cast modules carry their own HP writers and follow the safe convention.</li>
   </ul>
-  <p>The park therefore needs a write that leaves the display and live HP apart with a zero accumulator: an assigning seed landing while a drain is still in flight, or a write that seeds nothing. Three paths are worth checking:</p>
+  <p>The broken state is a party slot whose displayed HP differs from its live HP while its accumulator is zero. Two kinds of write produce it: an assigning seed that lands while a drain is still in flight, which discards the remainder, and a live-HP write that seeds nothing. Three paths are worth checking:</p>
   <ul class="bullets">
     <li><strong>A menu restore cannot.</strong> A party-targeted action holds its own <code>0x51</code> open until every party readout settles, so the drain has always finished before the menu can act.</li>
     <li><strong>The Lost Grail's Final Heal can.</strong> The Done band runs this auto-revive itself on a member whose HP has just reached zero. Measured across many auto-revives it has always landed on an already-drained accumulator, with a comfortable margin at mid-game HP totals; the margin shrinks as max HP grows, because a bigger readout takes more frames to drain.</li>
@@ -95,7 +95,7 @@
 
   <h3 id="sideband-stage">The side-band stage sets the band's length</h3>
   <p>An ordinary action's <code>0x51</code> runs 76 vsyncs at frame step 2, not the 62 the countdown alone gives. The difference is the next turn's pick:</p>
-  <ol class="bullets">
+  <ol class="seq">
     <li>State <code>0x50</code> picks the next actor and raises a side-band stage byte.</li>
     <li>The side-band loader then reads that actor's two side-band slots off the disc, one CD read a slot.</li>
     <li>The countdown reaches the twelve-frame floor while the read is still running, and waits there.</li>
@@ -120,13 +120,13 @@
 
   <h3>How the Move clip dies</h3>
   <p>The clip is killed by a flag left over from an earlier action. The sequence, as met in the second Gaza fight:</p>
-  <ol class="steps">
-    <li><b>Kemaro</b><span>the summon carries its target off and stages its hit reaction there, setting anim-event flag bit 2, &ldquo;exit to idle at clip end&rdquo;</span></li>
-    <li><b>Put-back</b><span>Kemaro restores the target and starts idle through the mid-clip commit, which keeps bit 2: the flag now waits for the idle loop's first end</span></li>
-    <li><b>Melee begins</b><span>inside that window the monster's own turn is a melee from out of reach; state <code>0x14</code> stages the Move clip</span></li>
-    <li><b>Event commit</b><span>the Move clip is installed through the mid-clip commit path, which clears bits 0-1 and <em>preserves bit 2</em></span></li>
-    <li><b>First loop end</b><span>about twelve frames in, the natural-end path sees bit 2, stages idle over the queued clip and clears the bit</span></li>
-    <li><b>Park</b><span>idle has zero root motion: the position freezes out of reach and the poll fails forever</span></li>
+  <ol class="seq">
+    <li><strong>Kemaro.</strong> The summon carries its target off and stages its hit reaction there, setting anim-event flag bit 2, &ldquo;exit to idle at clip end&rdquo;.</li>
+    <li><strong>Put-back.</strong> Kemaro restores the target and starts idle through the mid-clip commit, which keeps bit 2: the flag now waits for the idle loop's first end.</li>
+    <li><strong>Melee begins.</strong> Inside that window the monster's own turn is a melee from out of reach; state <code>0x14</code> stages the Move clip.</li>
+    <li><strong>Event commit.</strong> The Move clip is installed through the mid-clip commit path, which clears bits 0-1 and <em>preserves bit 2</em>.</li>
+    <li><strong>First loop end.</strong> About twelve frames in, the natural-end path sees bit 2, stages idle over the queued clip and clears the bit.</li>
+    <li><strong>Park.</strong> Idle has zero root motion: the position freezes out of reach and the poll fails forever.</li>
   </ol>
 
   <h3>Why it takes Kemaro, and why Gaza</h3>
