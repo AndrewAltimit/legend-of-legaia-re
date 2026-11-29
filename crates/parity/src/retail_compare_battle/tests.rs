@@ -2625,6 +2625,22 @@ fn a_first_pass_monster_strike_shows_the_clip_before_its_commit() {
     assert!(b.party_spirit_round());
     b.party_categories = vec![0];
     assert!(!b.party_spirit_round(), "a member swung or acted otherwise");
+    // A Numb member's category reads `0`: it sat the round out beside the
+    // Spirit seats (`battle_deroa_iota_v2_strike`'s Noa). A `0` with no
+    // ailment is a member that acted otherwise.
+    b.party_categories = vec![4, 0, 4];
+    b.status = vec![Some(0), Some(0x0400), Some(0), Some(0), Some(0)];
+    assert!(b.party_spirit_round(), "a Numb member sits out");
+    b.status[1] = Some(0x0004);
+    assert!(b.party_spirit_round(), "a Stone member sits out");
+    b.status[1] = Some(0x0800);
+    assert!(
+        !b.party_spirit_round(),
+        "only Numb and Stone are read as sat out"
+    );
+    b.status[1] = Some(0x0400);
+    b.party_categories = vec![0, 0, 0];
+    assert!(!b.party_spirit_round(), "no member on Spirit");
 }
 
 /// A monster strike whose displayed frame shows the RAM's own clip but whose

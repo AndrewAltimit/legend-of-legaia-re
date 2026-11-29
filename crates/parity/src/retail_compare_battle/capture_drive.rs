@@ -1945,11 +1945,41 @@ impl RetailBattle {
     /// instead kills a monster the capture holds standing
     /// (`battle_tunnelb_warman_strike`'s Warman A, struck down where
     /// retail's idles behind the fight).
+    ///
+    /// A member who could not command sat the round out as well: a Numb or
+    /// Stone seat (the `& 0x404` whole-actor early-out; Numb zeroes `+0x1DE`
+    /// at `0x801EC09C`) or a fallen one reads category `0`, not `4`.
+    /// `battle_deroa_iota_v2_strike` holds Vahn and Gala on Spirit beside a
+    /// Numb Noa (Paralyzing Wave's), both Iotas on the round's wounded `833`;
+    /// a replay that read Noa's `0` as a swing struck Iota A down, and its
+    /// defeat fade drew additive over the cave's mist (a white body retail
+    /// does not show).
     pub fn party_spirit_round(&self) -> bool {
+        use legaia_engine_battle_vm::status_effects::display_flags::{NUMB, STONE};
+        let sat_out = |seat: usize, c: u8| {
+            c == 4
+                || (c == 0
+                    && (self
+                        .status
+                        .get(seat)
+                        .copied()
+                        .flatten()
+                        .is_some_and(|s| s & (NUMB | STONE) != 0)
+                        || self
+                            .party
+                            .get(seat)
+                            .copied()
+                            .flatten()
+                            .is_some_and(|p| p.hp == 0)))
+        };
         self.active_actor >= 3
             && self.queued_category == 3
-            && !self.party_categories.is_empty()
-            && self.party_categories.iter().all(|&c| c == 4)
+            && self.party_categories.contains(&4)
+            && self
+                .party_categories
+                .iter()
+                .enumerate()
+                .all(|(seat, &c)| sat_out(seat, c))
     }
 
     /// The maximum HP engine slot `slot` stands on when the capture's seat

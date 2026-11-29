@@ -2337,7 +2337,12 @@ Two limits are measured rather than argued:
 
 A monster's Attack is replayed with the party on Spirit when the capture's
 round shows the whole party on Spirit (`+0x1DE == 4` on every seat,
-`RetailBattle::party_spirit_round`, the drive's `spare`). Every monster-strike
+`RetailBattle::party_spirit_round`, the drive's `spare`). A seat that could not
+command counts as sat out: a Numb or Stone member reads category `0` (Numb
+zeroes `+0x1DE` at `0x801EC09C`), as does a fallen one, so
+`battle_deroa_iota_v2_strike`'s Spirit pair beside a Numb Noa is such a round;
+read as a swing, it struck Iota A down and its additive defeat fade drew a white
+body over the cave's mist. Every monster-strike
 capture in the library holds such a round with each monster on its full HP:
 the party sat the fight out. A drive whose party swings instead strikes down a
 monster the capture holds standing - `battle_tunnelb_warman_strike`'s Warman A
