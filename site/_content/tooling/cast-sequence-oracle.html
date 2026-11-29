@@ -39,13 +39,13 @@
   </figure>
   <h3 id="terms">Words this page uses</h3>
   <p>The page leans on the battle code's vocabulary. The <a href="../reference/glossary.html">glossary</a> has the full list; these are the terms used below.</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Action state</dt><dd>The value of the battle's <a href="../subsystems/battle-action.html">action state machine</a>, which plays a chosen action out: the walk-in, the swings or the cast, the damage, the walk back. States are written in hex, such as <code>0x28</code>, the cast begin.</dd>
-    <dt>Band</dt><dd>A range of action states that plays one phase of an action. This page names the strike states, the cast states, the capture band and the Done band, which closes the action.</dd>
+    <dt>Band</dt><dd>A contiguous range of action-state values. The state machine has one band per kind of action, and this page names five of them: the strike states (<code>0x14</code>&ndash;<code>0x20</code>, an attack chain), the cast states or magic band (<code>0x28</code>&ndash;<code>0x2E</code>, a spell or an item), the summon band (<code>0x32</code>&ndash;<code>0x38</code>), the capture band (<code>0x6E</code>&ndash;<code>0x71</code>, which drives the paged cast module) and the Done band (<code>0x50</code>&ndash;<code>0x52</code> and <code>0x5A</code>, the cleanup every action ends in). The full table is on <a href="../subsystems/battle-action.html">the action state machine</a> page.</dd>
     <dt>Cast module</dt><dd>One of 64 small overlays, each the program for a summon or special attack, paged in for the length of the cast (<a href="../subsystems/cast-module.html">cast module</a>). A module steps through its own phases.</dd>
-    <dt>Arm</dt><dd>One case of a state machine: one action state, or one phase of a cast module.</dd>
+    <dt>Arm</dt><dd>One case of a state machine: the code that runs for one action state, or for one phase of a cast module. (On the differential pages the same word means one direction of a conditional branch.)</dd>
     <dt>Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A pass is one run of the game's per-frame logic. The frame step is how many vsyncs the game decided a pass should span, from one to four, according to how costly recent frames were.</dd>
-    <dt>Seat</dt><dd>A fighter's slot in the battle. A seat of 3 or more is a monster.</dd>
+    <dt>Seat</dt><dd>A fighter's slot in the battle's actor table, in retail's numbering: seats <code>0</code>&ndash;<code>2</code> are the party, monster <code>k</code> sits at seat <code>3 + k</code>, and a summon's creature is staged at seat <code>7</code>. The engine numbers its own slots differently, and its recorder maps them back to retail's.</dd>
     <dt>Harness seat</dt><dd>A value the test harness copies from the retail recording into the engine before comparing, so both sides start from the same place. It changes what the comparison stands on, not the game, and the page says so wherever one is used. ("To seat" is to place the engine on such a value.)</dd>
     <dt><code>rand()</code> stream</dt><dd>The sequence of numbers the game's random generator hands out from one seed word.</dd>
   </dl>

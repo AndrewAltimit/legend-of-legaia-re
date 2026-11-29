@@ -20,9 +20,9 @@
   </div>
   <h3 id="terms">Terms the table uses</h3>
   <p>These recur through the page; the <a href="../reference/glossary.html">glossary</a> has the full list.</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game: its RAM and its video memory (VRAM). The project keeps a library of them.</dd>
-    <dt>Kernel</dt><dd>The Rust function that ports one retail routine.</dd>
+    <dt>Kernel</dt><dd>A Rust function that holds one of the game's rules on its own, so a test can call it directly beside the retail routine it ports.</dd>
     <dt>R3000</dt><dd>The PlayStation's CPU. The interpreter executes retail's machine code directly.</dd>
     <dt>Vsync</dt><dd>One refresh of the display. Recordings take one row per vsync.</dd>
     <dt>libsnd, SPU</dt><dd>Sony's sound library, which the game links, and the PlayStation's sound chip.</dd>
@@ -111,7 +111,10 @@
     <li><b>Compare.</b><span>It compares whole regions of what the routine wrote with what the Rust kernel produces.</span></li>
   </ol>
   <p>Nothing about a save state or a screenshot is involved, so it is the sharpest of the four: a write the port never knew about shows up as a byte.</p>
-  <p class="hint"><strong>What it cannot see:</strong> whether the port calls the kernel at the right moment. A matching routine wired a frame late passes here and fails in a film.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Whether the port calls the kernel at the right moment. A matching routine wired a frame late passes here and fails in a film.</p>
+  </aside>
   <p>Its findings include:</p>
   <ul class="bullets">
     <li>a level-up applier that never drew retail's spread;</li>
@@ -137,7 +140,10 @@
     <p>The seed has to stand the engine where retail stood, and some of what retail stood on is history a save state does not record: how far an idle animation had run, which arm of a region selector last fired, how long a monster walked before its strike.</p>
     <p>Restoring that from the state is a <em>harness seat</em> - it changes what the comparison stands on, not the game - and the corpus page labels each one as such. A seat that lifts a score says the engine was measured unfairly; only a change to the engine's own code says the engine was wrong.</p>
   </div>
-  <p class="hint"><strong>What it cannot see:</strong> a cast. A summon runs for hundreds of vsyncs, and the one a state holds is often the white flash, under which the metric sees nothing. A high image score on a mid-cast state says that frame matches and nothing about the order, timing or length of the cast around it.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>A cast. A summon runs for hundreds of vsyncs, and the one a state holds is often the white flash, under which the metric sees nothing. A high image score on a mid-cast state says that frame matches and nothing about the order, timing or length of the cast around it.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="time">

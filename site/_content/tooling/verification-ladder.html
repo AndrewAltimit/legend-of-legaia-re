@@ -6,8 +6,8 @@
 
 <section class="doc-section" id="the-ladder" data-doc="contents">
   <h2>The ladder: six checks, each standing on the one below</h2>
-  <p>Read the figure from the bottom. Each row is one check, called a <em>rung</em>: the left box is the question it answers, the middle box is the piece of retail the port is compared against, and the right box is what stops a regression from landing. Every rung assumes the rungs below it are sound.</p>
-  <figure class="diagram">
+  <p>Read the stack from the bottom. Each row is one check, called a <em>rung</em>, and states three things: the question it answers, the piece of retail the port is compared against, and what stops a regression from landing. Every rung assumes the rungs below it are sound.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six rungs, from the bottom up. One: format docs, is the data read right, held to the disc's bytes traced to their reader, gated by disc coverage and byte accounting. Two: port provenance, does a PORT tag name the right routine, held to the bytes at the tagged address, gated by the provenance ratchet. Three, highlighted: the retail kernel differential, does the Rust compute what the bytes compute, held to the routine itself run off the disc in an R3000 and GTE interpreter, gated by the differential coverage ratchet; a run also settles the provenance of the tags it covers. Four: retail-compare stills, does the engine stand where retail stood at one instant, held to a save state's RAM and VRAM, gated by a per-state per-channel ratchet. Five: films, does it unfold the same over time, held to an emulator recording, reported before and after, with its sound cues ratcheted. Six: the full-game ladder, can the game be finished on pad input, seeded from retail saves at each milestone, gated by a tier ratchet.">
       <defs>
         <marker id="vl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -93,6 +93,17 @@
     </svg>
     <figcaption>Green gates fail a commit on their own and keep a committed baseline that may only improve; the films report, because their recordings carry retail pixels and stay off the repository. The highlighted rung is the first that runs retail's own code, and the only one that reaches inputs no capture holds.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv terms">
+      <dt>6 &middot; Full-game ladder</dt><dd>Can the whole game be finished? Held to retail saves at each milestone, on pad input, and one unbroken run too. Gate: a tier ratchet per segment, over a seed set.</dd>
+      <dt>5 &middot; Films</dt><dd>Does it unfold the same over time? Held to an emulator recording, a row a vsync, on the game's clock. Reported, not gated; its sound cues are ratcheted.</dd>
+      <dt>4 &middot; Retail-compare stills</dt><dd>The same situation at one instant? Held to a save state's RAM and VRAM, read offline, with the engine seeded from it. Gate: a score ratchet per state and channel.</dd>
+      <dt>3 &middot; Retail kernel differential</dt><dd>The same arithmetic as the bytes? Held to the routine itself, off the disc, in an R3000 + GTE interpreter. Gate: a coverage ratchet (declared, proven, counted). A run settles the tags it covers on rung 2.</dd>
+      <dt>2 &middot; Port provenance</dt><dd>Does a tag name the right routine? Held to the bytes at the tagged address: disassembly, docs, the disc's images. Gate: a finding ratchet, no new unwaived finding.</dd>
+      <dt>1 &middot; Format docs</dt><dd>Is the data read right? Held to the disc's bytes, each layout traced to its reader. Gate: the disc denominators, disc coverage and byte accounting.</dd>
+    </dl>
+    <p class="caption">Each rung stands on the ones below it. Every gate fails a commit on its own and keeps a committed baseline that may only improve; the films report, because their recordings carry retail pixels and stay off the repository. Rung 3 is the first that runs retail's own code, and the only one that reaches inputs no capture holds.</p>
+  </div>
   <!--DIFFERENTIAL_COVERAGE-->
   <h3 id="blind-spots">What each rung cannot see, and which rung sees it</h3>
   <p>No rung is the whole proof, because each has a blind spot. The stack works because the blind spot of one rung is the question of another.</p>
@@ -114,9 +125,9 @@
 <section class="doc-section" id="terms" data-doc="-">
   <h2>Words this page uses</h2>
   <p>The rungs share a small vocabulary. Each term keeps one meaning for the whole page, and the <a href="../reference/glossary.html">glossary</a> covers the rest of the site's terms.</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Retail</dt><dd>The original game as it shipped: the executable <code>SCUS_942.54</code> and the code overlays it loads from the disc, running on a PlayStation or in an emulator.</dd>
-    <dt>Port, kernel</dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment, where the address is the routine's address in retail. A <em>kernel</em> is the Rust function a differential test calls beside the retail routine it ports.</dd>
+    <dt>Port, kernel</dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment, where the address is the routine's address in retail. A <em>kernel</em> is a Rust function that holds one of the game's rules on its own, without the engine's <code>World</code> state around it, so a test can call it directly beside the retail routine it ports.</dd>
     <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
     <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers what keeps the baseline itself honest.</dd>
     <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
@@ -135,7 +146,10 @@
     <li><a href="byte-accounting.html">Byte accounting</a> counts the bytes a parser actually consumes.</li>
     <li>The patcher's disc-gated oracles re-decode a patched copy of the disc, so a writer is held to its reader.</li>
   </ul>
-  <p class="hint"><strong>What it cannot see:</strong> what the code does with the data. A correctly parsed table can still be indexed, clamped or summed differently.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What the code does with the data. A correctly parsed table can still be indexed, clamped or summed differently.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-2" data-doc="rung-2-port-provenance">
@@ -149,7 +163,10 @@
     <li>a tag on an address the repository elsewhere says starts no routine.</li>
   </ul>
   <p><code>check-port-provenance.py --check</code> fails a commit that adds an unwaived finding, and each waiver says what the bytes showed.</p>
-  <p class="hint"><strong>What it cannot see:</strong> the arithmetic. A tag can name exactly the right routine while the Rust under it computes something else.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>The arithmetic. A tag can name exactly the right routine while the Rust under it computes something else.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-3" data-doc="rung-3-the-retail-kernel-differential">
@@ -169,10 +186,11 @@
     <li><a href="retail-kernel-differential.html#checked-arms">Checked arms</a> says whether a test then compares what a taken arm did. It is a mutation measurement (not a gate) that flips one branch on retail's side and asks whether a test fails.</li>
   </ul>
   <p>One form of the rung reaches further up. The shadow walks (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-tick-body-walk" target="_blank" rel="noopener">the summon and tick-body walks</a>) run a whole cast module beside the engine's own <code>World</code> and compare every pass, which sees the engine's call order inside that module.</p>
-  <div class="hint">
-    <p><strong>What it cannot see:</strong> outside the modules a shadow walks, when and with what the engine calls the kernel. A routine that matches here can still be wired a frame late, fed the wrong record, or never called.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Outside the modules a shadow walks, when and with what the engine calls the kernel. A routine that matches here can still be wired a frame late, fed the wrong record, or never called.</p>
     <p>A routine no test runs is not checked at all; <code>port-catalog.py --no-differential --live</code> lists the live ones.</p>
-  </div>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-4" data-doc="rung-4-retail-compare-stills">
@@ -180,7 +198,10 @@
   <p>The <a href="retail-compare.html">retail comparison corpus</a> is a library of retail save states, each one an instant of the real game. For each state the engine is placed in the same situation through its own load path, and two things are scored: the frame it draws, and the observables the state's RAM holds, which are the scene, camera, player, placements, music, flags, party and enemies.</p>
   <p>The scores are kept per state and per channel. Each may only rise, and a fall needs a ledger entry.</p>
   <p>A corpus only measures where it has a state. <a href="capture-coverage.html">Capture coverage</a> takes its denominator from the disc, so the corpus widens where no state yet looks.</p>
-  <p class="hint"><strong>What it cannot see:</strong> time. A state is one instant, and a cast's order, length and timing, or a walk's path between two states, are invisible to it.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Time. A state is one instant, and a cast's order, length and timing, or a walk's path between two states, are invisible to it.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-5" data-doc="rung-5-films">
@@ -206,14 +227,20 @@
     <li><code>film-step-agreement.py</code> says, band by band, on how many frames the engine ran retail's frame step (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>).</li>
     <li>A walk film records retail's frame time beside the counts and price of the engine's field frame-cost model, which is what that model is fitted and held out on (<a href="walk-film.html#the-game-frames-phase">the game frame's phase</a>).</li>
   </ul>
-  <p class="hint"><strong>What it cannot see:</strong> everything outside the recorded stretch, and residuals smaller than two retail recordings of one cast differ from each other.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Everything outside the recorded stretch, and residuals smaller than two retail recordings of one cast differ from each other.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-6" data-doc="rung-6-the-full-game-ladder">
   <h2>Rung 6 &middot; The full-game ladder: can the whole game be finished?</h2>
   <p>The <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits with no human, on pad input alone. It runs two ways: segment by segment, each segment starting from a retail save at a story milestone, and as one continuous run.</p>
   <p>Its tiers are ratcheted, and a seed set repeats the run on other random streams.</p>
-  <p class="hint"><strong>What it cannot see:</strong> fidelity. It proves the game can be finished in the port and compares nothing with retail, which is what the rungs below it do.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Fidelity. It proves the game can be finished in the port and compares nothing with retail, which is what the rungs below it do.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="beside" data-doc="beside-the-ladder">

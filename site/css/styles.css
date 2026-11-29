@@ -4528,7 +4528,7 @@ td .tag, th .tag { white-space: nowrap; }
   .card[href*="github.com"]::after { content: none; }
 }
 
-/* ===================================================================
+/* ============================================================
    Register thread list  (.reg-table, emitted by site/_registers.py)
    -------------------------------------------------------------------
    The three reverse-engineering registers hold one thread per <tr>. A
@@ -4653,4 +4653,44 @@ table.reg-table, .reg-table > tbody { display: block; width: 100%; }
   font-family: var(--font-mono);
   font-size: 0.85rem;
   font-weight: 400;
+=======
+/* ---------- dl.kv.terms: a page's vocabulary box ----------
+   `dl.kv` labels a fact sheet (TOOL / MODULE / OUTPUT) in uppercase mono.
+   A list of *terms being defined* reads better with the term set as an
+   ordinary bold word, so `<dl class="kv terms">` restates only the dt. */
+dl.kv.terms dt {
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-bright);
+  padding-top: 0;
+}
+dl.kv.terms dt code { font-size: 0.9em; }
+
+/* ---------- .callout-limit: what an instrument cannot see ----------
+   <aside class="callout callout-limit">
+     <p class="callout-title">What it cannot see</p> ...
+   </aside>
+   A measurement's blind spot: not a trap (nothing is wrong) and not a tip.
+   Neutral ink with a dashed rule, so it reads as the edge of the claim. */
+.callout-limit {
+  --co: var(--text-muted);
+  --co-soft: var(--bg-card);
+  border-left-style: dashed;
+}
+
+/* ---------- figure phone alternate ----------
+   A wide figure whose columns cannot survive a phone carries a stacked HTML
+   restatement beside it: `figure.diagram.dg-has-alt` (the SVG) shows from
+   700px up, `.dg-alt-narrow` (any block) below it. Both state the same
+   content; exactly one is displayed. */
+.dg-alt-narrow { display: none; }
+@media (max-width: 700px) {
+  figure.diagram.dg-has-alt { display: none; }
+  .dg-alt-narrow { display: block; }
+}
+@media print {
+  .dg-alt-narrow { display: none !important; }
 }
