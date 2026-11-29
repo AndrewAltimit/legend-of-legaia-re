@@ -3280,8 +3280,10 @@ bump, so the creature hangs over the caster where `FUN_801F19EC` leaves it.
 <a id="prot-0925-the-spikefish-flute-flees-or-skips-the-round"></a>
 
 Arm 8 of `FUN_801F6A00` carries the outcome. With the no-escape byte
-`ctx[+0x287]` clear it stages the party's flee (the run band's own staging:
-members walk off at facing `0x800`, the group re-centred on `(0, 0x400)`), the
+`ctx[+0x287]` clear it stages the party's flee (the run band's staging:
+members walk off at facing `0x800`, the group re-centred on `(0, 0x400)`; where
+the run band halves `x` and quarters `z` by arithmetic shift, rounding down,
+the flute divides toward zero, `0x801F7480..0x801F74B4`), the
 reverse-angle camera, live HP floored at `1`, and stores `ctx[7] = 0x65` with
 `ctx[+0x6D8] = 0x3C` and the escape outcome, so the action SM leaves the
 summon band for the run band's wait and then the escape teardown. On a

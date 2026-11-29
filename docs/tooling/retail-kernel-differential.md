@@ -1296,6 +1296,24 @@ cutting to the victim a pass early at frame steps above 1. The object sweep
 `FUN_8003A55C`, its spawn template now compared, showed the port drawing placed
 records retail spawns on draw kind `0` (`jiji`'s five counter records).
 
+PROT 0925's arm 8 flee, run over random party rows, found the port staging it
+with the run band's floor shifts where the flute divides toward zero, so a
+member at a negative odd `x`, or a negative `z` off a multiple of four, ran
+from a spot one unit off. Two of the image's arms run on their own: arm 7's
+ring halt, bounded by the stager's count, and arm 1's kill of the band's
+flash-out, against the presentation decoder's every-pass site. Two of its
+unchecked directions are equivalent mutants: arm 1's party hide repeats arm
+0's on the same seats (`0x801F6CC4`), and the spacing push's self-pair skip
+(`0x801F77C4`) would push a seat against itself and store it back unmoved.
+
+The TMD renderer `FUN_8002735C` runs a second time with its clip live and its
+packet call hooked, each ring it hands on held against `far_arm_mesh`. Its
+shape arms looked unchecked because a flat object is one colour throughout
+and the triangles drawn before its quads leave that colour in the corner
+records; the test poisons the records ahead of the arms. The Auto
+assembler's Noa tier floor (`0x801F1184`) bars a pick only on gauges past
+`140`: Noa's low arts take too many arrows for a second one to fit before.
+
 The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918,
 0919) have ported tick bodies, which their own tick differentials compare; of
 their host's half only Theeder's and Gizam's side-band arm runs beside retail
