@@ -9,8 +9,8 @@
   <dl class="kv">
     <dt>In the game</dt><dd>Every named monster special attack's damage roll, approach motion, hit reaction, sound cue and effect bursts</dd>
     <dt>Where</dt><dd>Battle-action overlay, PROT entry <strong>0898</strong>: table at runtime VA <code>0x801F4F5C</code> (file <code>0x26744</code>); id&rarr;index map at <code>0x801F4E63</code> (file <code>0x2664B</code>)</dd>
-    <dt>Size / stride</dt><dd>44 records &times; 26 bytes; map is 128 bytes (move ids <code>0x00..=0x7F</code>)</dd>
     <dt>Reached by</dt><dd><code>table[map[move_id]]</code> - the move id is the same id space as the <a href="spell-table.html">spell-name table</a></dd>
+    <dt>Size / stride</dt><dd>44 records &times; 26 bytes; map is 128 bytes (move ids <code>0x00..=0x7F</code>)</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::move_power</code>; CLI <code>asset move-power</code>; engine <code>engine-battle::move_power::MovePowerCatalog</code></dd>
     <dt>Confidence</dt><dd>Confirmed - the raw PROT bytes byte-match the in-RAM table across unrelated battle states, and every field read is pinned in the instruction stream (<a href="#how-we-know">how we know</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a>, <a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/move-vm.html">Move VM</a>, <a href="../tooling/randomizer.html">Randomizer</a> (move-power slider)</dd>

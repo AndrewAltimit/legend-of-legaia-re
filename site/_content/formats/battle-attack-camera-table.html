@@ -7,8 +7,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Battle overlay (PROT entry 0898) data tail, file offset <code>0x265F8</code>; runtime address <code>0x801F4E10</code></dd>
     <dt>Shape</dt><dd>20 rows &times; 2 signed little-endian halfwords, <code>0x50</code> bytes</dd>
+    <dt>Where</dt><dd>Battle overlay (PROT entry 0898) data tail, file offset <code>0x265F8</code>; runtime address <code>0x801F4E10</code></dd>
     <dt>Addressing</dt><dd><code>value(row, column) = base[row &times; 4 + column &times; 2]</code></dd>
     <dt>Column select</dt><dd><code>ctx[+0x26D]</code>, written only as <code>rand() % 2</code></dd>
     <dt>Reader</dt><dd>The per-art attack camera <code>FUN_801D71B8</code></dd>

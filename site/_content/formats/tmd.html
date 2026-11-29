@@ -8,9 +8,9 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Every 3D model: party, monsters, NPCs, scenery and props, battle arenas, world-map landmarks.</dd>
-    <dt>Magic</dt><dd><code>0x80000002</code> at offset 0 (stock PSX TMD is <code>0x00000041</code>)</dd>
     <dt>Where</dt><dd>Inside <a href="lzs.html">LZS</a>-compressed <a href="prot.html">PROT.DAT</a> entries: <a href="scene-bundles.html">scene bundles</a>, <a href="field-pack.html">field-packs</a>, the monster archive (PROT 867), <a href="character-mesh.html">character packs</a>, <a href="battle-data-pack.html">player battle files</a>. Type byte <code>2</code> in the <a href="asset-type.html">asset-type dispatcher</a>.</dd>
-    <dt>Size</dt><dd>12-byte header, 28 bytes per object, then per-object vertex / normal / primitive blocks</dd>
+    <dt>Magic</dt><dd><code>0x80000002</code> at offset 0 (stock PSX TMD is <code>0x00000041</code>)</dd>
+    <dt>Size / stride</dt><dd>12-byte header, 28 bytes per object, then per-object vertex / normal / primitive blocks</dd>
     <dt>Parser</dt><dd><code>crates/tmd</code> (<code>legaia_prims</code> walker, <code>descriptor</code> shape table, <code>mesh</code> builders); OBJ export; CLI <code>tmd</code></dd>
     <dt>Confidence</dt><dd>Confirmed - traced from the two retail renderers and pinned against every field / town mesh pack on the disc (<a href="#how-we-know">how we know</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/renderer.html">renderer</a>, <a href="character-mesh.html">character mesh assembly</a>, <a href="monster-animation.html">monster animation</a>, <a href="../viewer.html">asset viewer</a></dd>

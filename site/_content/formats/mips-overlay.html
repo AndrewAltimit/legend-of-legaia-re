@@ -8,8 +8,8 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Mostly battle code: the <code>0903..=0966</code> band is the 64 slot-B cast / summon modules, one per special attack, paged in when that attack is cast; <code>0968</code> / <code>0969</code> are the two boss-stage modules.</dd>
-    <dt>Magic / marker</dt><dd>No header - the blob begins with a MIPS function prologue (<code>addiu sp, sp, -X</code> = <code>0x27BDFFxx</code>)</dd>
-    <dt>Lives in</dt><dd><a href="prot.html">PROT.DAT</a> entries in the <code>0901..=0969</code> range (extraction index), 14-37 KB each; loads into the overlay window <code>0x801C0000..0x80200000</code></dd>
+    <dt>Where</dt><dd><a href="prot.html">PROT.DAT</a> entries in the <code>0901..=0969</code> range (extraction index), 14-37 KB each; loads into the overlay window <code>0x801C0000..0x80200000</code></dd>
+    <dt>Magic</dt><dd>No header - the blob begins with a MIPS function prologue (<code>addiu sp, sp, -X</code> = <code>0x27BDFFxx</code>)</dd>
     <dt>Parser</dt><dd><code>legaia_overlay_images::mips_overlay::detect</code> (<code>crates/overlay-images/src/mips_overlay.rs</code>); category <code>mips_overlay</code> in the categorize pipeline</dd>
     <dt>Confidence</dt><dd>Inferred - a shape heuristic with zero false positives over the corpus, not a loader trace; each blob's load base comes from the asset chain that pulls it in.</dd>
     <dt>Used by</dt><dd><a href="../tooling/static-overlay-pipeline.html">Static overlay pipeline</a>, <a href="../tooling/overlay-capture.html">Overlay capture</a></dd>

@@ -13,7 +13,7 @@
   <dl class="kv">
     <dt>In the game</dt><dd>the status / equip / magic screens, level-ups, and every memory-card save</dd>
     <dt>Where</dt><dd>on the memory card at <code>block + 0x5C8 + n &times; 0x414</code></dd>
-    <dt>Magic / marker</dt><dd>none - a fixed RAM layout; the save block is a verbatim dump of it</dd>
+    <dt>Magic</dt><dd>none - a fixed RAM layout; the save block is a verbatim dump of it</dd>
     <dt>Size / stride</dt><dd><code>0x414</code> bytes per record, 4 contiguous records</dd>
     <dt>In RAM</dt><dd><code>0x80084708 + slot &times; 0x414</code> (slots 0..3)</dd>
     <dt>Parser</dt><dd><code>legaia_save::CharacterRecord</code> (typed accessors + round-trip); <code>Party::from_retail_sc_block</code></dd>

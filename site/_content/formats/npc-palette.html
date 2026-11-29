@@ -13,7 +13,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Shape</dt><dd>Standard TIM (magic <code>0x10</code>) in a type-<code>0x01</code> streaming chunk; CLUT rect <code>(0, 479, 256, 1)</code></dd>
-    <dt>Where on disc</dt><dd>Tail of each scene's <a href="scene-bundles.html">scene_tmd_stream</a> PROT entries (town01: entries 0006..0009, one row-479 TIM each)</dd>
+    <dt>Where</dt><dd>Tail of each scene's <a href="scene-bundles.html">scene_tmd_stream</a> PROT entries (town01: entries 0006..0009, one row-479 TIM each)</dd>
     <dt>Uploaded</dt><dd>At battle init only, by the <a href="#how-we-know">battle-init TIM walker</a>; a freshly loaded town has the row empty</dd>
     <dt>Sampled via</dt><dd>CBA cells <code>0x77C0..0x77CF</code> (sixteen 16-colour slots across the row)</dd>
     <dt>Parser / engine</dt><dd><code>legaia_scene_formats::scene_tmd_stream::battle_tim_chunks</code>, <code>psx_tim::vram</code>, <code>legaia_tmd::vram_targeted</code></dd>

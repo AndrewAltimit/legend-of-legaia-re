@@ -9,7 +9,7 @@
   <dl class="kv">
     <dt>In the game</dt><dd>The dialog box, pause menu, shop and battle text - every proportional line of Latin text</dd>
     <dt>Where</dt><dd>Glyph sheet: a plain <a href="tim.html">TIM</a> at <code>PROT.DAT</code> file offset <code>0x7F40</code> (the unindexed head gap before entry 0), uploaded to VRAM <code>(896, 0)</code>. Width table at SCUS <code>0x80073F1C</code>; escape table at SCUS <code>0x80074050</code></dd>
-    <dt>Size</dt><dd>256&times;256 4bpp pixels = 16 &times; 14 cells of 16&times;16 (224 glyphs); 256-byte width table; 38 &times; 4-byte escape entries</dd>
+    <dt>Size / stride</dt><dd>256&times;256 4bpp pixels = 16 &times; 14 cells of 16&times;16 (224 glyphs); 256-byte width table; 38 &times; 4-byte escape entries</dd>
     <dt>Parser</dt><dd><code>crates/font</code> - <code>Font::from_disc_tim_and_scus</code>, layout API, CLI <code>font-extract</code></dd>
     <dt>Confidence</dt><dd>Confirmed - tables and packet shape traced in the single-line renderer; the disc TIM byte-matches the save-state VRAM extraction (<a href="#how-we-know">how we know</a>)</dd>
     <dt>Used by</dt><dd><a href="mes.html">MES dialog</a>, <a href="../subsystems/field-menu.html">field menu</a>, <a href="../subsystems/save-screen.html">save screen</a>, <a href="../tooling/translation.html">translation packs</a></dd>

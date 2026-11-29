@@ -8,8 +8,8 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Never. No retail code path opens the file.</dd>
-    <dt>Magic / marker</dt><dd>None - the <a href="prot.html">PROT.DAT TOC format</a>: a zero word, <code>lba_row_count - 1</code> (15: 16 TOC rows resolving to 13 entries), then the start-LBA table.</dd>
-    <dt>Lives in</dt><dd>Disc root, next to <code>PROT.DAT</code>: 18,054 Form 1 sectors at the end of the disc (LBA 180228 on the USA image).</dd>
+    <dt>Where</dt><dd>Disc root, next to <code>PROT.DAT</code>: 18,054 Form 1 sectors at the end of the disc (LBA 180228 on the USA image).</dd>
+    <dt>Magic</dt><dd>None - the <a href="prot.html">PROT.DAT TOC format</a>: a zero word, <code>lba_row_count - 1</code> (15: 16 TOC rows resolving to 13 entries), then the start-LBA table.</dd>
     <dt>Parser</dt><dd>None needed; <code>legaia_prot::Archive</code> reads its TOC like PROT.DAT's, the categorize pipeline skips its contents. Patcher side: <code>legaia_disc_patch::disc::DiscPatcher::annex_blob</code>.</dd>
     <dt>Confidence</dt><dd>Confirmed - no reference to the file exists in <code>SCUS_942.54</code> or any overlay, and the fixture patterns are visible in the bytes.</dd>
   </dl>

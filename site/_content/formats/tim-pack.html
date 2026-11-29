@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it really is</dt><dd>chunk header <code>(0x01 &lt;&lt; 24) | payload_len</code> + an <a href="pack.html">container-formats::pack</a> of TIMs</dd>
-    <dt>Where on disc</dt><dd>each scene's texture pack at raw-TOC <code>+4</code> of its CDNAME block; raw TOC entries 0 and 1 (boot system UI, GAME OVER page)</dd>
+    <dt>Where</dt><dd>each scene's texture pack at raw-TOC <code>+4</code> of its CDNAME block; raw TOC entries 0 and 1 (boot system UI, GAME OVER page)</dd>
     <dt>Offset math</dt><dd><code>byte_offset = word_index * 4 + 4</code></dd>
     <dt>Parser</dt><dd><code>legaia_prot::timpack</code> (<code>is_tim_pack</code>, <code>detected_ext</code>); boot bundle <code>legaia_ui_formats::system_ui_bundle</code></dd>
     <dt>Confidence</dt><dd>Confirmed - retail uploader traced, layout pinned on the real disc</dd>

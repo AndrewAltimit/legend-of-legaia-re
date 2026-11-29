@@ -8,8 +8,8 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Per-attack code for summons and special attacks (the slot-B "stagers"), plus other mode-specific modules that expose an entry-point or dispatch table.</dd>
-    <dt>Magic / marker</dt><dd>No header - the first u32 is a pointer into the overlay window <code>0x801C0000..=0x801FFFFF</code>, followed by 3..63 more</dd>
-    <dt>Lives in</dt><dd><a href="prot.html">PROT.DAT</a> entries in the <code>0900..=0968</code> range (extraction index), 42 entries, 14-160 KB; the attack stagers load at slot-B base <code>0x801F69D8</code></dd>
+    <dt>Where</dt><dd><a href="prot.html">PROT.DAT</a> entries in the <code>0900..=0968</code> range (extraction index), 42 entries, 14-160 KB; the attack stagers load at slot-B base <code>0x801F69D8</code></dd>
+    <dt>Magic</dt><dd>No header - the first u32 is a pointer into the overlay window <code>0x801C0000..=0x801FFFFF</code>, followed by 3..63 more</dd>
     <dt>Parser</dt><dd><code>legaia_overlay_images::overlay_ptr_table::detect</code>; load bases in <code>crates/asset/data/static-overlays.toml</code></dd>
     <dt>Confidence</dt><dd>Inferred as a detector (a shape heuristic with zero overlap against named formats); the individual attack-stager identities are capture-pinned.</dd>
     <dt>Used by</dt><dd><a href="summon-readef.html">summon.dat / readef.DAT</a>, <a href="../tooling/static-overlay-pipeline.html">Static overlay pipeline</a></dd>

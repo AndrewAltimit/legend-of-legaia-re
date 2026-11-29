@@ -7,8 +7,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd>inside DATA_FIELD chunks in scene and effect entries of <code>PROT.DAT</code></dd>
     <dt>Magic</dt><dd>none - a bare <code>u32 count</code> opens the pack; identity comes from the enclosing chunk's type byte (<code>0x01</code> TIM_LIST or <code>0x02</code> TMD)</dd>
-    <dt>Where on disc</dt><dd>inside DATA_FIELD chunks in scene and effect entries of <code>PROT.DAT</code></dd>
     <dt>Parser</dt><dd><code>legaia_container_formats::pack</code></dd>
     <dt>Confidence</dt><dd>Confirmed - the type-<code>0x02</code> arm of the dispatcher <code>FUN_8001F05C</code> walks it and calls <code>FUN_80026B4C</code> per member</dd>
     <dt>Used by</dt><dd><a href="../subsystems/asset-loader.html">asset loader</a>, <a href="../viewer.html">asset viewer</a></dd>

@@ -8,8 +8,8 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Invisible to the player - it is the unpack step behind every loading pause. Meshes, textures, scene MANs and the monster archive all pass through it.</dd>
-    <dt>Magic / marker</dt><dd>None - a bare LZSS bitstream. The <em>decoded</em> bytes carry the magic (TIM, TMD, MES, ...), which is why you must check them.</dd>
-    <dt>Lives in</dt><dd>Wrapped around most <a href="prot.html">PROT.DAT</a> entries; selected by the <a href="asset-type.html">asset-type dispatcher</a> when its <code>copy_only</code> flag is zero.</dd>
+    <dt>Where</dt><dd>Wrapped around most <a href="prot.html">PROT.DAT</a> entries; selected by the <a href="asset-type.html">asset-type dispatcher</a> when its <code>copy_only</code> flag is zero.</dd>
+    <dt>Magic</dt><dd>None - a bare LZSS bitstream. The <em>decoded</em> bytes carry the magic (TIM, TMD, MES, ...), which is why you must check them.</dd>
     <dt>Retail reader</dt><dd><code>FUN_8001A55C</code> (decoder only - Sony's packer never shipped)</dd>
     <dt>Parser</dt><dd><code>crates/lzs</code> - <code>decompress</code>, <code>decompress_tracked</code>, <code>parse_container</code> / <code>decompress_container_strict</code>, <code>compress</code> / <code>compress_optimal</code>; CLI <code>lzs-decode</code></dd>
     <dt>Confidence</dt><dd>Confirmed - traced from the decoder's disassembly and round-tripped over the whole PROT corpus.</dd>

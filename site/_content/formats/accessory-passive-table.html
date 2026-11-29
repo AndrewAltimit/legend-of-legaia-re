@@ -13,8 +13,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code> (the game's main executable)</dd>
     <dt>Where</dt><dd>Name / description / scope table at <code>0x8007625C</code> (file <code>0x66A5C</code>), 64 &times; 12 bytes; the index bytes ride the <a href="item-effect-table.html">item-effect descriptors</a> (<code>+3</code>) and <a href="equipment-table.html">equip rows</a> (<code>+5</code>)</dd>
+    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code> (the game's main executable)</dd>
     <dt>Index space</dt><dd><code>0x00..=0x3F</code>; index = bit position in the character's ability bitfield at record <code>+0xF4</code></dd>
     <dt>Sentinels</dt><dd><code>0x40</code> (equipment rows) / <code>0x41</code> (consumable rows) = no passive</dd>
     <dt>Parser / engine</dt><dd><code>legaia_game_tables::accessory_passive</code>; <code>engine-battle::accessory_passives</code></dd>

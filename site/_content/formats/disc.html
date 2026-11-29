@@ -7,9 +7,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd>the whole <code>.bin</code> image; the Primary Volume Descriptor sits at LBA 16</dd>
     <dt>Magic</dt><dd>none - a 12-byte sync pattern opens every sector; files are found through ISO9660</dd>
-    <dt>Where on disc</dt><dd>the whole <code>.bin</code> image; the Primary Volume Descriptor sits at LBA 16</dd>
-    <dt>Stride</dt><dd>2352 bytes per sector, 2048 of them file content at byte 24</dd>
+    <dt>Size / stride</dt><dd>2352 bytes per sector, 2048 of them file content at byte 24</dd>
     <dt>Parser</dt><dd><code>crates/iso</code> (<code>raw.rs</code> sector reader, <code>iso9660.rs</code> walker, <code>write.rs</code> EDC/ECC re-encode, <code>relayout.rs</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - textbook CD-ROM XA / ECMA-130 geometry; every disc read in the workspace goes through it</dd>
     <dt>Used by</dt><dd><a href="../tooling/extraction.html">extraction pipeline</a>, <a href="../tooling/randomizer.html">disc patcher</a>, <a href="../tooling/rom-patcher.html">in-browser ROM patcher</a></dd>

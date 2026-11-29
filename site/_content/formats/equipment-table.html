@@ -11,8 +11,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code></dd>
     <dt>Where</dt><dd><code>DAT_80074F68</code> (file offset <code>0x65768</code>), 8-byte stride, indexed by the <a href="item-table.html">item property table</a>'s <code>+1</code> byte for <code>kind == 1</code> items</dd>
+    <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code></dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::equip_stats</code>; engine <code>engine-menus::equipment::DiscEquipInfo</code>; patcher <code>legaia_patcher</code> equipment feature</dd>
     <dt>Confidence</dt><dd>Confirmed - stat targets pinned from the aggregator's five accumulators (<a href="#how-we-know">how we know</a>); all five magnitudes, the wearer mask and the slot byte-exact against the curated gamedata for every weapon and armour piece</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a> (half of one slot folds into ATK at swing time), <a href="../shops.html">Shops page</a>, <a href="../characters.html">Characters page</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
