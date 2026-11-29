@@ -21,6 +21,7 @@ use std::collections::HashMap;
 pub mod battle_cost;
 pub mod branch_cov;
 pub mod branch_flip;
+pub mod census;
 pub mod field_units;
 pub mod frame_runner;
 pub mod ledger;

@@ -1,0 +1,574 @@
+#!/usr/bin/env python3
+"""Execution census: which retail routines play runs, joined against the port catalog.
+
+`port-catalog.py` lists the addresses someone has cited and
+`differential-coverage.py` which ported ones a differential runs. This lists
+what retail actually executes. `retail-exec census` resumes each retail save
+state in the R3000 interpreter for a stretch of vsyncs (vblank interrupt taken,
+pad scripted by the scenario's phase) and records every `jal` / `jalr` target
+with its call count, keyed by entry and image hash (so two overlays at one
+address never merge). Built with `branch-cov`, it also writes which way each
+conditional branch of those routines went, in the table format the
+differential's `branch-coverage.py --record` writes.
+
+    execution-census.py --record                 # run the census over the corpus (disc + states)
+    execution-census.py --record --limit 5       # the first five states only
+    execution-census.py                          # the three lists, from the committed summary
+    execution-census.py --write-summary          # fold the raw tables into the committed summary
+    execution-census.py --worklist OUT.md        # the ranked lists with branch detail, as markdown
+    execution-census.py --addr 8001822C          # one routine's census rows and branch directions
+
+The lists:
+
+  (a) executed, never cited: no doc, no code mention, no PORT tag, no ignore row
+  (b) executed and ported: the directions play takes that no differential takes
+  (c) cited or ported, never executed in the corpus, grouped by where they live
+
+The raw tables (`census.tsv`, `play-branches.tsv`) stay under `--data`
+(gitignored); the committed summary holds addresses, image hashes, counts and
+labels only. See docs/tooling/execution-census.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from port_catalog import paths as pc_paths  # noqa: E402
+from port_catalog.citations import (  # noqa: E402
+    collect_differential,
+    collect_doc_citations,
+    collect_dumped,
+    collect_ports,
+)
+from port_catalog.rows import ignore_kind, load_ignore  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+DATA = REPO / "target" / "execution-census"
+SUMMARY = REPO / "scripts" / "ci" / "execution-census.tsv"
+RUNS = REPO / "scripts" / "ci" / "execution-census-runs.tsv"
+SCENARIOS = REPO / "scripts" / "scenarios.toml"
+OVERLAYS = REPO / "crates" / "asset" / "data" / "static-overlays.toml"
+EXTRACTED = REPO / "extracted"
+TEST_BRANCHES = REPO / "target" / "branch-coverage" / "branches.tsv"
+BIN = REPO / "target" / "release-test" / "retail-exec"
+
+# Never census a mod state: the brief's markers plus the manifest's own.
+MOD_PREFIXES = ("delilas_", "shiny_refactor_")
+MOD_LABELS = ("cort_evolved_pre_battle",)
+
+
+def load_bc():
+    spec = importlib.util.spec_from_file_location("branch_coverage", Path(__file__).with_name("branch-coverage.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# --- the corpus ----------------------------------------------------------------
+
+
+def corpus(include_poked: bool) -> list[dict]:
+    """Every retail scenario with a PCSX-Redux state on disk."""
+    m = tomllib.loads(SCENARIOS.read_text())
+    out = []
+    for s in m["scenarios"]:
+        lab = s["label"]
+        if lab.startswith(MOD_PREFIXES) or any(x in lab for x in MOD_LABELS):
+            continue
+        if s.get("resident_patch") or s.get("resident_disc"):
+            continue
+        if s.get("ram_poked") and not include_poked:
+            continue
+        fp = s.get("backup_fingerprint")
+        p = REPO / "saves" / "library" / "pcsx-redux" / f"{fp}.sstate" if fp else None
+        if not (p and p.exists()):
+            live = s.get("pcsx_redux_sstate")
+            if not (live and Path(os.path.expanduser(live)).exists()):
+                continue
+        out.append({"label": lab, "phase": s.get("phase", "-")})
+    return out
+
+
+def record(args) -> int:
+    if not os.environ.get("LEGAIA_DISC_BIN"):
+        print("execution-census --record: LEGAIA_DISC_BIN is unset")
+        return 2
+    data = Path(args.data)
+    data.mkdir(parents=True, exist_ok=True)
+    states = corpus(args.include_poked)
+    if args.phase:
+        states = [s for s in states if s["phase"] in args.phase.split(",")]
+    if args.limit:
+        states = states[: args.limit]
+    done = set()
+    census = data / "census.tsv"
+    if census.exists() and not args.fresh:
+        done = {ln.split("\t")[1] for ln in census.read_text().splitlines() if ln.startswith("S\t")}
+    todo = [s for s in states if s["label"] not in done]
+    print(f"execution-census: {len(states)} retail state(s), {len(todo)} to run, {args.vsyncs} vsyncs each")
+    if args.fresh:
+        for f in data.glob("*.tsv"):
+            f.unlink()
+    if not args.no_build:
+        cmd = ["cargo", "build", "-p", "psx-retail-exec", "--profile", "release-test", "--features", "branch-cov"]
+        print("+", " ".join(cmd))
+        if subprocess.run(cmd, cwd=REPO).returncode:
+            return 1
+    jobs = max(1, args.jobs)
+    chunks = [todo[i::jobs] for i in range(jobs)]
+    procs = []
+    for i, chunk in enumerate(chunks):
+        if not chunk:
+            continue
+        lst = data / f"list.{i}.txt"
+        lst.write_text("".join(f"{s['label']}\n" for s in chunk))
+        env = dict(os.environ, PSX_RETAIL_EXEC_BRANCHES=str(data / f"play-branches.{i}.tsv"))
+        cmd = [str(BIN), "census", "--list", str(lst), "--vsyncs", str(args.vsyncs), "--pad", args.pad,
+               "--out", str(data / f"census.{i}.tsv")]
+        procs.append(subprocess.Popen(cmd, cwd=REPO, env=env))
+    rc = 0
+    for p in procs:
+        rc |= p.wait()
+    # Fold the per-job tables into the two the report reads.
+    for stem in ("census", "play-branches"):
+        with (data / f"{stem}.tsv").open("a") as out:
+            for f in sorted(data.glob(f"{stem}.*.tsv")):
+                out.write(f.read_text())
+                f.unlink()
+    for f in data.glob("list.*.txt"):
+        f.unlink()
+    return rc
+
+
+# --- reading -------------------------------------------------------------------
+
+
+def read_census(path: Path):
+    runs, hits = [], defaultdict(Counter)  # (entry, image) -> {label: calls}
+    for ln in path.read_text().splitlines():
+        f = ln.split("\t")
+        if f[0] == "S":
+            runs.append({"label": f[1], "fingerprint": f[2], "phase": f[3], "pad": f[4], "asked": int(f[5]),
+                         "vsyncs": int(f[6]), "frames": int(f[7]), "instructions": int(f[8]), "end": f[9]})
+        elif f[0] == "F":
+            hits[(f[2], f[3])][f[1]] += int(f[4])
+    return runs, hits
+
+
+def region(entry: str) -> str:
+    a = int(entry, 16)
+    if a >= 0xBFC00000 or (0x1FC00000 <= a < 0x1FC80000):
+        return "bios"
+    a &= 0x1FFFFFFF
+    if a < 0x10000:
+        return "kernel"
+    if a < 0x70000:
+        return "scus"
+    if a >= 0x1C0000:
+        return "overlay"
+    return "ram"
+
+
+def fnv(b: bytes) -> str:
+    h = 0xCBF29CE484222325
+    for x in b:
+        h = ((h ^ x) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return f"{h:016x}"
+
+
+def overlay_index():
+    """`[(label, prot, base, bytes)]` for every overlay image extracted locally."""
+    out = []
+    if not OVERLAYS.exists():
+        return out
+    rows = tomllib.loads(OVERLAYS.read_text()).get("overlays", [])
+    files = {}
+    for f in (EXTRACTED / "overlays").glob("overlay_*.bin") if (EXTRACTED / "overlays").exists() else []:
+        m = re.search(r"_(\d{4})\.bin$", f.name)
+        if m:
+            files.setdefault(int(m.group(1)), f)
+    for r in rows:
+        f = files.get(r["prot_index"])
+        if f:
+            out.append((r["label"], r["prot_index"], r["base_va"], f.read_bytes()))
+    return out
+
+
+def scus_image():
+    p = EXTRACTED / "SCUS_942.54"
+    if not p.exists():
+        return None
+    b = p.read_bytes()
+    base = int.from_bytes(b[0x18:0x1C], "little")
+    return base, b[0x800:]
+
+
+def identify(entries, ovl, scus):
+    """`(entry, image) -> where`: the overlay (`label:prot`) or `scus` whose
+    bytes hash to the image, `scus?` / `overlay?` when none does."""
+    out = {}
+    for e, h in entries:
+        a = int(e, 16)
+        reg = region(e)
+        where = reg
+        if reg == "scus" and scus:
+            base, img = scus
+            off = a - base
+            if not (0 <= off and fnv(img[off:off + 32]) == h):
+                where = "scus?"
+        elif reg == "overlay":
+            where = "overlay?"
+            for label, prot, base, img in ovl:
+                off = a - base
+                if 0 <= off < len(img) - 32 and fnv(img[off:off + 32]) == h:
+                    where = f"{label}:{prot:04d}"
+                    break
+        out[(e, h)] = where
+    return out
+
+
+ADDR_RE = re.compile(r"(?<![0-9A-Za-z])(?:0x|FUN_|func_0x|_)?(80[0-2][0-9a-fA-F]{5})(?![0-9a-fA-F])")
+
+
+def collect_code_mentions() -> dict[str, set[str]]:
+    """Addresses mentioned anywhere in committed code and scripts (not docs,
+    not this tool's own tables)."""
+    out: dict[str, set[str]] = defaultdict(set)
+    skip = {SUMMARY.resolve(), RUNS.resolve()}
+    roots = [REPO / "crates", REPO / "scripts", REPO / "ghidra" / "scripts", REPO / "site" / "_content"]
+    exts = {".rs", ".py", ".lua", ".toml", ".sh", ".json", ".tsv", ".md", ".js", ".ts"}
+    for root in roots:
+        if not root.exists():
+            continue
+        for p in root.rglob("*"):
+            if p.suffix not in exts or not p.is_file() or p.resolve() in skip:
+                continue
+            if "funcs" in p.parts and "ghidra" in p.parts:
+                continue  # the gitignored dumps are `dumped`, not cited
+            try:
+                text = p.read_text(errors="ignore")
+            except OSError:
+                continue
+            rel = str(p.relative_to(REPO))
+            for m in ADDR_RE.finditer(text):
+                out[m.group(1).lower()].add(rel)
+    return out
+
+
+# --- branch directions -----------------------------------------------------------
+
+
+def directions(m: int) -> int:
+    return (m & 1) + ((m >> 1) & 1)
+
+
+def branch_join(bc, play_path: Path, test_path: Path):
+    """`(entry, image) -> dict` of branch figures: the play table's directions
+    against the differential's on the same image, scope rows and divide guards
+    out."""
+    out = {}
+    if not play_path.exists():
+        return out, {}
+    play = bc.read(play_path)
+    test = bc.read(test_path) if test_path.exists() else {}
+    rows = bc.load_scope()
+    bc.apply_scope(play, rows)
+    bc.apply_scope(test, rows)
+    tested_entries = defaultdict(set)
+    for (e, h) in test:
+        tested_entries[e].add(h)
+    detail = {}
+    for key, r in play.items():
+        t = test.get(key)
+        pd = td = only = 0
+        pcs = []
+        for pc, m in r.masks.items():
+            if pc in r.scoped:
+                continue
+            tm = t.masks.get(pc, 0) if t else 0
+            pd += directions(m)
+            td += directions(tm)
+            miss = m & ~tm
+            if miss:
+                only += directions(miss)
+                pcs.append((pc, miss))
+        out[key] = {
+            "branches": len(r.masks) - len(r.scoped),
+            "play_dirs": pd,
+            "test_dirs": td,
+            "play_only": only,
+            "tested": "same" if t else ("other" if tested_entries.get(key[0]) else "none"),
+        }
+        detail[key] = sorted(pcs)
+    return out, detail
+
+
+# --- the summary ---------------------------------------------------------------
+
+COLS = ["entry", "image", "where", "hits", "states", "phases", "branches", "play_dirs", "test_dirs", "play_only",
+        "tested"]
+
+
+def write_summary(runs, hits, phase_of, where, br) -> None:
+    lines = ["# Execution census: one row per routine image retail ran in the corpus "
+             "(scripts/ci/execution-census.py; docs/tooling/execution-census.md).",
+             "# Addresses, image hashes (FNV-1a over 32 bytes), counts and labels only.",
+             "\t".join(COLS)]
+    for key in sorted(hits):
+        by = hits[key]
+        ph = Counter()
+        for lab in by:
+            ph[phase_of.get(lab, "-")] += 1
+        b = br.get(key, {})
+        lines.append("\t".join([
+            key[0], key[1], where.get(key, region(key[0])), str(sum(by.values())), str(len(by)),
+            ",".join(f"{p}:{n}" for p, n in sorted(ph.items())),
+            str(b.get("branches", "")), str(b.get("play_dirs", "")), str(b.get("test_dirs", "")),
+            str(b.get("play_only", "")), b.get("tested", ""),
+        ]))
+    SUMMARY.write_text("\n".join(lines) + "\n")
+    rl = ["# Execution census corpus: one row per state run (scripts/ci/execution-census.py).",
+          "label\tfingerprint\tphase\tpad\tvsyncs_asked\tvsyncs_run\tframes\tinstructions\tend"]
+    for r in runs:
+        rl.append("\t".join(str(r[k]) for k in ("label", "fingerprint", "phase", "pad", "asked", "vsyncs", "frames",
+                                                "instructions", "end")))
+    RUNS.write_text("\n".join(rl) + "\n")
+
+
+def read_summary():
+    rows = []
+    for ln in SUMMARY.read_text().splitlines():
+        if ln.startswith("#") or ln.startswith("entry\t"):
+            continue
+        f = ln.split("\t")
+        r = dict(zip(COLS, f))
+        r["hits"], r["states"] = int(r["hits"]), int(r["states"])
+        for k in ("branches", "play_dirs", "test_dirs", "play_only"):
+            r[k] = int(r[k]) if r.get(k) else None
+        rows.append(r)
+    runs = []
+    for ln in RUNS.read_text().splitlines()[2:]:
+        f = ln.split("\t")
+        runs.append({"label": f[0], "phase": f[2], "vsyncs": int(f[5]), "end": f[8]})
+    return rows, runs
+
+
+# --- the report ----------------------------------------------------------------
+
+
+def classify(rows):
+    pc_paths.FUNCS_DIR = pc_paths.DEFAULT_FUNCS
+    docs = collect_doc_citations()
+    ports = collect_ports()
+    diff = collect_differential()
+    ignore = load_ignore()
+    code = collect_code_mentions()
+    dumped = collect_dumped()
+    for r in rows:
+        a = r["entry"]
+        r["documented"] = a in docs
+        r["ported"] = a in ports
+        r["differential"] = a in diff
+        r["code"] = bool(code.get(a, set()) - {"scripts/ci/execution-census.tsv"})
+        ig = ignore.get(a)
+        r["ignored"] = ignore_kind(ig[0]) if ig else ""
+        r["dumped"] = a in dumped
+        r["cited"] = r["documented"] or r["ported"] or r["code"] or bool(ig)
+    return docs, ports, diff, ignore, dumped
+
+
+def flags(r) -> str:
+    return ("d" if r["documented"] else ".") + ("c" if r["code"] else ".") + ("P" if r["ported"] else ".") + \
+        ("X" if r["differential"] else ".") + ("D" if r["dumped"] else ".") + ("I" if r["ignored"] else ".")
+
+
+def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path | None, detail=None, callers=None):
+    game = [r for r in rows if r["where"] not in ("kernel", "bios")]
+    total = sum(r["hits"] for r in rows)
+    game_hits = sum(r["hits"] for r in game)
+    addrs = {r["entry"] for r in rows}
+    vs = sum(r["vsyncs"] for r in runs)
+    ends = Counter(r["end"].split("@")[0].split("{")[0] for r in runs)
+    pd = Counter(r["phase"] for r in runs)
+    L = []
+    L.append(f"corpus: {len(runs)} state(s), {vs} vsyncs run ({', '.join(f'{k} {v}' for k, v in sorted(pd.items()))}); "
+             f"ends: {', '.join(f'{k} {v}' for k, v in sorted(ends.items()))}")
+    L.append(f"routine images executed: {len(rows)} at {len(addrs)} address(es); game code (SCUS + overlays + RAM) "
+             f"{len(game)}, kernel/BIOS {len(rows) - len(game)}")
+    unc = [r for r in game if not r["cited"]]
+    por = [r for r in game if r["ported"]]
+    cmp_ = [r for r in por if r["differential"]]
+    lib = [r for r in game if r["ignored"] == "library"]
+    L.append(f"  never cited (list a): {len(unc)} images, {sum(r['hits'] for r in unc) / max(game_hits, 1):.1%} of game hits")
+    L.append(f"  ignore-listed library code: {len(lib)} images, {sum(r['hits'] for r in lib) / max(game_hits, 1):.1%} of game hits")
+    L.append(f"  ported: {len(por)} images, {sum(r['hits'] for r in por) / max(game_hits, 1):.1%} of game hits; "
+             f"ported and compared by a differential: {len(cmp_)}, "
+             f"{sum(r['hits'] for r in cmp_) / max(game_hits, 1):.1%} of game hits "
+             f"({sum(r['hits'] for r in cmp_) / max(total, 1):.1%} of all hits)")
+    withb = [r for r in cmp_ if r["play_dirs"]]
+    if withb:
+        pdirs = sum(r["play_dirs"] for r in withb)
+        only = sum(r["play_only"] for r in withb)
+        L.append(f"  branch directions play takes in ported+compared routines: {pdirs}, of which no differential "
+                 f"takes {only} ({only / pdirs:.1%})")
+
+    def table(title, rs, key, extra):
+        L.append("")
+        L.append(f"## {title}")
+        L.append("")
+        L.append("| entry | image | where | hits | states | phases | flags | " + extra[0] + " |")
+        L.append("|---|---|---|---:|---:|---|---|---|")
+        for r in sorted(rs, key=key)[:top]:
+            L.append(f"| `{r['entry']}` | `{r['image'][:8]}` | {r['where']} | {r['hits']} | {r['states']} | "
+                     f"{r['phases']} | `{flags(r)}` | {extra[1](r)} |")
+
+    def callers_of(r):
+        if not callers:
+            return ""
+        c = callers.get(r["entry"], [])
+        return ", ".join(f"`{x}`" for x in c[:3])
+
+    L.append("")
+    L.append("flags: d documented, c mentioned in code/scripts, P PORT tag, X differential, D dumped, I ignore row")
+    table("(a) executed, never cited - by hits", unc, lambda r: -r["hits"],
+          ("dumped", lambda r: "yes" if r["dumped"] else "no"))
+    table("(a) executed, never cited - by distinct states", unc, lambda r: (-r["states"], -r["hits"]),
+          ("dumped", lambda r: "yes" if r["dumped"] else "no"))
+
+    def bext(r):
+        if not r["differential"]:
+            return "no differential"
+        if r["tested"] == "none":
+            return f"no recorded image; play takes {r['play_dirs']} direction(s)"
+        if r["tested"] == "other":
+            return f"differential runs another image; play takes {r['play_dirs']}"
+        return f"play {r['play_dirs']} / tests {r['test_dirs']} of {2 * (r['branches'] or 0)}; play-only {r['play_only']}"
+
+    work = [r for r in por if (not r["differential"]) or (r["play_only"] or 0) > 0 or r["tested"] != "same"]
+    table("(b) executed and ported, driven narrowly - by hits", work, lambda r: -r["hits"],
+          ("play vs differential", bext))
+    table("(b) executed and ported, driven narrowly - by distinct states", work,
+          lambda r: (-r["states"], -r["hits"]), ("play vs differential", bext))
+    if detail:
+        L.append("")
+        L.append("### (b) play-only branch directions, top routines by hits")
+        L.append("")
+        for r in sorted([r for r in work if r["differential"] and r["play_only"]], key=lambda r: -r["hits"])[:50]:
+            d = detail.get((r["entry"], r["image"]), [])
+            ds = ", ".join(f"{pc}{'T' if m & 1 else ''}{'F' if m & 2 else ''}" for pc, m in d[:12])
+            L.append(f"- `{r['entry']}` ({r['hits']} hits, {r['states']} states): {ds}{' ...' if len(d) > 12 else ''}")
+
+    # (c): cited or ported, never executed.
+    cited = set(docs) | set(ports)
+    never = sorted(a for a in cited if a not in addrs)
+    seen_ovl = Counter(r["where"].split(":")[0] for r in rows if r["where"].startswith(tuple("abcdefghijklmnopqrstuvwxyz")))
+    groups = defaultdict(list)
+    for a in never:
+        stem = dumped.get(a, "")
+        m = re.match(r"overlay_(.+)_[0-9a-f]{8}$", stem)
+        if m:
+            g = m.group(1)
+        elif int(a, 16) < 0x801C0000:
+            g = "scus"
+        else:
+            g = "overlay (unnamed)"
+        groups[g].append(a)
+    L.append("")
+    L.append("## (c) cited or ported, never executed in the corpus")
+    L.append("")
+    L.append(f"{len(never)} of {len(cited)} documented or ported addresses never ran "
+             f"({sum(1 for a in never if a in ports)} of them ported).")
+    L.append("")
+    L.append("| class | addresses | ported | ignore rows | class ran in corpus | reading |")
+    L.append("|---|---:|---:|---:|---|---|")
+    for g, xs in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        np_ = sum(1 for a in xs if a in ports)
+        ni = sum(1 for a in xs if a in ignore)
+        ran = "yes" if (g == "scus" or seen_ovl.get(g)) else "no"
+        reading = ("rare path or dead (its image ran)" if ran == "yes" else "corpus hole (image never loaded)")
+        L.append(f"| {g} | {len(xs)} | {np_} | {ni} | {ran} | {reading} |")
+    text = "\n".join(L) + "\n"
+    if out_md:
+        out_md.write_text(text)
+    return text
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--record", action="store_true", help="run the census over the corpus (needs disc + states)")
+    ap.add_argument("--data", default=str(DATA), help="raw table directory (gitignored)")
+    ap.add_argument("--vsyncs", type=int, default=300)
+    ap.add_argument("--pad", default="auto", help="auto (by phase) / none / field / battle / menu / advance")
+    ap.add_argument("--limit", type=int, default=0, help="--record: the first N states only")
+    ap.add_argument("--phase", default="", help="--record: only these phases (comma separated)")
+    ap.add_argument("--jobs", type=int, default=4, help="--record: census processes at once")
+    ap.add_argument("--fresh", action="store_true", help="--record: discard the tables already recorded")
+    ap.add_argument("--no-build", action="store_true", help="--record: use the built binary as it stands")
+    ap.add_argument("--include-poked", action="store_true", help="--record: also states with `ram_poked` rows")
+    ap.add_argument("--write-summary", action="store_true", help="fold the raw tables into the committed summary")
+    ap.add_argument("--test-branches", default=str(TEST_BRANCHES), help="branch-coverage.py --record's table")
+    ap.add_argument("--top", type=int, default=40)
+    ap.add_argument("--worklist", type=Path, help="write the lists as markdown here")
+    ap.add_argument("--addr", help="one routine's rows")
+    args = ap.parse_args()
+    if args.record:
+        return record(args)
+    data = Path(args.data)
+    detail = None
+    if args.write_summary or args.worklist or args.addr:
+        cpath = data / "census.tsv"
+        if args.write_summary and not cpath.exists():
+            print(f"execution-census: no raw table at {cpath}; run --record first")
+            return 2
+    if args.write_summary:
+        runs, hits = read_census(data / "census.tsv")
+        phase_of = {r["label"]: r["phase"] for r in runs}
+        where = identify(hits.keys(), overlay_index(), scus_image())
+        br, detail = branch_join(load_bc(), data / "play-branches.tsv", Path(args.test_branches))
+        write_summary(runs, hits, phase_of, where, br)
+        print(f"wrote {SUMMARY.relative_to(REPO)} ({len(hits)} images) and {RUNS.relative_to(REPO)} ({len(runs)} runs)")
+    if not SUMMARY.exists():
+        print(f"execution-census: no summary at {SUMMARY}; run --record and --write-summary")
+        return 2
+    rows, runs = read_summary()
+    if args.addr:
+        a = args.addr.lower().removeprefix("0x").removeprefix("fun_")
+        for r in rows:
+            if r["entry"] == a:
+                print(r)
+        if (data / "census.tsv").exists():
+            _, hits = read_census(data / "census.tsv")
+            for k, by in hits.items():
+                if k[0] == a:
+                    print(k, dict(by.most_common(10)))
+        if detail is None and (data / "play-branches.tsv").exists():
+            _, detail = branch_join(load_bc(), data / "play-branches.tsv", Path(args.test_branches))
+        for k, d in (detail or {}).items():
+            if k[0] == a:
+                print("play-only directions:", ", ".join(f"{pc}{'T' if m & 1 else ''}{'F' if m & 2 else ''}"
+                                                          for pc, m in d))
+        return 0
+    if args.worklist and detail is None and (data / "play-branches.tsv").exists():
+        _, detail = branch_join(load_bc(), data / "play-branches.tsv", Path(args.test_branches))
+    docs, ports, diff, ignore, dumped = classify(rows)
+    text = report(rows, runs, docs, ports, diff, ignore, dumped, args.top, args.worklist, detail)
+    if args.worklist:
+        print(f"wrote {args.worklist}")
+        print("\n".join(text.splitlines()[:12]))
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

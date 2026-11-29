@@ -1,0 +1,282 @@
+//! An execution census: which retail routines a save state runs, and how
+//! often, over a stretch of vsyncs.
+//!
+//! The state's CPU is resumed where it was saved and runs the game on with
+//! the vblank interrupt taken ([`FrameRunner::take_interrupts`]): the master
+//! loop, every mode's per-frame handler, the kernel's syscalls and libetc's
+//! vblank callbacks. Every `jal` / `jalr` the run executes is a routine entry
+//! ([`Cpu::calls`]), so routines nobody has named are counted as readily as
+//! cited ones. An entry is keyed by its address and the image hash the
+//! branch-coverage table uses (FNV-1a over the first
+//! [`ledger::BODY_LEN`](crate::ledger::BODY_LEN) bytes there), so two overlays
+//! that put different routines at one address never merge, and a census row
+//! joins the differential's own branch record by the same key.
+//!
+//! The run is cut into game frames at the master loop's per-frame call
+//! [`MASTER_TICK`] (`FUN_8003D254`, called before each mode dispatch), and it
+//! ends when it has taken the vsyncs it was asked for or a frame stops
+//! progressing. Nothing answers the CD-ROM, so a frame that waits on a read
+//! (a scene load, a module stream, an XA start) spins until the frame budget
+//! runs out: the run ends there as `stalled`, and the routines that stalled
+//! frame reached count once each rather than once per spin.
+//!
+//! The pad is the SIO exchange's buffer, written before every read of it
+//! ([`PAD_READER`]) from a [`PadScript`] on the vsync clock: the exchange
+//! itself is stubbed (nothing answers the port), so without a script the
+//! buttons the state was saved with stay held.
+//!
+//! No instruction bytes leave the run: addresses, hashes and counts only.
+
+use crate::frame_runner::FrameRunner;
+use crate::pcsx_state::PcsxState;
+use crate::{Cpu, PCSX_CYCLES_PER_VBLANK, Stop, branch_cov, ledger};
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// The master loop's per-frame call, `FUN_8003D254(frame counter)`, made
+/// before each dispatch through the mode table (`docs/subsystems/boot.md`).
+pub const MASTER_TICK: u32 = 0x8003_D254;
+/// The pad-mask packer, `FUN_8001822C`: it reads the exchange's buffer.
+pub const PAD_READER: u32 = 0x8001_822C;
+/// The SIO exchange's receive buffer for port 1 (status, type, two
+/// active-low button bytes); port 2's is `+0x22`.
+pub const PAD_BUFFER: u32 = 0x8008_40F8;
+
+/// Buttons in the game's mask order (`_DAT_8007B850`): the wire's first
+/// button byte high, its second low.
+pub mod btn {
+    pub const SELECT: u16 = 0x0100;
+    pub const START: u16 = 0x0800;
+    pub const UP: u16 = 0x1000;
+    pub const RIGHT: u16 = 0x2000;
+    pub const DOWN: u16 = 0x4000;
+    pub const LEFT: u16 = 0x8000;
+    pub const L2: u16 = 0x0001;
+    pub const R2: u16 = 0x0002;
+    pub const L1: u16 = 0x0004;
+    pub const R1: u16 = 0x0008;
+    pub const TRIANGLE: u16 = 0x0010;
+    pub const CIRCLE: u16 = 0x0020;
+    pub const CROSS: u16 = 0x0040;
+    pub const SQUARE: u16 = 0x0080;
+}
+
+/// A pad script: the buttons held at each vsync.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PadScript {
+    /// Nothing held.
+    None,
+    /// Idle, then a walk round a square with a Cross tap every 30 vsyncs
+    /// (talk, examine, advance a line).
+    Field,
+    /// Cross tapped every 16 vsyncs, with a Left / Right / Down tap between
+    /// (pick a command, a target, an art).
+    Battle,
+    /// Down, Cross, Right and Circle taps in turn (move a cursor, open and
+    /// back out of a page).
+    Menu,
+    /// Cross tapped every 20 vsyncs.
+    Advance,
+}
+
+impl PadScript {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "none" => Self::None,
+            "field" => Self::Field,
+            "battle" => Self::Battle,
+            "menu" => Self::Menu,
+            "advance" => Self::Advance,
+            _ => return None,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Field => "field",
+            Self::Battle => "battle",
+            Self::Menu => "menu",
+            Self::Advance => "advance",
+        }
+    }
+
+    /// The script a scenario's `phase` takes by default.
+    pub fn for_phase(phase: &str) -> Self {
+        match phase {
+            "field" | "world_map" => Self::Field,
+            "battle" => Self::Battle,
+            "menu" | "shop" | "save" | "title" | "boot" => Self::Menu,
+            _ => Self::Advance,
+        }
+    }
+
+    /// The buttons held at vsync `v` of the run. The first 60 vsyncs hold
+    /// nothing, so a run opens on what the state does unattended.
+    pub fn held(self, v: u64) -> u16 {
+        use btn::*;
+        if v < 60 {
+            return 0;
+        }
+        let v = v - 60;
+        let tap = |period: u64, len: u64| v % period < len;
+        match self {
+            Self::None => 0,
+            Self::Field => {
+                let walk = [UP, RIGHT, DOWN, LEFT][((v / 60) % 4) as usize];
+                walk | if tap(30, 2) { CROSS } else { 0 }
+            }
+            Self::Battle => {
+                if tap(16, 2) {
+                    CROSS
+                } else if v % 16 == 8 {
+                    [LEFT, RIGHT, DOWN, UP][((v / 16) % 4) as usize]
+                } else {
+                    0
+                }
+            }
+            Self::Menu => {
+                if v % 12 < 2 {
+                    [DOWN, CROSS, RIGHT, DOWN, CIRCLE][((v / 12) % 5) as usize]
+                } else {
+                    0
+                }
+            }
+            Self::Advance => {
+                if tap(20, 2) {
+                    CROSS
+                } else {
+                    0
+                }
+            }
+        }
+    }
+}
+
+/// Why a census run ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum End {
+    /// It took the vsyncs it was asked for.
+    Done,
+    /// A frame ran past its budget without reaching the next frame: a wait
+    /// on something the interpreter does not answer (the CD-ROM, mostly).
+    Stalled { pc: u32 },
+    /// The interpreter stopped on an instruction or access.
+    Stopped(Stop),
+}
+
+impl End {
+    pub fn label(&self) -> String {
+        match self {
+            Self::Done => "done".into(),
+            Self::Stalled { pc } => format!("stalled@{pc:08x}"),
+            Self::Stopped(s) => format!("{s:x?}").replace(' ', ""),
+        }
+    }
+}
+
+/// One state's census.
+#[derive(Debug, Clone)]
+pub struct Census {
+    pub vsyncs: u64,
+    /// Game frames completed (arrivals at [`MASTER_TICK`]).
+    pub frames: u64,
+    pub instructions: u64,
+    pub end: End,
+    /// `(entry, image hash) -> calls`.
+    pub hits: HashMap<(u32, u64), u64>,
+}
+
+/// Instructions a frame may run before it counts as stalled: about a
+/// hundred vsyncs' worth, past any frame a retail state takes.
+const FRAME_BUDGET: u64 = 100 * PCSX_CYCLES_PER_VBLANK / 2;
+
+/// Run `state` for `vsyncs` vsyncs under `pad`.
+pub fn run(state: &PcsxState, vsyncs: u64, pad: PadScript) -> Census {
+    let mut runner = FrameRunner::with_routines(state, &[]);
+    runner.take_interrupts();
+    let cpu = &mut runner.cpu;
+    let held = Rc::new(Cell::new(0u16));
+    let h = held.clone();
+    cpu.probe(PAD_READER, move |_, m, _| write_pad(m, h.get()));
+    let mut census = Census {
+        vsyncs: 0,
+        frames: 0,
+        instructions: 0,
+        end: End::Done,
+        hits: HashMap::new(),
+    };
+    let cov = branch_cov::enabled();
+    let mut noted: std::collections::HashSet<(u32, u64)> = Default::default();
+    let start_irqs = cpu.irqs;
+    let mut pc = state.pc;
+    loop {
+        let v = cpu.irqs - start_irqs;
+        held.set(pad.held(v));
+        write_pad(&mut cpu.mem, held.get());
+        let stop = cpu.resume(pc, MASTER_TICK, 1, FRAME_BUDGET);
+        census.instructions += cpu.steps;
+        let stalled = !matches!(stop, Stop::Returned);
+        drain(cpu, &mut census.hits, &mut noted, cov, stalled);
+        match stop {
+            Stop::Returned => {
+                pc = MASTER_TICK;
+                census.frames += 1;
+                census.vsyncs = cpu.irqs - start_irqs;
+                if census.vsyncs >= vsyncs {
+                    break;
+                }
+            }
+            Stop::StepLimit { pc } => {
+                census.end = End::Stalled { pc };
+                break;
+            }
+            other => {
+                census.end = End::Stopped(other);
+                break;
+            }
+        }
+    }
+    census
+}
+
+fn write_pad(m: &mut crate::Memory, held: u16) {
+    let raw = !held;
+    m.wr8(PAD_BUFFER, 0);
+    m.wr8(PAD_BUFFER + 1, 0x41);
+    m.wr8(PAD_BUFFER + 2, (raw >> 8) as u8);
+    m.wr8(PAD_BUFFER + 3, raw as u8);
+}
+
+/// Fold one frame's calls into the table. A stalled frame's calls count
+/// once per routine: they are mostly the wait's own spin.
+fn drain(
+    cpu: &mut Cpu,
+    hits: &mut HashMap<(u32, u64), u64>,
+    noted: &mut std::collections::HashSet<(u32, u64)>,
+    cov: bool,
+    once: bool,
+) {
+    let calls = std::mem::take(&mut cpu.calls);
+    let mut image: HashMap<u32, u64> = HashMap::new();
+    let mut seen: std::collections::HashSet<u32> = Default::default();
+    for t in calls {
+        if once && !seen.insert(t) {
+            continue;
+        }
+        let hash = *image.entry(t).or_insert_with(|| {
+            let bad = cpu.mem.bad.take();
+            let body = cpu.mem.read(t, ledger::BODY_LEN);
+            cpu.mem.bad = bad;
+            branch_cov::image_hash(&body)
+        });
+        *hits.entry((t, hash)).or_default() += 1;
+        if cov && noted.insert((t, hash)) {
+            let bad = cpu.mem.bad.take();
+            let body = cpu.mem.read(t, ledger::BODY_LEN);
+            branch_cov::note_routine(&mut cpu.mem, t, &body);
+            cpu.mem.bad = bad;
+        }
+    }
+}
