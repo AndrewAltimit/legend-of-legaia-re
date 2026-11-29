@@ -2266,6 +2266,11 @@ leaves the box by a few units steps back on the pad toward where it stood,
 pressing on any axis it is off by at all: the walk's own lean has a 16-unit
 dead zone, and the `rayman` gate guards' and `doman` intercom's leans,
 teleported back instead, were a third of the walked run's `restore_xz`. A
+box stand reached on the step that rolls an encounter is leaned on only
+once the fight is over: the encounter session holds the player on its way
+into the fight and back out of it while the field mode stays up, so a lean
+under either hold moves nobody, and `jouinc` P1[9]'s talk was given up and
+placed on every stream that rolled on its stand. A
 prop whose beat was played from placed seats alone and moved no flag is not
 placed again until some flag moves: `retona`'s prop at (64, 79), ringed by
 walk-on bands that carry the walker back, was placed on all four seats on
