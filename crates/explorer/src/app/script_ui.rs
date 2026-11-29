@@ -32,7 +32,8 @@ pub(crate) struct ScriptState {
 pub(crate) type ItemName<'a> = &'a dyn Fn(u8) -> Option<String>;
 
 /// One script line as the tab shows it and *Save script* writes it: the
-/// item an instruction names follows its operands, when `item` names it.
+/// item an instruction names follows its operands, and a dialog line's
+/// item tokens read as the item, when `item` names it.
 pub(crate) fn line_text(l: &ScriptLine, item: ItemName) -> String {
     let mut s = format!("0x{:04X}  {:<20}  {}", l.pc, l.bytes, l.text);
     if let Some(n) = l.item.and_then(item) {
@@ -42,7 +43,7 @@ pub(crate) fn line_text(l: &ScriptLine, item: ItemName) -> String {
     }
     if let Some(d) = &l.dialog {
         s.push_str("  \"");
-        s.push_str(d);
+        s.push_str(&crate::splice_item_names(d, item));
         s.push('"');
     }
     s

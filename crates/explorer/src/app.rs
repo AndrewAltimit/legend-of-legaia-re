@@ -3266,7 +3266,29 @@ impl App {
         // The find field sits above the scrolling text, so it stays in
         // reach however far the lines are scrolled.
         let total_lines = a.dialog.len() + a.mes.iter().map(|m| m.messages.len()).sum::<usize>();
+        let mut copied: Option<(String, usize)> = None;
         ui.horizontal(|ui| {
+            if ui
+                .small_button("Copy")
+                .on_hover_text(
+                    "Copy the lines shown (every line, or what the find keeps) as text, \
+                     with item names as shown",
+                )
+                .clicked()
+            {
+                let terms = find_terms(&self.text_filter);
+                let lines: Vec<&str> = dialog_shown
+                    .iter()
+                    .map(String::as_str)
+                    .chain(
+                        a.mes
+                            .iter()
+                            .flat_map(|m| m.messages.iter().map(String::as_str)),
+                    )
+                    .filter(|l| line_matches(l, &terms))
+                    .collect();
+                copied = Some((lines.join("\n"), lines.len()));
+            }
             ui.label("Find:");
             let clear_w = small_button_width(ui, "x") + ui.spacing().item_spacing.x;
             let field_w = (ui.available_width() - clear_w - 150.0).clamp(80.0, 260.0);
@@ -3296,6 +3318,11 @@ impl App {
                 ui.label(format!("{shown} of {total_lines}"));
             }
         });
+        if let Some((text, n)) = copied {
+            ui.ctx().copy_text(text);
+            self.explorer.status =
+                Some(format!("Copied {} to the clipboard", count_noun(n, "line")));
+        }
         let terms = find_terms(&self.text_filter);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
