@@ -2727,6 +2727,51 @@ module's parts agree on the game clock, and the pairs that score `.45` are the
 ones where the engine has flipped and retail has not. The rows that stay low under
 the seat are where to look for drawn content (grade `capture`).
 
+### The cost model on retail's trajectory
+
+The table above reads two runs that part on their first differing step, so it cannot say
+whether a part is the cost model's or the trajectory's. [`film-step-model.py`](../../scripts/ci/film-step-model.py)
+reads `--retail-steps` films instead: the engine runs every pass on the recording's step and
+still prices each pass under both pricings (`p_leaf`, `p_derived`, the raw push `p_raw` and
+what priced it, `p_kind`), so the step law can be replayed over the engine's prices on the one
+trajectory both sides ran. Only census-priced passes take the engine's price; a pass a clip's
+polls load, an arm table or a state table prices, and a frame retail's ring clamped keep
+retail's own entry.
+
+```bash
+scripts/ci/film-step-model.py captures/films-rs/arts captures/films-rs/strike captures/films-rs/enemy
+scripts/ci/film-step-model.py captures/films-rs/enemy --edges   # each pass off retail's step, by its knife edge
+scripts/ci/film-step-model.py captures/films/enemy --plain      # a plain run, frame by frame
+```
+
+Two pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the
+pass running on that row: the scene host closes the pass a tick opened at the head of the next
+tick ([the census](../subsystems/battle-stage-camera.md#the-census)), so the push lands on the
+tick after the pass opened, with the pass's own step still in `cam.csv`; read as the pass
+before's, every price sits one pass early and the law applies it one pass late. And engine pass
+`arm + i` runs the track's frame `i`, the index where the two step sequences meet; keying the
+pairs by action state instead mislabels every pass at a state change. The same law replayed over
+retail's own entries (`retail_ring`) reads retail's step on `.999` of the arts, strike and enemy
+passes: the ceiling the pairing allows.
+
+On those sets (`27885` passes) the census line reads retail's step on `.993` of passes and the
+derived pricing on `.994`, the Seru set's census-priced passes `.995` on both. Of the line's
+`171` passes off retail's step, retail's own deciding entry stands within `10` hblanks of the
+edge on `69` and within `20` on `84`; of the derived pricing's `149`, on `50` and `61`. Two
+PCSX-Redux recordings of the same arts films agree on `.9993` of steps and their frame costs on
+`1.3` hblanks rms, so a frame within a few hblanks of an edge is the cost model's to read, but
+only to the interpreter's precision (`4.6` hblanks rms with the interrupts,
+[the derived pricing](../subsystems/battle-stage-camera.md#the-derived-pricing)). What the rest
+miss by is larger: Zenoir's Fire Claw and Caruban's Fire Breath price their `0x2B` frames `15`
+to `20` over retail's `500` against the `0x1FF` edge on both pricings, and Doomsday's Done band
+`30` to `40` under.
+
+So the census pricing is not where a plain film's step parts from retail's: a plain film reads
+retail's step frame by frame on `.96` of the arts frames, `.93` of the enemy casts' and `.97` of
+the Seru films', and those losses sit in what the census does not price (an arts shout's polled
+frames, the capture band's and the summons' arm tables) and in the passes after one differing
+step, which the sixteen-entry ring carries for sixteen frames and the trajectory carries after.
+
 ## Reading the report
 
 `report.md` opens with the mean, the minimum and the excluded counts. Then
