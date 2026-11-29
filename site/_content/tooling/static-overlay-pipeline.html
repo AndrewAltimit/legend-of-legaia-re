@@ -1,19 +1,24 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; static overlay pipeline</div>
   <h1>Static overlay pipeline</h1>
-  <p class="lede">Most of Legaia's gameplay code lives in RAM <strong>overlays</strong> - chunks of MIPS code the game pages into the <code>0x801C0000+</code> window per game mode. The <a href="overlay-capture.html">dynamic capture</a> workflow reverses them from emulator save states; this is the <strong>static</strong> complement: pull each overlay straight out of <code>PROT.DAT</code> (the disc's main archive, where overlay code ships as ordinary numbered entries), work out where in RAM it loads, and disassemble it there - with its identity attached from the first byte. No emulator, no save state, reproducible from any copy of the disc.</p>
+  <p class="lede">Most of Legaia's gameplay code lives in RAM <strong>overlays</strong>: chunks of MIPS machine code the game pages into the <code>0x801C0000+</code> address window per game mode. The <a href="overlay-capture.html">dynamic capture</a> workflow recovers them from emulator save states. This page is the <strong>static</strong> complement.</p>
+  <p class="lede">It pulls each overlay straight out of <code>PROT.DAT</code> (the disc's main archive, where overlay code ships as ordinary numbered entries), works out where in RAM it loads, and disassembles it there, with its identity attached from the first byte. No emulator, no save state, reproducible from any copy of the disc.</p>
 </header>
 
 <section class="doc-section" id="why">
   <h2>What this solves</h2>
-  <p>A save-state capture answers "what is in RAM right now" - and that is also its weakness.</p>
-  <p>The 256 KB overlay window is a buffer, not a container: a capture holds the overlay that is up <em>plus</em> the tails of whatever loaded before it, and several overlays load at the very same address, so a bare <code>FUN_801xxxxx</code> can name a battle routine in one capture and a menu routine in another. </p>
+  <p>A save-state capture answers "what is in RAM right now", and that is also its weakness. The 256 KB overlay window is a buffer, not a container:</p>
+  <ul class="bullets">
+    <li>a capture holds the overlay that is up <em>plus</em> the tails of whatever loaded before it;</li>
+    <li>several overlays load at the very same address, so a bare <code>FUN_801xxxxx</code> can name a battle routine in one capture and a menu routine in another.</li>
+  </ul>
   <p>The static pipeline gives you three things a capture cannot:</p>
   <ul class="bullets">
     <li>an overlay's <em>clean</em> bytes (exactly one PROT entry);</li>
     <li>a disc-pinned identity for every function;</li>
-    <li>a result anyone can reproduce from their own disc - including overlays nobody has captured live.</li>
+    <li>a result anyone can reproduce from their own disc, including overlays nobody has captured live.</li>
   </ul>
+  <p>The pipeline has four stages. A <em>base</em> is the RAM address an overlay's first byte loads at, and <code>jal</code> is the MIPS call instruction:</p>
   <ol class="steps">
     <li><b>PROT entry</b><span>the overlay's on-disc bytes, exactly <code>[entry start, next entry start)</code> <code>legaia-prot</code></span></li>
     <li><b>Recover the base</b><span>vote <code>B = jal_target - prologue_offset</code> over the internal call graph; cross-check with an anchor function <code>asset overlay scan</code></span></li>
@@ -30,23 +35,29 @@
     <dt>Base recovery</dt><dd>Voted from the overlay's own <code>jal</code> call graph: every internal call target must land on a function prologue</dd>
     <dt>Slots</dt><dd>Slot A (<code>0x801CE818</code>) - the big scene overlays; slot B (<code>0x801F69D8</code>) - summon / effect blobs that timeshare one buffer</dd>
     <dt>Implementation</dt><dd><code>legaia_overlay_images::static_overlay</code>; CLI <code>asset overlay ...</code></dd>
-    <dt>Limit</dt><dd>No runtime values - filled tables, <code>$gp</code>-relative globals, watchpoints stay with <a href="overlay-capture.html">dynamic capture</a> and <a href="pcsx-redux-automation.html">live probes</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <p>Extract every eligible overlay from your own <code>PROT.DAT</code>, check the bytes reproduce the committed fingerprints, and import them into the Ghidra project at their bases:</p>
-  <div class="cli"><code>asset overlay verify extracted/PROT.DAT</code></div>
-  <div class="cli"><code>asset overlay extract extracted/PROT.DAT --out extracted/overlays</code></div>
-  <div class="cli"><code>asset overlay ghidra --out extracted/overlays</code></div>
-  <div class="cli"><code>cp extracted/overlays/*.bin extracted/ &amp;&amp; bash extracted/overlays/import_static_overlays.sh</code></div>
-  <p><code>/data</code> inside the container is <code>./extracted</code> bind-mounted <strong>read-only</strong>, so the blobs reach Ghidra by being placed in <code>extracted/</code> on the host, not by <code>docker compose cp</code>. Each overlay imports at its recovered base with the program named <code>overlay_&lt;label&gt;</code>.</p>
+  <p>Four commands take your own <code>PROT.DAT</code> to overlays imported in Ghidra, each at its base.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Verify</b><span>Check that the bytes on your disc reproduce the committed fingerprints.
+      <div class="cli"><code>asset overlay verify extracted/PROT.DAT</code></div></span></li>
+    <li><b>Extract</b><span>Write every eligible overlay out as it is loaded.
+      <div class="cli"><code>asset overlay extract extracted/PROT.DAT --out extracted/overlays</code></div></span></li>
+    <li><b>Generate the import scripts</b><span>
+      <div class="cli"><code>asset overlay ghidra --out extracted/overlays</code></div></span></li>
+    <li><b>Import</b><span>Each overlay imports at its recovered base with the program named <code>overlay_&lt;label&gt;</code>.
+      <div class="cli"><code>cp extracted/overlays/*.bin extracted/ &amp;&amp; bash extracted/overlays/import_static_overlays.sh</code></div></span></li>
+  </ol>
+  <p>The copy in the last step matters. <code>/data</code> inside the container is <code>./extracted</code> bind-mounted <strong>read-only</strong>, so the blobs reach Ghidra by being placed in <code>extracted/</code> on the host, not by <code>docker compose cp</code>.</p>
 </section>
 
 <section class="doc-section" id="how-it-works">
   <h2>Why static extraction works</h2>
-  <p>PSX overlays are normally <strong>clean copies</strong> of a fixed-VA-linked blob: the loader DMAs the bytes into the window, runs <code>FlushCache</code>, and jumps in - no per-load relocation. So the on-disc entry <em>is</em> the loaded code, modulo the runtime-written <code>.bss</code>. Two proofs:</p>
+  <p>PlayStation overlays are normally <strong>clean copies</strong> of a blob linked to run at one fixed address. The loader copies the bytes into the window by DMA, runs <code>FlushCache</code>, and jumps in. There is no per-load relocation.</p>
+  <p>So the on-disc entry <em>is</em> the loaded code, apart from the <code>.bss</code> (the working memory the overlay writes at run time). Two proofs:</p>
   <ul class="bullets">
     <li><strong>Static reproducibility.</strong> The as-loaded bytes extracted from any copy of the disc hash to a committed sha256 (<code>asset overlay verify</code>).</li>
     <li><strong>Runtime byte-match</strong> (disc + save-state gated). The battle overlay (PROT 0898) is the clean case: all <code>0x28800</code> entry bytes match the resident RAM image. Where an entry carries a runtime-written <code>.bss</code> tail (PROT 0899), <code>clean_copy_bytes</code> records the verified prefix. Test: <code>crates/mednafen/tests/static_overlay_clean_copy.rs</code>.</li>
@@ -54,16 +65,26 @@
 </section>
 
 <section class="doc-section" id="base-recovery">
-  <h2>Base recovery</h2>
-  <p>The load base is recovered from the overlay's own internal <code>jal</code> call graph (<code>static_overlay::recover_base</code>): for the true base <code>B</code>, every internal call target <code>T</code> maps to file offset <code>T - B</code>, which must begin a function prologue (<code>addiu sp, sp, -X</code>). Tallying <code>B = T - prologue_offset</code> over every pair, the true base wins by a landslide - the field overlay recovers <code>0x801CE818</code> with dozens of corroborating targets. <code>asset overlay scan</code> prints the winning base and vote count per entry, so the recovery is reproducible rather than taken on trust.</p>
-  <p>Some images call nothing inside themselves, so there is no call graph to vote with and no entry point for analysis to follow - most of the slot-B cast / summon modules are like this.</p>
-  <p>Their functions still come out of the bytes, by <strong>frame matching</strong>: walk from each prologue to the first <code>jr ra</code> whose delay slot restores that same frame. What makes the result evidence rather than a guess is that each recovered head is named by a row of the host overlay's own entry tables, and named in that image and no other. </p>
+  <h2>Base recovery: finding where an overlay loads from its own calls</h2>
+  <p>The disc does not say where an overlay loads. The base is recovered from the overlay's own internal <code>jal</code> call graph (<code>static_overlay::recover_base</code>), by a vote:</p>
+  <ul class="bullets">
+    <li>For the true base <code>B</code>, every internal call target <code>T</code> maps to file offset <code>T - B</code>, and that offset must begin a function <em>prologue</em>: the <code>addiu sp, sp, -X</code> stack adjustment that opens a function.</li>
+    <li>So each (call target, prologue) pair casts a vote for <code>B = T - prologue_offset</code>.</li>
+    <li>Tallied over every pair, the true base wins by a landslide. The field overlay recovers <code>0x801CE818</code> with dozens of corroborating targets.</li>
+  </ul>
+  <p><code>asset overlay scan</code> prints the winning base and vote count per entry, so the recovery is reproducible rather than taken on trust.</p>
+  <h3 id="no-call-graph">Images with no internal calls</h3>
+  <p>Some images call nothing inside themselves, so there is no call graph to vote with and no entry point for analysis to follow. Most of the slot-B cast / summon modules are like this.</p>
+  <p>Their functions still come out of the bytes, by <strong>frame matching</strong>: walk from each prologue to the first <code>jr ra</code> (the return instruction) whose delay slot restores that same frame. What makes the result evidence rather than a guess is that each recovered head is named by a row of the host overlay's own entry tables, and named in that image and no other.</p>
   <p>Two cautions:</p>
   <ul class="bullets">
     <li>An entry can sit a few instructions <em>above</em> its prologue (where the routine materialises a global before setting up the frame), so the table is the authority and a prologue scan reports the later address.</li>
     <li>A pointer that leaves the image - into the host overlay's data, or the <code>.bss</code> past the image's own end - is not evidence against the base.</li>
   </ul>
-  <p>The recovery is decisive enough to pin overlay identity. The menu overlay is PROT 0899 at <code>0x801CE818</code> - found by byte-searching the corpus for a function signature, corroborated by jal-recovery, RAM-verified across six menu-open states. 0899 and the field overlay 0897 are <strong>VA-alias siblings</strong>: both load at <code>0x801CE818</code> at different times, so <code>0x801CF650</code> is a string in 0897 but the equipment aggregator in 0899. That is the exact ambiguity this pipeline exists to resolve.</p>
+  <h3 id="identity">The recovery is decisive enough to pin identity</h3>
+  <p>The menu overlay is PROT 0899 at <code>0x801CE818</code>: found by byte-searching the corpus for a function signature, corroborated by jal-recovery, and RAM-verified across six menu-open states.</p>
+  <p>0899 and the field overlay 0897 are <strong>VA-alias siblings</strong>. Both load at <code>0x801CE818</code> at different times, so <code>0x801CF650</code> is a string in 0897 but the equipment aggregator in 0899. That is the exact ambiguity this pipeline exists to resolve.</p>
+  <h3 id="recovery-traps">Two things that fix or void the vote</h3>
   <ul class="bullets">
     <li><strong>Subtract aliased regions first.</strong> When an image carries bytes of a known overlay - a previous slot occupant, or a neighbour in an over-read window - those bytes are self-consistent at their <em>own</em> base and fix the vote by construction. Restricted to its own entry, a sparse-call-graph overlay may yield no landslide; the map then records a <code>capture</code> or <code>cross_ref</code> base instead. Do not read a low resolution <em>ratio</em> as "no base fits": that metric rewards a base that catches few pairs.</li>
     <li><strong>Loader census.</strong> A full-image scan of both overlay loaders' call sites finds no site that can produce param 0 or 1, so extraction entries 0895/0896 are unreachable from any static loader call. 0895 is the boot <code>init.pak</code> bundle; 0896 is a Japanese options / character-status image that links at <code>0x801D4DF0</code> and that <em>no</em> loader on this disc reaches - a foreign build, not an unidentified one: zero of its 322 calls into the executable's address range land on a function entry here.</li>
@@ -72,8 +93,8 @@
 </section>
 
 <section class="doc-section" id="slots">
-  <h2>Slot A vs slot B</h2>
-  <p>The overlay loaders manage two independently swappable slots (<code>*DAT_8001038C</code> and <code>*DAT_80010390</code>; see <a href="../formats/prot.html">prot</a>).</p>
+  <h2>Slot A and slot B: the two places an overlay loads</h2>
+  <p>The overlay loaders manage two independently swappable <a href="../reference/glossary.html#t-slot-a-slot-b">slots</a> (<code>*DAT_8001038C</code> and <code>*DAT_80010390</code>; see <a href="../formats/prot.html">prot</a>).</p>
   <h3>Slot A - the big scene overlays</h3>
   <p><strong>Slot A</strong> (<code>0x801CE818</code>) holds field (0897), battle (0898), menu (0899), the STR/MDEC cutscene overlay (0970), DEBUG MODE (0971), GAME OVER (0902), and the minigames (fishing 0972, slot machine 0975, Baka Fighter 0976, dance 0980). All are VA-alias siblings: same base, resident at different times.</p>
   <ul class="bullets">
@@ -82,7 +103,7 @@
     <li>The "world-map", "save" and "shop" UIs are <strong>not</strong> separate entries: the overworld controller lives in field 0897; save and shop sessions live in menu 0899.</li>
   </ul>
   <h3 id="a-small-overlay-does-not-clear-the-slot">A small overlay does not clear the slot</h3>
-  <p>A load DMAs <code>size</code> bytes to <code>0x801CE818</code> and nothing zeroes the remainder, so an overlay smaller than its predecessor leaves that predecessor's tail resident - a save state taken while it is up captures a <strong>stack of strata</strong>. PROT 0971 (<code>debug_menu</code>) is the clear case, its own content only <code>0x1800</code> bytes:</p>
+  <p>A load copies <code>size</code> bytes by DMA to <code>0x801CE818</code> and nothing zeroes the remainder. So an overlay smaller than its predecessor leaves that predecessor's tail resident, and a save state taken while it is up captures a <strong>stack of strata</strong>. PROT 0971 (<code>debug_menu</code>) is the clear case, its own content only <code>0x1800</code> bytes:</p>
   <table>
   <thead><tr><th>Capture VA range</th><th>Bytes belong to</th></tr></thead>
   <tbody>
@@ -91,12 +112,16 @@
   <tr><td><code>+0xB000</code> ..</td><td>PROT 0897 (field), an older load still</td></tr>
   </tbody>
   </table>
-  <p>Each boundary is exactly the previous occupant's length, which makes the reading structural. Consequences: a capture's slot-A bytes are not one overlay's - resolve the bytes per VA; and the strata are the same mechanism that makes jal-recovery mis-fire on mixed images.</p>
+  <p>Each boundary is exactly the previous occupant's length, which makes the reading structural. Two consequences:</p>
+  <ul class="bullets">
+    <li>a capture's slot-A bytes are not one overlay's, so resolve the bytes per address;</li>
+    <li>the strata are the same mechanism that makes jal-recovery mis-fire on mixed images.</li>
+  </ul>
   <h3>Slot B - summon / effect / minigame-data blobs</h3>
-  <p><strong>Slot B</strong> (link base <code>0x801F69D8</code>) holds the player-summon / effect / minigame-data blobs from the <code>0900..0969</code> PROT cluster. These <strong>timeshare one buffer</strong>, so a save state catches an inseparable mix of two overlays - there is no clean whole-overlay RAM prefix, and most have too sparse a call graph to recover.</p>
+  <p><strong>Slot B</strong> (link base <code>0x801F69D8</code>) holds the player-summon / effect / minigame-data blobs from the <code>0900..0969</code> PROT cluster. These <strong>timeshare one buffer</strong>, so a save state catches an inseparable mix of two overlays. There is no clean whole-overlay RAM prefix, and most have too sparse a call graph to recover.</p>
   <p>Their base comes from a capture anchor or a cross-referenced RE result, cross-checked the slot-B way: a high fraction of the overlay's internal absolute self-pointers (<code>lui</code>+<code>addiu</code>) must resolve in-file at the committed base.</p>
   <p>This is where static extraction earns its keep: the <em>disc</em> entry disassembles cleanly at the link base even though the <em>runtime</em> buffer is unusable.</p>
-  <p>The summon-stager entries follow one loader arithmetic - extraction entry = loader param + <code>0x37F</code> - and both spell blocks are capture-pinned per spell id, zero exceptions:</p>
+  <p>The summon-stager entries follow one loader arithmetic: extraction entry = loader param + <code>0x37F</code>. Both spell blocks are capture-pinned per spell id, zero exceptions:</p>
   <table>
   <thead><tr><th>Spell id(s)</th><th>Cast</th><th>Extraction entries</th></tr></thead>
   <tbody>
@@ -106,7 +131,14 @@
   <tr><td><code>0x9E..=0xA0</code></td><td>Ra-Seru trio Meta / Terra / Ozma</td><td>0932..=0934</td></tr>
   </tbody>
   </table>
-  <p>Non-spell residents: summon-effect data (0957, a summon string table), the rare-Seru flute summons 0924/0925 (Lippian / Spikefish), the unused stub 0926, and the Delilas cast modules 0958..0960 (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md"><code>cast-module.md</code></a>). Which action ids drive the attack-titled 0924 / 0927 stagers is the open piece (<a href="../reference/open-rev-eng-threads.html">open threads</a>).</p>
+  <p>The slot also has residents that are not spells:</p>
+  <ul class="bullets">
+    <li>summon-effect data (0957, a summon string table);</li>
+    <li>the rare-Seru flute summons 0924/0925 (Lippian / Spikefish);</li>
+    <li>the unused stub 0926;</li>
+    <li>the Delilas cast modules 0958..0960 (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md"><code>cast-module.md</code></a>).</li>
+  </ul>
+  <p>Which action ids drive the attack-titled 0924 / 0927 stagers is the open piece (<a href="../reference/open-rev-eng-threads.html">open threads</a>).</p>
   <details class="disclosure">
     <summary>Why pointer resolution alone can pin the wrong slot</summary>
     <div class="disclosure-body">
@@ -120,8 +152,8 @@
 </section>
 
 <section class="doc-section" id="map">
-  <h2>The committed map</h2>
-  <p><code>crates/asset/data/static-overlays.toml</code> - one record per overlay:</p>
+  <h2>The committed map: one record per overlay</h2>
+  <p><code>crates/asset/data/static-overlays.toml</code> is the pipeline's result, and it holds hashes and addresses only, no game bytes. Each record has these fields:</p>
   <table>
   <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
   <tbody>
@@ -155,16 +187,20 @@
     </tbody>
   </table>
   </div>
-  <p>The extracted <code>.bin</code>s are Sony overlay code (gitignored); only the map and docs are committed. Verification closes the loop: a statically-extracted overlay reproduces the same functions at the same addresses as the captured dumps - anchors asserted against the disc bytes in <code>crates/overlay-images/tests/static_overlay_extract.rs</code> and against live RAM in the clean-copy test.</p>
+  <p>The extracted <code>.bin</code>s are Sony overlay code (gitignored); only the map and docs are committed.</p>
+  <p>Verification closes the loop: a statically-extracted overlay reproduces the same functions at the same addresses as the captured dumps. The anchors are asserted against the disc bytes in <code>crates/overlay-images/tests/static_overlay_extract.rs</code> and against live RAM in the clean-copy test.</p>
 </section>
 
 <section class="doc-section" id="scope-limits">
-  <h2>Scope + limits</h2>
+  <h2>Scope and limits</h2>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a static image cannot show</p>
+    <p>Runtime values. For filled tables, <code>$gp</code>-relative globals, watchpoint results, and anything the overlay constructs at run time, the <a href="overlay-capture.html">dynamic captures</a> and <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> remain authoritative.</p>
+  </aside>
   <ul class="bullets">
     <li><strong>An overlay image is exactly its entry.</strong> <code>Archive::read_entry</code> returns <code>[entry start, next entry start)</code> (see <a href="../formats/prot.html">prot</a>), so an extracted image ends where the overlay ends.</li>
     <li><strong>Only clean-copy overlays qualify.</strong> An overlay whose on-disc bytes do not match the resident image is runtime-relocated or runtime-constructed: mark it <code>ineligible</code> and keep it on the dynamic path.</li>
     <li><strong>The fingerprint covers exactly the entry span</strong> - it changes if and only if the entry's own bytes change; sector padding is harmless noise in the disassembly.</li>
-    <li><strong>It does not address runtime values.</strong> For <code>$gp</code>-relative globals, watchpoint results, and anything the overlay constructs at run time, the <a href="overlay-capture.html">dynamic captures</a> and <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> remain authoritative.</li>
   </ul>
   <p class="hint">Any function dump or (entry, offset) coordinate taken from an image read past its entry's end can name bytes the entry does not own - a real routine at a phantom address. Re-derive it from the entry rather than trusting the printed VA (<a href="../formats/prot.html">PROT.DAT</a>).</p>
 </section>
