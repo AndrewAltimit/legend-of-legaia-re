@@ -19,7 +19,7 @@
 </section>
 
 <section class="doc-section" id="regions">
-  <h2>The regions</h2>
+  <h2>The four regions of an image</h2>
   <p>An image reads, from its first byte, as up to four regions. Each is recovered from the image's own bytes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A slot-B image from file start: head jump table, framed code, spawn-record band, then an inherited tail copied from another image; each region with how it is recovered">
@@ -52,15 +52,21 @@
   </table>
 
   <h3 id="frame-matching">Frame matching</h3>
-  <p>A body opens at <code>addiu sp, sp, -F</code> and closes at the first <code>jr ra</code> whose delay slot is <code>addiu sp, sp, +F</code> for the same <code>F</code>. That survives an early <code>jr ra</code> inside a body and a <code>jr ra</code> word sitting in data. What it cannot see is a <strong>frameless leaf</strong> - no prologue, nothing to match - and the head jump table is what names those. PROT 0949 is the case: its stager forms a table base six words into the image's address run and bounds it with <code>sltiu 0x8</code>, so it owns eight arms, seven of them 20-byte frameless leaves (one eight-step tint ramp on the victim). Read the dispatcher's table base and bound before reading the frame partition.</p>
+  <p>Frame matching finds a function body by its stack frame: a body opens at <code>addiu sp, sp, -F</code> and closes at the first <code>jr ra</code> whose delay slot is <code>addiu sp, sp, +F</code> for the same <code>F</code>. That survives an early <code>jr ra</code> inside a body and a <code>jr ra</code> word sitting in data.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: frame matching cannot see a frameless leaf</p>
+    <p>A <strong>frameless leaf</strong> has no prologue and nothing to match, and the head jump table is what names those. PROT 0949 is the case: its stager forms a table base six words into the image's address run and bounds it with <code>sltiu 0x8</code>, so it owns eight arms, seven of them 20-byte frameless leaves (one eight-step tint ramp on the victim).</p>
+    <p>Read the dispatcher's table base and bound before reading the frame partition.</p>
+  </aside>
 
   <h3 id="not-head-to-tail">Not always head-to-tail</h3>
-  <p>PROT 0943 (Curse) and PROT 0961 (Dead End Crisis) carry framed code <em>above</em> their record band. Those bodies sit above each image's own-content cut and are byte-identical to PROT 0942 / 0960 at the same offsets - inherited residue, not the image's own routines. Either way, a record claim is cut at the next function's prologue, never run to the image end.</p>
+  <p>PROT 0943 (Curse) and PROT 0961 (Dead End Crisis) carry framed code <em>above</em> their record band. Those bodies sit above each image's own-content cut and are byte-identical to PROT 0942 / 0960 at the same offsets - inherited residue, not the image's own routines.</p>
+  <p>Either way, a record claim is cut at the next function's prologue, never run to the image end.</p>
 </section>
 
 <section class="doc-section" id="records">
-  <h2>The spawn-record band</h2>
-  <p>The record format is the summon part record shared with the <a href="move-power.html">PROT 0898 effect prototypes</a>:</p>
+  <h2>The spawn-record band: what a spell spawns</h2>
+  <p>The band holds one record per particle or part the spell spawns. The record format is the summon part record shared with the <a href="move-power.html">PROT 0898 effect prototypes</a>:</p>
   <div class="byte-map" role="img" aria-label="Spawn record: i16 model_sel, u16 reserved, then move-VM bytecode to the next record">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">model_sel</span><span class="bm-size">i16</span></div>
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">reserved</span><span class="bm-size">u16</span></div>
@@ -76,7 +82,8 @@
   </table>
 
   <h3 id="finding-records">How a record is found</h3>
-  <p>A record is named by an <strong>instruction</strong>, never by a statistic. The module builds the record's address and passes it in <code>$a2</code> to the actor-spawn helper <code>FUN_80021B04</code> or its pool wrapper <code>FUN_80050ED4</code>. One record's end is the next record's start, so both ends of a claim are addresses the module itself computes - no length field, no terminator scan.</p>
+  <p>A record is named by an <strong>instruction</strong>, never by a statistic. The module builds the record's address and passes it in <code>$a2</code> to the actor-spawn helper <code>FUN_80021B04</code> or its pool wrapper <code>FUN_80050ED4</code>.</p>
+  <p>One record's end is the next record's start, so both ends of a claim are addresses the module itself computes - no length field, no terminator scan. The recovery runs in four steps:</p>
   <ol class="steps">
     <li><b>Find every spawn call</b><span>a <code>jal</code> to either helper, inside a framed body of this image (an inherited tail carries a sibling's calls).</span></li>
     <li><b>Read <code>$a2</code> backwards from the delay slot</b><span>a <code>lui</code>/<code>addiu</code> pair above the call or completed in its delay slot; a copy from a saved register (<code>move a2,s0</code>); or a <code>switch</code> whose arms each load <code>$a2</code> before jumping to one shared call.</span></li>
@@ -85,10 +92,17 @@
   </ol>
 
   <h3 id="highest-record">Bounding the highest record</h3>
-  <p>Nothing above the highest record computes an address, so its own program bounds it: walk the move-VM opcode widths to a terminator - <code>0x08</code> HALT, or an armed <code>0x19</code> / <code>0x1B</code> idle loop with no HALT right after - and round up to 4, since records are word-aligned. Only where neither turns up does a <code>0x09</code> WAIT with the maximal operand <code>0x0FFF</code> (over a minute; no spell part lasts that long) serve as the bound.</p>
+  <p>Nothing above the highest record computes an address, so its own program bounds it. Walk the move-VM opcode widths to a terminator, then round up to 4, since records are word-aligned. A terminator is one of:</p>
+  <ul class="bullets">
+    <li><code>0x08</code> HALT,</li>
+    <li>an armed <code>0x19</code> / <code>0x1B</code> idle loop with no HALT right after,</li>
+    <li>and, only where neither turns up, a <code>0x09</code> WAIT with the maximal operand <code>0x0FFF</code> (over a minute; no spell part lasts that long).</li>
+  </ul>
   <p>Above it the bytes often keep reading as <code>[header][program]</code>, and the walk chains them, stopping at <strong>eight zero bytes</strong> - the padding below an inherited tail, which would otherwise walk as a legal mesh-0 record and run into the donor's records.</p>
   <details class="disclosure"><summary>How well the walk reproduces the measured extents</summary>
-    <p>Where the band itself bounds a record, the chained walk reproduces the extent exactly almost every time and never overruns a measured end; the few misses stop below it. So the rule never claims bytes the band does not bound. The program counter can still step past an end on a mis-stepped width before dying on a non-opcode - the claim is what is safe, not the walk. Of the five pointer filters, only two fire on this disc: the address-inside-image test and the call-site-inside-a-framed-body test. The others are guards.</p>
+    <p>Where the band itself bounds a record, the chained walk reproduces the extent exactly almost every time and never overruns a measured end; the few misses stop below it. So the rule never claims bytes the band does not bound.</p>
+    <p>The program counter can still step past an end on a mis-stepped width before dying on a non-opcode - the claim is what is safe, not the walk.</p>
+    <p>Of the five pointer filters, only two fire on this disc: the address-inside-image test and the call-site-inside-a-framed-body test. The others are guards.</p>
   </details>
 </section>
 
@@ -96,7 +110,8 @@
   <h2>Why the band matters to the coverage tools</h2>
   <p>The coverage instrument's data-segment rule rejects any run holding a <code>lui</code> of a RAM page. A
   record's body is move-VM bytecode - arbitrary bytes - so a long enough band contains that word by accident, and
-  the opcode statistic then scored the records as code. Naming the band with a parser takes those bytes out of the code
+  the opcode statistic then scored the records as code.</p>
+  <p>Naming the band with a parser takes those bytes out of the code
   denominator. See <a href="../tooling/byte-accounting.html">byte accounting</a> and
   <a href="../tooling/disc-coverage.html">disc coverage</a>.</p>
 </section>
