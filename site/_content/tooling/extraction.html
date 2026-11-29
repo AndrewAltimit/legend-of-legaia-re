@@ -93,7 +93,8 @@
   <h3 id="if-it-fails">If it stops early</h3>
   <ul class="bullets">
     <li><code>disc image not found: &lt;path&gt;</code> - the path in the quotes does not point at a file. Check the spelling, and quote a path that contains spaces.</li>
-    <li><code>PROT.DAT not found at &lt;path&gt;</code> - a later stage looked for <code>PROT.DAT</code> in the output folder and the disc walk had not written one. Check that the image is the game's raw <code>.bin</code>, or its <code>.cue</code>.</li>
+    <li><code>not a Mode2/2352 disc image: &lt;path&gt;</code> - the file exists but is not a raw disc dump: it is a 2048-byte <code>.iso</code>, a compressed image, or another kind of file. This is checked before any work starts. Pass the raw <code>.bin</code>, or its <code>.cue</code>.</li>
+    <li><code>PROT.DAT not found at &lt;path&gt;</code> - step 2 (<code>PROT.DAT</code> &rarr; named entries) looked for <code>PROT.DAT</code> in the output folder, and step 1, which writes every file of the disc's filesystem there, had not written one. The image is a readable raw disc with no <code>PROT.DAT</code> at its root, so it is not a Legend of Legaia disc.</li>
     <li>A <code>[warn] dialog-font build failed</code> line is a warning, not a failure: the rest of the extraction is complete, and the engine's text falls back to a placeholder font.</li>
   </ul>
   <h3 id="what-lands">What lands in <code>extracted/</code></h3>
