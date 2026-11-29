@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; subsystems</div>
   <h1>How the game works</h1>
-  <p class="lede">What Legend of Legaia is doing under the hood: what loads when you walk through a door, how a battle turn resolves, why the world-map ocean shimmers, how a cutscene plays. Each page here covers one piece of the engine - what it does in the game, where its code lives, and how it hands off to the next piece. The map below shows how the pieces connect; click any box to open its page. Start with <a href="boot.html">Boot path</a> if you're new, or <a href="engine.html">Engine reimplementation</a> if you're here for the Rust port.</p>
+  <p class="lede">What Legend of Legaia is doing under the hood: what loads when you walk through a door, how a battle turn resolves, why the world-map ocean shimmers, how a cutscene plays. Each page here covers one piece of the engine: what it does in the game, where its code lives, and how it hands off to the next piece.</p>
 </header>
 
 <style>
@@ -21,9 +21,21 @@
   @media (max-width: 720px) { .hub-map { overflow-x: auto; } .hub-map svg { min-width: 640px; } }
 </style>
 
+<section class="doc-section" id="start-here">
+  <h2>Where to start</h2>
+  <p>No page assumes you have read another, but three entry points save time:</p>
+  <ul class="bullets">
+    <li><strong>New to the project?</strong> Start with <a href="boot.html">Boot path</a>, which follows the game from power-on to the title screen, then take the groups below in order.</li>
+    <li><strong>Here for the Rust port?</strong> Start with <a href="engine.html">Engine reimplementation</a>. Every other page in <a href="#port">the port group</a> links back to the retail page it reimplements.</li>
+    <li><strong>Met a word nobody explained?</strong> The <a href="../reference/glossary.html">glossary</a> gives each of the section's recurring terms one or two sentences and a link to the page that owns it.</li>
+  </ul>
+</section>
+
 <section class="doc-section" id="overview">
-  <h2>The map</h2>
-  <p>Almost all of the game happens in the <strong>field</strong> - walking a town, talking to people, opening doors. Everything else is a place the field hands you off to and gets you back from: a battle, the world map, a movie, a minigame, a menu. Under all of it sit three services that every mode uses: the asset loader, the renderer and the sound stack.</p>
+  <h2>The map: the field is the hub</h2>
+  <p>Almost all of the game happens in the <strong>field</strong>: walking a town, talking to people, opening doors. Everything else is a place the field hands you off to and gets you back from: a battle, the world map, a movie, a minigame, a menu.</p>
+  <p>Under all of it sit three services that every mode uses: the asset loader, the renderer and the sound stack.</p>
+  <p>The map shows how those pieces connect. Click any box to open its page.</p>
   <figure class="diagram hub-map">
     <svg viewBox="0 0 880 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the subsystems connect. Boot leads to the title screen, which starts the field. The field connects both ways to the world map, battle, cutscenes and minigames, opens the pause menu, shops and inns, and battle ends in the level-up screen. The menu overlay group holds the pause menu, save screen, inventory and shop. The asset loader, renderer, shading and audio sit underneath every mode.">
       <defs>
@@ -106,8 +118,13 @@
 </section>
 
 <section class="doc-section" id="residency">
-  <h2>Where the code lives</h2>
-  <p>The game shipped without symbols, so a routine's RAM address is its name: <code>FUN_8002735C</code> is one specific traced function in the project's dumps. Half the runtime lives in the main executable <code>SCUS_942.54</code> and is always in memory: boot, disc reads, the asset router, two of the bytecode VMs, the audio and rendering libraries. The other half is <strong>overlays</strong> - chunks of code streamed off the disc into one shared RAM window when a mode starts. Only one of them is resident at a time, which is why the world map, save, shop and level-up screens are parts of the field, menu and battle overlays rather than overlays of their own.</p>
+  <h2>Where the code lives: one executable and a shared overlay window</h2>
+  <p>The game shipped without symbols, so a routine's RAM address is its name: <a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_8002735C</code></a> is one specific traced function in the project's dumps. The code those names point at lives in two places.</p>
+  <ul class="bullets">
+    <li><strong>The main executable</strong>, <a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, holds half the runtime and is always in memory: boot, disc reads, the asset router, two of the bytecode VMs, the audio and rendering libraries.</li>
+    <li><strong><a href="../reference/glossary.html#t-overlay">Overlays</a></strong> hold the other half. An overlay is a chunk of code streamed off the disc into one shared RAM window when a mode starts. Each one is an entry of the disc's main archive, <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, which is why the figure names them by PROT entry number.</li>
+  </ul>
+  <p>Only one overlay is resident at a time. That is why the world map, save, shop and level-up screens are parts of the field, menu and battle overlays rather than overlays of their own.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Overlay residency: one slot-A window at 0x801CE818 holds exactly one of field 0897, battle 0898, menu and title 0899, cutscene 0970, minigames 0972 to 0980, or the debug menu 0971. A smaller slot B holds the summon-render pair 0900 or 0901. SCUS_942.54 is always resident underneath.">
       <rect class="dg-group" x="10" y="14" width="840" height="168" rx="8"/>
@@ -129,16 +146,22 @@
       <rect class="dg-node" x="10" y="196" width="840" height="40" rx="5"/>
       <text class="dg-label" x="430" y="221">slot B: summon-render pair 0900 / 0901, plus the battle side-band streams</text>
       <rect class="dg-node-ok" x="10" y="246" width="840" height="40" rx="5"/>
-      <text class="dg-label" x="430" y="266">SCUS_942.54, always resident: boot, disc I/O, asset router, move + motion VMs, battle setup, libsnd / libspu / libgpu</text>
+      <text class="dg-label" x="430" y="263">SCUS_942.54, always resident</text>
+      <text class="dg-sub" x="430" y="279">boot, disc I/O, asset router, move + motion VMs, battle setup, libsnd / libspu / libgpu</text>
     </svg>
-    <figcaption>Battle loads over the field overlay and the menu over either, so the game never holds two of them at once. The title screen is the tail of PROT entry 0899 (<a href="boot.html#title-overlay-source">boot</a>); the world map keeps 0897 and swaps only its first <code>0x4000</code> bytes for 0981. "Zero callers in the executable" therefore never means dead code - the caller is usually in an overlay.</figcaption>
+    <figcaption>Battle loads over the field overlay and the menu over either, so the game never holds two of them at once. The title screen is the tail of PROT entry 0899 (<a href="boot.html#title-overlay-source">boot</a>); the world map keeps 0897 and swaps only its first <code>0x4000</code> bytes for 0981.</figcaption>
   </figure>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap</p>
+    <p>"Zero callers in the executable" never means dead code. The caller is usually in an overlay.</p>
+  </aside>
 </section>
 
 
 <section class="doc-section" id="organisation">
   <h2>How this section is organised</h2>
-  <p>The pages follow a player's path through the game: power on, walk a town, the interpreters that script it, a fight, the overworld, the menus and the side games, then the picture and sound under all of it. Pages about the Rust port and the site's own viewers sit apart in the last group, so every group before it describes only the shipped game. The sidebar uses the same groups in the same order.</p>
+  <p>The pages follow a player's path through the game: power on, walk a town, the interpreters that script it, a fight, the overworld, the menus and the side games, then the picture and sound under all of it.</p>
+  <p>Pages about the Rust port and the site's own viewers sit apart in the last group, so every group before it describes only the shipped game. The sidebar uses the same groups in the same order.</p>
   <ol class="steps">
     <li><b><a href="#startup">Startup and loading</a></b><span>disc to title screen; door to loaded room</span></li>
     <li><b><a href="#field">Field</a></b><span>walking, ambient motion, grid mode</span></li>
@@ -151,7 +174,12 @@
     <li><b><a href="#picture-and-sound">Sound and picture</a></b><span>renderer, shading, audio</span></li>
     <li><b><a href="#port">The port</a></b><span>the Rust engine and the site's hosts</span></li>
   </ol>
-  <p>A large subsystem has a readable tour page plus <strong>companion pages</strong>: <em>internals</em> for the reference tables a tour leaves out, and <em>capture notes</em> for the measurements behind its claims. Companions are indented under their tour in the sidebar and marked below; read the tour first.</p>
+  <p>A large subsystem has a readable tour page plus <strong>companion pages</strong>:</p>
+  <ul class="bullets">
+    <li><em>Internals</em> pages hold the reference tables a tour leaves out.</li>
+    <li><em>Capture notes</em> pages hold the measurements behind a tour's claims.</li>
+  </ul>
+  <p>Companions are indented under their tour in the sidebar and marked "Companion to" on the cards below. Read the tour first.</p>
 </section>
 
 <section class="doc-section" id="startup">
@@ -195,7 +223,8 @@
 
 <section class="doc-section" id="script-engines">
   <h2>Script engines</h2>
-  <p>Most in-game behaviour is authored as data - scripts the designers could change without recompiling - and run by a handful of small interpreters. Four are clean opcode dispatchers; the effect VM is a per-slot state machine with the same role. The <a href="vm-inventory.html">VM inventory</a> lists every interpreter-shaped subsystem, including the ones too small for a page of their own.</p>
+  <p>Most in-game behaviour is authored as data: scripts the designers could change without recompiling. A handful of small interpreters (the pages call each one a <strong>VM</strong>, for virtual machine) run those scripts.</p>
+  <p>Four of the five below are clean opcode dispatchers; the effect VM is a per-slot state machine with the same role. The <a href="vm-inventory.html">VM inventory</a> lists every interpreter-shaped subsystem, including the ones too small for a page of their own.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>VM</th><th>Drives</th><th>Lives in</th><th>Ops</th></tr></thead>
@@ -254,6 +283,7 @@
 <section class="doc-section" id="battle">
   <h2>Battle: rules</h2>
   <p>From the encounter flash to the level-up window, in the order a fight runs: the overview, one round end to end, the command menu, the action machine and its byte queue, the summon modules, the arithmetic, and the spoils.</p>
+  <h3>Start with the tour</h3>
   <div class="card-grid">
     <a class="card" href="battle.html">
       <div class="card-title">Battle overview</div>
@@ -269,6 +299,9 @@
       <div class="card-title">Battle: capture notes</div>
       <div class="card-body">The save-state diffs and watchpoint captures behind the battle pages' claims, kept for anyone re-deriving one.</div>
     </a>
+  </div>
+  <h3>One round: choosing commands</h3>
+  <div class="card-grid">
     <a class="card" href="battle-round-loop.html">
       <div class="card-title">Battle round loop</div>
       <div class="card-body">One fight from the outside in: encounter roll or scripted entry, the two bands of a round, initiative, monster AI, the results sequence and what a wipe really does.</div>
@@ -282,6 +315,9 @@
       <div class="card-title">Arts command gauge</div>
       <div class="card-body">Why one Arts-bar button is wider than the others: the weapon-hand command's AP cost is also its pennant width.</div>
     </a>
+  </div>
+  <h3>One action: from a committed command to damage</h3>
+  <div class="card-grid">
     <a class="card" href="battle-action.html">
       <div class="card-title">Battle action state machine</div>
       <div class="card-body">The state machine between &ldquo;picked Attack&rdquo; and &ldquo;HP deducted&rdquo; - swing timing, Arts chains, Magic, Summons, Spirit, Run and capture.</div>
@@ -308,6 +344,9 @@
       <div class="card-title">Cast modules</div>
       <div class="card-body">The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</div>
     </a>
+  </div>
+  <h3>The numbers and the spoils</h3>
+  <div class="card-grid">
     <a class="card" href="battle-formulas.html">
       <div class="card-title">Battle formulas</div>
       <div class="card-body">Damage, MP cost, accuracy, escape and the RNG - the exact arithmetic.</div>
