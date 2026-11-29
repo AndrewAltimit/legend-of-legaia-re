@@ -341,6 +341,18 @@ impl SceneHost {
             .world
             .install_gated_p2_record(&man_file, &man_bytes, trigger.record as usize)
         {
+            // Retail's tile compare runs inside the player's node
+            // (`FUN_801D1344` -> `FUN_801D1EC4`), at the head of the frame's
+            // actor-list walk, and the walk reaches the new record's context
+            // in that frame: a breakpoint film of `son`'s arrival from
+            // `map03` spawns its record from the first mode-3 walk and holds
+            // the party on the record's seat the vsync after. The port's
+            // compare runs behind the world tick, so the record takes its
+            // first slice here on a game frame, not on the next vsync.
+            // REF: FUN_801D1EC4, FUN_8003BDE0, FUN_8002519C
+            if self.world.clock.game_tick_fired {
+                self.world.step_cutscene_timeline();
+            }
             log::info!(
                 "{}: walk-on trigger at ({},{}) spawned P2[{}]",
                 if on_world_map { "world-map" } else { "field" },

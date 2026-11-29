@@ -188,6 +188,11 @@ pub struct AudioState {
     /// (`0x8003D5D8`) or a mode init (`0x8001DD9C`). It installs no
     /// callback, so no poll runs behind it.
     pub(crate) field_xa_seek_parked: bool,
+    /// Vsyncs left before the seek the starter issued at stage `2` settles,
+    /// under PCSX-Redux's CD timing
+    /// ([`crate::world::FIELD_XA_SEEK_SETTLE_VSYNCS`]): stage `3`'s
+    /// `FUN_8003F2B8(1)` reads the seek still running until then.
+    pub(crate) field_xa_seek_settle: u16,
     /// The static `SCUS_942.54` XA cue duration table (`DAT_800788B8`) the
     /// voice legs read (`legaia_game_tables::xa_cue_table`); installed at boot,
     /// `None` on a disc-free build (a voice cue then requests no span and
@@ -467,6 +472,7 @@ impl AudioState {
             field_xa_busy_frames: 0,
             field_xa_seek_stage: 0,
             field_xa_seek_parked: false,
+            field_xa_seek_settle: 0,
             xa_cue_durations: None,
             arts_voice_tables: None,
             arts_voice_last_channel: 0,

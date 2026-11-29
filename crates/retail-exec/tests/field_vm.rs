@@ -1822,6 +1822,9 @@ fn a_seek_ahead_holds_the_script_as_retail_holds_it() {
         cpu.mem.wr8(BUSY, if entry { 0 } else { 0x80 });
 
         let mut w = legaia_engine_core::world::World::new();
+        // The hook answers the seek settled at once: a console's timing, not
+        // PCSX-Redux's four-sector seek.
+        w.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
         w.field_bytecode = script.to_vec();
         w.field_pc = 0;
         w.drive_field_xa_seek_stage(stage as u8);

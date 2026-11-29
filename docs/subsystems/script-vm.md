@@ -1097,8 +1097,16 @@ holds again. The shipped field scripts carry the seek at about forty sites,
 each ahead of the line it names.
 
 The port has no drive: `World::field_xa_seek_ahead` keeps the stage count with
-both waits met on arrival, so it holds the four passes and not a real seek's
-settle time, and it restarts on a clip start and at field entry but not on the
+stage `1`'s wait met on arrival. Stage `3` holds for the seek under
+PCSX-Redux's CD timing (`WorldToggles::field_cd_timing`, what every film and
+comparison child runs): a `CdlSetloc` more than `16` sectors from the head
+marks the seek pending, and `CdlSeekL` then completes four 1x sector times
+later (`cdReadTime * 4`, `3.2` vsyncs; `cdrom.cc`), so stage `3` reads it
+running on the visit two vsyncs on and settled on the one four on
+(`FIELD_XA_SEEK_SETTLE_VSYNCS`). A breakpoint film of `rugi`'s arrival record
+`P2[72]`, spawned from the first mode-`3` walk, issues its seek on the third
+walk, reads it running on the fourth and seats the party on the sixth; under
+a console's timing the port holds the four passes. It restarts on a clip start and at field entry but not on the
 busy byte's other writers (the side-band loader and two field-VM arms clear it
 too). `retail-exec`'s `a_seek_ahead_holds_the_script_as_retail_holds_it` runs
 the op against the executable's starter, pass by pass. A cutscene timeline holds
