@@ -10,7 +10,7 @@ use legaia_engine_battle::monster_catalog::{FormationDef, FormationSlot};
 use legaia_engine_battle_menus::battle_flow::BattleFlowState;
 use legaia_engine_battle_menus::battle_open::{BANNER_FRAMES, PLAIN_OPEN_FRAMES};
 
-use super::super::battle::INTRO_LEAD_TICKS;
+use super::super::battle::INTRO_LEAD_PASSES;
 use super::*;
 
 fn open_world() -> World {
@@ -31,7 +31,7 @@ fn the_prompt_waits_for_the_lead_and_the_hold() {
         world.battle.round_open_pending,
         "the entry's round start waits"
     );
-    let hold = u32::from(INTRO_LEAD_TICKS) + u32::from(PLAIN_OPEN_FRAMES);
+    let hold = u32::from(INTRO_LEAD_PASSES) + u32::from(PLAIN_OPEN_FRAMES);
     for t in 0..hold {
         assert!(world.battle.command.is_none(), "no prompt at tick {t}");
         assert_eq!(world.battle.flow, BattleFlowState::Idle, "tick {t}");
@@ -48,7 +48,7 @@ fn the_prompt_waits_for_the_lead_and_the_hold() {
 #[test]
 fn a_later_round_is_not_held() {
     let mut world = open_world();
-    for _ in 0..u32::from(INTRO_LEAD_TICKS) + u32::from(PLAIN_OPEN_FRAMES) + 1 {
+    for _ in 0..u32::from(INTRO_LEAD_PASSES) + u32::from(PLAIN_OPEN_FRAMES) + 1 {
         world.live_battle_tick();
     }
     assert!(!world.battle.battle_open_held());
@@ -69,7 +69,7 @@ fn the_lead_waits_out_the_entry_sweep() {
     for _ in 0..8 {
         world.live_battle_tick();
     }
-    assert_eq!(world.battle.intro_lead_ticks, INTRO_LEAD_TICKS);
+    assert_eq!(world.battle.intro_lead_passes, INTRO_LEAD_PASSES);
     assert_eq!(world.battle.intro_names_frames, PLAIN_OPEN_FRAMES);
 }
 
@@ -86,7 +86,7 @@ fn an_ambush_raises_its_banner_after_the_lead_and_strikes_after_the_hold() {
     assert!(world.battle.round_open_pending);
     assert_eq!(world.battle.intro_names_frames, BANNER_FRAMES);
     assert!(world.battle.tutorial_boxes.is_empty(), "no banner yet");
-    for _ in 0..INTRO_LEAD_TICKS {
+    for _ in 0..INTRO_LEAD_PASSES {
         world.live_battle_tick();
     }
     assert!(!world.battle.tutorial_boxes.is_empty(), "banner up");
@@ -109,7 +109,7 @@ fn the_first_prompt_opens_a_pass_after_the_expiry_unstepped() {
         world.set_pad(pad);
         world.live_battle_tick();
     };
-    while world.battle.intro_names_frames > 0 || world.battle.intro_lead_ticks > 0 {
+    while world.battle.intro_names_frames > 0 || world.battle.intro_lead_passes > 0 {
         tick(&mut world, 0);
         assert!(world.battle.command.is_none());
     }
@@ -152,17 +152,55 @@ fn the_banner_leaves_with_the_names_on_the_expiry_pass() {
         world.set_pad(0);
         world.live_battle_tick();
         let banner = !world.battle.tutorial_boxes.is_empty();
-        if world.battle.intro_lead_ticks == 0 && world.battle.intro_names_frames > 0 {
+        if world.battle.intro_lead_passes == 0 && world.battle.intro_names_frames > 0 {
             assert!(
                 banner,
                 "the banner stands while the names do (vsync {vsync})"
             );
             seen_with_names += 1;
         }
-        if world.battle.intro_lead_ticks == 0 && world.battle.intro_names_frames == 0 {
+        if world.battle.intro_lead_passes == 0 && world.battle.intro_names_frames == 0 {
             assert!(!banner, "swept on the expiry pass (vsync {vsync})");
             break;
         }
     }
     assert!(seen_with_names > 100, "{seen_with_names}");
+}
+
+/// The lead is two battle passes, flow `0x00` then `0x0A`, whatever the
+/// frame step: the composer runs `+3` / `+6` vsyncs past the park at step
+/// `3` and `+2` / `+4` at step `2` (`jal 0x801D0748` at `0x80047014` once a
+/// pass). The ticks between passes run no flow arm.
+#[test]
+fn the_lead_counts_passes_not_vsyncs() {
+    for step in [2u8, 3] {
+        let mut world = open_world();
+        world.battle.tutorial_boxes.clear();
+        world.battle_ctx.formation_advantage = 1;
+        world.open_battle_formation();
+        world.begin_battle_round();
+        let mut raised_at = None;
+        for vsync in 1..=12u32 {
+            world.battle.anim_pass_vsyncs = if vsync.is_multiple_of(u32::from(step)) {
+                step
+            } else {
+                0
+            };
+            world.set_pad(0);
+            world.live_battle_tick();
+            if world.battle.intro_lead_passes == 0 {
+                raised_at = Some(vsync);
+                break;
+            }
+        }
+        assert_eq!(raised_at, Some(2 * u32::from(step)), "step {step}");
+        assert!(
+            !world.battle.tutorial_boxes.is_empty(),
+            "banner up, step {step}"
+        );
+        assert_eq!(
+            world.battle.intro_names_frames, BANNER_FRAMES,
+            "step {step}"
+        );
+    }
 }

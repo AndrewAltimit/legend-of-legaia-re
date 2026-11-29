@@ -25,13 +25,17 @@ pub const INTRO_HOLD_FRAMES: u16 = legaia_engine_battle_menus::battle_open::PLAI
 /// `ctx[+0x6D6]` when the formation roll produced an advantage
 /// (`li v0,0x78` behind the `ctx[+0x290]` test, `0x801D0E30`).
 pub const INTRO_HOLD_FRAMES_ADVANTAGE: u16 = legaia_engine_battle_menus::battle_open::BANNER_FRAMES;
-/// Ticks from the entry sweep's park to the composer: two battle passes,
-/// flow `0x00` then `0x0A`, each a frame long. Retail's frame step there is
-/// `3`: the loader's frames are still in the sixteen-entry cost ring
-/// (`gaza2_card_battle_init` and a `karisto_sol_pre_encounter` encounter both
-/// run `0x00 -> 0x0A -> 0x0B` at `+3` / `+6` vsyncs past the park, and drop to
-/// step `2` about thirty vsyncs later).
-pub const INTRO_LEAD_TICKS: u8 = 6;
+/// Battle passes from the entry sweep's park to the composer: flow `0x00`
+/// then `0x0A`, a pass each. The frame driver `FUN_80046A20` parks its entry
+/// counter `gp+0x330` at `0xFF` on the pass it runs past `0xC0` and jumps
+/// over the battle tick that pass (`sb v0,0x330(gp)` / `j 0x8004701C` at
+/// `0x80047008..0x8004700C`); each pass from the next one calls
+/// `FUN_801D0748` (`jal 0x801D0748` at `0x80047014`), whose `0x00` arm
+/// stores `0x0A` and whose `0x0A` arm runs the composer. At the loader's
+/// step `3` that is `+3` / `+6` vsyncs past the park, as
+/// `gaza2_card_battle_init` and a `karisto_sol_pre_encounter` encounter
+/// read; at step `2` it is `+2` / `+4`.
+pub const INTRO_LEAD_PASSES: u8 = 2;
 /// The monster id that suppresses the names (`li v0,0xb5`, `0x801D0DF0`).
 pub const INTRO_NAMELESS_MONSTER: u16 = 0xB5;
 
@@ -43,12 +47,12 @@ impl World {
             .actors
             .get(usize::from(self.party.party_count.clamp(1, 3)))
             .and_then(|a| a.battle_monster_id);
-        self.battle.intro_lead_ticks = 0;
+        self.battle.intro_lead_passes = 0;
         if first == Some(INTRO_NAMELESS_MONSTER) {
             self.battle.intro_names_frames = 0;
             return;
         }
-        self.battle.intro_lead_ticks = INTRO_LEAD_TICKS;
+        self.battle.intro_lead_passes = INTRO_LEAD_PASSES;
         self.battle.intro_names_frames = if self.battle_ctx.formation_advantage != 0 {
             INTRO_HOLD_FRAMES_ADVANTAGE
         } else {
@@ -56,17 +60,23 @@ impl World {
         };
     }
 
-    /// The passes between the entry sweep's park and the composer. The last
-    /// one is flow `0x0A`, which raises the formation banner the names stand
-    /// with (`FUN_801D9D3C`); from there the intro timer drains.
+    /// The passes between the entry sweep's park and the composer, counted
+    /// on the ticks a battle pass runs (`BattleState::pass_step`): the
+    /// park pass itself ran no battle tick, and the sweep still read live on
+    /// it. The last is flow `0x0A`, which raises the formation banner the
+    /// names stand with (`FUN_801D9D3C`); from there the intro timer drains.
     ///
-    /// REF: FUN_801D0748 (flow states `0x00` / `0x0A`)
+    /// REF: FUN_80046A20 (`0x80046FF4..0x80047014`: no battle tick on the
+    /// park pass), FUN_801D0748 (flow states `0x00` / `0x0A`)
     pub(in crate::world) fn step_battle_intro_lead(&mut self) {
-        if self.battle.intro_lead_ticks == 0 || self.battle.battle_entry_sweeping() {
+        if self.battle.intro_lead_passes == 0
+            || self.battle.battle_entry_sweeping()
+            || self.battle.pass_step() == 0
+        {
             return;
         }
-        self.battle.intro_lead_ticks -= 1;
-        if self.battle.intro_lead_ticks == 0 {
+        self.battle.intro_lead_passes -= 1;
+        if self.battle.intro_lead_passes == 0 {
             self.raise_battle_open_banner();
         }
     }

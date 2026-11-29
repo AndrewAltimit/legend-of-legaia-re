@@ -1223,11 +1223,12 @@ pub struct BattleState {
     /// drains by the frame step until `0x0B` sweeps the labels away. `0`
     /// = no banner. See `legaia_engine_battle_hud::battle_intro_names`.
     pub intro_names_frames: u16,
-    /// Ticks left of the two battle passes between the entry sweep's park and
-    /// the composer: flow `0x00` (`FUN_801D84C0`) and `0x0A`
-    /// (`0x801D0DD0..0x801D0E38`). The names and the formation banner come up
-    /// when it reaches `0`, and the intro timer drains from there.
-    pub intro_lead_ticks: u8,
+    /// Battle passes left between the entry sweep's park and the composer:
+    /// flow `0x00` (`FUN_801D84C0`) and `0x0A` (`0x801D0DD0..0x801D0E38`),
+    /// one pass each whatever the frame step. The names and the formation
+    /// banner come up when it reaches `0`, and the intro timer drains from
+    /// there.
+    pub intro_lead_passes: u8,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -1969,7 +1970,7 @@ impl BattleState {
             stage_camera: None,
             stage_banner: None,
             intro_names_frames: 0,
-            intro_lead_ticks: 0,
+            intro_lead_passes: 0,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,

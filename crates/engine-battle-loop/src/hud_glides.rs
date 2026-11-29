@@ -58,7 +58,7 @@ impl BattleState {
     ///
     /// REF: FUN_80046A20, FUN_801D0748
     pub fn battle_open_held(&self) -> bool {
-        self.battle_entry_sweeping() || self.intro_lead_ticks > 0 || self.intro_names_frames > 0
+        self.battle_entry_sweeping() || self.intro_lead_passes > 0 || self.intro_names_frames > 0
     }
 
     /// One tick of the intro timer: `ctx[+0x6D6] -= 0x1F800393` per battle
@@ -66,9 +66,9 @@ impl BattleState {
     /// battle pass ([`Self::pass_step`]).
     /// The timer holds while the entry sweep runs
     /// ([`Self::battle_entry_sweeping`]) and through the two passes ahead of
-    /// the composer ([`Self::intro_lead_ticks`]).
+    /// the composer ([`Self::intro_lead_passes`]).
     pub fn step_battle_intro_names(&mut self) {
-        if self.battle_entry_sweeping() || self.intro_lead_ticks > 0 {
+        if self.battle_entry_sweeping() || self.intro_lead_passes > 0 {
             return;
         }
         let step = u16::from(self.pass_step());

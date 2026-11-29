@@ -2109,7 +2109,7 @@ fn the_battle_open_holds_and_opens_the_round_as_retail() {
             // Parked for the arrival module: no names, no hold of the port's.
             assert_eq!(after, 0x0C, "{label}");
             assert!(!named, "{label}");
-            assert_eq!(w.battle.intro_lead_ticks, 0, "{label}");
+            assert_eq!(w.battle.intro_lead_passes, 0, "{label}");
             assert_eq!(w.battle.intro_names_frames, 0, "{label}");
             assert_eq!(pass(&mut cpu), 0x0C, "{label}: 0x0C is not dispatched");
             *seen.entry("nameless").or_default() += 1;
@@ -2119,7 +2119,7 @@ fn the_battle_open_holds_and_opens_the_round_as_retail() {
         assert!(named, "{label}");
         assert_eq!(seed, w.battle.intro_names_frames, "{label}: the hold");
         // The drain: one retail pass of `step` vsyncs, one port tick a vsync.
-        w.battle.intro_lead_ticks = 0;
+        w.battle.intro_lead_passes = 0;
         let mut retail_passes = 0u32;
         let exit = loop {
             let s = pass(&mut cpu);
