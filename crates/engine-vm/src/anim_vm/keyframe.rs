@@ -1,13 +1,15 @@
 //! Per-bone keyframe decode: 9-byte packed signed-12-bit triplet pairs into `BoneFrame`.
 
-/// One bone's keyframe within a nested per-frame data block: 6
-/// sign-extended 12-bit values laid out as two `[i16; 3]` vectors.
+/// One bone's keyframe within a nested per-frame data block: six 12-bit
+/// values laid out as two `[i16; 3]` vectors.
 ///
 /// The pair shape mirrors what `FUN_8004998C` writes to the pose buffer at
-/// the battle context (`*(gp+0xA0C)`) `+0x6F4` - `vec_a` is the first vec3
-/// (x, y, z) and `vec_b` is the second. The interpretation (rotation
-/// quat / euler / position delta) is renderer-side; on the data side
-/// they're just two signed-12-bit triplets per bone.
+/// the battle context (`*(gp+0xA0C)`) `+0x6F4`: `vec_a` is the first
+/// triple, read **sign-extended** (`or s1,a1,s0` with `s0 = 0xF000` under
+/// bit `0x800`, `0x80049C44..0x80049D48`) and blended as plain values;
+/// `vec_b` is the three **angles**, read as unsigned 12-bit values, blended
+/// on the short arc and masked back to `0..0x1000` (`andi v0,v0,0xfff` at
+/// `0x80049E34`).
 ///
 /// PORT: FUN_8004998C (the 9-byte nibble unpack at `0x80049C18..` only; the pose blend - short-arc angles and the Euler-flip retry - is `legaia_engine_battle_vm::battle_pose_blend::blend_part_pose`, and [`BoneFrame::lerp16`] is a plain component lerp that no host poses through)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,24 +35,27 @@ impl BoneFrame {
     /// k=5: byte[7] | (byte[8] & 0xF0) << 4
     /// ```
     ///
-    /// Each result is a 12-bit value; if bit 11 (`0x800`) is set the
-    /// consumer ORs `0xF000` to sign-extend - we do the same here so
-    /// the returned `i16` is the runtime-equivalent value.
+    /// Each result is a 12-bit value. For `k = 0..=2` the consumer ORs
+    /// `0xF000` when bit 11 (`0x800`) is set, sign-extending it - we do the
+    /// same, so the returned `i16` is the runtime value; `k = 3..=5` are the
+    /// angles, which the consumer keeps unsigned (`0..=0xFFF`).
     pub fn from_9_bytes(b: &[u8; 9]) -> Self {
-        let pack = |lo: u8, nib: u8| -> i16 {
-            let v = u16::from(lo) | (u16::from(nib) << 8);
+        let raw = |lo: u8, nib: u8| -> u16 { u16::from(lo) | (u16::from(nib) << 8) };
+        let signed = |lo: u8, nib: u8| -> i16 {
+            let v = raw(lo, nib);
             if v & 0x0800 != 0 {
                 (v | 0xF000) as i16
             } else {
                 v as i16
             }
         };
-        let a0 = pack(b[0], b[2] & 0x0F);
-        let a1 = pack(b[1], (b[2] & 0xF0) >> 4);
-        let a2 = pack(b[3], b[5] & 0x0F);
-        let b0 = pack(b[4], (b[5] & 0xF0) >> 4);
-        let b1 = pack(b[6], b[8] & 0x0F);
-        let b2 = pack(b[7], (b[8] & 0xF0) >> 4);
+        let angle = |lo: u8, nib: u8| -> i16 { raw(lo, nib) as i16 };
+        let a0 = signed(b[0], b[2] & 0x0F);
+        let a1 = signed(b[1], (b[2] & 0xF0) >> 4);
+        let a2 = signed(b[3], b[5] & 0x0F);
+        let b0 = angle(b[4], (b[5] & 0xF0) >> 4);
+        let b1 = angle(b[6], b[8] & 0x0F);
+        let b2 = angle(b[7], (b[8] & 0xF0) >> 4);
         BoneFrame {
             vec_a: [a0, a1, a2],
             vec_b: [b0, b1, b2],
@@ -58,10 +63,10 @@ impl BoneFrame {
     }
 
     /// Encode this bone keyframe back into 9 bytes. Round-trip with
-    /// [`BoneFrame::from_9_bytes`] for any value whose components fit
-    /// the signed 12-bit range `[-2048, 2047]`. Out-of-range components
-    /// are masked to 12 bits (matching what the runtime would observe
-    /// after sign-extension).
+    /// [`BoneFrame::from_9_bytes`] for a `vec_a` in the signed 12-bit range
+    /// `[-2048, 2047]` and a `vec_b` in `0..=0xFFF`. Out-of-range components
+    /// are masked to 12 bits (what the runtime observes after its decode:
+    /// sign-extended for `vec_a`, an angle taken mod `0x1000` for `vec_b`).
     pub fn to_9_bytes(&self) -> [u8; 9] {
         let unpack = |v: i16| -> (u8, u8) {
             let m = (v as u16) & 0x0FFF;
