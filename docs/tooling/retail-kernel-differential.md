@@ -636,6 +636,8 @@ Baka Fighter's chrome timelines, each called as its caller calls it with the wid
 
 With the clip starter's hook raising the CD-XA word `_DAT_8007BC20` as the real starter does, the announcer found the port starting both of its opening lines on one frame, so the second replaced the first and channel `0x0A` never sounded; the cabinet's own run (`baka_cabinet`) found the beat `0xFB` moving on with a line still playing, where retail holds at full black.
 
+With the duel's pause gate `DAT_801DBEC4` held each frame, the combat tick found the port deriving it from the live motion, where only a tick that runs its logic half writes it (the player's raises or drops it on the idle clip, `0x801D47FC..0x801D4824`; either drops it on a knockdown latch, `0x801D4828..0x801D4848`). A tick on the draw-only exit, with the cabinet off the duel state, leaves it as it stood. The cabinet zeroes it on the way into the duel state (`0x801D05E4`), so no pause press reads a stale gate.
+
 The slot machine's payline pass `FUN_801D3380` and the Muscle Dome's contest-start restore `FUN_801D0ED8` and leg staging `FUN_801D1510` match.
 
 Baka Fighter's round score `FUN_801D2A28` matches, and tracing what feeds it found the channel unwired: no host installed the two bonus tables, the match bonus row was never seeded, and the running total never reached the cabinet, so neither secret opponent could ever appear. Retail also scores only the player's round win, off the player's HP.
@@ -850,6 +852,9 @@ skipped the `cell & 0x600` filter in its place, which only held while those cell
 stamps in, the filter stops no table tile on the disc. The kind-1 arm spawns on any non-zero gate (`0x8003BDF0`), where the port
 spawned on gate `1` only, and resets the clip base on every hit, gate `0` included. The crossing and re-poll
 arms now run as `walk_on_crossing` / `walk_on_repoll` and match over every trigger tile in both lock states.
+The timer half (`0x801D1EEC..0x801D2064`), from a running warp to its landing, matches `tick_warp_timer` and
+the landing the World applies: the balloon tag every frame, the post-warp hold, the lock drop, the step counter
+re-rolled only when spent, the seat, the crossing tile and the landing tile's record.
 
 The scene-init object sweep `FUN_8003A55C` (`object_spawn`), over the same scenes with the kind-1 lookup live
 beneath it, matches `parse_map_objects` joined with the lookup on all 2291 binds: which objects spawn, the seat,
