@@ -27,8 +27,8 @@ when the debug flag `_DAT_8007B8C2` is clear. Retail boots with that flag set to
 | `+2`  | u16 | `mp_max` (also the starting MP) |
 | `+4`  | u16 | `agl` - the live agility cells only, not the cap cells |
 | `+6`  | u16 | `atk` |
-| `+8`  | u16 | `udf` (upper / physical defence) |
-| `+10` | u16 | `ldf` (lower / magical defence) |
+| `+8`  | u16 | `udf` (upper-body defence) |
+| `+10` | u16 | `ldf` (lower-body defence) |
 | `+12` | u16 | `spd` (turn-order initiative seed) |
 | `+14` | u16 | `intel` |
 | `+16` | u8[10] | display name, NUL-padded |

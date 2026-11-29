@@ -19,13 +19,13 @@
 <section class="doc-section" id="what-players-see">
   <h2>From victory to banner</h2>
   <p>A level-up is the tail of the victory sequence. Six things happen in order between the last enemy falling and the banner:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Victory</b><span>the end-of-action gate (the check that closes every battle action) sees no living monster</span></li>
-    <li><b>Spoils</b><span>the EXP pool is scaled by 3/4 and ceiling-divided among the members standing and not Stoned (the rest take nothing and leave the divisor); gold is halved twice; then the level-ups, then the drop</span></li>
-    <li><b>Threshold</b><span>each survivor&rsquo;s cumulative XP is compared against the scaled curve, looping while it is crossed</span></li>
-    <li><b>Growth</b><span>per level crossed: HP max, MP max and six stats grow along the character&rsquo;s curve, with jitter</span></li>
-    <li><b>Record</b><span>XP, next threshold and the level byte are written - the three fields the Status screen draws</span></li>
-    <li><b>Windows</b><span>the spoils window, with one level-up line above it naming everyone who levelled</span></li>
+  <ol class="seq">
+    <li><strong>Victory:</strong> the end-of-action gate (the check that closes every battle action) sees no living monster</li>
+    <li><strong>Spoils:</strong> the EXP pool is scaled by 3/4 and ceiling-divided among the members standing and not Stoned (the rest take nothing and leave the divisor); gold is halved twice; then the level-ups, then the drop</li>
+    <li><strong>Threshold:</strong> each survivor&rsquo;s cumulative XP is compared against the scaled curve, looping while it is crossed</li>
+    <li><strong>Growth:</strong> per level crossed: HP max, MP max and six stats grow along the character&rsquo;s curve, with jitter</li>
+    <li><strong>Record:</strong> XP, next threshold and the level byte are written - the three fields the Status screen draws</li>
+    <li><strong>Windows:</strong> the spoils window, with one level-up line above it naming everyone who levelled</li>
   </ol>
   <figure class="diagram">
     <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One stat's growth across a character's life: the per-level gain is the stat's range times the curve value for that level divided by 0x24C0, plus jitter. Each curve sums to exactly 0x24C0 over 98 levels, so the gains add up to exactly max minus start and the stat lands on its ceiling at level 99. AGL divides by 0x18C0 instead and reaches its cap early.">
@@ -61,7 +61,7 @@
 <section class="doc-section" id="xp-table">
   <h2>The XP curve is a closed form</h2>
   <p>The XP needed for each level comes from one table of per-level deltas. The delta for step <code>n</code> is:</p>
-<pre><code>delta(n) = &lfloor;n&sup2;/4&rfloor; + 1          1, 2, 3, 5, 7, 10, &hellip;, 2402 over 98 levels</code></pre>
+<pre class="formula"><code>delta(n) = &lfloor;n&sup2;/4&rfloor; + 1          1, 2, 3, 5, 7, 10, &hellip;, 2402 over 98 levels</code></pre>
   <p>The base threshold for a level is the running sum of those deltas. The applier (the routine that grants a level, <code>FUN_801E9504</code>) then scales that sum and, for Noa and Gala, corrects it:</p>
   <table class="data-table">
     <thead><tr><th>Step</th><th>Rule</th></tr></thead>
@@ -98,7 +98,7 @@
     <li>three growth <em>curves</em>, one byte per level, each ramp settling to a plateau;</li>
     <li>a per-character block of eight <code>{start, max, jitter, row}</code> entries, one per stat. <code>row</code> picks the curve.</li>
   </ul>
-<pre><code>core   = (max &minus; start) &times; curve[row][level&minus;1] / 0x24C0        (/ 0x18C0 for AGL)
+<pre class="formula"><code>core   = (max &minus; start) &times; curve[row][level&minus;1] / 0x24C0        (/ 0x18C0 for AGL)
 jitter = rand() % (2&times;jitter + 1) &minus; jitter                    one BIOS rand() per stat per level
 gain   = max(1, core + jitter)
 then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
@@ -158,9 +158,9 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
   <h3 id="windows">The spoils and level-up windows</h3>
   <p>The spoils and level-up windows are retail&rsquo;s two framed windows, drawn from geometry measured off a capture (<code>engine-ui</code>).</p>
   <p>The EXP share and the gold in the spoils sentence are number records, not text:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Append</b><span>the number draw <code>FUN_8003563C</code> appends each to the window's text actor, right-aligned in a five-cell field</span></li>
-    <li><b>Render</b><span>the actor-list draw renders it in the menu numeral cells (8 px a digit, leading zeros blank)</span></li>
+  <ol class="seq">
+    <li><strong>Append:</strong> the number draw <code>FUN_8003563C</code> appends each to the window's text actor, right-aligned in a five-cell field</li>
+    <li><strong>Render:</strong> the actor-list draw renders it in the menu numeral cells (8 px a digit, leading zeros blank)</li>
   </ol>
   <p>So the figures are in the numeral face rather than the dialog font. The out-of-battle level-up banner is composed in <code>engine-screens</code> for both hosts (the desktop build and the browser build).</p>
 </section>
