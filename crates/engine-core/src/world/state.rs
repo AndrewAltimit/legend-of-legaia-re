@@ -98,6 +98,14 @@ pub struct World {
     /// it opened (calls, texels, zero texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
     pub field_cost_open_cyclers: (u32, u32, u32),
+    /// The cycles of the one-off tick work owed to the frame in flight's
+    /// price (`FieldFrameFeatures::event_cycles`): the mid-scene camera
+    /// re-centres its scripts ran (`World::note_field_recentre`).
+    pub field_cost_event_cycles: u32,
+    /// The frame in flight's scripts closed a sound source
+    /// (`World::note_field_frame_vsync_wait`): its `VSync(0)` holds the
+    /// frame one vblank longer.
+    pub field_cost_vsync_wait: bool,
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -516,6 +524,8 @@ impl World {
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
             field_cost_open_cyclers: (0, 0, 0),
+            field_cost_event_cycles: 0,
+            field_cost_vsync_wait: false,
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),

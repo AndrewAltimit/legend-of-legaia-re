@@ -137,7 +137,27 @@ impl World {
     /// Callers pass the tile the retail call site passes: the scene-entry
     /// install and the warp landing / leader swap use `world >> 7`, the
     /// `MOVE_TO` / `4C 51` player arms the operand bytes `& 0x7F`.
+    ///
+    /// This is the mid-scene re-centre `FUN_80017EC8`, which runs inside a
+    /// field frame, so its work goes into that frame's price
+    /// ([`World::note_field_recentre`]); the scene-entry install
+    /// `FUN_80017DD4` runs inside the field init, which no frame pays for
+    /// ([`Self::recentre_field_window_on_player`]).
     pub fn recentre_field_window(&mut self, tile_x: i32, tile_z: i32) {
+        let freed = self.terrain.static_window.spawns.len() as u32;
+        self.recentre_field_window_unpriced(tile_x, tile_z);
+        let t = &self.terrain;
+        if let Some([x0, z0, x1, z1]) = t.static_window.window {
+            let paths = field_regions::window_sweep_paths(
+                &t.static_window.descriptors,
+                &t.object_cells,
+                (x0, z0, x1, z1),
+            );
+            self.note_field_recentre(&paths, freed);
+        }
+    }
+
+    fn recentre_field_window_unpriced(&mut self, tile_x: i32, tile_z: i32) {
         let table = RegionTable::parse(&self.terrain.map_region_block);
         let world_map_mode = self.mode == SceneMode::WorldMap;
         let (mask, attrs) = field_regions::refresh_region_attributes(
@@ -251,7 +271,7 @@ impl World {
         else {
             return;
         };
-        self.recentre_field_window(i32::from(x) >> 7, i32::from(z) >> 7);
+        self.recentre_field_window_unpriced(i32::from(x) >> 7, i32::from(z) >> 7);
     }
 }
 

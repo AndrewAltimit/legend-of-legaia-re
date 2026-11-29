@@ -280,7 +280,9 @@ pub fn field_frame_cost(f: &FieldFrameFeatures) -> i32 {
         .iter()
         .chain(&cycler)
         .map(|&(n, w)| i64::from(n) * w)
-        .sum();
+        .sum::<i64>()
+        // The re-centres' measured cycles, at PCSX-Redux's `2146.31` an hblank.
+        + i64::from(f.event_cycles) * 102_400 / 214_631;
     (FIELD_FRAME_BASE_COST + (sum >> 10)).clamp(0, FIELD_FRAME_COST_MAX) as i32
 }
 
@@ -567,6 +569,10 @@ pub struct FieldFrameFeatures {
     pub morph_calls: u32,
     pub morph_copied: u32,
     pub morph_vertices: u32,
+    /// The cycles of the one-off work the frame's tick pass runs: a
+    /// mid-scene camera re-centre (`FUN_80017EC8` and its window sweep
+    /// `FUN_801D7B50`, [`World::note_field_recentre`]).
+    pub event_cycles: u32,
     /// The player's model, when the scene's table holds it.
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
@@ -588,6 +594,8 @@ impl World {
         // A re-price owed to the departing scene's last frame is not the
         // new scene's.
         self.field_cost_reprice_due = false;
+        self.field_cost_event_cycles = 0;
+        self.field_cost_vsync_wait = false;
         if table.is_some() {
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -612,10 +620,62 @@ impl World {
         if !self.field_frame_priced_mode() {
             return;
         }
+        self.field_cost_vsync_wait = false;
+        // The one-off work owed is what this frame's own tick runs: a
+        // re-centre outside a priced frame (a seed's replay, a frame the
+        // model left unpriced) is no frame's.
+        self.field_cost_event_cycles = 0;
         if let Some(cost) = self.field_frame_price_now(false) {
             self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;
             self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
+        }
+    }
+
+    /// A mid-scene camera re-centre ran (`FUN_80017EC8`): its fixed work and
+    /// the window sweep it just planned, `freed` actors off the old list
+    /// first, go into the price of the frame whose scripts ran it.
+    ///
+    /// A PCSX-Redux profile of `son_arrival_from_doman` puts `378` hblanks
+    /// of the first `son` frame inside the arrival record's player move, the
+    /// re-centre, nearly all of it the sweep's cell loop. That frame costs `1005` hblanks to the `616` after it: past the
+    /// `0x2D0` rung, so it runs `4` vsyncs and so does the next.
+    ///
+    /// REF: FUN_80017EC8, FUN_801D7B50
+    pub(in crate::world) fn note_field_recentre(
+        &mut self,
+        paths: &legaia_engine_field::field_regions::WindowSweepPaths,
+        freed: u32,
+    ) {
+        if !self.toggles.field_frame_cost {
+            return;
+        }
+        let cycles = super::field_frame_units::RECENTRE_CYCLES
+            + super::field_frame_units::window_sweep_cycles(paths, freed);
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
+    /// The frame in flight's scripts closed a sound source through
+    /// `FUN_80026520`, whose `VSync(0)` (`0x8002654C`) waits for the next
+    /// vblank before `SsSeqClose`.
+    ///
+    /// The wait costs the frame wall time and nothing in its ring sample:
+    /// libetc's `VSync` stores the root counter and the vblank count on its
+    /// return (`0x8005FC9C..0x8005FCB0`), so the pacer's `VSync(1)` in
+    /// `FUN_800173BC` measures the frame's time from that vblank, and its
+    /// `VSync(step)` counts the step from it. A frame whose work before the
+    /// close fits inside its first vsync runs one vsync longer than its step
+    /// law says. `kor5`'s BGM swap commit (`0x801E0264`, the close at
+    /// `0x801E029C`) runs `4` vsyncs at step `3` on a ring sample of `562`
+    /// on PCSX-Redux, its field VM's own work `25` hblanks before the wait.
+    ///
+    /// REF: FUN_80026520, FUN_8005FB84, FUN_80016B6C
+    pub fn note_field_frame_vsync_wait(&mut self) {
+        if !self.field_cost_priced || !self.toggles.field_frame_cost {
+            return;
+        }
+        if !std::mem::replace(&mut self.field_cost_vsync_wait, true) {
+            self.field_cost_reprice_due |= self.toggles.field_cost_own_draw;
         }
     }
 
@@ -679,12 +739,15 @@ impl World {
         let Some(cost) = self.field_frame_price_now(true) else {
             return;
         };
-        if self.clock.frame_cost == Some(cost) {
+        self.field_cost_event_cycles = 0;
+        let wait = u8::from(self.field_cost_vsync_wait);
+        if self.clock.frame_cost == Some(cost) && wait == 0 {
             return;
         }
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
-        self.clock.pass_wait = Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost));
+        self.clock.pass_wait =
+            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
         let floor = self.clock.frame_step_floor;
         self.clock.next_frame_step = Some(
             self.clock
@@ -881,7 +944,11 @@ impl World {
     /// carries only the change. A scene entry drops it. `None` without a
     /// published view.
     pub fn anchor_field_frame_cost(&mut self, measured: i32) -> Option<i32> {
-        let f = self.field_frame_features()?;
+        // The level is the frame's standing work, not a one-off its tick ran.
+        let f = FieldFrameFeatures {
+            event_cycles: 0,
+            ..self.field_frame_features()?
+        };
         self.field_cost_offset = measured - self.field_price(&f);
         Some(self.field_cost_offset)
     }
@@ -937,7 +1004,10 @@ impl World {
         let table = self.field_cost_table.as_ref()?;
         let view = self.npcs.cull_view.as_ref()?;
         let cells: ViewCells = view_cells(view);
-        let mut f = FieldFrameFeatures::default();
+        let mut f = FieldFrameFeatures {
+            event_cycles: self.field_cost_event_cycles,
+            ..FieldFrameFeatures::default()
+        };
         let outcome_gte = (self.toggles.derived_frame_cost
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
@@ -1583,6 +1653,57 @@ mod tests {
         w.install_field_cost_table(Some(FieldCostTable::default()));
         w.price_field_frame();
         assert_eq!(w.clock.frame_cost, Some(model));
+    }
+
+    /// A mid-scene re-centre the frame's scripts run goes into its re-price
+    /// and no later frame's, priced by the sweep's paths.
+    #[test]
+    fn a_recentre_prices_the_frame_its_scripts_run_it_in() {
+        use legaia_engine_field::field_regions::WindowSweepPaths;
+        let son = WindowSweepPaths {
+            rows: 128,
+            plain: 16_128,
+            ..WindowSweepPaths::default()
+        };
+        let sweep = super::super::field_frame_units::window_sweep_cycles(&son, 0);
+        assert_eq!(sweep, 131 + 128 * 31 + 16_128 * 46);
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let plain = w.clock.frame_cost.unwrap();
+        w.note_field_recentre(&son, 0);
+        w.reprice_field_frame_in_flight();
+        let priced = w.clock.frame_cost.unwrap();
+        assert!(priced - plain > 360, "{plain} -> {priced}");
+        w.price_field_frame();
+        assert_eq!(
+            w.clock.frame_cost,
+            Some(plain),
+            "the next frame pays nothing"
+        );
+    }
+
+    /// A sound-source close in the frame's scripts holds the frame a vblank
+    /// past its step law, and leaves its price alone.
+    #[test]
+    fn a_vsync_wait_holds_the_frame_one_vblank() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let cost = w.clock.frame_cost.unwrap();
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(w.clock.frame_step, cost);
+        w.note_field_frame_vsync_wait();
+        w.reprice_field_frame_in_flight();
+        assert_eq!(w.clock.frame_cost, Some(cost));
+        assert_eq!(w.clock.pass_wait, Some(wall + 1));
+        w.price_field_frame();
+        assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
     }
 
     /// The derived per-unit table prices the frame under its toggle (the

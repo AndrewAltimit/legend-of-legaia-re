@@ -149,7 +149,7 @@ not a finding by itself; a placement off retail from the first row is.
 
 - A door's arrival opens on retail's vsync and pass. In the retail-faithful mode the field init holds the mode-`2` vsyncs it reads ([cutscene](../subsystems/cutscene.md#the-credits-hold-for-each-scene-load)), the first tick after it opens a game frame, and a walk-on record spawned from that frame takes its first slice in it.
   `rugi_flyin3` (`juui1_vortex_exit_flash` into `rugi`) resumes at retail's `337` with the turners (flats `40..=43`) on retail's heading to vsync `782`, and the seek-ahead in its arrival record `P2[72]` holds for the drive's seek, so the party is seated at retail's `348`. `son_arrival_from_doman` takes the arrival record's seat on the first mode-`3` vsync, as retail does.
-  What still parts in `son` is the frame grid: retail's first two frames there run `4` vsyncs (the first priced `700` hblanks, the model's `622`).
+  Retail's first two frames there run `4` vsyncs, the first past the `0x2D0` rung on the arrival record's camera re-centre, which the model prices ([engine](../subsystems/engine.md#one-off-work-a-frames-tick-runs)); the film's position rows agree from the arrival on.
 
 ## The game frame's phase
 
