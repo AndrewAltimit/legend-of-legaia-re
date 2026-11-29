@@ -4,18 +4,6 @@
   <p class="lede">Ghidra is the static-analysis side of the project: it disassembles the game's executable and produces the per-function dumps every other page cites. It runs headlessly in a container and is driven by scripts, not a GUI - you ask a question, a Jython script answers it into a file on the host. Reach for it to learn what a function <em>is</em>: its instructions, its decompiled C, who calls it.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd><code>docker-compose.yml</code> service <code>ghidra</code>; scripts in <code>ghidra/scripts/</code>; dumps in <code>ghidra/scripts/funcs/&lt;addr&gt;.txt</code> (gitignored - Sony-derived)</dd>
-    <dt>Image</dt><dd><code>blacktop/ghidra:12.0.4</code>, pinned by digest (Ghidra 12.0.4, OpenJDK 21), wrapped by <code>docker/ghidra.Dockerfile</code> so output files come back owned by you</dd>
-    <dt>Input</dt><dd><code>extracted/SCUS_942.54</code> and overlay images - run <a href="extraction.html">extraction</a> first; the container mounts <code>extracted/</code> read-only</dd>
-    <dt>Scripts</dt><dd>Jython 2.7, ASCII-only, each opening with <code># @runtime Jython</code> and <code># @category Legaia</code></dd>
-    <dt>Limit</dt><dd>Most game logic lives in RAM overlays, not the executable - a function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a></dd>
-    <dt>Used by</dt><dd><a href="port-catalog.html">port catalog</a>, <a href="../reference/functions.html">function directory</a>, <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> (symbol names)</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
   <p>A PlayStation executable is a flat block of MIPS machine code with no symbols. Ghidra finds the function boundaries, recovers cross-references and renders each routine as C. The project keeps Ghidra's database local and commits only what is derived from it: format specs, function tables, and the port itself.</p>
@@ -27,6 +15,18 @@
     <li><b>funcs/&lt;addr&gt;.txt</b><span>Disassembly + C on the host, cited by docs and <code>// PORT:</code> tags.</span></li>
   </ol>
   <p class="hint">Bring the service up once; every later question is one <code>docker compose exec</code>.</p>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd><code>docker-compose.yml</code> service <code>ghidra</code>; scripts in <code>ghidra/scripts/</code>; dumps in <code>ghidra/scripts/funcs/&lt;addr&gt;.txt</code> (gitignored - Sony-derived)</dd>
+    <dt>Image</dt><dd><code>blacktop/ghidra:12.0.4</code>, pinned by digest (Ghidra 12.0.4, OpenJDK 21), wrapped by <code>docker/ghidra.Dockerfile</code> so output files come back owned by you</dd>
+    <dt>Input</dt><dd><code>extracted/SCUS_942.54</code> and overlay images - run <a href="extraction.html">extraction</a> first; the container mounts <code>extracted/</code> read-only</dd>
+    <dt>Scripts</dt><dd>Jython 2.7, ASCII-only, each opening with <code># @runtime Jython</code> and <code># @category Legaia</code></dd>
+    <dt>Limit</dt><dd>Most game logic lives in RAM overlays, not the executable - a function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a></dd>
+    <dt>Used by</dt><dd><a href="port-catalog.html">port catalog</a>, <a href="../reference/functions.html">function directory</a>, <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> (symbol names)</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

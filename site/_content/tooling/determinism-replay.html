@@ -4,18 +4,6 @@
   <p class="lede">Play the engine with the recorder armed and every button press lands in a small, human-readable <code>.toml</code> text file. Hand that file back to <code>legaia-engine replay</code> and the engine re-runs the session frame for frame - the same inputs always produce exactly the same game, down to the last random number. That guarantee makes bug reports reproducible and regressions catchable: a disc-free test replays a canned input file twice and asserts the two state traces are bit-identical, so any change that sneaks in non-determinism fails CI.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Format</dt><dd><code>j-replay-v1</code> TOML - sparse pad-mask events + optional <code>[[expected]]</code> checkpoints; parser/writer in <code>legaia_engine_shell::replay</code></dd>
-    <dt>Record</dt><dd><code>legaia-engine record</code> - a <code>play-window</code> session with a pad-capture hook armed</dd>
-    <dt>Replay</dt><dd><code>legaia-engine replay</code> - headless, disc-free; emits the per-frame mode trace as JSONL</dd>
-    <dt>Gate</dt><dd><code>crates/engine-shell/tests/determinism_j2.rs</code> - runs in CI without <code>LEGAIA_DISC_BIN</code></dd>
-    <dt>Ladders</dt><dd>Critical-path replay + chapter-1 scene frontier, each against a ratcheted baseline in <code>scripts/replays/</code></dd>
-    <dt>Key drift signal</dt><dd><code>rng_state</code> - the PsyQ PRNG's running state, digested every frame</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
   <ul class="bullets">
@@ -29,6 +17,18 @@
     <li><b>Replay</b><span>a synthetic <code>World</code> ticks once per frame; per-frame mode trace out as JSONL <code>legaia-engine replay</code></span></li>
     <li><b>Assert</b><span><code>--strict</code> vs <code>[[expected]]</code>; running the file twice must give identical traces</span></li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Format</dt><dd><code>j-replay-v1</code> TOML - sparse pad-mask events + optional <code>[[expected]]</code> checkpoints; parser/writer in <code>legaia_engine_shell::replay</code></dd>
+    <dt>Record</dt><dd><code>legaia-engine record</code> - a <code>play-window</code> session with a pad-capture hook armed</dd>
+    <dt>Replay</dt><dd><code>legaia-engine replay</code> - headless, disc-free; emits the per-frame mode trace as JSONL</dd>
+    <dt>Gate</dt><dd><code>crates/engine-shell/tests/determinism_j2.rs</code> - runs in CI without <code>LEGAIA_DISC_BIN</code></dd>
+    <dt>Ladders</dt><dd>Critical-path replay + chapter-1 scene frontier, each against a ratcheted baseline in <code>scripts/replays/</code></dd>
+    <dt>Key drift signal</dt><dd><code>rng_state</code> - the PsyQ PRNG's running state, digested every frame</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

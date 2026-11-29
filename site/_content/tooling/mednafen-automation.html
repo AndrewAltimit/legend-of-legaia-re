@@ -4,19 +4,6 @@
   <p class="lede">A recurring reverse-engineering question is "what code writes to this memory address?" - normally answered with a debugger <em>watchpoint</em>. Mednafen (a PlayStation emulator) has such a debugger, but it is keyboard-only and cannot be scripted. This toolkit gets the same answers offline: each mednafen save state is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them - and the same states double as rendering and audio ground truth for the engine port.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Input</dt><dd>Mednafen <code>.mc{0..9}</code> save states under <code>~/.mednafen/mcs/</code>; PCSX-Redux <code>.sstate</code> where marked</dd>
-    <dt>Library + CLI</dt><dd><code>crates/mednafen</code> (<code>psx_mednafen</code>) and the <code>mednafen-state</code> binary; orchestrators in <code>scripts/mednafen/</code></dd>
-    <dt>Manifest</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> - names each state by <strong>label</strong>, never slot number; shared with the PCSX-Redux harness</dd>
-    <dt>Unit of analysis</dt><dd>A <em>sister pair</em> of states bracketing one gameplay event</dd>
-    <dt>Beyond RAM</dt><dd>The <code>GPU</code> section holds VRAM, main RAM holds the frame's display list, the <code>SPU</code> section feeds the audio oracle</dd>
-    <dt>Cannot do</dt><dd>Name a writer's return address - for that use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a></dd>
-    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, the engine's VRAM / mode-trace oracles, <a href="../formats/save-record.html">save record</a> field pinning</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
   <p>You have played to a moment - an item pickup, a level-up, the step before an encounter - and want to know which bytes of RAM that moment changed. Save a state before, a state after, diff them: every differing byte was written by code that ran in the gap. Cluster the changes into regions and you have a ranked list of structures to look up writers for in Ghidra.</p>
@@ -45,6 +32,19 @@
     </svg>
     <figcaption>One sister pair, one event: the largest changed region is the structure to look up writers for.</figcaption>
   </figure>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Input</dt><dd>Mednafen <code>.mc{0..9}</code> save states under <code>~/.mednafen/mcs/</code>; PCSX-Redux <code>.sstate</code> where marked</dd>
+    <dt>Library + CLI</dt><dd><code>crates/mednafen</code> (<code>psx_mednafen</code>) and the <code>mednafen-state</code> binary; orchestrators in <code>scripts/mednafen/</code></dd>
+    <dt>Manifest</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a> - names each state by <strong>label</strong>, never slot number; shared with the PCSX-Redux harness</dd>
+    <dt>Unit of analysis</dt><dd>A <em>sister pair</em> of states bracketing one gameplay event</dd>
+    <dt>Beyond RAM</dt><dd>The <code>GPU</code> section holds VRAM, main RAM holds the frame's display list, the <code>SPU</code> section feeds the audio oracle</dd>
+    <dt>Cannot do</dt><dd>Name a writer's return address - for that use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a></dd>
+    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, the engine's VRAM / mode-trace oracles, <a href="../formats/save-record.html">save record</a> field pinning</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

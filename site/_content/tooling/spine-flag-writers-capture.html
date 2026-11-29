@@ -4,19 +4,6 @@
   <p class="lede">Legaia records story progress as <em>story flags</em> - single bits in a RAM bitmap that scene scripts check to decide what happens next: whether a door opens, whether a boss is beaten, whether the mist walls around Drake Castle have fallen. The "spine" is the chain of mandatory chapter-1 beats, and this runbook answers <em>which code sets each spine flag</em>: one PCSX-Redux play-forward session with a human at the controls, a breakpoint on the game's own flag-setter, and a log of every caller. Kept as the worked example of a live writer hunt.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Emulator</dt><dd>PCSX-Redux, interpreter + debugger (<code>run_probe.sh</code> default). Never <code>--fast</code>: Lua breakpoints do not fire under the recompiler</dd>
-    <dt>Probe</dt><dd><code>scripts/pcsx-redux/autorun_spine_flag_writers.lua</code> (spine targets) or <code>autorun_flag_firehose.lua</code> (every flag write). Neither self-quits - wrap in <code>timeout</code></dd>
-    <dt>Watched</dt><dd>Execution breakpoint on the flag setter, filtered by the flag index in its first argument; the hit's return address names the caller</dd>
-    <dt>Flag bank</dt><dd>SCUS-resident bitmap at <code>0x80085758</code>; <code>byte = base + (idx &gt;&gt; 3)</code>, <code>mask = 0x80 &gt;&gt; (idx &amp; 7)</code></dd>
-    <dt>Start point</dt><dd>Chapter-1 ladder card <code>saves/library/cards/playthrough-ladder-pro00-14.mcr</code>, slot loaded <strong>by name</strong> on the in-game load screen</dd>
-    <dt>Output</dt><dd><code>captures/spine_flag_writers/&lt;run-ts&gt;/</code> - CSV rows <code>tick,label,addr,pc,ra,value</code>; a caught write has a non-zero <code>ra</code></dd>
-    <dt>Used by</dt><dd><a href="../subsystems/script-vm.html">script VM</a> flag-op census, <a href="../reference/open-rev-eng-threads.html">open RE threads</a></dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
   <p>A story flag is set by one line of one script somewhere on the disc, and a save-state diff only says the bit flipped - not who flipped it. The writes happen inside overlays (code paged into RAM on demand), so the static executable cannot name them either. The trick: break on the game's flag-<em>setter</em> function filtered by flag index. Every hit names the calling code directly, and that return address is attributed to an overlay and then to a script carrier.</p>
@@ -49,6 +36,19 @@
     </svg>
     <figcaption>The breakpoint sits on the setter, so the return address is the script dispatcher arm that requested the flag.</figcaption>
   </figure>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Emulator</dt><dd>PCSX-Redux, interpreter + debugger (<code>run_probe.sh</code> default). Never <code>--fast</code>: Lua breakpoints do not fire under the recompiler</dd>
+    <dt>Probe</dt><dd><code>scripts/pcsx-redux/autorun_spine_flag_writers.lua</code> (spine targets) or <code>autorun_flag_firehose.lua</code> (every flag write). Neither self-quits - wrap in <code>timeout</code></dd>
+    <dt>Watched</dt><dd>Execution breakpoint on the flag setter, filtered by the flag index in its first argument; the hit's return address names the caller</dd>
+    <dt>Flag bank</dt><dd>SCUS-resident bitmap at <code>0x80085758</code>; <code>byte = base + (idx &gt;&gt; 3)</code>, <code>mask = 0x80 &gt;&gt; (idx &amp; 7)</code></dd>
+    <dt>Start point</dt><dd>Chapter-1 ladder card <code>saves/library/cards/playthrough-ladder-pro00-14.mcr</code>, slot loaded <strong>by name</strong> on the in-game load screen</dd>
+    <dt>Output</dt><dd><code>captures/spine_flag_writers/&lt;run-ts&gt;/</code> - CSV rows <code>tick,label,addr,pc,ra,value</code>; a caught write has a non-zero <code>ra</code></dd>
+    <dt>Used by</dt><dd><a href="../subsystems/script-vm.html">script VM</a> flag-op census, <a href="../reference/open-rev-eng-threads.html">open RE threads</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

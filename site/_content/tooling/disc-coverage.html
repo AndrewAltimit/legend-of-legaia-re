@@ -4,18 +4,6 @@
   <p class="lede">How much of the game's own bytes the project can account for, measured against the disc rather than against the project's own notes. This is where the byte-denominated figures on the <a href="../index.html#progress">landing page</a> come from - and the one instrument that can say how much of the game is <em>left</em>.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/disc-coverage.py"><code>scripts/ci/disc-coverage.py</code></a>; attribution sweep <code>scripts/ghidra-analysis/attribute-dump-extents.py</code></dd>
-    <dt>Two halves</dt><dd><em>Code</em> is byte-exact (a byte is inside a dumped function or it is not); <em>data</em> is format recognition, an upper bound</dd>
-    <dt>Inputs</dt><dd>Ghidra dump corpus (<code>ghidra/scripts/funcs/</code>) + <code>extracted/PROT/categorize.json</code> - both gitignored, disc-derived</dd>
-    <dt>Gate</dt><dd><code>--check</code> ratchets against <code>scripts/ci/disc-coverage-baseline.json</code>; skips and passes without disc data</dd>
-    <dt>By-product</dt><dd>The largest un-dumped code runs, listed as a dump worklist derived from the bytes</dd>
-    <dt>Sibling</dt><dd><a href="port-catalog.html">Port catalog</a> - the same questions denominated in what the project <em>cites</em></dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="why">
   <h2>What this solves</h2>
   <p>The <a href="port-catalog.html">port catalog</a> tracks <em>dumped</em>, <em>documented</em> and <em>ported</em> over the set of addresses this project cites - the right instrument for steering work, but blind to a subsystem nobody has cited. <code>disc-coverage.py</code> takes the denominator from the disc instead. Reach for it when you want to know what code nobody has looked at yet, or when you want a progress figure that cannot flatter itself.</p>
@@ -27,6 +15,18 @@
     <li><b>Attribute overlays</b><span>shared load addresses: credit an image only where its bytes hold the dump <code>dump-extent-attribution.csv</code></span></li>
     <li><b>Worklist</b><span>the biggest code gaps, ranked, become the dump worklist</span></li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/disc-coverage.py"><code>scripts/ci/disc-coverage.py</code></a>; attribution sweep <code>scripts/ghidra-analysis/attribute-dump-extents.py</code></dd>
+    <dt>Two halves</dt><dd><em>Code</em> is byte-exact (a byte is inside a dumped function or it is not); <em>data</em> is format recognition, an upper bound</dd>
+    <dt>Inputs</dt><dd>Ghidra dump corpus (<code>ghidra/scripts/funcs/</code>) + <code>extracted/PROT/categorize.json</code> - both gitignored, disc-derived</dd>
+    <dt>Gate</dt><dd><code>--check</code> ratchets against <code>scripts/ci/disc-coverage-baseline.json</code>; skips and passes without disc data</dd>
+    <dt>By-product</dt><dd>The largest un-dumped code runs, listed as a dump worklist derived from the bytes</dd>
+    <dt>Sibling</dt><dd><a href="port-catalog.html">Port catalog</a> - the same questions denominated in what the project <em>cites</em></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

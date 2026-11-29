@@ -4,18 +4,6 @@
   <p class="lede">When you walk into a town, open the pause menu or start a battle, Legaia quietly swaps a different chunk of program code into the same 256 KB of console memory. Those chunks are <strong>overlays</strong>, and they hold most of what makes the game a game: the script interpreter behind every NPC conversation, the battle state machine, the whole menu system - none of it in the executable Ghidra sees on the disc. This page is the workflow for getting that code anyway: freeze an emulator at the right moment, slice the overlay window out of its save state, and import the slice into Ghidra.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>The window</dt><dd><code>0x801C0000-0x80200000</code>, 256 KB, shared by every overlay; only one is resident at a time</dd>
-    <dt>Slot A</dt><dd>Field (PROT 0897), battle (0898) and menu (0899) all load at base <code>0x801CE818</code>; smaller overlays load elsewhere in the window</dd>
-    <dt>One-command tool</dt><dd><code>scripts/ghidra-analysis/auto-name-overlay.py</code> - slices, fingerprints the resident overlay, writes a stub dump script</dd>
-    <dt>Emulators</dt><dd>PCSX-Redux (recommended), mednafen (gzip states), Duckstation (<code>.sav</code>, zstd) - equivalent dumps</dd>
-    <dt>Output</dt><dd>Function dumps <code>ghidra/scripts/funcs/overlay_&lt;label&gt;_&lt;addr&gt;.txt</code> (gitignored, Sony-derived)</dd>
-    <dt>Static complement</dt><dd><a href="static-overlay-pipeline.html">Static overlay pipeline</a> - clean bytes with disc-pinned identity, no emulator; this page stays authoritative for runtime values</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
   <p>Disassembling <code>SCUS_942.54</code> alone gives you the loader, the renderer wrappers and the sound driver - and a wall of <code>jal 0x801Dxxxx</code> calls into code that is not on the disc as a file Ghidra can open. Overlay capture is the dynamic answer. Reach for it when a function you are tracing lives at <code>0x801C0000+</code> and no static image contains it, when you need the <em>runtime values</em> around that code (initialised globals, filled tables), or when you want the exact list of archive entries a scene requested from the loader (the <a href="#asset-loader-csv">asset-loader CSV</a>).</p>
@@ -26,6 +14,18 @@
     <li><b>Import at base</b><span>A named Ghidra program at <code>0x801C0000</code>, MIPS LE. <code>import-overlay-named.sh</code></span></li>
     <li><b>Dump functions</b><span>Disassembly per entry point into <code>ghidra/scripts/funcs/</code>. <code>dump_&lt;label&gt;_overlay.py</code></span></li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>The window</dt><dd><code>0x801C0000-0x80200000</code>, 256 KB, shared by every overlay; only one is resident at a time</dd>
+    <dt>Slot A</dt><dd>Field (PROT 0897), battle (0898) and menu (0899) all load at base <code>0x801CE818</code>; smaller overlays load elsewhere in the window</dd>
+    <dt>One-command tool</dt><dd><code>scripts/ghidra-analysis/auto-name-overlay.py</code> - slices, fingerprints the resident overlay, writes a stub dump script</dd>
+    <dt>Emulators</dt><dd>PCSX-Redux (recommended), mednafen (gzip states), Duckstation (<code>.sav</code>, zstd) - equivalent dumps</dd>
+    <dt>Output</dt><dd>Function dumps <code>ghidra/scripts/funcs/overlay_&lt;label&gt;_&lt;addr&gt;.txt</code> (gitignored, Sony-derived)</dd>
+    <dt>Static complement</dt><dd><a href="static-overlay-pipeline.html">Static overlay pipeline</a> - clean bytes with disc-pinned identity, no emulator; this page stays authoritative for runtime values</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

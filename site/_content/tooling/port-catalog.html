@@ -4,18 +4,6 @@
   <p class="lede">The project's progress ledger, kept at function granularity. Reverse-engineering the game means walking each retail function from disassembly to documentation to a from-scratch Rust reimplementation - the port catalog measures where every function stands, derived from the tree itself rather than from a hand-maintained checklist. You only need this page if you are contributing to the reverse-engineering or engine tracks.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/port-catalog.py"><code>scripts/ci/port-catalog.py</code></a>; drift checker <code>scripts/ci/check-port-tags.py</code></dd>
-    <dt>Unit</dt><dd>One row per retail function address, with independent signals: <em>dumped</em>, <em>documented</em>, <em>ported</em>, <em>differential</em>, <em>live</em> (opt-in), <em>ignored</em></dd>
-    <dt>Inputs</dt><dd>Ghidra dumps under <code>ghidra/scripts/funcs/</code>, citations under <code>docs/</code>, <code>// PORT:</code> tags under <code>crates/</code></dd>
-    <dt>Outputs</dt><dd><code>target/port-catalog/</code>: <code>catalog.csv</code>/<code>.md</code>, <code>open-work.md</code> dashboard, <code>live-audit.md</code></dd>
-    <dt>Gate</dt><dd><code>--check</code> ratchets every figure against <code>scripts/ci/port-catalog-baseline.json</code> in the pre-commit hook</dd>
-    <dt>Denominator</dt><dd>What the project cites; <a href="disc-coverage.html">disc coverage</a> is the sibling measure denominated in the game's own bytes</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
   <p>Reach for it when you are picking up work and want a real worklist: which retail functions are understood but not yet ported, which are ported but undocumented, which nobody has looked at, and which ports exist but nothing in the engine ever calls. A status table in a doc rots the day after it is written; the catalog <strong>measures</strong> each column live, so if you port a function and tag it, the next run knows.</p>
@@ -53,6 +41,18 @@
     </svg>
     <figcaption>Three independent evidence sources join into one status matrix; the cross-cuts are the worklists.</figcaption>
   </figure>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/port-catalog.py"><code>scripts/ci/port-catalog.py</code></a>; drift checker <code>scripts/ci/check-port-tags.py</code></dd>
+    <dt>Unit</dt><dd>One row per retail function address, with independent signals: <em>dumped</em>, <em>documented</em>, <em>ported</em>, <em>differential</em>, <em>live</em> (opt-in), <em>ignored</em></dd>
+    <dt>Inputs</dt><dd>Ghidra dumps under <code>ghidra/scripts/funcs/</code>, citations under <code>docs/</code>, <code>// PORT:</code> tags under <code>crates/</code></dd>
+    <dt>Outputs</dt><dd><code>target/port-catalog/</code>: <code>catalog.csv</code>/<code>.md</code>, <code>open-work.md</code> dashboard, <code>live-audit.md</code></dd>
+    <dt>Gate</dt><dd><code>--check</code> ratchets every figure against <code>scripts/ci/port-catalog-baseline.json</code> in the pre-commit hook</dd>
+    <dt>Denominator</dt><dd>What the project cites; <a href="disc-coverage.html">disc coverage</a> is the sibling measure denominated in the game's own bytes</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="columns">

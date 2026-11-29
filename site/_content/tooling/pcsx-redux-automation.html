@@ -4,19 +4,6 @@
   <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU. A probe script boots Legaia, jumps to a saved moment, plants traps on the addresses in question and logs what the running game actually does - which routine writes a cell, which caller reaches an overlay function, what a patched disc really loads.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd><code>scripts/pcsx-redux/</code> - Lua autorun probes, the shared <code>lib/probe/</code> library, declarative <code>probes/*.probe.toml</code> specs, Python analysers</dd>
-    <dt>Harness</dt><dd><code>run_probe.sh</code> (every probe runs through it); <code>run_probe.ps1</code> on Windows</dd>
-    <dt>Input</dt><dd>A PCSX-Redux <code>.sstate</code> named by scenario label in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a>, or a cold boot; the disc image and BIOS stay local</dd>
-    <dt>Output</dt><dd><code>captures/&lt;probe&gt;/&lt;timestamp&gt;/</code>: CSV rows, call-context dumps, RAM / screen snapshots. Gitignored - never Sony bytes in the repo</dd>
-    <dt>Needs</dt><dd><code>-interpreter -debugger</code> for breakpoints; the recompiler (<code>--fast</code>) runs them past silently</dd>
-    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, <a href="playthrough-coverage.html">playthrough coverage</a>, <a href="spine-flag-writers-capture.html">spine flag-writers capture</a>, the engine's audio / VRAM parity oracles</dd>
-    <dt>Sibling</dt><dd><a href="mednafen-automation.html">Mednafen automation</a> answers "what changed" offline from save states; this page answers "who did it" live</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
   <p>Most of Legaia's logic lives in overlays - code the game streams into RAM on demand - so a static search of the executable often finds no caller at all. A live probe sidesteps that: it lets the game run and records the program counter and return address at the moment of interest. Every probe is the same short lifecycle, factored into a shared library so a new one is a few dozen lines.</p>
@@ -40,6 +27,19 @@
     </svg>
     <figcaption>The state machine every autorun shares, provided by <code>lib/probe/sm.lua</code> through <code>probe.run{...}</code>. A probe only fills in what to arm and what to log per hit.</figcaption>
   </figure>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd><code>scripts/pcsx-redux/</code> - Lua autorun probes, the shared <code>lib/probe/</code> library, declarative <code>probes/*.probe.toml</code> specs, Python analysers</dd>
+    <dt>Harness</dt><dd><code>run_probe.sh</code> (every probe runs through it); <code>run_probe.ps1</code> on Windows</dd>
+    <dt>Input</dt><dd>A PCSX-Redux <code>.sstate</code> named by scenario label in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a>, or a cold boot; the disc image and BIOS stay local</dd>
+    <dt>Output</dt><dd><code>captures/&lt;probe&gt;/&lt;timestamp&gt;/</code>: CSV rows, call-context dumps, RAM / screen snapshots. Gitignored - never Sony bytes in the repo</dd>
+    <dt>Needs</dt><dd><code>-interpreter -debugger</code> for breakpoints; the recompiler (<code>--fast</code>) runs them past silently</dd>
+    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, <a href="playthrough-coverage.html">playthrough coverage</a>, <a href="spine-flag-writers-capture.html">spine flag-writers capture</a>, the engine's audio / VRAM parity oracles</dd>
+    <dt>Sibling</dt><dd><a href="mednafen-automation.html">Mednafen automation</a> answers "what changed" offline from save states; this page answers "who did it" live</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

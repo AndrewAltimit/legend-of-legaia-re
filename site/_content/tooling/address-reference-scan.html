@@ -4,19 +4,6 @@
   <p class="lede">"Who calls this?" is the question that stalls a reverse-engineering thread most often, and the usual answer &mdash; "nothing does" &mdash; is usually wrong. This sweep looks for every way the game can reach an address, across every code image on the disc at once, so that answer becomes a measurement instead of a shrug.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Tool</dt><dd><code>scripts/ghidra-analysis/find-address-word-refs.py</code> - host-side, runs against <code>extracted/</code>, no Ghidra project needed</dd>
-    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + all 31 recovered overlay images + (with <code>--prot</code>) the raw bytes of all 1233 archive entries</dd>
-    <dt>Forms</dt><dd>Literal word, <code>lui</code> pair (completed by an <code>addiu</code>/<code>ori</code> or by a load / store's offset), <code>jal</code>, <code>j</code>, PC-relative branch - all in one pass</dd>
-    <dt>Sibling</dt><dd><code>scripts/ghidra-analysis/find-gp-relative-refs.py</code> covers the two forms it cannot see; a negative counts once both agree</dd>
-    <dt>Per hit</dt><dd>Image + file offset + a triage classification (<code>dispatch-table</code> / <code>template-field</code> / <code>incidental-code</code>)</dd>
-    <dt>Outcomes</dt><dd>A table/template consumer (real work), an intra-function label (never work), or no reference anywhere (a documented negative)</dd>
-    <dt>Feeds</dt><dd>The <a href="port-catalog.html">port catalog</a>'s <code>unreferenced</code> ignore-list category</dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="why">
   <h2>What this solves</h2>
   <p>A call-graph tool looks for <code>jal</code>, the MIPS call instruction. Legaia reaches much of its code some other way, and each is invisible to that search:</p>
@@ -32,6 +19,19 @@
     <li><b>Attribute + classify</b><span>each hit named by image; word hits triaged as table / template / incidental <code>static-overlays.toml</code></span></li>
     <li><b>Outcome</b><span>a consumer to chase, a label (never work), or "no reference exists" (documented negative)</span></li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Tool</dt><dd><code>scripts/ghidra-analysis/find-address-word-refs.py</code> - host-side, runs against <code>extracted/</code>, no Ghidra project needed</dd>
+    <dt>Corpus</dt><dd><code>SCUS_942.54</code> + all 31 recovered overlay images + (with <code>--prot</code>) the raw bytes of all 1233 archive entries</dd>
+    <dt>Forms</dt><dd>Literal word, <code>lui</code> pair (completed by an <code>addiu</code>/<code>ori</code> or by a load / store's offset), <code>jal</code>, <code>j</code>, PC-relative branch - all in one pass</dd>
+    <dt>Sibling</dt><dd><code>scripts/ghidra-analysis/find-gp-relative-refs.py</code> covers the two forms it cannot see; a negative counts once both agree</dd>
+    <dt>Per hit</dt><dd>Image + file offset + a triage classification (<code>dispatch-table</code> / <code>template-field</code> / <code>incidental-code</code>)</dd>
+    <dt>Outcomes</dt><dd>A table/template consumer (real work), an intra-function label (never work), or no reference anywhere (a documented negative)</dd>
+    <dt>Feeds</dt><dd>The <a href="port-catalog.html">port catalog</a>'s <code>unreferenced</code> ignore-list category</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">

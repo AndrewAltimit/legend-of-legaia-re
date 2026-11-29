@@ -4,18 +4,6 @@
   <p class="lede">Most of Legaia's gameplay code lives in RAM <strong>overlays</strong> - chunks of MIPS code the game pages into the <code>0x801C0000+</code> window per game mode. The <a href="overlay-capture.html">dynamic capture</a> workflow reverses them from emulator save states; this is the <strong>static</strong> complement: pull each overlay straight out of <code>PROT.DAT</code> (the disc's main archive, where overlay code ships as ordinary numbered entries), work out where in RAM it loads, and disassemble it there - with its identity attached from the first byte. No emulator, no save state, reproducible from any copy of the disc.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Identity</dt><dd>An overlay is <strong>"PROT entry N at base X"</strong> - identity from the disc entry, not a capture label</dd>
-    <dt>The map</dt><dd><code>crates/asset/data/static-overlays.toml</code>: one row per overlay - entry, base, how the base was proved, sha256 of the as-loaded bytes (hashes only, no Sony bytes)</dd>
-    <dt>Base recovery</dt><dd>Voted from the overlay's own <code>jal</code> call graph: every internal call target must land on a function prologue</dd>
-    <dt>Slots</dt><dd>Slot A (<code>0x801CE818</code>) - the big scene overlays; slot B (<code>0x801F69D8</code>) - summon / effect blobs that timeshare one buffer</dd>
-    <dt>Implementation</dt><dd><code>legaia_overlay_images::static_overlay</code>; CLI <code>asset overlay ...</code></dd>
-    <dt>Limit</dt><dd>No runtime values - filled tables, <code>$gp</code>-relative globals, watchpoints stay with <a href="overlay-capture.html">dynamic capture</a> and <a href="pcsx-redux-automation.html">live probes</a></dd>
-  </dl>
-</section>
-
 <section class="doc-section" id="why">
   <h2>What this solves</h2>
   <p>A save-state capture answers "what is in RAM right now" - and that is also its weakness.</p>
@@ -32,6 +20,18 @@
     <li><b>Pin identity</b><span>row in <code>static-overlays.toml</code>: entry, base, eligibility, sha256 of the as-loaded bytes <code>asset overlay generate / verify</code></span></li>
     <li><b>Import into Ghidra</b><span>each blob at its base, program named <code>overlay_&lt;label&gt;</code>; functions land at their real addresses <code>asset overlay ghidra</code></span></li>
   </ol>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Identity</dt><dd>An overlay is <strong>"PROT entry N at base X"</strong> - identity from the disc entry, not a capture label</dd>
+    <dt>The map</dt><dd><code>crates/asset/data/static-overlays.toml</code>: one row per overlay - entry, base, how the base was proved, sha256 of the as-loaded bytes (hashes only, no Sony bytes)</dd>
+    <dt>Base recovery</dt><dd>Voted from the overlay's own <code>jal</code> call graph: every internal call target must land on a function prologue</dd>
+    <dt>Slots</dt><dd>Slot A (<code>0x801CE818</code>) - the big scene overlays; slot B (<code>0x801F69D8</code>) - summon / effect blobs that timeshare one buffer</dd>
+    <dt>Implementation</dt><dd><code>legaia_overlay_images::static_overlay</code>; CLI <code>asset overlay ...</code></dd>
+    <dt>Limit</dt><dd>No runtime values - filled tables, <code>$gp</code>-relative globals, watchpoints stay with <a href="overlay-capture.html">dynamic capture</a> and <a href="pcsx-redux-automation.html">live probes</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">
