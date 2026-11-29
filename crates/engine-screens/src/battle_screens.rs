@@ -436,9 +436,35 @@ pub fn battle_chrome_sprite_draws(
                 cursor,
                 phase,
                 offsets: bh::battle_chip_offsets(w),
+                hidden: [false; 4],
                 dpad: bh::battle_chip_dpad_visible(w),
             },
             bh::battle_ring_marks(w),
+            origin,
+            scale,
+        ));
+    }
+    // The cluster the sub-draw step is sending off beside it.
+    if let (Some(battle), Some((chips, gold, phase, offsets, hidden))) = (
+        inputs.chrome.and_then(|r| r.battle),
+        crate::battle_command::battle_leaving_menu_chips(w),
+    ) {
+        use legaia_engine_ui::battle_command_ui as bcu;
+        let views = bcu::command_chip_views(&chips);
+        out.extend(bcu::battle_command_menu_sprites(
+            &battle,
+            inputs
+                .chrome
+                .map(|r| [r.tab_cap_l, r.tab_body, r.tab_cap_r]),
+            &bcu::BattleCommandMenuFrame {
+                chips: &views,
+                cursor: gold,
+                phase,
+                offsets,
+                hidden,
+                dpad: false,
+            },
+            Default::default(),
             origin,
             scale,
         ));
@@ -729,7 +755,37 @@ fn command_chip_text(
             cursor,
             phase,
             offsets: bh::battle_chip_offsets(world),
+            hidden: [false; 4],
             dpad: bh::battle_chip_dpad_visible(world),
+        },
+        origin,
+        scale,
+    )
+}
+
+/// The leaving cluster's labels ([`crate::battle_command::battle_leaving_menu_chips`]).
+fn leaving_chip_text(
+    world: &World,
+    font: &legaia_font::Font,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<TextDraw> {
+    use legaia_engine_ui::battle_command_ui as bcu;
+    let Some((chips, gold, phase, offsets, hidden)) =
+        crate::battle_command::battle_leaving_menu_chips(world)
+    else {
+        return Vec::new();
+    };
+    let views = bcu::command_chip_views(&chips);
+    bcu::battle_command_chip_text(
+        font,
+        &bcu::BattleCommandMenuFrame {
+            chips: &views,
+            cursor: gold,
+            phase,
+            offsets,
+            hidden,
+            dpad: false,
         },
         origin,
         scale,
@@ -828,6 +884,8 @@ pub fn battle_text_draws(
     // The Triangle list's rows, and with an entry open its help caption.
     // The rows outlive the entry while its window slides out.
     out.extend(arts_list_caption_draws(w, font, origin, scale));
+    // The cluster a sub-draw step is sending off, under every surface.
+    out.extend(leaving_chip_text(w, font, origin, scale));
     if w.arts_input_view().is_some() {
         // Retail-model arts entry: the chips, bar and pennants are baked
         // art, drawn in the sprite layer by `arts_input_chrome_draws`; the

@@ -226,6 +226,14 @@ pub fn battle_panels_visible(world: &legaia_engine_core::world::World) -> bool {
         {
             true
         }
+        // A step that parks them re-raises them in mode `1` (`06/1`: the
+        // windows' target steps, the ring re-opened over a window), so they
+        // sink off the bottom edge before they go.
+        BattleHudPhase::CommandEntry
+            if crate::surface_record_leaving(world, placement_record::PANEL[0]) =>
+        {
+            true
+        }
         BattleHudPhase::CommandEntry => matches!(
             battle_command_surface(world),
             Some(

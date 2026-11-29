@@ -417,11 +417,24 @@ pub struct BattleCommandMenuFrame<'a> {
     /// (`engine-battle-hud::battle_chip_offsets`: the round prompt's
     /// `Begin` and `Run` unfold from the cluster centre). Zero at rest.
     pub offsets: [(i32, i32); 4],
+    /// Chips the frame does not draw: a cluster leaving the screen on a
+    /// sub-draw step whose list re-raises only some of its arms
+    /// (`engine-battle-hud::battle_leaving_command_chips` - the arm the
+    /// player chose goes to the breadcrumb trail as another record, and the
+    /// handle reset took the rest). All `false` for a cluster at rest.
+    pub hidden: [bool; 4],
     /// Draw the D-pad glyph. The menu SM leaves before its state arm - the
     /// glyph's emitter - while any widget glide is in flight, so a cluster
     /// still unfolding shows none
     /// (`engine-battle-hud::battle_chip_dpad_visible`).
     pub dpad: bool,
+}
+
+impl BattleCommandMenuFrame<'_> {
+    /// Whether chip `i` is left out of this frame ([`Self::hidden`]).
+    pub fn chip_hidden(&self, i: usize) -> bool {
+        self.hidden.get(i).copied().unwrap_or(false)
+    }
 }
 
 /// Modulation colour of every chip plate and of the D-pad glyph: the
@@ -514,7 +527,7 @@ pub fn battle_command_chip_sprites(
     // The later chip is drawn first ([`chip_plate_rect`]): an earlier
     // chip's plate lands over it where the two overlap.
     for (i, _) in frame.chips.iter().enumerate().rev() {
-        let Some(seat) = seats.get(i).copied() else {
+        let Some(seat) = seats.get(i).copied().filter(|_| !frame.chip_hidden(i)) else {
             continue;
         };
         any = true;
@@ -742,7 +755,12 @@ pub fn chip_plate_rect(
     frame: &BattleCommandMenuFrame<'_>,
     i: usize,
 ) -> Option<(i32, i32, i32, i32)> {
-    let seat = frame.phase.seats().get(i).copied()?;
+    let seat = frame
+        .phase
+        .seats()
+        .get(i)
+        .copied()
+        .filter(|_| !frame.chip_hidden(i))?;
     let (px, py) = seat.plate_origin();
     let (dx, dy) = frame.offsets.get(i).copied().unwrap_or((0, 0));
     let w = seat.cluster().interior_w + 2 * PLATE_CAP_W;
@@ -792,7 +810,7 @@ pub fn battle_command_chip_text(
     let mut out: Vec<TextDraw> = Vec::new();
     let seats = frame.phase.seats();
     for (i, chip) in frame.chips.iter().enumerate() {
-        let Some(seat) = seats.get(i).copied() else {
+        let Some(seat) = seats.get(i).copied().filter(|_| !frame.chip_hidden(i)) else {
             continue;
         };
         let ink = LABEL_INK;
@@ -846,6 +864,7 @@ mod tests {
             cursor: Some(cursor),
             phase: ChipPhase::CommandRing,
             offsets: [(0, 0); 4],
+            hidden: [false; 4],
             dpad: true,
         }
     }
@@ -1127,6 +1146,7 @@ mod tests {
                     cursor: Some(0),
                     phase,
                     offsets: [(0, 0); 4],
+                    hidden: [false; 4],
                     dpad: true,
                 },
                 (0, 0),
@@ -1152,6 +1172,7 @@ mod tests {
                 cursor: None,
                 phase: ChipPhase::CommandRing,
                 offsets: [(0, 0); 4],
+                hidden: [false; 4],
                 dpad: true,
             },
             (0, 0),
@@ -1228,10 +1249,12 @@ mod tests {
             cursor: None,
             phase: ChipPhase::RoundPrompt,
             offsets: [(0, 0); 4],
+            hidden: [false; 4],
             dpad: true,
         };
         let open = BattleCommandMenuFrame {
             offsets: [(38, 0), (-38, 0), (0, 0), (0, 0)],
+            hidden: [false; 4],
             dpad: false,
             ..rest
         };
@@ -1271,6 +1294,7 @@ mod tests {
             cursor: None,
             phase: ChipPhase::RoundPrompt,
             offsets: [(24, 0), (-24, 0), (0, 0), (0, 0)],
+            hidden: [false; 4],
             dpad: false,
         };
         let (_, _, edge, _) = chip_plate_rect(&frame, 0).unwrap();
@@ -1304,6 +1328,7 @@ mod tests {
             cursor: None,
             phase: ChipPhase::CommandRing,
             offsets: [(0, 0); 4],
+            hidden: [false; 4],
             dpad: true,
         };
         let sprites = battle_command_chip_sprites(&CommandChipAtlas::SHEET, &frame, (0, 0), 1);

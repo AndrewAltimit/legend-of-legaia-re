@@ -483,3 +483,132 @@ pub fn battle_combo_style(world: &legaia_engine_core::world::World) -> Option<Co
         None
     }
 }
+
+/// A chip cluster on its way off the screen: the chips (`cursor` the chip
+/// on the gold plate, `usize::MAX` for none), each chip's offset from its
+/// seat this frame, and the chips the step does not re-raise.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LeavingCommandChips {
+    pub chips: BattleCommandChips,
+    pub offsets: [(i32, i32); 4],
+    pub hidden: [bool; 4],
+}
+
+/// The cluster a sub-draw step sends off the screen while the next surface
+/// comes up, or `None`.
+///
+/// A step that leaves a cluster's surface hard-resets the handle list and
+/// re-raises the arms it sends off on their rest seat, gliding them to the
+/// off-screen one: the ring's arms off the right edge as a window, the arts
+/// entry, the attack-mode prompt or the target cursor opens (steps 5, 7, 9,
+/// `0x2A`, `0x30`, and step 2 back to the round prompt), `Auto` / `Command`
+/// as the prompt hands on (`0x2B`, `0x2C`, `0x2D`), and the confirm chips'
+/// exit twins (records `0x11` / `0x15`) as the flee or commit confirm hands
+/// back (steps 4, `0x21`, `0x28`). The arm the player chose is not among
+/// them - its own record carries it onto the breadcrumb trail - nor is any
+/// arm the step leaves out, which the reset took.
+///
+/// REF: FUN_801D388C, FUN_801D8DE8
+pub fn battle_leaving_command_chips(
+    world: &legaia_engine_core::world::World,
+) -> Option<LeavingCommandChips> {
+    use legaia_engine_battle_menus::battle_input::{AttackMode, BattleCommand, CommitChoice};
+    use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle
+        || world.dialog.current.is_some()
+        || world.dialog.inline.is_some()
+    {
+        return None;
+    }
+    let (step, _, _) = world.battle.surface_glide()?;
+    // Each chip's records, the gold-plate twin second: the step re-raises
+    // the arm the player pressed as its twin.
+    type Leaving = ([(i32, i32); 4], [bool; 4], Option<usize>);
+    let leaving = |records: [&[u8]; 4]| -> Option<Leaving> {
+        let mut offsets = [(0, 0); 4];
+        let mut hidden = [true; 4];
+        let mut gold = None;
+        for (i, recs) in records.into_iter().enumerate() {
+            for (k, &r) in recs.iter().enumerate() {
+                if crate::surface_record_leaving(world, r)
+                    && let Some(o) = crate::surface_record_offset(world, r)
+                {
+                    offsets[i] = o;
+                    hidden[i] = false;
+                    if k == 1 {
+                        gold = Some(i);
+                    }
+                }
+            }
+        }
+        hidden.contains(&false).then_some((offsets, hidden, gold))
+    };
+    let drawn = battle_command_chips(world).map(|c| c.phase);
+    let label = |disc: BattleUiLabel, fallback: &'static str| {
+        let s = world.battle.ui_strings.get(disc).filter(|s| !s.is_empty());
+        (s.unwrap_or(fallback).to_string(), true)
+    };
+    // The ring's arms, Item / Attack / magic / Spirit (records 8 / 9 / `0xA`
+    // / `0xB`).
+    if drawn != Some(CommandChipPhase::CommandRing)
+        && let Some((offsets, hidden, _)) = leaving([&[0x08], &[0x09], &[0x0A], &[0x0B]])
+    {
+        let no_escape = world.battle.no_escape;
+        let slot = command_entry_actor(world)?;
+        return Some(LeavingCommandChips {
+            chips: BattleCommandChips {
+                chips: BattleCommand::MENU
+                    .iter()
+                    .map(|c| match c {
+                        BattleCommand::Magic => battle_magic_chip(world, slot),
+                        _ => (c.label().to_string(), c.available(no_escape)),
+                    })
+                    .collect(),
+                cursor: usize::MAX,
+                phase: CommandChipPhase::CommandRing,
+            },
+            offsets,
+            hidden,
+        });
+    }
+    // `Auto` / `Command` (records `0x55` / `0x54`; the pressed one leaves
+    // as its gold twin, `0x57` / `0x56`, frame style `2`).
+    if drawn != Some(CommandChipPhase::AttackMode)
+        && let Some((offsets, hidden, gold)) = leaving([&[0x55, 0x57], &[0x54, 0x56], &[], &[]])
+    {
+        return Some(LeavingCommandChips {
+            chips: BattleCommandChips {
+                chips: AttackMode::PROMPT
+                    .iter()
+                    .map(|m| (m.label().to_string(), true))
+                    .collect(),
+                cursor: gold.unwrap_or(usize::MAX),
+                phase: CommandChipPhase::AttackMode,
+            },
+            offsets,
+            hidden,
+        });
+    }
+    // The confirm's exit twins (records `0x11` / `0x15`): `Escape` back from
+    // the flee confirm (step 4), `Begin` back from the commit confirm.
+    if let Some((offsets, hidden, _)) = leaving([&[0x11], &[0x15], &[], &[]]) {
+        let left = if step == 4 {
+            label(BattleUiLabel::CommitEscape, "Escape")
+        } else {
+            label(BattleUiLabel::CommitBegin, CommitChoice::Begin.label())
+        };
+        return Some(LeavingCommandChips {
+            chips: BattleCommandChips {
+                chips: vec![
+                    left,
+                    label(BattleUiLabel::Reselect, CommitChoice::Reselect.label()),
+                ],
+                cursor: usize::MAX,
+                phase: CommandChipPhase::CommitConfirm,
+            },
+            offsets,
+            hidden,
+        });
+    }
+    None
+}

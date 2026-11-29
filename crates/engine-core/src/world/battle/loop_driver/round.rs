@@ -653,6 +653,11 @@ impl World {
         let auto =
             matches!(action, PendingPartyAction::Attack { .. }) && self.battle.auto_combo.pending;
         self.battle.commit_auto_attack_flag(actor, auto);
+        let (to_ring, to_confirm) = match action {
+            PendingPartyAction::Spirit => (0x11, 0x23),
+            PendingPartyAction::Item { .. } | PendingPartyAction::Spell { .. } => (0x15, 0x22),
+            _ => (0x0E, 0x20),
+        };
         if let Some(slot) = self.battle.round_flow.pending.get_mut(usize::from(actor)) {
             *slot = Some(action);
         }
@@ -671,17 +676,22 @@ impl World {
             self.arm_round_execution();
             return;
         }
+        // The commit's sub-draw step glides its records whether or not the
+        // flow byte moved, and a Spirit walking on to the next member's ring
+        // does not move it. Which step is the commit arm's: Spirit's `0x11`
+        // (`0x23` into `0x6E`, `0x801D16C8..0x801D16D8`), the target
+        // cursor's `0x0E` (`0x20`), the item and magic targets' `0x15`
+        // (`0x22`).
+        // REF: FUN_801D0748 (the commit idiom), FUN_801D388C
         match self.next_member_owing_command(Some(actor)) {
-            // The commit's sub-draw step (Spirit's `0x11`, an attack's
-            // `0x0E`, ...) glides its records whether or not the flow byte
-            // moved, and a Spirit walking on to the next member's ring does
-            // not move it.
-            // REF: FUN_801D0748 (the commit idiom), FUN_801D388C
             Some(next) => {
-                self.battle.start_surface_hold();
+                self.battle.start_surface_glide(to_ring);
                 self.open_battle_command(next);
             }
-            None => self.open_commit_confirm(actor),
+            None => {
+                self.battle.start_surface_glide(to_confirm);
+                self.open_commit_confirm(actor);
+            }
         }
     }
 

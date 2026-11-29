@@ -1139,3 +1139,109 @@ fn evil_seru_magic_names_its_creature_after_the_label_closes() {
     w.casting.module_caption = Some(ModuleCaption::Cleared);
     assert_eq!(battle_move_name(&w), None, "arm 27 took it down");
 }
+
+/// The next member's ring (step `0x0E`, a target confirm walking on) opens
+/// on the step table's glide like the first ring: the arms `168` right of
+/// their seats, the bar under the bottom edge, the plaque above the top
+/// one, the AP plate off the right edge.
+#[test]
+fn the_next_members_ring_slides_in_off_the_step_table() {
+    use legaia_engine_battle_menus::battle_input::BattleCommandSession;
+    let mut w = battle_world(2);
+    w.battle.command = Some(BattleCommandSession::new(1, 1));
+    w.battle.start_surface_glide(0x0E);
+    assert_eq!(battle_chip_offsets(&w), [(168, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 42);
+    assert_eq!(battle_action_plaque_dy(&w), -38);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 120);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_chip_offsets(&w), [(84, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 21);
+    assert_eq!(battle_action_plaque_dy(&w), -19);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 60);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_chip_offsets(&w), [(0, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 0);
+    assert_eq!(battle_leaving_command_chips(&w), None);
+}
+
+/// The ring's Attack arm into the attack-mode prompt (step `0x2A`): `Auto` /
+/// `Command` slide in on the Attack and magic arms' seats while the Item,
+/// magic and Spirit arms (`08/1 0A/1 0B/1`) slide off the right edge; the
+/// Attack arm itself is not re-raised (record `0x0D` takes it to the
+/// trail), and the bar and the plate stand (`07/3`, `52/3`).
+#[test]
+fn the_attack_mode_prompt_sends_the_ring_off_as_its_chips_come_in() {
+    use legaia_engine_battle_menus::battle_input::{BattleCommandSession, CommandPhase};
+    let mut w = battle_world(1);
+    let mut s = BattleCommandSession::new(0, 0);
+    s.phase = CommandPhase::AttackMode { cursor: 0 };
+    w.battle.command = Some(s);
+    w.battle.start_surface_glide(0x2A);
+    assert_eq!(battle_chip_offsets(&w)[..2], [(168, 0), (168, 0)]);
+    let l = battle_leaving_command_chips(&w).expect("the ring leaves");
+    assert_eq!(l.chips.phase, CommandChipPhase::CommandRing);
+    assert_eq!(l.hidden, [false, true, false, false]);
+    assert_eq!(l.offsets[0], (0, 0));
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 0);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    let l = battle_leaving_command_chips(&w).expect("the ring leaves");
+    assert_eq!(l.offsets[0], (84, 0));
+    assert_eq!(l.offsets[2], (84, 0));
+    assert_eq!(battle_chip_offsets(&w)[..2], [(84, 0), (84, 0)]);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_leaving_command_chips(&w), None);
+}
+
+/// `Auto` into the target cursor (step `0x2D`): the prompt's chips, the bar
+/// and the AP plate all leave - the bar sinking off the bottom edge with
+/// the acting member's name, the plate off the right edge with its value.
+#[test]
+fn auto_sends_the_prompt_the_bar_and_the_plate_off() {
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    use legaia_engine_battle_menus::battle_input::{
+        BattleCommand, BattleCommandSession, CommandPhase,
+    };
+    let mut w = battle_world(1);
+    let mut s = BattleCommandSession::new(0, 0);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    s.phase = CommandPhase::Targeting {
+        command: BattleCommand::Attack,
+        picker: TargetPickerSession::new(
+            TargetKind::SingleEnemy,
+            0,
+            [live, empty, empty],
+            [live, empty, empty, empty, empty],
+        ),
+    };
+    w.battle.command = Some(s);
+    assert_eq!(battle_readout_bar_slot(&w), None, "the cursor parks it");
+    w.battle.start_surface_glide(0x2D);
+    assert_eq!(battle_readout_bar_slot(&w), Some(0));
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert!(battle_ring_ap_plate_value(&w).is_some());
+    let l = battle_leaving_command_chips(&w).expect("Auto / Command leave");
+    assert_eq!(l.chips.phase, CommandChipPhase::AttackMode);
+    assert_eq!(&l.hidden[..2], &[false, false]);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_readout_bar_dy(&w), 21);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 60);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_readout_bar_slot(&w), None);
+    assert_eq!(battle_ring_ap_plate_value(&w), None);
+}

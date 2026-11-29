@@ -140,3 +140,234 @@ pub fn subdraw_step(image: &[u8], base_va: u32, step: usize) -> Option<SubdrawSt
             .collect(),
     })
 }
+
+// ---------------------------------------------------------------------------
+// The table itself, and the glide each pair runs
+// ---------------------------------------------------------------------------
+
+/// One step of [`SUBDRAW_TABLE`]: `(anim, panel, pairs)`.
+pub type SubdrawRow = (u8, u8, &'static [(u8, u8)]);
+
+/// One record of [`PLACEMENT_SEATS`]: `(record, seat A, seat B)`.
+pub type SeatRow = (u8, (i16, i16), (i16, i16));
+
+/// Every step of `PTR_DAT_801F4D34` as `(anim, panel, pairs)`, indexed by
+/// step: the same bytes [`subdraw_step`] decodes off a loaded overlay,
+/// pinned against the disc by `engine-scene`'s `battle_hud_subdraw_disc`
+/// test. A pair is `(placement record, mode)`.
+#[rustfmt::skip]
+pub const SUBDRAW_TABLE: [SubdrawRow; SUBDRAW_STEP_COUNT] = [
+    (1, 2, &[(0x00, 0), (0x03, 0), (0x06, 0), (0x4E, 0), (0x4F, 0)]),
+    (1, 4, &[(0x09, 0), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 0), (0x05, 0), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x07, 0), (0x1A, 0), (0x52, 0)]),
+    (1, 2, &[(0x01, 1), (0x05, 1), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x07, 1), (0x08, 1), (0x09, 1), (0x0A, 1), (0x0B, 1), (0x1A, 1), (0x52, 1)]),
+    (1, 2, &[(0x10, 0), (0x13, 0), (0x02, 0), (0x04, 0), (0x06, 1), (0x4E, 1), (0x4F, 1)]),
+    (1, 2, &[(0x02, 1), (0x04, 1), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x11, 0), (0x15, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x07, 1), (0x09, 1), (0x0A, 1), (0x0B, 1), (0x0C, 0), (0x16, 0), (0x17, 0), (0x1A, 3), (0x52, 1)]),
+    (1, 4, &[(0x09, 0), (0x0A, 0), (0x0C, 1), (0x0B, 0), (0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x07, 0), (0x16, 1), (0x17, 1), (0x1A, 3), (0x52, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x07, 1), (0x08, 1), (0x09, 1), (0x0B, 1), (0x0E, 0), (0x18, 0), (0x19, 0), (0x1A, 3), (0x1F, 0), (0x64, 0), (0x52, 1)]),
+    (1, 4, &[(0x09, 0), (0x0E, 1), (0x08, 0), (0x0B, 0), (0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x07, 0), (0x18, 1), (0x19, 1), (0x1A, 3), (0x1F, 1), (0x64, 1), (0x52, 0)]),
+    (1, 0, &[(0x01, 3), (0x07, 1), (0x08, 1), (0x0A, 1), (0x0B, 1), (0x0D, 0), (0x0F, 0), (0x1A, 3), (0x1B, 0), (0x1C, 0), (0x1D, 0), (0x1E, 0), (0x52, 3)]),
+    (1, 4, &[(0x0D, 1), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 0), (0x0F, 1), (0x1A, 3), (0x1B, 1), (0x1C, 1), (0x1D, 1), (0x1E, 1), (0x52, 3)]),
+    (0, 0, &[]),
+    (2, 0, &[(0x01, 3), (0x0D, 3), (0x0F, 3), (0x1A, 3), (0x1B, 1), (0x1C, 1), (0x1D, 1), (0x1E, 1), (0x29, 0), (0x52, 1)]),
+    (1, 0, &[(0x01, 3), (0x0D, 3), (0x1A, 3), (0x29, 0), (0x2A, 0)]),
+    (1, 4, &[(0x09, 0), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 0), (0x1A, 0), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x52, 0)]),
+    (1, 0, &[(0x01, 3), (0x0D, 3), (0x0F, 3), (0x1A, 3), (0x1B, 0), (0x1C, 0), (0x1D, 0), (0x1E, 0), (0x29, 1), (0x52, 0)]),
+    (0, 4, &[(0x09, 3), (0x0A, 0), (0x08, 3), (0x0B, 3), (0x01, 3), (0x07, 0), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x34, 1), (0x52, 0), (0x53, 1), (0x58, 1)]),
+    (1, 4, &[(0x09, 3), (0x0A, 0), (0x08, 3), (0x0B, 0), (0x01, 3), (0x07, 0), (0x1A, 0), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x34, 1), (0x52, 0), (0x53, 1), (0x58, 1)]),
+    (1, 0, &[(0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x16, 1), (0x17, 1), (0x1A, 3), (0x29, 0), (0x33, 0), (0x3B, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x16, 0), (0x17, 0), (0x1A, 3), (0x29, 1), (0x33, 1), (0x3C, 0)]),
+    (1, 0, &[(0x01, 3), (0x1A, 3), (0x29, 0), (0x2A, 0), (0x3B, 3)]),
+    (1, 4, &[(0x09, 0), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 0), (0x1A, 0), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x52, 0)]),
+    (1, 0, &[(0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x07, 0), (0x16, 1), (0x17, 1), (0x1A, 3), (0x29, 0), (0x33, 0), (0x3B, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x07, 1), (0x16, 0), (0x17, 0), (0x1A, 3), (0x29, 1), (0x33, 1), (0x3C, 0)]),
+    (1, 0, &[(0x01, 3), (0x07, 0), (0x1A, 3), (0x29, 0), (0x2A, 0), (0x34, 1), (0x3B, 3)]),
+    (1, 0, &[(0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x18, 1), (0x19, 1), (0x1A, 3), (0x1F, 1), (0x64, 1), (0x29, 0), (0x32, 0), (0x3B, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x18, 0), (0x19, 0), (0x1A, 3), (0x1F, 0), (0x64, 0), (0x29, 1), (0x32, 1), (0x3C, 0)]),
+    (1, 0, &[(0x01, 3), (0x06, 1), (0x4E, 1), (0x4F, 1), (0x07, 0), (0x18, 1), (0x19, 1), (0x1A, 3), (0x1F, 1), (0x64, 1), (0x29, 0), (0x32, 0), (0x3B, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x07, 1), (0x18, 0), (0x19, 0), (0x1A, 3), (0x1F, 0), (0x64, 0), (0x29, 1), (0x32, 1), (0x3C, 0)]),
+    (1, 0, &[(0x01, 3), (0x06, 3), (0x4E, 3), (0x4F, 3), (0x16, 1), (0x17, 1), (0x1A, 3), (0x29, 0), (0x33, 0), (0x3B, 0)]),
+    (3, 0, &[(0x01, 3), (0x06, 3), (0x4E, 3), (0x4F, 3), (0x16, 0), (0x17, 0), (0x1A, 3), (0x29, 1), (0x33, 1), (0x3C, 0)]),
+    (1, 0, &[(0x01, 3), (0x06, 3), (0x4E, 3), (0x4F, 3), (0x18, 1), (0x19, 1), (0x1A, 3), (0x1F, 1), (0x64, 1), (0x29, 0), (0x32, 0), (0x3B, 0)]),
+    (1, 2, &[(0x10, 0), (0x13, 0), (0x01, 3), (0x2B, 0), (0x2C, 0), (0x2D, 0)]),
+    (1, 4, &[(0x09, 0), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 0), (0x11, 0), (0x15, 0), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x52, 0)]),
+    (1, 2, &[(0x10, 0), (0x13, 0), (0x01, 3), (0x2B, 0), (0x2C, 0), (0x2D, 0)]),
+    (1, 2, &[(0x10, 0), (0x13, 0), (0x01, 3), (0x08, 1), (0x09, 1), (0x0A, 1), (0x2B, 0), (0x2C, 0), (0x2D, 0), (0x34, 1), (0x52, 1)]),
+    (1, 0, &[(0x12, 0), (0x14, 0), (0x2B, 1), (0x2C, 1), (0x2D, 1), (0x3F, 0)]),
+    (1, 0, &[(0x12, 0), (0x14, 0), (0x40, 0)]),
+    (1, 0, &[(0x01, 3), (0x0D, 3), (0x0F, 3), (0x1A, 3), (0x1B, 3), (0x1C, 3), (0x1D, 3), (0x1E, 3), (0x52, 3)]),
+    (1, 2, &[(0x10, 0), (0x13, 0), (0x01, 0), (0x05, 0), (0x06, 1), (0x4E, 1), (0x4F, 1)]),
+    (1, 2, &[(0x01, 1), (0x05, 1), (0x06, 0), (0x4E, 0), (0x4F, 0), (0x11, 0), (0x15, 0)]),
+    (1, 0, &[(0x12, 0), (0x14, 0), (0x3F, 0)]),
+    (1, 2, &[(0x55, 0), (0x54, 0), (0x01, 3), (0x07, 3), (0x08, 1), (0x0A, 1), (0x0B, 1), (0x0D, 0), (0x1A, 3), (0x52, 3)]),
+    (1, 4, &[(0x0D, 1), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 3), (0x1A, 3), (0x52, 3), (0x54, 1), (0x55, 1)]),
+    (1, 0, &[(0x01, 3), (0x07, 1), (0x0D, 3), (0x0F, 0), (0x1A, 3), (0x1B, 0), (0x1C, 0), (0x1D, 0), (0x1E, 0), (0x52, 3), (0x55, 1), (0x56, 1)]),
+    (1, 0, &[(0x01, 3), (0x07, 1), (0x0D, 3), (0x1A, 3), (0x29, 0), (0x52, 1), (0x54, 1), (0x57, 1)]),
+    (1, 2, &[(0x55, 0), (0x54, 0), (0x01, 3), (0x07, 0), (0x0D, 3), (0x1A, 3), (0x29, 1), (0x52, 0)]),
+    (1, 2, &[(0x55, 0), (0x54, 0), (0x01, 3), (0x07, 0), (0x0D, 3), (0x0F, 1), (0x1A, 3), (0x1B, 1), (0x1C, 1), (0x1D, 1), (0x1E, 1), (0x52, 3)]),
+    (1, 0, &[(0x01, 3), (0x07, 1), (0x08, 1), (0x0A, 1), (0x0B, 1), (0x0D, 0), (0x1A, 3), (0x29, 0), (0x52, 1)]),
+    (1, 4, &[(0x0D, 1), (0x0A, 0), (0x08, 0), (0x0B, 0), (0x01, 3), (0x07, 0), (0x1A, 3), (0x29, 1), (0x52, 0)]),
+];
+
+/// The two seats of every placement record the table names, as the SCUS
+/// image initialises them (`0x80076C10 + id * 0x18`: seat A `+0x02/+0x04`,
+/// seat B `+0x0A/+0x0C`), sorted by record. A few step cases re-seat a
+/// record before the shared tail spawns it (the arts chips by their cost,
+/// the breadcrumb chips `0x0C` / `0x0E` after the plaque's name), so the
+/// draw of those records takes its own seat and only the glide's progress
+/// from here.
+#[rustfmt::skip]
+pub const PLACEMENT_SEATS: &[SeatRow] = &[
+    (0x00, (142, 88), (104, 88)),
+    (0x01, (104, 88), (16, 14)),
+    (0x02, (104, 88), (-44, 88)),
+    (0x03, (142, 88), (180, 88)),
+    (0x04, (180, 88), (16, 14)),
+    (0x05, (180, 88), (328, 88)),
+    (0x06, (11, 236), (11, 170)),
+    (0x07, (16, 236), (16, 194)),
+    (0x08, (372, 34), (204, 34)),
+    (0x09, (328, 66), (160, 66)),
+    (0x0A, (416, 66), (248, 66)),
+    (0x0B, (372, 98), (204, 98)),
+    (0x0C, (204, 34), (0, 14)),
+    (0x0D, (160, 66), (0, 14)),
+    (0x0E, (248, 66), (0, 14)),
+    (0x0F, (16, 236), (16, 194)),
+    (0x10, (136, 88), (92, 88)),
+    (0x11, (92, 88), (-56, 88)),
+    (0x12, (92, 88), (-56, 88)),
+    (0x13, (136, 88), (180, 88)),
+    (0x14, (180, 88), (328, 88)),
+    (0x15, (180, 88), (328, 88)),
+    (0x16, (332, 38), (174, 38)),
+    (0x17, (-152, 132), (16, 132)),
+    (0x18, (332, 38), (174, 38)),
+    (0x19, (-152, 132), (16, 132)),
+    (0x1A, (68, -24), (68, 14)),
+    (0x1B, (336, 66), (184, 66)),
+    (0x1C, (368, 34), (216, 34)),
+    (0x1D, (368, 98), (216, 98)),
+    (0x1E, (400, 66), (248, 66)),
+    (0x1F, (257, -24), (257, 14)),
+    (0x29, (328, 162), (200, 162)),
+    (0x2A, (200, 162), (328, 162)),
+    (0x2B, (0, 0), (0, 170)),
+    (0x2C, (0, 0), (0, 170)),
+    (0x2D, (0, 0), (0, 170)),
+    (0x32, (0, 0), (0, 0)),
+    (0x33, (0, 0), (0, 0)),
+    (0x34, (16, 236), (16, 194)),
+    (0x3B, (188, 56), (0, 14)),
+    (0x3C, (0, 14), (0, -24)),
+    (0x3F, (16, 14), (16, -24)),
+    (0x40, (16, 14), (16, -24)),
+    (0x4E, (114, 236), (114, 170)),
+    (0x4F, (216, 236), (216, 170)),
+    (0x52, (328, 174), (208, 174)),
+    (0x53, (328, 174), (208, 174)),
+    (0x54, (416, 66), (248, 66)),
+    (0x55, (328, 66), (160, 66)),
+    (0x56, (416, 66), (248, 66)),
+    (0x57, (328, 66), (160, 66)),
+    (0x58, (416, 66), (248, 66)),
+    (0x64, (196, -24), (196, 14)),
+];
+
+/// The static seats of `record` (seat A, seat B), or `None` for a record
+/// the table never names.
+pub fn placement_seats(record: u8) -> Option<((i32, i32), (i32, i32))> {
+    PLACEMENT_SEATS
+        .binary_search_by_key(&record, |r| r.0)
+        .ok()
+        .map(|i| {
+            let (_, a, b) = PLACEMENT_SEATS[i];
+            (
+                (i32::from(a.0), i32::from(a.1)),
+                (i32::from(b.0), i32::from(b.1)),
+            )
+        })
+}
+
+/// Step `step` out of [`SUBDRAW_TABLE`].
+pub fn table_step(step: usize) -> Option<SubdrawStep> {
+    let (anim, panel, pairs) = *SUBDRAW_TABLE.get(step)?;
+    Some(SubdrawStep {
+        anim,
+        panel,
+        pairs: pairs.to_vec(),
+    })
+}
+
+/// The mode step `step` opens `record` with, off [`SUBDRAW_TABLE`].
+pub fn table_mode(step: usize, record: u8) -> Option<u8> {
+    SUBDRAW_TABLE
+        .get(step)?
+        .2
+        .iter()
+        .find(|(r, _)| *r == record)
+        .map(|&(_, m)| m)
+}
+
+/// Where one pair of a step puts its record: the seat its text actor is
+/// raised on, the seat it glides to, and whether it glides at all.
+///
+/// `FUN_801D8DE8(record, mode)` raises the actor on seat A when mode bit 0
+/// is clear (`FUN_8003541C(.., +0x02, +0x04 - 2, ..)`) and on seat B when it
+/// is set (`+0x0A`, `+0x0C - 2`), and unless bit 1 is set registers the glide
+/// to the other seat with `FUN_801DB7B0(slot, ctx[+0x1C], ctx[+0x1B], x, y -
+/// 2)` (`0x801D92E0..0x801D93DC`). Both seats carry the same `- 2`, so the
+/// motion is the seats' own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordMotion {
+    /// The seat the actor is raised on.
+    pub from: (i32, i32),
+    /// The seat it stands on once the glide lands (`from` without a glide).
+    pub to: (i32, i32),
+    /// Mode bit 0: raised on seat B, gliding back to seat A - for every
+    /// battle-HUD record the element leaving the screen.
+    pub leaves: bool,
+}
+
+impl RecordMotion {
+    /// The motion `mode` gives a record seated `a` / `b`.
+    pub fn of(a: (i32, i32), b: (i32, i32), mode: u8) -> Self {
+        let (from, other) = if mode & 1 == 0 { (a, b) } else { (b, a) };
+        let to = if mode & 2 == 0 { other } else { from };
+        Self {
+            from,
+            to,
+            leaves: mode & 1 != 0,
+        }
+    }
+
+    /// Whether the pair registers a glide at all.
+    pub fn glides(&self) -> bool {
+        self.from != self.to
+    }
+
+    /// Where the record stands `elapsed` frames into a `total`-frame glide:
+    /// `FUN_801D9BBC`'s linear step, `start + (target - start) * elapsed /
+    /// total`, the `div` truncating toward zero, snapped onto the target
+    /// once `elapsed` reaches `total`.
+    pub fn at(&self, elapsed: u8, total: u8) -> (i32, i32) {
+        if elapsed >= total {
+            return self.to;
+        }
+        let (e, t) = (i32::from(elapsed), i32::from(total.max(1)));
+        (
+            self.from.0 + (self.to.0 - self.from.0) * e / t,
+            self.from.1 + (self.to.1 - self.from.1) * e / t,
+        )
+    }
+}
+
+/// The motion step `step` gives `record` off the static seats, or `None`
+/// when the step does not name it.
+///
+/// PORT: FUN_801D8DE8 (the seat pick and the glide registration, `0x801D92E0..0x801D93DC`)
+pub fn record_motion(step: usize, record: u8) -> Option<RecordMotion> {
+    let mode = table_mode(step, record)?;
+    let (a, b) = placement_seats(record)?;
+    Some(RecordMotion::of(a, b, mode))
+}

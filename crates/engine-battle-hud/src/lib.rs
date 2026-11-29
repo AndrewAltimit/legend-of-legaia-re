@@ -32,6 +32,7 @@ mod chrome;
 mod menu_windows;
 mod phase;
 mod result_windows;
+mod surface_glide;
 mod world_sync;
 
 pub use actor_names::*;
@@ -39,6 +40,7 @@ pub use chrome::*;
 pub use menu_windows::*;
 pub use phase::*;
 pub use result_windows::*;
+pub use surface_glide::*;
 pub use world_sync::*;
 
 #[cfg(test)]

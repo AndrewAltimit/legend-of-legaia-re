@@ -163,13 +163,20 @@ impl BattleState {
         if self.flow == next {
             return false;
         }
-        self.flow = next;
+        let prev = std::mem::replace(&mut self.flow, next);
         // Every `ctx[+0x06]` edge into a surface runs a sub-draw step, and
         // each step's records glide: the pad is not read until they land.
         // REF: FUN_801D0748 (each `jal 0x801D388C`, the gate at `0x801D0B2C`)
         if next != BattleFlowState::Idle {
-            self.start_surface_hold();
+            match crate::hud_glides::surface_step_for_edge(prev, next) {
+                // A step the arm that moved the byte already named (a
+                // commit's) stands.
+                _ if self.surface_step_pinned => self.start_surface_hold(),
+                Some(step) => self.start_surface_glide(step),
+                None => self.start_surface_hold(),
+            }
         }
+        self.surface_step_pinned = false;
         let Some(tut) = self.tutorial.as_mut() else {
             return false;
         };

@@ -751,10 +751,21 @@ pub struct BattleState {
     pub ring_open_glide: Option<legaia_engine_battle_vm::battle_commit_log::LogLaunch>,
     /// The glide every other surface's sub-draw step costs. `FUN_801D388C`
     /// runs a step on each `ctx[+0x06]` edge and each glides its records
-    /// sixteen vsyncs, and the port draws those surfaces at rest, so this
-    /// is the pad hold alone. Started by [`BattleState::start_surface_hold`];
-    /// the prompt's and the ring's own glides also carry their hold.
+    /// sixteen vsyncs: this is that glide's clock and the pad hold it
+    /// leaves, and [`Self::surface_step`] names the step whose records it
+    /// moves. Started by [`BattleState::start_surface_hold`] /
+    /// [`BattleState::start_surface_glide`]; the prompt's and the ring's own
+    /// glides also carry their hold.
     pub surface_hold_glide: Option<legaia_engine_battle_vm::battle_commit_log::LogLaunch>,
+    /// The sub-draw step ([`legaia_engine_battle::battle_hud_state::SUBDRAW_TABLE`])
+    /// whose records [`Self::surface_hold_glide`] carries, or `None` for a
+    /// hold whose step the port does not name. The HUD reads each record's
+    /// motion off it (`legaia_engine_battle_hud::surface_record_seat`).
+    pub surface_step: Option<u8>,
+    /// [`Self::surface_step`] was named by the arm that raised the glide (a
+    /// commit, a cursor step), so the flow edge the same tick records does
+    /// not rename it.
+    pub surface_step_pinned: bool,
     /// `ctx[+0x06] = 0xFE` stored and its step's records still gliding: the
     /// `0xFE` arm (the action SM's start) runs on the first dispatched pass.
     pub round_armed: bool,
@@ -1949,6 +1960,8 @@ impl BattleState {
             round_prompt_glide: None,
             ring_open_glide: None,
             surface_hold_glide: None,
+            surface_step: None,
+            surface_step_pinned: false,
             round_armed: false,
             widget_glide_return: 0,
             widget_glide_latch: 0,
@@ -2226,6 +2239,8 @@ impl BattleState {
         self.round_prompt_glide = None;
         self.ring_open_glide = None;
         self.surface_hold_glide = None;
+        self.surface_step = None;
+        self.surface_step_pinned = false;
         self.action_hud_wiped = false;
         self.action_hud_close = None;
         self.target_plate_cleared = false;

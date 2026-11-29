@@ -471,11 +471,13 @@ pub fn battle_hud_draws_for(
     // panels are cut to what the box leaves visible instead of layered.
     let seats = panel_seats(live_party.len().min(3));
     let (panel_text_from, panel_sprites_from) = (text.len(), sprites.len());
-    // The panels and the bar are one seat's two tenants, except while the
-    // ring opens: step 1 sinks the panels as it raises the bar, and both are
-    // on screen for the glide (`ap_plate_dx` is non-zero exactly then).
-    let ring_opening = frame.ap_plate_dx != 0;
-    if !frame.panels_parked && (bar_member.is_none() || ring_opening) {
+    // The panels and the bar are one seat's two tenants, except while a
+    // sub-draw step swaps them: step 1 sinks the panels as it raises the
+    // bar, a window's step raises them as the bar sinks, and both are on
+    // screen for the glide (the panels' offset is non-zero exactly then, and
+    // the ring's plate slides beside them).
+    let swapping = frame.ap_plate_dx != 0 || frame.panels_dy != 0;
+    if !frame.panels_parked && (bar_member.is_none() || swapping) {
         for (ordinal, (i, slot)) in live_party.iter().take(3).enumerate() {
             let px = seats[ordinal];
             // The open glide ([`BattleHudFrame::panels_dy`]) moves the whole

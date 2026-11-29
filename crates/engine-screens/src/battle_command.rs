@@ -18,12 +18,41 @@ pub fn battle_command_menu_chips(world: &World) -> Option<CommandChips> {
     let chips = battle_command_chips(world)?;
     // Two enums because `engine-ui` is a leaf that does not link
     // `engine-core`.
-    let phase = match chips.phase {
+    let phase = chip_phase(chips.phase);
+    let highlight = battle_chip_highlight(world, chips.cursor);
+    Some((chips.chips, highlight, phase))
+}
+
+fn chip_phase(p: CommandChipPhase) -> ChipPhase {
+    match p {
         CommandChipPhase::RoundPrompt => ChipPhase::RoundPrompt,
         CommandChipPhase::CommandRing => ChipPhase::CommandRing,
         CommandChipPhase::AttackMode => ChipPhase::AttackMode,
         CommandChipPhase::CommitConfirm => ChipPhase::CommitConfirm,
-    };
-    let highlight = battle_chip_highlight(world, chips.cursor);
-    Some((chips.chips, highlight, phase))
+    }
+}
+
+/// The cluster a sub-draw step is sending off the screen this frame
+/// (`battle_leaving_command_chips`): its chips, the chip on the gold plate,
+/// phase, per-chip offsets and the chips it leaves out. Drawn beside the
+/// frame's own cluster, with no D-pad glyph.
+pub type LeavingChips = (
+    Vec<(String, bool)>,
+    Option<usize>,
+    ChipPhase,
+    [(i32, i32); 4],
+    [bool; 4],
+);
+
+/// The leaving cluster this frame, or `None`.
+pub fn battle_leaving_menu_chips(world: &World) -> Option<LeavingChips> {
+    let l = legaia_engine_battle_hud::battle_leaving_command_chips(world)?;
+    let gold = (l.chips.cursor < l.chips.chips.len()).then_some(l.chips.cursor);
+    Some((
+        l.chips.chips,
+        gold,
+        chip_phase(l.chips.phase),
+        l.offsets,
+        l.hidden,
+    ))
 }

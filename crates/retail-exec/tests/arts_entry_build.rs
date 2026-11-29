@@ -470,3 +470,184 @@ fn the_entry_end_sends_the_chips_and_the_plate_out_as_retail() {
     }
     assert!(checked == 3000);
 }
+
+/// Every step of the sub-draw table run whole through `FUN_801D388C`'s
+/// shared tail with the HUD element spawner `FUN_801D8DE8` and the glide
+/// registration `FUN_801DB7B0` live, then the glide stepper `FUN_801D9BBC`
+/// run pass by pass at frame step `1` until every record has landed: each
+/// record's text actor is read where it is raised and on every pass of its
+/// glide, against the port's `record_motion` stepped by `RecordMotion::at`
+/// (the surface glides `engine-battle-hud::surface_record_offset` draws).
+/// The text actors carry the seat's `y - 2`, both ends.
+///
+/// Records a step's case code re-seats before the tail spawns it are the
+/// port's own seat reads, so they are compared on the glide's shape (the
+/// pass it lands on) and not on the static seats.
+#[test]
+fn every_steps_records_glide_as_the_port_moves_them() {
+    use legaia_engine_battle::battle_hud_state::{RecordMotion, SUBDRAW_TABLE, record_motion};
+    use psx_retail_exec::{A0, A3, SP, V0};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    differential!(prot(898, 0x801D_388C), prot(898, 0x801D_9BBC));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    cpu.stub(MEASURE, 0x40);
+    for leaf in [
+        0x801D_5854u32, // the camera
+        0x801D_9AE8,    // the sprite teardown
+        0x801D_99BC,    // the handle table reset
+        0x801D_5778,
+        0x8003_19A8,
+        0x8003_563C, // the gauge / number cells
+    ] {
+        cpu.stub(leaf, 0);
+    }
+    const FAKE_ACTORS: u32 = 0x8017_0000;
+    // `(record, text actor)` per raise.
+    let raised: Rc<RefCell<Vec<(u32, u32)>>> = Rc::default();
+    let current = Rc::new(std::cell::Cell::new(0u32));
+    {
+        let current = current.clone();
+        cpu.probe(0x801D_8DE8, move |r, _, _| current.set(r.r[A0]));
+    }
+    {
+        let (raised, current) = (raised.clone(), current.clone());
+        cpu.hook(0x8003_541C, move |r, m| {
+            let mut v = raised.borrow_mut();
+            let actor = FAKE_ACTORS + 0x40 * v.len() as u32;
+            let y = m.rd32(r.r[SP] + 0x10) as u16;
+            m.wr16(actor + 0xA, r.r[A3] as u16);
+            m.wr16(actor + 0xC, y);
+            v.push((current.get(), actor));
+            r.r[V0] = actor;
+        });
+    }
+    // The steps whose case code re-seats a record before the tail spawns
+    // it: the breadcrumb chips after the plaque's name (`0x0C..=0x0E`,
+    // `0x801D3968..0x801D39AC`), the arts chips by their cost
+    // (`0x1B..=0x1E`), the commit log's rows (`0x2B..=0x2D`), the target
+    // steps' name plates (`0x32`, `0x33`, `0x3B`).
+    const RESEATED: [u8; 13] = [
+        0x0C, 0x0D, 0x0E, 0x1B, 0x1C, 0x1D, 0x1E, 0x2B, 0x2C, 0x2D, 0x32, 0x33, 0x3B,
+    ];
+    const CASE_LIVE_ROWS: [usize; 2] = [0x21, 0x24];
+    let mut world = legaia_engine_core::world::World::new();
+    world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+    let mut checked = 0u32;
+    let table = cpu.mem.read(PLACEMENTS, 0x18 * 0x78);
+    let mut report = Vec::new();
+    for (step, &(_, _, pairs)) in SUBDRAW_TABLE.iter().enumerate() {
+        cpu.mem.load(PLACEMENTS, &table);
+        // Steps `0x21` / `0x24` also raise records from `0x67` up from their
+        // case code (the commit log's rows), past the records the SCUS image
+        // initialises: their label words are whatever the battle wrote
+        // there, here an empty string.
+        cpu.mem.wr32(FAKE_ACTORS - 4, 0);
+        for rec in 0x67..0x78u32 {
+            cpu.mem
+                .wr32(PLACEMENTS + rec * 0x18 + 0x14, FAKE_ACTORS - 4);
+        }
+        cpu.mem.load(CTX, &[0u8; 0x1400]);
+        cpu.mem.load(FAKE_ACTORS, &[0u8; 0x40 * 0x40]);
+        cpu.mem.wr32(CTX_PTR, CTX);
+        for s in 0..8 {
+            cpu.mem.wr32(ACTORS + 4 * s, ACTOR + 0x400 * s);
+            cpu.mem.wr8(SEATS + s, 1 + (s % 3) as u8);
+        }
+        cpu.mem.load(ACTOR, &[0u8; 0x2000]);
+        cpu.mem.wr8(CTX, 3);
+        cpu.mem.wr8(CTX + 0x1C, 0x10);
+        cpu.mem.wr8(CTX + 0x1B, 1);
+        cpu.mem.wr8(0x1F80_0393, 1);
+        raised.borrow_mut().clear();
+        let stop = cpu.call(BUILD, &[step as u32, 0]);
+        if CASE_LIVE_ROWS.contains(&step) {
+            // The case code raises the commit log's rows off the members'
+            // live records before the tail runs (records `0x67` up).
+            assert!(
+                matches!(stop, Stop::BadAccess { .. }),
+                "step {step:#x}: {stop:?}"
+            );
+            continue;
+        }
+        assert_eq!(stop, Stop::Returned, "step {step:#x}");
+        let raised = raised.borrow().clone();
+        let at = |actor: u32, m: &mut psx_retail_exec::Memory| {
+            (
+                i32::from(m.rd16(actor + 0xA) as i16),
+                i32::from(m.rd16(actor + 0xC) as i16) + 2,
+            )
+        };
+        let mut frames: Vec<Vec<(i32, i32)>> =
+            vec![raised.iter().map(|&(_, a)| at(a, &mut cpu.mem)).collect()];
+        for _ in 0..0x10 {
+            assert_eq!(cpu.call(0x801D_9BBC, &[]), Stop::Returned, "step {step:#x}");
+            frames.push(raised.iter().map(|&(_, a)| at(a, &mut cpu.mem)).collect());
+        }
+        for &(rec, _) in pairs {
+            let Some(k) = raised.iter().position(|r| r.0 == u32::from(rec)) else {
+                report.push(format!("step {step:#x} rec {rec:#x}: not raised"));
+                continue;
+            };
+            let m = record_motion(step, rec).expect("named");
+            // A re-seated record: the port's own seats, the stepper's path
+            // between where retail raised it and where it landed.
+            let m = if RESEATED.contains(&rec) {
+                RecordMotion {
+                    from: frames[0][k],
+                    to: frames[0x10][k],
+                    ..m
+                }
+            } else {
+                m
+            };
+            for (e, f) in frames.iter().enumerate() {
+                let want = m.at(e as u8, 0x10);
+                if f[k] != want {
+                    report.push(format!(
+                        "step {step:#x} rec {rec:#x} pass {e}: retail {:?} port {want:?}",
+                        f[k]
+                    ));
+                    break;
+                }
+            }
+            // The draw's read: the battle state's surface glide stepped pass
+            // by pass, the record's offset from where the draw rests it. A
+            // record re-seated at its spawn end too (the arts chips, the
+            // log rows, the target steps' plates) is drawn by its own
+            // model; the breadcrumb chips spawn on their static seat and
+            // land where the draw rests them.
+            let spawn_reseated = RESEATED.contains(&rec) && !(0x0C..=0x0E).contains(&rec);
+            if m.glides() && !spawn_reseated {
+                let leaving = legaia_engine_battle_hud::seat_off_screen(m.to);
+                let rest = if leaving { m.from } else { m.to };
+                world.battle.start_surface_glide(step as u8);
+                for (e, f) in frames.iter().enumerate() {
+                    let got =
+                        legaia_engine_battle_hud::surface_record_offset_from(&world, rec, rest)
+                            .map(|(dx, dy)| (rest.0 + dx, rest.1 + dy));
+                    // Landed, the record draws at rest or not at all.
+                    let want = (e < 0x10).then_some(f[k]);
+                    if got != want {
+                        report.push(format!(
+                            "step {step:#x} rec {rec:#x} pass {e}: retail {want:?} drawn {got:?}"
+                        ));
+                        break;
+                    }
+                    world.battle.step_action_plate_glides();
+                }
+            }
+            checked += 1;
+        }
+    }
+    for r in &report {
+        eprintln!("{r}");
+    }
+    assert!(report.is_empty(), "{} differences", report.len());
+    assert!(checked > 300, "{checked}");
+}
