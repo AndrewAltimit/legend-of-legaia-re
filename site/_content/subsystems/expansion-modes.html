@@ -129,7 +129,9 @@
   </table>
 
   <h3 id="the-card-economy">The card economy</h3>
-  <p>The player's cards are pack progress: <code>cards::economy::CardProgress</code> (the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state) sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes. Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns. <code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
+  <p>The player's cards are pack progress. <code>cards::economy::CardProgress</code> holds the collection, unopened boosters by set, the chosen duel deck, the ids already shown, whether the starter cards were handed over, and the card stream's state.</p>
+  <p>It sits in <code>ExpansionProgress::cards</code> and rides the save's expansion block as <a href="../formats/expansion-pack-quests.html#saves">tail record 3</a>, written only once it holds anything - so a save with no card state, and every save made without a pack, keeps its bytes. Like quests, it follows the pack: parked in the dormant block when the pack is deactivated, adopted again when it returns.</p>
+  <p><code>legaia_engine_expansion::cards</code> is the plumbing around it, and <code>world::expansion_cards</code> the <code>World</code> side.</p>
   <ul class="bullets">
     <li><strong>Grants.</strong> Quest rewards (<code>quests.card_inbox</code>) and mode wins (<code>pending_card_rewards</code>) are drained by <code>World::collect_card_grants</code>, which the quest settle and the mode settle both call; battle drops are credited where they roll. An id the book does not know is dropped. Each credited grant raises a <code>CardNotice</code>, shown as a toast ("Got card: Mist Wisp (new!)") one at a time for 150 frames each (the rest queue behind it), one row under the quest toast, and kept for a host to take (<code>World::take_card_notices</code>).</li>
     <li><strong>Starter.</strong> The section's <code>starter</code> cards are handed over once, the first time the card screen opens or a pack duel is dealt.</li>
@@ -271,7 +273,10 @@
 
 <section class="doc-section" id="party-night" data-doc="party-night">
   <h2>Party night</h2>
-  <p><code>party::PartyNight</code> chains short rounds of the other modes into one points-based night: a round-intro card, a scoreboard after every round, a podium and prizes. It plays no round itself: a host ticks it once a frame, builds each cued round from <code>party::round_section</code> (the base instance cut short by the round's knobs, widened to seat everyone), plays it and reports the placements back. Two machines that build the night from the same definition, players and seed and report the same results hold the same scoreboard, which <code>scoreboard_hash</code> digests (timers excluded). A night is a <code>[[party_nights]]</code> table in <code>modes.toml</code>; the built-in set carries <strong>Practice Night</strong>, so a night is playable with no pack.</p>
+  <p><code>party::PartyNight</code> chains short rounds of the other modes into one points-based night: a round-intro card, a scoreboard after every round, a podium and prizes.</p>
+  <p>It plays no round itself. A host ticks it once a frame, builds each cued round from <code>party::round_section</code> (the base instance cut short by the round's knobs, widened to seat everyone), plays it and reports the placements back.</p>
+  <p>Two machines that build the night from the same definition, players and seed and report the same results hold the same scoreboard, which <code>scoreboard_hash</code> digests (timers excluded).</p>
+  <p>A night is a <code>[[party_nights]]</code> table in <code>modes.toml</code>; the built-in set carries <strong>Practice Night</strong>, so a night is playable with no pack.</p>
   <table>
     <thead><tr><th>Rule</th><th>How it scores</th></tr></thead>
     <tbody>
@@ -321,7 +326,13 @@
   <h2>Hosts</h2>
   <p>Both play hosts run the modes inside the running game, through one seat on the <code>World</code> and one screen composition.</p>
   <h3 id="the-seat">The seat</h3>
-  <p><code>active::ActiveMode</code> is any one of the five sessions behind a common surface: build an instance by id from a mode section and a card section, tick it, read its view, settle it. <code>PackModeSeat</code> (in <code>engine-expansion</code>) holds one <code>ActiveMode</code> at a time, or the instance picker, or a finished session's results, and the mode the world returns to. <code>World::open_pack_mode_picker</code> and <code>World::enter_pack_mode(id)</code> seat it and switch the world to <code>SceneMode::Expansion</code>; the mode tick then runs <code>World::tick_pack_mode</code> in place of field and battle dispatch, feeding seat 0 the frame's pad word. <code>World::exit_pack_mode</code> closes it from outside (a session still in play is forfeited).</p>
+  <p><code>active::ActiveMode</code> is any one of the five sessions behind a common surface: build an instance by id from a mode section and a card section, tick it, read its view, settle it.</p>
+  <p><code>PackModeSeat</code> (in <code>engine-expansion</code>) holds one <code>ActiveMode</code> at a time, or the instance picker, or a finished session's results, and the mode the world returns to.</p>
+  <ul class="bullets">
+    <li><strong>Enter.</strong> <code>World::open_pack_mode_picker</code> and <code>World::enter_pack_mode(id)</code> seat it and switch the world to <code>SceneMode::Expansion</code>.</li>
+    <li><strong>Tick.</strong> The mode tick then runs <code>World::tick_pack_mode</code> in place of field and battle dispatch, feeding seat 0 the frame's pad word.</li>
+    <li><strong>Exit.</strong> <code>World::exit_pack_mode</code> closes it from outside (a session still in play is forfeited).</li>
+  </ul>
   <p>The instances are the active pack's <code>modes.toml</code> (with its <code>cards.toml</code> as the duel's card book) when the pack defines any mode, else the built-in practice set. A pack duel deals the player their collection's deck; the practice duel, and a pack duel before the player owns five cards, deal the first five cards of the card section. A golf round seats one regular AI beside the player.</p>
   <p class="callout callout-tip"><code>SceneMode::Expansion</code> is not a retail mode: <code>GameMode::for_scene_mode</code> answers <code>None</code> for it, as for <code>Title</code>, and nothing reaches it without a host entering the seat, so a world that never does plays exactly as before.</p>
   <h3 id="rewards">Rewards</h3>
@@ -373,9 +384,23 @@
     <li><strong>Seat.</strong> <code>engine-modes</code> <code>active</code> builds every built-in instance and rolls a won mode's reward rules; <code>engine-expansion</code> <code>modes</code> drives the picker, the quit prompt and the results card.</li>
     <li><strong>World.</strong> <code>engine-core</code> <code>tests/expansion_modes_world.rs</code> enters each built-in instance from the field, drives it to its end through <code>World::tick</code>, and checks the coin bank, the pending card rewards and the restored field.</li>
     <li><strong>The poker table.</strong> <code>engine-modes</code> <code>poker::table</code> and <code>poker::art</code> test the chairs and the page; <code>engine-expansion</code> <code>poker_stage::tests</code> runs AI hands through the stage (hashes unchanged, deterministic frames, hidden cards faceless until a showdown from any chair, NPCs never in the viewer's chair, chips and a won pot).</li>
-    <li><strong>The duel table.</strong> <code>engine-modes</code> <code>cards::table</code> and <code>cards::table_art</code> test the table's axes, seats and the card page; <code>engine-expansion</code> <code>duel_stage::tests</code> runs whole AI duels through the stage (session hashes unchanged, same seed same frames, the deal, cells, mid-flip colour change, the far seat's view, the held results); <code>engine-core</code> <code>tests/expansion_duel_table_world.rs</code> plays a duel to its end through <code>World::tick</code> at its table, checks its hashes against the 2D screen and the card page's write and restore; the disc-gated <code>engine-scene-host</code> <code>expansion_duel_table_disc</code> enters the test pack's duel and the sample pack's Warden's Duel through the scene host.</li>
+    <li><strong>The duel table.</strong>
+      <ul class="bullets">
+        <li><code>engine-modes</code> <code>cards::table</code> and <code>cards::table_art</code> test the table's axes, seats and the card page.</li>
+        <li><code>engine-expansion</code> <code>duel_stage::tests</code> runs whole AI duels through the stage (session hashes unchanged, same seed same frames, the deal, cells, mid-flip colour change, the far seat's view, the held results).</li>
+        <li><code>engine-core</code> <code>tests/expansion_duel_table_world.rs</code> plays a duel to its end through <code>World::tick</code> at its table, checks its hashes against the 2D screen and the card page's write and restore.</li>
+        <li>The disc-gated <code>engine-scene-host</code> <code>expansion_duel_table_disc</code> enters the test pack's duel and the sample pack's Warden's Duel through the scene host.</li>
+      </ul>
+    </li>
     <li><strong>Screens.</strong> <code>engine-ui</code> <code>expansion_modes::tests</code> checks each screen's key labels and that every panel lies on the stage; <code>expansion_modes::binder</code> checks the card screens' labels, the portrait runs and the toast placement.</li>
-    <li><strong>Card economy.</strong> <code>engine-modes</code> <code>cards::economy</code>, <code>cards::screen</code> and <code>cards::trade</code> test buying, opening (the same saved stream opens the same pack), selling, the starter, the duel deck, every screen stage driven by pad, and the trade table's revisions, atomicity and codec. <code>engine-expansion</code> tests the grant drain, battle sources, stakes, toasts and the save block's card record; <code>engine-core</code> <code>world::tests::expansion_cards</code> checks that drops leave the retail spoils and RNG word untouched while crediting the collection; the disc-gated <code>engine-scene-host</code> <code>expansion_cards_disc</code> checks every sample-pack card's art against a real monster record and renders every portrait.</li>
+    <li><strong>Card economy.</strong>
+      <ul class="bullets">
+        <li><code>engine-modes</code> <code>cards::economy</code>, <code>cards::screen</code> and <code>cards::trade</code> test buying, opening (the same saved stream opens the same pack), selling, the starter, the duel deck, every screen stage driven by pad, and the trade table's revisions, atomicity and codec.</li>
+        <li><code>engine-expansion</code> tests the grant drain, battle sources, stakes, toasts and the save block's card record.</li>
+        <li><code>engine-core</code> <code>world::tests::expansion_cards</code> checks that drops leave the retail spoils and RNG word untouched while crediting the collection.</li>
+        <li>The disc-gated <code>engine-scene-host</code> <code>expansion_cards_disc</code> checks every sample-pack card's art against a real monster record and renders every portrait.</li>
+      </ul>
+    </li>
   </ul>
   <div class="see-also"><span class="see-also-label">See also</span> <a href="netplay.html">Netplay</a> <a href="../formats/expansion-pack.html">Expansion-pack format</a> <a href="../guides/expansion-packs.html">Expansion packs</a> <a href="../guides/playing-online.html">Playing online</a></div>
 </section>
