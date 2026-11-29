@@ -52,7 +52,7 @@
       <tr><td><code>+0x10000</code> trigger block</td><td><code>FUN_801D5630</code></td><td><code>lui a3,0x1</code> for the primary block, <code>ori v0,v0,0x2000</code> for the fallback</td></tr>
     </tbody>
   </table></div>
-  <p>Dumps: <code>see ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
+  <p>Dumps: Dump: <code>ghidra/scripts/funcs/8003a55c.txt</code>, <code>ghidra/scripts/funcs/80019278.txt</code>, <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5630.txt</code>.</p>
   <h3 id="the-whole-image-stays-resident">The whole image stays resident</h3>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: no region is dead after load</p>
@@ -88,7 +88,7 @@
     <summary>How the walker <code>FUN_801D5AE0</code> pins the header slots</summary>
     <div class="disclosure-body">
   <p>The header slots are pinned by the sub-table walker <code>FUN_801D5AE0</code>, which for kind <code>k</code> forms <code>v1 = block + k*4</code> and then reads <code>lh v0,0x2(v1)</code> (body offset) and <code>lh v1,0x4(v1)</code> (record count). Its record stride comes from a separate 4-byte table in SCUS BSS, <code>DAT_8007B318 + k</code> (<code>addiu v0,v0,-0x4ce8</code> off <code>lui 0x8008</code>), and its match test is <code>rec[0] == tile_x &amp;&amp; rec[1] == tile_z</code> - <code>lbu v0,0x0(a3)</code> / <code>lbu v0,0x1(a3)</code> with the cursor advanced by <code>addu a3,a3,a0</code>.</p>
-  <p>Retail's strides are <code>4, 4, 4, 8</code>. <code>see ghidra/scripts/funcs/overlay_cutscene_mapview_801d5ae0.txt</code>.</p>
+  <p>Retail's strides are <code>4, 4, 4, 8</code>. Dump: <code>ghidra/scripts/funcs/overlay_cutscene_mapview_801d5ae0.txt</code>.</p>
     </div>
   </details>
   <h3 id="fallback-window">The fallback window is a property of the read</h3>
