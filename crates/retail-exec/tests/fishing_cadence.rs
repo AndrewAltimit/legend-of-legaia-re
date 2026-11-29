@@ -1140,6 +1140,8 @@ fn the_catch_waits_for_the_rod_and_the_close_up_as_retail_does() {
     const SWING: u32 = 0x801D_91AC;
     const CLOSE_UP: u32 = 0x801D_91B0;
     const CLEARED: [u32; 3] = [0x801D_90BC, 0x801D_90F4, 0x801D_9058];
+    const CATCH_HUD: u32 = 0x801D_1580;
+    use legaia_engine_fishing::fishing::{PondPhase, PondSession};
     cpu.stub_outside = Some((SESSION, SESSION_END));
     let mut rng = Rng(0x5348_4F57);
     let mut shown = [0u32; 2];
@@ -1166,6 +1168,13 @@ fn the_catch_waits_for_the_rod_and_the_close_up_as_retail_does() {
         for w in CLEARED {
             assert_eq!(cpu.mem.rd32(w), 0, "{at}: {w:#x} cleared");
         }
+        // The tail's catch HUD (`FUN_801D1580`) behind the word the arm
+        // just cleared: not drawn on the close-up's frames.
+        assert_eq!(
+            cpu.calls.contains(&CATCH_HUD),
+            PondSession::catch_hud_drawn(PondPhase::Landed, PondPhase::Landed),
+            "{at}: the catch HUD"
+        );
         shown[usize::from(due)] += 1;
     }
     assert!(shown.iter().all(|&n| n > 500), "{shown:?}");
