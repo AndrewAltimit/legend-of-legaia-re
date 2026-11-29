@@ -27,3 +27,87 @@ image = "0140be4c85153e3a"
 range = "0x801F6AFC..0x801F6AFC"
 verdict = "unreachable"
 reason = "PROT 0955 body 0x801F6A28 (arms 0..4): the phase compare tree's last test (`li 0xFF` / `beq` at 0x801F6AFC), reached only with a phase past every arm the tree names; falling through needs such a phase other than `0xFF`, and the body's only phase stores are `+1`s in arms 0..3 (0x801F6C28, 0x801F6E5C, 0x801F707C among them) and arm 4's `0xFF` (0x801F70D0), so the phase is always one of its arms or `0xFF`."
+
+[[arm]]
+entry = "0x801F69EC"
+image = "62862162354c13e7"
+range = "0x801F6A7C..0x801F6A7C"
+verdict = "unreachable"
+reason = "PROT 0938 body 0x801F69EC: the phase jump table's bound (`sltiu 0x5` / `beq` at 0x801F6A7C), taken only with ctx[+0x279] at 0x5 or above; the body's phase stores are `+1`s (0x801F71F4), and none is reached from the last arm (0x801F71F8, entry 4 of the table at 0x801F69D8), so the phase never passes 0x4."
+
+[[arm]]
+entry = "0x801F7240"
+image = "2ec5b8deded2d8de"
+range = "0x801F72B8..0x801F72B8"
+verdict = "unreachable"
+reason = "PROT 0940 body 0x801F7240: the phase jump table's bound (`sltiu 0x8` / `beq` at 0x801F72B8), taken only with ctx[+0x279] at 0x8 or above; the body's phase stores are `+1`s (0x801F783C), and none is reached from the last arm (0x801F7840, entry 7 of the table at 0x801F69D8), so the phase never passes 0x7."
+
+[[arm]]
+entry = "0x801F69F4"
+image = "e4ff18f5566963e2"
+range = "0x801F6A74..0x801F6A74"
+verdict = "unreachable"
+reason = "PROT 0942 body 0x801F69F4: the phase jump table's bound (`sltiu 0x7` / `beq` at 0x801F6A74), taken only with ctx[+0x279] at 0x7 or above; the body's phase stores are `+1`s (0x801F6B34, 0x801F7BA8), and none is reached from the last arm (0x801F7BAC, entry 6 of the table at 0x801F69D8), so the phase never passes 0x6."
+
+[[arm]]
+entry = "0x801F6EF4"
+image = "ec1607d58a828022"
+range = "0x801F6F80..0x801F6F80"
+verdict = "unreachable"
+reason = "PROT 0943 body 0x801F6EF4: the phase jump table's bound (`sltiu 0x5` / `beq` at 0x801F6F80), taken only with ctx[+0x279] at 0x5 or above; the body's phase stores are `+1`s (0x801F74BC), and none is reached from the last arm (0x801F74C0, entry 4 of the table at 0x801F69F0), so the phase never passes 0x4."
+
+[[arm]]
+entry = "0x801F6A04"
+image = "612354c48153bc33"
+range = "0x801F6AA0..0x801F6AA0"
+verdict = "unreachable"
+reason = "PROT 0944 body 0x801F6A04: the phase jump table's bound (`sltiu 0x6` / `beq` at 0x801F6AA0), taken only with ctx[+0x279] at 0x6 or above; the body's phase stores are `+1`s (0x801F7374), and none is reached from the last arm (0x801F7378, entry 5 of the table at 0x801F69D8), so the phase never passes 0x5."
+
+[[arm]]
+entry = "0x801F6A24"
+image = "e24432fd154ae2c0"
+range = "0x801F6AA0..0x801F6AA0"
+verdict = "unreachable"
+reason = "PROT 0950 body 0x801F6A24: the phase jump table's bound (`sltiu 0xe` / `beq` at 0x801F6AA0), taken only with ctx[+0x279] at 0xe or above; the body's phase stores are `+1`s (0x801F7938), and none is reached from the last arm (0x801F793C, entry 13 of the table at 0x801F69D8), so the phase never passes 0xd."
+
+[[arm]]
+entry = "0x801F79F8"
+image = "62862162354c13e7"
+range = "0x801F7A88..0x801F7A88"
+verdict = "unreachable"
+reason = "PROT 0950 body 0x801F79F8: the phase jump table's bound (`sltiu 0x5` / `beq` at 0x801F7A88), taken only with ctx[+0x279] at 0x5 or above; the body's phase stores are `+1`s (0x801F7ABC, 0x801F7B9C, 0x801F7CBC, 0x801F8024), and none is reached from the last arm (0x801F8028, entry 4 of the table at 0x801F6A10), so the phase never passes 0x4."
+
+[[arm]]
+entry = "0x801F6A20"
+image = "a8a82e8a86e31fdb"
+range = "0x801F6AB8..0x801F6AB8"
+verdict = "unreachable"
+reason = "PROT 0951 body 0x801F6A20: the phase jump table's bound (`sltiu 0xc` / `beq` at 0x801F6AB8), taken only with ctx[+0x279] at 0xc or above; the body's phase stores are `+1`s (0x801F6B24, 0x801F6BAC, 0x801F76F0), and none is reached from the last arm (0x801F76F4, entry 11 of the table at 0x801F69D8), so the phase never passes 0xb."
+
+[[arm]]
+entry = "0x801F6A0C"
+image = "62862162354c13e7"
+range = "0x801F6A9C..0x801F6A9C"
+verdict = "unreachable"
+reason = "PROT 0952 body 0x801F6A0C: the phase jump table's bound (`sltiu 0x5` / `beq` at 0x801F6A9C), taken only with ctx[+0x279] at 0x5 or above; the body's phase stores are `+1`s (0x801F6B08, 0x801F6BB4, 0x801F6CD4, 0x801F6E8C, 0x801F6FF0), and none is reached from the last arm (0x801F6FF4, entry 4 of the table at 0x801F69D8), so the phase never passes 0x4."
+
+[[arm]]
+entry = "0x801F7118"
+image = "62862162354c13e7"
+range = "0x801F71A8..0x801F71A8"
+verdict = "unreachable"
+reason = "PROT 0952 body 0x801F7118: the phase jump table's bound (`sltiu 0x7` / `beq` at 0x801F71A8), taken only with ctx[+0x279] at 0x7 or above; the body's phase stores are `+1`s (0x801F7214, 0x801F72C0, 0x801F73E0, 0x801F7520, 0x801F79D8), and none is reached from the last arm (0x801F79DC, entry 6 of the table at 0x801F69F0), so the phase never passes 0x6."
+
+[[arm]]
+entry = "0x801F6A20"
+image = "ec1607d58a828022"
+range = "0x801F6AAC..0x801F6AAC"
+verdict = "unreachable"
+reason = "PROT 0963 body 0x801F6A20: the phase jump table's bound (`sltiu 0x12` / `beq` at 0x801F6AAC), taken only with ctx[+0x279] at 0x12 or above; the body's phase stores are `+1`s (0x801F77EC, 0x801F80A8) and `0x6` at 0x801F710C, and none is reached from the last arm (0x801F80AC, entry 17 of the table at 0x801F69D8), so the phase never passes 0x11."
+
+[[arm]]
+entry = "0x801F6A74"
+image = "f900be1c53389104"
+range = "0x801F6AF4..0x801F6AF4"
+verdict = "unreachable"
+reason = "PROT 0966 body 0x801F6A74: the phase jump table's bound (`sltiu 0x1d` / `beq` at 0x801F6AF4), taken only with ctx[+0x279] at 0x1d or above; the body's phase stores are `+1`s (0x801F89A4) and `0xa` at 0x801F7018, and none is reached from the last arm (0x801F89A8, entry 28 of the table at 0x801F69D8), so the phase never passes 0x1c."
