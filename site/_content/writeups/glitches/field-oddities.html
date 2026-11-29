@@ -6,7 +6,10 @@
 
 <div class="notice">
   <div class="notice-title">How this page was made</div>
-  The base of every section is static analysis of the USA disc: disassembly of <code>SCUS_942.54</code> and its overlays, and data decoded from the disc. Several sections also rest on emulator captures, and each says which kind. The Mt. Rikuroa capture is on a poked state: a retail cold boot from a memory-card save, with story flags cleared and the player teleported. The Fortress captures are one played memory-card save and one edited copy of it. The bath scene is read against the Japanese disc (<code>SCPS_100.59</code>) as well. Where a step is inferred rather than read or observed, the text says so. PROT numbers are extraction indices; <code>P1[n]</code> and <code>P2[n]</code> are records of a scene's script partitions 1 and 2.
+  <p>The base of every section is static analysis of the USA disc: disassembly of <code>SCUS_942.54</code> and its overlays, and data decoded from the disc. Several sections also rest on emulator captures, and each says which kind.</p>
+  <p>The Mt. Rikuroa capture is on a poked state: a retail cold boot from a memory-card save, with story flags cleared and the player teleported. The Fortress captures are one played memory-card save and one edited copy of it. The bath scene is read against the Japanese disc (<code>SCPS_100.59</code>) as well.</p>
+  <p>Where a step is inferred rather than read or observed, the text says so.</p>
+  <p>PROT numbers are extraction indices; <code>P1[n]</code> and <code>P2[n]</code> are records of a scene's script partitions 1 and 2.</p>
 </div>
 <section class="doc-section" id="work-err-rikuroa">
   <h2>WORK ERR on Mt. Rikuroa</h2>
@@ -153,7 +156,10 @@
     <li><strong>The platform.</strong> An emulator at a raised internal resolution, by inference from the picture; the uploader names none.</li>
   </ul>
   <p>The recording contradicts the replay on one point, the dialogue box. In the replay the pool only fills when the three-actor box is open on the peak frame; with the box closed, three or four slots stay free. In the recording the box has been closed for about a second when two requests fail. A played run therefore holds <strong>at least five more actors</strong> at the peak than the replay. The replay is a different party on a poked state (Vahn alone, teleported between trigger tiles); the reported runs are Noa with Terra, walked. Which of those differences supplies the actors is not measured.</p>
-  <p>The number on screen is then a derivation, and it is <strong>inference</strong>: the counter goes up once per request made while the stack is empty, the stager asks for two to seven slots a frame at the peak, and parts free themselves shortly after. A run that reaches the peak with the pool already full fails the requests of one frame and recovers. Every report reads 2; nothing in the instructions fixes that number, so its constancy says a played run is the same few actors over the limit each time. The failing caller is most likely the stager creating a part of the collapse, since the dialogue box is closed when the text appears. Three sources of extra actors are tested and ruled out on the replay's set-up: finished cutscene records do not accumulate, ordinary random battles do not leak slots, and nothing survives a real scene change.</p>
+  <p>The number on screen is then a derivation, and it is <strong>inference</strong>: the counter goes up once per request made while the stack is empty, the stager asks for two to seven slots a frame at the peak, and parts free themselves shortly after.</p>
+  <p>A run that reaches the peak with the pool already full fails the requests of one frame and recovers. Every report reads 2; nothing in the instructions fixes that number, so its constancy says a played run is the same few actors over the limit each time.</p>
+  <p>The failing caller is most likely the stager creating a part of the collapse, since the dialogue box is closed when the text appears.</p>
+  <p>Three sources of extra actors are tested and ruled out on the replay's set-up: finished cutscene records do not accumulate, ordinary random battles do not leak slots, and nothing survives a real scene change.</p>
 
   <h3>Addresses</h3>
   <table>
@@ -184,7 +190,9 @@
   <p>Mt. Rikuroa is singled out by the burst, not by its standing load: read from catalogued save states at rest it has 44 to 46 slots free, and the scenes <code>ropeway</code> (15), <code>garmel</code> (20 to 27), <code>koin3</code> (21) and <code>dolk</code> (25) are tighter.</p>
 
   <h3>Verifying it</h3>
-  <p>Put an execute breakpoint on <code>0x80020E0C</code> and play the climb from the mountain entrance through the Golem, from a save made before the Golem tile (flag <code>0x284</code> clear) in Noa's opening chapter, with Terra following. A hit is a failed spawn: the caller's return address is at <code>sp+0x38</code> and <code>s1</code> is the template of the actor that did not get a slot. The word at <code>0x8007C348</code>, logged every frame, shows the load directly: <code>0x8E</code> is an empty pool, <code>-1</code> is exhaustion. That played, unpoked run is the one measurement still missing. Without a debugger, the recording gives the check: beat the Golem, dismiss both of Terra's boxes, and the text appears about a second later, before the screen fades; it is gone after the next battle.</p>
+  <p>Put an execute breakpoint on <code>0x80020E0C</code> and play the climb from the mountain entrance through the Golem, from a save made before the Golem tile (flag <code>0x284</code> clear) in Noa's opening chapter, with Terra following.</p>
+  <p>A hit is a failed spawn: the caller's return address is at <code>sp+0x38</code> and <code>s1</code> is the template of the actor that did not get a slot. The word at <code>0x8007C348</code>, logged every frame, shows the load directly: <code>0x8E</code> is an empty pool, <code>-1</code> is exhaustion. That played, unpoked run is the one measurement still missing.</p>
+  <p>Without a debugger, the recording gives the check: beat the Golem, dismiss both of Terra's boxes, and the text appears about a second later, before the screen fades; it is gone after the next battle.</p>
   <h3>Open questions</h3>
   <ul>
     <li>The failed spawn is not captured. The recording shows that two requests fail and when, not which caller made them.</li>
@@ -469,7 +477,10 @@
   <p>The encounter format itself is on the <a href="../../formats/encounter.html">encounter page</a>.</p>
 
   <h3>Verifying it</h3>
-  <p>On an affected file, read byte <code>0x8008575A</code> (or save-block <code>+0x161A</code>): bit <code>0x04</code> is set. In the Fortress, break at <code>0x801DA208</code>: register <code>s0</code> holds the final per-step rate and <code>s2</code> points at the region record that won; the branch at <code>0x801D9FC8</code> shows which group was selected. To see the cause itself, play the Floating Castle escape with a breakpoint at <code>0x801D2F84</code>, let the clock fall below 1:00, reach the exit, and read the byte on the overworld. A player's test confirms the outcome of such an escape (no encounters, no Door of Light); the flag bit itself in such a file has not been read. Also not measured: whether returning from a battle charges the clock the same 20 seconds as a scene change.</p>
+  <p>On an affected file, read byte <code>0x8008575A</code> (or save-block <code>+0x161A</code>): bit <code>0x04</code> is set.</p>
+  <p>In the Fortress, break at <code>0x801DA208</code>: register <code>s0</code> holds the final per-step rate and <code>s2</code> points at the region record that won; the branch at <code>0x801D9FC8</code> shows which group was selected.</p>
+  <p>To see the cause itself, play the Floating Castle escape with a breakpoint at <code>0x801D2F84</code>, let the clock fall below 1:00, reach the exit, and read the byte on the overworld.</p>
+  <p>A player's test confirms the outcome of such an escape (no encounters, no Door of Light); the flag bit itself in such a file has not been read. Also not measured: whether returning from a battle charges the clock the same 20 seconds as a scene change.</p>
 </section>
 <section class="doc-section" id="rogues-tower-water">
   <h2>Rogue's Tower water changes the encounter rate</h2>
@@ -601,7 +612,9 @@
     <dt>Affects</dt><dd>Spikefish Flute escapes from a fixed set of scene-and-fight pairs (14 of 406 random formation rows, predicted by simulation; three Bio Castle freezes captured). Three Gillium Lv3 in Bio Castle (D) always freezes. A plain Run is safe</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - captured on a poked state; the water flags play no part</dd>
   </dl>
-  <p>The flute's attack shows a caption with the attack's name, &ldquo;Blowfish&rdquo;. The flute's escape skips the end of its own attack, so the caption is never taken down. It stays on screen through the escape and keeps pointing at its text after the battle has freed that memory. When the game reads the field's data back into the freed memory, the caption's &ldquo;text&rdquo; becomes picture data. Drawing it as text can send the text routine into a copy that never ends, and the game locks up on the black screen after the escape. Whether a given fight hits that depends on where the caption's text landed and on what overwrites it, not on the water.</p>
+  <p>The flute's attack shows a caption with the attack's name, &ldquo;Blowfish&rdquo;. The flute's escape skips the end of its own attack, so the caption is never taken down. It stays on screen through the escape and keeps pointing at its text after the battle has freed that memory.</p>
+  <p>When the game reads the field's data back into the freed memory, the caption's &ldquo;text&rdquo; becomes picture data. Drawing it as text can send the text routine into a copy that never ends, and the game locks up on the black screen after the escape.</p>
+  <p>Whether a given fight hits that depends on where the caption's text landed and on what overwrites it, not on the water.</p>
 
   <h3>The runs</h3>
   <p>State: a cold boot of the retail disc plus a memory-card load of the Bio Castle save (<code>playthrough-endgame-7saves.mcr</code> block 6, scene <code>jouind</code>), checkpointed in the field by <code>autorun_boot_continue.lua</code>. <strong>Poked</strong> once the field runs: bits <code>0x0E</code> of byte <code>0x8008575B</code> set to the value below (bit <code>0x01</code> kept), bag slot 0 set to the Spikefish Flute (<code>0x99</code>) x9, and the step counter <code>0x8007B5FC</code> set to 1. The walk, the battle (three Gillium Lv3, monster id 161 = <code>0xA1</code>), the commands and the return are the game's own code, driven by the pad. Probe <code>scripts/pcsx-redux/autorun_spikefish_flee_return.lua</code> on the fast core.</p>
@@ -933,7 +946,9 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   </ol>
 
   <h3>The fix</h3>
-  <p>The patcher's <code>--conkram-freeze-fix</code> (<a href="../../tooling/randomizer.html#conkram-freeze-fix">details</a>) makes both of a particle's memory requests safe, with four same-size edits of <code>SCUS_942.54</code>. Nine words of the move VM's op-<code>0x3C</code> handler are rearranged so a NULL animation block branches to the VM's own halt: the particle ends the way a script ends one and its render node goes back to the heap. A failed render node, which retail leaves as a NULL pointer for later code to write through, gets a shared stand-in node kept in free RAM instead. Both requests go through a quiet copy of the game's allocation routine that has no error counter, so a failure the fix absorbs leaves the <code>PRG ERR</code> readout off the screen. Every allocation that succeeds runs the retail instructions.</p>
+  <p>The patcher's <code>--conkram-freeze-fix</code> (<a href="../../tooling/randomizer.html#conkram-freeze-fix">details</a>) makes both of a particle's memory requests safe, with four same-size edits of <code>SCUS_942.54</code>.</p>
+  <p>Nine words of the move VM's op-<code>0x3C</code> handler are rearranged so a NULL animation block branches to the VM's own halt: the particle ends the way a script ends one and its render node goes back to the heap. A failed render node, which retail leaves as a NULL pointer for later code to write through, gets a shared stand-in node kept in free RAM instead.</p>
+  <p>Both requests go through a quiet copy of the game's allocation routine that has no error counter, so a failure the fix absorbs leaves the <code>PRG ERR</code> readout off the screen. Every allocation that succeeds runs the retail instructions.</p>
   <p>Run on the settings that froze, the patched disc passes: both saves reach past Conkram on SwanStation at 200 % and on PCSX-ReARMed's default, with <code>PRG ERR</code> at 0. A write watch on the bottom 256 bytes of RAM in PCSX-ReARMed's interpreter sees no store at all through the scene, where the retail disc makes 72. At console speed nothing fails, and past Conkram loads on the same vsync as with the retail disc.</p>
 
   <h3>What was captured</h3>

@@ -140,7 +140,9 @@
   </ul>
 
   <h3 id="ra-seru-verify">Verifying it</h3>
-  <p><strong>Observed, captured on a poked state.</strong> The run starts from a retail save state in Rim Elm with Vahn alone: Gimard at level 2, stash slot 0 all zero, Ra-Seru Meta form 1. Two bytes are written by hand - <code>0x800849BD = 0x07</code> (stash slot 0 level) and <code>0x800848A1 = 0x09</code> (the final form). At the next battle exit the stat rebuild runs, <code>FUN_800432BC</code> is entered with character 0, spell <code>0x9E</code>, slot 0, and on the next frame Vahn's list reads ids <code>9E 81</code>, levels <code>07 02</code>, with the stash unchanged. Since both bytes were written by hand, this shows the read side on live code. The battle in that run is a forced formation, which touches nothing in the character record.</p>
+  <p><strong>Observed, captured on a poked state.</strong> The run starts from a retail save state in Rim Elm with Vahn alone: Gimard at level 2, stash slot 0 all zero, Ra-Seru Meta form 1.</p>
+  <p>Two bytes are written by hand - <code>0x800849BD = 0x07</code> (stash slot 0 level) and <code>0x800848A1 = 0x09</code> (the final form). At the next battle exit the stat rebuild runs, <code>FUN_800432BC</code> is entered with character 0, spell <code>0x9E</code>, slot 0, and on the next frame Vahn's list reads ids <code>9E 81</code>, levels <code>07 02</code>, with the stash unchanged.</p>
+  <p>Since both bytes were written by hand, this shows the read side on live code. The battle in that run is a forced formation, which touches nothing in the character record.</p>
   <p>The write side shows in played saves with nothing poked: records where the Earth Talisman has been taken off read level 1 in stash slot 0, records where it never was read zero. No save examined carries a parked Palma above level 1, so they are consistent with the mechanism without proving it on their own.</p>
   <p>To repeat it:</p>
   <ol>
