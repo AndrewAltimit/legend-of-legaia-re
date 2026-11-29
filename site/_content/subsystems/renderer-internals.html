@@ -185,14 +185,29 @@
   <details class="disclosure">
     <summary id="gte">GTE emulator and trace harness</summary>
     <div class="disclosure-body">
-      <p><code>crates/render-kernels/src/gte.rs</code> is a bit-exact software model of the geometry coprocessor - not on the render path (that is f32 wgpu math) but the oracle it is measured against: q3.12 matrices, q19.12 translations, i64 multiply-add, <code>RTPT</code> with PSX saturation, and a full cop2 register file (vectors, MACs, IRs, the SXY/SZ/RGB FIFOs, FLAG at hardware bit positions). It covers the transform family (<code>RTPS/RTPT</code>, <code>NCLIP</code>, <code>AVSZ3/4</code>, <code>MVMVA</code>), the normal-colour family (<code>NCDS</code>.. <code>NCCT</code>, <code>CDP</code>, <code>CC</code>), the depth-cue family (<code>DCPL</code>, <code>DPCS/DPCT</code>, <code>INTPL</code>) and register transfers. <code>legaia-engine gte-replay --trace FILE</code> replays a captured retail trace against it.</p>
+  <p><code>crates/render-kernels/src/gte.rs</code> is a bit-exact software model of the geometry coprocessor. It is not on the render path (that is f32 wgpu math); it is the oracle the render path is measured against.</p>
+  <ul class="bullets">
+    <li><strong>Number formats:</strong> q3.12 matrices, q19.12 translations, i64 multiply-add, <code>RTPT</code> with PSX saturation.</li>
+    <li><strong>Registers:</strong> a full cop2 register file (vectors, MACs, IRs, the SXY/SZ/RGB FIFOs, FLAG at hardware bit positions), plus register transfers.</li>
+    <li><strong>Transform family:</strong> <code>RTPS/RTPT</code>, <code>NCLIP</code>, <code>AVSZ3/4</code>, <code>MVMVA</code>.</li>
+    <li><strong>Normal-colour family:</strong> <code>NCDS</code>.. <code>NCCT</code>, <code>CDP</code>, <code>CC</code>.</li>
+    <li><strong>Depth-cue family:</strong> <code>DCPL</code>, <code>DPCS/DPCT</code>, <code>INTPL</code>.</li>
+  </ul>
+  <p><code>legaia-engine gte-replay --trace FILE</code> replays a captured retail trace against it.</p>
     </div>
   </details>
 
   <details class="disclosure">
     <summary>Readings this page replaced</summary>
     <div class="disclosure-body">
-      <p>The field was once read as entirely unlit: a cold-boot <code>town01</code> sweep saw no lit handler, but <code>town01</code> sets a white back colour so its lit rows are indistinguishable from baked ones; <code>cave01</code>'s dark walls settle it. The world-map slot-4 data was once presumed the lit handlers' consumer; it is an animation bank, and breakpoints confirm no overworld execution. The player texture atlas was once placed in PROT 876 (it is PROT 0874 section 2). <code>FUN_8003DAA8</code> was read as a present driver (it is the CD load-kick driver). The draw-environment initialiser's <code>dtd = 0</code> misled a first reading that retail does not dither. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+    <ul class="bullets">
+      <li>The field was once read as entirely unlit: a cold-boot <code>town01</code> sweep saw no lit handler, but <code>town01</code> sets a white back colour so its lit rows are indistinguishable from baked ones; <code>cave01</code>'s dark walls settle it.</li>
+      <li>The world-map slot-4 data was once presumed the lit handlers' consumer; it is an animation bank, and breakpoints confirm no overworld execution.</li>
+      <li>The player texture atlas was once placed in PROT 876 (it is PROT 0874 section 2).</li>
+      <li><code>FUN_8003DAA8</code> was read as a present driver (it is the CD load-kick driver).</li>
+      <li>The draw-environment initialiser's <code>dtd = 0</code> misled a first reading that retail does not dither.</li>
+    </ul>
+    <p>See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </div>
   </details>
 </section>
