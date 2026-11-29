@@ -297,7 +297,14 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
     <li><strong>What a fighter shows</strong> is a separate display clip. An attack plays out to its last frame even after its exchange is booked, then drops to the idle; a hit reaction plays out, holds one tick and idles; a knockdown holds until the next round setup.</li>
   </ul>
   <h3>How fast a frame runs</h3>
-  <p>The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync. What slows it is the announcer: every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux, so the round&rsquo;s intro and the first second of the duel run a frame every three vsyncs, the finishing special&rsquo;s KO line every four or five, and the special&rsquo;s afterimages every two. The game advances by the step each frame, so a round lasts about as long either way; what moves is where the frames fall, which decides whether a press lands in time to chain the next attack.</p>
+  <p>The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync.</p>
+  <p>What slows it is the announcer. Every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux, so:</p>
+  <ul class="bullets">
+    <li>the round&rsquo;s intro and the first second of the duel run a frame every three vsyncs;</li>
+    <li>the finishing special&rsquo;s KO line runs a frame every four or five;</li>
+    <li>the special&rsquo;s afterimages run a frame every two.</li>
+  </ul>
+  <p>The game advances by the step each frame, so a round lasts about as long either way. What moves is where the frames fall, which decides whether a press lands in time to chain the next attack.</p>
   <p>The port runs the same law over a priced cost of each frame (the frame runner&rsquo;s count of the duel&rsquo;s instructions, and the announcer&rsquo;s windows), following the battle&rsquo;s CD timing setting: a console&rsquo;s in play (where the polls cost a sixteenth of the CPU and the cabinet stays at one vsync a frame), PCSX-Redux&rsquo;s in the films. Against a PCSX-Redux film of two rounds, every exchange of the first round lands on retail&rsquo;s vsync.</p>
   <h3>When the CPU throws</h3>
   <p>The opponent never leads. It throws only in answer to your throw, on the same frame and blind to what you picked, so the duel stands still until you press, and a player who holds back is never attacked. Its answer pulls it out of its own hit reaction; yours does not. A struck player&rsquo;s pad stays masked until the reaction clip ends, and a throw lands from the idle or straight after a booked hit, which is how a winning attack chains. The two attacks stand after a booking, so an attack with a second strike frame can hit twice on one exchange.</p>
@@ -447,7 +454,12 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
     </tbody>
   </table>
   </div>
-  <p>Each banner comes with an announcer line. The round banner flies two halves together, holds and flies them out; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced. The cabinet's banner states <code>0x33..0x36</code> drive the banner on their own clock. The title card and the round banner are pure frame-counter timelines. A third timeline long read as a per-round READY / FIGHT countdown is the all-clear announcer: only the five all-clear beats <code>0xFA..0xFE</code> call it, and run beside the round banner its <code>XA33</code> line cut the round number off. Its lines play one after another: the clip starter raises the drive's in-flight word as it cues a line, and the announcer, like the all-clear beat that waits at full black, does not move on until that word drops.</p>
+  <p>Each banner comes with an announcer line. The round banner flies two halves together, holds and flies them out; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced. The cabinet's banner states <code>0x33..0x36</code> drive the banner on their own clock. The title card and the round banner are pure frame-counter timelines.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Not a READY / FIGHT countdown</p>
+    <p>A third timeline long read as a per-round READY / FIGHT countdown is the all-clear announcer: only the five all-clear beats <code>0xFA..0xFE</code> call it, and run beside the round banner its <code>XA33</code> line cut the round number off.</p>
+  </aside>
+  <p>The all-clear announcer's lines play one after another: the clip starter raises the drive's in-flight word as it cues a line, and the announcer, like the all-clear beat that waits at full black, does not move on until that word drops.</p>
   <p>Both play hosts draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher. Before that builder existed, a seated duel showed a lone round digit: the HUD model was ported and built every frame, but neither host drew it.</p>
   <p class="dg-note">HUD renderer <code>FUN_801D2AFC</code> over the 51-record widget table <code>DAT_801D7160</code>; banner draw hook <code>FUN_801D67F0</code>; title card <code>FUN_801D59D4</code>, round banner <code>FUN_801D5C7C</code>, all-clear announcer <code>FUN_801D21FC</code>.</p>
 </section>
