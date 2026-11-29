@@ -28,7 +28,7 @@ portrait sheet on [`save-icon.md`](../formats/save-icon.md).
 | Outer dispatcher | `FUN_801DC6B4`, reached from the SCUS driver `FUN_80024190` | `engine-menus::save_subscreen::SaveScreenMachine` |
 | Sub-screen table | 33 pointers at `0x801E4F40` (ids `0x00..=0x20`) | `SaveSubScreen` (every id classified) |
 | Card drivers | `FUN_801DAE24` (load, `0x18`) / `FUN_801DAEF4` (save, `0x19`) over `FUN_801DD35C` | `SaveScreenFlow` + `SaveSelectSession` |
-| Card I/O | `FUN_801E3294` (libcd machine), `FUN_801E13B8` (op sequencer), the `bu` wrappers | `CardIoMachine`; block I/O is `legaia_save`'s synchronous card layer |
+| Card I/O | `FUN_801E3294` (card I/O machine), `FUN_801E13B8` (op sequencer), the `bu` wrappers | `CardIoMachine`; block I/O is `legaia_save`'s synchronous card layer |
 | Directory walk | `FUN_801E3AF0` / `FUN_801E3BA0` / `FUN_801E1208` | `card_directory_scan` / `card_free_blocks` / `classify_card_directory` |
 | Block compose | `FUN_801E1934`: memset, copy `0x1A18` live bytes, checksum at `+0x1FFC` | `engine-menu-runtime::card_write::write_save_into_card` over `legaia_save` |
 | Checksum | `FUN_801E38D8` | `save_block_checksum`, `legaia_save::card::sc_block_checksum_valid` |
@@ -403,7 +403,7 @@ test is "own anything to sell", not a save-block existence check. See
 
 | Stage | What the player picks | Count | Retail anchor |
 |---|---|---|---|
-| Pill row (`SLOT 1` / `SLOT 2`) | a memory-card **port** | 2 | the libcd channel's port (`chan = port * 16 + sub_op`) |
+| Pill row (`SLOT 1` / `SLOT 2`) | a memory-card **port** | 2 | the card channel's port (`chan = port * 16 + sub_op`) |
 | 5x3 grid | a save **block** on that card | 15 | the directory walk `FUN_801E1208`; per-slot buffer `0x801EF1B8 + N * 0x100` |
 | (filename) | the save **number** | - | `BASCUS-94254PRO-<nn>`, `nn` = list position `_DAT_801F0210` |
 
@@ -665,16 +665,16 @@ dialog's box and darkening, slid by `slot_preview_grid_draws_at`. A host
 that latches card events still ends the beat early, and a test that fixes the
 beat (`set_now_checking_frames`) skips the scan.
 
-### Libcd I/O state machine (`FUN_801E3294`)
+### Card I/O state machine (`FUN_801E3294`)
 
 The memory-card calls live in `FUN_801E3294`, a 5-state driver on
 `DAT_801EF188`. The channel argument is `chan = port * 16 + sub_op`.
 
 | State | Action |
 |---|---|
-| `0` | Init: BIOS-A thunk `FUN_8006EE14(chan)`; clear the frame counter `DAT_801EF17C`; go to `1`. |
+| `0` | Init: BIOS `A(0xAB)` thunk `FUN_8006EE14(chan)` (libcard `_card_info`); clear the frame counter `DAT_801EF17C`; go to `1`. |
 | `1` | Poll `FUN_801E3900()`; result `4` finalises through `FUN_8006EE34`; `1` goes to `2`. |
-| `2` | `FUN_801E39A8` + BIOS-A thunk `FUN_8006EE24(chan)`; go to `3`. |
+| `2` | `FUN_801E39A8` + BIOS `A(0xAC)` thunk `FUN_8006EE24(chan)` (libcard `_card_load`); go to `3`. |
 | `3` | Wait; same dispatch shape as state 1. |
 | `4` | Cleanup: stash the result in `DAT_801EF184/180`, reset to `0`. |
 

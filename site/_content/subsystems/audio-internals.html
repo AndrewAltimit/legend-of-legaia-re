@@ -61,18 +61,22 @@
 <section class="doc-section" id="swap-handshake">
   <h2>The track-swap handshake</h2>
   <p>Changing the music takes several frames, because the new track's bank has to be read off the CD. A script sometimes also needs to choose the exact moment the old track stops. Two pieces of code cooperate to do this: the field script, which asks for the change with op <code>0x35</code>, and the BGM poller <code>FUN_800243F0</code>, which runs every frame and carries the change out. They coordinate through the bits of one sound-flag word, <code>_DAT_8007B750</code>.</p>
-  <p>While a track change is in flight the poller runs a stage counter through a seven-entry jump table. In order, the walk does this:</p>
-  <ul class="bullets">
-    <li>Wait for the CD to go idle, and arm a 30-frame settle (a fixed countdown).</li>
-    <li>Tear down and close the BGM slot - unless bit 0 of the flag word is set - then kick the asynchronous load of the new track.</li>
-    <li>Count the settle down.</li>
-    <li>Install the score.</li>
-    <li>Re-attach the slot - unless bit 1 is set.</li>
-    <li>Latch the loaded track index.</li>
-  </ul>
+  <p>While a track change is in flight the poller runs a stage counter through a seven-entry jump table, one stage per call:</p>
+  <table class="data-table compact">
+    <thead><tr><th>Stage</th><th>What the poller does</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Wait for the CD to go idle, then arm a 30-frame settle (a fixed countdown)</td></tr>
+      <tr><td>1</td><td>Wait for the CD to go idle again</td></tr>
+      <tr><td>2</td><td>Tear down and close the BGM slot - unless bit 0 of the flag word is set - then kick the asynchronous load of the new track</td></tr>
+      <tr><td>3</td><td>Wait for the CD to go idle: this is the read of the track's bank</td></tr>
+      <tr><td>4</td><td>Wait for the settle to run out, then set bit 3. Stall here while bit 0 is set and bit 4 is clear; once past, clear bits 0, 3 and 4</td></tr>
+      <tr><td>5</td><td>Install the score</td></tr>
+      <tr><td>6</td><td>Re-attach the slot - unless bit 1 is set - latch the loaded track index, and reset the counter to stage 0</td></tr>
+    </tbody>
+  </table>
   <p>The figure follows one swap that the script owns from start to finish; the table after it lists every bit of the flag word.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 860 428" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A script-owned track swap. The script's sub-op 9 stores the new track id and sets flag bit 0. The poller waits for the CD to go idle, arms a 30-frame settle and, because bit 0 is set, leaves the old track on the slot; it kicks the load, counts the settle down and sets bit 3, then stalls while bit 0 is set and bit 4 is clear. The script's sub-op 0xA sees bit 3, detaches and closes the old track, sets bit 4 and clears bit 1. The poller installs the score, re-attaches the slot, clears bits 0, 3 and 4 and latches the loaded index.">
+    <svg viewBox="0 0 860 428" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A script-owned track swap. The script's sub-op 9 stores the new track id and sets flag bit 0. The poller waits for the CD to go idle, arms a 30-frame settle and, because bit 0 is set, leaves the old track on the slot; it kicks the load, waits for the read and the settle and sets bit 3, then stalls while bit 0 is set and bit 4 is clear. The script's sub-op 0xA sees bit 3, detaches and closes the old track, sets bit 4 and clears bit 1. The poller clears bits 0, 3 and 4, installs the score, re-attaches the slot and latches the loaded index.">
       <defs><marker id="ah-hs" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect x="40" y="6" width="180" height="40" rx="4" class="dg-node"/><text x="130" y="23" class="dg-label">Script</text><text x="130" y="38" class="dg-sub">op 0x35</text>
       <path d="M130 46 L130 424" class="dg-edge-dim"/>
@@ -83,12 +87,12 @@
       <path d="M130 70 L427 70" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="280" y="64" class="dg-edge-label" text-anchor="middle">sub-op 9: store the new id, set bit 0</text>
       <path d="M730 94 L754 94 L754 108 L733 108" class="dg-edge" marker-end="url(#ah-hs)"/>
-      <text x="720" y="104" class="dg-edge-label" text-anchor="end">wait for CD idle, arm a 30-frame settle</text>
+      <text x="720" y="104" class="dg-edge-label" text-anchor="end">stage 0: wait for CD idle, arm a 30-frame settle</text>
       <rect x="452" y="120" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="135" class="dg-sub">bit 0 set: the old track keeps the slot</text>
       <path d="M730 158 L754 158 L754 172 L733 172" class="dg-edge" marker-end="url(#ah-hs)"/>
-      <text x="720" y="168" class="dg-edge-label" text-anchor="end">kick the payload load, count the settle down</text>
+      <text x="720" y="168" class="dg-edge-label" text-anchor="end">stages 2, 3: kick the payload load, wait for the read</text>
       <path d="M730 198 L433 198" class="dg-edge" marker-end="url(#ah-hs)"/>
-      <text x="580" y="192" class="dg-edge-label" text-anchor="middle">set bit 3 - load settled</text>
+      <text x="580" y="192" class="dg-edge-label" text-anchor="middle">stage 4: settle elapsed, set bit 3</text>
       <rect x="452" y="216" width="396" height="22" rx="3" class="dg-node-warn"/><text x="650" y="231" class="dg-sub">stall while bit 0 is set and bit 4 is clear</text>
       <path d="M430 262 L133 262" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="280" y="256" class="dg-edge-label" text-anchor="middle">sub-op 0xA sees bit 3</text>
@@ -96,10 +100,10 @@
       <text x="162" y="296" class="dg-edge-label" text-anchor="start">detach and close the old track</text>
       <path d="M130 326 L427 326" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="280" y="320" class="dg-edge-label" text-anchor="middle">set bit 4, clear bit 1</text>
-      <path d="M730 350 L754 350 L754 364 L733 364" class="dg-edge" marker-end="url(#ah-hs)"/>
-      <text x="720" y="360" class="dg-edge-label" text-anchor="end">install the score, re-attach the slot</text>
-      <path d="M730 390 L433 390" class="dg-edge" marker-end="url(#ah-hs)"/>
-      <text x="580" y="384" class="dg-edge-label" text-anchor="middle">clear bits 0, 3, 4; latch the loaded index</text>
+      <path d="M730 354 L433 354" class="dg-edge" marker-end="url(#ah-hs)"/>
+      <text x="580" y="348" class="dg-edge-label" text-anchor="middle">stage 4: clear bits 0, 3, 4</text>
+      <path d="M730 382 L754 382 L754 396 L733 396" class="dg-edge" marker-end="url(#ah-hs)"/>
+      <text x="720" y="392" class="dg-edge-label" text-anchor="end">stages 5, 6: install the score, re-attach, latch</text>
     </svg>
     <figcaption>A swap started by sub-op 9 and committed by sub-op <code>0xA</code>: the old score holds its slot until the script releases it, so a cutscene picks the exact beat the outgoing music dies on.</figcaption>
   </figure>
@@ -119,7 +123,7 @@
   <p>After setting bit 3 the poller stalls while bit 0 is set and bit 4 is not. So a swap started by sub-op 9 keeps the old track until the script commits with sub-op <code>0xA</code>. The commit detaches and closes the old occupant, sets bit 4 and clears bit 1.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap for a port</p>
-    <p>A port that honours the sub-op 2 pause but drops the <code>0xA</code> commit leaves the music paused after the cutscene.</p>
+    <p>A port that honours the sub-op 2 stop (which raises the paused / detached bit 1) but drops the <code>0xA</code> commit leaves the music detached after the cutscene.</p>
   </aside>
 
   <h3 id="door-keeps-music">A door keeps its music only behind sub-op 6</h3>

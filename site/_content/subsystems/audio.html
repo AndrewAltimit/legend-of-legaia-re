@@ -92,7 +92,7 @@
     <li><strong>Stop, pause, replay.</strong> Sub-op 2 <em>stops</em> the track (notes cut, cursor back to the start), sub-op 3 <em>pauses</em> it (the sequence&rsquo;s volume goes to <code>0</code> first, so its notes cut at once, then they key off; cursor kept) and sub-op 4 <em>replays</em> it from its first event.</li>
     <li><strong>Hard cuts.</strong> Retail never cross-fades between tracks: the old sequence is keyed off (notes release through their own envelopes) and the new one starts that instant.</li>
     <li><strong>Movies leave the score alone.</strong> The movie player never touches the sequencer: a score the script left sounding keeps playing under the movie's audio, and one it stopped stays silent. Only the title attract stops the title theme, and the title screen restarts it from the top.</li>
-    <li><strong>The silent dawn.</strong> <code>town01</code> starts its theme and, while a story flag is clear, pauses it at once; the opening cutscene's own sub-op 9 brings it in.</li>
+    <li><strong>The silent dawn.</strong> <code>town01</code> starts its theme and, while a story flag is clear, stops it at once (sub-op 2); the opening cutscene's own sub-op 9 brings it in.</li>
   </ul>
 </section>
 
@@ -267,10 +267,10 @@
   <table class="data-table compact narrow">
     <thead><tr><th>Vsyncs after the exit</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>from the exit</td><td>the score plays on through the field init</td></tr>
+      <tr><td>0</td><td>the score plays on through the field init</td></tr>
       <tr><td>167</td><td>the same one-unit-a-vsync ramp starts</td></tr>
       <tr><td>244</td><td>the score is cut at volume 31, when the game-over hand-off closes both sources</td></tr>
-      <tr><td>after the cut</td><td>128 vsyncs of silence follow</td></tr>
+      <tr><td>245 to 372</td><td>nothing sounds, for 128 vsyncs</td></tr>
       <tr><td>373</td><td>the title theme starts from its head</td></tr>
     </tbody>
   </table>

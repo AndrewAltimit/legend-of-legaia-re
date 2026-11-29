@@ -516,10 +516,9 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
       <ul class="bullets">
         <li><strong>At the shore</strong> it is a level view behind the party with <code>H = 0x140</code> in place of the field&rsquo;s <code>0x200</code>, its yaw and focus following the lead as the D-pad aims him.</li>
         <li><strong>The cast press takes it from him:</strong> the wind-up pulls <code>TR.z</code> from <code>0x974</code> to <code>0x514</code>, drops <code>TR.y</code> to <code>0x5DC</code>, tilts it down to <code>0x50</code> and walks the focus out over the water.</li>
-        <li><strong>In the water</strong> its pitch tips further down as the line record shortens (<code>0x50 + (0x7D0 - record) &times; 0x17E / 2000</code>) and its yaw turns a quarter of the way toward the lure.</li>
+        <li><strong>In the water</strong> its pitch tips further down as the line record shortens (<code>0x50 + (0x7D0 - record) &times; 0x17E / 2000</code>) and its yaw turns a quarter of the way toward the lure. The retail <code>lure_cast</code> state reads exactly that pose: the cast&rsquo;s <code>TR</code> and the in-water pitch for its own line record.</li>
         <li><strong>A catch</strong> swings it round the landed fish, then cuts to a fixed shot of the party.</li>
       </ul>
-      The retail <code>lure_cast</code> state reads exactly that pose.
     </li>
         <li><strong>The rod and the party never share the frame.</strong> The rod exists only while the cast camera is out over the water, with the party behind the eye, so its draw order against Vahn is never tested; it draws over the water and the line.</li>
         <li><strong>The sky is not geometry.</strong> It is a screen-space strip of six 128 &times; 256 textured quads drawn behind everything, positioned on the projected horizon and scrolled by the lead&rsquo;s aim, over a blue clear colour <code>(0x17, 0x50, 0xA0)</code>. The lead draws it before the lure and the landed fish move the camera, so through the fight and the catch close-up it follows the camera a frame late.</li>

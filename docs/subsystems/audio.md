@@ -445,8 +445,8 @@ sequenceDiagram
     S->>F: sub-op 0xA sees bit 3
     S->>S: detach and close the old track
     S->>F: set bit 4, clear bit 1
-    P->>P: install SEQ, re-attach slot
-    P->>F: clear bits 0, 3, 4 and latch the loaded index
+    P->>F: clear bits 0, 3, 4
+    P->>P: install SEQ, re-attach slot, latch the loaded index
 ```
 
 The sound flag word `_DAT_8007B750` coordinates it with the script. The full
@@ -470,8 +470,8 @@ the close is what the poller's own teardown also does; `FUN_80026520`
 additionally clears the source's active flag and `SsSeqClose`s the handle
 where `FUN_800266E0` only rewinds and detaches), then sets bit 4 and clears
 bit 1. So a cutscene picks the exact beat the outgoing score dies on, and a
-port that honours the sub-op 2 pause but drops the `0xA` commit leaves the
-music paused after the cutscene. The arm's early-return when
+port that honours the sub-op 2 stop (which raises bit 1) but drops the `0xA`
+commit leaves the music detached after the cutscene. The arm's early-return when
 `_DAT_8007B868 != 0` mirrors the whole actor-sound family (`FUN_800266E0` /
 `FUN_80026520` / `FUN_80026478` all no-op behind the same gate): that word
 has **no setter in SCUS or any based overlay** - its only store is a bit-1
@@ -890,7 +890,7 @@ the op-`0x35` pause arms read and write one bit.
 
 A scene's entry script can start its track and immediately pause it for a
 story moment: town01's `P1[0]` starts global id 2016 then, while system flag
-`0x225` is clear, issues a sub-op 2 pause (`+0x5D..+0x91` of the record) -
+`0x225` is clear, issues a sub-op 2 stop (`+0x5D..+0x91` of the record) -
 the opening's silent dawn, repaired by the opening cutscene records' own
 sub-op 9 restarts (`35 E7 07 09`, `35 E0 07 09` + sub-`0xA` commits in the
 same MAN). The retail s3 free-roam capture confirms both halves: flag `0x225`
