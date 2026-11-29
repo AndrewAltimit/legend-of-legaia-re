@@ -284,7 +284,17 @@
     <li>The pause menu's Load runs the same arm with the word down and leaves the level alone.</li>
     <li>A New Game's black is the same arm: the title theme swells and fades under it and is stopped on the launch frame, and the port now holds the opening scene's music for that frame instead of stopping the theme at the confirm.</li>
   </ul>
-  <p>The load after the launch is silent too. A key-on census of a retail New Game reads the field's load mode from vsync 202, the scene load's level rest at 418, the field running from 582 and the opening's first note at 595. So the opening's music starts on the field's own frames, not at the launch.</p>
+  <p>The load after the launch is silent too. A key-on census of a retail New Game reads:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsync</th><th>What the census reads</th></tr></thead>
+    <tbody>
+      <tr><td>202</td><td>the field's load mode begins</td></tr>
+      <tr><td>418</td><td>the scene load rests the audio level</td></tr>
+      <tr><td>582</td><td>the field is running</td></tr>
+      <tr><td>595</td><td>the opening's first note</td></tr>
+    </tbody>
+  </table>
+  <p>So the opening's music starts on the field's own frames, not at the launch.</p>
   <p>The port holds the opening's commands until its own load hold runs out. In the retail-faithful mode the title theme's release and reverb ring out under the black and the first note sounds 15 frames past the load; with the load skipped it follows the launch frame.</p>
   <h3 id="battle-sound-set">The field script picks the fight's music</h3>
   <p>Which track a fight plays is the field script's choice, not the formation's. Op <code>0x35</code> sub-op 7 stores a <em>battle sound set</em> number (its operand read as a signed halfword, or <code>-1</code> when the operand&rsquo;s high byte is <code>0xFF</code>), and the scene's map init zeroes it on every entry. The battle intro reads it:</p>
