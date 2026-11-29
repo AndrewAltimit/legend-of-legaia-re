@@ -1,12 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; ghidra</div>
   <h1>Ghidra in Docker</h1>
-  <p class="lede">Ghidra is the static-analysis side of the project: it disassembles the game's executable and produces the per-function dumps every other page cites. It runs headlessly in a container and is driven by scripts, not a GUI - you ask a question, a Jython script answers it into a file on the host. Reach for it to learn what a function <em>is</em>: its instructions, its decompiled C, who calls it.</p>
+  <p class="lede">What does a routine in the game's code do, and who calls it? Ghidra answers that. It is the open-source disassembler and decompiler the project reads the game with, and it produces the per-function dumps (a routine's instructions and a C rendering of them) that every other page cites.</p>
+  <p class="lede">Here it runs headlessly in a Docker container and is driven by scripts, not a GUI: you ask a question, a Jython script answers it into a file on the host. Reach for it to learn what a function <em>is</em>: its instructions, its decompiled C, who calls it. To learn what the game <em>does</em> at run time, use the <a href="pcsx-redux-automation.html">emulator probes</a>.</p>
 </header>
 
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
-  <p>A PlayStation executable is a flat block of MIPS machine code with no symbols. Ghidra finds the function boundaries, recovers cross-references and renders each routine as C. The project keeps Ghidra's database local and commits only what is derived from it: format specs, function tables, and the port itself.</p>
+  <p>A PlayStation executable is a flat block of <a href="../reference/glossary.html#t-mips-ghidra">MIPS</a> machine code with no symbols: no function names, no variable names. Ghidra finds the function boundaries, recovers cross-references (which code refers to which address) and renders each routine as C.</p>
+  <p>The project keeps Ghidra's database local and commits only what is derived from it: format specs, function tables, and the port itself.</p>
+  <p>The path from the game's executable, <a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, to a dump on the host has five stages:</p>
   <ol class="steps">
     <li><b>SCUS_942.54</b><span>From <code>extracted/</code>, mounted read-only.</span></li>
     <li><b>Import</b><span>At base <code>0x8000F800</code>, once per program.</span></li>
@@ -24,16 +27,27 @@
     <dt>Image</dt><dd><code>blacktop/ghidra:12.0.4</code>, pinned by digest (Ghidra 12.0.4, OpenJDK 21), wrapped by <code>docker/ghidra.Dockerfile</code> so output files come back owned by you</dd>
     <dt>Input</dt><dd><code>extracted/SCUS_942.54</code> and overlay images - run <a href="extraction.html">extraction</a> first; the container mounts <code>extracted/</code> read-only</dd>
     <dt>Scripts</dt><dd>Jython 2.7, ASCII-only, each opening with <code># @runtime Jython</code> and <code># @category Legaia</code></dd>
-    <dt>Limit</dt><dd>Most game logic lives in RAM overlays, not the executable - a function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a></dd>
     <dt>Used by</dt><dd><a href="port-catalog.html">port catalog</a>, <a href="../reference/functions.html">function directory</a>, <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> (symbol names)</dd>
   </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What static analysis cannot see</p>
+    <ul>
+      <li>Most game logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game loads into RAM on demand, not in the executable. A function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a>.</li>
+      <li>Runtime-computed indexing (<code>lw r4, 0x18(r3)</code> where <code>r3</code> came from a table) stays invisible to any static scan. That is the point at which a <a href="pcsx-redux-automation.html">live watchpoint</a> takes over.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <div class="cli"><code>docker compose up -d ghidra</code></div>
-  <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -process SCUS_942.54 -noanalysis -postScript /scripts/dump/dump_funcs.py</code></div>
-  <p>Leave the container running and issue one <code>exec</code> per query. <code>-noanalysis</code> skips re-analysis on an already-analysed program; the script's output lands under <code>ghidra/scripts/</code> on the host.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Start the service, once</b><span><div class="cli"><code>docker compose up -d ghidra</code></div></span></li>
+    <li><b>Ask one question per <code>exec</code></b><span>Leave the container running. This query dumps the functions listed in <code>dump_funcs.py</code>:
+      <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -process SCUS_942.54 -noanalysis -postScript /scripts/dump/dump_funcs.py</code></div>
+      <code>-noanalysis</code> skips re-analysis on an already-analysed program.</span></li>
+    <li><b>Read the answer on the host</b><span>The script's output lands under <code>ghidra/scripts/</code>.</span></li>
+  </ol>
+  <p>The container sees three host folders:</p>
   <table>
     <thead><tr><th>Mount</th><th>Mode</th><th>Holds</th></tr></thead>
     <tbody>
@@ -46,7 +60,8 @@
 
 <section class="doc-section" id="importing-scus-942-54">
   <h2>Importing the executable</h2>
-  <p>A PSX-EXE is a <code>0x800</code>-byte header followed by the text section, which the header places at <code>0x80010000</code>. Basing the <strong>whole file</strong> at <code>0x8000F800</code> reproduces that mapping with no extra loader option: the header occupies the first <code>0x800</code> bytes and the first text byte lands on <code>0x80010000</code>.</p>
+  <p>This is done once. A PlayStation executable (a PSX-EXE) is a <code>0x800</code>-byte header followed by the text section (the code), which the header places at <code>0x80010000</code>. Basing the <strong>whole file</strong> at <code>0x8000F800</code> reproduces that mapping with no extra loader option: the header occupies the first <code>0x800</code> bytes and the first text byte lands on <code>0x80010000</code>.</p>
+  <p>Two commands: the first imports the file, the second analyses it.</p>
   <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -import /data/SCUS_942.54 -loader BinaryLoader -loader-baseAddr 0x8000F800 -processor MIPS:LE:32:default</code></div>
   <div class="cli"><code>docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia -process SCUS_942.54</code></div>
   <table>
@@ -64,14 +79,17 @@
 </section>
 
 <section class="doc-section" id="the-lui-addiu-gotcha">
-  <h2>The LUI+ADDIU gap</h2>
-  <p>MIPS builds a 32-bit constant from two 16-bit halves, and Ghidra's reference manager does not join them across instructions. A direct "who references <code>0x801C70F0</code>" query returns nothing even when the address is used everywhere. Every "find writers" script on this page exists to close that gap by tracking per-register <code>lui</code> immediates itself.</p>
+  <h2>The LUI+ADDIU gap: why "who references this address" returns nothing</h2>
+  <p>MIPS builds a 32-bit constant from two 16-bit halves: a <code>lui</code> instruction loads the upper half and a later <code>addiu</code> adds the lower. Ghidra's reference manager does not join them across instructions.</p>
+  <p>So a direct "who references <code>0x801C70F0</code>" query returns nothing even when the address is used everywhere. Every "find writers" script on this page exists to close that gap by tracking per-register <code>lui</code> immediates itself.</p>
+  <p>A store that Ghidra never attributes to its target looks like this:</p>
 <pre><code>lui   v0, 0x8008
 lw    v1, -0x488c(v1)     ; index counter
 addiu v0, v0, -0x3fe8     ; v0 = 0x8007C018  &lt;- the materializer site
 sll   v1, v1, 0x2
 addu  v1, v1, v0          ; mixes a loaded value in: the tracker bails here
 sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
+  <h3 id="which-script">Which script answers which question</h3>
   <table>
     <thead><tr><th>Question</th><th>Script</th><th>Notes</th></tr></thead>
     <tbody>
@@ -82,23 +100,36 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
       <tr><td>What format is this PROT entry?</td><td><code>asset categorize</code>, <code>asset stream</code>, <code>lzs-decode raw</code></td><td>Try the parsers first; reverse the loading call site only if none matches</td></tr>
     </tbody>
   </table>
-  <p>Runtime-computed indexing (<code>lw r4, 0x18(r3)</code> where <code>r3</code> came from a table) stays invisible to any static scan; that is the point at which a <a href="pcsx-redux-automation.html">live watchpoint</a> takes over.</p>
 </section>
 
 <section class="doc-section" id="adding-a-new-function-dump">
   <h2>Adding a function dump</h2>
-  <ol class="steps">
-    <li><b>Add the entry point</b><span>Append the address to <code>TARGETS</code> in <code>dump_funcs.py</code> - SCUS-resident addresses only. Overlay addresses (<code>&gt;= 0x801C0000</code>) go in a per-overlay <code>dump_&lt;label&gt;_overlay.py</code>, run with <code>-process overlay_&lt;label&gt;.bin -noanalysis</code> against that overlay's own program - overlays sharing a load base hold different code at the same address. Each such script is a header, a <code>TARGETS</code> list and one <code>dump_targets(currentProgram, TARGETS)</code> call into the shared <code>lib_dump.py</code>, which skips addresses the program does not hold and prefixes output <code>overlay_&lt;label&gt;_</code> so aliased VAs cannot collide. <code>list_programs.py</code> names the programs; <code>report_program_bases.py</code> says where each is based - check it before trusting printed addresses. <code>ghidra/scripts</code></span></li>
-    <li><b>Dump just that one</b><span><code>docker compose exec -e DUMP_ONLY=8002735c ghidra ... -postScript /scripts/dump/dump_funcs.py</code>. Without <code>DUMP_ONLY</code> the whole catalogue re-dumps. The variable is read inside the container, so it must travel via <code>exec -e</code>. <code>dump_funcs.py</code></span></li>
-    <li><b>Read the disassembly</b><span>Open <code>funcs/&lt;addr&gt;.txt</code>. Port and document from the instruction stream; the C is a hint about where to look (see <a href="#decompiler-artifacts">artifacts</a>). <code>funcs/</code></span></li>
+  <p>Four steps take an address to a dump the docs can cite.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Add the entry point</b><span>Append the address to <code>TARGETS</code> in <code>dump_funcs.py</code>. That list takes addresses in the executable only; an overlay address (<code>&gt;= 0x801C0000</code>) goes in a per-overlay script instead (below).</span></li>
+    <li><b>Dump just that one</b><span><code>docker compose exec -e DUMP_ONLY=8002735c ghidra ... -postScript /scripts/dump/dump_funcs.py</code>. Without <code>DUMP_ONLY</code> the whole catalogue re-dumps. The variable is read inside the container, so it must travel via <code>exec -e</code>.</span></li>
+    <li><b>Read the disassembly</b><span>Open <code>funcs/&lt;addr&gt;.txt</code>. Port and document from the instruction stream; the C is a hint about where to look (see <a href="#decompiler-artifacts">artifacts</a>).</span></li>
     <li><b>Record it</b><span>Notable entry points join the <a href="../reference/functions.html">function directory</a>; a port carries a <code>// PORT: FUN_&lt;addr&gt;</code> tag the <a href="port-catalog.html">catalog</a> reads.</span></li>
   </ol>
+  <h3 id="overlay-dumps">An overlay address needs its own program</h3>
+  <p>Overlays that share a load base hold different code at the same address, so each overlay is imported as a separate Ghidra <em>program</em> and dumped against that program.</p>
+  <ul class="bullets">
+    <li>The address goes in a per-overlay <code>dump_&lt;label&gt;_overlay.py</code>, run with <code>-process overlay_&lt;label&gt;.bin -noanalysis</code>.</li>
+    <li>Each such script is a header, a <code>TARGETS</code> list and one <code>dump_targets(currentProgram, TARGETS)</code> call into the shared <code>lib_dump.py</code>.</li>
+    <li><code>lib_dump.py</code> skips addresses the program does not hold and prefixes output <code>overlay_&lt;label&gt;_</code>, so aliased addresses cannot collide.</li>
+    <li><code>list_programs.py</code> names the programs, and <code>report_program_bases.py</code> says where each is based. Check it before trusting printed addresses.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="script-catalogue">
   <h2>Script catalogue</h2>
-  <p>The scripts sit in bucket subdirectories of <code>ghidra/scripts/</code> (<code>dump/</code>, <code>find/</code>, <code>inventory/</code>, <code>repair/</code>, <code>symbols/</code>, <code>import/</code>, shared modules in <code>lib/</code>, one-offs in <code>archive/</code>); outputs and the <code>funcs/</code> corpus stay at the top level. Run a script by its absolute container path, <code>-postScript /scripts/dump/dump_funcs.py</code>: headless Ghidra neither searches <code>-scriptPath</code> recursively nor puts a script's own directory on the Jython path, so a script importing from <code>lib/</code> adds <code>/scripts/lib</code> itself.</p>
-  <p>All Jython, run inside the container with <code>-postScript</code>; edit the constants at the top of a script to aim it. Without the <code># @runtime Jython</code> header the analyzer routes a <code>.py</code> to the PyGhidra provider the image does not enable.</p>
+  <p>The scripts sit in bucket subdirectories of <code>ghidra/scripts/</code>: <code>dump/</code>, <code>find/</code>, <code>inventory/</code>, <code>repair/</code>, <code>symbols/</code>, <code>import/</code>, shared modules in <code>lib/</code>, one-offs in <code>archive/</code>. Outputs and the <code>funcs/</code> corpus stay at the top level.</p>
+  <p>Three rules apply to every script:</p>
+  <ul class="bullets">
+    <li><strong>Run it by its absolute container path,</strong> <code>-postScript /scripts/dump/dump_funcs.py</code>. Headless Ghidra neither searches <code>-scriptPath</code> recursively nor puts a script's own directory on the Jython path, so a script importing from <code>lib/</code> adds <code>/scripts/lib</code> itself.</li>
+    <li><strong>Aim it by editing the constants at its top.</strong> All of them are Jython, run inside the container with <code>-postScript</code>.</li>
+    <li><strong>Keep the <code># @runtime Jython</code> header.</strong> Without it the analyzer routes a <code>.py</code> to the PyGhidra provider the image does not enable.</li>
+  </ul>
   <table>
     <thead><tr><th>Family</th><th>Script</th><th>Purpose</th></tr></thead>
     <tbody>
@@ -164,7 +195,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
 
 <section class="doc-section" id="decompiler-artifacts">
   <h2>Decompiler artifacts that produce false claims</h2>
-  <p>Ghidra's C is a <em>rendering</em> of the instruction stream. Each row below has already put a wrong statement into this project's docs. Port and document from the disassembly; treat the C as a pointer to where to look.</p>
+  <p>Ghidra's C is a <em>rendering</em> of the instruction stream, and a rendering can be wrong where the instructions are not. Each row below has already put a wrong statement into this project's docs. Port and document from the disassembly; treat the C as a pointer to where to look.</p>
   <table>
     <thead><tr><th>Artifact</th><th>Looks like</th><th>What settles it</th></tr></thead>
     <tbody>
@@ -183,7 +214,9 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   <details class="disclosure">
     <summary>Transcription hazard: <code>lui</code> plus a negative displacement</summary>
     <div class="disclosure-body">
-      <p>A <code>lui a0,0x8008</code> several instructions above <code>sw v0,-0x454c(a0)</code> writes <code>0x8007BAB4</code>, not a <code>0x8008xxxx</code> address. Transcribing the halves separately lands the name a whole 64 KiB page high, and the wrong name is plausible because <code>0x8008xxxx</code> is real RAM. Resolve the pair - <code>(lui_imm &lt;&lt; 16) + sign_extend(disp)</code> - before naming a global; suspect any <code>0x8008xxxx</code> global whose cited site uses a negative displacement.</p>
+      <p>A <code>lui a0,0x8008</code> several instructions above <code>sw v0,-0x454c(a0)</code> writes <code>0x8007BAB4</code>, not a <code>0x8008xxxx</code> address.</p>
+      <p>Transcribing the halves separately lands the name a whole 64 KiB page high, and the wrong name is plausible because <code>0x8008xxxx</code> is real RAM.</p>
+      <p>Resolve the pair, <code>(lui_imm &lt;&lt; 16) + sign_extend(disp)</code>, before naming a global. Suspect any <code>0x8008xxxx</code> global whose cited site uses a negative displacement.</p>
     </div>
   </details>
   <details class="disclosure">
@@ -199,6 +232,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each row is one claim on this page and the instruction or function that shows it.</p>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>
     <tbody>
