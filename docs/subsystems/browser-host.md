@@ -725,8 +725,8 @@ retail availability gating.
 
 Nothing here is an input path, and that is the design: the driver is
 `World::tick_fishing`, which reads the pad word the page already routes each
-frame. Circle casts and locks the power meter, Cross reels, Square reels
-harder - and because the ported reel decoder classifies the two held bits,
+frame. Cross or Square casts and locks the power meter, Cross reels, Square
+reels harder, Circle or L2 goes back to the shore - and because the ported reel decoder classifies the two held bits,
 holding both resolves the way retail does rather than the way a host `if` chain
 would. The banner one-shots seed off `World::minigames.fishing_events`, the
 same list the native window reads.
