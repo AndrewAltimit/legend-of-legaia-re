@@ -3804,7 +3804,7 @@ word `2015`); the sweep counts those as one track.
 | `playing` | that sequence is playing exactly when the engine's gate is open | every walkable state |
 | `seq_vol` | its `+0x58` against the engine sequencer's volume, same track | every state on one track |
 | `tempo` | its `+0x94` is a tempo its score writes, rounded as `FUN_80062410` rounds (`0x80062598..0x800625E4`) | every state on one track |
-| `ambient` | the engine sounds as many SFX-bus voices as retail has cue voices ringing | every state with a cue voice |
+| `ambient` | the engine sounds as many SFX-bus voices as retail has cue voices ringing; on a PCSX-Redux state, looping voices only | every state with a cue voice; a PCSX-Redux state with a looping one |
 | `battle_track` | the battle source's track is what `music_labels::battle_track_for_sound_set` (the rule `World::swap_to_battle_bgm` runs) picks from the state's own sound set and `DAT_8007B64B` | every battle state scored |
 
 Battle states are not seeded - the battle half of the corpus is
@@ -3975,9 +3975,9 @@ the engine keeps `2000` too ([the overworld's story cutscenes](#the-overworlds-s
 `map01_tree_revival_cutscene` sounds `2035`, kept by `vozz` `P1[7]`, under `map01`'s word
 `2000`. A card-load seed has no arrival through a partition-1 beat, so the scenario names that
 history (`kept_bgm = 2035`). The seed starts the kept track after the entry's first slice and
-latches the scene's word onto it once it sounds. Its `ambient` row is the revival's own cues:
-scene cue `0x22A` pushed by `P2[31]` (`36 00 80 2A 02` at `+0x152` and `+0x1AF`) ahead of the PC
-the seed resumes the record on, beside the emitter on `0x22B`.
+latches the scene's word onto it once it sounds. Its `ambient` row is the revival's emitter
+on `0x22B`; the `0x22A` one-shots `P2[31]` pushes (`36 00 80 2A 02` at `+0x152` and `+0x1AF`)
+ended long before the state ([below](#a-pcsx-redux-state-vouches-only-for-its-looping-cues)).
 Neither is a card load's music: a save cannot be made inside either record, and across the
 library's walkable states (the retail card boots among them) the seeded engine sounds
 retail's track on every other row.
@@ -4004,32 +4004,51 @@ So the channel counts a PCSX-Redux state's records that agree on tone page, prog
 VAB slot once (`RetailAudio::cue_sounds`); a mednafen state brings the SPU's own envelopes and
 every sounding voice counts.
 
-<a id="the-ambient-misses-are-mid-sample"></a>
-**The `ambient` channel's misses are voices mid-sample.** A PCSX-Redux state also carries its SPU
-thread's own channel records (the `spu` message's `channel` list: `on`, the `start` and `current`
-pointers, the envelope's state and level), so whether a record's `7FFF` is the hold above can be
-read off the state. In the seven states the channel misses on (`garmel_zeto_defeat_pre_line`,
-`map01_tree_revival_cutscene`, `conc3_ceremony_lab`, both `doman_mrs_usha_quiz_picker` states,
-`urudre2_rampart_flyer`, `minigame_fishing_retail_shore`), every counted voice is `on`, in its
-sustain, with its current pointer partway through its sample: `6` of `10` vsyncs into it on
-`conc3`, `17` and `24` of `46` on the two quiz-picker states (one key-on, the states seven vsyncs
-apart). None is a one-shot held past its end. What they show is when retail keyed each sound
-against the instant the seed samples:
+<a id="a-pcsx-redux-state-vouches-only-for-its-looping-cues"></a>
+**A PCSX-Redux state vouches only for its looping cues.** A state's SPU channel records (the
+`spu` message's `channel` list: `on`, the `start` and `current` pointers, the envelope) are the
+SPU thread's, and that thread runs on the host's audio clock. Over the `72` vsyncs between
+`minigame_fishing_retail_ready` and `minigame_fishing_retail_shore` the shore's cue voice on
+voice 20 moves `0x380` bytes through its sample, about five vsyncs of playback, and a key-on
+census run from the ready state (`autorun_keyon_census.lua`) keys no cue voice in the `300`
+vsyncs after it. The shore's three cue voices are one-shots of `16` to `20` vsyncs, keyed before
+the ready state, and still `on` at `7FFF`. On `map01_tree_revival_cutscene`, voices 22 and 23
+carry the `0x22A` that `P2[31]` pushes at `+0x1AF`. A census from `vozz_tree_grown` through
+`vozz` `P1[7]` and into `P2[31]` keys them `607` vsyncs before the teardown that lands `554`
+vsyncs after the state. Their sample is `371` vsyncs long and ends without repeat. They
+should have gone silent long before the state, and in the state they are still sounding. So a
+current pointer is no clock, and a PCSX-Redux record of a one-shot is no evidence that it sounds
+at the state's instant.
 
-- **The quiz picker is the drive's press.** The engine pushes `0x207` eleven ticks after the page
-  at `+0x4C8` opens, types the page, and waits `95` ticks for the gate's press before the picker
-  slides; retail's player pressed as the page finished, so its picker had slid by the time the cue
-  was `24` vsyncs old. The cue sits on the same beat on both sides; the seat is the harness's.
-- **Gala's line at `garmel` keys on time.** The gate stands on the record's op `0x36` at `+0x1C1`;
-  the engine pushed `0x20F` `86` ticks before it, and retail's two one-shot voices of that row are
-  `87` vsyncs into their sample. Retail also holds two looping voices (tones `0` and `1` of slot `3`,
-  voices `19` and `20`) that no engine cue keys.
-- **`conc3_ceremony_lab`** holds a one-shot keyed six vsyncs before the state, while the record
-  (flat `90`) steps from `+0x7C6` to the gate at `+0x810`; the engine pushes no cue in that stretch.
+The sample's own end flags are static, though: a one-shot's ends in an end block without repeat
+(flag `1`), which mutes the voice; a loop's ends in end and repeat (flag `3`). The channel reads
+each counted voice's sample out of the state's sound RAM (`psx_pcsx_redux::SpuView`) and, on a
+PCSX-Redux state, scores only the looping cues
+(`RetailAudio::cue_loop_sounds`) against the engine's looping SFX voices over the same span
+(`EngineAudio::sfx_loop_voices_peak`); a state whose cue voices are all one-shots leaves the
+channel unscored. A mednafen state's envelopes are on emulated time, and every sounding voice
+counts as before. Read this way:
 
-The looping pair on `garmel`, the `conc3` cue, `map01`'s four voices (two looping, two one-shots, where
-the engine peaks at two) and the fishing shore's three one-shots (`7` to `16` vsyncs old, no engine
-cue) have no producer named yet.
+- **`garmel_zeto_defeat_pre_line`'s looping pair is an emitter the card load never spawned.**
+  Voices 19 and 20 are stager record 4 (cue `0x20C`, its record base `+0x196` at the part's
+  `+0x48`), which `garmel`'s `P2[12]` installs (`34 30 03`) and which loops while flag `0x363`
+  is up. `chapter2_garmel_pre_zeto` already holds it, keyed, before the fight. The part survives
+  the fight, and the arm keys it again once the mode word returns to `3`: the census keys voices
+  19 and 20 at `0x80022644` on the vsync record `P2[14]` pushes `0x20F`. A card load replays
+  neither `P2[12]` nor the part, so the audio seed spawns each live retail emitter whose record
+  no engine part runs, at retail's position, program words and levels
+  (`World::seat_missing_emitters`), and the engine's own arm keys it.
+- **`map01_tree_revival_cutscene`** holds the revival's emitter (`0x22B`, voices 16 and 17) on
+  both sides; its two `0x22A` voices are the stale one-shots above.
+- **`conc3_ceremony_lab`'s one-shot is a gate seat.** `P2[10]` pushes `0x204` five times at
+  `+0x7C9` .. `+0x7F6`, with delays of `12`, `32`, `45`, `55` and `68` vsyncs. The fifth push
+  overwrites the first slot, so the delay-`12` cue never plays. The state's ring holds `0x204`
+  on two slots, with `3` and `16` vsyncs left: those are the delay-`55` and delay-`68` pushes,
+  `52` vsyncs after the pushes. The gate is `+0x810`, the `AD` test that waits on actor `0x45`'s
+  move; retail had stood on it for about `30` vsyncs. The engine meets the gate on its first
+  tick there, `18` vsyncs after its own pushes, so it is still ahead of its delay-`32` key.
+- **The quiz picker, the fishing shore and `urudre2_rampart_flyer`** count one-shots only and
+  are unscored.
 
 ## The keying differential
 
