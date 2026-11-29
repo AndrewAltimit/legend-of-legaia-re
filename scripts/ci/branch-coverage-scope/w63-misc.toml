@@ -132,3 +132,15 @@ image = "e4a63dd3da7f9d76"
 range = "0x801D1F08..0x801D1F08"
 verdict = "unreachable"
 reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x80018DB0"
+range = "0x80018DBC..0x80018DE8"
+verdict = "unported"
+reason = "CD watchdog ahead of the rumble cadence: a live 0x8007BC70 counts down and at zero reloads 0x4B0 and calls CdControl(9) (CdlPause) at 0x80018DFC; the engine has no CD drive to pause, and RumbleActuator::step ports only the actuator half from 0x80018E04"
+
+[[arm]]
+entry = "0x80065BAC"
+range = "0x80065E28..0x80065F04"
+verdict = "unported"
+reason = "libsnd's deferred attribute flush: per voice, the dirty byte at 0x801CE060 picks the shadow volume (bit 1), pitch (4), ADSR rate (8) and ADSR pair (0x10) at 0x801CE080 into one SpuSetVoiceAttr call (0x80065F0C) and clears the byte; the engine sequencer writes those attributes to its Spu when the event happens and keeps no shadow, and the events' dirty marks are compared where they are set (libsnd_voices' dirty masks)"
