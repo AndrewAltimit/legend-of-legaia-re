@@ -39,4 +39,13 @@ fn cam_pose_env_round_trips() {
     };
     assert_eq!(cam_pose_from_env(&cam_pose_to_env(&p)), Some(p));
     assert_eq!(cam_pose_from_env("1,2,3"), None);
+    // Palma's sweep rolls the camera: the roll rides along, and an
+    // eight-field pose (no roll) still parses.
+    let rolled = BattleCamPose { roll: -31.0, ..p };
+    assert_eq!(cam_pose_from_env(&cam_pose_to_env(&rolled)), Some(rolled));
+    assert_eq!(cam_pose_from_env("0,2919,0,1280,4608,649,0,-47"), Some(p));
+    assert_eq!(
+        cam_align_from_env(&cam_align_to_env(&(rolled, p))),
+        Some((rolled, p))
+    );
 }
