@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; host drift</div>
   <h1>Host drift: keeping three hosts on one engine</h1>
-  <p class="lede">The port ships one engine behind three framebuffers: the native play window, the browser play page and the browser minigames page. A feature wired into one host and not another is invisible in a diff, because no file holds both columns. This page covers the gates that catch that class of defect, what each cannot see, and the two runs that compare the hosts' actual output.</p>
+  <p class="lede">The port ships one engine behind three framebuffers: the native play window, the browser play page and the browser minigames page. A feature wired into one host and not another is invisible in a diff, because no file holds both columns. This page covers the gates that catch that class of defect, what each cannot see, and the three runs that execute both hosts and compare what they hold and draw: the frame-body trace, the field image and the host pair.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -149,7 +149,7 @@
   </dl>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
-    <p>Retail. The pair compares one host with the other, so both can be wrong together. It prints and asserts nothing, and it needs a disc, a built bundle and a display.</p>
+    <p>Retail. The pair compares one host with the other, so a retail draw missing from both reads as agreement, as it does for every tier (<a href="#shared">a symmetric absence is parity</a>). The run prints; it asserts nothing and is not a CI gate, since it needs a disc, a built bundle and a display.</p>
   </aside>
 
   <h3 id="host-pair-rasteriser">Which rasteriser draws the page decides part of the residue</h3>

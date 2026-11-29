@@ -164,7 +164,12 @@
     <dt><code>autorun_title_overlay_writer_hunt.lua</code>, <code>autorun_title_staging_capture.lua</code></dt><dd>The SCUS-side title-overlay loader and its PROT source (cold boot).</dd>
     <dt><code>autorun_dump_full_ram.lua</code>, <code>autorun_boot_walk_snapshots.lua</code></dt><dd>One-shot 2 MiB dump; multi-point dumps across a boot (degrades past ~10 chunks).</dd>
     <dt><code>autorun_load_screen_dump.lua</code></dt><dd>Framebuffer + RAM at the load screen for sprite-source pinning.</dd>
+    <dt><code>autorun_movie_state.lua</code></dt><dd>Saves a state with an STR movie on screen: from a field state it makes the two stores field-VM op <code>4C E2</code> makes, then saves at set vsync counts into the movie. The frame on screen is the movie's own, so the state is a retail reference for the movie decoder whatever story point the source state stands at.</dd>
+  </dl>
+  <h3 id="cat-audio">Audio</h3>
+  <dl class="kv terms stack">
     <dt><code>autorun_audio_trace.lua</code></dt><dd>Per-vsync SPU state stream for the audio parity oracle.</dd>
+    <dt><code>autorun_kon_cycle_watch.lua</code></dt><dd>The CPU cycle of each per-frame flush (<code>FUN_80065BAC</code>) and each KON write (<code>FUN_8006B854</code>): where inside a vsync a sequence's key-ons reach the SPU.</dd>
   </dl>
   <h3 id="cat-patched-disc-verification-memory-card-tier">Patched-disc verification</h3>
   <dl class="kv terms stack">
@@ -191,11 +196,6 @@
     <dt><code>autorun_s5_encounter.lua</code>, <code>_s5_actors</code>, <code>_s5_tetsu</code>, <code>_s5_spar</code></dt><dd>Rim Elm's opening has no random encounters; the first fight is the scripted Tetsu spar.</dd>
     <dt><code>autorun_door_hop.lua</code></dt><dd>Crosses a chain of doors by holding the player on each walk-on tile and saves a state per scene reached; a gated door refuses and ends the run.</dd>
     <dt><code>autorun_record_inputs.lua</code>, <code>autorun_replay_inputs.lua</code>, <code>autorun_btnmap.lua</code></dt><dd>Record human input, replay it headlessly through the pad (not RAM writes); the pad-mask layout.</dd>
-  </dl>
-  <h3 id="cat-other-captures">Other captures</h3>
-  <dl class="kv terms stack">
-    <dt><code>autorun_movie_state.lua</code></dt><dd>Makes op <code>4C E2</code>'s two stores from a field state and saves states into the movie.</dd>
-    <dt><code>autorun_kon_cycle_watch.lua</code></dt><dd>The CPU cycle of each per-frame flush and each KON write: where inside a vsync key-ons reach the SPU.</dd>
   </dl>
   <details class="disclosure" id="probe-details">
     <summary>Per-probe detail: what the longer probes arm, what they answered, and the caveat that bit</summary>

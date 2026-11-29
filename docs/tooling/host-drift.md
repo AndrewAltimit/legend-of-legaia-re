@@ -26,9 +26,10 @@ flowchart TD
 ```
 
 Every tier is a source scan. Each answers exactly one question and is silent
-about the rest, so a green suite is a floor, not host parity. Two checks run
-both hosts: the [frame-body trace](#output-level-the-frame-body-trace), in one
-process and without a renderer, and the [host pair](#the-host-pair-run), which
+about the rest, so a green suite is a floor, not host parity. Three checks run
+both hosts: the [frame-body trace](#output-level-the-frame-body-trace) and the
+[field image](#output-level-the-field-image), each in one process and without
+a renderer, and the [host pair](#the-host-pair-run), which
 runs the window and the built page and compares what each put on the screen.
 
 | Tier | Question | Declared in | Blind to |
