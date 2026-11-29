@@ -19,16 +19,17 @@
   <dl class="kv">
     <dt>Actor</dt><dd>One combatant&rsquo;s record. <code>actor[+N]</code> is byte <code>N</code> of it; the eight records are reached through a pointer table of slots (<a href="battle.html#actor-table">battle</a>).</dd>
     <dt>Battle context</dt><dd>The one per-battle struct (<a href="../reference/glossary.html#t-battle-context-ctx">glossary</a>); <code>ctx[N]</code> is byte <code>N</code> of it.</dd>
-    <dt>Arm</dt><dd>One case of the jump table: the code that runs while the state byte holds that value.</dd>
+    <dt>Arm</dt><dd>One branch of a routine. The driver has one arm per handled state value, reached through its jump table.</dd>
     <dt>Pass</dt><dd>One run of the game&rsquo;s per-frame logic, and so one run of the driver (<a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>). A state that is waiting is re-entered every pass until its condition holds.</dd>
-    <dt>Seed state</dt><dd>State <code>0x0C</code>, where a committed command is turned into an action and the band is picked.</dd>
+    <dt>Seed state</dt><dd>State <code>0x0C</code>, the action seed: it builds the action queue, rolls the camera variant and dispatches on the action category, which picks the band.</dd>
+    <dt>Done band</dt><dd>States <code>0x50..0x52</code>, where an action is cleaned up before the turn passes on. <code>0x50</code> runs the Final Heal revive, re-orders the round, sets the action-end pose and arms the fade-down timer; <code>0x51</code> restores the audio level, waits on the HP-bar settle gate and unloads the HUD elements; <code>0x52</code>, entered only after a Seru absorb, holds the &ldquo;acquired the power of&rdquo; banner. The band exits to the end-of-action gate <code>0x5A</code>.</dd>
     <dt>Park</dt><dd>A state that waits on a condition with no timeout. If the condition never comes true, the battle hangs there.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="how-it-works">
   <h2>One state byte walks a band per command</h2>
-  <p>Every action starts at the same three states, branches into the band its command category names, and leaves through the same two exits: the Done band and the end-of-action gate.</p>
+  <p>Every action starts at the same three states and branches into the band its command category names. Most bands then run the Done band and the end-of-action gate; the figure shows the two paths that skip the Done band.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle action state machine: the seed state reads the action category and branches into Attack, Magic, Item, Spirit, monster flee or party run bands; Magic can detour through the summon band or a paged cast module; every band funnels into the Done band and the 0x5A end-of-action gate, which hands the turn to the next actor, ends the round at 0xFF, or raises the battle-end signal on a wipe; a successful party run raises the same signal">
       <defs><marker id="ba-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -147,15 +148,58 @@
 <section class="doc-section" id="attack-walkthrough">
   <h2>One attack, state by state</h2>
   <p>The attack band is the one most turns take. A party member's committed Attack plays out like this:</p>
-  <ol class="steps">
-    <li><b>0x14 Face</b><span>turn toward the target, range check; already in reach skips to the strike loop</span></li>
-    <li><b>0x19 Close in</b><span>hold until the range check passes (a monster walks via <code>0x15</code>&ndash;<code>0x18</code>, its walk clip&rsquo;s root motion carrying it)</span></li>
-    <li><b>0x1E Strike loop</b><span>one queue byte per swing clip: direction, art starter or art; a counterattack can redirect here</span></li>
-    <li><b>0x1F Recover</b><span>recover pose; wait for the advance-done flag to clear</span></li>
-    <li><b>0x20 Return</b><span>hold for the last swing&rsquo;s clip, then the target&rsquo;s reaction; the pass the last art clip ends, every slot&rsquo;s animation rate returns to normal (<code>FUN_801E93C8</code>)</span></li>
-    <li><b>0x50&ndash;0x52 Done</b><span>auto-revive, Spirit +8, HUD teardown, Seru-absorb banner hold</span></li>
-    <li><b>0x5A Gate</b><span>wipe check, then the next actor or the round end</span></li>
+  <ol class="seq">
+    <li><strong>0x14 Face target.</strong> Turn toward the target, range check; already in reach skips to the strike loop.</li>
+    <li><strong>0x19 Short step.</strong> Hold until the range check passes (a monster walks via <code>0x15</code>&ndash;<code>0x18</code>, its walk clip&rsquo;s root motion carrying it).</li>
+    <li><strong>0x1E Strike loop.</strong> One queue byte per swing clip: direction, art starter or art; a counterattack can redirect here.</li>
+    <li><strong>0x1F Recovery wait.</strong> Recover pose; wait for the advance-done flag to clear.</li>
+    <li><strong>0x20 Return.</strong> Hold for the last swing&rsquo;s clip, then the target&rsquo;s reaction; the pass the last art clip ends, every slot&rsquo;s animation rate returns to normal (<code>FUN_801E93C8</code>).</li>
+    <li><strong>0x50&ndash;0x52 Done.</strong> Auto-revive, Spirit +8, HUD teardown, Seru-absorb banner hold.</li>
+    <li><strong>0x5A Gate.</strong> Wipe check, then the next actor or the round end.</li>
   </ol>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The attack band. State 0x14 faces the target and runs the range check, then takes one of three routes to the strike loop 0x1E: a monster with a walk entry goes through 0x15 windup, 0x16 advance, 0x17 close-range and 0x18 strike; a party member or a monster with no walk entry holds in 0x19 until the range is zero; an attacker already in range goes straight there. The strike loop stages one queue byte per swing and leaves on the 0x00 terminator to 0x1F recovery wait, then 0x20 return, then the Done band at 0x50.">
+      <defs><marker id="ba-atk-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="200" y="20" text-anchor="start">monster with a walk entry</text>
+      <rect class="dg-node" x="200" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="312" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="424" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="536" y="30" width="104" height="56" rx="4"/>
+      <text class="dg-label" x="252" y="53">0x15 Windup</text><text class="dg-sub" x="252" y="71">walk staged</text>
+      <text class="dg-label" x="364" y="53">0x16 Advance</text><text class="dg-sub" x="364" y="71">until in range</text>
+      <text class="dg-label" x="476" y="53">0x17 Close</text><text class="dg-sub" x="476" y="71">clip commits</text>
+      <text class="dg-label" x="588" y="53">0x18 Strike</text><text class="dg-sub" x="588" y="71">close-in ends</text>
+      <path class="dg-edge" d="M304 58 L310 58" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M416 58 L422 58" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M528 58 L534 58" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-accent" x="20" y="130" width="150" height="56" rx="4"/>
+      <text class="dg-label" x="95" y="153">0x14 Face target</text><text class="dg-sub" x="95" y="171">range check</text>
+      <path class="dg-edge" d="M95 130 L95 58 L198 58" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="418" y="122" text-anchor="middle">party member, or a monster with no walk entry</text>
+      <rect class="dg-node-warn" x="312" y="130" width="212" height="56" rx="4"/>
+      <text class="dg-label" x="418" y="153">0x19 Short step</text><text class="dg-sub" x="418" y="171">holds until range is 0</text>
+      <path class="dg-edge" d="M170 158 L310 158" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M524 158 L678 158" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-accent" x="680" y="130" width="170" height="56" rx="4"/>
+      <text class="dg-label" x="765" y="153">0x1E Strike loop</text><text class="dg-sub" x="765" y="171">one queue byte a swing</text>
+      <path class="dg-edge" d="M640 58 L740 58 L740 128" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M850 146 C872 146 872 172 852 172" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M60 186 L60 222 L710 222 L710 188" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="385" y="240" text-anchor="middle">already in range</text>
+      <rect class="dg-node" x="680" y="270" width="170" height="50" rx="4"/>
+      <text class="dg-label" x="765" y="291">0x1F Recovery wait</text><text class="dg-sub" x="765" y="308">stage latch clears</text>
+      <path class="dg-edge" d="M800 186 L800 268" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="808" y="236" text-anchor="start">0x00</text>
+      <rect class="dg-node" x="450" y="270" width="180" height="50" rx="4"/>
+      <text class="dg-label" x="540" y="291">0x20 Return</text><text class="dg-sub" x="540" y="308">last clip, then reaction</text>
+      <path class="dg-edge" d="M680 295 L632 295" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-ok" x="220" y="270" width="180" height="50" rx="4"/>
+      <text class="dg-label" x="310" y="291">0x50 Done band</text><text class="dg-sub" x="310" y="308">cleanup, then the gate</text>
+      <path class="dg-edge" d="M450 295 L402 295" marker-end="url(#ba-atk-arrow)"/>
+    </svg>
+    <figcaption>The three ways from <code>0x14</code> to the strike loop. On the top route the monster&rsquo;s walk clip carries it in. <code>0x19</code> has no movement code and no timeout, so it relies on the staged clip to carry the attacker in. The strike loop repeats until it reads the queue&rsquo;s <code>0x00</code> terminator.</figcaption>
+  </figure>
 
   <h3>How the attacker closes the distance</h3>
   <p>A monster walks in through <code>0x15</code>&ndash;<code>0x18</code>. On arrival a walking monster shoves its <em>target</em> back to the range boundary, not itself forward.</p>
@@ -167,14 +211,14 @@
 
   <p><strong>A hit only stages its reaction.</strong> Neither the strike kernel nor the damage primitive starts the struck body&rsquo;s clip. Each writes the reaction into the body&rsquo;s staged-clip byte and raises its commit flags, and the body&rsquo;s own next animation tick commits it, after that tick has advanced and walked the clip it is leaving.</p>
   <p>The tick order decides which frame the flinch starts on. A party member struck by a monster has already ticked when the blow lands, so its flinch starts a frame later. A monster struck by a party member ticks after its attacker and flinches on the blow&rsquo;s frame. The port holds the stage on the body (<code>Actor::battle_reaction_stage</code>) and commits it in that body&rsquo;s slice of the animation walk.</p>
-  <p class="dg-note">Staging stores: <code>0x801EEC6C..0x801EEC84</code>, <code>0x80042118..0x80042170</code>.</p>
+  <p class="provenance">Staging stores: <code>0x801EEC6C..0x801EEC84</code>, <code>0x80042118..0x80042170</code>.</p>
 
   <p><strong>Every reaction turns the defender.</strong> When a melee strike commits its reaction, the defender&rsquo;s heading is set to the bearing of the attacker, block included, and nothing turns it back. A struck monster keeps that heading until its own action recomputes it, and its knockback steps along it. The port does the same in <code>World::commit_melee_reaction</code>.</p>
-  <p class="dg-note">Reaction commit: <code>0x801EEC34..0x801EECBC</code>.</p>
+  <p class="provenance">Reaction commit: <code>0x801EEC34..0x801EECBC</code>.</p>
 
   <p><strong>A struck body slides by what it played.</strong> The same commit flags the defender for an immediate re-commit, and its next animation tick cuts the clip it is leaving. The body steps along its new heading by that clip&rsquo;s end displacement (entry <code>+0x0E</code>), scaled by how far through the clip it got.</p>
   <p>A guarding member hit three times mid-block slides back a share of the block each time, and the attacker walks after it: in the Theeder strike film Vahn steps 140 units per hit, and Theeder follows him down the stage.</p>
-  <p class="dg-note">Clip cut: <code>FUN_80047430</code>, <code>0x80047940</code>.</p>
+  <p class="provenance">Clip cut: <code>FUN_80047430</code>, <code>0x80047940</code>.</p>
 
   <p><strong>The slide starts on the defender&rsquo;s own next tick.</strong> A clip&rsquo;s root motion is stepped by the entry the body holds once its own tick has made its commits (the speed read at <code>0x80047D34</code>), and the party&rsquo;s bodies tick ahead of the monsters&rsquo;.</p>
   <ul class="bullets">
@@ -187,7 +231,7 @@
 
   <h3>Two things an animation tick does that the state bodies rely on</h3>
   <p><strong>A cast clip&rsquo;s burst rides with its caster.</strong> The clip&rsquo;s effect script seats some effects as a tracked handle (table codes <code>0xA</code>, <code>0x2D</code>, <code>0x2E</code>), and every animation tick re-seats that part at the acting actor, its offset turned by the actor&rsquo;s current facing. Songi steps forward through Hyper Wave and the ray burst at his chest comes with him; a part seated only once would stand behind him.</p>
-  <p class="dg-note">Re-seat: <code>FUN_801DEA50</code>, <code>0x801DEA50..0x801DEBEC</code>.</p>
+  <p class="provenance">Re-seat: <code>FUN_801DEA50</code>, <code>0x801DEA50..0x801DEBEC</code>.</p>
   <p><strong>A clip&rsquo;s last tick still fires its late records.</strong> The cue, hit and effect walks read the animation cursor as that tick&rsquo;s advance left it, before the natural-end test, so on the tick a clip ends they see the frame count, one past the last keyframe. A record gated there fires as the clip ends: a get-up&rsquo;s dust, some monsters&rsquo; walk sparks once a cycle, and the effect a party member&rsquo;s get-up and flinches spawn.</p>
 </section>
 
@@ -262,13 +306,13 @@
 
   <h3>The queue builder rewrites a chain in two passes</h3>
   <p>The queue builder runs both passes, in this order, when the seed state commits the turn:</p>
-  <ol class="bullets">
-    <li><strong>Miracle Art match.</strong> Two conditions, both required.
-      <ul>
+  <ol class="seq">
+    <li><p><strong>Miracle Art match.</strong> Two conditions, both required.</p>
+      <ul class="bullets">
         <li>The slot&rsquo;s Miracle marker <code>ctx[+0x25F + slot]</code> has to be set &mdash; it is raised once per battle, when the party actor is seated, from the acting character&rsquo;s Ra-Seru equipment byte, not by anything the player types.</li>
         <li>The command string has to equal the character&rsquo;s Miracle string (Vahn&rsquo;s Craze: <code>R D L U L U R D L</code>).</li>
       </ul>
-      Then the whole queue becomes the replacement string: four directions, the <code>SpecialStarter</code> byte, then the arts.</li>
+      <p>Then the whole queue becomes the replacement string: four directions, the <code>SpecialStarter</code> byte, then the arts.</p></li>
     <li><strong>Super Art tail replace.</strong> For each chained art the builder walks the character&rsquo;s five Super <code>find</code> patterns; a match on the queue tail is replaced by the <code>replace</code> tail ending in the finisher. The match needs the find&rsquo;s last art to be the queue&rsquo;s last action, and every participating art to have paid AP.</li>
   </ol>
   <p>The Super pass applies <strong>once</strong> and takes the first matching row in resident-table order &mdash; not to a fixpoint, and not the longest match.</p>
