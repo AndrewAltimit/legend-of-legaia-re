@@ -40,6 +40,17 @@
     </svg>
     <figcaption>The route a byte takes from the disc to something the game can draw or play. Each box jumps to its group below; read top to bottom if you are new, or jump straight to the layer you are debugging.</figcaption>
   </figure>
+  <h3 id="page-shape">How a format page is laid out</h3>
+  <p>The pages for formats on the disc share one order, each using the parts it has content for, so you can jump to the part you need:</p>
+  <ul class="bullets">
+    <li><strong>At a glance</strong> - where the format lives, its magic number if it has one, its size, the crate that parses it and how solid the decode is.</li>
+    <li><strong>Layout</strong> - the bytes as a strip of fields and a table of offsets, sizes and meanings.</li>
+    <li><strong>The sections after it</strong> - how the fields are read, in reading order, then variants and edge cases. A red <em>Trap</em> box marks a reading of the bytes that is wrong, or a mistake that fails silently.</li>
+    <li><strong>How we know</strong> - the routines in the game's code and the captures that the claims rest on.</li>
+    <li><strong>See also</strong> - the neighbouring formats and the subsystem that consumes this one.</li>
+  </ul>
+  <p>The pages for <a href="#ports-own-formats">the port's own formats</a> describe a file a modder writes, so they list each table's keys in the order you would write them.</p>
+  <h3 id="confidence-badges">What the confidence badge means</h3>
   <p>Each page carries a badge for how solid its decode is. The badge is a claim about <em>evidence</em>, not page length; a page's own confidence row is authoritative over the badge here.</p>
   <ul class="bullets">
     <li><span class="tag tag-done">Confirmed</span> - traced in the game's own code and verified end-to-end against real on-disc data.</li>
