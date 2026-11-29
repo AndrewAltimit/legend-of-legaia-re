@@ -240,6 +240,63 @@ fn the_bank3_quad_split_matches_subdivide_quad() {
 
 const OFF_SCREEN: u32 = 0x8004_4798;
 
+/// Seats one quad of model corners under [`seat`]'s GTE, runs the
+/// dispatcher over it and returns how many packets it linked.
+fn run_quad(cpu: &mut Cpu, corners_pos: &[[i16; 3]; 4], single: bool, case: usize) -> usize {
+    seat(cpu);
+    let word = if single { 0x2000_0000u32 } else { 0x2800_0000 };
+    for (k, p) in corners_pos.iter().enumerate() {
+        let at = VERTS + 8 * k as u32;
+        cpu.mem.wr16(at, p[0] as u16);
+        cpu.mem.wr16(at + 2, p[1] as u16);
+        cpu.mem.wr16(at + 4, p[2] as u16);
+        cpu.mem.wr16(at + 6, 0);
+    }
+    cpu.mem.wr32(PRIMS_IN, 19 << 17 | 1);
+    cpu.mem.wr32(PRIMS_IN + 4, 0);
+    let prim = PRIMS_IN + 8;
+    for w in 0..7 {
+        cpu.mem.wr32(prim + 4 * w, 0x0040_4040);
+    }
+    cpu.mem.wr32(prim + 0x1C, 8 << 16);
+    cpu.mem.wr32(prim + 0x20, (2 * 8) | ((3 * 8) << 16));
+    cpu.mem.wr32(prim + 0x24, 0);
+    cpu.mem.wr32(prim + 0x28, 0);
+    cpu.mem.wr32(OBJECT, VERTS);
+    cpu.mem.wr32(OBJECT + 8, 0);
+    cpu.mem.wr32(OBJECT + 0xC, 0);
+    cpu.mem.wr32(OBJECT + 0x10, PRIMS_IN);
+    cpu.mem.wr32(OBJECT + 0x14, 1);
+    cpu.mem.wr32(OBJECT + 0x18, 0);
+    assert_eq!(
+        cpu.call(DISPATCH, &[OBJECT, word, 0x1000]),
+        Stop::Returned,
+        "case {case}"
+    );
+    let mut linked = 0;
+    for w in 0..OT_WORDS {
+        let mut p = cpu.mem.rd32(OT + 4 * w) & 0x00FF_FFFF;
+        while p != OT_END {
+            linked += 1;
+            p = cpu.mem.rd32(0x8000_0000 | p) & 0x00FF_FFFF;
+        }
+    }
+    linked
+}
+
+/// The port's verdict on a quad of model corners, from the harness GTE's
+/// projection.
+fn port_rejects(corners_pos: &[[i16; 3]; 4], single: bool) -> ([[i32; 2]; 4], bool) {
+    let sxy = corners_pos.map(|p| {
+        let (x, y) = project(p);
+        [i32::from(x), i32::from(y)]
+    });
+    (
+        sxy,
+        legaia_render_kernels::prim_near_reject::bank3_quad_rejected(sxy, single),
+    )
+}
+
 /// The leaf's whole-quad rejects ahead of the split, against
 /// `prim_near_reject::bank3_quad_rejected`: quads scattered round and past
 /// the frame's edges, some turned away, under a single-sided word (the
@@ -258,7 +315,6 @@ fn the_bank3_leaf_rejects_whole_quads_as_the_port_does() {
     let mut rng = Rng(0x5245_4A43);
     let (mut kept, mut dropped) = (0, 0);
     for case in 0..1500 {
-        seat(&mut cpu);
         let (cx, cy) = (
             rng.below(0xC00) as i16 - 0x600,
             rng.below(0x900) as i16 - 0x480,
@@ -274,48 +330,8 @@ fn the_bank3_leaf_rejects_whole_quads_as_the_port_does() {
             [cx + sx, cy + hh, 0],
         ];
         let single = rng.below(2) == 1;
-        let word = if single { 0x2000_0000u32 } else { 0x2800_0000 };
-        for (k, p) in corners_pos.iter().enumerate() {
-            let at = VERTS + 8 * k as u32;
-            cpu.mem.wr16(at, p[0] as u16);
-            cpu.mem.wr16(at + 2, p[1] as u16);
-            cpu.mem.wr16(at + 4, p[2] as u16);
-            cpu.mem.wr16(at + 6, 0);
-        }
-        cpu.mem.wr32(PRIMS_IN, 19 << 17 | 1);
-        cpu.mem.wr32(PRIMS_IN + 4, 0);
-        let prim = PRIMS_IN + 8;
-        for w in 0..7 {
-            cpu.mem.wr32(prim + 4 * w, 0x0040_4040);
-        }
-        cpu.mem.wr32(prim + 0x1C, 8 << 16);
-        cpu.mem.wr32(prim + 0x20, (2 * 8) | ((3 * 8) << 16));
-        cpu.mem.wr32(prim + 0x24, 0);
-        cpu.mem.wr32(prim + 0x28, 0);
-        cpu.mem.wr32(OBJECT, VERTS);
-        cpu.mem.wr32(OBJECT + 8, 0);
-        cpu.mem.wr32(OBJECT + 0xC, 0);
-        cpu.mem.wr32(OBJECT + 0x10, PRIMS_IN);
-        cpu.mem.wr32(OBJECT + 0x14, 1);
-        cpu.mem.wr32(OBJECT + 0x18, 0);
-        assert_eq!(
-            cpu.call(DISPATCH, &[OBJECT, word, 0x1000]),
-            Stop::Returned,
-            "case {case}"
-        );
-        let mut linked = 0;
-        for w in 0..OT_WORDS {
-            let mut p = cpu.mem.rd32(OT + 4 * w) & 0x00FF_FFFF;
-            while p != OT_END {
-                linked += 1;
-                p = cpu.mem.rd32(0x8000_0000 | p) & 0x00FF_FFFF;
-            }
-        }
-        let sxy = corners_pos.map(|p| {
-            let (x, y) = project(p);
-            [i32::from(x), i32::from(y)]
-        });
-        let rejected = legaia_render_kernels::prim_near_reject::bank3_quad_rejected(sxy, single);
+        let linked = run_quad(&mut cpu, &corners_pos, single, case);
+        let (sxy, rejected) = port_rejects(&corners_pos, single);
         assert_eq!(
             linked,
             if rejected { 0 } else { 16 },
@@ -328,4 +344,95 @@ fn the_bank3_leaf_rejects_whole_quads_as_the_port_does() {
         }
     }
     assert!(kept > 200 && dropped > 200, "kept {kept} dropped {dropped}");
+}
+
+/// The off-screen test's later corners: `FUN_80044798` decides each edge
+/// on corner 0 first and reads corners 1..3 only when corner 0 is off
+/// that edge (`0x800447C8..0x800447D8` top, `0x800447F4..0x80044804`
+/// bottom, `0x80044844..0x80044854` left, `0x80044878..0x80044888`
+/// right). An axis-aligned quad's corner 0 shares its row with corner 1
+/// and its column with corner 2, so the scattered rectangles above never
+/// decide on corner 1 or 2; play's partly off-screen primitives do on
+/// every frame. Here every quad has corner 0 just past one edge and the
+/// rest turned about it, so one later corner after another is the first
+/// on-screen one, and the verdict is held to the port's.
+#[test]
+fn the_off_screen_reject_reads_every_later_corner_as_the_port_does() {
+    differential!(scus(DISPATCH), scus(LEAF), scus(OFF_SCREEN));
+    let Some(mut cpu) = scus_cpu() else {
+        return;
+    };
+    cpu.watched.insert(LEAF);
+    cpu.watched.insert(OFF_SCREEN);
+    let mut rng = Rng(0x4F46_4653);
+    // Model units per screen pixel under `seat`: `H / TZ`.
+    let px = TZ / H as i32;
+    // Per corner k = 1..3 and edge, a quad whose first on-screen corner is k.
+    let mut first_on = [[0usize; 4]; 4];
+    let (mut kept, mut dropped) = (0, 0);
+    for case in 0..2400 {
+        let edge = case % 4;
+        // Corner 0 lands 1..40 pixels past the edge, in screen space.
+        let past = 1 + rng.below(40) as i32;
+        let along = rng.below(300) as i32 + 10;
+        let (sx0, sy0) = match edge {
+            0 => (along, -past),
+            1 => (along.min(310), 240 + past - 1),
+            2 => (1 - past, along.min(230)),
+            _ => (320 + past - 1, along.min(230)),
+        };
+        // Each later corner either stays past the edge or comes on-screen.
+        let k_on = 1 + rng.below(4) as usize; // 4: none comes on
+        let mut screen = [[0i32; 2]; 4];
+        screen[0] = [sx0, sy0];
+        for (k, c) in screen.iter_mut().enumerate().skip(1) {
+            let inside = k >= k_on;
+            let depth = if inside {
+                1 + rng.below(60) as i32
+            } else {
+                -(rng.below(40) as i32)
+            };
+            let side = rng.below(120) as i32 - 60;
+            *c = match edge {
+                0 => [sx0 + side, sy0 + past + depth - 1],
+                1 => [sx0 + side, sy0 - past - depth + 1],
+                2 => [sx0 + past + depth - 1, sy0 + side],
+                _ => [sx0 - past - depth + 1, sy0 + side],
+            };
+        }
+        let corners_pos =
+            screen.map(|[x, y]| [((x - OFX) * px) as i16, ((y - OFY) * px) as i16, 0]);
+        let single = false;
+        let linked = run_quad(&mut cpu, &corners_pos, single, case);
+        let (sxy, rejected) = port_rejects(&corners_pos, single);
+        assert_eq!(
+            linked,
+            if rejected { 0 } else { 16 },
+            "case {case}: edge {edge} corners {sxy:?}"
+        );
+        // Which corner the routine reads first on-screen for this edge.
+        let on = |p: [i32; 2]| match edge {
+            0 => p[1] >= 0,
+            1 => p[1] < 240,
+            2 => p[0] > 0,
+            _ => p[0] < 320,
+        };
+        if let Some(k) = (0..4).find(|&k| on(sxy[k])) {
+            first_on[edge][k] += 1;
+        }
+        if rejected {
+            dropped += 1;
+        } else {
+            kept += 1;
+        }
+    }
+    for (edge, row) in first_on.iter().enumerate() {
+        for (k, &n) in row.iter().enumerate().skip(1) {
+            assert!(
+                n > 20,
+                "edge {edge}: corner {k} first on-screen {n} times ({first_on:?})"
+            );
+        }
+    }
+    assert!(kept > 200 && dropped > 100, "kept {kept} dropped {dropped}");
 }
