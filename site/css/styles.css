@@ -5025,3 +5025,55 @@ a.gl:hover { color: var(--accent-hi); text-decoration-style: solid; text-decorat
   dl.kv { grid-template-columns: fit-content(12.5rem) 1fr; }
   dl.kv > dt { min-width: 140px; overflow-wrap: break-word; }
 }
+
+/* ===================================================================
+   Variable-length byte-map cell: .byte-map .bm-cell.bm-var
+   A field whose length the format does not fix (a string, a payload, "the
+   rest of the entry"). The cell keeps its --w share of the strip but is drawn
+   with a torn right edge, so the strip no longer reads as "to scale". Put the
+   length rule in .bm-size ("count x 8", "to end of entry").
+   =================================================================== */
+.byte-map .bm-cell.bm-var { position: relative; padding-right: 1.05rem; }
+.byte-map .bm-cell.bm-var::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: 0.55rem;
+  border-left: 1px dashed var(--border-hi);
+  background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 6px);
+}
+.byte-map .bm-cell.bm-var .bm-size { font-style: italic; }
+.byte-map .bm-cell.bm-var .bm-size::before { content: "\2194\00a0"; font-style: normal; color: var(--accent); }
+
+/* ===================================================================
+   Key table for a text format (a TOML table's keys): table.keys
+   Columns: key | optional middle columns (type, default) | meaning.
+   Give each middle cell a data-label ("type", "default"). On a wide screen
+   it is an ordinary table with a mono, non-wrapping key column; on a phone
+   each row stacks into a block - key, then the labelled middle cells on one
+   line, then the meaning at full width - so nothing is squeezed into a
+   three-character column.
+   =================================================================== */
+table.keys td:first-child { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; color: var(--text-bright); }
+table.keys td:first-child code { white-space: nowrap; }
+table.keys td[data-label] { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
+table.keys td:last-child { min-width: 14rem; }
+@media (max-width: 720px) {
+  table.keys, table.keys tbody { display: block; width: 100%; }
+  table.keys thead { display: none; }
+  table.keys tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.9rem;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  table.keys tr:last-child { border-bottom: 0; }
+  table.keys td { display: block; padding: 0; border: 0; background: none; }
+  table.keys td:first-child { flex: 1 0 100%; white-space: normal; overflow-wrap: anywhere; }
+  table.keys td[data-label] { white-space: normal; }
+  table.keys td[data-label]::before { content: attr(data-label) "\00a0"; color: var(--text-dim); }
+  table.keys td[data-label]:empty { display: none; }
+  table.keys td:last-child { flex: 1 0 100%; min-width: 0; margin-top: 0.15rem; }
+}
