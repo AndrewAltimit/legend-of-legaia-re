@@ -52,15 +52,16 @@ boss_victory = { kind = "bgm", id = 65 }
 poker = { kind = "bgm", id = 18 }</code></pre>
     <p>A track loops unless <code>loop = false</code>; a sound plays once unless <code>loop = true</code>. Loop points default to the file's own loop - a WAV <code>smpl</code> chunk, an Ogg <code>LOOPSTART</code> / <code>LOOPLENGTH</code> comment - then to the whole clip.</p>
   <p>The <code>[music]</code> keys:</p>
-  <div class="table-wrap"><table class="data">
-    <thead><tr><th>Key</th><th>Scores</th></tr></thead>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Scores</th></tr></thead>
     <tbody>
-      <tr><td><code>music.battle</code></td><td>Fights on the pack's maps.</td></tr>
-      <tr><td><code>music.boss</code></td><td>A boss with no music of its own.</td></tr>
-      <tr><td><code>music.victory</code> / <code>boss_victory</code></td><td>A won fight's results.</td></tr>
-      <tr><td><code>music.modes</code></td><td>Keyed by mode instance id or mode kind, the instance winning.</td></tr>
+      <tr><td><code>music.battle</code></td><td data-label="type">music ref</td><td data-label="default">retail battle theme</td><td>Fights on the pack's maps.</td></tr>
+      <tr><td><code>music.boss</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>A boss with no music of its own.</td></tr>
+      <tr><td><code>music.victory</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>A won fight's results.</td></tr>
+      <tr><td><code>music.boss_victory</code></td><td data-label="type">music ref</td><td data-label="default"><code>victory</code></td><td>A won boss fight's results.</td></tr>
+      <tr><td><code>music.modes</code></td><td data-label="type">table of music refs</td><td data-label="default">empty</td><td>Keyed by mode instance id or mode kind, the instance winning.</td></tr>
     </tbody>
-  </table></div>
+  </table>
 </section>
 
 <section class="doc-section" id="a-maps-audio" data-doc="a-maps-audio">

@@ -31,9 +31,9 @@
   <p>A stream is a chain of chunks with no count up front. Each header says how far it is to the next one:</p>
   <div class="byte-map" role="img" aria-label="A DATA_FIELD stream: header, chunk 0 data, header, chunk 1 data, more chunks, a terminator header whose low 24 bits are zero, then the last-sector fill (the trailer)">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">hdr</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:6"><span class="bm-off">+4</span><span class="bm-name">chunk 0 data (e.g. TIM)</span><span class="bm-size">size bytes</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off">+4</span><span class="bm-name">chunk 0 data (e.g. TIM)</span><span class="bm-size">size bytes</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+4+(size&amp;~3)</span><span class="bm-name">hdr</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:6"><span class="bm-off">&hellip;</span><span class="bm-name">chunk 1 data (e.g. TMD2)</span><span class="bm-size">size bytes</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off">&hellip;</span><span class="bm-name">chunk 1 data (e.g. TMD2)</span><span class="bm-size">size bytes</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">&hellip;</span><span class="bm-name">more chunks</span><span class="bm-size"></span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">last</span><span class="bm-name">terminator</span><span class="bm-size">low 24 bits = 0</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">after</span><span class="bm-name">trailer</span><span class="bm-size">sector fill, unread</span></div>
