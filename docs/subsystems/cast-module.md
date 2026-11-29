@@ -2057,7 +2057,10 @@ held the arm-4 seat for the whole cast, so the creature stood `21` units forward
 through arms 11 to 14 and the fan, framed on the held seat, swung off retail's
 (`THEEDER_BACKOFF_SPEED`, `World::write_clip_root_speed`). `s82` reads `.9734` to
 `.9804` on `--retail-steps --rand-track` and `.9708` to `.9774` on its own steps.
-Grade `disassembly` + `capture`.
+A retail-compare state taken past arm 11 seats a creature that already stands where the
+back-off left it (`BattleState::summon_seat_seed`, off arm 4's placement); that seat
+holds for the rest of the replay with no second back-off (`TheederFx::seat_past_backoff`,
+a harness seat). Grade `disassembly` + `capture`.
 
 Arm 3 spawns record `0x801F8EE4` on that point at `y = 0`, turned to the
 facing (`0x801F6D64`): the glow on the ground and the light column the

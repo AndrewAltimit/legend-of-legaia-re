@@ -1765,23 +1765,32 @@ impl World {
                             let mut rolled: Vec<(u8, u32)> = Vec::new();
                             // Arm 4 seats the creature between the caster and
                             // the victim, facing the victim (`0x801F6EEC`).
-                            // No later arm writes the seat's position: from
-                            // there only the root-motion term moves it, on the
-                            // speed arm 10 stores (below).
+                            // No later arm writes the seat's position: only
+                            // the root-motion term moves it, on the speed arm
+                            // 10 stores (below).
                             let rise = ctx.phase == ticks_a::THEEDER_RISE_ARM;
                             if rise {
                                 // A replayed capture hands the seat its
                                 // creature already held
                                 // (`BattleState::summon_seat_seed`); arm 4
                                 // re-seats on every pass, so it stands for
-                                // the whole arm.
-                                self.casting.module_theeder.seat = self
-                                    .battle
-                                    .summon_seat_seed
-                                    .or_else(|| self.theeder_seat_for(caster_slot, victim_slot));
+                                // the whole arm. A capture taken past arm 11
+                                // holds the stand the back-off left, off the
+                                // arm-4 placement: that seat holds for the
+                                // whole cast, with no second back-off.
+                                let placed = self.theeder_seat_for(caster_slot, victim_slot);
+                                let seed = self.battle.summon_seat_seed;
+                                self.casting.module_theeder.seat = seed.or(placed);
+                                self.casting.module_theeder.seat_past_backoff =
+                                    seed.is_some_and(|s| placed.is_some_and(|p| p != s));
                             }
                             if let Some(seat) = self.casting.module_theeder.seat {
-                                if rise {
+                                // Nothing moves the seat from arm 4 until the
+                                // speed arm 10 stores plays out in arm 11, so
+                                // it holds there.
+                                if ctx.phase < ticks_a::THEEDER_RETARGET_ARM
+                                    || self.casting.module_theeder.seat_past_backoff
+                                {
                                     self.pin_theeder_seat(seat_slot, seat);
                                 }
                                 // The camera arms frame slot 7 where it stands
@@ -1870,6 +1879,7 @@ impl World {
                             // creature, held on that clip's last frame, backs
                             // off along its facing through arm 11.
                             let backoff = match phase_in {
+                                _ if self.casting.module_theeder.seat_past_backoff => None,
                                 ticks_a::THEEDER_RAMP_RESET_ARM => {
                                     Some(ticks_a::THEEDER_BACKOFF_SPEED)
                                 }

@@ -479,8 +479,13 @@ pub struct TheederFx {
     /// What the last tick drew, `None` on a tick that drew nothing.
     pub packet: Option<TheederPacket>,
     /// Arm 4's seat placement `(x, z, facing)`
-    /// ([`theeder_seat_placement`]); retail never moves the seat again.
+    /// ([`theeder_seat_placement`]); no later arm stores to the seat, and
+    /// only arm 11's back-off ([`THEEDER_BACKOFF_SPEED`]) moves it.
     pub seat: Option<(i16, i16, u16)>,
+    /// The seat came from a capture taken past arm 11 (a harness seat): it
+    /// already stands where the back-off left it, off arm 4's placement, and
+    /// holds for the rest of the cast with no second back-off.
+    pub seat_past_backoff: bool,
     cell_seed: u32,
 }
 
