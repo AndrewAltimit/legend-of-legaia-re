@@ -37,8 +37,10 @@ common cases with buttons:
    French, German and Italian discs, an item named where the line names
    one unless *Item names* is cleared; *Find* keeps the lines holding every
    word you type), *Script* (a scene bundle's field scripts disassembled into
-   their operations, one record at a time; *Find* searches every record of
-   the scene and *Save script* writes them all as text), *Hex* (*Go to*
+   their operations, one record at a time, with the item a give names;
+   *go to* beside a jump scrolls to where it lands and *Back* returns;
+   *Find* searches every record of the scene, *Copy* takes the lines shown
+   and *Save script* writes them all as text), *Hex* (*Go to*
    jumps to a hex offset). *Overview* says
    what the entry is in plain words, the place it belongs to and what it
    holds; *Show technical details* adds the PROT index, CDNAME block, disc
