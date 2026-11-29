@@ -15,11 +15,22 @@
     <dt>Modding</dt><dd><code>legaia-patcher save-icon-list</code> / <code>save-icon-export</code> / <code>save-icon-replace</code></dd>
     <dt>Used by</dt><dd><a href="../subsystems/save-screen.html">save screen</a>, memory-card block writer</dd>
   </dl>
-  <p>The image's flag word sets a reserved bit, so a strict <a href="tim.html">TIM</a> reader rejects it; a lenient reader plus the rect fingerprint is the parse path.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A strict TIM reader rejects the sheet</p>
+    <p>The image's flag word sets a reserved bit, so a strict <a href="tim.html">TIM</a> reader rejects it; a lenient reader plus the rect fingerprint is the parse path.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="layout">
-  <h2>The strip</h2>
+  <h2>The strip: sixteen tiles, sixteen palettes</h2>
+  <p>The sheet is one 4bpp image and one palette row, and a single tile index <code>t</code> selects a slice of each:</p>
+  <table>
+    <thead><tr><th>Part</th><th>Whole</th><th>Tile <code>t</code>'s share</th><th>Drawn with</th></tr></thead>
+    <tbody>
+      <tr><td>Image</td><td>256 &times; 16 texels; one row = 128 bytes</td><td>bytes <code>t &times; 8 .. t &times; 8 + 8</code> of every row</td><td>texture u = <code>t &times; 16</code></td></tr>
+      <tr><td>Palette row</td><td>256 entries = 16 palettes of 16</td><td>palette <code>t</code></td><td>CLUT id = <code>0x40 + t</code></td></tr>
+    </tbody>
+  </table>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Save-icon strip: sixteen 16 by 16 tiles side by side in one 256 by 16 image. Each image row is 128 bytes and tile t owns bytes t times 8 to t times 8 plus 8 of every row, so a tile's pixels are sixteen 8-byte runs spaced 128 bytes apart. Below, the 256-entry palette row is sixteen 16-colour palettes, palette t belonging to tile t. Tile 15 is blank.">
       <text class="dg-sub dg-start" x="20" y="22">image: 256 &#215; 16 texels, row = 128 bytes</text>
@@ -50,8 +61,9 @@
       <path class="dg-edge-dim" d="M45 84 L45 96"/><path class="dg-edge-dim" d="M45 118 L45 168"/>
       <text class="dg-sub dg-start" x="20" y="222">palette t belongs to tile t: texture u = t &#215; 16, CLUT id = 0x40 + t</text>
     </svg>
-    <figcaption>Every consumer derives both the texture coordinate and the palette from one index. That is why the sheet cannot go through a generic single-palette texture replacer: a new colour for one portrait has to land in that portrait's palette and no other.</figcaption>
+    <figcaption>The strip above its palette row; tile 0 and palette 0 are highlighted as a pair, tile 15 is the blank.</figcaption>
   </figure>
+  <p>Every consumer derives both the texture coordinate and the palette from one index. That is why the sheet cannot go through a generic single-palette texture replacer: a new colour for one portrait has to land in that portrait's palette and no other.</p>
 </section>
 
 <section class="doc-section" id="index-rules">
@@ -59,26 +71,36 @@
   <p>The tile space is a character space - fifteen different faces - and its two consumers index it by different quantities.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Consumer</th><th>Index</th><th>How</th></tr></thead>
+    <thead><tr><th>Consumer</th><th>Routine</th><th>Index</th><th>Draws</th></tr></thead>
     <tbody>
-      <tr><td>Memory-card block icon (<code>FUN_801E1934</code>)</td><td><strong>card slot</strong></td><td>grabs the tile and its palette back <em>out of VRAM</em> into the save block; no modulo, no clamp - a card holds 15 blocks</td></tr>
-      <tr><td>Save-screen info panel (<code>FUN_801E08D8</code>)</td><td><strong>party id</strong> (0 Vahn, 1 Noa, 2 Gala)</td><td>one portrait per party member in the slot summary</td></tr>
+      <tr><td>Memory-card block icon</td><td><code>FUN_801E1934</code></td><td><strong>card slot</strong></td><td>the icon a card browser shows for the save</td></tr>
+      <tr><td>Save-screen info panel</td><td><code>FUN_801E08D8</code></td><td><strong>party id</strong> (0 Vahn, 1 Noa, 2 Gala)</td><td>one portrait per party member in the slot summary</td></tr>
     </tbody>
   </table>
   </div>
-  <p>So the save the game shows as number <code>N</code> carries tile <code>N - 1</code>, checked against real cards.</p>
+  <p>The block-icon writer grabs the tile and its palette back <em>out of VRAM</em> into the save block, with no modulo and no clamp - a card holds 15 blocks. So the save the game shows as number <code>N</code> carries tile <code>N - 1</code>, checked against real cards.</p>
 </section>
 
 <section class="doc-section" id="deinterleave">
   <h2>Why a byte search finds the palette and not the pixels</h2>
-  <p>A save block stores its icon as one contiguous 16&times;16 tile. The strip stores the same tile as sixteen 8-byte runs spaced 128 bytes apart. Retail never converts in software - it reads a rectangle back out of VRAM, and a rectangular read is contiguous by construction. So searching the disc for a real save's icon finds its <strong>palette</strong> verbatim in the overlay and its <strong>pixels</strong> nowhere. That asymmetry is the layout difference, not a missing asset.</p>
-  <p>All four header bytes of a save block are part of the icon's contract. A writer that stamps only the two magic bytes leaves the icon-frame descriptor as found - zero in a previously free block - and the BIOS card browser reads the block as malformed. The port stamps the whole header.</p>
-  <h3>The second copy</h3>
-  <p>Tiles 0, 1 and 2 also ship as three standalone 16&times;16 images in the boot-resident system-UI <a href="tim-pack.html">TIM-pack</a>, already contiguous because each is its own image. Their bytes match strip tiles 0 to 2 exactly, which makes them an independent check on the de-interleave. They live in the head region of the archive that the extraction index space skips, which is why no extracted file contains them - the same +2 numbering skew the <a href="cdname.html">CDNAME</a> page documents.</p>
+  <p>The same tile has two byte layouts, depending on where it is stored:</p>
+  <ul class="bullets">
+    <li><strong>A save block</strong> stores its icon as one contiguous 16&times;16 tile.</li>
+    <li><strong>The strip</strong> stores the same tile as sixteen 8-byte runs spaced 128 bytes apart.</li>
+  </ul>
+  <p>Retail never converts in software - it reads a rectangle back out of VRAM, and a rectangular read is contiguous by construction. So searching the disc for a real save's icon finds its <strong>palette</strong> verbatim in the overlay and its <strong>pixels</strong> nowhere. That asymmetry is the layout difference, not a missing asset.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A save block's icon needs all four header bytes</p>
+    <p>All four header bytes of a save block are part of the icon's contract. A writer that stamps only the two magic bytes leaves the icon-frame descriptor as found - zero in a previously free block - and the BIOS card browser reads the block as malformed. The port stamps the whole header.</p>
+  </aside>
+  <h3 id="second-copy">The second copy</h3>
+  <p>Tiles 0, 1 and 2 also ship as three standalone 16&times;16 images in the boot-resident system-UI <a href="tim-pack.html">TIM-pack</a>, already contiguous because each is its own image. Their bytes match strip tiles 0 to 2 exactly, which makes them an independent check on the de-interleave.</p>
+  <p>They live in the head region of the archive that the extraction index space skips, which is why no extracted file contains them - the same +2 numbering skew the <a href="cdname.html">CDNAME</a> page documents.</p>
 </section>
 
 <section class="doc-section" id="tile-15">
   <h2>Tile 15 and modding</h2>
+  <p>Fifteen of the sixteen tiles are portraits a modder can replace; the last is padding.</p>
   <p>Tile 15 is blank - one flat pixel index and an all-zero palette. It is width padding that rounds the strip to a whole number of VRAM words, and no code path selects it: both index rules are bounded below 15. The patcher therefore exposes 15 slots, not 16.</p>
   <p>Replacing one portrait is 17 same-size in-place writes - the tile's palette plus its sixteen pixel runs - so every other portrait stays byte-identical.</p>
 </section>
