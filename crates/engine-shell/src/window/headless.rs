@@ -47,6 +47,17 @@ impl HeadlessPlayWindow {
         self.app.export_session()
     }
 
+    /// A file dropped on the window (`WindowEvent::DroppedFile`): a memory
+    /// card goes into port 2, an LGSF save loads.
+    pub fn drop_file(&mut self, path: &Path) {
+        self.app.insert_dropped_card(path);
+    }
+
+    /// The notice line's text, while one shows.
+    pub fn notice(&self) -> Option<&str> {
+        self.app.notice.as_ref().map(|(t, _)| t.as_str())
+    }
+
     /// The Tools page's *Copy report* text.
     pub fn session_report(&self) -> String {
         self.app.session_report()

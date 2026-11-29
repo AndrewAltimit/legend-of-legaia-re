@@ -123,3 +123,40 @@ fn the_keys_page_resets_bindings_on_the_second_press() {
     assert!(w.mapping_mut().gamepad == defaults.gamepad);
     assert!(w.keys_footer().contains("back to the defaults"));
 }
+
+/// A save file dropped on the window loads, as the page's *Import save*
+/// does: from the title it lands the save's own scene and closes the front
+/// end; a file that is neither a save nor a card is named and refused.
+#[test]
+fn a_dropped_save_file_loads_from_the_title() {
+    let Some(disc) = disc() else { return };
+    let disc = std::path::Path::new(&disc);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let saves = dir.path().join("saves");
+    let mut w = HeadlessPlayWindow::open_in(disc, "town01", &saves).expect("open");
+    w.display_frame(0, 30);
+    w.session_mut().host.world.party.money = 2468;
+    let save = w.export_session().expect("export");
+    drop(w);
+
+    let mut t = HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, &dir.path().join("t"))
+        .expect("open title");
+    t.display_frame(0, 30);
+    assert!(t.boot_ui_active(), "the front end owns the frames");
+    let junk = dir.path().join("notes.txt");
+    std::fs::write(&junk, b"not a save").expect("write");
+    t.drop_file(&junk);
+    assert_eq!(t.notice(), Some("Not a memory card or save: notes.txt"));
+    assert!(t.boot_ui_active(), "a refused file changes nothing");
+
+    t.drop_file(&save);
+    assert!(!t.boot_ui_active(), "the load closes the front end");
+    assert_eq!(t.session().host.world.party.money, 2468);
+    assert_eq!(
+        t.session().host.scene.as_ref().map(|s| s.name.as_str()),
+        Some("town01")
+    );
+    let notice = t.notice().expect("a notice").to_string();
+    assert!(notice.starts_with("Save loaded: "), "{notice}");
+    t.display_frame(0, 10);
+}

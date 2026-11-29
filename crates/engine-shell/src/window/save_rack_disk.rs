@@ -5,6 +5,7 @@
 //! port-1 card imports the first time it is created.
 
 use super::*;
+use legaia_engine_scene_host::scene_host::BgmDirector;
 
 /// The mounted-card type, shared with the browser rack.
 ///
@@ -163,11 +164,105 @@ impl PlayWindowApp {
     /// Port 1 stays the window's own `memcard1.mcr`. The save screen reads
     /// its rack from the ports each time it opens, and the title rescans
     /// both on its next open, as the page does after its insert.
+    ///
+    /// A dropped LGSF save file (the `.lgsf` the `F12` Tools page and the
+    /// browser page export) is not a card: it loads in place, as the
+    /// page's *Import save* does ([`Self::load_dropped_save`]).
     pub(super) fn insert_dropped_card(&mut self, path: &Path) {
+        if dropped_is_lgsf(path) {
+            self.load_dropped_save(path);
+            return;
+        }
         match self.mount_port_two(path) {
             Ok(name) => self.show_notice(format!("Memory card 2: {name}")),
-            Err(name) => self.show_notice(format!("Not a memory card: {name}")),
+            Err(name) => self.show_notice(format!("Not a memory card or save: {name}")),
         }
+    }
+
+    /// Why a dropped save cannot load now, if it cannot: the scene-jump
+    /// page's rules, with the title and its Continue screen allowed (the
+    /// natural place to pick a save) and a room refused (a load would part
+    /// the players' games).
+    fn dropped_save_refusal(&self) -> Option<&'static str> {
+        if self.netplay.is_some() {
+            return Some("Not in a multiplayer room");
+        }
+        if self.cutscene.is_some() {
+            return Some("Not during a movie");
+        }
+        match &self.boot_ui {
+            BootUiState::FrontEnd(_) | BootUiState::Continue(_) => None,
+            BootUiState::Inactive => match self.session.host.world.mode {
+                SceneMode::Field | SceneMode::WorldMap => None,
+                SceneMode::Battle => Some("Not during a fight"),
+                _ => Some("Not here: walk into the field first"),
+            },
+            BootUiState::FieldMenu { .. } => Some("Close the menu first"),
+            _ => Some("Not on this screen"),
+        }
+    }
+
+    /// Load a dropped LGSF save: the save's own scene, entered the way the
+    /// title's Continue lands a card save (`NativeSession::resume_save`,
+    /// then the title's score handed to the scene's).
+    pub(super) fn load_dropped_save(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if let Some(why) = self.dropped_save_refusal() {
+            self.show_notice(format!("{why}: {name} not loaded"));
+            return;
+        }
+        let parsed = std::fs::read(path)
+            .map_err(anyhow::Error::from)
+            .and_then(|b| legaia_save::SaveFile::parse_with_resume(&b));
+        let (sf, resume) = match parsed {
+            Ok(p) => p,
+            Err(e) => {
+                log::warn!(
+                    "play-window: dropped save {} not read: {e:#}",
+                    path.display()
+                );
+                self.show_notice(format!("Save file not readable: {name}"));
+                return;
+            }
+        };
+        // A file with no resume point lands where the player is; under the
+        // title (whose backdrop scene is nobody's position), in Rim Elm.
+        let here = (!self.boot_ui.is_active())
+            .then(|| self.session.host.scene.as_ref().map(|s| s.name.clone()))
+            .flatten();
+        let scene = if resume.scene.is_empty() {
+            here.unwrap_or_else(|| "town01".to_string())
+        } else {
+            resume.scene.clone()
+        };
+        let landing = self.session.resume_save(sf, &scene, &self.field_live_opts);
+        log::info!(
+            "play-window: dropped save {} landed {} ({:?})",
+            path.display(),
+            landing.kind(),
+            landing.scene()
+        );
+        if !landing.entered_scene() {
+            self.show_notice(format!("{name} did not load"));
+            return;
+        }
+        self.rebuild_scene_render_state();
+        if let Some(bgm) = self.session.bgm.as_mut() {
+            bgm.stop();
+            bgm.rest_audio_level();
+        }
+        self.session.restore_field_bgm();
+        self.boot_ui = BootUiState::Inactive;
+        self.hotkey_help = false;
+        let place = if resume.location.is_empty() {
+            name
+        } else {
+            resume.location
+        };
+        self.show_notice(format!("Save loaded: {place}"));
     }
 
     /// Mount the card image at `path` in port 2, in place of what is there:
@@ -191,6 +286,16 @@ impl PlayWindowApp {
             }
         }
     }
+}
+
+/// Whether `path` holds an LGSF save file (its magic, whatever its name).
+pub(crate) fn dropped_is_lgsf(path: &Path) -> bool {
+    use std::io::Read;
+    let mut magic = [0u8; 4];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && &magic == b"LGSF"
 }
 
 /// The window's save rack, the block read behind a port and the
