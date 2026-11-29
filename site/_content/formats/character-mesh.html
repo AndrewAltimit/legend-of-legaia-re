@@ -706,10 +706,6 @@
         </tbody>
       </table></div>
       <p><code>FUN_80053B9C</code> (per-colour store at <code>0x80053C6C</code>: <code>sh a0, 0x894(v0)</code>) copies each struct into the per-character palette block at <code>arena + slot*0x1E0 + (base + idx)*2</code>, <strong>OR-ing in bit 15</strong> (STP, the PSX semi-transparency flag) on every non-zero colour. It is called once per struct with <code>a0</code> = source and <code>a3 = slot</code> &rarr; VRAM row <code>481 + slot</code>. The chain:</p>
-<pre><code>flowchart LR
-    F["PLAYER file"] --&gt;|"FUN_8001A55C (LZS)"| C["CLUT structs&lt;br/&gt;bit 15 clear"]
-    C --&gt;|"FUN_80053B9C + STP"| B["palette block&lt;br/&gt;arena + slot*0x1E0"]
-    B --&gt;|DMA| V["VRAM rows 481..483"]</code></pre>
       <ul class="bullets">
         <li>The blocks are contiguous in a full-party save at <code>0x800EBEE8</code> (Vahn) / <code>0x800EC0C8</code> (Noa) / <code>0x800EC2A8</code> (Gala): a <code>0x1E0</code> stride = 15 &times; 16-colour sub-CLUTs per character.</li>
         <li>The work arena is zeroed at load by the <code>sw $zero</code> loop at SCUS <code>0x80055F14</code> (<code>base = *(0x8007BD3C)</code>, <code>0x1E8D</code> words); the palette sits at <code>arena_base + 0x4048</code>.</li>
