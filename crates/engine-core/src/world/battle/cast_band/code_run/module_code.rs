@@ -626,6 +626,7 @@ impl World {
                 self.deal_storm_ribbons(true);
                 self.casting.module_storm_dealt = true;
             }
+            self.casting.module_spawn_caster_y = arm.spawn_caster_y;
             // Gigaton Press seats its debris ring - sixteen `rand() % 4`
             // picks - ahead of its `FUN_801DD4B0` (`0x801F717C..0x801F72B4`),
             // so the ring draws first.
@@ -3054,6 +3055,9 @@ impl World {
         }
         if entry == 929 {
             self.mule_backdrop_follow(phase_in, ctx.phase != phase_in);
+        }
+        if entry == 928 {
+            self.palma_sky(phase_in, ctx.phase != phase_in);
         }
         Some(run)
     }

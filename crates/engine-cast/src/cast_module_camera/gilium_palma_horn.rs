@@ -294,6 +294,100 @@ fn palma_pan_origin(st: &ModuleCamState, t: i32) -> Option<CaptureDrift> {
     ))
 }
 
+/// PROT 0928's sky words: `0x801FA0D4` (the turn), `0x801FA0D8` (`u`) and
+/// `0x801FA0DC` (`v`), which arm 0 zeroes (`0x801F6BF0..0x801F6C00`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PalmaSky {
+    pub turn: i32,
+    pub u: i32,
+    pub v: i32,
+}
+
+/// What PROT 0928's tick epilogue stores on a pass: the scanline wash's
+/// sample origin `ctx[+0x285]` / `+0x286`, and the roll `+0x28` of arm 2's
+/// planet part while its handle `0x801FA0E0` is held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PalmaSkyOrigin {
+    pub u: u8,
+    pub v: u8,
+    pub roll: u16,
+}
+
+impl PalmaSky {
+    /// One pass of arm `phase`'s slide of `u` / `v`, `p` the pass's scalar
+    /// times its frame step. `late`: arm 3's word `T` has reached
+    /// `scalar * 160` this pass, past which the arm slides faster.
+    ///
+    /// | arm | every pass |
+    /// |---:|---|
+    /// | 0 | all three `= 0` (`0x801F6BF0..0x801F6C00`) |
+    /// | 3 | `u += p / 2`, `v += p / 4` (`0x801F6E7C..0x801F6EC0`); late, `u += p`, `v += p / 2` more (`0x801F70BC..0x801F70E4`) |
+    /// | 4 | `u += 3p / 4`, `v += p / 3` (`0x801F72A0..0x801F72D8`) |
+    /// | 5, 6 | `u += p`, `v += p / 2` (`0x801F75A4..0x801F75D4`, `0x801F778C..0x801F77BC`) |
+    /// | `0x10`, `0x11` | `u += p`, `v += p / 4` (`0x801F83A8..0x801F8414`, `0x801F857C..0x801F85BC`) |
+    ///
+    /// Each divide truncates toward zero (`bgez` / `addiu 3`, the
+    /// `0x55555556` multiply less the sign).
+    pub fn slide(&mut self, phase: u8, late: bool, p: i32) {
+        match phase {
+            0 => *self = Self::default(),
+            3 => {
+                self.u += p >> 1;
+                self.v += p / 4;
+                if late {
+                    self.u += p;
+                    self.v += p >> 1;
+                }
+            }
+            4 => {
+                self.u += 3 * p / 4;
+                self.v += p / 3;
+            }
+            5 | 6 => {
+                self.u += p;
+                self.v += p >> 1;
+            }
+            0x10 | 0x11 => {
+                self.u += p;
+                self.v += p / 4;
+            }
+            _ => {}
+        }
+    }
+
+    /// The tick epilogue every pass runs (`0x801F8C78..0x801F8E30`): the turn
+    /// word steps `p / 4`, then, from the live pitch `0x8007B790`, yaw
+    /// `0x8007B792` and TR y `0x800840BC`:
+    ///
+    /// - `ctx[+0x285] = (u & 0xFF) + sin(yaw) / 16 + sin(turn) / 64`;
+    /// - `ctx[+0x286] = (v & 0xFF) + sin(pitch) / 16 + cos(turn) / 64 - tr_y / 64`;
+    /// - the planet's roll `= (sin(yaw) + sin(pitch)) / 12 + sin(turn) / 16
+    ///   - (u & 0xFFFF) - (v & 0xFFFF)`, on 12 bits.
+    ///
+    /// Each angle is taken on its 12 bits and each divide truncates; both
+    /// bytes wrap, unclamped.
+    pub fn epilogue(&mut self, p: i32, pitch: i32, yaw: i32, tr_y: i32) -> PalmaSkyOrigin {
+        let sin = |a: i32| i32::from(legaia_engine_system::trig::sin12((a & 0xFFF) as u16));
+        let cos = |a: i32| sin(a + 0x400);
+        self.turn += p / 4;
+        let u = (self.u & 0xFF) + sin(yaw) / 16 + sin(self.turn) / 64;
+        let v = (self.v & 0xFF) + sin(pitch) / 16 + cos(self.turn) / 64 - tr_y / 64;
+        let roll = (sin(yaw) + sin(pitch)) / 12 + sin(self.turn) / 16
+            - (self.u & 0xFFFF)
+            - (self.v & 0xFFFF);
+        PalmaSkyOrigin {
+            u: u as u8,
+            v: v as u8,
+            roll: (roll & 0xFFF) as u16,
+        }
+    }
+}
+
+/// PROT 0928's planet: the record arm 2 seats at `(0, 0, 0x2000)`
+/// (`0x801F6E34..0x801F6E5C`), its handle kept in `0x801FA0E0` for the
+/// epilogue's roll until arm 10 or `0x11` drops it.
+pub const PALMA_PLANET_RECORD: u32 = 0x801F_9208;
+
 /// The stage byte `ctx[+0x278]` PROT 0928's arm 3 stores once its word `T`
 /// has climbed to `scalar << 7` (`slt` / `bne` at `0x801F6F04..0x801F6F0C`,
 /// `sb a1,0x278(v0)` at `0x801F6F1C`, `a1` the phase byte the switch loaded:

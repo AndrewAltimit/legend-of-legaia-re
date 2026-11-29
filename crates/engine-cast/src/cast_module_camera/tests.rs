@@ -1969,3 +1969,31 @@ fn a_held_poll_reads_a_drain_only_off_a_gating_word() {
         0x2_0000
     );
 }
+
+/// PROT 0928's sky: the arms slide `u` / `v` by their shares of `p` (arm 4
+/// `3p/4` and `p/3`, truncated), and the epilogue steps the turn `p / 4`
+/// and builds the sample origin and the planet's roll off the camera.
+#[test]
+fn palma_sky_slides_and_points_the_wash_off_the_camera() {
+    use legaia_engine_system::trig::sin12;
+    let mut sky = PalmaSky::default();
+    sky.slide(4, false, 16);
+    assert_eq!((sky.u, sky.v), (12, 5));
+    sky.slide(3, true, 16);
+    assert_eq!((sky.u, sky.v), (12 + 8 + 16, 5 + 4 + 8));
+    let (pitch, yaw, tr_y) = (0xF00, 0x100, 0x300);
+    let o = sky.epilogue(16, pitch, yaw, tr_y);
+    assert_eq!(sky.turn, 4);
+    let s = |a: i32| i32::from(sin12(a as u16));
+    assert_eq!(i32::from(o.u), (36 + s(yaw) / 16 + s(4) / 64) & 0xFF);
+    assert_eq!(
+        i32::from(o.v),
+        (17 + s(pitch) / 16 + s(4 + 0x400) / 64 - tr_y / 64) & 0xFF
+    );
+    assert_eq!(
+        i32::from(o.roll),
+        ((s(yaw) + s(pitch)) / 12 + s(4) / 16 - 36 - 17) & 0xFFF
+    );
+    sky.slide(0, false, 16);
+    assert_eq!(sky, PalmaSky::default());
+}

@@ -173,6 +173,12 @@ pub struct CaptureCamArm {
     /// whose hit the band's fold carries): the owed cast folds here, mid-band,
     /// rather than at the band's exit.
     pub folds_hit: bool,
+    /// The caster height `+0x36` the arm's pass spawns read when the arm
+    /// moves the caster again after its calls: PROT 0962 `0xA4`'s arm 3
+    /// stores the jump height (`sh v0,0x36(s2)` at `0x801F70E0`), seats its
+    /// five records on `caster + 0x34` (`0x801F70FC..0x801F7178`) and only
+    /// then zeroes the height (`sh zero,0x36(s2)` at `0x801F72AC`).
+    pub spawn_caster_y: Option<i16>,
     /// The arm's stores into every party seat `actor_table[0 .. ctx[+0]]`
     /// (PROT 0960 `0xA6`'s hide and show).
     pub party_write: CaptureSeatWrite,

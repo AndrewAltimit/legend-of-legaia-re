@@ -794,6 +794,42 @@ impl World {
         wash.v_base = v;
     }
 
+    /// PROT 0928's sky: once a pass the arm slides its words and the tick
+    /// epilogue (`0x801F8C78..0x801F8E30`) points the scanline wash's sample
+    /// origin (`ctx[+0x285]` / `+0x286`) and the planet's roll off them and
+    /// the live camera ([`legaia_engine_cast::cast_module_camera::PalmaSky`]).
+    /// Arm 3's slide quickens once its word reaches `scalar * 160`
+    /// (`0x801F6F20..0x801F6F38`): the director steps that word a tick at a
+    /// time, so the pass's own word is the tick's plus the rest of the step.
+    ///
+    /// PORT: FUN_801F69F4 (PROT 0928; the sky words `0x801FA0D4..0x801FA0DC`, the epilogue's `ctx[+0x285]` / `+0x286` stores and the planet roll, `0x801F8C78..0x801F8E30`)
+    pub(in crate::world::battle::cast_band) fn palma_sky(&mut self, phase_in: u8, passed: bool) {
+        use legaia_engine_cast::cast_module_camera::{PALMA_PLANET_RECORD, SPEED_SCALAR};
+        if !self.module_tick_opens_pass() {
+            return;
+        }
+        let step = i32::from(self.module_frame_step());
+        let p = SPEED_SCALAR * step;
+        let word = self.casting.module_cam.countdown.0 + SPEED_SCALAR * (step - 1);
+        let late = phase_in == 3 && (passed || word >= 160 * SPEED_SCALAR);
+        let pose = self.battle_cam_pose();
+        let sky = &mut self.casting.module_palma_sky;
+        sky.slide(phase_in, late, p);
+        let origin = sky.epilogue(p, pose.pitch as i32, pose.yaw as i32, pose.tr[1] as i32);
+        let wash = &mut self.casting.module_pres.wash;
+        wash.u_base = origin.u;
+        wash.v_base = origin.v;
+        if let Some(scene) = self.casting.active_summon.as_mut() {
+            for part in scene
+                .parts
+                .iter_mut()
+                .filter(|p| !p.finished && p.tag == Some(PALMA_PLANET_RECORD))
+            {
+                part.state.render_28 = origin.roll as i16;
+            }
+        }
+    }
+
     pub(in crate::world::battle::cast_band) fn apply_mule_writes(
         &mut self,
         phase_in: u8,

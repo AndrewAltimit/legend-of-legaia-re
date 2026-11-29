@@ -529,8 +529,16 @@ impl World {
         };
         let party_count = usize::from(self.party.party_count);
         let caster_slot = usize::from(self.battle_ctx.active_actor);
+        // An arm that moves the caster after its calls leaves the height
+        // they read (`CaptureCamArm::spawn_caster_y`).
+        let caster = seat_of(caster_slot).map(|mut c| {
+            if let Some(y) = self.casting.module_spawn_caster_y {
+                c.y = y;
+            }
+            c
+        });
         let anchor_seats = legaia_engine_cast::cast_module_camera::AnchorSeats {
-            caster: seat_of(caster_slot),
+            caster,
             caster_body: self.battle_display_trio(caster_slot).and_then(|p| {
                 Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
                     x: p[0] as i16,

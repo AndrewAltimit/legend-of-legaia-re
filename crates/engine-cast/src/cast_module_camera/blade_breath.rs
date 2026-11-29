@@ -268,7 +268,7 @@ pub fn gigaton_press_jump_height(w: i32) -> i16 {
 /// |---|---|---|---|
 /// | 0, 1 | the walk-in ([`blade_breath_camera`]) | - | - |
 /// | 2 (`0x801F6FA0`) | - | - | cue `0x18D`; caster faces `h + 0x800`, clip `7` staged with the bump, rate `4`; shot pitch `0x20`, yaw `0x800 - facing`, TR `(0, 0x400, 0x800)` on the victim; the jump word `0x801F89B0 = 0` |
-/// | 3 (`0x801F706C`) | caster rate `4`; TR z `+2s`; the jump word `+ d`, caster height `-sin(16 w) / 8` | caster cursor `0x100` | pool flush; five records on the caster; caster height `0`; the `0x200` hit; victim rate `4`; the shake word `0x801F89B0 = 0x100` |
+/// | 3 (`0x801F706C`) | caster rate `4`; TR z `+2s`; the jump word `+ d`, caster height `-sin(16 w) / 8` | caster cursor `0x100` | pool flush; five records on the caster at the pass's jump height; then caster height `0`; the `0x200` hit; victim rate `4`; the shake word `0x801F89B0 = 0x100` |
 /// | 4 (`0x801F738C`) | TR z `+2s`; TR y `+-` the shake word, the sign flipping a pass; the word `- s d / 2` (floor `0`); victim rate `4`; case 8 is **not** called | the victim's `+0x1D9` at `0` or `8` | pool flush |
 ///
 /// Arm 3's sixteen debris records (`rand() % 4` of four, on a ring of
@@ -310,6 +310,9 @@ pub fn gigaton_press_camera(
                 .caster_frame
                 .is_some_and(|f| f < GIGATON_PRESS_STRIKE_CURSOR);
             if !arm.hold {
+                // The five caster records read the jump height before the
+                // zero lands (`0x801F70E0`, `0x801F70FC`, `0x801F72AC`).
+                arm.spawn_caster_y = arm.caster_write.y;
                 arm.caster_write.y = Some(0);
                 arm.victim_write.rate = Some(4);
                 arm.folds_hit = true;
@@ -603,6 +606,8 @@ mod tests {
         let a = gigaton_press_camera(&mut st, 3, seats);
         assert!(!a.hold && a.folds_hit);
         assert_eq!(a.caster_write.y, Some(0));
+        // The strike's records stand on the pass's jump height, `w = 1`.
+        assert_eq!(a.spawn_caster_y, Some(gigaton_press_jump_height(1)));
         assert_eq!(st.module_words, [0x100, 0]);
         let a = gigaton_press_camera(&mut st, 4, seats);
         assert!(a.hold);

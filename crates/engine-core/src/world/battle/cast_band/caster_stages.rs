@@ -418,6 +418,7 @@ impl World {
                 if !debris.is_empty() {
                     self.stage_module_arm_spawns(run.prot_entry, &debris, run.camera_shot, None);
                 }
+                self.casting.module_spawn_caster_y = None;
             } else if !self.casting.module_debris.is_empty() {
                 // A director's per-pass calls on a held arm (PROT 0947's
                 // trail): one battle frame, one call. A call that reads the
