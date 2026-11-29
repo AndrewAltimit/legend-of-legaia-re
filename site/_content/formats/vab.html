@@ -7,9 +7,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd>424 banks across 219 <code>PROT.DAT</code> entries. The <code>vab_01</code> cluster (extraction 1072..1194) holds one bank per entry; <code>0891_level_up</code> is the single multi-bank archive (206 banks); most music banks ride inside <a href="scene-bundles.html">scene streaming containers</a></dd>
     <dt>Magic</dt><dd><code>VABp</code> at the bank's own offset 0 - usually <em>not</em> the PROT entry's offset 0 (see the wrapper figure)</dd>
-    <dt>Where on disc</dt><dd>424 banks across 219 <code>PROT.DAT</code> entries. The <code>vab_01</code> cluster (extraction 1072..1194) holds one bank per entry; <code>0891_level_up</code> is the single multi-bank archive (206 banks); most music banks ride inside <a href="scene-bundles.html">scene streaming containers</a></dd>
-    <dt>Stride</dt><dd>32-byte header, 16-byte program slots, 32-byte tones, 8-byte-unit sample sizes</dd>
+    <dt>Size / stride</dt><dd>32-byte header, 16-byte program slots, 32-byte tones, 8-byte-unit sample sizes</dd>
     <dt>Parser</dt><dd><code>crates/vab</code> (header + extractor + SPU-ADPCM decoder); playback side <code>engine-audio::VabBank</code></dd>
     <dt>Confidence</dt><dd>Confirmed - standard Sony layout; the Legaia-specific rules are pinned by the bank-open and program-change routines (<a href="#how-we-know">how we know</a>) and disc-wide corpus tests</dd>
     <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
@@ -64,7 +64,7 @@
 </section>
 
 <section class="doc-section" id="layout">
-  <h2>Layout</h2>
+  <h2>Layout: header, program table, tone pages, sizes, bodies</h2>
   <p>A bank is a fixed 32-byte header, a 128-slot program table, a packed run of 16-tone pages, a 256-entry sample-size table, and then the sample bodies.</p>
   <h3 id="vab-header">Bank header (32 bytes)</h3>
   <div class="byte-map">
@@ -88,18 +88,32 @@
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">&nbsp;</span><span class="bm-name">chunk hdr</span><span class="bm-size">4 B</span></div>
     <div class="bm-cell" style="--w:6"><span class="bm-off">next chunk</span><span class="bm-name">VAG bodies</span><span class="bm-size">SPU-ADPCM</span></div>
   </div>
-  <p>Each <code>ProgAtr</code> slot carries a <code>tones</code> byte, volume, pan and reserved words retail reuses at open time. The pages are packed, one per used program, in slot order. Sizes are in 8-byte units with <code>[0]</code> a spacer. The header part is <code>0x20 + 0x800 + 0x200&middot;ps + 0x200</code> bytes; the bodies follow in a <em>different chunk</em>, so on disc a 4-byte chunk header sits between the size table and the first sample block.</p>
+  <p>Reading the map left to right:</p>
+  <ul class="bullets">
+    <li>Each <code>ProgAtr</code> slot carries a <code>tones</code> byte, volume, pan and reserved words retail reuses at open time.</li>
+    <li>The pages are packed, one per used program, in slot order.</li>
+    <li>Sizes are in 8-byte units with <code>[0]</code> a spacer.</li>
+    <li>The header part is <code>0x20 + 0x800 + 0x200&middot;ps + 0x200</code> bytes; the bodies follow in a <em>different chunk</em>, so on disc a 4-byte chunk header sits between the size table and the first sample block.</li>
+  </ul>
 
 </section>
 
 <section class="doc-section" id="reading-a-stream-bank">
   <h2>Finding the sample bodies</h2>
   <p>The body chunk carries no magic. It is identified by length: chunk 0's payload is exactly the header part, and <code>header_part_len + body_len == fsize</code>. Its type byte is <code>0x01</code> in almost every bank and <code>0x03</code> in ten.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the bodies do not start where the size table ends</p>
   <ul class="bullets">
     <li>A reader that walks straight on from the size table lands on the body chunk's <em>header</em>, four bytes early. The SPU-ADPCM grid shows it: a block's high nibble is a filter index and only <code>0..=4</code> is legal, and the grid four bytes on is 100% legal where the naive origin scores about chance.</li>
     <li>Six entries (<code>0886</code>, <code>1058</code>, <code>1059</code>, <code>1063</code>, <code>1064</code>, <code>1065</code>) put the SEQ chunk <em>before</em> the body chunk, so the naive origin is thousands of bytes off and no small alignment probe recovers it. Anything that indexes a body out of a stream entry has to walk the chunks.</li>
   </ul>
-  <p>In the port, <code>crates/vab</code> has three entry points and picking the wrong one is a silent defect: <code>parse</code> for a bank at a known offset (its body spans are the chunk-header address), <code>parse_in_stream</code> for a bank inside a DATA_FIELD stream (spans already resolved), and <code>vag_body_origin_at</code> for the body chunk alone, walking forward from the end of the header part.</p>
+  </aside>
+  <p>In the port, <code>crates/vab</code> has three entry points and picking the wrong one is a silent defect:</p>
+  <ul class="bullets">
+    <li><code>parse</code> for a bank at a known offset (its body spans are the chunk-header address),</li>
+    <li><code>parse_in_stream</code> for a bank inside a DATA_FIELD stream (spans already resolved),</li>
+    <li><code>vag_body_origin_at</code> for the body chunk alone, walking forward from the end of the header part.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="multi-bank">
@@ -113,22 +127,28 @@
   <p>Each word is a bank's first sector relative to the entry; the extra final word is the archive's own sector count.</p>
 
   <p>Bank <em>i</em> runs from <code>start_sector[i]</code> to <code>start_sector[i+1]</code>, so the table is bounded by its successor exactly the way a <a href="prot.html">PROT TOC</a> entry is. Each bank is a two-chunk stream in the shape above, a zero terminator, then sector padding the builder left its previous buffer contents in.</p>
-  <p>The reader is <code>FUN_8003E104</code>: it bounds the bank index against the count word, subtracts the two sector bounds and shifts both left by 11. Its callers pass <code>monster_id - 1</code>. The index is resident at <code>0x801C8980</code> because the boot image (PROT 0895) copies <code>0x400</code> bytes of the entry's first sector there at start-up.</p>
+  <p>The reader is <code>FUN_8003E104</code>: it bounds the bank index against the count word, subtracts the two sector bounds and shifts both left by 11. Its callers pass <code>monster_id - 1</code>.</p>
+  <p>The index is resident at <code>0x801C8980</code> because the boot image (PROT 0895) copies <code>0x400</code> bytes of the entry's first sector there at start-up.</p>
 </section>
 
 <section class="doc-section" id="program-slots-vs-tone-pages">
   <h2>Program slots vs packed tone pages</h2>
-  <p>A SEQ ProgramChange (or an SFX descriptor) names a <strong>program number</strong>, which indexes the 128-slot <code>ProgAtr</code> table directly. The tone pages that follow are <em>packed</em>: one 16-tone page per program whose <code>tones</code> byte is non-zero, <code>ps</code> pages in total, in slot order. A program finds its page by its <strong>rank among the used slots</strong>, not by its own number.</p>
+  <p>A SEQ ProgramChange (or an SFX descriptor) names a <strong>program number</strong>, which indexes the 128-slot <code>ProgAtr</code> table directly. The tone pages that follow are <em>packed</em>: one 16-tone page per program whose <code>tones</code> byte is non-zero, <code>ps</code> pages in total, in slot order.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a program number is not a tone-page index</p>
+    <p>A program finds its page by its <strong>rank among the used slots</strong>, not by its own number. 66 of the 218 wrapped banks - 43 of the 77 <code>music_01</code> banks - use <em>sparse</em> program sets, so indexing pages by the raw program number mis-tones or silently drops most of their instruments.</p>
+  </aside>
   <ul class="bullets">
     <li>Retail builds the rank map once, at bank open: the open routine writes the running used-program count into each slot's <code>+8</code> reserved word, and the program-change handler reads it back as the page index (<a href="#how-we-know">how we know</a>).</li>
     <li>The open also stashes each VAG's SPU address <code>&gt;&gt; 3</code> into the <code>+0xC</code> / <code>+0xE</code> reserved slots.</li>
-    <li>66 of the 218 wrapped banks - 43 of the 77 <code>music_01</code> banks - use <em>sparse</em> program sets, so indexing pages by the raw program number mis-tones or silently drops most of their instruments.</li>
-    <li>In the port, <code>engine-audio::VabBank::upload</code> expands pages into slot space.</li>
+        <li>In the port, <code>engine-audio::VabBank::upload</code> expands pages into slot space.</li>
   </ul>
   <details class="disclosure">
     <summary>The unused-slot alias</summary>
     <div class="disclosure-body">
-      <p>Retail stores the rank counter <em>before</em> the used check increments it, so a program-change to an unused slot borrows the <em>next</em> used slot's page while keeping its own mvol/mpan. Real BGM exercises this - <code>music_01</code> PROT 868 program 5 and PROT 996 program 19 select gap slots that play through the alias - and the port reproduces it. A change past the last used slot reads garbage beyond the tone region in retail; the port leaves those voices silent.</p>
+      <p>Retail stores the rank counter <em>before</em> the used check increments it, so a program-change to an unused slot borrows the <em>next</em> used slot's page while keeping its own mvol/mpan.</p>
+      <p>Real BGM exercises this - <code>music_01</code> PROT 868 program 5 and PROT 996 program 19 select gap slots that play through the alias - and the port reproduces it.</p>
+      <p>A change past the last used slot reads garbage beyond the tone region in retail; the port leaves those voices silent.</p>
     </div>
   </details>
 </section>
@@ -149,7 +169,8 @@
     </tbody>
   </table>
   <h3 id="center-shift-is-the-whole-pitch"><code>center</code> / <code>shift</code> carry the sample rate</h3>
-  <p><code>center</code> is the key at which the tone plays at <strong>unity</strong> - SPU pitch <code>0x1000</code>, 44.1 kHz - and <code>shift</code> raises it by <code>shift/128</code> of a semitone. The header has no per-sample rate, so a 22.05 kHz body is authored with <code>center</code> twelve semitones above the key it should sound at. Full key-on law: <a href="../subsystems/audio.html">audio &sect; key-on pitch law</a>. <code>crates/vab</code>'s WAV writer hard-codes 22050 for standalone extraction, a separate question from playback.</p>
+  <p><code>center</code> is the key at which the tone plays at <strong>unity</strong> - SPU pitch <code>0x1000</code>, 44.1 kHz - and <code>shift</code> raises it by <code>shift/128</code> of a semitone. The header has no per-sample rate, so a 22.05 kHz body is authored with <code>center</code> twelve semitones above the key it should sound at.</p>
+  <p>Full key-on law: <a href="../subsystems/audio.html">audio &sect; key-on pitch law</a>. <code>crates/vab</code>'s WAV writer hard-codes 22050 for standalone extraction, a separate question from playback.</p>
 </section>
 
 <section class="doc-section" id="vag-size-table">
@@ -159,6 +180,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>The layout is the standard Sony one; the Legaia-specific rules are pinned by the bank-open and program-change routines and by disc-wide corpus tests.</p>
   <details class="disclosure"><summary>Routines and corpus checks</summary>
   <div class="table-wrap"><table>
     <thead><tr><th>Evidence</th><th>What it proves</th></tr></thead>
