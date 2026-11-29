@@ -49,7 +49,7 @@
 
 <section class="doc-section" id="budget">
   <h2>The footprint budget</h2>
-  <p>After the edit the MAN is recompressed, and the new stream must still fit where the old one lived. The budget is read from the <strong>descriptor boundary</strong>, not from the just-written stream. Several passes (encounter, chest, shop) re-pack the same MAN; the project's packer is sometimes a touch tighter than the previous pass, so a budget read back from a shorter stream would shrink each time and a later pass would overflow a scene it should have edited.</p>
+  <p>After the edit the MAN is recompressed, and the new stream must still fit where the old one lived. The budget is read from the <strong>descriptor boundary</strong>, not from the just-written stream. Several passes (encounter, chest, shop) re-pack the same MAN; the project's packer is often a touch tighter than Sony's, so a budget read back from the just-written, shorter stream would shrink each time and a later pass would overflow a scene it should have edited.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 150" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original MAN stream with headroom before the next descriptor, and the re-packed stream, shorter, with more headroom; the budget is the fixed distance from data_offset to the descriptor boundary">
       <title>MAN recompression must fit within the descriptor-boundary footprint</title>

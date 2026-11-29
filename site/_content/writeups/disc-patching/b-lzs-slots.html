@@ -17,7 +17,7 @@
     <dt>Costs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
     <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here one changed byte re-encodes the whole stream, and the stream's length can change</dd>
     <dt>Target</dt><dd>Values inside an LZS stream - chiefly the monster archive (entry 0867 of the <a href="../../reference/glossary.html#t-prot-dat">PROT</a> archive) and the player battle files (PROT 0863..0865)</dd>
-    <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: greedy LZSS with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
+    <dt>Enabler</dt><dd><code>psx_lzs::compress</code>: an LZSS matcher with one-step lazy matching; <code>decompress(compress(x)) == x</code> against the retail decoder</dd>
     <dt>Slot</dt><dd><code>[u32 decompressed_size][LZS stream][zero pad]</code>, fixed <code>0x14000</code> bytes per monster</dd>
     <dt>Edit class</dt><dd>In place at the slot level; <code>repack_slot</code> rejects the rare stream that would overflow</dd>
     <dt>Mods</dt><dd><code>--drops</code> &middot; <code>--monster-stats</code> &middot; <code>--weapon-specialty</code></dd>
@@ -28,9 +28,9 @@
 
 <section class="doc-section" id="padback">
   <h2>Why the slot stride is the whole trick</h2>
-  <p>The slack comes from the archive, not from the compressor. Sony's packer is tighter than the project's, so a re-packed stream is usually a little <em>longer</em> than the original - and the fixed slot has enough padding to absorb it. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
+  <p>The slack comes from the archive, not from the compressor. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream does not come out at the original's length, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding to absorb a <em>longer</em> stream. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
   <figure class="overlay-strip">
-    <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a slightly longer stream and less padding, inside the same fixed 0x14000 stride">
+    <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a stream shown slightly longer, and less padding, inside the same fixed 0x14000 stride">
       <title>Re-packing a monster slot, zero-padded back to its fixed stride</title>
       <style>
         .pb-lab   { font: 11px var(--font-body), sans-serif; fill: var(--text-muted); }
@@ -54,7 +54,7 @@
       <rect x="154" y="106" width="596" height="40" class="pb-stream"/>
       <rect x="750" y="106" width="110" height="40" class="pb-pad"/>
       <text x="137" y="126" class="pb-segd">size</text>
-      <text x="452" y="126" class="pb-seg">project LZS stream (slightly longer)</text>
+      <text x="452" y="126" class="pb-seg">project LZS stream (here slightly longer)</text>
       <text x="805" y="126" class="pb-segd">zero pad</text>
 
       <line x1="120" y1="172" x2="860" y2="172" stroke="var(--border)" stroke-width="1"/>
@@ -62,7 +62,7 @@
       <text x="860" y="192" class="pb-addr" text-anchor="end">+0x14000</text>
       <text x="490" y="212" class="pb-lab" text-anchor="middle">fixed slot stride, identical in both rows</text>
     </svg>
-    <figcaption>The longer stream eats into the pad; the slot boundary does not move. Where an asset has <em>no</em> slack - a scene script - the lazy matching has to fit the original footprint exactly; see <a href="c-field-vm-operands.html#budget">tier C</a>.</figcaption>
+    <figcaption>A longer stream eats into the pad; the slot boundary does not move. Where an asset has <em>no</em> slack - a scene script - the lazy matching has to fit the original footprint exactly; see <a href="c-field-vm-operands.html#budget">tier C</a>.</figcaption>
   </figure>
 </section>
 

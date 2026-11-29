@@ -136,7 +136,7 @@
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. Greedy LZSS, slightly looser than Sony's packer, always accepted - <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
+      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. An LZSS matcher with one-step lazy matching, not a bit-exact clone of Sony's packer; the retail decoder accepts its output - <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
       <tr><td>Sector write-back</td><td><code>psx_iso::write</code></td><td>A CD sector carries error-correction fields over its payload; overwrite the payload and they must be recomputed or the sector reads as damaged - <a href="../../formats/disc.html">disc geometry</a>.</td></tr>
       <tr><td>Disc bridge</td><td><code>disc::DiscPatcher</code></td><td>Maps a "PROT entry N, offset K" edit to the sector it lives in through the <a href="../../formats/prot.html">PROT.DAT table of contents</a>.</td></tr>
     </tbody>
