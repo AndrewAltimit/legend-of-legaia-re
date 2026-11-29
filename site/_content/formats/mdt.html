@@ -7,26 +7,30 @@
   <a href="anm.html">ANM clip bank</a>: byte-equality against the live bank in a field save state shows the
   type-<code>0x05</code> payload is an ANM container, and its records are per-bone keyframes, not
   <a href="../subsystems/move-vm.html">move-VM</a> bytecode. Every scene ships its own bank inside its asset
-  bundle; there is no single global one. And a naming trap for anyone browsing an extracted disc: the files
-  literally named <code>move_program_no.BIN</code> are <strong>not</strong> move tables at all (<a
-  href="#cdname-mismatch">below</a>).</p>
+  bundle; there is no single global one.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Scripted actor motion in the field - the script VM's <code>0x22 EXEC_MOVE</code> binds one of these clips to an actor</dd>
-    <dt>Magic / marker</dt><dd>None - an ANM container: <code>u32 count</code>, then <code>count</code> byte offsets, then the records (each header carries <code>marker_1 = 0x080C</code>)</dd>
-    <dt>Lives in</dt><dd>Each scene's <code>scene_asset_table</code> entry (the second PROT entry of the scene's CDNAME block), descriptor 4, type byte <code>0x05</code>; loaded to the <code>MOVE</code> base <code>_DAT_8007B888</code> on area transition</dd>
+    <dt>Where</dt><dd>Each scene's <code>scene_asset_table</code> entry (the second PROT entry of the scene's CDNAME block), descriptor 4, type byte <code>0x05</code></dd>
+    <dt>Magic</dt><dd>None - an ANM container: <code>u32 count</code>, then <code>count</code> byte offsets, then the records (each header carries <code>marker_1 = 0x080C</code>)</dd>
+    <dt>In RAM</dt><dd>Loaded to the <code>MOVE</code> base <code>_DAT_8007B888</code> on area transition</dd>
     <dt>Retail reader</dt><dd><code>FUN_800204F8</code>, the ANM clip driver (binding and playhead advance); the entries are decoded by <code>FUN_8001BE80</code></dd>
     <dt>Parser</dt><dd><code>crates/mdt</code> (<code>MoveBuffer</code>), <code>legaia_scene_formats::scene_asset_table::move_descriptor</code>, <code>engine-scene::scene_bundle::extract_move_payload</code></dd>
     <dt>Confidence</dt><dd>Confirmed - consumer disassembly for the layout; per-scene source verified by mednafen save-state diff against <code>_DAT_8007B888</code></dd>
   </dl>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A naming trap for anyone browsing an extracted disc</p>
+    <p>The files literally named <code>move_program_no.BIN</code> are <strong>not</strong> move tables at all (<a href="#cdname-mismatch">below</a>).</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="overview">
   <h2>How a move is found</h2>
-  <ol class="steps">
+  <p>From a script's request to a posed mesh, a move id passes through five steps:</p>
+  <ol class="steps steps-vertical">
     <li><b>Script asks for a move</b><span>The field VM's <code>0x22 EXEC_MOVE</code> stores a <code>move_id</code> in the actor's <code>+0x5C</code> and calls the clip driver (<a href="../subsystems/script-vm.html">script VM</a>).</span></li>
     <li><b>Pick a buffer</b><span>Actor flag <code>0x01000000</code> set &rarr; alternate base <code>_DAT_8007B75C</code>; else <code>MOVE</code> for ids <code>&lt; 0x400</code>, <code>MOVE2</code> for <code>&gt;= 0x400</code>.</span></li>
     <li><b>Offset table</b><span>The driver reads word <code>move_id &amp; 0x3FF</code> of the container head: word 0 is the record count, word <code>d</code> is <code>offsets[d-1]</code>.</span></li>
@@ -64,8 +68,9 @@
 
 <section class="doc-section" id="on-disc-source-per-scene-scene-asset-table-slot-4">
   <h2>On-disc source - per-scene <code>scene_asset_table</code> slot 4</h2>
-  <p>(PROT.DAT is the disc's single big archive; CDNAME is the name map that groups consecutive entries into
-  per-scene blocks.) The <code>MOVE</code> base is <strong>populated per scene</strong> during area transitions, not from a
+  <p>PROT.DAT is the disc's single big archive, and CDNAME is the name map that groups consecutive entries into
+  per-scene blocks.</p>
+  <p>The <code>MOVE</code> base is <strong>populated per scene</strong> during area transitions, not from a
   boot-time entry. Every scene block's second PROT entry - the one classified <code>scene_asset_table</code> - carries
   an <code>Asset(0x05) = Move</code> descriptor whose payload is that scene's runtime table.</p>
   <div class="byte-map" role="img" aria-label="Scene asset table header: count, total size, seven descriptors, payloads">
@@ -97,19 +102,23 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
 <section class="doc-section" id="cdname-mismatch">
   <h2>The <code>move_program_no</code> name</h2>
   <p>The extraction files <em>named</em> <code>0972</code> / <code>0973 move_program_no.BIN</code> are not move tables. Under the
-  <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a> they sit in the <code>other_game</code> block: 0972 is
-  the <strong>fishing minigame overlay</strong> (dev <code>other1</code>) and 0973 the 1-sector <code>OTHER2</code> dev module. The
-  <code>move_program_no</code> define actually covers extraction <strong>0970..0971</strong> - a <code>\DATA\MOV*.STR</code> FMV
+  <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a> they sit in the <code>other_game</code> block:</p>
+  <ul class="bullets">
+    <li><strong>0972</strong> is the <strong>fishing minigame overlay</strong> (dev <code>other1</code>);</li>
+    <li><strong>0973</strong> is the 1-sector <code>OTHER2</code> dev module.</li>
+  </ul>
+  <p>The <code>move_program_no</code> define actually covers extraction <strong>0970..0971</strong> - a <code>\DATA\MOV*.STR</code> FMV
   program / path table (the block names <strong>MOV</strong>ie program numbers; see the <a href="str-fmv-table.html">STR
-  FMV table</a>), not Tactical-Arts moves. <code>mdt classify</code> correctly reports that neither file matches the
-  runtime layout above.</p>
+  FMV table</a>), not Tactical-Arts moves.</p>
+  <p><code>mdt classify</code> correctly reports that neither file matches the runtime layout above.</p>
   <details class="disclosure" id="parse-caveat">
     <summary>Caveat: <code>MoveBuffer::parse</code> over-reads the offset table</summary>
     <div class="disclosure-body">
       <p>Real per-scene buffers have offset tables far shorter than the 1024-word mask and pack record data densely right after the
       real table end, so <code>MoveBuffer::parse</code> keeps reading record bytes as offsets. Most of those point past the
       buffer and are counted as <code>bogus_offsets</code>, which makes the strict <code>fitness()</code> score
-      (<code>used - 2*bogus</code>) strongly negative for valid retail data. Use <code>MoveBuffer::looks_like_move_buffer()</code>
+      (<code>used - 2*bogus</code>) strongly negative for valid retail data.</p>
+      <p>Use <code>MoveBuffer::looks_like_move_buffer()</code>
       instead - it requires <code>records.len() &gt; 0 &amp;&amp; used &gt; bogus</code>, which real per-scene buffers pass while
       random data fails - and <code>classify()</code>'s <code>OffsetTableLayout</code> verdict routes through it, so the CLI reports
       the same shape the engine accepts.</p>
@@ -119,6 +128,7 @@ let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>The layout comes from the disassembly of the routine that consumes it; the per-scene source is verified by mednafen save-state diffs against <code>_DAT_8007B888</code>.</p>
   <details class="disclosure">
     <summary>Consumer disassembly and save-state evidence</summary>
     <div class="disclosure-body">
