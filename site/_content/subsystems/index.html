@@ -17,8 +17,8 @@
   figure.diagram.hub-map .dg-label { font-size: 16px; font-weight: 600; }
   figure.diagram.hub-map .dg-sub { font-size: 13px; }
   figure.diagram.hub-map .dg-edge-label { font-size: 13px; }
-  /* page-local until a shared wide-diagram component exists: scroll inside the figure on phones */
-  @media (max-width: 720px) { .hub-map { overflow-x: auto; } .hub-map svg { min-width: 640px; } }
+  /* the shared figure.diagram rule scrolls the map on phones; it only needs a wider floor than the default */
+  @media (max-width: 720px) { figure.diagram.hub-map > svg { min-width: 640px; } }
 </style>
 
 <section class="doc-section" id="start-here">

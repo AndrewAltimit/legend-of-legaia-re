@@ -4528,7 +4528,7 @@ td .tag, th .tag { white-space: nowrap; }
   .card[href*="github.com"]::after { content: none; }
 }
 
-/* ============================================================
+/* =====================================================
    Register thread list  (.reg-table, emitted by site/_registers.py)
    -------------------------------------------------------------------
    The three reverse-engineering registers hold one thread per <tr>. A
@@ -4701,3 +4701,175 @@ dl.kv.terms dt code { font-size: 0.9em; }
 dl.kv dd > p { margin: 0 0 0.5rem; }
 dl.kv dd > ul, dl.kv dd > ol { margin: 0.3rem 0 0.5rem; }
 dl.kv dd > :last-child { margin-bottom: 0; }
+=======
+/* ===================================================================
+   Doc-prose components (provenance line, sequence list, sub-subheading,
+   formula block, retail / port / evidence block). All sit on the theme
+   variables; none restyles an older component.
+   =================================================================== */
+
+/* ---------- Provenance line: p.provenance ----------
+   Where a claim comes from (routine, address range, dump, port symbol),
+   kept exact but visually secondary. One line under the paragraph, list,
+   table or steps it sources:
+     <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>.
+       Port: <code>battle_cam_script::end_of_action_phase</code>.</p>
+   Use `.dg-note` only for a caption under a diagram or byte-map. */
+p.provenance {
+  margin: 0.55rem 0 1.15rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--prov);
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  max-width: var(--measure);
+}
+p.provenance code { font-size: 0.78rem; }
+:is(ul, ol, .table-wrap, table, pre, dl) + p.provenance { margin-top: 0.7rem; }
+
+/* ---------- Sequence list: ol.seq ----------
+   A compact numbered list for a sequence whose steps need sentences. Unlike
+   ol.steps (a strip of short cards) an item may hold several paragraphs,
+   a nested list or a small table:
+     <ol class="seq">
+       <li><p><strong>Box the formation.</strong> ...</p><p>...</p></li>
+       <li>A one-line step needs no &lt;p&gt;.</li>
+     </ol> */
+:is(.doc-section, .callout, .disclosure-body) ol.seq {
+  list-style: none;
+  counter-reset: seq;
+  margin: 0.8rem 0 1rem;
+  padding: 0;
+  max-width: var(--measure);
+}
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li {
+  counter-increment: seq;
+  position: relative;
+  margin: 0;
+  padding: 0.1rem 0 0.75rem 2.3rem;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li::before {
+  content: counter(seq);
+  position: absolute;
+  left: 0;
+  top: 0.15rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-hi);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.5rem;
+  text-align: center;
+}
+/* The rail that joins one number to the next. */
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  top: 1.85rem;
+  bottom: 0.1rem;
+  border-left: 1px solid var(--border);
+}
+ol.seq > li > :first-child { margin-top: 0; }
+ol.seq > li > :last-child { margin-bottom: 0; }
+ol.seq > li > p { margin: 0.4rem 0; }
+
+/* ---------- Sub-subheading: h4 inside a doc section ----------
+   h3 and the base h4 differ by 0.1rem; inside a section the h4 reads as a
+   level below: smaller, lighter, with an accent tick. */
+.doc-section h4 {
+  margin: 1.5rem 0 0.45rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+/* ---------- Formula block: .formula ----------
+   One formula, stated once. On its own:
+     <pre class="formula">Damage = Offense - Defense</pre>
+   or framed with the line that reads it out (inputs and caveats follow as
+   ordinary prose, provenance as p.provenance):
+     <figure class="formula">
+       <pre>MP cost = base * (10 - level) / 10</pre>
+       <figcaption>Integer division; never below 1.</figcaption>
+     </figure> */
+pre.formula, figure.formula > pre {
+  margin: 0.9rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg-card);
+  color: var(--text-bright);
+  font-size: 0.88rem;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+figure.formula { margin: 0.9rem 0 1rem; }
+figure.formula > pre { margin: 0; }
+figure.formula > figcaption {
+  margin-top: 0.4rem;
+  padding-left: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* ---------- Retail / port / evidence block: dl.rpe ----------
+   For a point where the original game and the port have to be told apart:
+   what retail does, what the port does about it, and the measurement that
+   separates the two readings. Any row may be left out; keep the order.
+     <dl class="rpe">
+       <dt class="rpe-retail">Retail</dt><dd>...</dd>
+       <dt class="rpe-port">Port</dt><dd>...</dd>
+       <dt class="rpe-evidence">Evidence</dt><dd>...</dd>
+     </dl>
+   A dd may hold paragraphs. */
+dl.rpe {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  margin: 0.8rem 0 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-card);
+  font-size: 0.92rem;
+  max-width: var(--measure);
+}
+dl.rpe > dt, dl.rpe > dd { margin: 0; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line-soft); }
+dl.rpe > dt:first-of-type, dl.rpe > dt:first-of-type + dd { border-top: 0; }
+dl.rpe > dt {
+  --rpe: var(--text-dim);
+  border-left: 3px solid var(--rpe);
+  color: var(--rpe);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 0.78rem;
+}
+dl.rpe > dt.rpe-retail   { --rpe: var(--accent); }
+dl.rpe > dt.rpe-port     { --rpe: var(--ok); }
+dl.rpe > dt.rpe-evidence { --rpe: var(--prov); }
+dl.rpe > dd { color: var(--text); line-height: 1.6; min-width: 0; }
+dl.rpe > dd > :first-child { margin-top: 0; }
+dl.rpe > dd > :last-child { margin-bottom: 0; }
+@media (max-width: 560px) {
+  dl.rpe { grid-template-columns: minmax(0, 1fr); }
+  dl.rpe > dt { padding-bottom: 0; }
+  dl.rpe > dt + dd { border-top: 0; border-left: 3px solid transparent; padding-top: 0.25rem; }
+  dl.rpe > dt:first-of-type + dd { border-top: 0; }
+}
+
+@media print {
+  dl.rpe, ol.seq > li, figure.formula, pre.formula { break-inside: avoid; }
+}

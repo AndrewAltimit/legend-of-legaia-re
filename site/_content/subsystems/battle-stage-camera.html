@@ -183,10 +183,10 @@
   <p>Every framing is <strong>re-armed each pass</strong>: the target vectors are rebuilt from the live actor record every display frame and the step table re-emitted. The target is never frozen at the state change.</p>
   <p>Each rebuild divides the remaining gap by the duration again, so a pass covers about a sixth of what remains, and the camera is still closing in long after its nominal twelve frames. Captured step tables match that law exactly. The routine that applies those steps to the live pose each pass is the <em>walker</em> (<code>FUN_8002149C</code>).</p>
   <p>The cast driver&rsquo;s shots follow the same law. A six-frame shot covers two thirds of its gap on a slow four-vsync pass, not all of it.</p>
-  <dl class="kv">
-    <dt>Retail</dt><dd>When Caruban&rsquo;s Fire Breath on a full party hands its caster shot on to the group shot at the first hit, the camera walks in over four passes.</dd>
-    <dt>Port</dt><dd>It chases those shots by the same law. Stepped instead as a glide over the duration&rsquo;s passes - which on a four-vsync pass is a single step - the camera cuts straight to the group framing.</dd>
-    <dt>Evidence</dt><dd>The film of the cast tracks retail&rsquo;s camera to a unit.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>When Caruban&rsquo;s Fire Breath on a full party hands its caster shot on to the group shot at the first hit, the camera walks in over four passes.</dd>
+    <dt class="rpe-port">Port</dt><dd>It chases those shots by the same law. Stepped instead as a glide over the duration&rsquo;s passes - which on a four-vsync pass is a single step - the camera cuts straight to the group framing.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>The film of the cast tracks retail&rsquo;s camera to a unit.</dd>
   </dl>
 
   <h3>While nobody acts, the yaw is a clock</h3>
@@ -254,33 +254,33 @@
   <p>Four details of that hand-over depend on <em>when inside a pass</em> retail reads a value. The port's camera runs after the whole pass, so in each one it has to keep the value retail read rather than the one left at the end of the pass. Each is given as what retail does, what the port does about it, and the recording that tells the two readings apart.</p>
 
   <h3>The gate frames the seat it ran on</h3>
-  <dl class="kv">
-    <dt>Retail</dt><dd>Through <code>0x5A</code>, <code>0x0A</code> and <code>0x0C</code>&rsquo;s first vsyncs the tween table is the finished actor&rsquo;s, and the next endpoint appears with state <code>0x28</code>. Retail films of an injected Bloody Horns and of a Spirit member&rsquo;s turn read that hold.</dd>
-    <dt>Port</dt><dd>The port&rsquo;s battle loop can arm the next actor in the same tick the Done or gate pass ran, before the camera steps on that pass. The camera therefore keeps the seat of the pass it is framing rather than reading the incoming one.</dd>
-    <dt>Evidence</dt><dd>Framed on the incoming seat, the Done band&rsquo;s case 6 tweens onto the next actor three passes early, and Bloody Horns&rsquo; walk-in turns the camera down through yaw <code>0</code> where retail&rsquo;s turns up onto the same endpoint.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Through <code>0x5A</code>, <code>0x0A</code> and <code>0x0C</code>&rsquo;s first vsyncs the tween table is the finished actor&rsquo;s, and the next endpoint appears with state <code>0x28</code>. Retail films of an injected Bloody Horns and of a Spirit member&rsquo;s turn read that hold.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s battle loop can arm the next actor in the same tick the Done or gate pass ran, before the camera steps on that pass. The camera therefore keeps the seat of the pass it is framing rather than reading the incoming one.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Framed on the incoming seat, the Done band&rsquo;s case 6 tweens onto the next actor three passes early, and Bloody Horns&rsquo; walk-in turns the camera down through yaw <code>0</code> where retail&rsquo;s turns up onto the same endpoint.</dd>
   </dl>
   <p>The <em>Done band</em> is the action state machine's closing run of states, the ones after the strike has resolved. An Attack&rsquo;s Done band also opens with one step nobody re-arms: the pass on which state <code>0x20</code> lets go stores <code>0x50</code> and leaves before its framing fork, so the walker steps the increments the last held pass armed, and case 8 is armed by the Done arm a pass later.</p>
 
   <h3>The fork reads the clip before the pass ticks it</h3>
-  <dl class="kv">
-    <dt>Retail</dt><dd>Retail tests the target&rsquo;s clip (its current animation) inside the state arm, ahead of the pass&rsquo;s anim tick. The last held pass therefore still sees the get-up playing and arms case 8, even when that pass&rsquo;s tick ends it.</dd>
-    <dt>Port</dt><dd>The port records the two clip tests as the action pass leaves the target, and the Done band reads those.</dd>
-    <dt>Evidence</dt><dd>Over the arts films the port's camera reads retail&rsquo;s to the unit. Read after the tick, the last held pass arms case 7 and the Done band holds a camera height retail never reaches.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Retail tests the target&rsquo;s clip (its current animation) inside the state arm, ahead of the pass&rsquo;s anim tick. The last held pass therefore still sees the get-up playing and arms case 8, even when that pass&rsquo;s tick ends it.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port records the two clip tests as the action pass leaves the target, and the Done band reads those.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Over the arts films the port's camera reads retail&rsquo;s to the unit. Read after the tick, the last held pass arms case 7 and the Done band holds a camera height retail never reaches.</dd>
   </dl>
 
   <h3>The exit pass holds its framing</h3>
   <p>That last held pass is also the pass on which whatever ended the return happened: the target&rsquo;s get-up finished, or its defeat fade reached black.</p>
-  <dl class="kv">
-    <dt>Retail</dt><dd>On Gala&rsquo;s Flying Knee that kills the Killer Bee, retail&rsquo;s film holds pitch <code>84</code> through the exit pass and moves on the Done arm&rsquo;s.</dd>
-    <dt>Port</dt><dd>The port&rsquo;s camera reads the target after the pass&rsquo;s anim and tint ticks, so a re-arm there would frame the new state a pass early. It holds the framing for the exit pass instead (<code>BattleCamInputs::return_exit_pass</code>) and moves on the Done arm's, as retail does.</dd>
-    <dt>Evidence</dt><dd>With the hold, that film&rsquo;s first Done-band pair rises from <code>.668</code> to <code>.980</code>.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>On Gala&rsquo;s Flying Knee that kills the Killer Bee, retail&rsquo;s film holds pitch <code>84</code> through the exit pass and moves on the Done arm&rsquo;s.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s camera reads the target after the pass&rsquo;s anim and tint ticks, so a re-arm there would frame the new state a pass early. It holds the framing for the exit pass instead (<code>BattleCamInputs::return_exit_pass</code>) and moves on the Done arm's, as retail does.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>With the hold, that film&rsquo;s first Done-band pair rises from <code>.668</code> to <code>.980</code>.</dd>
   </dl>
 
   <h3>The two-shot lets go of its pull-in a pass late</h3>
-  <dl class="kv">
-    <dt>Retail</dt><dd>A monster&rsquo;s two-shot (case 7) pulls in close while a byte in the battle context says its strike clip is a solo one. The strike band&rsquo;s tail clears that byte once the monster leaves the clip, but the framing call earlier in the same pass has already read it, so the release starts on the pass after.</dd>
-    <dt>Port</dt><dd>The port&rsquo;s camera runs after the whole pass, so the state machine keeps the value its framing read.</dd>
-    <dt>Evidence</dt><dd>Read live, every monster strike film that pulls in lets go a pass early: on Kemaro&rsquo;s strike the return&rsquo;s first pass stands at depth <code>3440</code> where retail&rsquo;s holds <code>2948</code>.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>A monster&rsquo;s two-shot (case 7) pulls in close while a byte in the battle context says its strike clip is a solo one. The strike band&rsquo;s tail clears that byte once the monster leaves the clip, but the framing call earlier in the same pass has already read it, so the release starts on the pass after.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s camera runs after the whole pass, so the state machine keeps the value its framing read.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Read live, every monster strike film that pulls in lets go a pass early: on Kemaro&rsquo;s strike the return&rsquo;s first pass stands at depth <code>3440</code> where retail&rsquo;s holds <code>2948</code>.</dd>
   </dl>
   <p class="dg-note">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
 </section>
@@ -367,9 +367,9 @@
   </ul>
   <p>The port prices a party member&rsquo;s ghost by the triangles its seat draws, so those passes run retail&rsquo;s step 4 and the juggle counter the last hits read comes out as retail&rsquo;s (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</p>
   <p>While an XA clip (a voice line streamed off the CD) loads, the CD polls take a share of the CPU, so the same work costs about three and a half times as much, and the clip's read window runs some vsyncs past its nominal span.</p>
-  <dl class="kv">
-    <dt>Port</dt><dd>The port carries the law (<code>frame_clock::frame_span</code> with a loaded-frame cost and read tail), on by default: <code>WorldToggles::battle_frame_span_law</code> (<code>LEGAIA_BATTLE_FRAME_SPAN=0</code> turns it off on a native session). Off, an ordinary frame runs its step and a loaded one a single vsync past it.</dd>
-    <dt>Evidence</dt><dd>On, the recorded casts' wall clock comes to retail's (Tri-Somersault's strike loop runs <code>736</code> vsyncs for retail's <code>734</code>, <code>589</code> off) and their game clock holds. A film's cue is matched on the engine's game clock, so a cue on the next pass of an eight-vsync frame is not read a pass late.</dd>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt><dd>The port carries the law (<code>frame_clock::frame_span</code> with a loaded-frame cost and read tail), on by default: <code>WorldToggles::battle_frame_span_law</code> (<code>LEGAIA_BATTLE_FRAME_SPAN=0</code> turns it off on a native session). Off, an ordinary frame runs its step and a loaded one a single vsync past it.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>On, the recorded casts' wall clock comes to retail's (Tri-Somersault's strike loop runs <code>736</code> vsyncs for retail's <code>734</code>, <code>589</code> off) and their game clock holds. A film's cue is matched on the engine's game clock, so a cue on the next pass of an eight-vsync frame is not read a pass late.</dd>
   </dl>
 
   <h3 id="a-frames-work-is-what-it-links">A frame's work is what it links</h3>
@@ -495,10 +495,10 @@
 
   <h3 id="the-frame-it-drew">A pass is priced on the frame it drew</h3>
   <p>The census counts the frame a pass draws, and that frame is not finished when the world&rsquo;s tick returns.</p>
-  <dl class="kv">
-    <dt>Retail</dt><dd>The effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) hands its spawns to the effect pool ahead of the battle draw tick <code>FUN_800480D8</code>, so the frame that strikes links its own spark burst.</dd>
-    <dt>Port</dt><dd>The port routes those spawns, runs the hit bursts and seats the parts the tick placed in the frame tail, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). The scene host therefore closes a pass at the head of its next tick, on the census of the frame it drew (<code>SceneHost::tick</code>), on both hosts.</dd>
-    <dt>Evidence</dt><dd>Counted at the end of the tick, the spawn pass is priced on the pass before&rsquo;s effects and its parts reach the ring a pass late. A strike&rsquo;s spark pass, which in retail runs past <code>0x2D0</code> hblanks and puts the next pass on step 4, then prices under it.</dd>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) hands its spawns to the effect pool ahead of the battle draw tick <code>FUN_800480D8</code>, so the frame that strikes links its own spark burst.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port routes those spawns, runs the hit bursts and seats the parts the tick placed in the frame tail, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). The scene host therefore closes a pass at the head of its next tick, on the census of the frame it drew (<code>SceneHost::tick</code>), on both hosts.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Counted at the end of the tick, the spawn pass is priced on the pass before&rsquo;s effects and its parts reach the ring a pass late. A strike&rsquo;s spark pass, which in retail runs past <code>0x2D0</code> hblanks and puts the next pass on step 4, then prices under it.</dd>
   </dl>
   <figure class="diagram">
     <svg viewBox="0 0 860 214" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One battle pass in retail and in the port. Retail: the anim tick, then the effect-script walk spawns the hit's sparks, then the draw tick links them, and the frame is priced on what it linked. Port: the world tick, then the frame tail routes the spawns and seats the parts, then the host draws, and the next tick's head closes the pass on the census of that drawn frame.">
