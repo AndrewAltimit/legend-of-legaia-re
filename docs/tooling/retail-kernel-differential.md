@@ -1313,6 +1313,8 @@ and the triangles drawn before its quads leave that colour in the corner
 records; the test poisons the records ahead of the arms. The Auto
 assembler's Noa tier floor (`0x801F1184`) bars a pick only on gauges past
 `140`: Noa's low arts take too many arrows for a second one to fit before.
+Those rounds run on one command cost, since mixed costs hang the spend loop
+on some rounds and a mutant's run counts each hang as an abnormal stop.
 
 The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918,
 0919) have ported tick bodies, which their own tick differentials compare; of
