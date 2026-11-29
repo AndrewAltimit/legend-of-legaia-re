@@ -82,7 +82,12 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
 
 <section class="doc-section" id="plus5-two-readers">
   <h2>The <code>+5</code> byte: a passive slot nothing uses</h2>
-  <p>Two retail readers reach the byte - the passive aggregator's equipment arm, and the shop sell-panel's item-detail renderer, which bounds it below <code>0x40</code> before indexing the passive name table. Because every retail row carries the <code>0x40</code> sentinel, that arm never produces a passive on an unmodified disc: a reader who finds the chain and not the data will go looking for equipment passives that are not missing. The byte is <strong>row</strong>-keyed, not item-id-keyed - several item ids resolve to one bonus row. Parser side: <code>EquipBonus::passive_index</code> / <code>has_passive</code>, mirrored at <code>DiscEquipInfo::row_passive_index</code>.</p>
+  <p>Two retail readers reach the byte: the passive aggregator's equipment arm, and the shop sell-panel's item-detail renderer, which bounds it below <code>0x40</code> before indexing the passive name table.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the chain exists, the data does not</p>
+    <p>Because every retail row carries the <code>0x40</code> sentinel, that arm never produces a passive on an unmodified disc: a reader who finds the chain and not the data will go looking for equipment passives that are not missing.</p>
+  </aside>
+  <p>The byte is <strong>row</strong>-keyed, not item-id-keyed - several item ids resolve to one bonus row. Parser side: <code>EquipBonus::passive_index</code> / <code>has_passive</code>, mirrored at <code>DiscEquipInfo::row_passive_index</code>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
