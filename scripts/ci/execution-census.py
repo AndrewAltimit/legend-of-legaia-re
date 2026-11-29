@@ -57,6 +57,8 @@ REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "target" / "execution-census"
 SUMMARY = REPO / "scripts" / "ci" / "execution-census.tsv"
 RUNS = REPO / "scripts" / "ci" / "execution-census-runs.tsv"
+ARMS = REPO / "scripts" / "ci" / "execution-census-arms.tsv"
+CALLERS = REPO / "scripts" / "ci" / "execution-census-callers.tsv"
 SCENARIOS = REPO / "scripts" / "scenarios.toml"
 OVERLAYS = REPO / "crates" / "asset" / "data" / "static-overlays.toml"
 EXTRACTED = REPO / "extracted"
@@ -135,7 +137,7 @@ def record(args) -> int:
         lst.write_text("".join(f"{s['label']}\n" for s in chunk))
         env = dict(os.environ, PSX_RETAIL_EXEC_BRANCHES=str(data / f"play-branches.{i}.tsv"))
         cmd = [str(BIN), "census", "--list", str(lst), "--vsyncs", str(args.vsyncs), "--pad", args.pad,
-               "--out", str(data / f"census.{i}.tsv")]
+               "--out", str(data / f"census.{i}.tsv")] + (["--no-cd"] if args.no_cd else [])
         procs.append(subprocess.Popen(cmd, cwd=REPO, env=env))
     rc = 0
     for p in procs:
@@ -177,15 +179,25 @@ def merge(out: Path, base: Path, over: Path) -> int:
 
 
 def read_census(path: Path):
-    runs, hits = [], defaultdict(Counter)  # (entry, image) -> {label: calls}
-    for ln in path.read_text().splitlines():
-        f = ln.split("\t")
-        if f[0] == "S":
-            runs.append({"label": f[1], "fingerprint": f[2], "phase": f[3], "pad": f[4], "asked": int(f[5]),
-                         "vsyncs": int(f[6]), "frames": int(f[7]), "instructions": int(f[8]), "end": f[9]})
-        elif f[0] == "F":
-            hits[(f[2], f[3])][f[1]] += int(f[4])
-    return runs, hits
+    """The runs, the routine entries `(entry, image) -> {label: calls}`, the
+    register jumps `(site, target, image) -> {label: n}` and the pointer
+    calls `(site, target) -> {label: n}`."""
+    runs, hits = [], defaultdict(Counter)
+    jumps, ptr = defaultdict(Counter), defaultdict(Counter)
+    with path.open() as fh:
+        for ln in fh:
+            f = ln.rstrip("\n").split("\t")
+            if f[0] == "F":
+                hits[(f[2], f[3])][f[1]] += int(f[4])
+            elif f[0] == "J":
+                jumps[(f[2], f[3], f[4])][f[1]] += int(f[5])
+            elif f[0] == "C":
+                ptr[(f[2], f[3])][f[1]] += int(f[4])
+            elif f[0] == "S":
+                runs.append({"label": f[1], "fingerprint": f[2], "phase": f[3], "pad": f[4], "asked": int(f[5]),
+                             "vsyncs": int(f[6]), "frames": int(f[7]), "instructions": int(f[8]), "end": f[9],
+                             "sectors": int(f[11]) if len(f) > 11 else -1})
+    return runs, hits, jumps, ptr
 
 
 def region(entry: str) -> str:
@@ -267,7 +279,7 @@ def collect_code_mentions() -> dict[str, set[str]]:
     """Addresses mentioned anywhere in committed code and scripts (not docs,
     not this tool's own tables)."""
     out: dict[str, set[str]] = defaultdict(set)
-    skip = {SUMMARY.resolve(), RUNS.resolve()}
+    skip = {SUMMARY.resolve(), RUNS.resolve(), ARMS.resolve(), CALLERS.resolve()}
     roots = [REPO / "crates", REPO / "scripts", REPO / "ghidra" / "scripts", REPO / "site" / "_content"]
     exts = {".rs", ".py", ".lua", ".toml", ".sh", ".json", ".tsv", ".md", ".js", ".ts"}
     for root in roots:
@@ -361,11 +373,106 @@ def write_summary(runs, hits, phase_of, where, br) -> None:
         ]))
     SUMMARY.write_text("\n".join(lines) + "\n")
     rl = ["# Execution census corpus: one row per state run (scripts/ci/execution-census.py).",
-          "label\tfingerprint\tphase\tpad\tvsyncs_asked\tvsyncs_run\tframes\tinstructions\tend"]
+          "label\tfingerprint\tphase\tpad\tvsyncs_asked\tvsyncs_run\tframes\tinstructions\tend\tcd_sectors"]
     for r in runs:
         rl.append("\t".join(str(r[k]) for k in ("label", "fingerprint", "phase", "pad", "asked", "vsyncs", "frames",
-                                                "instructions", "end")))
+                                                "instructions", "end", "sectors")))
     RUNS.write_text("\n".join(rl) + "\n")
+
+
+def game(a: str) -> bool:
+    return region(a) in ("scus", "overlay", "ram")
+
+
+def write_jump_summaries(jumps, ptr, phase_of, hits) -> None:
+    """The dispatch arms (`jr` through a register, game code to game code)
+    and the pointer call sites (`jalr`), one row each with counts."""
+    entries = {e for e, _ in hits}
+    where = identify({(t, h) for _, t, h in jumps}, overlay_index(), scus_image())
+    lines = ["# Execution census, register jumps: one row per (site, target image) a `jr` through a register "
+             "other than ra took (scripts/ci/execution-census.py).",
+             "# kind: arm (a jump-table or computed target), tail (the target is a routine entry the census "
+             "saw called). Addresses, image hashes, counts and labels only.",
+             "site\ttarget\timage\twhere\tkind\thits\tstates\tphases"]
+    for (site, t, h) in sorted(jumps):
+        if not (game(site) and game(t)):
+            continue
+        by = jumps[(site, t, h)]
+        ph = Counter(phase_of.get(lab, "-") for lab in by)
+        lines.append("\t".join([site, t, h, where.get((t, h), region(t)), "tail" if t in entries else "arm",
+                                 str(sum(by.values())), str(len(by)),
+                                 ",".join(f"{p}:{n}" for p, n in sorted(ph.items()))]))
+    ARMS.write_text("\n".join(lines) + "\n")
+    lines = ["# Execution census, pointer calls: one row per `jalr` site and target "
+             "(scripts/ci/execution-census.py). Addresses, counts and labels only.",
+             "site\ttarget\thits\tstates"]
+    for (site, t) in sorted(ptr):
+        if not game(t):
+            continue
+        by = ptr[(site, t)]
+        lines.append("\t".join([site, t, str(sum(by.values())), str(len(by))]))
+    CALLERS.write_text("\n".join(lines) + "\n")
+
+
+def read_jump_summaries():
+    arms, callers = [], defaultdict(list)
+    if ARMS.exists():
+        cols = None
+        for ln in ARMS.read_text().splitlines():
+            if ln.startswith("#"):
+                continue
+            f = ln.split("\t")
+            if cols is None:
+                cols = f
+                continue
+            r = dict(zip(cols, f))
+            r["hits"], r["states"] = int(r["hits"]), int(r["states"])
+            arms.append(r)
+    if CALLERS.exists():
+        for ln in CALLERS.read_text().splitlines()[2:]:
+            site, t, n, st = ln.split("\t")
+            callers[t].append((site, int(n), int(st)))
+    for t in callers:
+        callers[t].sort(key=lambda x: -x[1])
+    return arms, callers
+
+
+RANGE_RE = re.compile(r"(?:0x)?(80[0-2][0-9A-Fa-f]{5})`?\s*\.\.=?\s*`?(?:0x)?(80[0-2][0-9A-Fa-f]{5})")
+
+
+def collect_cited_ranges() -> list[tuple[int, int, str]]:
+    """Address ranges `lo..hi` cited in committed docs, code and scripts (a
+    PORT tag's arm range, a doc's instruction span), up to 16 KiB each."""
+    out = []
+    roots = [REPO / "docs", REPO / "crates", REPO / "scripts"]
+    skip = {SUMMARY.resolve(), RUNS.resolve(), ARMS.resolve(), CALLERS.resolve()}
+    for root in roots:
+        for p in root.rglob("*"):
+            if p.suffix not in (".md", ".rs", ".toml", ".py") or not p.is_file() or p.resolve() in skip:
+                continue
+            try:
+                text = p.read_text(errors="ignore")
+            except OSError:
+                continue
+            rel = str(p.relative_to(REPO))
+            for m in RANGE_RE.finditer(text):
+                lo, hi = int(m.group(1), 16), int(m.group(2), 16)
+                if lo <= hi < lo + 0x4000:
+                    out.append((lo, hi, rel))
+    out.sort()
+    return out
+
+
+def in_ranges(a: int, ranges) -> str | None:
+    import bisect
+    i = bisect.bisect_right(ranges, (a, 0xFFFFFFFF, "~"))
+    j = i - 1
+    while j >= 0 and j > i - 400:
+        lo, hi, rel = ranges[j]
+        if lo <= a <= hi:
+            return rel
+        j -= 1
+    return None
 
 
 def read_summary():
@@ -440,7 +547,51 @@ def class_of(addr: str, ports, docs, dumped, prot_label) -> str:
     return "scus" if int(addr, 16) < 0x801C0000 else "overlay (unlabelled)"
 
 
-def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path | None, detail=None, callers=None):
+def dispatcher_of(site: str, where: str, by_where) -> str:
+    """The routine entry a dispatch site sits in: the census entry of the
+    same image closest below it."""
+    import bisect
+    es = by_where.get(where, [])
+    a = int(site, 16)
+    i = bisect.bisect_right(es, a) - 1
+    return f"{es[i]:08x}" if i >= 0 and a - es[i] < 0x8000 else "?"
+
+
+def arm_report(L, rows, arms, docs, ports, ignore, code, ranges, top):
+    """Dispatch arms: executed `jr` targets, joined against the citations."""
+    by_where = defaultdict(list)
+    for r in rows:
+        by_where[r["where"]].append(int(r["entry"], 16))
+    for w in by_where:
+        by_where[w].sort()
+    cited_entries = {r["entry"] for r in rows if r["cited"]}
+    out = []
+    for a in arms:
+        t = a["target"]
+        if a["kind"] == "tail":
+            a["cite"] = "entry" if t in cited_entries else ""
+        elif t in ports:
+            a["cite"] = "port"
+        elif t in docs:
+            a["cite"] = "doc"
+        elif t in ignore:
+            a["cite"] = "ignore"
+        elif code.get(t):
+            a["cite"] = "code"
+        else:
+            a["cite"] = (lambda rel: f"range {rel}" if rel else "")(in_ranges(int(t, 16), ranges))
+        a["dispatcher"] = dispatcher_of(a["site"], a["where"], by_where)
+        out.append(a)
+    table = [a for a in out if a["kind"] == "arm"]
+    unc = [a for a in table if not a["cite"]]
+    L.append(f"  dispatch arms executed (game-code `jr` targets that are no call's entry): {len(table)} at "
+             f"{len({a['dispatcher'] for a in table})} dispatcher(s); cited {len(table) - len(unc)}, "
+             f"never cited {len(unc)} ({sum(a['hits'] for a in unc)} of {sum(a['hits'] for a in table)} arm hits)")
+    return table, unc
+
+
+def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path | None, detail=None, callers=None,
+           arms=None, code=None, ranges=None):
     game = [r for r in rows if r["where"] not in ("kernel", "bios")]
     total = sum(r["hits"] for r in rows)
     game_hits = sum(r["hits"] for r in game)
@@ -469,6 +620,12 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
         only = sum(r["play_only"] for r in withb)
         L.append(f"  branch directions play takes in ported+compared routines: {pdirs}, of which no differential "
                  f"takes {only} ({only / pdirs:.1%})")
+    sect = [r.get("sectors", -1) for r in runs if r.get("sectors", -1) >= 0]
+    if sect:
+        L.append(f"  CD-ROM stand-in: {sum(sect)} sectors read over {sum(1 for x in sect if x)} run(s)")
+    arm_rows = unc_arms = None
+    if arms is not None:
+        arm_rows, unc_arms = arm_report(L, rows, arms, docs, ports, ignore, code or {}, ranges or [], top)
 
     def table(title, rs, key, extra):
         L.append("")
@@ -484,7 +641,7 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
         if not callers:
             return ""
         c = callers.get(r["entry"], [])
-        return ", ".join(f"`{x}`" for x in c[:3])
+        return ", ".join(f"`{site}` ({n} in {st})" for site, n, st in c[:3])
 
     L.append("")
     L.append("flags: d documented, c mentioned in code/scripts, P PORT tag, X differential, D dumped, I ignore row")
@@ -499,6 +656,33 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
     table("(a2) executed, not ported, not library - by hits", unported, lambda r: -r["hits"],
           ("ignore row", lambda r: f"{r['ignored'] or '-'} `{ignore.get(r['entry'], ('-',))[0]}`"
            + (" CONTRADICTED: a call lands here" if ignore.get(r["entry"], ("",))[0] in CONTRADICTED else "")))
+
+    if unc_arms is not None:
+        L.append("")
+        L.append("## (a3) dispatch arms executed, never cited - by hits")
+        L.append("")
+        L.append("A `jr` through a register landing on an address no call enters: a jump-table arm (a field-VM op, "
+                 "a state-machine case). Cited means the address, or a range holding it, appears in a doc, code "
+                 "or script.")
+        L.append("")
+        L.append("| arm | where | dispatcher | jr site | hits | states | phases |")
+        L.append("|---|---|---|---|---:|---:|---|")
+        for a in sorted(unc_arms, key=lambda a: -a["hits"])[:top]:
+            L.append(f"| `{a['target']}` | {a['where']} | `{a['dispatcher']}` | `{a['site']}` | {a['hits']} | "
+                     f"{a['states']} | {a['phases']} |")
+        per = defaultdict(lambda: [0, 0, 0])
+        for a in arm_rows:
+            k = (a["dispatcher"], a["where"], a["site"])
+            per[k][0] += 1
+            per[k][1] += 0 if a["cite"] else 1
+            per[k][2] += a["hits"]
+        L.append("")
+        L.append("### dispatch sites by arms executed")
+        L.append("")
+        L.append("| dispatcher | where | jr site | arms run | never cited | hits |")
+        L.append("|---|---|---|---:|---:|---:|")
+        for (dsp, w, site), (n, u, h) in sorted(per.items(), key=lambda kv: (-kv[1][1], -kv[1][0]))[:top]:
+            L.append(f"| `{dsp}` | {w} | `{site}` | {n} | {u} | {h} |")
 
     def bext(r):
         if not r["differential"]:
@@ -521,7 +705,8 @@ def report(rows, runs, docs, ports, diff, ignore, dumped, top: int, out_md: Path
         for r in sorted([r for r in work if r["differential"] and r["play_only"]], key=lambda r: -r["hits"])[:50]:
             d = detail.get((r["entry"], r["image"]), [])
             ds = ", ".join(f"{pc}{'T' if m & 1 else ''}{'F' if m & 2 else ''}" for pc, m in d[:12])
-            L.append(f"- `{r['entry']}` ({r['hits']} hits, {r['states']} states): {ds}{' ...' if len(d) > 12 else ''}")
+            L.append(f"- `{r['entry']}` ({r['hits']} hits, {r['states']} states): {ds}{' ...' if len(d) > 12 else ''}"
+                     + (f"; pointer callers {callers_of(r)}" if callers_of(r) else ""))
 
     # (c): ported, or dumped and documented, never executed. Addresses an
     # ignore row says are no routine entry are left out.
@@ -578,6 +763,8 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=4, help="--record: census processes at once")
     ap.add_argument("--fresh", action="store_true", help="--record: discard the tables already recorded")
     ap.add_argument("--no-build", action="store_true", help="--record: use the built binary as it stands")
+    ap.add_argument("--no-cd", action="store_true",
+                    help="--record: no CD-ROM drive (a load stalls the run, as before the drive)")
     ap.add_argument("--include-poked", action="store_true", help="--record: also states with `ram_poked` rows")
     ap.add_argument("--write-summary", action="store_true", help="fold the raw tables into the committed summary")
     ap.add_argument("--test-branches", default=str(TEST_BRANCHES), help="branch-coverage.py --record's table")
@@ -599,12 +786,14 @@ def main() -> int:
             print(f"execution-census: no raw table at {cpath}; run --record first")
             return 2
     if args.write_summary:
-        runs, hits = read_census(data / "census.tsv")
+        runs, hits, jumps, ptr = read_census(data / "census.tsv")
         phase_of = {r["label"]: r["phase"] for r in runs}
         where = identify(hits.keys(), overlay_index(), scus_image())
         br, detail = branch_join(load_bc(), data / "play-branches.tsv", Path(args.test_branches))
         write_summary(runs, hits, phase_of, where, br)
-        print(f"wrote {SUMMARY.relative_to(REPO)} ({len(hits)} images) and {RUNS.relative_to(REPO)} ({len(runs)} runs)")
+        write_jump_summaries(jumps, ptr, phase_of, hits)
+        print(f"wrote {SUMMARY.relative_to(REPO)} ({len(hits)} images), {RUNS.relative_to(REPO)} ({len(runs)} runs), "
+              f"{ARMS.relative_to(REPO)} and {CALLERS.relative_to(REPO)}")
     if not SUMMARY.exists():
         print(f"execution-census: no summary at {SUMMARY}; run --record and --write-summary")
         return 2
@@ -615,7 +804,7 @@ def main() -> int:
             if r["entry"] == a:
                 print(r)
         if (data / "census.tsv").exists():
-            _, hits = read_census(data / "census.tsv")
+            _, hits, _, _ = read_census(data / "census.tsv")
             for k, by in hits.items():
                 if k[0] == a:
                     print(k, dict(by.most_common(10)))
@@ -629,7 +818,11 @@ def main() -> int:
     if args.worklist and detail is None and (data / "play-branches.tsv").exists():
         _, detail = branch_join(load_bc(), data / "play-branches.tsv", Path(args.test_branches))
     docs, ports, diff, ignore, dumped = classify(rows)
-    text = report(rows, runs, docs, ports, diff, ignore, dumped, args.top, args.worklist, detail)
+    arms, callers = read_jump_summaries()
+    code = collect_code_mentions()
+    ranges = collect_cited_ranges() if arms else []
+    text = report(rows, runs, docs, ports, diff, ignore, dumped, args.top, args.worklist, detail, callers,
+                  arms if ARMS.exists() else None, code, ranges)
     if args.worklist:
         print(f"wrote {args.worklist}")
         print("\n".join(text.splitlines()[:12]))
