@@ -44,7 +44,7 @@
       <rect x="810" y="30" width="60" height="34" class="sr-dim"/>
       <text x="50" y="47" class="sr-seg"><tspan x="50" dy="0">XP +</tspan><tspan x="50" dy="12">threshold</tspan></text>
       <text x="150" y="47" class="sr-seg"><tspan x="150" dy="0">stat block,</tspan><tspan x="150" dy="12">ability bits</tspan></text>
-      <text x="275" y="47" class="sr-seg"><tspan x="275" dy="0">live stats</tspan><tspan x="275" dy="12">(per frame)</tspan></text>
+      <text x="275" y="47" class="sr-seg"><tspan x="275" dy="0">live stats</tspan><tspan x="275" dy="12">(rebuilt)</tspan></text>
       <text x="400" y="47" class="sr-seg"><tspan x="400" dy="0">record stats</tspan><tspan x="400" dy="12">+ level</tspan></text>
       <text x="515" y="47" class="sr-seg"><tspan x="515" dy="0">magic +</tspan><tspan x="515" dy="12">summons</tspan></text>
       <text x="615" y="47" class="sr-seg"><tspan x="615" dy="0">arts +</tspan><tspan x="615" dy="12">equipment</tspan></text>
@@ -100,7 +100,7 @@
   <h2>Layout</h2>
   <p>Stats come in pairs:</p>
   <ul class="bullets">
-    <li>the <code>_live</code> copies are the effective values the aggregator rebuilds every frame
+    <li>the <code>_live</code> copies are the effective values the stat aggregator <code>FUN_80042558</code> rebuilds whenever equipment or a base stat changes (it is event-driven, not per-frame)
   (equipment and buffs applied);</li>
     <li>the <code>_record</code> copies are the base stats the level-up system
   maintains.</li>
@@ -329,7 +329,7 @@
   <table>
     <thead><tr><th>Source</th><th>Anchor</th><th>What it proves</th></tr></thead>
     <tbody>
-      <tr><td>Per-frame stat aggregator</td><td><code>FUN_80042558</code></td><td>live-stat block layout, the <code>0x3E7</code> live clamp</td></tr>
+      <tr><td>Stat aggregator (event-driven)</td><td><code>FUN_80042558</code></td><td>live-stat block layout, the <code>0x3E7</code> live clamp</td></tr>
       <tr><td>Ability-bitmap reader</td><td><code>FUN_800431D0</code></td><td><code>+0x0F4</code> ability bits OR'd into <code>0x80074358</code></td></tr>
       <tr><td>Spell-list pop</td><td><code>FUN_80042DBC</code></td><td>the <code>+0x13C</code> count / <code>+0x13D</code> id-list pairing</td></tr>
       <tr><td>Level-up applier</td><td><code>FUN_801E9504</code> (overlay)</td><td>record-stat writes, threshold rewrite, level byte tick, <code>+0x120</code> constant</td></tr>
