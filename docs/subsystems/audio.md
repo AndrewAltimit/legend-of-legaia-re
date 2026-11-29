@@ -4685,10 +4685,18 @@ flight (`2.87M` cycles left) and leaves for `0x0C` nine vsyncs on, where the see
 on its third: every sound of Rage's five-strike string ran six vsyncs early. The cast channel
 seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only), and Rage's rows read
 `cast` `0.658` and `cast_core` `0.906` for `0.394` and `0.091`; on the recording's own frame steps
-(`evil_medallion_rage_battle.steps`) they read `0.861` and `0.993`. The port's own `0x0A` waits on no
-drive: outside a summon's arms it runs no selector
-([the census](#streamed-cue-census-fun_8003eae4--fun_80019794)), so a party action whose seek is
-still in flight starts that much early on a drive with mednafen's seek times.
+(`evil_medallion_rage_battle.steps`) they read `0.861` and `0.993`.
+
+The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
+`legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
+the head stands: `summon.dat` after each initiative pick's side-band read, since the selector declines
+while that stage is up, or the file of the last battle CD-XA clip. Which drive times it is
+`WorldToggles::battle_cd_timing`: a console's and Mednafen's take the drive law, PCSX-Redux's its
+measured `4` vsyncs (`PCSX_REDUX_SEEK_VSYNCS`), and a film's drive seat replaces either. Play runs a
+console's, so a player's actions wait as a console's do; every PCSX-Redux film and comparison child
+keeps PCSX-Redux's. A party seat's category is the one its commit stamps (the round flow's pending
+command, a Rage seat's Attack); the last monster seat, `7`, reads its formation cell at `0x8007BD10`,
+the party order's first byte, as retail does.
 
 <a id="ultra-charges-gate-is-inside-a-long-arm"></a>
 **Ultra Charge's gate is inside a long arm.** `cort_evolved_ultra_charge_mid_cast` stands in `0x70`
