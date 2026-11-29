@@ -88,14 +88,17 @@
   <details class="disclosure">
     <summary>The template-in-code false negative, and its tell</summary>
     <div class="disclosure-body">
-      <p>A template inside a code region reads as <code>incidental-code</code>: <code>code</code> outranks the other counts, and a static actor template is a small constant record linked <em>among the routines it seats</em>, not in a data region - so its <code>+0x8</code> tick word scores <code>code &gt; 0</code> with <code>entry = 0</code> even though a lone pointer among constants is exactly the template shape. The tell is one word back: <code>FUN_80020DE0</code> reads a template's <code>+0x4</code> model selector, which is <code>0xFFFF</code> for the transform-node helpers, so a routine's VA immediately after an <code>ffff0000</code> word is a template's tick slot. <code>801D2298</code> (0897 <code>field</code>, template <code>0x801F2294</code>) and <code>801D4098</code> (0980 <code>dance</code>, template <code>0x801D42FC</code>) are both real, ported entries with exactly that shape. A template-seated routine collects one aligned word hit; an interior label collects <em>no</em> word hit at all.</p>
+      <p>A template inside a code region reads as <code>incidental-code</code>: <code>code</code> outranks the other counts, and a static actor template is a small constant record linked <em>among the routines it seats</em>, not in a data region - so its <code>+0x8</code> tick word scores <code>code &gt; 0</code> with <code>entry = 0</code> even though a lone pointer among constants is exactly the template shape.</p>
+      <p>The tell is one word back: <code>FUN_80020DE0</code> reads a template's <code>+0x4</code> model selector, which is <code>0xFFFF</code> for the transform-node helpers, so a routine's VA immediately after an <code>ffff0000</code> word is a template's tick slot.</p>
+      <p><code>801D2298</code> (0897 <code>field</code>, template <code>0x801F2294</code>) and <code>801D4098</code> (0980 <code>dance</code>, template <code>0x801D42FC</code>) are both real, ported entries with exactly that shape. A template-seated routine collects one aligned word hit; an interior label collects <em>no</em> word hit at all.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="branches">
   <h2>A branch cannot cross images</h2>
-  <p>Four of the five forms carry a copy of the address they reach, so a hit is evidence wherever it turns up. A <strong>branch encodes a distance, not a destination</strong>, so it can only reach code in its own image - a branch hit is evidence about <em>that image's</em> copy of the address and nothing else. Since overlays share load addresses, every one of them has a byte at every address: two routines on this project's inert-code list read as referenced for exactly this reason and are not (<code>0x801CFE20</code> collects a branch from the <em>field</em> overlay, whose bytes there are an unrelated epilogue; <code>0x801E58A8</code> collects one from <em>battle_action</em>).</p>
+  <p>Four of the five forms carry a copy of the address they reach, so a hit is evidence wherever it turns up. A <strong>branch encodes a distance, not a destination</strong>, so it can only reach code in its own image - a branch hit is evidence about <em>that image's</em> copy of the address and nothing else.</p>
+  <p>Since overlays share load addresses, every one of them has a byte at every address: two routines on this project's inert-code list read as referenced for exactly this reason and are not (<code>0x801CFE20</code> collects a branch from the <em>field</em> overlay, whose bytes there are an unrelated epilogue; <code>0x801E58A8</code> collects one from <em>battle_action</em>).</p>
   <p><code>--home &lt;image&gt;</code> makes the check mechanical: name the image that holds the routine (<code>locate-entry-image.py</code> answers that from the prologue) and branch hits from any other overlay print as <code>br~</code> and tally under <code>branch_alias</code>. When a target's only hits are aliased branches, the tool says so outright; a typo'd name exits non-zero rather than quietly marking every hit an alias.</p>
 </section>
 
@@ -133,7 +136,13 @@
 
 <section class="doc-section" id="controls">
   <h2>Controls</h2>
-  <p>A tool is only worth its negatives if its positives are checked, so it is run against known answers before a "nothing found" is believed: a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> turns that into a pass/fail exit status), a known call target (<code>800195a8</code> &rarr; <code>jal</code> sites across SCUS and five overlays, no word hits), a known branch target (<code>80051308</code> &rarr; one <code>BR</code> site and nothing else), and a known dispatch table (<code>--range</code> over the menu overlay's sub-screen pointer array at <code>0x801E4F40</code> recovers its single materialisation site).</p>
+  <p>A tool is only worth its negatives if its positives are checked, so it is run against known answers before a "nothing found" is believed:</p>
+  <ul class="bullets">
+    <li>a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> turns that into a pass/fail exit status);</li>
+    <li>a known call target (<code>800195a8</code> &rarr; <code>jal</code> sites across SCUS and five overlays, no word hits);</li>
+    <li>a known branch target (<code>80051308</code> &rarr; one <code>BR</code> site and nothing else);</li>
+    <li>a known dispatch table (<code>--range</code> over the menu overlay's sub-screen pointer array at <code>0x801E4F40</code> recovers its single materialisation site).</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="limits">

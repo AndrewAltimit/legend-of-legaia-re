@@ -59,7 +59,9 @@
     <li><strong>An errand.</strong> Sol Tower B2 visits <code>koin2</code> and <code>koin4</code> for the Sage's Gate chests and the bread they ask for.</li>
     <li><strong>A shortcut that leaves the dungeon.</strong> In <code>garmel</code> and <code>vozz</code> the cheapest route walks back out to the overworld; the story's way on is a boss or a scripted flight.</li>
   </ul>
-  <p>A milestone may instead name <code>continuous_via</code>: waypoints only the continuous run plays, where a seeded segment starts past the story or its seated hand cannot play it. Dr. Usha's research and Nivora are the case, and so is Biron (<code>bylon</code>) on both sides of the West Voz Genesis Tree: its first-visit talks turn to the mist once the tree has revived, so a run plays them on the way to the forest and the mist chain, where Gala goes ahead and rejoins, on the way back. With Biron's doors shut on arrival, as in retail, the seeded pad tier plays that chain too (<code>pad_via</code>): the hall door into the west wing opens only once the first-visit talks are done, and the door to East Voz only once the tree has revived.</p>
+  <p>A milestone may instead name <code>continuous_via</code>: waypoints only the continuous run plays, where a seeded segment starts past the story or its seated hand cannot play it.</p>
+  <p>Dr. Usha's research and Nivora are the case, and so is Biron (<code>bylon</code>) on both sides of the West Voz Genesis Tree: its first-visit talks turn to the mist once the tree has revived, so a run plays them on the way to the forest and the mist chain, where Gala goes ahead and rejoins, on the way back.</p>
+  <p>With Biron's doors shut on arrival, as in retail, the seeded pad tier plays that chain too (<code>pad_via</code>): the hall door into the west wing opens only once the first-visit talks are done, and the door to East Voz only once the tree has revived.</p>
 </section>
 
 <section class="doc-section" id="tiers" data-doc="segments-and-tiers,seeding">
@@ -124,7 +126,9 @@
   </div>
   <p>The <strong>headline</strong> is how many milestones a cold New Game reaches contiguously at <code>progresses</code> and at <code>pad</code>, plus the tier sum over all segments.</p>
   <h3>Seeding</h3>
-  <p>A seed goes through the host's own resume path, <code>BootSession::resume_save</code>, so a segment is a load of a real save. The import carries the whole system-flag bank, the party count and roster, and the field position snapshot where the resume seats the party. The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did - timed scripts are paced for it. A <em>state</em> anchor taken mid-field has a live position that differs from its snapshot, so the ladder arms <code>SceneHost::set_entry_seat</code> with the live one; a card save seats from its own snapshot.</p>
+  <p>A seed goes through the host's own resume path, <code>BootSession::resume_save</code>, so a segment is a load of a real save. The import carries the whole system-flag bank, the party count and roster, and the field position snapshot where the resume seats the party.</p>
+  <p>The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did - timed scripts are paced for it.</p>
+  <p>A <em>state</em> anchor taken mid-field has a live position that differs from its snapshot, so the ladder arms <code>SceneHost::set_entry_seat</code> with the live one; a card save seats from its own snapshot.</p>
 </section>
 
 <section class="doc-section" id="continuous" data-doc="the-continuous-run">
@@ -246,8 +250,19 @@
 
 <section class="doc-section" id="shortcuts" data-doc="shortcuts">
   <h2>Shortcuts</h2>
-  <p>A <strong>shortcut</strong> is a world write the pad hand makes that a player can make only through the pad: a placement beside a prop, a facing set by hand, a teleport back to where the player stood, an option set without its screen. Each is a place where a defect only the play hosts can show hides - the Uru Mais softlock hid behind the hand writing the pad straight into the world. Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The tally is a ratchet: the baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails. <code>LEGAIA_FGL_SHORTCUT_SITES=1</code> prints which line of the hand took each one, and where and why each placement fell back.</p>
-  <p>The pad hand walks to each prop it examines or touches, in the seated tier's order of sides (a statue that turns to face its examiner answers by the side), and leans in until the retail probe lands or the prop's record starts; it places the player on a seat only where its walk reaches none, and counts each placement. Walked props are the measured configuration and reach the credits on every stream of the seed set; <code>LEGAIA_FGL_PAD_PROPS=0</code> places the player beside every prop instead. The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone and a stall it shows is a candidate engine defect.</p>
+  <p>A <strong>shortcut</strong> is a world write the pad hand makes that a player can make only through the pad:</p>
+  <ul class="bullets">
+    <li>a placement beside a prop;</li>
+    <li>a facing set by hand;</li>
+    <li>a teleport back to where the player stood;</li>
+    <li>an option set without its screen.</li>
+  </ul>
+  <p>Each is a place where a defect only the play hosts can show hides - the Uru Mais softlock hid behind the hand writing the pad straight into the world.</p>
+  <p>Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The tally is a ratchet: the baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails.</p>
+  <p><code>LEGAIA_FGL_SHORTCUT_SITES=1</code> prints which line of the hand took each one, and where and why each placement fell back.</p>
+  <p>The pad hand walks to each prop it examines or touches, in the seated tier's order of sides (a statue that turns to face its examiner answers by the side), and leans in until the retail probe lands or the prop's record starts; it places the player on a seat only where its walk reaches none, and counts each placement.</p>
+  <p>Walked props are the measured configuration and reach the credits on every stream of the seed set; <code>LEGAIA_FGL_PAD_PROPS=0</code> places the player beside every prop instead.</p>
+  <p>The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone and a stall it shows is a candidate engine defect.</p>
   <p>The writes the hand keeps on purpose are marked <code>Harness</code> in the code: the rand stream's deals, a reload from the engine's own save, a segment's seed from retail's save, the movie skip and the shop screen, which the hand steps with the calls both hosts make. The ladder plays what players play: each session takes the hosts' default options (precise movement on) and the players' CD timing (console pacing in field and battle); <code>LEGAIA_FGL_RETAIL_DECODE=1</code> walks retail's quantised decode instead.</p>
 </section>
 
@@ -295,7 +310,10 @@
   <p>A third shape is a <strong>boss the anchor's party cannot outlast</strong>: the hand's damage rolls are right - every term reads off the disassembly - but the party saved at that anchor cannot survive the boss's turns, and the fix belongs in what the fighter chooses (guards, healing order, MP top-ups) rather than in the engine.</p>
   <h3>Diagnostics</h3>
   <p>With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
-  <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else. Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where. Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console. <code>the_opening_deals_alike_in_two_processes</code> guards it: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</p>
+  <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else.</p>
+  <p>Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where.</p>
+  <p>Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console.</p>
+  <p><code>the_opening_deals_alike_in_two_processes</code> guards it: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</p>
   <p>Trace switches, all environment variables:</p>
   <div class="table-wrap">
   <table class="compact">
