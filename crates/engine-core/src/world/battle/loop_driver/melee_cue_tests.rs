@@ -224,6 +224,26 @@ fn the_attack_angle_term_is_the_distance_from_face_on() {
     }
 }
 
+/// Every pass state `0x19` spends walking adds the frame step to the guard
+/// term `ctx[+0x6D4]` (`lbu v1,0x393(v1)` / `addu` at `0x801E35D8..0x801E35E4`):
+/// on retail's cadence the SM runs once a frame, so a step-`3` pass adds `3`.
+#[test]
+fn the_guard_term_grows_by_the_pass_step() {
+    use legaia_engine_battle_vm::battle_action::{ActionState, StepOutcome};
+    let mut w = duel();
+    w.toggles.battle_sm_frame_cadence = true;
+    w.set_battle_frame_step(3);
+    w.battle.guard_ramp = 0;
+    w.track_block_approach_terms(ActionState::AttackShortStep.as_byte(), &StepOutcome::Stay);
+    assert_eq!(w.battle.guard_ramp, 3);
+    w.toggles.battle_sm_frame_cadence = false;
+    w.track_block_approach_terms(ActionState::AttackShortStep.as_byte(), &StepOutcome::Stay);
+    assert_eq!(
+        w.battle.guard_ramp, 4,
+        "one a call on the per-vsync cadence"
+    );
+}
+
 /// The `0x800788B8` duration table with the melee entry (`0x0C`) at its
 /// retail value, `373` -> `(373 * 60 + 99) / 100 = 224` sectors.
 fn durations_with_melee_entry() -> Vec<u16> {
