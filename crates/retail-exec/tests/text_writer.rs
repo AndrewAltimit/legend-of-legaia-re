@@ -394,6 +394,19 @@ fn the_two_string_wrappers_draw_and_count_as_retail_does() {
         multi += u32::from(plain.contains(&0x7C));
     }
     assert!(multi > 1500, "{multi}");
+    // An empty label: the count's zero ends the walk before a draw
+    // (`beqz v0` at `0x8003CD30`).
+    rig.cpu.mem.load(TEXT, &[0u8; 8]);
+    rig.reset();
+    assert_eq!(rig.cpu.call(LABEL, &[TEXT, 40, 60]), Stop::Returned);
+    assert_eq!(
+        (rig.glyphs().len(), rig.cpu.regs.r[V0]),
+        (
+            legaia_engine_ui::label_lines_draws(&rig.font, &[], (40, 60), [1.0; 4]).len(),
+            port_line(&rig.font, &[], 0, (40, 60), 0).2
+        ),
+        "the empty label"
+    );
 }
 
 const SEPARATOR: u32 = 0x8003_C1F8;
