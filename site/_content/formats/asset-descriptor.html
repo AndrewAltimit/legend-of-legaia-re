@@ -24,7 +24,8 @@
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">total_decompressed_size</span><span class="bm-size">u32 &middot; never read</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">type_size 0</span><span class="bm-size">u32</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0C</span><span class="bm-name">data_offset 0</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-pad" style="--w:4"><span class="bm-off">+0x10</span><span class="bm-name">pair 1 &hellip; pair count&minus;1</span><span class="bm-size">8 B each</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+0x10</span><span class="bm-name">pairs 1 &hellip; count&minus;1</span><span class="bm-size">(count &minus; 1) &times; 8</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:7"><span class="bm-off">+0x08 + count&times;8</span><span class="bm-name">asset bytes</span><span class="bm-size">to end of bundle</span></div>
   </div>
   <div class="byte-map" role="img" aria-label="type_size word: asset-type byte in bits 31..24, decompressed size in bits 23..0">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">bits 31..24</span><span class="bm-name">asset type</span><span class="bm-size">u8</span></div>
@@ -33,21 +34,28 @@
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x00</code></td><td>4</td><td><code>count</code></td><td>Number of descriptor pairs that follow.</td></tr>
+      <tr><td><code>+0x00</code></td><td>4</td><td><code>count</code></td><td>Number of descriptor pairs that follow. Not fixed: 1, 3, 4, 5, 6 and 7 all occur.</td></tr>
       <tr><td><code>+0x04</code></td><td>4</td><td><code>total_decompressed_size</code></td><td>The sum of the descriptors' decompressed sizes - see <a href="#total-size">the second header word</a>. Retail never reads it, and editors must keep it consistent.</td></tr>
       <tr><td><code>+0x08 + 8i</code></td><td>4</td><td><code>type_size_i</code></td><td><code>(type &lt;&lt; 24) | size</code>: asset-type byte in the high byte, size in the low 24 bits.</td></tr>
       <tr><td><code>+0x0C + 8i</code></td><td>4</td><td><code>data_offset_i</code></td><td>Byte offset of asset <em>i</em> from the buffer start.</td></tr>
     </tbody>
   </table>
+  <p>Every field is Confirmed. The first asset's bytes start at <code>+0x08 + count&times;8</code>, which is descriptor 0's <code>data_offset</code>.</p>
+  <p>Nothing bounds the count, so a detector anchors on descriptor 0: its <code>data_offset</code> equals <code>8 + count*8</code>.</p>
 </section>
 
 <section class="doc-section" id="total-size">
   <h2>The second header word</h2>
   <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it - which is what rules out reading it as a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
-  <p>Retail never reads it. The walker takes its loop count from <code>+0x00</code> and steps descriptor pairs from <code>+0x08</code>, so <code>+0x04</code> is never addressed.</p>
-  <p>A sweep of the executable and every extracted overlay for dereferences of the table-base pointer <code>_DAT_8007B85C</code> agrees. The sweep includes the <code>lui</code>+load and materialised-base forms an absolute-address scan cannot see, and it finds:</p>
+  <p>The 105 carriers come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
+  <div class="table-wrap"><table class="narrow">
+    <thead><tr><th><code>count</code></th><th>7</th><th>4</th><th>6</th><th>5</th><th>3</th><th>1</th></tr></thead>
+    <tbody><tr><td>Carriers</td><td class="num">80</td><td class="num">10</td><td class="num">8</td><td class="num">4</td><td class="num">2</td><td class="num">1</td></tr></tbody>
+  </table></div>
+  <p>Retail never reads the word. The walker <code>FUN_80020224</code> takes its loop count from <code>+0x00</code> (<code>80020288</code>: <code>lw s3,0x0(s4)</code>) and steps descriptor pairs from <code>+0x08</code> (<code>8002029c</code>: <code>lw a0,0xc(s0)</code> / <code>lw a1,0x8(s0)</code>, with <code>s0 += 8</code> per iteration), so <code>+0x04</code> is never addressed.</p>
+  <p>A sweep of the executable and all 83 extracted overlays for dereferences of the table-base pointer <code>_DAT_8007B85C</code> agrees. The sweep includes the <code>lui</code>+load and materialised-base forms an absolute-address scan cannot see (<code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b85c</code>). Of its 69 access sites it finds:</p>
   <ul class="bullets">
-    <li>one store that publishes the buffer base,</li>
+    <li>one store that publishes the buffer base (<code>0x8001E2A0</code>, the allocator in <code>FUN_8001E1B4</code>),</li>
     <li>four sites that dereference the pointer, every one of them at displacement <code>0x0</code>,</li>
     <li>and every other site handing the pointer straight to a callee as a load destination.</li>
   </ul>
@@ -55,17 +63,28 @@
     <p class="callout-title">Inert at runtime is not the same as free to change</p>
     <p>The word is an authoring total, so an editor that rewrites a descriptor's size has to keep it consistent; the Rust side checks it with <code>SceneAssetTable::total_size_is_consistent</code>.</p>
   </aside>
+  <p>The same word under its <code>scene_asset_table</code> name, with the per-descriptor semantics, is on <a href="scene-bundles.html#header-total-decompressed-size">scene bundles</a>.</p>
 </section>
 
 <section class="doc-section" id="where-it-appears">
   <h2>Where it appears</h2>
   <ul class="bullets">
-    <li><strong>On the disc, at the top level.</strong> A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds <strong>105</strong> entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html">scene bundles</a> classes as <code>scene_asset_table</code>.
+    <li><strong>On the disc, at the top level.</strong> A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds <strong>105</strong> entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
       <br>An earlier reading of &quot;zero hits&quot; came from a detector that demanded a fixed descriptor count; the count word varies (80 carriers use 7, the rest 1, 3, 4, 5 or 6).</li>
     <li><strong>Reached only through an overlay.</strong> The executable's static call graph never touches the walker - it looks like dead code until the town overlay's init is followed (<a href="#how-we-know">how we know</a>). This "zero static callers but alive via overlay" pattern recurs across the whole codebase; treat a zero-xref result as "needs an overlay sweep", never as "dead".</li>
     <li><strong>Installs the party's field meshes.</strong> The same walk registers PROT 0874 &sect;0's five TMDs into the model slots the <a href="character-mesh.html">field-form character meshes</a> draw from.</li>
   </ul>
-  <p class="hint">The Rust parser is named <code>parse_player_lzs</code> after the container it was first read through; the format itself is not player-specific.</p>
+  <p class="hint">The Rust parser is named <code>parse_player_lzs</code> after the container it was first read through; the format itself is not player-specific. <code>walk_descriptor_pairs</code> sits beside it in <code>crates/container-formats/src/lib.rs</code>.</p>
+</section>
+
+<section class="doc-section" id="who-walks-it">
+  <h2>Who walks it</h2>
+  <p>One retail routine walks the table, and the port runs the same walk at scene load.</p>
+  <ul class="bullets">
+    <li><strong>Retail.</strong> <code>FUN_80020224</code> has zero static callers in <code>SCUS_942.54</code>. Its one caller on the disc is in the field overlay: <code>FUN_801D6704</code> (the overlay's <code>MAIN_INIT</code>) calls it at <code>0x801D6B0C</code> with <code>a0 = 0</code> and stores the result at <code>0x80087AF8</code>.</li>
+    <li><strong>Per pair.</strong> For each pair the walker calls the <a href="asset-type.html">asset-type dispatcher</a> as <code>FUN_8001F05C(base + data_offset, type_size, param, 0)</code> and ORs every return into one summary word.</li>
+    <li><strong>The port.</strong> <code>scene_asset_table::mesh_pool</code> walks every scene bundle's table and registers the meshes of the two mesh cases (<code>0x02</code> pack, <code>0x09</code> bare) in walk order.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
