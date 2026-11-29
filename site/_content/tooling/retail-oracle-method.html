@@ -1,13 +1,35 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail-oracle method</div>
   <h1>The retail-oracle method</h1>
-  <p class="lede">A reimplementation of a console game has one judge: the original, on its hardware or a faithful emulator. This page describes how this project turns that judge into a measurement that runs on every change, in terms that do not depend on the game, the console or the engine. Each step links to the page where this repository does it, as a worked example.</p>
+  <p class="lede">A reimplementation of a console game has one judge: the original, on its hardware or a faithful emulator. This page describes how this project turns that judge into a measurement that runs on every change, in terms that do not depend on the game, the console or the engine.</p>
+  <p class="lede">An <em>oracle</em> here is a check that compares the reimplementation with something the original produced, and <em>retail</em> is the original game as it shipped. Each step links to the page where this repository does it, as a worked example.</p>
 </header>
 
 <section class="doc-section" id="shape" data-doc="-">
   <h2>The shape of it</h2>
-  <p>Capture moments of the original as emulator save states. For each one, read what the original was doing out of the state's own memory, put the reimplementation into the same situation, and score what it does against what the original did, channel by channel. Commit the scores as a baseline that may only rise. Around that loop sit the practices that keep it honest: an evidence grade on every claim, a register of disproved readings, a coverage denominator taken from the original's data, and runs that replay bit for bit.</p>
-  <p>A state is one instant with the inputs it happened to hold, so four kinds of instrument reach where the loop cannot: <a href="#differential">the original's routines run beside their ports</a>, <a href="#channels">films</a> of what unfolds over time, <a href="#sound">sound</a> scored against what was played, and <a href="#self-checks">checks of the port against itself</a>.</p>
+  <p>The core is a loop of five steps. A <em>save state</em> is an emulator's snapshot of the whole console at one instant, and a <em>channel</em> is one quantity compared on both sides.</p>
+  <ol class="steps">
+    <li><b>Capture</b><span>Capture moments of the original as emulator save states.</span></li>
+    <li><b>Read</b><span>For each one, read what the original was doing out of the state's own memory.</span></li>
+    <li><b>Seed</b><span>Put the reimplementation into the same situation.</span></li>
+    <li><b>Score</b><span>Score what it does against what the original did, channel by channel.</span></li>
+    <li><b>Ratchet</b><span>Commit the scores as a baseline that may only rise.</span></li>
+  </ol>
+  <p>Around that loop sit the practices that keep it honest:</p>
+  <ul class="bullets">
+    <li>an <a href="#grades">evidence grade</a> on every claim;</li>
+    <li>a <a href="#falsified">register of disproved readings</a>;</li>
+    <li>a <a href="#denominator">coverage denominator</a> taken from the original's data;</li>
+    <li><a href="#replay">runs that replay</a> bit for bit.</li>
+  </ul>
+  <p>A state is one instant with the inputs it happened to hold. So four kinds of instrument reach where the loop cannot:</p>
+  <ul class="bullets">
+    <li><a href="#differential">the original's routines run beside their ports</a>;</li>
+    <li><a href="#channels">films</a> of what unfolds over time;</li>
+    <li><a href="#sound">sound</a> scored against what was played;</li>
+    <li><a href="#self-checks">checks of the port against itself</a>.</li>
+  </ul>
+  <p>The figure shows the loop with the names this repository gives its parts:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The oracle loop. Retail save states, named by their bytes, are read two ways: memory gives the observables that seed the engine, video memory gives the displayed frame. The seeded engine settles, and each channel is scored from 0 to 1 against retail. The scores go to a report sorted worst first and to a baseline that may only rise, guarded by a loosening ledger. The disc-derived denominator picks the next states to capture.">
       <defs><marker id="rom-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -40,6 +62,7 @@
 <section class="doc-section" id="capture" data-doc="capture-retail-states">
   <h2>Capture retail states</h2>
   <p>A save state is the unit of evidence: the whole machine at one instant, main RAM, video memory and display registers, sound RAM, scratchpad. Every channel is read out of it offline, so no emulator runs during a measurement and one capture serves every later change.</p>
+  <p>Four rules make a library of states trustworthy:</p>
   <ul class="bullets">
     <li><strong>Name each state by its bytes.</strong> Keep an immutable copy under the hash of its contents and a manifest mapping a label to the fingerprint, the scene, how it was made and anything done to it (<a href="pcsx-redux-automation.html#two-tier-capture">capture tiers and the state library</a>).</li>
     <li><strong>Record what was done to the machine.</strong> A state made after a debugger poke or on a patched disc is not the original's behaviour; name it and keep it out of the headline. A state replays the memory of the disc that booted it, and an emulator may apply a patch file beside the image without asking (<a href="pcsx-redux-automation.html#patched-disc-taint">patched-disc taint</a>). Read the resident executable out of the state rather than trusting a file name.</li>
@@ -50,7 +73,7 @@
 
 <section class="doc-section" id="seed" data-doc="seed-the-engine-from-retail-ram">
   <h2>Seed the engine from retail RAM</h2>
-  <p>A capture is an oracle only if the reimplementation can be put into the same situation. Read the scene, position, party, story flags, camera and fight state from the original's memory; enter that situation through the engine's own code; tick until it settles.</p>
+  <p>A capture is an oracle only if the reimplementation can be put into the same situation. That takes three moves: read the scene, position, party, story flags, camera and fight state from the original's memory; enter that situation through the engine's own code; tick until it settles.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A retail state feeds the engine through two paths. The situation goes in through the engine's own load path. History that no load path can rebuild, such as the camera region last crossed, the random stream and a paused script, is installed from the state and named in the report. The engine then ticks until settled and computes everything the channels score.">
       <defs><marker id="rom-seed-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -84,19 +107,21 @@
 
 <section class="doc-section" id="channels" data-doc="define-scored-channels">
   <h2>Define scored channels</h2>
-  <p>A channel is one observable read from both sides and scored in <code>0..1</code>, with a stated tolerance and falloff so a near miss counts and noise does not move the number (<a href="retail-compare.html#channels">channels</a>).</p>
+  <p>A channel is one observable read from both sides and scored in <code>0..1</code>, with a stated tolerance and falloff so a near miss counts and noise does not move the number (<a href="retail-compare.html#channels">channels</a>). Channels come in three kinds:</p>
   <ul class="bullets">
     <li><strong>State channels</strong> compare values read from memory: scene, mode, position, camera, music track, flags, combatants. Cheap, headless, precise; a failing one names the subsystem. Each needs its source address documented with evidence (<a href="retail-compare.html#observables">retail observables</a>).</li>
     <li><strong>The image channel</strong> compares the displayed frame, cropped from video memory by the original's own display registers, with the engine's. Render the engine's side the way the console did, at native resolution (<a href="../subsystems/renderer-port.html#psx">PSX-mode rasterisation</a>, <a href="retail-compare.html#image">the image channel</a>), and score with a block metric that tolerates dithering rather than a mean pixel error.</li>
     <li><strong>Time-axis oracles</strong> judge what one frame cannot: record both sides from one state and pair frames on the game's own state-machine clock, not wall time (<a href="cast-sequence-oracle.html">cast-sequence oracle</a>).</li>
   </ul>
-  <p>Three things make a film worth more than its picture score:</p>
+  <h3 id="films">Films: comparing a stretch of time</h3>
+  <p>A <em>film</em> is a time-axis oracle's recording: both sides logged frame by frame from one starting state. Three things make a film worth more than its picture score:</p>
   <ul class="bullets">
     <li><strong>Film movement as well as set pieces.</strong> The same recording under a fixed pad schedule, with the player, camera and actors logged per pass, measures how a walk and a camera ease unfold, which no pair of stills brackets (<a href="walk-film.html">walk film</a>).</li>
     <li><strong>Log the original's random seed on every frame.</strong> An arm whose look is its random draws plays another pattern when the engine reaches it after another number of draws. Seating the engine's stream on the original's at a named phase separates a wrong routine from a different deal (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</li>
     <li><strong>Ratchet the discrete channel, report the continuous one.</strong> A film's picture score moves a little with every change, and its recordings are the original's pixels, so it is reported before and after and never committed. A sound cue either plays on the same clock or does not, so that channel takes a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>).</li>
   </ul>
-  <p>A recorded input stream cannot run blind on the original for long: the two sides reach a door a few frames apart and every later press lands somewhere else. Replay it beat by beat instead, cutting the run at state gates and waiting for the original at each one, so a disagreement stays in the beat that caused it (<a href="gate-replay.html">gate replay</a>).</p>
+  <p>A recorded input stream cannot run blind on the original for long: the two sides reach a door a few frames apart and every later press lands somewhere else. Replay it stretch by stretch instead, cutting the run at changes of game state and waiting for the original at each one, so a disagreement stays in the stretch that caused it (<a href="gate-replay.html">gate replay</a>).</p>
+  <h3 id="reading-scores">Reading the scores</h3>
   <p>Read the worst states first. For each, decide whether the divergence is the instrument's (a seeding gap) or the engine's, and catalogue the shapes that recur (<a href="retail-compare.html#divergence">divergence shapes</a>).</p>
 </section>
 
@@ -113,7 +138,13 @@
 
 <section class="doc-section" id="ratchet" data-doc="ratchet-the-baseline-with-a-loosening-ledger">
   <h2>Ratchet the baseline with a loosening ledger</h2>
-  <p>Commit per-state, per-channel scores. A check fails when a score falls, when a measured channel goes unmeasured, or when a seedable state stops seeding; a rise is folded in by a reviewed bless (<a href="retail-compare.html#ratchet">the ratchet</a>). The baseline holds scores, never pixels or memory.</p>
+  <p>Commit per-state, per-channel scores. The committed file is the <em>baseline</em>, and the check against it is a <em>ratchet</em>: it only lets scores move one way. The check fails when:</p>
+  <ul class="bullets">
+    <li>a score falls;</li>
+    <li>a measured channel goes unmeasured;</li>
+    <li>a seedable state stops seeding.</li>
+  </ul>
+  <p>A rise is folded in by a reviewed <em>bless</em>, the act of accepting new scores as the baseline (<a href="retail-compare.html#ratchet">the ratchet</a>). The baseline holds scores, never pixels or memory.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic of one channel's committed score over successive changes. Rises are folded in by a reviewed bless. A fall with no ledger entry fails the check and does not land. A fall with a ledger entry and a reason is accepted, as when an old score rested on an error.">
       <line class="dg-edge-dim" x1="50" y1="200" x2="860" y2="200"/>
@@ -131,14 +162,26 @@
     </svg>
     <figcaption>Schematic. A score can fall because a fix is right, when the old score rested on an error, so a drop is allowed only with its reason on record.</figcaption>
   </figure>
-  <div class="callout callout-trap"><p class="callout-title">Two ways a ratchet is defeated without tripping</p><p><strong>The baseline is edited</strong> in the same commit: a second gate compares every baseline with the base revision and fails on any value that moved the wrong way unless a ledger records that exact step with a reason. <strong>The measurement never runs</strong>: a test that skips for want of data reports as a pass, so count skips by reason on the machine that has the data (<a href="ratchet-integrity.html">ratchet integrity</a>).</p></div>
-  <div class="callout callout-trap"><p class="callout-title">A third thing defeats the test itself</p><p><strong>The test cannot fail, or fails for the wrong side.</strong> Show that a passing test catches the defect it guards by reverting the fix and watching it fail (<a href="soak-harness.html#triage">checked both ways</a>). An invariant (an unchanged total, a sorted list, the same result twice) passes vacuously when its subject never ran, so give it a precondition that fails when the subject is skipped, or a positive effect to assert. And when a fix turns a test red, read the test against the original's instructions before changing the code back: a test written beside a port encodes the port's reading, and it may be asserting the defect rather than the original (<a href="porting-by-reimplementation.html#one-routine">one routine, end to end</a>).</p></div>
-  <p>Two smaller rules follow from the same idea. <strong>No instrument blesses itself</strong>: a driver's <code>--propose</code> writes a candidate baseline to another path, and the committed file changes only in a reviewed edit. And <strong>a merge can undo a fix with every test green</strong>, since nothing pins a fix to the commit that made it; a scan that blames each removed line against the branch's own earlier commits lists what to read (<a href="build-and-test-speed.html#full-gate">the full gate</a>).</p>
+  <div class="callout callout-trap"><p class="callout-title">Two ways a ratchet is defeated without tripping</p><ul>
+    <li><strong>The baseline is edited</strong> in the same commit. A second gate compares every baseline with the base revision and fails on any value that moved the wrong way unless a ledger records that exact step with a reason.</li>
+    <li><strong>The measurement never runs.</strong> A test that skips for want of data reports as a pass, so count skips by reason on the machine that has the data (<a href="ratchet-integrity.html">ratchet integrity</a>).</li>
+  </ul></div>
+  <div class="callout callout-trap"><p class="callout-title">A third thing defeats the test itself</p><p><strong>The test cannot fail, or fails for the wrong side.</strong></p>
+  <ul>
+    <li>Show that a passing test catches the defect it guards by reverting the fix and watching it fail (<a href="soak-harness.html#triage">checked both ways</a>).</li>
+    <li>An invariant (an unchanged total, a sorted list, the same result twice) passes vacuously when its subject never ran. Give it a precondition that fails when the subject is skipped, or a positive effect to assert.</li>
+    <li>When a fix turns a test red, read the test against the original's instructions before changing the code back. A test written beside a port encodes the port's reading, and it may be asserting the defect rather than the original (<a href="porting-by-reimplementation.html#one-routine">one routine, end to end</a>).</li>
+  </ul></div>
+  <p>Two smaller rules follow from the same idea:</p>
+  <ul class="bullets">
+    <li><strong>No instrument blesses itself.</strong> A driver's <code>--propose</code> writes a candidate baseline to another path, and the committed file changes only in a reviewed edit.</li>
+    <li><strong>A merge can undo a fix with every test green,</strong> since nothing pins a fix to the commit that made it. A scan that blames each removed line against the branch's own earlier commits lists what to read (<a href="build-and-test-speed.html#full-gate">the full gate</a>).</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="differential" data-doc="run-the-originals-routines-beside-their-ports">
   <h2>Run the original's routines beside their ports</h2>
-  <p>A save state answers for the inputs it happened to hold. A rule the original computes - a damage roll, a status tick, a sort, a camera matrix - also has inputs no capture reached, and a reimplementation can be wrong only there. Close that gap by running the original's routine itself:</p>
+  <p>A save state answers for the inputs it happened to hold. A rule the original computes (a damage roll, a status tick, a sort, a camera matrix) also has inputs no capture reached, and a reimplementation can be wrong only there. Close that gap by running the original's routine itself, beside its <em>port</em>, the function that reimplements it:</p>
   <ol class="steps steps-vertical">
     <li><b>Load.</b><span>Load the executable and its overlay off the user's disc into a user-mode interpreter of the console's CPU and coprocessors.</span></li>
     <li><b>Seed.</b><span>Seed memory with generated inputs in the shapes the game reaches.</span></li>
@@ -152,33 +195,79 @@
     <li><strong>Coverage is counted from the declarations</strong>, so it needs no disc, and it is ratcheted like any other score.</li>
     <li><strong>Write the coprocessors from the hardware documentation</strong>, not from the reimplementation: a model copied from the code under test shares its defects, and a shared defect cancels in the comparison.</li>
   </ul>
-  <p>A differential is also the strongest provenance evidence this method has: a tag claiming a routine is checked by running that routine. <a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> walks a small one, the bearing <code>FUN_80019B28</code>, from its instructions to its Rust and its test, with the defect the test found. What it cannot see is when and with what the engine calls the kernel, which the shadow walks below, the state corpus and the films measure. Where it sits among the other checks is <a href="verification-ladder.html">the verification ladder</a>.</p>
+  <p>A differential is also the strongest provenance evidence this method has: a tag claiming a routine is checked by running that routine. <a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> walks a small one, the bearing <code>FUN_80019B28</code>, from its instructions to its Rust and its test, with the defect the test found.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a differential cannot see</p>
+    <p>When, and with what, the engine calls the kernel. The shadow walks below, the state corpus and the films measure that. Where it sits among the other checks is <a href="verification-ladder.html">the verification ladder</a>.</p>
+  </aside>
   <h3 id="arms">Count the arms, not only the routines</h3>
-  <p>Once nearly every ported routine has a differential, the share of routines entered stops moving, and it never said how much of each routine ran.</p>
-  <p>Enumerate each entered routine's conditional branches from its entry, note which way each one goes while the tests run, and report direction coverage.</p>
-  <p>Then send every direction that is one-way or never reached to one of two places: a test that drives the original down it and compares the arm's output with the port, or a scope entry that takes it out of the count with a verdict (no port implements it by decision, no game state reaches it, or the interpreter cannot run it) and a reason read from the instructions.</p>
-  <p>A scope entry is a claim about the game and must never hide an arm that could be tested; when a driver for its arm appears, the entry goes (<a href="retail-kernel-differential.html#branch-coverage">branch coverage</a>).</p>
-  <p>The figure has blind spots worth stating. An arm counts once the original takes it, whether or not the test compares what the arm wrote. The enumeration stops at calls, so a routine's figure says nothing of its callees. And an arm whose effect the reimplementation carries outside the ported kernel, in host code, reads as covered on the original's side whatever the host does with it.</p>
+  <p>An <a href="../reference/glossary.html#t-arm"><em>arm</em></a> is one branch of a routine: one way a conditional can go. Once nearly every ported routine has a differential, the share of routines entered stops moving, and it never said how much of each routine ran.</p>
+  <p>So enumerate each entered routine's conditional branches from its entry, note which way each one goes while the tests run, and report direction coverage.</p>
+  <p>Then send every direction that is one-way or never reached to one of two places:</p>
+  <ul class="bullets">
+    <li>a test that drives the original down it and compares the arm's output with the port;</li>
+    <li>a scope entry that takes it out of the count with a verdict (no port implements it by decision, no game state reaches it, or the interpreter cannot run it) and a reason read from the instructions.</li>
+  </ul>
+  <p>A scope entry is a claim about the game and must never hide an arm that could be tested. When a driver for its arm appears, the entry goes (<a href="retail-kernel-differential.html#branch-coverage">branch coverage</a>).</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the coverage figure cannot see</p>
+    <ul>
+      <li>An arm counts once the original takes it, whether or not the test compares what the arm wrote.</li>
+      <li>The enumeration stops at calls, so a routine's figure says nothing of its callees.</li>
+      <li>An arm whose effect the reimplementation carries outside the ported kernel, in host code, reads as covered on the original's side whatever the host does with it.</li>
+    </ul>
+  </aside>
   <h3 id="shadow">Run a whole module beside the engine across a walk</h3>
+  <p>Comparisons come in three grains, and each is blind to something the next one sees:</p>
   <figure class="rom-grain" aria-label="Three grains of comparison. One routine on generated inputs reaches inputs no capture holds and is blind to how the engine calls it. A module across a walk, the shadow, compares every pass and sees the engine's call order and carried state. One state sees the whole engine at one instant and is blind to time.">
     <div><strong>One routine</strong><span>generated inputs, one call</span><em>blind to how the engine calls it</em></div>
     <div class="rom-grain-mid"><strong>A module across a walk</strong><span>the shadow, compared after every pass</span><em>blind to what the walk stubs</em></div>
     <div><strong>One state</strong><span>the whole engine, one instant</span><em>blind to time</em></div>
   </figure>
-  <p>Between a routine on generated inputs and a save state at one instant sits a third shape. Load a whole module of the original into the interpreter and run it from the start of a sequence (a spell, a summon) to its end, while the reimplementation's own state, seated off the same records, runs the engine's code for it on the original's phase. After every pass, compare what both sides wrote: each seat's colour, status and health, animation rates, the row it hid or showed, what a poll answered (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-summon-band-shadow" target="_blank" rel="noopener">the summon band shadow</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-tick-body-walk" target="_blank" rel="noopener">the tick-body walk</a>).</p>
-  <p>A shadow finds what per-routine coverage cannot, because its defects are in composition: the order in which the engine calls its kernels, and the state it carries from one pass to the next. An arm that misses one step leaves every later arm a pass late; a tint on a later pass relights a seat an earlier pass hid; a held poll runs a second countdown. Every kernel involved can match its own differential. Name in the test whatever the walk stubs or does not stage, so the comparison claims no more than it runs.</p>
-  <p><strong>Expect the yield to move.</strong> Arm tests find defects quickly while most ported directions are undriven. Once most of them are driven, new arm tests mostly end as scope entries, while shadows and captures keep finding defects, since what is left lies in composition and timing rather than in any one routine. A falling defect rate on one instrument is a signal to move to the next, not evidence that the port is right.</p>
+  <p>Between a routine on generated inputs and a save state at one instant sits the middle shape, the <em>shadow</em>. Load a whole module of the original into the interpreter and run it from the start of a sequence (a spell, a summon) to its end. Meanwhile the reimplementation's own state, set up from the same records, runs the engine's code for it on the original's phase.</p>
+  <p>After every <a href="../reference/glossary.html#t-pass">pass</a> (one run of the game's per-frame logic), compare what both sides wrote: each battle <a href="../reference/glossary.html#t-seat">seat</a>'s colour, status and health, animation rates, the row it hid or showed, what a poll answered (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-summon-band-shadow" target="_blank" rel="noopener">the summon band shadow</a>, <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-tick-body-walk" target="_blank" rel="noopener">the tick-body walk</a>).</p>
+  <p>A shadow finds what per-routine coverage cannot, because its defects are in composition: the order in which the engine calls its kernels, and the state it carries from one pass to the next. Three examples:</p>
+  <ul class="bullets">
+    <li>an arm that misses one step leaves every later arm a pass late;</li>
+    <li>a tint on a later pass relights a seat an earlier pass hid;</li>
+    <li>a held poll runs a second countdown.</li>
+  </ul>
+  <p>Every kernel involved can match its own differential. Name in the test whatever the walk stubs or does not stage, so the comparison claims no more than it runs.</p>
+  <h3 id="yield">Expect the yield to move</h3>
+  <p>Arm tests find defects quickly while most ported directions are undriven. Once most of them are driven, new arm tests mostly end as scope entries, while shadows and captures keep finding defects, since what is left lies in composition and timing rather than in any one routine.</p>
+  <p>A falling defect rate on one instrument is a signal to move to the next, not evidence that the port is right.</p>
 </section>
 
 <section class="doc-section" id="grades" data-doc="grade-every-claim-by-its-evidence">
   <h2>Grade every claim by its evidence</h2>
-  <p>Every answered question carries the grade of its weakest load-bearing evidence: <code>disassembly</code> (instructions at stated addresses), <code>capture</code> (a state, probe log or measured oracle), <code>decompiled-C</code> (a decompiler's rendering, an inferred signature, a typed-in label) or <code>inference</code> (reasoning from surrounding facts or absence). The third marks a claim nobody has checked against instructions, which makes it a re-audit worklist (<a href="../reference/re-settled-threads.html#grades">the evidence column</a>).</p>
-  <p>Decompilers fail in repeatable ways: arguments left in registers vanish from calls, stores are reordered or dropped, labels inside a large function print as calls, a module imported at the wrong base prints every address shifted (<a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>). Port from the instructions, and hold a "no writers found" claim to the bar of a positive one (<a href="address-reference-scan.html">address reference scan</a>).</p>
+  <p>Every answered question carries the grade of its weakest load-bearing evidence. There are four grades:</p>
+  <dl class="kv terms">
+    <dt><code>disassembly</code></dt><dd>Instructions at stated addresses.</dd>
+    <dt><code>capture</code></dt><dd>A state, probe log or measured oracle.</dd>
+    <dt><code>decompiled-C</code></dt><dd>A decompiler's rendering, an inferred signature, a typed-in label.</dd>
+    <dt><code>inference</code></dt><dd>Reasoning from surrounding facts or absence.</dd>
+  </dl>
+  <p>The third marks a claim nobody has checked against instructions, which makes it a re-audit worklist (<a href="../reference/re-settled-threads.html#grades">the evidence column</a>).</p>
+  <h3 id="decompiler-failures">Why decompiled C is the weaker grade</h3>
+  <p>Decompilers fail in repeatable ways:</p>
+  <ul class="bullets">
+    <li>arguments left in registers vanish from calls;</li>
+    <li>stores are reordered or dropped;</li>
+    <li>labels inside a large function print as calls;</li>
+    <li>a module imported at the wrong base prints every address shifted (<a href="ghidra.html#decompiler-artifacts">decompiler artifacts</a>).</li>
+  </ul>
+  <p>So port from the instructions, and hold a "no writers found" claim to the bar of a positive one (<a href="address-reference-scan.html">address reference scan</a>).</p>
 </section>
 
 <section class="doc-section" id="falsified" data-doc="keep-a-falsified-hypotheses-register">
   <h2>Keep a falsified-hypotheses register</h2>
-  <p>An undocumented format invites the same wrong readings from every newcomer. Keep each disproved one in three parts: the tempting reading and why it tempts, the decisive instruction, capture or count, and what is true instead. Entries are terminal; new evidence moves a row back to the open questions rather than rewriting its verdict (<a href="../reference/re-do-not-re-walk.html">do not re-walk</a>).</p>
+  <p>An undocumented format invites the same wrong readings from every newcomer. Keep each disproved one in three parts:</p>
+  <ol class="steps">
+    <li><b>The temptation</b><span>The tempting reading, and why it tempts.</span></li>
+    <li><b>The evidence</b><span>The decisive instruction, capture or count.</span></li>
+    <li><b>The truth</b><span>What is true instead.</span></li>
+  </ol>
+  <p>Entries are terminal. New evidence moves a row back to the open questions rather than rewriting its verdict (<a href="../reference/re-do-not-re-walk.html">do not re-walk</a>).</p>
 </section>
 
 <section class="doc-section" id="denominator" data-doc="take-the-denominator-from-the-disc">
@@ -199,23 +288,32 @@
 
 <section class="doc-section" id="replay" data-doc="make-runs-replayable">
   <h2>Make runs replayable</h2>
-  <p>Make the engine deterministic under a recorded input stream: a text file of per-frame pad transitions plus the seed replays to a bit-identical state trace. A test that runs one stream twice, with companions showing that another stream and another seed each change the trace, keeps determinism from regressing without any data from the original (<a href="determinism-replay.html#gate">determinism gate</a>). Then every bug report is a replay file and every fuzzing finding reduces to the inputs that matter (<a href="soak-harness.html">soak harness</a>).</p>
+  <p>Make the engine deterministic under a recorded input stream: a text file of per-frame pad transitions plus the seed replays to a bit-identical state trace.</p>
+  <p>A test that runs one stream twice, with companions showing that another stream and another seed each change the trace, keeps determinism from regressing without any data from the original (<a href="determinism-replay.html#gate">determinism gate</a>).</p>
+  <p>Then every bug report is a replay file, and every fuzzing finding reduces to the inputs that matter (<a href="soak-harness.html">soak harness</a>).</p>
 </section>
 
 <section class="doc-section" id="self-checks" data-doc="check-the-port-against-itself">
   <h2>Check the port against itself</h2>
-  <p>Some gaps have no retail side at all, and the port is its own reference. These checks say nothing about fidelity, and they catch what the retail oracles cannot.</p>
+  <p>Some gaps have no retail side at all, and the port is its own reference. These checks say nothing about fidelity, and they catch what the retail oracles cannot. A <em>host</em> is a program the engine runs inside: the native window, the browser page.</p>
   <ul class="bullets">
     <li><strong>Two hosts, one engine.</strong> When the same engine runs in a native window and in a browser page, run one input script on both, pair them by world frame, and compare the picture and a digest of the state. Static gates on the source catch a feature wired into one host; only the paired run sees what the page actually drew (<a href="host-drift.html#host-pair">host drift</a>).</li>
     <li><strong>One build against the last.</strong> A change meant to move speed alone is proved by stepping the same run on both builds and comparing every frame's hash (<a href="frame-hash.html">frame hash</a>). Hashes differ between graphics drivers, so both sides come from one machine and none is committed.</li>
     <li><strong>Count costs, do not time them.</strong> A frame-time gate on a shared machine flakes. Draws, allocations and bundle bytes on a tick-locked run do not, so those are what a baseline holds (<a href="frame-bench.html#cost-ratchet">cost ratchet</a>); times stay a before-and-after report (<a href="frame-bench.html">frame bench</a>).</li>
     <li><strong>Random play.</strong> Seeded random input over every scene, with detectors for a panic, a softlock, a stalled script and an endless battle, finds the states no scripted run reaches (<a href="soak-harness.html">soak harness</a>).</li>
-    <li><strong>The harness against the hosts.</strong> A scripted playthrough proves the game can be finished only on the input path a player has. A harness that writes world state directly, or hands the engine a pad the hosts would have gated, reaches states no player reaches, and a softlock that shows only on a host hides from it: here, a card left up over a scripted beat made the hosts feed the field an empty pad while the harness, writing its pad into the world, walked on. Send the harness's input through the hosts' own gate, name and count every write it still makes past the pad, and keep a mode that refuses them all (<a href="full-game-ladder.html#shortcuts">shortcuts</a>). The policy is that the harness plays what players play, options and device timing included.</li>
+    <li><strong>The harness against the hosts.</strong> A scripted playthrough proves the game can be finished only on the input path a player has.
+      <ul>
+        <li>A harness that writes world state directly, or hands the engine a pad the hosts would have gated, reaches states no player reaches, and a softlock that shows only on a host hides from it.</li>
+        <li>Here, a card left up over a scripted scene made the hosts feed the field an empty pad while the harness, writing its pad into the world, walked on.</li>
+        <li>So send the harness's input through the hosts' own gate, name and count every write it still makes past the pad, and keep a mode that refuses them all (<a href="full-game-ladder.html#shortcuts">shortcuts</a>).</li>
+      </ul>
+      The policy is that the harness plays what players play, options and device timing included.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="start" data-doc="where-to-start">
   <h2>Where to start</h2>
+  <p>A suggested order. Each line is one thing to build, with the point at which it starts to pay.</p>
   <ol class="bullets">
     <li>A state reader for your emulator and a manifest naming states by their bytes.</li>
     <li>One state channel (scene and position) over a handful of states, reported worst first.</li>
