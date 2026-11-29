@@ -878,8 +878,11 @@ impl SpanGate {
         };
         match (self, seq.phase) {
             (Self::Loading, VictoryPhase::Loading { .. }) => true,
-            (Self::Results { hold }, VictoryPhase::Results { hold: h }) => h == hold,
-            (Self::Exit { phase }, VictoryPhase::Exit { phase: p }) => p == phase,
+            // The sequencer counts both by the frame step once a pass, as
+            // retail's does, so a count can step over the capture's value
+            // on a pass of another step: the gate is the pass that reaches it.
+            (Self::Results { hold }, VictoryPhase::Results { hold: h }) => h >= hold,
+            (Self::Exit { phase }, VictoryPhase::Exit { phase: p }) => p >= phase,
             _ => false,
         }
     }

@@ -288,23 +288,20 @@ impl RetailBattle {
     /// The image child then retakes across the state's entry
     /// ([`Self::retake_across_band_entry`]). `battle_jou_party_wipe_results_retail`
     /// holds `3` against a lag of `6`.
-    /// The span gate on the engine's clock. A results gate's hold is
-    /// retail's `gp+0xA54`, which the results frame zeroes and then advances
-    /// by its own pass's vsync delta (`0x8004F738..0x8004F76C`): the results
-    /// pass already reads the frame step. The engine does the same at its
-    /// own step of one vsync a tick: it reads hold `1` on the tick that
-    /// stands for retail's results pass (a win's opening tick, the tick after
-    /// a wipe's signal), so retail's hold `h` is the engine's `h - step + 1`
-    /// (`battle_jou_gala_finisher_results_retail`, hold `3` at step `3`: the
-    /// RAM's camera still on the load window's stand-off). A harness mapping;
-    /// every other gate passes through.
+    /// The span gate on the engine's clock: retail's own. The results frame
+    /// zeroes `gp+0xA54` and advances it by its pass's frame step
+    /// (`0x8004F738..0x8004F76C`), and the engine's sequencer counts the
+    /// same way once a pass, so a capture's hold names the engine's pass
+    /// that reaches it. A hold no larger than the capture's step is the
+    /// results pass itself, whatever step the engine's pass runs at: the
+    /// engine's first pass with a hold (`battle_jou_gala_finisher_results_retail`,
+    /// hold `3` at step `3`: the RAM's camera still on the load window's
+    /// stand-off). A harness mapping; every other gate passes through.
     pub fn engine_span_gate(&self) -> SpanGate {
         match self.span_gate {
-            SpanGate::Results { hold } => SpanGate::Results {
-                hold: hold
-                    .saturating_sub(u16::from(self.frame_step.max(1)))
-                    .saturating_add(1),
-            },
+            SpanGate::Results { hold } if hold <= u16::from(self.frame_step.max(1)) => {
+                SpanGate::Results { hold: 1 }
+            }
             g => g,
         }
     }

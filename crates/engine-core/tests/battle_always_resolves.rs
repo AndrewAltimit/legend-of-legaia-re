@@ -314,10 +314,14 @@ fn a_victory_arms_the_spoils_panel() {
     assert!(exited, "the exit gate returns to the field");
     // Phases `2..=0x42` each drew the fade - the ramp lands after `0x40`
     // steps and the template's `-1` hold word keeps the black up past it.
-    assert_eq!(
-        u32::from(World::VICTORY_EXIT_PHASE - World::VICTORY_FADE_PHASE_SEED),
-        fade_frames,
-        "the fade is up for every counted phase frame before the gate"
+    // The phase climbs by the frame step once a pass from `2 + step` and the
+    // gate reads it on the pass after it reaches `0x43`: about the count's
+    // vsyncs, to within a pass either side.
+    let span = u32::from(World::VICTORY_EXIT_PHASE - World::VICTORY_FADE_PHASE_SEED);
+    let step = u32::from(w.battle_frame_step());
+    assert!(
+        (span - step..=span + step).contains(&fade_frames),
+        "the fade is up for every counted phase frame before the gate ({fade_frames} vsyncs, step {step})"
     );
     assert!(
         w.presentation.fade.is_none(),
