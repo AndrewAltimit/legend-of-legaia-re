@@ -7,10 +7,12 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Top-level disc files <code>XA1.XA</code>, <code>XA2.XA</code>, ... (one or more per release) - not inside <a href="prot.html">PROT.DAT</a>; each file multiplexes up to 16 channels keyed by <code>(file_no, ch_no)</code></dd>
+    <dt>Where</dt><dd>The disc's <code>XA/XA*.XA</code> files (<code>XA1.XA</code>, <code>XA2.XA</code>, ...; 34 files and 316 channels on the USA disc) - not inside <a href="prot.html">PROT.DAT</a>; each file multiplexes up to 16 channels keyed by <code>(file_no, ch_no)</code></dd>
     <dt>In the game</dt><dd>Cutscene dialogue and FMV audio, streamed music tracks, and the per-character Art shouts in battle (Vahn's file is <code>XA2</code>, Noa's <code>XA4</code>, Gala's <code>XA6</code>).</dd>
     <dt>Magic / marker</dt><dd>No file magic - per-sector CD-XA subheader with submode <code>AUDIO | FORM2</code> (<code>0x04 | 0x20</code>)</dd>
-    <dt>Parser</dt><dd><code>crates/xa</code> - ADPCM decoder (<code>lib.rs</code>), sector demuxer (<code>demux.rs</code>), WAV export; CLI <code>xa demux-disc-all</code></dd>
+    <dt>Size / stride</dt><dd>2352-byte raw sectors (Mode 2 Form 2); 18 sound groups &times; 128 bytes = 2304 bytes of audio per sector; 224 samples per group in 4-bit mode (8 units &times; 28), 112 in 8-bit mode (4 units &times; 28)</dd>
+    <dt>Channel modes</dt><dd>All 4-bit at 37.8 kHz on the USA disc: 16-channel mono voice files (<code>XA4</code>, <code>XA6</code>) and 8-channel stereo music (<code>XA5</code>, <code>XA7</code>, <code>XA8</code>, <code>XA9</code>)</dd>
+    <dt>Parser</dt><dd><code>crates/xa</code> - ADPCM decoder (<code>lib.rs</code>), sector demuxer (<code>demux.rs</code>), 4-bit encoder for replacement audio (<code>encode.rs</code>), WAV export; CLI <code>xa demux-disc-all</code></dd>
     <dt>Confidence</dt><dd>Confirmed - the decoder is bit-exact, sample for sample, against an external lossless reference decode of a real cutscene track.</dd>
   </dl>
 </section>
@@ -27,7 +29,18 @@
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x918</span><span class="bm-name">pad</span><span class="bm-size">20 B</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x92C</span><span class="bm-name">EDC</span><span class="bm-size">4 B</span></div>
   </div>
-  <p>The sync is <code>00</code> + 10 &times; <code>FF</code> + <code>00</code>; the header's mode byte is 2. The Form 2 payload is 2324 bytes, of which the last 20 are padding. The subheader is four bytes, stored twice:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x000</code></td><td>12</td><td>sync</td><td><code>00</code>, ten <code>FF</code>, <code>00</code></td></tr>
+      <tr><td><code>0x00C</code></td><td>4</td><td>header</td><td><code>MM SS FF mode</code>; the mode byte is 2</td></tr>
+      <tr><td><code>0x010</code></td><td>8</td><td>subheader</td><td><code>file_no, ch_no, submode, coding_info</code>, stored twice</td></tr>
+      <tr><td><code>0x018</code></td><td>2304</td><td>audio</td><td>18 sound groups</td></tr>
+      <tr><td><code>0x918</code></td><td>20</td><td>padding</td><td>Unused tail of the 2324-byte Form 2 payload</td></tr>
+      <tr><td><code>0x92C</code></td><td>4</td><td>EDC</td><td>Checksum</td></tr>
+    </tbody>
+  </table></div>
+  <p>The subheader is four bytes, stored twice:</p>
   <div class="byte-map">
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x10</span><span class="bm-name">file_no</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x11</span><span class="bm-name">ch_no</span><span class="bm-size">u8</span></div>
@@ -85,7 +98,7 @@
 <tr><td>4..=5</td><td>bits/sample (<code>00</code> = 4-bit, <code>01</code> = 8-bit)</td></tr>
 </tbody>
 </table>
-  <p>The 18 sound groups inside the user data are 128-byte CD-XA ADPCM blocks; see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/xa/src/lib.rs">the lib doc-comment</a> for the per-block layout (8 sound units, 28 lines x 4 bytes).</p>
+  <p>The 18 sound groups inside the user data are 128-byte CD-XA ADPCM blocks: 16 parameter bytes, then 28 lines of 4 sample bytes (8 sound units in 4-bit mode). Their layout is <a href="#sound-group-decode">below</a>, and in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/xa/src/lib.rs">the lib doc-comment</a>.</p>
 </section>
 
 <section class="doc-section" id="demux">
@@ -160,36 +173,46 @@ prev2   = prev1;  prev1 = value     // history is the UNCLAMPED, UNROUNDED value
   <ul class="bullets">
     <li><strong>Parameter bytes (0..16).</strong> The 4 unit params live at bytes 0..4, mirrored three more times at 4..8 / 8..12 / 12..16; the live copy is bytes 0..4. Same <code>(filter &lt;&lt; 4) | range</code> encoding.</li>
     <li><strong>Sample bytes (16..128).</strong> 28 lines of 4 bytes; unit <code>u</code> reads byte <code>u</code> of each line (one full signed 8-bit sample per byte, <code>0x80</code> = -128).</li>
-    <li><strong>Reconstruction.</strong> Identical filter math, but the sample sits in the top byte of the 16-bit word before the gain shift: <code>shifted = (sign_extend(byte, 8) &lt;&lt; 8) &gt;&gt; range</code>.</li>
-    <li><strong>Stereo de-interleave.</strong> LEFT = even units (0,2), RIGHT = odd units (1,3).</li>
+    <li><strong>Reconstruction.</strong> Identical filter math, but the sample sits in the top byte of the 16-bit word before the gain shift: <code>shifted = (sign_extend(byte, 8) &lt;&lt; 8) &gt;&gt; range</code> (8 bits of headroom against the 4-bit path's 12).</li>
+    <li><strong>Stereo de-interleave.</strong> LEFT = even units (0,2), RIGHT = odd units (1,3), pairing <code>(0,1),(2,3)</code>.</li>
   </ul>
-  <p>This yields 112 samples/group vs the 4-bit path's 224. Select it with <code>psx_xa::DecodeOptions { bits: BitsPerSample::Eight, .. }</code>; the demux path maps each channel's reported width automatically, and the CLI exposes <code>--bits 8</code>.</p>
-  <p>The whole NA corpus is 4-bit, so 4-bit is the default.</p>
+  <p>This yields 112 samples/group (4 &times; 28) vs the 4-bit path's 224. Select it with <code>psx_xa::DecodeOptions { bits: BitsPerSample::Eight, .. }</code>; the demux path maps each channel's reported width automatically, and the CLI exposes <code>--bits 8</code>.</p>
+  <p>The whole NA corpus is 4-bit, so 4-bit is the default, and the 8-bit path is exercised by synthetic unit tests: silence, full-byte sign-extension, and the stereo split.</p>
+</section>
+
+<section class="doc-section" id="from-decoded-pcm-to-the-mix">
+  <h2>From decoded PCM to the mix</h2>
+  <p>The decoded 37.8 kHz PCM is not what the sound chip (SPU) hears. Two more stages sit between the decoder and the mix, and both belong to playback, not to the format:</p>
+  <ul class="bullets">
+    <li><strong>Rate conversion.</strong> The CD decoder converts the PCM to 44.1 kHz with a fixed 29-tap zig-zag filter.</li>
+    <li><strong>Volume.</strong> The SPU scales the result by its CD-input volume, which the game sets per use: one level for voice cues, another for movies.</li>
+  </ul>
+  <p>Both are described on <a href="../subsystems/audio.html#xa">audio &sect; XA</a>.</p>
 </section>
 
 <section class="doc-section" id="scope-limits">
   <h2>Scope limits: what is untested and what is not this format</h2>
   <ul class="bullets">
-    <li><strong>8-bit ADPCM has no disc to test against.</strong> Every channel of every <code>*.XA</code> file on the NA disc is 4-bit at 37.8 kHz (<code>demux-disc-all</code> reports <code>bits_per_sample = 4</code> throughout), so the 8-bit path is covered by synthetic tests only and is not verified bit-exact against a real 8-bit source. A build that uses 8-bit would decode without code changes.</li>
-    <li><strong>Which event plays which channel is not part of this format.</strong> <code>demux-disc</code> emits one WAV per channel keyed by <code>(file_no, ch_no)</code>. The routing is game logic: the voice-cue dispatchers and cue tables on the <a href="../subsystems/audio.html">audio page</a> and the movie channel selection on the <a href="../subsystems/cutscene.html">cutscene page</a>. The Art-shout side is in <code>crates/art</code>'s <code>arts_voice</code> tables.</li>
+    <li><strong>8-bit ADPCM has no disc to test against.</strong> Every channel of every <code>*.XA</code> file on the NA disc is 4-bit at 37.8 kHz (<code>demux-disc-all</code> reports <code>bits_per_sample = 4</code> throughout), so the 8-bit path is covered by synthetic unit tests only and is not verified bit-exact against a real 8-bit reference (<a href="../reference/re-settled-threads.html">settled threads</a>). It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes.</li>
+    <li><strong>Which event plays which channel is not part of this format.</strong> <code>demux-disc</code> emits one WAV per channel keyed by <code>(file_no, ch_no)</code>. The routing is game logic: the voice-cue dispatchers and cue tables on the <a href="../subsystems/audio.html">audio page</a> and the movie channel selection on the <a href="../subsystems/cutscene.html">cutscene page</a>. The Art-shout side is in <code>crates/art</code>'s <code>arts_voice</code> tables. The extracted WAV filenames carry no scene labels.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
   <p>The decoder is bit-exact, sample for sample, against an external lossless reference decode of a real cutscene track; the sector layout is the standard one.</p>
-<details class="disclosure"><summary>Sources</summary>
+<details class="disclosure"><summary>Sources</summary><div class="disclosure-body">
 <div class="table-wrap"><table>
 <thead><tr><th>Subject</th><th>Source</th></tr></thead>
 <tbody>
 <tr><td>Mode 2 / Form 2 sector layout</td><td>PSX BIOS docs + <code>psx-iso::raw</code></td></tr>
 <tr><td>Subheader interpretation</td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/xa/src/demux.rs"><code>crates/xa/src/demux.rs</code></a></td></tr>
 <tr><td>4-bit ADPCM filter coefficients</td><td><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/xa/src/lib.rs"><code>crates/xa/src/lib.rs</code></a></td></tr>
-<tr><td>Sound-group decode (param + nibble layout, predictor)</td><td>bit-exact, sample-for-sample, against an external lossless reference decode of a real cutscene track.</td></tr>
-<tr><td>Form-1-truncation diagnosis</td><td>direct comparison: 90 % of 128-byte groups in the Form-1-truncated <code>extracted/XA/*.XA</code> bytes fail the <code>bytes 8..16 == bytes 0..8</code> invariant.</td></tr>
+<tr><td>Sound-group decode (param + nibble layout, predictor)</td><td>bit-exact, sample-for-sample, against an external lossless reference decode of a real cutscene track; pinned by the disc-gated <code>xa_pcm_matches_reference</code> oracle in <code>crates/xa/tests/pcm_reference.rs</code>.</td></tr>
+<tr><td>Form-1-truncation diagnosis</td><td>direct comparison: 90 % of 128-byte groups in the Form-1-truncated <code>extracted/XA/*.XA</code> bytes fail the <code>bytes 8..16 == bytes 0..8</code> invariant; the demuxed channels pass.</td></tr>
 </tbody>
 </table></div>
-</details>
+</div></details>
 </section>
 
 <section class="doc-section" id="see-also">
