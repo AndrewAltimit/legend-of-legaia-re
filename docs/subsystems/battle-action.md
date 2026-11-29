@@ -473,7 +473,8 @@ The call does not test the actor's side: a monster's heal or buff (a spell recor
 
 #### State `0x40` - Spirit - post-damage
 
-`FUN_801D5854(target, 6)`. For a gauge extension (class `5`) it grows the bar at `ctx[+0x1080]+0xE` one frame step toward `ctx[+0x6DC] - 6` and, on the same passes, steps the AP plate `_DAT_801F6968+0x10` toward `ctx[+0x6DE]` (`0x801E415C..0x801E4204`). The countdown is tested before it steps: a `ctx[+0x6D8]` at or above `0` loses a frame step and the pass ends (`0x801E4210` into `0x801E53E8`), so the band leaves on the pass after it goes negative. Then a target in a table seat (`+0x1DD < 7`) that is alive, on a non-idle clip and lit (`+0x04 != 0`) holds the band; otherwise it sets `actor[+0x1DE] = 0`, frames a party caster at `0x800` and leaves (`0x801E4268..0x801E4294`). Port: `spirit::spirit_post_damage`.
+`FUN_801D5854(target, 6)`. For a gauge extension (class `5`) it grows the bar at `ctx[+0x1080]+0xE` one frame step toward `ctx[+0x6DC] - 6` and, on the same passes, steps the AP plate `_DAT_801F6968+0x10` toward `ctx[+0x6DE]` (`0x801E415C..0x801E4204`). The countdown is tested before it steps: a `ctx[+0x6D8]` at or above `0` loses a frame step and the pass ends (`0x801E4210` into `0x801E53E8`), so the band leaves on the pass after it goes negative. Then a target in a table seat (`+0x1DD < 7`) that is alive, on a non-idle clip and lit (`+0x04 != 0`) holds the band; otherwise it sets `actor[+0x1DE] = 0`, frames a party caster at `0x800` and leaves (`0x801E4268..0x801E4294`).
+The head's framing call runs on that last pass too, so the camera turns from the patient to the caster only on the Done band's pass ([the band's exit](battle-stage-camera.md#the-done-band-0x500x52)). Port: `spirit::spirit_post_damage`.
 
 **Next:** `0x50`.
 

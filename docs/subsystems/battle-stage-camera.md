@@ -1289,6 +1289,16 @@ to `.980` (Gala's Flying Knee), `.677` to `.824` (Vahn's chain) and `.713` to
 `.729` (Noa's Lizard Tail). Grade `disassembly` for the exit pass, `capture`
 for the films.
 
+The Spirit / Item band's exit frames the patient. `0x3F` and `0x40` arm case 6 on the
+stacked target (`lw a0,0x20(sp)` at `0x801E40D8` / `0x801E4148`), and `0x40`'s head arms
+it on the pass that leaves as well: the exit stores `0x50` (`0x801E4270`) and jumps to the
+state tail, so the Done band's case 6 on the caster (`lbu a0,0x2(s5)` at `0x801E5EEC`) is
+armed a pass later. The port read the framed seat off the live state byte, which already
+reads `0x50` on that pass, and turned to the caster a pass early: on
+`ropeway_orb_pre_heal`'s recording steps the Done band's camera ran one pass ahead of
+retail's from `0x50` to the band's end. `battle_cam_inputs::spirit_band_framed_slot` keeps
+the patient for the pass that ran `0x40` and stored `0x50`. Grade `disassembly` + `capture`.
+
 `player_steal_skeleton_pre` (`0x1E`) reads case 7's tween targets;
 `player_steal_skeleton_banner` (`0x20`, the skeleton on its knockdown at HP
 `0`) reads case 8's death re-frame at the ramp cap.
