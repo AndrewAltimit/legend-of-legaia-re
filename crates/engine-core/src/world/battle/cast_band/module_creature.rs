@@ -23,6 +23,8 @@ const ZENOIR_REACH_ARM: u8 = 8;
 const CREATURE_CLOSE_STEP: i32 = 30;
 /// PROT 0908's arm that moves the creature over the victim (`0x801F79F4`).
 const ZENOIR_OVER_VICTIM_ARM: u8 = 10;
+/// PROT 0908's single-pass arm that first slows the run (`0x801F7804`).
+const ZENOIR_BRAKE_ARM: u8 = 9;
 
 /// The modules whose creature's bare `+0x1DA` stores need retail's commit
 /// boundary: PROT 0907, 0908 and 0909, whose arms gate on the creature's
@@ -245,6 +247,27 @@ impl World {
             if phase > ZENOIR_OVER_VICTIM_ARM {
                 a.move_state.world_x = c.x;
                 a.move_state.world_z = c.z;
+            }
+        }
+        // Arms 9 and 10 take the run's root speed down every pass they run
+        // (`0x801F7870`, `0x801F7954`), and arm 10's leaving pass zeroes it
+        // as it stands the creature over the victim (`sh zero,0xc(v0)` at
+        // `0x801F79E4`) ([`legaia_engine_cast::seru_magic_ticks::zenoir_brake`]).
+        if prot_entry == 908
+            && matches!(phase_in, ZENOIR_BRAKE_ARM | ZENOIR_OVER_VICTIM_ARM)
+            && let Some(slot) = self.casting.summon_actor_slot
+        {
+            use legaia_engine_cast::seru_magic_ticks::{ZENOIR_BRAKE_CLIP, zenoir_brake};
+            let clip = ZENOIR_BRAKE_CLIP;
+            if phase_in == ZENOIR_OVER_VICTIM_ARM && phase != phase_in {
+                self.write_clip_root_speed(slot, clip, 0);
+            } else if self.module_tick_opens_pass() {
+                let brake = zenoir_brake(
+                    self.module_frame_step(),
+                    legaia_engine_battle_vm::battle_anim_rate::RATE_NORMAL,
+                );
+                let speed = self.clip_root_speed(slot, clip).wrapping_sub(brake);
+                self.write_clip_root_speed(slot, clip, speed);
             }
         }
         // The reach arm's step, on the passes that run it: a pass that only

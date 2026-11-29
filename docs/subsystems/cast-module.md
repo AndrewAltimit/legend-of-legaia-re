@@ -2524,6 +2524,16 @@ engine matched word for word on the rand track); on the display trio arm 7 of th
 film reads `.962` against `.822` on `--retail-steps --rand-track`. PROT 0906's arms 4 and 5
 read the same point. Grade `disassembly` + `capture`.
 
+The run over the victim slows as it goes. Arm 9's pass and every pass of arm 10 take
+`(step * scalar) / 4` off the root speed of the creature record's third part entry, clip `2`
+(`lw a1,0x54(v0)` off the record pointer `0x801C9358`, `sh v0,0xc(a1)` at `0x801F7870` and
+`0x801F7954`), ahead of arm 10's countdown test, and arm 10's leaving pass zeroes it
+(`0x801F79E4`) as it stands the creature on the victim's body pair. The port ran the disc's
+speed through the arm, so the creature crossed `6367` units where a recording's crosses
+`4940`, gaining `936, 872, 808, ..` every two passes; with the brake
+(`seru_magic_ticks::zenoir_brake`) the engine's run ends on retail's `(-455, 5408)` and arm
+10 reads `.951` to `.965` on `--retail-steps --rand-track`. Grade `disassembly` + `capture`.
+
 ### PROT 0909 (Viguro)
 
 The two phases the tick does not name (`3`, `8`) are released by the module's

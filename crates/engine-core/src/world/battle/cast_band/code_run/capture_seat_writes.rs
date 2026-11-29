@@ -344,6 +344,26 @@ impl World {
         }
     }
 
+    /// The root speed `+0x0C` of seat `slot`'s action entry `clip`, as a
+    /// module's `lhu v0,0xc(..)` reads it back before an add.
+    pub(in crate::world::battle::cast_band) fn clip_root_speed(&self, slot: u8, clip: u8) -> i16 {
+        use legaia_actor_formats::monster_archive::ENTRY_ROOT_SPEED_OFFSET as AT;
+        let Some(a) = self.actors.get(usize::from(slot)) else {
+            return 0;
+        };
+        if a.battle.current_anim == clip
+            && let Some(p) = a.battle_animation.as_ref()
+        {
+            return p.root_speed();
+        }
+        a.battle_action_clips
+            .as_ref()
+            .and_then(|clips| clips.get(usize::from(clip)))
+            .and_then(Option::as_ref)
+            .and_then(|entry| entry.effect_script.get(AT..AT + 2))
+            .map_or(0, |b| i16::from_le_bytes([b[0], b[1]]))
+    }
+
     /// A module's store into the solo byte `+0x87` of seat `slot`'s action
     /// entry `clip` (PROT 0910's arm 7 on the creature). The anim tick reads
     /// the playing entry's byte every tick for the history ring
