@@ -192,7 +192,20 @@
 <section class="doc-section" id="new-game-detail">
   <h2>The opening chain in detail</h2>
   <h3 id="intro-skip">The intro skip</h3>
-  <p>The skip lives in <code>FUN_801D1344</code>. Each frame it tests three things: the dev word is clear (<code>_DAT_8007B868 == 0</code>, always so in retail), scratchpad flag bit 26 is set (<code>_DAT_1F800394 &amp; 0x4000000</code>), and Select is held (<code>_DAT_8007B850 &amp; 0x100</code>: the held word in the packed layout, where the dpad / system byte sits in bits 8..15 and Select + Start reads <code>0x900</code>). Cross, the button a player presses to hurry the narration, does not skip. When all three hold it starts a 60-frame fade-out, writes the <code>town01</code> entry coordinates (<code>0xEC0</code>, <code>0x2DC0</code>) into <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>, clears bit 26 so the skip fires once, and calls the name-based scene change <code>FUN_8001FD44</code> with the overlay literal <code>town01</code> at <code>0x801CE82C</code>.</p>
+  <p>The intro skip lets a player jump past the opening narration to the first town. It lives in <code>FUN_801D1344</code>, which tests three things each frame:</p>
+  <ul class="bullets">
+    <li>the dev word is clear (<code>_DAT_8007B868 == 0</code>, always so in retail);</li>
+    <li>scratchpad flag bit 26 is set (<code>_DAT_1F800394 &amp; 0x4000000</code>);</li>
+    <li>Select is held (<code>_DAT_8007B850 &amp; 0x100</code>: the held word in the packed layout, where the dpad / system byte sits in bits 8..15 and Select + Start reads <code>0x900</code>).</li>
+  </ul>
+  <p>Cross, the button a player presses to hurry the narration, does not skip.</p>
+  <p>When all three hold, the routine does four things:</p>
+  <ol class="bullets">
+    <li>starts a 60-frame fade-out;</li>
+    <li>writes the <code>town01</code> entry coordinates (<code>0xEC0</code>, <code>0x2DC0</code>) into <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>;</li>
+    <li>clears bit 26, so the skip fires once;</li>
+    <li>calls the name-based scene change <code>FUN_8001FD44</code> with the overlay literal <code>town01</code> at <code>0x801CE82C</code>.</li>
+  </ol>
   <ul class="bullets">
     <li>The scene-change packet copies the target name into <code>0x8007050C</code>, syncs it to the active buffer <code>0x80084548</code> and stages the load; <code>s_ERR_CHANGE_PACKET</code> guards re-entry. It is not the map-id door warp (op <code>0x3E</code>), which backs up the active scene name into <code>0x8007BAE8</code> - empty in the <code>town01</code> opening saves.</li>
     <li>The arm is the last record of <code>opdeene</code>&rsquo;s third partition (MAN offset <code>0xA47</code>, the <code>2E 1A</code> at <code>0xA5E</code>); <code>town01</code> carries no such arm.</li>
@@ -205,7 +218,13 @@
     </div>
   </details>
   <h3 id="name-entry">Name entry</h3>
-  <p>Opened in <code>town01</code> by field-VM op <code>0x49</code> sub-op 3 in the opening timeline record (P2[3], body offset <code>0x02C6</code>). The grid is 6&times;17 ASCII cells in three column groups (upper / lower / digits); the cursor walks a 7&times;17 space whose last row is Backspace / Default / End (Default copies the template name back), and End on a non-empty name opens a Yes/No commit. The typed name is written straight into the record at <code>+0x2A7</code>. A glyph is kept only while the name before it has fewer than nine glyphs and the name with it measures under 57 px, so the narrowest letters reach nine and the widest stop at five; a nine-glyph name stores its terminator at <code>+0x2B0</code>. The port applies both limits.</p>
+  <p>The name-entry screen is opened in <code>town01</code> by field-VM op <code>0x49</code> sub-op 3 in the opening timeline record (P2[3], body offset <code>0x02C6</code>).</p>
+  <ul class="bullets">
+    <li><strong>Grid.</strong> 6&times;17 ASCII cells in three column groups (upper / lower / digits).</li>
+    <li><strong>Cursor.</strong> It walks a 7&times;17 space whose last row is Backspace / Default / End. Default copies the template name back, and End on a non-empty name opens a Yes/No commit.</li>
+    <li><strong>Storage.</strong> The typed name is written straight into the record at <code>+0x2A7</code>; a nine-glyph name stores its terminator at <code>+0x2B0</code>.</li>
+    <li><strong>Length limits.</strong> A glyph is kept only while the name before it has fewer than nine glyphs and the name with it measures under 57 px, so the narrowest letters reach nine and the widest stop at five. The port applies both limits.</li>
+  </ul>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Piece</th><th>Where</th></tr></thead>
@@ -236,7 +255,19 @@
     </tbody>
   </table>
   </div>
-  <p>Each logo&rsquo;s quads come from a six-record sprite-descriptor table that follows the fourth TIM, so PROKION and SCEA are vertically packed: the top half and the bottom half draw side by side, meeting on the 640&times;480 stage&rsquo;s centre. Pacing: SCEA 16 / 131 / 32 frames (fade in / hold / fade out), Contrail 16 / 121 / 16, PROKION 16 / 92 then a 65-frame ramp to a white screen: the logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white. Settles sit between them: black for 35 frames ahead of SCEA, 17 between SCEA and Contrail and two before PROKION, and white for the 18 after it (the sequencer sets both draw backgrounds to white), so the pass runs 575 frames from its first state to the frame its done bit rises. The port keeps every one, and the retail kernel differential holds it to the sequencer frame by frame. The warning&rsquo;s descriptor (record 1, <code>tpage 0x000B</code> / <code>clut 0x7E80</code>) is the one id none of the five emit calls passes; a cold-boot capture through the logos, the title, the attract movie and back logs 857 quad emits and none for it, and the menu overlay later parks the memory-card kanji page on top of its VRAM rect.</p>
+  <p>Each logo&rsquo;s quads come from a six-record sprite-descriptor table that follows the fourth TIM, so PROKION and SCEA are vertically packed: the top half and the bottom half draw side by side, meeting on the 640&times;480 stage&rsquo;s centre.</p>
+  <p>Pacing, in frames:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Logo</th><th>Fade in</th><th>Hold</th><th>Out</th></tr></thead>
+    <tbody>
+      <tr><td>SCEA</td><td>16</td><td>131</td><td>32 (fade out)</td></tr>
+      <tr><td>Contrail</td><td>16</td><td>121</td><td>16 (fade out)</td></tr>
+      <tr><td>PROKION</td><td>16</td><td>92</td><td>65-frame ramp to a white screen</td></tr>
+    </tbody>
+  </table>
+  <p>On PROKION's ramp the logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white.</p>
+  <p>Settles sit between the logos: black for 35 frames ahead of SCEA, 17 between SCEA and Contrail and two before PROKION, and white for the 18 after it (the sequencer sets both draw backgrounds to white). The pass therefore runs 575 frames from its first state to the frame its done bit rises. The port keeps every one, and the retail kernel differential holds it to the sequencer frame by frame.</p>
+  <p>The warning&rsquo;s descriptor (record 1, <code>tpage 0x000B</code> / <code>clut 0x7E80</code>) is the one id none of the five emit calls passes. A cold-boot capture through the logos, the title, the attract movie and back logs 857 quad emits and none for it, and the menu overlay later parks the memory-card kanji page on top of its VRAM rect.</p>
   <h3 id="title-tim">Title wordmark - PROT 0890</h3>
   <p>One 256&times;256 8-bpp sheet at file offset <code>0x14228</code> (66,080 bytes with its CLUT; byte-matches RAM <code>0x80170DF8</code>) carries the orb, wordmark, prompt and copyright lines. Retail samples it in bands rather than blitting the quad.</p>
   <div class="table-wrap">
