@@ -3219,6 +3219,7 @@ fn the_spikefish_round_tail_counts_and_refunds_as_retail_does() {
 /// the port leaves it where it fell (`World::stage_party_flee`), so a row
 /// with one down compares the HP floor and the cursor only.
 #[test]
+#[allow(clippy::needless_range_loop)]
 fn the_spikefish_flee_stages_the_party_as_retail_does() {
     differential!(prot(925, 0x801F_6A00));
     let (Some(_), Some(disc)) = (scus_cpu(), disc()) else {
