@@ -28,6 +28,15 @@ register row a later finding closed - which still needs a reader with the code.
     python3 scripts/ci/check-doc-claims.py docs/guides     # one subtree (or files)
     python3 scripts/ci/check-doc-claims.py --site          # also site/_content/**/*.html
     python3 scripts/ci/check-doc-claims.py --kinds PATH,FLAG
+    python3 scripts/ci/check-doc-claims.py --narration     # port-history wording instead
+
+`--narration` lists instead the wording that narrates the port's history
+("the port had", "used to", "now runs", "no longer", "rose from", a `.NNN to
+.NNN` score pair): committed docs state what the port does, in the present
+tense. A hit can be a plain present-tense "no longer" or a comparison that is
+the point; read each. The two case-study pages, whose subject is that history,
+and the falsified / settled registers' record of a superseded reading are
+left out.
 
 Exit status is always 0: it is a worklist for a staleness sweep, not a gate.
 """
@@ -63,6 +72,37 @@ KNOWN = {
     ('SUB', 'asset-viewer legaia-extract'): 'a listing of binary names, not a command line',
     ('RUST', 'soak_harness::soak_smoke'): 'a test-name filter prefix, matching soak_smoke_no_panics',
 }
+
+
+NARRATION = re.compile(
+    r"\b(port had|(?:ports?|engine|hosts?) used to|used to (?:be|hold|run|draw|step|read|play|treat|skip|keep|jump"
+    r"|drop|seat|take|spread|walk|leave|open|fire|stand|count|cause|land|stop|apply)"
+    r"|the (?:port|engine|hosts?|oracle|harness|film|channel|seed|scorer|ladder) now"
+    r"|now (?:runs|holds|reads|draws|takes|seats|counts|matches|turns|lands|plays|steps|opens|sits|stands)"
+    r"|no longer|previously|was fixed|before the fix|after the fix|where it now reads|rose from|fell from"
+    r"|went from|from `?\.\d{2,3}`? to `?\.\d{2,3})", re.I)
+NARRATION_SKIP = ('docs/decomp-recomp-reimplementation.md', 'docs/porting-by-reimplementation.md',
+                  'site/_content/tooling/decomp-recomp-reimplementation.html',
+                  'site/_content/tooling/porting-by-reimplementation.html')
+NARRATION_REGISTERS = ('docs/reference/re-falsified-threads', 'docs/reference/re-settled-threads',
+                       'docs/reference/re-do-not-re-walk')
+
+
+def narration(targets):
+    """Print every port-history phrase; registers are listed apart, since their rows record what was believed."""
+    hits = 0
+    for doc in sorted(targets):
+        if doc in NARRATION_SKIP or '/_content/lang/' in doc:
+            continue
+        tag = '\tREGISTER' if doc.startswith(NARRATION_REGISTERS) else ''
+        for ln, line in enumerate(open(doc, encoding='utf-8', errors='ignore'), 1):
+            if doc.endswith('.html'):
+                line = html.unescape(re.sub(r'<[^>]+>', '', line))
+            for m in NARRATION.finditer(line):
+                hits += 1
+                print(f'{doc}:{ln}\t{m.group(0)}{tag}\t{line[max(0, m.start() - 60):m.end() + 60].strip()}')
+    print(f'check-doc-claims --narration: {hits} phrase(s) over {len(targets)} file(s)', file=sys.stderr)
+    return 0
 
 
 def tracked():
@@ -214,6 +254,7 @@ def main():
     ap.add_argument('targets', nargs='*', help='files or directories (default: the doc corpus)')
     ap.add_argument('--site', action='store_true', help='also scan site/_content fragments')
     ap.add_argument('--kinds', default='PATH,RUST,FN,ENV,FLAG,SUB')
+    ap.add_argument('--narration', action='store_true', help='list port-history wording instead')
     args = ap.parse_args()
     os.chdir(ROOT)
     kinds = set(args.kinds.split(','))
@@ -224,6 +265,9 @@ def main():
             targets += glob.glob(t + '/**/*.md', recursive=True) + glob.glob(t + '/**/*.html', recursive=True)
         else:
             targets.append(t)
+
+    if args.narration:
+        return narration(targets)
 
     files, dirs = tracked()
     words, flags, strs = code_corpus(files)
