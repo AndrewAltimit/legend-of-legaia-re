@@ -553,19 +553,25 @@ impl World {
             + c.mystic_shield_fx.as_ref().map_or(0, scene_parts)
             + c.stage_fx.as_ref().map_or(0, scene_parts);
         let per_frame = self.ghost_ring_slots_per_frame();
+        let pose = self.battle_cam_pose();
         let mut ghosts = 0;
-        for a in &self.actors {
+        for (i, a) in self.actors.iter().enumerate() {
             // A hidden body (the tint pass's colour word at zero) skips the
-            // walk with the rest of its draw (`0x800481CC`).
-            if a.battle_pose_history.is_empty()
+            // walk with the rest of its draw (`0x800481CC`), and a body the
+            // dispatcher's near reject drops never reaches it
+            // (`World::battle_body_dispatched`); a retired seat keeps its
+            // ring but has no node to draw.
+            if !a.active
+                || a.battle_pose_history.is_empty()
                 || (a.battle.render_color == 0 && a.battle.render_flag != 0)
+                || !self.battle_body_dispatched(i, &pose)
             {
                 continue;
             }
             let hist = &a.battle_pose_history;
             ghosts += ai::plan_ghosts(
                 a.battle.anim_rate.get(),
-                a.battle_monster_id.is_some(),
+                self.battle_seat_walks_as_monster(i),
                 [0; 3],
                 |d| {
                     d < ai::HISTORY_DEPTH
@@ -656,16 +662,19 @@ impl World {
             .saturating_mul(EFFECT_PART_COST)
             .saturating_add(effect_pool_cost(self.live_effect_pool_children()));
         let per_frame = self.ghost_ring_slots_per_frame();
-        for a in &self.actors {
-            if a.battle_pose_history.is_empty()
+        let pose = self.battle_cam_pose();
+        for (i, a) in self.actors.iter().enumerate() {
+            if !a.active
+                || a.battle_pose_history.is_empty()
                 || (a.battle.render_color == 0 && a.battle.render_flag != 0)
+                || !self.battle_body_dispatched(i, &pose)
             {
                 continue;
             }
             let hist = &a.battle_pose_history;
             let n = ai::plan_ghosts(
                 a.battle.anim_rate.get(),
-                a.battle_monster_id.is_some(),
+                self.battle_seat_walks_as_monster(i),
                 [0; 3],
                 |d| {
                     d < ai::HISTORY_DEPTH

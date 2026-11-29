@@ -403,7 +403,13 @@ impl LegaiaRuntime {
             .map(|(p, _)| ai::placement_pos(p));
         let mut out = Vec::new();
         for g in legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world) {
-            if g.actor_slot as usize != a.actor_idx {
+            // A shattering body's ghosts break up with it
+            // (`BattleGhostDraw::shatter`); the page poses its ghost copies
+            // whole, so it leaves them out rather than draw an intact body
+            // the native window draws in shards. The shatter's first passes
+            // carry the shards many body lengths out, so what this drops is
+            // a frame or two of shards near the body.
+            if g.actor_slot as usize != a.actor_idx || g.shatter.is_some() {
                 continue;
             }
             let gpos = ai::placement_pos([g.pos[0] as f32, g.pos[1] as f32, g.pos[2] as f32]);

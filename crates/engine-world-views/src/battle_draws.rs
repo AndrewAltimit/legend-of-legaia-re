@@ -340,13 +340,20 @@ pub fn battle_ghost_draws(world: &World) -> Vec<BattleGhostDraw> {
     use legaia_engine_battle::battle_afterimage as ai;
     let mut out = Vec::new();
     let per_frame = world.ghost_ring_slots_per_frame();
+    let pose = world.battle_draw_pose();
     for (i, actor) in world.actors.iter().enumerate() {
         // The walk runs inside the draw tick `FUN_800480D8`, so a body the
         // tick does not draw leaves no ghosts: a seat taken off (a capture
         // module's creature, node `+0x10 |= 8`) keeps its history ring, and
         // drawing from it put PROT 0964's golem back on screen as two white
-        // ghosts after its arm-5 pass.
-        if !actor.active || actor.battle_pose_history.is_empty() || battle_body_word_zero(actor) {
+        // ghosts after its arm-5 pass. Nor does a body the render
+        // dispatcher's near reject drops ahead of the tick
+        // (`World::battle_body_dispatched`).
+        if !actor.active
+            || actor.battle_pose_history.is_empty()
+            || battle_body_word_zero(actor)
+            || !world.battle_body_dispatched(i, &pose)
+        {
             continue;
         }
         let monster = world.battle_seat_walks_as_monster(i);
@@ -371,6 +378,7 @@ pub fn battle_ghost_draws(world: &World) -> Vec<BattleGhostDraw> {
         // (`0x800494E0..0x80049504`); a scratch copy carries the writes
         // from ghost to ghost.
         let mut table = actor.battle_model_table.clone();
+        let shatter = world.battle_actor_shatter(i);
         for p in plans {
             let Some(f) = hist.get(per_frame * p.depth) else {
                 continue;
@@ -384,6 +392,7 @@ pub fn battle_ghost_draws(world: &World) -> Vec<BattleGhostDraw> {
                 drawn,
                 monster_parts: (monster && table.is_none()).then_some(f.variant_track.stream_parts),
                 morphs: f.morphs.clone(),
+                shatter,
             });
         }
     }

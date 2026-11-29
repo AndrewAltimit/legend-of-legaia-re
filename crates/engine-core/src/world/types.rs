@@ -408,6 +408,15 @@ pub struct BattleGhostDraw {
     pub monster_parts: Option<u8>,
     /// The ghost frame's clip-morph lanes ([`BattleGhostFrame::morphs`]).
     pub morphs: Vec<(u32, i16)>,
+    /// The body's shatter this frame ([`crate::world::World::battle_actor_shatter`]):
+    /// the walk re-draws through the node, whose `+0x7A` the ghost keeps, so
+    /// a shattering body's ghosts break up with it (`FUN_80048A08` routes
+    /// every object to `FUN_80029888` while `+0x7A` is non-zero,
+    /// `0x80048EE0..0x80048FC4`). That renderer takes the ghost word's mode
+    /// byte itself (ABE from bit `0x80`, ABR from its low bits,
+    /// `0x80029A84..0x80029AB0`), so the shards stay additive. `None` while
+    /// the body is whole.
+    pub shatter: Option<legaia_render_kernels::shatter::ShatterInput>,
 }
 
 /// Per-actor record held by the world. Composes the per-VM state structs.
