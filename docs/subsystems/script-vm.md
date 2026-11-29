@@ -1238,6 +1238,17 @@ talk advances past the op, and a later cross-context op on the walking
 placement waits for the landing - `town0c` `P1[21]`'s two `C1 3B` legs in
 the queen-bee beat.
 
+The walk outlives the record that armed it. The leg is the target's: its
+`+0x94` and `0x400` drive the kernel from the target's own tick
+(`FUN_8003BC08`), whatever the poking record does next, so a record that
+ends while its NPC legs are in flight hands them to
+`FieldNpcState::glide_legs` (`World::hand_npc_glides_to_kernel`), which the
+field tick steps from the next game frame. `juui1`'s vortex exit (`P2[0]`)
+glides flats `9..=11` toward the player under its closing flash and then
+runs `3F` to `rugi` and parks on `26 FF FF`; the port ends the record there,
+and with the legs left on it the three stood four passes short of retail's
+seats for the rest of the scene.
+
 The talk runner keeps one stand-in context for the record, and a cross-context
 op reaches the target only where the runner routes it there, so each op the
 dispatcher prologue swaps onto another actor needs a route. The routes are the
