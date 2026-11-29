@@ -100,7 +100,8 @@ pub struct World {
     pub field_cost_open_cyclers: (u32, u32, u32),
     /// The cycles of the one-off tick work owed to the frame in flight's
     /// price (`FieldFrameFeatures::event_cycles`): the mid-scene camera
-    /// re-centres its scripts ran (`World::note_field_recentre`).
+    /// re-centres its scripts ran (`World::note_field_recentre`) and the BGM
+    /// swap's install (`World::tick_bgm_swap`).
     pub field_cost_event_cycles: u32,
     /// The frame in flight's scripts closed a sound source
     /// (`World::note_field_frame_vsync_wait`): its `VSync(0)` holds the

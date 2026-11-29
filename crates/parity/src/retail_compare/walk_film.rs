@@ -264,6 +264,12 @@ impl WalkFilm {
         // stretch runs on at the raised step until those samples leave the
         // ring, and falls to the floor when retail's does. A harness seat;
         // `LEGAIA_RC_NO_FRAME_RING=1` holds the state's step instead.
+        // A swap the seed's replay started that retail had finished at the
+        // save: its install is no frame of the film's to pay for
+        // (`World::forgo_bgm_install_price`). A harness seat.
+        if !retail.bgm_swap_in_flight {
+            session.host.world.forgo_bgm_install_price();
+        }
         let mut anchor_cost = None;
         if std::env::var_os("LEGAIA_RC_NO_FRAME_RING").is_none()
             && let Some((history, cursor, step, cost)) = retail.frame_cost_seat()

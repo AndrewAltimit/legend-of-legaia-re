@@ -330,6 +330,14 @@ pub struct AudioState {
     /// The poller's stage 6 ran: the host attaches the held track
     /// ([`crate::world::World::take_bgm_install_due`]).
     pub(crate) bgm_install_due: bool,
+    /// What the poller's stage 5 install of the track in flight costs the
+    /// CPU (`legaia_engine_system::chunk_install::install_cycles` of its
+    /// stream), which the host hands over with the start
+    /// ([`crate::world::World::set_bgm_install_cycles`]).
+    pub(crate) bgm_install_cycles: u32,
+    /// Game frames until the one whose tick runs stage 5, counted at each
+    /// frame's open (`0` none owed).
+    pub(crate) bgm_install_price_frames: u8,
     /// The five `gp` cells retail's **arm** half writes alongside
     /// [`crate::world::AudioState::sound_release`] (`gp+0x80C`/`0x810`), latched by
     /// [`crate::world::World::arm_sound_release`]. `None` until the field VM's BGM op
@@ -495,6 +503,8 @@ impl AudioState {
             bgm_field_init_open: false,
             credits_latch: false,
             bgm_swap: legaia_engine_system::sound_state::BgmSwapPoller::default(),
+            bgm_install_cycles: 0,
+            bgm_install_price_frames: 0,
             bgm_install_due: false,
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,

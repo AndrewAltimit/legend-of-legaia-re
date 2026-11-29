@@ -218,6 +218,16 @@ impl BgmSwapPoller {
         self.state != BgmSwapState::Idle
     }
 
+    /// Stages `4..=6` after bit 3: the walk counts down to the re-attach.
+    pub fn installing(&self) -> bool {
+        matches!(self.state, BgmSwapState::Installing { .. })
+    }
+
+    /// Bit 3 up and the walk stalled on a commit (stage 4).
+    pub fn stalled_on_commit(&self) -> bool {
+        self.state == BgmSwapState::Settled
+    }
+
     /// Bit 3 of the sound flags is up (load settled, install not yet run):
     /// the condition sub-op `0xA`'s commit waits for (`0x801E0284..0x801E0288`).
     pub fn load_settled(&self) -> bool {

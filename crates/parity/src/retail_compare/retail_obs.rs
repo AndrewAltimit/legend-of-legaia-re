@@ -235,6 +235,10 @@ pub struct RetailObs {
     /// `FUN_8003DE7C(1)` has not yet seen end; `Some(0)` for one that has
     /// delivered its last sector and waits on that poll. `None` with no read.
     pub cd_read_sectors_left: Option<u32>,
+    /// The BGM swap poller has a track change in flight at the save: the
+    /// requested and the loaded index differ (`_DAT_8007BAB8` /
+    /// `_DAT_8007BA9C`, `FUN_800243F0`).
+    pub bgm_swap_in_flight: bool,
     /// The buttons libpad's port-1 buffer (`0x800840F8`, refreshed at every
     /// vblank) held at the save, in the host pad's layout (the buffer's
     /// active-low halfword at `+2`, inverted): what the frame pacer's pad
@@ -599,6 +603,8 @@ impl RetailObs {
                 }
                 _ => None,
             },
+            bgm_swap_in_flight: game_anchors::u16_at(ram, 0x8007_BAB8)
+                != game_anchors::u16_at(ram, 0x8007_BA9C),
             cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
                 .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
             departure_state: crate::retail_compare_script::actor_nodes(ram)

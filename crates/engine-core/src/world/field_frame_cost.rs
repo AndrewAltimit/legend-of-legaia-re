@@ -575,7 +575,8 @@ pub struct FieldFrameFeatures {
     pub morph_vertices: u32,
     /// The cycles of the one-off work the frame's tick pass runs: a
     /// mid-scene camera re-centre (`FUN_80017EC8` and its window sweep
-    /// `FUN_801D7B50`, [`World::note_field_recentre`]).
+    /// `FUN_801D7B50`, [`World::note_field_recentre`]) and the BGM swap
+    /// poller's install (`FUN_8001E54C`, [`World::tick_bgm_swap`]).
     pub event_cycles: u32,
     /// The player's model, when the scene's table holds it.
     pub player: Option<MeshCost>,
@@ -632,6 +633,16 @@ impl World {
         // re-centre outside a priced frame (a seed's replay, a frame the
         // model left unpriced) is no frame's.
         self.field_cost_event_cycles = 0;
+        // The swap poller's stage 5 installs the incoming track on this
+        // frame's tick (`World::tick_bgm_swap`).
+        if self.audio.bgm_install_price_frames > 0 {
+            self.audio.bgm_install_price_frames -= 1;
+            if self.audio.bgm_install_price_frames == 0 {
+                self.field_cost_event_cycles = self
+                    .field_cost_event_cycles
+                    .saturating_add(self.audio.bgm_install_cycles);
+            }
+        }
         if let Some(cost) = self.field_frame_price_now(false) {
             self.clock.frame_cost = Some(cost);
             self.field_cost_priced = true;

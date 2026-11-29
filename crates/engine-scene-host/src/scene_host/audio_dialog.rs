@@ -401,6 +401,9 @@ impl SceneHost {
                             if let Some(entry) =
                                 self.music_bank_entry_bytes(super::bgm_bank_id(text_id))?
                             {
+                                self.world.set_bgm_install_cycles(
+                                    legaia_engine_system::chunk_install::install_cycles(&entry),
+                                );
                                 if sub_op == 9 {
                                     self.pending_bgm_swap = Some((text_id, entry));
                                 } else if self.world.audio.bgm_swap_in_flight() {
