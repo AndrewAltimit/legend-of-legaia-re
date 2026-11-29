@@ -271,7 +271,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   </table>
   <p>There is no remap table and no special case for id 6: retail's idle id is <strong>0</strong>. The battle SM's <code>FUN_801D5854(actor, 6..9)</code> "pose" calls are a separate camera / presentation program space that never touches the anim fields.</p>
   <p>Party ids <code>&gt;= 0x10</code> trigger the dynamic-slot path instead. Basic swings staged as direction bytes <code>0x0C..0x0F</code> are still table-direct; art starters <code>0x19</code>/<code>0x1A</code> and art constants <code>0x1B+</code> are not.</p>
-  <p>The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack.html#battle-animations">battle data pack &sect; Battle animations</a>.</p>
+  <p>The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack-animations.html#battle-animations">battle data pack &sect; Battle animations</a>.</p>
   <h3 id="move-name">A monster clip names its move</h3>
   <p>The anim commit <code>FUN_8004AD80</code> gives a monster seat a move-name label straight off the clip entries; <code>sltiu v0,s3,0x3</code> at <code>0x8004AEBC</code> skips the block for a party seat. It reads the seat's entry table <code>0x801C9348 + (seat - 3) * 4</code>, then entry <code>+0x4C + clip * 4</code>, and looks at the <code>+0x77</code> byte of both clips involved:</p>
   <ul class="bullets">
@@ -403,7 +403,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     <li>the castable / attack band (<code>0x0C..0x15</code>) carries one to four ascending ones.</li>
   </ul>
   <p>So the field marks a clip's beats generally, of which contact is the offensive case; a reaction's single value is the beat its own clip turns on, not a hit it deals. The layout, the ordering invariant and the two consumers are <strong>Confirmed</strong>; "contact" for the offensive band is <strong>Inferred</strong>.</p>
-  <p>The same field sits at the same offset on the player battle files' record[0] entries, their equipment swing records and the art-bank records' embedded entries (<a href="battle-data-pack.html#battle-animations">battle data pack</a>), with the same shape: Vahn's flinch and block entries each carry a single frame <code>3</code>, his idle / walk / knockdown / get-up entries none.</p>
+  <p>The same field sits at the same offset on the player battle files' record[0] entries, their equipment swing records and the art-bank records' embedded entries (<a href="battle-data-pack-animations.html#battle-animations">battle data pack</a>), with the same shape: Vahn's flinch and block entries each carry a single frame <code>3</code>, his idle / walk / knockdown / get-up entries none.</p>
   <p>Reader: <code>legaia_actor_formats::monster_archive::juggle_windows</code> (<code>gate_frame()</code> is the plain beat, <code>None</code> for the four-slot case below).</p>
   <h4 id="four-slot-beats">Four-slot lists read a byte the fight's heap layout picks</h4>
   <p>With all three of <code>+0x11..+0x13</code> non-zero, the helper leaves by its fall-through exit, whose delay slot is <code>addu v0,v1,a0</code>: the result is <code>entry + 0x13</code> itself, and its low byte then indexes the list. A four-slot list therefore hands the tick an index taken from the entry's load address. Only attack-band entries carry one.</p>
@@ -464,7 +464,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     </tbody>
   </table>
   <p>Terminator (<code>0x7F</code>) records appear only on entries that install a move-power record (<a href="move-power.html">move power</a>).</p>
-  <p>The same region exists on the player battle files' record[0] entries, the equipment swing records, and the art-bank records' embedded entries (<a href="battle-data-pack.html#battle-animations">battle data pack</a>).</p>
+  <p>The same region exists on the player battle files' record[0] entries, the equipment swing records, and the art-bank records' embedded entries (<a href="battle-data-pack-animations.html#battle-animations">battle data pack</a>).</p>
   <p>In the port the region rides <code>legaia_actor_formats::monster_archive::MonsterAnimation::effect_script</code> (the entry head <code>+0x00..+0x54</code>); the walker port is <code>legaia_engine_effects::action_effect_script::step_effect_script</code>.</p>
   <details class="disclosure" id="effect-script-detail">
     <summary>Provenance: the walker&rsquo;s call sites and the sine table it rotates with</summary>

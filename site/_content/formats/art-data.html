@@ -61,7 +61,7 @@
 
 <section class="doc-section" id="art-record-layout">
   <h2>Art record layout</h2>
-  <p>One <code>0xD0</code>-byte record per action constant. It has two parts: a <code>0x24</code>-byte matcher head (combo, stream sources, name), then a standard battle action entry embedded at <code>+0x24</code> (see <a href="battle-data-pack.html#battle-animations">player files &sect; battle animations</a>). The runtime hands that embedded entry to its readers, so they address fields by <em>entry</em> offset: entry <code>+0</code> is record <code>+0x24</code>.</p>
+  <p>One <code>0xD0</code>-byte record per action constant. It has two parts: a <code>0x24</code>-byte matcher head (combo, stream sources, name), then a standard battle action entry embedded at <code>+0x24</code> (see <a href="battle-data-pack-animations.html#battle-animations">player files &sect; battle animations</a>). The runtime hands that embedded entry to its readers, so they address fields by <em>entry</em> offset: entry <code>+0</code> is record <code>+0x24</code>.</p>
   <div class="byte-map" role="img" aria-label="Art record head, bytes 0x00 to 0x28: combo at 0x00, stream sources at 0x0A, 20-byte name slot at 0x10, power run at 0x24">
     <div class="bm-cell bm-accent bm-var" style="--w:10"><span class="bm-off">+0x00</span><span class="bm-name">combo</span><span class="bm-size">u8[], 0 ends</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0A</span><span class="bm-name">stream sources</span><span class="bm-size">u8[4]</span></div>
@@ -196,7 +196,7 @@
   </table></div>
 
   <h3 id="anim-id-space">The constants are also the battle animation ids</h3>
-  <p>These constants double as the <strong>battle anim-id space</strong>. The action state machine's strike loop stages each queue byte into <code>actor[+0x1DA]</code>, and the anim commit <code>FUN_8004AD80</code> resolves it (<a href="battle-data-pack.html#battle-animations">battle data pack &sect; Battle animations</a>):</p>
+  <p>These constants double as the <strong>battle anim-id space</strong>. The action state machine's strike loop stages each queue byte into <code>actor[+0x1DA]</code>, and the anim commit <code>FUN_8004AD80</code> resolves it (<a href="battle-data-pack-animations.html#battle-animations">battle data pack &sect; Battle animations</a>):</p>
   <ul class="bullets">
     <li>Directions <code>0x0C..0x0F</code> index the runtime action table directly. Those four slots are swing records spliced from the equipped-item sections at battle init.</li>
     <li>Ids <code>&gt;= 0x10</code> (starters, arts) materialize a record from the per-character art block into dynamic table slot <code>0x10</code> / <code>0x11</code> - the on-disc "Empty Slots".</li>

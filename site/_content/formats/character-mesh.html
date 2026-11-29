@@ -412,7 +412,7 @@
         <li>Frame 0 of the idle is the combat-stance rest pose.</li>
       </ul>
       <p>Live-pinned against a full-party capture: each party render node's anim context (<code>node +0x4C</code>, consumed by <code>FUN_80047430</code> &rarr; <code>FUN_8004AD80</code>) points its <code>+0x88</code> stream pointer at <code>record0_image + action_table[0] + 0xAC</code>, and the stream byte-matches the disc decode (<code>crates/parity/tests/battle_party_pose_live.rs</code>). No PROT 1203 record is resident in battle RAM.</p>
-  <p>The inline <code>record[0]</code> streams are raw packed (<code>2 + parts * frames * 9</code> bytes). The character's <strong>art</strong> clips hold the same pose format inside channel-delta-coded <code>"ME"</code> archives in <code>readef.DAT</code> - see <a href="battle-data-pack.html#battle-animations">two container encodings, one pose format</a>.</p>
+  <p>The inline <code>record[0]</code> streams are raw packed (<code>2 + parts * frames * 9</code> bytes). The character's <strong>art</strong> clips hold the same pose format inside channel-delta-coded <code>"ME"</code> archives in <code>readef.DAT</code> - see <a href="battle-data-pack-animations.html#battle-animations">two container encodings, one pose format</a>.</p>
   <h4 id="rig-1203">PROT 1203 poses the 1204 pack, not the assembled mesh</h4>
       <p>The 1203 ANM bundle (<a href="anm.html#bone-entry">anm</a>) is the rig for 1204's own object order, drawn by <code>FUN_8001B964</code> &rarr; <code>FUN_8001BE80</code> &rarr; <code>FUN_8002735C</code> (<code>Rz·Ry·Rx · v + T</code>, ANM bone <code>i</code> &rarr; object <code>i</code>, gated on <code>bone_count == nobj</code>). Its 30 records are per-character banks:</p>
       <div class="table-wrap"><table>

@@ -316,7 +316,7 @@
 
 <section class="doc-section" id="poses" data-doc="-">
   <h2>Victory poses, battle idle and hands</h2>
-  <p>Each character's eight win-pose streams (the base "ME" archive in <code>readef.DAT</code>; see <a href="../formats/battle-data-pack.html#art-bank-me-stream-archives-readef-dat">battle data pack</a>) are rebuilt from the sibling's own victory clip, retargeted per part from the bake's own frames and re-encoded with the retail channel-delta codec, round-trip checked through the retail decoder on every apply.</p>
+  <p>Each character's eight win-pose streams (the base "ME" archive in <code>readef.DAT</code>; see <a href="../formats/battle-data-pack-animations.html#art-bank-me-stream-archives-readef-dat">battle data pack</a>) are rebuilt from the sibling's own victory clip, retargeted per part from the bake's own frames and re-encoded with the retail channel-delta codec, round-trip checked through the retail decoder on every apply.</p>
   <ul>
     <li><strong>A win pose loops.</strong> Every retail record carries a loop window the tick replays up to 255 times before the results sequencer moves on, authored as a seamless cycle. A one-shot flourish resampled into that shape snaps on every wrap.</li>
     <li><strong>So the lead-in stays retail, verbatim.</strong> The base streams are not victory-only: entry 0 is the Spirit power-up flourish the battle plays after every charge. Only the loop window carries the sibling's post-win cycle, phase-picked against the retail lead-in's last frame. The window bytes themselves are never written.</li>
