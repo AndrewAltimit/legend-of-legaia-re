@@ -197,7 +197,7 @@ impl World {
         // Target-cursor tint: retail stamps the four monster slots bright /
         // dimmed while the cursor is walking them and clears the tint the
         // moment it closes.
-        self.apply_target_cursor_tint(&session);
+        self.apply_target_cursor_tint(session.actor, session.picker().map(|p| p.state()));
 
         // Sparring tutorial: the hook for the state this resolution enters can
         // reject it (the wrong-lesson rewind), in which
@@ -615,9 +615,13 @@ impl World {
         }
     }
 
-    fn apply_target_cursor_tint(
+    /// `FUN_801DA6B4` over the engine's monster window: on (`a0 = 0`) while
+    /// `cursor` stands on a monster, which also becomes `actor`'s target
+    /// `+0x1DD`; off otherwise.
+    pub(in crate::world) fn apply_target_cursor_tint(
         &mut self,
-        session: &legaia_engine_battle_menus::battle_input::BattleCommandSession,
+        actor: u8,
+        cursor: Option<legaia_engine_battle::target_picker::PickerState>,
     ) {
         use legaia_engine_battle::target_picker::{CursorRow, PickerState};
         use legaia_engine_battle_vm::battle_action::{
@@ -625,13 +629,13 @@ impl World {
             CURSOR_FLAG_SELECTED,
         };
         let party_count = self.party.party_count.clamp(1, 3);
-        let enable = match session.picker().map(|p| p.state()) {
+        let enable = match cursor {
             Some(PickerState::Cursor {
                 row: CursorRow::Enemy,
                 slot,
             }) => {
                 let abs = party_count.saturating_add(slot);
-                if let Some(a) = self.actors.get_mut(session.actor as usize) {
+                if let Some(a) = self.actors.get_mut(actor as usize) {
                     a.battle.active_target = abs;
                 }
                 true
@@ -640,7 +644,7 @@ impl World {
         };
         let active_target = self
             .actors
-            .get(session.actor as usize)
+            .get(actor as usize)
             .map(|a| a.battle.active_target)
             .unwrap_or(0);
         // The engine's four-slot monster window (retail `3..=6` re-based to

@@ -188,7 +188,7 @@ fn live_arts_input_types_and_fires_a_super() {
                 other => {
                     // The pool ended the entry itself once the combo was in -
                     // retail's `0x50 -> 0x5A` edge, reached with no confirm.
-                    if next_dir == combo.len() && other == ArtsInputScreen::Review {
+                    if next_dir == combo.len() && other != ArtsInputScreen::Entering {
                         auto_ended_without_confirm = true;
                     }
                     InputState::mask_of([PadButton::Cross])
