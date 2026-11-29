@@ -124,7 +124,14 @@ fn the_transition_actor_matches_retail() {
         for tick in 0..if whole { 120 } else { 1 } {
             let input = SceneTransitionInput {
                 dt: 1 + rng.below(3) as u8,
-                start_gate: i32::from(rng.below(5) == 0),
+                // The drive word's two raised values: a seek-ahead's park
+                // (`1`, `0x8003EB78`) and a one-shot's read (`2`,
+                // `0x8003D65C`); state 0 holds on either.
+                start_gate: match rng.below(8) {
+                    0 => 1,
+                    1 => 2,
+                    _ => 0,
+                },
                 index_mode,
                 stream_busy: rng.below(3) == 0,
                 staged_index,

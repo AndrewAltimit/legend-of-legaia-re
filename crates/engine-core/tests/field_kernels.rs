@@ -59,6 +59,35 @@ fn a_parked_transition_engages_the_player() {
     assert!(w.script_context_engages_player());
 }
 
+/// The departure gate's seat (`World::field_xa_busy`, the drive word
+/// `_DAT_8007BC20` the scene-transition actor's state 0 reads) cannot stay
+/// raised: a seek-ahead parks it, and the clip it seeks for clears the park
+/// and holds the word for the clip's read span alone, which the world's
+/// ticks run out.
+#[test]
+fn a_seek_ahead_park_is_released_by_its_clip_and_the_clip_runs_out() {
+    let mut w = legaia_engine_core::world::World::new();
+    assert!(!w.field_xa_busy());
+    // One pass a frame, as the op polls it; the seek settles under the
+    // world's ticks.
+    let mut passes = 0;
+    while w.field_xa_seek_ahead() {
+        let _ = w.tick();
+        passes += 1;
+        assert!(passes < 60, "the seek never settles");
+    }
+    assert!(w.field_xa_busy(), "the seek parks the word at 1");
+    let dur = 120u16;
+    w.push_field_xa_cue(4, 1, dur);
+    assert!(w.field_xa_busy(), "the clip holds it at 2");
+    let mut vsyncs = 0u32;
+    while w.field_xa_busy() {
+        let _ = w.tick();
+        vsyncs += 1;
+        assert!(vsyncs <= u32::from(dur) * 4, "the word never clears");
+    }
+}
+
 #[test]
 fn the_card_request_matches_the_bgm_barrier_abort_mode() {
     let r = request_card_mode();

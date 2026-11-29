@@ -330,6 +330,11 @@ pub struct SceneTransitionHold {
     pub stream_vsyncs: u32,
     /// Vsyncs of the issued chunk read still to run.
     stream_left: u32,
+    /// The CD-XA drive word `_DAT_8007BC20` reads non-zero
+    /// ([`SceneTransitionInput::start_gate`]): a field voice clip is still
+    /// reading, or a seek-ahead parked the head. The host sets it before
+    /// each tick; state 0 holds the departure while it is set.
+    pub start_gate: bool,
 }
 
 /// CPU cycles from the read command (`CdlReadN`, `0x06`) to the first
@@ -400,6 +405,7 @@ impl SceneTransitionHold {
             ticks: 0,
             stream_vsyncs: 0,
             stream_left: 0,
+            start_gate: false,
         }
     }
 
@@ -441,7 +447,7 @@ impl SceneTransitionHold {
     fn step_actor(&mut self, dt: u8) -> bool {
         let out = self.actor.tick(SceneTransitionInput {
             dt,
-            start_gate: 0,
+            start_gate: i32::from(self.start_gate),
             index_mode: true,
             stream_busy: self.stream_left > 0,
             staged_index: 0,
@@ -530,6 +536,26 @@ mod tests {
         }
         a.tick(input(3));
         assert_eq!(a.state, 1);
+    }
+
+    /// The hold reads the drive word its host sets: a departure behind a
+    /// voice clip still reading waits in state 0, and the countdown starts
+    /// from the vsync the word clears, not from the request.
+    #[test]
+    fn a_hold_waits_on_the_drive_word_and_counts_down_after_it_clears() {
+        let mut hold = SceneTransitionHold::new(HeldTransition::Portal(3, 1));
+        hold.start_gate = true;
+        for _ in 0..300 {
+            assert!(!hold.tick_vsync(Some(1)), "a held departure never commits");
+        }
+        assert_eq!(hold.actor.state, 0);
+        hold.start_gate = false;
+        let mut after = 0u32;
+        while !hold.tick_vsync(Some(1)) {
+            after += 1;
+            assert!(after < 200, "the released hold never commits");
+        }
+        assert!(after >= TRANSITION_COUNTDOWN as u32, "{after}");
     }
 
     /// The hand-off waits for the countdown to go **negative**, not to reach
