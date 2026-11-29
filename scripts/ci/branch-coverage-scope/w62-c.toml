@@ -78,3 +78,45 @@ entry = "0x801CEFD4"
 range = "0x801CF51C..0x801CF51C"
 verdict = "unported"
 reason = "PROT 0895 sequencer hand-off: the card-scan port 0x801F39A0 gate over one more tick of init.pak's card scan FUN_801CFF68 (the READ INIT tail parks it at -1, 0x801CECC4; the sequencer seats 1 then 0, 0x801CF050 / 0x801CF1F4, so -1 survives only a dev boot that raises the done bit at once, 0x801CEBE8..0x801CEC00); the port keeps no scan, whose BISCUS- prefix match count is zero on the US disc (TitleSession opens on NEW GAME)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1428..0x801D149C"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, centre and upper lines: the round-toward-zero fix-ups of each reel position >> 8. The state machine calls it only once all three positions' low bytes read zero (the three lbu at 0x801CF808..0x801CF834), and the positions stay in 0..0x1400 (the advance wraps at 0x801CF6AC and the velocity is never negative), so the fix-up never runs and its skip computes the same row"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1534..0x801D15AC"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, second line: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1648..0x801D16C0"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, third line: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D179C..0x801D1814"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, the diagonal: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D2114"
+image = "dbdd75d271704047"
+range = "0x801D2150..0x801D2150"
+verdict = "unreachable"
+reason = "PROT 0975 stop plan: the jump table's bound test on the feature mode DAT_801D3CAC (sltiu 7); its fifteen stores in the overlay write only 0, 1, 2, 3 and 6 (the feature roll FUN_801D258C, the jackpot at 0x801D1918 / 0x801D19D8, the bonus close), so every stop takes the table"
+
+[[arm]]
+entry = "0x801D2114"
+image = "dbdd75d271704047"
+range = "0x801D2354..0x801D2354"
+verdict = "unreachable"
+reason = "PROT 0975 stop plan, feature mode 4: keeps the first landing while the spin timer DAT_801D3C90 is still non-negative after its decrement. No store in the overlay writes mode 4 to DAT_801D3CAC (they write 0, 1, 2, 3 and 6), and were it reached, state 3 takes a stop only once state 2 has run that timer below zero (0x801CF668..0x801CF684), so the re-land would always run"
