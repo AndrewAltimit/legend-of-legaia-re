@@ -2687,6 +2687,18 @@ arm 2's placement, the captions of arms 4 and 5, the creature framings of
 arms `5..9` and arm 10's sway ([body-paced directors](#body-paced-directors));
 the presentation hook fires arm 2's kill and flash.
 
+The strike's after-images are a store of the module's, not the disc's. Arm 7's pass
+writes the solo byte `1` into the creature record's third part entry (`lw v0,-0x6CA8(v0)`
+the record `0x801C9358`, `lw v0,0x54(v0)`, `sb s8,0x87(v0)` at `0x801F7708`), clip `2`, the
+strike clip arm 5 staged, over the disc's `0`. The anim tick keys the history ring on
+the playing entry's byte (`0x80048044..0x80048060`: id `0x11` for a byte of exactly `1`),
+so from that pass the ghost walk draws the creature: a `--ghost-trace` recording holds
+seat 7 at ring depths `2` and `4` on every pass of arm 9 (`0x88`, `46` draws). The port
+drew no ghost of the creature (`SWORDIE_SOLO_FLAG`, `World::write_clip_solo_flag`);
+`s88` reads `.9694` to `.9751` on `--retail-steps --rand-track` and `.9675` to `.9732`
+on its own steps. The engine's ghosts run on into arm 10 and the `0xFF` arm, where
+the recording holds none; those arms' scores do not move. Grade `disassembly` + `capture`.
+
 ### PROT 0911..0913 arm holds
 
 <a id="prot-0911-0913-arm-holds"></a>
