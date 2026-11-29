@@ -145,6 +145,7 @@ const NAV = [
       { href: 'subsystems/asset-loader.html', text: 'Asset loader', key: 'subsystems/asset-loader' },
       { heading: 'Field: towns and dungeons' },
       { href: 'subsystems/field-locomotion.html', text: 'Field locomotion', key: 'subsystems/field-locomotion' },
+      { href: 'subsystems/field-locomotion-internals.html', text: 'Field locomotion: internals', key: 'subsystems/field-locomotion-internals', indent: true },
       { href: 'subsystems/field-ambient-fx.html', text: 'Field ambient effects', key: 'subsystems/field-ambient-fx' },
       { href: 'subsystems/tile-board.html', text: 'Tile-board grid mode', key: 'subsystems/tile-board' },
       { heading: 'Script engines' },

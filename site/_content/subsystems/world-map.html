@@ -476,7 +476,7 @@
   </div>
   <p>The short-idle marker is raised by an encounter. Five consequences follow from those rules:</p>
   <ul class="bullets">
-    <li><strong>After a door or a load</strong> the readout comes up <code>0x28</code> frames after the pad comes back, because every map install leaves the pad hold at <code>0x28</code> and the entry arm keeps the countdown full until it drains (<a href="field-locomotion.html#post-load-hold">the post-load hold</a>).</li>
+    <li><strong>After a door or a load</strong> the readout comes up <code>0x28</code> frames after the pad comes back, because every map install leaves the pad hold at <code>0x28</code> and the entry arm keeps the countdown full until it drains (<a href="field-locomotion-internals.html#post-load-hold">the post-load hold</a>).</li>
     <li><strong>After a fight</strong> it comes up on the first frame the pad does. The encounter hand-off raises a short-idle marker, the battle and its intro replace the HUD's overlay so nothing clears it, and the entry arm reads it and arms a countdown of zero.</li>
     <li><strong>No ending scene shows it.</strong> The script runner raises the player's engaged bit on every frame it steps a spawned context, so a script that holds the player keeps the countdown re-arming. The bit is read a frame late, so the frame a script first engages the player still draws the panel.</li>
     <li><strong>Some scenes never show it</strong>: those whose script raises the menu lock with op <code>2E 1B</code>, such as <code>town0e</code> and <code>urudre1</code>.</li>

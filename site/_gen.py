@@ -929,6 +929,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/script-vm-internals.html","Script VM: internals",  "subsystems/script-vm-internals","subsystems/script-vm-internals.html"),
     ("subsystems/script-vm-menuctrl.html", "Field VM op 0x4C dispatchers", "subsystems/script-vm-menuctrl", "subsystems/script-vm-menuctrl.html"),
     ("subsystems/field-locomotion.html","Field locomotion",          "subsystems/field-locomotion","subsystems/field-locomotion.html"),
+    ("subsystems/field-locomotion-internals.html","Field locomotion: internals","subsystems/field-locomotion-internals","subsystems/field-locomotion-internals.html"),
     ("subsystems/actor-vm.html",   "Actor / sprite VM",             "subsystems/actor-vm",        "subsystems/actor-vm.html"),
     ("subsystems/move-vm.html",    "Move-table VM",                 "subsystems/move-vm",         "subsystems/move-vm.html"),
     ("subsystems/motion-vm.html",  "Motion VM (camera / NPC)",      "subsystems/motion-vm",       "subsystems/motion-vm.html"),
