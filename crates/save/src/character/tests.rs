@@ -210,14 +210,18 @@ fn displayed_skills_count_clamps_at_max() {
 }
 
 #[test]
-fn active_spell_slot_round_trips_and_rejects_out_of_range() {
+fn summon_stash_slot_round_trips_and_rejects_out_of_range() {
     let mut r = CharacterRecord::zeroed();
     let payload = [0x42u8; 0x14];
-    assert!(r.set_active_spell_slot(0, payload));
-    assert!(r.set_active_spell_slot(MAX_ACTIVE_SPELL_SLOTS - 1, payload));
-    assert!(!r.set_active_spell_slot(MAX_ACTIVE_SPELL_SLOTS, payload));
-    assert_eq!(r.active_spell_slot(0), Some(payload));
-    assert_eq!(r.active_spell_slot(MAX_ACTIVE_SPELL_SLOTS), None);
+    assert_eq!(SUMMON_STASH_SLOTS, 5);
+    assert!(r.set_summon_stash_slot(0, payload));
+    assert!(r.set_summon_stash_slot(SUMMON_STASH_SLOTS - 1, payload));
+    assert!(!r.set_summon_stash_slot(SUMMON_STASH_SLOTS, payload));
+    assert_eq!(r.summon_stash_slot(0), Some(payload));
+    assert_eq!(r.summon_stash_slot(SUMMON_STASH_SLOTS), None);
+    // Slot 4 ends at +0x313; the byte after it is the record's tail.
+    assert_eq!(r.raw[0x313], 0x42);
+    assert_eq!(r.raw[0x314], 0);
 }
 
 #[test]

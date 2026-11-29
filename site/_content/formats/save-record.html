@@ -250,7 +250,7 @@
   <p>The final-form Ra-Seru items <code>0x09</code>, <code>0x11</code> and <code>0x19</code> grant spells <code>0x9E</code>, <code>0x9F</code> and <code>0xA0</code> through the same insert, and all three pass stash slot 0. The revoke scan stops at <code>0x9D</code>, so those three are never parked.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">The slot count is what the code uses, not a size the record declares</p>
-    <p>Both routines take the slot as an unchecked byte, and the only callers found are the aggregator's two scans, which pass the constants 0..4. So five slots (<code>+0x2B0..+0x313</code>) is the extent retail touches. The crate accessor for a slot is still named <code>active_spell_slot()</code> and accepts ten slots - the room up to <code>+0x380</code> divided by the stride - which is a bound of the accessor, not of the game.</p>
+    <p>Both routines take the slot as an unchecked byte, and the only callers found are the aggregator's two scans, which pass the constants 0..4. So five slots (<code>+0x2B0..+0x313</code>) is the extent retail touches, and the crate accessor <code>summon_stash_slot()</code> takes the same five.</p>
   </aside>
 
   <h3 id="cap-constant"><code>+0x120</code> is the record-stat cap constant</h3>

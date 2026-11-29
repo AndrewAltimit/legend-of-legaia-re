@@ -158,7 +158,7 @@ Field offsets are pinned by a fusion of three sources:
                                            ; (+1..+4) of an equipment-granted
                                            ; summon while its item is
                                            ; unequipped. See note. Accessor
-                                           ; `active_spell_slot()`
+                                           ; `summon_stash_slot()`
 +0x314  u8[256]  tail_unmapped
 ```
 
@@ -194,9 +194,8 @@ scan stops at `0x9D`, so those are never parked.
 The slot count is what the code uses, not a size the record declares: both
 routines take the slot as an unchecked byte, and the only callers found are the two
 scans, which pass the constants `0..4`. So `+0x2B0..+0x313` is the extent retail
-touches. The `legaia_save` accessor is still named `active_spell_slot()` and
-accepts ten slots (the room up to `+0x380` over the stride), which is a bound of
-the accessor, not of the game.
+touches, and the `legaia_save` accessor `summon_stash_slot()` takes the same
+five (`SUMMON_STASH_SLOTS`).
 
 ## The two auto command strings (`+0x1A7` / `+0x1B7`)
 
