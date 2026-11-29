@@ -77,6 +77,9 @@
       <tr><td>last</td><td>u32</td><td>terminator</td><td>any header whose low 24 bits are zero</td></tr>
     </tbody>
   </table>
+  <p>Every row is Confirmed. The step truncates the size to a 4-byte boundary; sizes are 4-aligned in practice, so the truncation never bites on retail data.</p>
+  <h3 id="second-walker">A second walker ends on a type byte</h3>
+  <p><code>FUN_8001FE70</code> reads the same chunk headers but ends on the first chunk whose <strong>type byte is <code>0x02</code></strong>, not on a zero size. It walks the battle-init and per-scene sound-pack streams (<a href="sound-driver.html">sound driver</a>). Its port is <code>parse_streaming_with(.., StreamTerminator::TypeTwo)</code>.</p>
 </section>
 
 <section class="doc-section" id="what-s-in-the-wild">
@@ -106,6 +109,7 @@
       <tr><td>A bare <code>TMD</code> leading where a <code>MAN</code> would sit</td><td><code>balden</code>, <code>bubu1</code>, <code>edbubu</code></td></tr>
     </tbody>
   </table>
+  <p>The leading MAN is uncompressed and the walker steps <code>4 + size</code> per chunk, so an editor may grow it in place: rewrite the chunk header, then shift the later chunks verbatim. The translation importer's <code>stream_man</code> does exactly that, bounded by the <code>0x62C00</code>-byte arena the field init block-copies the whole entry into (<a href="../subsystems/asset-loader.html">asset loader</a>).</p>
   <h3 id="neither-family">Two entries in neither family</h3>
   <p><code>init_data</code> is <code>TIM_LIST + TMD</code>, and <code>0890_sound_data2</code> is two <code>TIM</code>s.</p>
 </section>
@@ -113,7 +117,7 @@
 <section class="doc-section" id="trailer-data">
   <h2>Trailer data: the bytes after the terminator</h2>
   <p>Every clean stream ends inside the last 2048-byte sector of its entry. The bytes from the terminator to the sector boundary are what <code>asset extract</code> keeps as <code>_trailer.bin</code>. The walker stops at the terminator and reads none of them.</p>
-  <p>They are sector fill: across all 34 streams the trailer is shorter than a sector and zero. The one exception is entry 1208, whose fill carries eight stray bytes (<code>78 FD 00 00 01 00 0D 00</code> at <code>0xFD70</code>) that nothing is known to read.</p>
+  <p>They are sector fill: across all 34 streams the trailer is shorter than a sector and zero. The one exception is entry 1208, whose fill carries eight bytes of residue at <code>0xFD70</code> (<code>78 FD 00 00 01 00 0D 00</code>: a word equal to its own offset plus 8, then halfwords <code>1</code> and <code>13</code>) that nothing is known to read. Pinned by the <code>data_field_trailer_real</code> test in <code>container-formats</code>.</p>
 </section>
 
 <section class="doc-section" id="per-scene-field-bundles-what-s-still-open">
@@ -139,9 +143,14 @@
       <tr><td>6..8</td><td><code>SceneVabStream</code> (rare; only on scenes with custom audio)</td><td>per-scene VAB + SEQ</td></tr>
     </tbody>
   </table>
-  <p><strong>Placed actors use their own scene's models.</strong> A placement's model byte below <code>0xF0</code> indexes the scene's TMD list, and one at or above it a global head slot (the player character pack).</p>
-  <p>Across the 101 scene blocks with a MAN, every placement below <code>0xF0</code> resolves into its own block. The only exceptions are 20 placements in <code>other7</code>, an unused draft of <code>koin3</code>, whose model bytes run past its own TMD list.</p>
-  <p>The categorize sweep classifies every PROT entry to <em>something</em>; the items above are the residual edge. See <a href="../subsystems/engine.html">the engine page</a> for how scene loading consumes these shapes.</p>
+  <p>Two neighbouring shapes are fully accounted for on their own pages:</p>
+  <ul class="bullets">
+    <li><strong>The scene texture pack.</strong> A file opening with <code>0x01059B84</code> is a <code>(TIM_LIST &lt;&lt; 24) | size</code> chunk header followed by the <code>[u32 count][u32 word_offsets]</code> <a href="pack.html">pack</a> table of one scene's TIMs. 23 blocks carry such a file, one apiece. It is not a separate "field-pack" format (<a href="field-pack.html">field-pack</a>).</li>
+    <li><strong>The per-scene asset table.</strong> The walk is positional (<code>FUN_80020224</code>, <code>count</code> at <code>+0x00</code>, 8-byte descriptors from <code>+0x08</code>), and the bundle reaches the walker's base by a whole-sector block copy of the entry. <code>+0x04</code> is the sum of the descriptor sizes (<a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a>, <a href="asset-descriptor.html">asset descriptor</a>).</li>
+  </ul>
+  <p><strong>Placed actors use their own scene's models.</strong> A MAN placement's model byte below <code>0xF0</code> indexes the scene's TMD list, and one at or above it a global head slot (the player character pack).</p>
+  <p>Across the 101 scene blocks with a MAN, every placement below <code>0xF0</code> resolves into its own block. The only exceptions are 20 placements in <code>other7</code>, an unused draft of <code>koin3</code>, whose model bytes <code>65..=71</code> run past its own TMD list (<a href="../reference/scene-names.html">scene names</a>). Pinned by the <code>field_npc_model_source_disc</code> census in <code>engine-scene</code>.</p>
+  <p>The categorize sweep classifies every PROT entry to <em>something</em>, and about 95% of bytes fall into known classes; <a href="../tooling/byte-accounting.html">byte accounting</a> tracks the residue per entry. See <a href="../subsystems/engine.html">the engine page</a> for how scene loading consumes these shapes.</p>
 </section>
 
 <section class="doc-section" id="related-shapes">
@@ -153,8 +162,13 @@
     <li><a href="pack.html">Pack format</a> lives <em>inside</em> TIM_LIST / TMD chunks when the chunk's data is a pack rather than a single asset.</li>
   </ul>
   <aside class="callout callout-trap">
+    <p class="callout-title">Trap: 0157, 0228 and 0373 are not truncated streams</p>
+    <p><code>0157_rikuroa</code>, <code>0228_station</code> and <code>0373_taiku</code> are each one of the four-chunk <code>MAN / MES / MOVE / VDF</code> bundles above, and each terminates cleanly inside its own sectors.</p>
+    <p>They only look truncated through the superseded <code>toc[p+5] - toc[p+3] + 4</code> span, which falls <em>short</em> of the real entry for all three: 0157 reads 163840 bytes against a real 186368, and the other two are short by 69632 and 8192 (<a href="prot.html#toc-p5-is-not-an-entry-size">PROT &sect; not an entry's size</a>).</p>
+  </aside>
+  <aside class="callout callout-trap">
     <p class="callout-title">Trap: entry 0892 is not a truncated stream</p>
-    <p>One entry (extraction <code>0892</code>) matches the <code>data_field_truncated</code> detector - three clean leading chunks, then an over-large fourth header - and the match is an artefact. The entry is a <a href="pack.html">container-formats::pack</a> (<code>count = 2</code>, word offsets <code>[3, 0x208B]</code>), and those "chunks" are the pack's own header words read as chunk headers.</p>
+    <p>One entry (extraction <code>0892</code>) matches the <code>data_field_truncated</code> detector (<code>crates/container-formats/src/data_field_truncated.rs</code>) - three clean leading chunks, then an over-large fourth header - and the match is an artefact. The entry is a <a href="pack.html">container-formats::pack</a> (<code>count = 2</code>, word offsets <code>[3, 0x208B]</code>), and those "chunks" are the pack's own header words read as chunk headers.</p>
     <p>Mode-22 <code>CARD INIT</code> (<code>FUN_8002574C</code>) walks it as a pack and uploads each member through <code>FUN_800198E0</code>. See <a href="#card-font-pack">the card font pack</a>.</p>
   </aside>
 </section>
@@ -162,28 +176,31 @@
 <section class="doc-section" id="card-font-pack">
   <h2>Entry 0892 (<code>card_data</code>) is a pack, not a truncated stream</h2>
   <p>Extraction entry <code>0892</code> is a two-member <a href="pack.html">container-formats::pack</a> of 4bpp TIMs, loaded once per memory-card-screen entry. The entry is 33 sectors, 67,584 bytes.</p>
+  <p>It is the only retail hit for the <code>data_field_truncated</code> class, and the hit is an artefact. The entry's first three words are the pack header (<code>count = 2</code>, <code>word_offsets = [3, 0x208B]</code>). The streaming reader takes those three words for chunk headers of type <code>0x00</code> and sizes 2, 3 and 8331, which walks it to <code>+0x2094</code>, inside the first member's pixel data, where the next word declares a body far past the entry. Nothing in the entry is a <code>[u32 type_size]</code> chunk.</p>
   <p>The "12 MB LZS container" figure that once stood against it came from the superseded declared span (<code>toc[p+5] - toc[p+3] + 4</code> = 5977 sectors, see <a href="prot.html#a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry">PROT &sect; the over-read entry size</a>).</p>
   <h3>What the runtime does</h3>
-  <p>The loader is the mode-22 <code>CARD INIT</code> routine <code>FUN_8002574C</code>. In address order:</p>
+  <p>Retail reads the entry as a pack and uploads each member. The only loader is the mode-22 <code>CARD INIT</code> routine <code>FUN_8002574C</code>, in the main executable (<code>ghidra/scripts/funcs/8002574c.txt</code>, <code>8003eb98.txt</code>). In address order:</p>
   <table>
     <thead><tr><th>Address</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>0x800257D0</code></td><td><code>jal 0x80017888</code>, <code>a1 = 0x19000</code> - allocate the staging buffer</td></tr>
-      <tr><td><code>0x800257DC</code></td><td><code>lh v1,-0x473e(v1)</code> - the dev/retail flag <code>_DAT_8007B8C2</code></td></tr>
+      <tr><td><code>0x800257D0</code></td><td><code>jal 0x80017888</code>, <code>a1 = 0x19000</code> (<code>lui a1,0x1</code> / <code>ori a1,a1,0x9000</code>) - allocate the staging buffer</td></tr>
+      <tr><td><code>0x800257DC</code></td><td><code>lh v1,-0x473e(v1)</code> - the dev/retail flag <code>_DAT_8007B8C2</code>, the same one <a href="bse-dat.html#which-entry"><code>bse.dat</code></a> branches on</td></tr>
       <tr><td><code>0x800257F4</code></td><td>dev leg: <code>jal 0x8003e6bc</code>, the by-name path opener</td></tr>
-      <tr><td><code>0x8002580C</code></td><td>retail leg: <code>li a0,0x37e</code> then <code>jal 0x8003eb98</code>. Raw TOC <code>0x37E</code> is extraction <code>0892</code> under the <a href="cdname.html">+2 correction</a></td></tr>
-      <tr><td><code>0x8002581C..0x80025850</code></td><td>the pack walk: <code>count = *buf</code>, then <code>FUN_800198E0(buf + word_offsets[i] * 4)</code> per member</td></tr>
+      <tr><td><code>0x8002580C</code></td><td>retail leg: <code>li a0,0x37e</code> then <code>jal 0x8003eb98</code> - <code>byindex_sync_loader(0x37E, buf, 1)</code>. Raw TOC <code>0x37E</code> is extraction <code>0892</code> under the <a href="cdname.html">+2 correction</a></td></tr>
+      <tr><td><code>0x8002581C..0x80025850</code></td><td>the pack walk: <code>count = *buf</code>, then <code>FUN_800198E0(buf + word_offsets[i] * 4)</code> per member - the packed-image uploader</td></tr>
       <tr><td><code>0x80025858</code></td><td><code>jal 0x80017b94</code> - free the buffer; the members live only in VRAM</td></tr>
     </tbody>
   </table>
-  <p>Whether the block runs at all depends on the entry-context selector at <code>gp+0x7E8</code> (<code>0x8007BB00</code>):</p>
+  <p>Whether the block runs at all depends on the entry-context selector at <code>gp+0x7E8</code> (<code>0x8007BB00</code>), which the routine reads twice:</p>
   <ul class="bullets">
-    <li><code>0</code> skips the block.</li>
-    <li><code>1</code> takes the disc load.</li>
-    <li>Any other value takes a third arm that <code>MoveImage</code>s the same VRAM footprint back from a parked copy.</li>
+    <li><code>0</code> skips the whole block (<code>0x8002576C</code>, straight to the epilogue that sets game mode <code>0x17</code>).</li>
+    <li><code>1</code> takes the disc load (<code>0x800257C0</code>).</li>
+    <li>Any other value takes a third arm that <code>MoveImage</code>s the same VRAM footprint back from a parked copy: <code>(0,492) 256&times;1</code> to <code>(0,475)</code> and <code>(704,0) 128&times;256</code> to <code>(320,256)</code> (<code>0x80025880</code> / <code>0x800258A8</code>, through <code>FUN_80058490</code>).</li>
   </ul>
-  <p>Every writer of the slot stores <code>1</code> and the menu overlay clears it to <code>0</code>, so no retail path reaches that third arm. Its inverse is live, though: the menu overlay parks <code>(0,475) 256&times;1</code> to <code>(0,492)</code> and <code>(320,256) 128&times;256</code> to <code>(704,0)</code> on the way into game mode <code>0x1A</code>.</p>
+  <p>Every writer of the slot stores <code>1</code> (<code>0x8003B5E0</code>, <code>0x8003C808</code>, field overlay <code>0x801D84CC</code>, cutscene overlay <code>0x801CF048</code>) and the menu overlay clears it to <code>0</code> (<code>0x801DFB10</code>), so no retail path reaches that third arm.</p>
+  <p>Its inverse is live, though: the menu overlay parks the pair the other way - <code>(0,475) 256&times;1</code> to <code>(0,492)</code>, then <code>(320,256) 128&times;256</code> to <code>(704,0)</code>, at <code>0x801DDD0C</code> / <code>0x801DDD34</code> - on the way into game mode <code>0x1A</code>.</p>
   <h3>The two members</h3>
+  <p>Both are complete 4bpp TIMs of exactly <code>0x8220</code> bytes:</p>
   <table>
     <thead><tr><th>Member</th><th>Byte offset</th><th>CLUT rect</th><th>Image rect</th><th>Page</th></tr></thead>
     <tbody>
@@ -191,18 +208,24 @@
       <tr><td>1</td><td><code>0x822C</code></td><td><code>(0, 475) 16&times;16</code></td><td><code>(384, 256) 64&times;256</code></td><td>256&times;256 px</td></tr>
     </tbody>
   </table>
-  <p>Together they tile VRAM <code>(320..447, 256..511)</code> - exactly the rect both <code>MoveImage</code> pairs move. The 948 bytes past member 1 are unreferenced tail slack.</p>
+  <p>Together they tile VRAM <code>(320..447, 256..511)</code> - exactly the rect both <code>MoveImage</code> pairs move. The 948 bytes past member 1 (from <code>0x1044C</code>) are not referenced by the pack; they are the entry's own tail slack.</p>
   <h3>The content: a JIS X 0208 level-1 kanji font</h3>
-  <p>The CLUT block is identical in both members and is not an ordinary palette bank. Rows <code>0..3</code> hold the index patterns <code>0101&hellip;</code>, <code>0011&hellip;</code>, <code>00001111&hellip;</code> and <code>00000000&nbsp;11111111</code> against one ink, and rows <code>4..7</code> repeat them against a darker ink - each row selects <strong>one bit of the 4bpp index</strong>. The texture is a 1bpp bitmap packed four bit-planes deep, and a draw picks its plane by CLUT row. Rows <code>8..15</code> are ordinary 16-colour palettes for other content on those rows.</p>
-  <p>Per plane the grid is a 12-pixel pitch with an 11&times;11 ink box: columns and rows <code>11, 23, &hellip;, 239</code> carry no ink in any plane and nothing is inked past 238. That is 20&times;20 = 400 cells per plane, 4 planes per member, 8 planes in all - seven full and the last inked through cell 164, for <strong>2965 inked cells</strong>, exactly the JIS X 0208 level-1 kanji count.</p>
-  <p>Plane 0 reads in level-1 ku-ten order, so a glyph's cell is <code>plane = g / 400</code>, <code>row = (g % 400) / 20</code>, <code>col = g % 20</code>.</p>
+  <p>The CLUT block is identical in both members and is not an ordinary palette bank. Rows <code>0..3</code> hold the index patterns <code>0101&hellip;</code>, <code>0011&hellip;</code>, <code>00001111&hellip;</code> and <code>00000000&nbsp;11111111</code> against one ink, and rows <code>4..7</code> repeat them against a darker ink - each row selects <strong>one bit of the 4bpp index</strong>. The texture is a 1bpp bitmap packed four bit-planes deep, and a draw picks its plane by CLUT row (<code>0..3</code> light, <code>4..7</code> dark). Rows <code>8..15</code> are ordinary 16-colour palettes for other content on those rows.</p>
+  <p>Per plane the grid is a 12-pixel pitch with an 11&times;11 ink box: columns and rows <code>11, 23, 35, &hellip;, 239</code> carry no ink in any plane and nothing is inked past 238. That is 20&times;20 = 400 cells per plane, 4 planes per member, 8 planes in all - seven full and the last inked through cell 164, for <strong>2965 inked cells</strong>, exactly the JIS X 0208 level-1 kanji count.</p>
+  <p>Plane 0 confirms the order is the level-1 ku-ten sequence from its first glyph, with cell 21 landing on the 21st glyph of that sequence, so a glyph's cell is <code>plane = g / 400</code>, <code>row = (g % 400) / 20</code>, <code>col = g % 20</code>.</p>
   <h3 id="card-font-unused">Nothing draws the font</h3>
   <p>Which routine samples the page? <strong>Nothing does</strong>: the page is loaded, parked and never drawn in this build. The upload still runs on every mode-22 entry. Two kinds of evidence agree.</p>
   <ul class="bullets">
-    <li><strong>At run time</strong>, a GPU-FIFO watch at card-screen entry (mode <code>0x16 &rarr; 0x17</code>) sees no primitive sample the page (<a href="../reference/re-settled-threads.html">settled</a>).</li>
-    <li><strong>Statically</strong>, a sampler would have to carry two constants, and the members' headers pin both. 4bpp pages at <code>(320, 256)</code> and <code>(384, 256)</code> give tpage ids <code>0x15</code> / <code>0x16</code>, and picking a bit-plane by CLUT row gives a CBA of <code>0x76C0 + plane &times; 0x40</code> (rows 475..482). Neither appears on the disc.</li>
+    <li><strong>At run time</strong>, a GPU-FIFO watch at card-screen entry (mode <code>0x16 &rarr; 0x17</code>) sees no primitive sample the page (<a href="../reference/re-settled-threads.html">settled</a>; body on <a href="../subsystems/save-screen.html">save screen</a>).</li>
+    <li><strong>Statically</strong>, a sampler would have to carry two constants, and the members' headers pin both. 4bpp pages at <code>(320, 256)</code> and <code>(384, 256)</code> give tpage ids <code>0x15</code> / <code>0x16</code> (<code>(y &gt;&gt; 8) &lt;&lt; 4 | x &gt;&gt; 6</code>, texture mode <code>0</code>), and picking a bit-plane by CLUT row gives a CBA of <code>0x76C0 + plane &times; 0x40</code> (rows 475..482). Neither appears on the disc.</li>
   </ul>
-  <p>The static sweep covers <code>SCUS_942.54</code> and all 83 statically based overlay images, for every one of the eight CLUT ids, as an instruction immediate <em>and</em> as a bare halfword (what a sprite-descriptor entry would be). It finds only incidental instruction halves, and the only two <code>475</code> immediates disc-wide are the two <code>MoveImage</code> park/restore sites. The uploader leaves no handle behind either.</p>
+  <p>The static sweep is byte-level. It covers <code>SCUS_942.54</code> and all 83 statically based overlay images in both forms: as an <code>addi</code> / <code>addiu</code> / <code>ori</code> / <code>lui</code> immediate, <em>and</em> as a bare halfword at any even offset (what a sprite-descriptor table entry would be). It finds:</p>
+  <ul class="bullets">
+    <li><strong>No</strong> materialisation of any of the eight CLUT ids <code>0x76C0</code>, <code>0x7700</code>, &hellip;, <code>0x7880</code> outside incidental instruction halves. The <code>0x7700</code> / <code>0x77C0</code> hits are <code>lui</code> upper halves and battle-overlay packet words, a different screen's use of the same VRAM rows.</li>
+    <li><strong>Two</strong> <code>0x1DB</code> (<code>475</code>) immediates disc-wide, both accounted for: <code>0x8002586C</code> in the third arm of <code>FUN_8002574C</code> and <code>0x801DDCF4</code> in the menu overlay's park - the two <code>MoveImage</code> sites above.</li>
+    <li>Every other <code>0x1DB</code> in any image is a data halfword in an unrelated ramp table (<code>0x800702E0..</code>, a monotonic curve rising by 1 every six entries) or the upper half of an instruction.</li>
+  </ul>
+  <p>The uploader leaves no handle behind either: <code>FUN_800198E0</code> builds its rect straight from the TIM header and calls <code>LoadImage</code>, recording no CBA or tpage for a later draw to read (<code>ghidra/scripts/funcs/800198e0.txt</code>).</p>
   <p>What the screen uses instead: the live path parks the page into the world-map texture region <code>(704, 0)</code> on the way out, and the save / load screen's own text is drawn from the <a href="dialog-font.html">dialog font</a> page at <code>(896, 0)</code>.</p>
 </section>
 
