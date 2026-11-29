@@ -236,6 +236,13 @@ without it a row applies to every image at its entry. The rows are split by
 area across the directory's files so that branches adding rows in parallel
 touch different files; `--check-scope` flags a range two rows both claim.
 
+Not every direction a test misses matters equally. The
+[execution census](execution-census.md) resumes the save-state corpus in the
+interpreter and records which way play takes each branch, so its list (b) names
+the directions play takes that no test takes: the ones where a port defect is
+on screen. A coverage round works that list first and rereads the census
+afterwards to see it shrink.
+
 Driving the retail side down an arm is half of it. A branch counts once the
 retail routine takes it; the test still has to compare that arm's output with
 the Rust that ports it, or the arm is exercised and not checked. The table holds addresses and hashes, no

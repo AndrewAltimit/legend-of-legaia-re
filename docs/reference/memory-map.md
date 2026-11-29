@@ -993,6 +993,8 @@ The **lower 16 bits** are re-seeded on every mode switch from `mode_table[_DAT_8
 | Bit | Meaning |
 |---|---|
 | bit 0 | kingdom-overworld flag (own row in the scratchpad table) |
+| bit 1 (`0x2`) | the frame's full-screen fill: the frame-begin driver `FUN_8001698C` latches it into `gp+0x3B4` (`0x800169E0..0x800169F8`), and while that word is set the frame-end driver `FUN_80016B6C` links one `GP0 0x60` rectangle at `(0, 0)` the size of the screen words `0x1F80038C` / `0x1F80038E`, in the colour bytes `0x80083F5D..0x80083F5F`, into the ordering table's last slot (`0x80016FA8..0x80017030`). Set in every play state the execution census runs; it is a mode `param` bit, not a debug switch |
+| `0x800` | the play-time counter's gate: the frame-end driver adds the frame step to `0x80084570` while it is set (`0x80016ED0..0x80016EFC`; `GameMode::play_counter_runs`) |
 | `0x40` | scene-transition pending, set by the scene-change packet `FUN_8001FD44`. Not a "dialog active" lock |
 | bit 22 (`0x400000`) | the [camera re-query gate](#the-camera-re-query-gate) |
 | bit 23 | forks op `0x34` sub-0 (own row in the scratchpad table) |
