@@ -217,7 +217,11 @@ fn every_sample_pack_boss_reaches_a_phase_change_and_resolves() {
             return;
         };
         assert!(seen.resolved, "{boss} never resolved: {seen:?}");
-        assert!(seen.phases.contains(&1), "{boss}: {seen:?}");
+        // A round's damage can carry a boss past two thresholds before the
+        // next round start checks them, which then runs both phases' entries
+        // (both banners) on one pass: phase 1 counts as crossed once its
+        // banner showed, whether or not a tick saw it as the live phase.
+        assert!(seen.phases.iter().any(|&p| p >= 1), "{boss}: {seen:?}");
         assert!(seen.banners.iter().any(|b| b == banner), "{boss}: {seen:?}");
     }
 }
