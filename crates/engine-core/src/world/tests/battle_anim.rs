@@ -1873,7 +1873,7 @@ fn a_granted_flee_silences_the_party_walk_clip() {
     a.battle_action_clips = Some(std::sync::Arc::new(vec![None, Some(walk)]));
     a.battle.current_anim = 1;
     a.battle_effect_script = Some(head);
-    world.stage_party_flee();
+    world.stage_party_flee(false);
     let a = &world.actors[0];
     let bank = a.battle_action_clips.as_ref().unwrap()[1].as_ref().unwrap();
     assert!(bank.effect_script[0x54..0x74].iter().all(|&b| b == 0));

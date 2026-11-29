@@ -3223,16 +3223,6 @@ impl World {
         }
     }
 
-    /// PROT 0925's outcome arm (arm 8, `FUN_801F6A00`). With the no-escape
-    /// byte `ctx[+0x287]` clear (`0x801F7764`) the arm stages the party's
-    /// flee - the same staging, camera cut and HP floor the run band's
-    /// granted escape uses (`World::stage_party_flee`; the HP floor is
-    /// `0x801F7964..0x801F7984`) - and hands the action SM state `0x65` with
-    /// `ctx[+0x6D8] = 0x3C` and the escape outcome, which the step applies
-    /// after its write-back. On every fight it then runs the round tail.
-    ///
-    /// PORT: FUN_801F6A00 (arm 8: flee staging + round tail; the record-side
-    /// HP / MP write-back is the battle teardown's)
     /// The target-size framing `FUN_801F0348` for a cast by `caster_slot`:
     /// the `ctx[+0x6D0]` depth its target's (or, for a monster caster, its
     /// own) size class gives.
@@ -3258,6 +3248,17 @@ impl World {
         )
     }
 
+    /// PROT 0925's outcome arm (arm 8, `FUN_801F6A00`). With the no-escape
+    /// byte `ctx[+0x287]` clear (`0x801F7764`) the arm stages the party's
+    /// flee - the staging, camera cut and HP floor the run band's granted
+    /// escape uses (`World::stage_party_flee`, halving and quartering toward
+    /// zero where the run band rounds down; the HP floor is
+    /// `0x801F7964..0x801F7984`) - and hands the action SM state `0x65` with
+    /// `ctx[+0x6D8] = 0x3C` and the escape outcome, which the step applies
+    /// after its write-back. On every fight it then runs the round tail.
+    ///
+    /// PORT: FUN_801F6A00 (arm 8: flee staging + round tail; the record-side
+    /// HP / MP write-back is the battle teardown's)
     fn spikefish_outcome(
         &mut self,
         ctx: &mut legaia_engine_cast::cast_module_ticks::CastModuleCtx,
@@ -3269,7 +3270,7 @@ impl World {
         )
         .min(self.actors.len());
         if !self.battle.no_escape {
-            self.stage_party_flee();
+            self.stage_party_flee(true);
             for a in self.actors.iter_mut().take(party_n) {
                 if a.battle.hp == 0 {
                     a.battle.hp = 1;
@@ -3297,4 +3298,19 @@ impl World {
 fn director_lands_hits(entry: u32) -> bool {
     legaia_engine_cast::cast_module_ticks::damage_shape_for(entry).is_some()
         && matches!(entry, 958 | 959)
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// [`Self::spikefish_outcome`], PROT 0925's arm 8 exit, on a module
+    /// context whose turn cursor `ctx[+0x1A]` stands at `turn_cursor`;
+    /// returns the cursor the round tail leaves.
+    pub fn drive_spikefish_outcome(&mut self, turn_cursor: u8) -> u8 {
+        let mut ctx = legaia_engine_cast::cast_module_ticks::CastModuleCtx {
+            turn_cursor,
+            ..Default::default()
+        };
+        self.spikefish_outcome(&mut ctx);
+        ctx.turn_cursor
+    }
 }

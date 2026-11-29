@@ -36,7 +36,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         let escaped = self.world.roll_battle_escape();
         if escaped {
             self.world.count_battle_escape();
-            self.world.stage_party_flee();
+            self.world.stage_party_flee(false);
         }
         // The outcome line the same pass raises reads it off the world's
         // context (`World::run_message_text`), which the step's own copy

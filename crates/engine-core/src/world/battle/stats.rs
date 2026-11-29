@@ -159,8 +159,13 @@ impl World {
     ///   `+0x46 = 0x800`, target `+0x1DD = 9` - the group code the range law
     ///   reads as out of range, so the walk's root motion carries the member
     ///   away for as long as the battle lasts;
-    /// - live `x` halved and `z` quartered (arithmetic shifts), then the group
-    ///   re-centred on `(0, 0x400)`: `x -= mean x`, `z += 0x400 - mean z`;
+    /// - live `x` halved and `z` quartered, then the group re-centred on
+    ///   `(0, 0x400)`: `x -= mean x`, `z += 0x400 - mean z`. The run band
+    ///   halves and quarters by arithmetic shift (`sra 0x11` / `sra 0x12` at
+    ///   `0x801E7C00` / `0x801E7C1C`), rounding down; PROT 0925's flute flee
+    ///   divides toward zero (`srl 0x1F; addu; sra 1` at `0x801F7480..
+    ///   0x801F7490`, `bgez` over `addiu 3` ahead of `sra 2` at
+    ///   `0x801F74A8..0x801F74B4`), which `toward_zero` selects;
     /// - every pair closer than 200 units in `x` pushed apart by half the
     ///   shortfall each, in table order.
     ///
@@ -173,10 +178,10 @@ impl World {
     ///
     /// The walk's own footsteps are silenced for the rest of the battle
     /// ([`Self::clear_walk_cue_track`]).
-    // PORT: FUN_801F6A00 (arm 8's cue-track clear, `0x801F75EC..0x801F7620`)
+    // PORT: FUN_801F6A00 (arm 8's flee staging and cue-track clear, `0x801F7440..0x801F7874`)
     // PORT: FUN_801E791C (`0x801E7B98..0x801E8030`, the flee staging; the
     // record-side HP / MP write-back is the battle teardown's)
-    pub(in crate::world) fn stage_party_flee(&mut self) {
+    pub(in crate::world) fn stage_party_flee(&mut self, toward_zero: bool) {
         let party_n = (self.party.party_count as usize).min(self.actors.len());
         // Both flee sites clear the cue track of every party slot's walk record,
         // bank entry 1 (`*(0x801C9360[slot]) + 4`, eight `sh zero` pairs at
@@ -197,8 +202,13 @@ impl World {
                 a.battle.facing_angle = 0x800;
                 a.battle.active_target = 9;
                 let ms = &mut a.move_state;
-                ms.world_x >>= 1;
-                ms.world_z >>= 2;
+                if toward_zero {
+                    ms.world_x /= 2;
+                    ms.world_z /= 4;
+                } else {
+                    ms.world_x >>= 1;
+                    ms.world_z >>= 2;
+                }
                 sum_x = sum_x.wrapping_add(ms.world_x);
                 sum_z = sum_z.wrapping_add(ms.world_z);
             }

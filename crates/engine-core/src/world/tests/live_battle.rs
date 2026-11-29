@@ -478,7 +478,7 @@ fn a_granted_flee_turns_the_standing_party_around_and_regroups_it() {
         world.actors[1].move_state.world_z,
         world.actors[1].battle.facing_angle,
     );
-    world.stage_party_flee();
+    world.stage_party_flee(false);
     let runners = [0usize, 2];
     for &i in &runners {
         let b = &world.actors[i].battle;

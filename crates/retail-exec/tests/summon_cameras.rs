@@ -3206,6 +3206,166 @@ fn the_spikefish_round_tail_counts_and_refunds_as_retail_does() {
     );
 }
 
+/// PROT 0925's arm 8 on an ordinary fight, which stages the party's flee
+/// (`0x801F7440..0x801F7874`) ahead of the round tail: each party seat set
+/// running (`+0x1DA` / `+0x1DC = 1`, facing `0x800`, target `9`), its `x`
+/// halved and `z` quartered toward zero, the group re-centred on
+/// `(0, 0x400)` and every pair closer than `200` in `x` pushed apart; then
+/// each downed member stood up on 1 HP (`0x801F7964..0x801F7984`) and the
+/// round tail run. Against `World::spikefish_outcome` over party rows of one
+/// to three seats at random positions, negative and odd ones included (the
+/// toward-zero fix-ups at `0x801F7488` and `0x801F74A8` and the push's two
+/// directions at `0x801F77FC`). Retail stages a downed member as well and
+/// the port leaves it where it fell (`World::stage_party_flee`), so a row
+/// with one down compares the HP floor and the cursor only.
+#[test]
+fn the_spikefish_flee_stages_the_party_as_retail_does() {
+    differential!(prot(925, 0x801F_6A00));
+    let (Some(_), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const COUNTDOWN: u32 = 0x801F_800C;
+    const MODELS: u32 = 0x801C_9360;
+    const MODEL: u32 = 0x8016_0000;
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    let module = disc.read_entry(925).expect("PROT 0925");
+    let mut rng = crate::common::Rng(0x5350_494B);
+    let mut w = legaia_engine_core::world::World::new();
+    let (mut placed, mut pushed, mut odd) = (0, 0, 0);
+    let mut failures = Vec::new();
+    for round in 0..600 {
+        let n = 1 + rng.below(3) as u8;
+        let downed = n > 1 && rng.below(4) == 0;
+        let spread = [0x40, 0x180, 0x600][rng.below(3) as usize];
+        let seats: Vec<(i16, i16, u16)> = (0..n)
+            .map(|s| {
+                let x = rng.below(2 * spread + 1) as i32 - spread as i32;
+                let z = rng.below(2 * spread + 1) as i32 - spread as i32;
+                let hp = if downed && s == n - 1 {
+                    0
+                } else {
+                    1 + rng.below(999) as u16
+                };
+                (x as i16, z as i16, hp)
+            })
+            .collect();
+        let c = format!("round {round}: {seats:?}");
+        let mut cpu = scus_cpu().expect("SCUS");
+        cpu.mem.load(OVERLAY_BASE, &overlay);
+        cpu.mem.load(BASE, &module);
+        cpu.mem.wr32(CTX_PTR, CTX);
+        cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
+        cpu.mem.wr32(0x8007_B7F8, 0x8007_0A2C + 0x800);
+        for target in jal_targets(&module) {
+            cpu.stub(target, 0);
+        }
+        for b in 0..0x1100 {
+            cpu.mem.wr8(CTX + b, 0);
+        }
+        cpu.mem.wr8(CTX, n);
+        cpu.mem.wr8(CTX + 1, 2);
+        cpu.mem.wr8(CTX + 0x1A, 5);
+        cpu.mem.wr8(CTX + 0x279, 8);
+        cpu.mem.wr32(COUNTDOWN, 0);
+        cpu.mem.wr8(SCALAR, SPEED_SCALAR as u8);
+        cpu.mem.wr8(STEP, 1);
+        for m in 0..3u32 {
+            cpu.mem.wr8(ROSTER + m, m as u8 + 1);
+            cpu.mem.wr32(MODELS + m * 4, MODEL);
+        }
+        cpu.mem.wr32(MODEL + 4, MODEL + 0x100);
+        for s in 0..8u32 {
+            let a = ACTOR + s * STRIDE;
+            cpu.mem.wr32(ACTORS + s * 4, a);
+            for o in (0..STRIDE).step_by(4) {
+                cpu.mem.wr32(a + o, 0);
+            }
+            cpu.mem.wr32(a + 0x22C, NODES + s * 0x100);
+        }
+        for (s, &(x, z, hp)) in seats.iter().enumerate() {
+            let a = ACTOR + s as u32 * STRIDE;
+            cpu.mem.wr16(a + 0x34, x as u16);
+            cpu.mem.wr16(a + 0x38, z as u16);
+            cpu.mem.wr16(a + 0x14C, hp);
+        }
+        assert_eq!(cpu.call(SPIKEFISH, &[]), Stop::Returned, "{c}");
+        assert_eq!(cpu.mem.rd8(CTX + 0x279), 9, "{c}: the arm leaves");
+
+        w.load_party(legaia_save::Party::zeroed(usize::from(n)));
+        w.enter_battle(n, 2);
+        w.party.party_count = n;
+        w.battle.no_escape = false;
+        for (s, &(x, z, hp)) in seats.iter().enumerate() {
+            let a = &mut w.actors[s];
+            a.move_state.world_x = x;
+            a.move_state.world_z = z;
+            a.battle.hp = hp;
+            a.battle.liveness = u16::from(hp != 0);
+            a.battle.facing_angle = 0;
+        }
+        let cursor = w.drive_spikefish_outcome(5);
+        if cpu.mem.rd8(CTX + 0x1A) != cursor {
+            failures.push(format!(
+                "{c}: cursor retail {} port {cursor}",
+                cpu.mem.rd8(CTX + 0x1A)
+            ));
+        }
+        for s in 0..usize::from(n) {
+            let a = ACTOR + s as u32 * STRIDE;
+            let b = &w.actors[s];
+            if cpu.mem.rd16(a + 0x14C) != b.battle.hp {
+                failures.push(format!(
+                    "{c} seat {s}: hp retail {} port {}",
+                    cpu.mem.rd16(a + 0x14C),
+                    b.battle.hp
+                ));
+            }
+            if downed {
+                continue;
+            }
+            let retail = (
+                cpu.mem.rd16(a + 0x34) as i16,
+                cpu.mem.rd16(a + 0x38) as i16,
+                cpu.mem.rd16(a + 0x46),
+                cpu.mem.rd8(a + 0x1DA),
+                cpu.mem.rd8(a + 0x1DC),
+                cpu.mem.rd8(a + 0x1DD),
+            );
+            let port = (
+                b.move_state.world_x,
+                b.move_state.world_z,
+                b.battle.facing_angle,
+                b.battle.queued_anim,
+                b.battle.flag_bits.0,
+                b.battle.active_target,
+            );
+            if retail != port {
+                failures.push(format!("{c} seat {s}: retail {retail:?} port {port:?}"));
+            }
+            placed += 1;
+            let (x, z, _) = seats[s];
+            odd += usize::from((x < 0 && x % 2 != 0) || (z < 0 && z % 4 != 0));
+        }
+        if !downed && n > 1 {
+            let xs: Vec<i32> = (0..u32::from(n))
+                .map(|s| i32::from(seats[s as usize].0) / 2)
+                .collect();
+            pushed += usize::from(
+                xs.iter()
+                    .enumerate()
+                    .any(|(i, a)| xs[i + 1..].iter().any(|b| (a - b).abs() < 200)),
+            );
+        }
+    }
+    failures.truncate(12);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        placed > 600 && pushed > 100 && odd > 100,
+        "{placed} {pushed} {odd}"
+    );
+}
+
 /// PROT 0903's settle arm 12 (`0x801F7628..0x801F76D8`) at frame steps 1 to
 /// 4, on countdown words either side of the pass's drain and a victim
 /// standing idle or not, fallen faded or not: retail drains `0x801F7960` by
