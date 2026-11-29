@@ -821,8 +821,31 @@ fn final_crisis_cuts_behind_cort_and_drifts_out() {
     }
     let low = passed.expect("arm 1 passes");
     assert_eq!((low.angles[0], low.tr), (-0x70, [0, 0xA20, 0x9F0 - 0x280]));
-    dead_end_crisis_camera(&mut st, 0xFF, seats);
+    // Arm 2's pass takes the evolved Cort's after-images off clip 6: his
+    // ring ids and the clip's solo byte (`0x801F7018..0x801F7044`); a held
+    // pass stores neither.
+    let held = dead_end_crisis_camera(&mut st, 2, seats);
+    assert!(held.hold);
+    assert!(!held.caster_write.ghost_ring_clear && held.caster_clip_solo.is_none());
+    let pass = (0..400)
+        .map(|_| dead_end_crisis_camera(&mut st, 2, seats))
+        .find(|a| !a.hold)
+        .expect("arm 2 passes");
+    assert!(pass.caster_write.ghost_ring_clear);
+    assert_eq!(pass.caster_clip_solo, Some((FINAL_CRISIS_CLIP, 0)));
+    let done = dead_end_crisis_camera(&mut st, 0xFF, seats);
     assert_eq!(st.yaw_base, 0x780);
+    // The `0xFF` arm stores the byte back (`0x801F786C`).
+    assert_eq!(done.caster_clip_solo, Some((FINAL_CRISIS_CLIP, 1)));
+    // Outside the `0xB5` formation neither store runs.
+    let koru = ModuleCamSeats {
+        first_monster: 0x10,
+        ..seats
+    };
+    assert_eq!(
+        dead_end_crisis_camera(&mut st, 0xFF, koru).caster_clip_solo,
+        None
+    );
 }
 
 /// A capture body's finishing arm leaves the yaw counter at `0x780`: Zora's
