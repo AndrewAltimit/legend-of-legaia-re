@@ -7,32 +7,53 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>File</dt><dd><code>items.toml</code> at the pack root; optional. Declares <code>item</code>, <code>item_set</code> and <code>shop</code> ids.</dd>
+    <dt>File</dt><dd><code>items.toml</code> at the pack root; optional.</dd>
+    <dt>Declares</dt><dd><code>item</code>, <code>item_set</code> and <code>shop</code> ids.</dd>
+    <dt>Storage</dt><dd>Beside the retail bag, keyed by item id; saved as tail record <code>4</code> of the pack's <code>LXP1</code> <a href="expansion-pack-quests.html#saves">expansion block</a>.</dd>
+    <dt>Screens</dt><dd>The pack item screen (shop counter, bag, equip compare) and the Journal's Items page.</dd>
     <dt>Parser</dt><dd><code>legaia_expansion_format::items</code> (also <code>ItemRef</code>, the retail-or-pack item reference).</dd>
     <dt>Runtime</dt><dd><code>legaia_engine_expansion::{items, item_screen}</code>; <code>engine-core</code>'s <code>world::expansion_items</code> wires them to the <code>World</code>.</dd>
-    <dt>Referenced from</dt><dd><a href="expansion-pack-battle.html">battle.toml</a> drops, steals and boss rewards; level rewards; <a href="expansion-pack-quests.html">quest</a> rewards and <code>collect_item</code>; <a href="expansion-pack-maps.html">map</a> <code>shop</code> triggers and shop NPCs.</dd>
-    <dt>Save</dt><dd>Tail record <code>4</code> of the pack's <code>LXP1</code> expansion block.</dd>
+    <dt>Referenced from</dt><dd><a href="expansion-pack-battle.html">battle.toml</a> drops, steals and boss rewards; <code>progression.toml</code> level rewards; <a href="expansion-pack-quests.html">quests.toml</a> rewards and <code>collect_item</code> objectives; <a href="expansion-pack-maps.html">map</a> <code>shop</code> triggers and shop NPCs.</dd>
+    <dt>Sample</dt><dd><code>packs/sample/items.toml</code> (<a href="../guides/sample-pack.html">the sample pack</a>).</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="where-pack-items-live" data-doc="where-pack-items-live">
   <h2>Where pack items live</h2>
-    <p>Pack items do not share the retail id space; they live in a store of their own.</p>
-  <p>Retail's item id is a <code>u8</code>, and the static <a href="item-table.html">item table</a> leaves <code>0x00</code> ("no item") and four cut slots blank (<code>0x12</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code>), and <code>0x1A</code> holds a party-named string no pool or item in play uses. Those last five are spare.</p>
-  <p>A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set, so pack items live in their own store, keyed by their <code>items.toml</code> key.</p>
-  <table class="data">
-    <thead><tr><th>What</th><th>Retail</th><th>Pack</th></tr></thead>
+  <p>Pack items do not share the retail id space; they live in a store of their own. The reason is how few retail ids are free.</p>
+  <p>Retail's item id is a <code>u8</code>, and every id but six names an item the player can hold. The static <a href="item-table.html">item table</a> accounts for the six like this:</p>
+  <table>
+    <thead><tr><th>Id</th><th>What the item table holds</th><th>Spare</th></tr></thead>
     <tbody>
-      <tr><td>The bag</td><td>256 <code>[id, count]</code> slots at <code>0x80085958</code></td><td><code>ItemProgress::bag</code>, key to count (cap 99)</td></tr>
-      <tr><td>Worn gear</td><td>The record's equipment bytes <code>+0x196..+0x19D</code></td><td><code>ItemProgress::worn</code>, (hero, byte) to key</td></tr>
-      <tr><td>Saved in</td><td>The SC block</td><td>The expansion block, tail record 4</td></tr>
+      <tr><td><code>0x00</code></td><td>Blank: the id means "no item"</td><td>no</td></tr>
+      <tr><td><code>0x12</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code></td><td>Blank: four cut slots</td><td>yes</td></tr>
+      <tr><td><code>0x1A</code></td><td>A party-named string no pool or item in play uses</td><td>yes</td></tr>
     </tbody>
   </table>
-  <p>Neither retail structure ever holds a pack item, which keeps a retail save's bytes and a no-pack session untouched. The retail Items and Equip screens therefore do not list pack items; the pack item screen does.</p>
+  <p>So exactly five ids are spare - <code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code> and <code>0xFD</code> (<code>items::ALIAS_POOL</code>). <code>0x00</code> is blank as well but is not one of them, because it is the value that says a slot is empty.</p>
+  <p>A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set. So a pack item is not a retail id: the engine keeps pack items in their own store, keyed by their local <code>items.toml</code> key, beside the retail structures rather than inside them.</p>
+  <table>
+    <thead><tr><th>What</th><th>Retail</th><th>Pack</th></tr></thead>
+    <tbody>
+      <tr><td>The bag</td><td>256 <code>[id, count]</code> slots at <code>0x80085958</code> (<a href="../subsystems/inventory.html">inventory</a>)</td><td><code>ItemProgress::bag</code>, key -&gt; count (stack cap 99)</td></tr>
+      <tr><td>Worn gear</td><td>The record's eight equipment bytes, <code>+0x196..+0x19D</code> (<a href="save-record.html">save record</a>)</td><td><code>ItemProgress::worn</code>, <code>(roster slot, equipment byte)</code> -&gt; key</td></tr>
+      <tr><td>Saved in</td><td>The SC block</td><td>The pack's expansion block, tail record <code>4</code></td></tr>
+    </tbody>
+  </table>
+  <p>Neither retail structure ever holds a pack item, which is what keeps a retail save's bytes and a no-pack session untouched.</p>
+  <p>The trade is that a pack item reaches the game only through the hooks on this page: the retail pause menu's Items and Equip screens do not list pack items, and the pack item screen does.</p>
   <h3 id="battle-aliases">Battle aliases</h3>
-    <p>A fight needs a <code>u8</code> for the pack items in it: a drop byte, a steal entry, an Item command row.</p>
-  <p>For one fight the engine lends the five cut ids to those pack items - each pack drop and steal of the seated monsters first, then each battle-usable pack consumable held - with a catalog entry each, so the retail drop roll, steal, Item command, handler and results window all work on them unchanged. A grant or consume of an alias goes to the pack bag.</p>
-  <p>At most five pack items take part in one fight.</p>
+  <p>A fight is the one place a pack item needs a <code>u8</code>: a monster's drop byte, a steal entry and an Item command row are all item ids. For the length of a fight the engine lends the five spare ids to the pack items that take part in it.</p>
+  <ol class="bullets">
+    <li><strong>Who gets one.</strong> First each pack drop and steal of the seated monsters, then each battle-usable pack consumable the party holds.</li>
+    <li><strong>What an alias installs.</strong> A catalog entry for each, so the drop roll, the steal, the Item command, the item's handler and the results window all work on it unchanged.</li>
+    <li><strong>Where an alias lands.</strong> A grant or a consume of an alias goes to the pack bag (<code>World::grant_item_id</code>, <code>consume_item</code>).</li>
+    <li><strong>When they come back.</strong> The aliases are returned at the next fight's prepare and at deactivation, not at the battle's end, because the results window names the drop after the fight closes.</li>
+  </ol>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Five per fight</p>
+    <p>At most five pack items take part in one fight; past that, a drop, steal or Item row of a further pack item is left out of that fight. An id the retail side already uses (a patched disc that named one) is skipped, which leaves fewer.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="itemstoml" data-doc="itemstoml">
@@ -40,6 +61,7 @@
   <p>The file holds three kinds of table: <code>[items.&lt;key&gt;]</code> for each item, <code>[sets.&lt;key&gt;]</code> for each equipment set, and <code>[[shops]]</code> for each shop.</p>
 <pre><code>[items.vigil_blade]
 name = "Vigil Blade"
+description = "Forged where the Mist|was torn away."
 kind = "weapon"
 icon = { kind = "item", id = 0x27 }
 characters = ["vahn"]
@@ -48,128 +70,257 @@ set = "vigil"
 
 [items.phoenix_plume]
 name = "Phoenix Plume"
+description = "Revive every fallen|ally at half HP."
 kind = "consumable"
 price = 12000
 effect = { kind = "revive", percent = 50 }
 all_party = true
 
 [sets.vigil]
+name = "Vigil"
 bonuses = [{ pieces = 2, attack = 10 }, { pieces = 4, passives = [0x24] }]
 
 [[shops]]
 id = "tower_armory"
+name = "Tower Armory"
 stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["iron_regent"] } }]</code></pre>
-  <p>An item takes these keys:</p>
-  <table class="data">
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+
+  <h3 id="items-key"><code>[items.&lt;key&gt;]</code>: one item</h3>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>name</code>, <code>description</code></td><td>Menu name (at most 20 characters) and info line (<code>|</code> breaks it).</td></tr>
-      <tr><td><code>kind</code></td><td><code>consumable</code>, <code>weapon</code>, <code>armor</code>, <code>helmet</code>, <code>boots</code>, <code>accessory</code> or <code>key</code>.</td></tr>
-      <tr><td><code>icon</code></td><td>A retail item whose look the item borrows: its icon, and for equipment the battle mesh and swing.</td></tr>
-      <tr><td><code>price</code>, <code>sell</code></td><td>Buy price (<code>0</code> never sold); sell price, half the buy price by default.</td></tr>
-      <tr><td><code>characters</code></td><td>Who may wear it (<code>vahn</code>, <code>noa</code>, <code>gala</code>); everyone when empty.</td></tr>
-      <tr><td><code>attack</code>, <code>defence</code>, <code>udf</code>, <code>ldf</code>, <code>speed</code>, <code>intelligence</code></td><td>Flat bonuses while worn.</td></tr>
-      <tr><td><code>element</code>, <code>passives</code></td><td>An element guarded (the retail guard passive <code>0x1D + element</code>) and <a href="accessory-passive-table.html">passive indices</a> granted while worn.</td></tr>
-      <tr><td><code>set</code></td><td>The set the item belongs to.</td></tr>
-      <tr><td><code>effect</code>, <code>all_party</code>, <code>field</code>, <code>battle</code></td><td>A consumable's effect, whether it covers the party, and where it is usable.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The menu name, at most 20 characters.</td></tr>
+      <tr><td><code>description</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The info line; <code>|</code> breaks it.</td></tr>
+      <tr><td><code>kind</code></td><td data-label="type">string</td><td data-label="default"><code>"consumable"</code></td><td><code>consumable</code>, <code>weapon</code>, <code>armor</code>, <code>helmet</code>, <code>boots</code>, <code>accessory</code> or <code>key</code>.</td></tr>
+      <tr><td><code>icon</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">none</td><td>A retail item (<code>DiscRef::Item</code>) whose look the item borrows: its icon, and for equipment the mesh and swing a battle reads.</td></tr>
+      <tr><td><code>price</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Buy price in gold; <code>0</code> is never sold.</td></tr>
+      <tr><td><code>sell</code></td><td data-label="type">integer</td><td data-label="default">half <code>price</code></td><td>Sell price; <code>0</code> cannot be sold.</td></tr>
+      <tr><td><code>characters</code></td><td data-label="type">string list</td><td data-label="default">everyone</td><td>Who may wear it: <code>vahn</code>, <code>noa</code>, <code>gala</code>.</td></tr>
+      <tr><td><code>attack</code>, <code>defence</code>, <code>udf</code>, <code>ldf</code>, <code>speed</code>, <code>intelligence</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Flat bonuses while worn, <code>-255..=255</code>; <code>defence</code> adds to both <code>udf</code> and <code>ldf</code> (upper- and lower-body defence).</td></tr>
+      <tr><td><code>element</code></td><td data-label="type">integer</td><td data-label="default">none</td><td><code>0..=6</code>: the wearer guards that element, the retail elemental-guard passive <code>0x1D + element</code>.</td></tr>
+      <tr><td><code>passives</code></td><td data-label="type">integer list</td><td data-label="default">none</td><td><a href="accessory-passive-table.html">Accessory passive</a> indices <code>0x00..=0x3F</code> granted while worn.</td></tr>
+      <tr><td><code>set</code></td><td data-label="type">string</td><td data-label="default">none</td><td>The <code>[sets.&lt;key&gt;]</code> the item belongs to.</td></tr>
+      <tr><td><code>effect</code></td><td data-label="type">inline table</td><td data-label="default">none</td><td>A consumable's effect (<a href="#effects">effects</a>); a consumable must have one.</td></tr>
+      <tr><td><code>all_party</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>A consumable applies to every ally at once.</td></tr>
+      <tr><td><code>field</code>, <code>battle</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Whether a consumable is usable from the field and in battle. A <code>damage</code> effect is battle only.</td></tr>
     </tbody>
   </table>
-    <p>Each <code>effect</code> is a retail item handler:</p>
+  <p>The equipment byte a worn item takes follows the record's own layout:</p>
+  <table class="narrow">
+    <thead><tr><th>Equipment byte</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>armour</td></tr>
+      <tr><td><code>1</code></td><td>head gear</td></tr>
+      <tr><td><code>2</code></td><td>the weapon (Noa's is <code>3</code>: her Ra-Seru sits at <code>2</code>)</td></tr>
+      <tr><td><code>4</code></td><td>footwear</td></tr>
+      <tr><td><code>5..=7</code></td><td>the three Goods slots, for an accessory</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="effects">Effects: what a consumable does</h3>
+  <p>Each effect is one of the engine's retail item handlers (<code>legaia_engine_menus::items::ItemEffect</code>), so a pack consumable behaves exactly as a retail item with that handler would.</p>
+  <table>
+    <thead><tr><th><code>effect</code></th><th>Handler</th></tr></thead>
+    <tbody>
+      <tr><td><code>{ kind = "heal_hp", amount = N }</code>, or <code>full = true</code></td><td><code>Heal</code> / <code>HealAll</code></td></tr>
+      <tr><td><code>{ kind = "heal_mp", amount = N }</code>, or <code>full = true</code></td><td><code>HealMp</code> / <code>HealMpAll</code></td></tr>
+      <tr><td><code>{ kind = "revive", percent = P }</code></td><td><code>Revive</code> at <code>P</code>% of max HP (<code>1..=100</code>)</td></tr>
+      <tr><td><code>{ kind = "cure", status = "venom" }</code></td><td><code>Cure</code> one of <code>venom</code>, <code>toxic</code>, <code>numb</code>, <code>sleep</code>, <code>confuse</code>, <code>rot</code>, <code>curse</code>, <code>stone</code></td></tr>
+      <tr><td><code>{ kind = "cure_all" }</code></td><td><code>CureAll</code></td></tr>
+      <tr><td><code>{ kind = "damage", amount = N }</code></td><td><code>Damage</code> to one enemy</td></tr>
+      <tr><td><code>{ kind = "as_item", item = 0x8E }</code></td><td>Retail item <code>item</code>'s own handler and targeting: a stat raise, a one-battle buff, Fury Boost</td></tr>
+    </tbody>
+  </table>
+  <p><code>all_party</code> fans heals, cures and revives across the party, as the retail party heals do.</p>
+
+  <h3 id="sets-key"><code>[sets.&lt;key&gt;]</code>: an equipment set</h3>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td>The set's name.</td></tr>
+      <tr><td><code>bonuses</code></td><td data-label="type">list of tables</td><td>The tiers. Each has <code>pieces</code> and the same stat keys as an item (<code>attack</code>, <code>defence</code>, <code>udf</code>, <code>ldf</code>, <code>speed</code>, <code>intelligence</code>) and <code>passives</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>A tier applies while at least <code>pieces</code> (two or more) items of the set are worn by one character, and tiers stack.</p>
+
+  <h3 id="shops"><code>[[shops]]</code>: a shop</h3>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td>The id a map's <code>shop</code> trigger or a shop NPC names.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td>The shop's name.</td></tr>
+      <tr><td><code>stock</code></td><td data-label="type">list</td><td>The rows in order. A row is an <a href="#item-references">item reference</a>, or <code>{ item, requires, price }</code>.</td></tr>
+    </tbody>
+  </table>
   <ul class="bullets">
-    <li><code>heal_hp</code> / <code>heal_mp</code> (an amount or <code>full</code>)</li>
-    <li><code>revive</code> (a percent of max HP)</li>
-    <li><code>cure</code> (one ailment) and <code>cure_all</code></li>
-    <li><code>damage</code></li>
-    <li><code>as_item</code>, which runs a retail item's own handler (a stat raise, a battle buff, Fury Boost)</li>
+    <li><strong><code>requires</code></strong> is the quest <a href="expansion-pack-quests.html#prerequisites">prerequisite</a> shape and lists the row only while it holds.</li>
+    <li><strong><code>price</code></strong> overrides the item's. A retail item sells at its retail price (the item record's <code>+2</code> halfword) unless the row sets one.</li>
   </ul>
-  <p>A set tier applies while one hero wears at least <code>pieces</code> of the set, and tiers stack.</p>
-  <p>A shop row is an item reference or <code>{ item, requires, price }</code>: <code>requires</code> lists it only while the quest-prerequisite gate holds.</p>
 </section>
 
 <section class="doc-section" id="item-references" data-doc="item-references">
   <h2>Item references</h2>
-    <p>Everywhere a pack names an item it writes an <code>ItemRef</code>, in one of three forms:</p>
+  <p>Everywhere a pack names an item it writes an <code>ItemRef</code>, in one of three forms:</p>
+  <table>
+    <thead><tr><th>Form</th><th>Example</th><th>Names</th></tr></thead>
+    <tbody>
+      <tr><td>An integer</td><td><code>0x79</code></td><td>Retail item id</td></tr>
+      <tr><td>An item coordinate</td><td><code>{ kind = "item", id = 0x79 }</code></td><td>The same retail item</td></tr>
+      <tr><td>A string</td><td><code>"vigil_blade"</code>, <code>"sample:vigil_blade"</code></td><td>A pack item; <code>other:item</code> names a required pack's</td></tr>
+    </tbody>
+  </table>
+  <p>The form is accepted in:</p>
   <ul class="bullets">
-    <li>an integer (<code>0x79</code>, a retail id);</li>
-    <li>an item coordinate (<code>{ kind = "item", id = 0x79 }</code>);</li>
-    <li>a string (<code>"vigil_blade"</code>, a pack item).</li>
+    <li><code>battle.toml</code> monster <code>drop</code> and <code>steal</code>, and boss <code>reward_items</code>;</li>
+    <li><code>progression.toml</code> <code>level_rewards</code>;</li>
+    <li><code>quests.toml</code> <code>rewards.items</code> and <code>collect_item</code> objectives;</li>
+    <li>shop <code>stock</code>.</li>
   </ul>
-  <p>Drops, steals, boss and level rewards, quest rewards, <code>collect_item</code> objectives and shop stock all take it.</p>
+  <p>A pack key must be defined in <code>items.toml</code>; a retail id is a disc coordinate the resolver checks.</p>
 </section>
 
 <section class="doc-section" id="runtime" data-doc="runtime">
   <h2>Runtime</h2>
-  <p>How pack items are granted, worn, counted in battle and used:</p>
+  <p>A pack item reaches the game through these hooks, each of which is the identity with no pack item involved:</p>
+  <table>
+    <thead><tr><th>Path</th><th>What happens</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Grants</td><td>A quest reward, a boss reward, a level-up reward: a retail id to the retail bag, a pack item to the pack bag with a <code>Got X</code> toast</td><td><code>World::grant_item_ref</code></td></tr>
+      <tr><td>Counts</td><td>A <code>collect_item</code> objective counts the bag the reference names; a hand-in takes from it</td><td><code>World::held_item_count</code>, <code>take_item_ref</code></td></tr>
+      <tr><td>Drops and steals</td><td>A pack monster's pack-item drop or steal rides a battle alias through retail's drop roll and steal</td><td><code>World::expansion_lend_item_aliases</code></td></tr>
+      <tr><td>Battle Item command</td><td>Held battle-usable pack consumables join the list under their aliases</td><td><code>build_battle_item_session</code></td></tr>
+      <tr><td>Field use</td><td>The pack bag's Items tab runs the item's handler on a party member</td><td><code>World::use_pack_item</code></td></tr>
+      <tr><td>Wearing</td><td>Wearing a pack item empties its retail byte (the retail item there goes to the retail bag) and records the pack item</td><td><code>World::equip_pack_item</code></td></tr>
+      <tr><td>Stat fold</td><td>The battle seed adds worn pack gear the way it adds retail gear</td><td><code>World::seed_party_battle_stats</code></td></tr>
+      <tr><td>Passives</td><td>Worn pack passives and set tiers join the record's ability bits</td><td><code>World::refresh_party_ability_bits</code></td></tr>
+      <tr><td>Look</td><td>A worn pack item's <code>icon</code> fills its empty byte for the battle mesh, swing costs and command chips</td><td><code>World::member_look_equipment</code></td></tr>
+      <tr><td>Reconcile</td><td>A retail item later equipped over a pack item (the retail equip screen, Best Equipment) sends the pack item back to the bag</td><td><code>World::reconcile_pack_gear</code></td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="the-stat-fold">The stat fold</h3>
+  <p>The battle seed treats a worn pack item as retail treats a worn retail item (<a href="../subsystems/battle-formulas.html">battle formulas</a>):</p>
   <ul class="bullets">
-    <li><strong>Grants and counts.</strong> A reward lands a retail id in the retail bag and a pack item in the pack bag with a <code>Got X</code> toast; a <code>collect_item</code> counts the bag its reference names.</li>
-    <li><strong>Wearing.</strong> A pack item empties its retail byte (the retail item there goes to the bag); a retail item later equipped over it sends the pack item back.</li>
-    <li><strong>The stat fold.</strong> The battle seed adds worn pack gear as retail gear: ATK into the slot's per-swing byte, UDF / LDF / SPD into the seeded lines, passives and set tiers into the record's ability bits. INT stays menu-only, as retail head gear's does.</li>
-    <li><strong>Look.</strong> A worn pack item's <code>icon</code> fills its empty byte for the battle mesh, swing costs and command chips.</li>
-    <li><strong>Consumables.</strong> In battle, held pack consumables join the Item command under their aliases; in the field, the bag's Items tab uses them.</li>
+    <li><strong>ATK</strong> goes to its byte's per-swing attack: folded at half per hit for the command that reads that slot, or summed for an art.</li>
+    <li><strong>UDF, LDF and SPD</strong> go into the seeded lines.</li>
+    <li><strong>Passives</strong> go into the record's ability bits, where the status and element guards, the per-turn passives and the max-HP boost read them.</li>
+    <li><strong>A percent stat boost</strong> (<code>0x00..=0x0C</code>) a pack item grants is applied from the base stats once, unless retail gear already grants the same index.</li>
+    <li><strong>Set-tier and accessory ATK</strong> join the base attack line.</li>
+    <li><strong>INT</strong> stays menu-only, as retail head gear's does.</li>
   </ul>
+
   <h3 id="the-item-screen">The item screen</h3>
-    <p>The pack item screen owns the frame under <code>SceneMode::Expansion</code>, as the card screen does, so both play hosts draw it from one composition. It opens two ways:</p>
+  <p>The pack item screen owns the frame under <code>SceneMode::Expansion</code>, as the card screen does, and both play hosts draw it through the same seat (<code>engine-screens::expansion_modes</code>, <code>engine-ui::expansion_modes::items</code>).</p>
+  <table>
+    <thead><tr><th>Opened by</th><th>Screen</th></tr></thead>
+    <tbody>
+      <tr><td>A map's <code>{ kind = "shop", shop = "&lt;id&gt;" }</code> trigger, or an NPC whose <code>shop</code> names an item shop</td><td>The shop counter: <strong>Buy</strong> (the open stock rows) and <strong>Sell</strong> (pack items, at their sell price)</td></tr>
+      <tr><td>The pause menu's Journal, <strong>Items</strong> page, Cross</td><td>The pack bag: <strong>Items</strong> (consumables: use on a member) and <strong>Gear</strong> (wear or take off)</td></tr>
+      <tr><td><code>play-window --mode shop[:ID]</code>, <code>items</code>, <code>items-gear</code></td><td>The same screens, for testing</td></tr>
+    </tbody>
+  </table>
   <ul class="bullets">
-    <li>A map's <code>{ kind = "shop" }</code> trigger or a shop NPC opens a counter (<strong>Buy</strong> / <strong>Sell</strong>).</li>
-    <li>The Journal's <strong>Items</strong> page opens the bag (<strong>Items</strong> / <strong>Gear</strong>).</li>
+    <li><strong>Controls.</strong> L1 / R1 (or Left / Right) switch tabs, Up / Down move, Cross chooses, Circle backs out.</li>
+    <li><strong>Quantities.</strong> Buying and selling ask for a quantity (Left / Right by one, Up / Down by ten).</li>
+    <li><strong>The Gear tab's member step</strong> shows, for the highlighted member, what the item's slot holds now and the five equipment-fed stats before and after (green up, red down); Cross on a member already wearing the item takes it off.</li>
   </ul>
-  <p>The Gear tab's member step shows what the slot holds now and the five equipment-fed stats before and after, green up and red down.</p>
 </section>
 
 <section class="doc-section" id="saves" data-doc="saves">
   <h2>Saves</h2>
-    <p>The pack bag and the worn gear are pack progress: they save, park and adopt with the pack's <code>LXP1</code> block as tail record 4 (<code>u16</code> bag entries of key + count, then <code>u16</code> worn entries of hero + byte + key).</p>
-  <p>The record is written only while something is held or worn, and a save made with no pack carries no block at all. Without the pack a worn pack item's retail byte stays empty; it is back when the pack is.</p>
+  <p>The pack bag and worn gear are part of the pack's progress, so they save, park and adopt with it (<a href="expansion-pack-quests.html#saves">the expansion block</a>). They are tail record <code>4</code> of that block:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">tag 04</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off">+1</span><span class="bm-name">bag count</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:6"><span class="bm-off">+3</span><span class="bm-name">bag entries</span><span class="bm-size">count x (str + u8)</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off"></span><span class="bm-name">worn count</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off"></span><span class="bm-name">worn entries</span><span class="bm-size">count x (u8 + u8 + str)</span></div>
+  </div>
+  <table class="byte-layout">
+    <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>tag</td><td><code>u8</code></td><td><code>4</code></td></tr>
+      <tr><td>bag entries</td><td><code>u16</code> count, then <code>str</code> key + <code>u8</code> count each</td><td>The pack bag, in key order</td></tr>
+      <tr><td>worn entries</td><td><code>u16</code> count, then <code>u8</code> roster slot + <code>u8</code> equipment byte + <code>str</code> key each</td><td>The worn gear</td></tr>
+    </tbody>
+  </table>
+  <p>A <code>str</code> is a <code>u16</code> byte length and then UTF-8, as everywhere in the block.</p>
+  <ul class="bullets">
+    <li><strong>Written only when needed.</strong> The record is written only while the player holds or wears a pack item, so a block without it is the layout an older writer made, and a save made with no pack carries no block at all.</li>
+    <li><strong>Without the pack.</strong> A session played without the pack keeps the block dormant: the worn pack item's retail byte stays empty and adds nothing, and the item is back when the pack is.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
   <h2>Validation</h2>
-    <p>The validator raises an <strong>error</strong> for:</p>
-  <ul class="bullets">
-    <li>an empty or over-long name;</li>
-    <li>a stat outside <code>-255..=255</code>, a passive past <code>0x3F</code>, an element past 6;</li>
-    <li>an unknown set;</li>
-    <li>a consumable with no effect or usable nowhere, a heal with no amount, a bad revive percent;</li>
-    <li>an icon or <code>as_item</code> that is not an item;</li>
-    <li>a shop row naming an unknown pack item, a map <code>shop</code> naming no shop.</li>
-  </ul>
-  <p>It raises a <strong>warning</strong> for equipment with no icon, misplaced fields, a set with one member, and a pack row with no price.</p>
+  <p>The validator checks items, sets, shops and the map content that names a shop:</p>
+  <table>
+    <thead><tr><th>Check</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td>Item: empty name, name over 20 characters, stat outside <code>-255..=255</code>, passive past <code>0x3F</code>, element past <code>6</code>, unknown set, a consumable with no effect or usable nowhere, a heal with no amount, revive outside <code>1..=100</code></td><td>error</td></tr>
+      <tr><td>An <code>icon</code> or <code>as_item</code> that is not a retail item; price over 9,999,999</td><td>error</td></tr>
+      <tr><td>Equipment with no <code>icon</code>; effect fields on equipment; stat fields on a consumable; non-ASCII text</td><td>warning</td></tr>
+      <tr><td>Set: a tier under 2 pieces</td><td>error</td></tr>
+      <tr><td>Set: fewer than two members, a tier needing more pieces than the set has</td><td>warning</td></tr>
+      <tr><td>Shop: a stock row naming an unknown pack item or item id <code>0</code>; a bad <code>requires</code></td><td>error</td></tr>
+      <tr><td>Shop: no stock, a pack row with no price</td><td>warning</td></tr>
+      <tr><td>A map <code>shop</code> trigger naming no shop; an NPC <code>shop</code> naming neither an item shop nor a card dealer</td><td>error</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="doc-section" id="limits" data-doc="limits">
   <h2>Limits</h2>
   <ul class="bullets">
-    <li>At most five pack items take part in one fight.</li>
+    <li>At most five pack items take part in one fight (<a href="#battle-aliases">battle aliases</a>).</li>
     <li>Pack gear is worn by the three heroes only.</li>
-    <li>The retail Items and Equip screens list no pack items; a slot a pack item fills shows that item's name on the Equip and Status screens.</li>
+    <li>The retail Items and Equip screens list no pack items (their rows are the retail bag's slots); the pack item screen and the Journal list them.</li>
+    <li>A slot a pack item fills shows that item's name on the retail Equip and Status screens (<code>World::pack_worn_item_name</code>), though the record's byte under it stays <code>0</code>.</li>
+    <li>A pack weapon's <code>icon</code> picks its battle mesh and swing costs from the retail weapon it names.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="the-sample-packs-gear" data-doc="the-sample-packs-gear">
   <h2>The sample pack's gear</h2>
-  <p>The sample pack's gear is set against retail's endgame Ra-Seru set from the static <a href="equipment-table.html">equipment table</a>. Each Vigil piece is about 12-15% above its Ra-Seru twin:</p>
-  <table class="data">
+  <p><code>packs/sample/items.toml</code> is set against retail's endgame, the Ra-Seru set from the static equipment table (<code>DAT_80074F68</code>, <a href="equipment-table.html">equipment table</a>). A weapon's number is its ATK; body armour is written UDF/LDF.</p>
+  <table>
     <thead><tr><th>Slot</th><th>Retail best</th><th>Sample pack</th></tr></thead>
     <tbody>
-      <tr><td>Weapons</td><td>Ra-Seru Blade 98, Fangs 96, Club 100</td><td>Vigil Blade 112, Talon 110, Maul 114 (boss rewards)</td></tr>
-      <tr><td>Body</td><td>Ra-Seru Armor 83/82, Robe 84/78, Plate 75/84</td><td>Vigil Mail 94/94, Robe 95/88, Plate 86/96</td></tr>
-      <tr><td>Head</td><td>Ra-Seru head gear UDF 62-64</td><td>Vigil Crown UDF 71, INT 70</td></tr>
-      <tr><td>Feet</td><td>Ra-Seru Thongs ATK 88, LDF 64, SPD 32</td><td>Vigil Greaves ATK 98, LDF 70, SPD 35</td></tr>
+      <tr><td>Vahn's weapon</td><td>Ra-Seru Blade ATK 98; shop Chaos Breaker 72</td><td>Vigil Blade ATK 112 (Iron Regent)</td></tr>
+      <tr><td>Noa's weapon</td><td>Ra-Seru Fangs 96; Golden Claw 86</td><td>Vigil Talon 110 (Azure Seraph)</td></tr>
+      <tr><td>Gala's weapon</td><td>Ra-Seru Club 100; Great Axe 88</td><td>Vigil Maul 114 (Verdant Colossus)</td></tr>
+      <tr><td>Body</td><td>Ra-Seru Armor 83/82, Robe 84/78, Plate 75/84; Triumph Armor 70/69 for 50,000 G</td><td>Warden tier 69-77 (sold from the start); Vigil Mail 94/94, Robe 95/88, Plate 86/96</td></tr>
+      <tr><td>Head</td><td>Ra-Seru Seal / Plume / Helmet UDF 62-64, INT 60-64</td><td>Vigil Crown UDF 71, INT 70</td></tr>
+      <tr><td>Feet</td><td>Ra-Seru Boots / Shoes / Thongs ATK 86-90, LDF 60-64, SPD 28-32</td><td>Vigil Greaves ATK 98, LDF 70, SPD 35</td></tr>
     </tbody>
   </table>
-    <p>The set adds +10 ATK at two pieces, +12 defence at three and All Guard at four.</p>
-  <p>Accessories pair two retail passives at the pair's price; consumables extend the retail line (2,500 HP, 300 MP, a party revive, a party full heal). The 5F Tower Armory opens its stock boss by boss.</p>
+  <p>Each Vigil piece is about 12-15% above its Ra-Seru twin, and the set adds +10 ATK at two pieces, +12 defence at three and All Guard (<code>0x24</code>) at four.</p>
+  <p>Its accessories pair two retail passives at the pair's price:</p>
+  <ul class="bullets">
+    <li>Ysolde's Seal: Master Guard + HP Boost 1</li>
+    <li>Tower Sigil: AP Boost 2 + HP After</li>
+    <li>Mist Lantern: EXP Boost + Items Up</li>
+    <li>Sovereign's Eye: Attack x2 + Arts Power</li>
+    <li>Ember Heart: Fire Guard, +15 ATK</li>
+  </ul>
+  <p>The consumables extend the retail line: Tower Draught (2500 HP), Mist Tonic (300 MP), Phoenix Plume (party revive at 50%), Sovereign Nectar (full HP, party).</p>
+  <p>The 5F Tower Armory sells the consumables and the Warden tier at once and opens the rest boss by boss.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
-    <p><a href="../subsystems/inventory.html">Inventory</a> covers the retail bag pack items live beside.</p>
   <div class="see-also">
-    <span class="see-also-label">Reference</span>
+    <span class="see-also-label">Pack pages</span>
     <a href="expansion-pack.html">Expansion packs</a>
     <a href="expansion-pack-battle.html">Battles</a>
     <a href="expansion-pack-quests.html">Quests and saves</a>
     <a href="expansion-pack-maps.html">Maps</a>
+  </div>
+  <div class="see-also">
+    <span class="see-also-label">Retail tables</span>
     <a href="../subsystems/inventory.html">Inventory</a>
+    <a href="item-table.html">Item table</a>
+    <a href="equipment-table.html">Equipment table</a>
+    <a href="accessory-passive-table.html">Accessory passives</a>
   </div>
 </section>

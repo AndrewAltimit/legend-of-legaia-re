@@ -15,7 +15,7 @@
 
 ## Where pack items live
 
-Retail's item id is a `u8`. The static item table ([item-table.md](item-table.md)) leaves `0x00` ("no item") and four cut slots blank (`0x12`, `0x52`, `0xB9`, `0xFD`), and `0x1A` holds a party-named string no pool or item in play uses. Those last five are spare; every other id is a retail item the player can hold. A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set.
+Retail's item id is a `u8`. The static item table ([item-table.md](item-table.md)) leaves `0x00` ("no item") and four cut slots blank (`0x12`, `0x52`, `0xB9`, `0xFD`), and `0x1A` holds a party-named string no pool or item in play uses. The spare ids are those five - `0x12`, `0x1A`, `0x52`, `0xB9` and `0xFD` (`items::ALIAS_POOL`) - and not `0x00`, which is blank because it is the value that says a slot is empty; every other id is a retail item the player can hold. A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set.
 
 So a pack item is not a retail id. The engine keeps pack items in their own store, keyed by their local `items.toml` key, beside the retail structures rather than inside them:
 
@@ -29,7 +29,7 @@ Neither retail structure ever holds a pack item, which is what keeps a retail sa
 
 ### Battle aliases
 
-A fight is the one place a pack item needs a `u8`: a monster's drop byte, a steal entry and an Item command row are all item ids. For the length of a fight the engine lends the five cut ids (`items::ALIAS_POOL`) to the pack items that take part in it - first each pack drop and steal of the seated monsters, then each battle-usable pack consumable the party holds - and installs a catalog entry for each so the drop roll, the steal, the Item command, the item's handler and the results window all work on it unchanged. A grant or a consume of an alias goes to the pack bag (`World::grant_item_id`, `consume_item`). The aliases are returned at the next fight's prepare and at deactivation, not at the battle's end, because the results window names the drop after the fight closes.
+A fight is the one place a pack item needs a `u8`: a monster's drop byte, a steal entry and an Item command row are all item ids. For the length of a fight the engine lends the five spare ids (`items::ALIAS_POOL`) to the pack items that take part in it - first each pack drop and steal of the seated monsters, then each battle-usable pack consumable the party holds - and installs a catalog entry for each so the drop roll, the steal, the Item command, the item's handler and the results window all work on it unchanged. A grant or a consume of an alias goes to the pack bag (`World::grant_item_id`, `consume_item`). The aliases are returned at the next fight's prepare and at deactivation, not at the battle's end, because the results window names the drop after the fight closes.
 
 An id the retail side already uses (a patched disc that named one) is skipped. At most five pack items take part in one fight; past that, a drop, steal or Item row of a further pack item is left out of that fight.
 
