@@ -153,6 +153,46 @@ pub struct ScriptLine {
     pub dialog: Option<String>,
     /// `true`: a byte the decoder could not read (`.byte`).
     pub error: bool,
+    /// The item id the instruction names (`GiveItem`, `SetEquipSlot`): the
+    /// Script tab spells it out from the disc's item table.
+    pub item: Option<u8>,
+    /// Where the instruction can jump in its record (offsets, as `pc`): a
+    /// jump's or a skip's destination, each picker entry's.
+    pub jumps: Vec<usize>,
+}
+
+/// The item id a field-VM instruction names: the `0x39` give's item and the
+/// `0x3B` equipment-slot write's item byte (an item id, as the slot holds).
+pub fn insn_item(info: &legaia_scene_formats::field_disasm::InsnInfo) -> Option<u8> {
+    use legaia_scene_formats::field_disasm::InsnInfo;
+    match *info {
+        InsnInfo::GiveItem { item_id } => Some(item_id),
+        InsnInfo::SetEquipSlot { item, .. } => Some(item),
+        _ => None,
+    }
+}
+
+/// Every offset a field-VM instruction can move the script to besides the
+/// next instruction: the decoder's `target` / `skip_target` fields, and the
+/// first `count` picker entries.
+pub fn insn_jumps(info: &legaia_scene_formats::field_disasm::InsnInfo) -> Vec<usize> {
+    use legaia_scene_formats::field_disasm::{InsnInfo, InventoryCmpKind};
+    match info {
+        InsnInfo::JmpRel { target, .. } | InsnInfo::CondJmp { target, .. } => vec![*target],
+        InsnInfo::BBoxTest { skip_target, .. } => vec![*skip_target],
+        InsnInfo::SystemFlag {
+            target: Some(t), ..
+        } => vec![*t],
+        InsnInfo::InventoryCmp { kind, .. } => match kind {
+            InventoryCmpKind::Compare { skip_target, .. }
+            | InventoryCmpKind::PartyBank { skip_target, .. } => vec![*skip_target],
+            InventoryCmpKind::DefaultAdvance => Vec::new(),
+        },
+        InsnInfo::Picker { count, targets, .. } => {
+            targets[..(*count as usize).min(targets.len())].to_vec()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// Bytes shown in a script line's hex column before it is cut.
@@ -231,6 +271,8 @@ pub fn scene_scripts(man: &[u8], dialog: &[DialogLine]) -> Vec<ScriptRecord> {
                             text,
                             dialog,
                             error: false,
+                            item: insn_item(&insn.info),
+                            jumps: insn_jumps(&insn.info),
                         }
                     }
                     Err((pc, err)) => ScriptLine {
@@ -239,6 +281,8 @@ pub fn scene_scripts(man: &[u8], dialog: &[DialogLine]) -> Vec<ScriptRecord> {
                         text: format!(".byte ({err})"),
                         dialog: None,
                         error: true,
+                        item: None,
+                        jumps: Vec::new(),
                     },
                 })
                 .collect();

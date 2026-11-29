@@ -657,6 +657,28 @@ fn real_disc_scene_scripts_disassemble() {
             .any(|l| l.dialog.is_some()),
         "a text segment shows the dialog line it carries"
     );
+    // The Script tab names a given item and follows a jump: GiveItem carries
+    // its item id, and a jump lands on an instruction of its own record.
+    assert!(
+        a.scripts
+            .iter()
+            .flat_map(|r| &r.lines)
+            .any(|l| l.text.starts_with("GiveItem") && l.item.is_some()),
+        "a GiveItem names its item"
+    );
+    let (mut jumps, mut landed) = (0usize, 0usize);
+    for r in &a.scripts {
+        for t in r.lines.iter().flat_map(|l| &l.jumps) {
+            jumps += 1;
+            landed += usize::from(r.lines.iter().any(|l| l.pc == *t));
+        }
+    }
+    eprintln!("[scripts] {landed} of {jumps} jumps land on an instruction start");
+    assert!(jumps > 50, "a town's scripts branch ({jumps} jumps)");
+    assert!(
+        landed * 10 >= jumps * 9,
+        "nearly every jump lands on an instruction ({landed} of {jumps})"
+    );
     let text = legaia_explorer::analyze::scene_scripts(&[], &[]);
     assert!(text.is_empty(), "no MAN, no scripts");
     let _ = lib;

@@ -19,11 +19,27 @@ pub(crate) struct ScriptState {
     /// The entry the record pick belongs to: another entry starts on its
     /// scene-entry script.
     pub(crate) entry: Option<u32>,
+    /// A jump the next frame scrolls to: (record index, offset).
+    goto: Option<(usize, usize)>,
+    /// The line the last jump landed on, drawn highlighted.
+    mark: Option<(usize, usize)>,
+    /// Where each jump was taken from, for *Back*: the record pick then,
+    /// the record and the offset of the jumping line.
+    back: Vec<(Option<usize>, usize, usize)>,
 }
 
-/// One script line as the tab shows it and *Save script* writes it.
-pub(crate) fn line_text(l: &ScriptLine) -> String {
+/// An item's name for a script line: `names` gives the disc's names.
+pub(crate) type ItemName<'a> = &'a dyn Fn(u8) -> Option<String>;
+
+/// One script line as the tab shows it and *Save script* writes it: the
+/// item an instruction names follows its operands, when `item` names it.
+pub(crate) fn line_text(l: &ScriptLine, item: ItemName) -> String {
     let mut s = format!("0x{:04X}  {:<20}  {}", l.pc, l.bytes, l.text);
+    if let Some(n) = l.item.and_then(item) {
+        s.push_str(" (");
+        s.push_str(&n);
+        s.push(')');
+    }
     if let Some(d) = &l.dialog {
         s.push_str("  \"");
         s.push_str(d);
@@ -32,25 +48,54 @@ pub(crate) fn line_text(l: &ScriptLine) -> String {
     s
 }
 
+/// A record's heading line, as the tab and *Save script* write it.
+fn record_head(r: &ScriptRecord) -> String {
+    format!(
+        "; {} - MAN partition {}, record {}, at 0x{:X}, first opcode at +0x{:X}",
+        r.label(),
+        r.partition,
+        r.record,
+        r.start,
+        r.pc0
+    )
+}
+
 /// Every record of the entry as text, for *Save script*.
-pub(crate) fn script_text(scripts: &[ScriptRecord]) -> String {
+pub(crate) fn script_text(scripts: &[ScriptRecord], item: ItemName) -> String {
     let mut out = String::new();
     for r in scripts {
-        out.push_str(&format!(
-            "; {} - MAN partition {}, record {}, at 0x{:X}, first opcode at +0x{:X}\n",
-            r.label(),
-            r.partition,
-            r.record,
-            r.start,
-            r.pc0
-        ));
+        out.push_str(&record_head(r));
+        out.push('\n');
         for l in &r.lines {
-            out.push_str(&line_text(l));
+            out.push_str(&line_text(l, item));
             out.push('\n');
         }
         out.push('\n');
     }
     out
+}
+
+/// The line a jump to `pc` in record `rec` lands on: the instruction that
+/// starts there, else the last one before it (a target inside an operand
+/// the linear walk read past).
+fn landing<'a>(lines: impl Iterator<Item = (usize, &'a ScriptLine)>, pc: usize) -> Option<usize> {
+    let mut best = None;
+    for (i, l) in lines {
+        if l.pc == pc {
+            return Some(i);
+        }
+        if l.pc < pc {
+            best = Some(i);
+        }
+    }
+    best
+}
+
+/// One row of the tab: a heading ahead of each record, then its lines,
+/// each with its record's index in [`Analysis::scripts`].
+enum Row<'a> {
+    Head(&'a ScriptRecord),
+    Line(usize, &'a ScriptLine),
 }
 
 impl App {
@@ -63,12 +108,62 @@ impl App {
         if self.script.entry != Some(a.index) {
             self.script.entry = Some(a.index);
             self.script.record = Some(0);
+            self.script.goto = None;
+            self.script.mark = None;
+            self.script.back.clear();
         }
         if self.script.record.is_some_and(|r| r >= a.scripts.len()) {
             self.script.record = Some(0);
         }
+        self.load_item_names(lib);
+        // The names are copied out, so the tab's buttons can borrow `self`.
+        let table = Self::item_table(&self.item_names, self.text_item_names);
+        let names: Vec<Option<String>> = (0..=u8::MAX)
+            .map(|id| table.and_then(|t| t.name(id)).map(str::to_string))
+            .collect();
+        let name_of = |id: u8| names[id as usize].clone();
+        let item: ItemName = &name_of;
         let mut key = self.take_export_key();
         let terms = find_terms(&self.script.filter);
+        // A find searches every record: the question it answers is where in
+        // the scene an op or a line is.
+        let shown: Vec<(usize, &ScriptRecord)> = match self.script.record {
+            Some(i) if terms.is_empty() => vec![(i, &a.scripts[i])],
+            _ => a.scripts.iter().enumerate().collect(),
+        };
+        // One row per line, a heading row ahead of each record: the rows are
+        // virtualised, so a scene's thousands of instructions scroll freely.
+        let mut rows: Vec<Row> = Vec::new();
+        for &(ri, r) in &shown {
+            let lines: Vec<&ScriptLine> = r
+                .lines
+                .iter()
+                .filter(|l| line_matches(&line_text(l, item), &terms))
+                .collect();
+            if lines.is_empty() && !terms.is_empty() {
+                continue;
+            }
+            rows.push(Row::Head(r));
+            rows.extend(lines.into_iter().map(|l| Row::Line(ri, l)));
+        }
+        let shown_text = || -> String {
+            let mut out = String::new();
+            for row in &rows {
+                match row {
+                    Row::Head(r) => {
+                        if !out.is_empty() {
+                            out.push('\n');
+                        }
+                        out.push_str(&record_head(r));
+                    }
+                    Row::Line(_, l) => out.push_str(&line_text(l, item)),
+                }
+                out.push('\n');
+            }
+            out
+        };
+        let mut copied = None;
+        let mut go_back = false;
         ui.horizontal_wrapped(|ui| {
             if ui
                 .small_button("Save script...")
@@ -80,9 +175,24 @@ impl App {
             {
                 let name = format!("{}_script.txt", lib.stem(a.index));
                 if let Some(out) = self.export_target(&name, "txt") {
-                    let res = export::bytes(script_text(&a.scripts).as_bytes(), &out);
+                    let res = export::bytes(script_text(&a.scripts, item).as_bytes(), &out);
                     self.report("script", res, &out);
                 }
+            }
+            if ui
+                .small_button("Copy")
+                .on_hover_text("Copy the lines shown (the record, or what the find keeps) as text")
+                .clicked()
+            {
+                copied = Some(shown_text());
+            }
+            if !self.script.back.is_empty()
+                && ui
+                    .small_button("< Back")
+                    .on_hover_text("Return to the line the last jump was taken from")
+                    .clicked()
+            {
+                go_back = true;
             }
             ui.label("Record:");
             let picked = match self.script.record {
@@ -116,54 +226,50 @@ impl App {
                 );
             ui.label("Find:");
             let clear_w = small_button_width(ui, "x") + ui.spacing().item_spacing.x;
-            let field_w = (ui.available_width() - clear_w - 110.0).clamp(80.0, 220.0);
+            // Room for the clear button and the Item names box on the same row.
+            let field_w = (ui.available_width() - clear_w - 140.0).clamp(80.0, 200.0);
             ui.add(
                 egui::TextEdit::singleline(&mut self.script.filter)
-                    .hint_text("op, operand or text")
+                    .hint_text("op, operand, item or text")
                     .desired_width(field_w),
             )
             .on_hover_text(
                 "Shows only the lines holding every word typed here (a mnemonic such as \
-                 GiveItem, an operand, a byte, dialog), in any order and either case, in \
-                 every record. Save script still writes every line.",
+                 GiveItem, an operand, an item's name, a byte, dialog), in any order and \
+                 either case, in every record. Save script still writes every line.",
             );
             if !self.script.filter.is_empty()
                 && ui.small_button("x").on_hover_text("Clear").clicked()
             {
                 self.script.filter.clear();
             }
+            ui.checkbox(&mut self.text_item_names, "Item names")
+                .on_hover_text(
+                    "Name the item a GiveItem or SetEquipSlot hands over, read from the \
+                     disc (the same switch as the Text tab's).",
+                );
         });
-        // A find searches every record: the question it answers is where in
-        // the scene an op or a line is.
-        let shown: Vec<&ScriptRecord> = match self.script.record {
-            Some(i) if terms.is_empty() => vec![&a.scripts[i]],
-            _ => a.scripts.iter().collect(),
-        };
-        // One row per line, a heading row ahead of each record: the rows are
-        // virtualised, so a scene's thousands of instructions scroll freely.
-        enum Row<'a> {
-            Head(&'a ScriptRecord),
-            Line(&'a ScriptLine),
+        if let Some(text) = copied {
+            let lines = text.lines().count();
+            ui.ctx().copy_text(text);
+            self.explorer.status = Some(format!(
+                "Copied {} to the clipboard",
+                count_noun(lines, "line")
+            ));
         }
-        let mut rows: Vec<Row> = Vec::new();
-        for r in &shown {
-            let lines: Vec<&ScriptLine> = r
-                .lines
-                .iter()
-                .filter(|l| line_matches(&line_text(l), &terms))
-                .collect();
-            if lines.is_empty() && !terms.is_empty() {
-                continue;
-            }
-            rows.push(Row::Head(r));
-            rows.extend(lines.into_iter().map(Row::Line));
+        if go_back && let Some((pick, rec, pc)) = self.script.back.pop() {
+            self.script.record = pick;
+            self.script.goto = Some((rec, pc));
+            self.script.mark = Some((rec, pc));
+            ui.ctx().request_repaint();
         }
-        let ops = rows.iter().filter(|r| matches!(r, Row::Line(_))).count();
-        let total: usize = shown.iter().map(|r| r.lines.len()).sum();
+        let ops = rows.iter().filter(|r| matches!(r, Row::Line(..))).count();
+        let total: usize = shown.iter().map(|(_, r)| r.lines.len()).sum();
         ui.label(
             RichText::new(if terms.is_empty() {
                 format!(
-                    "{}; offsets count from the record's start, as its jumps do",
+                    "{}; offsets count from the record's start, as its jumps do; \
+                     click a go to link to follow a jump",
                     count_noun(total, "instruction")
                 )
             } else {
@@ -179,17 +285,44 @@ impl App {
             ui.label(RichText::new("No line holds those words.").weak());
             return;
         }
-        let h = ui.text_style_height(&egui::TextStyle::Monospace);
+        let row_of = |rec: usize, pc: usize| {
+            landing(
+                rows.iter().enumerate().filter_map(|(i, r)| match r {
+                    Row::Line(ri, l) if *ri == rec => Some((i, *l)),
+                    _ => None,
+                }),
+                pc,
+            )
+        };
+        let marked = self.script.mark.and_then(|(rec, pc)| row_of(rec, pc));
+        // Every row is a horizontal strip (a line with its jump links), at
+        // least one control tall: the virtualised rows need one height.
+        let h = ui
+            .text_style_height(&egui::TextStyle::Monospace)
+            .max(ui.spacing().interact_size.y);
         let warn = crate::theme::warn(ui);
         let accent = crate::theme::accent(ui);
-        egui::ScrollArea::both()
-            .auto_shrink([false, false])
-            .show_rows(ui, h, rows.len(), |ui, range| {
-                for row in &rows[range] {
-                    // One text row per line: a wrapped row would put the
-                    // virtualised rows out of step with the scroll bar.
-                    match row {
-                        Row::Head(r) => {
+        let mark_bg = ui.visuals().selection.bg_fill;
+        let ink = ui.visuals().text_color();
+        let mark_ink = ui.visuals().selection.stroke.color;
+        let mut area = egui::ScrollArea::both().auto_shrink([false, false]);
+        if let Some((rec, pc)) = self.script.goto.take()
+            && let Some(row) = row_of(rec, pc)
+        {
+            // A few lines of lead-in above the landing line.
+            let lead = row.saturating_sub(3) as f32;
+            area = area.vertical_scroll_offset(lead * (h + ui.spacing().item_spacing.y));
+        }
+        // A jump taken this frame: (record, from-offset, to-offset).
+        let mut jump: Option<(usize, usize, usize)> = None;
+        area.show_rows(ui, h, rows.len(), |ui, range| {
+            for (i, row) in rows.iter().enumerate().skip(range.start).take(range.len()) {
+                // One text row per line: a wrapped row would put the
+                // virtualised rows out of step with the scroll bar.
+                match row {
+                    Row::Head(r) => {
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(h);
                             ui.add(
                                 egui::Label::new(
                                     RichText::new(format!(
@@ -205,21 +338,75 @@ impl App {
                                 )
                                 .extend(),
                             );
-                        }
-                        Row::Line(l) => {
-                            let text = RichText::new(line_text(l)).monospace();
-                            let text = if l.error { text.color(warn) } else { text };
+                        });
+                    }
+                    Row::Line(rec, l) => {
+                        ui.horizontal(|ui| {
+                            ui.set_min_height(h);
+                            // An explicit ink: a label with a context menu
+                            // otherwise takes the dimmer interactive colour.
+                            let text = RichText::new(line_text(l, item)).monospace();
+                            let mut text = text.color(if l.error { warn } else { ink });
+                            if marked == Some(i) {
+                                text = text.background_color(mark_bg).color(mark_ink);
+                            }
                             let resp = ui.add(egui::Label::new(text).extend());
-                            if l.error {
+                            let resp = if l.error {
                                 resp.on_hover_text(
                                     "A byte the disassembler cannot read here; the walk goes \
                                      on one byte later.",
-                                );
+                                )
+                            } else {
+                                resp
+                            };
+                            resp.context_menu(|ui| {
+                                if ui.button("Copy line").clicked() {
+                                    ui.ctx().copy_text(line_text(l, item));
+                                    ui.close();
+                                }
+                                if ui.button("Copy record").clicked() {
+                                    ui.ctx().copy_text(script_text(
+                                        std::slice::from_ref(&a.scripts[*rec]),
+                                        item,
+                                    ));
+                                    ui.close();
+                                }
+                                for &t in &l.jumps {
+                                    if ui.button(format!("Go to 0x{t:04X}")).clicked() {
+                                        jump = Some((*rec, l.pc, t));
+                                        ui.close();
+                                    }
+                                }
+                            });
+                            for &t in &l.jumps {
+                                if ui
+                                    .link(RichText::new(format!("go to 0x{t:04X}")).monospace())
+                                    .on_hover_text(format!(
+                                        "Scroll to the instruction at 0x{t:04X} in this \
+                                         record; Back returns here"
+                                    ))
+                                    .clicked()
+                                {
+                                    jump = Some((*rec, l.pc, t));
+                                }
                             }
-                        }
+                        });
                     }
                 }
-            });
+            }
+        });
+        if let Some((rec, from, to)) = jump {
+            self.script.back.push((self.script.record, rec, from));
+            // The landing line can sit outside what the find keeps, or in
+            // another record than the one picked: show the whole record.
+            self.script.filter.clear();
+            if self.script.record.is_some() {
+                self.script.record = Some(rec);
+            }
+            self.script.goto = Some((rec, to));
+            self.script.mark = Some((rec, to));
+            ui.ctx().request_repaint();
+        }
     }
 }
 
@@ -234,16 +421,44 @@ mod tests {
             text: text.into(),
             dialog: dialog.map(str::to_string),
             error,
+            item: None,
+            jumps: Vec::new(),
         }
     }
 
     #[test]
     fn a_line_reads_offset_bytes_op_and_its_dialog() {
         let l = line(0x0A, "Text len=12", Some("Hello|there"), false);
-        let s = line_text(&l);
+        let s = line_text(&l, &|_| None);
         assert!(s.starts_with("0x000A  4C E2 03 00"));
         assert!(s.contains("Text len=12"));
         assert!(s.ends_with("\"Hello|there\""));
+    }
+
+    #[test]
+    fn a_named_item_follows_the_operands() {
+        let mut l = line(0x29, "GiveItem item_id=119", None, false);
+        l.item = Some(119);
+        let named = line_text(&l, &|id| (id == 119).then(|| "Healing Leaf".to_string()));
+        assert!(
+            named.ends_with("GiveItem item_id=119 (Healing Leaf)"),
+            "{named}"
+        );
+        let bare = line_text(&l, &|_| None);
+        assert!(bare.ends_with("GiveItem item_id=119"), "{bare}");
+    }
+
+    #[test]
+    fn a_jump_lands_on_its_instruction_or_the_one_before() {
+        let lines = [
+            line(5, "Nop", None, false),
+            line(6, "JmpRel", None, false),
+            line(9, "Nop", None, false),
+        ];
+        let it = || lines.iter().enumerate();
+        assert_eq!(landing(it(), 9), Some(2));
+        assert_eq!(landing(it(), 7), Some(1), "inside an operand");
+        assert_eq!(landing(it(), 2), None, "before the first instruction");
     }
 
     #[test]
@@ -259,7 +474,7 @@ mod tests {
                 line(6, ".byte (x)", None, true),
             ],
         };
-        let t = script_text(std::slice::from_ref(&r));
+        let t = script_text(std::slice::from_ref(&r), &|_| None);
         assert!(t.starts_with("; Scene entry (system script) - MAN partition 1, record 0"));
         assert_eq!(t.lines().count(), 4, "head, two lines, blank: {t}");
         assert_eq!(r.errors(), 1);
