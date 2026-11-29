@@ -148,7 +148,8 @@ Field offsets are pinned by a fusion of three sources:
 +0x19E  u8[9]    post_equipment_unmapped_a
 +0x1A7  u8[16]   auto_command_string_a   ; the Auto command string, primary AP band
 +0x1B7  u8[16]   auto_command_string_b   ; the same, secondary band
-+0x1C7  u8[233]  post_equipment_unmapped_b
++0x1C7  u8[224]  post_equipment_unmapped_b
++0x2A7  u8[9]    display_name            ; NUL-padded; see the top of this page
 +0x2B0  ...      summon_stash_slots[14]   ; 14 x 0x14-byte stash slots: the
                                            ; level (+5) and u32 counter
                                            ; (+1..+4) of an equipment-granted
