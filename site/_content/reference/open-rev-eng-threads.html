@@ -77,7 +77,15 @@
       <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
     </tbody>
   </table>
-  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Most are probably right; the point is that none has been checked. The C is a rendering: dropped register arguments, <code>||</code> printed as nested <code>if</code>s, reordered or omitted stores, and hand-written Ghidra annotations read as fact have each already put a wrong statement on these pages. The catalogue of rendering artifacts on the <a href="../tooling/ghidra.html">Ghidra tooling</a> page is also the grading rubric. When a <code>decompiled-C</code> row is load-bearing for something you are about to build, re-derive it from the disassembly first.</p>
+  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Most are probably right; the point is that none has been checked.</p>
+  <p>The C is a rendering, and its artifacts have each already put a wrong statement on these pages:</p>
+  <ul class="bullets">
+    <li>dropped register arguments;</li>
+    <li><code>||</code> printed as nested <code>if</code>s;</li>
+    <li>reordered or omitted stores;</li>
+    <li>hand-written Ghidra annotations read as fact.</li>
+  </ul>
+  <p>The catalogue of rendering artifacts on the <a href="../tooling/ghidra.html">Ghidra tooling</a> page is also the grading rubric. When a <code>decompiled-C</code> row is load-bearing for something you are about to build, re-derive it from the disassembly first.</p>
 </section>
 
 <section class="doc-section" id="status-conventions" data-doc="status-conventions,how-a-thread-is-laid-out">
