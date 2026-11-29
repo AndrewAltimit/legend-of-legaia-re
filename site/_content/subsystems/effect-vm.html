@@ -137,7 +137,7 @@
   <h3 id="render-uvs">Texture coordinates come from the atlas entry</h3>
   <p>UVs are read from the 8-byte atlas entry, with the corner order swapped by the child's mirror bits. The <a href="../reference/glossary.html#t-clut">CLUT</a> (palette) comes from atlas <code>+4</code> and the texture page from atlas <code>+6</code>.</p>
   <h3 id="render-blend">The texture page picks the blend</h3>
-  <p>The packet's prim code <code>0x2E</code> is a semi-transparent textured quad, so every effect child blends. The page's own ABR (blend-rate) bits pick how:</p>
+  <p>The packet's prim code <code>0x2E</code> is a semi-transparent textured quad, so every effect child blends. The page's own ABR bits (the texture page's semi-transparency mode field) pick how:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Texture page</th><th>Blend</th></tr></thead>
@@ -209,7 +209,8 @@
   <p>The sprite arm builds one textured quad and falls into the ordinary model draw. The quad is scaled by the part's render scale <code>+0x72 / 0x1000</code>, turned by the rotation banks, and handed to the prim dispatcher with the colour word <code>+0x74</code> and level <code>+0x78</code>.</p>
   <p>The scale is seated by the spawn call, not the record. Nearly every seater passes <code>0x1000</code>, and the engine seats a staged part at that value unless a cast module reports the call with its own scale. The calls that do are PROT 0911&rsquo;s group-extent calls, PROT 0913&rsquo;s depth-scaled ones and the stager arms that forward a parent&rsquo;s scale (<code>SummonScene::push_parts_scaled</code>).</p>
   <p>The sprite arm&rsquo;s builder is main-executable code, so unlike the ribbon it draws in every mode; Baka Fighter's impact flash uses the same quad kernel.</p>
-  <p><strong>Large quads are cut into sixteen triangles.</strong> A colour word with mode bit <code>0x20</code> sends a gouraud quad through the prim dispatcher&rsquo;s third handler bank, which draws it as sixteen small triangles. Slippery&rsquo;s storm clouds are such quads: huge sheets close to the eye, whose two halves the GPU would drop for their size where the sixteen pieces survive. Drawn whole, Deadly Rain&rsquo;s sky reads a third as bright as retail&rsquo;s.</p>
+  <h4 id="sixteen-triangles">Large quads are cut into sixteen triangles</h4>
+  <p>A colour word with mode bit <code>0x20</code> sends a gouraud quad through the prim dispatcher&rsquo;s third handler bank, which draws it as sixteen small triangles. Slippery&rsquo;s storm clouds are such quads: huge sheets close to the eye, whose two halves the GPU would drop for their size where the sixteen pieces survive. Drawn whole, Deadly Rain&rsquo;s sky reads a third as bright as retail&rsquo;s.</p>
   <p>The pieces are gouraud triangles with one colour on every corner, and the emulator dithers them like any gouraud draw. Cut to five bits without the dither, eight stacked additive sheets lose a third of their light and break into flat bands.</p>
   <h3 id="default-arm">The default arm</h3>
   <p>The default builder takes a packed count / phase argument and a parameter block: inner / outer colours, a UV rectangle, page and CLUT, inner / outer radius and height, and two in-plane scales.</p>
@@ -228,15 +229,15 @@
   <p>The port meets each builder the same way: on the pass retail draws, it keeps the stream&rsquo;s word as the part&rsquo;s seed and steps the stream past the builder&rsquo;s draws, and the draw replays the build from that seed.</p>
   <ul class="bullets">
     <li><strong>The jittered rings</strong> (default-arm shapes <code>4</code> and <code>5</code>) draw three words a column every time the render pass reaches the node; a watch of the seed word through Ozma&rsquo;s closing arms counts thousands an arm.</li>
-    <li><strong>The streak ribbon</strong> <code>FUN_801E1D98</code>, a separate routine from the move-VM ribbon above, is called by a cast module&rsquo;s arm inside its own tick. It draws seven words for its bottom segment and four for each chained one - unless its top-edge test drops the ribbon.
-      <br>That test reads corners projected at a fixed half-width, so an anchor too near the eye (or behind it, where the divide saturates) draws nothing and leaves the stream alone. A frame&rsquo;s count therefore climbs as the camera pulls back. The port projects each call through the battle frame&rsquo;s own integer GTE view so the same calls drop.</li>
+    <li><p><strong>The streak ribbon</strong> <code>FUN_801E1D98</code>, a separate routine from the move-VM ribbon above, is called by a cast module&rsquo;s arm inside its own tick. It draws seven words for its bottom segment and four for each chained one - unless its top-edge test drops the ribbon.</p>
+      <p>That test reads corners projected at a fixed half-width, so an anchor too near the eye (or behind it, where the divide saturates) draws nothing and leaves the stream alone. A frame&rsquo;s count therefore climbs as the camera pulls back. The port projects each call through the battle frame&rsquo;s own integer GTE view so the same calls drop.</p></li>
     <li><strong>A homing flight&rsquo;s bolts</strong> are the same ribbon calls from the flight&rsquo;s slot loop, in flight and once landed, dealt the same way. Drawn off a private per-frame seed instead, a bolt pass takes a tenth of retail&rsquo;s draws.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="vdf-morph" data-doc="battle-effect-parts-morph-through-vdfdat">
   <h2>Battle effect parts morph through vdf.dat</h2>
-  <p>An effect script has a second record form, the table form, which stages move-VM parts like any other scene graph instead of pool sprites. A part with op <code>0x0A</code> lanes draws <strong>morphed</strong>: the lanes index the battle VDF pack <code>vdf.dat</code> (PROT 0872), a set of vertex-delta frames whose sub-entry table battle init rebuilds from index 0.</p>
+  <p>An effect script has a second record form, the table form, which stages move-VM parts like any other scene graph instead of pool sprites. A part with op <code>0x0A</code> lanes draws <strong>morphed</strong>: the lanes index the battle VDF pack <code>vdf.dat</code> (PROT 0872), whose sub-entry table battle init rebuilds from index 0.</p>
   <p>The Spirit charge is the visible case - two small rest meshes that VDF entry 12 grows into the aura cone. Three timing rules shape it:</p>
   <ul class="bullets">
     <li><strong>Waits drain at retail's per-frame rate.</strong> The part tick subtracts the frame factor times the rate byte from the wait each frame, so a wait of <code>v</code> holds <code>v</code> frames.</li>
@@ -326,8 +327,10 @@
   </div>
   <p><code>World::tick_effects</code> runs one walker sweep per retail logic frame, and <code>World::active_effect_sprites</code> maps pass 2 one-for-one into billboards, which both hosts draw as camera-facing textured quads sampling the scene VRAM. It is the engine&rsquo;s only per-frame effect path.</p>
   <h3 id="same-frame">A script spawn is walked on the frame it fires</h3>
-  <p>Retail spawns and walks in one frame, in that order: the per-actor anim tick steps the action effect script, whose direct arm calls the spawn API, and the walker runs afterwards from the draw tick.</p>
-  <p>The engine&rsquo;s order is the reverse. It walks the pool inside its tick and routes queued script and homing spawns in the frame tail, after the walk. So each direct spawn is caught up by the sweeps that frame&rsquo;s walker gave everything else (<code>Pool::catch_up_master</code>: that master and the children it seeds, nothing more). Without the catch-up an effect&rsquo;s first batch lands one sweep late.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Retail spawns and walks in one frame, in that order: the per-actor anim tick steps the action effect script, whose direct arm calls the spawn API, and the walker runs afterwards from the draw tick.</dd>
+    <dt class="rpe-port">Port</dt><dd><p>The engine&rsquo;s order is the reverse. It walks the pool inside its tick and routes queued script and homing spawns in the frame tail, after the walk.</p><p>So each direct spawn is caught up by the sweeps that frame&rsquo;s walker gave everything else (<code>Pool::catch_up_master</code>: that master and the children it seeds, nothing more). Without the catch-up an effect&rsquo;s first batch lands one sweep late.</p></dd>
+  </dl>
   <figure class="diagram">
     <svg viewBox="0 0 880 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Frame order. Retail: the anim tick steps the effect script, which spawns through the spawn API, then the draw tick runs the walker, which sweeps the new master in the same frame. Port: the world tick queues the script spawn and runs the walker, then the frame tail routes the queued spawns, and catch_up_master gives each new master and its children the sweeps the walker already ran this frame.">
       <defs><marker id="evm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
