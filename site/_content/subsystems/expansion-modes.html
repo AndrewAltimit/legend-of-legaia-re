@@ -66,7 +66,7 @@
   <p>A host draws only from <code>view()</code>, an owned snapshot, and changes the session only through <code>tick</code>. Each mode also exposes its rule entry points (such as <code>PokerSession::act</code> or <code>GolfSession::strike</code>), which the pad path itself ends in; tests and alternative hosts use them directly.</p>
   <p>When <code>is_finished()</code> turns true, <code>results()</code> gives placements (1-based, ties sharing a place) and the rewards each seat takes away: a currency change, a booster pack or a card, all by pack id. Granting them to a save is the host's job.</p>
   <h3 id="why-lockstep-holds">Why lockstep holds</h3>
-  <p>Lockstep is the <a href="netplay.html">netplay</a> model in which only pad words travel between peers (the players' games); every peer runs the full session and must arrive at the same state after every tick. The kernels - the rule code of each mode - hold to four rules:</p>
+  <p>Lockstep is the <a href="netplay.html#modes">netplay</a> model in which only pad words travel between peers (the players' games); every peer runs the full session and must arrive at the same state after every tick. The kernels - the rule code of each mode - hold to four rules:</p>
   <ul class="bullets">
     <li><strong>No floats in state.</strong> Positions, velocities and speeds are 20.12 fixed point (<code>fixed::Fx</code>). <code>f64::sin</code> and <code>f64::sqrt</code> can round differently across libm builds, CPUs and wasm, so:
       <ul class="bullets">
@@ -435,14 +435,14 @@
     <li>Start on a party card ends the night early; any button closes the podium.</li>
   </ul>
   <p>Online, the room's host directs one copy per player (<a href="netplay.html#party-night">netplay</a>).</p>
-  <h3>The party card and the podium</h3>
+  <h3 id="the-podium-in-the-world">The party card and the podium</h3>
   <p>The party card is one <code>engine-ui</code> composition for both hosts:</p>
   <ul class="bullets">
     <li>the intro card slides in with the round's kind, title, detail and tags over the standings;</li>
     <li>the scoreboard's rows step in with each player's last-round points;</li>
     <li>the podium raises 2nd / 1st / 3rd blocks with a figure in each player's colour under falling confetti.</li>
   </ul>
-  <p>A night whose pack names a <code>podium</code> ends on it in the world, alone or online. Online every peer raises it from its own verified copy of the night at the pack's anchor (<code>World::show_net_podium</code>), so the blocks agree everywhere; each peer stands its own leader on its block, and the others are their roaming avatars, or stand-ins where they are not in view. Nothing about it travels.</p>
+  <p id="the-podium-online">A night whose pack names a <code>podium</code> ends on it in the world, alone or online. Online every peer raises it from its own verified copy of the night at the pack's anchor (<code>World::show_net_podium</code>), so the blocks agree everywhere; each peer stands its own leader on its block, and the others are their roaming avatars, or stand-ins where they are not in view. Nothing about it travels.</p>
 </section>
 
 <section class="doc-section" id="in-world-golf-and-racing" data-doc="in-world-golf-and-racing,grid-duel-at-a-table,poker-at-a-table">
@@ -581,5 +581,5 @@
       </ul>
     </li>
   </ul>
-  <div class="see-also"><span class="see-also-label">See also</span> <a href="netplay.html">Netplay</a> <a href="../formats/expansion-pack.html">Expansion-pack format</a> <a href="../guides/expansion-packs.html">Expansion packs</a> <a href="../guides/playing-online.html">Playing online</a></div>
+  <div class="see-also"><span class="see-also-label">See also</span> <a href="netplay.html">Netplay</a> <a href="../formats/expansion-pack.html#modes-toml">Expansion-pack format</a> <a href="../guides/expansion-packs.html">Expansion packs</a> <a href="../guides/playing-online.html">Playing online</a></div>
 </section>

@@ -139,7 +139,7 @@
       <tr><td><code>non_finite</code></td><td>a camera float or the caption alpha is NaN or infinite</td></tr>
       <tr><td><code>value</code></td><td>HP / MP over max, live maxima that are not the stat aggregator's rebuild, a level outside <code>1..=99</code>, a bag stack over 99, a count on a free slot, a duplicated stack</td></tr>
       <tr><td><code>unbounded_growth</code></td><td>an engine queue grows past a cap</td></tr>
-      <tr><td><code>effect_residue</code></td><td>a battle effect is still live on the first field frame after a battle exit or scene load - retail resets the whole pool there (<a href="../subsystems/effect-vm.html">effect VM</a>)</td></tr>
+      <tr><td><code>effect_residue</code></td><td>a battle effect is still live on the first field frame after a battle exit or scene load - retail resets the whole pool there (<a href="../subsystems/effect-vm.html#teardown">effect VM</a>)</td></tr>
       <tr><td><code>timeline_cap</code></td><td>the engine's anti-hang frame cap ended a script context; retail has no such cap, so the record was cut short</td></tr>
       <tr><td><code>save_roundtrip</code></td><td>in a <code>+rt</code> run, the post-resume save disagrees; the location names the first differing field</td></tr>
     </tbody>
@@ -244,7 +244,7 @@
           <tr><td><code>map01_life_water_live_max_stale</code> / <code>jou_level_up_bakes_accessory_into_base</code></td><td>live maxima drifted from the aggregator's rebuild</td><td>stat-ups and level-ups grow the base window; the live maxima are rebuilt from it</td></tr>
           <tr><td><code>jouind_ledge_hop_walled_landing</code></td><td>a diagonal step-up hop boxed the player in a raised pocket</td><td>retail tests no landing; the port's landing guard (an enhancement, off under <code>--retail</code>) refuses it</td></tr>
           <tr><td><code>edlast_credits_end_takes_a_held_confirm</code></td><td>the credits parked on their last loop</td><td>not an engine defect: the loop polls a held button; the policy holds it</td></tr>
-          <tr><td><code>jouina_terra_summon_hits_for_one</code></td><td>Noa's Terra summon hit for 1</td><td>every player summon body is its own <a href="../formats/summon-readef.html">summon.dat</a> record</td></tr>
+          <tr><td><code>jouina_terra_summon_hits_for_one</code></td><td>Noa's Terra summon hit for 1</td><td>every player summon body is its own <a href="../formats/summon-readef.html#stat-head-body">summon.dat</a> record</td></tr>
           <tr><td><code>teien_mist_question_cursor_carried</code></td><td>the Mist question asked again with the cursor still on No, so it never let go</td><td>every line load seats the option cursor on the <code>4C E0</code> preset, else row 0 (<a href="../formats/mes.html#the-option-cursor">the option cursor</a>)</td></tr>
           <tr><td><code>vell_bridge_grass_envelope_never_latches</code></td><td>Yes to the Fertilizer parked the Bridge Grass examine on <code>AD 01 0B</code></td><td>the record's context and the object's channel share the envelope words (<a href="../subsystems/field-ambient-fx.html#a-record-that-drives-its-own-objects-morph">field ambient FX</a>)</td></tr>
           <tr><td><code>son_nook_seat_through_culled_npc</code></td><td>a talk seat in <code>son</code>'s wall nook left the player <code>confined</code></td><td>harness: the seat floods count culled placements as solid</td></tr>

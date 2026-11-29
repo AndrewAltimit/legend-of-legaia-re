@@ -201,7 +201,7 @@
     <summary>What to look for after a dialog or cutscene import</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>Dialog:</strong> glyph-table strings near the base; functions taking a <code>MES container ptr + msg_id + (x, y)</code> shape feeding the dialog pager <code>FUN_801D84D0</code>; per-page glyph uploads to VRAM. Field NPC dialogue has no opener function - it is the actor's inline MES walked by <code>FUN_80039b7c</code> (see <a href="../subsystems/script-vm.html">script-vm</a>). The renderer-side quads land in <code>crates/engine-render</code> against the extracted font atlas (<a href="../formats/dialog-font.html">dialog font</a>).</li>
+        <li><strong>Dialog:</strong> glyph-table strings near the base; functions taking a <code>MES container ptr + msg_id + (x, y)</code> shape feeding the dialog pager <code>FUN_801D84D0</code>; per-page glyph uploads to VRAM. Field NPC dialogue has no opener function - it is the actor's inline MES walked by <code>FUN_80039b7c</code> (see <a href="../subsystems/script-vm.html#dialogue">script-vm</a>). The renderer-side quads land in <code>crates/engine-render</code> against the extracted font atlas (<a href="../formats/dialog-font.html">dialog font</a>).</li>
         <li><strong>Cutscene:</strong> XA-DMA writes to the SPU register region; a mode table indexed by cutscene ID (the cutscene equivalent of the game-mode table at <code>0x8007078C</code>); per-chapter XA filename strings. The mode-26/27 STR dispatcher is described in <a href="../subsystems/cutscene.html">cutscene</a>.</li>
       </ul>
     </div>

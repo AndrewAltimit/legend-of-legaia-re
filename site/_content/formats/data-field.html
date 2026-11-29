@@ -216,7 +216,7 @@
   <h3 id="card-font-unused">Nothing draws the font</h3>
   <p>Which routine samples the page? <strong>Nothing does</strong>: the page is loaded, parked and never drawn in this build. The upload still runs on every mode-22 entry. Two kinds of evidence agree.</p>
   <ul class="bullets">
-    <li><strong>At run time</strong>, a GPU-FIFO watch at card-screen entry (mode <code>0x16 &rarr; 0x17</code>) sees no primitive sample the page (<a href="../reference/re-settled-threads.html">settled</a>; body on <a href="../subsystems/save-screen.html">save screen</a>).</li>
+    <li><strong>At run time</strong>, a GPU-FIFO watch at card-screen entry (mode <code>0x16 &rarr; 0x17</code>) sees no primitive sample the page (<a href="../reference/re-settled-threads.html#text-dialog">settled</a>; body on <a href="../subsystems/save-screen.html">save screen</a>).</li>
     <li><strong>Statically</strong>, a sampler would have to carry two constants, and the members' headers pin both. 4bpp pages at <code>(320, 256)</code> and <code>(384, 256)</code> give tpage ids <code>0x15</code> / <code>0x16</code> (<code>(y &gt;&gt; 8) &lt;&lt; 4 | x &gt;&gt; 6</code>, texture mode <code>0</code>), and picking a bit-plane by CLUT row gives a CBA of <code>0x76C0 + plane &times; 0x40</code> (rows 475..482). Neither appears on the disc.</li>
   </ul>
   <p>The static sweep is byte-level. It covers <code>SCUS_942.54</code> and all 83 statically based overlay images in both forms: as an <code>addi</code> / <code>addiu</code> / <code>ori</code> / <code>lui</code> immediate, <em>and</em> as a bare halfword at any even offset (what a sprite-descriptor table entry would be). It finds:</p>

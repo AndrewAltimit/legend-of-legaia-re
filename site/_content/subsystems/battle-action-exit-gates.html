@@ -24,7 +24,7 @@
   </div>
 </section>
 
-<section class="doc-section" id="hp-gate">
+<section class="doc-section" id="hp-gate" data-doc-sub="the-0x51-exit-gate-and-the-hp-bar-settle-invariant">
   <h2>The <code>0x51</code> gate: waiting for the HP readout</h2>
   <p>The party HUD counts HP down over several frames after a hit, and the <a href="battle-action.html#at-a-glance">Done band</a> (states <code>0x50..0x52</code>, where an action is cleaned up before the turn passes on) exists partly to let that count finish.</p>
   <ol class="steps">
@@ -71,7 +71,7 @@
     <li><strong>No max clamp:</strong> the drain never reads max HP and the HUD draws the readout raw, so a readout seeded above max is drawn above max.</li>
   </ul>
 
-  <h3>Where the park can come from</h3>
+  <h3 id="softlock-class-the-absorbing-readout">Where the park can come from</h3>
   <p>Every writer of the accumulator follows one of the two conventions above:</p>
   <ul class="bullets">
     <li>the hit resolver <code>FUN_801EC3E4</code> accumulates at every site;</li>

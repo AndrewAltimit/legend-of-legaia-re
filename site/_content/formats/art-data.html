@@ -140,7 +140,7 @@
   <p>So <code>0x1D</code> = LDF &times; 20, <code>0x19</code> = UDF &times; 22, <code>0x1F</code> = LDF &times; 28, <code>0x1A</code> = UDF &times; 28.</p>
   <p>The kernel decodes the byte as <code>mult = MULT[(v - 0xC) % 5]</code> with <code>MULT = [12, 18, 20, 22, 28]</code>, and picks the defence facet by <code>(v - 0xC) % 10 &lt; 5</code> (UDF, else LDF). <code>MULT</code> is byte-verified at overlay-<code>0898</code> VA <code>0x801F64EC</code> (<code>[0c 12 14 16 1c]</code>); the sibling def-side table is at <code>0x801F64E4</code> (<code>[06 04 04 04 02]</code>).</p>
 
-  <h3 id="record-damage-power-byte-pinned-to-record0-0x24">How the damage kernel reaches the power run at <code>+0x24</code></h3>
+  <h3 id="record-damage-power-byte-pinned-to-record0-0x24" data-doc-sub="damage-power-byte---pinned-to-record0-0x24">How the damage kernel reaches the power run at <code>+0x24</code></h3>
   <p>The 1-4 per-strike power bytes are a contiguous run at the fixed offset <code>+0x24</code>, directly after the name slot. The read chain, from the disassembly:</p>
   <ol class="bullets">
     <li><code>FUN_8004AD80</code> materializes a staged id <code>&gt;= 0x10</code> as <code>actor[+0x4C] = *(DAT_801C9360[char] + slot*4)</code>. <code>DAT_801C9360[char]</code> is the runtime copy of <code>record0</code>, whose <code>+0x58</code> is the art block.</li>
@@ -295,7 +295,7 @@
     <li><b>Replace</b><span>Table <code>0x801F65E8</code>: <code>19 27 0F 19 1F 0E 1A 2B 2B 2B</code> - &hellip; SpecialStarter, Tri-Somersault &times; 3 hits. The Super Art charges no AP of its own; its cost is the chain's sum.</span></li>
   </ol>
   <p>The two tables are resident overlay data, 15 entries each and capture-validated; per-character copies (5 each) are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/art/src/super_art.rs"><code>crates/art/src/super_art.rs</code></a>.</p>
-  <p>Each Super Art has its own art record, addressed by its finisher constant (<a href="#indexed-by-constant">above</a>), with its name at <code>+0x10</code> and power bytes at <code>+0x24</code>. It has no input combo and no row in the <a href="#arts-name-table">arts-name table</a>, so it carries no AP number and no menu command string. Patcher knob: <code>--super-art-power</code> (<a href="../tooling/randomizer.html">randomizer</a>).</p>
+  <p>Each Super Art has its own art record, addressed by its finisher constant (<a href="#indexed-by-constant">above</a>), with its name at <code>+0x10</code> and power bytes at <code>+0x24</code>. It has no input combo and no row in the <a href="#arts-name-table">arts-name table</a>, so it carries no AP number and no menu command string. Patcher knob: <code>--super-art-power</code> (<a href="../tooling/randomizer.html#super-art-damage-power">randomizer</a>).</p>
 
   <h3 id="super-the-connectors-come-from-the-tokenizer">The connectors come from the tokenizer</h3>
   <p>The direction bytes between arts in a Find pattern (<code>0F</code> / <code>0E</code> above) are not typed between the arts. They are what the retail tokenizer leaves behind:</p>
@@ -335,7 +335,7 @@
   <p>The live action queue is <code>actor[+0x1DF]</code>; <code>ctx[+0x274]</code> is the turn-order active-actor index, not the queue.</p>
 </section>
 
-<section class="doc-section" id="arts-name-table">
+<section class="doc-section" id="arts-name-table" data-doc-sub="arts-name-table-dat_80075ec4">
   <h2>Arts-name table (SCUS): what the menu shows</h2>
   <p>The display names and AP costs of every Tactical Art live in a static table in <code>SCUS_942.54</code> at <code>DAT_80075EC4</code>. Its records are 20 bytes (<code>0x14</code>), sorted by character.</p>
   <div class="byte-map" role="img" aria-label="Arts-name table record, 20 bytes: character, art index, AP cost and padding bytes, tier halfword at 4, zero halfword at 6, glyph pointer at 8, name pointer at 0xC, aux pointer at 0x10">
@@ -369,7 +369,7 @@
   <h3 id="name-table-ap">The AP byte (<code>+2</code>) is a display mirror</h3>
   <p id="name-table-the-ap-byte-is-a-display-mirror">The <code>+2</code> byte is not what the battle engine spends. The battle path <em>computes</em> the cost as <code>multiplier x command_count</code>, the multiplier taken from three code immediates keyed on the art's position in its character's list. For all 45 arts the byte equals that product, Noa's index gap included; retail keeps the two consistent by authoring.</p>
   <p>Its single reader in the whole image is <code>lbu a0,0x2(s2)</code> at <code>0x801D4524</code>, inside the menu overlay's status-panel renderer <code>FUN_801D33D8</code> (PROT 0899), which halves it under the actor's <code>0x800</code> flag and draws a 3-cell decimal.</p>
-  <p>The AP bytes agree with the curated <a href="../reference/gamedata.html"><code>gamedata</code></a> arts table for every matched art, making this table the on-disc provenance for that table's <code>ap</code> column and the canonical art display order. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html">arts command gauge &sect; What an art costs in AP</a>.</p>
+  <p>The AP bytes agree with the curated <a href="../reference/gamedata.html"><code>gamedata</code></a> arts table for every matched art, making this table the on-disc provenance for that table's <code>ap</code> column and the canonical art display order. Derivation, both call sites and the patcher that moves both: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge &sect; What an art costs in AP</a>.</p>
 
   <h3 id="name-table-tier">The tier halfword (<code>+4</code>) has no reader</h3>
   <p id="name-table-4-is-authored-data-with-no-runtime-reader">The <code>+4</code> halfword is authored data the runtime never consults: it has zero readers across <code>SCUS_942.54</code> and all 80 based overlay images. Two sweeps say so:</p>
@@ -487,7 +487,7 @@
   <ul class="bullets">
     <li>A cue code's high bit (<code>0x80</code>) is the "spawn a digit" flag; the low 7 bits select the glyph.</li>
     <li><code>FUN_801dea50</code> gates its <code>0x801F6418</code> read on <code>code &lt; 0x32</code> (<code>sltiu</code> at <code>0x801df0d8</code>); <code>FUN_801e22c8</code> consults it for any plain code.</li>
-    <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html">battle action &sect; the per-action effect script</a>.</li>
+    <li>Per-code specials (scale variants, the code-<code>0</code> &rarr; <code>9</code> substitution, the homing handle, the <code>0x81..=0x83</code> shockwave) are tabulated in <a href="../subsystems/battle-action.html#the-per-action-effect-script-fun_801dea50">battle action &sect; the per-action effect script</a>.</li>
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the <code>0x801F6324</code> read is unbounded, and <code>0x4C</code> is past its end</p>

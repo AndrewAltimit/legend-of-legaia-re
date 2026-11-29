@@ -120,7 +120,7 @@
   <p>The size formula holds byte-exact across all 310 records of the five bundles pinned <a href="#scene-bundle">below</a> and across every other bundle the corpus sweep finds. The per-scene detector <code>legaia_actor_formats::player_anm::find_in_entry</code> validates it on every record before declaring a bundle parsed, and the disc-gated test <code>crates/actor-formats/tests/player_anm_real.rs</code> pins it.</p>
 </section>
 
-<section class="doc-section" id="bone-entry">
+<section class="doc-section" id="bone-entry" data-doc-sub="per-bone-frame-8-byte-encoding">
   <h2>The 8-byte (bone, frame) entry</h2>
   <p>One bone's translation and rotation for one frame. Translations are nibble-packed signed 12-bit joint offsets in actor-local space; rotations are one byte per axis, shifted left 4 to a 12-bit PSX angle (4096 = 360&deg;). Port: <code>player_anm::BoneTransform::decode</code>.</p>
   <div class="byte-map" role="img" aria-label="Bone entry: T0 low byte, T1 low byte, the two high nibbles, T2 low byte, T2 high nibble in the low half of byte 4, then rotation X, Y, Z bytes">
@@ -170,7 +170,7 @@
       <tr><td>Parser</td><td><code>character_pack::field_locomotion_anm</code></td><td><code>player_anm::find_in_entry</code></td></tr>
     </tbody>
   </table>
-  <h3 id="party-bundle">The party locomotion bundle (PROT 0874, section 1)</h3>
+  <h3 id="party-bundle" data-doc-sub="disc-source---the-party-locomotion-bundle-prot-0874-1">The party locomotion bundle (PROT 0874, section 1)</h3>
   <p>The party's field clips ship as section 1 of the PROT <code>0874_befect_data</code> container (<code>parse_player_lzs(buf, 3)</code>, descriptor 1, then LZS). The decoded container is 16,864 bytes and is byte-identical to the live runtime copy that every party actor's <code>+0x4C</code> pointer resolves into, pinned against the <code>v0_1_pre_battle_tetsu</code> town01 field save.</p>
   <table>
     <thead><tr><th>Records</th><th>Content</th></tr></thead>
@@ -197,7 +197,7 @@
   </aside>
   <p>Parser: <code>legaia_actor_formats::character_pack::field_locomotion_anm</code> and the <code>LOCOMOTION_*</code> bank constants. <code>locomotion_slot_label</code> names only the two capture-pinned slots ("Walk" / "Idle") and keeps the rest neutral ("Locomotion N"); <code>locomotion_record_label</code> adds the character banks and the savepoint / aux records.</p>
 
-  <h3 id="scene-bundle">The per-scene bundle</h3>
+  <h3 id="scene-bundle" data-doc-sub="disc-source---per-scene-anm-bundle">The per-scene bundle</h3>
   <p>The clips a scene's NPC actors and scripted scene animations play ship inside the scene's own asset bundle, not as a dedicated PROT entry. The bundle is a <code>parse_player_lzs</code>-shaped container (<a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene asset table</a>); its type-<code>0x05</code> descriptor LZS-decodes to an ANM container. The dispatcher allocates it into <code>_DAT_8007B888</code> with the <code>move_malloc_err</code> string (<code>ghidra/scripts/funcs/8001f05c.txt</code>, store at <code>0x8001F3A8</code>).</p>
   <p>Byte-equality against the live clip bank in the <code>v0_1_pre_battle_tetsu</code> field-mode save state confirms these five:</p>
   <table>
@@ -240,7 +240,7 @@
   <p>Derivation and disassembly cites: <code>legaia_minigame_formats::baka_opponents::action_slot_label</code> (<code>party_bank_record_label</code> for the absolute-record view) and <a href="../subsystems/minigame-baka-fighter.html#combat-tick">Baka Fighter &sect; throwing, timing and the CPU</a>.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: PROT 1203 is not the in-battle pose source</p>
-    <p>A real battle does not pose the <a href="character-mesh.html">assembled battle meshes</a> with these records. The in-battle pose source is each character's own TRS streams in <code>record[0]</code> of its <a href="battle-data-pack.html#battle-animations">player battle file</a>, and no 1203 record is resident in a mid-battle capture.</p>
+    <p>A real battle does not pose the <a href="character-mesh.html#battle-form">assembled battle meshes</a> with these records. The in-battle pose source is each character's own TRS streams in <code>record[0]</code> of its <a href="battle-data-pack.html#battle-animations">player battle file</a>, and no 1203 record is resident in a mid-battle capture.</p>
   </aside>
 </section>
 
@@ -406,7 +406,7 @@
   <details class="disclosure" id="overlay-side-reader">
     <summary>The overlay-side <code>actor[+0x4C]</code> reader: op <code>4C C0</code></summary>
     <div class="disclosure-body">
-      <p>A handler in the field overlay's script VM (<code>FUN_801DE840</code>, overlay 0897) also reads <code>actor[+0x4C]</code>, at <code>801e260c</code>, through a sub-dispatch table at <code>0x801CEF88</code> (16 entries, routed by <code>opcode &amp; 0xF</code>). It is arm <code>0</code> of that table, op <code>4C C0</code>, which seats a clip at a random phase so a crowd's loops do not run in lockstep (<a href="../subsystems/script-vm-menuctrl.html">field VM &sect; menu control</a>):</p>
+      <p>A handler in the field overlay's script VM (<code>FUN_801DE840</code>, overlay 0897) also reads <code>actor[+0x4C]</code>, at <code>801e260c</code>, through a sub-dispatch table at <code>0x801CEF88</code> (16 entries, routed by <code>opcode &amp; 0xF</code>). It is arm <code>0</code> of that table, op <code>4C C0</code>, which seats a clip at a random phase so a crowd's loops do not run in lockstep (<a href="../subsystems/script-vm-menuctrl.html#4c-c0-seats-the-clip-at-a-random-phase">field VM &sect; menu control</a>):</p>
       <ol class="bullets">
         <li>it reads <code>actor[+0x5C]</code> and skips the handler if it is <code>&lt;= 0</code>;</li>
         <li>calls the clip driver <code>FUN_800204F8</code> (<code>a0 = actor</code>);</li>

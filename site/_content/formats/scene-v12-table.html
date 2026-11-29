@@ -18,7 +18,7 @@
     <dt>Retail reader</dt><dd><code>FUN_8003AEB0</code> (scene init), <code>FUN_801D5630</code> / <code>FUN_801D5AE0</code> (per step, overlay 0897)</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::scene_v12_table</code>; CLI <code>asset scene-v12</code> / <code>asset scene-v12-scan</code></dd>
     <dt>Confidence</dt><dd>Confirmed - header, record shape, one-sector size and the next-entry prescript hold across all 97 entries; loader and consumers traced statically</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/field-locomotion.html#grid-source">field locomotion (trigger block)</a>, <a href="../subsystems/cutscene.html">cutscene routing</a>, <a href="../tooling/randomizer.html">door shuffle</a></dd>
+    <dt>Used by</dt><dd><a href="../subsystems/field-locomotion.html#grid-source">field locomotion (trigger block)</a>, <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene routing</a>, <a href="../tooling/randomizer.html">door shuffle</a></dd>
   </dl>
 </section>
 
@@ -113,7 +113,7 @@
       <tr><td><code>+3</code></td><td><code>gate</code> (<code>flag</code>)</td><td><code>0x01</code> in all 97 entries: "spawn on walk-on". The <code>.MAP</code> block's gate-0 object-bind class never appears in a <code>.PCH</code>.</td></tr>
     </tbody>
   </table></div>
-  <p><code>(b0, b1)</code> are tile coordinates on every scene class; <code>b0</code> is not a scene-local resource index. Records sharing a <code>b2</code> are <strong>multi-tile strips of one trigger</strong> - a gate several tiles wide gets one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (<code>FUN_8003BDE0</code> vs <code>DAT_80085758</code>; see <a href="../subsystems/cutscene.html">cutscene</a>).</p>
+  <p><code>(b0, b1)</code> are tile coordinates on every scene class; <code>b0</code> is not a scene-local resource index. Records sharing a <code>b2</code> are <strong>multi-tile strips of one trigger</strong> - a gate several tiles wide gets one record per tile. The record's own C1 / C2 story-flag gates still apply at spawn time (<code>FUN_8003BDE0</code> vs <code>DAT_80085758</code>; see <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a>).</p>
   <p>Example: garmel's table (<code>0093_map01.BIN</code>, <code>param = 12</code>) has 12 records, two of them 3-tile strips.</p>
   <details class="disclosure">
     <summary>garmel's twelve records</summary>
@@ -259,7 +259,7 @@
   <details class="disclosure" id="lzs-streamer">
     <summary>The scene-transition streamer <code>FUN_80021934</code> stages the <code>.LZS</code>, not the <code>.PCH</code></summary>
     <div class="disclosure-body">
-  <p>The <code>_DAT_8007B85C</code> reader near <code>0x800219xx</code> is <strong><code>FUN_80021934</code></strong> (real entry 3 instructions before the <code>0x80021940</code> prologue; dump <code>ghidra/scripts/funcs/80021940.txt</code>): the <strong>scene-transition streaming actor</strong>, a 5-state SM (state at <code>actor+0x1A</code>, jump table <code>0x80010760</code>) that pre-streams the <em>next</em> scene's <a href="scene-bundles.html"><code>scene_asset_table</code></a> bundle during the transition fade. <code>_DAT_8007B85C</code> never holds the <code>.PCH</code>.</p>
+  <p>The <code>_DAT_8007B85C</code> reader near <code>0x800219xx</code> is <strong><code>FUN_80021934</code></strong> (real entry 3 instructions before the <code>0x80021940</code> prologue; dump <code>ghidra/scripts/funcs/80021940.txt</code>): the <strong>scene-transition streaming actor</strong>, a 5-state SM (state at <code>actor+0x1A</code>, jump table <code>0x80010760</code>) that pre-streams the <em>next</em> scene's <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> bundle during the transition fade. <code>_DAT_8007B85C</code> never holds the <code>.PCH</code>.</p>
   <ul class="bullets">
     <li>It is <strong>not</strong> a game-mode handler. Its only corpus reference is the handler word of the 24-byte spawn descriptor at <code>0x80070734</code> (the system-actor descriptor family at <code>0x800705FC..0x80070763</code>, just below the mode table at <code>0x8007078C</code>; layout <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>).</li>
     <li><code>FUN_8001FD44</code> (the named scene-change packet) spawns it via the pool spawner <code>FUN_80020DE0</code> (<code>actor+0x0C</code> = handler, <code>actor+0x1A</code> zeroed; dumps <code>ghidra/scripts/funcs/8001fd44.txt</code>, <code>80020de0.txt</code>). The five <code>FUN_8001FD44</code> call sites all live in the field overlay 0897 (field-VM op <code>0x3F</code> at <code>0x801DEB14</code> plus four controller sites).</li>
@@ -274,9 +274,9 @@
     <summary>The "embedded MAN at <code>0x1000</code>" is an over-read; dolk2 and rikuroa are the MAN-less scenes</summary>
     <div class="disclosure-body">
       <div id="the-embedded-man-at-0x1000-is-an-extended-footprint-over-read"></div>
-  <p>A <code>.PCH</code> embeds nothing. Read with the superseded entry size, extraction entries <code>0076</code> and <code>0164</code> show a canonical 7-asset <a href="scene-bundles.html"><code>scene_asset_table</code></a> at file offset <code>0x1000</code>; <code>0076 + 0x1000</code> onward is <strong>byte-identical to extraction <code>0078</code></strong> (suimon's ordinary base+3 bundle) and <code>0164 + 0x1000</code> to extraction <code>0166</code> (geremi's). Under the position law those two <code>.PCH</code> files are suimon's and geremi's, not dolk2's / rikuroa's.</p>
+  <p>A <code>.PCH</code> embeds nothing. Read with the superseded entry size, extraction entries <code>0076</code> and <code>0164</code> show a canonical 7-asset <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle"><code>scene_asset_table</code></a> at file offset <code>0x1000</code>; <code>0076 + 0x1000</code> onward is <strong>byte-identical to extraction <code>0078</code></strong> (suimon's ordinary base+3 bundle) and <code>0164 + 0x1000</code> to extraction <code>0166</code> (geremi's). Under the position law those two <code>.PCH</code> files are suimon's and geremi's, not dolk2's / rikuroa's.</p>
   <p>What is true of <code>dolk2</code> and <code>rikuroa</code>: they are the two scenes whose <strong>own</strong> base+3 bundle is the MAN-less <code>count = 4</code> form (types <code>[1, 2, 6, 0x14]</code>; the type-<code>0x14</code> slot is a small LZS filler, not a MAN carrier). Their partition scripts come from a standalone <code>data_field_streaming</code> entry in each block whose type-3 chunk is a plain MAN (<code>dolk2</code> extraction 70, partitions <code>[29, 73, 17]</code>; <code>rikuroa</code> extraction 157, <code>[13, 29, 64]</code>).</p>
-  <p>The live script heap at the Mt. Rikuroa Caruban beat byte-matches the <code>0157</code> chunk (<a href="../subsystems/script-vm.html">script-vm</a>). The engine resolves it via the <code>field_man_payload</code> streaming fallback (<code>legaia_engine_scene::scene_bundle::streaming_man_payloads</code>, disc-gated <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>).</p>
+  <p>The live script heap at the Mt. Rikuroa Caruban beat byte-matches the <code>0157</code> chunk (<a href="../subsystems/script-vm.html#on-disc-form">script-vm</a>). The engine resolves it via the <code>field_man_payload</code> streaming fallback (<code>legaia_engine_scene::scene_bundle::streaming_man_payloads</code>, disc-gated <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>).</p>
     </div>
   </details>
   <details class="disclosure" id="naming-caveat">
@@ -287,7 +287,7 @@
     <thead><tr><th>Extraction file</th><th>Really is</th><th>Evidence</th></tr></thead>
     <tbody>
       <tr><td><code>0093_map01.BIN</code></td><td><strong>garmel</strong>'s table</td><td>raw <code>95 = 94 + 1</code></td></tr>
-      <tr><td><code>0084_suimon.BIN</code></td><td>Drake <code>map01</code>'s table</td><td>raw <code>86 = 85 + 1</code>; it alone carries <code>b2 = 0x26</code>, the <code>P2[38]</code> fly-in record <a href="../subsystems/cutscene.html">cutscene</a> pins to <code>map01</code></td></tr>
+      <tr><td><code>0084_suimon.BIN</code></td><td>Drake <code>map01</code>'s table</td><td>raw <code>86 = 85 + 1</code>; it alone carries <code>b2 = 0x26</code>, the <code>P2[38]</code> fly-in record <a href="../subsystems/cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscene</a> pins to <code>map01</code></td></tr>
       <tr><td><code>0002_gameover_data.BIN</code></td><td><code>town01</code>'s table</td><td>raw <code>4</code>; carries the opening trigger record <code>(0x1D, 0x5B, 0x03)</code> = P2[3] at the arrival tile</td></tr>
     </tbody>
   </table></div>

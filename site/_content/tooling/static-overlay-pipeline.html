@@ -86,7 +86,7 @@
   <p>0899 and the field overlay 0897 are <strong>VA-alias siblings</strong>. Both load at <code>0x801CE818</code> at different times, so <code>0x801CF650</code> is a string in 0897 but the equipment aggregator in 0899. That is the exact ambiguity this pipeline exists to resolve.</p>
   <h3 id="recovery-traps">Two things that fix or void the vote</h3>
   <ul class="bullets">
-    <li><strong>Subtract aliased regions first.</strong> When an image carries bytes of a known overlay - a previous slot occupant, or a neighbour in an over-read window - those bytes are self-consistent at their <em>own</em> base and fix the vote by construction. Restricted to its own entry, a sparse-call-graph overlay may yield no landslide; the map then records a <code>capture</code> or <code>cross_ref</code> base instead. Do not read a low resolution <em>ratio</em> as "no base fits": that metric rewards a base that catches few pairs.</li>
+    <li id="a-resolution-ratio-is-not-a-base-test"><strong>Subtract aliased regions first.</strong> When an image carries bytes of a known overlay - a previous slot occupant, or a neighbour in an over-read window - those bytes are self-consistent at their <em>own</em> base and fix the vote by construction. Restricted to its own entry, a sparse-call-graph overlay may yield no landslide; the map then records a <code>capture</code> or <code>cross_ref</code> base instead. Do not read a low resolution <em>ratio</em> as "no base fits": that metric rewards a base that catches few pairs.</li>
     <li><strong>Loader census.</strong> A full-image scan of both overlay loaders' call sites finds no site that can produce param 0 or 1, so extraction entries 0895/0896 are unreachable from any static loader call. 0895 is the boot <code>init.pak</code> bundle; 0896 is a Japanese options / character-status image that links at <code>0x801D4DF0</code> and that <em>no</em> loader on this disc reaches - a foreign build, not an unidentified one: zero of its 322 calls into the executable's address range land on a function entry here.</li>
   </ul>
   <p class="hint">Subtract any aliased region before trusting a recovered base: votes cast by another overlay's bytes in an image's tail are self-consistent by construction. The PROT 0896 misreadings that taught this are on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
@@ -94,7 +94,7 @@
 
 <section class="doc-section" id="slots">
   <h2>Slot A and slot B: the two places an overlay loads</h2>
-  <p>The overlay loaders manage two independently swappable <a href="../reference/glossary.html#t-slot-a-slot-b">slots</a> (<code>*DAT_8001038C</code> and <code>*DAT_80010390</code>; see <a href="../formats/prot.html">prot</a>).</p>
+  <p>The overlay loaders manage two independently swappable <a href="../reference/glossary.html#t-slot-a-slot-b">slots</a> (<code>*DAT_8001038C</code> and <code>*DAT_80010390</code>; see <a href="../formats/prot.html#overlay-loaders-parallel-slots">prot</a>).</p>
   <h3>Slot A - the big scene overlays</h3>
   <p><strong>Slot A</strong> (<code>0x801CE818</code>) holds field (0897), battle (0898), menu (0899), the STR/MDEC cutscene overlay (0970), DEBUG MODE (0971), GAME OVER (0902), and the minigames (fishing 0972, slot machine 0975, Baka Fighter 0976, dance 0980). All are VA-alias siblings: same base, resident at different times.</p>
   <ul class="bullets">

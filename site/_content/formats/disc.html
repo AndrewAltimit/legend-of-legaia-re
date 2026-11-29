@@ -138,7 +138,7 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
       <tr><td><code>XA/XA*.XA</code></td><td>streamed voice and audio in standard CD-XA Mode 2 Form 2; <code>crates/xa</code> demuxes per <code>(file_no, ch_no)</code> straight off the raw sectors</td><td><a href="xa.html">XA audio</a></td></tr>
     </tbody>
   </table>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: the XA files need the raw 2352-byte sectors</p><p>An extraction that keeps only the 2048-byte Form 1 slice truncates every sound sector, because a Form 2 payload is 2324 bytes (<a href="xa.html">XA audio</a>).</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: the XA files need the raw 2352-byte sectors</p><p>An extraction that keeps only the 2048-byte Form 1 slice truncates every sound sector, because a Form 2 payload is 2324 bytes (<a href="xa.html#form-1-truncation">XA audio</a>).</p></aside>
 </section>
 
 <section class="doc-section" id="full-iso-relayout">

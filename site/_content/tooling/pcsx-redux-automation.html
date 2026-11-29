@@ -270,7 +270,7 @@
   </ul>
 </section>
 
-<section class="doc-section" id="two-tier-capture">
+<section class="doc-section" id="two-tier-capture" data-doc-sub="fast-whole-playthrough-capture-two-tier-model">
   <h2>Whole-playthrough capture: two tiers</h2>
   <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a human at the pad, and nobody plays for hours at the interpreter's 10 fps. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
   <table>
@@ -482,7 +482,7 @@ name_fmt = "xp+0x%03X"</code></pre>
       <tr><td>Sibling PPF auto-apply</td><td><code>cdrom/ppf.cc</code></td><td>A <code>.ppf</code> beside the image patches it silently</td></tr>
       <tr><td>Flag helpers</td><td><code>FUN_8003CE08</code> SET, <code>FUN_8003CE34</code> CLEAR, <code>FUN_8003CE64</code> TEST; bank <code>0x80085758</code></td><td>Where both provenance tiers break; the six-word version fingerprint lives at these entries</td></tr>
       <tr><td>Pad mask layout</td><td><code>0x8007B850</code>, rebuilt by <code>FUN_8001822C</code></td><td>Byte-swapped controller word (UP <code>0x1000</code>, CROSS <code>0x0040</code>); replay must drive the pad, not RAM</td></tr>
-      <tr><td>Game anchors</td><td>scene <code>0x8007050C</code>, mode <code>0x8007B83C</code>, player pointer <code>0x8007C364</code>, battle ctx <code>0x8007BD24</code>, actor table <code>0x801C9370</code></td><td>The cells every poll-tier probe keys on; see the <a href="../reference/memory-map.html">memory map</a></td></tr>
+      <tr><td>Game anchors</td><td>scene <code>0x8007050C</code>, mode <code>0x8007B83C</code>, player pointer <code>0x8007C364</code>, battle ctx <code>0x8007BD24</code>, actor table <code>0x801C9370</code></td><td>The cells every poll-tier probe keys on; see the <a href="../reference/memory-map.html#how-deep-it-goes">memory map</a></td></tr>
       <tr><td>Overlay slot bases</td><td>A <code>0x801CE818</code>, B <code>0x801F69D8</code> (<code>crates/asset/data/static-overlays.toml</code>)</td><td>Residency checksums disambiguate the VA-aliased field / menu / battle overlays</td></tr>
     </tbody>
   </table>

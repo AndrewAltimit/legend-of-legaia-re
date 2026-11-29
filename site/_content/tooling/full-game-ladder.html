@@ -342,7 +342,7 @@
   </div>
   <p>A third shape is a <strong>boss the anchor's party cannot outlast</strong>: the hand's damage rolls are right - every term reads off the disassembly - but the party saved at that anchor cannot survive the boss's turns, and the fix belongs in what the fighter chooses (guards, healing order, MP top-ups) rather than in the engine.</p>
   <h3>Diagnostics</h3>
-  <p>With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
+  <p id="what-the-time-goes-to">With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
   <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else.</p>
   <p>Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where.</p>
   <p>Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console.</p>
@@ -446,8 +446,8 @@
     <a href="determinism-replay.html">Determinism + replay</a>
     <a href="../formats/save-record.html">Per-character save record</a>
     <a href="../subsystems/save-screen.html">Save screen</a>
-    <a href="../subsystems/battle-command-flow.html">Battle command flow</a>
-    <a href="../subsystems/arts-command-gauge.html">Arts command gauge</a>
+    <a href="../subsystems/battle-command-flow.html#the-cursors-opening-and-the-fifth-seat">Battle command flow</a>
+    <a href="../subsystems/arts-command-gauge.html#art-cost">Arts command gauge</a>
     <a href="retail-compare.html">Retail comparison corpus</a>
     <a href="soak-harness.html">Soak harness</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder.md" target="_blank" rel="noopener">Full doc</a>

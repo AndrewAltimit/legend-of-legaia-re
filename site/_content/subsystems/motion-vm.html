@@ -29,7 +29,7 @@
   <p>Both are distinct from the <a href="actor-vm.html">window-widget VM</a> and the <a href="move-vm.html">move-table VM</a>; the whole family is on the <a href="move-vm.html#vm-family">VM family table</a>.</p>
 </section>
 
-<section class="doc-section" id="driver">
+<section class="doc-section" id="driver" data-doc-sub="the-driver-fun_8003bc08">
   <h2>The driver: one tick, two arms</h2>
   <p>Neither VM runs on its own. Both are called from the field actor tick, which decides per actor, per frame, what runs.</p>
   <figure class="diagram">
@@ -154,7 +154,7 @@
   <p>A wait op behind the turn counts on the leg's own timer, so it runs at twice the rate and the turn's last frame zeroes it.</p>
 </section>
 
-<section class="doc-section" id="second-vm">
+<section class="doc-section" id="second-vm" data-doc-sub="the-second-motion-vm---fun_80038158">
   <h2>The ambient motion VM: town life and story flags</h2>
   <p>This is the interpreter behind a town's ambient life - villagers wandering inside an invisible box, idle turns, waits, tile teleports. Each actor it drives runs one <strong>stream</strong> of bytecode bound to it at scene entry.</p>
   <p>Less visibly, it also writes the <a href="../reference/glossary.html#t-story-flag">story flags</a> a scene flips as its choreography plays: op <code>0x07</code> <strong>sets</strong> a story flag and op <code>0x08</code> <strong>clears</strong> one, in the same bank the field VM uses.</p>
@@ -174,7 +174,7 @@
       <tr><td><code>0A</code> / <code>0B</code></td><td>3</td><td>no</td><td>Raise / drop the translucent-draw bit</td></tr>
       <tr><td><code>0C</code></td><td>8</td><td>no</td><td>Tint and draw-mode fade</td></tr>
       <tr><td><code>0D</code></td><td>4</td><td>until done</td><td>Facing ramp handed to the shared ramp scheduler</td></tr>
-      <tr><td><code>0E</code></td><td>3</td><td>no</td><td>Model swap</td></tr>
+      <tr id="op-0x0e---the-model-swap"><td><code>0E</code></td><td>3</td><td>no</td><td>Model swap</td></tr>
       <tr><td><code>0F</code></td><td>3</td><td>no</td><td>Tile teleport + re-anchor the home box</td></tr>
       <tr><td><code>10</code> / <code>11</code></td><td>2</td><td>no</td><td>Set / clear one bit of a selectable halfword</td></tr>
       <tr><td><code>12</code></td><td>2</td><td>always</td><td>Wait for that bit to <em>change</em> (the first tick seeds from its current value)</td></tr>
@@ -190,12 +190,12 @@
   <ul class="bullets">
     <li><strong>The disc carrier is MAN tail-section 1</strong> - a record chain in the scene's script-and-data bundle (the MAN file) that binds each stream to a placed actor at scene entry. It is the only disc source of this bytecode.</li>
     <li><strong>Walk ops collide with the player only</strong> - not the walkability grid, not other NPCs. A wanderer can stroll through a fence; it cannot stroll through Vahn.</li>
-    <li><strong>The binding byte is a suppression mask, not an enable.</strong> With bit 0 set the stream defers while the player is engaged (talk, menu, beat), while the actor is busy, or while it is parked off-map; a zero byte keeps choreographing through a cutscene.</li>
+    <li id="the-0x8a-byte-is-a-suppression-mask-not-an-enable"><strong>The binding byte is a suppression mask, not an enable.</strong> With bit 0 set the stream defers while the player is engaged (talk, menu, beat), while the actor is busy, or while it is parked off-map; a zero byte keeps choreographing through a cutscene.</li>
     <li><strong>The ambient facing ops have no shortest-arc override</strong>, so an authored idle turn can deliberately take the long way round.</li>
     <li><p><strong>The tint fade starts from whatever the actor wears.</strong> An actor has one tint record, which the field script and this op both write, and op <code>0x0C</code> ramps from it.</p>
       <p>In frozen Buma one of the frozen figures stands tinted blue from the scene&rsquo;s entry script, and once a story flag is up its stream pulses that blue between two strengths without ever dropping it.</p></li>
   </ul>
-  <h3 id="world-stream">Random walks draw from the game&rsquo;s one random stream</h3>
+  <h3 id="world-stream" data-doc-sub="the-draws-are-the-worlds-stream">Random walks draw from the game&rsquo;s one random stream</h3>
   <p>The two ops that roll dice - the <code>0x18</code> wander and the <code>0x06</code> home step - call the BIOS <code>rand()</code>, so they advance the one process-wide seed and nothing per actor.</p>
   <p>Which villager gets which draw is therefore set by the order the actors tick, and that is the order of the actor list: a tail-appended chain the tick walks from head to tail. So the tick order is <strong>spawn order</strong>, not slot order, and scripted seats (script ops that place an actor on a tile) reorder it.</p>
   <figure class="diagram">

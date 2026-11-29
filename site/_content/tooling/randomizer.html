@@ -441,7 +441,7 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) hosted in the verified-dead SCUS arena, which is why it is exclusive with the other arena features. Each targeted art's menu AP byte (<code>+2</code> of the arts-name record) is rewritten to match. Sites and AP math: <a href="../subsystems/arts-command-gauge.html">arts command gauge</a>. Disc-verified; a live battle playtest is what would make it runtime-verified.</p>
+    <p><a href="#how">Tier E</a> (rodata-gap code). Retail has no per-art AP number - it computes the cost from the art's position in the character's list - so one code hook into the party arts queue-builder (PROT 0898; party slots only) reads a <code>4 &times; 32</code> <code>i8</code> config table keyed by (character, arts row) hosted in the verified-dead SCUS arena, which is why it is exclusive with the other arena features. Each targeted art's menu AP byte (<code>+2</code> of the arts-name record) is rewritten to match. Sites and AP math: <a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>. Disc-verified; a live battle playtest is what would make it runtime-verified.</p>
   </div></details>
 </section>
 
@@ -548,7 +548,7 @@
     <tbody>
       <tr><td>--starting-items</td><td>N (0 = vanilla)</td><td>N distinct random consumables replace the leaves.</td></tr>
       <tr><td>--start-with</td><td>id[:count],&hellip;</td><td>Explicit picks of any kind, additive.</td></tr>
-      <tr><td>--door-of-wind / --incense</td><td>[N], default 10</td><td>Convenience consumables.</td></tr>
+      <tr id="starting-bag-convenience-toggles"><td>--door-of-wind / --incense</td><td>[N], default 10</td><td>Convenience consumables.</td></tr>
       <tr><td>--speed-chain / --chicken-heart / --good-luck-bell</td><td>[N], default 1</td><td>Convenience accessories.</td></tr>
       <tr><td>--all-warps</td><td>toggle</td><td>Door of Wind reaches every town from the start.</td></tr>
       <tr><td>--starting-level</td><td>2 &ndash; 14</td><td>Whole starting party.</td></tr>
@@ -580,7 +580,7 @@
   </div></details>
 </section>
 
-<section class="doc-section" id="group-hooks">
+<section class="doc-section" id="group-hooks" data-doc-sub="added-mechanics">
   <h2>New mechanics and fixes</h2>
   <p>Things retail has no table for. Each is hand-assembled MIPS hosted in space the executable never uses; several share one small arena of dead bytes, so only one arena feature can be on at a time.</p>
 </section>

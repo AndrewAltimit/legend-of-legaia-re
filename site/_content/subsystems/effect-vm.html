@@ -81,7 +81,7 @@
   <ul class="bullets">
     <li><strong>A spawn is seated at an actor, never the world origin</strong>: the caller copies the actor's world position, offsets it by the effect's planar legs rotated through its facing, and passes the facing as the spawn angle.</li>
     <li><strong>The effect-script walk has two record forms.</strong> Its <code>0x80</code>-flagged records route into this pool; its table-form records stage a small move-VM scene graph instead (see <a href="#vdf-morph">vdf.dat morphs</a>).</li>
-    <li><strong>The last two producers share the bit-7 multiplex</strong> (<a href="../formats/effect.html">effect format</a>).</li>
+    <li><strong>The last two producers share the bit-7 multiplex</strong> (<a href="../formats/effect.html#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex">effect format</a>).</li>
     <li><strong>HUD screen-element raises do not spawn here</strong>: the HUD spawner calls no effect routine.</li>
   </ul>
 </section>

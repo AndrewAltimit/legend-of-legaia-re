@@ -66,7 +66,7 @@
   <p><code>FUN_8001FE70</code> (<code>ghidra/scripts/funcs/8001fe70.txt</code>) is the generic streaming-chunk walker: type <code>1</code> goes to <code>FUN_800198E0</code>, type <code>2</code> is the terminator. Against the disc, PROT <code>0877</code> (<code>sound_data2</code>) walks cleanly as <code>[type 0: 0x2820][type 1: 0x1BA90][type 2: terminator]</code>, and the type-<code>2</code> marker lands inside the file.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the loader's hardcoded <code>0x37A</code> is not the <code>.dpk</code></p>
-    <p>Raw TOC <code>0x37A</code> is extraction 888, which is <a href="bse-dat.html"><code>bse.dat</code></a>, and that load is on the retail branch. It sits in the same PROT block but does not tie the <code>.dpk</code> file name to it. The <code>.dpk</code> is the routine's other load, <code>param_1 + 5</code>.</p>
+    <p>Raw TOC <code>0x37A</code> is extraction 888, which is <a href="bse-dat.html#when"><code>bse.dat</code></a>, and that load is on the retail branch. It sits in the same PROT block but does not tie the <code>.dpk</code> file name to it. The <code>.dpk</code> is the routine's other load, <code>param_1 + 5</code>.</p>
   </aside>
   <p>Tests (disc-gated): <code>sound_pack_stream_real</code> pins the clean type-2 walk of PROT <code>0877</code>; <code>sound_pack_vab_seq_real</code> pins the VAB + SEQ reconstitution. The decoder is <code>legaia_container_formats::sound_pack</code> (<code>crates/container-formats/src/sound_pack.rs</code>).</p>
 </section>
@@ -94,7 +94,7 @@
   <aside class="callout callout-trap" id="not-a-sound-consumer">
     <p class="callout-title">Trap: a graphics routine that looks like a sound consumer</p>
     <p>A third routine the locator flags, <code>FUN_8001EBEC</code>, reads <code>_DAT_8007B824</code> and the tables at <code>0x8007B3A4</code> / <code>0x8007B3A8</code>. It is not an extension dispatcher and not part of the sound subsystem: it is the character-TMD equipment-conditional group-transform swap, a graphics function.</p>
-    <p>The eight bytes are its per-character selector tables: 3 equip-condition offsets at <code>0x8007B3A4</code> and 3 group indices at <code>0x8007B3A8</code>. It reads the loaded battle-character TMD pointers from <code>DAT_8007C018[_DAT_8007B824 + 0..2]</code>, where <code>_DAT_8007B824</code> is the party base index, and copies group transforms. See <a href="character-mesh.html">character-mesh</a> and <a href="#how-we-know">how we know</a>.</p>
+    <p>The eight bytes are its per-character selector tables: 3 equip-condition offsets at <code>0x8007B3A4</code> and 3 group indices at <code>0x8007B3A8</code>. It reads the loaded battle-character TMD pointers from <code>DAT_8007C018[_DAT_8007B824 + 0..2]</code>, where <code>_DAT_8007B824</code> is the party base index, and copies group transforms. See <a href="character-mesh.html#10-group-cap--equipment-conditional-swap">character-mesh</a> and <a href="#how-we-know">how we know</a>.</p>
   </aside>
   <h3 id="consumers">The two sound-side consumers</h3>
   <p>Two functions in the executable touch the cluster as sound code (located with <code>ghidra/scripts/find/find_sound_path_builders.py</code>).</p>

@@ -4,7 +4,7 @@
   <p class="lede">When a scene tells an actor to "do move 12" - a villager's wave, a door swinging, a scripted
   stumble - the frames come from the scene's <strong>move table</strong>: the buffer the engine keeps in RAM at the
   <code>MOVE</code> base, one record per move id. Despite the name, that buffer is the scene's
-  <a href="anm.html">ANM clip bank</a>: byte-equality against the live bank in a field save state shows the
+  <a href="anm.html#scene-bundle">ANM clip bank</a>: byte-equality against the live bank in a field save state shows the
   type-<code>0x05</code> payload is an ANM container, and its records are per-bone keyframes, not
   <a href="../subsystems/move-vm.html">move-VM</a> bytecode and not a Tactical Arts table. Every scene ships its own bank inside its asset
   bundle; there is no single global one.</p>
@@ -108,7 +108,7 @@
 let move_descriptor = s.move_descriptor()?; // type_byte = 0x05</code></pre>
   <p>The <code>MOVE2</code> base (<code>_DAT_8007B840</code>) is zero across every observed save state, and no Move2 payload has been observed in a retail
   <a href="scene-bundles.html">scene bundle</a>. Inferred: only a few scenes, if any, populate it. (The <code>scene_scripted_asset_table</code>
-  that once looked like its carrier was an entry-size over-read; see <a href="prot.html">PROT.DAT</a>.)</p>
+  that once looked like its carrier was an entry-size over-read; see <a href="prot.html#readings-that-only-exist-in-an-over-read-window">PROT.DAT</a>.)</p>
 </section>
 
 <section class="doc-section" id="cdname-mismatch">

@@ -90,7 +90,7 @@
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: a bundle's offsets run past the entry's indexed end</p>
     <p>The bundle opens with the canonical seven-asset table (<code>07 00 00 00</code>). Every descriptor offset past the first is relative to the <em>loaded raw footprint</em> - the entry's extended on-disc footprint (<code>Archive::read_entry</code>) - and not to a decompressed working buffer. The walker hands <code>base + data_offset</code> to the dispatcher as the source of an independent LZS stream, which is decompressed into a separately allocated target.</p>
-    <p>So the offsets routinely run past the end the per-entry table of contents reports, into trailing sectors that it crops off. In <code>0588_juui1.BIN</code> the indexed view is 67584 bytes but <code>desc[4].data_offset</code> is 177413, which is valid against the 186368-byte extended footprint. Byte-level layout: <a href="../formats/scene-bundles.html">scene bundles</a>.</p>
+    <p>So the offsets routinely run past the end the per-entry table of contents reports, into trailing sectors that it crops off. In <code>0588_juui1.BIN</code> the indexed view is 67584 bytes but <code>desc[4].data_offset</code> is 177413, which is valid against the 186368-byte extended footprint. Byte-level layout: <a href="../formats/scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a>.</p>
   </aside>
   <p>What the loader does <em>not</em> resolve is a cross-reference between two already-loaded assets, such as a placed actor in the MAN (the scene's object and script file) naming an index into the mesh pack. Those are resolved at run time from live pointers.</p>
 
@@ -200,7 +200,7 @@
   </details>
 </section>
 
-<section class="doc-section" id="descriptor-walker">
+<section class="doc-section" id="descriptor-walker" data-doc-sub="asset-descriptor-walker-fun_80020224---the-slotasset-mapping">
   <h2>The descriptor walk: how a bundle becomes live assets</h2>
   <p>Once the bundle is in RAM, one loop turns it into live assets - and its one surprise is that there is nothing clever in it. The mapping from a slot to an asset is <strong>positional</strong>: there is no separate indirection table, and the descriptor's own <code>data_offset</code> field is the whole indirection (<a href="../formats/asset-descriptor.html">asset descriptor</a>).</p>
   <p>The chain, traced from the field overlay's init <code>FUN_801D6704</code>:</p>
@@ -222,7 +222,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <li><strong>Type <code>0x02</code> (TMD)</strong> decodes its payload to a <a href="../formats/pack.html">pack</a> and calls <code>FUN_80026B4C</code> once per member.</li>
     <li><strong>Type <code>0x09</code> (TMD2)</strong> registers a single bare mesh.</li>
   </ul>
-  <p><code>FUN_80026B4C</code> stores at <code>DAT_8007C018 + DAT_8007B774 * 4</code> and post-increments, so the pool is those registrations in walk order, past the resident five-mesh head (the party). A magic-byte sweep of a scene block is <em>not</em> equivalent; the byte-level detail and the reason are on <a href="../formats/scene-bundles.html">scene bundles</a>. Port: <code>legaia_scene_formats::scene_asset_table::mesh_pool</code>, feeding <code>legaia-engine-scene::scene_resources</code>.</p>
+  <p><code>FUN_80026B4C</code> stores at <code>DAT_8007C018 + DAT_8007B774 * 4</code> and post-increments, so the pool is those registrations in walk order, past the resident five-mesh head (the party). A magic-byte sweep of a scene block is <em>not</em> equivalent; the byte-level detail and the reason are on <a href="../formats/scene-bundles.html#mesh-pool-descriptor-walk">scene bundles</a>. Port: <code>legaia_scene_formats::scene_asset_table::mesh_pool</code>, feeding <code>legaia-engine-scene::scene_resources</code>.</p>
 
   <h3 id="walker-port">The port's reader, and the two table variants</h3>
   <p><code>legaia_scene_formats::scene_asset_table::resolve</code> returns the table plus the base its offsets are relative to, for both variants a scene can carry:</p>
@@ -233,14 +233,14 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p><code>SceneAssetTable::slots</code> reproduces the positional walk and <code>SceneAssetTable::payload_range(slot, base)</code> resolves one slot's payload span. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> corpus test (<code>scene_asset_table_walk_real</code>) checks the walk against every classified entry, 88 bare and 79 scripted: the first slot anchors at <code>base + header_end</code>, and every slot's type is a legal dispatcher type.</p>
 
   <h3 id="field-init-traps">Two things about the field init that are easy to get wrong</h3>
-  <p><code>FUN_801D6704</code>'s own step order, the music-slot resolve it does on the way and the player placement it ends with are ported as <code>legaia_engine_system::mode_entry_init</code> (<code>FIELD_INIT_STEPS</code> / <code>field_bgm_plan</code> / <code>field_spawn</code>); the spawn cases are on <a href="field-locomotion.html">field locomotion</a>.</p>
+  <p><code>FUN_801D6704</code>'s own step order, the music-slot resolve it does on the way and the player placement it ends with are ported as <code>legaia_engine_system::mode_entry_init</code> (<code>FIELD_INIT_STEPS</code> / <code>field_bgm_plan</code> / <code>field_spawn</code>); the spawn cases are on <a href="field-locomotion.html#spawn-seat">field locomotion</a>.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: cite the live-RAM captures, not the static dump</p>
     <p><code>overlay_0897_801d6704.txt</code> is correctly based but has a gap: it jumps <code>0x801d71b4 -&gt; 0x801d72d4</code> and carries no <code>jr ra</code>. The captures based at <code>0x801C0000</code> agree with each other across all 901 instructions.</p>
   </aside>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the music id is not the slot</p>
-    <p>At or above <code>0x7D0</code> (2000), <code>_DAT_8007BAC8</code> is an offset into the <code>music_01</code> bank. Below it, the change-test index is <code>id + _DAT_80084540 + 6</code>, but the index the loader reads is overwritten with <code>*(0x8007BC64) + 2</code>: a scene-local id plays a fallback track, never a scene-block entry (<a href="#bgm-lookup">below</a>, and <a href="audio.html">audio</a>).</p>
+    <p>At or above <code>0x7D0</code> (2000), <code>_DAT_8007BAC8</code> is an offset into the <code>music_01</code> bank. Below it, the change-test index is <code>id + _DAT_80084540 + 6</code>, but the index the loader reads is overwritten with <code>*(0x8007BC64) + 2</code>: a scene-local id plays a fallback track, never a scene-block entry (<a href="#bgm-lookup">below</a>, and <a href="audio.html#a-scene-local-id-loads-a-fallback-track-not-a-scene-bank">audio</a>).</p>
     <p>Id <code>0x814</code> is special-cased into a <strong>two-stream</strong> load (asset ids <code>0x428</code> then <code>0x422</code>), latched by <code>_DAT_8007B9B8</code> so that a re-entry does not read them again.</p>
   </aside>
 </section>
@@ -273,7 +273,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
       <p>In the port, <code>DefaultMapIdResolver</code> in <code>engine-scene::scene</code> uses the CDNAME blocks in ascending PROT-index order as a positional approximation. The retail warp itself supports only the seven destinations, not the full CDNAME scene list.</p>
     </div>
   </details>
-  <p class="hint">Full chain and provenance: <a href="script-vm.html">field VM</a> &sect; 0x3E WARP; the mode-word trap ("<code>0x19</code> alone cannot tell fishing from dance") is on the <a href="boot.html#game-mode">boot page</a>. Play them on the <a href="../minigames.html">minigames page</a>.</p>
+  <p class="hint">Full chain and provenance: <a href="script-vm-internals.html#0x3e-warp-mode-24-minigame-door-warp">field VM</a> &sect; 0x3E WARP; the mode-word trap ("<code>0x19</code> alone cannot tell fishing from dance") is on the <a href="boot.html#game-mode">boot page</a>. Play them on the <a href="../minigames.html">minigames page</a>.</p>
 </section>
 
 <section class="doc-section" id="battle-loader">
@@ -295,7 +295,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <li><strong>The effect wrapper and the side band.</strong> Case <code>0xE</code> initialises the wrapper through <code>FUN_801DE914</code>; case <code>0xFF</code> dispatches <code>0x801F17F8</code>, the handler that streams <code>summon.dat</code> / <code>readef.DAT</code> (extraction 893 / 894).</li>
   </ul>
   <p>The asset viewer's <code>--bundle battle</code> mode mirrors this loader's PROT 865-890 set, so that character meshes get the right palette bindings.</p>
-  <p>The party's own battle meshes are <em>not</em> loaded here: they are assembled per character from the player battle files' equipment sections - see <a href="../formats/battle-data-pack.html">battle-data-pack</a> and <a href="../formats/character-mesh.html">character-mesh</a>.</p>
+  <p>The party's own battle meshes are <em>not</em> loaded here: they are assembled per character from the player battle files' equipment sections - see <a href="../formats/battle-data-pack.html#how-we-know">battle-data-pack</a> and <a href="../formats/character-mesh.html">character-mesh</a>.</p>
   <details class="disclosure">
     <summary>Deep dive: the per-PROT chunk walker (FUN_8001FE70)</summary>
     <div class="disclosure-body">
@@ -305,7 +305,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
         <li><strong>The chunk loop.</strong> It advances by <code>(prev_size &amp; ~3) + 4</code> to the next chunk header and reads it. A header whose low 24 bits are zero is the terminator. Otherwise the top byte decides: <code>0x01</code> calls <code>FUN_800198E0(payload_ptr)</code> (LoadImage, a VRAM upload); <code>0x02</code> is an explicit terminator; any other type is skipped silently, the loop advancing without an upload.</li>
         <li><strong>The return.</strong> It returns <code>param_1 + 1</code>: a pointer to the word just past the terminating header, the start of the next region. The <code>FUN_80026B4C</code> register call that follows hooks the parsed TMD into the per-scene mesh pointer table at <code>0x8007C018 + idx*4</code>.</li>
       </ol>
-      <p>This is the path that uploads the field NPC palettes to VRAM row 479. They are plain PlayStation TIMs wrapped in type-<code>0x01</code> chunks, dispatched only during battle init (<a href="../formats/npc-palette.html">npc-palette</a>, which has the cross-save corroboration; the type-byte table is on <a href="../formats/scene-bundles.html">scene bundles</a>).</p>
+      <p>This is the path that uploads the field NPC palettes to VRAM row 479. They are plain PlayStation TIMs wrapped in type-<code>0x01</code> chunks, dispatched only during battle init (<a href="../formats/npc-palette.html">npc-palette</a>, which has the cross-save corroboration; the type-byte table is on <a href="../formats/scene-bundles.html#streaming-tail-walker">scene bundles</a>).</p>
       <h4>One entry, one sub-stream</h4>
       <p>A <code>scene_tmd_stream</code> entry holds <strong>exactly one</strong> complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it <strong>once</strong>; the <code>s3 &lt; 4</code> loop above the call is the setup for the four party members, not a loop over sub-streams.</p>
       <p>In the port, <code>legaia_scene_formats::scene_tmd_stream::sub_streams</code> returns one block per entry and <code>battle_tim_chunks</code> reports every chunk as <code>Tail</code>. Both keep their post-terminator scan as a regression detector for a buffer that spans more than one entry. The engine's field-mode loader uses <code>battle_tim_chunks</code> to <strong>skip</strong> these battle-only TIMs: row-479 palettes are not resident in the field, which matches retail.</p>
@@ -328,7 +328,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
     <li><strong>Collect the targets.</strong> It takes the union of every rectangle the meshes' primitives will sample: CLUT rows, and the UV bounding boxes on each texture page.</li>
     <li><strong>Upload selectively.</strong> It walks every TIM and decides block by block whether to upload it. An image block is suppressed when it would land on a CLUT row another mesh references, and the other way round.</li>
   </ol>
-  <p>The selective pass avoids a specific failure. An unfiltered upload lets a 4-bit image collide with a 256-wide CLUT, and most textured primitives then drop out at the primitive filter. The engine-side wiring is on the <a href="renderer.html">renderer page</a>.</p>
+  <p>The selective pass avoids a specific failure. An unfiltered upload lets a 4-bit image collide with a 256-wide CLUT, and most textured primitives then drop out at the primitive filter. The engine-side wiring is on the <a href="renderer-internals.html#vram-upload">renderer page</a>.</p>
 
   <h3 id="scene-load-kind">Field and battle load different sets</h3>
   <p><code>SceneResources::build_targeted_with_options(scene, shared, BuildOptions { kind })</code> lets a caller pick which retail dispatch path the build mimics:</p>
@@ -347,7 +347,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   </ul>
   <p><code>SceneHost::enter_field_scene</code> uses <code>Field</code>, so the port matches the retail boundary. <code>BuildOptions::default</code> is <code>Battle</code> (it is also the legacy default of <code>build_targeted</code>): it is the wider of the two builds, and so the safe default for a caller that has not said which mode it is loading for.</p>
 
-  <h3 id="shared-blocks">Two blocks stay resident across field scenes</h3>
+  <h3 id="shared-blocks" data-doc-sub="field-shared-cdname-blocks">Two blocks stay resident across field scenes</h3>
   <p><code>FIELD_SHARED_BLOCKS = ["init_data", "player_data"]</code> is the set of CDNAME blocks the retail field engine keeps in VRAM across scene transitions. <code>SceneHost::enter_field_scene</code> passes both to <code>build_targeted</code>, so the player's texture atlas survives every town and dungeon transition without being uploaded again per scene.</p>
   <p>The field-form character meshes and textures <strong>both originate from PROT 0874</strong>, the <code>player.lzs</code> container that <code>FUN_8001E890</code> loads by disc index <code>0x36c</code>. It has three sections:</p>
   <table class="data-table compact">
@@ -358,7 +358,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
       <tr><td>2</td><td>the field-character texture pack: eight TIMs, among them the three Vahn / Noa / Gala atlas pages at texture page <code>(832, 256)</code> with per-character CLUTs on row 478</td></tr>
     </tbody>
   </table>
-  <p>Details: <a href="../formats/character-mesh.html">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay.html">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
+  <p>Details: <a href="../formats/character-mesh.html#textures">character mesh</a> (field-form textures) and <a href="../formats/world-map-overlay.html#disc-side-source-of-04">world-map overlay</a> (the disc-side source of <code>[0..4]</code>).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the two block names point somewhere else</p>
     <p><strong>PROT 876</strong>, the extraction file <em>named</em> <code>player_data</code> (the <a href="../formats/cdname.html#numbering-space">+2 filename shift</a>), is a separate streaming file: a VAB, an empty <code>TIM_LIST</code> and a SEQ trailer. It carries neither the meshes nor the player textures; the player atlas is not there at <code>fb=(768, 0)</code> / CLUT <code>(0, 500)</code>.</p>
@@ -384,7 +384,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   <p>The legacy <code>SceneResources::build</code> (no shared blocks, unfiltered upload) is kept for tests and diagnostic surfaces; an engine should prefer <code>build_targeted</code> for production scene loads.</p>
 
   <h3 id="row-479">The NPC palettes on row 479 come from the scene, not the battle files</h3>
-  <p>The four <code>town01</code> NPC meshes at field intersections sample CLUT row <code>y=479</code>, slots <code>x=128..240</code> (<code>CBA = 0x77C8..0x77CF</code>). Those palettes are not in the <code>battle_data</code> block; the <a href="../formats/battle-data-pack.html">byte-match corpus</a> rules that out. Their source is the matching <code>scene_tmd_stream</code> entries in <em><code>town01</code>'s own CDNAME block</em>, wrapped in type-<code>0x01</code> chunk headers that <code>FUN_8001FE70</code> dispatches during battle init (<a href="../formats/npc-palette.html">npc-palette</a>).</p>
+  <p>The four <code>town01</code> NPC meshes at field intersections sample CLUT row <code>y=479</code>, slots <code>x=128..240</code> (<code>CBA = 0x77C8..0x77CF</code>). Those palettes are not in the <code>battle_data</code> block; the <a href="../formats/battle-data-pack.html#texture-pool-vram-placement">byte-match corpus</a> rules that out. Their source is the matching <code>scene_tmd_stream</code> entries in <em><code>town01</code>'s own CDNAME block</em>, wrapped in type-<code>0x01</code> chunk headers that <code>FUN_8001FE70</code> dispatches during battle init (<a href="../formats/npc-palette.html">npc-palette</a>).</p>
   <p>Retail field saves carry row 479 as zeros, because retail's field rendering never has those CLUTs resident either. The <code>Field</code> build matches: it excludes both the leading TMD and the type-<code>0x01</code> TIMs of every <code>scene_tmd_stream</code> entry, so the field mesh pool drops the battle character meshes retail would not draw.</p>
   <p>This is also why a field scene built in <code>Battle</code> mode reports a block of <code>MissingClut</code> primitives. They belong to meshes field mode does not load, so their CLUTs are legitimately absent rather than lost.</p>
   <p>The <a href="../formats/battle-data-pack.html">player battle file</a> parser remains the entry point for battle init: <code>legaia_actor_formats::battle_data_pack</code> decompresses every TMD slot's LZS stream and exposes the embedded Legaia TMDs and the 32-byte layout header. The post-TMD texture / CLUT pool descriptor at <code>u32[3..0x20]</code> points at specific palette positions, but its encoding is not pinned.</p>

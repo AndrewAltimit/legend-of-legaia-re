@@ -150,7 +150,7 @@
       <ul class="bullets">
         <li><strong>The executable's own header fixes the bottom half:</strong> <code>t_addr = 0x80010000</code>, <code>t_size = 0x6B800</code>, initial PC <code>0x80026C28</code>, initial <code>sp = 0x801FFFF0</code> (which the startup code at <code>0x80026C74</code> replaces with <code>0x80200000</code>), and <strong>no BSS</strong> (<code>b_addr = b_size = 0</code>) - so nothing above the image end is cleared by the loader. The first <code>jr ra</code> in the image is at <code>0x80016228</code> and the last at <code>0x8006F178</code>, which is what places the code between the table head and the data.</li>
         <li><strong><code>main()</code> sets the heap</strong> from <code>DAT_8007B414 = 0x80091800</code> with size <code>0x134800</code> (<code>0x200000</code> on the 8 MB development console), so the heap ends at <code>0x801C6000</code>.</li>
-        <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a>).</li>
+        <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html#a-resolution-ratio-is-not-a-base-test">static overlay pipeline</a>).</li>
       </ul>
       <aside class="callout callout-trap">
         <p class="callout-title">A layout that does not survive the header</p>
@@ -176,7 +176,7 @@
   </ul>
 </section>
 
-<section class="doc-section" id="kernel">
+<section class="doc-section" id="kernel" data-doc-sub="kernel-ram-0x80000000-0x8000ffff">
   <h2>Kernel and executable</h2>
   <p>The first 64 KB belong to the BIOS - exception vectors at <code>0x80000080</code>, the kernel's tables and work area - and the game only reaches them through the BIOS call vectors. One kernel word is game state all the same: <code>0x80009010</code> is the BIOS <code>rand()</code> seed every random draw in the game steps, so a save state's word there is where the game's one random stream stands. <code>SCUS_942.54</code> follows at <code>0x80010000</code>: 24 KB of tables, the code from <code>main()</code> up, then the data segment.</p>
   <div class="table-wrap" id="scus">
@@ -217,7 +217,7 @@
     <tbody>
       <tr><td><code>0x8006F4C8</code></td><td>i16[2049]</td><td>Arctangent table for the bearing resolver <code>FUN_80019B28</code>.</td></tr>
       <tr><td><code>0x8007050C</code></td><td>char[]</td><td>Resident scene-name string - an <em>output</em> of the scene loader, not an input.</td></tr>
-      <tr><td><code>0x8007078C</code></td><td>24 B &times; 28</td><td>Game-mode dispatch table (<a href="../subsystems/boot.html">boot</a>).</td></tr>
+      <tr><td><code>0x8007078C</code></td><td>24 B &times; 28</td><td>Game-mode dispatch table (<a href="../subsystems/boot-internals.html#a-cold-boot-always-shows-sub-mode-0x10-never-0x02">boot</a>).</td></tr>
       <tr><td><code>0x80070A2C</code></td><td>i16[5120]</td><td>Shared trig LUT, <code>4096 * sin</code> - one revolution plus the quarter turn the cosine view needs.</td></tr>
       <tr><td><code>0x8007326C</code></td><td>8 B &times; 6</td><td>TMD per-mode descriptor table (<a href="../formats/tmd.html">TMD</a>).</td></tr>
       <tr><td><code>0x80073F00</code></td><td>i16</td><td>Dialog pager auto-press countdown: op <code>4C 89</code> sets it, and the waiting box presses confirm when it runs out.</td></tr>
@@ -338,7 +338,7 @@
       <tr><td><code>0x800846D0</code></td><td>u32[4]</td><td>Button-mask config words; <code>0x48</code> (Cross | R1) is the field run button.</td></tr>
       <tr><td><code>0x80084708 + n*0x414</code></td><td>u8[0x414]</td><td>Character records, four slots; display name at <code>+0x2A7</code>. Slot 3 (Terra) ends exactly where the flag bank begins (<a href="../formats/save-record.html">save record</a>).</td></tr>
       <tr><td><code>0x80085758</code></td><td>bits</td><td><strong>Fourth flag bank</strong> (save block <code>+0x1618</code>) - the bitfield field-VM SET / CLEAR / TEST address as <code>(idx &gt;&gt; 3, 0x80 &gt;&gt; (idx &amp; 7))</code>; indices run past 256, so it is not a fixed 256-bit array.</td></tr>
-      <tr><td><code>0x80085958</code></td><td>(id, count)[256]</td><td><strong>Item bag</strong> (save block <code>+0x1818</code>); the active window is 128 or 256 slots - never 72, which is a cheat's page span (<a href="../subsystems/inventory.html">inventory</a>).</td></tr>
+      <tr id="0x80085958---item-inventory"><td><code>0x80085958</code></td><td>(id, count)[256]</td><td><strong>Item bag</strong> (save block <code>+0x1818</code>); the active window is 128 or 256 slots - never 72, which is a cheat's page span (<a href="../subsystems/inventory.html">inventory</a>).</td></tr>
     </tbody>
   </table>
   </div>
@@ -352,7 +352,7 @@
       <tr><td><code>0x80088758</code></td><td>record[]</td><td>Resident CDNAME define table (16-byte records), what the travel arts scan for a destination.</td></tr>
       <tr><td><code>0x80089118</code></td><td>i32[3]</td><td>Camera focus trio, stored negated; in the field only X and Z are written.</td></tr>
       <tr><td><code>0x80089128</code></td><td>u32[32]</td><td>Held-mask history ring, one entry per vsync; its AND drives the menus' auto-repeat.</td></tr>
-      <tr><td><code>0x800917B0</code></td><td>u32 per VAB id</td><td>The fixed SPU address each VAB slot opens at (<a href="../subsystems/audio.html">audio</a>).</td></tr>
+      <tr><td><code>0x800917B0</code></td><td>u32 per VAB id</td><td>The fixed SPU address each VAB slot opens at (<a href="../subsystems/audio.html#battle-sound-set">audio</a>).</td></tr>
     </tbody>
   </table>
   </div>
@@ -381,7 +381,7 @@
     <tbody>
       <tr><td><code>0x801C6220</code></td><td>rows</td><td>Shop buy-list staging array, written by the SCUS row builder; the hoisted band is the Platinum Card stock (<a href="../subsystems/shop.html">shop</a>).</td></tr>
       <tr><td><code>0x801C6EA4</code></td><td>ptr</td><td>Current world / scene struct pointer; <code>+0x40</code> is a write-only parked return state.</td></tr>
-      <tr><td><code>0x801C6ED8</code></td><td>[CdlLOC, u32] &times; 34</td><td>CD-XA clip table, slot <code>i</code> = file <code>XA&lt;i+1&gt;.XA</code>; built at boot by ISO9660 lookup, so it survives disc relayout (<a href="../subsystems/cutscene.html">cutscene</a>).</td></tr>
+      <tr><td><code>0x801C6ED8</code></td><td>[CdlLOC, u32] &times; 34</td><td>CD-XA clip table, slot <code>i</code> = file <code>XA&lt;i+1&gt;.XA</code>; built at boot by ISO9660 lookup, so it survives disc relayout (<a href="../subsystems/cutscene.html#xa">cutscene</a>).</td></tr>
       <tr><td><code>0x801C70F0</code></td><td>TOC</td><td>In-RAM <code>PROT.DAT</code> TOC, filled at boot (<a href="../formats/prot.html">PROT.DAT</a>).</td></tr>
       <tr><td><code>0x801C8980</code></td><td>table</td><td>Resident <code>monster.snd</code> bank index (PROT 0891), staged by <code>init.pak</code>.</td></tr>
       <tr><td><code>0x801C8FE0</code></td><td>u32[]</td><td>Steal result band and element-cycling counter - scratch two slot-B cast modules address independently.</td></tr>
@@ -480,7 +480,7 @@
     <tbody>
       <tr><td><code>0x801F69D8</code></td><td>u32 + code</td><td>Slot-B link base: the resident module's first word (<code>0x001000E2</code> when empty).</td></tr>
       <tr><td><code>0x801F6AA8</code> / <code>0x801F6AD8</code></td><td>tables</td><td>PROT 0978's two dispatchers - field restore and <code>int.tim</code> panel still.</td></tr>
-      <tr><td><code>0x801F7A9C</code></td><td>code</td><td>PROT 0900's sprite, iris-mask and letterbox widgets that field-VM op <code>0x43</code> drives (<a href="../subsystems/move-vm.html">move VM</a>).</td></tr>
+      <tr><td><code>0x801F7A9C</code></td><td>code</td><td>PROT 0900's sprite, iris-mask and letterbox widgets that field-VM op <code>0x43</code> drives (<a href="../subsystems/move-vm.html#screen-fx-widgets">move VM</a>).</td></tr>
       <tr><td><code>0x801F9D28</code></td><td>u32</td><td>PROT 0955's per-arm frame countdown - one example of the module-local cells each cast image keeps.</td></tr>
     </tbody>
   </table>
@@ -490,7 +490,7 @@
 <section class="doc-section" id="stack">
   <h2>Free RAM and the stack</h2>
   <p>Above the largest slot-B image nothing is loaded. The stack starts at <code>0x80200000</code> and grows down; interrupt callbacks run on their own stack at <code>0x8007A7F0</code>, and the render pass moves onto the scratchpad, so only the main thread's own calls land here.</p>
-  <p>A canary fill over the band measures how deep those calls go:</p>
+  <p id="how-deep-it-goes">A canary fill over the band measures how deep those calls go:</p>
   <table class="narrow">
     <thead><tr><th>Lowest stack address reached</th><th>Activity</th></tr></thead>
     <tbody>
@@ -517,7 +517,7 @@
     <tbody>
       <tr><td><code>0x1F800038</code></td><td>u32</td><td><code>IR0</code> the world-map decoration handlers load before their depth cue.</td></tr>
       <tr><td><code>0x1F800314</code></td><td>base</td><td>Base the cells below are reached from.</td></tr>
-      <tr><td><code>0x1F80035C</code></td><td>i16[16]</td><td><strong>Scene floor-elevation ladder</strong> - the sixteen heights a collision byte's low nibble indexes (<a href="../subsystems/field-locomotion.html">field locomotion</a>).</td></tr>
+      <tr><td><code>0x1F80035C</code></td><td>i16[16]</td><td><strong>Scene floor-elevation ladder</strong> - the sixteen heights a collision byte's low nibble indexes (<a href="../subsystems/field-locomotion.html#the-timed-kind-0-warp">field locomotion</a>).</td></tr>
       <tr><td><code>0x1F80037C</code></td><td>u8</td><td>Current walk-region kind; <code>0</code> disables the camera scroll clamp. The region's AABB follows at <code>0x1F800384..87</code>.</td></tr>
       <tr><td><code>0x1F80037D</code></td><td>u8</td><td>Game-speed rate scalar; elapsed time is always the product of this and the tick byte.</td></tr>
       <tr><td><code>0x1F80037E</code></td><td>u16</td><td>Near cutoff - primitives with an <code>OTZ</code> below it are dropped.</td></tr>
@@ -536,7 +536,7 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <p>Ghidra's reference manager does not resolve MIPS <code>lui</code>+<code>addiu</code> pairs or <code>gp</code>-relative stores, so most rows were pinned by a writer hunt (<a href="../tooling/ghidra.html">Ghidra tooling</a>), a save-state diff, or a cheat code that names the cell. The region boundaries come from the executable's header and the overlays' own call graphs.</p>
+  <p>Ghidra's reference manager does not resolve MIPS <code>lui</code>+<code>addiu</code> pairs or <code>gp</code>-relative stores, so most rows were pinned by a writer hunt (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a>), a save-state diff, or a cheat code that names the cell. The region boundaries come from the executable's header and the overlays' own call graphs.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Evidence</th><th>Where</th><th>What it proves</th></tr></thead>

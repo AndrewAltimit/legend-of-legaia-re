@@ -189,7 +189,7 @@
     <p>An "NPC palette" label cannot be derived structurally from the CLUT load position <code>fb=(0, 479)</code>. Nearly every 256&times;256 4bpp scene / field texture page parks its CLUT in that same bottom VRAM band (<a href="npc-palette.html">NPC palettes</a>), so the rule conflates floors, walls and terrain with NPC colour tables. Labels are content-keyed observations.</p></aside>
 </section>
 
-<section class="doc-section" id="encoding">
+<section class="doc-section" id="encoding" data-doc-sub="encoding-png---tim-texture-replacement">
   <h2>Encoding: PNG to TIM (texture replacement)</h2>
   <p>A replacement texture only works if it is the <em>same size</em> as the original, so it drops into the same slot on the disc. <code>psx_tim::encode</code>, the write side of the parser, builds a TIM whose structure is copied verbatim from an original and whose pixels come from caller-supplied RGBA (typically a decoded PNG).</p>
   <p>"Structure" is the pixel mode, the image and CLUT dimensions, and every <code>fb_x</code> / <code>fb_y</code> VRAM placement field of both blocks. The game depends on those coordinates, for example for the <a href="npc-palette.html">row-479 CLUT sharing</a>. Same dimensions, bpp and CLUT layout mean the output is byte for byte the same <em>size</em> as the original, which is what same-size in-place disc patching requires.</p>

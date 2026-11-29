@@ -67,7 +67,7 @@
 <section class="doc-section" id="nibble-3" data-doc="nibble-reference">
   <h2>Nibble 3: the ambient gate and the camera-zone arms</h2>
   <p><code>4C 30</code> and <code>4C 31</code> raise and clear one word, <code>_DAT_8007B854</code>. It is the <strong>ambient-particle master gate, not an input lock</strong>. Its six references disc-wide are two clears in the executable, the field render pass that stages the particle table, the ambient particle emitter, and these two stores - none of them is pad state. A field script decides, per scene, whether ambience emits at all.</p>
-  <p>Four arms are the script's only grip on the field camera's parameter block:</p>
+  <p id="0x4c-nibble-0x380x3e---the-camera-zone-arms">Four arms are the script's only grip on the field camera's parameter block:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Op</th><th>What it does</th></tr></thead>
@@ -205,13 +205,13 @@
   <p>The port writes the bit on the player arm, which some two dozen other cutscenes of the same shape also rely on. It treats a player whose height a script holds as carried rather than walked, so the landing drift plays the idle the script names instead of a walk.</p>
 </section>
 
-<section class="doc-section" id="nibble-cd" data-doc="-">
+<section class="doc-section" id="nibble-cd" data-doc="-" data-doc-sub="0x4c-nibble-0xc00xcf---small-per-actor--per-scene-writes">
   <h2>Nibbles C and D: camera, counters, timers</h2>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Op</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td><code>4C C0</code></td><td>seats the actor's clip at a random frame - not a cancel. The festival crowd in <code>town0d</code> issues it for every dancer, so each starts its loop at its own phase rather than in lockstep</td></tr>
+      <tr id="4c-c0-seats-the-clip-at-a-random-phase"><td><code>4C C0</code></td><td>seats the actor's clip at a random frame - not a cancel. The festival crowd in <code>town0d</code> issues it for every dancer, so each starts its loop at its own phase rather than in lockstep</td></tr>
       <tr><td><code>4C C1</code></td><td>fog-region enable reset</td></tr>
       <tr><td><code>4C C3</code></td><td>script-table teleport and spawn-section re-run</td></tr>
       <tr><td><code>4C C4 x z</code></td><td>camera-zone query at an explicit tile: frames a shot from a region the player is not standing in</td></tr>
@@ -237,7 +237,7 @@
 <section class="doc-section" id="others" data-doc="-">
   <h2>The rest, briefly</h2>
   <ul>
-    <li><strong>Nibble 1</strong> - global write, screen tint, the field clear colour, and an actor clone.</li>
+    <li id="0x4c-nibble-1-sub-3---the-field-clear-colour"><strong>Nibble 1</strong> - global write, screen tint, the field clear colour, and an actor clone.</li>
     <li><strong>Nibble 2</strong> - one arm: the camera-octant setter that rotates what the D-pad means.</li>
     <li><strong>Nibble 5</strong> - besides the seat <a href="#nibble-45">above</a>: model select (which re-stages the actor and re-sizes its render node to the new mesh's part count, so the next clip poses the new parts), <strong>TAKE_ITEM</strong> (sub-2 removes an item from the bag; it is not a menu poll), and two dialog polls.</li>
     <li><strong>Nibble 6</strong> - VRAM image moves and a CLUT-cell write.</li>
@@ -272,7 +272,7 @@
     <span class="see-also-label">Reference</span>
     <a href="script-vm.html">Field / event VM</a>
     <a href="script-vm-internals.html">Script VM: internals</a>
-    <a href="field-locomotion.html">Field locomotion</a>
+    <a href="field-locomotion.html#the-clip-base-and-the-settle-tail">Field locomotion</a>
     <a href="motion-vm.html">Motion VM</a>
     <a href="inn.html">Inn</a>
     <a href="../formats/encounter.html">Encounter and camera regions</a>

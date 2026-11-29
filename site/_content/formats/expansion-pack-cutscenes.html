@@ -18,7 +18,7 @@
 
 <section class="doc-section" id="why" data-doc="why-a-step-list-not-field-vm-bytecode">
   <h2>Why a step list, not field-VM bytecode</h2>
-  <p>Retail's own cutscenes are field-VM records (MAN partition 2, <a href="../subsystems/cutscene.html">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves through op <code>0x23</code>, inline dialogue, flag ops.</p>
+  <p>Retail's own cutscenes are field-VM records (MAN partition 2, <a href="../subsystems/cutscene.html#opdeene">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves through op <code>0x23</code>, inline dialogue, flag ops.</p>
   <p>A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:</p>
   <ul class="bullets">
     <li><strong>A pack never writes a retail story flag.</strong> Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>

@@ -9,7 +9,7 @@
   <dl class="kv">
     <dt>Applier</dt><dd><code>FUN_801E9504</code> in the battle overlay (PROT <code>0898</code>) - XP, stat growth and the level bump in one routine, called once per surviving party member.</dd>
     <dt>Tables</dt><dd>Three static tables in <code>SCUS_942.54</code>: per-level XP deltas, three growth curves, and a per-character parameter block (<a href="#how-we-know">addresses</a>).</dd>
-    <dt>Record fields</dt><dd>Cumulative XP <code>+0x004</code>, stat window <code>+0x11C..+0x12D</code>, displayed level <code>+0x130</code> in the 0x414-byte <a href="../formats/save-record.html">character record</a>.</dd>
+    <dt>Record fields</dt><dd>Cumulative XP <code>+0x004</code>, stat window <code>+0x11C..+0x12D</code>, displayed level <code>+0x130</code> in the 0x414-byte <a href="../formats/save-record.html#battle-records">character record</a>.</dd>
     <dt>In the port</dt><dd><code>legaia_game_tables::level_up_tables</code> reads the tables from the user's executable at boot; <code>engine-battle::levelup::LevelUpTracker</code> applies them.</dd>
     <dt>Confidence</dt><dd>Confirmed - disassembly, byte-exact against a single-level capture.</dd>
     <dt>Used by</dt><dd><a href="battle.html">Battle</a>, <a href="field-menu.html">Status screen</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> (starting level, EXP scale).</dd>
@@ -155,7 +155,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
   <p>A disc-gated <a href="../tooling/retail-kernel-differential.html">differential</a> runs <code>FUN_801E9504</code> off the disc on the same stream and holds the record and the draw count equal.</p>
   <p>A tracker with no stream lent applies only the deterministic core and draws nothing.</p>
 
-  <h3 id="windows">The spoils and level-up windows</h3>
+  <h3 id="windows" data-doc-sub="results-windows">The spoils and level-up windows</h3>
   <p>The spoils and level-up windows are retail&rsquo;s two framed windows, drawn from geometry measured off a capture (<code>engine-ui</code>).</p>
   <p>The EXP share and the gold in the spoils sentence are number records, not text:</p>
   <ol class="seq">
@@ -194,7 +194,7 @@ then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
       <p>The table above is the three-phase write order the single-level capture shows. What the other captures do and do not prove:</p>
       <ul class="bullets">
         <li><strong>Multi-level captures</strong> (<code>vahn_4_level_jump</code> and siblings, codified in <code>engine_battle::levelup::observations</code>) pin write regions but not per-level rates; the single-level Noa pair is the arithmetic oracle.</li>
-        <li><strong>A Fire Book I use</strong> writes one region, <code>+0x185..+0x188</code>: a count-prefixed list of displayed-skill ids read only by the menu's status renderer (<code>CharacterRecord::displayed_skills</code>).</li>
+        <li id="arts-book-skill-list"><strong>A Fire Book I use</strong> writes one region, <code>+0x185..+0x188</code>: a count-prefixed list of displayed-skill ids read only by the menu's status renderer (<code>CharacterRecord::displayed_skills</code>).</li>
         <li><strong>The Seru-struct <code>+0x74</code> reads</strong> are the actor's colour word (<code>FUN_800480D8</code> stamps <code>0x00808080</code>), not a growth grant.</li>
         <li><strong>The grant tables</strong> are not in <code>PROT.DAT</code> at all.</li>
       </ul>

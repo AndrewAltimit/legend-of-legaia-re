@@ -79,7 +79,7 @@
   </table>
   </div>
   <p>A packed position is <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code>, <code>y = w &amp; 0xFF</code>, so <code>x</code> is always even.</p>
-  <p>The programs are data resident in the overlay itself, not a scene file. The shop's picker, for example, runs its open program (slide in the vendor plate, picker, gold box and two panels) on entry and the slide-away program on the Sell transition.</p>
+  <p id="where-the-programs-live">The programs are data resident in the overlay itself, not a scene file. The shop's picker, for example, runs its open program (slide in the vendor plate, picker, gold box and two panels) on entry and the slide-away program on the Sell transition.</p>
   <p>There is no branching and no cross-context targeting - a program is a flat command list. That contrast is the reason it is a separate VM from the <a href="script-vm.html">field VM</a>, a 43-opcode variable-length dispatcher with halt-acquire semantics and sub-dispatcher families: UI widgets at the presentation layer, scripts at the gameplay layer.</p>
   <h3 id="park-edge">Every window is created off screen, past a park edge</h3>
   <p>The create helper keeps the window list sorted by id and re-initialises a window already on it. A new window is parked past an edge of the display, picked by the <strong>park class</strong> in its descriptor and offset by the window's size plus a small clearance:</p>
@@ -223,7 +223,7 @@
 
 <section class="doc-section" id="field-actor-families">
   <h2>Field-overlay actor families</h2>
-  <p>Two families of pool actors in the field overlay (PROT 0897) hang off a parent actor's <code>+0x90</code> back-link, on the shared actor list the <a href="script-vm.html">field VM</a> walks. Neither is an opcode of the window VM.</p>
+  <p>Two families of pool actors in the field overlay (PROT 0897) hang off a parent actor's <code>+0x90</code> back-link, on the shared actor list the <a href="script-vm.html#how-it-works">field VM</a> walks. Neither is an opcode of the window VM.</p>
   <h3 id="scripted-arc">Scripted arc: an actor that hops along a curve</h3>
   <p>Given a source actor, a landing point, an arc height and a frame count, this family spawns an actor that hops along a quadratic B&eacute;zier.</p>
   <ul class="bullets">

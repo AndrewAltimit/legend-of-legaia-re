@@ -19,7 +19,7 @@
   </dl>
 </section>
 
-<section class="doc-section" id="when">
+<section class="doc-section" id="when" data-doc-sub="which-entry-it-is-and-when-it-loads">
   <h2>A battle load, not a boot load</h2>
   <p>The loader looks like a sound-init routine, and it has exactly one caller anywhere on the disc: battle init, run once at battle-scene setup. So the bank is loaded for each battle rather than once at start-up and kept for the session.</p>
 
@@ -187,7 +187,7 @@
       <tr><td>1195</td><td class="num">2048</td><td class="num">7</td><td>one scene block's prescript record 0: the same bank format, per scene</td></tr>
     </tbody>
   </table></div>
-  <p>In battle the occupant is <code>bse.dat</code>. In the field it is the scene's own <a href="../subsystems/field-ambient-fx.html">prescript record 0</a>, authored per scene: the scene <code>jou</code> reserves 96 rows and fills 40, and <code>rugi</code> carries 21.</p>
+  <p>In battle the occupant is <code>bse.dat</code>. In the field it is the scene's own <a href="../subsystems/field-ambient-fx.html#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">prescript record 0</a>, authored per scene: the scene <code>jou</code> reserves 96 rows and fills 40, and <code>rugi</code> carries 21.</p>
   <h3 id="entry-1195">Entry 1195 is a scene's bank</h3>
   <p>Entry 1195 is <code>other1 + 2</code>, a <a href="scene-bundles.html#scene-event-scripts-prescript-only"><code>scene_event_scripts</code></a> prescript slot, and its whole payload is one such bank.</p>
   <ul class="bullets">
@@ -268,7 +268,7 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="sfx-table.html">SFX descriptor table</a>
-    <a href="../subsystems/field-ambient-fx.html">Field ambient effects</a>
+    <a href="../subsystems/field-ambient-fx.html#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">Field ambient effects</a>
     <a href="sound-driver.html">Sound-driver paths</a>
     <a href="vab.html">VAB sound bank</a>
     <a href="prot.html">PROT entry extents</a>

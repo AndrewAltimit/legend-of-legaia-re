@@ -748,7 +748,7 @@
     <li>Noa's dream is the one beat that changes the leader: its own script hands Noa the lead.</li>
   </ul>
   <p><strong>The story past the village.</strong> Any pick past the village also raises the flags the story sets when Vahn leaves Rim Elm, so walking back into the village finds the Genesis Tree revived and the south gate open, as it is in the story by then. "Past the village" is every scene but the opening, Rim Elm before the Mist and the village under attack; overworld picks are included.</p>
-  <p><strong>A pass-through scene plays its passage.</strong> A picked scene that the game itself only ever passes through plays that passage. Zora's Floating Castle's second form (<code>taiku2</code>) is one: arriving from Sol Tower plays the throne-room scene with Songi and Zora, which ends on the overworld. The disc has no walkable version of it, since its rooms other than the throne room are drawn as bare floors, so the castle to explore is <code>taiku</code> (<a href="../subsystems/engine.html">why</a>).</p>
+  <p><strong>A pass-through scene plays its passage.</strong> A picked scene that the game itself only ever passes through plays that passage. Zora's Floating Castle's second form (<code>taiku2</code>) is one: arriving from Sol Tower plays the throne-room scene with Songi and Zora, which ends on the overworld. The disc has no walkable version of it, since its rooms other than the throne room are drawn as bare floors, so the castle to explore is <code>taiku</code> (<a href="../subsystems/engine.html#phase3">why</a>).</p>
 
   <h3 id="battle-on-purpose">Getting into a battle on purpose</h3>
   <p>Waiting for a step roll is fine for playing and useless for <em>checking</em> something on the battle screen: the retail counter takes several hundred steps to drain, and blind pad-scripted walking rarely reaches one at all. <code>--battle</code> names the fight instead:</p>
@@ -927,14 +927,14 @@ legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --ro
   </ul>
   <h3 id="online-rules">What is shared, and what must match</h3>
   <p>Everyone in a room runs the same release and the same expansion pack (or none); the relay turns a mismatch away and names both releases. A desktop release and the site's play page of that release share a room.</p>
-  <p>Each player's world is their own. Only avatars are shared, so battles, doors and story progress are not. Details and limits: <a href="../subsystems/netplay.html">netplay</a>.</p>
+  <p>Each player's world is their own. Only avatars are shared, so battles, doors and story progress are not. Details and limits: <a href="../subsystems/netplay.html#in-the-hosts">netplay</a>.</p>
 </section>
 
 <section class="doc-section" id="expansion-packs">
   <h2>Playing an expansion pack</h2>
   <p>An expansion pack adds content made for the port (maps, quests, fights, challenges, trading cards, game modes) and plays beside your own disc; it carries no game data of its own (<a href="../formats/expansion-pack.html">the pack format</a>). The example pack is <a href="sample-pack.html">the sample pack</a>. Step by step, with screenshots: <a href="playing-expansion-packs.html">playing an expansion pack</a>; what one is: <a href="expansion-packs.html">expansion packs</a>.</p>
   <h3 id="pack-desktop">On the desktop</h3>
-  <p>The sample pack comes with the game: the release archive carries it as <code>packs/sample.lxpack</code> beside the launcher (<a href="../tooling/releases.html">releases</a>).</p>
+  <p>The sample pack comes with the game: the release archive carries it as <code>packs/sample.lxpack</code> beside the launcher (<a href="../tooling/releases.html#bundled-pack">releases</a>).</p>
   <p>The launcher's <em>Expansion pack...</em> button steps through the packs it finds: those in the archive's <code>packs/</code> folder and in the <code>packs/</code> folder in your saves folder, where you can drop more. Past the last one it opens a file dialog for any other <code>.lxpack</code> file, or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too.</p>
   <ul class="bullets">
     <li><strong>The pack is checked the way the game checks it.</strong> One with errors is refused, and the help box lists the first few.</li>

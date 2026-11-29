@@ -13,7 +13,7 @@
     <dt>Per-frame tick</dt><dd><code>FUN_80046A20</code> (SCUS) drives one fixed order every battle frame: scene loader, seat stager, party-file loader, menu dispatcher, action state machine, separation pass, actor presentation (<a href="#per-frame">below</a>).</dd>
     <dt>Monster data</dt><dd>Monster archive, PROT entry 867: one LZS slot per species (stats, mesh, textures, spells, rewards).</dd>
     <dt>Confidence</dt><dd>Loader, roster, seats, flow states, wipe path: Confirmed (disassembly + live captures). Some actor-struct fields: Inferred.</dd>
-    <dt>Used by</dt><dd><a href="battle-action.html">Action state machine</a> &middot; <a href="battle-formulas.html">Battle formulas</a> &middot; <a href="arts-command-gauge.html">Arts gauge</a> &middot; <a href="../formats/encounter.html">Encounter record</a> &middot; <a href="../monsters.html">Monster viewer</a></dd>
+    <dt>Used by</dt><dd><a href="battle-action.html">Action state machine</a> &middot; <a href="battle-formulas.html#seru-side-effects">Battle formulas</a> &middot; <a href="arts-command-gauge.html">Arts gauge</a> &middot; <a href="../formats/encounter.html">Encounter record</a> &middot; <a href="../monsters.html">Monster viewer</a></dd>
   </dl>
 </section>
 
@@ -63,7 +63,7 @@
   <h2>Getting into a fight</h2>
   <p>Three doors lead into the same loader:</p>
   <ul class="bullets">
-    <li><strong>Walking.</strong> Every step onto a new 128-unit collision tile rolls against the region's rate; a hit picks a formation row from the scene's own table (see <a href="../formats/encounter.html">encounter record</a>).</li>
+    <li><strong>Walking.</strong> Every step onto a new 128-unit collision tile rolls against the region's rate; a hit picks a formation row from the scene's own table (see <a href="../formats/encounter.html#flags-byte">encounter record</a>).</li>
     <li><strong>World map.</strong> Each region rolls the same way against its own slice of rows (<a href="world-map.html">world map</a>).</li>
     <li><strong>Script.</strong> Boss rows sit outside every rollable slice and are reached only by the field-VM scripted-battle op <code>3E FF &lt;row&gt;</code> (any <code>op0 &lt; 100</code> runs the same body). The row's non-zero header byte is what gives a scripted fight its particle intro and second audio cue - and the same byte marks the fight no-escape.</li>
   </ul>
@@ -103,7 +103,7 @@
   </aside>
 
   <h3>Party meshes are assembled, not loaded whole</h3>
-  <p>The player battle files (<code>data\battle\PLAYER1..4</code>) carry per-equipment sections. The loader splices the equipped pieces into one mesh per member and relocates its textures into that party slot's VRAM band (the region of video memory reserved for party slot 0, 1 or 2). Details: <a href="../formats/battle-data-pack.html">battle data pack</a>, <a href="../formats/character-mesh.html">character mesh</a>.</p>
+  <p>The player battle files (<code>data\battle\PLAYER1..4</code>) carry per-equipment sections. The loader splices the equipped pieces into one mesh per member and relocates its textures into that party slot's VRAM band (the region of video memory reserved for party slot 0, 1 or 2). Details: <a href="../formats/battle-data-pack.html">battle data pack</a>, <a href="../formats/character-mesh.html#battle-form">character mesh</a>.</p>
 
   <h3>The heap is the real formation limit</h3>
   <p>Everything the loader places comes from one 1234 KiB best-fit heap, and the monster streamer copies through the returned pointer unchecked. About 141 KiB (144,812 bytes) is left for two distinct monster blocks; retail never authors more than two distinct species per formation, and the randomizer enforces the same cap. Ledger on <a href="battle-internals.html#heap-budget">internals</a>.</p>
@@ -114,7 +114,7 @@
   <ul class="bullets">
     <li><strong>The VRAM slot follows the monster's id, not its place in the formation.</strong> The loader uploads one pool per distinct id in ascending id order, and a repeated species shares the first one&rsquo;s slot.</li>
     <li><strong>Slot 2 is shared with summons.</strong> It is the one every summoned Seru creature&rsquo;s texture overwrites, so only a fight with three or more distinct species has a monster under it.</li>
-    <li><strong>One upload breaks the pattern.</strong> For the late boss formations the monster loader reads one more archive slot after the block, a bare TIM, and uploads it into the slot-1 column and the next palette row whatever its own header says. Cort&rsquo;s two forms are the fights that sample it; the Mystic Shield&rsquo;s sphere draws from it (<a href="cast-module.html">cast modules</a>). Both hosts upload it beside the monster mesh.</li>
+    <li id="the-boss-effect-page"><strong>One upload breaks the pattern.</strong> For the late boss formations the monster loader reads one more archive slot after the block, a bare TIM, and uploads it into the slot-1 column and the next palette row whatever its own header says. Cort&rsquo;s two forms are the fights that sample it; the Mystic Shield&rsquo;s sphere draws from it (<a href="cast-module.html#waits">cast modules</a>). Both hosts upload it beside the monster mesh.</li>
   </ul>
 
   <h3>A stage overlay takes the fight over</h3>
@@ -149,7 +149,7 @@
     <li><b>Shift</b><span>it shifts everyone so the box is centred on the origin</span></li>
   </ol>
   <p>That is what pulls a wandered formation back into frame, and the far framing re-derives its focus from it.</p>
-  <p>Every action&rsquo;s seed runs a sibling that boxes only the target of an Attack, so a melee opens with its target on the stage origin. The action machine also steps a melee&rsquo;s bystanders out of the attacker&rsquo;s lane (<a href="battle-action-helpers.html">action helpers</a>).</p>
+  <p>Every action&rsquo;s seed runs a sibling that boxes only the target of an Attack, so a melee opens with its target on the stage origin. The action machine also steps a melee&rsquo;s bystanders out of the attacker&rsquo;s lane (<a href="battle-action-helpers.html#fun_801efe44---the-action-seeds-formation-recentre">action helpers</a>).</p>
 
   <h3>Range</h3>
   <p><code>FUN_8004E2F0</code> is the range check the action machine calls over and over: the distance between two actors against the sum of their size bytes, clamped per actor. It answers &ldquo;out of range&rdquo; outright once the battle-end byte has been raised, before it reads either slot.</p>
@@ -163,7 +163,7 @@
     <tbody>
       <tr><td>Actor struct</td><td>Position, HP / MP / AGL pairs, status halfword, action queue, mesh pointer</td><td>Built at setup from the records below</td><td><a href="battle-internals.html#actor-struct">actor struct</a></td></tr>
       <tr><td>Battle context</td><td>Menu cursor, action cursor, acting slot, action parameters, message buffer, intro timer</td><td>Allocated per battle</td><td><a href="battle-internals.html#ctx-struct">context struct</a></td></tr>
-      <tr><td>Character record</td><td>The persistent <code>0x414</code>-byte per-character block: stats, spells, equipment, name</td><td>The save file</td><td><a href="battle-internals.html#character-record">character record</a>, <a href="../formats/save-record.html">save record</a></td></tr>
+      <tr><td>Character record</td><td>The persistent <code>0x414</code>-byte per-character block: stats, spells, equipment, name</td><td>The save file</td><td><a href="battle-internals.html#character-record">character record</a>, <a href="../formats/save-record.html#level-byte">save record</a></td></tr>
       <tr><td id="monster-init">Monster record</td><td>Stats, three castable spell ids, gold / EXP / drop, mesh + texture pool, action entries</td><td>Monster archive slot, one per species</td><td><a href="battle-internals.html#monster-record">monster record</a></td></tr>
     </tbody>
   </table>
@@ -185,7 +185,7 @@
     </tbody>
   </table>
   <p>The action machine then resolves the round. It keys on its own byte, walks a band of states per command category (Attack, Magic, Item, Spirit, Run), and ends each action at a gate that counts who is still standing.</p>
-  <p>When every living actor has acted it writes the menu machine back to turn setup and bumps the round counter - the two bytes hand the round back and forth. State bands are on <a href="battle-action.html">battle action</a>; the arithmetic is on <a href="battle-formulas.html">battle formulas</a>.</p>
+  <p>When every living actor has acted it writes the menu machine back to turn setup and bumps the round counter - the two bytes hand the round back and forth. State bands are on <a href="battle-action.html">battle action</a>; the arithmetic is on <a href="battle-formulas.html#special-battle-word">battle formulas</a>.</p>
 
   <h3>The rules a round runs on</h3>
   <dl class="kv">
@@ -497,7 +497,7 @@
     <a href="level-up.html">Level-up</a>
     <a href="../formats/encounter.html">Encounter record</a>
     <a href="../formats/battle-data-pack.html">Battle data pack</a>
-    <a href="../formats/character-mesh.html">Character mesh</a>
+    <a href="../formats/character-mesh.html#dual-consumer">Character mesh</a>
     <a href="../formats/summon-readef.html">summon / readef</a>
     <a href="../formats/move-power.html">Move power table</a>
     <a href="../monsters.html">Monster viewer</a>

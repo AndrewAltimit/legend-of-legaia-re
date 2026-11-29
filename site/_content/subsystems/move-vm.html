@@ -106,7 +106,7 @@
   <p>The port models the rule on both hosts.</p>
 </section>
 
-<section class="doc-section" id="opcode-table">
+<section class="doc-section" id="opcode-table" data-doc-sub="opcode-reference">
   <h2>The instruction set</h2>
   <p>Grouped by what they touch. Sizes are in u16 words and include the opcode; <code>v1..vN</code> are the operand words.</p>
   <div class="table-wrap">
@@ -118,7 +118,7 @@
       <tr><td>Scale and colour</td><td><code>0C</code>..<code>12</code> <code>14</code> <code>2E</code> <code>28</code>..<code>2A</code> <code>33</code></td><td>Composite draw word, depth-cue and scale rates, per-axis scales, colour channels</td></tr>
       <tr><td>Control</td><td><code>08</code> <code>09</code> <code>18</code>..<code>1B</code> <code>0B</code> <code>22</code></td><td>Halt; wait (timer at <code>+0x54</code>); two nestable counted loops (count bit <code>0x4000</code> = loop forever); continue</td></tr>
       <tr><td>Flags</td><td><code>31</code> <code>32</code> <code>3A</code> <code>3B</code> <code>43</code> <code>15</code></td><td>AND / OR the local flag bank at <code>+0x62</code>; set / clear actor flag bit 2; camera-relative node bits</td></tr>
-      <tr><td>Tweens and keys</td><td><code>0A</code> <code>2C</code> <code>30</code> <code>34</code> <code>36</code> <code>3C</code>..<code>3F</code> <code>46</code></td><td>VDF morph lanes; allocate / free a key buffer; tween setup and duration; seat or retarget a keyframe pose; blend cursor and rate; tween-delta seed</td></tr>
+      <tr id="0x0a---keyframe_load"><td>Tweens and keys</td><td><code>0A</code> <code>2C</code> <code>30</code> <code>34</code> <code>36</code> <code>3C</code>..<code>3F</code> <code>46</code></td><td>VDF morph lanes; allocate / free a key buffer; tween setup and duration; seat or retarget a keyframe pose; blend cursor and rate; tween-delta seed</td></tr>
       <tr><td>Render setup</td><td><code>13</code> <code>1C</code> <code>1E</code> <code>1F</code> <code>23</code> <code>42</code> <code>44</code> <code>45</code></td><td>Draw-kind-4 nodes (default emitter, sprite arm, lightning-style ribbon) and the emitter-select word, a beam length, the VRAM wrap-scroll, a morph install, a framebuffer grab</td></tr>
       <tr><td>Sprites</td><td><code>24</code> <code>26</code> <code>27</code> <code>38</code> <code>41</code></td><td>Sprite position and UV, absolute or additive</td></tr>
       <tr><td>VRAM</td><td><code>40</code></td><td><code>MoveImage</code> a literal rect: the animated-texture strip primitive (field scenes cycle 4-frame strips this way)</td></tr>
@@ -190,7 +190,7 @@
   </aside>
 </section>
 
-<section class="doc-section" id="screen-fx-widgets">
+<section class="doc-section" id="screen-fx-widgets" data-doc-sub="screen-effect-widget-family-prot-0900">
   <h2>Screen-effect widgets (PROT 0900)</h2>
   <p>The resident slot-B overlay PROT 0900 (slot B is the second, smaller overlay window, beside the slot-A window that holds the field, battle or menu overlay) hosts four 2D screen widgets - the presentation layer of iris wipes, letterboxes and tweened panels.</p>
   <p>They are not move-VM programs. They are ordinary actors on the effect list with a per-frame handler, and all share one four-mode interpolator.</p>

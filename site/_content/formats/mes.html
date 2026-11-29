@@ -291,7 +291,7 @@
   </ul>
 </section>
 
-<section class="doc-section" id="box-packing">
+<section class="doc-section" id="box-packing" data-doc-sub="multi-segment-box-packing">
   <h2>How lines become rows and pages</h2>
   <p>A field NPC's interaction text is a flat pool of <code>0x1F</code>-lead lines, each <code>0x1F &lt;glyphs&gt; 0x00</code>. The pager types consecutive lines as one <strong>page</strong>.</p>
   <ul class="bullets">
@@ -358,7 +358,7 @@
   <p>The engine (<code>engine-dialog::dialog_window</code>) reproduces both traces vsync for vsync: <code>crates/engine-scene-host/tests/dialog_window_disc.rs</code>.</p>
 </section>
 
-<section class="doc-section" id="post-page-dispatch">
+<section class="doc-section" id="post-page-dispatch" data-doc-sub="post-page-dispatch-state-0x19">
   <h2>The control byte after a page</h2>
   <p>When the page is full and the player confirms (<code>_DAT_800846D0</code> / <code>_DAT_800846D4</code>), state <code>0x19</code> reads the next control byte past the box (masked <code>&amp; 0x7F</code>) and picks the follow-on state directly:</p>
   <div class="table-wrap"><table>

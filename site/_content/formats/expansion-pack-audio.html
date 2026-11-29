@@ -233,7 +233,7 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
     <thead><tr><th>Source</th><th>Driven by</th></tr></thead>
     <tbody>
       <tr><td>A pack sound</td><td><code>World::expansion_ambient_levels</code>, a looping bus voice per source keyed by map and index; the session keeps each at its level (eased over ~10 ms) and fades out (100 ms) the ones that left range.</td></tr>
-      <tr><td>A retail cue</td><td>The positional-emitter path (<a href="../subsystems/audio.html">audio</a>): an <code>EmitterOp::Key</code> on entering range, <code>Volume</code> (the raw <code>0..=0x3F80</code> voice level) each tick in range, <code>Release</code> on leaving it, a battle or the map.</td></tr>
+      <tr><td>A retail cue</td><td>The positional-emitter path (<a href="../subsystems/audio.html#positional-sound-emitters">audio</a>): an <code>EmitterOp::Key</code> on entering range, <code>Volume</code> (the raw <code>0..=0x3F80</code> voice level) each tick in range, <code>Release</code> on leaving it, a battle or the map.</td></tr>
     </tbody>
   </table>
   <p>Each retail-cue source holds one of the voices <code>23, 22, 21, 20</code>, by its rank among the map's cue sources; the cue loops if its sample does.</p>

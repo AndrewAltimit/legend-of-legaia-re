@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Loader</dt><dd><code>FUN_800513F0</code> registers backdrop, party blobs and monster meshes into <code>DAT_8007C018[]</code> and seeds the animation rate</dd>
-    <dt>Party meshes</dt><dd>Assembled from the player battle files; see <a href="../formats/battle-data-pack.html">battle data pack</a> and <a href="../formats/character-mesh.html">character mesh</a></dd>
+    <dt>Party meshes</dt><dd>Assembled from the player battle files; see <a href="../formats/battle-data-pack.html#battle-animations">battle data pack</a> and <a href="../formats/character-mesh.html#battle-render">character mesh</a></dd>
     <dt>Monster meshes</dt><dd>Archive record <code>+0x04</code> mesh and <code>+0x08</code> texture pool; poses in <a href="../formats/monster-animation.html">monster animation</a></dd>
     <dt>Clip channel</dt><dd>Staged <code>actor[+0x1DA]</code>, playing <code>+0x1D9</code>, camera key <code>+0x1DB</code>, commit flags <code>+0x1DC</code></dd>
     <dt>Rate</dt><dd><code>actor[+0x21D]</code>, normal <code>8</code></dd>
@@ -147,7 +147,7 @@
   </ul>
 </section>
 
-<section class="doc-section" id="ladder">
+<section class="doc-section" id="ladder" data-doc-sub="the-commits-clip-tag-ladder">
   <h2>The clip-tag ladder: what a commit stages next</h2>
   <p>Each clip entry carries a tag byte. When a clip commits, the commit routine tests the new clip's tag once and, depending on it, stages the clip that follows. A knockdown therefore brings its own get-up behind it, and a fallen party member's clips chain down to a kneel. The page calls that chain the clip-tag ladder.</p>
   <figure class="diagram">
@@ -219,7 +219,7 @@
   </table>
   </div>
 
-  <h3>The after-images are two ghost copies of the mesh</h3>
+  <h3 id="the-after-image-ghost-walk-fun_80049348">The after-images are two ghost copies of the mesh</h3>
   <p>The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
   <ul class="bullets">
     <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (horizontal blanks, the unit a frame's cost is counted in) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
@@ -228,7 +228,7 @@
   </ul>
 </section>
 
-<section class="doc-section" id="tint">
+<section class="doc-section" id="tint" data-doc-sub="how-the-tint-words-reach-the-pixel">
   <h2>Tint and blend: every colour effect is a depth cue</h2>
   <p>The tint pass packs the actor&rsquo;s colour lanes into the render node and the draw pass stages them as the GTE far colour and <code>IR0</code>: the tint and the blend weight of the formula below. The primitive&rsquo;s modulation colour becomes</p>
 <pre class="formula">baked + (tint - baked) * blend / 0x1000</pre>
@@ -241,7 +241,7 @@
   <ul class="bullets">
     <li>The <strong>capture / defeat fade</strong> ORs additive blending into the node&rsquo;s mode word, so the fading body is never an opaque black silhouette. It runs after the near-camera ghost pass, which clears the same bits, so the fade&rsquo;s OR is what the draw reads.</li>
     <li>The <strong>lone monster of a scripted fight</strong> draws on past its fade: the draw tick stamps an opaque mid-grey word over the spent colour and draws it at the weight the fade left on the node, so the body shows whole in that grey.</li>
-    <li>The <strong>near-camera ghost pass</strong> (<code>FUN_8004DC68</code>) makes a body that crowds the lens translucent. Its word also takes handler bank 2, whose leaves write one colour per primitive, so a ghosted body draws each face flat in its first corner&rsquo;s colour.</li>
+    <li id="the-near-camera-ghost-pass-fun_8004dc68">The <strong>near-camera ghost pass</strong> (<code>FUN_8004DC68</code>) makes a body that crowds the lens translucent. Its word also takes handler bank 2, whose leaves write one colour per primitive, so a ghosted body draws each face flat in its first corner&rsquo;s colour.</li>
     <li>The <strong>target cursor</strong> dims every monster it is not on (its own arm of the pass, colour <code>0x010101</code> at full weight). The monster it points at does not pulse: the tint state machine <code>FUN_80050120</code> has no arm for its flag, so the body draws on the neutral word the cursor stamped.</li>
   </ul>
   <p>Shading itself is on <a href="shading.html">shading and palettes</a>.</p>
@@ -289,7 +289,7 @@
     <span class="see-also-label">Reference</span>
     <a href="battle.html">Battle</a>
     <a href="battle-action.html">Action state machine</a>
-    <a href="battle-action-helpers.html">Action helpers</a>
+    <a href="battle-action-helpers.html#fun_801e09f8---cast-effect-census--projectile-flight--impact">Action helpers</a>
     <a href="battle-stage-camera.html">Stage and camera</a>
     <a href="cast-module.html">Cast modules</a>
     <a href="shading.html">Shading</a>

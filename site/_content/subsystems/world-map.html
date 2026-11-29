@@ -111,7 +111,7 @@
   <ul class="bullets">
     <li><strong>Camera-relative d-pad.</strong> The remap is not trigonometry: the held direction is looked up in an eight-entry compass ring and rotated by a whole number of 45-degree octants, so "screen up" always walks toward the top of the screen (<a href="#compass-ring">the ring</a>).</li>
     <li><strong>Two walk components.</strong> <code>map01</code>'s walls split Drake into two walkable areas that do not connect. Rim Elm's side never reaches the Ravine (<code>keikoku</code>) mouths; the crossing is a scene - <code>suimon</code>, the sluice-gate puzzle - whose far exit opens only after its own entry script sets flag <code>0x27B</code>. So the chapter-1 route to the Ravine is <code>map01 &rarr; suimon &rarr; map01 &rarr; keikoku</code>.</li>
-    <li><strong>The opening fly-in.</strong> During the New Game descent onto Rim Elm the cutscene timeline owns the camera instead: a snap to a high aerial shot, then a quadratic-ease-out glide down over 900 frames (<a href="cutscene.html">cutscenes</a>).</li>
+    <li><strong>The opening fly-in.</strong> During the New Game descent onto Rim Elm the cutscene timeline owns the camera instead: a snap to a high aerial shot, then a quadratic-ease-out glide down over 900 frames (<a href="cutscene.html#timeline-execution-engine-port">cutscenes</a>).</li>
   </ul>
 
   <h3 id="compass-ring">Which way is up: the pad remap</h3>
@@ -133,7 +133,7 @@
   <p>Two tests pin the convention, one of which fails on a single-axis sign flip because a reflection and a rotation project differently.</p>
 </section>
 
-<section class="doc-section" id="entity-sm" data-doc="entity-tick-and-encounters">
+<section class="doc-section" id="entity-sm" data-doc="entity-tick-and-encounters" data-doc-sub="fun_801da51c---world-map-entity-tick">
   <h2>How a step becomes a battle</h2>
   <p>On each tile crossing the player's tile selects the first <strong>region</strong> whose box contains it. The region's rate drains a step counter, and when the counter reaches zero a formation (the set of monsters for one fight) is rolled from the region's slice of rows.</p>
   <p>The roll does not start the battle itself. It hands the formation to a <strong>carrier entity</strong> - one script-placed entity per scene, distinct from the player - that runs a five-state machine every frame:</p>
@@ -180,7 +180,7 @@
   <p>Scene and town transitions are <em>not</em> in this machine - they are the field VM's scene-change op (<a href="#entrances">entrances</a>). Install sequence and the scripted arming ops: <a href="world-map-internals.html#install">internals</a>.</p>
 </section>
 
-<section class="doc-section" id="entrances" data-doc="scenes-and-entrances">
+<section class="doc-section" id="entrances" data-doc="scenes-and-entrances" data-doc-sub="scene-destinations">
   <h2>Where the towns are: entrances and story gates</h2>
   <p>How does stepping on a tile mean "enter Rim Elm"? The kingdom <code>.MAP</code> holds walk-on tile triggers. Each points at a partition-2 record in the scene MAN, and that record is a small script: a named scene change (op <code>0x3F</code>), a one-shot cutscene beat, or both. Two story-flag lists stand in front of it:</p>
   <ul class="bullets">
@@ -265,7 +265,7 @@
   </figure>
   <ul class="bullets">
     <li><strong>The ground is a heightfield.</strong> The executable&rsquo;s floor sampler (<code>FUN_80019278</code>) bilinearly interpolates the four corner nibbles of the <code>.MAP</code>&rsquo;s floor grid through a height table, so the continent is a smooth surface; the port builds one quad per cell with the same corner heights.</li>
-    <li><strong>The mesh resolver runs inside the allocator.</strong> Spawning a placed actor reads its object record and picks <code>record[+0x10]</code> plus the scene pack&rsquo;s base index out of the global mesh table; a placed spawn is also gated on the MAN interaction record for its cell.</li>
+    <li id="placed-actors-and-the-mesh-resolver"><strong>The mesh resolver runs inside the allocator.</strong> Spawning a placed actor reads its object record and picks <code>record[+0x10]</code> plus the scene pack&rsquo;s base index out of the global mesh table; a placed spawn is also gated on the MAN interaction record for its cell.</li>
     <li><strong>A landmark whose bind names a clip is posed by it.</strong> As in a town, a multi-object landmark draws each part at its bone&rsquo;s transform for the actor&rsquo;s clip frame.
       <ul class="bullets">
         <li><strong>Conkram&rsquo;s giant shell</strong> on the Karisto map is one. The lid is a one-bone clip whose first frame lifts it, moves it north and pitches it back so it stands open behind the town, and the bind script picks the first or the last frame on a <a href="../reference/glossary.html#t-story-flag">story flag</a>. Drawn unposed, the lid lay flat in front of the town; posed off both script arms at once it lay over the town.</li>
@@ -362,7 +362,7 @@
     </svg>
     <figcaption>Game mode 12 is the hinge in both directions: it pages the map module in over the field overlay's first <code>0x4000</code> bytes, and puts them back on the way out. The two never coexist.</figcaption>
   </figure>
-  <p><strong>Two occupants of one slot.</strong> The world map has no overlay of its own: the walk is the field overlay (PROT 0897) running a kingdom scene. PROT 0981 holds one framed function - the display tick, a six-arm dispatcher on its own mode word (an arm is one numbered case of a state machine) - and three leaves: enter / reset (which snapshots the walk camera into the module&rsquo;s own block), the place-record stepper and the camera clamp. All four are ported in <code>legaia_engine_field::map_display</code>.</p>
+  <p id="the-top-view-image-on-the-disc-is-prot-0981"><strong>Two occupants of one slot.</strong> The world map has no overlay of its own: the walk is the field overlay (PROT 0897) running a kingdom scene. PROT 0981 holds one framed function - the display tick, a six-arm dispatcher on its own mode word (an arm is one numbered case of a state machine) - and three leaves: enter / reset (which snapshots the walk camera into the module&rsquo;s own block), the place-record stepper and the camera clamp. All four are ported in <code>legaia_engine_field::map_display</code>.</p>
   <p>The six arms, and the interactive mode that runs between them:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Mode</th><th>What the frame does</th></tr></thead>

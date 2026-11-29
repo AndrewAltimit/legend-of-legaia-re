@@ -23,7 +23,7 @@
     <li>Sub-options of the swap are <code>--delilas-moves hybrid|delilas</code>, <code>--delilas-arts-voice original|adjusted|removed</code> and <code>--delilas-che-hammer</code>.</li>
     <li>Two read-only checkers ship with them: <code>legaia-patcher delilas-verify</code> and <code>delilas-audit</code>.</li>
     <li>All three features also run in the in-browser <a href="rom-patcher.html">ROM patcher</a>, with no command line.</li>
-    <li>The shared write path and the injected-code arenas are on <a href="randomizer-internals.html">Randomizer: internals</a>.</li>
+    <li>The shared write path and the injected-code arenas are on <a href="randomizer.html#group-hooks">Randomizer: internals</a>.</li>
   </ul>
   <p>The page takes the features in that order: the challenge (its menu, its arena course, its battle rules and its reward), then the party swap (models, field form, poses, voices, the signature art, the move set, the enemy side, saves), then the cast route the signature arts share.</p>
   <h3 id="terms">Words this page uses</h3>
@@ -109,7 +109,7 @@
   <p>This half is script and data only.</p>
   <ul>
     <li><strong>Picker.</strong> The 3-option <code>0x28</code> who-enrolls picker grows to the 4-option <code>0x29</code> form - the picker arity ceiling - with the new arm appended at the record's end.</li>
-    <li><strong>Quick-path skip.</strong> Retail hides the who-menu for good once Noa or Gala has refused enrollment (flags <code>0x559</code> / <code>0x558</code>), which would strand the new option on most saves. The skip tests are <strong>retargeted at never-set flags, never NOPed</strong>: <code>0x21</code> is the field VM's frame-yield opcode (<a href="../subsystems/script-vm.html">script VM</a>), not a no-op, so filling with it breaks the clerk dialog mid-interaction.</li>
+    <li><strong>Quick-path skip.</strong> Retail hides the who-menu for good once Noa or Gala has refused enrollment (flags <code>0x559</code> / <code>0x558</code>), which would strand the new option on most saves. The skip tests are <strong>retargeted at never-set flags, never NOPed</strong>: <code>0x21</code> is the field VM's frame-yield opcode (<a href="../subsystems/script-vm.html#how-it-works">script VM</a>), not a no-op, so filling with it breaks the clerk dialog mid-interaction.</li>
     <li><strong>The new arm</strong> mirrors a retail difficulty arm exactly: gate on <code>0x378</code>, set the dome-active flag, clear the three course-unlock flags, set the course-3 request flag, then the verbatim BGM, wait and arena-warp ops.</li>
     <li><strong>Fit.</strong> The <code>koin1</code> MAN is sector-aligned with zero compressed slack, so the grown script fits only through the optimal LZS packer. If another edit (a grown language pack, say) has taken the headroom, this half skips with a note instead of failing the run.</li>
   </ul>
@@ -143,7 +143,7 @@
 
 <section class="doc-section" id="slim-clones" data-doc="-">
   <h2>The 1v2 round: slim clones</h2>
-  <p>Two full Delilas monster blocks overshoot the battle heap's distinct-monster budget. The failing allocation returns NULL, which the loader uses unchecked, so a naive 1v2 freezes at the round load (the arithmetic is on the <a href="../subsystems/battle.html">battle</a> page). The fix streams <strong>slim clones</strong> without touching the originals.</p>
+  <p>Two full Delilas monster blocks overshoot the battle heap's distinct-monster budget. The failing allocation returns NULL, which the loader uses unchecked, so a naive 1v2 freezes at the round load (the arithmetic is on the <a href="../subsystems/battle-internals.html#heap-budget">battle</a> page). The fix streams <strong>slim clones</strong> without touching the originals.</p>
   <dl class="kv">
     <dt>What a clone drops</dt><dd>most castable spell entries; mesh, stats, name and reactions stay byte-identical. The entry count and index space are preserved: a dropped slot aliases the basic-attack entry.</dd>
     <dt>Constraint 1</dt><dd>exactly one rollable castable survives per sibling. The AI's cast pick is <code>rand % castable_count</code>, and an empty menu executes the divide guard the BIOS parks on.</dd>
@@ -307,7 +307,7 @@
 
 <section class="doc-section" id="field-form" data-doc="-">
   <h2>Field form</h2>
-  <p>Each character's field mesh and atlas window (PROT 0874, see <a href="../formats/character-mesh.html">character mesh</a>) rebuild from the sibling's <strong>own field NPC mesh</strong> in the ravine duel scene's pack - retail-authored chibi geometry that fits the budget at full detail - through the same pivot-anchored bake, so the walking chains and the neck stay closed.</p>
+  <p>Each character's field mesh and atlas window (PROT 0874, see <a href="../formats/character-mesh.html#dual-consumer">character mesh</a>) rebuild from the sibling's <strong>own field NPC mesh</strong> in the ravine duel scene's pack - retail-authored chibi geometry that fits the budget at full detail - through the same pivot-anchored bake, so the walking chains and the neck stay closed.</p>
   <ul>
     <li>NPC meshes are authored for fixed-camera scenes and are not watertight from free angles, so the rebuilt head and torso carry a winding-reversed twin per prim, narrowed by a size ladder until the container fits; the hair shell's genuine openings are sealed with flat fills.</li>
     <li>The head re-lays into the character's atlas window; bodies stay flat vertex colours, the retail field style. The battle-model conversion is the fallback when the NPC source is unavailable.</li>
@@ -316,7 +316,7 @@
 
 <section class="doc-section" id="poses" data-doc="-">
   <h2>Victory poses, battle idle and hands</h2>
-  <p>Each character's eight win-pose streams (the base "ME" archive in <code>readef.DAT</code>; see <a href="../formats/battle-data-pack.html">battle data pack</a>) are rebuilt from the sibling's own victory clip, retargeted per part from the bake's own frames and re-encoded with the retail channel-delta codec, round-trip checked through the retail decoder on every apply.</p>
+  <p>Each character's eight win-pose streams (the base "ME" archive in <code>readef.DAT</code>; see <a href="../formats/battle-data-pack.html#art-bank-me-stream-archives-readef-dat">battle data pack</a>) are rebuilt from the sibling's own victory clip, retargeted per part from the bake's own frames and re-encoded with the retail channel-delta codec, round-trip checked through the retail decoder on every apply.</p>
   <ul>
     <li><strong>A win pose loops.</strong> Every retail record carries a loop window the tick replays up to 255 times before the results sequencer moves on, authored as a seamless cycle. A one-shot flourish resampled into that shape snaps on every wrap.</li>
     <li><strong>So the lead-in stays retail, verbatim.</strong> The base streams are not victory-only: entry 0 is the Spirit power-up flourish the battle plays after every charge. Only the loop window carries the sibling's post-win cycle, phase-picked against the retail lead-in's last frame. The window bytes themselves are never written.</li>

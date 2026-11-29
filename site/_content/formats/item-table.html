@@ -45,7 +45,7 @@
   </aside>
   <ul class="bullets">
     <li><strong>The price at <code>+2</code> is decisive</strong> - verified live: War God Band = 21000, Healing Leaf = 100, the Ra-Seru / quest items = 0.</li>
-    <li><strong>The description at <code>+8</code></strong> is what the pause menu's item info window prints: the shared item-info panel <code>FUN_801D0F1C</code> draws the <code>+4</code> name (staged CLUT 6) at the window origin and the <code>+8</code> string (staged CLUT 7) one text row below (<code>WY + 0x10</code>) (<a href="../subsystems/field-menu.html">field menu</a>).</li>
+    <li><strong>The description at <code>+8</code></strong> is what the pause menu's item info window prints: the shared item-info panel <code>FUN_801D0F1C</code> draws the <code>+4</code> name (staged CLUT 6) at the window origin and the <code>+8</code> string (staged CLUT 7) one text row below (<code>WY + 0x10</code>) (<a href="../subsystems/field-menu.html#items-use-flows">field menu</a>).</li>
     <li><strong>The table's extent</strong> is found by reading until the <code>name_ptr</code> words leave the PSX-EXE data segment: the words past id <code>0xFF</code> are no longer valid pointers.</li>
   </ul>
   <h3 id="shared-id-space">One id space for every item reference</h3>
@@ -97,7 +97,7 @@
 
 <section class="doc-section" id="parser">
   <h2>In the port</h2>
-  <p><code>legaia_game_tables::item_names::ItemNameTable</code> resolves the table from a <code>SCUS_942.54</code> image at runtime through its PSX-EXE <code>t_addr</code> &rarr; file-offset map, the same resolver the <a href="art-data.html">arts-name table</a> uses in <code>legaia_art::arts_table</code>. The disc-gated <code>item_names_real</code> test pins a span of ids against the real executable.</p>
+  <p><code>legaia_game_tables::item_names::ItemNameTable</code> resolves the table from a <code>SCUS_942.54</code> image at runtime through its PSX-EXE <code>t_addr</code> &rarr; file-offset map, the same resolver the <a href="art-data.html#arts-name-table">arts-name table</a> uses in <code>legaia_art::arts_table</code>. The disc-gated <code>item_names_real</code> test pins a span of ids against the real executable.</p>
   <ul class="bullets">
     <li>The web viewer's enemy table joins drop ids to names through the parser.</li>
     <li>The shop randomizer reads the price slot (<code>legaia_game_tables::item_names::price_slot</code> / <code>legaia_patcher::item_price</code>) to drop quest items from the for-sale pool and to give chest-found equipment a value.</li>

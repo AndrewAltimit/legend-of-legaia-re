@@ -119,7 +119,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li><strong>It builds first.</strong> It builds <code>legaia-engine</code> under the <code>release-test</code> profile. <code>--no-build</code> skips that, and <code>--bless</code> refuses <code>--no-build</code>: a baseline comes from the tree it is committed with.</li>
     <li><strong>It writes the report</strong> to <code>--out</code> (default <code>captures/retail-compare/</code>).</li>
     <li><strong>It skips cleanly without data.</strong> It exits 0 with a <code>[skip]</code> line when the library or the extracted disc is missing; it looks for both in the worktree and then in the main checkout. Both are gitignored, per-machine data: the library is your own captures of your own disc.</li>
-    <li><strong>It can run another binary.</strong> <code>LEGAIA_ENGINE_BIN</code> names a binary to run with <code>--no-build</code>, which is how <a href="build-and-test-speed.html"><code>full-gate.py</code></a> holds one copy across its gates; the audio and coverage drivers read it too.</li>
+    <li><strong>It can run another binary.</strong> <code>LEGAIA_ENGINE_BIN</code> names a binary to run with <code>--no-build</code>, which is how <a href="build-and-test-speed.html#full-gate"><code>full-gate.py</code></a> holds one copy across its gates; the audio and coverage drivers read it too.</li>
   </ul>
   <p>Two things make it fast, and neither moves a score (<a href="#parallel-states-and-the-result-cache">below</a>): states run in parallel (<code>--jobs</code>), and a state whose inputs all match a previous run is reused from a cache under <code>target/retail-compare-cache/</code> (<code>--fresh</code> ignores it).</p>
   <h3 id="the-subcommand">The subcommand under the driver</h3>
@@ -252,7 +252,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li>The images are never committed.</li>
   </ul>
   <h4 id="ratchet-which-image">Telling which image a state was made on</h4>
-  <p>Which image a state was made on is read off its resident executable. Every <code>SCUS_942.54</code> byte where a candidate image differs from retail must hold the candidate&rsquo;s value in the state&rsquo;s RAM, and what else differs must fall inside the runtime mask of the retail-clean states (the same mask <a href="pcsx-redux-automation.html"><code>patch_taint_audit.py scan</code></a> learns).</p>
+  <p>Which image a state was made on is read off its resident executable. Every <code>SCUS_942.54</code> byte where a candidate image differs from retail must hold the candidate&rsquo;s value in the state&rsquo;s RAM, and what else differs must fall inside the runtime mask of the retail-clean states (the same mask <a href="pcsx-redux-automation.html#patched-disc-taint"><code>patch_taint_audit.py scan</code></a> learns).</p>
   <p>The executable cannot tell builds apart that share it - the three Delilas images do - and there the capture&rsquo;s own description names the image.</p>
   <h4 id="ratchet-shiny">A <code>shiny-seru</code> state replays that build&rsquo;s battle-entry draw</h4>
   <p>The patch&rsquo;s setup routine calls <code>rand()</code> once at battle init for its shiny roll (<code>legaia_code_hooks::shiny_seru</code>), ahead of the formation draws, and the engine&rsquo;s twin is the <code>WorldToggles::shiny_seru</code> roll. Both halves run the <a href="retail-compare-seeding.html#both-halves-run-retail-faithful">retail-faithful mode</a>, which turns that roll off.</p>
@@ -311,15 +311,15 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
       <tr><td>camera focus</td><td><code>0x80089118</code> / <code>0x80089120</code></td><td>the world X / Z the view orbits, stored negated</td></tr>
       <tr><td>headings</td><td><code>actor + 0x26</code></td><td>the player&rsquo;s, and every field-actor-ticked (<code>FUN_8003BC08</code>) node&rsquo;s, keyed by its flat record <code>+0x50</code> (<a href="#the-facing-channel">the facing channel</a>)</td></tr>
       <tr><td>BGM track word</td><td><code>0x8007BAC8</code></td><td>written by op <code>0x35</code>&rsquo;s start arms</td></tr>
-      <tr><td>fog-pool gate</td><td><code>0x8007B854</code></td><td>written only by op <code>0x4C</code> nibble 3 (<a href="../subsystems/field-ambient-fx.html">field ambient effects</a>)</td></tr>
-      <tr><td>visible-tile window</td><td>scratchpad <code>0x1F8003E8..EB</code></td><td>four signed tile offsets (<a href="../formats/encounter.html">encounter</a>); read off the state&rsquo;s scratchpad image, not main RAM</td></tr>
+      <tr><td>fog-pool gate</td><td><code>0x8007B854</code></td><td>written only by op <code>0x4C</code> nibble 3 (<a href="../subsystems/field-ambient-fx.html#fog">field ambient effects</a>)</td></tr>
+      <tr><td>visible-tile window</td><td>scratchpad <code>0x1F8003E8..EB</code></td><td>four signed tile offsets (<a href="../formats/encounter.html#view-window">encounter</a>); read off the state&rsquo;s scratchpad image, not main RAM</td></tr>
       <tr><td>party / flags / bag / gold</td><td><code>0x80084140</code>, <code>0x1A18</code> bytes</td><td>the live game-state window</td></tr>
       <tr><td>displayed frame</td><td>VRAM + display registers</td><td><a href="#image">the image channel</a></td></tr>
     </tbody>
   </table>
   </div>
   <h3 id="obs-save-window">The game-state window is the front of a save block</h3>
-  <p>The live game-state window is byte for byte the front of a save block - the save composer copies exactly these bytes over its buffer (<a href="../subsystems/save-screen.html">save screen</a>). So the corpus pads it to a block and lifts it through <code>legaia_save::SaveFile::from_retail_sc_block</code>, the same parse a memory-card load goes through. Party, story flags, the 256-slot bag and gold therefore come out in the engine&rsquo;s own schema on both sides.</p>
+  <p>The live game-state window is byte for byte the front of a save block - the save composer copies exactly these bytes over its buffer (<a href="../subsystems/save-screen.html#which-buffer-the-sum-runs-over">save screen</a>). So the corpus pads it to a block and lifts it through <code>legaia_save::SaveFile::from_retail_sc_block</code>, the same parse a memory-card load goes through. Party, story flags, the 256-slot bag and gold therefore come out in the engine&rsquo;s own schema on both sides.</p>
   <h3 id="obs-display-crop">Both emulators crop the displayed frame by one rule</h3>
   <p>A PCSX-Redux state carries its GPU as one protobuf submessage: the <code>GPUSTAT</code> word, a <code>0x400</code>-byte log of the last value written to each GP1 command, and the 1 MiB VRAM. <code>psx_pcsx_redux::gpu</code> finds it by shape (a <code>0x400</code> and a <code>0x100000</code> member side by side).</p>
   <p>It reads the display start off <code>GP1(0x05)</code> and the mode off <code>GP1(0x08)</code> - the same pair a mednafen state stores as <code>DisplayFB_XStart/YStart</code> and <code>DisplayMode</code> - so both emulators crop the displayed frame by one rule.</p>
@@ -450,7 +450,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 
 <section class="doc-section" id="menu" data-doc="menu-states">
   <h2>Menu states</h2>
-  <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen.html">save screen</a>). What the corpus does with the capture follows from that word: a pause-menu screen is reached by pressing the pad, a script-entered screen is armed the way its script arms it, and a capture with the word clear belongs to the title screen.</p>
+  <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen.html#sub-screen-function-pointer-table">save screen</a>). What the corpus does with the capture follows from that word: a pause-menu screen is reached by pressing the pad, a script-entered screen is armed the way its script arms it, and a capture with the word clear belongs to the title screen.</p>
   <p>The cases are worked through in the <a href="retail-compare-seeding.html#menu">menu section of Seeding and state kinds</a>:</p>
   <ul class="bullets">
     <li><a href="retail-compare-seeding.html#menu-pause-screens">The pause menu&rsquo;s screens are driven through the pad</a>, and <a href="retail-compare-seeding.html#menu-past-confirm">past a row&rsquo;s confirm, the press path reads the state</a>;</li>
@@ -517,7 +517,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li><strong><code>camera</code></strong> tolerances: pitch and yaw 1 within 16, 0 at 256, wrapped; <code>H</code> 1 within 4, 0 at 128; each eye word and each focus word 1 within 16, 0 at 1024. The parts are scored against the live pose or, on a field state, the <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">staging descriptor</a>, whichever the engine stands nearer.</li>
     <li><strong><code>npcs</code></strong> per placement: 0 when one side parks it on the off-map seat and the other draws it; exact coordinates when both park it; otherwise its <code>(X, Z)</code> distance, 1 within 8, 0 at 128.</li>
     <li><strong><code>bgm</code></strong> reads the engine&rsquo;s word through <code>SceneHost::bgm_track_word</code>, the park sentinel <code>0x1000</code> included. The detail marks a held track on either side (<a href="retail-compare-divergence.html#a-held-track">a held track</a>).</li>
-    <li><strong><code>view_window</code></strong> compares the bytes with the zone camera&rsquo;s, or with the form the decoration pass clips them to at the engine&rsquo;s focus, since a capture can land inside the pass (<a href="../formats/encounter.html">encounter</a>).</li>
+    <li><strong><code>view_window</code></strong> compares the bytes with the zone camera&rsquo;s, or with the form the decoration pass clips them to at the engine&rsquo;s focus, since a capture can land inside the pass (<a href="../formats/encounter.html#camera-region-the-window-is-not-cleared-with-the-scene">encounter</a>).</li>
     <li><strong><code>minigame</code></strong> words: the slot machine&rsquo;s state word and balance, the coin bank, and on a fishing exchange screen its screen, cursor, quantity and confirm row.</li>
   </ul>
   <p><code>party</code> and <code>inventory</code> are seeded straight from the retail window, so on their own they check the seeding and whatever the settle window changes (an entry script that grants or takes an item, a heal). <code>flags</code> does the same for the flag bank: its misses are bits the engine&rsquo;s entry scripts wrote during the settle window, or bits the save round trip does not carry.</p>
@@ -611,7 +611,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The image channel compares the frame retail had on screen with the frame the engine draws for the same state. It is the corpus&rsquo;s accuracy metric, so most of this section is about making the two frames comparable: the same rows, the same rasteriser rules, the same instant.</p>
 
   <h4 id="img-compared-frame">Which rows are compared</h4>
-  <p>Retail&rsquo;s drawing area is <code>320 &times; 224</code> at draw offset <code>(0, 4)</code> / <code>(0, 244)</code>, and the display scans out from the same origin (<a href="../subsystems/renderer.html">renderer</a>). The compared frame is therefore the top <code>224</code> rows of the display crop; the rows below are never drawn. A state whose display is not <code>320</code> wide is not scored; every seeded corpus state&rsquo;s is.</p>
+  <p>Retail&rsquo;s drawing area is <code>320 &times; 224</code> at draw offset <code>(0, 4)</code> / <code>(0, 244)</code>, and the display scans out from the same origin (<a href="../subsystems/renderer.html#frame-setup">renderer</a>). The compared frame is therefore the top <code>224</code> rows of the display crop; the rows below are never drawn. A state whose display is not <code>320</code> wide is not scored; every seeded corpus state&rsquo;s is.</p>
   <p>The port keeps a <code>320 &times; 240</code> logical screen whose row <code>y</code> is retail&rsquo;s draw row <code>y</code>: the <code>OFY = 114</code> bias puts the GTE origin on the same row in both.</p>
 
   <h4 id="img-accuracy-mode">The child draws the way the GPU does</h4>
@@ -674,7 +674,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
       <tr><td>engine frame far closer to the state&rsquo;s <strong>other</strong> framebuffer than to the displayed one (<code>koru_pre_*</code>, <code>cort_evolved_card_pre_doomsday</code>)</td><td>the capture instant: the engine drew retail&rsquo;s next pass, and the RAM does not say what the screen&rsquo;s pass was</td><td><a href="retail-compare-divergence.html#the-other-framebuffer">The other framebuffer</a></td></tr>
       <tr><td>retail <code>3</code> to <code>6</code> luma brighter on a PCSX-Redux state, evenly over the frame and with a stronger <code>4 x 4</code> pattern (<code>gimard_burning_attack</code>)</td><td>that emulator&rsquo;s dither on Gouraud polygons, which the image child reproduces; a residual of this shape is a polygon the child reads as the wrong kind</td><td><a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">A PCSX-Redux frame</a></td></tr>
       <tr><td>camera exact, frame smeared by stretched texture planes or one flat colour</td><td>a mesh retail does not draw there (four causes, listed under the table)</td><td>-</td></tr>
-      <tr><td>engine frame black where retail shows a floor or backdrop, every other channel exact (<code>noaru_field_card_walk</code>)</td><td>a mesh-bearing ambient part seated off its anchor: noaru&rsquo;s ice floor rides the camera focus through move-VM ext <code>0x24</code></td><td><a href="../subsystems/move-vm-overlay-ext.html">move VM overlay extension</a></td></tr>
+      <tr><td>engine frame black where retail shows a floor or backdrop, every other channel exact (<code>noaru_field_card_walk</code>)</td><td>a mesh-bearing ambient part seated off its anchor: noaru&rsquo;s ice floor rides the camera focus through move-VM ext <code>0x24</code></td><td><a href="../subsystems/move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">move VM overlay extension</a></td></tr>
       <tr><td>retail frame black beyond a rectangle, the engine&rsquo;s filled</td><td>the visible-tile window (op <code>0x46</code>); the port draws the whole scene</td><td>-</td></tr>
       <tr><td>an idle status panel in the engine frame only</td><td>the engine&rsquo;s panel placement, or its suppress / rearm gates, against retail&rsquo;s - the countdown&rsquo;s phase is aligned</td><td>-</td></tr>
       <tr><td>effect missing in the engine frame (save-point crystals, spell glows)</td><td>an actor or effect the fresh entry does not spawn, or one the port does not draw</td><td>-</td></tr>
@@ -696,7 +696,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <ul class="bullets">
     <li>a sky dome&rsquo;s back faces, which retail culls with <code>NCLIP</code> (<a href="../subsystems/renderer.html">renderer</a>);</li>
     <li>a never-spawned actor slot at the origin;</li>
-    <li>a prop at the wrong render scale (<a href="../subsystems/renderer.html">renderer</a>, field static-object placement);</li>
+    <li>a prop at the wrong render scale (<a href="../subsystems/renderer.html#backface-table">renderer</a>, field static-object placement);</li>
     <li>a window-owned prop outside the region box.</li>
   </ul>
 

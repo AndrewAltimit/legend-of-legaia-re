@@ -73,7 +73,7 @@
   <p>A fight starts one of two ways: a random roll as the player walks, or a script op the scene&rsquo;s own bytecode runs. Both end at the same encounter confirm.</p>
 
   <h3>Random encounters roll once per step</h3>
-  <p>A scene rolls only when its MAN (the scene&rsquo;s script and actor container, <a href="../formats/scene-bundles.html">scene bundles</a>) carries encounter regions. Each step then runs three things (record layout on the <a href="../formats/encounter.html">encounter record</a> page):</p>
+  <p>A scene rolls only when its MAN (the scene&rsquo;s script and actor container, <a href="../formats/scene-bundles.html">scene bundles</a>) carries encounter regions. Each step then runs three things (record layout on the <a href="../formats/encounter.html#random-encounter">encounter record</a> page):</p>
   <ul class="bullets">
     <li>a per-region rate counter;</li>
     <li>a formation-range pick;</li>
@@ -219,7 +219,7 @@
   <table class="data-table">
     <thead><tr><th>Command</th><th>What it opens</th><th>What it commits</th></tr></thead>
     <tbody>
-      <tr><td><strong>Attack</strong></td><td>the <a href="battle-command-flow.html">target cursor</a></td><td>a physical strike through the action state machine</td></tr>
+      <tr><td><strong>Attack</strong></td><td>the <a href="battle-command-flow.html#the-cursors-opening-and-the-fifth-seat">target cursor</a></td><td>a physical strike through the action state machine</td></tr>
       <tr><td><strong>Arts</strong></td><td>the per-press arts entry</td><td>the entered buffer as retail&rsquo;s <a href="battle-action-queue.html">action queue</a></td></tr>
       <tr><td><strong>Magic</strong></td><td>the caster&rsquo;s learned spells, MP-gated</td><td>a cast that runs at the caster&rsquo;s dispatch</td></tr>
       <tr><td><strong>Item</strong></td><td>the shared item-use session, ally and enemy rows</td><td>an item use on the selected item&rsquo;s side</td></tr>
@@ -296,7 +296,7 @@
   <p>At each round&rsquo;s end every afflicted actor draws one <code>rand()</code> and wakes from Numb on a one-in-eight roll (<code>FUN_801F45A4</code>).</p>
   <p>A monster that is still Numb when its turn is picked arms nothing: the turn picker&rsquo;s tail zeroes its category after every draw is spent.</p>
 
-  <h3>No status wears off with time</h3>
+  <h3 id="the-0x16e-status-halfword---retail-writer-inventory">No status wears off with time</h3>
   <p>Nothing in the battle code wears a status off with time. Every store to the status word that clears a bit is one of five things:</p>
   <ul class="bullets">
     <li>a cure;</li>
@@ -516,7 +516,7 @@
   <h4>HP and MP persist</h4>
   <p>HP and MP persist from the battle actors into the roster records, and back onto the restored field party.</p>
   <h4>The windows</h4>
-  <p>A victory raises retail&rsquo;s two framed result windows (<a href="level-up.html">level-up</a>); a wipe raises the loss window and hands the title screen its Continue cursor.</p>
+  <p>A victory raises retail&rsquo;s two framed result windows (<a href="level-up.html#windows">level-up</a>); a wipe raises the loss window and hands the title screen its Continue cursor.</p>
   <h4>Spoils</h4>
   <p>Only a seat that died and was not captured pays: a Seru the Ra-Seru took pays nothing, and neither does a monster that ran.</p>
   <p>The payout runs in a fixed order (<a href="battle-formulas.html#victory-spoils">battle formulas</a>):</p>
@@ -546,7 +546,7 @@
   <h2>Seru capture</h2>
   <p>A party member learns a <a href="../reference/glossary.html#t-seru">Seru</a>&rsquo;s spell by absorbing the Seru on the blow that kills it. That killing-blow absorb is retail&rsquo;s own roll; capture spells and capture items are a separate mechanism that only a synthetic catalog carries.</p>
 
-  <h3>The killing-blow absorb</h3>
+  <h3 id="the-retail-capture-roll-fun_801ec3e4">The killing-blow absorb</h3>
   <p>The absorb is decided inside the hit resolver <code>FUN_801EC3E4</code> at the moment a physical hit resolves.</p>
   <dl class="kv">
     <dt>Eligible hit</dt><dd>Killing blows only, by a party attacker, on a monster whose record carries a Seru id</dd>
@@ -560,7 +560,7 @@
   <h3>Capture spells and capture items</h3>
   <p>The capture <em>spells</em> and capture items are a separate mechanism, and a synthetic catalog&rsquo;s alone: no retail item descriptor carries a capture class, so a game on the disc&rsquo;s data learns Seru magic through the killing-blow absorb and worn gear (<a href="../writeups/glitches/summons-and-jette.html">the summon scans</a>).</p>
   <p>The port models them with a per-character capture-point accumulator. It banks points for every eligible party member and teaches the spell when a threshold is crossed, with a banner that plays out over the field. Those thresholds are engine-side approximations, while the killing-blow absorb above is retail&rsquo;s own roll.</p>
-  <p>The catch-rate byte is a <a href="../tooling/randomizer.html">randomizer</a> target.</p>
+  <p>The catch-rate byte is a <a href="../tooling/randomizer.html#seru-catch-rate">randomizer</a> target.</p>
 </section>
 
 <section class="doc-section" id="port-modules" data-doc="port-modules">
@@ -596,7 +596,7 @@
     <a href="battle.html">Battle</a>
     <a href="battle-command-flow.html">Command flow</a>
     <a href="battle-action.html">Action state machine</a>
-    <a href="battle-action-exit-gates.html">Exit gates and softlocks</a>
+    <a href="battle-action-exit-gates.html#hp-gate">Exit gates and softlocks</a>
     <a href="battle-formulas.html">Battle formulas</a>
     <a href="level-up.html">Level-up</a>
     <a href="../formats/encounter.html">Encounter record</a>

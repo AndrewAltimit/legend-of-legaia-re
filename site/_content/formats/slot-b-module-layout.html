@@ -57,16 +57,16 @@
       <tr><td>head table</td><td>0 to 256 words of in-image VAs - the jump table of <strong>one</strong> of the module's two switches</td><td>leading run of words inside <code>[base, base + len)</code>, stopping at the first framed function</td></tr>
       <tr><td>code</td><td>the tick's phase machine, the <code>0x801F6734</code> spawn stager, the capture-class trampolines</td><td>frame matching (below)</td></tr>
       <tr><td>spawn-record band</td><td><code>[i16 model_sel][u16 reserved][move-VM bytecode]</code> records</td><td>the consumer's own pointer-forming instruction (below)</td></tr>
-      <tr><td>inherited tail</td><td>a byte-identical, same-file-offset copy of another extracted image's bytes</td><td>out of scope here - see <a href="../subsystems/cast-module.html">cast-module</a></td></tr>
+      <tr><td>inherited tail</td><td>a byte-identical, same-file-offset copy of another extracted image's bytes</td><td>out of scope here - see <a href="../subsystems/cast-module.html#anatomy">cast-module</a></td></tr>
     </tbody>
   </table></div>
-  <p>Which switch owns the head table varies across the band, and the arm count settles it: read the <code>sltiu</code> immediate, per <a href="../subsystems/cast-module.html">cast-module</a>. The parser bounds the table without deciding its owner - the two questions are independent, and only the extent is a byte-accounting claim.</p>
+  <p>Which switch owns the head table varies across the band, and the arm count settles it: read the <code>sltiu</code> immediate, per <a href="../subsystems/cast-module.html#anatomy">cast-module</a>. The parser bounds the table without deciding its owner - the two questions are independent, and only the extent is a byte-accounting claim.</p>
 
   <h3 id="not-head-to-tail">The regions are not laid out head-to-tail</h3>
   <aside class="callout callout-trap"><p class="callout-title">Trap: "everything above the last function is data"</p>
   <p>"Head table, then code, then everything above the last function is data" does not hold for at least two images. PROT 0943 (<code>cast_curse</code>) and PROT 0961 (<code>cast_dead_end_crisis</code>) both carry <strong>framed code above their record band</strong>: 0943's frame-matched partition is four bodies ending at file <code>+0xD98</code>, then records, then three more bodies at <code>+0x135C..+0x17E0</code>; 0961's is three bodies to <code>+0x10DC</code>, records, then two more at <code>+0x1C60..+0x1D90</code>.</p>
   <p>A rule that reads the band as "past the last function" swallows those five bodies.</p></aside>
-  <p>They are real routines, but they are <strong>not this image's</strong>. All five sit above the image's own-content cut - 0943's own bytes end at file <code>+0x1037</code> (VA <code>0x801F7A0F</code>), 0961's at <code>+0x1918</code> (VA <code>0x801F82F0</code>) - and are byte-identical to PROT 0942 and PROT 0960 at the same file offsets. They are inherited residue, and a Ghidra dump prints at each of them under <em>both</em> images' names, so a dump is not evidence of ownership here. Read them at the donor: <a href="../subsystems/cast-module.html">cast-module</a> and <code>scripts/ghidra-analysis/inherited_tail.py</code>.</p>
+  <p>They are real routines, but they are <strong>not this image's</strong>. All five sit above the image's own-content cut - 0943's own bytes end at file <code>+0x1037</code> (VA <code>0x801F7A0F</code>), 0961's at <code>+0x1918</code> (VA <code>0x801F82F0</code>) - and are byte-identical to PROT 0942 and PROT 0960 at the same file offsets. They are inherited residue, and a Ghidra dump prints at each of them under <em>both</em> images' names, so a dump is not evidence of ownership here. Read them at the donor: <a href="../subsystems/cast-module.html#anatomy">cast-module</a> and <code>scripts/ghidra-analysis/inherited_tail.py</code>.</p>
   <p>So a record claim is cut at the next framed function's prologue, never run to the image end. The cut is still load-bearing - a claim that ran past it would cover code, whichever image the code belongs to - but its justification is the residue, not a second code region of the image's own.</p>
 
   <h3 id="frame-matching">Frame matching</h3>
@@ -198,14 +198,14 @@
   <p>A zero header is a legal <code>[model_sel 0][reserved 0]</code> (mesh selector 0 is a dispatchable library index) and a zero halfword is a legal opcode <code>0x00</code>, four halfwords wide, so the padding between an image's last record and whatever the packer's buffer left above it walks as a record, and the chain runs on into the <a href="../tooling/disc-coverage.html">inherited tail</a> claiming the donor's records.</p></aside>
   <p>The band's own pointers settle it: <strong>no pointer-credited record on the disc opens with eight zero bytes</strong>, and twelve chained ones did, across PROT 0919, 0932, 0933, 0934, 0944, 0947, 0948, 0950, 0957 and 0960 - every one of them the gap between an image's last record and its tail.</p>
   <p>So the chain stops at eight zero bytes, in both walkers (<code>legaia_overlay_images::slot_b_module::parse_with_tail</code> and <code>scripts/ghidra-analysis/slot_b_band.py</code>, which carries the same forever-<code>WAIT</code> fallback). PROT 0944 is the worked case: its top record ends at <code>0x1988</code> on a <code>0x09 0x0FFF</code>, zeros run to <code>0x199C</code>, and from there to the end the bytes are PROT 0942's records at the same file offsets.</p>
-  <p>Without the stop the chain claims fourteen records up to <code>0x1EC8</code>, 1412 bytes of the donor; with it, both walkers cut 0944 at <code>0x199C</code> with 0942 as donor, which is also the cut the packer-buffer prediction makes from TOC order alone (<a href="../tooling/byte-accounting.html">byte-accounting</a>).</p>
+  <p>Without the stop the chain claims fourteen records up to <code>0x1EC8</code>, 1412 bytes of the donor; with it, both walkers cut 0944 at <code>0x199C</code> with 0942 as donor, which is also the cut the packer-buffer prediction makes from TOC order alone (<a href="../tooling/byte-accounting.html#packer-buffer">byte-accounting</a>).</p>
 </section>
 
 <section class="doc-section" id="why">
   <h2>What the claims are for: the coverage tools</h2>
   <p>Two instruments consume the claims.</p>
   <ul class="bullets">
-    <li><code>asset account &lt;entry&gt;</code> credits the head table as <code>toc</code> and each record as <code>record</code>, so a band entry's residue report shows what is left rather than reporting the module's whole data half as unwalked (<a href="../tooling/byte-accounting.html">byte-accounting</a>).</li>
+    <li><code>asset account &lt;entry&gt;</code> credits the head table as <code>toc</code> and each record as <code>record</code>, so a band entry's residue report shows what is left rather than reporting the module's whole data half as unwalked (<a href="../tooling/byte-accounting.html#the-slot-b-images">byte-accounting</a>).</li>
     <li><code>scripts/ci/disc-coverage.py</code> carries the records as the <code>spawn_record_band</code> shape and takes them out of the <strong>code</strong> denominator (<a href="../tooling/disc-coverage.html">disc-coverage</a>).</li>
   </ul>
   <p>The second one matters because a record band otherwise scores as un-dumped code: <code>in_data_segment</code>'s second leg rejects a run holding a <code>lui $rt, 0x80xx</code>, and a record's move-VM bytecode is arbitrary bytes, so a long enough band contains that word by accident.</p>
@@ -221,7 +221,7 @@
     <a href="../subsystems/move-vm-overlay-ext.html">Move-VM overlay extensions</a>
     <a href="../tooling/byte-accounting.html">Byte accounting</a>
     <a href="../tooling/disc-coverage.html">Disc coverage</a>
-    <a href="move-power.html">Move-power table (effect prototypes)</a>
+    <a href="move-power.html#spawn-path">Move-power table (effect prototypes)</a>
     <a href="../subsystems/move-vm.html">Move VM</a>
     <a href="prot.html">PROT.DAT</a>
   </div>

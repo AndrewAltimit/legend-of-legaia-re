@@ -183,7 +183,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
   <p>The burn-puff loop lives in the per-body pose decode, which only the draw callback reaches. A hidden body (colour word zero) or one rejected for standing at the lens therefore sheds nothing and draws no <code>rand()</code>, whatever impact selector it keeps.</p>
   <p>The loop runs once per <em>draw</em>, and each after-image ghost is a draw: a burning body with two ghosts sheds three times a lone body's puffs, as Astral Wave's charge shows. The port gates its burn sprites on the draw plan's verdict.</p>
 
-  <h3>Projectiles: counted late, and marking their victim every pass</h3>
+  <h3 id="fun_801e09f8---cast-effect-census--projectile-flight--impact">Projectiles: counted late, and marking their victim every pass</h3>
   <p><strong>The projectile census runs in the draw tick's preamble</strong>, after every node's tick of the pass. The action state machine therefore reads the census one pass later, and a landing's reaction commits on the victim's next node tick.</p>
   <p><strong>A landed slot marks its victim on every pass.</strong> While a slot drains, each pass does two things to the victim:</p>
   <ul class="bullets">
@@ -255,11 +255,11 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
     <figcaption>Top-down stage, party at the bottom. Each sketch is one helper; the round start runs the first one&rsquo;s whole-formation form as well.</figcaption>
   </figure>
 
-  <h3>1. The seed recentre puts an Attack&rsquo;s target on the origin</h3>
+  <h3 id="fun_801efe44---the-action-seeds-formation-recentre">1. The seed recentre puts an Attack&rsquo;s target on the origin</h3>
   <p>The seed recentre (<code>FUN_801EFE44</code>) runs for every category but Run. It squashes a span over <code>0x800</code>, then boxes only an Attack&rsquo;s target (or its whole side for the group codes) and subtracts the box&rsquo;s centre from every included actor, so a melee opens with its target on the stage origin. The round start&rsquo;s <code>FUN_801DB318</code> does the same over the whole formation.</p>
   <p><strong>Empty party seats count.</strong> Retail keeps a struct behind every pool slot, so in a solo fight the two empty party seats move with the formation and weigh in every later box. The port keeps their ground positions for exactly that reason.</p>
 
-  <h3>2. The make-way step clears the attacker&rsquo;s lane</h3>
+  <h3 id="the-make-way-step-state-0x14-and-the-sm-tail">2. The make-way step clears the attacker&rsquo;s lane</h3>
   <p>State <code>0x14</code> gives each bystander a heading a quarter turn off the attack line, on whichever side it already stands, and seeds a countdown from the melee monster&rsquo;s size class. The action state machine&rsquo;s shared tail then steps those actors each pass until the countdown drains. Without it, an approach runs straight through a partner standing in the lane.</p>
 
   <h3>3. The separation pass nudges overlapping bodies apart</h3>
@@ -301,7 +301,7 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
     <span class="see-also-label">Reference</span>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-action-queue.html">Action queue</a>
-    <a href="battle-formulas.html">Battle formulas</a>
+    <a href="battle-formulas.html#seru-side-effects">Battle formulas</a>
     <a href="battle-stage-camera.html">Stage and camera</a>
     <a href="cast-module.html">Cast modules</a>
     <a href="effect-vm.html">Effect VM</a>

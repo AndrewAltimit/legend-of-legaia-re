@@ -275,7 +275,7 @@ stage = { scene = "rikuroa" }              # the block's own pick</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>What a stream brings.</strong> The stream brings the whole stage: the backdrop shell drawn twice, its second-copy transform and outdoor class from the stage tables, and the ground-grid tile, whose page and palette every stage stream carries at the grid's fixed address (<a href="../subsystems/battle-stage-camera.html">battle stage</a>).</li>
+    <li><strong>What a stream brings.</strong> The stream brings the whole stage: the backdrop shell drawn twice, its second-copy transform and outdoor class from the stage tables, and the ground-grid tile, whose page and palette every stage stream carries at the grid's fixed address (<a href="../subsystems/battle-stage-camera.html#stage-stream-selection">battle stage</a>).</li>
     <li><strong>What the tint reaches.</strong> The textured shell and the ground tile take it; the shell's untextured <code>F*</code> / <code>G*</code> panels keep their colours.</li>
     <li><strong>When the tint lands.</strong> The stage's palettes are tinted as the stage stream re-uploads them on the battle edge (<code>resolve_battle_stage</code>), so both hosts draw the same stage from one VRAM.</li>
     <li><strong>Validation.</strong> The validator checks the block against the disc and, with a disc resolver, the index against the block's stage streams (<code>DiscResolver::battle_stage_count</code>).</li>

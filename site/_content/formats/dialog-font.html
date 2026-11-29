@@ -372,7 +372,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <li><strong>Spell info</strong> (window 20). <code>FUN_801D2E74</code> draws the <code>0x80075DB0</code> description through <code>FUN_8003CD00</code> at <code>(WX, WY+0xE)</code> (<code>0x801D3004..0x801D3018</code>), then "MP Used" at <code>WY+0x2A</code> (<code>0x801D3020</code>), so two rows fit above it.</li>
     <li><strong>Shop.</strong> The shop's description box <code>FUN_801D4A80</code> reaches the same <code>FUN_800337B0</code> / <code>FUN_8003CD00</code> pair.</li>
   </ul>
-  <p>Both windows' content rects are <strong>144 px</strong> (<code>0x90</code>) wide from <code>WX</code>: the descriptor rects <code>(14,108,144,40)</code> and <code>(14,152,144,52)</code> on the <a href="../subsystems/field-menu.html">field menu</a> page, and the same <code>0x90</code> as the box <code>FUN_801D0F1C</code> frames at <code>(WX, WY+0x38)</code>. So a description line fits when it measures at most 144 px at pad <code>0</code>.</p>
+  <p>Both windows' content rects are <strong>144 px</strong> (<code>0x90</code>) wide from <code>WX</code>: the descriptor rects <code>(14,108,144,40)</code> and <code>(14,152,144,52)</code> on the <a href="../subsystems/field-menu.html#window-table">field menu</a> page, and the same <code>0x90</code> as the box <code>FUN_801D0F1C</code> frames at <code>(WX, WY+0x38)</code>. So a description line fits when it measures at most 144 px at pad <code>0</code>.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: <code>FUN_8003CD00</code> is not a wrapper</p>
     <p>Its only comparisons are <code>slt v0,s2,v1</code> at <code>0x8003CD50</code>, which keeps the widest <code>FUN_80036888</code> result, and <code>sltiu v0,v0,0x20</code> at <code>0x8003CD68</code>. When the string's first byte is below <code>0x20</code> it steps the pointer by the <code>FUN_80036044</code> unit count (<code>0x8003CD74..0x8003CD7C</code>) and draws again <code>0xD</code> lower (<code>0x8003CD84</code>); any other string is drawn once.</p>
@@ -398,7 +398,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <p>Strings the game joins at run time go through the <code>FUN_8003CAC4</code> concatenation sites: 14 in PROT 0898, 8 across the steal, Fatal Decision, Nighto and Aluru modules and 2 in SCUS. They are concatenations of census strings and names, so they are bounded by their parts rather than measured.</p>
   </div></details>
   <p>The shipped game never needs more than <code>0xB3</code> of the run. The buffer overrun in the Spikefish Flute escape freeze (<a href="../writeups/glitches/field-oddities.html#spikefish-flute-freeze">field oddities</a>) comes from a source string with no terminator, not from a long one.</p>
-  <p>The text-actor walker <code>FUN_80031D00</code> has no escape ops of its own: it walks the drawable list and reads no glyph stream (<a href="../reference/re-do-not-re-walk.html">falsified readings</a>).</p>
+  <p>The text-actor walker <code>FUN_80031D00</code> has no escape ops of its own: it walks the drawable list and reads no glyph stream (<a href="../reference/re-do-not-re-walk.html#menus-ui">falsified readings</a>).</p>
 </section>
 
 <section class="doc-section" id="rendering-pipeline" data-doc="rendering-pipeline">

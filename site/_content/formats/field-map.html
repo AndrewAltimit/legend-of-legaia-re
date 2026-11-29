@@ -57,7 +57,7 @@
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: no region is dead after load</p>
   <p>Retail reads every region for as long as the scene runs, not only at load. The descriptor table is the one that is easy to assume dead after the init sweep <code>FUN_8003A55C</code>: the sub-area window sweep <code>FUN_801D7B50</code> indexes it again on every camera re-centre, together with the live collision grid (for the floor nibble) and the live object-index map (for the <code>0x400</code> ownership bit).</p></aside>
-  <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion.html">the object bind</a>.</p>
+  <p>The engine keeps the descriptor region on <code>FieldTerrain::static_window</code> beside the grids it already holds; see <a href="../subsystems/field-locomotion-internals.html#the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">the object bind</a>.</p>
 </section>
 
 <section class="doc-section" id="trigger-block">
@@ -126,7 +126,7 @@
   <h3 id="byte-statistics-do-not-identify-it">Byte statistics do not identify it</h3>
   <p>Nothing about the byte statistics of a field map says "content". The four regions are sparse by construction - a small map leaves most of two <code>128 x 128</code> grids at zero - so a statistical classifier scatters these entries across <code>mostly_zeros</code> (a <em>placeholder</em> verdict, which is the wrong answer for the file that carries every scene's collision data) and <code>unknown_low_entropy</code>, with a handful of the densest landing in <code>unknown_other</code>.</p>
   <p>Only the fixed footprint and the trigger-block chain separate them from padding.</p>
-  <p>The corollary is a measurement trap worth carrying: a statistical class is not a verdict. See <a href="../tooling/disc-coverage.html">disc-coverage</a>.</p>
+  <p>The corollary is a measurement trap worth carrying: a statistical class is not a verdict. See <a href="../tooling/disc-coverage.html#statistical-class">disc-coverage</a>.</p>
 </section>
 
 <section class="doc-section" id="numbering">

@@ -35,7 +35,7 @@
     <li><b>Fade</b><span>a yes fades the screen to white and waits 48 frames</span></li>
     <li><b>Warp</b><span>the <strong>mode-24 minigame warp</strong>: field-VM op <code>0x3E</code> with <code>op0 = 100</code> (sub-id 0) sets game mode <code>0x18</code> and loads the overlay</span></li>
   </ol>
-  <p>The warp is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game returns to the exact field state it suspended. The mechanism is on the <a href="script-vm.html">field / event VM</a> page, and the signboard record is laid out on the <a href="world-map-internals.html">world-map internals</a> page.</p>
+  <p>The warp is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game returns to the exact field state it suspended. The mechanism is on the <a href="script-vm-internals.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page, and the signboard record is laid out on the <a href="world-map-internals.html#talk-to-the-action-button">world-map internals</a> page.</p>
   <p>Which signboard you read decides which pond you fish:</p>
   <div class="table-wrap">
   <table>

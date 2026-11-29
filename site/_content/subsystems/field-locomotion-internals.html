@@ -70,7 +70,7 @@
   <p>A PCSX-Redux film walking into Mei&rsquo;s house in Rim Elm steps into the doorway on vsync <code>12</code> and the door engages on <code>14</code>. The port probed after the step from where it ended, so whenever the box edge fell on a frame boundary it touched one frame early and left the player a step short of retail&rsquo;s. It now takes its leading points from the step&rsquo;s last probe (<code>FieldLocomotion::walk_probe_from</code>), and, with two seats of the film harness fixed beside it, the walk film of that door agrees with retail&rsquo;s on every row.</p>
 </section>
 
-<section class="doc-section" id="room-mask">
+<section class="doc-section" id="room-mask" data-doc-sub="the-region-type-mask-is-a-latch">
   <h2>The room you landed in, not the tile you stand on</h2>
   <p>A scene&rsquo;s system script often picks the current room from the <strong>region-type mask</strong> (<code>_DAT_8007B8F4</code>, one bit per kind-3 region box over the player): each pass it installs the first room whose bit is set - that room&rsquo;s floor-height ladder, view window and floor oscillators. Retail writes the mask only when the player <em>lands</em> somewhere: a re-centre (scene entry, a door warp, a scripted player move, the leader swap), a camera-zone query, <code>[4C 3D]</code>, or every frame while a script holds scratchpad bit 22. A walk never rewrites it.</p>
   <p>That is what keeps overlapping rooms apart. <code>conc</code>&rsquo;s southern hall shares one open column with the room on each side; a mask rebuilt per tile would hold both rooms&rsquo; bits there and the selector would install the two ladders on alternate passes - every floor tier jumping hundreds of units a frame, the whole town shaking while the player stands by the wall. The port latches the mask where retail does.</p>
@@ -292,7 +292,7 @@
       </table>
     </div>
 
-  <h3 id="ref-object-records-and-the-two-spawners">Object records and the two spawners</h3>
+  <h3 id="ref-object-records-and-the-two-spawners" data-doc-sub="object-record-format-0x0000-0x20-byte-stride">Object records and the two spawners</h3>
     <div class="disclosure-body">
       <table class="data-table">
         <thead><tr><th>Offset</th><th>Type</th><th>Meaning</th></tr></thead>
@@ -306,7 +306,7 @@
           <tr><td><code>+0x12</code></td><td>u16</td><td>flags; <code>0x4</code> = placed</td></tr>
         </tbody>
       </table>
-      <p>A placed record becomes an actor through exactly one of two sweeps. The scene-init sweep resolves the record's <strong>bind</strong> (the gate-0 trigger on its footprint anchor) and skips unbound records; the sub-area window rebuild spawns from the tile words with no bind lookup. The sets are complementary (Rim Elm: 37 bound + 9 unbound = 46), so every placed record draws. A bound record with a clip id is posed by that clip's frame 0 - the cupboard's hinge doors hang through the floor without it. Parser <code>legaia_scene_formats::field_objects</code>.</p>
+      <p id="the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">A placed record becomes an actor through exactly one of two sweeps. The scene-init sweep resolves the record's <strong>bind</strong> (the gate-0 trigger on its footprint anchor) and skips unbound records; the sub-area window rebuild spawns from the tile words with no bind lookup. The sets are complementary (Rim Elm: 37 bound + 9 unbound = 46), so every placed record draws. A bound record with a clip id is posed by that clip's frame 0 - the cupboard's hinge doors hang through the floor without it. Parser <code>legaia_scene_formats::field_objects</code>.</p>
     </div>
 
   <h3 id="ref-scene-entry-which-map-which-script-which">Scene entry: which <code>.MAP</code>, which script, which encounters</h3>

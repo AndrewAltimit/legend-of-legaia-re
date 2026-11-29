@@ -87,7 +87,7 @@
   </figure>
 </section>
 
-<section class="doc-section" id="authored-octant" data-doc="-">
+<section class="doc-section" id="authored-octant" data-doc="-" data-doc-sub="gp0x2d8-is-authored-not-computed">
   <h2>Reading the pad: the camera turn is authored, not computed</h2>
   <p>The pad remap rotates the held direction by an eighth-turn index. Nothing in retail derives that index from the camera. Its writers across the whole disc are two, and both are content: a field-VM op that sets it to a literal, and the tile-board walker. A scene author picks the octant to match the fixed camera the same script installs; a bare tile crossing never changes it.</p>
   <ul class="bullets">
@@ -107,7 +107,7 @@
     </tbody>
   </table>
   </div>
-  <p>The walk clip is chosen the same way the step is: no direction held is the idle base, a direction under the plain walk step is the walk base, and any other step is the run base. The run button word is one of four button masks the new-game init seeds into the save block; that init is their only writer anywhere, so retail has no way to rebind them.</p>
+  <p id="the-clip-base-and-the-settle-tail">The walk clip is chosen the same way the step is: no direction held is the idle base, a direction under the plain walk step is the walk base, and any other step is the run base. The run button word is one of four button masks the new-game init seeds into the save block; that init is their only writer anywhere, so retail has no way to rebind them.</p>
 </section>
 
 <section class="doc-section" id="frame-denomination" data-doc="the-frame-denomination-law">
@@ -230,7 +230,7 @@
   <p>The <code>.MAP</code> is the first <code>0x12000</code> bytes, streamed by CD-DMA at scene load; a write-watchpoint on the live grid catches only the DMA writer. Scripts then paint story-conditional rectangles on top with <code>4C 7s</code> - Rim Elm's south gate stays painted shut until the story opens it.</p>
 </section>
 
-<section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878">
+<section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878" data-doc-sub="floor-height-two-models">
   <h2>Height: two floor models</h2>
   <p>The walk controller only writes X and Z. After it commits, a second controller re-samples the floor under the new position and glides Y toward it, 12 units a vsync; a third probes ahead along the last step and starts a scripted hop when the floor rises a ledge. The glide runs under a script's movement lock too, so a player a cutscene walks up a stair climbs it the same way.</p>
   <table class="data-table">
@@ -306,7 +306,7 @@
   <p>Which sub-step of a walking frame touches a door, and the film of Mei&rsquo;s house that pins it, is on the internals page: <a href="field-locomotion-internals.html#touch-probe-order">a door is touched from where the sub-step starts</a>.</p>
 </section>
 
-<section class="doc-section" id="trigger-block" data-doc="intra-scene-doorways---the-walk-touch-teleport-family">
+<section class="doc-section" id="trigger-block" data-doc="intra-scene-doorways---the-walk-touch-teleport-family" data-doc-sub="trigger-block-0x10000---four-kind-sub-tables">
   <h2>Triggers: doors, beats and teleports</h2>
   <p>Crossing onto a new tile (<code>tile = (world &minus; 0x40) &gt;&gt; 7</code>, compared against last frame's) looks the tile up in the trigger block. Scene entry marks the compare stale, so the arrival tile fires on the first tick.</p>
   <table class="data-table">
@@ -335,7 +335,7 @@
   <p><strong>A door teleport re-centres the placed-object window.</strong> The sub-area sweep keeps a list of the window-owned placements around the camera&rsquo;s latched region box, and only a re-centre rebuilds it.</p>
   <p>A script door&rsquo;s player arm (<code>0x23</code> or <code>4C 51</code> aimed at the player) calls the re-centre on the landing tile, as do the kind-0 warp landing and the leader swap. Without it, leaving a house keeps the interior&rsquo;s box and the street&rsquo;s window-owned scenery stays hidden until something else re-centres.</p>
   <p>The port re-centres from the same arms: a door&rsquo;s contact runs the door&rsquo;s own record, whose jump goes through the player arm.</p>
-  <p><strong>A map door also cuts the camera.</strong> The kind-0 landing loads the camera block of the region the player lands in and copies its shot straight into the camera, under the fade, so the view never eases across the door. On the Sol Tower stairs (<code>kor3</code>) retail lands on the upper flight&rsquo;s fixed shot the frame the player is seated, and the port runs the same load and snap on the landing rather than keeping the lower flight&rsquo;s block and swinging its yaw round after the fade lifts.</p>
+  <p id="the-timed-kind-0-warp"><strong>A map door also cuts the camera.</strong> The kind-0 landing loads the camera block of the region the player lands in and copies its shot straight into the camera, under the fade, so the view never eases across the door. On the Sol Tower stairs (<code>kor3</code>) retail lands on the upper flight&rsquo;s fixed shot the frame the player is seated, and the port runs the same load and snap on the landing rather than keeping the lower flight&rsquo;s block and swinging its yaw round after the fade lifts.</p>
   <p><strong>The camera lands before the landing tile's record runs.</strong> The landing re-centres, queries the destination's zone, snaps the camera and clamps the focus, and only then runs the landing tile's walk-on record, so a beat the landing spawns starts on the destination's camera block. Drake Castle's door out of the hall lands on the walk-on row of Noa's market beat; composed from the hall's block, the beat glided to the hall's shot. The port runs the queued zone load under the beat's scripted shot as well.</p>
   <h3 id="door-and-room-reference">Door and room mechanics, case by case</h3>
   <p>Four more mechanisms hang off a door or a landing. Each is worked through on the internals page, with the scenes that show it and what the port does:</p>

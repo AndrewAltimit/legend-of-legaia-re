@@ -10,7 +10,7 @@
     <dt>Where</dt><dd>Battle <a href="../reference/glossary.html#t-overlay">overlay</a> (PROT 0898, resident at slot A during fights); driver <code>FUN_801E295C</code>, the overlay&rsquo;s largest function</dd>
     <dt>State</dt><dd>One byte, <code>ctx[7]</code> in the battle context at <code>0x800EB654</code>, dispatched through a 256-entry jump table with no default arm</dd>
     <dt>Band key</dt><dd>The actor&rsquo;s category byte <code>+0x1DE</code>, read once at the seed state <code>0x0C</code></dd>
-    <dt>Damage</dt><dd>Not in the state bodies - one power byte per animation hit event, through the <a href="battle-formulas.html">battle formulas</a></dd>
+    <dt>Damage</dt><dd>Not in the state bodies - one power byte per animation hit event, through the <a href="battle-formulas.html#juggle-window">battle formulas</a></dd>
     <dt>Turn end</dt><dd>Done band <code>0x50..0x52</code>, then the end gate <code>0x5A</code>, which also detects a party or monster wipe</dd>
     <dt>Confidence</dt><dd>Confirmed - every state body read from the disassembly; queue, summon loads and trigger tables capture-validated</dd>
     <dt>Used by</dt><dd><a href="battle.html">battle loader</a>, <a href="../arts.html">Arts browser</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> battle tuning</dd>
@@ -27,7 +27,7 @@
   </dl>
 </section>
 
-<section class="doc-section" id="how-it-works">
+<section class="doc-section" id="how-it-works" data-doc-sub="state-table">
   <h2>One state byte walks a band per command</h2>
   <p>Every action starts at the same three states and branches into the band its command category names. Most bands then run the Done band and the end-of-action gate; the figure shows the two paths that skip the Done band.</p>
   <figure class="diagram">
@@ -100,7 +100,7 @@
   <table class="data-table">
     <thead><tr><th>Key</th><th>Field</th><th>Values</th></tr></thead>
     <tbody>
-      <tr><td>Action category</td><td><code>actor[+0x1DE]</code></td><td>0 Tactical Arts, 1 Item, 2 Magic, 3 Attack, 4 Spirit, 5 Run / Defend</td></tr>
+      <tr id="inner-dispatch---actor-action-category"><td>Action category</td><td><code>actor[+0x1DE]</code></td><td>0 Tactical Arts, 1 Item, 2 Magic, 3 Attack, 4 Spirit, 5 Run / Defend</td></tr>
       <tr><td>Execution phase</td><td><code>ctx[7]</code></td><td>the bands in the figure, plus <code>0xFD</code> (idle hold) and <code>0xFF</code> (round end); any unhandled byte falls to the shared epilogue as a no-op</td></tr>
       <tr><td>Per-actor sub-state</td><td><code>actor[+0x1DC]</code> + scratch</td><td>flag bits (<code>0x01</code> windup done, <code>0x02</code> advance done, <code>0x04</code> exit); <code>+0x1D9</code> current anim, <code>+0x1DA</code> queued anim, <code>+0x1DF..+0x1F2</code> the action queue</td></tr>
     </tbody>
@@ -120,7 +120,7 @@
   </ul>
   <p>The choice picks animation and timing, not cost.</p>
 
-  <h3>The seed frames the camera before the category narrows its roll</h3>
+  <h3 id="ctx0xd---the-per-action-camera-angle-variant">The seed frames the camera before the category narrows its roll</h3>
   <p>The seed rolls a camera style (<code>rand() % 4</code>) and frames on it before the category arm narrows the byte (Magic stores <code>0</code>). A cast&rsquo;s seed pass and its <code>0x28</code> pass can therefore aim the camera at different yaws. A retail recording of Nova&rsquo;s Scythe Wind shows the seed pass heading for one yaw and <code>0x28</code> re-arming toward the other.</p>
 
   <h3>One Run is one roll</h3>
@@ -230,7 +230,7 @@
   <p><strong>A locked clip refuses the reaction.</strong> The cut skips an entry whose lock byte <code>+0x76</code> is set (<code>0x80047940</code>), and that clip&rsquo;s natural end then commits idle over the staged reaction (<code>0x80047B44</code>), so the reaction never plays. No flinch, block, knockdown or get-up entry is locked; the locked entries are some monsters&rsquo; walks and attack clips, so this is a body struck inside its own swing.</p>
 
   <h3>Two things an animation tick does that the state bodies rely on</h3>
-  <p><strong>A cast clip&rsquo;s burst rides with its caster.</strong> The clip&rsquo;s effect script seats some effects as a tracked handle (table codes <code>0xA</code>, <code>0x2D</code>, <code>0x2E</code>), and every animation tick re-seats that part at the acting actor, its offset turned by the actor&rsquo;s current facing. Songi steps forward through Hyper Wave and the ray burst at his chest comes with him; a part seated only once would stand behind him.</p>
+  <p id="the-per-action-effect-script-fun_801dea50"><strong>A cast clip&rsquo;s burst rides with its caster.</strong> The clip&rsquo;s effect script seats some effects as a tracked handle (table codes <code>0xA</code>, <code>0x2D</code>, <code>0x2E</code>), and every animation tick re-seats that part at the acting actor, its offset turned by the actor&rsquo;s current facing. Songi steps forward through Hyper Wave and the ray burst at his chest comes with him; a part seated only once would stand behind him.</p>
   <p class="provenance">Re-seat: <code>FUN_801DEA50</code>, <code>0x801DEA50..0x801DEBEC</code>.</p>
   <p><strong>A clip&rsquo;s last tick still fires its late records.</strong> The cue, hit and effect walks read the animation cursor as that tick&rsquo;s advance left it, before the natural-end test, so on the tick a clip ends they see the frame count, one past the last keyframe. A record gated there fires as the clip ends: a get-up&rsquo;s dust, some monsters&rsquo; walk sparks once a cycle, and the effect a party member&rsquo;s get-up and flinches spawn.</p>
 </section>

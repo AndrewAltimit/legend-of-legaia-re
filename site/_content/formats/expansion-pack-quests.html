@@ -282,7 +282,7 @@ choices = [
 
   <h3 id="inline-runner">Dialogue on the inline runner</h3>
   <p>A pack line is not drawn by code of its own: it is compiled into the bytes the retail dialogue runner already reads.</p>
-  <p><code>World::expansion_say(line_id)</code> compiles the line (<code>dialog::compile_line</code>) into the inline interaction-script bytes an NPC talk hands the field VM's dialogue runner (<code>World::start_inline_dialogue</code>), so a pack line types, pages and opens its menu through the same pager and picker as a retail line (<a href="mes.html">MES dialog</a>, multi-segment box packing). The compiled grammar:</p>
+  <p><code>World::expansion_say(line_id)</code> compiles the line (<code>dialog::compile_line</code>) into the inline interaction-script bytes an NPC talk hands the field VM's dialogue runner (<code>World::start_inline_dialogue</code>), so a pack line types, pages and opens its menu through the same pager and picker as a retail line (<a href="mes.html#box-packing">MES dialog</a>, multi-segment box packing). The compiled grammar:</p>
 <pre><code>page    = row+                       row = 0x1F &lt;encoded markup&gt; 0x00
 text    = page (0x24 page)*          0x24: next page, same box
 line    = text 0x21                  no menu: the talk ends

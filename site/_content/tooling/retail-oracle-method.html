@@ -111,7 +111,7 @@
   <ul class="bullets">
     <li><strong>State channels</strong> compare values read from memory: scene, mode, position, camera, music track, flags, combatants. Cheap, headless, precise; a failing one names the subsystem. Each needs its source address documented with evidence (<a href="retail-compare.html#observables">retail observables</a>).</li>
     <li><strong>The image channel</strong> compares the displayed frame, cropped from video memory by the original's own display registers, with the engine's. Render the engine's side the way the console did, at native resolution (<a href="../subsystems/renderer-port.html#psx">PSX-mode rasterisation</a>, <a href="retail-compare.html#image">the image channel</a>), and score with a block metric that tolerates dithering rather than a mean pixel error.</li>
-    <li><strong>Time-axis oracles</strong> judge what one frame cannot: record both sides from one state and pair frames on the game's own state-machine clock, not wall time (<a href="cast-sequence-oracle.html">cast-sequence oracle</a>).</li>
+    <li><strong>Time-axis oracles</strong> judge what one frame cannot: record both sides from one state and pair frames on the game's own state-machine clock, not wall time (<a href="cast-sequence-oracle.html#pairing">cast-sequence oracle</a>).</li>
   </ul>
   <h3 id="films">Films: comparing a stretch of time</h3>
   <p>A <em>film</em> is a time-axis oracle's recording: both sides logged frame by frame from one starting state. Three things make a film worth more than its picture score:</p>

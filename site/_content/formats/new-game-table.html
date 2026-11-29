@@ -144,7 +144,7 @@
     </tbody>
   </table>
   <p>The array is a single ordered owned-item list shared by every item category; the inventory menu only <em>filters</em> it into Items / Goods / Key tabs by item id. A real end-game save shows it: consumables, equipment and accessories all sit in this one list as plain <code>(id, count)</code> pairs, running past the first 72 slots to a <code>(0, 0)</code> terminator.</p>
-  <p>A seeded slot can therefore hold any item id regardless of category. The <a href="../tooling/randomizer.html">randomizer's starting-bag toggles</a> seed the Door of Wind / Incense consumables and the Speed Chain / Chicken Heart / Good Luck Bell accessories through this same array.</p>
+  <p>A seeded slot can therefore hold any item id regardless of category. The <a href="../tooling/randomizer.html#starting-bag-convenience-toggles">randomizer's starting-bag toggles</a> seed the Door of Wind / Incense consumables and the Speed Chain / Chicken Heart / Good Luck Bell accessories through this same array.</p>
   <p><code>legaia_game_tables::new_game::StartingInventory</code> decodes the bag by replaying the routine's <code>$v0</code>-sourced byte / halfword stores into an <code>SC</code>-offset &rarr; byte map and reading <code>(id, count)</code> slots from <code>0x1818</code>. So it reads back either the retail <code>sb</code> pair or the randomizer's packed <code>sh</code> halfword store (slot = <code>id | (count &lt;&lt; 8)</code> in one instruction).</p>
   <h3 id="flag-clear">The story-flag clear runs last</h3>
   <p>After the bag write the routine clears <code>SC + 0x1618..0x1817</code>, walking downward with <code>sb $zero, 0x1618($v1)</code> and <code>$v1</code> starting at <code>$s0 + 0x1FF</code>.</p>

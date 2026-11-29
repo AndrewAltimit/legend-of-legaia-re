@@ -22,7 +22,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
     
 </section>
 
-<section class="doc-section" id="camera">
+<section class="doc-section" id="camera" data-doc-sub="walk-view-camera-retail-model-ram-pinned">
   <h2>Walk camera and axis convention</h2>
         <div class="table-wrap"><table class="data-table">
         <thead><tr><th>Symbol</th><th>Meaning</th><th>Value / global</th></tr></thead>
@@ -43,7 +43,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
 <section class="doc-section" id="seeding">
   <h2>Portals, gates and NPCs from the disc</h2>
         <ul class="bullets">
-        <li><strong>Placements.</strong> Partition-1 records (<code>ManFile::actor_placements</code>): <code>[u8 N][N x 2 locals][model][anim_id][tile_x][tile_z][script]</code>. <code>classify_placements</code> reads the kind off the script: a genuine door warp (base <code>0x3E</code>, <code>op0</code> in <code>100..=106</code>, not extended) is a <strong>Portal</strong> to scene-type <a href="../reference/glossary.html#t-overlay">overlay</a> <code>op0 - 100</code>; an inline <code>0x1F</code> text block or a scripted-battle install (<code>op0 &lt; 100</code>) is an <strong>NPC</strong>; anything else is Plain. Eleven genuine portals exist in the whole corpus; <code>map01</code> has none, so its entrances come from the bridge below.</li>
+        <li id="classifying-the-entity-kind-from-its-script"><strong>Placements.</strong> Partition-1 records (<code>ManFile::actor_placements</code>): <code>[u8 N][N x 2 locals][model][anim_id][tile_x][tile_z][script]</code>. <code>classify_placements</code> reads the kind off the script: a genuine door warp (base <code>0x3E</code>, <code>op0</code> in <code>100..=106</code>, not extended) is a <strong>Portal</strong> to scene-type <a href="../reference/glossary.html#t-overlay">overlay</a> <code>op0 - 100</code>; an inline <code>0x1F</code> text block or a scripted-battle install (<code>op0 &lt; 100</code>) is an <strong>NPC</strong>; anything else is Plain. Eleven genuine portals exist in the whole corpus; <code>map01</code> has none, so its entrances come from the bridge below.</li>
         <li><strong>Bridge.</strong> <code>man_field_scripts::overworld_portal_sites</code> joins <code>.MAP</code> tile trigger to P2 record to <code>0x3F</code> destination + arrival tile, decoding the op-<code>0x70</code> conditional pair as <code>ConditionalDest</code>. <code>enter_world_map_scene</code> runs each record through <code>partition2_record_gates</code> / <code>World::p2_record_gates_pass</code> (retail <code>FUN_8003BDE0</code>) and installs an <code>OverworldPortal</code> only when the gate passes.</li>
     <li><strong>Drain.</strong> <code>auto_engage_world_map_portals</code> drives a matching Idle portal to its transition state once per visit; <code>SceneHost::tick</code> drains the <code>WorldMapTransition</code> - an <code>OverworldPortal</code> loads its scene and seats the arrival tile; a door portal resolves through <code>MapIdResolver</code>.
       <ul class="bullets">
@@ -51,7 +51,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
         <li><strong>Walk-on triggers.</strong> <code>SceneHost::dispatch_walk_on_trigger</code> runs in world-map mode too, leaving portal records to the entity SM and spawning beat records as timelines so their C1 one-shot latch holds.</li>
       </ul>
     </li>
-    <li><strong>Talk-to.</strong> The overworld runs the field overlay's pad controller (<code>FUN_801D01B0</code>), so its action button is the field's interaction probe <code>FUN_801CF9F4</code>: one point 64 units ahead of the player, a &plusmn;72 box against every placed actor, the touched placement's record resumed past its spawn section by the dialog SM <code>FUN_80039B7C</code>.
+    <li id="talk-to-the-action-button"><strong>Talk-to.</strong> The overworld runs the field overlay's pad controller (<code>FUN_801D01B0</code>), so its action button is the field's interaction probe <code>FUN_801CF9F4</code>: one point 64 units ahead of the player, a &plusmn;72 box against every placed actor, the touched placement's record resumed past its spawn section by the dialog SM <code>FUN_80039B7C</code>.
       <ul class="bullets">
         <li><strong>Port path.</strong> <code>tick_world_map</code> runs that path (<code>world_map_record_talk_slot</code> &rarr; <code>trigger_field_interact</code> &rarr; <code>drive_inline_dialogue</code>) against the placements' live seats.</li>
         <li><strong>Fishing signboards.</strong> The signboards (<code>map02</code> P1[7], <code>map03</code> P1[19]) are talk-to through it: frozen-lake flag <code>0x378</code> (<code>map03</code>), rod and lure holdings (<code>4C DC</code>), a yes / no picker, a white fade (<code>34 01</code>) and 48-frame wait (<code>4A 30</code>), then the record's own <code>3E 64</code> warp.</li>
@@ -67,7 +67,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
   <p>Confirmed on hardware behaviour: walking four tiles north from Uru Mais's own arrival tile under an emulator probe spawns record 42 and calls the scene-change routine with <code>MAP03</code>, returning into the field VM's <code>0x3F</code> arm. Since that tile exists only in the sidecar, the same capture is the live proof that the fall-through search is real and not just present in the code.</p>
 </section>
 
-<section class="doc-section" id="overlay-leaves">
+<section class="doc-section" id="overlay-leaves" data-doc-sub="top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers">
   <h2>Overlay terrain renderers</h2>
   <p>The per-primitive dispatcher picks its emit function from one of two tables, chosen by a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag; with the world-map overlay paged in, the overlay table's eight depth-cued slots point at overlay copies of the executable's renderers.</p>
   <div class="table-wrap"><table class="data-table">
@@ -96,7 +96,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
   <p>Each overlay leaf also bends every corner's screen Y by the curvature table entry its own depth indexes, after the back-face test and the ordering-table depth; the executable's four lit handlers never bend, and no overworld mesh reaches them. <code>mednafen-state prim-dispatch-table</code> decodes both tables from a <a href="../reference/glossary.html#t-save-state">save state</a>.</p>
 </section>
 
-<section class="doc-section" id="frame-dispatch">
+<section class="doc-section" id="frame-dispatch" data-doc-sub="per-frame-dispatch-scus-resident">
   <h2>Per-frame dispatch, horizon and pass iterator</h2>
         <p><strong>Dispatch.</strong> Two handlers from the 28-mode table at <code>0x8007078C</code> reach the render tick: the default handler <code>FUN_80025EEC</code> (<code>FUN_8001698C</code> &rarr; <code>FUN_80016444(1)</code>) and the mode-13 handler <code>FUN_80025F2C</code> (<code>FUN_8001698C</code> &rarr; overlay entry <code>0x801CE850</code> &rarr; <code>FUN_80016444(0)</code>). The argument only decides whether the early <code>FUN_8005FB84</code> block runs. The horizon call is gated on the submode register <code>_DAT_8007BC3C == 2</code>:</p>
 <pre><code>80016750  lui   v1, 0x8008
@@ -190,7 +190,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
         </tbody>
       </table></div>
       <p>Port: <code>engine-field::world_map::WorldMapController</code> models the four camera globals and the toggle (<code>tick(pad_input)</code>); <code>engine-dev-menu::dev_menu_leaves</code> holds the 24-row dev-menu model (<code>DevMenuRow</code>, <code>is_closed</code>, <code>cursor_step</code>, <code>format_fixed_decimal</code>, <code>decode_camera_readout</code>), the escape-timer scheduler, the battle-records model and the equipment stat-comparison preview; <code>engine-ui</code> owns the draw halves (<code>records_screen_draws_for</code>, <code>dev_menu_list_draws_for</code>). <code>legaia-engine play-window --world-map</code> shows the camera state in the HUD.</p>
-      <p>History: an earlier reading of the top-view controller as "the world-map controller with a normal-walk path" is falsified by its own branch target (the walk branch is the epilogue). The overworld opens the pause menu through the ordinary field arm. See <a href="save-screen.html">save screen</a>.</p>
+      <p>History: an earlier reading of the top-view controller as "the world-map controller with a normal-walk path" is falsified by its own branch target (the walk branch is the epilogue). The overworld opens the pause menu through the ordinary field arm. See <a href="save-screen.html#where-the-save-rows-pad-route-is">save screen</a>.</p>
     
 </section>
 

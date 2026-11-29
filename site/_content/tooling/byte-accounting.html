@@ -145,12 +145,12 @@
     <li>A dump whose head is outside the small encodable grammar is <em>unverifiable</em> and is credited only when its filename label names this entry.</li>
   </ul>
   <p>The grammar is deliberately small, so the instrument's silence never reads as a refutation.</p>
-  <h3>The slot-B images</h3>
+  <h3 id="the-slot-b-images">The slot-B images</h3>
   <p>An image walks this way when its map row is <strong>linked at the slot-B base</strong> - not when its index falls in a range, and not on a class. The three regions the walk recovers are each resolved by comparing a word against that base, so the base is what makes the walk apply, and it runs with or without a dump directory because those regions come out of the image itself. The walker claims the head jump table as <code>toc</code> and each spawn record as <code>record</code>.</p>
   <p>Seventy mapped images sit at that base. Sixty-four are the cast / summon band <code>0903..0966</code> - the per-spell summon stagers and capture-class cast modules the battle overlay's three entry tables reach. The other six are the two render occupants, the battle tutorial and its two stage-module siblings, and the staged texture loader. Selecting on the index band had left all six measured as if they had no head table.</p>
   <p>A record's extent is named by an <strong>instruction</strong>, not by a statistic: the module materialises the address with a <code>lui</code>/<code>addiu</code> pair and hands it to <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> in <code>$a2</code>, and the next record's pointer is the current one's end.</p>
   <p>The image's highest record has nothing above it to bound it, so its own move-VM program's terminator does - a <code>HALT</code>, an armed idle loop, or, only where neither turns up, the last maximal <code>WAIT</code> the walk stepped over.</p>
-  <p>On retail every image that has a highest record bounds it; where a walk does not terminate the record stays residue and the walker's note names its offset. Full layout: <a href="../formats/slot-b-module-layout.html">slot-B module layout</a>.</p>
+  <p>On retail every image that has a highest record bounds it; where a walk does not terminate the record stays residue and the walker's note names its offset. Full layout: <a href="../formats/slot-b-module-layout.html#resolving-the-pointer-a-spawn-call-is-handed">slot-B module layout</a>.</p>
   <p>That makes the set the cleanest class on the disc, and the numbers say why in a way no other class can match. All 70 images select this walker over 653312 bytes, and <em>every</em> claim is structural - not one byte of the accounted share comes from a magic guess. The residue is 11216 bytes, of which 2618 are zero padding. Per entry the accounted share runs 69.2% to 100.0% with a median of 99.1%; the floor is the battle tutorial, whose own content above its code is a string pool no consumer has been traced to yet.</p>
 </section>
 
@@ -306,7 +306,7 @@
   <p>With them claimed the battle overlay's residue is all slack.</p>
   <p>Directly after the affinity matrix sits a second 8x8 block of much stronger percentages that nothing addresses; the PAL and Japanese battle overlays carry the same block after the same matrix, and their readers form only the matrix base too.</p>
   <p>Two more claims close records nothing points at directly. A run between spawn records is read as a chain of <code>[header][program]</code> records and claimed only when it lands <em>exactly</em> on a pointer-credited record or on padding - both ends pinned. And the menu and field overlays each carry a window-program interpreter; the programs they are handed, most of them from <code>switch</code> arms, are claimed off those calls.</p>
-  <p>The formed-address test under all of this follows the <code>lui</code> register through copies, one indexing <code>addu</code> and branches, and drops it at any other write, the walk the <a href="address-reference-scan.html">reference scans</a> share. And a label-credited dump that opens on eight <code>nop</code>s is not counted as code: two such dumps, in the fishing and Baka Fighter images, would credit about 22 KB of data as code, so those two entries carry that much more residue than a looser account shows. Nor is an extent whose words mostly write <code>$zero</code> or decode to no instruction at all - compilers emit neither.</p>
+  <p>The formed-address test under all of this follows the <code>lui</code> register through copies, one indexing <code>addu</code> and branches, and drops it at any other write, the walk the <a href="address-reference-scan.html#how-both-scans-follow-a-register">reference scans</a> share. And a label-credited dump that opens on eight <code>nop</code>s is not counted as code: two such dumps, in the fishing and Baka Fighter images, would credit about 22 KB of data as code, so those two entries carry that much more residue than a looser account shows. Nor is an extent whose words mostly write <code>$zero</code> or decode to no instruction at all - compilers emit neither.</p>
     </div>
   </details>
   <h3 id="two-more">Two more residue runs that were not formats</h3>
@@ -350,7 +350,7 @@
     <span class="see-also-label">Tooling</span>
     <a href="disc-coverage.html">Disc coverage</a>
     <a href="port-catalog.html">Port catalog</a>
-    <a href="static-overlay-pipeline.html">Static overlay pipeline</a>
+    <a href="static-overlay-pipeline.html#a-resolution-ratio-is-not-a-base-test">Static overlay pipeline</a>
     <a href="ghidra.html">Ghidra in Docker</a>
     <a href="extraction.html">Asset extraction</a>
   </div>

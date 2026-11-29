@@ -90,14 +90,14 @@
   </figure>
   <p>Four things about the picture are worth saying in words:</p>
   <ul class="bullets">
-    <li><strong>The first prompt waits out the open.</strong> The camera's entry sweep comes first, then two passes, then the <code>0x0B</code> name hold, <code>99</code> vsyncs past the sweep's park on retail.</li>
-    <li><strong>The prompt at <code>0x1E</code> belongs to the <em>round</em>, not the turn.</strong> <code>0x14</code> is its only way in, so every round opens with Begin / Run and each member then picks from the ring in turn.</li>
+    <li id="the-opens-timeline"><strong>The first prompt waits out the open.</strong> The camera's entry sweep comes first, then two passes, then the <code>0x0B</code> name hold, <code>99</code> vsyncs past the sweep's park on retail.</li>
+    <li id="the-round-loop---what-re-arms-0x1e"><strong>The prompt at <code>0x1E</code> belongs to the <em>round</em>, not the turn.</strong> <code>0x14</code> is its only way in, so every round opens with Begin / Run and each member then picks from the ring in turn.</li>
     <li><strong>The item and magic windows commit through their own target sub-cursors.</strong> They return to the ring for the next member, or raise <code>0x6E</code> after the last.</li>
     <li><strong>A back attack skips the prompt</strong> and arms the round straight from the intro timer.</li>
   </ul>
 </section>
 
-<section class="doc-section" id="states">
+<section class="doc-section" id="states" data-doc-sub="flow-states">
   <h2>State table</h2>
   <p>Every live value of the flow byte, the address of the handler arm that runs it, what the player sees, and the states it can store next.</p>
   <div class="table-wrap">
@@ -238,10 +238,10 @@
   <p>Each committed member gets a row of three screen elements - name, command, target - from placement records <code>0x2B + 3n</code>, where <code>n</code> is the step counter.</p>
   <p>The commit arms of the window-choreography helper <code>FUN_801D388C</code> land them, seat them off the measured width of the name (<code>x = 16</code>, <code>name_w + 0x20</code>, <code>name_w + 0x60</code>) and scroll earlier rows up as the party commits. An all-target commit logs a dedicated &ldquo;all&rdquo; record in the target column.</p>
 
-  <h3>The confirm screen: Begin or Reselect</h3>
+  <h3 id="the-commit-confirm-screen-0x6e">The confirm screen: Begin or Reselect</h3>
   <p>The commit-confirm screen (<code>0x6E</code>) is raised after the <strong>last member that can act</strong> has committed, for every party size - a solo party reaches it off its only member. No option gates it. Begin arms the round (<code>0xFE</code>); Reselect reopens the ring.</p>
 
-  <h3>How a target reaches the action SM</h3>
+  <h3 id="the-cursors-opening-and-the-fifth-seat" data-doc-sub="battle-target-picker">How a target reaches the action SM</h3>
   <p>A sweep target reaches the action SM as a target-group code, not a sentinel: the flow writes actor <code>+0x1DD = 8</code> for the party row and <code>9</code> for the enemy row, and a self-target writes the caster's own slot.</p>
   <p>The single-enemy cursor is not a slot-order walk either:</p>
   <ul class="bullets">
@@ -268,7 +268,7 @@
   <p>The same window is what the failed-run message and the level-up banner skips of the action state machine read.</p>
 </section>
 
-<section class="doc-section" id="boss-stage">
+<section class="doc-section" id="boss-stage" data-doc-sub="what-the-two-boss-stage-modules-do-overlays-968--969">
   <h2>The Cort stage modules (overlays 968 / 969)</h2>
   <p>Both modules are one function over the whole of their own code, and each is a phase machine on <code>ctx[+0x289]</code> driving the <strong>first monster seat</strong>. Neither is a <a href="cast-module.html">cast module</a>: none of the three cast entry tables names them, and only the stage pager brings them in.</p>
   <dl class="kv">

@@ -141,7 +141,7 @@
     </tbody>
   </table>
 
-  <h3>Code patches</h3>
+  <h3 id="codepatch">Code patches</h3>
   <p>Three cheats write <code>0x2400</code> to an instruction's upper halfword (<code>addr % 4 == 2</code>), turning it into <code>addiu $zero, $zero, imm</code> - the GameShark <code>nop</code> idiom. The fourth shortens a branch. All four are callsite anchors a static address scan would not find.</p>
   <table class="layout">
     <thead><tr><th>Address</th><th>Cheat</th><th>Effect</th></tr></thead>

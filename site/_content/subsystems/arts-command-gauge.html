@@ -117,7 +117,7 @@
 
 <section class="doc-section" id="leaving-state-0x50">
   <h2>Leaving the entry</h2>
-  <p>The Arts input is state <code>0x50</code> of the command-menu state machine <code>FUN_801D0748</code> (the <a href="battle-command-flow.html">command flow</a>). It has three exits, two of them pad-driven, and all three consult the committed count <code>ctx+0x19</code>:</p>
+  <p>The Arts input is state <code>0x50</code> of the command-menu state machine <code>FUN_801D0748</code> (the <a href="battle-command-flow.html#the-commit-confirm-screen-0x6e">command flow</a>). It has three exits, two of them pad-driven, and all three consult the committed count <code>ctx+0x19</code>:</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="State 0x78, the attack-mode prompt, enters state 0x50 Arts input on Command. Presses stay in 0x50 and debit the pool; a cancel with a typed buffer restarts 0x50; auto-end or confirm go to 0x5A review and target, then 0x6E Begin or Reselect; a cancel with an empty buffer returns to 0x78.">
       <defs><marker id="acg-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -220,7 +220,7 @@
   <p>Because a turn performs however many arts the pool paid for, the shout cue and the learn-on-use check are per art, not per turn.</p>
 </section>
 
-<section class="doc-section" id="art-cost">
+<section class="doc-section" id="art-cost" data-doc-sub="what-an-art-costs-in-ap">
   <h2>What a named art costs</h2>
   <p>The number of directions is paid from the AGL pool; the <em>art</em> those directions spell is paid from a different gauge - the Spirit gauge, <code>actor+0x170</code>, capped at 100. The game stores no per-art price. The arts queue builder computes it:</p>
 <pre class="formula">art cost = multiplier &times; command count
@@ -303,7 +303,7 @@ multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>If the Astral Sword is forced onto another character</summary>
+    <summary id="if-the-astral-sword-is-forced-onto-another-character">If the Astral Sword is forced onto another character</summary>
     <div class="disclosure-body">
       <p>The value 54 exists in exactly one place on the disc - the Astral section of Vahn's file - and the other files have no section for that id.</p>
       <p>Forced into Noa's slot by a cheat, the section selector finds no match and takes the id-0 default entry: default mesh, default swing record, cost 30. She swings at the favored price and does not visibly hold the sword. The attack bonus still applies, because attack folds in at execution from the static equipment table, keyed by item id alone.</p>

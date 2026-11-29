@@ -128,7 +128,7 @@
   </details>
 </section>
 
-<section class="doc-section" id="heap-budget">
+<section class="doc-section" id="heap-budget" data-doc-sub="the-battle-heap-budget">
   <h2>The heap ledger: what bounds a formation</h2>
   <p>Everything the loader places lives in one best-fit heap of 1,263,616 bytes (1234 KiB, arena <code>0x80091800..0x801C6000</code>). Stage init re-initialises the heap at battle entry, so nothing from the field survives into the fight.</p>
   <aside class="callout callout-trap">
@@ -165,7 +165,7 @@
   <p class="provenance">Instruments: <code>autorun_battle_heap_ledger.lua</code> (the attributed trace) with <code>battle-heap-ledger.py</code>, <code>autorun_delilas_battle_load.lua</code> (formation install + free-ring walk), <code>battle-heap-walk.py</code> (offline from a save-state).</p>
   <h3>Where each block lands</h3>
   <p>The monster loader walks ids in ascending order and the allocator carves each block from the top of the free node, so the blocks stack downward from a fixed end: <code>0x800B9A50</code> with a one-member party, <code>0xA8</code> (one render node) lower per further party member.</p>
-  <p>A block's address is therefore a function of the party size, the formation's ids and each block's <code>+0x08</code> cost - 145 placements across 86 retail battle states match. The address matters because it decides the byte a four-slot event list reads (<a href="../formats/monster-animation.html">monster animation</a>).</p>
+  <p>A block's address is therefore a function of the party size, the formation's ids and each block's <code>+0x08</code> cost - 145 placements across 86 retail battle states match. The address matters because it decides the byte a four-slot event list reads (<a href="../formats/monster-animation.html#entry-head">monster animation</a>).</p>
 </section>
 
 <section class="doc-section" id="camera">
@@ -400,7 +400,7 @@
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">head +0x08</span><span class="bm-name">texture pool</span><span class="bm-size">15 CLUTs + 4bpp page</span></div>
   </div>
   <p class="hint">Widths are schematic. The pool is 15 &times; 16 BGR555 CLUTs (<code>0x1E0</code> bytes), then a 4bpp page 128 or 256 texels wide &times; 256 rows.</p>
-  <h3>The stat head, field by field</h3>
+  <h3 id="monster-record-source-layout">The stat head, field by field</h3>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Field</th><th>Destination</th></tr></thead>
     <tbody>

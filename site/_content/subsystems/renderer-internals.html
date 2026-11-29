@@ -36,7 +36,7 @@
     </svg>
     <figcaption>Dashed arms are the ones no sampled mode takes. A census over a battle, a world map, an in-engine cutscene and the slot machine counted thousands of actor draws, every one with <code>+0x42 == 0</code> and <code>+0x7A == 0</code>, and thousands of dispatcher entries against zero renderer entries.</figcaption>
   </figure>
-  <p>The gate is a property of the actor, not of the mode: the disc ships writers of <code>+0x42</code> (the actor allocator behind a dev counter, and move-VM op <code>0x10</code> from script data), so a state that raised it would enter the table-driven renderer in any mode. The third bracket, <code>FUN_80048A08</code>, is what the arts after-image renderer draws each motion-trail ghost through.</p>
+  <p id="the-disc-does-ship-writers-of-0x42">The gate is a property of the actor, not of the mode: the disc ships writers of <code>+0x42</code> (the actor allocator behind a dev counter, and move-VM op <code>0x10</code> from script data), so a state that raised it would enter the table-driven renderer in any mode. The third bracket, <code>FUN_80048A08</code>, is what the arts after-image renderer draws each motion-trail ghost through.</p>
 </section>
 
 <section class="doc-section" id="light-rows">
@@ -77,7 +77,7 @@
   <p>The bank is an offset the dispatcher itself writes (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code>, <code>0xF0</code>) from its blend argument and tint bits; it is not the blend equation, which is stored separately. The overworld swaps in eight overlay-resident replacements for kinds 12..19 (PROT 0901), so a sweep bounded to the SCUS span misses them. The body at <code>0x80044798</code>, between the lit set and the fog banks, is a read-back helper, not a table entry.</p>
 </section>
 
-<section class="doc-section" id="vram-upload">
+<section class="doc-section" id="vram-upload" data-doc-sub="engine-side-targeted-upload--shared-blocks">
   <h2>The port's VRAM upload passes</h2>
   <div class="table-wrap">
   <table class="data-table">
@@ -129,7 +129,7 @@
       <tr><td>Screen constants</td><td>GTE control file, GPU registers</td><td><code>OFX/OFY</code>, clip, offsets, display window constant across a save-state corpus</td><td><code>gte_projection_real.rs</code></td></tr>
       <tr><td>Depth cue identity</td><td>town0c capture</td><td>A GT3 primitive's corner colours leave <code>DPCS</code> byte-unchanged at <code>IR0 = 0</code></td><td>mednafen state</td></tr>
       <tr><td>Dither bit</td><td><code>0x8002004C</code>, <code>0x80017208</code>, <code>0x8001D520</code>, <code>0x801E350C</code></td><td>Init stamps 0; frame driver re-stamps from <code>_DAT_8007BA66</code> (boots 1); a field op writes it</td><td><code>funcs/80016b6c.txt</code></td></tr>
-      <tr><td>Overworld curvature</td><td><code>FUN_800271A8</code></td><td>Two <code>0x8000</code> buffers: a quadratic drop ramp and the <code>0x2000</code>-entry screen-Y curvature table the overworld leaves add to <code>SY</code></td><td><code>funcs/800271a8.txt</code></td></tr>
+      <tr id="the-overworld-curvature-table-fun_800271a8"><td>Overworld curvature</td><td><code>FUN_800271A8</code></td><td>Two <code>0x8000</code> buffers: a quadratic drop ramp and the <code>0x2000</code>-entry screen-Y curvature table the overworld leaves add to <code>SY</code></td><td><code>funcs/800271a8.txt</code></td></tr>
       <tr><td>Field drop shadow</td><td><code>FUN_8001C394</code></td><td>A 3&times;3 grid around the actor's feet, four <code>POLY_FT4</code> cells of a 16&times;16 blob on page <code>0x001F</code>, CLUT <code>0x7F86</code></td><td><code>funcs/8001c394.txt</code></td></tr>
       <tr><td>TMD pointer table</td><td><code>FUN_80026B4C</code> &rarr; <code>0x8007C018</code></td><td>Registered meshes by index; party in slots 0..4</td><td><code>funcs/80026b4c.txt</code></td></tr>
     </tbody>
@@ -150,7 +150,7 @@
           <tr><td><code>FUN_80021B04</code></td><td>Actor-spawn helper; builds the per-actor OBJECT table</td></tr>
           <tr><td><code>FUN_80024D78</code></td><td>Per-actor OBJECT-table rebuild</td></tr>
           <tr><td><code>FUN_8001EBEC</code></td><td>Per-frame OBJECT[10/11] swap - pose select for the party</td></tr>
-          <tr><td><code>FUN_8001E890</code></td><td>Targets PROT 876 (<code>player_data</code>: VAB + TIM list + SEQ); it does <strong>not</strong> load the character meshes, which come from PROT 0874 section 0 (<a href="../formats/character-mesh.html">character mesh</a>)</td></tr>
+          <tr><td><code>FUN_8001E890</code></td><td>Targets PROT 876 (<code>player_data</code>: VAB + TIM list + SEQ); it does <strong>not</strong> load the character meshes, which come from PROT 0874 section 0 (<a href="../formats/character-mesh.html#textures">character mesh</a>)</td></tr>
         </tbody>
       </table>
       </div>
@@ -219,7 +219,7 @@
     <a href="renderer.html">Renderer tour</a>
     <a href="shading.html">Shading and palettes</a>
     <a href="../formats/tmd.html">Legaia TMD</a>
-    <a href="../formats/world-map-overlay.html">World-map overlay</a>
+    <a href="../formats/world-map-overlay.html#disc-side-source-of-04">World-map overlay</a>
     <a href="../tooling/mednafen-automation.html">Mednafen save-state oracles</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer.md" target="_blank" rel="noopener">renderer.md</a>
   </div>

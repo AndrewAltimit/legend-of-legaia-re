@@ -33,7 +33,7 @@
   <dl class="kv">
     <dt>Movie player</dt><dd>PROT 0970 (<code>cutscene_str</code>), an overlay loaded at slot A <code>0x801CE818</code>; game modes 26 (<code>StrInit</code>) and 27 (<code>StrMode</code>)</dd>
     <dt>Movies</dt><dd>Six <code>MOV/MV*.STR</code> files, nine <code>fmv_id</code> slots (<code>MV3.STR</code> is split by frame range); <code>MV1.STR</code> is the title attract reel</dd>
-    <dt>Dispatch table</dt><dd>Overlay data at <code>0x801D0A6C</code>, 23 &times; 32-byte slots; parser <code>legaia_game_tables::fmv_dispatch</code> - <a href="../formats/str-fmv-table.html">STR FMV table</a></dd>
+    <dt>Dispatch table</dt><dd>Overlay data at <code>0x801D0A6C</code>, 23 &times; 32-byte slots; parser <code>legaia_game_tables::fmv_dispatch</code> - <a href="../formats/str-fmv-table.html#runtime-table">STR FMV table</a></dd>
     <dt>Bitstream</dt><dd>PSX <strong>Iki</strong> variant, not STRv2; 15 fps (10 sectors per frame); decoder <code>crates/mdec</code></dd>
     <dt>Audio</dt><dd>One XA-ADPCM track per movie at <code>(file 1, channel 0)</code>, stereo 37.8 kHz, interleaved sector by sector; decoder <code>crates/xa</code></dd>
     <dt>In the port</dt><dd><code>crates/mdec</code> (decoder, and the <code>str_av</code> demuxer both play hosts open a movie through), <code>crates/xa</code>, <code>engine-shell::cutscene_av</code>; opening timeline in <code>engine-core</code></dd>
@@ -236,7 +236,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
         <li><strong>The title card.</strong> A sibling op <code>CC F8 89</code> shows a title card. It is the dialog pager&rsquo;s automatic press, so its lines are a box that holds whichever record runs it (the modal timeline or a helper) until the press lands, and the press closes the card unless its page ends on a <code>0x24</code> continuation.</li>
       </ul>
     </li>
-    <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone. Terra&rsquo;s speech to Noa on Mt. Rikuroa after the Genesis Tree revives is a partition-2 record (partition 2 is the part of a MAN that holds named script records such as the timelines) the scene&rsquo;s entry script spawns, which the engine runs as a helper context beside the field, and its arm opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm.html">script VM</a>).</li>
+    <li><strong>Any record context opens one.</strong> The crawl op is not the modal timeline&rsquo;s alone. Terra&rsquo;s speech to Noa on Mt. Rikuroa after the Genesis Tree revives is a partition-2 record (partition 2 is the part of a MAN that holds named script records such as the timelines) the scene&rsquo;s entry script spawns, which the engine runs as a helper context beside the field, and its arm opens the roller the same way. Both installs parse the record&rsquo;s narration blocks, and an executed <code>0x21</code> ends a spawned record for good (<a href="script-vm-internals.html#0x44-0x4f-record-spawn--camera--render--state--move-block">script VM</a>).</li>
     <li><strong>Presentation.</strong> A bottom-up roller actor (handler <code>FUN_80037174</code>) spawned as a child, so the camera cuts authored between crawl blocks play <em>under</em> the text. Lines are centred and enter and leave a clip window a pixel at a time. Retail's per-scene geometry (window top, visible lines, scroll cadence) comes from a 10-byte config op and is tabulated on <a href="cutscene-internals.html#roller">internals</a>.
       <ul class="bullets">
         <li><strong>One pixel left of centre.</strong> The roller measures each page with its <code>0x1F</code> lead byte still on, which adds one pixel, then draws the text without it, so every line sits one pixel left of true centre. The port places lines the same way, and on Ozma's crawl in East Voz Forest the text columns now line up with retail's exactly.</li>
@@ -432,7 +432,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     </svg>
     <figcaption>One of the eight scene changes, as a per-vsync film of retail reads it. Without the hold the port reached the last vignette some 17 seconds ahead of the score.</figcaption>
   </figure>
-  <h3>What a scene change costs in time</h3>
+  <h3 id="the-credits-hold-for-each-scene-load">What a scene change costs in time</h3>
   <div class="table-wrap">
   <table class="data-table compact narrow">
     <thead><tr><th>Span</th><th>Vsyncs</th><th>What happens</th></tr></thead>
@@ -547,7 +547,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     <li><strong>The duration is the denominator of everything.</strong> Each fade is a lead before the end, the ready bits rise 30 and 6 frames before it, and the shatter's tiles start on random delays that reach about frame 84.
       <ul class="bullets"><li>A transition shorter than that leaves part of the grid parked; one shorter than twenty frames draws as a whitening fade over a statically re-tiled screen.</li></ul>
     </li>
-    <li><strong>The same white ramp ends two ways.</strong> The fade helper's second argument is a blend mode: under additive it whites out, under subtractive it blacks out. Read as a depth, every style would half-blend and never reach either end.</li>
+    <li id="the-fades-second-argument-is-a-blend-mode-not-a-depth"><strong>The same white ramp ends two ways.</strong> The fade helper's second argument is a blend mode: under additive it whites out, under subtractive it blacks out. Read as a depth, every style would half-blend and never reach either end.</li>
     <li><strong>The starburst is not a style&rsquo;s draw.</strong> Every arm of the init also seats (installs on the actor lists) one or more move-VM parts - small scripted effect actors - out of the overlay&rsquo;s own records:
       <ul class="bullets">
         <li>the scatter&rsquo;s white starburst with a blue core, its crown and its blue, green and red rings;</li>

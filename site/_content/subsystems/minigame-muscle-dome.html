@@ -27,7 +27,7 @@
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
   <h2>Getting there</h2>
   <p>Every dome door on the disc is in one record of the <code>koin1</code> scene: the <strong>course menu</strong>. Each of its three arms (one branch per course) takes its entry fee, sets its own course flag and clears the other two, then runs the mode-24 minigame door warp (field-VM op <code>0x3E</code>, sub-id 5), which loads the arena overlay. So exactly one course flag is set when the arena starts, and that flag is the course pick. The <code>taiku</code> scene, despite its label, carries no arena door.</p>
-  <p>The warp is the ordinary minigame round trip: the field is backed up, the overlay runs, and the game returns to the exact field state it left. The mechanism is on the <a href="script-vm.html">field / event VM</a> page.</p>
+  <p>The warp is the ordinary minigame round trip: the field is backed up, the overlay runs, and the game returns to the exact field state it left. The mechanism is on the <a href="script-vm-internals.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
   <p>Two pieces of code run the contest, one inside the other:</p>
   <ul class="bullets">
     <li>The <strong>contest hub</strong> owns the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the payout.</li>
@@ -494,7 +494,7 @@
   <ul class="bullets">
     <li><strong>Skip.</strong> A skippable hold leaves on any pad-edge bit of mask <code>0xF4</code>.</li>
     <li><strong>Tally fast-forward is a latch.</strong> A press during the roll raises the step scaler&rsquo;s bypass, after which each lane moves its whole remainder in one step. Only the arena init clears it, so one press rolls out everything left on that screen.</li>
-    <li><strong>Tally cues.</strong> The INTERVAL screen queues four &ldquo;ka-ching&rdquo; cues, staggered and played from the arena&rsquo;s own sound bundle:</li>
+    <li id="tally-cues"><strong>Tally cues.</strong> The INTERVAL screen queues four &ldquo;ka-ching&rdquo; cues, staggered and played from the arena&rsquo;s own sound bundle:</li>
   </ul>
   <table class="data-table compact narrow">
     <thead><tr><th class="num">Frame</th><th>Cue queued</th></tr></thead>
@@ -506,7 +506,7 @@
     </tbody>
   </table>
 
-  <h3>The ringside still</h3>
+  <h3 id="ringside-panel-stills">The ringside still</h3>
   <p>The first visit stands on black. The hub runs in the mode-<code>0x19</code> overlay with the field swapped out and no 3D scene, and the arena loads only when the fight is kicked, so nothing but the hub&rsquo;s own wall and screens reaches the frame until then (port: <code>HubTimers::first_visit_up</code>, on both hosts).</p>
   <p>Between rounds the hub does not show the brick wall of the first visit. It shows a pre-rendered still of the party at the ring fence, streamed into VRAM at <code>(384, 0)</code> at the battle&rsquo;s teardown. Two stills exist, and the loader picks between them on the lead character&rsquo;s live HP: <code>int.tim</code> (extraction 1221) normally, <code>int2.tim</code> (1222), the different-reaction version, when current HP is below half of max. A re-entry latch set on every return decides still versus wall. The format and the draw are on the <a href="../formats/ringside-still.html">ringside still</a> page.</p>
 </section>

@@ -88,10 +88,10 @@
     <tbody>
       <tr><td><code>+0</code></td><td><code>DATA\FIELD\&lt;scene&gt;.MAP</code> - the per-scene <a href="field-map.html">field map</a>, <code>0x12000</code> bytes</td></tr>
       <tr><td><code>+1</code></td><td><code>DATA\FIELD\&lt;scene&gt;.PCH</code> - the <a href="scene-v12-table.html">walk-on trigger sidecar</a>, <code>0x800</code> bytes</td></tr>
-      <tr><td><code>+2</code></td><td><code>efect.dat</code> - the move-VM <a href="scene-bundles.html">stager prescript</a></td></tr>
-      <tr><td><code>+3</code></td><td>the <a href="scene-bundles.html">scene asset table</a></td></tr>
+      <tr><td><code>+2</code></td><td><code>efect.dat</code> - the move-VM <a href="scene-bundles.html#scene-event-scripts-prescript-only">stager prescript</a></td></tr>
+      <tr><td><code>+3</code></td><td>the <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene asset table</a></td></tr>
       <tr><td><code>+4</code></td><td><strong>this page</strong> - the streamed TIM / TMD pack, or a <a href="pochi.html">pochi filler</a></td></tr>
-      <tr><td><code>+5…</code></td><td>the battle-stage <a href="scene-bundles.html">backdrop meshes</a></td></tr>
+      <tr><td><code>+5…</code></td><td>the battle-stage <a href="scene-bundles.html#scene-tmd-stream-bare-tmd-prefix">backdrop meshes</a></td></tr>
     </tbody>
   </table>
   <p>The first three names come from the loader's own path literals (<code>FUN_8001F7C0</code>). The <code>+4</code> position is what the by-index branch of <code>FUN_800255B8</code> computes directly: <code>FUN_8003EB98(scene_index + 4, …)</code> with <code>scene_index = *(0x80084540)</code>, the block's <code>#define</code> value. town01 is 3 and town0c is <code>0x15</code>, both matching <code>CDNAME.TXT</code>.</p>

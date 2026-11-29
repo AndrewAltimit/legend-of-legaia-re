@@ -156,12 +156,12 @@
   <h3 id="jewel-fix">Boss casts respect jewels</h3>
   <p>Seven capture-class boss casts roll through the resist-respecting wrapper <code>FUN_801DD4B0</code> instead of the bypass <code>FUN_801DD6B4</code>.</p>
   <aside class="callout callout-warn">
-    <p>That swaps the whole roll, not only the resist flag - the two wrappers read different attacker and defender terms (<a href="battle-formulas.html">battle formulas</a>).</p>
+    <p>That swaps the whole roll, not only the resist flag - the two wrappers read different attacker and defender terms (<a href="battle-formulas.html#capture-class-wrappers---fun_801dd4b0--fun_801dd6b4">battle formulas</a>).</p>
   </aside>
 
   <h3 id="freeze-guard">Battle freeze guard</h3>
   <p>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference re-seeded, so state <code>0x51</code>&rsquo;s settle check opens.</p>
-  <p>The resting value is live HP less the melee combo total still banked. Retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html">exit gates</a>).</p>
+  <p>The resting value is live HP less the melee combo total still banked. Retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html#softlock-class-the-absorbing-readout">exit gates</a>).</p>
 
   <h3 id="stone-scale-fix">Stoned foes keep their size</h3>
   <p>Iota shrinks the whole monster row and its hit stands each struck monster back at full size. But the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale.</p>

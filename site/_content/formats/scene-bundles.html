@@ -112,7 +112,7 @@
   <p>Per-byte record semantics and the CDNAME position law (<code>.PCH</code> at raw TOC index <code>define + 1</code>) are on the linked page. The scene's real field-VM scripts are not here - they live in the scene MAN (<a href="../subsystems/script-vm.html">script VM</a>).</p>
 </section>
 
-<section class="doc-section" id="scene-event-scripts-prescript-only">
+<section class="doc-section" id="scene-event-scripts-prescript-only" data-doc-sub="scene_event_scripts---prescript-only">
   <h2>scene_event_scripts - the prescript</h2>
   <p>The entry a scene block seats between its <code>.PCH</code> sidecar and its bundle: a <code>[u16 count][u16 offsets[count]]</code> table whose records stage the scene's ambient props - a swaying sign, a spinning windmill - for the <a href="../subsystems/move-vm.html">move VM</a>. 101 entries, 100 of them at slot 2 of a CDNAME block.</p>
   <div class="byte-map">
@@ -181,7 +181,7 @@
   </details>
 </section>
 
-<section class="doc-section" id="scene-asset-table-count-prefixed-asset-bundle">
+<section class="doc-section" id="scene-asset-table-count-prefixed-asset-bundle" data-doc-sub="scene_asset_table---count-prefixed-asset-bundle">
   <h2>scene_asset_table - the town / dungeon bundle</h2>
   <p>The bundle the field loader reads when entering a scene: a count-prefixed descriptor table, then one LZS-compressed payload per descriptor (LZS is Legaia's compression, see <a href="lzs.html">lzs</a>).</p>
   <div class="byte-map">
@@ -212,7 +212,7 @@
     <li><code>Scene::load</code> fetches every entry as the entry (<code>ProtIndex::entry_bytes</code>); detection and extraction must share that one buffer.</li>
   </ul>
   <h3 id="slot-asset-mapping">Slot to asset: the runtime walk</h3>
-  <p>Slot <code>i</code> is the <code>i</code>-th descriptor; the descriptor's own <code>data_offset</code> is the only indirection. The runtime walker reads <code>count</code>, then dispatches each payload by <code>type_size &gt;&gt; 24</code> (chain pinned under <a href="../subsystems/asset-loader.html">asset loader</a>).</p>
+  <p>Slot <code>i</code> is the <code>i</code>-th descriptor; the descriptor's own <code>data_offset</code> is the only indirection. The runtime walker reads <code>count</code>, then dispatches each payload by <code>type_size &gt;&gt; 24</code> (chain pinned under <a href="../subsystems/asset-loader.html#descriptor-walker">asset loader</a>).</p>
   <ol class="steps steps-vertical">
     <li><b><code>FUN_8001E1B4</code></b><span>Allocates the asset buffer.</span></li>
     <li><b><code>FUN_8001F7C0</code></b><span>Loads the file.</span></li>
@@ -284,7 +284,7 @@
   <p>A bundle's content ends where its last descriptor's LZS stream stops being consumed, inside the entry's last sector in every bundle. Nothing reads above it, yet the bytes there are non-zero in 87 of the 90 bundles and look like data (runs of up to about 2 KB).</p>
   <p>They are an <strong>earlier PROT entry's bytes at the same file offsets</strong>. The packer wrote every entry out of one buffer, in TOC order, without clearing it, so the slack at offset <code>k</code> is the byte of the nearest earlier entry whose extent reaches <code>k</code>.</p>
   <p>That prediction reproduces the slack of all 90 bundles byte for byte. The first bundle (<code>town01</code>, extraction 4) has no earlier entry that long, and its slack is zero.</p>
-  <p>An editor that rebuilds a bundle can write zeros there, and a parser should never read it. Measured by <code>inherited_tail::buffer_run</code> (<code>crates/disc-audit/src/inherited_tail.rs</code>); the disc-wide rule is on <a href="../tooling/byte-accounting.html">byte accounting</a>.</p>
+  <p>An editor that rebuilds a bundle can write zeros there, and a parser should never read it. Measured by <code>inherited_tail::buffer_run</code> (<code>crates/disc-audit/src/inherited_tail.rs</code>); the disc-wide rule is on <a href="../tooling/byte-accounting.html#packer-buffer">byte accounting</a>.</p>
   <h3 id="flag-slot-is-the-pochi-fill-file">The FLAG slot is the pochi fill file</h3>
   <p>A <code>Flag</code> descriptor's <em>payload</em> is never read: the dispatcher arm returns before touching it. What sits there is authoring filler.</p>
   <p>A type-<code>0x14</code> <code>FLAG</code> descriptor declares 1927 bytes, and the 239-byte stream behind it decompresses to the <a href="pochi.html">pochi fill file</a> - byte-identical to the first <code>0x787</code> bytes of all 266 filler slots.</p>
@@ -338,7 +338,7 @@
   </ul>
   <p><code>FUN_80026B4C</code> only <em>checks</em> the <code>0x80000002</code> magic. A member without it logs <code>Model Version Err</code> and is registered anyway, so the pool size is the pack's declared <code>count</code>. Parser: <code>scene_asset_table::mesh_pool</code>.</p>
   <p>A scene's pack starts past the resident head: the five party / save-point meshes at <code>DAT_8007C018[0..=4]</code> (<a href="character-mesh.html">character mesh</a>). The head size is the prefix <code>DAT_8007b6f8</code> that <code>FUN_80020f88</code> adds to every placement's mesh id (<code>legaia_scene_formats::field_objects::FIELD_ACTOR_PACK_BIAS</code>). Rim Elm is 5 + 114 = 119 slots.</p>
-  <p>Per-mesh world placement and mesh selection come from the field map's object table (<code>FUN_8003a55c</code>; parser <code>legaia_scene_formats::field_objects</code>, which resolves each object's <code>pack_index</code> into this pack; see <a href="../subsystems/field-locomotion.html">field locomotion</a>). Field rendering uploads every TIM (<code>upload_all_tims</code>, matching the retail field loader).</p>
+  <p>Per-mesh world placement and mesh selection come from the field map's object table (<code>FUN_8003a55c</code>; parser <code>legaia_scene_formats::field_objects</code>, which resolves each object's <code>pack_index</code> into this pack; see <a href="../subsystems/field-locomotion-internals.html#ref-object-records-and-the-two-spawners">field locomotion</a>). Field rendering uploads every TIM (<code>upload_all_tims</code>, matching the retail field loader).</p>
   <aside class="callout callout-trap"><p class="callout-title">Trap: a byte sweep for TMD magic is not a substitute</p><p>A block's bytes carry meshes the walk never registers (<code>town01</code>'s texture-pack sibling, the boot <code>init_data</code> stream), so a sweep over-collects by an amount that depends on how far each entry is read. It also under-collects: <code>taiku</code>'s pack opens with three 100-byte one-triangle placeholder meshes a magic scan skips, shifting every later placement three slots.</p></aside>
   <p>Rules that follow from the walk being the pool:</p>
   <ul class="bullets">
@@ -351,7 +351,7 @@
     <li><strong>A v12-family dungeon's environment container is its own entry.</strong> Its standalone LZS environment container also lives in its own entry (<code>rikuroa</code> = extraction 156, 77 TMDs). Coverage: <code>crates/engine-scene/tests/v12_bundle_man_disc.rs</code>.</li>
     <li><strong>No dungeon embeds an asset table inside its <code>scene_v12_table</code> entry.</strong> A "table at <code>0x1000</code>" is the entry's second successor at offset 0. The engine keeps a <code>BundleSource::V12Embedded</code> arm, reached through <code>find_bundle</code>'s scan of a v12 entry's <code>0x800</code>-aligned offsets, that never fires on retail (<a href="scene-v12-table.html#embedded-man-over-read">scene-v12-table</a>).</li>
   </ul>
-  <p><code>opdeene</code>'s entry 0749 holds 72 TMDs + 51 TIMs. One of the TIMs is the baked 112&times;32 caption strip <em>"It was the Seru."</em> (LZS offset <code>0x01EC30</code>, two CLUT palettes for the fade), drawn between the two narration crawls: the reveal is a scene texture, not a font string (<a href="../subsystems/cutscene.html">cutscene</a>).</p>
+  <p><code>opdeene</code>'s entry 0749 holds 72 TMDs + 51 TIMs. One of the TIMs is the baked 112&times;32 caption strip <em>"It was the Seru."</em> (LZS offset <code>0x01EC30</code>, two CLUT palettes for the fade), drawn between the two narration crawls: the reveal is a scene texture, not a font string (<a href="../subsystems/cutscene-internals.html#roller">cutscene</a>).</p>
   <h3 id="kingdom-bundles">The world-map kingdom bundles differ in two slots</h3>
   <p>In PROT 0086 / 0245 / 0392:</p>
   <ul class="bullets">
@@ -378,7 +378,7 @@ if let Some(r) = scene_asset_table::resolve(buf) {
   </details>
 </section>
 
-<section class="doc-section" id="scene-tmd-stream-bare-tmd-prefix">
+<section class="doc-section" id="scene-tmd-stream-bare-tmd-prefix" data-doc-sub="scene_tmd_stream---bare-tmd-prefix">
   <h2>scene_tmd_stream - the battle-stage backdrop</h2>
   <p>The battle-stage layout, 182 of the disc's 1233 PROT entries: a 3D mesh up front, textures behind it, so the entry opens with a bare TMD behind one chunk header. TMD is the PlayStation's model format (Legaia's own variant, see <a href="tmd.html">tmd</a>); TIM is its texture format.</p>
   <p>The battle-init custom walker <code>FUN_8001FE70</code> reads it - <strong>not</strong> the standard streaming pair <code>FUN_8002541C</code> / <code>FUN_8001F05C</code>, even though the chunk-header packing is identical.</p>
@@ -398,7 +398,7 @@ if let Some(r) = scene_asset_table::resolve(buf) {
     </tbody>
   </table></div>
   <p>All rows are Confirmed.</p>
-  <h3 id="streaming-tail-walker">The tail walker's dispatch</h3>
+  <h3 id="streaming-tail-walker" data-doc-sub="streaming-tail---fun_8001fe70-walker">The tail walker's dispatch</h3>
   <p>Each tail chunk header packs <code>(type &lt;&lt; 24) | (size &amp; 0x00FFFFFF)</code>, and the walker dispatches on the type byte:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th>Type byte</th><th>Action</th></tr></thead>
@@ -559,7 +559,7 @@ if let Some(s) = scene_vab_stream::detect(buf) {
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="scene-v12-table.html">Scene v12 table</a>
+    <a href="scene-v12-table.html#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read">Scene v12 table</a>
     <a href="field-pack.html">Field-pack</a>
     <a href="pack.html">container-formats::pack</a>
     <a href="../subsystems/asset-loader.html">Asset loader</a>

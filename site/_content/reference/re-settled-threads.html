@@ -43,7 +43,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
       <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
     </tbody>
   </table>
-  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Three shapes carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html">Ghidra workflow</a>.</p>
+  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Three shapes carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
   <p><strong>A <code>disassembly</code> grade is only as good as the addresses in its cell.</strong> A row that names a function and a behaviour but no instruction address reads the same as one that was checked, and is the same bucket in practice. Re-audits of such rows have found a &quot;nothing increments it&quot; beside an add-one, a &quot;neither subtracts HP&quot; beside two HP stores, and a pad test sitting in a hole in a function dump. A checked row carries the addresses that settle it.</p>
 </section>
 
@@ -62,7 +62,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
     <a href="re-do-not-re-walk.html">Do not re-walk</a>
     <a href="functions.html">Key functions</a>
     <a href="memory-map.html">RAM map</a>
-    <a href="../tooling/ghidra.html">Ghidra workflow</a>
+    <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>
     <a href="../tooling/port-catalog.html">Port catalog</a>
   </div>
   <p class="hint">A thread whose verdict no longer matches the disassembly moves back to the open list; the row here is not edited in place.</p>

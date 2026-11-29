@@ -23,7 +23,7 @@
       <li>A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the battle code - one <em>battle frame</em>. It lasts one to four vertical blanks (<em>vsyncs</em>), so a pass is not a sixtieth of a second.</li>
       <li>A <strong>case</strong> is one of the ten framings the camera dispatcher can pick; an <strong>arm</strong> is one branch of a routine's jump table or switch - a state's arm in the action state machine, or one numbered arm of a <a href="../reference/glossary.html#t-cast-module">cast module</a>.</li>
       <li>A <strong>seat</strong> is one of two things, and each use below says which: a combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters), or the authored stage position that slot stands on (<a href="battle.html#battle-background">battle</a>).</li>
-      <li>A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame recording of one action on the retail game (under the PCSX-Redux emulator) paired with the port playing the same action (<a href="../tooling/cast-sequence-oracle.html">cast-sequence oracle</a>). Fractions such as <code>.93</code> beside a film or a set of films are agreement scores against retail, from 0 to 1: of the image, of the cues the action fires, or of the frame step.</li>
+      <li>A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame recording of one action on the retail game (under the PCSX-Redux emulator) paired with the port playing the same action (<a href="../tooling/cast-sequence-oracle.html#physical">cast-sequence oracle</a>). Fractions such as <code>.93</code> beside a film or a set of films are agreement scores against retail, from 0 to 1: of the image, of the cues the action fires, or of the frame step.</li>
       <li><a href="../reference/glossary.html#t-retail"><strong>Retail</strong></a> is the shipped game; <a href="../reference/glossary.html#t-port"><strong>the port</strong></a> is this project's Rust engine, and the two <a href="../reference/glossary.html#t-host"><strong>hosts</strong></a> this page means are the native window and the browser play page.</li>
     </ul>
   </aside>
@@ -75,7 +75,7 @@
   </aside>
 </section>
 
-<section class="doc-section" id="stage">
+<section class="doc-section" id="stage" data-doc-sub="battle-background">
   <h2>The stage: a grid, a half bowl, and no light</h2>
   <p>The stage is what the transition reveals: a floor the game generates each frame, and the field scene's backdrop mesh placed around it twice.</p>
   <figure class="diagram">
@@ -110,13 +110,13 @@
     <li><strong>Emit.</strong> Four gouraud-textured quads are emitted per visible cell.</li>
   </ol>
   <p>One 64&times;64 texel window is stretched over each cell. The routine contains no RNG and mirrors no corner - the tiling is deterministic. The grid has one extra cell of bias on the depth axis, so it is not quite centred.</p>
-  <p>Every grid quad is linked into one entry at the far end of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the depth-sorted list the GPU draws from, far to near). The floor is therefore painted before anything else and hides nothing drawn after it - not even geometry reaching below the floor plane.</p>
+  <p id="where-the-grid-sorts">Every grid quad is linked into one entry at the far end of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the depth-sorted list the GPU draws from, far to near). The floor is therefore painted before anything else and hides nothing drawn after it - not even geometry reaching below the floor plane.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">Port difference</p>
     <p>The port depth-tests the grid like any other mesh, which is why Zeto's Call Wave rays only fan upward in the port where retail's fan all the way round him over the floor.</p>
   </aside>
 
-  <h3>Which backdrop a fight uses</h3>
+  <h3 id="stage-stream-selection">Which backdrop a fight uses</h3>
   <p>A scene bundle carries one backdrop mesh stream per sub-area, and the battle uses whichever one the chunk walker last recorded. The choice is scene data, not a code table, and it is not uniformly the block's first stream: Rim Elm carries four sub-area backdrops and the sparring match is fought in the second.</p>
   <p>The block is the one the map id word names, which a fight start can point elsewhere: a Muscle Dome leg is fought on the arena data file&rsquo;s backdrop (extraction 1225) while the field under it stays <code>koin1</code>.</p>
 
@@ -131,7 +131,7 @@
   </ul>
   <p>Both play hosts pass the same per-draw <code>NCLIP</code> word.</p>
 
-  <h3>The floor is coloured by the depth cue, not by a light</h3>
+  <h3 id="near-colour-and-depth-cue">The floor is coloured by the depth cue, not by a light</h3>
   <p>The grid has no light source. Each lattice vertex is depth-cued by the GTE from a colour register the emitter never writes itself: a once-a-frame pass rewrites it from the stage&rsquo;s ambient word, which is the stage base colour plus <code>0x404040</code>.</p>
   <p>Settled, the base is <code>0x808080</code>, so the floor&rsquo;s near colour is <code>0xC0</code> per channel and the texel is lifted by half before the cue blends it toward the far colour.</p>
   <p>The base colour does not stay settled through a fight:</p>
@@ -153,10 +153,10 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>The projection distance and base matrix hold through every phase; only the pose moves.</p>
   <p>The reference pose is the far framing of the round prompt - pitch 32 (about 2.8&deg; of down-tilt), no roll, <code>TR = (0, 1280, 7680)</code>, looking at the world origin, with yaw the free orbit azimuth.</p>
 
-  <h3>Who owns the camera this frame</h3>
+  <h3 id="how-a-frames-camera-is-chosen">Who owns the camera this frame</h3>
   <p>Three owners hand it on in order, each calling the same dispatcher:</p>
   <ol class="seq">
-    <li><strong>The entry sweep</strong>, run by the SCUS frame driver: the camera rises and pulls in from battle init's pose, then closes with case 2.</li>
+    <li id="the-battle-entry-sweep"><strong>The entry sweep</strong>, run by the SCUS frame driver: the camera rises and pulls in from battle init's pose, then closes with case 2.</li>
     <li><strong>The menu driver</strong>, the <a href="battle-command-flow.html">command flow</a>: far framing on the prompt, a member close-up in the ring, a target shot on the cursor.</li>
     <li><strong>The action SM</strong>, the <a href="battle-action.html">action state machine</a>: per-action framing, a post-strike two-shot, then the target.</li>
   </ol>
@@ -213,7 +213,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <figcaption>The owners differ only in which case they ask for and when. The dispatcher builds the target, the tween builder turns it into steps, and the walker applies them to the pose both hosts read. The per-art attack camera runs from the dispatcher&rsquo;s shared tail and can re-arm a shorter tween of its own, as a later heading in this section describes.</figcaption>
   </figure>
 
-  <h3>Every fight fades in from the transition's colour</h3>
+  <h3 id="the-battle-entry-fade">Every fight fades in from the transition's colour</h3>
   <p>Every fight comes up through a full-screen fade of its own. Battle init holds the screen on one colour until the stage loads, four counter units into the entry sweep; the stage loader then fades the fight in over <code>0x14</code> frames.</p>
   <p>The colour is the one the <a href="#intro">transition</a> left: the spin-up and swirl styles (and the scatter style's third form) white the screen out, and their fights fade in from white; every other fight fades in from black.</p>
   <p>The same loader pass hides the evolved Cort until his arrival module drops him in, and that module itself waits for the sweep to end.</p>
@@ -388,7 +388,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>Everything above moves once per pass, so how long a pass lasts sets the camera's speed on the wall clock. Retail does not fix that length; it measures what its frames cost and stretches them to fit. The port has no PlayStation CPU to measure, so it <em>prices</em> each frame from what the frame contains. This section gives retail's rule first and then the port's pricing, with what each pricing term is checked against.</p>
   <p>Costs are counted in <strong>hblanks</strong> (horizontal blanks); the span law below takes 263 of them to a vsync.</p>
 
-  <h3>The frame step</h3>
+  <h3 id="the-frame-step">The frame step</h3>
   <p>Retail&rsquo;s battle runs once per <em>battle frame</em>, not once per vsync. The frame driver measures what each frame cost and turns it into a <strong>step</strong> of one to four vsyncs (usually two, three or four in heavy summon close-ups); the action state machine, the camera walker, effect waits and root motion all scale by it.</p>
   <p>The driver keeps the last sixteen frames' costs in a ring and takes the step from the dearest of them, which is why this page speaks of costs "leaving the ring".</p>
   <p><strong>A pass runs on the step the frames <em>before</em> it left.</strong> The frame driver waits a frame out on the step that frame ran at and hands the step its cost raised to the next pass, so the first frame of an expensive draw still runs on the cheaper step. Caruban&rsquo;s Fire Breath on a full party shows it: its first breath frame runs at step two, costs about 550 hblanks where the frames before cost 450, and the frames after it run at three.</p>
@@ -607,7 +607,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle.html">Battle</a>
-    <a href="battle-action.html">Action state machine</a>
+    <a href="battle-action.html#how-it-works">Action state machine</a>
     <a href="battle-command-flow.html">Command flow</a>
     <a href="battle-hud.html">Battle HUD</a>
     <a href="cutscene.html">Cutscene and transitions</a>

@@ -104,7 +104,7 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
   <h2>Where a test run's time goes</h2>
   <p>The suite&rsquo;s wall clock is set by the slowest test binary, since cargo runs binaries one at a time and the tests within one in parallel.</p>
   <ul class="bullets">
-    <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html">full-game ladder</a> (the single unbroken run of the whole game).</li>
+    <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html#what-the-time-goes-to">full-game ladder</a> (the single unbroken run of the whole game).</li>
     <li><strong>Most CPU:</strong> <code>patcher</code>&rsquo;s <code>integration</code>, nearly all of it in the tests that apply a whole mod to a whole disc.</li>
   </ul>
   <p>To time individual tests, libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>

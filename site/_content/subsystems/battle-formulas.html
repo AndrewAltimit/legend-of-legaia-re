@@ -144,7 +144,7 @@ Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite be
       <tr><td>Power</td><td>The move's power tier: 20 for a normal direction hit; each Art strike carries its own from <code>[12, 18, 20, 22, 28]</code>. Applied as <code>&times; Power / 16</code>.</td></tr>
       <tr><td>Current HP / 256</td><td>The <em>attacker's</em> current HP, shifted down.</td></tr>
       <tr><td>Juggle</td><td>1 on a chain's first hit, +1 per further hit that lands while the defender is still reeling; back to 1 otherwise, and always 1 against a block. Applied as <code>&times; ATK / 64</code>. See <a href="#juggle-window">the juggle window</a>.</td></tr>
-      <tr><td>Angle</td><td>The folded facing difference between attacker and defender, 0 face-on; only a chain's first hit carries it, bounded at <code>ATK / 32</code>. Applied as <code>&times; ATK / 65536</code>.</td></tr>
+      <tr id="angle-and-distance-terms"><td>Angle</td><td>The folded facing difference between attacker and defender, 0 face-on; only a chain's first hit carries it, bounded at <code>ATK / 32</code>. Applied as <code>&times; ATK / 65536</code>.</td></tr>
       <tr><td>Arts Modifier</td><td><code>&times;13/10</code> for an Art; <code>&times;14/10</code> with the <strong>War Soul</strong> accessory (Arts Power passive); <code>&times;1</code> for a plain hit.</td></tr>
       <tr><td>Element</td><td>From the 8&times;8 matchup matrix: same element 96/100, opposed pairs (fire-water, earth-wind, light-dark) 104/100, else 100/100. Applied once per hit and a <em>second</em> time inside the Art arm.</td></tr>
       <tr><td>Base DEF</td><td>Defender UDF for a high-class strike, LDF for a low-class one. Party defenders <em>do</em> get their equipment's defence bytes here.</td></tr>
@@ -244,7 +244,7 @@ blocked = s0 &lt; s1</code></pre>
   <p class="provenance">Melee kernel <code>FUN_801EC3E4</code>, battle overlay (PROT 0898). See <a href="#how-we-know">how we know</a>.</p>
 </section>
 
-<section class="doc-section" id="magic-damage">
+<section class="doc-section" id="magic-damage" data-doc-sub="roll---fun_801dd0ac,scale---fun_801dd864-and-the-element-matrix">
   <h2>A Seru spell is rolled from INT and HP</h2>
   <p>Seru magic does not use ATK, DEF or a per-spell power number. The summoned creature is a real battle actor (slot 7), and the roll is built from live stats - its own, the caster's and the target's - in three stages: a roll for each side, a scaling pass over the attack, and the subtraction.</p>
 <pre class="formula"><code>Attack  = rand(0..summon INT) + summon HP + 2 &times; caster INT
@@ -353,7 +353,7 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
   <p class="provenance">Roll <code>FUN_801DD0AC</code>, scale <code>FUN_801DD864</code>, finisher <code>FUN_801DDB30</code>. See <a href="#how-we-know">how we know</a>.</p>
 </section>
 
-<section class="doc-section" id="seru-side-effects">
+<section class="doc-section" id="seru-side-effects" data-doc-sub="seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch">
   <h2>Seru-magic side-effects: the element debuffs</h2>
   <p>A levelled Seru spell does more than damage. Each hit also shaves a percentage off one of the target's stats, and which stat depends on the <strong>summoned creature's element</strong>.</p>
 <pre class="formula"><code>stat = stat &minus; stat &times; pct / 100        on every hit</code></pre>
@@ -489,7 +489,7 @@ Spirit gauge        += 32          (every other action pays +8), cap 100</code><
   <p>The guard stance the turn raises triples Defense against a physical hit and halves magic damage.</p>
   <p><strong>Example.</strong> AGL 150: the bar grows from 150 to <strong>218</strong> AP for the next Arts input.</p>
 
-  <h3 id="stat-buff">Stat buff</h3>
+  <h3 id="stat-buff" data-doc-sub="stat-buff-selectors-17">Stat buff</h3>
 <pre class="formula"><code>working stat = working stat &times; 6/5        clamp 0xFFFF</code></pre>
   <p>Each stat is a working/base halfword pair. <strong>Example.</strong> ATK 300 &rarr; 360 for the fight.</p>
 
@@ -566,7 +566,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   <p>So a lone 10% enemy drops 2.5% of the time.</p>
   <p class="provenance">Spoils routine <code>FUN_8004E568</code>. Runtime-confirmed by write-watchpoint (Gimard credits exactly +15 gold) and cross-checked against the curated <a href="../reference/gamedata.html">game-data tables</a> (Gimard drops Healing Leaf at 10%).</p>
 
-  <h3 id="regional-spoils">Other regions pay more</h3>
+  <h3 id="regional-spoils" data-doc-sub="regional-difference---the-pal-executables-pay-more">Other regions pay more</h3>
   <p>The record bytes are identical on every disc, but the JP original and the three PAL executables skip the final gold halving and the EXP cut:</p>
   <table class="data-table">
     <thead><tr><th></th><th>NTSC-U</th><th>JP and PAL</th></tr></thead>
@@ -578,7 +578,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   </table>
   <p>That is the source of community tables that show "double" gold.</p>
 
-  <h3 id="special-battle-word">The special-battle word turns the spoils off</h3>
+  <h3 id="special-battle-word" data-doc-sub="the-special-battle-words-readers">The special-battle word turns the spoils off</h3>
   <p>The <strong>special-battle word</strong> <code>_DAT_8007BAC0</code> is not the scripted-fight flag - a boss row leaves it alone. It is non-zero in an arena leg and in the two Ra-Seru-forbidden fights (the Rim Elm ambush, first monster <code>0xAF</code>).</p>
   <p>Any bit of it:</p>
   <ul class="bullets">
@@ -616,7 +616,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   <ul class="bullets">
     <li><strong>UDF and LDF are two facets of one defense.</strong> The single "Defense Up" buff raising them together confirms it.</li>
     <li><strong>The parser</strong> exposes all six via <code>legaia_actor_formats::monster_archive::MonsterRecord</code>.</li>
-    <li><strong>The <a href="../monsters.html">enemy table</a></strong> renders them per enemy, along with each monster's castable spell list and AGL costs. Those are decoded from the record's spell-offset array: the entry head byte is the spell id, and <code>+0x74</code> is the AGL cost the AI checks and spends.</li>
+    <li id="spell-list-record-0x4c"><strong>The <a href="../monsters.html">enemy table</a></strong> renders them per enemy, along with each monster's castable spell list and AGL costs. Those are decoded from the record's spell-offset array: the entry head byte is the spell id, and <code>+0x74</code> is the AGL cost the AI checks and spends.</li>
   </ul>
 </section>
 
@@ -646,11 +646,11 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
       <p>The table has 132 slots but only 15 distinct arms, and 116 of them - every selector from <code>0x0F</code> to <code>0x83</code> bar one - are the function's own epilogue, the same place an out-of-range selector lands. The only body above <code>0x0E</code> is a single call that ramps screen brightness. The arms that do work are all at or below <code>0x0E</code>: status clear, an opposed-INT status roll, learning a Tactical Art, and discharging the Point Card counter as damage.</p>
       <p><strong>The spirit-gauge fill exists twice</strong> in overlay 0898 - one inlined copy in the magic finisher, one in the physical resolver. A mod that edits only the first leaves ordinary enemy swings running stock.</p>
       <p><strong>The guard passives work through one sweep.</strong> Each battle frame the template tick calls a sweep that strips a party actor's status bits when its record carries the matching guard passive (Poison, Rot, Curse, Stone, Master Guard and the guard-disable status), with no HP test. Most appliers (the melee status arms, an enemy special's Venom and Toxic, a cast's raw bits) have no guard test of their own, so the sweep is what makes those guards work. The port runs it at the head of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
-      <p><strong>Xain's Bloody Horns</strong> pins the guard-bypass wrapper to the unit: a retail recording lands 595 on Gala, and the port's kernel on the recording's <code>rand()</code> words and inputs lands 595. The attacker's <code>HP / 256</code> term is live: on Xain's full HP the same draws read 605.</p>
-      <p><strong>What stays open:</strong> no live hunt is indexed for this page on <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
+      <p id="capture-class-wrappers---fun_801dd4b0--fun_801dd6b4"><strong>Xain's Bloody Horns</strong> pins the guard-bypass wrapper to the unit: a retail recording lands 595 on Gala, and the port's kernel on the recording's <code>rand()</code> words and inputs lands 595. The attacker's <code>HP / 256</code> term is live: on Xain's full HP the same draws read 605.</p>
+      <p><strong>What stays open:</strong> no live hunt is indexed for this page on <a href="../reference/open-rev-eng-threads.html#battle-rendering">open RE threads</a>.</p>
       <p>Settled:</p>
       <ul class="bullets">
-        <li>The juggle window's former residuals: the four-slot read is fixed by the fight's heap placement (<a href="../formats/monster-animation.html">monster animation</a>), and the overrun is the pass quantisation described above.</li>
+        <li>The juggle window's former residuals: the four-slot read is fixed by the fight's heap placement (<a href="../formats/monster-animation.html#entry-head">monster animation</a>), and the overrun is the pass quantisation described above.</li>
         <li>The ability bitfield at record <code>+0xF4</code> / <code>+0xF8</code> is fully catalogued as the 64 passive indices (<a href="../formats/accessory-passive-table.html">accessory passive table</a>).</li>
         <li>The anim commit's own read of the reeling byte is not a parry window: it starts a juggled re-hit's flinch past its first sound cue.</li>
       </ul>
@@ -715,7 +715,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
     <a href="../formats/equipment-table.html">Equipment table</a>
     <a href="../formats/accessory-passive-table.html">Accessory passives</a>
     <a href="../formats/spell-table.html">Spell table</a>
-    <a href="../formats/art-data.html">Art data</a>
+    <a href="../formats/art-data.html#power-encoding">Art data</a>
     <a href="../monsters.html">Monster viewer</a>
     <a href="../arts.html">Arts browser</a>
     <a href="../tooling/rom-patcher.html">ROM patcher (tuning sliders)</a>

@@ -30,9 +30,9 @@
     <li><b>Seat</b><span>The player walks onto the stool, turns to the machine, plays the sit clip, and the screen washes white.</span></li>
     <li><b>Warp</b><span>Field-VM op <code>0x3E</code> with <code>op0 = 103</code> (minigame sub-id 3) switches to game mode 24 and loads the overlay. It is the ordinary scene-backup / overlay-load / return sequence, so you come back to the exact field state you left.</span></li>
     <li><b>Entry seed</b><span>The slot generator is seeded with the literal <code>0x6C0A2AF0</code>, the machine&rsquo;s balance is set equal to the coin bank, and the state word is cleared. A launch outside the casino door path falls back to a 70-coin dev balance.</span></li>
-    <li><b>Return pass</b><span>Every exit - the quit row, an empty machine, the port&rsquo;s Start escape - lands in a second pass (a second run of the cabinet&rsquo;s script, after the field is back) that clears the wash and stands the player up, as at the <a href="minigame-baka-fighter.html">Baka Fighter</a> cabinets.</span></li>
+    <li><b>Return pass</b><span>Every exit - the quit row, an empty machine, the port&rsquo;s Start escape - lands in a second pass (a second run of the cabinet&rsquo;s script, after the field is back) that clears the wash and stands the player up, as at the <a href="minigame-baka-fighter.html#the-seat-and-the-return-pass">Baka Fighter</a> cabinets.</span></li>
   </ol>
-  <p>The mechanism behind the warp is on the <a href="script-vm.html">field / event VM</a> page.</p>
+  <p>The mechanism behind the warp is on the <a href="script-vm-internals.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
 </section>
 
 <section class="doc-section" id="states" data-doc="reel-state-machine">
@@ -481,7 +481,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
     <a href="minigame-fishing.html">Fishing</a>
     <a href="minigame-baka-fighter.html">Baka Fighter</a>
     <a href="minigame-dance.html">Dance</a>
-    <a href="minigame-muscle-dome.html">Muscle Dome</a>
+    <a href="minigame-muscle-dome.html#internals">Muscle Dome</a>
     <a href="../reference/cheats.html">Cheats</a>
     <a href="../minigames.html">Minigames page</a>
   </div>

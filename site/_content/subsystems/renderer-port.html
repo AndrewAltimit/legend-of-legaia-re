@@ -79,7 +79,7 @@
       <tr><td>Flat texture page + palette per primitive</td><td>unconditional</td><td>each triangle samples one page and one palette</td></tr>
       <tr><td>Texture modulation</td><td>unconditional</td><td><code>texel * colour / 128</code> with the baked colour word - the game&rsquo;s whole lighting on most paths</td></tr>
       <tr><td>Semi-transparency</td><td><code>set_semi_blend</code>, on by default</td><td>the four blend equations, per texel</td></tr>
-      <tr><td>5-bit blend arithmetic</td><td>PSX mode</td><td>the GPU&rsquo;s truncating 5-bit blend: a half-and-half layer drops the half step, a quarter layer adds <code>F&gt;&gt;2</code>, and the frame reads as a 15-bit framebuffer (<a href="renderer.html">renderer</a>)</td></tr>
+      <tr><td>5-bit blend arithmetic</td><td>PSX mode</td><td>the GPU&rsquo;s truncating 5-bit blend: a half-and-half layer drops the half step, a quarter layer adds <code>F&gt;&gt;2</code>, and the frame reads as a 15-bit framebuffer (<a href="renderer.html#psx-blend">renderer</a>)</td></tr>
       <tr><td>GTE register limits</td><td>PSX mode</td><td>a corner whose eye-space X / Y or depth passes the GTE&rsquo;s 16-bit <code>IR</code> / <code>SZ</code> saturation lands where <code>RTPS</code> wrote it, not where a plain projection puts it (<a href="renderer.html#gte-limits">renderer</a>)</td></tr>
       <tr><td>Sub-pixel vertex snap</td><td>PSX mode</td><td>the per-vertex shimmer on slow geometry; corners truncate onto the 320&times;240 grid and each scanline takes its texels at the row itself</td></tr>
       <tr><td>15-bit ordered dither</td><td>PSX mode</td><td>the cross-hatched gradients of a 5-bit-per-channel framebuffer, on every Gouraud quad including the screen pass&rsquo;s opaque ones</td></tr>
@@ -92,7 +92,7 @@
   <p><strong>There is no synthetic light.</strong> Retail runs no light source on the field path: shading is baked into each primitive&rsquo;s colour word and the only colour operation is the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>. A missing colour stream defaults to white, and white reads as <em>too bright</em>, not unlit - the usual sign that a draw lost its colours.</p>
 </section>
 
-<section class="doc-section" id="blend">
+<section class="doc-section" id="blend" data-doc-sub="semi-transparency">
   <h2>Semi-transparency is two passes</h2>
   <p>Whether a texel blends is decided <em>per texel</em>: bit 15 of the palette entry picks blend or opaque inside one semi-transparent primitive. So the opaque pass draws everything and discards those texels, and a blend pass re-draws only the semi-transparent triangles, keeping only them.</p>
   <p>A whole draw can be made semi-transparent too. Retail reads the top byte of an actor's colour word as primitive flags and ORs them into every packet, so one byte turns every primitive of the actor into a blended one. The port carries that byte per draw: the opaque pass treats every primitive of the draw as semi-transparent, and the blend pass re-draws the whole mesh in the forced mode. Underground Octam's corridor pillars use it (field-VM <code>4C D6</code>).</p>

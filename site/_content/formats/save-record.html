@@ -176,7 +176,7 @@
   ticks - the record carries the live in-battle condition.</p>
   <p>The battle HUD reads the same halfword through a
   second base (details in <a href="#how-we-know">How we know</a>); the per-bit map is on the
-  <a href="accessory-passive-table.html">accessory-passive page</a>, engine mirror
+  <a href="accessory-passive-table.html#status-guards">accessory-passive page</a>, engine mirror
   <code>engine-battle-vm::status_effects::display_flags</code>.</p>
 
   <h3 id="level-byte"><code>+0x130</code> is the displayed character level</h3>
@@ -282,7 +282,7 @@
   <p>Both routines address the strings off the live-state window rather than the record: <code>0x80084140 + slot &times; 0x414 + 0x76F</code> and <code>+0x77F</code>. The record base sits <code>0x5C8</code> bytes into that window, which is what makes them record-relative <code>+0x1A7</code> and <code>+0x1B7</code>. The same delta puts the performed-Super mask's <code>+0x75D</code> at record <code>+0x195</code>, the sixteenth displayed-skill slot.</p>
   <p><code>legaia_save</code> exposes them as <code>CharacterRecord::auto_command_string</code> / <code>set_auto_command_string</code> over an <code>AutoCommandBand</code> that <code>for_gauge</code> selects, and <code>engine-core</code> runs both leaves from the live battle flow (<a href="../subsystems/battle-action.html">battle action</a>).</p>
 
-  <h3 id="battle-records"><code>+0x98</code> / <code>+0x9C</code> / <code>+0xE8</code> / <code>+0xEC</code> are the battle records</h3>
+  <h3 id="battle-records" data-doc-sub="the-battle-records-words"><code>+0x98</code> / <code>+0x9C</code> / <code>+0xE8</code> / <code>+0xEC</code> are the battle records</h3>
   <p>The records page <code>FUN_801ED710</code> prints four per-character <code>u32</code> words, capped at 999 on screen only. Each has its writers in battle code, and the port (<code>legaia_save::BattleRecords</code>) writes them where they do.</p>
   <table>
     <thead><tr><th>Offset</th><th>Record</th><th>Counts</th><th>Writer</th></tr></thead>
@@ -297,7 +297,7 @@
   <ul class="bullets">
     <li><strong>Knockouts</strong> counts once per character cry the walker reaches, ahead of the mute and CD gates.</li>
     <li><strong>Monsters Defeated</strong> is credited to the seat holding the action when it is a party seat, behind the death arm's own <code>+0x1DC</code> bit 3.</li>
-    <li>The five instant-kill arms are those of the cast modules for Nighto, Aluru, Kemaro, Ultimate Rave and Jedo. Their victims never reach the death arm, except Ultimate Rave's, which counts twice (<a href="../subsystems/cast-module.html">cast module</a>).</li>
+    <li>The five instant-kill arms are those of the cast modules for Nighto, Aluru, Kemaro, Ultimate Rave and Jedo. Their victims never reach the death arm, except Ultimate Rave's, which counts twice (<a href="../subsystems/cast-module.html#instant-kills">cast module</a>).</li>
     <li><strong>Max Damage</strong> keeps the larger of the word and the string total <code>DAT_8007BD14</code>.</li>
     <li><strong>Max Hits</strong> keeps the larger of the word and the hit count <code>ctx[+0x273]</code>, on a party seat's Attack only. The count's pushes are the melee body's, the effect children's and the cast modules' popups (<code>FUN_801F44A0</code>).</li>
   </ul>

@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd>Slot 4 of the kingdom bundles: PROT <code>0086</code> (Drake, <code>map01</code>), <code>0245</code> (Sebucus, <code>map02</code>), <code>0392</code> (Karisto, <code>map03</code>). Type byte <code>0x05</code>.</dd>
-    <dt>Reached by</dt><dd>slot 4 of the 7-slot <a href="scene-bundles.html">scene_asset_table</a>; LZS-compressed on disc</dd>
+    <dt>Reached by</dt><dd>slot 4 of the 7-slot <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene_asset_table</a>; LZS-compressed on disc</dd>
     <dt>Magic</dt><dd>None. Every sub-body carries the constant marker <code>0x080C</code> at <code>+4</code>.</dd>
     <dt>Size</dt><dd>15-16 clips per kingdom; 24-32 KB decoded; 8 bytes per (frame, part) entry.</dd>
     <dt>In RAM</dt><dd>Loaded verbatim (LZS-decoded, no fixup) at the type-<code>0x05</code> buffer pointer <code>_DAT_8007B888</code>, so the base differs per kingdom - see <a href="#ram-layout">RAM layout</a>.</dd>
@@ -189,7 +189,7 @@
     <li>A trailing cluster (Drake bodies 9-11, Sebucus / Karisto 12-14) is also byte-identical across all three, and other bodies are shared between adjacent kingdom pairs.</li>
     <li>Degenerate bodies (<code>part_count = 1</code>, all-zero entries) are empty placeholder clips.</li>
   </ul>
-  <p>The kingdom maps set <code>_DAT_8007B6A8</code>, so the field pad step stores the scene-sentinel clip base <code>99</code> while a direction is held, and the settle binds clip <code>leader + 1</code> from this bank - body <code>leader</code> - in place of the party walk. Standing binds the party-bank idle as in a town (<a href="../subsystems/field-locomotion.html">field-locomotion</a>). In the port, <code>World::field_settle_clip_tail</code> makes the pick and <code>FieldPlayerAnim::resolve_scene_clip</code> binds it against the bundle each play host passes to <code>World::drain_field_anim_cues</code>.</p>
+  <p>The kingdom maps set <code>_DAT_8007B6A8</code>, so the field pad step stores the scene-sentinel clip base <code>99</code> while a direction is held, and the settle binds clip <code>leader + 1</code> from this bank - body <code>leader</code> - in place of the party walk. Standing binds the party-bank idle as in a town (<a href="../subsystems/field-locomotion.html#the-clip-base-and-the-settle-tail">field-locomotion</a>). In the port, <code>World::field_settle_clip_tail</code> makes the pick and <code>FieldPlayerAnim::resolve_scene_clip</code> binds it against the bundle each play host passes to <code>World::drain_field_anim_cues</code>.</p>
   <div id="per-kingdom-inventory">
   <h3 id="drake-inventory">Drake (<code>map01</code>, PROT 0086)</h3>
       <table>
@@ -372,7 +372,7 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
     <thead><tr><th>Table</th><th>Address</th><th>When used</th></tr></thead>
     <tbody>
       <tr><td>SCUS handlers</td><td><code>0x8007657C</code></td><td>Default</td></tr>
-      <tr><td>Overlay handlers</td><td><code>0x801F8968</code></td><td>When <code>_DAT_1F800394 &amp; 1</code> is set - the bulk-terrain route (see <a href="../subsystems/world-map.html">world map</a>)</td></tr>
+      <tr><td>Overlay handlers</td><td><code>0x801F8968</code></td><td>When <code>_DAT_1F800394 &amp; 1</code> is set - the bulk-terrain route (see <a href="../subsystems/world-map-internals.html#overlay-leaves">world map</a>)</td></tr>
     </tbody>
   </table></div>
   <p>Within the SCUS table the dispatcher adds a <strong>bank offset</strong> to the <code>kind*4</code> index (<code>ghidra/scripts/funcs/80043390.txt</code>):</p>

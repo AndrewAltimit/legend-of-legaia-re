@@ -118,7 +118,7 @@
     <li>the <strong>gate</strong> that keeps it from regressing, and where it matters, what that gate cannot see;</li>
     <li>one <strong>example</strong> from this repository.</li>
   </ul>
-  <p>The tool pages hold the detail; this page is the thread that connects them. Nothing here changes the ground rules: the user supplies the disc, no Sony-owned bytes are committed or shipped, and the engine extracts what it needs at runtime (<a href="../subsystems/engine.html">legal posture</a>).</p>
+  <p>The tool pages hold the detail; this page is the thread that connects them. Nothing here changes the ground rules: the user supplies the disc, no Sony-owned bytes are committed or shipped, and the engine extracts what it needs at runtime (<a href="../subsystems/engine.html#at-a-glance">legal posture</a>).</p>
 
   <h3 id="terms">Words the steps use</h3>
   <dl class="kv terms">
@@ -288,7 +288,7 @@
   <div class="callout callout-provenance">
     <div class="callout-title">The boundary, stated honestly</div>
     <p>The project does not call this "clean-room". The same people read the Ghidra output and write the Rust, which is not the two-team firewall that term means.</p>
-    <p>The boundary actually enforced is narrower and checkable: the dumps in <code>ghidra/scripts/funcs/</code> stay reference material and are never committed, no Sony-derived bytes are committed, and no code is mechanically translated (<a href="../subsystems/engine.html">legal posture</a>). The user supplies the disc.</p>
+    <p>The boundary actually enforced is narrower and checkable: the dumps in <code>ghidra/scripts/funcs/</code> stay reference material and are never committed, no Sony-derived bytes are committed, and no code is mechanically translated (<a href="../subsystems/engine.html#at-a-glance">legal posture</a>). The user supplies the disc.</p>
   </div>
 
   <h3 id="complement">The methods complement each other</h3>
@@ -605,7 +605,7 @@
 
   <h3>Example: a black floor names its mechanism</h3>
   <p>On <code>noaru_field_card_walk</code>, the engine's frame is black where retail shows a floor, with every other channel exact. That pattern points at one thing: a mesh-bearing ambient part seated off its anchor.</p>
-  <p>Noaru's ice floor rides the camera focus through <a href="../subsystems/move-vm-overlay-ext.html">move-VM extension op <code>0x24</code></a> (the world position lerp). The frame pointed at the gap, and the mechanism itself is read from the move VM's overlay extension.</p>
+  <p>Noaru's ice floor rides the camera focus through <a href="../subsystems/move-vm-overlay-ext.html#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07">move-VM extension op <code>0x24</code></a> (the world position lerp). The frame pointed at the gap, and the mechanism itself is read from the move VM's overlay extension.</p>
 </section>
 
 <section class="doc-section" id="step-7" data-doc="step-7-keep-iteration-quick">

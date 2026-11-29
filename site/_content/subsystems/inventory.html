@@ -264,7 +264,7 @@
         <li>The books are field-usable, not battle-usable: the shipped descriptors carry flag byte <code>0x83</code>.</li>
         <li>Out of battle the arm raises a "learned" notification (<code>jal 0x80035C00</code>), skipped when the game-mode word <code>0x8007B83C</code> reads <code>0x15</code>. The engine surfaces it as the <code>ItemOutcome::ArtLearned</code> that <code>World::use_item</code> returns; the Items screen opens menu window 8 on it, framed like every menu window (<code>legaia_engine_ui::pause_menu::menu_notice_chrome</code>, which both hosts draw under the text).</li>
         <li>Neither the arm nor the menu validator <code>FUN_8003FB10</code> (whose class <code>0x0B..0x0D</code> arm tests only that the target is roster slot <code>class - 0x0B</code>) checks whether the art is already listed, so in retail a second copy of a book lists its art twice. The scripted grants avoid this by asking <code>4C 8D</code> first. The engine keeps the list a set: a book whose art is already listed reports it at its position and inserts nothing, and a save that already lists an art twice loads with the repeat dropped (<code>DisplayedSkillList::dedup</code>, in <code>World::load_party</code>).</li>
-        <li>Ports: <code>legaia_engine_battle_vm::battle_action::selector_insert_displayed_skill</code> for the insert, <code>World::use_item</code> for the seat. The record-side capture and the menu reader are on <a href="level-up.html">level-up</a>.</li>
+        <li>Ports: <code>legaia_engine_battle_vm::battle_action::selector_insert_displayed_skill</code> for the insert, <code>World::use_item</code> for the seat. The record-side capture and the menu reader are on <a href="level-up.html#arts-book-skill-list">level-up</a>.</li>
       </ul>
     </li>
     <li><strong>The Point Card strike</strong> (class 14, arm <code>0x8004209C</code>) spends <code>min(bank, 0x270F)</code> (9999) of the Point Card counter <code>_DAT_800845B4</code> and applies it as HP damage, with the cast band&rsquo;s usual kill-capable clamp.
@@ -315,7 +315,7 @@
     </tbody>
   </table>
   <p>The live cross-checks sit beside a menu-overlay sweep of all 129 functions (<code>dump_menu_inventory_refs.py</code>); the Throw Out pair sits inside PROT 0899&rsquo;s clean-copy prefix (<code>ghidra/scripts/funcs/overlay_menu_801d8734.txt</code>).</p>
-  <p>Cheat-device names (<em>Have 99 Items</em>, <em>Item Modifier</em>) are third-party anchors on the same region, not engine facts; the <em>Have 99 Items</em> code covers <code>0x80085958..0x800859E8</code>, 72 slots, because that is the general-items display page it targeted. Per-cell detail: <a href="../reference/memory-map.html">memory map</a>.</p>
+  <p>Cheat-device names (<em>Have 99 Items</em>, <em>Item Modifier</em>) are third-party anchors on the same region, not engine facts; the <em>Have 99 Items</em> code covers <code>0x80085958..0x800859E8</code>, 72 slots, because that is the general-items display page it targeted. Per-cell detail: <a href="../reference/memory-map.html#0x80085958---item-inventory">memory map</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

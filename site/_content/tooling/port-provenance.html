@@ -225,7 +225,7 @@ python3 scripts/ci/check-port-provenance.py \
 
 <section class="doc-section" id="differential" data-doc="a-differential-is-evidence">
   <h2>A differential is evidence</h2>
-  <p>A <a href="retail-kernel-differential.html">retail kernel differential</a> runs one of the game's own routines off the disc in an interpreter, beside the Rust function that claims to port it. It fails unless the routine at the declared entry ran off the named image and a Rust kernel computed what it wrote.</p>
+  <p>A <a href="retail-kernel-differential.html#declaring-what-a-test-runs">retail kernel differential</a> runs one of the game's own routines off the disc in an interpreter, beside the Rust function that claims to port it. It fails unless the routine at the declared entry ran off the named image and a Rust kernel computed what it wrote.</p>
   <p>The checker reads those declarations (no disc needed) and reports every tag site whose address a differential runs as <strong>verified</strong>. A <code>module-orphan</code> or citation finding there is settled by the run, not by a waiver.</p>
   <p>The two divide the work: provenance ranks every tag cheaply and gates on the delta, and the differential proves the ones it runs. They are two rungs of <a href="verification-ladder.html">the verification ladder</a>.</p>
 </section>

@@ -135,7 +135,7 @@
   <p>Container parity says nothing about code. The boot executable differs, and two of the differences change play:</p>
   <ul class="bullets">
     <li><strong>No battle-load stat boost.</strong> <code>SCUS_942.54</code>'s <code>FUN_80054CB0</code> multiplies ATK / UDF / LDF / INT as it installs each enemy (two profiles keyed on the boss switch). Every PAL executable copies the record in untouched - see <a href="../subsystems/battle.html">battle</a>.</li>
-    <li><strong>Larger victory spoils.</strong> The PAL spoils routine has neither the second gold halving nor the 3/4 EXP cut of the USA build: half the record gold and the whole record EXP reach the party - see <a href="../subsystems/battle-formulas.html">battle formulas</a>.</li>
+    <li><strong>Larger victory spoils.</strong> The PAL spoils routine has neither the second gold halving nor the 3/4 EXP cut of the USA build: half the record gold and the whole record EXP reach the party - see <a href="../subsystems/battle-formulas.html#regional-spoils">battle formulas</a>.</li>
   </ul>
   <p>Both are code-only: the monster archive (PROT 0867) carries the same stats and rewards on all four discs. The JP original behaves like PAL on both counts, so both are USA additions rather than PAL removals.</p>
   <div class="callout callout-trap">
@@ -194,7 +194,7 @@
   </table>
   <p>The accented capitals CP437 lacks sit at their <strong>CP850</strong> positions: <code>Â</code> <code>0xB6</code>, <code>È</code> <code>0xD4</code>, <code>Î</code> <code>0xD7</code>, <code>Ì</code> <code>0xDE</code>, <code>Ô</code> <code>0xE2</code>.</p>
   <ul class="bullets">
-    <li><strong>Two bytes draw a placeholder box on the PAL disc itself.</strong> Its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either. So retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font.html">dialog font</a>).</li>
+    <li><strong>Two bytes draw a placeholder box on the PAL disc itself.</strong> Its font page has no <code>Î</code> at <code>0xD7</code> and no <code>°</code> at <code>0xF8</code>, and no PAL executable remaps either. So retail French shows a box for every <code>Î</code> and retail Italian one for every <code>°</code> (<a href="../formats/dialog-font.html#the-pal-renderer">dialog font</a>).</li>
     <li><strong>The French executable folds <code>oe</code> / <code>OE</code></strong> to its ligature cells at draw time; the script itself spells both letters.</li>
     <li><strong>Glyph space and control space stay disjoint.</strong> No accent byte falls in the <code>0xC0..0xCF</code> two-byte-opcode window.</li>
     <li><strong>How many cells each language needs.</strong> German needs 7, French about 14, Italian about 10; the union is about 40.</li>
@@ -345,9 +345,9 @@
     <a href="translation-workbench.html">Translation workbench</a>
     <a href="../guides/translating.html">Guide: translating the game</a>
     <a href="rom-patcher.html">ROM patcher</a>
-    <a href="../formats/dialog-font.html">Dialog font</a>
+    <a href="../formats/dialog-font.html#font-patch-feasibility">Dialog font</a>
     <a href="../formats/mes.html">MES dialog</a>
-    <a href="../formats/man-relocation.html">MAN relocation</a>
+    <a href="../formats/man-relocation.html#generalized-interior-text-growth">MAN relocation</a>
     <a href="../formats/disc.html">PSX disc geometry</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/pal-localizations.md" target="_blank" rel="noopener">Full doc</a>
   </div>
