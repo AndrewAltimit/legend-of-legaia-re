@@ -18,7 +18,13 @@
 
 <section class="doc-section" id="overview">
   <h2>What a type byte is</h2>
-  <p>Legaia's containers do not label their contents with a per-format magic word the way a PNG or a ZIP does. The container that carries an asset - a streaming chunk or a descriptor table - stores a one-byte code next to its size, and the code alone decides what happens next: which buffer is allocated, whether the bytes are copied or LZS-decompressed, and which subsystem is told "your data has arrived". The code space is a dozen values, fixed in the executable, so the same table serves every scene, battle and menu on the disc.</p>
+  <p>Legaia's containers do not label their contents with a per-format magic word the way a PNG or a ZIP does. The container that carries an asset - a streaming chunk or a descriptor table - stores a one-byte code next to its size, and the code alone decides what happens next:</p>
+  <ul class="bullets">
+    <li>which buffer is allocated,</li>
+    <li>whether the bytes are copied or LZS-decompressed,</li>
+    <li>and which subsystem is told "your data has arrived".</li>
+  </ul>
+  <p>The code space is a dozen values, fixed in the executable, so the same table serves every scene, battle and menu on the disc.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 200" width="100%" style="max-width: 880px; height: auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flow: a packed type-and-size word enters the dispatcher, which either copies or LZS-decodes the bytes, hands them to the per-type handler, and returns one bit per type">
       <style>
@@ -124,7 +130,9 @@
     <div class="bm-cell" style="--w:1"><span class="bm-off">bits 8-15</span><span class="bm-name">FLAG markers seen (<code>&amp; 0xFF00</code>)</span><span class="bm-size">type &lt;&lt; 8: 0x0A, 0x0F, 0x14 OR together</span></div>
   </div>
   <h3 id="why-flag-types-exist">Why FLAG types exist</h3>
-  <p>The FLAG cases let the dispatcher accept chunks whose type byte falls outside the data-bearing range without aborting the streaming walk. The walker still skips the data bytes (<code>advance = 4 + (size &amp; ~3)</code>), but the dispatcher never reads them. FLAG chunks are <strong>stream-level out-of-band markers</strong>: any caller that looks at the returned bitfield can detect "this stream contained a <code>0x14</code>-typed marker" without the marker carrying a parsed asset. Where the markers are consumed is open. It is not the bytes past the streaming terminator: the <a href="data-field.html#trailer-data">DATA_FIELD trailer</a> is last-sector fill that nothing reads.</p>
+  <p>The FLAG cases let the dispatcher accept chunks whose type byte falls outside the data-bearing range without aborting the streaming walk. The walker still skips the data bytes (<code>advance = 4 + (size &amp; ~3)</code>), but the dispatcher never reads them.</p>
+  <p>FLAG chunks are <strong>stream-level out-of-band markers</strong>: any caller that looks at the returned bitfield can detect "this stream contained a <code>0x14</code>-typed marker" without the marker carrying a parsed asset.</p>
+  <p>Where the markers are consumed is open. It is not the bytes past the streaming terminator: the <a href="data-field.html#trailer-data">DATA_FIELD trailer</a> is last-sector fill that nothing reads.</p>
 </section>
 
 <section class="doc-section" id="assettype-rust-enum">
@@ -148,7 +156,8 @@
 <section class="doc-section" id="unknown-type-bytes">
   <h2>What an unrecognised type byte does</h2>
   <p>242 of the 256 possible bytes are unrecognised: the seven in-range gaps <code>0x0C</code>, <code>0x0D</code>, <code>0x0E</code>, <code>0x10</code>&ndash;<code>0x13</code>, and everything from <code>0x15</code> up. The range check <code>sltiu $v0, $v1, 0x15</code> sends the high ones to <code>0x8001F660</code>, and the jump table sends the seven gaps to exactly the same address.</p>
-  <p>That address is not a default handler &mdash; it is the function's return tail. The accumulator register is zeroed on entry and nothing on an unrecognised path writes it, so the call <strong>returns 0 having done nothing</strong>: no allocation, no decompression, no copy, no registration, and no error raised. It is a silent no-op. A reference sweep of the jump table's own address range across 84 images finds one hit, the instruction that indexes it, so nothing installs a handler into the empty slots at runtime.</p>
+  <p>That address is not a default handler &mdash; it is the function's return tail. The accumulator register is zeroed on entry and nothing on an unrecognised path writes it, so the call <strong>returns 0 having done nothing</strong>: no allocation, no decompression, no copy, no registration, and no error raised. It is a silent no-op.</p>
+  <p>A reference sweep of the jump table's own address range across 84 images finds one hit, the instruction that indexes it, so nothing installs a handler into the empty slots at runtime.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
