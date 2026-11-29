@@ -6,17 +6,22 @@
 
 <div class="notice">
   <div class="notice-title">How this page was made</div>
-  <p>The base of every section is static analysis of the USA disc: disassembly of <code>SCUS_942.54</code> and its overlays, and data decoded from the disc. Several sections also rest on emulator captures, and each says which kind.</p>
-  <p>The Mt. Rikuroa capture is on a poked state: a retail cold boot from a memory-card save, with story flags cleared and the player teleported. The Fortress captures are one played memory-card save and one edited copy of it. The bath scene is read against the Japanese disc (<code>SCPS_100.59</code>) as well.</p>
+  <p>The base of every section is static analysis of the USA disc: disassembly of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a> (the game's executable) and its <a href="../../reference/glossary.html#t-overlay">overlays</a> (code the game streams into RAM for one mode, such as the field or a battle), and data decoded from the disc. Several sections also rest on emulator captures, and each says which kind.</p>
+  <p>A capture <em>on a poked state</em> is one where memory was written by hand before the game's own code ran on from there; each section lists its pokes. The Mt. Rikuroa capture is on a poked state: a retail cold boot from a memory-card save, with <a href="../../reference/glossary.html#t-story-flag">story flags</a> cleared and the player teleported. The Fortress captures are one played memory-card save and one edited copy of it. The bath scene is read against the Japanese disc (<code>SCPS_100.59</code>) as well.</p>
   <p>Where a step is inferred rather than read or observed, the text says so.</p>
-  <p>PROT numbers are extraction indices; <code>P1[n]</code> and <code>P2[n]</code> are records of a scene's script partitions 1 and 2.</p>
+  <p>Three pieces of notation recur:</p>
+  <ul class="bullets">
+    <li><strong>Addresses</strong> are virtual addresses in the named image. <code>gp</code> is the executable's <a href="../../reference/glossary.html#t-gp">global-pointer register</a>, <code>0x8007B318</code>, so <code>gp+0x588</code> is <code>0x8007B8A0</code>.</li>
+    <li><strong>PROT entry N</strong> is entry N of <a href="../../reference/glossary.html#t-prot-dat">PROT.DAT</a>, the disc's main archive, numbered by <a href="../../reference/glossary.html#t-extraction-index">extraction index</a>. PROT entry 0897 is the field overlay and PROT entry 0898 the battle overlay.</li>
+    <li><strong><code>P1[n]</code> and <code>P2[n]</code></strong> are record n of partition 1 (NPC and entry records) and partition 2 (walk-on and spawned records) of a scene's <a href="../../reference/glossary.html#t-man">MAN</a>, the file that holds the scene's scripts.</li>
+  </ul>
 </div>
 <section class="doc-section" id="work-err-rikuroa">
   <h2>WORK ERR on Mt. Rikuroa</h2>
   <dl class="kv">
     <dt>Reported as</dt><dd>The debug text &ldquo;WORK ERR2&rdquo; appears in the top-left corner on Mt. Rikuroa right after the Golem fight, as the cave collapses, and stays (community reports; one <a href="https://www.youtube.com/watch?v=Y212XJ_qQEQ">recorded playthrough</a> shows it, and two viewers of that recording report the same text at the same place). Also reported on a console and in DuckStation, both relayed rather than recorded, so it is not one emulator's artefact</dd>
     <dt>Cause</dt><dd>The rock and dust burst after the Golem fight fills the fixed 143-slot actor pool; the number is how many requests arrived while it was full</dd>
-    <dt>Where</dt><dd><code>SCUS_942.54</code>: print in <code>FUN_80016444</code>, counter <code>0x8007B8A0</code>, spawn <code>FUN_80020DE0</code>, effect stager <code>FUN_80021B04</code></dd>
+    <dt>Where</dt><dd><code>SCUS_942.54</code>: print in <code>FUN_80016444</code>, counter <code>0x8007B8A0</code>, spawn <code>FUN_80020DE0</code>, effect <a href="../../reference/glossary.html#t-stager">stager</a> <code>FUN_80021B04</code></dd>
     <dt>Affects</dt><dd>Any scene, minigame or battle stage that runs the pool dry</dd>
     <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> - the message is proven and the event that fills the pool is captured; the failed request itself was never caught, and a played run is several actors heavier than the replay for a reason not yet measured</dd>
   </dl>
@@ -96,7 +101,7 @@
   </details>
 
   <h3>What the pool holds, measured</h3>
-  <p>The scene is <code>rikuroa</code>: its field map is PROT entry 153, its walk-on triggers PROT entry 154 and its story-state script container the variant MAN in PROT entry 157 (13 / 29 / 64 records in its three partitions). The Golem record <code>P2[47]</code> sits on tiles <code>(69,97)</code> to <code>(69,99)</code>: it sets flag <code>0x285</code> and starts a scripted battle against formation row 16 (<code>3E FF 10</code>).</p>
+  <p>The scene is <code>rikuroa</code>: its field map is PROT entry 153, its walk-on triggers PROT entry 154 and its story-state script container the variant MAN in PROT entry 157 (13 / 29 / 64 records in its three partitions). The Golem record <code>P2[47]</code> sits on tiles <code>(69,97)</code> to <code>(69,99)</code>: it sets flag <code>0x285</code> and starts a scripted battle against <a href="../../reference/glossary.html#t-formation">formation</a> row 16 (<code>3E FF 10</code>).</p>
   <div class="notice">
     <div class="notice-title">Capture pedigree</div>
     A retail disc cold-booted in PCSX-Redux, and a memory-card save loaded through the title screen: Vahn alone on Mt. Rikuroa, just after the Golem. No save from before the Golem was available, so this is <strong>captured on a poked state</strong>: story flags <code>0x281..0x286</code>, <code>0x300</code> and <code>0x366</code> were cleared, the player's position was written to stand on each trigger tile in route order, and the Golem's HP was set to 1. The triggers, the battle, the return and the collapse then ran on the game's own code.
@@ -117,7 +122,7 @@
       <tr><td>Scene loaded from the card</td><td>46</td></tr>
       <tr><td>After the four trigger records on the climb</td><td>44</td></tr>
       <tr><td>Field resumes after the battle</td><td>33</td></tr>
-      <tr><td>First rock burst, 160 vsyncs later</td><td>15</td></tr>
+      <tr><td>First rock burst, 160 <a href="../../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> later</td><td>15</td></tr>
       <tr><td>Second rock burst, 237 vsyncs after the return</td><td>3</td></tr>
       <tr><td>Third burst, 446 vsyncs after the return</td><td>9</td></tr>
       <tr><td>At rest afterwards</td><td>43</td></tr>
@@ -263,25 +268,6 @@
     <figcaption>The castle clock to scale, and two files. The clock raises flag <code>0x15</code> whenever less than 1:00 remains; the exit times shown are examples. The flag write is captured on an edited save; a played escape ending under 1:00 was not observed end to end.</figcaption>
   </figure>
 
-  <h3>Check and fix</h3>
-  <table>
-    <thead><tr><th></th><th>How</th></tr></thead>
-    <tbody>
-      <tr><td>Check, no tools</td><td>In the Fortress, open Items: the Door of Light is greyed out. In a healthy file it is usable there</td></tr>
-      <tr><td>Check, RAM</td><td>byte <code>0x8008575A</code>, bit <code>0x04</code> set (system flag <code>0x15</code>)</td></tr>
-      <tr><td>Check, memory card</td><td>byte <code>+0x161A</code> of the save block, bit <code>0x04</code></td></tr>
-      <tr><td>Fix, RAM</td><td>clear bit <code>0x04</code> of <code>0x8008575A</code> once, then save. It stays clear: nothing sets it after the castle</td></tr>
-      <tr><td>Fix, memory card</td><td>clear bit <code>0x04</code> at save-block <code>+0x161A</code> and re-sum the block (<code>+0x1FFC</code> is the wrapping sum of the first <code>0x7FF</code> little-endian words)</td></tr>
-      <tr><td>Fix, disc</td><td>patch the disc with <code>--fortress-encounter-fix</code> (below): the Fortress stops reading the flag, so an affected save needs no edit</td></tr>
-      <tr><td>Avoid</td><td>reach the Floating Castle's exit with more than 1:00 on the clock</td></tr>
-    </tbody>
-  </table>
-  <p>The clock is not gentle: the scene loader takes <strong>20 seconds</strong> off a running clock on every scene entry, and the castle is two scenes, so each crossing between them costs 20 seconds on top of the walking.</p>
-
-  <h3>The fix</h3>
-  <p>The patcher's <code>--fortress-encounter-fix</code> (a checkbox in the <a href="../../tooling/rom-patcher.html">browser patcher</a>; <a href="../../tooling/randomizer.html#fortress-encounter-fix">reference</a>) closes it on the disc, and it <strong>heals a save that already carries the flag</strong>. In both Fortress scenes it rewrites the leading group of the encounter table - 14 bytes of each scene's data, same size - into a duplicate of the scene's own collapse group: the first condition tests flag <code>0x521</code> instead of <code>0x15</code>, and its row becomes a copy of that group's whole-map row. The Fortress then never reads flag <code>0x15</code>. A healthy file sees the same rooms and rates as before, and once the Fortress collapses the same quiet one.</p>
-  <p>The castle is not touched: its last minute stays quiet and the flag is still left set afterwards, with nothing left to read it. The missing op itself, a <code>60 15</code> in the escape-success record, is not added - the castle's script ships as a raw chunk of a streamed file, where a two-byte insertion cannot be made in place.</p>
-
   <h3>The cause, step by step</h3>
   <ol class="steps steps-vertical">
     <li><b>The countdown op</b><span>Field-script op <code>4C D3</code> arms a countdown kept in the saved game state: two flag ids, a duration and a threshold (handler <code>0x801E2BDC..0x801E2C38</code> in PROT entry 0897), and spawns a clock actor.</span></li>
@@ -312,6 +298,26 @@
 801d2f84  jal  0x8003ce08   ; andi a0,a0,0xfff     ; remaining &lt; threshold: set flag "operand 2"</code></pre>
     <p>The 20-second charge is at <code>0x8003B62C..0x8003B648</code> in the scene loader (<code>addiu v0,v0,-0x4b0</code> on the remaining time when a clock is running). Loading a save while a clock is running restores it to its full duration (<code>0x8003B96C..0x8003B98C</code>).</p>
   </details>
+
+  <h3>Check and fix</h3>
+  <table>
+    <thead><tr><th></th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td>Check, no tools</td><td>In the Fortress, open Items: the Door of Light is greyed out. In a healthy file it is usable there</td></tr>
+      <tr><td>Check, RAM</td><td>byte <code>0x8008575A</code>, bit <code>0x04</code> set (system flag <code>0x15</code>)</td></tr>
+      <tr><td>Check, memory card</td><td>byte <code>+0x161A</code> of the save block, bit <code>0x04</code></td></tr>
+      <tr><td>Fix, RAM</td><td>clear bit <code>0x04</code> of <code>0x8008575A</code> once, then save. It stays clear: nothing sets it after the castle</td></tr>
+      <tr><td>Fix, memory card</td><td>clear bit <code>0x04</code> at save-block <code>+0x161A</code> and re-sum the block (<code>+0x1FFC</code> is the wrapping sum of the first <code>0x7FF</code> little-endian words)</td></tr>
+      <tr><td>Fix, disc</td><td>patch the disc with <code>--fortress-encounter-fix</code> (below): the Fortress stops reading the flag, so an affected save needs no edit</td></tr>
+      <tr><td>Avoid</td><td>reach the Floating Castle's exit with more than 1:00 on the clock</td></tr>
+    </tbody>
+  </table>
+  <p>The clock is not gentle: the scene loader takes <strong>20 seconds</strong> off a running clock on every scene entry, and the castle is two scenes, so each crossing between them costs 20 seconds on top of the walking.</p>
+
+  <h3>The fix, on the disc and in the port</h3>
+  <p>The patcher's <code>--fortress-encounter-fix</code> (a checkbox in the <a href="../../tooling/rom-patcher.html">browser patcher</a>; <a href="../../tooling/randomizer.html#fortress-encounter-fix">reference</a>) closes it on the disc, and it <strong>heals a save that already carries the flag</strong>. In both Fortress scenes it rewrites the leading group of the encounter table - 14 bytes of each scene's data, same size - into a duplicate of the scene's own collapse group: the first condition tests flag <code>0x521</code> instead of <code>0x15</code>, and its row becomes a copy of that group's whole-map row. The Fortress then never reads flag <code>0x15</code>. A healthy file sees the same rooms and rates as before, and once the Fortress collapses the same quiet one.</p>
+  <p>The castle is not touched: its last minute stays quiet and the flag is still left set afterwards, with nothing left to read it. The missing op itself, a <code>60 15</code> in the escape-success record, is not added - the castle's script ships as a raw chunk of a streamed file, where a two-byte insertion cannot be made in place.</p>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> does the same at runtime with its Fortress battles fix, on unless retail-faithful mode holds it off (<a href="../../subsystems/gameplay-tweaks.html#fortress-fix">gameplay tweaks</a>).</p>
 
   <h3>What the report describes</h3>
   <table>
@@ -608,7 +614,7 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>Escaping a battle in Bio Castle with the Spikefish Flute freezes the game, first noticed while testing the Rogue&#x27;s Tower water flags ; narrowed down further, escaping three Gillium Lv3 with the flute always freezes, right after the escape sequence (community report, first-hand, ZetaPhoenix). The captured fight is exactly that formation</dd>
     <dt>Cause</dt><dd>The flute&#x27;s escape skips the end of its attack, so its &ldquo;Blowfish&rdquo; caption stays up after the battle frees the caption&#x27;s text; once field data is read back over it, drawing it can send the text routine into a copy that never ends</dd>
-    <dt>Where</dt><dd>Arm 8 of <code>FUN_801F6A00</code>, PROT entry 0925 (the flee); text widget draw at <code>0x800321E0</code>; runaway copy at <code>0x800367E4</code> in <code>FUN_80036514</code>, <code>SCUS_942.54</code></dd>
+    <dt>Where</dt><dd><a href="../../reference/glossary.html#t-arm">Arm</a> 8 of <code>FUN_801F6A00</code>, PROT entry 0925 (the flee); text widget draw at <code>0x800321E0</code>; runaway copy at <code>0x800367E4</code> in <code>FUN_80036514</code>, <code>SCUS_942.54</code></dd>
     <dt>Affects</dt><dd>Spikefish Flute escapes from a fixed set of scene-and-fight pairs (14 of 406 random formation rows, predicted by simulation; three Bio Castle freezes captured). Three Gillium Lv3 in Bio Castle (D) always freezes. A plain Run is safe</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - captured on a poked state; the water flags play no part</dd>
   </dl>
@@ -616,7 +622,15 @@
   <p>When the game reads the field's data back into the freed memory, the caption's &ldquo;text&rdquo; becomes picture data. Drawing it as text can send the text routine into a copy that never ends, and the game locks up on the black screen after the escape.</p>
   <p>Whether a given fight hits that depends on where the caption's text landed and on what overwrites it, not on the water.</p>
 
-  <h3>The runs</h3>
+  <h3>The mechanism: a caption that outlives its text</h3>
+  <ol>
+    <li><strong>The caption outlives the attack</strong> (capture). While the flute's attack runs, the retained widget list <code>FUN_80031D00</code> draws a text widget every frame: <code>jal 0x80036888</code> at <code>0x800321E0</code>, string pointer at widget <code>+0x18</code>. In the captured fight (three Gillium Lv3 in the Bio Castle scene <code>jouind</code>) the string is <code>"Blowfish"</code> at heap address <code>0x800B995C</code>. Arm 8 of <code>FUN_801F6A00</code> in PROT entry 0925 moves the <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> to the run wait <code>0x65</code> and never removes that widget. The caption is still drawn every frame through states <code>0x65</code>, <code>0x66</code> and <code>0x67</code>, beside the &ldquo;successfully escaped&rdquo; banner.</li>
+    <li><strong>Its text is overwritten</strong> (capture, disassembly). At state <code>0x67</code> the teardown in <code>FUN_8004E568</code> frees the enemy record buffers and the side-band stream buffer, and the loader-B id <code>0x8007BC4C</code> (which module sits in <a href="../../reference/glossary.html#t-slot-a-slot-b">overlay slot B</a>) goes from <code>0x1E</code> (PROT 0925) to <code>0x53</code> (PROT 0978, the field-back-read module). PROT 0978 re-reads the scene's own data from disc into the largest free heap block, which now covers the caption. From then on the widget's string at <code>0x800B995C</code> reads <code>f8 f2 f2 ff fa ef da ...</code>, which is <code>jouind</code>'s PROT entry 681 at offset <code>0xE4BC</code>, with no zero byte nearby.</li>
+    <li><strong>The text routine never comes back</strong> (capture, on PCSX-Redux's interpreter core). The renderer <code>FUN_80036888</code> hands that &ldquo;string&rdquo; to the substitution expander <code>FUN_80036514</code>. The expander's first pass rewrites each <code>0xFF</code> in the source to <code>0xCF</code> in place, so it also corrupts the freed memory it reads. The copy loop at <code>0x800367E4</code> then follows a substitution code whose source pointer <code>t0</code> lands in the expander's own output buffer (from <code>0x800740EC</code>). The read cursor trails the write cursor by <code>0x1FE</code> bytes and never meets a zero. The copy runs on through <code>0x80074723</code>, <code>0x80075E93</code> and <code>0x80079543</code> (logged every 2000 passes), overwriting everything after the buffer. Under the fast core (PCSX-Redux's recompiler) the emulator stops with &ldquo;Unrecoverable error while running recompiler&rdquo; at pc <code>0x80036868</code>, the loop's tail. On hardware the game hangs.</li>
+  </ol>
+  <p>A plain escape never installs the caption, so it cannot hit this. The water flags are read only after the battle has ended, by which time the copy has already locked up.</p>
+
+  <h3>The captured runs</h3>
   <p>State: a cold boot of the retail disc plus a memory-card load of the Bio Castle save (<code>playthrough-endgame-7saves.mcr</code> block 6, scene <code>jouind</code>), checkpointed in the field by <code>autorun_boot_continue.lua</code>. <strong>Poked</strong> once the field runs: bits <code>0x0E</code> of byte <code>0x8008575B</code> set to the value below (bit <code>0x01</code> kept), bag slot 0 set to the Spikefish Flute (<code>0x99</code>) x9, and the step counter <code>0x8007B5FC</code> set to 1. The walk, the battle (three Gillium Lv3, monster id 161 = <code>0xA1</code>), the commands and the return are the game's own code, driven by the pad. Probe <code>scripts/pcsx-redux/autorun_spikefish_flee_return.lua</code> on the fast core.</p>
   <table>
     <thead><tr><th>Scene</th><th>Byte</th><th>Escape</th><th>Result</th></tr></thead>
@@ -645,14 +659,6 @@
   </table>
   <p>The <code>rugi</code> row uses the catalogued <code>rugi_field_card_boot</code> state with the same pokes. It confirms that a flute escape which survives reaches the same clean-up as a plain one. Every Bio Castle flute run takes the same frames, so the flute's flee always lands at action state <code>0x65</code> on frame 2732 or 2733.</p>
   <p>The runs disagree with one row of the community table: the blue bit alone also freezes here. The table's runs were each a different fight, so a fight that lays out memory differently can survive.</p>
-
-  <h3>The mechanism</h3>
-  <ol>
-    <li><strong>The caption outlives the attack</strong> (capture). While the flute's attack runs, the retained widget list <code>FUN_80031D00</code> draws a text widget every frame: <code>jal 0x80036888</code> at <code>0x800321E0</code>, string pointer at widget <code>+0x18</code>. In this fight the string is <code>"Blowfish"</code> at heap address <code>0x800B995C</code>. Arm 8 of <code>FUN_801F6A00</code> in PROT entry 0925 moves the action state machine to the run wait <code>0x65</code> and never removes that widget. The caption is still drawn every frame through states <code>0x65</code>, <code>0x66</code> and <code>0x67</code>, beside the &ldquo;successfully escaped&rdquo; banner.</li>
-    <li><strong>Its text is overwritten</strong> (capture, disassembly). At state <code>0x67</code> the teardown in <code>FUN_8004E568</code> frees the enemy record buffers and the side-band stream buffer, and the loader-B id <code>0x8007BC4C</code> goes from <code>0x1E</code> (PROT 0925) to <code>0x53</code> (PROT 0978, the field-back-read module). PROT 0978 re-reads the scene's own data from disc into the largest free heap block, which now covers the caption. From then on the widget's string at <code>0x800B995C</code> reads <code>f8 f2 f2 ff fa ef da ...</code>, which is <code>jouind</code>'s PROT entry 681 at offset <code>0xE4BC</code>, with no zero byte nearby.</li>
-    <li><strong>The text routine never comes back</strong> (capture, interpreter core). The renderer <code>FUN_80036888</code> hands that &ldquo;string&rdquo; to the substitution expander <code>FUN_80036514</code>. The expander's first pass rewrites each <code>0xFF</code> in the source to <code>0xCF</code> in place, so it also corrupts the freed memory it reads. The copy loop at <code>0x800367E4</code> then follows a substitution code whose source pointer <code>t0</code> lands in the expander's own output buffer (from <code>0x800740EC</code>). The read cursor trails the write cursor by <code>0x1FE</code> bytes and never meets a zero. The copy runs on through <code>0x80074723</code>, <code>0x80075E93</code> and <code>0x80079543</code> (logged every 2000 passes), overwriting everything after the buffer. Under the fast core the emulator stops with &ldquo;Unrecoverable error while running recompiler&rdquo; at pc <code>0x80036868</code>, the loop's tail. On hardware the game hangs.</li>
-  </ol>
-  <p>A plain escape never installs the caption, so it cannot hit this. The water flags are read only after the battle has ended, by which time the copy has already locked up.</p>
 
   <h3 id="why-one-fight-and-not-another">Why one fight and not another</h3>
   <p>The outcome is a fixed function of the scene and the formation's distinct monster species. Three links make it so.</p>
@@ -700,7 +706,8 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   </ul>
   <p>The same formation can differ between rooms, because the bytes come from each room's own data: three Gillium Lv3 freezes in Bio Castle (D) but is predicted to survive in Bio Castle (E) (<code>jouine</code>).</p>
   <p>That fits both community reports. The three-Gillium-Lv3 freeze is first-hand. A Bio Castle flute escape that did not freeze is consistent with three Puera Lv3, the room's other formation, which survives here.</p>
-  <p>The first two rows of the community table are first-hand play. The freeze rows above are <strong>captured on a poked state</strong> (the byte, the bag slot and the step counter, plus the formation row for the forced formations). Probe <code>scripts/pcsx-redux/autorun_spikefish_text_hang.lua</code> replays the end of a run on the interpreter from the escape-wait checkpoint, logging the renderer calls and the runaway loop.</p>
+  <p>The first two rows of the community table are first-hand play. The freeze rows of the captured runs are <strong>captured on a poked state</strong> (the byte, the bag slot and the step counter, plus the formation row for the forced formations). Probe <code>scripts/pcsx-redux/autorun_spikefish_text_hang.lua</code> replays the end of a run on the interpreter from the escape-wait checkpoint, logging the renderer calls and the runaway loop.</p>
+
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -730,7 +737,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <dl class="kv">
     <dt>Reported as</dt><dd>In the Gaza rematch the battle stops and the camera circles the party forever (community report)</dd>
     <dt>Cause</dt><dd>A monster walking to its target is carried only by its Move animation; a leftover flinch flag swaps that animation for idle and the wait never ends</dd>
-    <dt>Where</dt><dd>Battle action state machine <code>FUN_801E295C</code>, PROT entry 0898, state <code>0x19</code></dd>
+    <dt>Where</dt><dd>Battle <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> <code>FUN_801E295C</code>, PROT entry 0898, state <code>0x19</code></dd>
     <dt>Affects</dt><dd>Nearly every monster, bosses included, when a melee directly follows a flinch</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - traced in full on <a href="../gaza-orbit-softlock.html">its own write-up</a>; the key addresses re-read here</dd>
   </dl>
@@ -878,7 +885,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <dl class="kv">
     <dt>Reported as</dt><dd>The game freezes in present-day Conkram, in the Room of Mirrors scene that sends the party into the past, on many emulators; pressing Cross very fast through the scene's text avoids it (community reports: pSX 1.13 logging <code>r3000: executed illegal opcode</code> in a <a href="https://psxemulator.proboards.com/thread/2041/legend-legaia">pSX forum thread</a>, which also reports the PAL release unaffected; ePSXe versions other than 1.7.0; the PS3's PS1 emulation every time; a <a href="https://beforeiplay.com/wiki/Legend_of_Legaia">play guide</a> that moves DuckStation saves to ePSXe for this scene). Nobody reports it on a PS1 or PS2</dd>
     <dt>Cause</dt><dd>The scene runs with almost no free heap. An emulated CPU faster than a console's gives the game more frames per second and keeps more effect parts alive; an allocation fails, the move VM writes animation data through the NULL pointer over the bottom of RAM, and the CPU's exception vector is gone</dd>
-    <dt>Where</dt><dd><code>concnow</code> records <code>P2[17]</code> (the walk-on at the mirror) and <code>P2[18]</code> (the crossing); the unchecked allocation in the move VM's keyframe-pose seat (op <code>0x3C</code>) at <code>0x80023CD0..0x80023CE0</code>, <code>SCUS_942.54</code></dd>
+    <dt>Where</dt><dd><code>concnow</code> records <code>P2[17]</code> (the walk-on at the mirror) and <code>P2[18]</code> (the crossing); the unchecked allocation in op <code>0x3C</code> of the <a href="../../reference/glossary.html#t-move-vm">move VM</a> (the effect-animation interpreter; the op seats, that is installs, a keyframe pose on an effect part) at <code>0x80023CD0..0x80023CE0</code>, <code>SCUS_942.54</code></dd>
     <dt>Affects</dt><dd>This scene on any emulator that runs the CPU fast enough; how fast depends on the party</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - reproduced on two emulators by changing only the emulated CPU speed; why a faster CPU keeps more parts alive is inference</dd>
   </dl>
@@ -936,11 +943,11 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
     <figcaption>Top: free heap in this room as the docs measure it, drawn to scale; the console-speed row is PCSX-Redux at console speed, which passes. The fast-CPU row is where SwanStation at 125 % and above and PCSX-ReARMed at its default end up. At 200 % SwanStation the allocation fails about 70 vsyncs into the crossing, before any text page; on PCSX-ReARMed&#x27;s default about 560 vsyncs in, around the first page. Bottom: the 0x88-byte, four-lane copy through the NULL pointer, to scale over the first 256 bytes of RAM.</figcaption>
   </figure>
 
-
+  <h3>The chain from a full heap to the exception loop</h3>
   <ol class="steps steps-vertical">
     <li><b>Heap nearly full</b><span>About 16.6 KB free in <code>concnow</code>; the allocator <code>FUN_8002B468</code> is best-fit over one free list.</span></li>
     <li><b>Battle data pre-staged</b><span>After the music swap the poller <code>FUN_800243F0</code> (<code>0x80024BB0..0x80024C64</code>) reads 8 sectors through <code>FUN_8003E360</code>, then <code>FUN_80052770</code> loads the party battle files <code>PLAYER1..3</code>, about 316 KiB in twenty chunks.</span></li>
-    <li><b>Allocation fails</b><span>An effect part's keyframe buffer (<code>FUN_80017888(0, count*32|8)</code>, 0x88 bytes for four lanes) returns NULL; the failure arm only adds <code>0x20000</code> to the <code>PRG ERR</code> counter <code>0x8007B828</code>.</span></li>
+    <li><b>Allocation fails</b><span>An effect part's keyframe buffer (<code>FUN_80017888(0, count*32|8)</code>, 0x88 bytes for four lanes) returns NULL; the failure arm only adds <code>0x20000</code> to the <code>PRG ERR</code> counter <code>0x8007B828</code>, the sibling of the <a href="#work-err-rikuroa">WORK ERR</a> readout.</span></li>
     <li><b>NULL write</b><span>Move-VM op <code>0x3C</code> stores the pointer with no test and copies through it (<code>sh</code> at <code>0x80023D30</code>, <code>0x80023D3C</code>); its retarget op <code>0x3D</code> writes through it too (<code>0x80023EF4</code>).</span></li>
     <li><b>Exception loop</b><span>Cause <code>0x428</code> (reserved instruction), EPC <code>0x80000084</code>, on every interrupt.</span></li>
   </ol>
@@ -952,7 +959,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <p>Run on the settings that froze, the patched disc passes: both saves reach past Conkram on SwanStation at 200 % and on PCSX-ReARMed's default, with <code>PRG ERR</code> at 0. A write watch on the bottom 256 bytes of RAM in PCSX-ReARMed's interpreter sees no store at all through the scene, where the retail disc makes 72. At console speed nothing fails, and past Conkram loads on the same vsync as with the retail disc.</p>
 
   <h3>What was captured</h3>
-  <p>All runs use the retail disc, staged away from the <code>.ppf</code> beside it, entered through a poked state (PCSX-Redux) or one of two edited memory-card saves booted cold: one with a level-37 late-game party, and the played save from Zora's Castle just before Conkram (level 27), edited only to start on the mirror walk-on.</p>
+  <p>All runs use the retail disc, staged away from the <code>.ppf</code> beside it (PCSX-Redux applies a <a href="../../reference/glossary.html#t-patcher-ppf">patch file</a> it finds next to a disc image, so the image is copied elsewhere first), entered through a poked state (PCSX-Redux) or one of two edited memory-card saves booted cold: one with a level-37 late-game party, and the played save from Zora's Castle just before Conkram (level 27), edited only to start on the mirror walk-on.</p>
   <table>
     <thead><tr><th>Emulator</th><th>Setting</th><th>Result</th></tr></thead>
     <tbody>
@@ -965,7 +972,10 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <tr><td>ePSXe 2.0.5 (Linux x64, under box64)</td><td>defaults</td><td>passes</td></tr>
     </tbody>
   </table>
-  <p>Pressing Cross faster did not rescue a freezing setting: on those the allocation fails before or around the first page. One fast-pressing run limped into past Conkram with the vector already overwritten. That fast pressing saves an emulator that is only slightly too fast is inference. ePSXe 1.6.0 and 1.9.0, pSX and the PS3 could not be run here. The port does not freeze: the full-game ladder walks the scene, and it does not allocate from the game's heap.</p>
+  <p>Pressing Cross faster did not rescue a freezing setting: on those the allocation fails before or around the first page. One fast-pressing run limped into past Conkram with the vector already overwritten. That fast pressing saves an emulator that is only slightly too fast is inference. ePSXe 1.6.0 and 1.9.0, pSX and the PS3 could not be run here.</p>
+
+  <h3>What the port does</h3>
+  <p>The port does not freeze: the <a href="../../reference/glossary.html#t-full-game-ladder">full-game ladder</a> walks the scene, and it does not allocate from the game's heap. Its op <code>0x3C</code> keeps the pose in a Rust <code>Vec</code>, so there is no NULL block to write through.</p>
 
   <h3>Addresses</h3>
   <table>
@@ -984,7 +994,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
 </section>
 <section class="doc-section" id="summon-flutes">
   <h2>Appendix: the two summon flutes</h2>
-  <p>Support data for the flute pages: which item is which action, and which cast module it loads. Read from the <a href="../../formats/item-effect-table.html">item-effect table</a> in <code>SCUS_942.54</code> and the dispatch tables in PROT entry 0898.</p>
+  <p>Support data for the flute pages: which item is which action, and which <a href="../../reference/glossary.html#t-cast-module">cast module</a> (the small overlay that runs one summon or special attack) it loads. Read from the <a href="../../formats/item-effect-table.html">item-effect table</a> in <code>SCUS_942.54</code> and the dispatch tables in PROT entry 0898.</p>
   <table>
     <thead><tr><th></th><th>Lippian Flute</th><th>Spikefish Flute</th></tr></thead>
     <tbody>
