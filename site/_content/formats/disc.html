@@ -17,7 +17,7 @@
 </section>
 
 <section class="doc-section" id="overview">
-  <h2>Overview</h2>
+  <h2>What a disc image is made of</h2>
   <p>A CD image (<code>.bin</code>) is a flat run of sectors addressed by LBA - the logical block address, a sector number counting from the start of the disc. "Mode2/2352" names the sector flavour PlayStation discs use: mode 2 of the CD-ROM XA standard, stored as full 2352-byte raw sectors rather than pre-stripped 2048-byte ones. Reading a file means knowing its start LBA and peeling the 2048 user-data bytes out of each sector.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="disc-fig-title">
@@ -100,7 +100,7 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
 </section>
 
 <section class="doc-section" id="iso9660-walk">
-  <h2>ISO9660 walk</h2>
+  <h2>Finding files: the ISO9660 walk</h2>
   <p>On top of the sector layer sits ISO9660, the standard CD filesystem - it turns "sector 16" into named files and directories. The layout is textbook:</p>
   <ul class="bullets">
     <li>Primary Volume Descriptor at LBA 16.</li>
@@ -122,7 +122,7 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
 </section>
 
 <section class="doc-section" id="full-iso-relayout">
-  <h2>Full-ISO relayout</h2>
+  <h2>Growing a file: the full-ISO relayout</h2>
   <p>Growing a file by whole sectors - <code>PROT.DAT</code>, which the official PAL discs grew at mastering to fit longer localized dialogue - moves every file after it, so every on-disc reference to those files has to be rewritten. Legaia's disc makes this a small, well-bounded edit. Implementation: <code>psx_iso::relayout</code> (generic ISO9660 + ECMA-130; embeds no game bytes).</p>
 
   <h3 id="the-lba-reference-graph">The LBA reference graph</h3>

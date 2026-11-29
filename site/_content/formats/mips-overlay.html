@@ -38,7 +38,7 @@
 </section>
 
 <section class="doc-section" id="detection">
-  <h2>Detection</h2>
+  <h2>How an overlay is detected</h2>
   <p>Three checks together produce zero false positives across the corpus:</p>
   <ol class="bullets">
     <li><code>u32_le[0] &amp; 0xFFFF_FF00 == 0x27BD_FF00</code> - <code>addiu sp, sp, -X</code>.</li>
