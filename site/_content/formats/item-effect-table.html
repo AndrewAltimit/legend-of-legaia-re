@@ -172,7 +172,7 @@
       </tbody>
       </table>
       <p id="stat-up-base-window">The handler writes the <strong>base</strong> window (<code>+0x11C..+0x12C</code>) and nothing else. The live window follows because the menu's use routine (<code>FUN_801D8308</code>) calls the stat aggregator straight after it. The aggregator does four things:</p>
-      <ol style="list-style: decimal; padding-left: 1.6rem;">
+      <ol class="bullets">
         <li>copies each base value over its live one;</li>
         <li>adds the equipment's percent boosts off the base (ability bit 0 a tenth of base Max HP, bit 1 a quarter, bits 2 and 3 the same two for Max MP);</li>
         <li>clamps to <code>9999</code> / <code>999</code>;</li>
