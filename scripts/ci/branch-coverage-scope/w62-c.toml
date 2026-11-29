@@ -120,3 +120,33 @@ image = "dbdd75d271704047"
 range = "0x801D2354..0x801D2354"
 verdict = "unreachable"
 reason = "PROT 0975 stop plan, feature mode 4: keeps the first landing while the spin timer DAT_801D3C90 is still non-negative after its decrement. No store in the overlay writes mode 4 to DAT_801D3CAC (they write 0, 1, 2, 3 and 6), and were it reached, state 3 takes a stop only once state 2 has run that timer below zero (0x801CF668..0x801CF684), so the re-land would always run"
+
+[[arm]]
+entry = "0x8001EEF0"
+range = "0x8001EF10..0x8001EFD4"
+verdict = "unported"
+reason = "The bundle load's source selection and reads: the stream word 0x8007B868, the PROT flag 0x8007B8C2, the caller's mode a3 and the sector windows 0x8007B6FC / 0x8007B730 picking among FUN_8003EB98, FUN_8003E8A8 + FUN_8003E800 and FUN_80020310. The engine reads whole PROT entries through legaia_prot, so the port keeps only the byte-to-sector tail (overlay_images::boot_overlay::bytes_to_sectors)"
+
+[[arm]]
+entry = "0x8003E360"
+range = "0x8003E3C4..0x8003E470"
+verdict = "unreachable"
+reason = "The effect data's host-PC branch: it opens a PC path through FUN_800608F0, whose body is the debug-station trap break 0x103, which answers -1 on a console with no host attached; so only the failure count runs, and the seek, read, close and the zero pad to the sector (0x8003E3FC..0x8003E474) never do"
+
+[[arm]]
+entry = "0x8002541C"
+range = "0x8002547C..0x800254EC"
+verdict = "unported"
+reason = "The streaming-asset driver's 0xA (tim.dat: one FUN_800198E0 upload per pack entry) and 0xF (move.mdt: a FUN_80017888 heap block, FUN_8001A8B0 into it, error bit 0x20 of 0x8007B828 when the alloc fails) branches. The PORT tag claims only the 0x14 DATA_FIELD walk; the engine parses those files off PROT and has no PSX heap or streaming driver for them"
+
+[[arm]]
+entry = "0x8002C488"
+range = "0x8002C4A4..0x8002C4B0"
+verdict = "unported"
+reason = "The pictogram emitter's arm for codes 0x86..0x8A (a scratch-pad SPRT whose CLUT comes from the table 0x80073DB8 and whose draw mode it links itself, 0x8002C4B8..0x8002C57C). The port bakes only the menus' codes (MENU_PICTOGRAMS), none in that band"
+
+[[arm]]
+entry = "0x8002C488"
+range = "0x8002C5B8..0x8002C5E4"
+verdict = "unported"
+reason = "The record arm's attribute bits: +3 bit 0x80 makes the sprite semi-transparent (code 0x66) and bit 0x40 takes the CLUT from the low bits instead of the 0x7FC0 row. No code the menus bake (MENU_PICTOGRAMS) carries either bit, and menu_pictogram keeps a fixed row per baked code"
