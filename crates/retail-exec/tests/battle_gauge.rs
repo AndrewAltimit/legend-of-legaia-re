@@ -338,9 +338,8 @@ fn the_frame_driver_exits_and_decays_as_retail_does() {
         );
         banner.glide = None;
         state.message_banner = Some(banner);
-        for _ in 0..step {
-            state.tick_timed_message();
-        }
+        // One pass: the hold drains by the pass's step.
+        state.tick_timed_message(i16::from(step));
         let b = state.message_banner.as_ref().expect("banner");
         let retail_hold = cpu.mem.rd32(MESSAGE_HOLD) as i32;
         let port_hold = if message > 0 { b.hold.max(0) } else { b.hold };

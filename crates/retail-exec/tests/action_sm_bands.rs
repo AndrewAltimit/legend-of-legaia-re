@@ -24,6 +24,8 @@ const ELEMENT: u32 = 0x801D_8DE8;
 const AUDIO_LIVE: u32 = 0x8007_B910;
 const AUDIO_MASTER: u32 = 0x8008_457C;
 const TIMED_HOLD: u32 = 0x801F_6964;
+/// The battle camera's eye-Z word (TR z).
+const EYE_Z: u32 = 0x8008_40C0;
 const FADE_NODE: u32 = 0x8017_0000;
 const CREATURE_NODE: u32 = 0x8017_0100;
 
@@ -396,6 +398,7 @@ fn the_run_band_is_retails() {
         m.wr32(OUTCOME, if escaped { CTX + 0x159 } else { CTX + 0x189 });
         m.wr32(PRESSED, pad);
         m.wr32(HELD, held);
+        m.wr32(EYE_Z, 0x2000);
         for s in 0..8u8 {
             let a = actor(s);
             m.wr16(a + 0x14C, hp[usize::from(s)]);
@@ -432,6 +435,7 @@ fn the_run_band_is_retails() {
             })
             .collect();
         let ended = m.rd8(0x8007_BD71) == 0xFE;
+        let retail_pull = 0x2000 - m.rd32(EYE_Z) as i32;
 
         struct Run<'a> {
             h: &'a mut Host,
@@ -559,6 +563,12 @@ fn the_run_band_is_retails() {
         assert_eq!(retail, port, "{at}");
         assert_eq!(retail_actors, port_actors, "actors, {at}");
         assert_eq!(ended, !h.ended.is_empty(), "end, {at}");
+        // The eye-Z pull the camera takes on the band's passes.
+        assert_eq!(
+            retail_pull,
+            ba::run_band_eye_z_pull(state, escaped, dt),
+            "eye-Z pull, {at}"
+        );
         let log = log.borrow();
         assert_eq!(log.poses, h.poses, "poses, {at}");
         assert_eq!(log.ui, h.ui, "elements, {at}");

@@ -398,3 +398,58 @@ fn a_failed_run_spends_the_whole_partys_round_on_one_roll() {
         "the line is gone by the next prompt"
     );
 }
+
+/// A granted flee pulls the camera's eye in on every battle pass from the
+/// roll to the battle's end (`0x800840C0 -= 32 * step`: the run band's
+/// `0x64` / `0x65` / `0x66` arms and the sequencer's escape arm), so once
+/// the escape shot has landed the eye-Z falls by that much a pass, twice on
+/// the teardown's pass.
+#[test]
+fn a_granted_flee_pulls_the_eye_in_to_the_end() {
+    let mut w = build_world();
+    enter_battle(&mut w);
+    wait_for_prompt(&mut w);
+    w.set_battle_formation_latched(
+        legaia_engine_battle_vm::battle_formulas::FormationAdvantage::Preemptive,
+    );
+    let mut trace = Vec::new();
+    press(&mut w, PadButton::Right, &mut trace);
+    press(&mut w, PadButton::Left, &mut trace);
+    let mut rows = Vec::new();
+    for _ in 0..0x200 {
+        if w.mode != SceneMode::Battle {
+            break;
+        }
+        w.set_pad(0);
+        let _ = w.tick();
+        if let Some(c) = w.battle.camera.as_ref() {
+            rows.push((
+                w.battle_ctx.action_state,
+                c.pose().tr[2] as i32,
+                c.frame_step(),
+                w.battle.victory.is_some(),
+            ));
+        }
+    }
+    assert_eq!(w.mode, SceneMode::Field);
+    // One row a pass: the camera steps once a battle frame.
+    rows.dedup();
+    let landed = rows
+        .iter()
+        .position(|r| r.0 == ActionState::RunWait.as_byte() && r.1 == 0)
+        .expect("the shot lands on its 0 under the wait");
+    let tail = &rows[landed..];
+    let mut teardown = 0;
+    for pair in tail.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        if a.1 == 0 && b.1 == 0 {
+            continue; // the yaw still walks: the walk holds TR.z on its endpoint
+        }
+        let pull = 32 * i32::from(b.2);
+        // The teardown's own pass: the SM's pull and the sequencer's.
+        let want = if !a.3 && b.3 { 2 * pull } else { pull };
+        teardown += u32::from(!a.3 && b.3);
+        assert_eq!(a.1 - b.1, want, "{a:?} -> {b:?}");
+    }
+    assert_eq!(teardown, 1, "{tail:?}");
+}
