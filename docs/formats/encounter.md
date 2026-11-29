@@ -425,7 +425,7 @@ flowchart LR
     S0 --> S1["S1 motion scripts"]
     S1 --> S2["S2 scene name"]
     S2 --> S3["S3 camera regions"]
-    S3 --> S4["S4 open"]
+    S3 --> S4["S4 fog regions"]
     S4 --> S5["S5 terminator"]
 ```
 
