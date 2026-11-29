@@ -659,6 +659,52 @@ function wrapWideTables() {
   });
 }
 
+/* ---------- Table column kinds ----------
+ * Auto table layout shrinks every column toward its longest word before the
+ * wrapper starts to scroll, so on a phone a table with one unbreakable column
+ * (an offset, an address) left its prose column a word wide. CSS cannot tell a
+ * column of sentences from a column of numbers; the text can. Each body cell
+ * is classed by the longest cell of its column:
+ *   .tc-prose  sentences (60+ characters)   - keeps a readable minimum width
+ *   .tc-text   a phrase  (24..59)           - keeps a short minimum width
+ *   .tc-long   on a FIRST column whose cells run past an offset or a name
+ *              (28+): `table.layout` stops holding it on one line
+ * The widths live in styles.css ("Phone tables"). A table that cannot give
+ * its columns those widths scrolls inside its `.table-wrap`. Docs zone only,
+ * static markup only, and never the register cards (`.reg-table`). */
+const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28;
+function classifyTableColumns() {
+  document.querySelectorAll('.zone-docs .content .table-wrap > table:not(.reg-table)').forEach(table => {
+    const longest = [];
+    const cellsByCol = [];
+    const rows = [];
+    if (table.tHead) rows.push(...table.tHead.rows);
+    for (const body of table.tBodies) rows.push(...body.rows);
+    rows.forEach(row => {
+      let col = 0;
+      for (const cell of row.cells) {
+        const span = cell.colSpan || 1;
+        if (span === 1) {
+          (cellsByCol[col] = cellsByCol[col] || []).push(cell);
+          if (cell.tagName === 'TD') {
+            const n = (cell.textContent || '').replace(/\s+/g, ' ').trim().length;
+            if (n > (longest[col] || 0)) longest[col] = n;
+          }
+        }
+        col += span;
+      }
+    });
+    cellsByCol.forEach((cells, col) => {
+      const n = longest[col] || 0;
+      const kind = n >= TC_PROSE ? 'tc-prose' : (n >= TC_TEXT ? 'tc-text' : null);
+      cells.forEach(cell => {
+        if (kind) cell.classList.add(kind);
+        if (col === 0 && n >= TC_LONG_FIRST) cell.classList.add('tc-long');
+      });
+    });
+  });
+}
+
 /* ---------- Sticky table headers ----------
  * A header can stick to the page only if no ancestor of the table is a scroll
  * container - and `.table-wrap` is one, by design. So a wrapper is told when
@@ -666,7 +712,8 @@ function wrapWideTables() {
  * and keeps the horizontal scroller only when the table is really too wide.
  * Docs zone only: the interactive pages build and size their own tables.
  * Measured against the wrapper's own box, so it stays right across the
- * breakpoints; re-run on resize and once fonts have settled. */
+ * breakpoints; re-run on resize, once fonts have settled, and whenever a
+ * table changes size (a ResizeObserver in injectLayout). */
 function fitTables() {
   const wraps = document.querySelectorAll('.zone-docs .content .table-wrap');
   wraps.forEach(wrap => {
@@ -735,7 +782,10 @@ function buildTocRail() {
   const content = document.querySelector('.content');
   if (!content) return null;
 
-  /* Only consider h2 and h3 inside doc-section (not the page-header h1). */
+  /* Only consider h2 and h3 inside doc-section (not the page-header h1). An h4
+     is a sub-topic of an h3: it gets an id and a § anchor, and search indexes
+     it when the fragment gives it an id (site/_gen.py), but a third level in
+     the rail turns a long page's outline into a second scroll. */
   const headings = content.querySelectorAll('section.doc-section h2, section.doc-section h3');
   if (headings.length < 2) return null;
 
@@ -1274,6 +1324,7 @@ function injectLayout(opts) {
 
   if (zone === 'docs') syncBreadcrumb(active, depth);
   wrapWideTables();
+  classifyTableColumns();
 
   /* Order matters: assign IDs first → build TOC (clean text) → add § anchors */
   assignHeadingIds();
@@ -1301,6 +1352,13 @@ function injectLayout(opts) {
   window.addEventListener('resize', fitTables);
   window.addEventListener('load', fitTables);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTables);
+  /* A table a page script fills after load (the scene-name table) fitted while
+     it was only a header; it has to be measured again when it grows, or it
+     keeps `.fits` and runs past the screen with no scroller. */
+  if (window.ResizeObserver) {
+    const grown = new ResizeObserver(fitTables);
+    document.querySelectorAll('.zone-docs .content .table-wrap > table').forEach(t => grown.observe(t));
+  }
 
   /* Wire search trigger */
   const openSearch = document.getElementById('open-search');

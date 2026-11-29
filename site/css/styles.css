@@ -8,6 +8,7 @@
    Each has a longer note at its own section; search for the class name.
 
      Callouts        .callout  + .callout-tip | -warn | -trap | -provenance
+                     | -limit (an instrument's blind spot; dashed rule);
                      optional <p class="callout-title">; (.notice / .hint
                      are the older names and still work)
      Status badges   .status-badge + .sb-confirmed | .sb-inferred |
@@ -16,19 +17,54 @@
      Status list     ul.status-list (+ .cols-2): badge + name + one line
      Card index      .card-grid (+ .cols-2/.cols-3/.cols-4, .compact) of
                      a.card > .card-kicker? .card-title .card-body .card-meta?
-     Spec list       dl.kv  (dt = key, dd = value; stacks on phones)
+     Spec list       dl.kv  (dt = key, dd = value; stacks on phones; the key
+                     column stops at 12.5rem; a dd may hold <p>s and a list)
+     Terms box       dl.kv.terms: the words a page uses, each dt a plain
+                     bold term instead of an uppercase label
+     Retail / port   dl.rpe > dt.rpe-retail | .rpe-port | .rpe-evidence + dd:
+                     what the game does, what the port does, what tells
+                     the two readings apart
+     Headings        h2 opens a section.doc-section, h3 a topic in it, h4 a
+                     sub-topic (accent tick). Give an h4 an id when it is
+                     worth landing on: search indexes h4 only with an id;
+                     the "On this page" rail lists h2 and h3
+     Lists           ul.bullets / ol.bullets (an item may hold <p>s; either
+                     may nest in the other); a class-less ul / ol inside a
+                     section, list item, callout, disclosure, td or dd gets
+                     the same markers
+     Sequence        ol.seq: numbered steps that need sentences (an item
+                     may hold paragraphs, a list, a small table)
+     Provenance      p.provenance: the routine / address / dump a claim
+                     rests on, one muted line under the block it sources
+     Formula         pre.formula, or figure.formula > pre + figcaption
      Tables          plain <table> is wrapped + given a sticky header by
                      layout.js; table.byte-layout (offset column),
                      table.compact (dense), table.narrow (prose width),
-                     td.num (right-aligned numeric), td.hex (mono, no wrap)
+                     td.num (right-aligned numeric), td.hex (mono, no wrap).
+                     layout.js classes columns by their text (.tc-prose /
+                     .tc-text / .tc-long) so prose keeps a readable width
+                     and the table scrolls instead - see "Phone tables"
+     Register cards  table.reg-table (emitted by site/_registers.py): one
+                     thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
+                     .bm-cell.bm-var = variable-length field (torn edge)
+     Key table       table.keys: key | [data-label] type/default | meaning;
+                     stacks per row on phones (for TOML key lists)
      Diagrams        figure.diagram / figure.pipeline around an inline SVG
                      drawn with the dg-* classes (themed by --dg-* props);
-                     ol.steps (+ .steps-vertical) for a linear pipeline
+                     ol.steps (+ .steps-vertical) for a linear pipeline;
+                     figure.diagram.dg-has-alt + a following .dg-alt-narrow
+                     block: the SVG from 700px up, the stacked HTML
+                     restatement below it
      Disclosure      details.disclosure > summary + .disclosure-body
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
      Screenshot      figure.screenshot > img + figcaption; .shot-pair of two
+     Inline code     <code>; site/_gen.py adds .nb (no line break) to a short
+                     hyphenated token such as a CLI flag or a crate name
+     Glossary link   a.gl, written by site/_gen.py on the first prose use of
+                     an unambiguous glossary term; data-no-glossary on an
+                     element opts its text out
 
    Colour: never write a literal colour on a content page or in a doc SVG.
    Use the custom properties below - the light theme restates all of them.
@@ -4133,12 +4169,13 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
   /* ...except inside a wrapped table. `anywhere` lets a column shrink to one
      character, so a five-column table on a phone became five columns of
      vertical letters instead of scrolling. `.table-wrap` is a scroll
-     container, so its table may keep its words whole: a cell breaks between
-     words, a header never breaks, and a table whose words do not fit scrolls
-     sideways inside its own frame. Tables a page script builds are not
-     wrapped and keep `anywhere`. */
+     container, so its table may keep its words whole: a cell and a header
+     break between words only, and a table whose words do not fit scrolls
+     sideways inside its own frame. (A header used to be held on one line;
+     a three-word header over a column of numbers then pushed the last
+     column off a phone.) Tables a page script builds are not wrapped and
+     keep `anywhere`. */
   .content .table-wrap > table { overflow-wrap: break-word; }
-  .content .table-wrap > table th { white-space: nowrap; }
   /* A first-column identifier (a CLI flag, an opcode) keeps its line:
      `--images` broke after its dashes. */
   .content .table-wrap > table td:first-child > code:only-child { white-space: nowrap; }
@@ -4870,6 +4907,108 @@ dl.rpe > dd > :last-child { margin-bottom: 0; }
   dl.rpe > dt + dd { border-top: 0; border-left: 3px solid transparent; padding-top: 0.25rem; }
   dl.rpe > dt:first-of-type + dd { border-top: 0; }
 }
+
+/* ===================================================================
+   Docs reading rhythm
+   -------------------------------------------------------------------
+   The long doc pages are read top to bottom, so the spacing has to carry
+   the structure: paragraphs separate, a heading belongs to what follows
+   it, and the three heading levels step down visibly. Docs zone only;
+   the app pages keep the base values.
+     paragraph gap    0.7rem -> 0.95rem (over half a 1.7 line)
+     h2               1.22rem -> 1.36rem, more air above
+     h3               1.06rem -> 1.12rem; closer to its text than to the
+                      block before it; tighter directly under an h2
+     top-level lists  body size (they were 0.95rem beside 1rem paragraphs)
+                      and a little more air between items
+   =================================================================== */
+.zone-docs section.doc-section > p { margin: 0.95rem 0; }
+.zone-docs section.doc-section > p.provenance { margin: 0.55rem 0 1.25rem; }
+.zone-docs section.doc-section > h2 { font-size: 1.36rem; margin-top: 2.8rem; margin-bottom: 1.1rem; }
+.zone-docs .page-header + section.doc-section > h2:first-child { margin-top: 2.4rem; }
+.zone-docs section.doc-summary > h2 { font-size: 0.95rem; margin-top: 0; margin-bottom: 0; }
+.zone-docs section.doc-section > h3 { font-size: 1.12rem; margin-top: 2.1rem; margin-bottom: 0.6rem; }
+.zone-docs section.doc-section > h2 + h3 { margin-top: 1.3rem; }
+.zone-docs section.doc-section > h3 + p,
+.zone-docs section.doc-section > h4 + p { margin-top: 0; }
+.zone-docs section.doc-section > :is(ul, ol).bullets > li { font-size: 1rem; margin: 0.42rem 0; }
+.zone-docs section.doc-section > ul:not([class]) > li,
+.zone-docs section.doc-section > ol:not([class]) > li { margin: 0.42rem 0; }
+
+/* ===================================================================
+   List fixes
+   =================================================================== */
+/* A `.bullets` item may hold paragraphs: without a rule they took the
+   0.7rem prose margin and pushed the first line off its marker. */
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p { margin: 0.45rem 0; }
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p:first-child { margin-top: 0; }
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p:last-child { margin-bottom: 0; }
+/* `ul.bullets` inside `ol.bullets`: the ordered list's descendant rules
+   reached the inner items, which then counted on from the parent (2, 3,
+   4). They are bullets again. */
+:is(.doc-section, .notice) ol.bullets ul.bullets > li {
+  counter-increment: none;
+  padding-left: 1.2rem;
+}
+:is(.doc-section, .notice) ol.bullets ul.bullets > li::before {
+  content: "\00B7";
+  left: 0.3rem;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+/* ===================================================================
+   Inline code that must not break: code.nb
+   -------------------------------------------------------------------
+   A line may break after any hyphen, so `--equipment-drops` and
+   `engine-core` split across two lines mid-name. site/_gen.py puts
+   `class="nb"` on every inline <code> that is one short hyphenated token
+   (no spaces, at most 32 characters); longer spans keep breaking, so
+   nothing can run wider than a phone. Hand-write the class on a span
+   the generator's rule misses.
+   =================================================================== */
+code.nb { white-space: nowrap; }
+
+/* ===================================================================
+   Phone tables: columns keep a readable width, then the table scrolls
+   -------------------------------------------------------------------
+   layout.js `classifyTableColumns()` classes each cell by the longest
+   text in its column. A column of sentences keeps a minimum width, so a
+   table with an unbreakable offset column scrolls inside its
+   `.table-wrap` instead of setting its prose one word per line. A
+   smaller floor holds at every width; on a desktop it only bites when a
+   many-column table would have squeezed its prose under it.
+   =================================================================== */
+.zone-docs .content .table-wrap > table :is(td, th).tc-prose { min-width: 11rem; }
+/* `table.layout` holds its first column on one line because it is an offset.
+   Where that column is a phrase instead, it wraps on a narrow screen. */
+@media (max-width: 720px) {
+  .zone-docs .content .table-wrap > table :is(td, th).tc-prose { min-width: min(13rem, 60vw); }
+  .zone-docs .content .table-wrap > table :is(td, th).tc-text { min-width: min(7.5rem, 36vw); }
+  .zone-docs .content .table-wrap > table:is(.layout, .byte-layout) td:first-child.tc-long {
+    white-space: normal;
+    min-width: 8rem;
+  }
+}
+
+/* ===================================================================
+   Glossary link: a.gl
+   -------------------------------------------------------------------
+   site/_gen.py links the first prose use of an unambiguous glossary term
+   on a docs page (GLOSSARY_AUTOLINK). It is a definition, not navigation,
+   so it keeps the text colour and takes a dotted underline; hand-made
+   links stay accent blue. `data-no-glossary` on any element opts its
+   text out.
+   =================================================================== */
+a.gl {
+  color: inherit;
+  text-decoration: underline dotted var(--text-dim);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+a.gl:hover { color: var(--accent-hi); text-decoration-style: solid; text-decoration-color: currentColor; }
 
 @media print {
   dl.rpe, ol.seq > li, figure.formula, pre.formula { break-inside: avoid; }
