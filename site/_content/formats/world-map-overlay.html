@@ -8,9 +8,11 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd>Slot 4 of the kingdom bundles: PROT <code>0086</code> (Drake, <code>map01</code>), <code>0245</code> (Sebucus, <code>map02</code>), <code>0392</code> (Karisto, <code>map03</code>). Type byte <code>0x05</code>.</dd>
+    <dt>Reached by</dt><dd>slot 4 of the 7-slot <a href="scene-bundles.html">scene_asset_table</a>; LZS-compressed on disc</dd>
     <dt>Magic</dt><dd>None. Every sub-body carries the constant marker <code>0x080C</code> at <code>+4</code>.</dd>
     <dt>Size</dt><dd>15-16 clips per kingdom; 24-32 KB decoded; 8 bytes per (frame, part) entry.</dd>
     <dt>In RAM</dt><dd>Loaded verbatim (LZS-decoded, no fixup) at the type-<code>0x05</code> buffer pointer <code>_DAT_8007B888</code>, so the base differs per kingdom - see <a href="#ram-layout">RAM layout</a>.</dd>
+    <dt>Retail reader</dt><dd><code>FUN_800204F8</code> (clip selector + clock), <code>FUN_8001B964</code> (animated draw, render mode <code>actor[+0x56] == 1</code>), <code>FUN_8001BE80</code> (entry decoder)</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::world_map_overlay</code>.</dd>
     <dt>Confidence</dt><dd>Confirmed - container and RAM placement byte-verified, every header and entry field pinned to the instruction that reads it, clip lookup checked against a live <code>map01</code> state.</dd>
     <dt>Used by</dt><dd><a href="../subsystems/world-map.html">World map</a>, <a href="../subsystems/world-overview-viewer.html">World-overview viewer</a></dd>
@@ -18,7 +20,7 @@
 </section>
 
 <section class="doc-section" id="overview">
-  <h2>What slot 4 is, and what it is not</h2>
+  <h2 id="carriers">What slot 4 is, and what it is not</h2>
   <p>A kingdom's slot 4 is an <strong>animation bank</strong>: 15-16 self-contained clips, each an 8-byte header plus a table of 8-byte poses laid out frame by frame. An actor on the overworld picks a clip by number, the engine advances a cursor through it, and for each frame it applies one pose to each piece of the actor's model before drawing that piece. The model itself lives elsewhere - slot 4 carries only the motion.</p>
   <p>Three readings of slot 4 are wrong, and each one sends a reader looking for data that is not there:</p>
   <ul class="bullets">
@@ -35,24 +37,28 @@
       <tr><td>Karisto</td><td>0392</td><td><code>map03</code></td><td>24444</td><td>16</td></tr>
     </tbody>
   </table>
+  <p>Each kingdom block runs <code>[.MAP 36 sectors] [v12 header 1] [prescript 1..3] [bundle N]</code>, so the bundle is one entry past the prescript.</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: 0085 / 0244 / 0391 are not the bundles</p>
+    <p>Those numbers name the prescript entries. The bundle table sits at offset 0 of the <em>next</em> entry. Constants: <code>legaia_scene_formats::kingdom_bundle::BUNDLE_ENTRIES</code> and <code>PRESCRIPT_ENTRIES</code>.</p></aside>
+  <p>The bundle is the standard <code>scene_asset_table</code> with type sequence <code>(1, 2, 3, 4, 5, 6, 7)</code>. Slot 4's type byte <code>0x05</code> is "MOVE" per <a href="asset-type.html">asset-type</a>, read exactly as every other scene's type-<code>0x05</code> section. <code>asset player-anm extracted/PROT/0086_map01.BIN --desc-count 7</code> reports the Drake bundle as one player-ANM bundle (<code>count=15</code>, <code>record0 marker_1=0x080C</code>); <code>town01</code>'s type-<code>0x05</code> section has the same record shape, marker and size law.</p>
 </section>
 
 <section class="doc-section" id="container">
   <h2>Layout: a pack of clips, each a table of poses</h2>
-  <p>Three nested levels: an outer pack of clips, each clip a header plus a frame-ordered table of poses, each pose eight bytes.</p>
+  <p>Three nested levels: an outer pack of clips, each clip a header plus a frame-ordered table of poses, each pose eight bytes. Every field is pinned to the instruction that reads it.</p>
 
   <h3 id="outer-pack">Outer pack</h3>
   <div class="byte-map" role="img" aria-label="Outer pack: a u32 clip count, then one u32 absolute byte offset per clip, then the clips back to back">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">count</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x04</span><span class="bm-name">byte_offsets[count]</span><span class="bm-size">u32 each</span></div>
-    <div class="bm-cell bm-dim" style="--w:12"><span class="bm-off">+offset</span><span class="bm-name">clips[]</span><span class="bm-size">contiguous</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+0x04</span><span class="bm-name">byte_offsets[count]</span><span class="bm-size">count &times; u32</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:12"><span class="bm-off">+offset</span><span class="bm-name">clips[]</span><span class="bm-size">contiguous, to end of payload</span></div>
   </div>
-  <p>The offsets are absolute <em>byte</em> offsets into the decoded payload - unlike the slot-1 TMD pack next door, whose offsets count words.</p>
+  <p>The offsets are absolute <em>byte</em> offsets into the decoded payload - unlike the slot-1 TMD pack next door, whose offsets count words. Drake has <code>count = 15</code>; its first offset is <code>0x40 = 4 + 4*15</code>.</p>
 
   <h3 id="sub-body-header">Clip header (8 bytes)</h3>
   <div class="byte-map" role="img" aria-label="Clip header: part count u8, flags u8, frame count u16, marker u16 0x080C, rate u16">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">part_count</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x01</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">part_count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x01</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">frame_count</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">marker 0x080C</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x06</span><span class="bm-name">rate</span><span class="bm-size">u16</span></div>
@@ -67,18 +73,22 @@
       <tr><td><code>rate</code></td><td>Sub-frame divisor 1 / 2 / 4; only its low byte is read, and only when blending is on (<a href="#kind-tag">below</a>)</td></tr>
     </tbody>
   </table>
+  <p>Readers: <code>part_count</code> at <code>0x8001BACC</code> (<code>lbu a0,0(fp)</code>) and <code>0x8001BEF4</code>; <code>flags</code> bit 0 at <code>0x800205B4</code> and <code>0x8001BF70</code>; <code>frame_count</code> at <code>0x8001BEB0</code> (<code>lhu v1,2(a2)</code>) and <code>0x800206E4</code>; <code>rate</code>'s low byte at <code>0x800205CC</code> (<code>lbu v1,6(a1)</code>). <code>marker</code> is a format tag the offline detectors key on; the runtime never reads it.</p>
+  <p>The Rust struct <code>Slot4Body</code> keeps older field names for these bytes: <code>count_a</code> = <code>part_count</code>, <code>flag_a</code> = <code>flags</code>, <code>count_b</code> + <code>flag_b</code> = the low and high bytes of <code>frame_count</code>, <code>kind</code> = <code>rate</code>. Its accessors (<code>part_count()</code>, <code>frame_count()</code>, <code>interpolates()</code>, <code>subframe_divisor()</code>) use the names on this page.</p>
 
   <h3 id="body-payload">Clip payload</h3>
   <div class="byte-map" role="img" aria-label="One clip: the 8-byte header, then parts times frames 8-byte entries in frame order, then an 8-byte zero trailer">
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">header</span><span class="bm-size">8 B</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x08</span><span class="bm-name">frame 0, part 0</span><span class="bm-size">8 B</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x10</span><span class="bm-name">frame 0, part 1</span><span class="bm-size">8 B</span></div>
-    <div class="bm-cell bm-dim" style="--w:6"><span class="bm-off">&hellip;</span><span class="bm-name">frame 0 rest, frame 1, &hellip;</span><span class="bm-size">parts &times; frames entries</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:6"><span class="bm-off">&hellip;</span><span class="bm-name">frame 0 rest, frame 1, &hellip;</span><span class="bm-size">part_count &times; frame_count entries in all</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">end</span><span class="bm-name">trailer</span><span class="bm-size">8 zero bytes</span></div>
   </div>
-  <p>Entry <code>(frame f, part p)</code> sits at <code>+8 + (f &times; parts + p) &times; 8</code>, so a clip is always <code>8 + parts &times; frames &times; 8 + 8</code> bytes. That arithmetic fits every clip in all three kingdoms exactly, and every trailer is zero.</p>
+  <p>Entries are <strong>frame-major</strong>: entry <code>(frame f, part p)</code> sits at <code>+8 + (f &times; part_count + p) &times; 8</code>.</p>
+  <p>Body size is always <code>8 + part_count * frame_count * 8 + 8</code>. The law fits every body in all three kingdoms, and every trailer is eight zero bytes (47 of 47 bodies). The pose reader computes the frame-major index at <code>0x8001BAC0..0x8001BAEC</code>: <code>frame = (i16)actor[+0x68] &gt;&gt; 4</code>, <code>entry0 = rec + 8 + frame*part_count*8</code>, then <code>+8</code> per part.</p>
 
   <h3 id="per-record-semantic">Each entry is one pose</h3>
+  <p>Each entry is the pose of <strong>one mesh object in one frame</strong>, decoded by <code>FUN_8001BE80</code> (<code>0x8001BE80..0x8001C200</code>), which the animated-actor renderer <code>FUN_8001B964</code> calls at <code>0x8001BB20</code>.</p>
   <div class="byte-map" role="img" aria-label="One 8-byte entry: X low, Y low, a byte holding the Y and X high nibbles, Z low, a byte whose low nibble is Z high and whose high nibble is reserved, then rotation X, Y and Z bytes">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">0</span><span class="bm-name">tx lo</span><span class="bm-size">8 bit</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">1</span><span class="bm-name">ty lo</span><span class="bm-size">8 bit</span></div>
@@ -89,70 +99,173 @@
     <div class="bm-cell" style="--w:1"><span class="bm-off">6</span><span class="bm-name">rot Y</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">7</span><span class="bm-name">rot Z</span><span class="bm-size">u8</span></div>
   </div>
-  <p>The pose decoder unpacks three <strong>12-bit signed</strong> translation components out of the first five bytes: byte 2 carries the high nibbles of X (low nibble) and Y (high nibble), and byte 4&#39;s low nibble carries the high nibble of Z. It sign-extends each and pushes the vector through the GTE against the piece&#39;s rotation matrix.</p>
-  <p>Bytes 5, 6 and 7 are the three rotation angles, each shifted <code>&lt;&lt; 4</code> into the console&#39;s 4096-per-turn angle units.</p>
-  <p>Translations are small - the whole corpus spans roughly <code>-541 .. 384</code> units - because they are offsets of one piece within a model, not world positions.</p>
-  <p>When blending is on, the decoder also unpacks the next frame&#39;s entry for the same piece and interpolates both translation and rotation with the cursor&#39;s sub-frame fraction. It wraps to frame 0 at the end of the clip unless the actor is set to hold its last frame.</p>
-
-  <h3 id="kind-tag"><code>rate</code> - the sub-frame divisor</h3>
-  <p>The header&#39;s <code>+0x06</code> field is the clip&#39;s sub-frame divisor: the cursor advances by <code>ceil(speed &times; 2 / rate)</code> when blending is on, and by the actor&#39;s plain speed when it is off. That is why the field and the blend flag co-vary - every <code>rate = 4</code> clip sets the flag. Values <code>1</code>, <code>2</code> and <code>4</code> are the only ones on the disc.</p>
-  <p>Clips are shared the way actors are: the three leading <code>rate = 1</code> clips are byte-identical in all three kingdoms, a trailing cluster is shared across all three, and other clips are shared between kingdom pairs. Degenerate clips (one part, all-zero entries) are empty placeholders.</p>
-
-  <h3 id="attr-value">The one field nothing reads</h3>
-  <p>Every field of the entry is read every frame except the <strong>high nibble of byte 4</strong>, which is zero in all 22 228 entries across the three kingdom banks and a town&#39;s bank - structural padding, not dropped data.</p>
-
+  <p>The translations are <strong>12-bit signed</strong> (<code>-2048..2047</code>), sign-extended by the <code>andi 0x800</code> / <code>ori 0xF000</code> pairs at <code>0x8001BF44..0x8001BF6C</code>:</p>
+  <p>Bytes 5, 6 and 7 are the three rotation angles, each shifted <code>&lt;&lt; 4</code> into the console's 4096-per-turn angle units.</p>
   <details class="disclosure">
-    <summary>Per-kingdom clip inventory</summary>
-    <div class="disclosure-body" id="per-kingdom-inventory">
-      <p>Drake = 15 clips, Sebucus = 16, Karisto = 16. Clips 0-2 are the shared <code>rate = 1</code> templates in every kingdom, and an actor selects a clip by its index plus one.</p>
-      <h4 id="drake-inventory">Drake (<code>map01</code>, PROT 0086)</h4>
-      <table>
-        <thead><tr><th>Clip</th><th>Parts</th><th>Frames</th><th>Rate</th><th>Blend</th><th>Entries</th><th>Notes</th></tr></thead>
-        <tbody>
-          <tr><td>0</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
-          <tr><td>1</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
-          <tr><td>2</td><td>10</td><td>30</td><td>1</td><td>no</td><td>300</td><td>shared template</td></tr>
-          <tr><td>3</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>half the entries are zero</td></tr>
-          <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>drives a live 2-part actor</td></tr>
-          <tr><td>5</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
-          <tr><td>6</td><td>10</td><td>26</td><td>2</td><td>no</td><td>260</td><td></td></tr>
-          <tr><td>7</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
-          <tr><td>8</td><td>10</td><td>3</td><td>2</td><td>no</td><td>30</td><td>3 identical frames (placeholder)</td></tr>
-          <tr><td>9</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 12</td></tr>
-          <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; drives a live 12-part actor</td></tr>
-          <tr><td>11</td><td>12</td><td>10</td><td>2</td><td>no</td><td>120</td><td>shared with Sebucus / Karisto 14</td></tr>
-          <tr><td>12</td><td>10</td><td>120</td><td>2</td><td>no</td><td>1200</td><td>the longest clip on any map</td></tr>
-          <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>drives a live 14-part actor</td></tr>
-          <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>drives a live 2-part actor</td></tr>
-        </tbody>
-      </table>
-      <h4 id="sebucus-inventory">Sebucus (<code>map02</code>, PROT 0245)</h4>
-      <p>16 clips. Clips 8-11 are the blended <code>rate = 4</code> group.</p>
-      <h4 id="karisto-inventory">Karisto (<code>map03</code>, PROT 0392)</h4>
-      <p>16 clips. Clips 4-9 and 11 are blended at <code>rate = 4</code>; clip 10 is the corpus&#39;s one blended <code>rate = 2</code> clip.</p>
-      <p>Full dump: <code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code>.</p>
+    <summary>The unpack, instruction by instruction</summary>
+    <div class="disclosure-body">
+<pre><code>8001BF04  lbu v1,2(t3)          ; byte 2
+8001BF08  lbu a0,0(t3)          ; byte 0
+8001BF0C  andi v0,v1,0xf        ; X high nibble
+8001BF10  sll  v0,v0,8
+8001BF14  or   a0,a0,v0         ; X = byte0 | (byte2 &amp; 0x0F) &lt;&lt; 8
+8001BF1C  andi v1,v1,0xf0       ; Y high nibble
+8001BF20  lbu  v0,1(t3)         ; byte 1
+8001BF24  sll  v1,v1,4
+8001BF28  or   a3,v0,v1         ; Y = byte1 | (byte2 &amp; 0xF0) &lt;&lt; 4
+8001BF30  lbu  v0,4(t3)         ; byte 4
+8001BF34  lbu  v1,3(t3)         ; byte 3
+8001BF38  andi v0,v0,0xf        ; Z high nibble  (byte 4's HIGH nibble unread)
+8001BF3C  sll  v0,v0,8
+8001BF40  or   v1,v1,v0         ; Z = byte3 | (byte4 &amp; 0x0F) &lt;&lt; 8</code></pre>
     </div>
   </details>
+  <p>The decoded <code>(X, Y, Z)</code> is written to the scratchpad vector at <code>0x1F8002C0</code> and pushed through the GTE (the PSX geometry coprocessor) as <code>MVMVA</code> (<code>0x4A480012</code> at <code>0x8001C0E0</code>) against the rotation matrix at <code>0x1F8002D4</code>: an object-local translation. The three angles are written to <code>0x1F8002C8/CA/CC</code> as <code>byte &lt;&lt; 4</code> (<code>0x8001C1D4..0x8001C1DC</code> on the non-interpolated path; the Y / Z bytes are loaded at <code>0x8001C0E4</code> / <code>0x8001C0E8</code>).</p>
+  <p>The other ANM family writes the same packing: the <code>actor[+0x5A] == 6</code> keyframe interpolator inside the actor tick <code>FUN_80021DF4</code> emits these 8-byte entries at <code>0x80022FC4..0x80023030</code>. Two producers, one layout.</p>
+  <p>Across all three kingdoms the real translation range is <code>-541..384</code> units. Translations are small because they are offsets of one piece within a model, not world positions.</p>
+
+  <h3 id="attr-value">The one field nothing reads</h3>
+  <p>The one unread field is the high nibble of byte 4. It is zero in every entry of all three kingdom payloads and of <code>town01</code>'s type-<code>0x05</code> bundle (22 228 entries checked), so it is structural padding. <code>Slot4Transform</code> exposes it as <code>reserved</code> so a non-zero value is visible.</p>
+
+  <h3 id="layout-summary">Layout summary</h3>
+  <p>All three levels in one table.</p>
+  <details class="disclosure">
+    <summary>Every field of the bank, the clip and the entry</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Level</th><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
+    <tbody>
+      <tr><td>Bank</td><td><code>+0x00</code></td><td>u32</td><td><code>count</code></td><td>Number of clips</td><td>Confirmed</td></tr>
+      <tr><td>Bank</td><td><code>+0x04</code></td><td>u32 x <code>count</code></td><td><code>byte_offsets</code></td><td>Absolute <strong>byte</strong> offsets into the decoded payload</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x00</code></td><td>u8</td><td><code>part_count</code></td><td>Objects posed per frame</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x01</code></td><td>u8</td><td><code>flags</code></td><td>Bit 0 = sub-frame interpolation on</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x02</code></td><td>u16</td><td><code>frame_count</code></td><td>Clip length in frames (high byte zero on disc)</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x04</code></td><td>u16</td><td><code>marker</code></td><td><code>0x080C</code>, the ANM record tag; never read at runtime</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x06</code></td><td>u16</td><td><code>rate</code></td><td>Low byte = sub-frame divisor, <code>1</code> / <code>2</code> / <code>4</code></td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td><code>+0x08</code></td><td>8 x <code>frame_count * part_count</code></td><td><code>entry[]</code></td><td>Frame-major rigid transforms</td><td>Confirmed</td></tr>
+      <tr><td>Clip</td><td>end - 8</td><td>8</td><td>trailer</td><td>Eight zero bytes</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>byte 0</td><td>u8</td><td><code>tx</code> low</td><td>Translation X, low 8 bits</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>byte 1</td><td>u8</td><td><code>ty</code> low</td><td>Translation Y, low 8 bits</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>byte 2</td><td>u8</td><td>nibbles</td><td>Bits 0-3 = X high nibble, bits 4-7 = Y high nibble</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>byte 3</td><td>u8</td><td><code>tz</code> low</td><td>Translation Z, low 8 bits</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>byte 4</td><td>u8</td><td>nibbles</td><td>Bits 0-3 = Z high nibble; bits 4-7 reserved, always zero</td><td>Confirmed</td></tr>
+      <tr><td>Entry</td><td>bytes 5-7</td><td>u8 x 3</td><td><code>rx</code>, <code>ry</code>, <code>rz</code></td><td>Rotation; PSX angle = <code>byte &lt;&lt; 4</code> (4096 = one turn)</td><td>Confirmed</td></tr>
+    </tbody>
+  </table></div>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" id="playback">
+  <h2>Playback: cursor, blending and the part-count check</h2>
+  <p>A clip is played by advancing a fixed-point cursor through its frames, optionally blending between consecutive frames, and refusing to draw at all when the clip does not fit the model.</p>
+  <h3 id="clip-cursor">The clip cursor</h3>
+  <p><code>FUN_800204F8</code> advances <code>actor[+0x68]</code>, a 1/16-frame fixed-point cursor, by <code>_DAT_1F800393</code> (the per-tick frame delta) times a step. The step is <code>actor[+0x6A]</code> normally, or <code>ceil(actor[+0x6A] * 2 / rate)</code> when <code>flags &amp; 1</code> (<code>0x800205C8..0x800205E0</code>). The cursor wraps at <code>frame_count &lt;&lt; 4</code> (<code>0x800206E4..0x8002072C</code>), or clamps when <code>actor[+0x62] &amp; 8</code>, and each wrap sets <code>actor[+0x62] |= 0x100</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th><code>actor[+0x62]</code> bit</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x02</code></td><td>Freeze the clip</td></tr>
+      <tr><td><code>0x08</code></td><td>Hold the last frame (clamp instead of wrap)</td></tr>
+      <tr><td><code>0x80</code></td><td>Run backwards</td></tr>
+      <tr><td><code>0x100</code></td><td>Set on each wrap</td></tr>
+      <tr><td><code>0x200</code></td><td>Request a restart</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="sub-frame-interpolation">Sub-frame interpolation</h3>
+  <p>When <code>flags &amp; 1</code> is set the decoder also decodes the next frame's entry for the same part and lerps. The next-entry pointer is <code>entry + part_count*8</code> for any frame but the last (<code>0x8001BEF4</code>); on the last frame it wraps to frame 0's entry (<code>0x8001BEE0</code>), or repeats the current entry under hold-last. The weight is the cursor's low nibble: <code>out = cur + ((next - cur) * frac) &gt;&gt; 4</code> (<code>0x8001BFF0..0x8001C06C</code>).</p>
+  <p>Angles go through <code>FUN_8001D088(next&lt;&lt;4, cur&lt;&lt;4, frac, axis)</code>, which handles wrap-around and accumulates a total-delta guard in <code>_DAT_8007BD28</code>.</p>
+  <h3 id="kind-tag"><code>rate</code> - the sub-frame divisor</h3>
+  <p>The header's <code>+0x06</code> low byte is the divisor in the step formula above and is only consulted when <code>flags &amp; 1</code> is set. On the disc <code>rate</code> is <code>1</code>, <code>2</code> or <code>4</code>; every <code>rate = 4</code> body carries <code>flags = 1</code>. <code>rate</code> has no link to the prim dispatcher's bank selector.</p>
+  <h3 id="structural-invariant">The part-count check</h3>
+  <p>The renderer refuses to draw when the clip's <code>part_count</code> differs from the mesh's object count: <code>0x8001BAF0</code> (<code>bne v1,a0,0x8001BDCC</code>) compares <code>chain[0]</code> - the <code>nobj</code> of the actor's <code>DAT_8007C018</code> pool TMD - against <code>part_count</code> and skips the whole draw.</p>
+</section>
+
+<section class="doc-section" id="per-kingdom-clip-inventory">
+  <h2>Per-kingdom clip inventory</h2>
+  <p>The clip id an actor plays is 1-based: <code>actor[+0x5C] = k + 1</code> selects body <code>k</code> (see <a href="#consumer">Consumer call sites</a>).</p>
+  <h3 id="shared-clips">Shared clips</h3>
+  <ul class="bullets">
+    <li>Bodies 0, 1, 2 (<code>rate = 1</code>, <code>part_count = 10</code>) are <strong>byte-identical across all three kingdoms</strong>. They are the overworld walk clips of Vahn, Noa and Gala; their 10-part skeleton is the party figures'.</li>
+    <li>A trailing cluster (Drake bodies 9-11, Sebucus / Karisto 12-14) is also byte-identical across all three, and other bodies are shared between adjacent kingdom pairs.</li>
+    <li>Degenerate bodies (<code>part_count = 1</code>, all-zero entries) are empty placeholder clips.</li>
+  </ul>
+  <p>The kingdom maps set <code>_DAT_8007B6A8</code>, so the field pad step stores the scene-sentinel clip base <code>99</code> while a direction is held, and the settle binds clip <code>leader + 1</code> from this bank - body <code>leader</code> - in place of the party walk. Standing binds the party-bank idle as in a town (<a href="../subsystems/field-locomotion.html">field-locomotion</a>). In the port, <code>World::field_settle_clip_tail</code> makes the pick and <code>FieldPlayerAnim::resolve_scene_clip</code> binds it against the bundle each play host passes to <code>World::drain_field_anim_cues</code>.</p>
+  <div id="per-kingdom-inventory">
+  <h3 id="drake-inventory">Drake (<code>map01</code>, PROT 0086)</h3>
+      <table>
+    <thead><tr><th>Clip</th><th>Parts</th><th>Frames</th><th>Rate</th><th>Blend</th><th>Entries</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
+      <tr><td>1</td><td>10</td><td>20</td><td>1</td><td>no</td><td>200</td><td>shared template</td></tr>
+      <tr><td>2</td><td>10</td><td>30</td><td>1</td><td>no</td><td>300</td><td>shared template</td></tr>
+      <tr><td>3</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>half the entries are zero</td></tr>
+      <tr><td>4</td><td>2</td><td>20</td><td>2</td><td>no</td><td>40</td><td>drives a live 2-part actor</td></tr>
+      <tr><td>5</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
+      <tr><td>6</td><td>10</td><td>26</td><td>2</td><td>no</td><td>260</td><td></td></tr>
+      <tr><td>7</td><td>10</td><td>30</td><td>2</td><td>no</td><td>300</td><td>25 unique of 30 frames</td></tr>
+      <tr><td>8</td><td>10</td><td>3</td><td>2</td><td>no</td><td>30</td><td>3 identical frames (placeholder)</td></tr>
+      <tr><td>9</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 12</td></tr>
+      <tr><td>10</td><td>12</td><td>30</td><td>2</td><td>no</td><td>360</td><td>shared with Sebucus / Karisto 13; drives a live 12-part actor</td></tr>
+      <tr><td>11</td><td>12</td><td>10</td><td>2</td><td>no</td><td>120</td><td>shared with Sebucus / Karisto 14</td></tr>
+      <tr><td>12</td><td>10</td><td>120</td><td>2</td><td>no</td><td>1200</td><td>the longest clip on any map</td></tr>
+      <tr><td>13</td><td>14</td><td>15</td><td>4</td><td>yes</td><td>210</td><td>drives a live 14-part actor</td></tr>
+      <tr><td>14</td><td>2</td><td>30</td><td>2</td><td>no</td><td>60</td><td>drives a live 2-part actor</td></tr>
+    </tbody>
+  </table>
+  <h3 id="sebucus-inventory">Sebucus (<code>map02</code>, PROT 0245)</h3>
+  <p>16 clips, four per row. Clips 8-11 are the blended <code>rate = 4</code> group.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Body</th><th>parts</th><th>frames</th><th>rate</th><th>flags</th></tr></thead>
+    <tbody>
+      <tr><td>0-3</td><td>10/10/10/2</td><td>20/20/30/30</td><td>1/1/1/2</td><td>0</td></tr>
+      <tr><td>4-7</td><td>10/10/10/10</td><td>30/26/30/3</td><td>2/2/2/2</td><td>0</td></tr>
+      <tr><td>8-11</td><td>11/11/1/1</td><td>30/15/30/15</td><td>4/4/4/4</td><td>1</td></tr>
+      <tr><td>12-15</td><td>12/12/12/10</td><td>30/30/10/30</td><td>2/2/2/2</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="karisto-inventory">Karisto (<code>map03</code>, PROT 0392)</h3>
+  <p>16 clips, four per row. Clips 4-9 and 11 are blended at <code>rate = 4</code>; clip 10 is the corpus's one blended <code>rate = 2</code> clip.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Body</th><th>parts</th><th>frames</th><th>rate</th><th>flags</th></tr></thead>
+    <tbody>
+      <tr><td>0-3</td><td>10/10/10/1</td><td>20/20/30/15</td><td>1/1/1/2</td><td>0</td></tr>
+      <tr><td>4-7</td><td>14/14/11/11</td><td>15/15/30/15</td><td>4/4/4/4</td><td>1</td></tr>
+      <tr><td>8-11</td><td>1/1/10/10</td><td>15/30/5/15</td><td>4/4/2/4</td><td>1</td></tr>
+      <tr><td>12-15</td><td>12/12/12/10</td><td>30/30/10/30</td><td>2/2/2/2</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <p>Full dump: <code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code>.</p>
+  </div>
 </section>
 
 <section class="doc-section" id="ram-layout">
   <h2>Where the bank sits in RAM</h2>
   <p>The LZS decoder writes slot 4 straight to its destination - byte-identical to the disc, no fixup. The destination is the asset dispatcher&#39;s type-<code>0x05</code> buffer pointer <code>_DAT_8007B888</code>, freshly allocated per scene load.</p>
   <p>That is why the base differs per kingdom, and it is also how a RAM probe should find it: read the pointer rather than hunting for the bytes. Clip 0&#39;s entries start <code>0x40</code> past the base.</p>
-  <table>
-    <thead><tr><th>Kingdom</th><th>Bundle</th><th><code>_DAT_8007B888</code></th><th>End (excl.)</th><th>Bytes</th></tr></thead>
+  <p>Bases from byte-matching the disc-decoded payload against post-warp full-RAM dumps (<code>scripts/pcsx-redux/locate_slot4_base.py</code>, every body agreeing; <code>scripts/pcsx-redux/diff_slot4_ram_vs_disc.py</code> for the per-byte compare):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kingdom</th><th>bundle</th><th><code>_DAT_8007B888</code></th><th>end (excl.)</th><th>bytes</th><th>bodies matched</th></tr></thead>
     <tbody>
-      <tr><td>Drake</td><td><code>map01</code> / 0086</td><td><code>0x8011A624</code></td><td><code>0x80122454</code></td><td>32304</td></tr>
-      <tr><td>Sebucus</td><td><code>map02</code> / 0245</td><td><code>0x80119CE4</code></td><td><code>0x80120638</code></td><td>26964</td></tr>
-      <tr><td>Karisto</td><td><code>map03</code> / 0392</td><td><code>0x80108D84</code></td><td><code>0x8010ED00</code></td><td>24444</td></tr>
+      <tr><td>Drake</td><td><code>map01</code> / 0086</td><td><code>0x8011A624</code></td><td><code>0x80122454</code></td><td>32304</td><td>15/15</td></tr>
+      <tr><td>Sebucus</td><td><code>map02</code> / 0245</td><td><code>0x80119CE4</code></td><td><code>0x80120638</code></td><td>26964</td><td>16/16</td></tr>
+      <tr><td>Karisto</td><td><code>map03</code> / 0392</td><td><code>0x80108D84</code></td><td><code>0x8010ED00</code></td><td>24444</td><td>16/16</td></tr>
     </tbody>
-  </table>
-  <p>In a live Drake overworld save the pointer reads <code>0x8011A624</code> and the 32 304 bytes there match the disc payload exactly - which settles the identity of that address rather than leaving it a coincidence of allocation order.</p>
+  </table></div>
+  <aside class="callout callout-warn"><p class="callout-title">The base is a heap allocation, not a constant</p>
+    <p>A probe that arms breakpoints on the slot-4 window must read <code>_DAT_8007B888</code> for that kingdom first. Body 0's entries start <code>0x40</code> past the base on Drake.</p></aside>
+  <p>The asset dispatcher's case-5 arm is an allocate-and-store:</p>
+<pre><code>8001F38C  ori   s4,s4,0x10          ; asset-present bit for type 5
+8001F394  addiu a1,s3,3
+8001F398  srl   a1,a1,2
+8001F39C  jal   FUN_80017888        ; malloc(0, round_up4(size))
+8001F3A0  sll   a1,a1,2
+8001F3A8  sw    v0,-0x4778(at)      ; _DAT_8007B888 = buffer</code></pre>
+  <p>The only writer of the buffer is the LZS decoder <code>FUN_8001A55C</code> (literal write at <code>0x8001A604</code>, back-reference / run paths at <code>0x8001A5AC</code>, <code>0x8001A610</code>, <code>0x8001A664</code>, <code>0x8001A668</code>), called from the asset dispatcher <code>FUN_8001F05C</code> on the standard scene-load path. There is no slot-4 transcoder.</p>
 </section>
 
 <section class="doc-section" id="consumer">
   <h2>How a clip is played: four calls from load to pose</h2>
-  <p>Four plain calls, each reading a field of what it was handed. Only after the last one does the ordinary primitive dispatcher draw the piece.</p>
+  <p>The consumer is one SCUS chain, and it is an <strong>animation</strong> chain. Each link is a plain <code>jal</code> and reads a field of the record it was handed. Only after the last one does the ordinary primitive dispatcher draw the piece.</p>
   <ol class="steps">
     <li><b>Install - <code>FUN_8001F05C</code> case 5</b><span>The scene loader LZS-decodes slot 4 into a fresh buffer and stores the pointer at <code>_DAT_8007B888</code>.</span></li>
     <li><b>Select + clock - <code>FUN_800204F8</code></b><span>The actor tick resolves the actor&#39;s clip number to a clip and advances its 1/16-frame cursor.</span></li>
@@ -182,113 +295,385 @@
     </svg>
     <figcaption>Slot 4 reaches the screen only through the animated draw: the clip poses each piece, but the vertices come from an ordinary model in the global TMD table, and the primitive dispatcher never receives the slot-4 buffer.</figcaption>
   </figure>
-  <p>The clip lookup is <strong>one-based</strong>: the actor&#39;s clip number indexes the offset table with no <code>+4</code>, so number 1 reads the first offset. An actor with the party flag set draws from the party bank instead, and numbers above <code>0x3FF</code> from the &ldquo;MOVE2&rdquo; bank - neither of which the overworld uses.</p>
-  <ul class="bullets">
-    <li><strong>In place.</strong> A read-watchpoint tiled across the Drake window catches only reads (363 of 365 captures); nothing copies the bank anywhere.</li>
-    <li><strong>Six references, image-wide.</strong> The buffer pointer is written twice, read once in the actor tick, and read three times in the Baka Fighter minigame overlay. No world-map overlay touches it, and the primitive dispatcher never receives it.</li>
-    <li><strong>A hard structural check.</strong> If a clip&#39;s part count does not equal the model&#39;s object count, the renderer skips the whole draw. On a live Drake overworld save every animated actor satisfies it - 2, 12, 14 and 2 parts against models of exactly those sizes.</li>
-  </ul>
-  <h3 id="per-kind">What actually draws the pieces</h3>
-  <p>The primitive dispatcher <code>FUN_80043390</code> is a TMD-style display-list walker. For each command it:</p>
-  <ol class="bullets">
-    <li>reads a command word (primitive kind plus count),</li>
-    <li>optionally loads the GTE depth-cue registers,</li>
-    <li>and tail-calls a per-kind handler through a jump table - <code>0x8007657C</code> in SCUS, or <code>0x801F8968</code> while the world-map overlay is paged in.</li>
-  </ol>
-  <p>Each handler transforms 3-4 vertices through the GTE and writes one GP0 packet into the ordering table. Its vertex pools are ordinary models from the global TMD table - never slot 4.</p>
-  <p>The per-kind handler table and what each kind draws are on the <a href="../subsystems/renderer.html">renderer</a> page.</p>
-
+  <div class="table-wrap"><table>
+    <thead><tr><th>Step</th><th>Function</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>install</td><td><code>FUN_8001F05C</code> case 5 (<code>0x8001F38C</code>)</td><td><code>_DAT_8007B888</code> = the LZS-decoded slot-4 buffer</td></tr>
+      <tr><td>select + clock</td><td><code>FUN_800204F8</code></td><td>Resolves <code>actor[+0x5C]</code> to a clip and advances the cursor <code>actor[+0x68]</code></td></tr>
+      <tr><td>draw</td><td><code>FUN_8001B964</code> (<code>0x8001B964..0x8001BE7C</code>)</td><td>Render mode <code>actor[+0x56] == 1</code>: computes the frame, walks the parts, calls <code>FUN_80043390</code> per object</td></tr>
+      <tr><td>pose</td><td><code>FUN_8001BE80</code></td><td>Decodes one 8-byte entry into the GTE translation + rotation</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="clip-selection">Clip selection is one-based, out of three banks</h3>
+  <p><code>FUN_800204F8</code> picks one of three banks and indexes it 1-based (<code>0x80020534..0x80020598</code>):</p>
+<pre><code>if      (actor[+0x10] &amp; 0x01000000)  bank = _DAT_8007B75C   ; party bank
+else if ((i16)actor[+0x5C] &lt;  0x400) bank = _DAT_8007B888   ; type 0x05 - SLOT 4
+else                                 bank = _DAT_8007B840   ; type 0x0B "MOVE2"
+rec = bank + *(u32*)(bank + (actor[+0x5C] &amp; 0x3FF) * 4);
+actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
+  <p>The missing <code>+4</code> in <code>bank + id*4</code> makes the id 1-based: id <code>1</code> reads <code>offsets[0]</code>.</p>
+  <p>The overworld's own actors use neither the party bank nor the &ldquo;MOVE2&rdquo; bank.</p>
+  <h3 id="six-references">Six references, image-wide</h3>
+  <p><code>_DAT_8007B888</code> has exactly <strong>six</strong> references across SCUS and every extracted overlay (<code>scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b888</code>): the case-5 store <code>0x8001F3A8</code>, a reset in <code>FUN_8002541C</code> (<code>0x800254E8</code>), the <code>FUN_800204F8</code> read (<code>0x8002055C</code>), and three reads in the Baka Fighter overlay (PROT 0976). No world-map overlay reads it, and <code>FUN_80043390</code> never receives it.</p>
+  <h3 id="live-map01-actor-list">A live <code>map01</code> actor list</h3>
+  <p>Walking the live actor list (<code>*_DAT_8007C354</code>, chained through <code>+0x00</code>) in a <code>map01</code> field-run state gives 14 actors. Every one that plays an animation resolves into the type-5 buffer by the rule above:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th><code>+0x5C</code> id</th><th><code>+0x4C</code></th><th>offset in slot 4</th><th>body</th><th>header <code>parts</code></th><th><code>chain[0]</code> = pool <code>nobj</code></th></tr></thead>
+    <tbody>
+      <tr><td>5</td><td><code>0x8011BE64</code></td><td><code>0x1840</code></td><td>4</td><td>2</td><td>2</td></tr>
+      <tr><td>11</td><td><code>0x8011E714</code></td><td><code>0x40F0</code></td><td>10</td><td>12</td><td>12</td></tr>
+      <tr><td>14</td><td><code>0x80121BC4</code></td><td><code>0x75A0</code></td><td>13</td><td>14</td><td>14</td></tr>
+      <tr><td>15</td><td><code>0x80122264</code></td><td><code>0x7C40</code></td><td>14</td><td>2</td><td>2</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each <code>+0x4C</code> equals <code>base + offsets[id - 1]</code>, and each clip's <code>part_count</code> equals the <code>nobj</code> of the actor's pool TMD. Five more drawn actors are the placed landmarks (render mode <code>+0x56 == 5</code>), which carry no clip (<code>+0x5C = 0</code>, <code>+0x4C = 0</code>). Three are the party, animating out of the <code>_DAT_8007B75C</code> bank (<code>0x801589E4</code>, 23 clips).</p>
+  <h3 id="read-in-place">Read in place: nothing copies the bank</h3>
+  <p>A read-watchpoint tiled across the window catches only reads, and the reads come from the entry decoder.</p>
   <details class="disclosure">
-    <summary>Handler-bank selection and per-kingdom render load</summary>
+    <summary>Capture evidence, and the <code>ra = 0x801F78D4</code> hits</summary>
     <div class="disclosure-body">
-      <p>The dispatcher adds a bank offset to the <code>kind &times; 4</code> jump-table index. With no fade argument it uses bank 0; with one it loads the GTE far colour and depth-cue interpolant and switches kinds 12-19 to the depth-cue (fog) handler set.</p>
-      <p>Two tint-word bits raise the bank further. The tests are sequential, so <code>0x20000000</code> wins when both are set. The bank is <em>not</em> the blend equation - that is a separate field taken from the tint word&#39;s bits 24-25.</p>
-      <table>
-        <thead><tr><th><code>fade_flags</code></th><th><code>cmd_flags</code> bits</th><th>Bank</th><th>Effect</th></tr></thead>
-        <tbody>
-          <tr><td><code>== 0</code></td><td>ignored</td><td>0 (<code>+0x00</code>)</td><td>Kinds 12-19 use the plain handler set</td></tr>
-          <tr><td><code>!= 0</code></td><td>neither high bit</td><td>1 (<code>+0x50</code>)</td><td>Kinds 12-19 swap to the depth-cue handler set</td></tr>
-          <tr><td><code>!= 0</code></td><td><code>0x04000000</code></td><td>2 (<code>+0xA0</code>)</td><td>As bank 1, but kinds 18 / 19 swap again</td></tr>
-          <tr><td><code>!= 0</code></td><td><code>0x20000000</code></td><td>3 (<code>+0xF0</code>)</td><td>As bank 2, with its own kind-19 handler; never observed in retail world-map render</td></tr>
-        </tbody>
-      </table>
-      <p>Over 19,935 dispatcher entries on Drake, 77% take bank 0 and 23% bank 1; neither high flag bit is ever set. Unobserved in one capture is not unreachable - banks 2 and 3 are real handlers.</p>
-      <p>Exec-breakpoint totals over one warp transition (1800 vsyncs) measure per-kingdom render load, not slot 4:</p>
-      <table class="narrow">
-        <thead><tr><th>Kingdom</th><th>Handler hits</th></tr></thead>
-        <tbody>
-          <tr><td>Drake</td><td>71,331</td></tr>
-          <tr><td>Sebucus</td><td>90,096</td></tr>
-          <tr><td>Karisto</td><td>13,593</td></tr>
-        </tbody>
-      </table>
-      <p>Kind 18 dominates in every kingdom (about 80% of Sebucus&#39;s primitives); kind 13 is heavy on Drake (9,465) and nearly absent on Karisto (49).</p>
-      <p id="cross-kingdom-hits">A second candidate reader at <code>0x80059DE4</code> is the generic VRAM <code>LoadImage</code> DMA (<code>FUN_80059BD4</code>) incidentally touching the window - not a slot-4 consumer.</p>
+  <p><code>scripts/pcsx-redux/autorun_slot4_source_map.lua</code> arms read breakpoints tiled across the slot-4 window (<code>base + k*0x800</code>) plus an exec breakpoint on the streaming-chunk installer <code>FUN_8001E54C</code>, and drives the held-Up warp into the Drake map.</p>
+  <ul class="bullets">
+    <li>363 of the 365 captured rows are reads spanning nearly the whole window (<code>0x8011A624..0x80121E24</code>); none is a copy.</li>
+    <li><code>FUN_8001E54C</code> fires twice with data pointer <code>0x80184BD0</code>, outside the window. Nothing copies the records.</li>
+    <li>The Sebucus run's in-window reads return to <code>0x8001BB28</code>, the return address of <code>jal FUN_8001BE80</code> at <code>0x8001BB20</code> - the entry decoder reading the clip. 171 of 177 Sebucus reads fall inside the byte-verified window.</li>
+    <li>The Drake run also records <code>ra 0x8001BC8C</code>, the return of <code>jal FUN_80043390</code> at <code>0x8001BC84</code>, six instructions later in the same <code>FUN_8001B964</code>.</li>
+  </ul>
+      <aside class="callout callout-trap"><p class="callout-title">Trap: a read breakpoint fires on an address, not a provenance</p>
+  <p>Reads recorded from prim-handler PCs (for example <code>0x80044C70</code>) and <code>FUN_80043390</code> calls whose <code>a0</code> lies in the slot-4 address range are TMDs the heap placed in that range during the warp, not slot-4 reads.</p></aside>
+  <p><strong>The <code>ra = 0x801F78D4</code> hits.</strong> A MIPS return address is the call site plus 8, so the <code>jal</code> is at <code>0x801F78CC</code>. Of the 68 images the static overlay map bases at <code>0x801F69D8</code>, three hold a call there:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Image</th><th>Word at <code>0x801F78CC</code></th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0900 <code>summon_render</code></td><td><code>jal 0x80043390</code>, delay slot <code>addu a2,zero,zero</code></td></tr>
+      <tr><td>PROT 0928 <code>summon_palma</code></td><td><code>jal 0x801D829C</code></td></tr>
+      <tr><td>PROT 0933 <code>summon_terra</code></td><td><code>jal 0x80050E74</code></td></tr>
+      <tr><td>PROT 0901 <code>world_map_render</code></td><td><code>lwc2 zero,0x0(t6)</code> - not a call</td></tr>
+    </tbody>
+  </table></div>
+  <p>The two summon modules page in only for their own cast, so the candidate consistent with a world-map warp is PROT 0900, whose target is the same draw wrapper <code>FUN_80043390</code>. The RA names a draw wrapper, not a terrain pass, and PROT 0901 cannot produce it. Which slot-B image was resident at that instant is a capture question (Inferred).</p>
     </div>
   </details>
+</section>
 
+<section class="doc-section" id="the-prim-dispatcher">
+  <h2>What draws the posed pieces: the primitive dispatcher <code>FUN_80043390</code></h2>
+  <p><code>FUN_80043390</code> is the world map's <strong>TMD primitive dispatcher</strong>. <code>FUN_8001B964</code> calls it once per posed object at <code>0x8001BC84</code>, and it always receives a <code>DAT_8007C018</code> pool TMD group pointer - never a slot-4 address. It is documented here because the posed objects are drawn through it. Capture tooling calls the PCs inside its kind handlers "cluster A" and the PC <code>0x80059DE4</code> "cluster B".</p>
+  <p><code>FUN_80043390</code> (712 bytes / 178 instructions; see <code>ghidra/scripts/funcs/80043390.txt</code>) takes three arguments:</p>
+<pre><code>void FUN_80043390(struct *display_state, u32 cmd_flags, u32 fade_flags);
+//   display_state[0]   -&gt; vertex pool base  (a2 in handlers)
+//   display_state[3]   -&gt; non-zero gates the color/light-modulation path
+//   display_state[4]   -&gt; command-stream pointer (a TMD group's prim section)</code></pre>
+  <p>It reads one command word from the stream, extracts a 15-bit <code>kind</code> from bits 17-31 and a 16-bit <code>count</code> from bits 0-15, optionally re-arms the GTE colour registers, and tail-calls a per-kind handler through a jump table. Each handler consumes its batch (<code>count</code> items of a kind-specific stride), emits GP0 packets into the primitive pool at <code>_DAT_8007BB04</code>, then chain-calls the next kind's handler. It is a TMD-style display-list walker.</p>
+  <p>The GTE opcodes in its window include <code>4A280030</code> (MVMVA) and <code>4B400006</code> (NCLIP).</p>
+  <p>While the world-map overlay is paged in, the <code>map01</code> RAM window holds a 75 KB GP0-primitive pool (<code>0x20</code>-byte records, command bytes such as <code>0x7D</code> / <code>0x7F</code>) at <code>_DAT_8007B8D0 - 0x12800</code>. That is where posed objects land.</p>
+  <h3 id="jump-tables">Jump tables and handler banks</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Table</th><th>Address</th><th>When used</th></tr></thead>
+    <tbody>
+      <tr><td>SCUS handlers</td><td><code>0x8007657C</code></td><td>Default</td></tr>
+      <tr><td>Overlay handlers</td><td><code>0x801F8968</code></td><td>When <code>_DAT_1F800394 &amp; 1</code> is set - the bulk-terrain route (see <a href="../subsystems/world-map.html">world map</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Within the SCUS table the dispatcher adds a <strong>bank offset</strong> to the <code>kind*4</code> index (<code>ghidra/scripts/funcs/80043390.txt</code>):</p>
+<pre><code>_DAT_1f800028 = 0;
+if (fade_flags != 0) {
+    _DAT_1f800028 = 0x50;
+    if ((cmd_flags &amp; 0x04000000) != 0) _DAT_1f800028 = 0xA0;
+    if ((cmd_flags &amp; 0x20000000) != 0) _DAT_1f800028 = 0xF0;
+}</code></pre>
+  <p>The two inner <code>if</code>s are sequential, so <code>0x20000000</code> wins when both are set.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th><code>fade_flags</code></th><th><code>cmd_flags</code> bits</th><th>Bank offset</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>== 0</code></td><td>(ignored)</td><td><code>0x00</code></td><td>Bank 0 - kinds 12..19 use the <code>0x80043658..0x80043F10</code> handler set</td></tr>
+      <tr><td><code>!= 0</code></td><td>neither <code>0x04000000</code> nor <code>0x20000000</code></td><td><code>0x50</code></td><td>Bank 1 - kinds 12..19 swap to the <code>0x800448B0..0x80045584</code> set</td></tr>
+      <tr><td><code>!= 0</code></td><td><code>0x04000000</code> set, <code>0x20000000</code> clear</td><td><code>0xA0</code></td><td>Bank 2 - kinds 12..17 as bank 1; kinds 18 / 19 swap to <code>0x800457C4</code> / <code>0x80045988</code></td></tr>
+      <tr><td><code>!= 0</code></td><td><code>0x20000000</code> set</td><td><code>0xF0</code></td><td>Bank 3 - kind 19 swaps to <code>0x80045BB4</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Kinds <code>0..7</code> and <code>&gt;= 20</code> are NULL slots in every bank and end the primitive stream. Kinds <code>8..11</code> are shared across banks.</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: the bank is not the blend equation</p>
+  <p>With a fade argument the dispatcher loads the GTE far colour and depth-cue interpolant (<code>0x800434C8..0x800434D4</code>) and picks the depth-cue handler set; the blend mode is a separate field, <code>((cmd_flags &gt;&gt; 24) &amp; 3) &lt;&lt; 21</code>, stored at <code>0x80043518</code>. <a href="../subsystems/renderer.html">renderer</a> is the authority on what each handler draws.</p></aside>
+  <h3 id="banks-exercised">Banks exercised in retail world-map play</h3>
+  <p>Drake post-warp, 19,935 dispatcher-entry hits captured by <code>autorun_slot4_dispatcher_args.lua</code> (<code>scripts/pcsx-redux/autorun_slot4_dispatcher_args.lua</code>):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Bank</th><th>Drake hits</th><th>%</th><th><code>cmd_flags</code> values seen</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code> (no fade)</td><td>15,257</td><td>77%</td><td><code>0x00D0D0D0</code>, <code>0xC9000000</code>, <code>0x00808080</code>, ...</td></tr>
+      <tr><td><code>0x50</code> (fade)</td><td>4,678</td><td>23%</td><td><code>0x40D0D0D0</code>, <code>0x40808080</code>, <code>0x50808080</code>, ...</td></tr>
+      <tr><td><code>0xA0</code></td><td>0</td><td>0%</td><td><code>0x04000000</code> never set</td></tr>
+      <tr><td><code>0xF0</code></td><td>0</td><td>0%</td><td><code>0x20000000</code> never set</td></tr>
+    </tbody>
+  </table></div>
+  <p>Banks 2 and 3 are real handlers that no caller selected in this capture; that is a statement about the capture, not about reachability.</p>
+  <h3 id="per-kind">Per-kind primitive types</h3>
+  <p>Every handler reads N command words, transforms 3 or 4 vertices through the GTE and writes an M-byte GP0 packet. The strides identify the primitive (Inferred from stride):</p>
   <details class="disclosure">
-    <summary>The dispatcher&#39;s callers, and where the animation joins them</summary>
-    <div class="disclosure-body" id="cluster-a-caller">
-      <p>The primitive dispatcher takes <code>(display_state, cmd_flags, fade_flags)</code>: <code>display_state[0]</code> is the vertex pool, <code>[3]</code> gates colour / light modulation, <code>[4]</code> is the command stream. All of those come from a model in the global TMD table.</p>
-      <ol>
-        <li><strong>Top-view dispatcher <code>FUN_801F69D8</code></strong> (world-map overlay, 2572 bytes). It copies a 0x20-byte camera struct into scratchpad, loops over visible tile cells (&plusmn;10 padding), dereferences each 0x20-byte object record, applies frustum bounds and visibility flags, and projects through the GTE. It then calls the dispatcher with colour <code>0xD0D0D0</code> (variants for the record&#39;s <code>+0x1E</code> flag and the interactive bit <code>+0x12 &amp; 0x800</code>) and a fog cue <code>clamp((screen_z - 0x5000) &gt;&gt; 3, 0, 0x1000)</code>.</li>
-        <li><strong>Per-actor renderer <code>FUN_8001ADA4</code></strong> (SCUS, 2456 bytes). It walks a linked list of actors and switches on each actor&#39;s render mode:
-          <ul class="bullets">
-            <li>Mode 5 draws the actor&#39;s model chain as-is.</li>
-            <li><strong>Mode 1 runs an optional screen-space cull and then calls <code>FUN_8001B964</code></strong>, which re-poses every piece from the clip before drawing it - that is the path slot 4 feeds.</li>
-            <li>A third mode, 11, steps a palette-cycling table that happens to live in the same actor field; it is a different format.</li>
-          </ul>
-        </li>
-      </ol>
+    <summary>Handler entry, stride and likely primitive per kind</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kind</th><th>Bank 0 entry</th><th>Banks 1, 2, 3 entry</th><th>cmd stride</th><th>GP0 stride</th><th>Likely primitive</th></tr></thead>
+    <tbody>
+      <tr><td>8</td><td><code>0x8004409c</code> (shared)</td><td>(shared)</td><td>0x14</td><td>0x20</td><td><code>POLY_G4</code></td></tr>
+      <tr><td>9</td><td><code>0x8004423c</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code></td></tr>
+      <tr><td>10</td><td><code>0x80044434</code> (shared)</td><td>(shared)</td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code> variant</td></tr>
+      <tr><td>11</td><td><code>0x800445b0</code> (shared)</td><td>(shared)</td><td>0x1c</td><td>0x34</td><td>Extended quad (extra per-vertex data)</td></tr>
+      <tr><td>12</td><td><code>0x80043658</code></td><td><code>0x800448b0</code></td><td>0x0c</td><td>0x14</td><td><code>POLY_F3</code></td></tr>
+      <tr><td>13</td><td><code>0x80043768</code></td><td><code>0x80044a3c</code></td><td>0x0c</td><td>0x18</td><td><code>POLY_G3</code> / <code>POLY_FT3</code></td></tr>
+      <tr><td>14</td><td><code>0x80043b58</code></td><td><code>0x80044fdc</code></td><td>0x14</td><td>0x1c</td><td><code>POLY_FT3</code></td></tr>
+      <tr><td>15</td><td><code>0x80043c6c</code></td><td><code>0x80045194</code></td><td>0x18</td><td>0x24</td><td><code>POLY_GT3</code></td></tr>
+      <tr><td>16</td><td><code>0x800438b8</code></td><td><code>0x80044c14</code></td><td>0x14</td><td>0x20</td><td><code>POLY_G4</code></td></tr>
+      <tr><td>17</td><td><code>0x800439e4</code></td><td><code>0x80044dc8</code></td><td>0x18</td><td>0x28</td><td><code>POLY_GT4</code></td></tr>
+      <tr><td>18</td><td><code>0x80043dd4</code></td><td><code>0x800453bc</code> (b1, b3) / <code>0x800457c4</code> (b2)</td><td>0x1c</td><td>0x28 (b1) / 0x20 (b2)</td><td><code>POLY_GT4</code> extended (per-vertex tag word)</td></tr>
+      <tr><td>19</td><td><code>0x80043f10</code></td><td><code>0x80045584</code> (b1) / <code>0x80045988</code> (b2) / <code>0x80045bb4</code> (b3)</td><td>0x24</td><td>0x34 (b1) / 0x28 (b2)</td><td><code>POLY_GT4</code> extended-plus (sub-poly)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Handler dumps live at <code>ghidra/scripts/funcs/slot4_&lt;kind&gt;_&lt;bank&gt;_&lt;addr&gt;.txt</code> and the SCUS table at <code>ghidra/scripts/funcs/slot4_handler_table_scus_0x8007657C.txt</code> (the <code>slot4_</code> prefix is a historical file name). Each handler decodes two packed vertex indices per <code>u32</code> (low and high halves each <code>&amp; 0x7FF8</code>: a <code>&gt;&gt;3</code> divisor and an 8-byte vertex stride off the pool base).</p>
+    </div>
+  </details>
+  <h3 id="sweep-range">What a sweep of the render path must cover</h3>
+  <p>The four banks of <code>0x8007657C</code> hold 23 distinct handler entries. A sweep of the contiguous span <code>0x80043658..0x80045988</code> misses two pieces:</p>
+  <ul class="bullets">
+    <li><code>0x80045BB4</code>, bank-3 kind 19, whose body runs to roughly <code>0x80046488</code>.</li>
+    <li>The eight overlay-resident replacements in PROT 0901 at <code>0x801F7644..0x801F8690</code>, reached through <code>0x801F8968</code>. They replace kinds 12..19 while the world-map overlay is paged in, so they are the bulk-terrain render path.</li>
+  </ul>
+  <p>"The whole world-map render path" is therefore SCUS <code>0x80043390..0x80046498</code> plus the PROT 0901 image (<code>0x801F69D8..0x801FA1D8</code>, base from <code>static-overlays.toml</code> (<code>crates/asset/data/static-overlays.toml</code>)). About 6% of words in this family are COP2 / GTE ops a stock MIPS32 disassembler declines to decode; confirm such a word is opcode <code>0x12</code> before reading it as data.</p>
+  <h3 id="cluster-a-caller">Callers</h3>
+  <p>Two paths hand <code>FUN_80043390</code> a pool TMD:</p>
+  <ol class="bullets">
+    <li><strong>Top-view dispatcher <code>FUN_801F69D8</code></strong> reads <code>DAT_8007C018[(visible_object_kind8 + DAT_8007B6F8) * 4]</code> per tile and passes <code>entry + 0xC</code> (the TMD's group-descriptor array).</li>
+    <li><strong>Per-actor renderer <code>FUN_8001ADA4</code></strong> walks <code>actor+0x44 = [u32 count, u32 mesh_ptr[count]]</code>, filled by <code>FUN_80021B04</code> / <code>FUN_80024D78</code> from <code>DAT_8007C018[actor[+0x64].i16]</code>.</li>
+  </ol>
+  <p><code>FUN_8001ADA4</code> (2456 bytes / 614 instructions; dump <code>ghidra/scripts/funcs/8001b47c.txt</code>) walks the actor list. Per actor it pre-transforms the local origin through the GTE (<code>copFunction(2, 0x480012)</code>), writes the result to <code>actor[+0x2C..+0x34]</code>, then switches on <code>actor[+0x56]</code> through an 11-entry jump table at <code>0x8001042C</code> (<code>0x8001AE60..0x8001AE8C</code>):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case</th><th>Draw</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Optional screen-space cull (<code>FUN_8001B73C</code>, a bounding-box RTPT leaf, when <code>actor[+0x10] &amp; 4</code>), then <code>FUN_8001B964</code> at <code>0x8001B198</code> - the <strong>animated</strong> chain draw slot 4 feeds</td></tr>
+      <tr><td>3</td><td>A second mesh-chain draw over <code>actor+0x44</code>: <code>FUN_80043390(mesh_ptr, actor[+0x74] | flag, actor[+0x78])</code> per object (the function's other <code>jal 0x80043390</code>, at <code>0x8001B020</code>)</td></tr>
+      <tr><td>4</td><td>Calls <code>FUN_80028158</code>, the per-frame procedural mesh builder (below)</td></tr>
+      <tr><td>5</td><td><strong>Static</strong> mesh-chain draw: each object at the actor's own matrix, call at <code>0x8001B474</code> (return <code>0x8001B47C</code>)</td></tr>
+      <tr><td>11</td><td>The type-<code>0x06</code> CLUT-walk <code>MoveImage</code> stepper at <code>0x8001B664</code>; its <code>actor[+0x4C]</code> record is a <code>[u8 count]</code> header plus 8-byte <code>(x, y)</code> source cells</td></tr>
+    </tbody>
+  </table></div>
+  <details class="disclosure">
+    <summary>The static draw's call site, and the <code>0x801BA000</code> working buffer</summary>
+    <div class="disclosure-body">
+  <p>The static draw's call site:</p>
+<pre><code>8001b40c  lw v1,0x44(s0)        ; mesh-table base
+8001b414  lw v0,0x0(v1)         ; mesh count (terminator if 0)
+8001b438  lw s3,0x4(v0)         ; mesh_ptr = table[index + 1]
+8001b46c  lw a1,0x74(s0)        ; cmd_flags  = actor+0x74
+8001b470  lhu a2,0x78(s0)       ; fade_flags = actor+0x78
+8001b474  jal 0x80043390
+8001b478  _move a0,s3</code></pre>
+  <p><strong>The <code>0x801BA000</code> working buffer.</strong> Register snapshots at the cluster-A PCs show <code>a1 = 0x801BA8E4</code> and <code>a2 = 0x801BA7F8</code>, both in a working buffer that is separate from the type-5 buffer. Its writers are:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>First-write PC</th><th>RA</th><th>Writer</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x7F8</code> (vertex base)</td><td><code>0x80028710</code> / <code>0x8002871C</code></td><td><code>0x8001B160</code></td><td><code>FUN_80028158</code> (5580 B)</td><td>Per-frame procedural mesh builder, called from <code>FUN_8001ADA4</code> case 4</td></tr>
+      <tr><td><code>+0x8E4</code> (command stream)</td><td><code>0x800293C8</code> / <code>0x800296A0</code></td><td><code>0x8001B160</code></td><td><code>FUN_80028158</code></td><td>Per-frame primitive-batch writer (same call)</td></tr>
+      <tr><td><code>+0x6000</code> (<code>0x801C0000</code>)</td><td><code>0x8001A8C8</code> (memcpy loop)</td><td><code>0x8001E758</code></td><td><code>FUN_8001E54C</code> (836 B)</td><td>Scene-load streaming-chunk copies</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>FUN_80028158</code> switches on <code>(param_2 &gt;&gt; 3) &amp; 0xf</code> with per-case mesh layouts and reads only the actor's <code>+0x9C</code> params struct (<code>+0x10..+0x22</code>).</p>
+  <p><code>FUN_8001E54C</code> is the <code>[type, size, data]</code> chunk installer of a sound stream: it switches on the chunk type byte (<code>*(chunk + 3)</code>, jump table <code>0x80010600</code>) into a header <code>memcpy</code> (case 0), the VAB open + body transfer <code>FUN_8002630C</code> (cases 1 and 3), or a staging copy followed by <code>SsSeqOpen</code> through <code>FUN_80026410</code> (case 2; case 12 opens the fixed SEQ record <code>0x800705AC</code>). None of its arms decodes LZS. Port: <code>legaia_engine_system::chunk_install</code>. Neither writer carries slot-4 pointers.</p>
+    </div>
+  </details>
+  <h3 id="cross-kingdom-hits">Per-kingdom dispatcher load</h3>
+  <p>Exec-breakpoint hit counts at the cluster-A handler PCs and the cluster-B PC over one warp transition (<code>LEGAIA_PC_CAP=50000</code>, 1800 vsyncs, no PC saturating the cap). These measure <strong>prim-dispatcher work per kingdom</strong>, not slot-4 reads.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kingdom</th><th>Capture state</th><th>Cluster A total</th><th>Cluster B</th><th>Cluster A RAs</th></tr></thead>
+    <tbody>
+      <tr><td>Drake</td><td>on <code>map01</code>, held Up</td><td>71,331</td><td>178</td><td><code>0x8001B47C</code>, <code>0x8001BC8C</code>, <code>0x801F78D4</code></td></tr>
+      <tr><td>Sebucus</td><td>town to <code>map02</code>, held Down</td><td>90,096</td><td>67</td><td><code>0x8001B47C</code>, <code>0x801F78D4</code></td></tr>
+      <tr><td>Karisto</td><td>town to <code>map03</code>, held Down</td><td>13,593</td><td>115</td><td><code>0x8001B47C</code>, <code>0x801F78D4</code></td></tr>
+    </tbody>
+  </table></div>
+  <details class="disclosure">
+    <summary>Hits per kind handler</summary>
+    <div class="disclosure-body">
+  <div class="table-wrap"><table>
+    <thead><tr><th>Kind handler (bank 1)</th><th>Sampled PC</th><th>Drake</th><th>Sebucus</th><th>Karisto</th></tr></thead>
+    <tbody>
+      <tr><td>13 (<code>0x80044A3C</code>)</td><td><code>0x80044B00</code></td><td>9,465</td><td>2,040</td><td>49</td></tr>
+      <tr><td>15 (<code>0x80045194</code>)</td><td><code>0x80045418</code></td><td>6,860</td><td>5,412</td><td>2,059</td></tr>
+      <tr><td>16 (<code>0x80044C14</code>)</td><td><code>0x80044C70</code></td><td>7,688</td><td>878</td><td>2,058</td></tr>
+      <tr><td>17 (<code>0x80044DC8</code>)</td><td><code>0x80044E08</code></td><td>762</td><td>240</td><td>147</td></tr>
+      <tr><td>18 (<code>0x800453BC</code>)</td><td><code>0x800455E4</code>, <code>0x800455E8</code>, <code>0x8004561C</code>, <code>0x80045658</code></td><td>13,561 (x4 PCs)</td><td>20,601 (x4 PCs)</td><td>1,820 (x4 PCs)</td></tr>
+      <tr><td>cluster B</td><td><code>0x80059DE4</code></td><td>178</td><td>67</td><td>115</td></tr>
+    </tbody>
+  </table></div>
+    </div>
+  </details>
+  <p>Kind 18 (the extended quad) is the dominant per-frame primitive in every kingdom (about 80% of Sebucus's primitives); kind 13 is heavy on Drake and nearly absent on Karisto. Hit count tracks scene render volume, not slot-4 size: Sebucus has the highest total and a smaller slot 4 than Drake. The probe has no PCs inside bank 0 or bank 2.</p>
+  <p><strong>Cluster B is not a slot-4 reader.</strong> <code>0x80059DE4</code> lies inside <code>FUN_80059BD4</code>, a generic VRAM <code>LoadImage</code> DMA routine (the dump file <code>ghidra/scripts/funcs/80059de4.txt</code> is named for the hit PC, not the entry).</p>
+  <details class="disclosure" id="reproducing-the-capture">
+    <summary>Reproducing the capture</summary>
+    <div class="disclosure-body">
+  <p><code>autorun_slot4_consumer_pcs.lua</code> (<code>scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua</code>) arms the exec breakpoints and works on all three kingdoms. <code>autorun_slot4_dispatcher_args.lua</code> captures the dispatcher prologue (<code>a0</code>, <code>cmd_flags</code>, <code>fade_flags</code>, first command word's kind / count).</p>
+<pre><code>LEGAIA_SSTATE=$HOME/Tools/pcsx-redux/&lt;your-sebucus-warp-save&gt;.sstate \
+LEGAIA_HOLD_BUTTON=6 LEGAIA_HOLD=60 \
+LEGAIA_FRAMES=1800 \
+LEGAIA_PC_CAP=50000 \
+LEGAIA_OUT=captures/slot4_uncapped/sebucus.csv \
+LEGAIA_LUA=scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua \
+    timeout --kill-after=30s 1500s bash scripts/pcsx-redux/run_probe.sh</code></pre>
+  <p>Each CSV row records <code>probe_idx, cluster, pc, name, ra, a0..a3, s8</code>; a <code>.detail.txt</code> sidecar carries the first-hit context per PC (32 GPRs, a 16-word code window, a 32-word stack window). The CSV is flushed per row. PCSX-Redux in <code>-interpreter -debugger</code> mode does not reliably exit on its own within a practical wall-clock window, so keep the <code>timeout</code> wrapper.</p>
+  <p>The per-PC labels in the probe (<code>A_lw_count_word</code>, <code>A_lw_body0_offset</code>, ...) name the RAM region first touched, not a slot-4 field.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="dat-8007c018">
-  <h2>The neighbouring TMD table is a separate path</h2>
+  <h2 id="dat_8007c018---global-tmd-pointer-table-the-actual-cluster-a-source">The global TMD table <code>DAT_8007C018</code>: where the geometry comes from</h2>
   <p>The same dispatcher draws field characters and per-tile kingdom objects from a global table of TMD pointers, <code>DAT_8007C018</code>. That is a <strong>separate path</strong>: slot 4 is walked at its resident base and never installed into the table, even though a field-scene RAM snapshot fills the same address range with that scene's TMD pack.</p>
+  <p><code>FUN_80043390</code>'s <code>display_state</code> argument points at a TMD's group-descriptor array (<code>+0xC</code> into a TMD whose <code>+0x00</code> is the Legaia magic <code>0x80000002</code>). Those TMD pointers live in one global table that every scene load fills:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Global</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>DAT_8007C018</code></td><td>array of u32 TMD pointers; entry stride = 4</td></tr>
+      <tr><td><code>DAT_8007B774</code></td><td>install counter (next free index)</td></tr>
+      <tr><td><code>DAT_8007BB38</code></td><td>walker counter (last installed index; inclusive upper bound)</td></tr>
+      <tr><td><code>DAT_8007B824</code></td><td>per-pack count / persistent-base index</td></tr>
+      <tr><td><code>DAT_8007B6F8</code></td><td>kingdom-TMD prefix counter</td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="the-store-site">One store site</h3>
+  <p>The single store site is <strong><code>FUN_80026B4C</code> at <code>0x80026BA8</code></strong>, called per TMD from the asset dispatcher's case 2 (TMD pack) and case 9 (bare TMD):</p>
+<pre><code>80026b90  lui   v1, 0x8008
+80026b94  lw    v1, -0x488c(v1)     ; v1 = *DAT_8007B774 (next free idx)
+80026b98  addiu v0, v0, -0x3fe8     ; v0 = 0x8007C018
+80026b9c  sll   v1, v1, 0x2
+80026ba0  addu  v1, v1, v0          ; v1 = &amp;DAT_8007C018[idx]
+80026ba4  jal   FUN_800268dc        ; build per-group descriptor array at tmd+0xC
+80026ba8  _sw   a0, 0x0(v1)         ; DAT_8007C018[idx] = tmd_ptr
+                                    ; gp+0x820 (= DAT_8007BB38) = idx</code></pre>
+  <p><code>FUN_80026B4C</code> mirrors the cursor to <code>DAT_8007BB38</code> before incrementing <code>DAT_8007B774</code>, so <code>DAT_8007BB38 = DAT_8007B774 - 1</code> and the table walkers loop <code>i &lt; DAT_8007BB38 + 1</code>. Entries past that bound are never read; a mid-load snapshot shows stale pointers there, which are not table content.</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: Ghidra shows no reference to this store</p>
+  <p>Ghidra's reference database shows neither store, because the <code>addu</code> between the <code>lui</code> + <code>addiu</code> and the <code>sw</code> defeats its constant propagation. <code>ghidra/scripts/find/find_addr_materializer_dat_8007c018.py</code> (<code>ghidra/scripts/find/find_addr_materializer_dat_8007c018.py</code>) walks every <code>lui</code> + <code>addiu</code> pair producing <code>0x8007C018</code> across SCUS and the world-map overlay programs; <code>0x80026BA8</code> is the only store.</p></aside>
+  <p>An installed TMD has the runtime shape:</p>
+<pre><code>[+0x00] u32 magic = 0x80000002
+[+0x04] u32 flags     (= 1 post-fixup; FUN_800268DC's idempotency guard)
+[+0x08] u32 group_count
+[+0x0C] group_count x 0x1C-byte group descriptors, each starting
+        vertex_base_ptr (u32) + vertex_count (u32), then 0x14 bytes of state</code></pre>
+  <h3 id="readers">Readers</h3>
+  <p>Every reader accesses <code>DAT_8007C018[*]</code> read-only.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Function</th><th>Index</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_80021B04</code> (SCUS actor allocator)</td><td><code>actor[+0x64].i16</code></td><td>Fills <code>actor[+0x44] = [count, mesh_ptr[count]]</code> from TMD groups</td></tr>
+      <tr><td><code>FUN_80024D78</code> (allocator variant)</td><td><code>actor[+0x64].i16</code></td><td>Same, and sets <code>actor[+0x10] |= 0x08000000</code></td></tr>
+      <tr><td><code>FUN_801D77F4</code> (overlay alt allocator)</td><td><code>(i16)param_2</code></td><td>Copies the vertex pool from sub-records into <code>actor[+0x90]</code></td></tr>
+      <tr><td><code>FUN_801D8280</code> (overlay table walker)</td><td><code>0..DAT_8007BB38</code></td><td>Hands each sub-record to <code>FUN_801D5E20</code></td></tr>
+      <tr><td><code>FUN_801F69D8</code> (world-map top-view dispatcher)</td><td><code>(visible_object_kind8 + DAT_8007B6F8) * 4</code></td><td>Walks the per-tile visibility scratchpad and calls <code>FUN_80043390(tmd+0xC, color, fog)</code></td></tr>
+      <tr><td><code>FUN_8001E890</code></td><td><code>DAT_8007B824 + 0..2</code></td><td>Sets <code>entry[+0x8] = 10</code>, overriding the three party TMDs' <code>group_count</code></td></tr>
+      <tr><td><code>FUN_8001EBEC</code></td><td><code>DAT_8007B824 + 0..2</code></td><td>Per-party-member group-descriptor patch (see <a href="#10-group-cap">10-group cap</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>FUN_801F69D8</code> (2572 B / 643 instructions; dump <code>ghidra/scripts/funcs/overlay_world_map_top_ext_wm_ext_dispatcher_caller_801f69d8.txt</code>) copies a <code>0x20</code>-byte camera struct from <code>0x8007BF10</code> into the scratchpad, loops over Y / X tile indices (padded by +-10), dereferences each visible tile's <code>0x20</code>-byte object record from <code>_DAT_1F8003EC + 0x8000 + Y*0x100 + X*2</code>, applies frustum + GTE RTPT, then routes the TMD and calls <code>FUN_80043390</code>.</p>
+  <p>The <code>color</code> argument is <code>0xD0D0D0</code>, switched to <code>0x40D0D0D0</code> if the record's <code>[+0x1E]</code> flag is set, and OR'd with <code>0x10000000</code> if <code>record[+0x12] &amp; 0x800</code>. The <code>fog</code> argument is <code>clamp((GTE_screen_z - 0x5000) &gt;&gt; 3, 0, 0x1000)</code>.</p>
+  <h3 id="live-snapshot">A live snapshot of the table</h3>
+  <p>A settled field-scene RAM dump (scene <code>dolk</code>, <code>game_mode 0x03</code>, scene id <code>0x3c</code>; local file <code>captures/ram_dumps/drake_world.bin</code>, which despite its name is not the Drake world map). The table is filled the same way by every field-scene load, so the layout is generic:</p>
   <details class="disclosure">
-    <summary>DAT_8007C018 - installer, consumers, party-mesh source</summary>
+    <summary>Counters and entry ranges in the snapshot</summary>
     <div class="disclosure-body">
-      <table>
-        <thead><tr><th>Global</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>DAT_8007C018</code></td><td>Array of u32 TMD pointers, stride 4; each target is a Legaia TMD (magic <code>0x80000002</code>) with <code>+0x08</code> group count and 0x1C-byte group descriptors from <code>+0x0C</code></td></tr>
-          <tr><td><code>DAT_8007B774</code></td><td>Install counter (next free index)</td></tr>
-          <tr><td><code>DAT_8007BB38</code></td><td>Walk counter (last valid index) - every reader gates on it, so entries past it are never content</td></tr>
-          <tr><td><code>DAT_8007B824</code></td><td>Per-pack count / persistent-base index</td></tr>
-          <tr><td><code>DAT_8007B6F8</code></td><td>Kingdom-TMD prefix (5 in every snapshot)</td></tr>
-        </tbody>
-      </table>
-      <table>
-        <thead><tr><th>Function</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>FUN_80026B4C</code></td><td>Installer, called per TMD from the asset dispatcher's TMD-pack case; builds the group-descriptor array at <code>tmd + 0xC</code> and stores the pointer. Ghidra misses the store because an <code>addu</code> sits between the <code>lui+addiu</code> and the <code>sw</code>.</td></tr>
-          <tr><td><code>FUN_80021B04</code>, <code>FUN_80024D78</code></td><td>SCUS actor allocators - fill <code>actor+0x44</code> from <code>DAT_8007C018[actor+0x64]</code>; the variant also sets <code>actor+0x10 |= 0x08000000</code></td></tr>
-          <tr><td><code>FUN_801D77F4</code>, <code>FUN_801D8280</code></td><td>Overlay allocator and table walker</td></tr>
-          <tr><td><code>FUN_801F69D8</code></td><td>Top-view dispatcher - indexes <code>[(object_kind + DAT_8007B6F8)]</code> per tile</td></tr>
-          <tr><td><code>FUN_8001E890</code>, <code>FUN_8001EBEC</code></td><td>Cap the three party TMDs at 10 groups and patch one equipment-conditional group descriptor per member (disc group 10 or 11)</td></tr>
-          <tr><td><code>FUN_801D6704</code></td><td>Overlay scene loader: installs PROT 0874 section 0 into <code>[0..4]</code> via <code>FUN_80020118</code>, then the scene's own TMD pack via <code>FUN_80020224</code> - the same walk every field scene runs</td></tr>
-        </tbody>
-      </table>
-      <p>Entries <code>[0..4]</code> are the party character meshes from PROT 0874 section 0 (a 5-TMD pack, LZS at file offset <code>0x20</code>; slots ship with 12 / 12 / 12 / 3 / 2 groups).</p>
-      <p>A settled <code>dolk</code> field snapshot shows 143 installed entries, <code>[5..142]</code> being that scene's field TMD pack; a mid-warp Sebucus snapshot shows 92 with the install still in flight.</p>
-      <p>Extraction 874 is raw TOC index <code>0x36C</code> (876), which is what the CDNAME <code>player_data</code> define and the dev-tree path <code>data\field\player.lzs</code> name (<a href="cdname.html#numbering-space">numbering space</a>); <code>FUN_8001E890</code> loads it with <code>li a0,0x36c</code>. Extraction 0876 is a different file (a VAB + TIM list + SEQ stream with no TMDs).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td><code>DAT_8007B774</code> (install counter)</td><td><code>143</code></td></tr>
+      <tr><td><code>DAT_8007BB38</code> (walker counter)</td><td><code>142</code></td></tr>
+      <tr><td><code>DAT_8007B6F8</code> (kingdom-TMD prefix)</td><td><code>5</code></td></tr>
+      <tr><td><code>DAT_8007B828</code> (error bits)</td><td><code>0x00000000</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Entry contents (per <code>scripts/asset-investigation/classify_dat_8007c018.py</code> (<code>scripts/asset-investigation/classify_dat_8007c018.py</code>)):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Index range</th><th>Count</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>[0..4]</code></td><td>5</td><td>Character-mesh TMDs at <code>0x8014D554..0x801585C0</code>, <code>group_count</code> 10/10/10/3/2</td></tr>
+      <tr><td><code>[5..142]</code></td><td>138</td><td>The scene's field-file TMD pack at <code>0x800F7908..0x80138D44</code> (<code>group_count</code> 1..10)</td></tr>
+      <tr><td><code>[143..255]</code></td><td>113</td><td>Zero or stale; past the walker counter and never read</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every populated entry is a valid Legaia TMD (magic <code>0x80000002</code>, <code>flags = 1</code>, <code>group_count &gt; 0</code>).</p>
     </div>
   </details>
+  <p>A Sebucus dump taken mid-warp shows the install in flight: <code>DAT_8007B774 = 92</code>, <code>DAT_8007BB38 = 91</code>, prefix <code>5</code>, error bits <code>0</code>. Entries <code>[0..91]</code> are valid TMDs; <code>[92..]</code> hold leftovers from the previous scene and are out of bounds for every reader.</p>
+  <h3 id="disc-side-source-of-04">Disc-side source of <code>[0..4]</code></h3>
+  <p>The five character-mesh TMDs come from <strong>PROT entry 0874</strong>, section 0. Extraction index 874 is raw TOC index <code>0x36C</code> (876), which is what the CDNAME <code>player_data</code> define and the dev path <code>data\field\player.lzs</code> name (<a href="cdname.html#numbering-space">cdname</a>). Extraction entry 0876 is a different file (a VAB + TIM_LIST + SEQ stream with no TMDs). <a href="character-mesh.html">character-mesh</a> owns this container; the summary here is the provenance for the pool entries.</p>
+  <p>PROT 0874 is a 3-descriptor LZS container:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Section</th><th>Type byte</th><th>Compressed size</th><th>File offset</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>0x01</code></td><td><code>0xB49C</code> (46 236 B)</td><td><code>0x20</code></td><td>5-TMD character pack</td></tr>
+      <tr><td>1</td><td><code>0x02</code></td><td><code>0x41E0</code> (16 864 B)</td><td><code>0x5037</code></td><td>Party locomotion ANM bundle</td></tr>
+      <tr><td>2</td><td><code>0x03</code></td><td><code>0x1D524</code> (120 100 B)</td><td><code>0x7055</code></td><td>Field-character texture pack</td></tr>
+    </tbody>
+  </table></div>
+  <p>Section 0 decodes to a TMD pack - <code>[u32 count][u32 word_offsets[count]] [TMD bodies]</code>, word offsets in 4-byte units (the convention of <a href="tim-pack.html"><code>tim-pack</code></a> and kingdom slot 1):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Pack slot</th><th>Body offset</th><th><code>nobj</code> (disc)</th><th>Body bytes (to next slot)</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>0x0018</code></td><td>12</td><td>13 220</td></tr>
+      <tr><td>1</td><td><code>0x33BC</code></td><td>12</td><td>13 800</td></tr>
+      <tr><td>2</td><td><code>0x69A4</code></td><td>12</td><td>11 656</td></tr>
+      <tr><td>3</td><td><code>0x972C</code></td><td>3</td><td>6 488</td></tr>
+      <tr><td>4</td><td><code>0xB084</code></td><td>2</td><td>20 348 (trailing padding to pack end)</td></tr>
+    </tbody>
+  </table></div>
+  <details class="disclosure">
+    <summary>Byte-equality against the live snapshot</summary>
+    <div class="disclosure-body">
+  <p>Byte-equality against the settled field-scene snapshot above, after un-fixing the runtime's absolute group-descriptor pointers (<code>disc_off = abs_ptr - (tmd_base + 0xC)</code>):</p>
+  <ul class="bullets">
+    <li><strong>Slot 3</strong> vs <code>DAT_8007C018[3]</code>: all 6488 bytes match.</li>
+    <li><strong>Slot 4</strong> vs <code>DAT_8007C018[4]</code>: the first 1048 bytes match. The runtime allocates only the in-use prefix; the trailing disc padding is not copied.</li>
+    <li><strong>Slots 0 / 1 / 2</strong> vs <code>DAT_8007C018[0..2]</code>: the first three group descriptors and groups 4..9 match. RAM's <code>nobj = 10</code> against disc's <code>nobj = 12</code>, and the live slot-3 descriptor sourced from disc group 11, are the runtime patches below.</li>
+  </ul>
+  <p>The parser <code>legaia_actor_formats::character_pack</code> pins the same <code>nobj</code> values (12 / 12 / 12 / 3 / 2) and runtime body sizes (13 220, 13 800, 11 656, 6 488, 1 048).</p>
+    </div>
+  </details>
+  <h3 id="10-group-cap">10-group cap and the equipment-conditional group patch</h3>
+  <p>The three active-party TMDs ship with <code>nobj = 12</code>. <code>FUN_8001E890</code> overwrites <code>entry[+0x08]</code> (<code>group_count</code>) of <code>DAT_8007C018[DAT_8007B824 + 0..2]</code> to <strong>10</strong>. The last two disc groups (10 and 11) are equipment-conditional templates: <code>FUN_8001EBEC</code> reads two per-character bytes from the <code>0x80084xxx</code> character records and, for each of the three party slots, copies the pre-built <code>0x1C</code>-byte descriptor at <code>TMD+0x124</code> (group 10) or <code>TMD+0x140</code> (group 11) over the indexed live group descriptor.</p>
+  <p>This is the equipment-conditional mesh swap.</p>
+  <h3 id="loader-chain">Loader chain</h3>
+  <p>The scene loader <code>FUN_801D6704</code> (<code>ghidra/scripts/funcs/overlay_world_map_801d6704.txt</code>) fills the table in two calls, on world maps and towns alike:</p>
+  <ol class="bullets">
+    <li><code>FUN_80020118</code> (<code>jal</code> at <code>0x801D6A54</code>) calls <code>FUN_8001E890</code>, which loads disc index <code>0x36C</code> (<code>ghidra/scripts/funcs/8001e890.txt</code>, <code>li a0,0x36c</code> at <code>0x8001E93C</code> / <code>0x8001E9D4</code>) - PROT 0874 - and installs section 0 into <code>DAT_8007C018[0..4]</code>.</li>
+    <li><code>FUN_80020224(0)</code> (<code>jal</code> at <code>0x801D6B0C</code>) walks <code>_DAT_8007B85C</code> as an <a href="asset-descriptor.html">asset-descriptor</a> pack, calling <code>FUN_8001F05C(buf + offset, size, type, 0)</code> per record. Case 2 LZS-decodes each TMD pack and calls <code>FUN_80026B4C(pack + word_offsets[i] * 4, 0)</code> per TMD, filling <code>[5..N]</code>.</li>
+  </ol>
+  <p>There is no kingdom-specific installer and no slot-4 to TMD converter: slot 4's type byte is <code>0x05</code>, whose case only allocates the buffer. The table holds geometry and slot 4 holds motion; they are reached through separate globals and meet only in <code>FUN_8001B964</code>. A live <code>map01</code> state shows them in disjoint ranges - the type-5 buffer at <code>0x8011A624..0x80122454</code>, the pool's kingdom TMDs <code>[5..44]</code> from <code>0x80125150</code> upward.</p>
+  <p>Other callers of <code>FUN_80026B4C</code> in the dump corpus: <code>FUN_8001E928</code>, <code>FUN_800520F0</code>, <code>FUN_800513F0</code>, <code>FUN_800542C8</code>, <code>FUN_8001F05C</code> and the Muscle Dome loader (<code>overlay_muscle_dome_801f19ec.txt</code>). The battle scene loader <code>FUN_800520F0</code> issues disc indices <code>0x369</code> / <code>0x36A</code>, which are extraction 871 / 872 (<code>etmd</code> / <code>vdf</code>), and installs the latter through <code>FUN_8001FBCC</code>; it does not load the character pack.</p>
 </section>
 
 <section class="doc-section" id="tooling">
-  <h2>In the port</h2>
-  <p><code>legaia_scene_formats::world_map_overlay</code> parses a kingdom&#39;s slot 4 (<code>parse</code>, the clip header accessors, <code>Slot4Record::transform</code> for the decoded pose). The bank is the same container every scene&#39;s type-<code>0x05</code> section uses, so the generic <a href="anm.html">ANM</a> reader handles it too.</p>
+  <h2>Tooling, and the port</h2>
+  <p><code>legaia_scene_formats::world_map_overlay</code> parses a kingdom's slot 4. The bank is the same container every scene's type-<code>0x05</code> section uses, so the generic <a href="anm.html">ANM</a> reader handles it too.</p>
   <div class="cli"><code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code></div>
   <div class="cli"><code>asset player-anm &lt;PROT&gt;.BIN --desc-count 7</code></div>
-  <p>The first dumps each clip&#39;s parts / frames / rate / blend flag; the second is the generic animation-bank detector, which reports a kingdom bundle exactly as it reports a town.</p>
+  <p>The first dumps each clip's parts / frames / rate / blend flag; the second is the generic animation-bank detector, which reports a kingdom bundle exactly as it reports a town.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tool</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>asset kingdom-slot &lt;PROT&gt;.BIN --slot 4</code></td><td>Per-body inventory (parts / frames / rate / flags). <code>--out</code> writes the decoded payload.</td></tr>
+      <tr><td><code>asset player-anm &lt;PROT&gt;.BIN --desc-count 7</code></td><td>The generic ANM detector; reports a kingdom bundle like any scene's type-<code>0x05</code> section.</td></tr>
+      <tr><td><code>legaia_scene_formats::world_map_overlay::{parse, Slot4Body, Slot4Transform, translation_path_segments}</code></td><td>Rust API. <code>Slot4Record::transform()</code> decodes one entry; <code>translation_path_segments</code> emits each part's translation path across the clip.</td></tr>
+      <tr><td><code>legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}</code></td><td>Raw <code>i16</code>-pair byte views. Byte-inspection aids only, never geometry.</td></tr>
+      <tr><td><code>asset slot4-png --input &lt;PROT&gt;.BIN --out &lt;png&gt;</code></td><td>PNG renderer over those byte views. <code>--style row|col|pairs|grid|points</code>, <code>--axes xz|xy|zy</code>, <code>--only-body N</code>, <code>--from-raw &lt;bin&gt;</code>.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/autorun_dump_slot4.lua</code> (via <code>run_probe.sh</code>)</td><td>Loads a save state, dumps the live slot-4 RAM region, quits.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/autorun_dump_full_ram.lua</code> / <code>autorun_dump_full_ram_hold.lua</code></td><td>Full 2 MiB main-RAM dump; the <code>_hold</code> variant drives the warp first.</td></tr>
+      <tr><td><code>scripts/pcsx-redux/locate_slot4_base.py</code>, <code>diff_slot4_ram_vs_disc.py</code></td><td>Find the resident base by body vote; byte-compare a RAM dump against the disc payload.</td></tr>
+    </tbody>
+  </table></div>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the wireframe projections are not geometry</p>
-    <p>The older <code>slot4-png</code> / wireframe projections plot raw 16-bit slices that straddle the entries&#39; nibble boundaries - byte-inspection aids, never geometry.</p>
+    <p>The older <code>slot4-png</code> / wireframe projections plot raw 16-bit slices that straddle the entries' nibble boundaries - byte-inspection aids, never geometry.</p>
   </aside>
+  <h3 id="in-the-port">In the port</h3>
+  <p>The engine decodes slot 4 for every world-map scene onto <code>SceneResources::world_map_slot4</code> (<code>SceneLoadKind::WorldMap</code> only) and plays the three walk clips through the field clip path described under <a href="#per-kingdom-clip-inventory">Per-kingdom clip inventory</a>. Setting <code>LEGAIA_WORLDMAP_SLOT4=1</code> makes <code>legaia-engine play-window</code> draw an inspection overlay of each part's decoded translation path (<code>translation_path_segments</code>); it is off by default.</p>
+  <p>The web viewer's WASM exports <code>slot4_wireframe_lines</code> / <code>slot4_wireframe_points</code> / <code>slot4_wireframe_bounds</code> emit the same decoded translations; no site page draws them.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -318,8 +703,14 @@
 </section>
 
 <section class="doc-section" id="falsified">
-  <h2>Readings that turned out wrong</h2>
+  <h2 id="falsified-hypotheses">Readings that turned out wrong</h2>
   <p>Slot 4 is <strong>not</strong> geometry: neither a vertex pool waiting on a missing command stream nor a coastline wireframe. Both readings are falsified, along with a handful of smaller ones.</p>
+  <p>Both readings treat the 8 bytes as geometry. They are a transform, so no projection of them matches anything. Full reasoning: <a href="../reference/re-do-not-re-walk.html">re-do-not-re-walk</a>.</p>
+  <ul class="bullets">
+    <li><strong>Not a coastline / top-view wireframe</strong> (nor a <code>part x frame</code> heightfield): projecting the bodies onto any axis pair gives no map silhouette in any kingdom.</li>
+    <li><strong>Not a GTE vertex pool <code>(i16 x, y, z, attr)</code> indexed by a cluster-A command stream</strong>: <code>_DAT_8007B888</code> reaches no renderer, the real field boundaries fall on nibbles, and <code>attr</code> is the Y / Z rotation pair, read every frame.</li>
+  </ul>
+  <p>Any <code>i16</code>-pair view of an entry (the old "span" columns, the <code>attr</code> statistics, the "vertical pillars" in an <code>xy</code> plot) straddles the packed fields and measures nothing.</p>
   <details class="disclosure">
     <summary>The retired hypotheses and what killed each</summary>
     <div class="disclosure-body">
@@ -342,11 +733,13 @@
 <section class="doc-section" id="open">
   <h2>Open questions</h2>
   <p>Three things about the bank's surroundings are not settled; none of them is about the byte layout.</p>
-  <ul class="bullets">
-    <li>Which actor plays which clip. The numbers come from each scene&#39;s script, so naming a clip &ldquo;the windmill&rsquo;s spin&rdquo; needs a script pass, not more format work.</li>
-    <li>Which caller, if any, selects primitive-handler banks 2 and 3 - candidates are debug render modes, battle reuse of the dispatcher, or cutscenes.</li>
-    <li>Whether the <code>_DAT_8007B824</code> persistent-slot path is live. <code>FUN_8001F05C</code> case 2 with <code>param_3 == 1</code> is its sole SCUS store and <code>FUN_8001E1B4</code> resets the install cursor from it, but no dumped caller passes <code>1</code>; a write breakpoint on <code>_DAT_8007B824</code> answers it.</li>
-  </ul>
+  <ol class="bullets">
+    <li><strong>Which actor plays which clip.</strong> The format is fully decoded; clip ids come from the scene's MAN script (<code>actor[+0x5C]</code>), so naming a clip ("the windmill's spin" rather than "the clip actor <code>+0x64 = 39</code> plays") needs a scene-script pass. Only bodies 0-2 (the party walk) are named.</li>
+    <li><strong>Dispatcher banks 2 (<code>0xA0</code>) and 3 (<code>0xF0</code>).</strong> Real handlers that the world-map capture never selects. A <code>cmd_flags</code> capture across other game modes would pin which caller, if any, passes <code>0x04000000</code> / <code>0x20000000</code>. Candidates are debug render modes, battle reuse of the dispatcher, or cutscenes.</li>
+    <li><strong><code>_DAT_8007B824</code> freeze path.</strong> <code>FUN_8001F05C</code> case 2 with <code>param_3 == 1</code> sets <code>_DAT_8007B704 = size; _DAT_8007B824 = pack_count</code> (the sole SCUS store of <code>_DAT_8007B824</code>, at <code>0x8001F2F8</code>), and <code>FUN_8001E1B4</code> later resets the install cursor from it (<code>DAT_8007B774 = _DAT_8007B824</code>).
+      <p>No dumped caller passes <code>1</code>: the direct callers <code>FUN_80020224</code>, <code>FUN_8002541C</code> and <code>overlay_baka_fighter_801d4c50</code> pass <code>s6</code>, <code>0</code> and <code>0</code>, and no dumped caller of <code>FUN_80020224</code> passes <code>1</code>. Whether the persistent-slot mechanism is live is unsettled; a write breakpoint on <code>_DAT_8007B824</code> answers it (<a href="../tooling/pcsx-redux-automation.html">PCSX-Redux automation</a>).</p></li>
+  </ol>
+  <p><code>scripts/ghidra-analysis/scan_funcs_for_addr_range.py</code> finds no function that materialises an address in <code>0x8007C190..0x8007C1E0</code> (<code>DAT_8007C018[94..113]</code>); those entries are reached only by the generic walkers.</p>
 </section>
 
 <section class="doc-section" id="see-also">
