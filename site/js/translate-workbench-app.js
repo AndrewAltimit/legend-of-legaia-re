@@ -121,6 +121,10 @@ const saveClear = () => idb('readwrite', (s) => s.delete('current'));
 // --- State -----------------------------------------------------------------
 const S = {
   wb: null,
+  /* A pack chosen before the disc was read ('fresh', or { yaml, label }):
+   * opened as soon as the disc is, as the expansion workbench opens its
+   * start card, instead of dropping the choice. */
+  pendingPack: null,
   entries: [],        // rows from Workbench.entries(); `t` is the live edit
   byKey: new Map(),
   byBox: new Map(),   // dialog box id -> rows in box order
@@ -1017,7 +1021,15 @@ async function openDisc(file) {
     S.wb.start_fresh('xx');
     await afterPackChange(`Disc read: ${file.name}. Load a pack or start fresh.`);
     $('wb-lang').value = '';
-    await offerResume();
+    const pending = S.pendingPack;
+    S.pendingPack = null;
+    if (pending === 'fresh') {
+      await afterPackChange(`Disc read: ${file.name}. Started an empty pack: set its language code above.`, true);
+    } else if (pending) {
+      await loadPackText(pending.yaml, pending.label);
+    } else {
+      await offerResume();
+    }
   } catch (e) {
     setStatus('Error: ' + (e && e.message ? e.message : e), 'err');
   }
@@ -1053,7 +1065,11 @@ async function offerResume() {
 }
 
 async function loadPackText(yaml, label) {
-  if (!S.wb) { setStatus('Choose your disc image first.', 'err'); return; }
+  if (!S.wb) {
+    S.pendingPack = { yaml, label };
+    setStatus(`Choose your disc image: the ${label} opens as soon as it is read.`);
+    return;
+  }
   setStatus(`Loading ${label} ...`);
   await tick();
   try {
@@ -1186,7 +1202,11 @@ function init() {
   });
 
   $('wb-fresh').addEventListener('click', async () => {
-    if (!S.wb) { setStatus('Choose your disc image first.', 'err'); return; }
+    if (!S.wb) {
+      S.pendingPack = 'fresh';
+      setStatus('Choose your disc image: an empty pack starts as soon as it is read.');
+      return;
+    }
     const lang = languageOf();
     S.wb.start_fresh(lang);
     await afterPackChange(`Started an empty ${lang} pack. Set the language code above.`, true);
@@ -1200,14 +1220,22 @@ function init() {
   $('wb-lang').addEventListener('change', syncMeta);
   $('wb-contrib').addEventListener('change', syncMeta);
 
+  /* A download names its file and its pack by the language code: with the
+   * box empty both read `xx`, which nobody can tell apart. Ask for it. */
+  const needLanguage = () => {
+    if (($('wb-lang').value || '').trim()) return false;
+    setCheckStatus('Give the pack a language code first (fr, es, pt-BR ...): it names the pack and its file.', 'err');
+    $('wb-lang').focus();
+    return true;
+  };
   $('wb-dl-working').addEventListener('click', () => {
-    if (!S.wb) return;
+    if (!S.wb || needLanguage()) return;
     syncMeta();
     download(S.wb.working_pack(), `legaia_${languageOf()}.working.yaml`);
     setCheckStatus(`Downloaded legaia_${languageOf()}.working.yaml - it holds the game's English text: keep it to yourself.`, 'ok');
   });
   $('wb-dl-share').addEventListener('click', () => {
-    if (!S.wb) return;
+    if (!S.wb || needLanguage()) return;
     syncMeta();
     download(S.wb.shareable_pack(), `legaia_${languageOf()}.yaml`);
     setCheckStatus(`Downloaded legaia_${languageOf()}.yaml - your translations only, safe to share. Patch a disc with it on the ROM patcher page.`, 'ok');
