@@ -202,26 +202,15 @@ fn keyframes(path: &Path, record: usize, bones: Option<usize>, with_preamble: bo
             "inferred"
         }
     );
-    println!(
-        "bone | src_pos                 dst_pos                 src_rot                 dst_rot"
-    );
+    println!("bone | source channels 0..5                          target channels 0..5");
     for (i, kf) in reader.iter().enumerate() {
-        println!(
-            "{:>4} | ({:>6}, {:>6}, {:>6}) ({:>6}, {:>6}, {:>6}) ({:>6}, {:>6}, {:>6}) ({:>6}, {:>6}, {:>6})",
-            i,
-            kf.src_pos[0],
-            kf.src_pos[1],
-            kf.src_pos[2],
-            kf.dst_pos[0],
-            kf.dst_pos[1],
-            kf.dst_pos[2],
-            kf.src_rot[0],
-            kf.src_rot[1],
-            kf.src_rot[2],
-            kf.dst_rot[0],
-            kf.dst_rot[1],
-            kf.dst_rot[2]
-        );
+        let row = |c: &[i16; 6]| {
+            c.iter()
+                .map(|v| format!("{v:>6}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        println!("{:>4} | {}   {}", i, row(&kf.src), row(&kf.dst));
     }
     Ok(())
 }

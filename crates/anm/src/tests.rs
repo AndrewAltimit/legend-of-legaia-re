@@ -184,37 +184,60 @@ fn pack_bytecode_top_bigrams_returns_sorted_triples() {
 
 #[test]
 fn bone_keyframe_parses_24_bytes() {
+    // Six source channels at +0x00..+0x0A, six targets at +0x0C..+0x16.
     let mut buf = vec![0u8; BoneKeyframe::SIZE];
-    // src_pos = (1, 2, 3); dst_pos = (10, 20, 30)
-    buf[0..2].copy_from_slice(&1i16.to_le_bytes());
-    buf[2..4].copy_from_slice(&2i16.to_le_bytes());
-    buf[4..6].copy_from_slice(&3i16.to_le_bytes());
-    buf[6..8].copy_from_slice(&10i16.to_le_bytes());
-    buf[8..10].copy_from_slice(&20i16.to_le_bytes());
-    buf[10..12].copy_from_slice(&30i16.to_le_bytes());
-    // src_rot = (0, 0, 0); dst_rot = (1024, -1024, 0)
-    buf[18..20].copy_from_slice(&1024i16.to_le_bytes());
-    buf[20..22].copy_from_slice(&(-1024i16).to_le_bytes());
+    for k in 0..6 {
+        buf[2 * k..2 * k + 2].copy_from_slice(&(k as i16 + 1).to_le_bytes());
+        buf[0xC + 2 * k..0xC + 2 * k + 2].copy_from_slice(&(-10 * (k as i16 + 1)).to_le_bytes());
+    }
     let kf = BoneKeyframe::from_bytes(&buf).unwrap();
-    assert_eq!(kf.src_pos, [1, 2, 3]);
-    assert_eq!(kf.dst_pos, [10, 20, 30]);
-    assert_eq!(kf.dst_rot, [1024, -1024, 0]);
+    assert_eq!(kf.src, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(kf.dst, [-10, -20, -30, -40, -50, -60]);
 }
 
 #[test]
 fn bone_keyframe_lerp_at_endpoints() {
     let kf = BoneKeyframe {
-        src_pos: [10, 20, 30],
-        dst_pos: [110, 220, 330],
-        src_rot: [0, 0, 0],
-        dst_rot: [256, -256, 0],
+        src: [0, 0x100, -0x200, 10, 20, 30],
+        dst: [0, 0x300, 0x200, 110, 220, 330],
     };
-    let (p0, r0) = kf.interpolate(0);
-    assert_eq!(p0, [10, 20, 30]);
-    assert_eq!(r0, [0, 0, 0]);
-    let (p256, _) = kf.interpolate(255);
-    // At factor=255, we get src + delta*(255/256), one short of full.
-    assert!(p256[0] >= 109 && p256[0] <= 110);
+    let (t0, r0) = kf.interpolate(0);
+    assert_eq!(t0, [10, 20, 30]);
+    assert_eq!(r0, [0x10, -0x20, 0x10]);
+    let (t1, r1) = kf.interpolate(0x1000);
+    assert_eq!(t1, [110, 220, 330]);
+    assert_eq!(r1, [0x30, 0x20, 0x30]);
+    // Halfway, `sra 0xc` of the product.
+    assert_eq!(kf.channel(1, 0x800), 0x200);
+    // The shift is arithmetic: a falling channel floors.
+    let fall = BoneKeyframe {
+        src: [0, 0, 0, 5, 0, 0],
+        dst: [0, 0, 0, 0, 0, 0],
+    };
+    assert_eq!(fall.channel(3, 0x800), 2);
+}
+
+/// The pose entry the mode-6 pack stores (`FUN_80021DF4`,
+/// `0x80022F48..0x80023038`): the three translations as 12-bit values in
+/// bytes `0..=4`, channel 1 `>> 4` in bytes 5 and 7, channel 2 `>> 4` in
+/// byte 6; channel 0 is never read. The engine's live port of the same
+/// pack is `legaia_engine_vm::move_vm::keyframe_pose_entries`, held to
+/// retail by the part-tick differential.
+#[test]
+fn bone_keyframe_packs_the_pose_entry_retail_packs() {
+    let kf = BoneKeyframe {
+        src: [0x7FFF, 0x0450, 0x0AB0, 0x0123, 0x0456, 0x0789],
+        dst: [-0x8000, 0x0450, 0x0AB0, 0x0123, 0x0456, 0x0789],
+    };
+    assert_eq!(
+        kf.pose_entry(0x0ABC),
+        [0x23, 0x56, 0x01 | 0x40, 0x89, 0x07, 0x45, 0xAB, 0x45]
+    );
+    // Channel 0 changes nothing.
+    let mut other = kf;
+    other.src[0] = 0;
+    other.dst[0] = 0x1234;
+    assert_eq!(other.pose_entry(0x0ABC), kf.pose_entry(0x0ABC));
 }
 
 #[test]
@@ -225,8 +248,8 @@ fn keyframe_reader_walks_n_bones() {
     record[4..6].copy_from_slice(&RECORD_MARKER_1.to_le_bytes());
     // Bone 0 keyframe at offset 8 + 16 = 24
     let off0 = 24;
-    record[off0..off0 + 2].copy_from_slice(&100i16.to_le_bytes()); // src_pos.x
-    record[off0 + 6..off0 + 8].copy_from_slice(&200i16.to_le_bytes()); // dst_pos.x
+    record[off0..off0 + 2].copy_from_slice(&100i16.to_le_bytes()); // src[0]
+    record[off0 + 0xC..off0 + 0xE].copy_from_slice(&200i16.to_le_bytes()); // dst[0]
     // Bone 1 keyframe at offset 24 + 24 = 48
     let off1 = 48;
     record[off1..off1 + 2].copy_from_slice(&300i16.to_le_bytes());
@@ -234,10 +257,10 @@ fn keyframe_reader_walks_n_bones() {
     let reader = KeyframeReader::parse(&record, 2).unwrap();
     assert_eq!(reader.bone_count(), 2);
     let kf0 = reader.keyframe(0).unwrap();
-    assert_eq!(kf0.src_pos[0], 100);
-    assert_eq!(kf0.dst_pos[0], 200);
+    assert_eq!(kf0.src[0], 100);
+    assert_eq!(kf0.dst[0], 200);
     let kf1 = reader.keyframe(1).unwrap();
-    assert_eq!(kf1.src_pos[0], 300);
+    assert_eq!(kf1.src[0], 300);
     assert!(reader.keyframe(2).is_none());
     assert_eq!(reader.iter().count(), 2);
 }

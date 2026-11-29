@@ -46,9 +46,13 @@ pub enum DispatchByte {
     /// `0x05` - handler at `0x800228B0..0x80022B80`. Reads geometry
     /// from `actor[+0x80]` and writes pose state.
     PathAlt,
-    /// `0x06` - keyframe interpolation. Per-bone math at
-    /// `0x80021EA0..0x80021FA4` and the long block continuing through
-    /// `0x80022FXX`. Fully ported in [`legaia_anm::AnimPlayer`].
+    /// `0x06` - keyframe interpolation: the channel block at
+    /// `0x80021EA0..0x80021FA4` and the pose pack at
+    /// `0x80022F48..0x80023038`. The live port is
+    /// `move_vm::integrate_draw_channels` and
+    /// `move_vm::keyframe_pose_entries`, both held to retail by the part-tick
+    /// differential; [`legaia_anm::BoneKeyframe::pose_entry`] states the
+    /// same pack for the offline `anm` player.
     Keyframe,
     /// `0x07` - handler at `0x80022C24..0x80022CC0`.
     Spline,

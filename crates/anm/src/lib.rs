@@ -56,17 +56,18 @@
 //! ```text
 //! +0..+8                     header (a, b, marker1, marker2)
 //! +8..+(8 + 8*N)             per-bone OUTPUT slots - written by the tick
-//!                             (8 bytes per bone: packed pos+rot deltas)
+//!                             (8 bytes per bone: the packed pose entry)
 //! +(8 + 8*N)..+(8 + 32*N)    per-bone KEYFRAME data - read by the tick
 //!                             (24 bytes per bone = 12 little-endian i16
-//!                              shorts: src_pos.xyz, dst_pos.xyz,
-//!                              src_rot.xyz, dst_rot.xyz)
+//!                              shorts: six source channels, then the six
+//!                              targets)
 //! ```
 //!
-//! The tick reads the 12 shorts, multiplies the `(dst - src)` deltas by
-//! `actor[+0x22]` (the per-actor interpolation factor - driven from the
-//! field-VM frame counter), and writes the resulting 8 packed bytes back
-//! into the OUTPUT slots. See [`KeyframeReader`] for the typed accessor.
+//! The tick interpolates each used channel as `src + (((dst - src) *
+//! actor[+0x22]) >> 12)` (`+0x22` the part's q12 cursor) and writes the
+//! resulting 8 packed bytes back into the OUTPUT slots
+//! (`0x80022F48..0x80023038`). See [`BoneKeyframe`] for the channel layout
+//! and [`KeyframeReader`] for the typed accessor.
 //!
 //! ## How records are consumed at runtime
 //!
@@ -317,16 +318,27 @@ pub fn record_bytes<'a>(payload: &'a [u8], rec: &RecordRange) -> &'a [u8] {
     &payload[rec.offset..rec.offset + rec.size]
 }
 
-/// Per-bone keyframe entry - the 24-byte block the actor tick reads for
-/// each bone. Twelve `i16` shorts: source pose (pos.xyz + rot.xyz) plus
-/// target pose. The runtime computes `(dst - src) * factor` to drive the
-/// interpolation between the two poses.
+/// Per-bone keyframe entry - the 24-byte block the mode-6 pose pack reads
+/// for each bone: six `i16` source channels at `+0x00..+0x0A` and the six
+/// matching targets twelve bytes on, at `+0x0C..+0x16`.
+///
+/// The pack (`FUN_80021DF4`, `0x80022F48..0x80023038`) interpolates each
+/// channel it uses as `src + (((dst - src) * cursor) >> 12)`, `cursor` the
+/// part's q12 position `actor[+0x22]` (`mult` / `mflo` / `sra 0xc`), and
+/// packs one 8-byte pose entry per bone ([`Self::pose_entry`]): channels
+/// `3`, `4` and `5` (`+0x06`, `+0x08`, `+0x0A`) are the translations, packed
+/// as three 12-bit values into entry bytes `0..=4`; channel `1` (`+0x02`)
+/// `>> 4` goes to bytes `5` and `7`, channel `2` (`+0x04`) `>> 4` to byte
+/// `6`. Channel `0` (`+0x00` / `+0x0C`) is never read.
+///
+/// PORT: FUN_80021DF4 (the mode-6 pose pack, `0x80022F48..0x80023038`; the
+/// engine's live port is `legaia_engine_vm::move_vm::keyframe_pose_entries`)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct BoneKeyframe {
-    pub src_pos: [i16; 3],
-    pub dst_pos: [i16; 3],
-    pub src_rot: [i16; 3],
-    pub dst_rot: [i16; 3],
+    /// Source channels, `+0x00..+0x0A`.
+    pub src: [i16; 6],
+    /// Target channels, `+0x0C..+0x16`.
+    pub dst: [i16; 6],
 }
 
 impl BoneKeyframe {
@@ -344,34 +356,43 @@ impl BoneKeyframe {
         }
         let read = |off: usize| i16::from_le_bytes([buf[off], buf[off + 1]]);
         Ok(Self {
-            src_pos: [read(0), read(2), read(4)],
-            dst_pos: [read(6), read(8), read(10)],
-            src_rot: [read(12), read(14), read(16)],
-            dst_rot: [read(18), read(20), read(22)],
+            src: std::array::from_fn(|k| read(2 * k)),
+            dst: std::array::from_fn(|k| read(0xC + 2 * k)),
         })
     }
 
-    /// Linear interpolation between source and target pose using a
-    /// `factor` in `[0, 256)` (the actor tick uses this convention; the
-    /// math is `src + ((dst - src) * factor) / 256`). Returns
-    /// `(pos, rot)` as two `[i16; 3]` triples.
-    pub fn interpolate(&self, factor_u8: u8) -> ([i16; 3], [i16; 3]) {
-        let lerp = |s: i16, d: i16| -> i16 {
-            let delta = d as i32 - s as i32;
-            let scaled = (delta * factor_u8 as i32) >> 8;
-            (s as i32 + scaled).clamp(i16::MIN as i32, i16::MAX as i32) as i16
-        };
-        let pos = [
-            lerp(self.src_pos[0], self.dst_pos[0]),
-            lerp(self.src_pos[1], self.dst_pos[1]),
-            lerp(self.src_pos[2], self.dst_pos[2]),
-        ];
-        let rot = [
-            lerp(self.src_rot[0], self.dst_rot[0]),
-            lerp(self.src_rot[1], self.dst_rot[1]),
-            lerp(self.src_rot[2], self.dst_rot[2]),
-        ];
-        (pos, rot)
+    /// Channel `k` at the q12 `cursor`: `src + (((dst - src) * cursor) >>
+    /// 12)`, in the pack's 32-bit arithmetic (the halfwords sign-extended by
+    /// `lh`, the product's low word, an arithmetic shift).
+    pub fn channel(&self, k: usize, cursor: i16) -> i32 {
+        let (s, d) = (i32::from(self.src[k]), i32::from(self.dst[k]));
+        s.wrapping_add(d.wrapping_sub(s).wrapping_mul(i32::from(cursor)) >> 12)
+    }
+
+    /// The interpolated pose at the q12 `cursor` as the pack reads it:
+    /// `(translation, rotation)`, the translation channels `3..=5` and the
+    /// rotation channels `1`, `2` (each `>> 4`, the byte the entry stores),
+    /// with channel `1` repeated as the third, as the entry's byte `7`
+    /// repeats byte `5`.
+    pub fn interpolate(&self, cursor: i16) -> ([i32; 3], [i32; 3]) {
+        let c = |k: usize| self.channel(k, cursor);
+        ([c(3), c(4), c(5)], [c(1) >> 4, c(2) >> 4, c(1) >> 4])
+    }
+
+    /// The 8-byte pose entry the pack stores for this bone at the q12
+    /// `cursor` (`0x80022FC4..0x80023030`).
+    pub fn pose_entry(&self, cursor: i16) -> [u8; 8] {
+        let ([x, y, z], [r_xz, r_y, _]) = self.interpolate(cursor);
+        [
+            x as u8,
+            y as u8,
+            (((x >> 8) & 0xF) + ((y >> 4) & 0xF0)) as u8,
+            z as u8,
+            ((z >> 8) & 0xF) as u8,
+            r_xz as u8,
+            r_y as u8,
+            r_xz as u8,
+        ]
     }
 }
 
