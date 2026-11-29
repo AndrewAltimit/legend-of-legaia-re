@@ -16,7 +16,7 @@
   </ul>
   <dl class="kv">
     <dt>Input</dt><dd>A disc image in the browser tab. Save-state captures only refine camera anchors and the script-placed actors</dd>
-    <dt>Kingdom bundles</dt><dd>PROT 0086 Drake / 0245 Sebucus / 0392 Karisto; the walk <code>.MAP</code> is the first entry of each scene block - two below its CDNAME number (CDNAME is the disc's table of named scene blocks) - with a fixed <code>0x12000</code>-byte footprint</dd>
+    <dt>Kingdom bundles</dt><dd>PROT 0086 Drake / 0245 Sebucus / 0392 Karisto; the walk <code>.MAP</code> is the first entry of each scene block, with a fixed <code>0x12000</code>-byte footprint. In extraction numbering (the <code>NNNN</code> of <code>PROT/NNNN</code>) that entry is two below the block's CDNAME number, because CDNAME - the disc's table of named scene blocks - numbers entries in the raw table-of-contents space, which runs two ahead: <code>#define map01 85</code> puts Drake's map at extraction entry 83 and its bundle, three entries on, at 0086</dd>
     <dt>Ocean</dt><dd>A static 4bpp tile (four bits per pixel, so each pixel is an index into 16 palette entries) at VRAM <code>(768, 256)</code> whose first 16 palette entries at row <code>(0, 506)</code> are rewritten from a 13-frame table</dd>
     <dt>Haze</dt><dd>Retail's walk-view <a href="../reference/glossary.html#t-depth-cue">depth cue</a> (ground toward <code>0x100</code>, trees toward <code>0xD0</code>), measured from a virtual walk camera on the view centre</dd>
     <dt>Mist</dt><dd>The kingdom MAN's fog-region table drawn through the field fog pool's rules: additive cloud sheets wherever an area's Mist has not lifted</dd>
