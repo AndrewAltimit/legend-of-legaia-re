@@ -48,6 +48,11 @@ pub(super) fn run_begin<H: BattleActionHost + ?Sized>(
     host: &mut H,
     ctx: &mut BattleActionCtx,
 ) -> StepOutcome {
+    // The roll is the arm's first call (`jal 0x801E791C` at `0x801E57C8`),
+    // ahead of the outcome line and the turn skip.
+    if let Some(escaped) = host.roll_escape() {
+        ctx.absorbed_seru = u8::from(escaped);
+    }
     ctx.frame_timer = 0x3C;
     // The outcome line: record `0x43`, whose content word `0x8007726C` the
     // roll pointed at the escaped (`ctx + 0x159`) or could-not-escape

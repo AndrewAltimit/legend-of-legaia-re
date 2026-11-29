@@ -268,7 +268,8 @@ fn failed_run_consumes_the_turn_and_the_battle_continues() {
     world.actors[0].battle.action_category = 5;
     world.battle_ctx.active_actor = 0;
     world.battle_ctx.queued_action = 5;
-    world.battle_ctx.absorbed_seru = 0; // roll failed
+    // `0x64` rolls it (`FUN_801E791C`); a no-escape fight's roll fails.
+    world.battle.no_escape = true;
     world.battle_ctx.action_state = ActionState::Begin.as_byte();
     for _ in 0..0x100 {
         if matches!(

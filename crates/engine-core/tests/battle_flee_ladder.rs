@@ -434,6 +434,19 @@ fn a_granted_flee_pulls_the_eye_in_to_the_end() {
     assert_eq!(w.mode, SceneMode::Field);
     // One row a pass: the camera steps once a battle frame.
     rows.dedup();
+    // The roll is `0x64`'s (`jal 0x801E791C` at `0x801E57C8`): its pass snaps
+    // the eye to `0x2000`, pulls it and walks it one step toward `0`.
+    let roll = rows
+        .iter()
+        .position(|r| r.0 == ActionState::RunWait.as_byte())
+        .expect("the band reaches its wait");
+    let step = i32::from(rows[roll].2);
+    let walk = (0x2000 * step + 0x2F) / 0x30;
+    assert!(
+        (rows[roll].1 - (0x2000 - 32 * step - walk)).abs() <= 1,
+        "{:?}",
+        &rows[roll.saturating_sub(2)..roll + 2]
+    );
     let landed = rows
         .iter()
         .position(|r| r.0 == ActionState::RunWait.as_byte() && r.1 == 0)

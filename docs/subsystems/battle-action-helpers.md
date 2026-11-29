@@ -239,7 +239,7 @@ So `ctx[+0x291] == 2` is a per-formation flag that reaches the same forced-tie s
 - The live camera is snapped to yaw `0xF00`, TR `(0, 0x600, 0x2000)`, focus at the origin. `FUN_801D829C` tweens it over `0x30` frames to the reverse angle: yaw `0x800`, TR `(0, 0x600, 0)`, focus on the regrouped party. Nothing re-frames it before the battle ends.
 - Every party slot's walk record, bank entry `1`, has its eight cue slots zeroed (`0x801E7D68..0x801E7D80`), so the run off stage sounds no steps. PROT 0925's flute flee does the same (`0x801F7600..0x801F7618`). The record stays cleared for the rest of the battle.
 
-Port: `engine-battle-vm::battle_formulas::escape_roll` (+ `escape_party_score` / `escape_enemy_score` / `EscapeFlags`), rolled live by `World::roll_battle_escape` when the command menu resolves Run. The staging is `World::stage_party_flee` and the shot is `BattleCamera::arm_escape_shot`. Two port differences: it stages only the members still standing (a downed one stays where it fell), and it keeps no escape counter.
+Port: `engine-battle-vm::battle_formulas::escape_roll` (+ `escape_party_score` / `escape_enemy_score` / `EscapeFlags`), rolled live by `World::roll_battle_escape` on the run band's `0x64` pass, the arm's first call as retail's (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`). The staging is `World::stage_party_flee` and the shot is `BattleCamera::arm_escape_shot`. One port difference: it stages only the members still standing (a downed one stays where it fell). The success arm counts the flee as retail does (`World::count_battle_escape`).
 
 ## AI and turn budget
 

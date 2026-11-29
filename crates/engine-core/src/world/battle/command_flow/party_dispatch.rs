@@ -263,27 +263,23 @@ impl World {
                 self.battle_ctx.action_state = ActionState::Begin.as_byte();
             }
             Pending::Run => {
-                // Roll the escape and arm the action SM's run band (category
-                // 5 -> RunBegin/RunWait/RunEscape, retail 0x64..0x66). The SM
-                // carries the roll outcome on `absorbed_seru` (success
-                // floors downed party HP at 1 and tears the battle down
-                // `Escaped`; failure consumes the turn via the Done band).
-                // The roll is the retail `FUN_801E791C` formula (the writer of
+                // Arm the action SM's run band (category 5 ->
+                // RunBegin/RunWait/RunEscape, retail 0x64..0x66). The roll is
+                // the band's: `0x64` calls `FUN_801E791C` first thing
+                // (`0x801E57C8`, `BattleActionHost::roll_escape`), three
+                // passes after this dispatch, and the SM carries its outcome
+                // on `absorbed_seru` (success floors downed party HP at 1 and
+                // tears the battle down `Escaped`; failure consumes the turn
+                // via the Done band). The formula (the writer of
                 // `_DAT_8007726C`): party SPD*1.5 + missing-HP/16 vs enemy SPD
                 // + missing-HP/32, two rand draws, Chicken Heart/King accessory
                 // bits folded from the living party members' second ability
-                // word. Retail rolls it inside the run band (`0x801E57C8`),
-                // once per party member that dispatches with category 5.
-                let escaped = self.roll_battle_escape();
-                if escaped {
-                    self.count_battle_escape();
-                    self.stage_party_flee();
-                }
+                // word.
                 if let Some(a) = self.actors.get_mut(actor as usize) {
                     a.battle.action_category = 5; // Run band
                 }
                 self.battle_ctx.queued_action = 5;
-                self.battle_ctx.absorbed_seru = u8::from(escaped);
+                self.battle_ctx.absorbed_seru = 0;
                 self.battle_ctx.action_state = ActionState::Begin.as_byte();
             }
             Pending::StandBy => {
