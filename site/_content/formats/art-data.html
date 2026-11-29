@@ -66,15 +66,6 @@
         </tbody>
       </table></div>
       <p>"PROT entry <code>0x05C4</code>", a label used by external RE work for the record file, is not an archive coordinate (<code>0x05C4</code> = 1476 is past the last PROT index). The <code>0x0CDC</code>-style offsets above are offsets inside that record file.</p>
-<pre><code>flowchart TD
-    D["player file record0 (extraction 0863..0865)"] --&gt; A["art block, 0xD0 stride"]
-    A --&gt;|"+0 combo"| M["matcher / tokenizer FUN_801EED1C"]
-    M --&gt; Q["action queue actor+0x1DF"]
-    Q --&gt; C["anim commit FUN_8004AD80"]
-    C --&gt; R["actor+0x4C = materialized art record"]
-    R --&gt;|"+0x24 power"| K["damage kernel FUN_801EC3E4"]
-    R --&gt;|"hit run"| P["cue playout FUN_801DEA50"]
-    S["SCUS DAT_80075EC4"] --&gt;|"+8 glyphs, +2 AP, +0xC name"| U["Arts menu display"]</code></pre>
       <div class="table-wrap"><table>
         <thead><tr><th>Part</th><th>Level</th><th>Basis</th></tr></thead>
         <tbody>
