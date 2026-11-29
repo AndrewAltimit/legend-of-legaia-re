@@ -6,8 +6,16 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>The field VM is the bytecode interpreter that runs a scene's scripts: one dispatcher routine reads an opcode byte and jumps to the code for it. The tables on this page use a few terms throughout:</p>
   <dl class="kv">
-    <dt>Dispatcher</dt><dd><code>FUN_801DE840(buffer, pc, ctx)</code> in PROT 0897, returns the new PC. Dump <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</dd>
+    <dt>Context</dt><dd>The state record of one running script (<a href="#context-struct">fields</a>). <code>ctx+0x9E</code> means the field at that offset in it.</dd>
+    <dt><code>op0</code>, <code>op1</code></dt><dd>The first and second operand bytes after the opcode.</dd>
+    <dt>Arm, sub-op</dt><dd>An arm is one case of a jump table. A sub-op is an operand value that picks an arm inside one opcode.</dd>
+    <dt>Record</dt><dd>One script of a scene. A placement is an object placed in the scene (an NPC, a prop, a door) that runs one.</dd>
+    <dt>Halt, spin</dt><dd>An op that returns its own PC runs again next frame; the tables say it halts at PC, or spins.</dd>
+  </dl>
+  <dl class="kv">
+    <dt>Dispatcher</dt><dd><code>FUN_801DE840(buffer, pc, ctx)</code> in PROT 0897 (the field overlay, entry 897 of the disc's main archive), returns the new PC. Dump <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</dd>
     <dt>Three exits</dt><dd><strong>Advance</strong> (add the op's width), <strong>halt at PC</strong> (return the PC unchanged, so the op re-runs next frame - how every wait works), <strong>halt-acquire</strong> (freeze another actor by setting its halt bit and parking its resume pointer).</dd>
     <dt>PC</dt><dd>A signed 16-bit halfword at <code>ctx+0x9E</code>: every relative jump is <code>(base + delta) mod 0x10000</code>, so <code>0xFFFE</code> is "back 2".</dd>
     <dt>In the port</dt><dd><code>engine-vm::field</code> (<code>step.rs</code> per opcode), <code>engine-vm::field::dispatch_leaves</code> (the pure leaf helpers), <code>legaia_scene_formats::field_disasm</code> (widths for every opcode and every <code>0x4C</code> nibble).</dd>
@@ -15,7 +23,7 @@
 </section>
 
 <section class="doc-section" id="context-struct">
-  <h2>The context record</h2>
+  <h2>The context record: one script's state</h2>
   <p>Each running script has a context, which for a placement is the actor record itself. Selected fields:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -37,11 +45,13 @@
     </tbody>
   </table>
   </div>
-  <p>The player context pointer is <code>_DAT_8007C364</code>; many opcodes branch on "is the context the player". The full field table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm.md#context-struct" target="_blank" rel="noopener"><code>script-vm.md</code></a>.</p>
+  <p>The player context pointer is <code>_DAT_8007C364</code>; many opcodes branch on "is the context the player".</p>
+  <p>The full field table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm.md#context-struct" target="_blank" rel="noopener"><code>script-vm.md</code></a>.</p>
 </section>
 
 <section class="doc-section" id="opcode-table">
-  <h2>Every opcode</h2>
+  <h2>Every opcode, with its width</h2>
+  <p>Opcodes are in hex. An opcode with sub-ops links to its own table under <a href="#sub-ops">sub-dispatchers</a>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Op</th><th>Mnemonic</th><th>Bytes</th><th>What it does</th></tr></thead>
@@ -53,43 +63,57 @@
       <tr><td><code>2B 2C 2D</code></td><td>LFLAG set / clr / test</td><td>2</td><td>Local bank <code>ctx+0x62</code>. The test <em>spins</em> (holds the PC) while the bit is clear; a bit of 16 or more sets, clears and reads nothing</td></tr>
       <tr><td><code>2E 2F 30</code></td><td>GFLAG set / clr / test</td><td>2</td><td>The 32-bit scratchpad word <code>0x1F800394</code>: transient, not saved, partly engine state (bit 22 enables per-frame camera-zone re-query). The test spins while the bit is <em>set</em>, like <code>33</code></td></tr>
       <tr><td><code>31 32 33</code></td><td>CFLAG set / clr / test</td><td>2</td><td>The context flag word. <code>31 08</code> copies <code>+0x26</code> to <code>+0x5A</code> instead of setting; <code>32 0x400</code> (un-halt) is the one op allowed through a halted target; <code>33</code> spins while the bit is set</td></tr>
-      <tr><td><code>34</code></td><td>EFFECT</td><td>var</td><td>Sub-ops on <code>op0 &gt;&gt; 4</code> (<a href="#op-34">below</a>)</td></tr>
-      <tr><td><code>35</code></td><td>BGM</td><td>4</td><td>Eleven sub-ops (<a href="#op-35">below</a>)</td></tr>
-      <tr><td><code>36</code></td><td>SOUND_CUE</td><td>5</td><td>XA voice clips, SFX cues and the side-band sound bank (<a href="#op-36">below</a>); the legacy <code>SCENE_FADE</code> label is wrong - every arm is sound</td></tr>
+      <tr><td><code>34</code></td><td>EFFECT</td><td>var</td><td>Sub-ops on <code>op0 &gt;&gt; 4</code> (<a href="#op-34">0x34 table</a>)</td></tr>
+      <tr><td><code>35</code></td><td>BGM</td><td>4</td><td>Eleven sub-ops (<a href="#op-35">0x35 table</a>)</td></tr>
+      <tr><td><code>36</code></td><td>SOUND_CUE</td><td>5</td><td>XA voice clips, SFX cues and the side-band sound bank (<a href="#op-36">0x36 table</a>); the legacy <code>SCENE_FADE</code> label is wrong - every arm is sound</td></tr>
       <tr><td><code>37 41</code></td><td>GLIDE</td><td>3</td><td>Motion op: compass glide. Parks the script (halt bit, resume pointer at <code>+0x94</code>) and the <a href="motion-vm.html">walk kernel</a> reads the op bytes in place each frame; <code>0x41</code> is half speed</td></tr>
       <tr><td><code>38</code></td><td>CAM_CFG (facing)</td><td>3</td><td>Set the actor's heading from the 8-direction compass at <code>0x80073F04</code>, or halt-acquire it; despite the legacy name it is not a camera op</td></tr>
       <tr><td><code>39</code></td><td>GIVE_ITEM</td><td>2</td><td>Add one of item <code>id</code> - the treasure-chest and pickup-spot path; the id is the inline byte, not a per-scene table (the chest's "There is a ..." text names the item separately). The next touch resumes the record behind the grant, so it runs once</td></tr>
       <tr><td><code>3A</code></td><td>ADD_MONEY</td><td>4</td><td>Signed 24-bit gold delta, clamped to <code>0..9,999,999</code></td></tr>
       <tr><td><code>3B</code></td><td>SET_EQUIP_SLOT</td><td>3</td><td>Write one equipment-slot byte of a character record, then rebuild the derived stats</td></tr>
       <tr><td><code>3C 3D</code></td><td>PARTY_ADD / REMOVE</td><td>2</td><td>Sorted insert / remove, cap 4, leader fix-up</td></tr>
-      <tr><td><code>3E</code></td><td>BATTLE / MINIGAME</td><td>3+</td><td><code>op0 == 0xFF</code> or <code>&lt; 100</code>: scripted battle on formation row <code>op1</code>; <code>op0 &ge; 100</code>: minigame door-warp (<a href="#op-3e">below</a>)</td></tr>
+      <tr><td><code>3E</code></td><td>BATTLE / MINIGAME</td><td>3+</td><td><code>op0 == 0xFF</code> or <code>&lt; 100</code>: scripted battle on formation row <code>op1</code>; <code>op0 &ge; 100</code>: minigame door-warp (<a href="#op-3e">0x3E section</a>)</td></tr>
       <tr><td><code>3F</code></td><td>SCENE_CHANGE</td><td>7 + len</td><td>Named warp <code>[idx:i16][len][name][x][z][dir]</code>: destination scene name, entry tile and arrival facing</td></tr>
       <tr><td><code>40</code></td><td>DATA_BLOCK</td><td>2 + len</td><td>Skip <code>len</code> inline data bytes (payloads that other ops capture)</td></tr>
       <tr><td><code>42</code></td><td>COND_JMP</td><td>5</td><td>Mode 0 tests a bit of a global flag word; mode 1 the held pad (compass direction for <code>op1 &lt; 8</code>, Circle / Cross / Square / Triangle for 8..11, always taken from 12). Taken = <code>pc + 3 + u16</code>, else skip 5</td></tr>
-      <tr><td><code>43</code></td><td>ACTOR_CTRL</td><td>var</td><td>22 sub-ops (<a href="#op-43">below</a>)</td></tr>
+      <tr><td><code>43</code></td><td>ACTOR_CTRL</td><td>var</td><td>22 sub-ops (<a href="#op-43">0x43 table</a>)</td></tr>
       <tr><td><code>44</code></td><td>SPAWN_RECORD</td><td>2</td><td>Spawn partition-2 record <code>global_index</code> as a new context if its flag gates pass (the opening scenes launch their timelines this way)</td></tr>
-      <tr><td><code>45</code></td><td>CAMERA</td><td>var</td><td>Four arms on <code>op0 &amp; 0xC0</code> (<a href="#op-45">below</a>)</td></tr>
+      <tr><td><code>45</code></td><td>CAMERA</td><td>var</td><td>Four arms on <code>op0 &amp; 0xC0</code> (<a href="#op-45">0x45 table</a>)</td></tr>
       <tr><td><code>46</code></td><td>VIEW_WINDOW</td><td>3 / 6</td><td>The camera's visible-tile window at <code>0x1F8003E8..EB</code>: long form <code>46 24 n0 n1 f0 f1</code> writes the four signed tile offsets, short form a half-width window. Not fog</td></tr>
       <tr><td><code>47</code></td><td>WALK_TO</td><td>4</td><td>Motion op: walk to tile at base step <code>4 &lt;&lt; (b2 &amp; 7)</code>, approach mode <code>b2 &gt;&gt; 4</code></td></tr>
-      <tr><td><code>49</code></td><td>STATE_RESUME</td><td>var</td><td>Idle / armed / done machine that opens a menu-class screen and waits for it (<a href="#op-49">below</a>)</td></tr>
+      <tr><td><code>49</code></td><td>STATE_RESUME</td><td>var</td><td>Idle / armed / done machine that opens a menu-class screen and waits for it (<a href="#op-49">0x49 table</a>)</td></tr>
       <tr><td><code>4A</code></td><td>WAIT_FRAMES</td><td>2</td><td>Add the frame-skip factor to <code>ctx+0x54</code>; halt at PC until it reaches the operand</td></tr>
       <tr><td><code>4B</code></td><td>ANIMATE</td><td>3 + 4n</td><td>Arm <code>n</code> VDF morph lanes (sub-entry, up / down ramp rates) and set the animating bit - the field sibling of move-VM op <code>0x0A</code>, not a clip select</td></tr>
-      <tr><td><code>4C</code></td><td>MENU_CTRL</td><td>var</td><td>Sixteen sub-dispatchers on the high nibble of <code>op0</code> (<a href="#menu-ctrl">below</a>)</td></tr>
+      <tr><td><code>4C</code></td><td>MENU_CTRL</td><td>var</td><td>Sixteen sub-dispatchers on the high nibble of <code>op0</code> (<a href="#menu-ctrl">0x4C section</a>)</td></tr>
       <tr><td><code>4D</code></td><td>BBOX_TEST</td><td>7</td><td>Player inside the tile box: advance 7; outside: skip the trailing <code>u16</code> less two, counted from the end of the instruction</td></tr>
-      <tr><td><code>4E</code></td><td>INVENTORY_CMP</td><td>7 / 9</td><td>Compare-and-skip on party state (<a href="#op-4e">below</a>)</td></tr>
+      <tr><td><code>4E</code></td><td>INVENTORY_CMP</td><td>7 / 9</td><td>Compare-and-skip on party state (<a href="#op-4e">0x4E table</a>)</td></tr>
       <tr><td><code>4F</code></td><td>SCENE_REGISTER_WRITE</td><td>7</td><td>Three <code>u16</code> writes into the scene record at <code>+0x10/+0x12/+0x14</code></td></tr>
       <tr><td><code>5x 6x 7x</code></td><td>SYSFLAG set / clr / test</td><td>2 / 2 / 4</td><td>The persistent story-flag bank (<a href="script-vm.html#default-route">tour</a>); the test jumps <code>pc + 2 + u16</code> when the flag is set. <code>78</code>..<code>7F</code> are tests too</td></tr>
     </tbody>
   </table>
   </div>
-  <p id="branch-encodings"><strong>No branch is absolute.</strong> Every conditional jump measures its operand from the instruction: <code>26</code> from after the opcode, <code>42</code> from three bytes in, the flag test from after its index byte, <code>4E</code> from five bytes in at both its widths, and <code>4D</code> and the <code>4C</code> skip arms (<code>A0</code>..<code>A2</code>, <code>8B</code>..<code>8D</code>, <code>D1</code>, <code>DC</code> / <code>DE</code>, <code>E4</code>, <code>EB</code>) through one shared exit that adds the halfword less two to a PC already past the op. A disc-wide test runs the port's interpreter over every shipped script and fails on any computed PC that lands between two instructions; the full table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm.md#branch-encodings" target="_blank" rel="noopener"><code>script-vm.md</code></a>.</p>
-  <p>Any other masked opcode halts at PC. A <code>?</code> (<code>0x3F</code>) inside message text is what makes a naive linear walk "see" scene changes in dialogue.</p>
+  <h3 id="branch-encodings">No branch is absolute</h3>
+  <p>Every conditional jump measures its operand from the instruction:</p>
+  <ul class="bullets">
+    <li><code>26</code> from after the opcode;</li>
+    <li><code>42</code> from three bytes in;</li>
+    <li>the flag test from after its index byte;</li>
+    <li><code>4E</code> from five bytes in at both its widths;</li>
+    <li><code>4D</code> and the <code>4C</code> skip arms (<code>A0</code>..<code>A2</code>, <code>8B</code>..<code>8D</code>, <code>D1</code>, <code>DC</code> / <code>DE</code>, <code>E4</code>, <code>EB</code>) through one shared exit that adds the halfword less two to a PC already past the op.</li>
+  </ul>
+  <p>A disc-wide test runs the port's interpreter over every shipped script and fails on any computed PC that lands between two instructions; the full table is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm.md#branch-encodings" target="_blank" rel="noopener"><code>script-vm.md</code></a>.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Unknown opcodes and text bytes</p>
+    <p>Any other masked opcode halts at PC. A <code>?</code> (<code>0x3F</code>) inside message text is what makes a naive linear walk "see" scene changes in dialogue.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="sub-ops">
-  <h2>Sub-dispatchers</h2>
+  <h2>Sub-dispatchers: the opcodes with sub-op tables</h2>
+  <p>These opcodes pick an arm from an operand. Each has its table here; <code>0x4C</code>, the largest, has <a href="#menu-ctrl">a section of its own</a>.</p>
 
   <h3 id="op-34">0x34 EFFECT</h3>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Sub (<code>op0 &gt;&gt; 4</code>)</th><th>Bytes</th><th>Effect</th></tr></thead>
     <tbody>
@@ -100,8 +124,10 @@
       <tr><td>other</td><td>-</td><td>Halts at PC</td></tr>
     </tbody>
   </table>
+  </div>
 
   <h3 id="op-35">0x35 BGM <code>[35 lo hi sub]</code></h3>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Sub</th><th>Effect</th></tr></thead>
     <tbody>
@@ -116,9 +142,21 @@
       <tr><td><code>0xB</code></td><td>Arm sub-op 9's barrier</td></tr>
     </tbody>
   </table>
+  </div>
+  <h4 id="bgm-table">BGM ids</h4>
+  <p>A script's "play track 2016" is an offset into one bank, not a table lookup.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Id</th><th>Resolves to</th></tr></thead>
+    <tbody>
+      <tr><td><code>&gt;= 2000</code></td><td>The global <code>music_01</code> bank in sound-test order: <code>2000 + i</code> = sound-test track <code>i</code>, loaded from extraction <code>988 + i</code> (<a href="../reference/music-tracks.html">names</a>)</td></tr>
+      <tr><td><code>&lt; 2000</code></td><td><em>Not</em> a scene-block entry: the resolver uses the block index only as its change test and loads global slot 2 (the track 2002 plays). Retail stages no scene bank (<a href="audio.html#bgm-dispatch">audio</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
 
   <h3 id="op-36">0x36 SOUND_CUE <code>[36 sel:i16 arg:i16]</code></h3>
-  <table class="data-table">
+  <table class="data-table compact narrow">
     <thead><tr><th><code>sel</code></th><th>Arm</th></tr></thead>
     <tbody>
       <tr><td><code>0xFFFF</code></td><td>Wait on the load flag</td></tr>
@@ -130,8 +168,15 @@
   </table>
 
   <h3 id="op-3e">0x3E battles and minigames</h3>
-  <p>Every <code>op0 &lt; 100</code> (and <code>0xFF</code>) runs one body: re-derive the player's region (backdrop, Door of Light / Wind gates, world-map return point), point the system context at formation row <code>op1</code>, re-roll the step counter and request battle mode. <code>3E 00 02</code> installs row 2 exactly as <code>3E FF 02</code> would. <code>op0 &ge; 100</code> enters minigame <code>op0 &minus; 100</code> through mode 24, which backs up the current scene name and restores it on exit:</p>
-  <table class="data-table">
+  <p>Every <code>op0 &lt; 100</code> (and <code>0xFF</code>) runs one body, the scripted battle:</p>
+  <ol class="bullets">
+    <li>re-derive the player's region (backdrop, Door of Light / Wind gates, world-map return point);</li>
+    <li>point the system context at formation row <code>op1</code>;</li>
+    <li>re-roll the step counter and request battle mode.</li>
+  </ol>
+  <p><code>3E 00 02</code> installs row 2 exactly as <code>3E FF 02</code> would.</p>
+  <p><code>op0 &ge; 100</code> enters minigame <code>op0 &minus; 100</code> through mode 24, which backs up the current scene name and restores it on exit:</p>
+  <table class="data-table compact narrow">
     <thead><tr><th>Sub-id</th><th>Overlay</th><th>Minigame</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>PROT 0972</td><td>Fishing</td></tr>
@@ -144,6 +189,7 @@
   </table>
 
   <h3 id="op-43">0x43 ACTOR_CTRL</h3>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Sub</th><th>Bytes</th><th>Effect</th></tr></thead>
     <tbody>
@@ -159,8 +205,10 @@
       <tr><td><code>16+</code></td><td>-</td><td>Halts at PC</td></tr>
     </tbody>
   </table>
+  </div>
 
   <h3 id="op-45">0x45 CAMERA</h3>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th><code>op0 &amp; 0xC0</code></th><th>Arm</th><th>Bytes</th></tr></thead>
     <tbody>
@@ -170,17 +218,25 @@
       <tr><td><code>0xC0</code></td><td>Apply: compose the follow shot for the player and commit it (a release, not a jump - its <code>s16</code> is a glide length)</td><td>4</td></tr>
     </tbody>
   </table>
+  </div>
   <p>A record that issues no <code>0x45</code> leaves the field camera's follow shot alone; a scripted camera only owns the frame once some beat has staged a shot.</p>
 
   <h3 id="op-49">0x49 STATE_RESUME</h3>
-  <p>Idle: spawn the subsystem actor and park the operand pointer. Armed: return the same PC every frame. Done (the screen wrote <code>1</code>): clear and advance. The sub-op picks the screen:</p>
+  <p>The op is a three-state machine:</p>
+  <ul class="bullets">
+    <li><strong>Idle:</strong> spawn the subsystem actor and park the operand pointer.</li>
+    <li><strong>Armed:</strong> return the same PC every frame.</li>
+    <li><strong>Done</strong> (the screen wrote <code>1</code>): clear and advance.</li>
+  </ul>
+  <p>The sub-op picks the screen:</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Sub-op</th><th>Screen</th></tr></thead>
     <tbody>
       <tr><td><code>0</code></td><td>No screen of its own; carries the town-shop stock record <code>49 00 00 [count][ids..][name\0]</code>. Done reads the count as the payload length and walks the name, so the talk resumes on the line after the record</td></tr>
       <tr><td><code>1</code>, <code>7</code>, <code>D</code></td><td>No screen (the save point's <code>49 01</code> opens the menu session)</td></tr>
       <tr><td><code>2</code></td><td>Code lock (five-symbol code in the operands)</td></tr>
-      <tr><td><code>3 n</code></td><td>Name entry for party slot <code>n</code> (<a href="#name-entry">below</a>)</td></tr>
+      <tr><td><code>3 n</code></td><td>Name entry for party slot <code>n</code> (<a href="#name-entry">geometry</a>)</td></tr>
       <tr><td><code>5</code></td><td>Tile-board walk</td></tr>
       <tr><td><code>6</code></td><td>Casino coin counter</td></tr>
       <tr><td><code>8</code> / <code>9</code></td><td>Start / confirm menu; a prompt. <code>49 09 00 char art</code> after every scripted Hyper Art grant (<code>4C C7</code>: the masters, Drake Castle&rsquo;s book) is the art-learned notice, window <code>9</code> (painter <code>FUN_801E733C</code>)</td></tr>
@@ -188,11 +244,29 @@
       <tr><td><code>C</code></td><td>Return-to-title soft reset (the ending)</td></tr>
     </tbody>
   </table>
-
-  <p>Before any screen runs, the subsystem actor's installer (<code>FUN_801F1278</code>) stands the player on the party leader&rsquo;s idle clip, and takes down a dialog box a <code>0x24</code> continuation left on screen: it rewinds the pager&rsquo;s state word <code>DAT_801F2734</code> from its row-keeping idle <code>4</code> to <code>1</code>, which draws nothing.</p>
+  </div>
+  <p>Before any screen runs, the subsystem actor's installer (<code>FUN_801F1278</code>) does two things:</p>
+  <ul class="bullets">
+    <li>it stands the player on the party leader&rsquo;s idle clip;</li>
+    <li>it takes down a dialog box a <code>0x24</code> continuation left on screen: it rewinds the pager&rsquo;s state word <code>DAT_801F2734</code> from its row-keeping idle <code>4</code> to <code>1</code>, which draws nothing.</li>
+  </ul>
+  <h4 id="name-entry">The name-entry screen (<code>49 03 n</code>)</h4>
+  <p>The field overlay's state machine runs the screen (renderer <code>FUN_801E6B34</code>, cursor cell <code>_DAT_8007BB88</code>, state <code>_DAT_8007BB94</code>: 1 editing, 4 confirm) and writes the typed name live into the character record at <code>+0x2A7</code>. Geometry in 320&times;240 pixels:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Element</th><th>Geometry</th></tr></thead>
+    <tbody>
+      <tr><td>Grid window / name window</td><td><code>(24, 91, 272, 120)</code> / <code>(196, 71, 88, 28)</code>, pause-menu skin</td></tr>
+      <tr><td>Charset</td><td>7 rows &times; 17; glyphs from <code>base + (4, 4)</code>, 15 px column pitch, 14 px row pitch</td></tr>
+      <tr><td>Working name</td><td><code>(208, 79)</code>; teal caret 6 px after, 75%-duty blink</td></tr>
+      <tr><td>Control bar</td><td><code>y = 191</code>: BS, the default name (restores the template; there is no space key), Select</td></tr>
+      <tr><td>Prompts</td><td>"Select your name." at <code>(176, 32)</code>; the confirm prompt at <code>(172, 24)</code>, cursor opens on No</td></tr>
+    </tbody>
+  </table>
+  </div>
 
   <h3 id="op-4e">0x4E INVENTORY_CMP</h3>
-  <table class="data-table">
+  <table class="data-table compact narrow">
     <thead><tr><th>Sub-op</th><th>Compares</th></tr></thead>
     <tbody>
       <tr><td><code>0</code> / <code>1</code></td><td>A character's HP / MP against a fraction of its max</td></tr>
@@ -209,6 +283,7 @@
 <section class="doc-section" id="menu-ctrl">
   <h2>0x4C MENU_CTRL: sixteen dispatchers in one opcode</h2>
   <p>Despite the name, <code>0x4C</code> is not a menu op. The high nibble of <code>op0</code> indexes a 16-entry jump table, most arms index a second table on the low nibble, and every sub-op has its own width - which is why a linear disassembler has to know all of them.</p>
+  <p>Sub-ops are written as the two hex digits of <code>op0</code>: <code>4C 52</code> is nibble <code>5</code>, sub-op <code>2</code>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Nibble</th><th>Theme</th></tr></thead>
@@ -235,44 +310,43 @@
   <details class="disclosure">
     <summary><code>4C D3</code> timed flags and <code>4C D4 / D5</code> STP bits</summary>
     <div class="disclosure-body">
-      <p><strong><code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code></strong> (14 bytes) schedules a countdown in the save block. The per-tick consumer <code>FUN_801D2EBC</code> sets the expiry flag at zero and the below flag while under the threshold. Retail uses: <code>chitei2</code>'s collapsing-dungeon escape (flag <code>0x4C7</code>, 2400, threshold 910) and the Floating Castle escape in <code>taiku</code> (expiry flag <code>0x396</code>, below flag <code>0x15</code>, 21600, threshold 3600). A mid-timer save keeps it.</p>
+      <p><strong><code>4C D3 expiry:u16 below:u16 duration:u32 threshold:u32</code></strong> (14 bytes) schedules a countdown in the save block. The per-tick consumer <code>FUN_801D2EBC</code> sets the expiry flag at zero and the below flag while under the threshold. A mid-timer save keeps it. Retail uses:</p>
+      <ul class="bullets">
+        <li><code>chitei2</code>'s collapsing-dungeon escape (flag <code>0x4C7</code>, 2400, threshold 910);</li>
+        <li>the Floating Castle escape in <code>taiku</code> (expiry flag <code>0x396</code>, below flag <code>0x15</code>, 21600, threshold 3600).</li>
+      </ul>
       <p><strong><code>4C D4 / D5 x:u16 y:u16</code></strong> (6 bytes) read a 16&times;1 VRAM strip, set (<code>D4</code>, non-zero pixels) or clear (<code>D5</code>) the transparency bit, and write it back. It decides whether a CLUT entry a colour cycler later takes to black reads as opaque black or as transparent - <code>teien</code> marks its hedge CLUTs before installing the dusk cycler.</p>
     </div>
   </details>
   <p>Every sub-op body and width: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/script-vm-menuctrl.md" target="_blank" rel="noopener"><code>script-vm-menuctrl.md</code></a>.</p>
 </section>
 
-<section class="doc-section" id="bgm-table">
-  <h2>BGM ids</h2>
-  <p>A script's "play track 2016" is an offset into one bank, not a table lookup.</p>
-  <table class="data-table">
-    <thead><tr><th>Id</th><th>Resolves to</th></tr></thead>
-    <tbody>
-      <tr><td><code>&gt;= 2000</code></td><td>The global <code>music_01</code> bank in sound-test order: <code>2000 + i</code> = sound-test track <code>i</code>, loaded from extraction <code>988 + i</code> (<a href="../reference/music-tracks.html">names</a>)</td></tr>
-      <tr><td><code>&lt; 2000</code></td><td><em>Not</em> a scene-block entry: the resolver uses the block index only as its change test and loads global slot 2 (the track 2002 plays). Retail stages no scene bank (<a href="audio.html#bgm-dispatch">audio</a>)</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<section class="doc-section" id="name-entry">
-  <h2>The name-entry screen (<code>49 03 n</code>)</h2>
-  <p>The field overlay's state machine runs the screen (renderer <code>FUN_801E6B34</code>, cursor cell <code>_DAT_8007BB88</code>, state <code>_DAT_8007BB94</code>: 1 editing, 4 confirm) and writes the typed name live into the character record at <code>+0x2A7</code>. Geometry in 320&times;240 pixels:</p>
-  <table class="data-table">
-    <thead><tr><th>Element</th><th>Geometry</th></tr></thead>
-    <tbody>
-      <tr><td>Grid window / name window</td><td><code>(24, 91, 272, 120)</code> / <code>(196, 71, 88, 28)</code>, pause-menu skin</td></tr>
-      <tr><td>Charset</td><td>7 rows &times; 17; glyphs from <code>base + (4, 4)</code>, 15 px column pitch, 14 px row pitch</td></tr>
-      <tr><td>Working name</td><td><code>(208, 79)</code>; teal caret 6 px after, 75%-duty blink</td></tr>
-      <tr><td>Control bar</td><td><code>y = 191</code>: BS, the default name (restores the template; there is no space key), Select</td></tr>
-      <tr><td>Prompts</td><td>"Select your name." at <code>(176, 32)</code>; the confirm prompt at <code>(172, 24)</code>, cursor opens on No</td></tr>
-    </tbody>
-  </table>
+<section class="doc-section" id="fmv-sites">
+  <h2>FMV triggers and the disassembler</h2>
+  <p>Only two code paths start a movie (an FMV): the field op <code>4C E2</code> (its <code>u16</code> operand is the FMV id) and the title attract loop (movie 0).</p>
+  <p>Eight scenes carry a <code>4C E2</code>: town01, garmel, deroa, chitei2, dohaty, town0d, uru, jouine; the operands decode statically from each MAN, the scene's script-and-data bundle (<a href="cutscene.html">cutscenes</a>).</p>
+  <pre class="cli"><code>asset field-disasm file &lt;PATH&gt;
+asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt; --bytewise</code></pre>
+  <p>The walker mirrors the executing VM's widths without side effects, so any byte buffer is safe input. A <code>4C E2</code> hit inside a move-VM prescript record is a false positive.</p>
 </section>
 
 <section class="doc-section" id="reading-the-dump">
-  <h2>Reading the dump</h2>
+  <h2>Reading the dump: four traps in the disassembly</h2>
   <ul class="bullets">
-    <li><strong>Label-calls.</strong> Ghidra renders the shared epilogue as a call. In the assembly each arm exits with <code>addiu s8, s8, N</code> in the delay slot of <code>j 0x801df09c</code>, and that <code>N</code> is the op's PC advance. Labels promoted to fake functions: <code>0x801df098</code> (+2), <code>0x801df09c</code> (+0), <code>0x801df8dc</code> (+6), <code>0x801e00b8</code> (+3), <code>0x801e212c</code> (+7), <code>0x801e3614</code> (BBOX outside), <code>0x801e3620</code> (+4). Grep the address in the dump before treating it as a callee.</li>
+    <li><strong>Label-calls.</strong> Ghidra renders the shared epilogue as a call. In the assembly each arm exits with <code>addiu s8, s8, N</code> in the delay slot of <code>j 0x801df09c</code>, and that <code>N</code> is the op's PC advance. Grep the address in the dump before treating it as a callee. Labels promoted to fake functions:
+      <table class="data-table compact narrow">
+        <thead><tr><th>Label</th><th>PC advance</th></tr></thead>
+        <tbody>
+          <tr><td><code>0x801df098</code></td><td>+2</td></tr>
+          <tr><td><code>0x801df09c</code></td><td>+0</td></tr>
+          <tr><td><code>0x801df8dc</code></td><td>+6</td></tr>
+          <tr><td><code>0x801e00b8</code></td><td>+3</td></tr>
+          <tr><td><code>0x801e212c</code></td><td>+7</td></tr>
+          <tr><td><code>0x801e3614</code></td><td>BBOX outside</td></tr>
+          <tr><td><code>0x801e3620</code></td><td>+4</td></tr>
+        </tbody>
+      </table>
+    </li>
     <li><strong>Delay slots hide advances.</strong> The motion ops advance past themselves for every target (<code>li s7, 4</code> in a delay slot); only a player target also parks the caller. The decompiled C hides this.</li>
     <li><strong>16-bit jumps.</strong> <code>[21] [26 FE FF]</code> is the park-here idiom. A port that adds the delta in a wider integer turns every backward jump into a forward overrun.</li>
     <li><strong>Pure helpers.</strong> <code>packet_length</code> (<code>FUN_8003CA38</code>), <code>party_flag_test</code> (<code>FUN_8003CE64</code>), <code>small_table_search</code> (<code>FUN_80042EE0</code>), the little-endian loaders (<code>FUN_8003CE9C / CEB8 / CED8</code>) and the inlined <code>tile_center</code> are ported as functions in <code>engine-vm::field::dispatch_leaves</code>.</li>
@@ -281,21 +355,13 @@
 
 <section class="doc-section" id="flag-census">
   <h2>Flag census: when a row lies</h2>
-  <p>The census walks bytecode linearly, and four things mislead it. A marked row means "check the record disassembly", never "discard".</p>
+  <p>The flag census is the disc-wide listing of every script site that sets, clears or tests a story flag. It walks bytecode linearly, and four things mislead it. A marked row means "check the record disassembly", never "discard".</p>
   <ul class="bullets">
     <li><strong>Text aliases.</strong> Dialogue bytes land on the flag ops: <code>S..W</code> read as Set, <code>a..g</code> as Clear, <code>q..w</code> as Test. Rows carry <code>clean</code> and <code>text_alias</code> marks; a non-printable operand cannot be minted by prose.</li>
     <li><strong>Width blindness.</strong> A wrong sub-op width desyncs the walk and hides a real site behind a phantom; every <code>0x4C</code> nibble decodes with the executing VM's widths.</li>
     <li><strong>Variant carriers.</strong> The census walks the bundle MAN and the streaming variant MANs (<code>--variant &lt;entry&gt;</code>); <code>--p2-gates</code> prints the partition-2 spawn conditions.</li>
     <li><strong>Developer flag menus.</strong> Several shipped records carry a debug picker whose options write the scene's flags (nine bundle MANs label theirs as flag menus, Jeremi's inn among them, and the streaming carriers hold more). Their rows are clean and real, and mean "an option nobody picks in retail play"; they carry <code>debug_menu</code>.</li>
   </ul>
-</section>
-
-<section class="doc-section" id="fmv-sites">
-  <h2>FMV triggers and the disassembler</h2>
-  <p>Only two code paths start a movie: the field op <code>4C E2</code> (its <code>u16</code> operand is the FMV id) and the title attract loop (movie 0). Eight scenes carry a <code>4C E2</code>: town01, garmel, deroa, chitei2, dohaty, town0d, uru, jouine; the operands decode statically from each MAN (<a href="cutscene.html">cutscenes</a>).</p>
-  <pre class="cli"><code>asset field-disasm file &lt;PATH&gt;
-asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt; --bytewise</code></pre>
-  <p>The walker mirrors the executing VM's widths without side effects, so any byte buffer is safe input. A <code>4C E2</code> hit inside a move-VM prescript record is a false positive.</p>
 </section>
 
 <section class="doc-section" id="history">

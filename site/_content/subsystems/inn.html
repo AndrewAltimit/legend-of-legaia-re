@@ -6,9 +6,10 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>A <em>scene</em> is one town or dungeon map, and its scripts are run by a bytecode interpreter, the field VM. A <em>record</em> is one script in a scene, here the innkeeper's conversation. &ldquo;Retail&rdquo; is the original game; &ldquo;the port&rdquo; is this project's engine.</p>
   <dl class="kv">
     <dt>Where</dt><dd>Inside each scene's <strong>MAN</strong> (the scene's script-and-data bundle, asset type <code>0x03</code>) - the innkeeper's own dialogue record.</dd>
-    <dt>Runs on</dt><dd>The <a href="script-vm.html">field / event script VM</a>, field overlay PROT <code>0897</code>. No inn overlay, no menu sub-screen.</dd>
+    <dt>Runs on</dt><dd>The <a href="script-vm.html">field / event script VM</a>, in the field overlay (a code image streamed into RAM on demand), entry <code>0897</code> of the disc's main archive PROT. No inn overlay, no menu sub-screen.</dd>
     <dt>Price</dt><dd>A u16 literal in a gold-compare instruction, repeated as the magnitude of a debit a few bytes later.</dd>
     <dt>Restore</dt><dd>One heal instruction per party slot (<code>4C 82 &lt;slot&gt;</code>) - the only inn-specific opcode in the game.</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::inn_costs</code> (price scan); engine path <code>engine-field::inline_dialogue</code> over <code>engine-vm::field</code>.</dd>
@@ -50,22 +51,51 @@
     <figcaption>Every step is a plain script instruction, so two inns in two towns differ only in the price literal. Some inns append a warp to a dream scene after the restore.</figcaption>
   </figure>
   <p>The No answer and the can't-afford skip both land on refusal lines inside the same record; a stay never leaves the script VM.</p>
+  <h3>What is drawn</h3>
   <p>Nothing but the record's own text boxes is drawn during a stay. The rest is the colour fade, the rest cue and two waits, with no caption over the dark screen; then the record stops the cue, resumes the music, fades back and says good morning.</p>
-  <p><strong>What the stay sounds like.</strong> Measured per vsync from a retail Retock stay: the music-control op that opens the stay fades the town track one volume unit a vsync from 107 and stops it 98 vsyncs after the release, its read position rewound to the head. The rest cue is a streamed CD-XA one-shot, so no sound-effect voice keys while the track's last notes ring out. The closing control op replays the track from its head at full level 214 vsyncs after the release. The game's master audio level never moves, and a second stay in the same run reads the same timeline.</p>
+  <h3>What the stay sounds like</h3>
+  <p>Measured per vsync (one display refresh, a sixtieth of a second) from a retail Retock stay, counting from the music-control op that opens the stay, the <em>release</em>:</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsync after the release</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>From the release</td><td>The town track fades one volume unit a vsync from 107.</td></tr>
+      <tr><td>98</td><td>The track stops, its read position rewound to the head.</td></tr>
+      <tr><td>214</td><td>The closing control op replays the track from its head at full level.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li>The rest cue is a streamed CD-XA one-shot, so no sound-effect voice keys while the track's last notes ring out.</li>
+    <li>The game's master audio level never moves.</li>
+    <li>A second stay in the same run reads the same timeline.</li>
+  </ul>
+  <h3>The dream warp is a dice roll</h3>
   <p>The dream warp some inns add is a dice roll behind its story flags: the record compares a random byte against a threshold before it changes the scene, so a stay that meets every flag can still end on the morning fade. In Retock the second dream comes on about two stays in five, at the Usha Research Center on about one in two.</p>
 </section>
 
 <section class="doc-section" id="trigger">
   <h2>The trigger is the picker's jump</h2>
-  <p>Nothing marks a dialogue as an inn. The hand-off from the offer to the restore is the option picker's per-option relative jump: the record is laid out so that answering <em>Yes</em> lands on the gold gate. Two details of that layout trip up a port - either alone makes every inn unreachable.</p>
-  <table class="data-table">
-    <thead><tr><th>Detail</th><th>What it is</th><th>What goes wrong if misread</th></tr></thead>
-    <tbody>
-      <tr><td>Menu open byte <code>0x2A</code></td><td>A 2-option picker that animates the box first and clamps (does not wrap) the cursor. Handled by the same arm as <code>0x27..0x29</code>.</td><td>A decoder that stops at <code>0x29</code> finds no inn menu - and misses a large share of the game's other menus.</td></tr>
-      <tr><td><code>A2 F8 &lt;clip&gt;</code> / <code>AC F8 08</code> / <code>AD F8 08</code></td><td>"Play a clip on the <em>player</em>, clear the end latch, spin until it re-latches." Bit 8 of the actor's clip-control word is the end flag; <code>F8</code> retargets the player.</td><td>Treating the spin as "conversation over" stops one instruction into the Yes branch, before the gate.</td></tr>
-    </tbody>
-  </table>
-  <p>The port runs the innkeeper's own record through its field VM: the gate reads the live purse, the debit is the record's own <code>ADD_MONEY</code>, the restore is its own <code>4C 82</code> ops, and the runner parks on the clip spin until the player's clip latches its end.</p>
+  <p>Nothing marks a dialogue as an inn. The hand-off from the offer to the restore is the option picker's per-option relative jump: the record is laid out so that answering <em>Yes</em> lands on the gold gate.</p>
+  <p>Two details of that layout trip up a port - either alone makes every inn unreachable.</p>
+  <h3>The menu open byte <code>0x2A</code></h3>
+  <ul class="bullets">
+    <li><strong>What it is.</strong> A 2-option picker that animates the box first and clamps (does not wrap) the cursor. Handled by the same arm (the same case of the interpreter's jump table) as <code>0x27..0x29</code>.</li>
+    <li><strong>What goes wrong if misread.</strong> A decoder that stops at <code>0x29</code> finds no inn menu - and misses a large share of the game's other menus.</li>
+  </ul>
+  <h3>The clip spin: <code>A2 F8 &lt;clip&gt;</code> / <code>AC F8 08</code> / <code>AD F8 08</code></h3>
+  <ul class="bullets">
+    <li><strong>What it is.</strong> "Play a clip on the <em>player</em>, clear the end latch, spin until it re-latches." Bit 8 of the actor's clip-control word is the end flag; <code>F8</code> retargets the player.</li>
+    <li><strong>What goes wrong if misread.</strong> Treating the spin as "conversation over" stops one instruction into the Yes branch, before the gate.</li>
+  </ul>
+  <h3>What the port does</h3>
+  <p>The port runs the innkeeper's own record through its field VM:</p>
+  <ul class="bullets">
+    <li>the gate reads the live purse;</li>
+    <li>the debit is the record's own <code>ADD_MONEY</code>;</li>
+    <li>the restore is its own <code>4C 82</code> ops;</li>
+    <li>the runner parks on the clip spin until the player's clip latches its end.</li>
+  </ul>
   <details class="disclosure">
     <summary>Record layout, as read off the <code>retock</code> innkeeper</summary>
     <div class="disclosure-body">
@@ -88,16 +118,16 @@ A2 F8 &lt;clip&gt;  AC F8 08  AD F8 08    ; play a player clip, clear its end la
   </details>
 </section>
 
-<section class="doc-section" id="conkram-night">
-  <h2>The night before, in Conkram</h2>
-  <p>One stay ends with a scene change instead of a fade. The Conkram innkeeper sets system flag <code>0x53C</code> and loads <code>CONC3</code>. That scene's entry script spawns a wake-up record only while <code>0x53C</code> is set and <code>0x5F7</code> is clear. The record fades back in, parks the innkeeper, Dr. Usha, his companion and the counter relay on an off-map tile, sets <code>0x3F9</code>, shows its wake-up page and sets <code>0x5F7</code> - so a later visit runs none of it and seats the four again. A disc-gated engine test pins both arms of the entry gate.</p>
-</section>
-
 <section class="doc-section" id="cost-source">
-  <h2>Where the price lives</h2>
-  <p>The price is a <strong>gold-gate + debit pair</strong>: op <code>0x4E</code> sub-op 3 compares the party's gold against a u16 literal and skips when gold is short; op <code>0x3A</code> (<code>ADD_MONEY</code>) then applies the negative of that literal. A 32-bit sibling (sub-op 10) exists for prices above 65,535 and is used only by the casino's gold-to-coin counters.</p>
+  <h2>Where the price lives: a gold gate and a debit</h2>
+  <p>The price is a <strong>gold-gate + debit pair</strong>:</p>
+  <ul class="bullets">
+    <li>op <code>0x4E</code> sub-op 3 compares the party's gold against a u16 literal and skips when gold is short;</li>
+    <li>op <code>0x3A</code> (<code>ADD_MONEY</code>) then applies the negative of that literal.</li>
+  </ul>
+  <p>A 32-bit sibling (sub-op 10) exists for prices above 65,535 and is used only by the casino's gold-to-coin counters.</p>
   <p><code>legaia_scene_formats::inn_costs</code> finds the pair by byte scan - a literal in a gold compare that reappears as a debit within a few instructions - which survives the picker jump tables that desync a linear walk. The engine runs that scan at scene load. Free rests (Rim Elm's bed, Biron) have no pair at all.</p>
-  <table class="data-table">
+  <table class="data-table compact narrow">
     <thead><tr><th>Scene family</th><th>Charge</th><th>Form</th></tr></thead>
     <tbody>
       <tr><td><code>ropeway</code>, <code>balden</code>, <code>rayman2</code> inns</td><td>200 G</td><td>sub-3, u16</td></tr>
@@ -108,8 +138,20 @@ A2 F8 &lt;clip&gt;  AC F8 08  AD F8 08    ; play a player clip, clear its end la
   </table>
 </section>
 
+<section class="doc-section" id="conkram-night">
+  <h2>A special case: the night before, in Conkram</h2>
+  <p>One stay ends with a scene change instead of a fade.</p>
+  <ol class="bullets">
+    <li>The Conkram innkeeper sets system flag <code>0x53C</code> and loads <code>CONC3</code>.</li>
+    <li>That scene's entry script spawns a wake-up record only while <code>0x53C</code> is set and <code>0x5F7</code> is clear.</li>
+    <li>The record fades back in, parks the innkeeper, Dr. Usha, his companion and the counter relay on an off-map tile, sets <code>0x3F9</code>, shows its wake-up page and sets <code>0x5F7</code> - so a later visit runs none of it and seats the four again.</li>
+  </ol>
+  <p>A disc-gated engine test (one that runs only when a disc image is supplied) pins both arms of the entry gate.</p>
+</section>
+
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function / data</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -121,9 +163,13 @@ A2 F8 &lt;clip&gt;  AC F8 08  AD F8 08    ; play a player clip, clear its end la
       <tr><td>Disc sweep</td><td>every scene MAN</td><td>The gate + debit pair resolves in every inn / paid-lodging scene and nowhere a rest is free; the real <code>retock</code> record, run through the port's field VM, moves the gold and the party pools on Yes and leaves both alone on No and can't-afford.</td><td>-</td></tr>
     </tbody>
   </table>
+  </div>
   <details class="disclosure">
     <summary>History: the cost table that does not exist</summary>
-    <div class="disclosure-body"><p>A per-scene cost table in the menu overlay's data segment was the natural first guess; the disc has none. Three port defects hid the real path at once: <code>0x2A</code> decoded as nothing, the gate read an empty purse, and the clip spin was read as the end of the conversation. See <a href="../reference/re-settled-threads.html">settled threads</a>.</p></div>
+    <div class="disclosure-body">
+      <p>A per-scene cost table in the menu overlay's data segment was the natural first guess; the disc has none.</p>
+      <p>Three port defects hid the real path at once: <code>0x2A</code> decoded as nothing, the gate read an empty purse, and the clip spin was read as the end of the conversation. See <a href="../reference/re-settled-threads.html">settled threads</a>.</p>
+    </div>
   </details>
   <p class="hint">Full provenance: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/inn.md" target="_blank" rel="noopener"><code>docs/subsystems/inn.md</code></a>. Source: <code>crates/engine-field/src/inline_dialogue.rs</code>.</p>
 </section>
