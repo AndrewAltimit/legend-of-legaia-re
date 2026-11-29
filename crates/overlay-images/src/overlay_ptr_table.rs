@@ -26,8 +26,8 @@
 //! +0x00   u32  ptr_0      ; address in 0x801C0000..0x80200000 (overlay window)
 //! +0x04   u32  ptr_1      ; same range
 //! ...
-//! +N*4    u32  ptr_{N-1}  ; last pointer (still in range)
-//! +(N+1)*4  ...           ; first non-pointer u32 (typically MIPS code or data)
+//! +(N-1)*4  u32  ptr_{N-1}  ; last pointer (still in range)
+//! +N*4      ...            ; first non-pointer u32 (typically MIPS code or data)
 //! ```
 //!
 //! The cluster has a long tail of variants - some monotonic (sorted entry
