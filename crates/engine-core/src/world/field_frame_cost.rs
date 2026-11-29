@@ -549,6 +549,10 @@ pub struct FieldFrameFeatures {
     pub player_moving: bool,
     /// The live move-VM parts on draw kind `4` (the sprite emitter).
     pub sprite_parts: u32,
+    /// Of [`Self::sprite_parts`] off the default arm: those the draw walk
+    /// passes over at its first gate (`+0x10 & 0xA`, `0x8001AE54`), whose
+    /// list entry is all they cost.
+    pub sprite_skipped_parts: u32,
     /// Of [`Self::sprite_parts`]: those on the default arm (`+0x9E & 0x6000`
     /// clear), and the packets their builds write
     /// (`effect_default_arm::default_arm_packet_count`).
@@ -577,6 +581,9 @@ pub struct FieldFrameFeatures {
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
     pub player_clipped: bool,
+    /// The draw walk's near reject drops the player's model (view depth
+    /// under `0xA1`, `0x8001AE9C`): only its list entry runs.
+    pub player_near_rejected: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
 }
@@ -1273,6 +1280,23 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player = table.player;
+        // The player's model takes the kind-1 arm's near reject as every
+        // walker's does (`slti v0,v0,0xa1` at `0x8001AE9C`, unless
+        // `+0x52 & 0x20`): a cutscene camera turned past it draws none of
+        // it. `garmel`'s Zeto rising holds Vahn at view depth `-3943`, his
+        // list entry `111` cycles on retail's draw walk.
+        f.player_near_rejected = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .zip(gte.as_ref())
+            .is_some_and(|(a, g)| {
+                let m = &a.move_state;
+                walker_near_rejected(
+                    g.rtps([m.world_x, m.world_y, m.world_z]).mac[2],
+                    true,
+                    m.field_52 & 0x20 != 0,
+                )
+            });
         // The player's model takes the clip arm on its own `+0x42` too
         // (`CC F8 C2`, `World::field_vm.player_field_42`): the animated
         // renderer reads the word off whichever actor it draws.
@@ -1304,6 +1328,21 @@ impl World {
             .fx
             .iter()
             .filter(|p| !p.finished && p.state.move_substate == 4)
+            .count() as u32;
+        // The walk's first gate (`andi v0,v0,0xa` at `0x8001AE54`) passes
+        // over a part whose `+0x10` holds `0x2` or `0x8` before its kind's
+        // arm: `jagaroom`'s twelve kind-`4` parts (`+0x10 = 0x00044882`) cost
+        // `61` cycles each on retail's draw walk.
+        f.sprite_skipped_parts = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_substate == 4
+                    && p.state.flags & 0xA != 0
+                    && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
+            })
             .count() as u32;
         for p in self
             .ambient

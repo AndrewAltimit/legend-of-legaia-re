@@ -413,6 +413,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     let actors = 5 * 120
         + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
         + match (f.player, f.player_clipped) {
+            // Its list entry is among the fixed ones.
+            _ if f.player_near_rejected => 0,
             (None, false) => PLAYER_CYCLES,
             (None, true) => {
                 NPC_CYCLES
@@ -449,7 +451,10 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
-        + n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * SPRITE_PART_CYCLES
+        + n(f.sprite_parts)
+            .saturating_sub(n(f.default_arm_parts))
+            .saturating_sub(n(f.sprite_skipped_parts))
+            * SPRITE_PART_CYCLES
         + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
@@ -657,5 +662,48 @@ mod tests {
         let cycles = (derived_field_frame_cost(&rings) - derived_field_frame_cost(&flat)) * 2146
             + 5 * SPRITE_PART_CYCLES as i32;
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
+    }
+
+    /// A player behind the near reject draws nothing: `garmel`'s Zeto
+    /// rising holds Vahn (`10` objects, `380` primitives) at view depth
+    /// `-3943`, and retail's draw walk spends `111` cycles on his entry.
+    #[test]
+    fn a_near_rejected_player_draws_nothing() {
+        let player = Some(crate::world::field_frame_cost::MeshCost {
+            objects: 10,
+            verts: 270,
+            groups: 41,
+            kinds: [0, 0, 0, 0, 21, 12, 197, 96, 3, 1, 43, 7],
+        });
+        let drawn = FieldFrameFeatures {
+            player,
+            ..FieldFrameFeatures::default()
+        };
+        let rejected = FieldFrameFeatures {
+            player_near_rejected: true,
+            ..drawn
+        };
+        let d = derived_field_frame_cost(&drawn) - derived_field_frame_cost(&rejected);
+        // The model's `59993` cycles of his draw, the interrupts on them.
+        assert!((27..=31).contains(&d), "{d}");
+        // The lists' fixed entries alone.
+        assert_eq!(derived_field_frame_parts(&rejected)[2], 0);
+    }
+
+    /// A sprite part the walk's first gate passes over (`+0x10 & 0xA`)
+    /// costs no draw.
+    #[test]
+    fn a_gated_sprite_part_draws_nothing() {
+        let drawn = FieldFrameFeatures {
+            sprite_parts: 12,
+            ..FieldFrameFeatures::default()
+        };
+        let gated = FieldFrameFeatures {
+            sprite_skipped_parts: 12,
+            ..drawn
+        };
+        let d = derived_field_frame_parts(&drawn)[2] - derived_field_frame_parts(&gated)[2];
+        // Twelve sprite draws at `3071` cycles.
+        assert!((16..=18).contains(&d), "{d}");
     }
 }
