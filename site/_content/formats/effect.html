@@ -12,9 +12,12 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Where</dt><dd><code>efect.dat</code> = extraction PROT 0873, one of the four <code>befect_data</code> files 0870..0873 (<code>etim</code> / <code>etmd</code> / <code>vdf</code> / <code>efect</code>); the <code>0x02018B0C</code> TMD pack in raw TOC entry 1 and <code>0000_init_data</code></dd>
+    <dt>Reached by</dt><dd>battle scene loader <code>FUN_800520F0</code> case <code>0xc</code>, raw TOC index <code>0x36B</code>; dev path <code>data\battle\efect.dat</code></dd>
     <dt>Magic</dt><dd>2-pack: none - two absolute pack offsets behind an 8-byte header. The <code>0x02018B0C</code> word is a chunk header, not a magic</dd>
-    <dt>Runtime copy</dt><dd>post-init buffer at <code>_DAT_8007BD5C</code>, byte-identical to the disc entry; live pool at <code>_DAT_8007BD30</code> (5008 bytes)</dd>
-    <dt>Parser</dt><dd><code>engine_vm::effect_vm::EffectCatalog::from_efect_dat_bytes</code> (2-pack); <code>legaia_container_formats::pack</code> (the TMD pack, detector <code>effect_bundle</code>); <code>legaia_actor_formats::befect_cluster</code> (the four files)</dd>
+    <dt>Size / stride</dt><dd>8-byte atlas entries (144), 6-byte animation frames (14 batches), 14-byte spawn records (33 scripts)</dd>
+    <dt>In RAM</dt><dd>post-init buffer at <code>_DAT_8007BD5C</code>, byte-identical to the disc entry; live pool at <code>_DAT_8007BD30</code> (5008 bytes)</dd>
+    <dt>Retail reader</dt><dd><code>FUN_801DE914</code> (init) / <code>FUN_801DFDF8</code> (spawn) / <code>FUN_801E0088</code> (per-frame walker), battle overlay PROT 0898</dd>
+    <dt>Parser</dt><dd><code>engine_vm::effect_vm::EffectCatalog::from_efect_dat_bytes</code> (2-pack); <code>legaia_container_formats::pack</code> (the TMD pack, detector <code>effect_bundle</code>); <code>legaia_actor_formats::befect_cluster</code> and the CLI <code>asset befect-cluster</code> (the four files)</dd>
     <dt>Confidence</dt><dd>Confirmed - every record field read off its battle-overlay consumer; texel source pixel-verified against battle captures</dd>
     <dt>Used by</dt><dd><a href="../subsystems/effect-vm.html">Effect VM</a>, <a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="move-power.html">move-power effect lists</a></dd>
   </dl>
@@ -70,17 +73,35 @@
 
 <section class="doc-section" id="runtime-effect-format-2-pack-wrapper">
   <h2>The runtime 2-pack (<code>efect.dat</code>)</h2>
-  <p>When a hit lands, the battle overlay looks up an <em>effect id</em>, spawns a handful of child sprites around the impact point, and animates each from a short frame list. Both packs are offset tables of <strong>absolute file offsets</strong> - not the <code>word*4</code> offsets of <a href="pack.html"><code>container-formats::pack</code></a>. The retail file holds 144 atlas entries, 14 animation batches and 33 scripts.</p>
+  <p>When a hit lands, the battle overlay looks up an <em>effect id</em>, spawns a handful of child sprites around the impact point, and animates each from a short frame list. One file carries all three tables that takes: a sprite atlas, a pack of sprite animations (pack0) and a pack of effect scripts (pack1).</p>
+  <p>The file is byte-identical between the disc (<code>PROT.DAT</code> sector <code>0x9086</code>) and the live post-init buffer at RAM <code>_DAT_8007BD5C = 0x800E425C</code> in a battle save state. Every field below is pinned from the routine that consumes it.</p>
+
+  <h3 id="buffer-layout">Buffer layout</h3>
   <div class="byte-map" role="img" aria-label="efect.dat file: two pack offsets, the sprite atlas, pack0 animation batches, pack1 effect scripts">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0</span><span class="bm-name">pack0_offset</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">pack1_offset</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+8</span><span class="bm-name">sprite atlas</span><span class="bm-size">N &times; 8 B</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">pack0</span><span class="bm-name">anim batches</span><span class="bm-size">count + u32[count]</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">pack1</span><span class="bm-name">effect scripts</span><span class="bm-size">count + u32[count]</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+8</span><span class="bm-name">sprite atlas</span><span class="bm-size">N &times; 8 B, up to pack0</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">pack0</span><span class="bm-name">anim batches</span><span class="bm-size">count + u32[count] + bodies</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">pack1</span><span class="bm-name">effect scripts</span><span class="bm-size">count + u32[count] + bodies</span></div>
   </div>
-  <p>Both offsets are fixed up to absolute pointers on first init. In the retail file pack0 sits at <code>0x488</code> and pack1 at <code>0x900</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td>u32</td><td><code>pack0_offset</code></td><td>absolute file offset; fixed up to a pointer on first init</td></tr>
+      <tr><td><code>+4</code></td><td>u32</td><td><code>pack1_offset</code></td><td>absolute file offset; fixed up to a pointer on first init</td></tr>
+      <tr><td><code>+8</code></td><td>N &times; 8</td><td>sprite atlas</td><td>inline entries up to pack0 (144 in retail)</td></tr>
+      <tr><td><code>pack0</code></td><td>-</td><td><code>u32 count, u32 entry_offsets[count]</code></td><td>animation batches (14; at <code>0x488</code>)</td></tr>
+      <tr><td><code>pack1</code></td><td>-</td><td><code>u32 count, u32 entry_offsets[count]</code></td><td>effect scripts (33; at <code>0x900</code>)</td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: these packs use absolute byte offsets</p>
+    <p>The two pack offset tables hold <strong>absolute file offsets</strong>, not the <code>word*4</code> offsets of <a href="pack.html"><code>container-formats::pack</code></a>. Reading them with the generic pack reader lands every entry in the wrong place.</p></aside>
+
   <h3 id="records">The three record kinds</h3>
-  <p><strong>Atlas entry</strong> (8 bytes, between <code>+8</code> and pack0) - one VRAM rectangle. The texel rectangle is <code>(u, v)..(u+w-1, v+h-1)</code> inside the page.</p>
+  <p>An effect script names animation batches, an animation batch names atlas entries, and an atlas entry is a rectangle of texture memory. The three records follow in the order the file stores them.</p>
+
+  <h4 id="sprite-atlas-entry">Sprite atlas entry (8 bytes)</h4>
+  <p>One rectangle of VRAM (the console's video memory, which holds every texture). The fields are pinned from the walker's sprite-emit block, which reads the entry byte by byte to build each child's GPU sprite primitive (<code>FUN_801E0088</code> pass 2, near <code>0x801E0840</code>).</p>
   <div class="byte-map" role="img" aria-label="Atlas entry: u, v, w, h bytes, u16 CLUT at +4, tpage byte at +6, reserved byte at +7">
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">u</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">v</span><span class="bm-size">u8</span></div>
@@ -90,16 +111,74 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+6</span><span class="bm-name">tpage</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+7</span><span class="bm-name">reserved</span><span class="bm-size">u8</span></div>
   </div>
-  <p><strong>Anim batch</strong> (pack0) - a <code>u8 frame_count</code>, a <code>u8 flags</code> the walker never reads, then <code>frame_count</code> six-byte frames:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td>u8</td><td><code>u</code></td><td>source texel U within the texture page</td></tr>
+      <tr><td><code>+1</code></td><td>u8</td><td><code>v</code></td><td>source texel V</td></tr>
+      <tr><td><code>+2</code></td><td>u8</td><td><code>w</code></td><td>sprite width in texels</td></tr>
+      <tr><td><code>+3</code></td><td>u8</td><td><code>h</code></td><td>sprite height</td></tr>
+      <tr><td><code>+4</code></td><td>u16</td><td><code>clut</code></td><td>CLUT (CBA) id, copied to the primitive's CLUT field (<code>prim+0xe</code>)</td></tr>
+      <tr><td><code>+6</code></td><td>u8</td><td><code>tpage</code></td><td>texture-page byte, copied to the primitive's tpage field (<code>prim+0x16</code>)</td></tr>
+      <tr><td><code>+7</code></td><td>u8</td><td>-</td><td>unknown / reserved</td></tr>
+    </tbody>
+  </table></div>
+  <p>The texel rectangle is <code>(u, v)..(u+w-1, v+h-1)</code> inside the page. The atlas carries only VRAM coordinates; the pixels are blitted at battle load (<a href="#effect-texels">where the pixels come from</a>).</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: <code>0x7680</code> is a CLUT, not a texture page</p>
+    <p>The u16 at <code>+4</code> is the <strong>CLUT</strong> and the byte at <code>+6</code> is the <strong>tpage</strong> (emit at about <code>0x801E0980</code>). The common value <code>0x7680</code>, read as a CBA, decodes to framebuffer <code>(0, 474)</code>, an effect-CLUT row. The real page byte is e.g. <code>0x25</code> = page <code>(320, 0)</code>, 4bpp.</p>
+    <p>Swapping the two fields gives the reading "billboards sample page <code>(0,0)</code> at 8bpp", which is wrong. Engine type: <code>engine-vm</code> <code>SpriteAtlasEntry</code>.</p></aside>
+
+  <h4 id="pack0-entry-animation-batch">pack0 entry: animation batch</h4>
+  <p>A two-byte header and then <code>frame_count</code> six-byte frames. Field roles come from the walker's spawn and frame-advance code (<code>overlay_battle_801e0088.txt</code>).</p>
+  <div class="byte-map" role="img" aria-label="Animation batch: frame count byte, flags byte, then frame_count six-byte frames">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">frame_count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+2</span><span class="bm-name">frames</span><span class="bm-size">frame_count &times; 6 B</span></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td>u8</td><td><code>frame_count</code></td><td>number of 6-byte frames; copied to <code>child[+0]</code> at spawn</td></tr>
+      <tr><td><code>+1</code></td><td>u8</td><td>flags</td><td>not read by the walker</td></tr>
+      <tr><td><code>+2</code></td><td>N &times; 6</td><td>frames</td><td>one per animation frame, below</td></tr>
+    </tbody>
+  </table></div>
   <div class="byte-map" role="img" aria-label="Anim batch frame: atlas index, delay, speed, three unread bytes">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">atlas index</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">delay</span><span class="bm-size">u8, &lt;&lt;3 hold</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+2</span><span class="bm-name">speed</span><span class="bm-size">u8 velocity scale</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+3</span><span class="bm-name">unread</span><span class="bm-size">3 B</span></div>
   </div>
-  <p><strong>Effect script</strong> (pack1, one per effect id) - a <code>u8 child_count</code>, <code>u8 flags</code> (bit 0 = randomise spawn offsets), <code>i16 spread</code>, then <code>child_count</code> fourteen-byte spawn records. Each record is consumed once, when its child spawns; the two planar legs are rotated into world space by the effect's spawn angle.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Frame offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td>u8</td><td>atlas index</td><td>indexes the inline atlas</td></tr>
+      <tr><td><code>+1</code></td><td>u8</td><td>delay</td><td>frames this frame holds (<code>&lt;&lt;3</code> into the child wait counter)</td></tr>
+      <tr><td><code>+2</code></td><td>u8</td><td>speed</td><td>per-frame motion scalar; multiplies the child velocity</td></tr>
+      <tr><td><code>+3..+5</code></td><td>3</td><td>-</td><td>not read by the walker</td></tr>
+    </tbody>
+  </table></div>
+
+  <h4 id="pack1-entry-effect-script">pack1 entry: effect script</h4>
+  <p>One script per effect id: a four-byte header and then <code>child_count</code> fourteen-byte spawn records.</p>
+  <div class="byte-map" role="img" aria-label="Effect script: child count, flags, i16 spread, then child_count fourteen-byte spawn records">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">child_count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">flags</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">spread</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">+4</span><span class="bm-name">spawn records</span><span class="bm-size">child_count &times; 14 B</span></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0</code></td><td>u8</td><td><code>child_count</code></td><td>number of 14-byte spawn records</td></tr>
+      <tr><td><code>+1</code></td><td>u8</td><td>flags</td><td>bit 0 = randomize spawn offsets; copied to <code>master[+1]</code></td></tr>
+      <tr><td><code>+2</code></td><td>i16</td><td><code>spread</code></td><td>half-range for the random offset rewrite</td></tr>
+      <tr><td><code>+4</code></td><td>N &times; 14</td><td>spawn records</td><td>one per child sprite, below</td></tr>
+    </tbody>
+  </table></div>
+  <p>Each spawn record is consumed once, when its child spawns (<code>FUN_801E0088</code> pass 1, <code>0x801E0184..0x801E03F0</code>). The two planar legs are rotated into world space by the master's spawn angle through the 4096-entry trig tables <code>_DAT_8007B81C</code> / <code>_DAT_8007B7F8</code>. The <em>master</em> is the pool slot that tracks one running effect; a <em>child</em> is one sprite it has spawned.</p>
   <div class="byte-map" role="img" aria-label="Spawn record: anim batch index, delay, planar offset A, height, planar offset B, then velocities A, Y and B">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">anim_batch</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">anim_batch</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+0x01</span><span class="bm-name">delay</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">offset_a</span><span class="bm-size">i16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x04</span><span class="bm-name">height</span><span class="bm-size">i16</span></div>
@@ -108,118 +187,351 @@
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0A</span><span class="bm-name">vel_y</span><span class="bm-size">i16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0C</span><span class="bm-name">vel_b</span><span class="bm-size">i16</span></div>
   </div>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>anim_batch</code></td><td>pack0 index - the child's sprite animation</td></tr>
-      <tr><td><code>delay</code></td><td>frames the effect waits after this spawn before the next record (<code>&lt;&lt;3</code>)</td></tr>
-      <tr><td><code>offset_a</code> / <code>offset_b</code></td><td>planar spawn offset, rotated, <code>&gt;&gt;4</code>. With flags bit 0 set, the spawn API rewrites both <strong>in place</strong> with <code>rand() % (2*spread) - spread</code> - the resident buffer mutates on every randomised spawn</td></tr>
-      <tr><td><code>height</code></td><td>vertical spawn offset (<code>&lt;&lt;8</code>, subtracted from Y)</td></tr>
-      <tr><td><code>vel_a</code> / <code>vel_b</code> / <code>vel_y</code></td><td>planar velocities rotated <code>&gt;&gt;12</code>; vertical velocity copied straight to the child</td></tr>
+      <tr><td><code>+0x00</code></td><td>u8</td><td><code>anim_batch</code></td><td>pack0 index: the child's sprite animation</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8</td><td><code>delay</code></td><td>frames the master waits before the next record (<code>&lt;&lt;3</code>)</td></tr>
+      <tr><td><code>+0x02</code></td><td>i16</td><td><code>offset_a</code></td><td>planar spawn offset, leg A (rotated, <code>&gt;&gt;4</code>)</td></tr>
+      <tr><td><code>+0x04</code></td><td>i16</td><td><code>height</code></td><td>vertical spawn offset (<code>&lt;&lt;8</code>, subtracted from Y)</td></tr>
+      <tr><td><code>+0x06</code></td><td>i16</td><td><code>offset_b</code></td><td>planar spawn offset, leg B (rotated, <code>&gt;&gt;4</code>)</td></tr>
+      <tr><td><code>+0x08</code></td><td>i16</td><td><code>vel_a</code></td><td>planar velocity, leg A (rotated, <code>&gt;&gt;12</code>)</td></tr>
+      <tr><td><code>+0x0A</code></td><td>i16</td><td><code>vel_y</code></td><td>vertical velocity (copied to <code>child[+6]</code>)</td></tr>
+      <tr><td><code>+0x0C</code></td><td>i16</td><td><code>vel_b</code></td><td>planar velocity, leg B (rotated, <code>&gt;&gt;12</code>)</td></tr>
     </tbody>
-  </table>
-  </div>
-  <p class="hint"><strong>Field order matters.</strong> The u16 at atlas <code>+4</code> is the <strong>CLUT</strong>, the byte at <code>+6</code> the <strong>tpage</strong>. The often-cited <code>0x7680</code> is therefore a CLUT - it decodes to framebuffer <code>(0, 474)</code>, an effect-CLUT row - not a texture page. The real page byte is e.g. <code>0x25</code> = page <code>(320, 0)</code>, 4bpp.</p>
+  </table></div>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: a randomized spawn rewrites the file's own bytes</p>
+    <p>When flags bit 0 is set, the spawn API <code>FUN_801DFDF8</code> rewrites <code>+0x02</code> and <code>+0x06</code> of every record <strong>in place</strong> with <code>rand() % (2 * spread) - spread</code>. The resident buffer mutates on every randomized spawn, so those two fields are scratch as much as data, and a RAM copy taken after such a spawn no longer matches the disc there.</p></aside>
+  <p>The full lifecycle of a master and its children is on <a href="../subsystems/effect-vm.html#how-it-works">Effect VM: pass-1 state algebra</a>.</p>
 </section>
 
 <section class="doc-section" id="befect-cluster">
-  <h2>The battle effect cluster (<code>befect_data</code>)</h2>
-  <p><code>efect.dat</code> is one of four dev-named files the battle scene loader pulls in sequence. The loader opens each by dev-path string, which is a trap stub on this build, so the load resolves through the raw TOC index (raw = extraction + 2; see <a href="cdname.html#numbering-space">CDNAME numbering</a>).</p>
-  <table>
-    <thead><tr><th>Loader case</th><th>Dev name</th><th>Raw / extraction</th><th>Content (byte-checked)</th></tr></thead>
+  <h2 id="battle-effect-cluster-befect_data">The battle effect cluster (<code>befect_data</code>)</h2>
+  <p><code>efect.dat</code> is one of four dev-named files in the retail <code>befect_data</code> CDNAME block. The block's defines are <code>872..875</code>, which are <strong>extraction entries 0870..0873</strong> under the <a href="cdname.html#numbering-space">&minus;2 numbering correction</a>.</p>
+  <p>The battle scene loader <code>FUN_800520F0</code> pulls them as a sequential state machine (sub-state byte at <code>gp+0xa59</code>). Retail's dev-path open is a trap stub, so each load resolves through the <strong>raw TOC index</strong> (<code>FUN_8003e8a8</code>; raw = extraction + 2). The map below is read off <code>ghidra/scripts/funcs/800520f0.txt</code> and byte-checked per entry.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Loader case</th><th>Dev-path string (address)</th><th>Raw index</th><th>Extraction</th><th>Content</th></tr></thead>
     <tbody>
-      <tr><td><code>0x8</code></td><td><code>etim.dat</code></td><td><code>0x368</code> / 0870</td><td>3-TIM pack: three 64&times;256 4bpp pages at VRAM <code>(320,0)</code> / <code>(384,0)</code> / <code>(448,0)</code>, CLUTs at <code>(0, 474..476)</code>. The first TIM's flags word is <code>0x00010008</code> - strict TIM parsers reject it.</td></tr>
-      <tr><td><code>0xb</code></td><td><code>etmd.dat</code></td><td><code>0x369</code> / 0871</td><td>30-TMD <code>container-formats::pack</code> - the effect 3D-model library, registered into the mesh pool at battle init.</td></tr>
-      <tr><td><code>0xb</code></td><td><code>vdf.dat</code></td><td><code>0x36A</code> / 0872</td><td>32-entry offset pack (~96 B records), asset type <code>0x07</code>.</td></tr>
-      <tr><td><code>0xc</code></td><td><code>efect.dat</code></td><td><code>0x36B</code> / 0873</td><td>The 2-pack above: <code>pack0@0x488</code>, <code>pack1@0x900</code>.</td></tr>
-      <tr><td><code>0x4</code></td><td>(battle-type conditional)</td><td><code>0x367</code> / 0869 or <code>0x36D</code> / 0875</td><td>Streaming <code>[VAB chunk][type-3 chunk]</code> files outside the block.</td></tr>
+      <tr><td><code>0x8</code></td><td><code>h:\prot\battle\etim.dat</code> (<code>0x80015358</code>)</td><td><code>0x368</code></td><td><strong>0870</strong></td><td>effect texture pages (3-TIM pack)</td></tr>
+      <tr><td><code>0xb</code></td><td><code>h:\prot\battle\etmd.dat</code> (<code>0x80015370</code>)</td><td><code>0x369</code></td><td><strong>0871</strong></td><td>effect 3D-model library: a 30-TMD <code>container-formats::pack</code>, registered via <code>FUN_80026b4c</code></td></tr>
+      <tr><td><code>0xb</code></td><td><code>h:\prot\battle\vdf.dat</code> (<code>0x80015388</code>)</td><td><code>0x36A</code></td><td><strong>0872</strong></td><td>VDF buffer: a 32-entry offset pack, asset type <code>0x07</code>, appended via <code>FUN_8001fbcc</code></td></tr>
+      <tr><td><code>0xc</code></td><td><code>data\battle\efect.dat</code> (<code>0x800153a0</code>)</td><td><code>0x36B</code></td><td><strong>0873</strong></td><td>the 2-pack; initialised by <code>FUN_801DE914</code></td></tr>
+      <tr><td><code>0x4</code></td><td>none (battle-type conditional)</td><td><code>0x367</code> / <code>0x36D</code></td><td>0869 / 0875</td><td>streaming files <code>[type-0 VAB chunk][type-3 chunk]</code>, outside the block</td></tr>
     </tbody>
-  </table>
-  <p>Extraction 0874 is <em>not</em> effect data: it is <code>player.lzs</code>, the field <a href="character-mesh.html">character mesh pack</a>. The CLI <code>asset befect-cluster PROT.DAT --cdname CDNAME.TXT</code> classifies the window; it converts the <code>befect_data</code> define into the extraction frame, so its window is exactly 0870..0873.</p>
-</section>
+  </table></div>
+  <p>The case-<code>0x4</code> load picks <code>0x36D</code> when <code>DAT_8007bd11 == 4</code>. Those two files are the class-2 sound banks (<a href="sfx-table.html">sfx-table</a>).</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: the filename labels on these entries mislead</p>
+    <p>The extraction filename labels for 0870 / 0871 read <code>sound_data</code>, a product of the +2 label shift. Extraction <strong>0874</strong> is the retail <code>player_data</code> file (<code>player.lzs</code>), not effect content: its three LZS sections are the field character mesh pack, auxiliary models and field-character textures (<a href="character-mesh.html">character-mesh</a>).</p></aside>
 
-<section class="doc-section" id="effect-texels">
-  <h2>Where the pixels come from</h2>
-  <p>The atlas carries only VRAM coordinates; the pixels are blitted at load time. Two texture pools serve battle effects:</p>
-  <ul class="bullets">
-    <li><strong><code>etim.dat</code> (0870)</strong> - battle-only. Uploaded on battle entry into columns the field also uses, so field captures hold unrelated texels there. Pixel-exact against every stable Rim Elm battle capture. Engine: <code>scene::upload_flame_atlas_into_vram</code>, into a throwaway VRAM copy discarded on battle exit.</li>
-    <li><strong><code>player_data</code> &sect;2 (0874 &sect;2)</strong> - field-resident, kept through battle: eight TIMs at <code>fb_y = 256+</code> (three character atlases, two shared 256-colour pages, two extension tiles; full table on <a href="character-mesh.html">character-mesh</a>). Engine: <code>scene::upload_effect_textures_into_vram</code> at scene entry.</li>
-  </ul>
-  <p>A melee hit-spark capture confirms the 2D path: the impact draws as textured quads on the <code>etim</code> pages <code>(320,0)</code> / <code>(448,0)</code> with CLUT rows 473..480, present only in the impact frame - no primitive samples page <code>(0,0)</code> or "tpage <code>0x7680</code>".</p>
-  <details class="disclosure">
-    <summary>The battle summon model: geometric, library at 0871</summary>
-    <div class="disclosure-body">
-      <p>A player Seru-magic cast pages in a per-summon code overlay (extraction PROT 903..913; Gimard <em>Burning Attack</em> <code>0x81</code> &rarr; 903) that supplies the spawn logic.</p>
-  <p>The models those casts draw come from the effect-model library <code>etmd.dat</code> (0871): the 30-entry pack loads verbatim at <code>0x800CA25C</code> and registers into <code>DAT_8007C018[3..32]</code>. Gimard's flame is slot 26 (pack entry 23). The engine seeds the same slots at scene entry (<code>engine-scene-host::scene_host::seed_effect_model_library_from_etmd</code>, <code>GIMARD_TAIL_FIRE_MODEL_INDEX = 26</code>).</p>
-  <p>None of 0874 &sect;0's field-character TMDs are resident mid-cast; its smallest TMD bakes a flame-like CLUT and survives only as a preview fallback.</p>
-      <p><strong>Animation is geometric, not CLUT cycling.</strong> Two animation-distinct capture frames share a byte-identical CLUT band (rows 470..499) while their framebuffers differ ~21%.</p>
-  <p>A live trace of the player cast shows the per-actor draw firing once per live actor per frame through the rigid-TRS keyframe decoder, in exact lockstep with it, while the move VM stays at noise level. So the player summon is drawn as an ordinary battle actor (engine path <code>engine-vm/anim_vm.rs</code>).</p>
-  <p>The summon overlays do carry real move-VM part records (<code>legaia_overlay_images::summon_overlay</code>, link base <code>0x801F69D8</code>), driven by the engine as a stand-in <code>summon::SummonScene</code>. The overlay's three conditional CLUT uploads target rows 481+, not the flame's row 478.</p>
-  <p>The enemy Gimard's move is a different one - <em>Tail Fire</em>, spell id <code>0x27</code> - and it renders as a single move-VM part-actor over PROT 0900, not through the TRS path.</p>
-    </div>
-  </details>
+  <h3 id="entry-contents">Entry contents (byte-checked)</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Entry</th><th>Dev name</th><th>Structure</th></tr></thead>
+    <tbody>
+      <tr><td>0870</td><td><code>etim.dat</code></td><td>16-byte pack header, then three 64&times;256 4bpp TIMs</td></tr>
+      <tr><td>0871</td><td><code>etmd.dat</code></td><td><code>container-formats::pack</code>, <code>word[0] = 30</code>, 30 Legaia-TMD magics at the declared word offsets</td></tr>
+      <tr><td>0872</td><td><code>vdf.dat</code></td><td>offset pack, 32 strictly-ascending entries (~96-byte records)</td></tr>
+      <tr><td>0873</td><td><code>efect.dat</code></td><td>the 2-pack: 144 atlas entries, <code>pack0@0x488</code> (14 batches), <code>pack1@0x900</code> (33 scripts)</td></tr>
+    </tbody>
+  </table></div>
+  <p>The <code>etim.dat</code> header is <code>[u32 3][u32 word_offsets 0x4, 0x208C, 0x4114]</code>; times four, the offsets are <code>0x10</code>, <code>0x8230</code> and <code>0x10450</code>. The three TIMs target VRAM <code>(320,0)</code> / <code>(384,0)</code> / <code>(448,0)</code> with CLUTs at <code>(0,474)</code> / <code>(0,475)</code> / <code>(0,476)</code>.</p>
+  <aside class="callout callout-warn"><p class="callout-title">The first effect TIM fails strict validation</p>
+    <p>The first TIM's flags word is <code>0x00010008</code>. Bit 16 is set, so strict TIM parsers reject it (<a href="tim.html">what counts as a TIM</a>).</p></aside>
+  <p>The CLI <code>asset befect-cluster PROT.DAT --cdname CDNAME.TXT [--out DIR]</code> slices each entry at its footprint (the sector gap to the next entry, <a href="prot.html">prot</a>) and classifies the parts. It converts the CDNAME <code>befect_data</code> symbol into the extraction frame (<code>cdname::block_range_for_name_extraction</code>), so its window is exactly 0870..0873.</p>
 </section>
 
 <section class="doc-section" id="value-readout-sheet">
-  <h2>The battle numerals live here too</h2>
-  <p><code>etim.dat</code>'s third TIM - page <code>(448, 0)</code>, CLUT row 476 - is not all effect texels. Its lower half is the battle screen's <strong>value readout</strong> sheet: the numeral a landed hit throws, and the labels the combo cluster stacks. Decoded at 4bpp through the sub-palette at VRAM <code>(48, 476)</code> (CBA <code>0x7703</code>):</p>
+  <h2 id="the-battle-value-readouts-glyph-sheet-lives-here-too">The battle numerals live here too</h2>
+  <p><code>etim.dat</code>'s third TIM - page <code>(448, 0)</code>, CLUT row 476 - is not all effect texels. Its lower half is the battle screen's <strong>value readout</strong> sheet: the numeral a landed hit throws, and the labels the combo cluster stacks. Decode the page at 4bpp through the sub-palette at VRAM <code>(48, 476)</code> (CBA word <code>0x7703</code>):</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Texels</th><th>Content</th></tr></thead>
     <tbody>
-      <tr><td><code>v 64..87</code></td><td>ten 24&times;24 digit cells, strip order <code>1234567890</code> - digit <code>d</code> is at <code>((d + 9) % 10) * 24</code></td></tr>
-      <tr><td><code>u 0..111, v 152..175</code></td><td><code>SUPER</code></td></tr>
-      <tr><td><code>u 0..111, v 176..199</code></td><td><code>HYPER</code></td></tr>
-      <tr><td><code>u 112..215, v 176..199</code></td><td>the shared tail <code>ARTS!!</code></td></tr>
-      <tr><td><code>u 0..127, v 200..223</code></td><td><code>MIRACLE</code></td></tr>
-      <tr><td><code>u 128..199, v 200..223</code></td><td><code>NEW</code></td></tr>
-      <tr><td><code>u 0..55, v 224..239</code></td><td><code>DAMAGE</code> label</td></tr>
-      <tr><td><code>u 0..31, v 240..255</code></td><td><code>HIT</code> label</td></tr>
-      <tr><td><code>u 32..79, v 240..255</code></td><td><code>TOTAL</code> label</td></tr>
+      <tr><td><code>v = 64..=87</code></td><td>ten 24&times;24 digit cells, strip order <strong><code>1234567890</code></strong></td></tr>
+      <tr><td><code>u = 0..=111, v = 152..=175</code></td><td>the word <code>SUPER</code></td></tr>
+      <tr><td><code>u = 0..=111, v = 176..=199</code></td><td>the word <code>HYPER</code></td></tr>
+      <tr><td><code>u = 112..=215, v = 176..=199</code></td><td>the shared tail <code>ARTS!!</code></td></tr>
+      <tr><td><code>u = 0..=127, v = 200..=223</code></td><td>the word <code>MIRACLE</code></td></tr>
+      <tr><td><code>u = 128..=199, v = 200..=223</code></td><td>the word <code>NEW</code></td></tr>
+      <tr><td><code>u = 0..=55, v = 224..=239</code></td><td>the <code>DAMAGE</code> label</td></tr>
+      <tr><td><code>u = 0..=31, v = 240..=255</code></td><td>the <code>HIT</code> label</td></tr>
+      <tr><td><code>u = 32..=79, v = 240..=255</code></td><td>the <code>TOTAL</code> label</td></tr>
     </tbody>
   </table>
   </div>
-  <p><strong>The four Arts banners are composed, not stored.</strong> Only one <code>ARTS!!</code> exists on the sheet. The banner emitter <code>FUN_801E2650</code> draws a pair of quads per call - the position-selected word, then always the <code>ARTS!!</code> tail - so the four positions render <code>NEW</code> / <code>HYPER</code> / <code>MIRACLE</code> / <code>SUPER ARTS!!</code>, the halves sliding in from opposite sides to a per-position seam.</p>
-  <p>This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle.html">battle</a>). In the port: <code>engine_battle_vm::battle_value_readout</code>.</p>
+  <p>The strip starts at <code>1</code>, so digit <code>d</code>'s cell is at <code>((d + 9) % 10) * 24</code>.</p>
+  <p>This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle-hud.html#chrome">battle HUD: screen chrome</a>).</p>
+  <h3 id="the-four-arts-banners-are-composed-not-stored">The four Arts banners are composed, not stored</h3>
+  <p>Only one <code>ARTS!!</code> exists on the sheet. The banner emitter <code>FUN_801E2650</code> draws a pair of quads per call: the first takes the position-selected word row, the second always takes <code>u 112..=215, v 176..=199</code>. The four positions render <code>NEW ARTS!!</code> / <code>HYPER ARTS!!</code> / <code>MIRACLE ARTS!!</code> / <code>SUPER ARTS!!</code>, the halves sliding in from opposite sides to a per-position seam.</p>
+  <p><code>ctx[+0x28B]</code> selects the banner and <code>ctx[+0x28C]</code> clocks it. It is the Arts announcement banner, not a full-screen flash (<a href="../reference/functions.html#fn-audio">function reference: audio</a>).</p>
+  <p>A host with the battle effect atlas resident already has the digits. The per-hit numeral's geometry and its pop / rise envelope are pinned in the port at <code>engine_battle_vm::battle_value_readout</code> (<code>crates/engine-battle-vm/src/battle_value_readout.rs</code>).</p>
+</section>
+
+<section class="doc-section" id="effect-texels">
+  <h2 id="effect-texels-in-vram---pixel-verified">Where the pixels come from</h2>
+  <p>The atlas carries only VRAM coordinates, so something else has to put texels there. Two texture pools serve battle effects, and both are verified pixel for pixel against captures.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Pool</th><th>Source</th><th>Residency</th><th>VRAM</th></tr></thead>
+    <tbody>
+      <tr><td><code>etim.dat</code></td><td>extraction 0870</td><td><strong>battle-only</strong>, uploaded on battle entry</td><td>pages <code>(320,0)</code> / <code>(384,0)</code> / <code>(448,0)</code>, CLUT rows 474..476</td></tr>
+      <tr><td><code>player_data</code> &sect;2 band</td><td>extraction 0874 &sect;2, eight TIMs</td><td><strong>field-resident</strong>, kept through battle</td><td><code>fb_y = 256+</code>, CLUT rows 473 / 475 / 478</td></tr>
+    </tbody>
+  </table></div>
+  <p>The uploader is <code>FUN_800198e0</code>, the general packed-image &rarr; VRAM routine: loader state <code>9</code> walks a pack and calls it per entry. It reads a per-chunk tag / flag word, builds a PSX <code>RECT</code>, and calls <code>FUN_800583c8</code> = <code>LoadImage</code> (name string at <code>0x800156d4</code>), keeping a CLUT cache at <code>0x8007BEC0</code>. The title / menu / save overlays and the type-<code>0x01</code> CLUT walker <code>FUN_8001fe70</code> use the same routine.</p>
+
+  <h3 id="etim-pool">The <code>etim.dat</code> pool</h3>
+  <p><code>etim.dat</code> matches VRAM pixel-exact in every stable Rim Elm battle capture: command menu, submenu, and the frames before and after a Seru capture. A still-loading frame matches partially.</p>
+  <p>Its pages sit at <code>fb_y = 0</code> in columns the field uses for town stage textures, so field captures hold unrelated texels there. The engine uploads it on battle entry (<code>engine-scene::scene::upload_flame_atlas_into_vram</code>) into a throwaway VRAM copy that battle exit discards.</p>
+
+  <h3 id="player-data-band">The <code>player_data</code> &sect;2 band</h3>
+  <p>The band holds eight TIMs (full table: <a href="character-mesh.html#textures">character-mesh: textures</a>, byte-exact against a live field VRAM dump):</p>
+  <ul class="bullets">
+    <li>the three field-character atlases at <code>(832,256)</code> / <code>(852,256)</code> / <code>(872,256)</code>;</li>
+    <li>two shared 256-colour pages at <code>(320,256)</code> / <code>(384,256)</code>;</li>
+    <li>two 16&times;64 extension tiles at <code>(880,384)</code> / <code>(880,448)</code>.</li>
+  </ul>
+  <p>During a Gimard cast, five blocks (<code>(832,256)</code>, <code>(852,256)</code>, <code>(872,256)</code>, <code>(880,384)</code>, <code>(880,448)</code>) match VRAM at their rect-header targets, and the <code>(320,256)</code> / <code>(384,256)</code> pages match a <code>town01</code> field capture byte-exact over 256 rows.</p>
+  <p>The engine uploads the band at scene entry (<code>scene::upload_effect_textures_into_vram</code>). The field VRAM-parity oracle applies the same upload image-pages-only (<code>upload_clut = false</code>). The per-entry <code>tim_scan</code> mis-slices these TIMs; <code>befect_cluster::scan_tims</code> resolves all eight.</p>
+
+  <h3 id="2d-billboards-sample-etim">2D billboards sample <code>etim</code></h3>
+  <p>The <code>efect.dat</code> atlas drives the per-frame billboard emit in <code>FUN_801E0088</code> pass 2. In a live battle capture on a melee impact frame, the white hit-spark is drawn as textured quads (<code>POLY_FT4</code> / <code>POLY_GT4</code>, commands <code>0x2c</code> / <code>0x2e</code> / <code>0x3c</code> / <code>0x3e</code>) sampling the <code>etim.dat</code> pages <code>(320,0)</code> and <code>(448,0)</code> at 4bpp with CLUT rows 473..480.</p>
+  <p>Those pages appear only in the impact frame, not in a command-menu frame of the same fight, where party and monster meshes sit at pages <code>(512,256)</code> / <code>(576,256)</code> / <code>(832,0)</code>. No on-screen primitive samples page <code>(0,0)</code> or a "tpage <code>0x7680</code>", and the battle has no 8bpp textured primitives. In the port, <code>World::active_effect_sprites</code> yields the effect page and CLUT from the atlas.</p>
+
+  <h3 id="the-3d-effect-model-library-is-etmd">The 3D effect-model library is <code>etmd.dat</code></h3>
+  <p>The 30-TMD pack of extraction 0871 loads verbatim at <code>0x800CA25C</code> in a live cast capture, and all 30 register into the TMD pool <code>DAT_8007C018</code> via <code>FUN_80026B4C</code> (battle init, loader case <code>0xb</code>, raw index <code>0x369</code>). In that solo-party capture they occupy <code>DAT_8007C018[3..32]</code>; the library base is <code>party_count + 2</code> (<a href="move-power.html#spawn-path">move-power: the model base</a>).</p>
+  <ul class="bullets">
+    <li>Gimard's flame is <code>DAT_8007C018[26]</code> in that capture, which is pack entry 23 (<a href="../subsystems/battle-action.html#summon-overlay">battle-action: summon overlay dispatch</a>).</li>
+    <li>The engine loads the library at scene entry (<code>engine-scene-host::scene_host::seed_effect_model_library_from_etmd</code>) into <code>World::global_tmd_pool[3..=32]</code>, overwriting the two field-pack tail slots as retail's battle init does. <code>GIMARD_TAIL_FIRE_MODEL_INDEX = 26</code>.</li>
+    <li>None of the five TMDs of extraction 0874 &sect;0 are resident in main RAM during the cast. 0874 &sect;0 is the <em>field</em> character pack: Vahn / Noa / Gala / savepoint / auxiliary (<a href="character-mesh.html#on-disc-layout">character-mesh: on-disc layout</a>).</li>
+    <li>That pack's smallest TMD (2 objects / 18 verts / 25 prims) bakes <code>cba=0x778E@(224,478)</code> / <code>tsb=0x001D@(832,256)</code> and looks flame-like. The engine keeps it only as a preview fallback (<code>engine-scene-host::scene_host::ETMD_TAIL_FIRE_MODEL_INDEX</code>).</li>
+  </ul>
+
+  <h3 id="how-the-gimard-flame-renders">How the Gimard flame renders</h3>
+  <p>A player Seru-magic cast pages in a per-summon code overlay, which supplies the summon's spawn logic: <code>FUN_8003EC70(id - 0x79)</code> &rarr; extraction PROT 903..913. Gimard is id <code>0x81</code>, whose attack is <em>Burning Attack</em>, so it loads PROT 903. The flame is posed like a monster body, with per-object rigid keyframes, and textured from the <code>player_data</code> band rather than <code>etim</code>.</p>
+  <details class="disclosure">
+    <summary>Capture and trace evidence for the flame's primitives, animation and render path</summary>
+    <div class="disclosure-body">
+      <ul class="bullets">
+        <li><strong>Primitives.</strong> In a mid-cast capture (decoded with <code>psx_ram_image::prim_pool</code>) the flame is about 15 Gouraud-textured primitives (<code>POLY_GT3</code> / <code>POLY_GT4</code>) in a ~40&times;50 px region. All sample page <code>(832,256)</code> at 4bpp with CLUT <strong>row 478</strong>, across columns 0 / 16 / 32 at once: the <code>player_data</code> &sect;2 band, not the 0870 pages.</li>
+        <li>The <code>cba</code> / <code>tsb</code> are applied at render time; none of the ~33 registered TMDs bakes that CBA.</li>
+        <li><strong>Animation is geometric, not CLUT cycling.</strong> Two animation-distinct capture frames (<code>battle_gimard_tail_fire_a</code> / <code>_b</code>) have a byte-identical CLUT band (VRAM rows 470..499) while their framebuffers differ by about 21%.</li>
+        <li><strong>Render path.</strong> A PCSX-Redux trace of a player Gimard cast shows the battle per-actor draw <code>FUN_80048A08</code> in lockstep with the rigid-TRS keyframe decoder <code>FUN_8004998C</code> &rarr; <code>FUN_80043390</code>. So the player summon is posed like a monster body, with per-object rigid TRS keyframes. The port is the battle TRS-keyframe draw in <code>engine-vm/anim_vm.rs</code>.</li>
+        <li><strong>Stager overlays.</strong> Extraction 903..913 carry real move-VM part records, recovered at link base <code>0x801F69D8</code> by <code>legaia_overlay_images::summon_overlay</code>. The <code>jal 0x80023070</code> is in the SCUS stager <code>FUN_80021B04</code>, not in the overlay.</li>
+        <li>The stager spawns 8 flame part-actors via <code>FUN_80021B04</code>; that phase loop is decoded from extraction 905, the spell-<code>0x83</code> slot. The engine drives the records as a <code>summon::SummonScene</code>, which per the trace is not the player summon's per-frame render path.</li>
+        <li><strong>CLUT uploads.</strong> The overlay's three conditional <code>LoadImage</code> calls (<code>RECT = {x=0, y=481+s5, w=240, h=1}</code>, source <code>a2 + s5*480 + 0x894</code>) target VRAM row 481+, the party-CLUT region, not row 478.</li>
+      </ul>
+      <p>Hit counts from the trace on the catalogued <code>gimard_burning_attack</code> state (<code>scripts/pcsx-redux/autorun_enemy_move_render_path.lua</code>, 400 vsyncs):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Routine</th><th>Hits</th></tr></thead>
+        <tbody>
+          <tr><td><code>FUN_80048A08</code> (per-actor draw)</td><td class="num">213</td></tr>
+          <tr><td><code>FUN_8004998C</code> (TRS keyframe decoder)</td><td class="num">213</td></tr>
+          <tr><td><code>FUN_80023070</code> (move-VM part tick)</td><td class="num">11</td></tr>
+          <tr><td><code>FUN_801F7088</code></td><td class="num">0</td></tr>
+        </tbody>
+      </table></div>
+      <p>The rate is one per live actor per game frame: 2 per frame in that 1-vs-1 cast, 6 in a 3-vs-3 encounter (<code>rim_elm_queen_bee_battle</code>, 1006 hits over 900 vsyncs), 2 in <code>rim_elm_gimard_victory</code> (420 over 700).</p>
+      <p><strong>The enemy move differs.</strong> <em>Tail Fire</em> (spell id <code>0x27</code>) seats the move-FX module PROT 0900 in slot B and renders as one move-VM part-actor in the pool <code>DAT_801C90F0</code>, ticked by <code>FUN_80021DF4</code> &rarr; <code>FUN_80023070</code> (<a href="../subsystems/battle-action.html#summon-overlay">battle-action: enemy "Fire Tail"</a>).</p>
+      <p><code>FUN_80023070</code>'s per-frame hit count tracks the pool's live-slot count (13 parts &rarr; 12-14 hits; pool drained &rarr; 0), with <code>FUN_80021DF4</code> 1:1 beside it. The engine renders the static flame mesh with the row-478 CLUT.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="consumer-cluster">
-  <h2>Runtime: pool, spawn, and the bit-7 multiplex</h2>
-  <p>Three battle-overlay routines own the format: an <strong>init</strong> that zeroes the pool and converts both packs' offsets to pointers; a <strong>spawn</strong> API <code>(effect_id, world_pos, angle)</code> that takes the first free master slot and points its cursor at <code>script + 4</code>; and a two-pass <strong>per-frame walker</strong> - pass 1 advances the 32 master slots and spawns children from the next 14-byte instruction, pass 2 turns the 128 child slots into GPU sprite quads from the atlas.</p>
-  <table class="layout">
-    <thead><tr><th>Offset</th><th>Size</th><th>Region of <code>_DAT_8007BD30</code></th></tr></thead>
+  <h2>Runtime: the three consumers and their pool</h2>
+  <p>Three routines in the battle overlay (PROT 0898) own the format: an init, a public spawn call and a per-frame walker. Their dumps are <code>ghidra/scripts/funcs/overlay_battle_*.txt</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Function</th><th>Span</th><th>Role</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x000</code></td><td>16</td><td>table head: <code>(u16 id, u16 param, buf+8, pack0+4, pack1+4)</code> written by init</td></tr>
-      <tr><td><code>+0x010</code></td><td>4096</td><td>128 &times; 32-byte child slots (per-sprite render state)</td></tr>
-      <tr><td><code>+0x1010</code></td><td>896</td><td>32 &times; 28-byte master slots (per-effect instance)</td></tr>
+      <tr><td><code>0x801DE914</code></td><td><code>0x138</code></td><td>init / pack fixup</td></tr>
+      <tr><td><code>0x801DFDF8</code></td><td><code>0x290</code></td><td>public spawn-effect API</td></tr>
+      <tr><td><code>0x801E0088</code></td><td><code>0x970</code></td><td>per-frame walker (update + render)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="runtime-pool-layout">Runtime pool layout (<code>_DAT_8007BD30</code>, 5008 bytes total)</h3>
+  <p>The pool is one allocation with a head record, the child slots and the master slots, in that order.</p>
+  <div class="byte-map" role="img" aria-label="Effect pool: 16-byte head record, 128 child slots of 32 bytes, 32 master slots of 28 bytes">
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x000</span><span class="bm-name">head record</span><span class="bm-size">16 B</span></div>
+    <div class="bm-cell" style="--w:14"><span class="bm-off">+0x010</span><span class="bm-name">child slots</span><span class="bm-size">128 &times; 32 B = 4096</span></div>
+    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x1010</span><span class="bm-name">master slots</span><span class="bm-size">32 &times; 28 B = 896</span></div>
+  </div>
+  <table class="layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x000</code></td><td>16</td><td>head record set by init</td></tr>
+      <tr><td><code>+0x010</code></td><td>4096</td><td>128 &times; 32-byte child slots: per-sprite render state</td></tr>
+      <tr><td><code>+0x1010</code></td><td>896</td><td>32 &times; 28-byte master slots: per-effect-instance state</td></tr>
     </tbody>
   </table>
-  <p>The three regions account for the pool exactly: <code>16 + 4096 + 896 = 5008</code>, the size init zeroes.</p>
-  <p>A battle move reaches this pool through its <a href="move-power.html">move-power</a> effect lists (<code>+0x12</code> / <code>+0x16</code>). Each list byte multiplexes two id spaces by bit 7:</p>
+  <p>The three regions account for the pool exactly: <code>16 + 4096 + 896 = 5008</code>. The init zeroes <code>0x4E4 = 1252</code> words, the same 5008 bytes (<code>sltiu v0,a0,0x4e4</code> at <code>0x801DE938</code>). 32 simultaneous effects at about 4 sprites each fill the 128-child pool.</p>
+  <p>The 16-byte head record, written by init:</p>
+  <div class="byte-map" role="img" aria-label="Pool head record: u16 id, u16 param, pointer to the atlas, pointer past pack0 count, pointer past pack1 count">
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0</span><span class="bm-name">id</span><span class="bm-size">u16 motion scale</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x2</span><span class="bm-name">param</span><span class="bm-size">u16 world scale</span></div>
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x4</span><span class="bm-name">buf + 8</span><span class="bm-size">u32 atlas ptr</span></div>
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x8</span><span class="bm-name">pack0_data + 4</span><span class="bm-size">u32 ptr</span></div>
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0xC</span><span class="bm-name">pack1_data + 4</span><span class="bm-size">u32 ptr</span></div>
+  </div>
+
+  <h3 id="init">Init: <code>0x801DE914</code></h3>
+  <p>The battle scene loader <code>FUN_800520F0</code> calls it from case <code>0xE</code> with <code>(id=0x1000, param=0xA00)</code>. It does four things:</p>
+  <ol class="bullets">
+    <li>zeroes the 5008-byte pool at <code>_DAT_8007BD30</code>;</li>
+    <li>treats <code>_DAT_8007BD5C</code> as the 2-pack and converts both packs' offsets to pointers (gated by <code>byte[3] == 0</code>, so the fixup runs once);</li>
+    <li>writes the 16-byte head record <code>(u16 id, u16 param, u32 buf+8, u32 pack0_data+4, u32 pack1_data+4)</code>;</li>
+    <li>sets the init flag <code>_DAT_8007BD58 = 1</code>.</li>
+  </ol>
+  <p>The two immediates are the walker's global scalars. Pool <code>+0</code> (<code>0x1000</code>) is the child <strong>motion scale</strong>; at that unity value <code>* scale * 8 &gt;&gt; 15</code> reduces to <code>pos += vel * frame_speed</code>. Pool <code>+2</code> (<code>0xA00</code>) is the sprite <strong>world scale</strong>: <code>quad_size = atlas_w/h * 0xA00 &gt;&gt; 8</code>, ten times the texel size before projection.</p>
+
+  <h3 id="spawn-api">Spawn API: <code>0x801DFDF8</code></h3>
+  <p>The signature is <code>(byte effect_id, short* world_pos, ushort angle)</code>. It reads <code>pack1[effect_id]</code> from the head record, allocates the first free slot in the 32 &times; 28-byte master pool, writes position and angle, copies the script header bytes, and sets the script cursor to <code>entry + 4</code>. With flags bit 0 set it randomizes the spawn offsets as described under <a href="#pack1-entry-effect-script">the effect script</a>.</p>
+  <p>Two ids are special-cased: <code>4 &rarr; 0x801F5D90</code> and <code>0x13 &rarr; 0x801F5CF8</code>. Those targets are not pack1 scripts.</p>
+  <details class="disclosure">
+    <summary>What ids <code>0x04</code> and <code>0x13</code> run instead</summary>
+    <div class="disclosure-body">
+      <p>Each target is an 18-byte move-VM program in PROT 0898's tail, <code>WAIT_SET 0 / 0x17 &lt;mode&gt; / WAIT_SET 0 / HALT</code>, with mode <code>0</code> at <code>0x801F5D90</code> and mode <code>1</code> at <code>0x801F5CF8</code>. Each sits one alignment word before the burst stager record its mode selects (<code>0x801F5DA4</code> / <code>0x801F5D0C</code>).</p>
+      <p>Op <code>0x17</code> is the battle-overlay escape into the radial particle burst <code>FUN_801F30C4</code>, whose two arms are the same burst at two radii.</p>
+      <p>A <code>--retail-parts</code> film lists the trigger as a part node on the pass the hit seats it, its twelve children beside it, and the trigger halted on the next pass, so the address does run as a move buffer. Burst anatomy and the pass each child first ticks on: <a href="../reference/functions.html#fn-battle">function reference: battle</a>.</p>
+    </div>
+  </details>
+
+  <h3 id="per-frame-walker">Per-frame walker: <code>0x801E0088</code></h3>
+  <p>The walker runs two passes over the pool each frame.</p>
   <ul class="bullets">
-    <li><code>0x01..=0x63</code> is the 3D move-FX path (prototype table <code>0x801F6324</code>, not this pool; <code>0x64</code> = screen flash).</li>
-    <li><code>0x80..=0xFE</code> spawns <code>pack1[id &amp; 0x7F]</code> here.</li>
+    <li><strong>Pass 1</strong> does spawn cadence plus child animation and motion: it advances the 32 master slots, spawning a child from the next 14-byte record when a master's wait expires. It repeats <code>DAT_1F800393</code> times for frame-skip catch-up.</li>
+    <li><strong>Pass 2</strong> renders one flat textured semi-transparent quad per live child from the atlas: <code>0x09000000</code> packet tag, <code>0x2E</code>-code primitive, brightness from a triangular age envelope, submitted through <code>func_0x8003D2C4</code>.</li>
   </ul>
-  <p>Two ids are special-cased: <code>0x04</code> and <code>0x13</code> resolve to 18-byte move-VM trigger programs in the overlay tail (the two arms of the radial particle burst), not pack1 scripts. The engine models the split as <code>EffectListEntry::{Spawn, AltEffect}</code>.</p>
+  <p>The per-slot algebra is on <a href="../subsystems/effect-vm.html#how-it-works">Effect VM: pass-1 state algebra</a>.</p>
+</section>
+
+<section class="doc-section" id="how-a-move-reaches-this-2d-pool---the-bit-7-multiplex">
+  <h2>How a move reaches the 2D pool: the bit-7 multiplex</h2>
+  <p>A battle move does not name an effect script directly. It carries lists of effect-id bytes, and each byte selects one of two id spaces by its top bit. Two producers walk such lists and call the spawn wrapper <code>FUN_801DFDF0</code>.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Byte</th><th>Path</th><th>What runs</th></tr></thead>
+    <tbody>
+      <tr><td>bit 7 clear, <code>0x01..=0x63</code></td><td>3D move-FX</td><td>prototype <code>0x801F6324[id]</code> staged through <code>FUN_80050ED4</code> &rarr; <code>FUN_80021B04</code> (the move-VM scene graph, not this pool)</td></tr>
+      <tr><td><code>0x64</code></td><td>screen flash</td><td>hardcoded</td></tr>
+      <tr><td>bit 7 set, <code>0x80..=0xFE</code></td><td>this pool</td><td><code>FUN_801DFDF0(id &amp; 0x7F)</code> spawns <code>pack1[id &amp; 0x7F]</code>, including the two special-cased ids</td></tr>
+    </tbody>
+  </table></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Producer</th><th>List it walks</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_801e09f8</code></td><td>a move-power record's <code>+0x12</code> / <code>+0x16</code> lists (<a href="move-power.html#effect-lists">move-power: effect-id lists</a>)</td></tr>
+      <tr><td><code>FUN_801e22c8</code></td><td>a cue-group record at <code>0x801F6470</code>, 5-byte stride, indexed by its group-id argument (<a href="move-power.html#cue-groups">move-power: cue-group table</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>The engine models the split as <code>game-tables::move_power::EffectListEntry</code> (<code>Spawn</code> vs <code>AltEffect</code>).</p>
+  <h3 id="cue-group-producer">The cue-group producer also swaps a palette row</h3>
+  <p><code>FUN_801e22c8</code> is called by the battle effect driver <code>FUN_800402f4</code>, which passes either the neutral modulation colour <code>0x808080</code> or a coloured flash. On its bit-7-clear arm it stages the prototype at scale <code>0x1000</code> unconditionally.</p>
+  <p>When <code>0x801F6418[id] != 0</code> it also hands an 8-byte <code>[x, 0x1DC, 0x10, 1]</code> block to <code>FUN_80058490</code>. This arm has no <code>&lt; 0x32</code> bound, unlike the matching arm of <code>FUN_801DEA50</code>.</p>
+  <p><code>FUN_80058490</code> is <strong><code>MoveImage</code></strong>: it materialises the string <code>MoveImage</code> at <code>0x800156EC</code> (<code>0x800584AC..0x800584B4</code>) and passes it with the block to <code>FUN_80058170</code>. The block is a PsyQ <code>RECT</code>, and the copy lands at <code>(0xE0, 0x1DC)</code>: a 16-entry CLUT row at VRAM <code>y = 476</code>.</p>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: <code>0x801F6418</code> is a palette source column, not a sound id</p>
+    <p>The table at <code>0x801F6418</code> holds that CLUT row's <strong>source x</strong> (values <code>0x00</code> / <code>0xB0</code> / <code>0xC0</code> / <code>0xD0</code>). It is not a sound id (<a href="art-data.html">art-data: the cue tables</a>). Provenance: <code>FUN_801e22c8 in PROT entry 0898</code>, <code>ghidra/scripts/funcs/overlay_battle_action_801e22c8.txt</code> (disassembly).</p></aside>
+
+  <h3 id="effect-id--triggering-move---the-join-run-against-the-disc">Which moves fire which effect</h3>
+  <p>There is no string table naming effects; an effect's identity is its <code>(space, id)</code> key plus the moves that cite it. The join derives from the disc: <code>legaia_game_tables::move_power::effect_trigger_index</code> builds it, and <code>asset move-power &lt;PROT 0898 entry&gt; --effect-index</code> prints it (<code>--json</code> for the machine form).</p>
+  <p>On the retail disc, 38 of the 44 move-power records are populated, and they cite <strong>28</strong> distinct keys.</p>
+  <ul class="bullets">
+    <li><strong>Each space uses one small band.</strong> The move-power lists cite only <code>efect2d 0x0B..=0x1E</code> (12 ids) and <code>proto3d 0x12..=0x2C</code> (15 ids). Other ids reach the pool through the cue-group table or the ambient / cast paths.</li>
+    <li><strong>Two keys are the generic hit sprites.</strong> <code>efect2d 0x0D</code> (13 moves) and <code>efect2d 0x0E</code> (10). The remaining 26 keys average two moves each, and 13 are cited by exactly one move.</li>
+    <li><strong>The contact / launch split is real.</strong> 14 keys are cited from both lists, 6 from <code>+0x12</code> only, 8 from <code>+0x16</code> only.</li>
+    <li><strong>The screen flash has one citer</strong> (move <code>0x06</code>, launch).</li>
+    <li><strong>Six of the fifteen <code>proto3d</code> keys swap a palette.</strong> Nine carry CLUT source-x <code>0x00</code>; <code>0x1F</code> is <code>0xB0</code>; <code>0x1E</code>, <code>0x27</code>, <code>0x28</code>, <code>0x2A</code>, <code>0x2B</code>, <code>0x2C</code> are <code>0xD0</code>. Accessor: <code>legaia_game_tables::move_power::EffectAuxTables::effect_clut_x</code>; the CLI prints the column under the stale label <code>sfx=</code>.</li>
+  </ul>
+  <p>Move ids resolve to names through the SCUS spell-name table (<a href="spell-table.html">spell-table</a>; <code>asset spell-names</code>). The bands are those of <a href="move-power.html#indexing">move-power: indexing</a>: <code>0x04..=0x1F</code> unnamed internal tiers, <code>0x25..=0x74</code> named monster specials.</p>
+  <details class="disclosure">
+    <summary>The full join: 28 effect keys and the move ids that cite them</summary>
+    <div class="disclosure-body">
+      <p>"Fired from" is the union over a key's citers: <em>contact</em> = cited from <code>+0x12</code> only, <em>launch</em> = from <code>+0x16</code> only, <em>both</em> = cited from <code>+0x12</code> by some move and from <code>+0x16</code> by some move.</p>
+      <div class="table-wrap"><table class="compact">
+        <thead><tr><th>Key</th><th>Triggering move ids</th><th>Fired from</th></tr></thead>
+        <tbody>
+          <tr><td><code>efect2d 0x0B</code></td><td><code>0x37</code>, <code>0x3F</code>, <code>0x69</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x0D</code></td><td><code>0x04</code>, <code>0x05</code>, <code>0x06</code>, <code>0x25</code>, <code>0x2A</code>, <code>0x36</code>, <code>0x37</code>, <code>0x3F</code>, <code>0x46</code>, <code>0x61</code>, <code>0x68</code>, <code>0x69</code>, <code>0x6A</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x0E</code></td><td><code>0x05</code>, <code>0x06</code>, <code>0x25</code>, <code>0x2A</code>, <code>0x36</code>, <code>0x46</code>, <code>0x61</code>, <code>0x68</code>, <code>0x69</code>, <code>0x6A</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x0F</code></td><td><code>0x28</code>, <code>0x33</code>, <code>0x67</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x10</code></td><td><code>0x2A</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x11</code></td><td><code>0x2B</code>, <code>0x64</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x12</code></td><td><code>0x6A</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x13</code></td><td><code>0x05</code>, <code>0x36</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x16</code></td><td><code>0x61</code></td><td>both</td></tr>
+          <tr><td><code>efect2d 0x18</code></td><td><code>0x19</code>, <code>0x1D</code></td><td>contact</td></tr>
+          <tr><td><code>efect2d 0x1D</code></td><td><code>0x06</code></td><td>launch</td></tr>
+          <tr><td><code>efect2d 0x1E</code></td><td><code>0x3F</code></td><td>contact</td></tr>
+          <tr><td><code>flash</code></td><td><code>0x06</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x12</code></td><td><code>0x19</code>, <code>0x1D</code>, <code>0x32</code>, <code>0x35</code>, <code>0x66</code></td><td>contact</td></tr>
+          <tr><td><code>proto3d 0x15</code></td><td><code>0x1A</code>, <code>0x1E</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x16</code></td><td><code>0x1A</code>, <code>0x1E</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x19</code></td><td><code>0x1C</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x1A</code></td><td><code>0x1C</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x1B</code></td><td><code>0x04</code>, <code>0x25</code>, <code>0x27</code>, <code>0x46</code>, <code>0x61</code></td><td>both</td></tr>
+          <tr><td><code>proto3d 0x1C</code></td><td><code>0x2D</code>, <code>0x63</code>, <code>0x68</code></td><td>both</td></tr>
+          <tr><td><code>proto3d 0x1D</code></td><td><code>0x05</code>, <code>0x2A</code>, <code>0x36</code></td><td>both</td></tr>
+          <tr><td><code>proto3d 0x1E</code></td><td><code>0x34</code>, <code>0x37</code>, <code>0x69</code></td><td>both</td></tr>
+          <tr><td><code>proto3d 0x1F</code></td><td><code>0x37</code>, <code>0x3A</code>, <code>0x65</code>, <code>0x6A</code></td><td>both</td></tr>
+          <tr><td><code>proto3d 0x27</code></td><td><code>0x06</code></td><td>contact</td></tr>
+          <tr><td><code>proto3d 0x28</code></td><td><code>0x06</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x2A</code></td><td><code>0x3F</code></td><td>contact</td></tr>
+          <tr><td><code>proto3d 0x2B</code></td><td><code>0x3F</code></td><td>launch</td></tr>
+          <tr><td><code>proto3d 0x2C</code></td><td><code>0x3F</code></td><td>contact</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </details>
+
   <h3 id="side-band-handler">Side-band streaming files</h3>
-  <p>A separate loader case streams one of two runtime-only files by raw TOC index: <code>summon.dat</code> (<code>0x37F</code> = extraction 893) when bit 7 of <code>_DAT_8007BD24[0x26B]</code> is set, else <code>readef.DAT</code> (<code>0x380</code> = 894). Both carry per-special-attack CLUT rows, 4bpp pages and summon-creature actor records - decoded on <a href="summon-readef.html">summon-readef</a>.</p>
+  <p>A separate handler, <code>0x801F17F8</code>, called from <code>FUN_800520F0</code> case <code>0xFF</code>, streams one of two runtime files via <code>FUN_800558FC</code>:</p>
+  <ul class="bullets">
+    <li><code>data\battle\summon.dat</code> when <code>_DAT_8007BD24[0x26B] &amp; 0x80 != 0</code>;</li>
+    <li><code>data\battle\readef.dat</code> otherwise.</li>
+  </ul>
+  <p><code>FUN_800558FC</code> ignores the path string and uses its fourth argument as a raw TOC index: <code>summon.dat</code> = <code>0x37F</code>, <code>readef.DAT</code> = <code>0x380</code>, i.e. <strong>extraction entries 893 / 894</strong> (raw &minus; 2), 103 / 78 slots of <code>0x10800</code> bytes.</p>
+  <p>This is byte-verified in the <code>battle_gimard_tail_fire_a</code> save state: the stream buffer matches the disc slot, and slot 0's CLUT and texture page match VRAM <code>(0,488)</code> / <code>(512,0)</code>. Both files carry per-special-attack CLUT rows, 4bpp pages and summon-creature actor records; the format and its parser (<code>legaia_actor_formats::summon_readef</code>) are on <a href="summon-readef.html">summon-readef</a>.</p>
 </section>
 
 <section class="doc-section" id="on-disc-effect-bundle-magic-0x02018b0c">
-  <h2>On-disc effect bundle (magic <code>0x02018B0C</code>)</h2>
-  <p><strong><code>0x02018B0C</code> is not a magic, and this is not an effect format.</strong> The word is a DATA_FIELD chunk header, <code>(0x02 &lt;&lt; 24) | payload_len</code>: asset type <code>0x02</code> (a pack of meshes) with a <code>0x018B0C</code>-byte payload, and that payload is an ordinary <a href="pack.html">pack</a> of 29 Legaia TMDs. The fields the bundle reading named are the pack's own words. The detector <code>legaia_container_formats::effect_bundle::detect</code> still finds it.</p>
+  <h2>The "on-disc effect bundle" is a pack of meshes (<code>0x02018B0C</code>)</h2>
+  <p><strong><code>0x02018B0C</code> is not a magic, and this is not an effect format.</strong> The word is a <a href="data-field.html">DATA_FIELD</a> chunk header, <code>(0x02 &lt;&lt; 24) | payload_len</code>: asset type <code>0x02</code> (<a href="asset-type.html">TMD pack</a>) with a <code>0x018B0C</code>-byte payload, and that payload is an ordinary <a href="pack.html"><code>container-formats::pack</code></a> of 29 Legaia TMDs. The fields the bundle reading named are the pack's own words.</p>
+  <div class="byte-map" role="img" aria-label="Chunk header word, pack count 29, 29 word offsets, then 29 TMD members">
+    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0</span><span class="bm-name">chunk header</span><span class="bm-size">u32 = 0x02018B0C</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">count = 29</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+8</span><span class="bm-name">word_offsets[0]</span><span class="bm-size">u32 = 0x1E</span></div>
+    <div class="bm-cell" style="--w:8"><span class="bm-off">+12</span><span class="bm-name">word_offsets[1..29]</span><span class="bm-size">28 &times; u32</span></div>
+    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">pack +0x78</span><span class="bm-name">29 TMDs</span><span class="bm-size">to end of payload</span></div>
+  </div>
   <table class="layout">
-    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Offset</th><th>Size</th><th>What the bundle reading called it</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td><code>+0</code></td><td>u32</td><td>&ldquo;magic&rdquo;</td><td>chunk header: type <code>0x02</code>, length <code>0x018B0C</code></td></tr>
-      <tr><td><code>+4</code></td><td>u32</td><td><code>HEADER_A</code></td><td>pack <code>count</code> = 29</td></tr>
-      <tr><td><code>+8</code></td><td>u32</td><td><code>HEADER_B</code></td><td>first word offset <code>0x1E</code>: member 0 begins right after the table</td></tr>
-      <tr><td><code>+12</code></td><td>28 &times; u32</td><td>&ldquo;offset table&rdquo;</td><td>the other 28 word offsets (<code>0x17F4 .. 0x404D</code>); times four, each lands on a TMD header</td></tr>
-      <tr><td>after table</td><td></td><td>members</td><td>29 Legaia TMDs; member 0 has 382 verts and 760 primitives</td></tr>
+      <tr><td><code>+0</code></td><td>u32</td><td>magic <code>0x02018B0C</code></td><td>chunk header: type <code>0x02</code>, length <code>0x018B0C</code></td></tr>
+      <tr><td><code>+4</code></td><td>u32</td><td><code>HEADER_A</code> = <code>0x1D</code></td><td>pack <code>count</code> = 29</td></tr>
+      <tr><td><code>+8</code></td><td>u32</td><td><code>HEADER_B</code> = <code>0x1E</code></td><td><code>word_offsets[0]</code> = <code>0x1E</code>: member 0 begins at pack <code>+0x78</code>, right after the table</td></tr>
+      <tr><td><code>+12</code></td><td>28 &times; u32</td><td>an offset table that "does not align with sub-TMDs"</td><td><code>word_offsets[1..29]</code>, <code>0x17F4..0x404D</code>; times four they land on 28 more TMD headers</td></tr>
     </tbody>
   </table>
-  <p>The offsets never lined up with the meshes because they were read as byte offsets. Two identical copies exist: one in raw TOC entry 1 (the GAME OVER screen's data, whose overlay registers each mesh through <code>FUN_80026B4C</code>) and one in extraction entry 0. No battle-effect code reads either. The word <code>0x01059B84</code> is the same misreading: it is a DATA_FIELD chunk header, <code>(TIM_LIST &lt;&lt; 24) | payload_len</code>, on a scene's texture pack (<a href="field-pack.html">field-pack</a>).</p>
+  <p>All 29 members open with the Legaia TMD magic <code>0x80000002</code>. Member 0 is the 382-vertex, 760-primitive mesh the bundle reading called the master TMD. The offsets "did not align" only because they were read as byte offsets.</p>
+  <h3 id="bundle-copies">Two identical copies, one consumer</h3>
+  <p>Two copies sit in <code>PROT.DAT</code>, identical byte for byte:</p>
+  <ul class="bullets">
+    <li>raw TOC entry 1 (<code>gameover_data</code>, <code>PROT.DAT</code> <code>0x23A2C</code>), after a one-TIM <code>TIM_LIST</code> chunk;</li>
+    <li>extraction entry 0 (<code>0000_init_data</code>; <code>0x10270</code> in the entry, <code>PROT.DAT</code> <code>0x4CA70</code>), after a two-TIM one.</li>
+  </ul>
+  <p>The <code>0xFF</code>-fill "preamble" of the bundle reading is those TIMs' pixels.</p>
+  <p>The raw-entry-1 copy has a consumer: the GAME OVER overlay (PROT 0902) walks that entry's chunks and hands each type-<code>0x02</code> member to the TMD registrar <code>FUN_80026B4C</code> (<code>jal</code> at <code>0x801CEA20</code>). No battle-effect code reads either copy. The loaders are on <a href="../subsystems/boot.html">boot</a>.</p>
+  <h3 id="bundle-detector">The detector that still finds it</h3>
+  <p><code>legaia_container_formats::effect_bundle</code> still detects the chunk by those words: <code>effect_bundle::detect</code> reports <code>magic_offset</code>, the chunk header's position. <code>legaia_container_formats::pack</code> over the payload is the reading that holds. Implementation: <code>crates/container-formats/src/effect_bundle.rs</code>.</p>
+<pre><code>use legaia_container_formats::effect_bundle;
+if let Some(eb) = effect_bundle::detect(&amp;buf) {
+    println!("magic @ 0x{:X}, asset region 0x{:X}..0x{:X}",
+             eb.magic_offset, eb.assets_start, eb.file_size);
+    for (i, slot) in eb.slots.iter().enumerate() {
+        let size = slot.size.map(|s| format!("{}", s)).unwrap_or("?".into());
+        println!("  slot[{}] off=0x{:X} size={}", i, slot.offset, size);
+    }
+}</code></pre>
+  <h3 id="the-0x01059b84-word-is-not-this-bundles-sibling-magic">The <code>0x01059B84</code> word is not this bundle's sibling magic</h3>
+  <p><code>0x01059B84</code> is not a magic either, and for the same reason: it is a DATA_FIELD chunk header, <code>(TIM_LIST &lt;&lt; 24) | payload_len</code>, on <code>town01</code>'s texture pack (payload length <code>0x059B84</code>). See <a href="field-pack.html">field-pack</a>. The two words are siblings only in that both are chunk headers read as magics.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -247,7 +559,7 @@
     <summary>Open questions and history</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>Effect id &rarr; name - as close as the disc gets.</strong> There is no string table, so an effect is named only by its space, its id, and the moves that fire it. That join is built and run: 38 of the move-power table's 44 populated records cite 28 distinct effect keys, and each space uses one small contiguous band rather than its whole range. Two of the 28 are the generic hit sprites - one is cited by thirteen moves, another by ten - while thirteen keys belong to a single move each.</li>
+        <li><strong>Effect id &rarr; name - as close as the disc gets.</strong> There is no string table, so an effect is named only by its space, its id, and the moves that fire it. That join is built and run: 38 of the 44 move-power records are populated, and they cite 28 distinct effect keys, and each space uses one small contiguous band rather than its whole range. Two of the 28 are the generic hit sprites - one is cited by thirteen moves, another by ten - while thirteen keys belong to a single move each.</li>
         <li><strong>The low-band <code>readef.DAT</code> aux-slot consumer &mdash; settled.</strong> The slot is an <code>&#39;M&#39; &#39;E&#39;</code> keyframe archive, streamed by <code>FUN_801F17F8</code> and read once outside the applier, at <code>0x8004BCA8</code> in <code>FUN_8004AD80</code>: the selected entry expands into the scratch at <code>gp[0xA24]</code> and that pointer becomes the art entry&rsquo;s <code>+0x88</code> stream pointer. See <a href="summon-readef.html">summon-readef</a>.</li>
         <li><strong>The <code>0x02018B0C</code> &ldquo;bundle&rdquo; &mdash; settled.</strong> A TMD-pack chunk header on 29 meshes; the GAME OVER overlay is the consumer of the raw-entry-1 copy.</li>
       </ul>
