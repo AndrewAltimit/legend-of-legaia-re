@@ -919,6 +919,18 @@ fn the_moves_page_matches() {
             });
         }
     }
+    // And the list's more-rows arrows.
+    for id in [
+        legaia_font::sprite_cell_ids::LIST_UP,
+        legaia_font::sprite_cell_ids::LIST_DOWN,
+    ] {
+        cells.push(legaia_font::SpriteCellSrc {
+            id,
+            w: 8,
+            h: 8,
+            rgba: vec![0xFF; 8 * 8 * 4],
+        });
+    }
     rig.font = rig.font.clone().with_sprite_cells(&cells);
     let font_cells = rig.font.clone();
     let cell = move |id: u16| {
@@ -990,6 +1002,7 @@ fn the_moves_page_matches() {
     };
     let mut rng = Rng(0x4D4F_5645);
     let (mut empty, mut previewed, mut halved, mut inked, mut arrowed) = (0, 0, 0, 0, 0);
+    let mut listed = 0;
     for run in 0..3_000 {
         let id = rng.below(3);
         let seat = rng.below(3);
@@ -1105,6 +1118,22 @@ fn the_moves_page_matches() {
             });
             arrowed += 1;
         }
+        // The more-rows arrows, pictograms `0x67` / `0x68`
+        // (`0x801D4794..0x801D4808`).
+        for p in crate::menu_painters::pictos(&log) {
+            let id = match p.id {
+                0x67 => legaia_font::sprite_cell_ids::LIST_UP,
+                0x68 => legaia_font::sprite_cell_ids::LIST_DOWN,
+                _ => continue,
+            };
+            let src = cell(id);
+            want.push(TextDraw {
+                dst: (p.x, p.y, src.2, src.3),
+                src,
+                color: [1.0; 4],
+            });
+            listed += u32::from(p.id == 0x68);
+        }
         let on_grid = |d: &[TextDraw]| -> Vec<_> {
             let mut v: Vec<_> = d
                 .iter()
@@ -1151,7 +1180,7 @@ fn the_moves_page_matches() {
         halved += u32::from(half && count > 0);
     }
     assert!(
-        empty > 300 && previewed > 1000 && halved > 500 && arrowed > 3000,
-        "{empty} {previewed} {halved} {arrowed} {inked}"
+        empty > 300 && previewed > 1000 && halved > 500 && arrowed > 3000 && listed > 300,
+        "{empty} {previewed} {halved} {arrowed} {inked} {listed}"
     );
 }
