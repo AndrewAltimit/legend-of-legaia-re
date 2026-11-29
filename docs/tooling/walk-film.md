@@ -97,7 +97,10 @@ A retail pass reads the pad the probe set one vsync earlier, and a pass is on a 
 
 Both sides log the cue ring. Retail's `cues` column is the ring's four ids (`0x8007B6D8`, `-1` empty), and an id that newly fills a slot is a push (the ager empties a played slot the frame after, so a re-push shows as a new fill). The engine's is the ids its producers handed out that tick, read off a tap on `World::take_sfx_ring_ops` (`World::open_sfx_ring_tap`), since the session drains the ring for its director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs.
 
-The hosts key the pause menu's blips on their own (`AudioDirector::queue_ui_cue`), off the raw edge before the tick, so they are not on the engine's ring; the film asks the same engine rule the hosts do (`field_menu_dispatch::pause_frame_blip`, and a confirm for an open that is not the field VM's) and puts the blip in the column, where retail's ring carries it (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out). The menu films pair every retail push; the host's cursor blip lands two or three vsyncs ahead of retail's, which sounds it on the frame its pad pipeline hands the menu the press, and the host blips a cursor press under the open wipe that retail never sounds.
+The hosts key the pause menu's blips on their own (`AudioDirector::queue_ui_cue`), so they are not on the engine's ring.
+They key them off the edge the menu reads (`BootSession::pause_menu_edge` after the slide gate): in the retail-faithful mode a confirm sounds two vsyncs after the press and a cursor step three, and nothing sounds before the wipe spawns the menu.
+The session's own menu step keys the blip by the same rule (`field_menu_dispatch::pause_frame_blip`, read back with `BootSession::take_pause_menu_blip`), and the film puts it in the column with a confirm for an open that is not the field VM's, where retail's ring carries them (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out).
+The menu films from `town01_field_card_boot` and `conc_field_card_boot` pair every retail push on its vsync, the open's `0x20` included, and a Down under the open wipe sounds on neither side.
 
 The first pass differs by construction: a state saved mid-walk has one more
 pass of the old pad queued, as `kor3_field_route_walk`'s first row does.
@@ -200,7 +203,7 @@ A film seats a turn the state holds in flight as far along as retail's (`RetailO
 
 A film replays retail's pad, and retail's menu accept opens the menu on Select as on Triangle (`FUN_801D01B0`, `0x801D0258..0x801D0284`); the hosts leave Select to their settings chord, so the film's session takes retail's mask (`RETAIL_MENU_BUTTONS`; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts').
 A shop or prize-counter state opens its screen on a menu-overlay runtime the film keeps and steps as a play host does: the field frozen under a suspending screen, the pad pumped for the screen's edges, a screen the field VM opens taking its first step on no edge. A shop state's screen is settled past its fade and the menu overlay's load hold before the film's first vsync, as retail's film opens on the settled screen; its blips go to the film's `cues` column.
-Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's, so a menu film's `cues` column still reads none of them.
+Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
 
 ## The rand ratchet
 

@@ -550,31 +550,25 @@ impl WalkFilm {
                 overlay_cue = cue.or(overlay_cue);
             } else {
                 // The pause menu's blips, which the hosts key on their own
-                // (`AudioDirector::queue_ui_cue`) off the raw edge before the
-                // tick, by the engine rule both hosts ask
-                // (`field_menu_dispatch::pause_frame_blip`); an open that is
-                // not the field VM's blips as a confirm. Retail's ring carries them, so
-                // the film's column does too. A harness seat;
+                // (`AudioDirector::queue_ui_cue`) by the engine rule both ask
+                // (`field_menu_dispatch::pause_frame_blip`), off the edge the
+                // menu reads: the session's menu step keys it the same way
+                // (`BootSession::take_pause_menu_blip`), on the retail pad
+                // pipeline's vsync and never under the open wipe. An open
+                // that is not the field VM's blips as a confirm. Retail's ring
+                // carries them, so the film's column does too. A harness seat;
                 // `LEGAIA_RC_NO_MENU_CUES=1` leaves them out.
                 let menu_was_open = session.field_menu_is_open();
                 let scripted_open = session.host.world.scripted_menu_open_pending();
-                if menu_cues && menu_was_open {
-                    let sub = session.field_menu_sub.as_ref();
-                    if let Some(blip) =
-                        legaia_engine_menu_runtime::field_menu_dispatch::pause_frame_blip(
-                            edge,
-                            sub.is_none(),
-                            session.field_menu.as_ref(),
-                            sub,
-                        )
-                    {
-                        overlay_cue = Some(blip.cue()).or(overlay_cue);
-                    }
-                }
                 // The hosts' pad entry, so the retail-faithful pad pipeline
                 // (`World::retail_frame_pad`) runs as it does in play.
                 session.host.world.set_pad(pad);
                 session.tick()?;
+                if let Some(blip) = session.take_pause_menu_blip()
+                    && menu_cues
+                {
+                    overlay_cue = Some(blip.cue()).or(overlay_cue);
+                }
                 if menu_cues && !menu_was_open && !scripted_open && session.field_menu_is_open() {
                     overlay_cue =
                         Some(legaia_engine_session::audio_director::RETAIL_MENU_CONFIRM_CUE as u8)

@@ -44,6 +44,7 @@ mod netplay_room_frame_movie_host_parity;
 mod ocean_anim_real;
 mod opening_hand_on_head;
 mod pack_map_host_vram;
+mod pause_blip_timing_host_parity;
 mod pause_learned_content_ladder;
 mod retail_compare_corpus;
 mod rim_elm_opening_issues;

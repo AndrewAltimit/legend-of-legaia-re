@@ -207,6 +207,7 @@ impl<S: AudioSink> BootSession<S> {
             save_port_blocks: Vec::new(),
             save_flow: SaveScreenFlow::new(),
             pause_wipe: Default::default(),
+            pause_menu_blip: None,
             last_save_commit: None,
             spell_level_notice: None,
             art_learned_notice: None,

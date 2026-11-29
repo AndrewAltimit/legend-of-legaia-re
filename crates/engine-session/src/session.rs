@@ -23,7 +23,7 @@ use legaia_engine_battle::magic_xp::SpellLevelNotice;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_menu_runtime::field_menu_dispatch::{
     FieldMenuSubsession, SubsessionHandoff, finish_subsession, journal_on_select, open_journal,
-    pause_slide_gate, take_raised_notices, tick_open_subsession, tick_root_list,
+    pause_frame_blip, pause_slide_gate, take_raised_notices, tick_open_subsession, tick_root_list,
 };
 use legaia_engine_menus::field_menu::{FieldMenuGate, FieldMenuSession};
 use legaia_engine_menus::options::OptionsState;
@@ -292,6 +292,10 @@ pub struct BootSession<S: AudioSink> {
     /// The field's fade to black around the pause menu (`FUN_801ED308`'s
     /// `_DAT_8007B440`) - see [`legaia_engine_system::pause_wipe`].
     pause_wipe: legaia_engine_system::pause_wipe::PauseWipe,
+    /// The blip the pause menu's last [`Self::tick`] sounds
+    /// ([`Self::take_pause_menu_blip`]): the play hosts' rule
+    /// (`field_menu_dispatch::pause_frame_blip`) over the edge the menu read.
+    pause_menu_blip: Option<legaia_engine_menus::menu_cues::MenuBlip>,
     /// The save / load pick the last finished Save sub-session produced, if
     /// any. **Not** acted on here: the persistence backend is host-owned (a
     /// save directory, a card image), so `BootSession` runs the *flow* and
