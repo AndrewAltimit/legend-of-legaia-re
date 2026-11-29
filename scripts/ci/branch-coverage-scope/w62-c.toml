@@ -150,3 +150,29 @@ entry = "0x8002C488"
 range = "0x8002C5B8..0x8002C5E4"
 verdict = "unported"
 reason = "The record arm's attribute bits: +3 bit 0x80 makes the sprite semi-transparent (code 0x66) and bit 0x40 takes the CLUT from the low bits instead of the 0x7FC0 row. No code the menus bake (MENU_PICTOGRAMS) carries either bit, and menu_pictogram keeps a fixed row per baked code"
+
+[[arm]]
+entry = "0x80024E08"
+range = "0x80024E44..0x80024E44"
+verdict = "unreachable"
+reason = "The model swap's world-map test on the game mode word 0x8007B83C == 0xF (MAP MODE). Mode 15 is never entered: its INIT 0x8002B904 stores mode 0, the only route to it is mode 14, and no store of 0xF to the word exists in any image (FieldHost::set_actor_model's note), so every swap takes the field arm"
+
+[[arm]]
+entry = "0x80026B4C"
+range = "0x80026B68..0x80026B68"
+verdict = "unported"
+reason = "The TMD registrar's bad-magic report: a block whose first word is not 0x80000002 latches 0xFFFF into the load error word 0x8007B828 and prints, then registers like any other (0x80026B88 on). The engine numbers the block the same way (model_bank::resolve_model_id) and keeps no load error word"
+
+[[arm]]
+entry = "0x801D1A90"
+image = "1ffd9cc8a1c1c48f"
+range = "0x801D1AE8..0x801D1AFC"
+verdict = "unreachable"
+reason = "PROT 0972 power bar: the round-toward-zero fix-ups of segments * value * 8 and value * 255 before >> 12. Its one caller (0x801D17B8) passes 0xC segments and the cast-power word DAT_801D9274, which the sweep clamps to 0x20..0x1000 (0x801CFB5C..0x801CFB94) and the flight drain zeroes the moment it would go negative (0x801D2920..0x801D2944), so neither product is ever negative"
+
+[[arm]]
+entry = "0x801D08F0"
+image = "7426a256870493ac"
+range = "0x801D0904..0x801D0904"
+verdict = "unreachable"
+reason = "PROT 0895 PROKION pair draw: clamps its level argument to 0x80. Its two callers already hand it at most 0x80: the fade-in clamps first (slti 0x81 at 0x801CF294..0x801CF2A0) and the wash-out passes the literal 0x80 (0x801CF344)"
