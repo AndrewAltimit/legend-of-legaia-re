@@ -76,10 +76,10 @@
 
   <h3>Then two trigger passes rewrite whole chains</h3>
   <p>After the per-art commits come two trigger passes, Miracle and Super, with a clean-up step between them:</p>
-  <ol class="steps">
-    <li><b>Miracle</b><span>if the input equals the character's Miracle command string, and the Ra-Seru marker is set, the whole queue is replaced with the Miracle row</span></li>
-    <li><b>MSB clear + reorder</b><span>bit 7 is swept off the on-disc direction bytes; marked starters are reordered</span></li>
-    <li><b>Super</b><span><code>FUN_801EF9E4</code> matches each Super &ldquo;find&rdquo; pattern against the tail of the queue and replaces it with a tail ending in the finisher constant</span></li>
+  <ol class="seq">
+    <li><strong>Miracle.</strong> If the input equals the character's Miracle command string, and the Ra-Seru marker is set, the whole queue is replaced with the Miracle row.</li>
+    <li><strong>MSB clear + reorder.</strong> Bit 7 is swept off the on-disc direction bytes; marked starters are reordered.</li>
+    <li><strong>Super.</strong> <code>FUN_801EF9E4</code> matches each Super &ldquo;find&rdquo; pattern against the tail of the queue and replaces it with a tail ending in the finisher constant.</li>
   </ol>
   <p>A Super triggers only when the last art of its pattern is the last action in the queue and every participating art paid its AP. The Miracle, Super find and Super replace tables are resident in the battle overlay.</p>
 </section>
