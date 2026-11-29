@@ -168,7 +168,7 @@ pub enum CardIoEffect {
     PadClear,
 }
 
-/// The libcd I/O state machine of the save/load flow - the driver the
+/// The libcard I/O state machine of the save/load flow - the driver the
 /// per-frame ticker ([`card_frame_tick`]) advances until it yields a
 /// non-zero result.
 ///
