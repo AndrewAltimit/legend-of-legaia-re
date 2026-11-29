@@ -247,18 +247,60 @@ fn rig(state: &Rc<Cell<u32>>) -> Option<(Cpu, Vec<Vec<u8>>, [u16; 4])> {
 #[test]
 fn an_auto_round_builds_the_queue_retail_builds() {
     differential!(prot(898, ASSEMBLER));
-    let state = Rc::new(Cell::new(0));
-    let Some((mut cpu, banks, guards)) = rig(&state) else {
+    let Some((spent, hangs)) = auto_rounds(0x4155_544F, 20_000, 20_000, |_| {}) else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
+    assert!(spent > 1000 && hangs > 0, "{spent} {hangs}");
+}
+
+/// Rounds rich enough for the art tail to place a second art: every member
+/// flagged on an Attack, the Miracle marker worn (no `100`-arrow demand on the
+/// first passes), the cost halved, a full gauge and Spirit, every art learned.
+/// A low-tier art placed raises the tier floor (`0x11` for Noa, `0xF`
+/// otherwise, `0x801F1164..0x801F11A4`), which is what keeps the second pick
+/// off the low arts.
+#[test]
+fn a_rich_round_places_its_arts_behind_the_tier_floor() {
+    differential!(prot(898, ASSEMBLER));
+    let rich = |r: &mut Round| {
+        for s in 0..3 {
+            r.flagged[s] = true;
+            r.category[s] = 3;
+            r.armed[s] = true;
+            r.halved[s] = true;
+            r.spirit[s] = 100;
+            r.gauge[s] = 140;
+            r.known[s] = (0..15).collect();
+        }
+    };
+    let Some((spent, _)) = auto_rounds(0x5249_4348, 6_000, 200_000, rich) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    assert!(spent > 1000, "{spent}");
+}
+
+/// Run `rounds` seeded rounds through retail's assembler and the port's pool
+/// arms, `tweak` reshaping each, and fail on any queue or `rand()` stream that
+/// parts. Returns the members whose queue retail filled and the spend-loop
+/// hangs, or `None` without the disc.
+fn auto_rounds(
+    seed: u64,
+    rounds: u32,
+    budget: u64,
+    tweak: impl Fn(&mut Round),
+) -> Option<(u32, u32)> {
+    let state = Rc::new(Cell::new(0));
+    let (mut cpu, banks, guards) = rig(&state)?;
     let mut w = World::new();
-    let mut rng = Rng(0x4155_544F);
+    let mut rng = Rng(seed);
     let (mut spent, mut hangs) = (0, 0);
-    cpu.step_budget = 20_000;
+    cpu.step_budget = budget;
     let mut failures = Vec::new();
-    for round in 0..20000 {
-        let r = gen_round(&mut rng);
+    for round in 0..rounds {
+        let mut r = gen_round(&mut rng);
+        tweak(&mut r);
         seed_retail(&mut cpu, &r, &banks);
         state.set(r.seed);
         match cpu.call(ASSEMBLER, &[]) {
@@ -310,7 +352,7 @@ fn an_auto_round_builds_the_queue_retail_builds() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(spent > 1000 && hangs > 0, "{spent} {hangs}");
+    Some((spent, hangs))
 }
 
 /// The delegated arm: a member the game drives (record `+0xF8 & 0x2000`) takes a
