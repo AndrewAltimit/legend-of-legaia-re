@@ -2888,7 +2888,7 @@ both tables run `1`.
 Against the PCSX-Redux films the console timing is the recordings' artifact taken out, so the
 films fall, and that fall is the artifact's size: the Seru films' mean goes from `.9065` to `.8658`,
 the enemy casts' from `.8949` to `.8675`, the monster strikes' stays at `.963`. The cue channel
-holds on the Seru films and the strikes. Five enemy casts lost cues on it, and none of the five
+holds on the Seru films and the strikes. Of the five enemy casts below, four score lower on it and Glare holds, and none of the five
 is a body that emits its cue off a step-dependent test. Run on retail's `rand()` words, the console
 timing plays every cue the default timing plays:
 
