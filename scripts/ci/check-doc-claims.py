@@ -53,6 +53,18 @@ PROSE = set(
     'writes crate has which can also then as at tool it that over a an of its by into'.split())
 
 
+# Cited names known not to be stale, as (kind, name) with the reason. Each is
+# matched wherever it appears, so a page and its site mirror share one row.
+KNOWN = {
+    ('FLAG', '--datafile'): "cdrdao's own option, in the disc-dumping recipe",
+    ('FLAG', '--relocate-names'): 'cited to say the flag does not exist',
+    ('FLAG', '--report-time'): "libtest's unstable option, not a workspace flag",
+    ('FLAG', '--keep-debug'): "wasm-bindgen's option, not a workspace flag",
+    ('SUB', 'asset-viewer legaia-extract'): 'a listing of binary names, not a command line',
+    ('RUST', 'soak_harness::soak_smoke'): 'a test-name filter prefix, matching soak_smoke_no_panics',
+}
+
+
 def tracked():
     out = subprocess.run(['git', 'ls-files'], capture_output=True, text=True, cwd=ROOT).stdout
     files = set(f for f in out.split('\n') if f)
@@ -234,7 +246,7 @@ def main():
 
         def report(ln, kind, what):
             nonlocal hits
-            if kind in kinds and (ln, kind, what) not in seen:
+            if kind in kinds and (kind, what) not in KNOWN and (ln, kind, what) not in seen:
                 seen.add((ln, kind, what))
                 hits += 1
                 print(f'{doc}:{ln}\t{kind}\t{what}')
