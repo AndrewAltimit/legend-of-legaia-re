@@ -6,6 +6,13 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>The question is: of everything the disc contains that a player can see, how much does the comparison corpus actually look at? Four words carry the page.</p>
+  <dl class="kv terms">
+    <dt>Corpus</dt><dd>The library of retail save states the port is scored against (<a href="retail-compare.html">retail comparison corpus</a>). Each state is one captured moment of the real game.</dd>
+    <dt>Census</dt><dd>A pass over every state in the corpus that records what each one shows: its scene, the monsters in its fight, the attack or spell in progress, the screen it stands on.</dd>
+    <dt>Dimension, item</dt><dd>A dimension is one kind of thing to cover (scenes, monsters, enemy attacks and so on); an item is one member of it. The list of items comes from the disc.</dd>
+    <dt>Held, scored</dt><dd>An item is <em>held</em> when some state shows it, and <em>scored</em> when that state also has an image score in the corpus baseline.</dd>
+  </dl>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The disc defines every item: scenes, monsters, enemy attacks, player casts, cast modules and screens. The census reads every retail corpus state's RAM without running the engine and marks each item held when some state shows it. The baseline marks an item scored when that state already carries an image score. What is neither becomes a ranked worklist, which the capture probes fill with new retail states.">
       <defs><marker id="cc-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -37,6 +44,7 @@
     </svg>
     <figcaption>A new state joins the corpus, and the next census counts it. The census and the report carry monster and spell names read off the disc, so both stay under the gitignored <code>captures/</code>.</figcaption>
   </figure>
+  <h3 id="running">Running it</h3>
 <pre><code>scripts/ci/capture-coverage.py                # build, census, report under captures/capture-coverage/
 scripts/ci/capture-coverage.py --no-build     # reuse target/release-test/legaia-engine
 scripts/ci/capture-coverage.py --census F     # report from an existing census JSON
@@ -45,7 +53,7 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
 </section>
 
 <section class="doc-section" id="covered" data-doc="what-counts-as-covered,the-dimensions">
-  <h2>What counts as covered</h2>
+  <h2>What counts as covered, dimension by dimension</h2>
   <p>Two tiers per item. <strong>Held</strong>: some corpus state made on a retail disc shows it (a state that replays a patched executable never covers anything). <strong>Scored</strong>: that state also carries an image score in the corpus baseline. A held item that is not scored is a capture the corpus cannot yet seed, or one whose frame is a fade.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -70,7 +78,7 @@ scripts/ci/capture-coverage.py --summary      # the headline table only</code></
 </section>
 
 <section class="doc-section" id="ranking" data-doc="ranking-the-worklist">
-  <h2>Ranking the worklist</h2>
+  <h2>Ranking the worklist: what to capture next</h2>
   <ul class="bullets">
     <li><strong>Monsters and enemy attacks</strong> by how many formation rows across all scenes hold the monster, with the scenes it is met in - the places to walk to capture it. A monster no row holds is a scripted fight.</li>
     <li><strong>Enemy magic attacks</strong> by how many monster records carry the id.</li>
