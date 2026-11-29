@@ -871,8 +871,7 @@ each raw overlay's first 512 as-loaded bytes - derived checksums only, no
 Sony bytes, same policy class as the TOML's sha256 fingerprints; regenerate
 with `--gen-overlay-map <extracted-dir>` after a static-overlays.toml
 change) resolves them to labels, so every overlay-region hit prints
-`resident=[menu (PROT 899 ...)]` - the VA-alias disambiguation that
-previously needed a manual `attribute_overlay_hits.py` pass. An unmapped
+`resident=[menu (PROT 899 ...)]` - the VA-alias disambiguation, with no manual `attribute_overlay_hits.py` pass. An unmapped
 checksum degrades visibly (`csum:XXXXXXXX?`). `--overlay-map FILE`
 overrides the committed map.
 Pure functions, exercised by `test_analyze_reader_watch.py` on synthetic rows.
@@ -1560,7 +1559,7 @@ The arbitrary-write investigation over the unchecked item-add helper `FUN_800421
 ##### `autorun_audio_trace.lua`
 
 - **Probes:** [`autorun_audio_trace.lua`](../../scripts/pcsx-redux/autorun_audio_trace.lua) calls `PCSX.createSaveState()` every `LEGAIA_INTERVAL` vsyncs; walks the protobuf in-place via FFI pointer arithmetic; slices out only the SPU sub-message (~600 KiB per capture vs. 20 MiB for the full state); appends to one binary stream prefixed with `LEGSPU01`.
-- **The slice is a Lua table, not a C API.** `PCSX.createSaveState()` returns a table whose metatable carries the payload directly: `.size` is a number, `.data` a `const void*` cdata, and `__len` gives the size again. There are no `getSliceSize` / `getSliceData` symbols in the shipped binary, and an `ffi.cdef` for them makes every capture throw `undefined symbol: getSliceSize`. The vsync listener swallows a Lua error into a bare `Runtime error while running LUA code` line with no message and no traceback, so that failure mode looks exactly like a slow capture while the output file sits at zero frames - which is why the capture body now runs under `pcall` and logs what threw.
+- **The slice is a Lua table, not a C API.** `PCSX.createSaveState()` returns a table whose metatable carries the payload directly: `.size` is a number, `.data` a `const void*` cdata, and `__len` gives the size again. There are no `getSliceSize` / `getSliceData` symbols in the shipped binary, and an `ffi.cdef` for them makes every capture throw `undefined symbol: getSliceSize`. The vsync listener swallows a Lua error into a bare `Runtime error while running LUA code` line with no message and no traceback, so that failure mode looks exactly like a slow capture while the output file sits at zero frames - which is why the capture body runs under `pcall` and logs what threw.
 - **What it answered:** Multi-frame retail-trace input for the I1b(b) audio-trace parity oracle. Pair with [`extract_audio_trace_from_sstates.py`](../../scripts/pcsx-redux/extract_audio_trace_from_sstates.py) to decode into the JSONL `AudioTraceFrame` shape that `legaia-engine audio-trace --retail-jsonl` consumes. The probe runs against any save state - best signal comes from one parked mid-BGM. PCSX-Redux's Lua API does not expose the SPU register file directly, so `createSaveState` is the load-bearing primitive; the FFI walk avoids materialising the full 20 MiB state per vsync (which would degrade `GPU::Vsync` delivery via Lua GC pressure, same shape as the `readAt(2 MiB)` caveat above).
 
 ##### `autorun_minigame_overlay_capture.lua`
@@ -1795,7 +1794,7 @@ have a five-letter destination, spread over 17 source scenes, so a donor for a
 five-letter target is not scarce; what is scarce is a save state parked next to
 one.
 
-`juui1` is no longer such a scene: its `juui1_vortex_*` states come from
+`juui1` is not such a scene: its `juui1_vortex_*` states come from
 retail play, `conc3_field_inn_night` walked out of the inn into the Conkram
 ceremony (`conc3` `P2[10]` raises `0x3E5`), then by `conc3`'s door into `conc2`
 and onto the vortex, where an `ACT` facing `Z-` on tile `(86, 59)` opens the

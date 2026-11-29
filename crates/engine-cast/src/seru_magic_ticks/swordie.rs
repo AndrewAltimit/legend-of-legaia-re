@@ -240,6 +240,8 @@ impl SwordieClock {
 /// * `7` - drain `ctx[+0x6D8]` by `rate * speed` and **hold** while it is not
 ///   negative (`bgez` at `0x801F76E0`); then summon `+0x21B = 0`,
 ///   `+0x176 = 0` and `+0x21D = speed`
+///   (and the creature record's clip-2 solo byte `+0x87 = 1`,
+///   [`SWORDIE_SOLO_FLAG`])
 ///   (`0x801F7718`), i.e. the animation rate is set to the game-speed scalar
 ///   for the strike;
 /// * `8` - `ctx[+0x6D8] = 0`, victim `+0x21C = 0`, all four slash progress
@@ -668,3 +670,20 @@ pub fn swordie_blade_pose(
     let yaw = i32::from(h2) + turn;
     ([x as i16, y as i16, z as i16], [0, yaw as i16, 0])
 }
+
+/// The arm PROT 0910 drains its wind-up timer in and, on its pass, frees the
+/// strike clip (`0x801F76B4`).
+pub const SWORDIE_WINDUP_ARM: u8 = 7;
+
+/// The creature record's entry PROT 0910's arm 7 stores a solo byte into:
+/// the record's third part offset (`lw v0,-0x6CA8(v0)` the record
+/// `0x801C9358`, `lw v0,0x54(v0)`), clip `2`, the strike clip arm 5 stages.
+pub const SWORDIE_SOLO_CLIP: u8 = SWORDIE_ARM5_CLIP;
+
+/// The solo byte arm 7's pass stores into [`SWORDIE_SOLO_CLIP`]'s entry
+/// (`sb s8,0x87(v0)` at `0x801F7708`, `s8 = 1`), over the disc's `0`. The anim
+/// tick keys the creature's history ring on it (`0x80048044..0x80048060`: id
+/// `0x11` for a byte of exactly `1`), so the strike leaves after-images: a
+/// `--ghost-trace` recording holds the ghost walk drawing seat 7 at ring depths
+/// `2` and `4` through arm 9.
+pub const SWORDIE_SOLO_FLAG: u8 = 1;

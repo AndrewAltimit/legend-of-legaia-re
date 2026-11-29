@@ -128,10 +128,11 @@ impl BattleState {
     /// unloaded (`FUN_801D8DE8(0x66, 1)`) once it reaches `0`.
     ///
     /// PORT: FUN_80046A20 (`0x80047058..0x80047098`, the `0x801F6964` hold)
-    pub fn tick_timed_message(&mut self) {
-        // Per battle pass by the frame step, so one a vsync tick
-        // ([`crate::hud_glides::BATTLE_PASS_STEP_PER_TICK`]).
-        let step = i32::from(crate::hud_glides::BATTLE_PASS_STEP_PER_TICK);
+    ///
+    /// `step` is the frame step of the pass the action SM just ran: the step
+    /// once a battle frame on retail's cadence, `1` on the per-vsync one.
+    pub fn tick_timed_message(&mut self, step: i16) {
+        let step = i32::from(step);
         let Some(b) = self.message_banner.as_mut() else {
             return;
         };

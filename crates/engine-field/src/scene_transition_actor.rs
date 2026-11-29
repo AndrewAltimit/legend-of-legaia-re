@@ -83,9 +83,11 @@
 //!
 //! The port seats the actor in [`SceneTransitionHold`]: `SceneHost::tick`
 //! parks every named transition and every overworld-portal crossing there,
-//! ticks the actor once per world tick with the frame step while the
-//! departing scene keeps running, and commits the switch on the tick the
-//! actor writes the mode-2 hand-off. The streaming half (the `.LZS` stream
+//! ticks the actor while the departing scene keeps running - in the
+//! retail-faithful mode on each vsync that opens a game frame, with the frame
+//! step, the chunk read running on every vsync; in the default every vsync at
+//! a step of one - and commits the switch on the tick the actor writes the
+//! mode-2 hand-off. The streaming half (the `.LZS` stream
 //! into `_DAT_8007B85C`, the name-buffer rotation) is done by the
 //! `legaia_engine_scene::scene::Scene` load the commit runs, so those effects are read
 //! and dropped.
@@ -299,8 +301,9 @@ impl HeldTransition {
 /// scene keeps running under it while state 0 seeds the [`TRANSITION_COUNTDOWN`]
 /// and state 4 waits for it to go negative, and only then does MAIN INIT
 /// load the destination. `legaia_engine_scene_host::scene_host::SceneHost::tick` parks every
-/// transition here, ticks the actor once per world tick with the frame step,
-/// and commits the switch on the tick the actor writes the mode-2 hand-off.
+/// transition here, ticks the actor once a game frame with the frame step
+/// ([`SceneTransitionHold::tick_vsync`]), and commits the switch on the tick
+/// the actor writes the mode-2 hand-off.
 /// While a hold is parked the departing scene's player is engaged
 /// (`World::script_context_engages_player`), as retail's parked door record
 /// keeps it.
@@ -329,19 +332,63 @@ pub struct SceneTransitionHold {
     stream_left: u32,
 }
 
-/// Sectors the drive reads a vsync while a departure streams its chunk, in
-/// hundredths: PCSX-Redux door hops read the departure's mode-`0x02` store
-/// `72` vsyncs after the countdown's seed behind a chunk of `82..106`
-/// sectors (`tunnela`, `jouinc`, `map02`) and `76` / `84` / `96` behind
-/// `143` / `163` / `181` (`jagaroom`, `koin2` and `balden2`, `rayman2`): the
-/// countdown, or the read past it at about two sectors a vsync, whichever
-/// ends later.
-// REF: FUN_8003DE7C (the CD-queue poll), FUN_8001EEF0 (the chunk stream)
-pub const CHUNK_SECTORS_PER_VSYNC_X100: u32 = 205;
+/// CPU cycles from the read command (`CdlReadN`, `0x06`) to the first
+/// sector's data-ready interrupt on PCSX-Redux. The chunk stream
+/// `FUN_8001EEF0` -> `FUN_8003EB98` queues the read (`FUN_8003E800`, count at
+/// `gp+0x97C`, `FUN_8003F128`), and the driver issues `CdlSetloc`,
+/// `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from its callbacks
+/// within a fiftieth of a vsync. `autorun_field_cd_trace.lua` recordings of
+/// the `map03` -> `son`, `map03` -> `doman` and `map01` -> `town01`
+/// departures read `7_229_8xx` cycles to the first sector on every read,
+/// whatever its distance from the head (the chunk's and the field overlay's
+/// after it alike).
+pub const READ_FIRST_SECTOR_CYCLES: u64 = 7_229_850;
 
-/// Vsyncs the CD queue spends streaming a departure's chunk of `sectors`.
+/// CPU cycles a sector takes at double speed: `150` a second (the same
+/// recordings' sector interrupts stand `225_800` apart).
+pub const READ_SECTOR_CYCLES: u64 = 33_868_800 / 150;
+
+/// CPU cycles from the last sector to the read's end: the driver issues the
+/// `CdlPause` (`0x09`) from the last sector's interrupt and its completion
+/// answers `11_500` cycles later, which sets the driver state `6` the poll
+/// `FUN_8003DE7C(1)` reads as idle (`0x8003E034..0x8003E040`).
+pub const READ_PAUSE_CYCLES: u64 = 16_000;
+
+/// CPU cycles a vsync spans on PCSX-Redux (`60` Hz).
+pub const VSYNC_CYCLES: u64 = 33_868_800 / 60;
+
+/// Vsyncs the CD queue spends streaming a departure's chunk of `sectors`,
+/// from the frame state 2 issues it: the read command's first-sector latency
+/// ([`READ_FIRST_SECTOR_CYCLES`]), the rest at double speed
+/// ([`READ_SECTOR_CYCLES`]) and the pause ([`READ_PAUSE_CYCLES`]). States 1
+/// and 3 poll once a frame, so the departure hands off a frame after the
+/// first poll that finds it done. PCSX-Redux door hops
+/// (`autorun_door_hop.lua`, `LEGAIA_DEPART_CSV=1`, all at step `2`) read the
+/// mode-`0x02` store `76`, `84`, `84` and `92` vsyncs after the countdown's
+/// seed behind `jagaroom`'s `143`, `koin2`'s and `balden2`'s `163` and
+/// `rayman2`'s `181` sectors: the read issued two frames past the seed and
+/// done `69.6` / `77.6` / `84.8` vsyncs later, polled on the next frame and
+/// handed off on the frame after, each to the vsync. A chunk of `82..106`
+/// sectors ends inside the countdown (`72`).
+// REF: FUN_8003DE7C (the CD-queue poll), FUN_8001EEF0 (the chunk stream), FUN_8003DAA8 (the driver)
 pub fn chunk_stream_vsyncs(sectors: u32) -> u32 {
-    (sectors * 100).div_ceil(CHUNK_SECTORS_PER_VSYNC_X100)
+    if sectors == 0 {
+        return 0;
+    }
+    let cycles =
+        READ_FIRST_SECTOR_CYCLES + u64::from(sectors - 1) * READ_SECTOR_CYCLES + READ_PAUSE_CYCLES;
+    cycles.div_ceil(VSYNC_CYCLES) as u32
+}
+
+/// Vsyncs a read still has to run with `sectors` left to arrive (the driver's
+/// count `gp+0x968`, which each sector's interrupt lowers): a sector each
+/// [`READ_SECTOR_CYCLES`] and the pause. A harness standing the hold on a
+/// state saved mid-read.
+pub fn chunk_read_left_vsyncs(sectors: u32) -> u32 {
+    if sectors == 0 {
+        return 0;
+    }
+    (u64::from(sectors) * READ_SECTOR_CYCLES + READ_PAUSE_CYCLES).div_ceil(VSYNC_CYCLES) as u32
 }
 
 impl SceneTransitionHold {
@@ -362,13 +409,36 @@ impl SceneTransitionHold {
         self.stream_left = vsyncs;
     }
 
-    /// One world tick at frame step `dt`. `true` on the tick the actor writes
-    /// [`SceneTransitionEffect::EnterGameMode`] - the switch commits then.
+    /// One actor frame spanning `dt` vsyncs: the read runs on for the frame's
+    /// vsyncs, then the actor ticks with the frame step. `true` on the frame
+    /// the actor writes [`SceneTransitionEffect::EnterGameMode`] - the switch
+    /// commits then.
     ///
     /// REF: FUN_80021934
     pub fn tick(&mut self, dt: u8) -> bool {
         self.ticks += 1;
         self.stream_left = self.stream_left.saturating_sub(u32::from(dt));
+        self.step_actor(dt)
+    }
+
+    /// One vsync. Retail runs the actor from the actor-list walk, once a game
+    /// frame with the frame step `DAT_1F800393` (`0x80021938`), so it ticks
+    /// only on a vsync that opens a game frame (`frame_step` is `Some`); the
+    /// CD read runs on every vsync. A state-`3` poll that finds the read done
+    /// steps to state `4` and hands off on the next frame, so a read that ends
+    /// between two frames holds the departure to the frame after the next.
+    ///
+    /// REF: FUN_80021934, FUN_8003DE7C
+    pub fn tick_vsync(&mut self, frame_step: Option<u8>) -> bool {
+        self.ticks += 1;
+        self.stream_left = self.stream_left.saturating_sub(1);
+        match frame_step {
+            Some(dt) => self.step_actor(dt),
+            None => false,
+        }
+    }
+
+    fn step_actor(&mut self, dt: u8) -> bool {
         let out = self.actor.tick(SceneTransitionInput {
             dt,
             start_gate: 0,
@@ -614,9 +684,11 @@ mod tests {
         }
     }
 
-    /// A departure whose chunk read outlasts the countdown hands off when the
-    /// read ends: `rayman2`'s `181` sectors at step `2` reach mode `0x02`
-    /// `96` vsyncs after the seed (PCSX-Redux), against `72` with no read.
+    /// A departure whose chunk read outlasts the countdown hands off a frame
+    /// after the poll that finds the read done: `rayman2`'s `181` sectors at
+    /// step `2` reach mode `0x02` `92` vsyncs after the seed (PCSX-Redux),
+    /// against `72` with no read; `jagaroom`'s `143` at `76`, `koin2`'s `163`
+    /// at `84`.
     #[test]
     fn a_long_chunk_read_holds_the_departure_past_the_countdown() {
         let run = |stream_vsyncs: u32| {
@@ -625,7 +697,32 @@ mod tests {
             (0..200).find(|_| h.tick(2)).map(|t| t * 2)
         };
         assert_eq!(run(0), Some(72));
-        assert_eq!(run(chunk_stream_vsyncs(181)), Some(96));
+        assert_eq!(run(chunk_stream_vsyncs(181)), Some(92));
+        assert_eq!(run(chunk_stream_vsyncs(163)), Some(84));
+        assert_eq!(run(chunk_stream_vsyncs(143)), Some(76));
         assert_eq!(run(chunk_stream_vsyncs(97)), Some(72));
+    }
+
+    /// Ticked a vsync at a time, the actor steps only on the vsyncs that open
+    /// a game frame, so the hold lands where the frame-stepped one does.
+    #[test]
+    fn a_vsync_ticked_hold_steps_the_actor_on_frames() {
+        for (sectors, want) in [(0u32, 72u32), (181, 92), (143, 76)] {
+            let mut h = SceneTransitionHold::new(HeldTransition::Portal(0, 0));
+            h.stream_vsyncs = chunk_stream_vsyncs(sectors);
+            let at = (0..400u32).find(|v| h.tick_vsync((v % 2 == 0).then_some(2)));
+            assert_eq!(at, Some(want), "{sectors} sectors");
+        }
+    }
+
+    /// The read's time is the drive's: the read command's first-sector
+    /// latency, then a sector every `0.4` vsyncs.
+    #[test]
+    fn a_chunk_reads_at_double_speed_behind_the_first_sector_latency() {
+        assert_eq!(chunk_stream_vsyncs(0), 0);
+        assert_eq!(chunk_stream_vsyncs(1), 13);
+        assert_eq!(chunk_stream_vsyncs(181), 85);
+        assert_eq!(chunk_read_left_vsyncs(78), 32);
+        assert_eq!(chunk_read_left_vsyncs(0), 0);
     }
 }

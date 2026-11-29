@@ -310,7 +310,7 @@ pub fn spawn_object_channels(
             saved_pc: 0xFFFF_FFFF,
             // Unit render scale from `actor_free` - see `spawn_channels`.
             field_72: 0x1000,
-            move_substate: SEATED_DRAW_KIND,
+            move_substate: b.draw_kind,
             ..FieldCtx::default()
         };
         out.push(FieldChannel {

@@ -77,7 +77,7 @@ impl World {
     /// could-not-escape buffer `FUN_801D84C0` built, whichever the escape
     /// roll pointed the record's content word `0x8007726C` at (the port
     /// carries the roll's outcome on `battle_ctx.absorbed_seru` from the
-    /// dispatch to the band). `None` when a monster seat raised the record
+    /// band's `0x64` roll on). `None` when a monster seat raised the record
     /// (the capture band's caption, not composed here) or without the disc
     /// pool.
     ///

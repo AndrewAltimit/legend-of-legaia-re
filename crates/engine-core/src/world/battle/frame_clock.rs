@@ -109,6 +109,7 @@ impl World {
             || state == ActionState::SummonActorFreeze.as_byte();
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
+        let mut diag = None;
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -170,21 +171,34 @@ impl World {
                     0
                 };
                 let (w, line) = (w.saturating_add(wash_work), line.saturating_add(wash_work));
+                // Both pricings of this census for the recorder, whichever
+                // one the push takes (`BattleState::price_diag`).
+                if let Some(units) = self.battle.derived_units {
+                    diag = Some((w, self.derived_battle_terms(&units, wash)));
+                }
                 // Under the derived pricing the census's units are priced
                 // from retail's instruction counts instead, the wash an
-                // instruction count already.
+                // instruction count already. The poll ratios still read the
+                // line they were fitted over: Death Game's capture band polls
+                // its line's clip on frames retail's ring clamps, the line's
+                // `251` under the ratio reaching the clamp where the derived
+                // `245` read `681` and step `3`.
                 match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
                 ) {
                     (true, Some(units)) => {
                         let d = self.derived_battle_work(&units, wash);
-                        (d, d)
+                        (d, line)
                     }
                     _ => (w, line),
                 }
             })
         };
+        if let Some((leaf, (derived, terms))) = diag {
+            let n = self.battle.price_diag.map_or(0, |p| p.0) + 1;
+            self.battle.price_diag = Some((n, leaf, derived, terms));
+        }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
         // over the HUD the line's base holds
@@ -346,6 +360,26 @@ impl World {
     /// priced pass, the pass's `"ME"` decodes and the scanline wash, with the
     /// vblank interrupts the work spans, in hblanks of PCSX-Redux's clock
     /// (`2146.3` cycles, not [`CYCLES_PER_HBLANK`](legaia_engine_battle_loop::frame_clock::CYCLES_PER_HBLANK)).
+    fn derived_battle_terms(
+        &self,
+        units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
+        wash: bool,
+    ) -> (u16, legaia_engine_battle_loop::derived_cost::DerivedTerms) {
+        use legaia_engine_battle_loop::derived_cost as dc;
+        let (parts, _) = self.battle_frame_load();
+        let wash = if wash {
+            u64::from(legaia_engine_battle_loop::frame_clock::SCANLINE_WASH_WORK) * 2152
+        } else {
+            0
+        };
+        let walker = self.effect_walk_counts();
+        let extra = self.battle.me_decode_cycles + wash;
+        (
+            dc::frame_hblanks(units, u32::from(parts), &walker, extra),
+            dc::frame_terms(units, u32::from(parts), &walker, extra),
+        )
+    }
+
     fn derived_battle_work(
         &self,
         units: &legaia_engine_battle_loop::derived_cost::DerivedUnits,
@@ -553,19 +587,25 @@ impl World {
             + c.mystic_shield_fx.as_ref().map_or(0, scene_parts)
             + c.stage_fx.as_ref().map_or(0, scene_parts);
         let per_frame = self.ghost_ring_slots_per_frame();
+        let pose = self.battle_cam_pose();
         let mut ghosts = 0;
-        for a in &self.actors {
+        for (i, a) in self.actors.iter().enumerate() {
             // A hidden body (the tint pass's colour word at zero) skips the
-            // walk with the rest of its draw (`0x800481CC`).
-            if a.battle_pose_history.is_empty()
+            // walk with the rest of its draw (`0x800481CC`), and a body the
+            // dispatcher's near reject drops never reaches it
+            // (`World::battle_body_dispatched`); a retired seat keeps its
+            // ring but has no node to draw.
+            if !a.active
+                || a.battle_pose_history.is_empty()
                 || (a.battle.render_color == 0 && a.battle.render_flag != 0)
+                || !self.battle_body_dispatched(i, &pose)
             {
                 continue;
             }
             let hist = &a.battle_pose_history;
             ghosts += ai::plan_ghosts(
                 a.battle.anim_rate.get(),
-                a.battle_monster_id.is_some(),
+                self.battle_seat_walks_as_monster(i),
                 [0; 3],
                 |d| {
                     d < ai::HISTORY_DEPTH
@@ -656,16 +696,19 @@ impl World {
             .saturating_mul(EFFECT_PART_COST)
             .saturating_add(effect_pool_cost(self.live_effect_pool_children()));
         let per_frame = self.ghost_ring_slots_per_frame();
-        for a in &self.actors {
-            if a.battle_pose_history.is_empty()
+        let pose = self.battle_cam_pose();
+        for (i, a) in self.actors.iter().enumerate() {
+            if !a.active
+                || a.battle_pose_history.is_empty()
                 || (a.battle.render_color == 0 && a.battle.render_flag != 0)
+                || !self.battle_body_dispatched(i, &pose)
             {
                 continue;
             }
             let hist = &a.battle_pose_history;
             let n = ai::plan_ghosts(
                 a.battle.anim_rate.get(),
-                a.battle_monster_id.is_some(),
+                self.battle_seat_walks_as_monster(i),
                 [0; 3],
                 |d| {
                     d < ai::HISTORY_DEPTH
@@ -864,6 +907,10 @@ impl World {
         if self.battle.surface_pass_frame == Some(self.battle_frame_id()) {
             return;
         }
+        // A capture-seated walk runs its passes on the capture's ring.
+        if self.claim_capture_walk_step() {
+            return;
+        }
         // A recording's own steps outrank a capture's seeded one: the track
         // holds every frame the seed's one state does. Before the film begins
         // the fight runs on its own rules.
@@ -879,6 +926,7 @@ impl World {
                 .frame_clock
                 .retime_span(self.clock.display_frames, 0);
             self.apply_retail_step_track();
+            self.battle.shadow_price_due = true;
             return;
         }
         if self
@@ -964,6 +1012,25 @@ impl World {
     /// costs `692`, and frame `1551` runs step `3`; priced a pass late, the
     /// ghost's cost reached the ring one frame on and the step with it.
     pub(in crate::world) fn close_pass_frame_cost(&mut self) {
+        if std::mem::take(&mut self.battle.shadow_price_due) {
+            // A step track's pass: price it for the recorder
+            // (`BattleState::price_diag`) and undo the push.
+            let saved = (
+                self.battle.frame_cost_ring,
+                self.battle.frame_cost_ring_before,
+                self.battle.last_push,
+                self.battle.frame_cost_step,
+            );
+            self.push_frame_cost(None);
+            self.battle.shadow_cost = self.battle.frame_cost_ring.newest();
+            (
+                self.battle.frame_cost_ring,
+                self.battle.frame_cost_ring_before,
+                self.battle.last_push,
+                self.battle.frame_cost_step,
+            ) = saved;
+            return;
+        }
         let Some(measured) = self.battle.pass_frame_cost_due.take() else {
             return;
         };
@@ -1205,6 +1272,23 @@ impl World {
         self.battle.frame_cost_ring = ring;
         self.battle.frame_cost_step = next;
         self.battle.pending_frame_step = Some(next);
+    }
+
+    /// Hand a capture-seated walk's next pass step on as the step of the
+    /// frame the next pass opens
+    /// ([`BattleState::capture_walk_steps`](legaia_engine_battle_loop::battle_state::BattleState::capture_walk_steps),
+    /// `World::seat_capture_approach_start`); `false` once the walk's steps
+    /// are spent. A harness seat.
+    pub(in crate::world) fn claim_capture_walk_step(&mut self) -> bool {
+        let Some(want) = self.battle.capture_walk_steps.pop_front() else {
+            return false;
+        };
+        self.battle.pending_frame_step = Some(want);
+        self.battle.pending_frame_step_from = self.battle_frame_id();
+        self.battle
+            .frame_clock
+            .retime_span(self.clock.display_frames, 0);
+        true
     }
 
     /// Install the step the last pass left ([`BattleState::pending_frame_step`])
@@ -2589,6 +2673,7 @@ mod tests {
             frame: 0,
         };
         let a = &mut w.actors[0];
+        a.active = true;
         a.battle_pose_history = std::iter::repeat_n(frame, 8).collect();
         assert_eq!(
             w.battle_frame_load_cost(),
@@ -2635,6 +2720,7 @@ mod tests {
             variant_track: Default::default(),
             frame: 0,
         };
+        w.actors[0].active = true;
         w.actors[0].battle_pose_history = std::iter::repeat_n(frame, 8).collect();
         w.close_pass_frame_cost();
         assert_eq!(

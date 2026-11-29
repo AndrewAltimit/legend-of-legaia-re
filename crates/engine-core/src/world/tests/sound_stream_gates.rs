@@ -190,10 +190,13 @@ fn the_xa_arm_queues_the_clip_it_starts() {
 /// (stages `0..=3`) and `0` from stage `4`, so op `0x36` with `sel == 0`
 /// holds its script four frames and runs on with the fifth; a second seek
 /// with no clip start between runs straight through, and a clip start
-/// (`0x8003D5C0`) or a field entry restarts the starter.
+/// (`0x8003D5C0`) or a field entry restarts the starter. A console's CD
+/// timing settles the seek on arrival; PCSX-Redux's holds stage `3` for the
+/// seek (`World::field_xa_seek_ahead`).
 #[test]
 fn the_seek_ahead_holds_the_script_four_passes() {
     let mut w = World::new();
+    w.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
     w.mode = SceneMode::Field;
     w.audio.sound_stream = SoundStreamRequest::IDLE_PAIR;
     let seek = [0x36, 0x00, 0x00, 0x80, 0x00];

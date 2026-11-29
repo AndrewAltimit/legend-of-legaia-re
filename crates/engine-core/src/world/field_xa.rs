@@ -21,12 +21,25 @@
 //! (`li a0,0x15` at `0x8003EB68`) and never a read, so it only parks the drive
 //! head on the file the next one-shot will read. The engine has no drive, so
 //! the seek itself has nothing to do; what it keeps is the starter's own
-//! stepping, which holds op `0x36`'s script four passes
-//! ([`World::field_xa_seek_ahead`]).
+//! stepping, which holds op `0x36`'s script four passes, and the seek's
+//! settle under PCSX-Redux's timing ([`World::field_xa_seek_ahead`]).
 //!
 //! REF: FUN_8003D53C (the starter), FUN_8003EAE4 (the seek-ahead)
 
 use super::*;
+
+/// Vsyncs a seek-ahead's `CdlSeekL` takes to settle under PCSX-Redux's CD
+/// timing: a `CdlSetloc` more than `16` sectors from the head marks the
+/// seek pending, and the seek then completes four 1x sector times later
+/// (`cdReadTime * 4`, `1806336` cycles, `3.2` vsyncs; `cdrom.cc`), which
+/// stage `3` of the starter (`FUN_8003F2B8(1)`) first reads on the visit
+/// past it. An XA clip's file lies far from the field data the head last
+/// read. A breakpoint film of `rugi`'s arrival record (`P2[72]`, the
+/// `36 00 00 08 01` seek on its second op) issues the seek on the third
+/// actor-list walk counting the spawn's own, reads it running on the fourth (two
+/// vsyncs on) and settled on the fifth, and seats the party on the sixth.
+// REF: FUN_8003F2B8, FUN_8003EAE4
+pub const FIELD_XA_SEEK_SETTLE_VSYNCS: u16 = 4;
 
 /// Every CD-XA one-shot the field scripts in `man` can start: each op `0x36`
 /// whose first operand has bit 15 clear and a non-zero selector - the arm
@@ -191,13 +204,18 @@ impl World {
         self.audio.field_xa_seek_stage = 0;
         self.audio.field_xa_seek_parked = false;
         // Under the frame-span law the drive word holds past the span by the
-        // read tail, as `garmel` `P2[12]`'s does (`554` vsyncs for a `0x216`
-        // line): the stop `FUN_8003EE00` clears it once the read is done.
+        // read tail, which grows with the clip
+        // (`frame_clock::xa_read_tail_vsyncs`): the one-shot issues its
+        // `CdlReadS` inside the op's frame, the stop watch polls until the
+        // head passes the end sector and pauses, and the stop `FUN_8003EE00`
+        // clears the word (`0x8003EE2C`). `garmel` `P2[12]`'s `0x216` line
+        // holds it `554` vsyncs, and record 14's `0x16B` (Zeto's defeat,
+        // `--cd-trace` with the clear stamped) `381.3`.
         let tail = if self.toggles.field_frame_span_law
             && self.toggles.field_cd_timing
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
         {
-            legaia_engine_battle_loop::frame_clock::XA_READ_TAIL_VSYNCS
+            legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs(dur)
         } else {
             0
         };
@@ -217,10 +235,11 @@ impl World {
     /// flight, `FUN_8003DE7C(1)`), `2` (issue the seek, `FUN_8003EAE4`) and
     /// `3` (the seek settled, `FUN_8003F2B8(1)`) each answer `1` and step on;
     /// stage `4` answers `0` and stays, so a second seek with no clip start
-    /// between runs straight through. The engine has no drive, so both waits
-    /// are met on arrival and the hold is the starter's own four passes; a
-    /// real seek's settle time, and a read in flight at the op, add to it on
-    /// hardware.
+    /// between runs straight through. The engine has no drive: stage `1`'s
+    /// wait is met on arrival, and under PCSX-Redux's CD timing stage `3`
+    /// holds until the seek settles ([`FIELD_XA_SEEK_SETTLE_VSYNCS`]); under
+    /// a console's the seek settles on arrival, and the hold is the
+    /// starter's own four passes.
     ///
     /// PORT: FUN_80019794
     /// PORT: FUN_801DE840 (`0x801E0430..0x801E0444`, the hold)
@@ -228,11 +247,20 @@ impl World {
         if self.audio.field_xa_seek_stage >= 4 {
             return false;
         }
+        // Stage 3 steps on only once the seek has settled.
+        if self.audio.field_xa_seek_stage == 3 && self.audio.field_xa_seek_settle > 0 {
+            return true;
+        }
         self.audio.field_xa_seek_stage += 1;
         // Stage 2 issues the seek (`FUN_8003EAE4`), which raises the drive
         // word to `1` (`0x8003EB78`).
         if self.audio.field_xa_seek_stage == 3 {
             self.audio.field_xa_seek_parked = true;
+            if self.toggles.field_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            {
+                self.audio.field_xa_seek_settle = FIELD_XA_SEEK_SETTLE_VSYNCS;
+            }
         }
         true
     }
@@ -260,6 +288,7 @@ impl World {
         self.audio.field_xa_seek_stage = 0;
         // The mode init clears the drive word too (`0x8001DD9C`).
         self.audio.field_xa_seek_parked = false;
+        self.audio.field_xa_seek_settle = 0;
     }
 
     /// Take this tick's field CD-XA clip requests, oldest first. Both hosts
@@ -299,6 +328,7 @@ impl World {
     /// One vsync of the modelled drive (run by `World::tick`).
     pub(in crate::world) fn tick_field_xa_busy(&mut self) {
         self.audio.field_xa_busy_frames = self.audio.field_xa_busy_frames.saturating_sub(1);
+        self.audio.field_xa_seek_settle = self.audio.field_xa_seek_settle.saturating_sub(1);
     }
 }
 
@@ -326,6 +356,32 @@ mod tests {
             gold_reward: 30,
             ai_pattern: vec![1, 2, 3],
         }
+    }
+
+    /// Under PCSX-Redux's CD timing the seek-ahead's stage `3` holds until
+    /// the seek settles, four vsyncs after stage `2` issued it; under a
+    /// console's it steps straight on.
+    #[test]
+    fn the_seek_ahead_waits_for_its_seek_to_settle() {
+        let mut w = World::default();
+        assert!(w.field_xa_seek_ahead() && w.field_xa_seek_ahead() && w.field_xa_seek_ahead());
+        assert_eq!(w.field_xa_seek_stage(), 3, "the seek is issued");
+        for _ in 0..FIELD_XA_SEEK_SETTLE_VSYNCS - 1 {
+            w.tick_field_xa_busy();
+            assert!(w.field_xa_seek_ahead());
+            assert_eq!(w.field_xa_seek_stage(), 3, "the seek still runs");
+        }
+        w.tick_field_xa_busy();
+        assert!(w.field_xa_seek_ahead());
+        assert_eq!(w.field_xa_seek_stage(), 4);
+        assert!(!w.field_xa_seek_ahead(), "settled, the op runs on");
+
+        let mut c = World::default();
+        c.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
+        for _ in 0..4 {
+            assert!(c.field_xa_seek_ahead());
+        }
+        assert!(!c.field_xa_seek_ahead());
     }
 
     /// Entering the duel lists the chrome's announcer lines on the prestage
@@ -408,8 +464,8 @@ mod tests {
             }]
         );
         // The span, then the read tail the frame-span law holds the drive
-        // word for (`XA_READ_TAIL_VSYNCS`).
-        let tail = legaia_engine_battle_loop::frame_clock::XA_READ_TAIL_VSYNCS;
+        // word for (`xa_read_tail_vsyncs`, `13` past a short span).
+        let tail = legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs(3);
         for _ in 0..3 + tail - 1 {
             w.tick();
         }

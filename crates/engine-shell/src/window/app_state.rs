@@ -418,6 +418,21 @@ pub(super) struct PlayWindowApp {
     /// mesh substitutes this upload - the native side of the
     /// `FUN_8001C604` render substitution.
     pub(super) field_morph_live: std::collections::HashMap<usize, UploadedVramMesh>,
+    /// The per-object VDF morph a placed draw takes in place of
+    /// `field_morph_live`, keyed `(placed-object record, uploaded-mesh
+    /// index)`, valued by its lane-set key into `field_morph_sig`: a placed
+    /// object whose own lanes part from the slot's shared morph
+    /// (`World::object_morph_splits`) - retail stages each actor's own lanes
+    /// onto its own draw (`FUN_8001ADA4` -> `FUN_8001C604`). Rebuilt each
+    /// frame (the map keeps its allocation).
+    pub(super) field_morph_obj: std::collections::HashMap<(u16, usize), u64>,
+    /// The per-object morph meshes, one per `(uploaded-mesh index, lane-set
+    /// key)`: objects on equal lanes share one. Dropped once no object
+    /// draws it.
+    pub(super) field_morph_sig: std::collections::HashMap<(usize, u64), UploadedVramMesh>,
+    /// This frame's new per-object morph meshes, waiting for the renderer.
+    /// Cleared and refilled each frame (the buffer is kept).
+    pub(super) pending_object_morphs: Vec<((usize, u64), legaia_tmd::mesh::VramMesh)>,
     /// Untextured (`F*`/`G*`) vertex-colour meshes for field props whose prims
     /// carry per-vertex colours instead of UVs (the textured VRAM-mesh path
     /// drops them). Parallel render list to `meshes`.

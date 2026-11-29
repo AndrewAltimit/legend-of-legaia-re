@@ -9,11 +9,11 @@ const MAGIC_EXIT_STATE: u8 = 0x2E;
 const MAGIC_EXIT_PITCH_SNAP_AT: f32 = 401.0;
 /// The absolute eye Y the snap stores (`li v0,0x500` / `sw v0,0x40bc(v1)`).
 const MAGIC_EXIT_EYE_Y: f32 = 1280.0;
-/// The run band's wait state (`0x65`).
-const RUN_WAIT_STATE: u8 = 0x65;
-/// Eye-Z back-off per vsync of frame step on a granted flee's wait
-/// (`sll v1,v1,0x5` at `0x801E59B4`).
-const ESCAPE_EYE_Z_BACK_PER_VSYNC: f32 = 32.0;
+/// The run band's escape teardown (`0x66`), whose pass stores `0x67` and
+/// the battle-end signal, so the sequencer's escape arm runs on it too.
+const RUN_ESCAPE_STATE: u8 = 0x66;
+/// The sequencer's escape arm (`ctx[+0x07] == 0x67`).
+const RUN_EXIT_STATE: u8 = 0x67;
 
 /// [`BattleCamera::align_glide_origin`]'s endpoint agreement, per component
 /// family: angles in 12-bit units, the eye translation in its prescaled
@@ -1869,12 +1869,37 @@ impl BattleCamera {
         // band and the escape teardown frame nothing of their own.
         if self.escape_shot {
             self.glides.clear();
+            // Every pass of a granted flee pulls the eye-Z word `0x800840C0`
+            // in by `32 * step` (`*0x800840C0 -= DAT_1F800393 << 5`): the
+            // roll's own pass (`0x64`'s success arm, `0x801E58D8..0x801E58F0`),
+            // each wait pass (`0x65`, `0x801E59A4..0x801E59BC`), the teardown
+            // (`0x66`, `0x801E5A40..0x801E5A74`) - which stores `0x67` and
+            // the battle-end signal, so the results sequencer's escape arm
+            // pulls once more on the same pass - and every sequencer pass
+            // after it (`0x8004E6E8..0x8004E708`) until the battle leaves.
+            // The action SM and the sequencer run in the frame driver's pass,
+            // ahead of the camera walker `FUN_8002149C`, so the shot's walk
+            // steps the pulled word: a lane in flight lands on its endpoint
+            // over the pull (a granted flee off `battle_menu_rugi_barra_retail`: TR.z holds `0`
+            // until the yaw lands, then falls `64` a pass at step `2`).
+            // REF: FUN_8004E568, FUN_801E295C
+            use crate::battle_action::{escape_exit_eye_z_pull, run_band_eye_z_pull};
+            let state = self.last_action_state;
+            let step = self.frame_step;
+            // The SM leaves `0x66` on its one pass; the passes after are
+            // the sequencer's alone.
+            let sm = if state != RUN_ESCAPE_STATE || self.steps_in_state <= 1 {
+                run_band_eye_z_pull(state, true, step)
+            } else {
+                0
+            };
+            let seq = if matches!(state, RUN_ESCAPE_STATE | RUN_EXIT_STATE) {
+                escape_exit_eye_z_pull(step)
+            } else {
+                0
+            };
+            self.pose.tr[2] -= (sm + seq) as f32;
             self.step_module_shot();
-            // `0x65`'s escape arm backs the eye away, `-= 32 * step` on the
-            // eye-Z word `0x800840C0` a pass (`0x801E59A4..0x801E59BC`).
-            if self.last_action_state == RUN_WAIT_STATE {
-                self.pose.tr[2] -= ESCAPE_EYE_Z_BACK_PER_VSYNC * f32::from(self.frame_step);
-            }
             return;
         }
         // Yaw: the idle orbit owns it in the Menu phase unless the active

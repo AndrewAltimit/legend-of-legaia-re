@@ -254,7 +254,7 @@ So the move is worth `8.3x` an ordinary press plus a lane promotion, but only on
 
 **Latch.** Every judged press sets the hit-tier latch `DAT_801d548c[player]` (0/1/2/3) and its timer `DAT_801d54cc[player]` (`0xf`, decayed `2 * frame_delta`), so a held button is not re-judged every frame. It runs out in three game frames at the hall's delta, and on a standing loop nothing else holds a dancer, so a second press inside one beat's window counts toward the chain. The chain cursor stands at zero through every frame of a bar's first beat (`0x801D164C..0x801D1688`).
 
-**Feedback** is player 0's only: a sound cue (`_DAT_8007b6de` / `_DAT_8007b6d8`), a banner through the sprite spawner `FUN_801d3fd0`, and the face pose switch `FUN_801d03c4`. See [rating banners](#rating-banners-per-tier-fun_801d1af4-body) and [Sound](#sound).
+**Feedback** is player 0's only: a sound cue (`_DAT_8007b6de` / `_DAT_8007b6d8`) and a banner through the sprite spawner `FUN_801d3fd0`, both behind `bne s3,zero` at `0x801D20F0`. The miss's face stamp `FUN_801d03c4(dancer, 2)` sits ahead of that test (`0x801D20E8`), so a rival's miss stamps its own face too ([face stamp](#the-dancer-face-stamp-fun_801d03c4)). See [rating banners](#rating-banners-per-tier-fun_801d1af4-body) and [Sound](#sound).
 
 ### The rival dancers
 
@@ -363,7 +363,7 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Clip driver gate.** `FUN_801d4098` runs the shared clip driver `FUN_800204f8` only when `+0x5c > 0` (a clip is bound) or `+0x10` carries bit `0x1000` (the force-drive flag the field motion driver also uses).
 
-**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip **is** the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, the miss reaction included, locks its dancer's presses out for its whole length, far past the eight-frame note latch.
+**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip **is** the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, the miss reaction included, locks its dancer's presses out for its whole length, far past the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move holds its last frame until the end flag and a loop wraps; the port's `Dancer::clamp` and the display track's `move_clip` carry it.
 
 Port: `minigame_actor::MinigameActor` is the record, `DanceGame::dancer_actors` the per-slot pool, `DanceGame::dancer_clip_frames` the gate's per-frame output (`dance_clip_driver_gate`). `DanceGame::attach_clip_bank` reads every descriptor clip's length from the hall's MOVE bundle (`actor_tick::clip_end_ticks` over the record's frame count and the rate's per-record step), and a bound move holds `+0x5C` and the lock until it runs out. A chart-only run has no clip lengths and falls back to the note latch.
 
@@ -385,7 +385,15 @@ The dancers are field-scene actors; the overlay animates their **faces**. `FUN_8
 | 2 | `(0x1A0, 0)` = pack strip `(416, 0)` | `0x801D4380` (4) | 13x16 → `(0x1A0, 8)` | 3x8 → `(0x1A2, 0x2F)` |
 | 3 | `(0x1B0, 0)` = pack strip `(432, 0)` | `0x801D4390` (4) | 12x16 → `(0x1B2, 0xA)` | 3x8 → `(0x1B2, 0x29)` |
 
-In mode 0 the overlay remaps dancer `2 → 3` and `1 → 2` - the qualifier cast's kinds (slots hold kinds 0 / 2 / 3) - so **rig id = dancer kind**. The four poses are expression variants (open / blink / intense / wink). `FUN_801d1af4` switches the human's pose on a scoring event; the per-dancer pose latch is `DAT_801d56cc[]`. Rigs 1..3 are sampled by the heads of the `other7` dancer meshes (Mary and the two competitors). The strip diffs against a live VRAM capture land exactly on the blit destination rows.
+In mode 0 the overlay remaps dancer `2 → 3` and `1 → 2` - the qualifier cast's kinds (slots hold kinds 0 / 2 / 3) - so **rig id = dancer kind**. The four poses are expression variants (open / blink / intense / wink). The per-dancer pose latch is `DAT_801d56cc[]` (four words): a pose equal to the latched one stamps nothing, and a dancer slot past `3` stamps nothing. Rigs 1..3 are sampled by the heads of the `other7` dancer meshes (Mary and the two competitors). The strip diffs against a live VRAM capture land exactly on the blit destination rows.
+
+Past the entry, three sites stamp while the dance runs:
+
+- The dancer tick `FUN_801d1358`, on the frame a groovy spin's last turn ends: the spinning dancer's pose `3` (`0x801D1474`).
+- The same tick, when a clip end (`+0x62 & 0x100`, raised by the clip driver the tick ends in) rebinds the kind's dance loop (descriptor `+0x18`): the dancer's pose - `1` in free play, `0` otherwise - then Noa's: pose `4` once her miss counter `DAT_801D568C` reaches `4`, else `1` (`0x801D158C..0x801D15F0`). Every dancer's loop end re-stamps Noa, and on her own slot the pair alternates `0` / `1`, so her face is blitted on each of her loop ends.
+- The award `FUN_801d1af4`, on a judged miss: the pressing dancer's pose `2` (`0x801D20E0..0x801D20EC`), which holds until that dancer's next loop end.
+
+Port: `DanceGame::face_stamp` keeps the latch and the pose each rig's window holds, and the clip driver's cursor and end latch are modelled per dancer (`step_clip_driver`, also through the count-in's states, `advance_idle_clips`). A host replays the rigs that changed into its VRAM with `dance_venue::apply_face_restamps`: both play hosts through `World::step_dance_ambient`, the minigames page through `dance_face_vram_step`, whose insets also draw `dance_face_poses`. The differential `dance_floor::every_dancer_on_the_floor_dances_as_retail_dances` compares each frame's `MoveImage` list and the latch.
 
 ## Dance-floor rendering
 

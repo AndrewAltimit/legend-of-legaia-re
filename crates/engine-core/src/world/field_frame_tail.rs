@@ -831,6 +831,45 @@ mod tests {
         assert_eq!(w.ambient.pending_game_ticks, 0);
     }
 
+    /// A halt-acquiring CLUT-cell fade holds its target until it has run its
+    /// frames, then its teardown clears that channel's `0x400`
+    /// (`FUN_801E4794`, `0x801E4B08..0x801E4B24`), not the field context's.
+    #[test]
+    fn a_held_clut_fade_releases_its_own_target() {
+        use crate::world::ClutFadeHolder;
+        let mut w = World::new();
+        w.mode = SceneMode::Field;
+        w.field_vm
+            .channels
+            .push(legaia_engine_field::field_channels::FieldChannel {
+                placement_index: 29,
+                ctx: legaia_engine_vm::field::FieldCtx {
+                    flags: 0x400,
+                    ..Default::default()
+                },
+                record_offset: 0,
+                pc: 0,
+                done: false,
+                object_bind: false,
+            });
+        w.field_ctx.flags = 0x400;
+        // `CC 1D 61 ..`: cells A / B / dest, eight frames.
+        let mut payload = [0u8; 14];
+        payload[12] = 8;
+        w.spawn_held_clut_cell_fx(&payload, Some(ClutFadeHolder::Npc(29)));
+        assert!(w.clut_fade_holds(ClutFadeHolder::Npc(29)));
+        w.clock.frame_step = 4;
+        let mut vram = psx_tim::Vram::new();
+        w.ambient.clut_pending_game_ticks = 1;
+        w.step_field_vram_effects(&mut vram, false);
+        assert!(w.clut_fade_holds(ClutFadeHolder::Npc(29)));
+        w.ambient.clut_pending_game_ticks = 1;
+        w.step_field_vram_effects(&mut vram, false);
+        assert!(!w.clut_fade_holds(ClutFadeHolder::Npc(29)));
+        assert_eq!(w.field_vm.channels[0].ctx.flags & 0x400, 0);
+        assert_eq!(w.field_ctx.flags & 0x400, 0x400);
+    }
+
     #[test]
     fn vram_effects_are_off_in_battle() {
         let mut w = World::new();

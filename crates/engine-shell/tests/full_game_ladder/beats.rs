@@ -1899,6 +1899,9 @@ pub(super) fn talk_from_box(
     if !pad_props() {
         return talk_from_box_as(session, slot, t, false);
     }
+    if let Err(r) = lean_after_encounter(session, t) {
+        return Some(r);
+    }
     let start = player_xz(session);
     let before = flags_of_world(session);
     let r = talk_from_box_as(session, slot, t, true);
@@ -1917,6 +1920,9 @@ pub(super) fn talk_from_box(
                 }
                 if let Some(s) = center_on_box_tile(session, o) {
                     return Some(Run::Entered(s));
+                }
+                if let Err(r) = lean_after_encounter(session, o) {
+                    return Some(r);
                 }
                 let lean = talk_from_box_as(session, slot, o, true);
                 if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
@@ -1938,6 +1944,63 @@ pub(super) fn talk_from_box(
             talk_from_box_as(session, slot, t, false).or(r)
         }
         other => other,
+    }
+}
+
+/// Ticks [`lean_after_encounter`] gives each hold an encounter puts on the
+/// player.
+const ENCOUNTER_HOLD_TICKS: usize = 600;
+
+/// Play out an encounter that rolled on the step into box-test tile `t`
+/// before the lean, then walk back into the box. The encounter session
+/// holds the player on its way into the fight and on its way back out
+/// while the field mode stays up, so a lean begun under either hold moves
+/// nobody. `jouinc` P1[9]'s stand at (14, 19), reached on the step that
+/// rolled a fight, was leaned on through the lead-in and given up for its
+/// other stand, which no lean answers, and the talk was placed
+/// (`box_face`, `restore_xz`) on every stream that rolled there.
+/// `Err` when a scene change or the fight ended the beat.
+fn lean_after_encounter(session: &mut NativeSession, t: (u8, u8)) -> Result<(), Run> {
+    let idle = |s: &NativeSession| encounter_roll_state(s).0;
+    if !walking(session) || idle(session) {
+        return Ok(());
+    }
+    for _ in 0..ENCOUNTER_HOLD_TICKS {
+        if session.host.world.mode == SceneMode::Battle || idle(session) {
+            break;
+        }
+        session.host_pad(0);
+        if let Ok(SceneTickEvent::SceneEntered { name }) = session.tick() {
+            return Err(Run::Entered(name));
+        }
+    }
+    if session.host.world.mode != SceneMode::Battle {
+        return Ok(());
+    }
+    if std::env::var_os("LEGAIA_FGL_TRACE").is_some() {
+        eprintln!(
+            "      [box-talk] an encounter rolled on the step into {t:?}: fought before the lean"
+        );
+    }
+    if let Some(r) = drain_battle(session) {
+        return Err(r);
+    }
+    for _ in 0..ENCOUNTER_HOLD_TICKS {
+        if idle(session) && released(session) && !player_held(session) {
+            break;
+        }
+        session.host_pad(0);
+        if let Ok(SceneTickEvent::SceneEntered { name }) = session.tick() {
+            return Err(Run::Entered(name));
+        }
+    }
+    let goal = (i16::from(t.0), i16::from(t.1));
+    if let Ok(Walk::Entered(s)) = pad_walk(session, goal, &pad_avoid(session, Some(goal)), 0) {
+        return Err(Run::Entered(s));
+    }
+    match center_on_box_tile(session, t) {
+        Some(s) => Err(Run::Entered(s)),
+        None => Ok(()),
     }
 }
 

@@ -370,7 +370,7 @@ pub struct CastFxState {
     /// PROT 0933's orbit words: the speed `0x801F93C0` and the angle
     /// `0x801F93C4`.
     pub module_terra_orbit: (i32, i32),
-    /// PROT 0932's pass word `0x801F8F1C`, counted in engine ticks.
+    /// PROT 0932's pass word `0x801F8F1C`, bumped once a pass.
     pub module_meta_tail: u32,
     /// Seats a stager arm run inside its caller's op-`0x20` step decided
     /// (PROT 0925's, which writes into its caller), for the band to seat on

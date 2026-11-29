@@ -38,7 +38,7 @@ pub const PLASMA_STRIKE_BURST_CURSOR: u16 = 0x160;
 /// | 1 (`0x801F7760`) | TR z `+s/4` | word | shot pitch `0x40`, yaw `0x800 - caster`, TR `(0, 0x500, depth / 2)` on its body, `0x40` frames; `+ (s << 6)` |
 /// | 2 (`0x801F7844`) | TR z `+s/4` | word | `+ (s << 7)` |
 /// | 3 (`0x801F78BC`) | TR z `+s/4`, yaw `+4s` | word | yaw `0x800 - caster`; `+ (s << 6)` |
-/// | 4 (`0x801F7970`) | TR z `+s/4` | word | pool flush; cut pitch `-0x40`, yaw `0x400 - caster`, TR `(0, 0x400, 0x400)` on the pair's midpoint; caster staged `0x0C`; the backdrop off; `+ (s << 6)` |
+/// | 4 (`0x801F7970`) | TR z `+s/4` | word | pool flush; cut pitch `-0x40`, yaw `0x400 - caster`, TR `(0, 0x400, 0x400)` on the pair's midpoint; caster staged `0x0C`, its ring ids zeroed; the backdrop off; `+ (s << 6)` |
 /// | 5 (`0x801F7AD0`) | both `x = 0`; arm 4's cut | caster clip `0x0D` at cursor `0x90` | cut pitch `0`, yaw `0x300 - caster`, TR `(0, -5 h, 0x300)` on its body (`h` its display height); rates `2` / `0`; victim shown |
 /// | 6 (`0x801F7C1C`) | rates `2` / `0`; arm 5's cut | caster loop counter off `0xFF` | `= s << 5` |
 /// | 7, 9, `0x0B` | TR z `+16s`, yaw `-s` | word | cuts on the caster's body: yaw `0xA00` / `0` / `0x300` less its heading, TR z `0x200` / `0x200` / `0x300`; 7 and 9 `= s << 5`; `0x0B` releases the caster's loop |
@@ -161,6 +161,9 @@ pub fn plasma_strike_camera(
                         arm.shot = Some(arm4_cut);
                         arm.caster_write.stage = Some(0x0C);
                         arm.caster_write.restage = true;
+                        // `sb zero,0x1fb(v0)` over the caster's `0x20` ring
+                        // ids (`0x801F7AA4..0x801F7AB4`).
+                        arm.caster_write.ghost_ring_clear = true;
                         // `sh 0x1000,0x78` on both backdrop records
                         // (`0x801F7A84..0x801F7AA0`).
                         arm.backdrop_off = true;
@@ -700,7 +703,20 @@ mod tests {
                 .find(|_| !plasma_strike_camera(st, phase, seats).hold)
                 .unwrap()
         };
-        assert_eq!([1, 2, 3, 4].map(|p| dwell(&mut st, p)), [12, 64, 128, 64]);
+        assert_eq!([1, 2, 3].map(|p| dwell(&mut st, p)), [12, 64, 128]);
+        // Arm 4's pass stages clip `0x0C` and zeroes the caster's ring ids
+        // (`0x801F7AA4..0x801F7AB4`); its held passes do not.
+        let mut held = 0;
+        let pass = loop {
+            let a = plasma_strike_camera(&mut st, 4, seats);
+            if !a.hold {
+                break a;
+            }
+            assert!(!a.caster_write.ghost_ring_clear);
+            held += 1;
+        };
+        assert_eq!(held + 1, 64);
+        assert!(pass.caster_write.ghost_ring_clear);
         // Arm 5 holds until the caster's clip `0x0D` reaches cursor `0x90`.
         st.caster_clip = Some(0x0D);
         st.caster_frame = Some(0x80);

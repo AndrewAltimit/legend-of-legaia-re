@@ -1259,6 +1259,10 @@ impl World {
             })
             .collect();
         let creature_seat = self.casting.summon_actor_slot.map(usize::from);
+        // The frame step `DAT_1F800393` the tint pass scales its eases and
+        // drains by (`FUN_80050F30`, `0x800501E4`): the vsyncs this pass
+        // spans, `1` on the per-vsync cadence and from a direct call.
+        let dt = self.battle.anim_pass_vsyncs.max(1);
         // A module that fades its creature stores `+0x225 = 2` beside the
         // flag (`sb v0,0x21c` / `sb v0,0x225` on seat 7), which opens arm 2's
         // gate for a clip other than the idle or knockdown: Gimard's walk
@@ -1304,8 +1308,10 @@ impl World {
                 && a.battle.current_anim == 0
                 && a.battle.capture_state == 0
                 && a.battle.render_color & 0x00FF_FFFF != 0;
+            // Counted in vsyncs, as it was calibrated when the sweep ran
+            // once a vsync.
             a.battle_dead_idle_passes = if dead_idle {
-                a.battle_dead_idle_passes.saturating_add(1)
+                a.battle_dead_idle_passes.saturating_add(dt)
             } else {
                 0
             };
@@ -1351,7 +1357,7 @@ impl World {
                         && b.render_flag
                             == legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE),
             };
-            let (next, fx) = tint_sm_step(b.render_flag, words, fade, 1);
+            let (next, fx) = tint_sm_step(b.render_flag, words, fade, dt);
             b.render_color = next.color;
             b.render_blend = next.blend;
             b.impact_state = next.selector;

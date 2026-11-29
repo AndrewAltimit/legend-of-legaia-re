@@ -604,3 +604,61 @@ fn first_run_offer_prefers_the_usa_dump() {
     );
     assert_eq!(legaia_explorer::launch::pick_offer(Vec::new()), None);
 }
+
+/// A scene bundle's Script tab: every MAN record disassembled, the
+/// scene-entry system script first, nearly every byte read as an
+/// instruction, and a text segment carrying its dialog line.
+#[test]
+fn real_disc_scene_scripts_disassemble() {
+    let Some(bin) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN not set; skipping scene-script test");
+        return;
+    };
+    let out = scratch("scripts");
+    let mut s = Explorer::new(Some(out.join("settings.json")));
+    s.open_blocking(&bin).expect("load disc");
+    let lib = s.library.clone().unwrap();
+    let town = s
+        .blocks
+        .iter()
+        .find(|b| b.name == "town01")
+        .expect("the town01 block")
+        .entries
+        .clone();
+    let a = town
+        .into_iter()
+        .map(|pos| s.select_blocking(pos).unwrap())
+        .find(|a| !a.scripts.is_empty())
+        .expect("town01's scene bundle carries its MAN scripts");
+    let first = &a.scripts[0];
+    assert_eq!(first.label(), "Scene entry (system script)");
+    assert!(
+        a.scripts.iter().any(|r| r.partition == 1 && r.record > 0),
+        "the placed actors' scripts"
+    );
+    let lines: usize = a.scripts.iter().map(|r| r.lines.len()).sum();
+    let errors: usize = a.scripts.iter().map(|r| r.errors()).sum();
+    eprintln!(
+        "[scripts] {} records, {lines} lines, {errors} unread",
+        a.scripts.len()
+    );
+    assert!(
+        lines > 500,
+        "a town's scripts run to hundreds of instructions"
+    );
+    assert!(
+        errors * 20 < lines,
+        "the disassembler reads nearly every byte ({errors} of {lines} unread)"
+    );
+    assert!(
+        a.scripts
+            .iter()
+            .flat_map(|r| &r.lines)
+            .any(|l| l.dialog.is_some()),
+        "a text segment shows the dialog line it carries"
+    );
+    let text = legaia_explorer::analyze::scene_scripts(&[], &[]);
+    assert!(text.is_empty(), "no MAN, no scripts");
+    let _ = lib;
+    let _ = std::fs::remove_dir_all(&out);
+}

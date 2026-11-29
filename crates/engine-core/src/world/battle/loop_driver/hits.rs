@@ -1771,9 +1771,10 @@ impl World {
     /// State `0x14` seeds `ctx[+0x6D2]` from the facings it just set
     /// (`0x801E3068..0x801E30C8`), and every pass state `0x19` spends
     /// walking adds the frame step to `ctx[+0x6D4]` (`0x801E35DC..
-    /// 0x801E35EC`, the stall arm) - one a vsync tick
-    /// ([`super::BATTLE_PASS_STEP_PER_TICK`]), so the term
-    /// counts the walk's vsyncs whatever the cadence.
+    /// 0x801E35EC`, the stall arm) - by the SM pass's step
+    /// ([`World::battle_sm_frame_dt`]), so the term counts the walk's vsyncs
+    /// whatever the cadence. One a pass on retail's cadence, it counted a
+    /// third of them at step `3`.
     pub(in crate::world) fn track_block_approach_terms(
         &mut self,
         pre_state: u8,
@@ -1801,7 +1802,7 @@ impl World {
         } else if pre_state == ActionState::AttackShortStep.as_byte()
             && !matches!(out, StepOutcome::Transition { .. })
         {
-            let step = i16::from(super::BATTLE_PASS_STEP_PER_TICK);
+            let step = self.battle_sm_frame_dt();
             self.battle.guard_ramp = self.battle.guard_ramp.wrapping_add(step);
         }
     }

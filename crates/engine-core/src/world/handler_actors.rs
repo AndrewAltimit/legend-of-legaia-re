@@ -136,6 +136,14 @@ impl World {
     /// addresses them by script id and `init_scene_animations` binds actor `k`
     /// to scene TMD `k`. Handing a handler actor slot 0 would hand it the
     /// player. Top-down keeps the two populations apart in the one pool.
+    /// The actor allocator `FUN_80020DE0` has a node to hand out: the
+    /// handler pool holds a free slot. A spawn whose allocator returns null
+    /// seats nothing.
+    // REF: FUN_80020DE0
+    pub(crate) fn actor_pool_has_room(&self) -> bool {
+        self.actors.iter().any(|a| !a.active)
+    }
+
     pub fn spawn_handler_actor(&mut self, handler: ActorHandler) -> Option<usize> {
         let slot = self.actors.iter().rposition(|a| !a.active)?;
         let after_records = self.field_vm.in_spawned_record_slice;
@@ -957,6 +965,18 @@ impl World {
         let slot = self.spawn_handler_actor(ActorHandler::ColourTween)?;
         self.install_colour_tween(slot, tween);
         Some(slot)
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Take every free handler slot, as an exhausted allocator would leave
+    /// the pool: the next spawn's `FUN_80020DE0` returns null.
+    pub fn drive_exhaust_actor_pool(&mut self) {
+        for a in self.actors.iter_mut().filter(|a| !a.active) {
+            a.active = true;
+            a.handler = ActorHandler::Retail(legaia_engine_field::actor_handler::VA_ACTOR_TICK);
+        }
     }
 }
 

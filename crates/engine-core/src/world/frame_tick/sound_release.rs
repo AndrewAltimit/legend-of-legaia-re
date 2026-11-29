@@ -51,9 +51,24 @@ impl World {
     pub(crate) fn tick_bgm_swap(&mut self, vsyncs: u16) {
         let install = 2 * u16::from(self.clock.frame_step.max(1));
         let commit_owed = self.audio.start_pending_commit;
-        if self.audio.bgm_swap.tick(vsyncs, commit_owed, install)
-            == legaia_engine_system::sound_state::BgmSwapTick::Install
-        {
+        let (was_installing, was_stalled) = (
+            self.audio.bgm_swap.installing(),
+            self.audio.bgm_swap.stalled_on_commit(),
+        );
+        let tick = self.audio.bgm_swap.tick(vsyncs, commit_owed, install);
+        // The walk leaves stage 4: stage 5's install (`FUN_8001E54C` at
+        // `0x80024788`) runs on the next game frame's tick, one stage a
+        // frame. Behind a commit the poller's stage-4 pass that sees the
+        // release-ack bit 4 is the frame after the commit's, so the install
+        // is the second frame from here. A cycle-stamped PCSX-Redux profile
+        // of `kor5`'s swap reads the commit, the stage-4 pass, the install
+        // (`113` hblanks) and the re-attach `FUN_80026478` on four frames in
+        // a row.
+        // REF: FUN_800243F0, FUN_8001E54C
+        if !was_installing && self.audio.bgm_swap.installing() {
+            self.audio.bgm_install_price_frames = if was_stalled { 2 } else { 1 };
+        }
+        if tick == legaia_engine_system::sound_state::BgmSwapTick::Install {
             self.audio.bgm_install_due = true;
             // Stage 6's re-attach `FUN_80026478` (skipped under pause bit 1)
             // disarms a timed release.
@@ -98,6 +113,22 @@ impl World {
                 );
             }
         }
+    }
+
+    /// The CPU cycles the swap poller's install of the track just started
+    /// costs (`legaia_engine_system::chunk_install::install_cycles` of its
+    /// stream): the host resolves the stream, the frame-cost model prices
+    /// the frame that installs it.
+    pub fn set_bgm_install_cycles(&mut self, cycles: u32) {
+        self.audio.bgm_install_cycles = cycles;
+    }
+
+    /// Price no install for the swap in flight: a harness standing the world
+    /// on a state whose own swap had finished, behind a seed that replayed
+    /// the start. The next start sets the install's cost again.
+    pub fn forgo_bgm_install_price(&mut self) {
+        self.audio.bgm_install_cycles = 0;
+        self.audio.bgm_install_price_frames = 0;
     }
 
     /// Drain "the swap poller attached the held track" (its stage 6).

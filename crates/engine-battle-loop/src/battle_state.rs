@@ -774,6 +774,20 @@ pub struct BattleState {
     /// `ctx[+0x6B2]`: the last non-zero stepper return, which costs a staged
     /// battle (stage id non-zero) one more undispatched pass.
     pub widget_glide_latch: u8,
+    /// What the menu SM's pre-dispatch gate decided on the pass this battle
+    /// frame opened with (`World::battle_command_glide_gate`): the menu SM
+    /// runs once a pass, so the ticks between hold its answer.
+    pub menu_gate_held: bool,
+    /// A press made since the last battle pass while the sparring fight's
+    /// sign-off countdown runs: the hook tests the pass's pad word once a
+    /// pass (`FUN_801F6B70`, `0x801F720C`), so a press between passes is its
+    /// next pass's.
+    pub sparring_countdown_press: bool,
+    /// The tutorial-box group the battle-open formation banner rides
+    /// (`World::raise_battle_open_banner`): retail sweeps it with the enemy
+    /// names on the pass the intro timer expires (`jal 0x800355F0` at
+    /// `0x801D0E7C` / `0x801D0EB4`), not on a timer of its own.
+    pub open_banner_group: Option<u32>,
     /// A tracked glide was still in flight as the last battle pass ended,
     /// so the stepper's return on the next pass is non-zero
     /// ([`Self::step_pass_glide_gate`]).
@@ -988,6 +1002,16 @@ pub struct BattleState {
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
     pub derived_units: Option<crate::derived_cost::DerivedUnits>,
+    /// What the last ring push's census priced the frame at under both
+    /// pricings, whichever one the push took, for the cast recorder:
+    /// `(pushes, leaf work, derived work, derived terms)`. A diagnostic.
+    pub price_diag: Option<(u32, u16, u16, crate::derived_cost::DerivedTerms)>,
+    /// A pass a retail step track runs whose cost is still priced, for
+    /// [`Self::price_diag`] alone: the push is undone behind it, so the
+    /// track's steps stand. A harness seat's diagnostic.
+    pub shadow_price_due: bool,
+    /// What that undone push stored.
+    pub shadow_cost: u16,
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
@@ -1209,11 +1233,12 @@ pub struct BattleState {
     /// drains by the frame step until `0x0B` sweeps the labels away. `0`
     /// = no banner. See `legaia_engine_battle_hud::battle_intro_names`.
     pub intro_names_frames: u16,
-    /// Ticks left of the two battle passes between the entry sweep's park and
-    /// the composer: flow `0x00` (`FUN_801D84C0`) and `0x0A`
-    /// (`0x801D0DD0..0x801D0E38`). The names and the formation banner come up
-    /// when it reaches `0`, and the intro timer drains from there.
-    pub intro_lead_ticks: u8,
+    /// Battle passes left between the entry sweep's park and the composer:
+    /// flow `0x00` (`FUN_801D84C0`) and `0x0A` (`0x801D0DD0..0x801D0E38`),
+    /// one pass each whatever the frame step. The names and the formation
+    /// banner come up when it reaches `0`, and the intro timer drains from
+    /// there.
+    pub intro_lead_passes: u8,
     /// The player's **Auto** attack: the per-fighter flag, the round-start
     /// pool-arm queues and their disc inputs
     /// ([`crate::auto_combo::AutoComboState`]).
@@ -1583,6 +1608,11 @@ pub struct BattleState {
     /// The seed armed [`Self::capture_approach_yaw`]'s placement and the walk
     /// has not taken it yet.
     pub capture_approach_due: bool,
+    /// The steps of the passes a capture-seated walk has still to run, oldest
+    /// first (the walk-start seat's, [`CaptureApproach::ring_steps`]); each
+    /// pass hands the next one on as the step of the frame it opens. A
+    /// harness seat, never in play.
+    pub capture_walk_steps: std::collections::VecDeque<u8>,
 }
 
 /// [`BattleState::capture_approach_yaw`]: where a driven monster-melee
@@ -1654,6 +1684,14 @@ pub struct CaptureApproach {
     /// whose effect-script walk fires the cycle's last record and no new
     /// cycle's first.
     pub arrival_walk: Option<u16>,
+    /// The capture's last sixteen pass steps, newest first (the frame-time
+    /// ring read back, `recent_pass_steps`). Retail's step changes with each
+    /// frame's cost, so a walk whose passes ran on mixed steps covered its
+    /// counter units in another number of vsyncs than a replay on one step:
+    /// the newest passes whose yaw increments add up to the units left are
+    /// the walk's, and the seat stands the attacker back by their vsyncs and
+    /// runs the walk on their steps (`World::seat_capture_approach_start`).
+    pub ring_steps: Option<[u8; 16]>,
 }
 
 impl CaptureApproach {
@@ -1674,6 +1712,12 @@ impl CaptureApproach {
         } else if let Some(cursor) = self.arrival_walk {
             s.push_str(&format!(":a{cursor}"));
         }
+        if let Some(steps) = self.ring_steps {
+            s.push_str(":r");
+            for st in steps {
+                s.push(char::from(b'0' + st.min(9)));
+            }
+        }
         s
     }
 
@@ -1685,9 +1729,20 @@ impl CaptureApproach {
         let target = next()?.parse().ok()?;
         let strike = [next()?.parse().ok()?, next()?.parse().ok()?];
         let target_ground = [next()?.parse().ok()?, next()?.parse().ok()?];
-        let (walk_phase, arrival_walk) = match (next(), next()) {
-            (Some(a), _) if a.starts_with('a') => (None, Some(a[1..].parse().ok()?)),
-            (Some(y), Some(c)) => (Some((y.parse().ok()?, c.parse().ok()?)), None),
+        let mut rest: Vec<&str> = std::iter::from_fn(next).collect();
+        let ring_steps = match rest.iter().position(|t| t.starts_with('r')) {
+            Some(i) => {
+                let digits = rest.remove(i).as_bytes()[1..].to_vec();
+                if digits.len() != 16 || !digits.iter().all(u8::is_ascii_digit) {
+                    return None;
+                }
+                Some(std::array::from_fn(|k| digits[k] - b'0'))
+            }
+            None => None,
+        };
+        let (walk_phase, arrival_walk) = match rest[..] {
+            [a, ..] if a.starts_with('a') => (None, Some(a[1..].parse().ok()?)),
+            [y, c, ..] => (Some((y.parse().ok()?, c.parse().ok()?)), None),
             _ => (None, None),
         };
         Some(Self {
@@ -1697,6 +1752,7 @@ impl CaptureApproach {
             target_ground,
             walk_phase,
             arrival_walk,
+            ring_steps,
         })
     }
 }
@@ -1711,6 +1767,7 @@ fn capture_approach_env_round_trips() {
         target_ground: [0, -12],
         walk_phase: None,
         arrival_walk: None,
+        ring_steps: None,
     };
     assert_eq!(CaptureApproach::from_env(&a.to_env()), Some(a));
     assert_eq!(CaptureApproach::from_env("656:2:168"), None);
@@ -1726,6 +1783,15 @@ fn capture_approach_env_round_trips() {
     };
     assert_eq!(arrived.to_env(), "656:2:168:290:0:-12:a200");
     assert_eq!(CaptureApproach::from_env(&arrived.to_env()), Some(arrived));
+    let stepped = CaptureApproach {
+        ring_steps: Some([3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]),
+        ..walking
+    };
+    assert_eq!(
+        stepped.to_env(),
+        "656:2:168:290:0:-12:638:72:r3333322222222222"
+    );
+    assert_eq!(CaptureApproach::from_env(&stepped.to_env()), Some(stepped));
 }
 
 /// One combatant of [`BattleState::capture_reseat_bars`]: engine slot, HP,
@@ -1863,6 +1929,9 @@ impl BattleState {
             round_armed: false,
             widget_glide_return: 0,
             widget_glide_latch: 0,
+            menu_gate_held: false,
+            sparring_countdown_press: false,
+            open_banner_group: None,
             pass_glide_live: false,
             pass_glide_gated: false,
             command_pad_buffer: None,
@@ -1906,6 +1975,9 @@ impl BattleState {
             floor_clip_walk: 0,
             me_decode_cycles: 0,
             derived_units: None,
+            price_diag: None,
+            shadow_price_due: false,
+            shadow_cost: 0,
             me_decode_work: 0,
             cast_arm_pass: None,
             pending_frame_step: None,
@@ -1952,7 +2024,7 @@ impl BattleState {
             stage_camera: None,
             stage_banner: None,
             intro_names_frames: 0,
-            intro_lead_ticks: 0,
+            intro_lead_passes: 0,
             auto_combo: Default::default(),
             camera: None,
             tutorial: None,
@@ -2001,6 +2073,7 @@ impl BattleState {
             capture_yaw_coin: std::collections::VecDeque::new(),
             capture_approach_yaw: None,
             capture_approach_due: false,
+            capture_walk_steps: std::collections::VecDeque::new(),
         }
     }
 

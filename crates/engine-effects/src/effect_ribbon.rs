@@ -778,12 +778,34 @@ pub fn ribbon_mesh_for_actor(
     Some(mesh)
 }
 
+/// The emitter the render dispatcher `FUN_8001ADA4`'s draw-kind-`4` case
+/// runs for a node, on the node's `+0x9E` word (`0x8001B0B8..0x8001B15C`):
+/// `0x4000` the sprite arm `FUN_8002A5A4`, `0x2000` the battle overlay's
+/// ribbon emitter `FUN_801CFA48`, neither the ring builder `FUN_80028158`.
+/// The three cost what their own code does, so a frame's price tells them
+/// apart (`legaia_engine_battle_loop::derived_cost::SPRITE_ARM_CYCLES`).
+///
+/// REF: FUN_8001ADA4
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind4Builder {
+    /// `FUN_80028158`: the procedural ring / disc / crown, rebuilt every
+    /// frame (the ground shadows' builder too).
+    Ring,
+    /// `FUN_8002A5A4`: one textured quad off the node's `+0x9C..` block.
+    Sprite,
+    /// `FUN_801CFA48`: the overlay's ribbon strip.
+    Ribbon,
+}
+
 /// One live ribbon, ready to draw: the local-space mesh and the node's
 /// transform, in the same `(world_pos, rot)` form as
 /// [`crate::summon::SummonPartDraw`] so a host composes it exactly like a
 /// mesh part (`T * Ry * Rx * Rz * flip`).
 #[derive(Debug, Clone)]
 pub struct RibbonDraw {
+    /// Which of the render dispatcher's three draw-kind-`4` emitters built
+    /// the geometry ([`Kind4Builder`]).
+    pub builder: Kind4Builder,
     /// [`ribbon_vram_mesh`] of the node's current state.
     pub mesh: legaia_tmd::mesh::VramMesh,
     /// The node this draw comes from, as [`crate::summon::SummonPartDraw::node`];

@@ -573,6 +573,7 @@ impl SummonScene {
                     row_of(s.face_rotation),
                 );
                 (!mesh.indices.is_empty()).then(|| crate::effect_ribbon::RibbonDraw {
+                    builder: crate::effect_ribbon::Kind4Builder::Ribbon,
                     mesh,
                     node: Some(i as u32),
                     world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],

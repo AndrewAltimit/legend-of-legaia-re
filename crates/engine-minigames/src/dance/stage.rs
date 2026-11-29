@@ -440,11 +440,9 @@ pub fn dance_clip_driver_gate(clip_id: i16, flags: u32) -> bool {
 
 // Wired: the dance entry's five face-stamp calls resolve their dancer slots
 // through it (`legaia_engine_minigame_scenes::dance_venue::entry_face_stamps`, applied to the venue
-// VRAM by `DanceVenue::build` on the native window and both browser pages).
-// The per-frame face draw on the browser page still resolves its rig from the
-// disc cast table's per-dancer kind (`castRigs()` in
-// `site/js/minigame-dance.js`); on the qualifier floor those kinds are already
-// `0/2/3`, the exact output of this remap, so the two agree.
+// VRAM by `DanceVenue::build` on the native window and both browser pages),
+// and so do the run's own stamps (`DanceGame::face_stamp`, replayed into each
+// host's VRAM by `dance_venue::apply_face_restamps`).
 /// PORT: FUN_801d03c4 - the dancer face-stamp's rig selector. The face blit picks
 /// a per-dancer VRAM strip + eye/mouth frame table by rig index; in the qualifier
 /// (mode 0) the overlay remaps dancer `2 -> 3` and `1 -> 2`, so the rig id equals
@@ -820,5 +818,163 @@ pub fn sprite_part_emit(mode: u32, x: i16, y: i16, sprite: u16) -> SpritePartEmi
             clut_byte: (sprite << 4) as u8,
         },
         _ => SpritePartEmit::None,
+    }
+}
+
+/// The face selector's pose latch `DAT_801D56CC` as the dance entry leaves
+/// it: its closing clear writes `-1` over the first three words
+/// (`0x801CF3D8..0x801CF3F8`) and the fourth keeps the overlay image's zero.
+pub const ENTRY_FACE_LATCH: [i32; 4] = [-1, -1, -1, 0];
+
+/// The pose each face rig's live window holds once the entry's five stamps
+/// have run ([`dance_scene_entry`]`.face_stamps`): Noa's rig at pose `1`,
+/// the three pack rigs at pose `0`.
+pub const ENTRY_FACE_RIG_POSES: [Option<u8>; 4] = [Some(1), Some(0), Some(0), Some(0)];
+
+/// One face stamp the dancer tick made: the dancer slot it named (`a0`), the
+/// rig the selector resolved for it and the pose (`a1`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FaceStamp {
+    pub dancer: usize,
+    pub rig: usize,
+    pub pose: u8,
+}
+
+impl DanceGame {
+    /// One `FUN_801D03C4` call: a dancer past `3` stamps nothing, nor does a
+    /// pose equal to the dancer's latched one; otherwise the latch takes the
+    /// pose and the dancer's rig ([`dance_face_rig`]) is re-stamped.
+    // PORT: FUN_801d03c4 (`0x801D03C4..0x801D0444`: the dancer and latch gates)
+    pub(super) fn face_stamp(&mut self, dancer: usize, pose: u8) {
+        if dancer >= self.face_latch.len() || self.face_latch[dancer] == i32::from(pose) {
+            return;
+        }
+        self.face_latch[dancer] = i32::from(pose);
+        if let Some(rig) = dance_face_rig(self.mode, dancer).filter(|&r| r < 4) {
+            self.face_rig_pose[rig] = Some(pose);
+            self.frame_face_stamps.push(FaceStamp { dancer, rig, pose });
+        }
+    }
+
+    /// The rebind on a clip end binds the dance loop: the kind descriptor's
+    /// `+0x18` clip once the beat clock runs (the loop
+    /// [`Self::bind_loop_clip`] picks), the `+0x10` idle before it, and the
+    /// stamp gate compares the bound id against `+0x18`
+    /// (`0x801D14B0..0x801D14C4`, `0x801D158C..0x801D1598`).
+    pub(super) fn rebinds_dance_loop(&self, kind: usize) -> bool {
+        let Some(k) = self.kinds.get(kind) else {
+            return false;
+        };
+        let bound = if self.song_timer > 0 {
+            &k.dance
+        } else {
+            &k.idle
+        };
+        bound.anim_id & 0x1FF == k.dance.anim_id & 0x1FF
+    }
+
+    /// The tail call of each dancer's tick into the clip driver: a bound id
+    /// other than `+0x5E` re-seats the cursor, then the cursor steps by the
+    /// clip's step times the frame step and raises the end latch at either
+    /// end ([`legaia_engine_vm::actor_tick::clip_cursor_tick`]). Nothing
+    /// bound, nothing runs. Without the clip bank there is no clip length to
+    /// step, and the latch stays down.
+    // PORT: FUN_801d1358 (the tail call `jal 0x800204F8` at `0x801D17F4`)
+    pub(super) fn step_clip_driver(&mut self, i: usize, frame_delta: u32) {
+        let shapes = &self.clip_shapes;
+        let Some(d) = self.dancers.get_mut(i) else {
+            return;
+        };
+        if d.clip <= 0 {
+            return;
+        }
+        if d.clip != d.drv_bound {
+            d.drv_bound = d.clip;
+            d.drv_cursor = 0;
+        }
+        let Some(&(frames, step)) = shapes.get(&(d.clip as u16, d.clip_rate)) else {
+            d.drv_end = false;
+            return;
+        };
+        use legaia_engine_vm::actor_tick::{CLIP_CLAMP, CLIP_END, clip_cursor_tick};
+        let mut ctl = if d.clamp { CLIP_CLAMP } else { 0 };
+        if d.drv_end {
+            ctl |= CLIP_END;
+        }
+        let step = (u32::from(step) * frame_delta) as i16;
+        let (cursor, ctl) = clip_cursor_tick(d.drv_cursor, ctl, step, frames);
+        d.drv_cursor = cursor;
+        d.drv_end = ctl & CLIP_END != 0;
+    }
+
+    /// The face stamps the last game frame made, in call order.
+    pub fn frame_face_stamps(&self) -> &[FaceStamp] {
+        &self.frame_face_stamps
+    }
+
+    /// The selector's pose latch, one word per dancer slot `0..4`.
+    pub fn face_latch(&self) -> [i32; 4] {
+        self.face_latch
+    }
+
+    /// Seat the pose latch, as the retail kernel differential seeds it.
+    #[doc(hidden)]
+    pub fn seat_face_latch(&mut self, latch: [i32; 4]) {
+        self.face_latch = latch;
+    }
+
+    /// The pose each face rig's live window holds, `None` for a rig no stamp
+    /// has reached.
+    pub fn face_rig_poses(&self) -> [Option<u8>; 4] {
+        self.face_rig_pose
+    }
+
+    /// The rigs whose pose changed since the host last stamped its VRAM, as
+    /// `(rig, pose)`; marks them stamped. The run's first call names every
+    /// rig, so a venue VRAM a previous run left re-stamps whole; a host
+    /// replays these with
+    /// `legaia_engine_minigame_scenes::dance_venue::stamp_face`.
+    pub fn take_face_restamps(&mut self) -> Vec<(usize, u8)> {
+        let mut out = Vec::new();
+        for rig in 0..self.face_rig_pose.len() {
+            if let Some(pose) = self.face_rig_pose[rig]
+                && self.face_applied[rig] != Some(pose)
+            {
+                self.face_applied[rig] = Some(pose);
+                out.push((rig, pose));
+            }
+        }
+        out
+    }
+
+    /// Rig `rig`'s per-pose eye / mouth source offsets off the overlay; empty
+    /// on a chart-only run.
+    pub fn face_frames(&self, rig: usize) -> &[[u8; 4]] {
+        self.face_frames.get(rig).map_or(&[], |f| f.as_slice())
+    }
+}
+
+impl DanceGame {
+    /// A hall frame the beat clock does not run (the count-in's states below
+    /// `10`): each dancer's tick still re-stamps on a dance-loop rebind and
+    /// ends in the clip driver, so the loop's cursor and end latch run on
+    /// into the song's first frame.
+    // PORT: FUN_801d1358 (the below-10 states: the rebind's stamps and the driver)
+    pub fn advance_idle_clips(&mut self, frame_delta: u32) {
+        self.frame_face_stamps.clear();
+        let free_play = self.mode == DanceMode::FreePlay;
+        for i in 0..self.dancers.len() {
+            let (loop_end, kind) = (self.dancers[i].drv_end, self.dancers[i].kind);
+            if loop_end && self.rebinds_dance_loop(kind) {
+                self.face_stamp(i, u8::from(free_play));
+                let noa = if self.dancers[0].misses as i32 >= 4 {
+                    4
+                } else {
+                    1
+                };
+                self.face_stamp(0, noa);
+            }
+            self.step_clip_driver(i, frame_delta);
+        }
     }
 }

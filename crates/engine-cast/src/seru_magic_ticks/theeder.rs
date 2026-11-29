@@ -370,6 +370,21 @@ pub const THEEDER_ATTACK_ARM: u8 = 7;
 /// The `+0x21B` value arm 7 holds on.
 pub const THEEDER_LOOP_SENTINEL: u8 = 0xFF;
 
+/// The creature record's entry PROT 0904 stores a root speed into: the
+/// record's second part offset (`lw v0,-0x6CA8(v0)` the record `0x801C9358`,
+/// `lw v1,0x50(v0)`), clip `1`, the attack clip arm 6 stages and the creature
+/// holds on its last frame from arm 8 on.
+pub const THEEDER_BACKOFF_CLIP: u8 = 1;
+
+/// The root speed arm 10 stores into [`THEEDER_BACKOFF_CLIP`]'s entry
+/// (`li v0,-0x2` / `sh v0,0xc(v1)` at `0x801F7778..0x801F7780`), over the
+/// disc's `0`. A negative speed steps every pass with no range test (`bltz`
+/// at `0x80047D3C`), so the creature backs off along its facing through
+/// arm 11, until arm 11's pass stores `0` back (`sh zero,0xc(v0)` at
+/// `0x801F794C`): a `--watch` of its `+0x38` reads `-4` a step-`4` pass
+/// from `0x80047DC0`, twenty-one units in all.
+pub const THEEDER_BACKOFF_SPEED: i16 = -2;
+
 /// The engine ticks a module once a vsync, and retail runs it once a battle
 /// frame of `step` vsyncs; the trail samples (and retracts) once per retail
 /// pass at the measured frame step of `4`, so its fan spans the same arc of
@@ -464,8 +479,13 @@ pub struct TheederFx {
     /// What the last tick drew, `None` on a tick that drew nothing.
     pub packet: Option<TheederPacket>,
     /// Arm 4's seat placement `(x, z, facing)`
-    /// ([`theeder_seat_placement`]); retail never moves the seat again.
+    /// ([`theeder_seat_placement`]); no later arm stores to the seat, and
+    /// only arm 11's back-off ([`THEEDER_BACKOFF_SPEED`]) moves it.
     pub seat: Option<(i16, i16, u16)>,
+    /// The seat came from a capture taken past arm 11 (a harness seat): it
+    /// already stands where the back-off left it, off arm 4's placement, and
+    /// holds for the rest of the cast with no second back-off.
+    pub seat_past_backoff: bool,
     cell_seed: u32,
 }
 

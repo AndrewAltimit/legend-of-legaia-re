@@ -604,3 +604,40 @@ fn an_eased_yaw_is_stood_on_the_shown_yaw() {
     assert_eq!(cam.seat_eased_yaw(shown, end, target, 2), 2);
     assert_eq!(cam.pose.yaw, 1125.0);
 }
+
+/// A granted flee's eye-Z pull against retail (PCSX-Redux, a granted flee
+/// run on from `battle_menu_rugi_barra_retail`, step `2`): every pass from
+/// the roll's own on pulls `0x800840C0` by `32 * step` ahead of the walker,
+/// so TR.z leaves the roll's pass at `0x2000 - 64 - 342`, lands on the
+/// shot's `0` early and holds there while the yaw walks, then falls `64` a
+/// pass; the teardown's pass pulls twice (the sequencer's escape arm runs on
+/// it) and every sequencer pass after it once.
+#[test]
+fn a_granted_flee_pulls_the_eye_in_every_pass_ahead_of_the_walk() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Menu, 0);
+    let mut f = 0u64;
+    let mut pass = |cam: &mut BattleCamera, state: u8| {
+        cam.observe_action_state(state);
+        f += 2;
+        cam.advance_to(f);
+        cam.pose().tr[2].round() as i32
+    };
+    for _ in 0..40 {
+        pass(&mut cam, 0x0C);
+    }
+    cam.arm_escape_shot();
+    let mut seen = vec![pass(&mut cam, 0x64)];
+    for _ in 0..31 {
+        seen.push(pass(&mut cam, 0x65));
+    }
+    seen.push(pass(&mut cam, 0x66));
+    for _ in 0..3 {
+        seen.push(pass(&mut cam, 0x66));
+    }
+    // Retail's TR.z after each pass, `0x64` first.
+    let mut want = vec![7786, 7380, 6974, 6568, 6162, 5756, 5350, 4944, 4538, 4132];
+    want.extend([3726, 3320, 2914, 2508, 2102, 1696, 1290, 884, 478, 72]);
+    want.extend([0, 0, 0, 0, -64, -128, -192, -256, -320, -384, -448, -512]);
+    want.extend([-640, -704, -768, -832]);
+    assert_eq!(seen, want);
+}

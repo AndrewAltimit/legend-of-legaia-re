@@ -126,3 +126,28 @@ section added to a guide does not reach the site until it is written into the
 fragment too. Nothing fails when it is skipped except `check-site-links.py`, and
 only if something links to the new anchor - so the omission is silent by default.
 Edit both, then regenerate.
+
+## Advisory: cited names that no longer exist
+
+`scripts/ci/check-doc-claims.py` lists the cheap, mechanical class of doc rot: a
+name a page cites in backticks (or a site fragment in `<code>`) that the tree no
+longer holds. It checks repo paths against `git ls-files` and the disk, a
+`module::item` path's last segment and a `snake_case()` call against the
+identifiers in the code, `LEGAIA_*` / `PSX_*` variables against the code that
+reads them, `--flags` against every clap definition and option string, and a
+`<binary> <subcommand>` command line against that binary's subcommand enum.
+Gitignored and generated paths (`site/wasm/`, `ghidra/projects/`, bundled
+`packs/<id>.lxpack`) are skipped.
+
+It is not a gate and always exits `0`: its output is a worklist of candidates,
+and some are deliberate (a FAQ naming a flag that does not exist, an example
+file name). What it cannot see is the costlier class - a default that flipped,
+a "not ported" sentence about a routine that now carries a `// PORT:` tag, an
+open register row a later finding closed - which still needs a reader with the
+code beside the page.
+
+```bash
+python3 scripts/ci/check-doc-claims.py                 # docs, READMEs, CLAUDE.md, skills
+python3 scripts/ci/check-doc-claims.py --site          # also site/_content fragments
+python3 scripts/ci/check-doc-claims.py docs/guides --kinds PATH,FLAG
+```

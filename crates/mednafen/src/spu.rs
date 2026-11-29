@@ -81,6 +81,9 @@ pub struct SpuVoiceState {
     /// (`Voices[N].ADSRControl`). The libspu `(adsr1, adsr2)` words can be
     /// recovered as `(low_u16, high_u16)`.
     pub adsr_control: Option<u32>,
+    /// The envelope's rate divider (`Voices[N].ADSR.Divider`): what the
+    /// current phase has counted toward its next step, `0..0x8000`.
+    pub adsr_divider: Option<u32>,
 }
 
 impl SpuVoiceState {
@@ -170,6 +173,7 @@ impl<'a> PsxSpu<'a> {
             vol_left: self.voice_sweep_current(idx, 0).map(sweep_to_register),
             vol_right: self.voice_sweep_current(idx, 1).map(sweep_to_register),
             adsr_control: self.voice_u32(idx, "ADSRControl"),
+            adsr_divider: self.voice_u32_dotted(idx, "ADSR.Divider"),
         };
         // Any field set → return a populated snapshot; otherwise None so
         // callers can distinguish "save state didn't capture SPU" from "all

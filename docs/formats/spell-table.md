@@ -232,7 +232,7 @@ and `1` restore `min(max - hp, 0x8007655C[tier])` with a signed compare, the hea
 table the consumables read ([item-effect table](item-effect-table.md)): Heal (`0x2E`,
 class `0` tier `0`) restores up to `200` and Hyper Heal (`0x2F`, tier `1`) up to `800`.
 Every heal film agrees (`battle_balden_orb_v2_hyper_heal_mid_cast`'s Orb goes `266` to
-`800`), where the port's MP-scaled placeholder gave `160` and `400`.
+`800`).
 
 The per-monster `switch` after it overrides the shape. Slime Divide `0x50`
 carries `0x24`, and its arms store the caster's own seat
@@ -308,6 +308,7 @@ counter `DAT_801C8FE4`). Verified live: the Zeto mid-cast states hold
 | `0x4B` Zeto | Call Wave `0x55` → chain-cell → Big Wave `0x56` | 40% + MP >= 100; the cell arms the follow-up |
 | `0x8B` Xain | Bull Charge `0x5E` → chain-cell → Terio Punch `0x5D` | rand%3; Bloody Horns `0x5C` comes from the `+0x21` array |
 | `0xA2..0xA4` Gi/Che/Lu Delilas | id − `0x29` = Blazing Slash / Megaton Press / Plasma Strike | every 3rd round |
+| `0x0E` Skull Knight / `0x0F` Dead Bone | Curse `0x40` / Curse All `0x53` | `rand() % 100 < 13`, MP >= 99 / 130, not charmed, target not `+0x16E & 0x1000` |
 | `0xA6` Sim-Seru Gaza | Neo Star Slash `0xA6` | odd rounds, MP >= 200 |
 | `0xA8` Rogue | Element Change `0xAF`; then Rogue Wind/Thunder/Flame via `DAT_801C8FE4 − 0x50` | element-cycling counter |
 | `0xB3` Songi (Seru-Kai) | Genocidal Cannon `0xB3` | at or below half HP with MP >= 255, a turn the core picked a physical strike arms record `+0x1C` (half the time); armed, every turn is the cannon |
@@ -323,8 +324,14 @@ Change itself - PROT 0964 re-draws `rand() % 3` while it equals the word at
 the next attack, which never repeats the last one. Battle init zeroes the
 counter, so the first attack is Thunder or Flame, never Wind.
 
-No case queues Curse All `0x53` (or Curse `0x40`) - with neither mechanism
-sourcing them, both are confirmed **casterless** in retail.
+Curse `0x40` and Curse All `0x53` come from the switch alone: no record's
+magic slots name them, and the cases for Skull Knight (`0x0E`, `0x801EAE14`,
+`li v0,0x40` at `0x801EAF04`) and Dead Bone (`0x0F`, `0x801EAF08`, `li v0,0x53`
+at `0x801EAFF8`) queue them. `battle_kor_dead_bone_curse_all_mid_cast` holds
+Dead Bone's `+0x1DF = 0x53` with PROT 0944 loaded. The disc-gated
+`the_ai_switch_queues_both_curse_ids` in
+`crates/engine-cast/tests/cast_arm_retail_gating.rs` reads the two cases off
+the PROT 0898 image.
 
 #### The Delilas arm: three ids, one body, an arithmetic cast id
 

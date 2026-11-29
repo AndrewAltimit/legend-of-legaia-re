@@ -33,6 +33,9 @@ const RUMBLE: [u32; 2] = [0x801D_BEA0, 0x801D_BEA4];
 const PAD_EDGE: u32 = 0x8007_B874;
 const FRAMES: u32 = 0x801D_C130;
 const CABINET_STATE: u32 = 0x801D_BF44;
+/// The round SM's result-banner sub-state.
+const RESULT_LATCH: u32 = 0x801D_BF84;
+const ROUND_TIMER: u32 = 0x801D_BF88;
 /// Frames run on past a knockdown into the round's hold: the downed seat's
 /// clip, the standing seat's refused commits, the rumble running out.
 const TAIL: u32 = 40;
@@ -195,13 +198,29 @@ fn whole_rounds_play_out_as_retail_plays_them() {
         cpu.stub(va, 0);
     }
     cpu.stub(0x8002_0DE0, SPARE);
-    cpu.stub(0x801D_6E04, SPARE);
+    // The effect spawns `FUN_801D6E04(widget, template)`: the round SM's are
+    // its result banners, logged by widget id.
+    let in_round_sm = Rc::new(Cell::new(false));
+    let banners: Rc<std::cell::RefCell<Vec<u16>>> = Rc::default();
+    {
+        let (on, log) = (in_round_sm.clone(), banners.clone());
+        cpu.hook(0x801D_6E04, move |r, _| {
+            if on.get() {
+                log.borrow_mut().push(r.r[psx_retail_exec::A0] as u16);
+            }
+            r.r[V0] = SPARE;
+        });
+    }
     let clean = cpu.mem.clone();
     let gp = cpu.regs.r[psx_retail_exec::GP];
 
     let mut rng = Rng(0x4241_4B41);
     let (mut rounds, mut finishers, mut chains, mut crits, mut ko_draws) = (0, 0, 0, 0, 0);
     let mut flashes = 0;
+    // Results raised: one banner standing / two words, player standing /
+    // down (perfect, win, draw, lose).
+    let mut results = [0u32; 4];
+    let mut clocked = 0u32;
     for scenario in 0..1500 {
         let player = rng.below(3) as usize;
         let opponent = 3 + rng.below(bo::OPPONENT_COUNT as u32 - 3) as usize;
@@ -217,6 +236,9 @@ fn whole_rounds_play_out_as_retail_plays_them() {
         cpu.mem.wr32(0x801D_BF44, 100);
         cpu.mem.wr32(0x801D_BF78, 2);
         cpu.mem.wr32(PLAYER_COMMIT, u32::MAX);
+        // The untouched flag the round setup raises (`DAT_801DBF24`), as the
+        // port's fight opens with it.
+        cpu.mem.wr32(0x801D_BF24, 1);
         cpu.mem.wr8(0x1F80_0393, 1);
         cpu.mem.wr8(0x1F80_037D, 8);
         state.set(seed);
@@ -226,6 +248,14 @@ fn whole_rounds_play_out_as_retail_plays_them() {
             .with_roster_clip_headers(clips.clone());
 
         let mut last_hits = [0, 0];
+        let mut was_raised = false;
+        let mut port_clock = {
+            let w = f.cabinet().retail_words();
+            w.into_iter()
+                .find(|w| w.0 == ROUND_TIMER)
+                .map(|w| w.1)
+                .unwrap()
+        };
         let mut after = 0;
         for frame in 0..2500 {
             let edge: u16 = if rng.below(density) == 0 {
@@ -247,15 +277,49 @@ fn whole_rounds_play_out_as_retail_plays_them() {
             cpu.mem.wr32(FRAMES, f.cabinet().frame_counter() as u32);
             cpu.mem.wr32(CABINET_STATE, f.cabinet().state());
             cpu.mem.wr32(PAD_EDGE, u32::from(edge));
+            banners.borrow_mut().clear();
+            let clock_before = cpu.mem.rd32(ROUND_TIMER) as i32;
             for (entry, arg) in [(COMBAT, ACTOR[0]), (ROUND_SM, SM_ACTOR), (COMBAT, ACTOR[1])] {
+                in_round_sm.set(entry == ROUND_SM);
                 let stop = cpu.call(entry, &[arg]);
+                in_round_sm.set(false);
                 assert_eq!(stop, Stop::Returned, "frame {frame} entry {entry:#x}");
             }
             let retail = retail_row(&mut cpu, state.get());
-            assert_eq!(
-                retail, port,
+            let at = format!(
                 "scenario {scenario} player {player} opponent {opponent} density {density} frame {frame} edge {edge:#x}"
             );
+            assert_eq!(retail, port, "{at}");
+            // The result banners: the sub-state `DAT_801DBF84` against the
+            // port's latch, and on the frame it rises the widgets the KO
+            // checks spawn (`0x801D3864..0x801D39F0`) against the chrome's.
+            let raised = cpu.mem.rd32(RESULT_LATCH) != 0;
+            assert_eq!(raised, f.result_raised(), "{at}: the result latch");
+            let spawned = banners.borrow().clone();
+            if raised && !was_raised {
+                let want: Vec<u16> = f.chrome().result_sprites().iter().map(|a| a.id).collect();
+                assert_eq!(spawned, want, "{at}: the result banners");
+                results[usize::from(spawned.len() == 2) + 2 * usize::from(retail.hp[0] <= 0)] += 1;
+            } else {
+                assert!(spawned.is_empty(), "{at}: banners {spawned:?}");
+            }
+            was_raised = raised;
+            // The round clock: the round SM steps `DAT_801DBF88` on a frame
+            // a seat is down or both are out (`0x801D3614..0x801D3668`); the
+            // port's cabinet steps its timer on the frames its round is
+            // decided.
+            let timer = |f: &BakaFight| {
+                f.cabinet()
+                    .retail_words()
+                    .into_iter()
+                    .find(|w| w.0 == ROUND_TIMER)
+                    .map(|w| w.1)
+                    .unwrap()
+            };
+            let stepped = cpu.mem.rd32(ROUND_TIMER) as i32 != clock_before;
+            assert_eq!(stepped, timer(&f) != port_clock, "{at}: the round clock");
+            port_clock = timer(&f);
+            clocked += u32::from(stepped);
             chains +=
                 u32::from(retail.combo[0] > 1 || retail.combo[1] > 1 && last_hits != retail.combo);
             last_hits = retail.combo;
@@ -272,9 +336,9 @@ fn whole_rounds_play_out_as_retail_plays_them() {
                     rounds += 1;
                 }
                 after += 1;
-                // A double KO's hold is not run on: no seat is down, so both
-                // still commit and the round SM books on into it.
-                if after > TAIL || !(retail.down[0] || retail.down[1]) {
+                // A double KO's hold runs on as well: no seat is down, so
+                // both still commit and the round SM books on into it.
+                if after > TAIL {
                     break;
                 }
             }
@@ -285,6 +349,14 @@ fn whole_rounds_play_out_as_retail_plays_them() {
     assert!(chains > 0, "{chains}");
     assert!(crits > 0, "{crits}");
     assert!(flashes > 0, "the comeback critical never flashed");
+    // No generated round lets the player win untouched, so PERFECT!! (the
+    // first) does not come up.
+    assert!(
+        results[1..].iter().all(|&n| n > 50),
+        "results raised {results:?}"
+    );
+    assert!(clocked > 1000, "round clock frames {clocked}");
+    assert!(ko_draws > 2000, "double KO frames {ko_draws}");
     eprintln!(
         "rounds {rounds} finishers {finishers} chains {chains} crits {crits} double KO frames {ko_draws}"
     );

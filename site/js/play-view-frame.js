@@ -304,6 +304,14 @@
         }
         if (!settles) this._flushMorphHeld(rt);
       }
+      /* A placed object whose own morph lanes part from its slot's shared
+       * morph draws a mesh of its own (retail stages each actor's lanes onto
+       * its own draw): jou's two flesh mounds by the save statue share one
+       * slot on envelopes of different rates. */
+      if (typeof rt.field_object_morph_draws === 'function') {
+        const objMorph = rt.field_object_morph_draws();
+        if (objMorph.length) this._applyObjectMorphs(rt, objMorph);
+      }
       const pt = rt.player_transform();
       let draws;
       /* In VR first-person there is no third-person lens: the eye IS the
@@ -936,6 +944,45 @@
         }
         this._morphBuild(rt, slot, reach);
         held.delete(slot);
+      }
+    }
+
+    /* Re-stage the own-object morph meshes the engine names this frame
+     * (`field_object_morph_draws`): an empty answer hands the draw back to
+     * its slot's shared mesh. Each object's mesh is uploaded once, from the
+     * slot's plain build, and then takes positions only. */
+    _applyObjectMorphs(rt, idxs) {
+      const OBJ_MORPH_MESH_BASE = 1600000;
+      for (const d of this.staticDraws) {
+        if (d.placeIdx === undefined || d.baseMeshId === undefined) continue;
+        if (!idxs.includes(d.placeIdx)) continue;
+        const pos = rt.field_object_morph_positions(d.placeIdx);
+        if (!pos.length) {
+          if (d.ownMorphId !== undefined) {
+            d.ownMorphId = undefined;
+            d.meshId = d.baseMeshId;
+          }
+          continue;
+        }
+        const id = OBJ_MORPH_MESH_BASE + d.placeIdx;
+        if (!this._objMorphUploaded) this._objMorphUploaded = new Set();
+        if (!this._objMorphUploaded.has(id)) {
+          const models = rt.field_placement_models();
+          const slots = rt.field_placement_slots();
+          const slot = (d.placeIdx < models.length && models[d.placeIdx] >= 0)
+            ? models[d.placeIdx] : slots[d.placeIdx];
+          try { rt.field_mesh_posed(slot, 0); } catch (e) { continue; }
+          const idx = rt.field_mesh_indices();
+          if (!idx.length) continue;
+          const flat = rt.field_mesh_flat_rgba();
+          this.renderer.uploadSceneMesh(id, pos, rt.field_mesh_uvs(),
+            rt.field_mesh_cba_tsb(), idx, flat.length ? flat : null);
+          this._objMorphUploaded.add(id);
+        } else {
+          this.renderer.updateSceneMeshPositions(id, pos);
+        }
+        d.ownMorphId = id;
+        d.meshId = id;
       }
     }
 

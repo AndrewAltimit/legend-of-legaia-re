@@ -320,7 +320,7 @@ pub fn battle_intro_names(
     }
     if world.mode != legaia_engine_mode::mode::SceneMode::Battle
         || world.battle.intro_names_frames == 0
-        || world.battle.intro_lead_ticks > 0
+        || world.battle.intro_lead_passes > 0
         || world.battle.battle_entry_sweeping()
     {
         return Vec::new();

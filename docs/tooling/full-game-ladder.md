@@ -597,7 +597,7 @@ to Nivora set four rules the continuous hand plays by:
   wherever the walk had stalled, P0[12] worked the airlock from outside:
   it shut P0[19], and the walk in through P0[19] shut P0[16] again; walked
   to, it is reached through P0[19] and opens P0[16] with the party inside,
-  and the walk to the next lever no longer carries the party back out.
+  and the walk to the next lever does not carry the party back out.
 - **A door that opens itself on its own channel.** A door's touch may aim
   its `31 00` at its own id (`B1 <own> 00`): `bylon` P0[19] opens that way
   once `0x2A0` is up, and the planner counts it open like a bare `31 00`.
@@ -786,10 +786,7 @@ party still holds when it reaches the door, and what a reload hands back:
   `deroa`'s keeper P1[7]. A lone member keeps to the rest's usual reach, since
   for it the walk is the danger: Vahn alone at level 2 crossing mist-era `dolk`
   for its bed wiped on most streams, on a stretch that walking straight out clears.
-- **A fight on the lean does not end the talk.** An encounter rolled on the lean
-  toward a keeper ended the lean, and the failure to face was read as a rest that
-  lifts nobody ([below](#a-rest-that-stops-resting)), which struck `deroa` P1[7]
-  off for the run. The lean now plays the fight and is taken up again. A keeper no
+- **A fight on the lean does not end the talk.** An encounter rolled on the lean toward a keeper does not end the lean: the hand plays the fight and takes the lean up again. Ending it there would read the failure to face as a rest that lifts nobody ([below](#a-rest-that-stops-resting)) and strike `deroa` P1[7] off for the run. A keeper no
   walk reaches stays struck off: `bylon` P1[29] listed as a rest stops the
   bag standing in for one, and a run left `bylon` with Gala at level 8 of 20
   and 30000 gold poorer.
@@ -2049,6 +2046,13 @@ the bag and its own spell list give it:
 - **Every heal is a single heal.** For a lone member a party heal (a
   Healing Fruit, all-party) restores the same as a single one, and it is on
   the heal arm's list.
+- **A single-target heal spell waits for the bag.** The duellist's spell heal
+  comes ahead of the bag only when it is a group heal (Spoon); a lone Vera
+  (about 270 a cast) is cast once the bag holds no restorative. A Noa who knew
+  no Spoon, her Vera ahead of ten Healing Flowers,
+  lost Lu's duel on all twelve reloads of one run's `nivora` save: Lu's
+  rounds took more than the cast gave back, so she never rose over the heal
+  line to swing an Arts round. With the bag first she won it on the first.
 - **The stance waits on a heal that can come.** The hold below five eighths
   lasts only while the bag holds a restorative; with none left the member
   goes on alternating Spirit and Arts rounds.
@@ -2117,8 +2121,8 @@ heal casts damage spells only out of the MP above two casts of it; and on
 the way to a boss a staged fight short of one is cast at only out of the
 upper half of the pool, like a random encounter (`taiku`'s P1[2] fight
 otherwise took Vahn from 197 MP to 24 two rooms before Zora). The field
-upkeep keeps it too: on the way to a boss and at its door a dry bag no longer
-turns into field casts out of the whole pool (four door casts took Vahn from
+upkeep keeps it too: on the way to a boss and at its door a dry bag does not
+turn into field casts out of the whole pool (four door casts took Vahn from
 197 to 17 before Zora), and the road leaves the bag's last three heals a
 member for the boss (`son`'s nineteen Healing Berries were drunk on
 `taiku`'s road). The shop buys one MP restorative a member, the best MP per
@@ -2262,6 +2266,11 @@ leaves the box by a few units steps back on the pad toward where it stood,
 pressing on any axis it is off by at all: the walk's own lean has a 16-unit
 dead zone, and the `rayman` gate guards' and `doman` intercom's leans,
 teleported back instead, were a third of the walked run's `restore_xz`. A
+box stand reached on the step that rolls an encounter is leaned on only
+once the fight is over: the encounter session holds the player on its way
+into the fight and back out of it while the field mode stays up, so a lean
+under either hold moves nobody, and `jouinc` P1[9]'s talk was given up and
+placed on every stream that rolled on its stand. A
 prop whose beat was played from placed seats alone and moved no flag is not
 placed again until some flag moves: `retona`'s prop at (64, 79), ringed by
 walk-on bands that carry the walker back, was placed on all four seats on
@@ -2381,7 +2390,7 @@ Two reading notes. When the `COMP_DEBUG` wall-bit flood stops short of the goal 
 
 The ladder arms `npcs.solid` in every session it opens, as both play hosts do (`LEGAIA_FGL_SOLID_NPCS=0` disarms it). A body then stops the walk exactly as it stops a player, and the pad hand has to go round it or be let past by the story:
 
-- **A person is walked round, not spoken to.** A press held against an NPC re-plans from where the body now stands instead of tapping the action button. In the mist `town0b`'s villagers answer a tap with a fight, and the old stall tap fought one per lean. A door still gets its tap, and a committed teleport-maze route is dropped along with the path.
+- **A person is walked round, not spoken to.** A press held against an NPC re-plans from where the body stands instead of tapping the action button. In the mist `town0b`'s villagers answer a tap with a fight, so a stall tap would fight one per lean. A door still gets its tap, and a committed teleport-maze route is dropped along with the path.
 - **A bystander explains a stall only for a while.** The lean test asks whether a body stops the player on any side, since a held diagonal slides. A body beside the walk but not ahead of its step stops counting after two seconds without progress: what the walk is pressed against is then a corner or a door that wants its tap, and the once-a-second re-plan and the tap come back.
 - **The planner reads the bodies the walk collides with** (the placements `World::field_moving_actor_centres` boxes), not the talk map: a placement tracked only by its script channel stops the player too, and one hidden does not.
 - **A body the camera window hides now is still planned round; one outside the region box is not.** The cull (`+0x10` bit 1, `FUN_801D79E8`) has two halves. The tile window follows the camera, so a body off it is solid again by the time the walker reaches it. The region box is latched at a landing and no walk re-latches it ([the latch](../subsystems/field-locomotion.md#the-region-type-mask-is-a-latch)), so a body outside it stays passable until the next warp. Some window-culled placements are plugs: `jouinc`'s item P1[17] and P1[16] ([below](#what-stopped-the-arm)).

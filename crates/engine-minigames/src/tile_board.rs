@@ -443,24 +443,40 @@ pub fn step_for_mask(mask: u16) -> Option<TileStep> {
 ///    `row = rand() % ((h+1)>>1) + (h>>1)` (the bottom half-board).
 ///
 /// Later scatters may land on earlier ones, exactly as retail's do.
-pub fn procedural_fill(width: u8, height: u8, mut rand: impl FnMut() -> u32) -> Vec<u8> {
+pub fn procedural_fill(width: u8, height: u8, rand: impl FnMut() -> u32) -> Vec<u8> {
+    procedural_fill_with_events(width, height, rand).0
+}
+
+/// [`procedural_fill`], and the three event tiles' `(col, row)` it scattered,
+/// in value order `8..=0xA`: the table `DAT_801F35E0` the fill writes
+/// (`sb` at `0x801EF560` / `0x801EF5B0`), which the windowed board's
+/// fixed-slot pass draws the event tiles at ([`TileBoard::event_tiles`]).
+///
+/// PORT: FUN_801EF2B0 (the event scatter `0x801EF508..0x801EF5C4`, its `(col, row)` table `0x801F35E0`)
+pub fn procedural_fill_with_events(
+    width: u8,
+    height: u8,
+    mut rand: impl FnMut() -> u32,
+) -> (Vec<u8>, [(u8, u8); 3]) {
     let w = width as u32;
     let n = w * height as u32;
     let mut cells: Vec<u8> = (0..n).map(|_| (rand() % 6 + 2) as u8).collect();
+    let mut events = [(0u8, 0u8); 3];
     if n == 0 {
-        return cells;
+        return (cells, events);
     }
     for i in 0..4u32 {
         let at = (rand() % n) as usize;
         cells[at] = (CELL_ANIM_FIRST as u32 + i) as u8;
     }
     let half = (height as u32 + 1) >> 1;
-    for v in CELL_EVENT_FIRST..=CELL_EVENT_LAST {
+    for (k, v) in (CELL_EVENT_FIRST..=CELL_EVENT_LAST).enumerate() {
         let col = rand() % w;
         let row = rand() % half + (height as u32 >> 1);
         cells[(row * w + col) as usize] = v;
+        events[k] = (col as u8, row as u8);
     }
-    cells
+    (cells, events)
 }
 
 /// One of the four grid-step directions, named for the row / column delta
@@ -496,6 +512,11 @@ pub struct TileBoard {
     pub player_col: u8,
     /// Player row (`DAT_801f35cc`).
     pub player_row: u8,
+    /// The `(col, row)` the fill scattered each event tile `8..=0xA` at
+    /// (`DAT_801F35E0`, [`procedural_fill_with_events`]). A later scatter
+    /// can overwrite an earlier one's cell; the windowed board still draws
+    /// every event tile here.
+    pub event_tiles: [(u8, u8); 3],
 }
 
 impl TileBoard {
@@ -511,6 +532,7 @@ impl TileBoard {
             cells,
             player_col: 0,
             player_row: 0,
+            event_tiles: [(0, 0); 3],
         }
     }
 

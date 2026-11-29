@@ -247,18 +247,83 @@ fn rig(state: &Rc<Cell<u32>>) -> Option<(Cpu, Vec<Vec<u8>>, [u16; 4])> {
 #[test]
 fn an_auto_round_builds_the_queue_retail_builds() {
     differential!(prot(898, ASSEMBLER));
-    let state = Rc::new(Cell::new(0));
-    let Some((mut cpu, banks, guards)) = rig(&state) else {
+    let Some((spent, hangs)) = auto_rounds(0x4155_544F, 20_000, 20_000, |_| {}) else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
+    assert!(spent > 1000 && hangs > 0, "{spent} {hangs}");
+}
+
+/// Rounds rich enough for the art tail to place more than one art: every
+/// member flagged on an Attack, the Miracle marker worn (no `100`-arrow demand
+/// on the first passes), the cost halved, a full gauge and Spirit, every art
+/// learned. The tail's later picks then meet the tier floor a placed low-tier
+/// art raises (`0x11` for Noa, `0xF` otherwise, `0x801F1164..0x801F11A4`).
+#[test]
+fn a_rich_round_places_its_arts_behind_the_tier_floor() {
+    differential!(prot(898, ASSEMBLER));
+    let Some((spent, _)) = auto_rounds(0x5249_4348, 6_000, 200_000, |r| rich(r, None)) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    assert!(spent > 1000, "{spent}");
+}
+
+/// Rich rounds on the gauges a late-game AGL buys, `200` to `330`. Noa's low
+/// arts take so many arrows that a gauge of `140` leaves none of them a second
+/// pick, so her floor (`0x801F1184`) bars one only here. Every command costs
+/// `0x1E`: mixed costs strand the spend loop on a command the gauge cannot
+/// buy (its own hang), and the rounds stay whole.
+#[test]
+fn a_late_game_gauge_meets_noas_tier_floor() {
+    differential!(prot(898, ASSEMBLER));
+    let gauges = |r: &mut Round| rich(r, Some([200, 270, 330, 330]));
+    let Some((spent, hangs)) = auto_rounds(0x4E4F_4121, 6_000, 200_000, gauges) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    assert!(spent > 1000 && hangs == 0, "{spent} {hangs}");
+}
+
+/// Every member flagged on an Attack with the Miracle marker, the cost halved,
+/// Spirit full, every art learned; the gauge `140`, or one of `gauges` (each
+/// command then costing `0x1E`).
+fn rich(r: &mut Round, gauges: Option<[u16; 4]>) {
+    for s in 0..3 {
+        r.flagged[s] = true;
+        r.category[s] = 3;
+        r.armed[s] = true;
+        r.halved[s] = true;
+        r.spirit[s] = 100;
+        r.gauge[s] = 140;
+        r.known[s] = (0..15).collect();
+        if let Some(g) = gauges {
+            r.gauge[s] = g[(r.seed >> (2 * s)) as usize & 3];
+            r.costs[s] = [0x1E; 4];
+        }
+    }
+}
+
+/// Run `rounds` seeded rounds through retail's assembler and the port's pool
+/// arms, `tweak` reshaping each, and fail on any queue or `rand()` stream that
+/// parts. Returns the members whose queue retail filled and the spend-loop
+/// hangs, or `None` without the disc.
+fn auto_rounds(
+    seed: u64,
+    rounds: u32,
+    budget: u64,
+    tweak: impl Fn(&mut Round),
+) -> Option<(u32, u32)> {
+    let state = Rc::new(Cell::new(0));
+    let (mut cpu, banks, guards) = rig(&state)?;
     let mut w = World::new();
-    let mut rng = Rng(0x4155_544F);
+    let mut rng = Rng(seed);
     let (mut spent, mut hangs) = (0, 0);
-    cpu.step_budget = 20_000;
+    cpu.step_budget = budget;
     let mut failures = Vec::new();
-    for round in 0..20000 {
-        let r = gen_round(&mut rng);
+    for round in 0..rounds {
+        let mut r = gen_round(&mut rng);
+        tweak(&mut r);
         seed_retail(&mut cpu, &r, &banks);
         state.set(r.seed);
         match cpu.call(ASSEMBLER, &[]) {
@@ -310,7 +375,7 @@ fn an_auto_round_builds_the_queue_retail_builds() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert!(spent > 1000 && hangs > 0, "{spent} {hangs}");
+    Some((spent, hangs))
 }
 
 /// The delegated arm: a member the game drives (record `+0xF8 & 0x2000`) takes a

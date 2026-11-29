@@ -369,8 +369,9 @@ impl World {
             // and steps every tracked widget glide (`FUN_801D9BBC` at
             // `0x801D0B2C`) - the result windows' raise among them.
             // REF: FUN_801D9BBC
+            let step = self.battle.pass_step();
             if let Some(g) = self.battle.result_windows_glide.as_mut() {
-                g.step(super::BATTLE_PASS_STEP_PER_TICK);
+                g.step(step);
             }
             self.tick_battle_end_sequence();
             return None;
@@ -395,11 +396,18 @@ impl World {
         // the same flow transition - so arming behind the park would leave the
         // player staring at an instruction for a prompt that never appeared.
         // REF: FUN_801D0748 (states 0x14 / 0x1E)
-        self.battle.arm_round_open_prompt();
+        //
+        // Behind the glide stepper, as every state arm is: `FUN_801D0748`
+        // calls `FUN_801D9BBC` at `0x801D0B2C`, ahead of its state switch, so
+        // a record a state arm spawns draws its spawn pass at `elapsed = 0`.
+        // REF: FUN_801D9BBC
+        //
         // The commit log's launch glide runs every battle frame, whichever
         // surface owns the pad (`FUN_801D9BBC` is not gated on the flow).
         self.battle.step_commit_log_launch();
         self.battle.step_action_plate_glides();
+        let first_round_opened = self.open_first_round_on_pass();
+        self.battle.arm_round_open_prompt();
         self.battle.step_battle_intro_names();
         self.step_battle_intro_lead();
         // The arts-list driver `FUN_801D3444` runs at the top of every
@@ -486,6 +494,16 @@ impl World {
             || self.battle.spell_menu.is_some()
             || self.battle.item_menu.is_some()
             || self.battle.round_armed;
+        if !surface_up && self.battle.pass_step() != 0 {
+            self.battle.menu_gate_held = false;
+        }
+        // The pass that ran `0x14` ran no `0x1E`: the prompt it opened reads
+        // its first press on a later pass, which its own glide gates.
+        if first_round_opened && surface_up {
+            self.battle.menu_gate_held = true;
+            self.price_command_surface_frame();
+            return None;
+        }
         if surface_up && self.battle_command_glide_gate() {
             // The stepper ran ahead of the gate: the arts entry's chips and
             // pennants glide on a held pass too.

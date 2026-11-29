@@ -190,6 +190,7 @@ impl World {
         self.battle.capture_reseat = None;
         self.battle.capture_reseat_bars.clear();
         self.battle.capture_approach_yaw = None;
+        self.battle.capture_walk_steps.clear();
         self.battle.capture_approach_due = false;
         // No pass has drawn this fight's bodies yet.
         self.battle.readout_trios.clear();
@@ -347,12 +348,14 @@ impl World {
         // again on the next battle.
         self.battle.tutorial = None;
         self.battle.tutorial_boxes.clear();
+        self.battle.open_banner_group = None;
+        self.battle.sparring_countdown_press = false;
         self.battle.tutorial_standing = None;
         self.battle.flow = legaia_engine_battle_menus::battle_flow::BattleFlowState::Idle;
         self.battle.round_flow = legaia_engine_battle_loop::round_flow::RoundFlow::default();
         self.battle.commit_log_launch = None;
         self.battle.intro_names_frames = 0;
-        self.battle.intro_lead_ticks = 0;
+        self.battle.intro_lead_passes = 0;
         // The per-fighter Auto flags and parked queues are battle state; the
         // disc inputs beside them are scene state and stay.
         self.battle.auto_combo.flags = [false; 3];

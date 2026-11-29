@@ -593,6 +593,12 @@ impl BakaFight {
         &self.chrome_frame
     }
 
+    /// Whether this round's result banners are up: the round SM's banner
+    /// sub-state `DAT_801DBF84` non-zero.
+    pub fn result_raised(&self) -> bool {
+        self.result_latch
+    }
+
     /// The chrome runner itself, for a host that wants its sprite pool.
     pub fn chrome(&self) -> &crate::baka_fighter_chrome::BakaChrome {
         &self.chrome

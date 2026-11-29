@@ -239,6 +239,12 @@ pub struct DancerProbe {
     pub tri_cursor: usize,
     pub tri_meter: i32,
     pub clip: i16,
+    /// The clip driver's hold bit (`+0x62 & 8`).
+    pub clamp: bool,
+    /// The clip driver's end latch (`+0x62 & 0x100`).
+    pub clip_end: bool,
+    /// The clip driver's cursor (`+0x68`).
+    pub clip_cursor: i16,
 }
 
 /// One dancer's live state (the per-player arrays of the retail overlay).
@@ -273,6 +279,12 @@ pub(super) struct Dancer {
     pub(super) move_just_ended: bool,
     /// The clip id that move bound.
     pub(super) last_move: u16,
+    /// The clip driver's hold bit (`+0x62 & 8`): the bound clip holds its
+    /// last frame instead of wrapping. The award block recomputes it each
+    /// tick it runs, set unless the bound clip is the kind's idle or dance
+    /// loop (`0x801D16D0..0x801D1718`); [`super::DanceBodyFrame::move_clip`]
+    /// is the display track's side of the same bit.
+    pub(super) clamp: bool,
     /// The actor flag word (`+0x10`). Only the bits the dance overlay writes
     /// are modelled: [`crate::minigame_actor::FLAG_PARTY_CLIP_BANK`] (the anim
     /// word's `0x200`) and [`crate::minigame_actor::FLAG_DRIVE_CLIP`].
@@ -313,6 +325,14 @@ pub(super) struct Dancer {
     pub(super) last_beat: Option<u32>,
     /// This combo slot is banked into `tri_meter` (`DAT_801d57cc`).
     pub(super) meter_banked: bool,
+    /// The clip driver's bound id (`+0x5E`): a bound clip that differs
+    /// re-seats the cursor. `-1` at spawn.
+    pub(super) drv_bound: i16,
+    /// The clip driver's cursor (`+0x68`, 1/16-frame units).
+    pub(super) drv_cursor: i16,
+    /// The clip driver's end latch (`+0x62 & 0x100`), as the last tick's
+    /// driver call left it.
+    pub(super) drv_end: bool,
 }
 
 impl Dancer {
@@ -320,6 +340,7 @@ impl Dancer {
         Self {
             kind,
             triangles: TRIANGLE_STOCK,
+            drv_bound: -1,
             ..Default::default()
         }
     }
@@ -337,6 +358,7 @@ impl Dancer {
         self.show_loop = show;
         self.clip = id;
         self.clip_rate = clip.rate;
+        self.clamp = false;
         if clip.party_bank {
             self.flags |= crate::minigame_actor::FLAG_PARTY_CLIP_BANK;
         } else {

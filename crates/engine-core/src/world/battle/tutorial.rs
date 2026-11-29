@@ -189,13 +189,16 @@ impl World {
         };
         let confirm = self.input.just_pressed(PadButton::Cross);
         let any_press = self.input.pad() & !self.input.pad_prev() != 0;
+        // The formation banner has no timer of its own: the intro timer's
+        // expiry sweeps it (`BattleState::open_banner_group`).
+        let banner = self.battle.open_banner_group;
         for b in self
             .battle
             .tutorial_boxes
             .iter_mut()
             .take_while(|b| b.group == group)
         {
-            if !b.waits_for_input {
+            if !b.waits_for_input && Some(b.group) != banner {
                 b.frames_remaining = b.frames_remaining.saturating_sub(1);
             }
         }

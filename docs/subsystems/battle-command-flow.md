@@ -232,7 +232,7 @@ thirty vsyncs past the park, as the loader's frames leave the cost ring
 timer drains by the step, so it holds its `90` vsyncs either way.
 
 The port runs the same order. `World::begin_battle_round` parks on
-`BattleState::battle_open_held` (sweep, `intro_lead_ticks`, `intro_names_frames`)
+`BattleState::battle_open_held` (sweep, `intro_lead_passes`, `intro_names_frames`)
 and raises `round_open_pending`, under which the battle loop runs nothing past
 the timers; the side-band tick starts the round on the pass the hold has ended.
 The formation banner comes up with the names, at the lead's end, and the camera
@@ -628,7 +628,7 @@ Retail also keeps a **commit log** up through the whole command phase - see
 
 **Port.** `battle_input::CommandPhase::CommitConfirm` (step
 `step_commit_confirm`); `World::open_commit_confirm` raises it where
-`commit_party_command` used to begin the round, and
+`commit_party_command` would otherwise begin the round, and
 `World::reselect_battle_commands` is the `Reselect` step (the same
 `FUN_801D32BC(1)` kernel the ring's cancel uses, started from the party
 count). Both hosts draw it through `battle_hud::battle_command_chips`
@@ -791,6 +791,10 @@ the same string is re-raised from record 67 proper once the intro is over. The
 whole intro surface - the enemy-name labels this line sits above, their seats
 and their lifetime - is
 [the battle-intro enemy-name banner](battle-hud.md#the-battle-intro-enemy-name-banner).
+The line has no timer of its own: `0x0B`'s expiry pass sweeps it with the names
+(`jal 0x800355F0` at `0x801D0E7C` / `0x801D0EB4`), so it leaves on the pass the
+intro timer reaches zero, a frame step at a time. The port's box rides that
+sweep (`BattleState::open_banner_group`) rather than counting its own frames.
 
 ## Battle target picker
 
@@ -849,8 +853,8 @@ The port follows retail's **direct-commit press**: a direction press takes the
 chip drawn on that side of the screen in the same frame, no confirm. The map is
 spatial, mirroring retail's own per-arm dispatch: on the ring Up commits
 `Item`, Left `Attack`, Right the magic arm, Down `Spirit`
-(`battle_input::ring_seat`), and on both two-chip prompts Left is always the
-left chip and Right the right chip (`battle_input::pair_seat`). Cross
+(`battle_input::ring_pick`), and on both two-chip prompts Left is always the
+left chip and Right the right chip (`battle_input::pair_press`). Cross
 additionally commits whatever the cursor rests on - the route a scripted
 harness that cannot aim a direction drives - and Circle keeps its back-out /
 outright-`Run` roles.
@@ -1230,7 +1234,11 @@ suppressed by a box - then reaches the countdown section at `0x801F71F0`:
 ```
 
 The rate cancels, so the hold is 360 vsyncs; a press skips it once the
-sign-off box has gone. The tail stores `0xC8` over the flow byte (a value no
+sign-off box has gone. The side-band calls the hook once a battle pass
+(`jal 0x801F6B70` at `0x80056418`), so the countdown drains a frame step at a
+time and the pad word it tests is the pass's: the port drains it on the tick
+that opens a battle frame and holds a press made between passes for the next
+one (`World::run_sparring_hook_frame`). The tail stores `0xC8` over the flow byte (a value no
 `FUN_801D0748` case tests), so `0x14` never reaches `0x1E` and no prompt
 opens; `World::begin_battle_round` runs the tail instead of the round's
 setup and leaves the flow at `Idle`. The same routine serves the wrong-lesson rewinds,
@@ -1487,10 +1495,14 @@ Phases 4 to 6 run at exactly one unit a vsync. Phases 1 to 3 - the drop, the
 descent trail and the landing, which spawn records every eighth frame - run at a
 quarter to a half of that: the step the module reads stays at `4` while a pass
 takes up to fifteen vsyncs, so the countdown spans more vsyncs than it has units.
-That is frame lag in the capture, not a different count. The port runs the same
-arithmetic at one unit a tick (`battle_stage_module::arrival_tick`), so its
-arrival hands back after about 2000 ticks where this capture took about 3400
-vsyncs from mode `0x15`.
+That is frame lag in the capture, not a different count. The port runs both
+modules once a battle pass by the frame step (`World::run_arrival_module`,
+`World::run_form_transition_module`, on `BattleState::pass_step`), so the
+countdowns span the same vsyncs and the eighth-frame spawns - with the form
+transition's three `rand()` draws each - fall every eighth pass, as retail's
+frame counter takes them; run once a vsync, they fell a step's times too
+often. The capture's long frames are not priced, so the arrival still hands
+back sooner than this capture's about 3400 vsyncs from mode `0x15`.
 
 **The arrival starts after the entry sweep.** The flow byte reaches `0x0C`
 only in state `0x0A`'s `0xB5` arm, and the frame driver calls the battle tick

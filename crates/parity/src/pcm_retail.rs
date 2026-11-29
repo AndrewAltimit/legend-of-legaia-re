@@ -686,6 +686,11 @@ pub fn spu_resumed_from_retail(st: &psx_mednafen::SaveState) -> Result<Spu> {
                 prev: (ring(decoded + 1) as i32, ring(decoded + 2) as i32),
             },
         );
+        // Where the envelope's rate divider stands: the resumed voice steps
+        // on retail's sample, not a whole period early.
+        if let Some(div) = v.adsr_divider {
+            voice.adsr.seat_divider(div);
+        }
     }
     if let Some(r) = psx.reverb_state() {
         let size = spu.reverb.work_area_base_bytes();
@@ -834,6 +839,11 @@ fn render_cue_voices(st: &psx_mednafen::SaveState, samples: usize) -> Result<Vec
 /// `cort_mystic_shield_mid_cast` and `gilium_summon_mid_cast` (step `2`) `1.45`
 /// and `1.86`: all past the one vsync this window used to reach, and each a
 /// single shift that holds for every second of the cast.
+///
+/// Every sample of the reach is tried: a cue's waveform correlation has
+/// lobes a few samples apart, and a stride-8 grid with a fine pass of eight
+/// either side landed on a side lobe whenever the recording's start moved a
+/// sample (`battle_melee_hit_spark`'s `cast_core`, `0.935..0.984`).
 pub fn fit_cast_offset(
     retail: &[i16],
     track: &[i16],
@@ -865,11 +875,7 @@ pub fn fit_cast_offset(
         dot / ee.max(1.0).sqrt()
     };
     let reach = (f64::from(reach_vsyncs.max(1)) * RETAIL_VSYNC_SAMPLES) as i64;
-    let coarse = (center - reach..=center + reach)
-        .step_by(8)
-        .max_by(|a, b| fit(*a).total_cmp(&fit(*b)))
-        .unwrap_or(0);
-    (coarse - 8..=coarse + 8)
+    (center - reach..=center + reach)
         .max_by(|a, b| fit(*a).total_cmp(&fit(*b)))
         .unwrap_or(0)
 }

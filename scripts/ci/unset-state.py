@@ -62,7 +62,7 @@ STD_MUTATORS = frozenset(
     "clone_from_slice sort sort_by sort_by_key sort_unstable remove pop pop_front pop_back "
     "truncate swap drain entry get_mut iter_mut as_mut get_or_insert get_or_insert_with "
     "take replace last_mut first_mut values_mut append dedup rotate_left rotate_right "
-    "extend_from_slice as_deref_mut as_mut_slice".split()
+    "extend_from_slice as_deref_mut as_mut_slice borrow_mut".split()
 )
 TRIVIAL_VALUE = re.compile(
     r"^(?:0x0+|0+(?:\.0+)?(?:_?[iuf]\d+)?|false|None|\[\]|vec!\[\]|Vec::new\(\)|"

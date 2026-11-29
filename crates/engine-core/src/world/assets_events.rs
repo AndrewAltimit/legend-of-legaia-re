@@ -337,25 +337,39 @@ impl World {
     pub fn drain_battle_effect_spawns(
         &mut self,
     ) -> Vec<legaia_engine_battle::battle_events::BattleEffectSpawn> {
-        if let Some(aux) = self
-            .tables
+        let stages: Vec<u8> = self
+            .battle
+            .effect_spawns
+            .iter()
+            .filter_map(|s| self.effect_clut_stage(s.effect, s.direct))
+            .collect();
+        self.battle.clut_stages.extend(stages);
+        std::mem::take(&mut self.battle.effect_spawns)
+    }
+
+    /// The CLUT source x one effect spawn stages, if any: a table-form
+    /// spawn (not `direct`) of a plain code below
+    /// [`legaia_engine_effects::action_effect_script::TABLE_CLUT_GATE`] whose
+    /// `0x801F6418` map byte is non-zero. The effect script's table arm and
+    /// the move projectile's list spawns (`FUN_801E09F8`, `0x801E0E40..
+    /// 0x801E0E9C` and `0x801E1440..0x801E149C`) both make the copy ahead of
+    /// the prototype spawn. The projectile's hand-over and landing arms gate
+    /// at `sltiu 0x64` and its flight list not at all, but the map holds zero
+    /// from `0x2D` to its end and no shipped list byte lies in `0x2D..0x63`,
+    /// so the one gate serves both. `None` without the move-power catalog's
+    /// aux tables.
+    ///
+    /// PORT: FUN_801E09F8 (`0x801E0E40..0x801E0E9C`, `0x801E11A8..0x801E1204`, `0x801E1440..0x801E149C`, the list spawns' CLUT copy)
+    pub fn effect_clut_stage(&self, effect: u8, direct: bool) -> Option<u8> {
+        if direct || effect >= legaia_engine_effects::action_effect_script::TABLE_CLUT_GATE {
+            return None;
+        }
+        self.tables
             .move_power
             .as_ref()
             .and_then(|cat| cat.aux_tables())
-        {
-            let stages: Vec<u8> = self
-                .battle
-                .effect_spawns
-                .iter()
-                .filter(|s| {
-                    !s.direct
-                        && s.effect < legaia_engine_effects::action_effect_script::TABLE_CLUT_GATE
-                })
-                .filter_map(|s| aux.effect_clut_x(s.effect).filter(|&b| b != 0))
-                .collect();
-            self.battle.clut_stages.extend(stages);
-        }
-        std::mem::take(&mut self.battle.effect_spawns)
+            .and_then(|aux| aux.effect_clut_x(effect))
+            .filter(|&b| b != 0)
     }
 
     /// Drain the battle **effect CLUT stages** queued this frame - one source

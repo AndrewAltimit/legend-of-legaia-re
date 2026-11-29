@@ -46,6 +46,9 @@ fn the_floor_is_where_retail_puts_it() {
     cpu.mem
         .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
     cpu.mem.wr32(MAP_PTR, MAP);
+    // Marked bytes where a step-patch record would be read through a null
+    // lookup: a patchless cell reads none (`beqz a1` at `0x800193A4`).
+    cpu.mem.wr32(0, 0x7F3F_7F3F);
     let mut rng = Rng(0x464C_4F4F);
     let (mut failures, mut ramps, mut blends) = (Vec::new(), 0, 0);
     for map_round in 0..30 {

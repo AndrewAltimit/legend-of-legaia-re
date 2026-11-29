@@ -575,6 +575,9 @@ pub struct RetailBattle {
     pub cam_tween_steps: [u16; 9],
     /// The turn cursor `ctx[+0x1A]`: order entries this round has consumed.
     pub turn_cursor: u8,
+    /// The round counter `ctx[+0x28A]`: `0` in the first round, bumped by
+    /// the action SM's round-end arm (`0x801E6800..0x801E6810`).
+    pub round: u8,
     /// The newest sixteen passes' frame steps ([`recent_pass_steps`]),
     /// newest first.
     pub recent_steps: [u8; 16],
@@ -663,8 +666,8 @@ pub struct RetailBattle {
     /// ([`displayed_popup_cells`]).
     pub popup_cells: Option<Vec<DigitQuad>>,
     /// A Spirit turn's AP bar width and AP plate value as the displayed
-    /// frame shows them (`spirit_gauge::retail_spirit_gauge`); `None`
-    /// outside one.
+    /// frame shows them (`spirit_gauge::retail_spirit_gauge`), through the
+    /// pair's closing glides past the band; `None` with neither up.
     pub spirit_gauge: Option<(i16, i16)>,
     /// The arts entry's Triangle list, open: its page (the row offset
     /// `_DAT_8007B458` over five) and the window's slide counter
@@ -710,6 +713,12 @@ pub struct RetailBattle {
     /// raises it only once no stream reached the phase on the targets the
     /// replay picked itself.
     pub strike_aim_steer: bool,
+    /// A monster strike's drive pinned to the capture's round
+    /// (`ActionSteer::round`). Not a capture fact: the battle search lowers
+    /// it only once no stream reached the phase in the capture's round or
+    /// later, so a capture the replay cannot carry that far still seeds on
+    /// the round it reaches.
+    pub round_pin: bool,
     /// A battle-end capture's win pose seated over the replay's own pick
     /// (`ActionSteer::win_pose`, `BattleState::forced_victory_pose`). Not a
     /// capture fact: the battle search raises it only once every stream that

@@ -39,6 +39,8 @@ const LOCKED: u32 = 0x801D_3D10;
 const SPIN_TIMER: u32 = 0x801D_3C90;
 const SCAN: u32 = 0x801D_1AF4;
 const ANTICIPATION: u32 = 0x801D_3CA4;
+const REACH_GUARD: u32 = 0x801D_3CA8;
+const RING_SLOT_2: u32 = 0x8007_B6DC;
 
 fn rig(state: &Rc<Cell<u32>>) -> Option<(Cpu, slot_payout::SlotPayoutTable)> {
     let (mut cpu, disc) = (scus_cpu()?, disc()?);
@@ -295,7 +297,9 @@ fn a_reel_stops_where_retail_stops() {
     let mut rng = Rng(0x5354_4F50);
     let mut failures = Vec::new();
     for round in 0..100_000 {
-        let mode = [0u8, 0, 1, 2, 3, 6][rng.below(6) as usize];
+        // Modes 4 and 5 are the two feature stops; a stop is only taken once
+        // state 2 has run the spin timer below zero, so it is seated at `-1`.
+        let mode = [0u8, 0, 1, 2, 3, 4, 5, 6][rng.below(8) as usize];
         let reel = rng.below(3) as usize;
         let raw: [i32; 3] = std::array::from_fn(|_| rng.below(0x1400) as i32);
         let seat = SlotSeat {
@@ -418,9 +422,11 @@ fn the_landing_search_lands_where_retail_lands() {
 }
 
 /// The bonus-symbol scanner `FUN_801D1AF4` over random strips with one, two
-/// or three reels landed, against `SlotMachine::anticipation_scan`: the
-/// latch `DAT_801D3CA4` it writes (`1` punch pair, `2` kick pair, untouched
-/// otherwise).
+/// or three reels landed and its once-per-spin guard `DAT_801D3CA8` raised or
+/// not, against `SlotMachine::scan_anticipation_landed`: the latch
+/// `DAT_801D3CA4` it writes (`1` punch pair, `2` kick pair, untouched
+/// otherwise), the guard, cue-ring slot 2 (the reach sting) and the motor
+/// voice it keys onto the reach loop.
 #[test]
 fn the_bonus_scanner_latches_what_retail_latches() {
     differential!(prot(975, SCAN));
@@ -429,9 +435,32 @@ fn the_bonus_scanner_latches_what_retail_latches() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
+    // The reach loop's key-on, its eight arguments.
+    type KeyOns = Vec<(u32, [i32; 7])>;
+    let voices: Rc<std::cell::RefCell<KeyOns>> = Rc::default();
+    {
+        let log = voices.clone();
+        cpu.hook(0x8006_5034, move |r, m| {
+            use psx_retail_exec::{A0, A1, A2, A3, SP};
+            let sp = r.r[SP];
+            let mut w = |k: u32| m.rd32(sp + 0x10 + 4 * k) as i32;
+            log.borrow_mut().push((
+                r.r[A0],
+                [
+                    r.r[A1] as i32,
+                    r.r[A2] as i32,
+                    r.r[A3] as i32,
+                    w(0),
+                    w(1),
+                    w(2),
+                    w(3),
+                ],
+            ));
+        });
+    }
     let mut m = SlotMachine::new(payouts, 1, 100);
     let mut rng = Rng(0x5343_414E);
-    let mut seen = [0; 3];
+    let (mut seen, mut stung) = ([0; 3], 0);
     for round in 0..100_000 {
         // Punch `9` and kick `8` among few kinds, so pairs land often.
         let strips = gen_strips(&mut rng, 6, 4);
@@ -452,17 +481,56 @@ fn the_bonus_scanner_latches_what_retail_latches() {
             cpu.mem.wr32(LOCKED + r * 4, u32::from(landed[r as usize]));
         }
         cpu.mem.wr32(ANTICIPATION, 0);
+        let sounded = rng.below(2) == 1;
+        cpu.mem.wr32(REACH_GUARD, u32::from(sounded));
+        cpu.mem.wr16(RING_SLOT_2, 0xFFFF);
+        voices.borrow_mut().clear();
         assert_eq!(cpu.call(SCAN, &[]), Stop::Returned);
-        let retail = cpu.mem.rd32(ANTICIPATION) as i32;
+        let retail = (
+            cpu.mem.rd32(ANTICIPATION) as i32,
+            cpu.mem.rd32(REACH_GUARD),
+            cpu.mem.rd16(RING_SLOT_2) as i16,
+            voices.borrow().clone(),
+        );
         m.seat(seat);
-        let port = m.scan_anticipation_landed(landed);
+        let (latch, guard, sounds) = m.scan_anticipation_landed(landed, sounded);
+        let port = (
+            latch,
+            u32::from(guard),
+            sounds
+                .ring
+                .iter()
+                .rev()
+                .find(|&&(slot, _)| slot == 2)
+                .map_or(-1, |&(_, id)| id),
+            sounds
+                .voice_on
+                .iter()
+                .map(|v| {
+                    (
+                        v.voice,
+                        [
+                            v.vab_program_tone.0,
+                            v.vab_program_tone.1,
+                            v.vab_program_tone.2,
+                            v.note_and_fine.0,
+                            v.note_and_fine.1,
+                            v.volume.0,
+                            v.volume.1,
+                        ],
+                    )
+                })
+                .collect::<Vec<_>>(),
+        );
         assert_eq!(
             retail, port,
-            "round {round} raw {raw:?} landed {landed:?} strips {strips:?}"
+            "round {round} raw {raw:?} landed {landed:?} sounded {sounded} strips {strips:?}"
         );
-        seen[retail as usize] += 1;
+        seen[retail.0 as usize] += 1;
+        stung += u32::from(!retail.3.is_empty());
     }
     assert!(seen.iter().all(|&n| n > 5000), "{seen:?}");
+    assert!(stung > 5000, "{stung}");
 }
 
 /// The state machine `FUN_801CF0D8` whole, frame by frame from its state `0`

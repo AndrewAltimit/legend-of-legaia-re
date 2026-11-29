@@ -90,10 +90,10 @@ fn the_timed_message_unloads_when_its_hold_runs_out() {
         ),
     );
     world.clock.frame_step = 1;
-    world.battle.tick_timed_message();
-    world.battle.tick_timed_message();
+    world.battle.tick_timed_message(1);
+    world.battle.tick_timed_message(1);
     assert!(world.battle.message_banner.is_some());
-    world.battle.tick_timed_message();
+    world.battle.tick_timed_message(1);
     // The unload glides the line back up to seat A; it goes once that lands.
     assert!(
         world
@@ -106,4 +106,36 @@ fn the_timed_message_unloads_when_its_hold_runs_out() {
         world.battle.step_action_plate_glides();
     }
     assert!(world.battle.message_banner.is_none());
+}
+
+/// The timed message's hold drains by the frame step of the SM pass
+/// (`FUN_80046A20`, `0x80047058..0x80047098`), not by one a call.
+#[test]
+fn the_timed_message_drains_by_the_pass_step() {
+    let mut world = World::new();
+    world.mode = SceneMode::Battle;
+    world.battle.message_banner = Some(
+        legaia_engine_battle_loop::message_banner::BattleMessageBanner::raised(
+            legaia_engine_battle_loop::message_banner::TIMED_MESSAGE_ELEMENT,
+            "line".into(),
+            6,
+        ),
+    );
+    world.battle.tick_timed_message(3);
+    assert!(
+        world
+            .battle
+            .message_banner
+            .as_ref()
+            .is_some_and(|b| !b.leaving())
+    );
+    world.battle.tick_timed_message(3);
+    assert!(
+        world
+            .battle
+            .message_banner
+            .as_ref()
+            .is_none_or(|b| b.leaving()),
+        "two step-3 passes spend a six-vsync hold"
+    );
 }

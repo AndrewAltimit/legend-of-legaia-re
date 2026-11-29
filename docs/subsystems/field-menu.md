@@ -606,8 +606,8 @@ raises the player's engaged bit (`+0x10 & 0x80000`), and from the next field
 tick the scene-entry arm rearms the idle countdown to `0x28`, so every frame of
 the wipe (screen fade `_DAT_8007B440` from `20` up to `160`) has no readout.
 None of the suppress words (`_DAT_8007B868`, the D-pad, the menu lock) is
-raised. Both hosts draw none once the press opens the menu; the play page's
-overlay used to keep the last field frame's readout under the wipe quad.
+raised. Both hosts draw none once the press opens the menu, the play page's
+overlay included: no last field frame's readout stays under the wipe quad.
 
 ### The menu does not open at all while a dialogue is up
 

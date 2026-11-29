@@ -268,8 +268,8 @@ against its own code and the sweep asks its at-VA question of its own code.
 The rule lives in
 [`scripts/ghidra-analysis/inherited_tail.py`](../../scripts/ghidra-analysis/inherited_tail.py).
 
-Three guards, and one of them used to be two restrictions that lost real
-residue:
+Three guards, the last of them in place of two restrictions that would lose
+real residue:
 
 - **A minimum length.** At `MIN_TAIL_BYTES` the match is sixteen instructions
   long *and* runs to the end of the file, which no shared library routine does
@@ -365,8 +365,8 @@ figure moves - every added byte was already classed data - so the baseline is
 unchanged.
 
 What it moves, and why the moves go both ways: the tail is subtracted from the
-denominator, which raises a row, while an extent that used to be credited to
-two images now belongs to one, which lowers whichever of them does not own it.
+denominator, which raises a row, while an extent two images would both be
+credited with belongs to one, which lowers whichever of them does not own it.
 PROT 0926 is the extreme: its own content is the eight bytes of a `jr ra; nop`
 stub ([`static-overlays.toml`](../../crates/asset/data/static-overlays.toml)
 already says so in prose), everything above is PROT 0925's, and its floor was
@@ -800,17 +800,17 @@ reads and applies:
 | `no_disassembly` | the dump carries C and no instruction stream | credit nobody: nothing at its entry corroborates its base |
 | `short` | below the at-VA floor, and several images reproduce the window | residue, for the named candidates only |
 
-Most of what `identical` used to hold was the inherited tail rather than a real
-tie. Once the sweep cuts each image at its own content (see
+Uncut, most of what `identical` holds is the inherited tail rather than a real
+tie. With the sweep cutting each image at its own content (see
 [the inherited tail](#content_bytes-is-longer-than-the-images-own-code-the-inherited-tail)),
 a dump whose extent lies wholly in one image's residue has exactly one owner
-left, and the class collapses from 45 extents to 7 with the difference landing
-in `unique`. `overlay_cast_curse_0943_801f7d34` is the worked case: PROT 0943's
+left, and the class holds 7 extents where the uncut sweep holds 45, the
+difference landing in `unique`. `overlay_cast_curse_0943_801f7d34` is the worked case: PROT 0943's
 own content ends at file `0x1037` (VA `0x801F7A0F`) and the dump opens `0x32D`
 bytes past that, in PROT 0942's residue - the two images agree there because one
 of them wrote it.
 
-`divergent` used to be residue, and that reading was wrong in a way worth
+`divergent` is not residue, and the difference is worth
 naming: the class does not mean "we could not tell", it means *every* named
 image was told, positively, by a dump of its own. Two dumps sharing an
 `(entry, bytes)` key while resolving to different images is two images each
@@ -822,8 +822,7 @@ has a dump of on the worklist.
 The key is `(entry, bytes)` - the **extent**, not the dump filename - so the file
 does not rot when a dump lands, is renamed, or is re-dumped at the same address.
 
-Two consequences worth stating plainly, because the first one used to be the
-whole story and the second one never goes away:
+Two consequences worth stating plainly, the second of which never goes away:
 
 - Most of what was being counted against a given overlay belongs to one of its
   VA-alias siblings. Those extents leave the row entirely rather than inflating
@@ -833,19 +832,18 @@ whole story and the second one never goes away:
   both by construction and no address arithmetic will ever separate them. That
   much is structural, and it is the reason this row is the harder one.
 
-That second point was previously written on this page as a conclusion - that the
-inner span could never be measured at all, and that no amount of dumping moved
-it. It is worth recording that as **falsified**, because the reasoning was
-seductive and the error is a general one: *the starting point of a measurement was
-mistaken for its limit*. Address ambiguity is total for the inner span; byte
+The second point does not mean the inner span can never be measured, or that no
+amount of dumping moves it. That conclusion is **falsified**, and the reasoning
+behind it is seductive and general: *the starting point of a measurement taken
+for its limit*. Address ambiguity is total for the inner span; byte
 attribution then places most of those extents in one image or the other, and the
 row reports. What is structural is that the row can never be resolved *by
 address*, which is a statement about one method rather than about the image.
 
 ### What the residue is decides what closes it
 
-The residue is not one thing, and it is mostly **not** repaired by re-dumping -
-another claim this page previously carried and that the numbers do not support.
+The residue is not one thing, and it is mostly **not** repaired by re-dumping:
+the numbers do not support that.
 Three shapes remain, and each needs a different move:
 
 | Shape | What would close it |
@@ -1122,8 +1120,8 @@ verdict this way and sit past their image's last `jr ra` are the `data_segment`
 shape; the rest are `no_boundary`, and either way they leave the ranked worklist
 by rule rather than by footnote.
 
-Two runs this section previously listed under that verdict do not belong to it,
-and the corrections matter because each was an instruction to skip real work.
+Two runs that look like that verdict do not belong to it, and the difference
+matters because each would be an instruction to skip real work.
 
 - **PROT 0977 `0x801D1EF0` is code.** It is the arena overlay's contest-settlement
   entry, and it opens `lui s0, 0x8008; lhu v1, -0x46F0(s0)` before calling
@@ -1155,7 +1153,7 @@ other programs:
   whose high byte walks `0x10`, `0x14`, `0x18`, `0x1C`, `0x20`, `0x24`, `0x2C`,
   `0x34`, `0x38` - bit-length buckets, not opcodes. It scores as code because
   those high halfwords decode to `bne`, `blez`, `bgtz` and `sltiu`. (The end
-  used to be quoted as `0x801D1978`. The bytes run one bucket further: the last
+  is not `0x801D1978`: the bytes run one bucket further: the last
   non-zero word of the region is at `0x801D1998` and the zero fill starts at
   `0x801D199C`. `0x801D1978` is also a VA whose *dumps* are fishing-image
   (PROT 0972) bytes, so it is the wrong address to end a 0970 range on -
@@ -1451,7 +1449,7 @@ Freshness: the JSON records a digest of each committed input (the ported
 address set and its stem labels, the ignore list, the image-scoped verdicts,
 the attribution CSV, the overlay map), and
 `check-progress-metrics-freshness.py` recomputes them from the tree and warns
-on a mismatch. The same check now counts the tree's `// PORT:` tags directly
+on a mismatch. The same check counts the tree's `// PORT:` tags directly
 instead of trusting `port-catalog-baseline.json`, which can lag as far as the
 tiles do.
 

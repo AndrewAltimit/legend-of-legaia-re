@@ -240,6 +240,13 @@ pub struct ModuleCamState {
     /// after the tick, so the store waits for the seat; the host takes it
     /// once.
     pub creature_impact: Option<u8>,
+    /// The colour word `+0x04` and render flag `+0x21C` a tick body stored
+    /// on the creature behind its installer on the same pass (PROT 0906's
+    /// arm 4 hide, `sw zero,4(s4)` / `sb 0xFF,0x21C(s4)` at
+    /// `0x801F6D34..0x801F6D38`, right after `jal 0x801F19EC`). The host
+    /// seats the creature after the tick, whose reset would light it again,
+    /// so the stores wait for the seat; the host takes them once.
+    pub creature_tint: Option<(u32, u8)>,
     /// The [`Self::creature_stage`] store came with the `+0x1DC` bump (the
     /// paired `lbu; addiu 1; sb` on both bytes), whose bit 0 cuts the
     /// playing clip at once; without it the staged byte waits for the
@@ -389,6 +396,10 @@ pub struct ModuleCamState {
     /// Whether this tick opens a battle frame, fed by the host: an arm whose
     /// state steps once a pass (PROT 0959's shake toggle) steps on it.
     pub opens_pass: bool,
+    /// A director's verdict taken on the tick that opened the pass, for an
+    /// arm that decides once a pass on a word it steps later in the same
+    /// pass (PROT 0937's arm 7 cuts on the hit count as the pass opens).
+    pub pass_latch: bool,
     /// The host calls a body-paced director (PROT 0910..0913) a second
     /// time on a tick whose tick body has just let its arm through, for
     /// that arm's **pass** alone: the shot, caption and spawns retail makes
@@ -806,6 +817,11 @@ pub enum SpawnAnchor {
     /// 14's last four calls (`0x801F79E8..0x801F7A54`) and arm 15's first
     /// (`0x801F7C00..0x801F7C40`).
     CreatureBody,
+    /// The creature seat's display trio `+0x3C..+0x40` on its own angle
+    /// trio `+0x44`: `a0 = creature + 0x3C`, `a1 = creature + 0x44`. PROT
+    /// 0906 arm 7's spray record (`0x801F6F28..0x801F6F38`). Without a
+    /// creature body it takes the creature seat.
+    CreatureBodyFacing,
     /// The caster seat's `+0x34..+0x3B` copied to the stack (`lwl` / `lwr`)
     /// with `dy` / `dz` added to its height and depth halfwords, on the
     /// caster's angle trio `+0x44`: PROT 0961 arms 2 and 3
@@ -988,6 +1004,9 @@ pub fn spawn_anchor_point_with(
             let c = seats.creature_body?;
             ([c.x, c.y, c.z], [0; 3])
         }
+        // A host with no creature body (the module run without its actor)
+        // falls back on the seat the body stands on.
+        SpawnAnchor::CreatureBodyFacing => seat_at(seats.creature_body.or(creature)?),
         SpawnAnchor::CasterShifted { dy, dz } => {
             let c = seats.caster?;
             (

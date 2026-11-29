@@ -106,7 +106,20 @@ const STATUS_PAGE_BODY_DY: i32 = 0x13;
 /// The list pages' preview box, off the window's bottom (`0x801D4830`).
 const PREVIEW_H: i32 = 0x28;
 
+/// `FUN_8003CD00`'s own step down, taken past a segment that opens on a
+/// control byte (`addiu s1,s1,0xd` at `0x8003CD84`).
+const LABEL_SEGMENT_PITCH: i32 = 0x0D;
+
 /// `FUN_8003CD00`: a string's `|` lines, one pitch apart, from `pen`.
+///
+/// The walk is gated by the typewriter count `FUN_80036044`: a string whose
+/// count is `0` (a first byte below `0x1F`) draws nothing
+/// (`0x8003CD30`). A segment opening on `0x20` or above is drawn and ends
+/// the label (`0x8003CD6C`); one opening on `0x1F` draws nothing (the line
+/// renderer refuses it) and is walked past by its count, the next segment
+/// [`LABEL_SEGMENT_PITCH`] lower. The count is the segment's length up to
+/// its `NUL` plus one per escape pair, so past a plain segment the walk
+/// lands on the `NUL` and ends.
 ///
 /// PORT: FUN_8003CD00
 pub fn label_lines_draws(
@@ -116,12 +129,29 @@ pub fn label_lines_draws(
     ink: [f32; 4],
 ) -> Vec<TextDraw> {
     let mut out = Vec::new();
-    for (i, line) in text.split(|b| *b == b'|' || *b == b'\n').enumerate() {
-        out.extend(text_draws_for(
-            &font.layout(line),
-            (pen.0, pen.1 + i as i32 * LINE_BREAK_PITCH),
-            ink,
-        ));
+    let (mut at, mut y) = (0usize, pen.1);
+    loop {
+        let rest = text.get(at..).unwrap_or(&[]);
+        let count = legaia_font::typewriter_glyph_count(rest, None).count as usize;
+        if count == 0 {
+            break;
+        }
+        // The line renderer `FUN_80036888` draws nothing for a string
+        // opening below `0x20` (`0x800368BC..0x800368D4`).
+        if rest[0] >= 0x20 {
+            let seg = &rest[..rest.iter().position(|&b| b == 0).unwrap_or(rest.len())];
+            // The port's own tables carry a `\n` for the disc's `0x7C`.
+            for (i, line) in seg.split(|b| *b == b'|' || *b == b'\n').enumerate() {
+                out.extend(text_draws_for(
+                    &font.layout(line),
+                    (pen.0, y + i as i32 * LINE_BREAK_PITCH),
+                    ink,
+                ));
+            }
+            break;
+        }
+        at += count;
+        y += LABEL_SEGMENT_PITCH;
     }
     out
 }
@@ -398,6 +428,15 @@ fn status_moves_draws(
 
 /// The list pages' more-rows arrows (`0x801D47A0..0x801D4808`, icons `0x67` /
 /// `0x68`), centred on the window.
+///
+/// The down arrow reads the row count the page body left in its frame
+/// slot, which the Magic page stores only with a Ra-Seru seated
+/// (`sw t2,0x2c(sp)` at `0x801D4150`, behind the `beqz` at `0x801D412C`;
+/// the slot opens at zero, `0x801D3420`): with none, its rows are not
+/// drawn and neither is the down arrow. The up arrow reads the list top
+/// alone.
+///
+/// PORT: FUN_801D33D8 (the more-rows arrows `0x801D4784..0x801D4808`, and the Magic page's row count `0x801D4124..0x801D4150`)
 fn status_scroll_arrow_draws(
     font: &legaia_font::Font,
     panel: &StatusPanelView<'_>,
@@ -405,7 +444,8 @@ fn status_scroll_arrow_draws(
 ) -> Vec<TextDraw> {
     use legaia_font::sprite_cell_ids as ids;
     let count = match panel.page {
-        2 => panel.spells.len(),
+        2 if panel.seru.is_some() => panel.spells.len(),
+        2 => 0,
         3 => panel.moves.len(),
         _ => return Vec::new(),
     };

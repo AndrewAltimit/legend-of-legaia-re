@@ -229,6 +229,16 @@ pub struct RetailObs {
     /// [`Self::departure_countdown`]: `3` while it waits on the CD queue for
     /// its chunk, `4` once it only waits on the countdown.
     pub departure_state: Option<u16>,
+    /// Sectors the CD driver's read in flight still has to deliver (the count
+    /// `gp+0x968`, `0x8007BC80`, which each sector's interrupt lowers) while
+    /// the driver word `gp+0x988` (`0x8007BCA0`) holds a read the poll
+    /// `FUN_8003DE7C(1)` has not yet seen end; `Some(0)` for one that has
+    /// delivered its last sector and waits on that poll. `None` with no read.
+    pub cd_read_sectors_left: Option<u32>,
+    /// The BGM swap poller has a track change in flight at the save: the
+    /// requested and the loaded index differ (`_DAT_8007BAB8` /
+    /// `_DAT_8007BA9C`, `FUN_800243F0`).
+    pub bgm_swap_in_flight: bool,
     /// The buttons libpad's port-1 buffer (`0x800840F8`, refreshed at every
     /// vblank) held at the save, in the host pad's layout (the buffer's
     /// active-low halfword at `+2`, inverted): what the frame pacer's pad
@@ -274,6 +284,10 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// The live positional sound emitters ([`retail_emitters`]), which an
+    /// audio seed spawns where the engine's history did not
+    /// ([`seat_missing_emitters`]).
+    pub emitters: Vec<legaia_engine_core::world::ambient::AmbientEmitterSeed>,
     /// The text balloon the displayed frame drew ([`retail_balloon`]) - the
     /// place-name banner a door leaves up - for a field state, handed to the
     /// image child as `LEGAIA_SEAT_BALLOON` (`none` when it drew none).
@@ -322,6 +336,9 @@ pub struct RetailObs {
     /// Field actors' live VDF morph envelopes ([`retail_morphs`]), handed to
     /// the image child as `LEGAIA_SEAT_MORPHS`.
     pub morphs: Vec<MorphSeed>,
+    /// The same envelopes as the RAM holds them ([`retail_morphs_ram`]):
+    /// the walk film's seat.
+    pub morphs_ram: Vec<MorphSeed>,
     /// The `4C D8` morph-weight actors' envelopes ([`retail_morph_weights`]),
     /// handed to the image child as `LEGAIA_SEAT_MORPH_WEIGHTS`.
     pub morph_weights: Vec<legaia_engine_capture::field_seeds::MorphWeightSeed>,
@@ -336,6 +353,10 @@ pub struct RetailObs {
     /// ([`retail_ambient_streams`]): what a run resuming from the state, so
     /// its `rand()` stream can match retail's, seats after the settle.
     pub ambient_streams: Vec<RetailAmbientStream>,
+    /// Every placement turning under a budgeted op-`0x38` at the save
+    /// ([`retail_held_turns`]): its flat index, the op's two operands and the
+    /// kernel's spent frames.
+    pub held_turns: Vec<(u16, u8, u8, u16)>,
     /// The placement a talk holds engaged and the pre-talk heading the touch
     /// saved on it ([`retail_talk_facing_save`]), which the walk film seats
     /// so the talk's end restores it.
@@ -582,6 +603,10 @@ impl RetailObs {
                 }
                 _ => None,
             },
+            bgm_swap_in_flight: game_anchors::u16_at(ram, 0x8007_BAB8)
+                != game_anchors::u16_at(ram, 0x8007_BA9C),
+            cd_read_sectors_left: (game_anchors::u32_at(ram, 0x8007_BCA0) != 0)
+                .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
             departure_state: crate::retail_compare_script::actor_nodes(ram)
                 .into_iter()
                 .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_1934)
@@ -613,6 +638,11 @@ impl RetailObs {
             },
             part_vm: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_part_vm(ram)
+            } else {
+                Vec::new()
+            },
+            emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_emitters(ram)
             } else {
                 Vec::new()
             },
@@ -648,6 +678,11 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            held_turns: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_held_turns(ram)
+            } else {
+                Vec::new()
+            },
             talk_facing_save: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_talk_facing_save(ram)
             } else {
@@ -655,6 +690,11 @@ impl RetailObs {
             },
             morphs: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_morphs(ram)
+            } else {
+                Vec::new()
+            },
+            morphs_ram: if matches!(class, StateClass::Field | StateClass::WorldMap) {
+                retail_morphs_ram(ram)
             } else {
                 Vec::new()
             },
@@ -830,6 +870,16 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// retail's next tick draws. The ambient-stream analogue of
 /// [`hold_rand_seed`], for a run that lets the stream run on past the seat
 /// (the walk film and its test).
+/// Spawn the positional sound emitters retail holds that the seed's history
+/// never spawned ([`legaia_engine_core::world::World::seat_missing_emitters`]):
+/// a scene beat before the save installed them, which a card load does not
+/// replay. Run for an audio seed only - an emitter draws nothing. Returns the
+/// records seated, for
+/// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
+pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
+    session.host.world.seat_missing_emitters(&retail.emitters)
+}
+
 pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     let world = &mut session.host.world;
     let order: Vec<u16> = retail.ambient_streams.iter().map(|s| s.seat.flat).collect();
@@ -837,6 +887,15 @@ pub fn seat_ambient_streams(session: &mut NativeSession, retail: &RetailObs) {
     for s in &retail.ambient_streams {
         world.seed_ambient_walker(s.seat.flat, s.x, s.z, s.heading);
         world.seed_ambient_stream(&s.seat);
+    }
+    // A turn the state holds in flight, as far along as retail's: the seed's
+    // own run armed and landed it long before (`doman` flat 21's prologue
+    // `38 80 3C`, whose stream defers to it for the film's first twenty
+    // vsyncs). A harness seat; `LEGAIA_RC_NO_TURN_SEAT=1` keeps the seed's.
+    if std::env::var_os("LEGAIA_RC_NO_TURN_SEAT").is_none() {
+        for &(flat, op0, op1, spent) in &retail.held_turns {
+            world.seed_npc_turn(flat, op0, op1, spent);
+        }
     }
     if let Some((flat, heading)) = retail.talk_facing_save {
         world.seed_talk_facing_save(flat, heading);

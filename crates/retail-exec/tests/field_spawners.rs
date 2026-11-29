@@ -3,9 +3,13 @@
 //! for the record the per-frame tick then reads: the floor-ladder oscillator
 //! `FUN_801DDE34` against `FloorTierBob::spawn`, the colour tween
 //! `FUN_801DE2B0` against `tween_from_fade_template`, and the eased move
-//! `FUN_801DE698` against `EasedMove::spawn`.
+//! `FUN_801DE698` against `EasedMove::spawn`. The tween and the move also run
+//! with the allocator returning null, against the world's spawn on an
+//! exhausted handler pool (`World::spawn_colour_tween`,
+//! `World::drive_eased_move_spawn`).
 
 use crate::common::{Rng, disc, scus_cpu};
+use legaia_engine_core::world::World;
 use legaia_engine_field::actor_colour_tween::tween_from_fade_template;
 use legaia_engine_field::field_actor_timers::{EasedMove, FloorTierBob};
 use legaia_engine_system::fade::FadeTemplate;
@@ -36,6 +40,21 @@ fn spawn(cpu: &mut Cpu, entry: u32, args: &[u32]) {
     cpu.regs.r[V0] = 0;
     assert_eq!(cpu.call(entry, args), Stop::Returned);
     assert_eq!(cpu.regs.r[V0], ACTOR);
+}
+
+/// The spawner with the allocator answering null: it returns null and
+/// writes nothing, the argument blocks included.
+fn spawn_null(cpu: &mut Cpu, entry: u32, args: &[u32]) {
+    cpu.stub(ALLOC, 0);
+    let watch = [(ACTOR, 0x100usize), (BLOCK, 0x200), (TARGET, 0x100)];
+    let before: Vec<Vec<u8>> = watch.iter().map(|&(a, n)| cpu.mem.read(a, n)).collect();
+    cpu.regs.r[V0] = 1;
+    assert_eq!(cpu.call(entry, args), Stop::Returned);
+    assert_eq!(cpu.regs.r[V0], 0, "a null node returns null");
+    for (&(a, n), b) in watch.iter().zip(&before) {
+        assert_eq!(&cpu.mem.read(a, n), b, "nothing written at {a:#x}");
+    }
+    cpu.stub(ALLOC, ACTOR);
 }
 
 #[test]
@@ -126,6 +145,23 @@ fn the_colour_tween_spawn_seeds_what_retail_seeds() {
         ] {
             assert_eq!(cpu.mem.rd16(ACTOR + o), v, "{label} +{o:#x}");
         }
+        // The same spawn on the world, then on an exhausted pool.
+        if round % 8 == 0 {
+            let mut w = World::new();
+            let slot = w
+                .spawn_colour_tween(c)
+                .expect("a free pool seats the tween");
+            assert_eq!(w.actors[slot].colour_tween, Some(c), "{label}");
+            spawn_null(&mut cpu, TWEEN, &[BLOCK, kind as i32 as u32]);
+            w.drive_exhaust_actor_pool();
+            let held = w.actors.iter().filter(|a| a.colour_tween.is_some()).count();
+            assert_eq!(w.spawn_colour_tween(c), None, "{label}: null node");
+            assert_eq!(
+                w.actors.iter().filter(|a| a.colour_tween.is_some()).count(),
+                held,
+                "{label}: nothing seated"
+            );
+        }
     }
 }
 
@@ -168,5 +204,29 @@ fn the_eased_move_spawn_seeds_what_retail_seeds() {
             );
         }
         assert!(!m.retired);
+        // The op's spawn on the world: the player context's move from its
+        // live seat (the world's zero) to the end block, then on an
+        // exhausted pool.
+        if round % 8 == 0 {
+            let mut w = World::new();
+            let end_u = end.map(|v| v as u16);
+            let seated = w.drive_eased_move_spawn(end_u, ticks as u16);
+            assert_eq!(
+                seated,
+                Some(EasedMove::spawn([0; 3], end, ticks)),
+                "{label}"
+            );
+            spawn_null(
+                &mut cpu,
+                EASE,
+                &[TARGET, BLOCK, BLOCK2, ticks as i32 as u32],
+            );
+            w.drive_exhaust_actor_pool();
+            assert_eq!(
+                w.drive_eased_move_spawn(end_u, ticks as u16),
+                None,
+                "{label}: null node"
+            );
+        }
     }
 }

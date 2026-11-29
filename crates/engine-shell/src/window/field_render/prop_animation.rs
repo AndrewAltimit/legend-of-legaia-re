@@ -17,6 +17,7 @@ impl PlayWindowApp {
     pub(in crate::window) fn take_field_morph_rebuilds(
         &mut self,
     ) -> Vec<(usize, legaia_tmd::mesh::VramMesh)> {
+        self.take_object_morph_rebuilds();
         let dirty = self.session.host.world.take_morph_dirty_slots();
         if dirty.is_empty() {
             return Vec::new();
@@ -24,63 +25,120 @@ impl PlayWindowApp {
         let mut slots: Vec<usize> = dirty.iter().map(|&(s, _)| s).collect();
         slots.sort_unstable();
         slots.dedup();
-        let Some(vram) = self.cpu_vram_base.as_ref() else {
-            return Vec::new();
-        };
         let mut rebuilds = Vec::new();
         for slot in slots {
             let Some(Some(mesh_idx)) = self.field_pack_mesh_idx.get(slot).copied() else {
                 continue;
             };
-            // The env-pack TMD the slot's mesh was uploaded from; the
-            // upload's own source is the same TMD.
-            let Some((tmd, raw)) = self
-                .field_stager_tmds
-                .get(slot)
-                .or_else(|| self.scene_tmd_data.get(mesh_idx))
-            else {
-                continue;
-            };
-            // Stage the deltas onto a cloned TMD (rest pose untouched).
-            let mut morphed = tmd.clone();
-            let mut any = false;
-            for (group, obj) in morphed.objects.iter_mut().enumerate() {
-                let Some(deltas) = self.session.host.world.current_morph_deltas(
-                    slot,
-                    group as u32,
-                    obj.vertices.len(),
-                ) else {
-                    continue;
-                };
-                for (v, d) in obj.vertices.iter_mut().zip(deltas.iter()) {
-                    v.x = v.x.wrapping_add(d[0]);
-                    v.y = v.y.wrapping_add(d[1]);
-                    v.z = v.z.wrapping_add(d[2]);
-                }
-                any = true;
-            }
             // No live lane: the slot draws its rest pose. `FUN_8001C604`
             // stages the rest vertices afresh on every draw and adds each
             // lane by its weight (`0x8001C680..0x8001C6A0`), so a drained
             // envelope or a dropped gate shows the authored mesh. A slot
             // that carries a morphed upload is re-staged at rest rather
             // than left on its last live state.
-            if !any && !self.field_morph_live.contains_key(&mesh_idx) {
-                continue;
+            let keep_rest = self.field_morph_live.contains_key(&mesh_idx);
+            let world = &self.session.host.world;
+            if let Some(vmesh) = self.build_morphed_slot_mesh(slot, mesh_idx, keep_rest, |g, n| {
+                world.current_morph_deltas(slot, g, n)
+            }) {
+                rebuilds.push((mesh_idx, vmesh));
             }
-            let mut vmesh =
-                legaia_tmd::mesh::tmd_to_vram_mesh_filtered(&morphed, raw, |cba, tsb, uvs| {
-                    vram.prim_has_texture_data(cba, tsb, uvs)
-                });
-            if vmesh.indices.is_empty() {
-                continue;
-            }
-            // Keep enhanced lighting's emissive tags through the morph
-            // (the Genesis Tree is a VDF-morphed terrain mesh).
-            legaia_render_kernels::scene_lighting::tag_emissive_vram_mesh(raw, &mut vmesh, vram);
-            rebuilds.push((mesh_idx, vmesh));
         }
         rebuilds
+    }
+
+    /// Stage one env-pack slot's TMD with `deltas(group, n_verts)` onto a
+    /// cloned TMD (rest pose untouched) and build its VRAM mesh. `None` when
+    /// no group carries deltas and `keep_rest` is clear, or the build has no
+    /// drawable prims.
+    fn build_morphed_slot_mesh(
+        &self,
+        slot: usize,
+        mesh_idx: usize,
+        keep_rest: bool,
+        deltas: impl Fn(u32, usize) -> Option<Vec<[i16; 3]>>,
+    ) -> Option<legaia_tmd::mesh::VramMesh> {
+        let vram = self.cpu_vram_base.as_ref()?;
+        // The env-pack TMD the slot's mesh was uploaded from; the upload's
+        // own source is the same TMD.
+        let (tmd, raw) = self
+            .field_stager_tmds
+            .get(slot)
+            .or_else(|| self.scene_tmd_data.get(mesh_idx))?;
+        let mut morphed = tmd.clone();
+        let mut any = false;
+        for (group, obj) in morphed.objects.iter_mut().enumerate() {
+            let Some(d) = deltas(group as u32, obj.vertices.len()) else {
+                continue;
+            };
+            for (v, d) in obj.vertices.iter_mut().zip(d.iter()) {
+                v.x = v.x.wrapping_add(d[0]);
+                v.y = v.y.wrapping_add(d[1]);
+                v.z = v.z.wrapping_add(d[2]);
+            }
+            any = true;
+        }
+        if !any && !keep_rest {
+            return None;
+        }
+        let mut vmesh =
+            legaia_tmd::mesh::tmd_to_vram_mesh_filtered(&morphed, raw, |cba, tsb, uvs| {
+                vram.prim_has_texture_data(cba, tsb, uvs)
+            });
+        if vmesh.indices.is_empty() {
+            return None;
+        }
+        // Keep enhanced lighting's emissive tags through the morph
+        // (the Genesis Tree is a VDF-morphed terrain mesh).
+        legaia_render_kernels::scene_lighting::tag_emissive_vram_mesh(raw, &mut vmesh, vram);
+        Some(vmesh)
+    }
+
+    /// Re-stage the per-object meshes of shared morph slots into
+    /// `pending_object_morphs`: each placed object whose own lanes part from
+    /// the lanes the slot's shared mesh carries draws its own mesh
+    /// (`World::object_morph_splits`), as retail's draw stages each actor's
+    /// own lanes (`FUN_8001ADA4` -> `FUN_8001C604`). Objects on equal lanes
+    /// stage equal meshes, so one mesh is built per distinct
+    /// `(mesh, lane set)` and kept while any object draws it; `jouinc`'s
+    /// thirty-six parted mounds take three. A scene with no morph does no
+    /// work.
+    ///
+    /// REF: FUN_8001ADA4, FUN_8001C604
+    fn take_object_morph_rebuilds(&mut self) {
+        self.pending_object_morphs.clear();
+        // The world's per-record dirty set: drained, since the lane set
+        // itself keys the meshes.
+        let _ = self.session.host.world.take_object_morph_dirty();
+        if self.session.host.world.npcs.morphs.is_empty() && self.field_morph_obj.is_empty() {
+            return;
+        }
+        let splits = self.session.host.world.object_morph_splits();
+        self.field_morph_obj.clear();
+        for (record, slot) in splits {
+            let Some(Some(mesh_idx)) = self.field_pack_mesh_idx.get(slot).copied() else {
+                continue;
+            };
+            let world = &self.session.host.world;
+            let Some(lanes) = world.object_own_morph_lanes(record, slot) else {
+                continue;
+            };
+            let sig = lane_set_key(&lanes);
+            self.field_morph_obj.insert((record, mesh_idx), sig);
+            if self.field_morph_sig.contains_key(&(mesh_idx, sig))
+                || self
+                    .pending_object_morphs
+                    .iter()
+                    .any(|(k, _)| *k == (mesh_idx, sig))
+            {
+                continue;
+            }
+            if let Some(vmesh) = self.build_morphed_slot_mesh(slot, mesh_idx, true, |g, n| {
+                Some(world.staged_lane_deltas(&lanes, g, n))
+            }) {
+                self.pending_object_morphs.push(((mesh_idx, sig), vmesh));
+            }
+        }
     }
 
     /// Field-VM op-`0x4B` morphs on placed NPCs (`World::npc_morphed_tmd`),
@@ -348,4 +406,13 @@ impl PlayWindowApp {
         keys.dedup();
         keys
     }
+}
+
+/// A lane set's key for the per-object morph meshes (`field_morph_sig`):
+/// sub-entry and weight of every lane, hashed.
+fn lane_set_key(lanes: &[(u8, u16)]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    lanes.hash(&mut h);
+    h.finish()
 }

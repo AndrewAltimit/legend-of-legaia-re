@@ -284,6 +284,7 @@ impl World {
                 self.npcs.morph_dirty.insert(s);
             }
             MorphOwner::Object(r) => {
+                self.npcs.object_morph_dirty.insert(r);
                 let Some(st) = self.npcs.morphs.get(&owner) else {
                     return;
                 };
@@ -304,12 +305,29 @@ impl World {
         }
     }
 
+    /// One actor-tick of every armed morph's ramp envelope at frame step
+    /// one ([`Self::tick_npc_morphs_scaled`]).
+    pub fn tick_npc_morphs(&mut self) {
+        self.tick_npc_morphs_scaled(1);
+    }
+
     /// One actor-tick of every armed morph's ramp envelope - the
     /// `FUN_80020740` pre-step of `FUN_800204F8`. The envelope's control word
     /// is the owner channel's `+0x62` (the same word the clip cursor and the
     /// script's `2B` / `2C` ops address), read in and written back; the gate
     /// is the channel's own `+0x10 & 0x1000`, which a script can drop again.
-    pub fn tick_npc_morphs(&mut self) {
+    ///
+    /// Retail runs it once a game frame from the actor tick
+    /// (`jal 0x80020740` at `0x8002051C`) and steps each lane by its rate
+    /// times the frame step `DAT_1F800393` (`lbu v0,0x7f(a3)` off
+    /// `0x1F800314` before the `mult` at `0x800208DC` / `0x80020A14`), so a
+    /// lane clamps and drains on retail's game frames. Stepped once a vsync
+    /// at rate times one, a jou mound peaked and bottomed out on vsyncs
+    /// retail draws between frames, and a pulse whose rise does not divide
+    /// by the step ran a vsync short of retail's each cycle.
+    ///
+    /// REF: FUN_80020740, FUN_800204F8
+    pub fn tick_npc_morphs_scaled(&mut self, frame_delta: u8) {
         if self.npcs.morphs.is_empty() {
             return;
         }
@@ -337,7 +355,7 @@ impl World {
             st.flags |= STATUS_FLAG_ENVELOPE_ACTIVE;
             let before = lane_weights(st);
             st.local_flags = local;
-            vdf_morph::envelope_tick_actor(st, 1);
+            vdf_morph::envelope_tick_actor(st, frame_delta);
             let changed = lane_weights(st) != before || !was_active;
             let out = st.local_flags;
             self.field_vm.channels[ci].ctx.local_flags = out;
@@ -345,6 +363,16 @@ impl World {
                 self.mark_morph_dirty(owner);
             }
         }
+    }
+
+    /// `owner`'s armed lanes - the envelope gate up and at least one lane -
+    /// whatever their weights; `None` when it carries none.
+    fn armed_morph_lanes(&self, owner: MorphOwner) -> Option<Vec<(u8, u16)>> {
+        let st = self.npcs.morphs.get(&owner)?;
+        if st.flags & STATUS_FLAG_ENVELOPE_ACTIVE == 0 || st.keyframe_count == 0 {
+            return None;
+        }
+        Some(vdf_morph::actor_morph_lanes(st))
     }
 
     /// `owner`'s live lanes, or `None` when it carries no armed lane with a
@@ -406,20 +434,136 @@ impl World {
     /// env-pack slot `pack_slot` - folded into
     /// [`Self::current_morph_deltas`] beside the ambient parts'.
     pub(crate) fn object_morph_lanes_for(&self, pack_slot: usize) -> Vec<(u8, u16)> {
-        // Retail stages each bound actor's lanes onto that actor's own draw.
-        // The port's draws of one pack slot share one mesh, so the slot takes
-        // one owner's lanes - summing them multiplied the delta by the number
-        // of objects (town01's four shoreline objects all bind slot 82 and
-        // run the same tide envelope).
+        // Retail stages each bound actor's lanes onto that actor's own draw
+        // (`FUN_8001ADA4` hands `FUN_8001C604` the drawn actor, whose `+0x6C`
+        // count, `+0xB0` sub-entries and `+0xA0` weights it reads). The port's
+        // slot mesh is the one every draw of the slot uses by default, so it
+        // takes one owner's lanes - summing them multiplied the delta by the
+        // number of objects (town01's four shoreline objects all bind slot 82
+        // and run the same tide envelope). An object whose own lanes differ
+        // draws its own mesh ([`Self::object_morph_splits`]).
+        //
+        // The owner is the first armed one, whatever its weights: at the
+        // trough of its envelope its lanes read zero and the slot draws the
+        // rest pose (no lane), as that actor's own draw does in retail.
+        // Passing over a zero-weight owner to the next live one handed the
+        // slot another actor's envelope for that one frame: `jou`'s flesh
+        // mound by the save statue (slot 1, objects 0 and 11, down rates 204
+        // and 136) snapped to object 11's phase on object 0's trough every
+        // 41 vsyncs, by an amount that rose and fell as the two envelopes
+        // beat.
+        let Some(owner) = self.slot_morph_owner(pack_slot) else {
+            return Vec::new();
+        };
+        let l = self
+            .armed_morph_lanes(MorphOwner::Object(owner))
+            .unwrap_or_default();
+        if l.iter().all(|&(_, w)| w == 0) {
+            return Vec::new();
+        }
+        l
+    }
+
+    /// The placed-object record whose lanes the shared mesh of env-pack slot
+    /// `pack_slot` carries: the first armed object, in record order, whose
+    /// draws use the slot.
+    fn slot_morph_owner(&self, pack_slot: usize) -> Option<u16> {
+        self.npcs.object_pack_slots.keys().copied().find(|&record| {
+            self.object_morph_draws_slot(record, pack_slot)
+                && self.armed_morph_lanes(MorphOwner::Object(record)).is_some()
+        })
+    }
+
+    /// The `(record, pack_slot)` pairs whose placed object draws a morph of
+    /// its own: an armed object on a slot whose shared mesh follows another
+    /// owner ([`Self::object_morph_lanes_for`]), with lanes (sub-entries or
+    /// weights) that differ from that owner's. Objects in step with the
+    /// owner - `town01`'s tide, `jou`'s four slot-8 mounds - keep the shared
+    /// mesh. Empty, without allocating, in a scene that arms no morph.
+    ///
+    /// REF: FUN_8001ADA4 (0x8001B424..0x8001B44C), FUN_8001C604
+    pub fn object_morph_splits(&self) -> Vec<(u16, usize)> {
+        let mut out = Vec::new();
+        if self.npcs.morphs.is_empty() {
+            return out;
+        }
         for &record in self.npcs.object_pack_slots.keys() {
-            if !self.object_morph_draws_slot(record, pack_slot) {
+            let Some(own) = self.armed_morph_lanes(MorphOwner::Object(record)) else {
                 continue;
-            }
-            if let Some(l) = self.live_morph_lanes(MorphOwner::Object(record)) {
-                return l;
+            };
+            for slot in self.object_morph_draw_slots(record) {
+                let Some(owner) = self.slot_morph_owner(slot) else {
+                    continue;
+                };
+                if owner == record {
+                    continue;
+                }
+                if self.armed_morph_lanes(MorphOwner::Object(owner)).as_ref() != Some(&own) {
+                    out.push((record, slot));
+                }
             }
         }
-        Vec::new()
+        out
+    }
+
+    /// Placed-object record `record`'s own lanes on env-pack slot
+    /// `pack_slot`: any ambient part's on the slot, then its own, the own
+    /// ones dropped at its trough (every weight zero). Empty = the rest
+    /// pose. `None` when the object carries no armed morph. Two objects with
+    /// equal lanes stage equal meshes, which is what lets a host build one
+    /// mesh per distinct lane set ([`Self::object_morph_splits`]).
+    pub fn object_own_morph_lanes(&self, record: u16, pack_slot: usize) -> Option<Vec<(u8, u16)>> {
+        let own = self.armed_morph_lanes(MorphOwner::Object(record))?;
+        let mut lanes: Vec<(u8, u16)> = Vec::new();
+        for part in self.ambient_morph_parts() {
+            if part.pack_slot == pack_slot {
+                lanes.extend(part.lanes);
+            }
+        }
+        if !own.iter().all(|&(_, w)| w == 0) {
+            lanes.extend(own);
+        }
+        Some(lanes)
+    }
+
+    /// Placed-object record `record`'s own morph deltas for TMD object
+    /// `group` (`n_verts` vertices) of env-pack slot `pack_slot`
+    /// ([`Self::object_own_morph_lanes`] staged), all zero at its trough.
+    /// `None` when the object carries no armed morph. The mesh a host draws
+    /// for each draw of the object named by [`Self::object_morph_splits`].
+    ///
+    /// REF: FUN_8001C604, FUN_8005B038
+    pub fn object_own_morph_deltas(
+        &self,
+        record: u16,
+        pack_slot: usize,
+        group: u32,
+        n_verts: usize,
+    ) -> Option<Vec<[i16; 3]>> {
+        let lanes = self.object_own_morph_lanes(record, pack_slot)?;
+        Some(Self::staged_lane_deltas(self, &lanes, group, n_verts))
+    }
+
+    /// `lanes` staged onto `group`: the weighted deltas, or zeros (the rest
+    /// pose) for no lane.
+    pub fn staged_lane_deltas(
+        &self,
+        lanes: &[(u8, u16)],
+        group: u32,
+        n_verts: usize,
+    ) -> Vec<[i16; 3]> {
+        if lanes.is_empty() {
+            return vec![[0; 3]; n_verts];
+        }
+        self.morph_deltas_for(lanes, group, n_verts)
+    }
+
+    /// Drain the placed-object records whose own lanes moved since the last
+    /// call; a host re-stages the per-object meshes of those records.
+    pub fn take_object_morph_dirty(&mut self) -> Vec<u16> {
+        std::mem::take(&mut self.npcs.object_morph_dirty)
+            .into_iter()
+            .collect()
     }
 
     /// The env-pack slots placed-object record `record`'s morph stages onto:
@@ -568,4 +712,78 @@ pub(in crate::world) fn step_channel_morph_op(
         c.ctx = target_ctx;
     }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A one-sub-entry VDF buffer: `[count=1][offset=8]` then one record
+    /// moving `n` vertices of group 0 up by `dy` each.
+    fn vdf_buffer(n: u32, dy: i16) -> Vec<u8> {
+        let mut b = 1u32.to_le_bytes().to_vec();
+        b.extend_from_slice(&8u32.to_le_bytes());
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&n.to_le_bytes());
+        for _ in 0..n {
+            b.extend_from_slice(&0i16.to_le_bytes());
+            b.extend_from_slice(&dy.to_le_bytes());
+            b.extend_from_slice(&[0; 4]);
+        }
+        b
+    }
+
+    /// `jou`'s flesh mound by the save statue: placed objects 0 and 11 both
+    /// draw env-pack slot 1 and run sub-entry 0 on envelopes of their own.
+    /// The slot follows the first armed owner through its trough, where its
+    /// lane reads zero and the mesh is the rest pose; it must not borrow the
+    /// other owner's weight for that frame.
+    #[test]
+    fn a_shared_slot_keeps_its_owner_through_the_trough() {
+        let mut w = World::default();
+        w.set_vdf_buffer(Some(vdf_buffer(4, 100)));
+        w.set_object_morph_targets([(0u16, vec![1usize]), (11u16, vec![1usize])].into());
+        let frames = [204u16.to_le_bytes(), 204u16.to_le_bytes()].concat();
+        w.arm_field_morph(MorphOwner::Object(0), 1, 0, &frames);
+        w.arm_field_morph(MorphOwner::Object(11), 1, 0, &frames);
+        let set = |w: &mut World, rec: u16, weight: u16| {
+            let st = w.npcs.morphs.get_mut(&MorphOwner::Object(rec)).unwrap();
+            vdf_morph::set_keyframe_weight(st, 0, weight);
+        };
+        // In step: one shared mesh, no object of its own.
+        set(&mut w, 0, 0x800);
+        set(&mut w, 11, 0x800);
+        assert!(w.object_morph_splits().is_empty());
+        // Mid-swing: the slot carries object 0's weight (half: 50 units),
+        // and object 11 draws its own (75 units), as retail stages each
+        // actor's lanes onto its own draw.
+        set(&mut w, 11, 0xC00);
+        assert_eq!(w.current_morph_deltas(1, 0, 4).unwrap()[0], [0, 50, 0]);
+        assert_eq!(w.object_morph_splits(), vec![(11, 1)]);
+        assert_eq!(
+            w.object_own_morph_deltas(11, 1, 0, 4).unwrap()[0],
+            [0, 75, 0]
+        );
+        // Object 0's trough: the rest pose, not object 11's 75 units.
+        set(&mut w, 0, 0);
+        assert_eq!(w.current_morph_deltas(1, 0, 4), None);
+        // Object 11 still swings on its own.
+        assert_eq!(
+            w.object_own_morph_deltas(11, 1, 0, 4).unwrap()[0],
+            [0, 75, 0]
+        );
+        // Its own trough is its rest pose too.
+        set(&mut w, 11, 0);
+        assert_eq!(
+            w.object_own_morph_deltas(11, 1, 0, 4).unwrap()[0],
+            [0, 0, 0]
+        );
+        set(&mut w, 11, 0xC00);
+        // An owner whose gate drops gives the slot to the next armed one.
+        w.npcs.morphs.get_mut(&MorphOwner::Object(0)).unwrap().flags &=
+            !STATUS_FLAG_ENVELOPE_ACTIVE;
+        assert_eq!(w.current_morph_deltas(1, 0, 4).unwrap()[0], [0, 75, 0]);
+    }
 }

@@ -1457,6 +1457,7 @@ impl RetailBattle {
                 game_anchors::u16_at(ram, ctx + TWEEN_TABLE + k as u32 * 4)
             }),
             turn_cursor: game_anchors::u8_at(ram, ctx + 0x1A),
+            round: game_anchors::u8_at(ram, ctx + 0x28A),
             ambient_word: game_anchors::u8_at(ram, 0x8007_B7B0),
             cam_depth: game_anchors::u16_at(ram, ctx + 0x6D0),
             seat_category: (0..8u32)
@@ -1603,6 +1604,7 @@ impl RetailBattle {
             strike_cursor: game_anchors::u8_at(ram, ctx + 0x15),
             strike_stream_steer: false,
             strike_aim_steer: false,
+            round_pin: true,
             pose_seat: false,
             approach_terms: (
                 game_anchors::u16_at(ram, ctx + 0x6D2) as i16,

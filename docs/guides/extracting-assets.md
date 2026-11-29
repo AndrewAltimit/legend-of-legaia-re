@@ -34,13 +34,17 @@ common cases with buttons:
    builds), *Audio* (play samples, play a sequence with a sound bank; the
    row above the list has *Stop* and shows how far the sound is),
    *Text* (scene dialog and MES messages, with the accented letters of the
-   French, German and Italian discs; *Find* keeps the lines holding every
-   word you type), *Hex* (*Go to* jumps to a hex offset). *Overview* says
+   French, German and Italian discs, an item named where the line names
+   one unless *Item names* is cleared; *Find* keeps the lines holding every
+   word you type), *Script* (a scene bundle's field scripts disassembled into
+   their operations, one record at a time; *Find* searches every record of
+   the scene and *Save script* writes them all as text), *Hex* (*Go to*
+   jumps to a hex offset). *Overview* says
    what the entry is in plain words, the place it belongs to and what it
    holds; *Show technical details* adds the PROT index, CDNAME block, disc
    position and chunk table.
 4. **Export** what you are looking at: PNG, OBJ or textured glTF (`.glb`),
-   WAV, the dialog as text, or the raw entry bytes. *Disc files* at the bottom
+   WAV, the dialog or a scene's scripts as text, or the raw entry bytes. *Disc files* at the bottom
    of the list saves any file of the disc's own file system. `Ctrl+E` saves
    what the view shows without reaching for the button (on *3D model* it
    writes the textured `.glb`). After an export, *Show folder* on the status

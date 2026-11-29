@@ -213,7 +213,21 @@ fn every_instruction_leaves_its_context_as_retail_leaves_it() {
     };
     let gp = cpu.regs.r[GP];
     let clean = cpu.mem.clone();
-    let corpus = corpus();
+    let mut corpus = corpus();
+    // `43 09` with a zero tick count: the immediate seat
+    // (`0x801DF7C8` falls through), whose `+0x8E` mirror of `-Y` under
+    // `+0x10 & 0x20000000` (`0x801DF81C..0x801DF840`) the eased move never
+    // reaches.
+    let immediate: Vec<_> = crate::field_vm::synthetic()
+        .into_iter()
+        .filter(|(_, _, label)| label == "43 09")
+        .filter_map(|(mut s, pc, label)| {
+            s.get_mut(pc + 8..pc + 10)?.copy_from_slice(&[0, 0]);
+            Some((s, pc, label))
+        })
+        .collect();
+    assert!(!immediate.is_empty(), "the synthetic corpus carries 43 09");
+    corpus.extend(immediate);
     let mut rng = Rng(0x4354_5856);
 
     let mut ran = 0u32;
@@ -799,6 +813,8 @@ struct Seeded {
     light: bool,
     /// The length of the keyframe block `34 2x` handed over, if it did.
     captured: Option<usize>,
+    /// The sprite `34 1x` seeded, as `spawn_attached_sprite` makes it.
+    spawned: Option<legaia_engine_vm::field_actor_billboard::AttachedSprite>,
     /// The system flag bank `0x80085758` (`FUN_8003CE64`'s, MSB first).
     system: std::rc::Rc<Vec<u8>>,
     /// The options screen's event-vibration word `_DAT_800845A8` is set.
@@ -909,10 +925,15 @@ impl FieldActorFxHost for Seeded {
         &mut self,
         _ctx: &FieldCtx,
         _ext: Option<u8>,
-        _spawn: &legaia_engine_vm::field_actor_billboard::AttachedSpriteSpawn,
+        spawn: &legaia_engine_vm::field_actor_billboard::AttachedSpriteSpawn,
         _script: Option<&[u8]>,
     ) -> bool {
         // A context that already carries a light spawns none.
+        if !self.light {
+            self.spawned = Some(
+                legaia_engine_vm::field_actor_billboard::spawn_attached_sprite(spawn, Vec::new()),
+            );
+        }
         !self.light
     }
 }
@@ -1026,6 +1047,7 @@ fn every_instruction_under_seeded_state_steps_as_retail_steps() {
                 bracket: false,
                 light: false,
                 captured: None,
+                spawned: None,
                 system: system.clone(),
                 vibration_off: false,
                 switch_stepping: false,
@@ -1311,9 +1333,33 @@ fn an_attached_light_is_found_where_retail_finds_it() {
         };
         r.r[2] = if i < n.get() { LIGHTS + i * 0x100 } else { 0 };
     });
+    // The light pool's spawn `FUN_801E5668(parent, &offset, &extent,
+    // colour_a, colour_b, abr)` (`light_pool` compares its body): the
+    // arguments the arm builds (`0x801DFF50..0x801DFFDC`), and a fresh light
+    // for the keyframe block to land on.
+    const SPAWNED: u32 = 0x8013_8000;
+    type SpawnArgs = ((i16, i16, i16), (i16, i16), u32, u32, u16);
+    let spawn_args: std::rc::Rc<std::cell::RefCell<Vec<SpawnArgs>>> = Default::default();
+    {
+        let log = spawn_args.clone();
+        cpu.hook(0x801E_5668, move |r, m| {
+            let h = |m: &mut psx_retail_exec::Memory, a: u32| m.rd16(a) as i16;
+            let (o, e, sp) = (r.r[5], r.r[6], r.r[29]);
+            log.borrow_mut().push((
+                (h(m, o), h(m, o + 2), h(m, o + 4)),
+                (h(m, e), h(m, e + 2)),
+                r.r[7],
+                m.rd32(sp + 0x10),
+                m.rd32(sp + 0x14) as u16,
+            ));
+            m.load(SPAWNED, &[0; 0x100]);
+            r.r[2] = SPAWNED;
+        });
+    }
     let gp = cpu.regs.r[GP];
     let clean = cpu.mem.clone();
     let mut rng = Rng(0x4C49_4748);
+    let mut spawns_seen = 0u32;
     let (mut ran, mut found, mut captured) = (0u32, 0u32, 0u32);
     let mut differ: BTreeMap<String, (u32, String)> = BTreeMap::new();
     let mut scripts = corpus();
@@ -1332,6 +1378,7 @@ fn an_attached_light_is_found_where_retail_finds_it() {
             let lights = rng.below(4);
             let mine = (lights > 0 && rng.below(3) != 0).then(|| rng.below(lights));
             count.set(lights);
+            spawn_args.borrow_mut().clear();
             for i in 0..lights {
                 let owner = if Some(i) == mine { CTX } else { CTX + 0x200 };
                 cpu.mem.wr32(LIGHTS + i * 0x100 + 0x90, owner);
@@ -1353,6 +1400,7 @@ fn an_attached_light_is_found_where_retail_finds_it() {
                 bracket: false,
                 light: mine.is_some(),
                 captured: None,
+                spawned: None,
                 system: std::rc::Rc::new(Vec::new()),
                 vibration_off: false,
                 switch_stepping: false,
@@ -1381,6 +1429,22 @@ fn an_attached_light_is_found_where_retail_finds_it() {
             if parked != port_block {
                 wrong.push(format!("block retail {parked:x?} port {port_block:x?}"));
             }
+            let retail_spawn = spawn_args.borrow().first().copied();
+            let port_spawn = host.spawned.as_ref().map(|s| {
+                (
+                    s.offset,
+                    s.half_extent,
+                    s.color_a,
+                    s.color_b,
+                    u16::from(s.abr),
+                )
+            });
+            if retail_spawn != port_spawn {
+                wrong.push(format!(
+                    "spawn retail {retail_spawn:x?} port {port_spawn:x?}"
+                ));
+            }
+            spawns_seen += u32::from(retail_spawn.is_some());
             if !wrong.is_empty() {
                 let e = differ.entry(label.clone()).or_default();
                 e.0 += 1;
@@ -1400,8 +1464,8 @@ fn an_attached_light_is_found_where_retail_finds_it() {
         .collect();
     assert!(report.is_empty(), "{}", report.join("\n"));
     assert!(
-        ran > 200 && found > 50 && captured > 5,
-        "{ran} {found} {captured}"
+        ran > 200 && found > 50 && captured > 5 && spawns_seen > 50,
+        "{ran} {found} {captured} {spawns_seen}"
     );
 }
 

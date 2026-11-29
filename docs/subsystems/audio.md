@@ -340,7 +340,7 @@ init has closed the slot, and the scene is silent. `juui1`'s entry starts `2011`
 (`+0x0C`) and, arriving through `conc2`'s vortex with `0x445` up, parks (`+0x21`)
 before its first `0x21`; every `juui1_vortex_*` state holds the word `4096`, the
 barrier pair on the park's index (`3086`) and the slot silent. The engine's install
-slice routes both words in one drain, and a park there now takes back the start
+slice routes both words in one drain, and a park there takes back the start
 attached in that drain (`SceneHost::route_bgm_events`), so the vortex is silent as
 on retail. A picker entry is the exception: a picked scene whose own start dropped
 the inherited track keeps that start sounding, as below
@@ -357,7 +357,7 @@ that raised sub-op 6 that is the music the door brought (`retock`'s rec-18
 door into `retockin` raises it), behind a plain door the field init has
 closed the slot and the park is silence
 ([below](#a-door-keeps-its-music-only-behind-sub-op-6)). A scene-picker
-entry has no previous scene, so the park left it silent on a first pick and kept the previously picked scene's track on a
+entry has no previous scene, so a bare park would leave it silent on a first pick and keep the previously picked scene's track on a
 later one.
 
 The port's picker seat is a door of another scene
@@ -659,15 +659,15 @@ in this order:
 `_DAT_8007B8B8` at `0` (`0x801D6A5C`, `0x801D6BA0`): a battle return has its own
 ramp, of the battle source ([below](#the-battle-music-timeline)).
 
-The engine's load is instant. Its close used to be a bare key-off of the score
-and of voices `0x10..0x17` at full level, and the next scene's head start
-uploaded its bank on the next frame under the release tails. A door
-`retock -> town01` left eight of `retock`'s voices reading `town01`'s freshly
-uploaded bank from the frame after the change, the last for 22 frames; a pick
-`retock -> town01` left all fifteen, and `town01 -> rikuroa` left `town01`'s
-ambient loop reading the side-band bank `rikuroa` staged in its place.
+The engine's load is instant. Closed by a bare key-off of the score and of voices
+`0x10..0x17` at full level, with the next scene's head start uploading its bank on
+the next frame under the release tails, a door `retock -> town01` would leave eight
+of `retock`'s voices reading `town01`'s freshly uploaded bank from the frame after
+the change, the last for 22 frames; a pick `retock -> town01` all fifteen, and
+`town01 -> rikuroa` `town01`'s ambient loop reading the side-band bank `rikuroa`
+stages in its place.
 
-Both kinds of scene change now take retail's order. The field init's voice
+Both kinds of scene change take retail's order. The field init's voice
 teardown mutes before it keys off (`World::take_sfx_voice_mutes`,
 `AudioDirector::mute_sfx_voices`), and its close
 (`BgmDirector::close_field_source`) runs the ramp as a 30 ms fade of the SPU
@@ -1853,9 +1853,15 @@ Sits between the SsApi seq layer and the libspu register primitives. This is the
 
 The retail SPU implements reverb as a same-side / different-side IIR reflection pair feeding a 4-tap comb early-echo and two all-pass stages, run at 22050 Hz over a work buffer at the top of SPU RAM (`mBASE = 0x80000 - work_size`). The 9 standard libspu modes (`Room` / `StudioA-C` / `Hall` / `Space` / `Echo` / `Delay` / `Pipe`) plus `Off` each select a 32-register set (work-area size + IIR/comb/all-pass coefficients + tap addresses).
 
-The `engine-audio` from-scratch port reproduces that network register-for-register in [`spu::reverb`](../../crates/engine-audio/src/spu/reverb.rs): each [`ReverbMode`](../../crates/engine-audio/src/spu/reverb.rs) loads the standard libspu preset (public PSX hardware-reference constants - the same tables every open SPU emulator ships, not Sony game data) into a recirculating `i16` work buffer sized to that mode's work area. Address-type registers are in 8-byte units, taps wrap within the work area, and the reverb multiply is `(sample * coeff) / 0x8000` (signed Q15, so a `0x8000` coefficient inverts phase exactly as the hardware does).
+The `engine-audio` from-scratch port reproduces that network register-for-register in [`spu::reverb`](../../crates/engine-audio/src/spu/reverb.rs): each [`ReverbMode`](../../crates/engine-audio/src/spu/reverb.rs) loads the standard libspu preset (public PSX hardware-reference constants - the same tables every open SPU emulator ships, not Sony game data) into a recirculating `i16` work buffer sized to that mode's work area. Address-type registers are in 8-byte units, taps wrap within the work area, and the coefficients are signed Q15 (a `0x8000` coefficient inverts phase). The output volume scales the up-sampler's output, not the tank's samples, so the wet history holds the network's own values, which is what a resumed state's history carries.
 
 Per-voice routing follows the keyed tone: `Voice::reverb_send` (libspu `SpuSetVoiceReverb` analogue) sums the voice's pre-master output into the reverb send bus, and `VabBank`'s key-on sets it from the tone's `mode & 4` ([below](#per-voice-reverb-send-is-the-tones-mode-bit-2)); the wet output is mixed back into the master in `Spu::tick`.
+
+#### The network's arithmetic decays to zero
+
+The network is not the textbook `(a * b) >> 15` formula. Every product is taken `>> 14` and each sum of two products halved with `>> 1`; the reflection's `(in - prev) * vIIR + prev` is two products, `in * vIIR` and `prev * (0x8000 - vIIR)`, summed before the shift; the four comb taps sum into an unclamped 32-bit accumulator that the first all-pass folds in; the two all-pass coefficients enter negated, `-0x8000` saturating to `0x7FFF`. That is the decomposition mednafen's `RunReverb` runs (and, per its notes, the hardware-validated MiSTer core), and mednafen's recordings are the measurement here.
+
+The two agree on any loud signal and part where a tail decays. A floored `(-1 * c) >> 15` is `-1` for every positive `c`, so the textbook reflection holds a tank of `-1`s forever and the wet return sits on a constant `-1`. `minigame_muscle_dome` stands with every voice silent and a tank of residues (`3010` halfwords at `-1`, `1074` at `+1`, none past `7`): mednafen's recording of it reads exactly `0` from `0.5` s on, where the textbook network held `-1` indefinitely. With the decomposition the resumed SPU matches the recording sample for sample through the decay and the silence after it, up to the hub's first key-on. Port: `Reverb::step`.
 
 #### Retail reverb routing - Studio C, always on (capture-confirmed)
 
@@ -1940,8 +1946,9 @@ door warp reaches the mix core).
 Each SPU voice resamples its ADPCM stream through the hardware's fixed
 512-entry Gaussian coefficient ROM: pitch-counter fraction bits 4..11 form the
 8-bit interpolation index, and the output mixes the four most recent decoded
-samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`, each
-product `>> 15`). Table + formula are the published PSX hardware spec (no$psx
+samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`, the four
+products summed before one `>> 15`, as mednafen sums them: [the SPU core is mednafen's to the
+sample](#the-spu-core-is-mednafens-to-the-sample)). The table is the published PSX hardware spec (no$psx
 "4-Point Gaussian Interpolation") - the same provenance class as the libspu
 reverb presets. This matters audibly: Legaia's VAG bodies are 22.05 kHz played
 through the 44.1 kHz SPU, so *every* voice runs at a non-unity pitch step -
@@ -2527,8 +2534,8 @@ tears it down before its scene change. The port keeps the latch
 (`AudioState::sfx_forced_bank`, raised by the sub-`1` arm when the request resolves
 to slot 6, lowered by `World::release_field_audio`); both hosts' director keys
 ring cues and emitters through slot 6 while `World::sfx_forced_slot` names it.
-Without it the tree's cues read slot 3, which no longer held the request's bank,
-and the whole revival was silent of its chimes. Retail's latch outlives a fight, in
+Without it the tree's cues would read slot 3, which no longer holds the request's bank,
+and the whole revival would be silent of its chimes. Retail's latch outlives a fight, in
 which slot 6 is closed and a forced cue keys nothing; every shipped request is torn
 down inside its own cutscene, and the port applies the latch in the field and on
 the overworld only.
@@ -3797,7 +3804,7 @@ word `2015`); the sweep counts those as one track.
 | `playing` | that sequence is playing exactly when the engine's gate is open | every walkable state |
 | `seq_vol` | its `+0x58` against the engine sequencer's volume, same track | every state on one track |
 | `tempo` | its `+0x94` is a tempo its score writes, rounded as `FUN_80062410` rounds (`0x80062598..0x800625E4`) | every state on one track |
-| `ambient` | the engine sounds as many SFX-bus voices as retail has cue voices ringing | every state with a cue voice |
+| `ambient` | the engine sounds as many SFX-bus voices as retail has cue voices ringing; on a PCSX-Redux state, looping voices only | every state with a cue voice; a PCSX-Redux state with a looping one |
 | `battle_track` | the battle source's track is what `music_labels::battle_track_for_sound_set` (the rule `World::swap_to_battle_bgm` runs) picks from the state's own sound set and `DAT_8007B64B` | every battle state scored |
 
 Battle states are not seeded - the battle half of the corpus is
@@ -3868,10 +3875,20 @@ launch frame, two vsyncs before master mode `2`, and the level stays `0` until t
 Nothing cuts the theme earlier. The port enters the opening scene ahead of the black, so the director
 holds the opening's BGM commands for it (`AudioDirector::begin_launch_hold`, from
 `BootSession::begin_new_game_launch`): the title theme plays on under `World::launch_fade`, the audio
-frame stores the arm's level over it, and the frame the fade hands over stops the theme, rests the
-level and runs the held commands (`AudioDirector::end_launch_hold`). Pinned by
+frame stores the arm's level over it, and the frame the fade hands over stops the theme
+(`AudioDirector::stop_launch_source`).
+
+Nothing sounds under the field MAIN INIT's load either. A key-on census of the same New Game
+([`autorun_keyon_census.lua`](../../scripts/pcsx-redux/autorun_keyon_census.lua), Up, Cross from
+`title_menu_idle`) reads master mode `2` at vsync `202`, the MAN loader's rest at `418`, the opening's
+track word `2063` at `420`, mode `3` at `582` and the opening's first note at `595`: the track is
+first heard on the field's own frames. The port's held commands wait for the same point: the first
+audio frame with `World::field_init_hold` run out rests the level and runs them
+(`AudioDirector::end_launch_hold`), so in the faithful mode (`skip_load_holds` off, a `380`-vsync
+hold) the title's release and reverb ring out under the black and the opening's first note sounds
+`15` frames past the load, and with the load skipped it follows the launch frame. Pinned by
 `engine-session/tests/new_game_launch_audio_disc.rs`: `90` frames at `254`, then `239` .. `15`, `0`,
-`0`.
+`0`, and a silent load.
 
 The minigame seed also times the cues. With `LEGAIA_SWEEP_LISTEN_TICKS=<n>` it listens `n` ticks past
 the phase whatever the phase does, records each keyed cue on the listener's tick (`cue_ticks` in the
@@ -3958,9 +3975,9 @@ the engine keeps `2000` too ([the overworld's story cutscenes](#the-overworlds-s
 `map01_tree_revival_cutscene` sounds `2035`, kept by `vozz` `P1[7]`, under `map01`'s word
 `2000`. A card-load seed has no arrival through a partition-1 beat, so the scenario names that
 history (`kept_bgm = 2035`). The seed starts the kept track after the entry's first slice and
-latches the scene's word onto it once it sounds. Its `ambient` row is the revival's own cues:
-scene cue `0x22A` pushed by `P2[31]` (`36 00 80 2A 02` at `+0x152` and `+0x1AF`) ahead of the PC
-the seed resumes the record on, beside the emitter on `0x22B`.
+latches the scene's word onto it once it sounds. Its `ambient` row is the revival's emitter
+on `0x22B`; the `0x22A` one-shots `P2[31]` pushes (`36 00 80 2A 02` at `+0x152` and `+0x1AF`)
+ended long before the state ([below](#a-pcsx-redux-state-vouches-only-for-its-looping-cues)).
 Neither is a card load's music: a save cannot be made inside either record, and across the
 library's walkable states (the retail card boots among them) the seeded engine sounds
 retail's track on every other row.
@@ -3986,6 +4003,52 @@ and only one voice sounds ([settled](../reference/re-settled-threads/audio.md#wh
 So the channel counts a PCSX-Redux state's records that agree on tone page, program, tone and
 VAB slot once (`RetailAudio::cue_sounds`); a mednafen state brings the SPU's own envelopes and
 every sounding voice counts.
+
+<a id="a-pcsx-redux-state-vouches-only-for-its-looping-cues"></a>
+**A PCSX-Redux state vouches only for its looping cues.** A state's SPU channel records (the
+`spu` message's `channel` list: `on`, the `start` and `current` pointers, the envelope) are the
+SPU thread's, and that thread runs on the host's audio clock. Over the `72` vsyncs between
+`minigame_fishing_retail_ready` and `minigame_fishing_retail_shore` the shore's cue voice on
+voice 20 moves `0x380` bytes through its sample, about five vsyncs of playback, and a key-on
+census run from the ready state (`autorun_keyon_census.lua`) keys no cue voice in the `300`
+vsyncs after it. The shore's three cue voices are one-shots of `16` to `20` vsyncs, keyed before
+the ready state, and still `on` at `7FFF`. On `map01_tree_revival_cutscene`, voices 22 and 23
+carry the `0x22A` that `P2[31]` pushes at `+0x1AF`. A census from `vozz_tree_grown` through
+`vozz` `P1[7]` and into `P2[31]` keys them `607` vsyncs before the teardown that lands `554`
+vsyncs after the state. Their sample is `371` vsyncs long and ends without repeat. They
+should have gone silent long before the state, and in the state they are still sounding. So a
+current pointer is no clock, and a PCSX-Redux record of a one-shot is no evidence that it sounds
+at the state's instant.
+
+The sample's own end flags are static, though: a one-shot's ends in an end block without repeat
+(flag `1`), which mutes the voice; a loop's ends in end and repeat (flag `3`). The channel reads
+each counted voice's sample out of the state's sound RAM (`psx_pcsx_redux::SpuView`) and, on a
+PCSX-Redux state, scores only the looping cues
+(`RetailAudio::cue_loop_sounds`) against the engine's looping SFX voices over the same span
+(`EngineAudio::sfx_loop_voices_peak`); a state whose cue voices are all one-shots leaves the
+channel unscored. A mednafen state's envelopes are on emulated time, and every sounding voice
+counts as before. Read this way:
+
+- **`garmel_zeto_defeat_pre_line`'s looping pair is an emitter the card load never spawned.**
+  Voices 19 and 20 are stager record 4 (cue `0x20C`, its record base `+0x196` at the part's
+  `+0x48`), which `garmel`'s `P2[12]` installs (`34 30 03`) and which loops while flag `0x363`
+  is up. `chapter2_garmel_pre_zeto` already holds it, keyed, before the fight. The part survives
+  the fight, and the arm keys it again once the mode word returns to `3`: the census keys voices
+  19 and 20 at `0x80022644` on the vsync record `P2[14]` pushes `0x20F`. A card load replays
+  neither `P2[12]` nor the part, so the audio seed spawns each live retail emitter whose record
+  no engine part runs, at retail's position, program words and levels
+  (`World::seat_missing_emitters`), and the engine's own arm keys it.
+- **`map01_tree_revival_cutscene`** holds the revival's emitter (`0x22B`, voices 16 and 17) on
+  both sides; its two `0x22A` voices are the stale one-shots above.
+- **`conc3_ceremony_lab`'s one-shot is a gate seat.** `P2[10]` pushes `0x204` five times at
+  `+0x7C9` .. `+0x7F6`, with delays of `12`, `32`, `45`, `55` and `68` vsyncs. The fifth push
+  overwrites the first slot, so the delay-`12` cue never plays. The state's ring holds `0x204`
+  on two slots, with `3` and `16` vsyncs left: those are the delay-`55` and delay-`68` pushes,
+  `52` vsyncs after the pushes. The gate is `+0x810`, the `AD` test that waits on actor `0x45`'s
+  move; retail had stood on it for about `30` vsyncs. The engine meets the gate on its first
+  tick there, `18` vsyncs after its own pushes, so it is still ahead of its delay-`32` key.
+- **The quiz picker, the fishing shore and `urudre2_rampart_flyer`** count one-shots only and
+  are unscored.
 
 ## The keying differential
 
@@ -4196,6 +4259,10 @@ nor the speed: the emulator is not being held back by its throttle here.
 | `noa_levelup_field_post` | | `0.9994` | `-29` dB | `0.00` dB | |
 | `ending_vignette_biron` | | `0.9995` | `-30` dB | `+0.01` dB | `2068` on the ending source |
 | `v0_1_battle_command_menu` | | `0.9997` | `-32` dB | `0.00` dB | a fight's command menu |
+| `menu_equipment_field` | | `0.9993` | `-28` dB | `0.00` dB | the field's track under the Equipment page |
+| `menu_options_field` | | `0.9993` | `-29` dB | `0.00` dB | under the Options page |
+| `door_warp_rim_elm_to_mei_house` | | `0.9991` | `-28` dB | `0.00` dB | across a door into a house |
+| `noa_levelup_banner` | | `0.9991` | `-28` dB | `+0.02` dB | the victory theme (`2026`) under the level-up banner, its first `7` s: the script then leaves the theme, which this channel does not run. Seconds `0..4` read `0.97..0.99`, retail's release tails of two older notes that the render from the score's top does not hold |
 | `zeto_call_wave_mid_cast` | | `0.9995` | `-30` dB | `+5.09` dB | the cast's CD-XA voice, which this channel does not render: `+2` to `+16` dB over the recording's first six seconds, then within `0.11` dB in every two-second window. The [`cast` channel](#the-cast-channel) renders it |
 
 The other mednafen states the channel was run over stay out of it, each for a reason the score does
@@ -4275,6 +4342,12 @@ also lock a voice the drive model misplaces onto a louder stretch (Zenoir's whol
 `+2.4` vsyncs and scores `0.45`), so both reaches are mixed and the one that scores better is kept:
 one alignment parameter, chosen on the score, and printed with the reach it came from.
 
+The fit tries every sample of the reach. A cue's waveform correlation has lobes a few samples apart,
+so a grid of every eighth sample with a fine pass of eight either side lands on whichever lobe the
+grid happens to sample: `battle_melee_hit_spark`'s `cast_core` read `0.984`, `0.935` or `0.947` as the
+engine's recording started a sample earlier or later, where the full search reads `0.997` on each and
+its offset follows the shift sample for sample. Harness-only.
+
 <a id="a-landings-reaction-cue-keys-a-frame-early"></a>
 **A landing's cue and its reaction's cue ring a frame apart.** Under a homing cast the landing pass rings the
 record's cue (`0x49..0x4B`) and lands the hit, and the victim's reaction clip sounds its own cue track
@@ -4325,7 +4398,7 @@ splash keying ahead of retail's ([a ring cue keys at its frame's end](#a-ring-cu
 flag `_DAT_801CE330 = 1`, and every sounding voice in them has `L == R`, the larger of the two sides.
 That is the fold `FUN_80067E9C` and the key-on make after the three pan stages (`lh v1,-0x1cd0(v1)`
 at `0x800682BC`, the `sltu` / `move` pair to `0x800682E8`), and `Spu::mono` is the port's. The
-oracle rendered all of them in stereo. The track render now takes the flag off the state
+track render takes the flag off the state
 (`RetailSeqPosition::mono`), and the retail comparison corpus hands the child the state's Sound word
 (`LEGAIA_SOUND_OPTION`, pinned like the Battle Camera word). The cast recordings came out
 byte-identical with the word set: the cue voices these casts key are centred, so only the score
@@ -4370,9 +4443,9 @@ Three party actions stand beside the casts, so a strike's sound is scored as a c
 
 | State | `cast` corr | Level | Reading |
 |---|---|---|---|
-| `battle_melee_hit_spark` | `0.9993` | `+0.01` dB | a melee impact; `cast_core` `0.984` at `-0.04` dB ([held cues once](#the-held-cues-sound-once)) |
+| `battle_melee_hit_spark` | `0.9993` | `+0.01` dB | a melee impact; `cast_core` `0.997` at `-0.06` dB ([held cues once](#the-held-cues-sound-once)) |
 | `noa_levelup_fight_pre` | `0.9996` | `0.00` dB | Noa's last blow; the engine's recording ends `20` vsyncs past the Done band, before the level-up banner, and the retail cue tail is silent past `0.5` s: no cue sounds for the level-up |
-| `player_steal_skeleton_pre` | `0.71` | `+0.18` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. Quarter-second windows fit `0.65..0.99` at their best lag, and the lag walks from `+1` to `+4` vsyncs (the engine early) over the string: [the frame step](#the-casts-step-is-pcsx-reduxs) on a party strike. The last second, cue `0x0D` decaying, fits `0.99` |
+| `player_steal_skeleton_pre` | `0.71` | `+0.18` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. Quarter-second windows fit `0.65..0.99` at their best lag, and the lag walks from `+1` to `+4` vsyncs (the engine early) over the string: [the frame step](#the-casts-step-is-pcsx-reduxs) on a party strike. The last second, cue `0x0D` decaying, fits `0.99`. Its shouts are `rand()` picks past the gate ([the stream at the gate](#the-stream-at-the-gate-is-the-states)) |
 
 `rim_elm_gimard_seru_capture_before` is not a row: the state stands partway into its action, and the
 gate replays the action from its start, about thirty vsyncs before the recording opens.
@@ -4422,7 +4495,7 @@ be two; `cast` keeps that, because a hold on the engine's own steps is a hold on
 | `theeder_summon_mid_cast` | `0.954` | `0.964` |
 | `swordie_summon_mid_cast` | `0.990` | `0.990` |
 
-These states are Mednafen's, and the `cast` channel's child now runs Mednafen's own CD timing
+These states are Mednafen's, and the `cast` channel's child runs Mednafen's own CD timing
 (`CdTiming::Mednafen`, [emulator timing](../tooling/emulator-timing.md#cd-response-psxcdccpp)):
 Theeder, Zenoir and Swordie on the steps their recordings ran, every other arm on a console's
 table. Still on the engine's own clock, `cast` reads Guilty Cross `0.981` (`0.859` on
@@ -4478,6 +4551,21 @@ tail as it does on retail. Over every cast row the fresh recording moves nothing
 `0.005`, so a row at or above `0.99` keeps the plain one and its second child is saved. The `cast`
 channel keeps the plain recording, since its score render holds no cue voices of the state's.
 
+<a id="the-stream-at-the-gate-is-the-states"></a>
+**The stream at the gate is the state's.** The seed replays the fight from its entry on a fixed stream,
+so every `rand()` the cast draws past the gate is the replay's draw, not retail's
+([the stream at the entry](../tooling/retail-compare.md#the-stream-at-the-entry)). On
+`player_steal_skeleton_pre` that draw is the arts shout's clip pick (`arts_voice_cue::select_arts_voice`) on
+strikes `3` and `6` of Vahn's string, and a battle-timing change that moves the replay's draw count by
+one re-deals it: the round prompt opening a pass later picked another pair of clips and moved `cast_core`
+from `0.587` to `0.165`. The state holds the stream at its own instant, the BIOS seed word
+`0x80009010`, so the child seats it on the tick after its recording's gate (`LEGAIA_SEAT_GATE_RAND`,
+read off the state by `audio-pcm.py`). On that stream the steal reads `cast_steps` `0.660` and
+`cast_core_steps` `0.703` at `-0.1` dB, where no replayed stream read past `0.59` or under `+0.14` dB;
+its engine-clock rows read `0.506` and `0.518`, the rest of that gap the
+[frame step](#the-casts-step-is-pcsx-reduxs). Every other cast row moves under `0.001` but Aluru's
+`cast_core` level (`-0.005` to `-0.08` dB) and Evil Medallion's `cast` (`+0.006`). Harness-only.
+
 | State | `cast` | `cast_core` | `cast_core` p10 |
 |---|---|---|---|
 | `zeto_call_wave_mid_cast` | `0.999` | `0.9998` | `1.00` |
@@ -4520,8 +4608,7 @@ What it found on Call Wave, both from the disassembly and both confirmed by the 
   the score alone there. Call Wave's branch never reaches the module's one damage site
   ([cast module](cast-module.md#capture-band-camera)).
 
-Over the six seconds the per-second levels went from `+7.5`, `+0.7`, `-1.1`, `+3.1`, `+5.5`, `-2.2`
-dB to within `0.15` dB, and second six from `-13.7` to `-0.4` dB. The first second keeps `+0.65` dB in
+Over the six seconds the per-second levels sit within `0.15` dB, and second six at `-0.4` dB. The first second keeps `+0.65` dB in
 its first `100` ms, which is the recorder's start: the track channel skips that window for the same
 reason.
 
@@ -4560,17 +4647,17 @@ module, and the band ahead of it parks the drive the same way: state `0x6E` call
 runs. Frame-stepped, `zora_glare_petrify_pre` and `cort_evil_seru_magic_mid_cast` both stand in `0x6F`
 with mednafen's `CdlSeekL` in flight to `XA23` and `XA22`'s first sectors, the files Glare's and Evil Seru
 Magic's head cues then play from, and `0x70` follows `20` and `31` vsyncs on, as the physical seek's
-cycles left (`9.64M`, `15.58M`) and the logical seek put it. The port held `0x6F` for PCSX-Redux's `4`
-vsyncs, a drive that answers any seek at once; it now takes the drive law from the module's head
+cycles left (`9.64M`, `15.58M`) and the logical seek put it. The port does not hold `0x6F` for PCSX-Redux's `4`
+vsyncs, a drive that answers any seek at once; it takes the drive law from the module's head
 (`battle_cd_drive::capture_seek_vsyncs`, `CAPTURE_MODULE_LBA`), `33` vsyncs to `XA23` and `32` to `XA22`,
 the file read off the module's head cue (`voice_cue_clip`). Every capture child (film, retail
 comparison, this channel) keeps PCSX-Redux's hold, which its seeds stand on
 ([capture band's reads](../tooling/cast-sequence-oracle.md#the-capture-bands-reads)); the seat below
 places a state inside the seek.
 
-A state inside that seek seeds with an idle drive, so the engine's band ran the module `18` and `27`
-vsyncs ahead of the recording and every sound of the cast with it: the two rows read `0.60` and `0.37`.
-The cast channel now seats what the seek has left off the state's own CD controller (`PSRCounter`
+Seeded with an idle drive, a state inside that seek would run the engine's band `18` and `27`
+vsyncs ahead of the recording and every sound of the cast with it.
+The cast channel seats what the seek has left off the state's own CD controller (`PSRCounter`
 while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, a harness seat), and the
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).
@@ -4664,7 +4751,7 @@ as soon as the drive was idle, while the countdown still held the arm, and the v
 - under a duck still ramping, so the level step lifted it to full CD volume where retail's plays at the cue
 level. That is the `-1.35` dB the row read. `head_cue_waits_arm_gate` reads the shape off the image (a branch
 to the poll's busy return ahead of the poll, within the arm); of the band only PROT 0923 has it, and its cue
-now lands on the pass the arm's hold lets through.
+lands on the pass the arm's hold lets through.
 
 <a id="the-selector-seeks-when-the-side-band-drops"></a>
 **The selector seeks when the side-band drops.** Frame-stepped, every summon state shows the same order:
@@ -4728,8 +4815,8 @@ after the voice's sample in hand, holds the voice for four samples with neither 
 counter running, plays one more at envelope `0` where both take their first step, and reads its
 interpolator from the decoder's read position, whose four taps are the stream's samples `0..=3`. So
 a voice's first sounding output is the seventh after the write, at sample `3 + pitch`, with real
-history behind it. The port had the first output at once, on a history of three zeros and sample
-`0`. On a low note that is `10` samples against the next voice up, every note: `-0.15` dB of level
+history behind it, and the port's too; a first output at once, on a history of three zeros and sample
+`0`, would be `10` samples off against the next voice up on a low note, every note, and `-0.15` dB of level
 as well, because two voices on one pitch beat against each other differently. Port: `Voice::key_on`,
 `KEY_ON_START_DELAY`. What this settles is the oracle's retail, an emulator's model: no real-console
 recording has been compared, the same limit as the rounding below.
@@ -4849,10 +4936,46 @@ reverb's up-sampler reads its interpolated phase on the tick that steps the netw
 outright, where the port stepped it `-5` every `2^20` samples; and the page's own
 `0x4000` pitch cap was not in the code.
 
-Still open on the core: ADPCM's rounding. The port rounds the predictor
-(`(a*f0 + b*f1 + 32) >> 6`, the published formula), mednafen floors each term, and a
-small model that floors matches the recording exactly while the port's residual sits
-at `-44` dB. Which one the hardware does is not something this oracle can settle.
+<a id="the-spu-core-is-mednafens-to-the-sample"></a>
+**The SPU core is mednafen's to the sample.** Three roundings held the core at `-43` to `-46` dB:
+the decoder's prediction, the resampler's products and the reverb network's decomposition
+([the network's arithmetic](#the-networks-arithmetic-decays-to-zero)). psx-spx writes the
+prediction as one rounded sum, `(a*f0 + b*f1 + 32) >> 6`, and the Gaussian as four products
+each `>> 15`; mednafen floors each prediction weight on its own, `(a*f0 >> 6) + (b*f1 >> 6)`,
+and sums the four Gaussian products before one `>> 15`. PCSX-Redux's decoder floors the two
+weights the same way. With all three on mednafen's form the resumed SPU against the recording
+(output taken through the recorder's own `(x * 3 + 2) >> 2`):
+
+| State | Residual before | after | Samples exact after |
+|---|---|---|---|
+| `mei_house_inside` | `-43.8` dB | `-66.8` dB | `100` % |
+| `keikoku_chest_pre` | `-43.2` dB | `-73.8` dB | `100` % |
+| `title_screen_new_game` | `-46.1` dB | `-78.6` dB | `100` % |
+
+Every sample of the six seconds matches. The decoder alone took the residual to `-60..-67` dB
+and the Gaussian to `95..99` % exact; three envelope and voice rules close the rest:
+
+- **The envelope paces on a divider.** Each tick adds the rate's increment and the level steps
+  when the divider carries, which zeroes it, as key-on and key-off do. A phase's first step lands
+  one period after the phase starts, in the port as in mednafen; stepped on its first tick, a
+  decay that crosses into a sustain of rate `0x34` would step three samples early (`mei_house_inside`'s
+  voices `6` and `7` leave their decay near `0.14` s). The exponential increase past `0x6000`
+  quarters its rate as mednafen's `CalcVCDelta` does (by the step below rate `0x28`, by the
+  divider from `0x2C`); rate `0x7C` holds a release. Port: `AdsrState::tick`.
+- **A tick sounds the level it entered with.** The hardware mixes a voice and then steps its
+  envelope (`RunEnvelope` after the mix); the port stepped first, a one-sample lead on every
+  envelope.
+- **A sample's end block mutes ahead of its last samples.** The decoder reads four samples
+  ahead whenever fewer than eleven stand from the oldest tap, so it starts on the block after a
+  non-repeating end block once the newest tap reaches index `21`; there the end flag forces the
+  envelope to `0` in Release, and the block's last seven samples sound at no level. mednafen
+  notes the hardware's cut is earlier still. Port: `Voice::tick`.
+
+The resume seats the divider too (`ADSR.Divider` off the state, `AdsrState::seat_divider`),
+which is harness-only. The forms are the emulators', which these recordings measure; no
+hardware capture separates them from psx-spx's. `audio-pcm.py` ratchets the core's residual
+(`core_residual`) beside its correlation, which a sample-exact core holds at `1.0000` whatever
+moves under it.
 
 ### Below the mix: the output stage
 
@@ -4942,8 +5065,9 @@ timer throttling does not touch.
   `FUN_800250D4` releases voices and keys none, so a battle cue is on the ring or it
   is a CD-XA clip (`FUN_8003D53C`), and only the ring half is in the cast oracle's
   sound channel.
-- **ADPCM rounding** is the remaining difference on the
-  [real retail PCM](#real-retail-pcm) core channel; the track channel's rest is a fraction of a
+- **The core's last misses are the resume's.** The [real retail PCM](#real-retail-pcm) core
+  channel misses `±1` in its first seconds only ([to the sample](#the-spu-core-is-mednafens-to-the-sample));
+  the envelope divider is not seated. The track channel's rest is a fraction of a
   sample per flush ([the flush's own cost](#the-flushs-own-cost)) and retail's own cues.
 - **Two emitter inputs are constants.** The per-row scale pair is set once:
   the boot-time mode initialiser `FUN_8001DCF8` stores `0x80`, `0x80`, `0` at

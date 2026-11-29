@@ -1195,7 +1195,7 @@ Four rules follow from the card being the pager's box:
   whose rows the blank card scrolls out), and an ordinary line that loads into the box replaces
   it. The engine draws a card as an overlay and the play hosts give the field a neutral pad while
   one is up (`BootSession::claim_tick`), so a card left drawn past its box leaves the next box
-  waiting for a press no button delivers. That is the softlock a helper's cards used to cause on
+  waiting for a press no button delivers - the softlock a helper's card left drawn would cause on
   Gala's line. Pinned by `engine-session/tests/uru_tieg_fire_droplet_disc.rs`, which drives the
   record through `claim_tick` as both hosts do, and for every other helper record with a card
   (`concend` P2[0], `dream` P2[1..4], `jouine` P2[16], `noaru` P2[31], `urudre2` P2[9]) by
@@ -1828,6 +1828,29 @@ step stayed `2`, and every loaded frame of the line ran on another grid than ret
 camera rows off retail fall from `531` to `204` over Zeto's defeat (`700` vsyncs), `281` to `38`
 over the shorter defeat film and `112` to `48` over the approach.
 
+The rest of those rows were two defects in the record's timing and the frame's price. The
+record fades flat `29`'s CLUT cells twice in a row, `CC 1D 61 .. 08 00` at `+0x2EC` and again at `+0x2FD`: the
+extended form with a frame count raises `0x400` on its target and hands that context to the
+emitter as its owner (`0x801E1B9C..0x801E1C58`), whose teardown clears it
+(`FUN_801E4794`, `0x801E4B08..0x801E4B24`), so the second fade waits at the dispatcher's
+prologue until the first has run its frames. Retail's record parks there three frames
+(`+0x9E` reads `0x2FD` from vsync `167` to `182`); the port ran through it and every later op ran
+two frames early, the swap of flats `29` and `30` and the morph arm with them (`World::spawn_held_clut_cell_fx`,
+`ClutFadeHolder`). And the frame that arms flat `30`'s morph pays for it on its own draw
+([engine](engine.md#the-field-frame-cost-model)). With both, the record's ops land on
+retail's vsyncs and the line's `545` vsyncs run on retail's frame grid; camera rows off fall
+from `193` to `122` and placements off from `20` to `0`, the other `garmel` defeat film from
+`38` to `0`. The line's end is the read's. The stop watch polls until the head passes the
+end sector and pauses the drive, and the stop `FUN_8003EE00` clears the drive word
+(`0x8003EE2C`): the same trace with that store stamped reads the clear `381.3` vsyncs after
+the one-shot, `18` past the clip's `0x16B`, as a battle module's line of that span reads
+(`frame_clock::xa_read_tail_vsyncs`, which the field's drive word holds for; `garmel`
+`P2[12]`'s `0x216` line keeps its `20`). The clear lands `3.4` vsyncs into the frame that
+opens `378` vsyncs after the one-shot, and that frame runs `5` vsyncs where one loaded to its
+end runs `6`: the polls load only the frame's first vsyncs and its work past them runs at full
+speed (`frame_clock::xa_poll_tail_cost`, from `World::field_xa_polled_cost`). With both the
+film's camera rows agree on all `699`.
+
 The appearance's shortfall is the actor draw pass. A per-routine profile of the same line
 ([`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua),
 Cross every 20 vsyncs as the trace ran) reads `FUN_8001D140`, called once a frame for each
@@ -2130,55 +2153,89 @@ theme's start) a committed scene change arms `World::field_init_hold` for
 `CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`): `SceneHost::tick` runs none of the
 scene and both hosts draw the frame black (`screen_layers`).
 
-An ordinary door holds too, and its length is the music. With sound-flag
-bit 2 clear the init closes the field-BGM source and forces the loaded index
-to `-100` (`0x801D70D4`), so its poll reads the scene's track from the disc,
-the same id included; with the bit up (op `0x35` sub-op `6` on the door's
-path) it loads no track. PCSX-Redux door hops (`autorun_door_hop.lua`, which
-logs the sound-flag word at each mode change) read mode `0x02` for `184`
-vsyncs behind every door that kept the music (`kor` -> `koin2`, `balden` ->
-`balden2`, `jouind` -> `jouinc`; `map03` -> `son` `185`) and `241` or `242`
-behind every door that did not (`ropeway` -> `map02` -> `stone` ->
-`tunnela` -> `rayman2`, `retockin` -> `jagaroom`, `korb2` -> `doman`),
-whatever the scene. The retail-faithful mode
+An ordinary door holds too, and its length is what the outgoing scene left
+behind it. A per-vsync PCSX-Redux film of the init's own words (the vsync
+counter `_DAT_8007B8AC`, the poller's stages `gp+0x744` / `gp+0x748`, the
+request and loaded indices, the driver's sectors left `gp+0x968`) on eight
+door hops reads the mode-`2` vsyncs as five parts:
+
+| Part | Vsyncs | What |
+|---|---|---|
+| To the counter zero (`0x801D6A64`) | the departing frame's step (`DAT_1F800393`) + 1 | the frame that stored mode `2` waits out its `VSync(step)`, then the init's set-up |
+| The floor | `126` | `VSync(0)` until the counter reads `0x7E` (`0x801D7110..0x801D713C`) |
+| The source's close | `2` or `0` | with sound-flag bit 2 clear and the field-BGM source open (`_DAT_80070534`), the init detaches and closes it with a `VSync(0)` either side of `FUN_80064BD0(0)` (`0x801D7154..0x801D718C`) |
+| The poll loop | `110`, or `55` behind a door that keeps the music | two `0x34800`-byte reads at the drive's rate, the scene's track (`0x80024678`) and its side-band bank, whatever the entries' own sizes; behind sub-op `6` the track is latched without a read |
+| A pack past the floor | the overrun | below |
+
+So `juui1` -> `rugi` reads `240` (step `3`, the track word on the park
+sentinel, no source to close), `korb2` -> `doman` `242` (step `3`),
+`retockin` -> `jagaroom` and `tunnela` -> `rayman2` `241` (step `2`),
+`map03` -> `son` `185` and `kor` -> `koin2`, `balden` -> `balden2` `184`
+(kept, steps `3` and `2`). The retail-faithful mode
 (`WorldToggles::skip_load_holds` off, as `--retail` sets it) arms
-`field_init_hold` for those two figures
-(`mode_entry_init::door_field_init_hold_vsyncs`); the default keeps the load
-instant.
+`field_init_hold` for those vsyncs less the commit's own tick
+(`mode_entry_init::door_field_init_mode2_vsyncs`, `DoorFieldInit`, read off
+the outgoing scene before the destination loads), and the tick after the hold
+opens a game frame at once (`World::open_game_frame_after_field_init`): the
+init returns inside a vsync and the main loop runs the field frame straight
+after it, so the first mode-`3` vsync already carries a frame's work. The
+default keeps the load instant.
 
 A destination that streams a pack the floor cannot hide holds longer. The
 init reads the block's `+4` entry when the scene's asset table carries a
 `Flag(0x14)` / `Flag(0x0A)` descriptor (`FUN_8002541C`, `0x801D6C18`),
 before the floor test. Cycle-stamped on PCSX-Redux with exec breakpoints
-through the init, `map02` -> `stone` reaches the floor test `52` vsyncs in
-and waits it out to `127`; `map01` -> `town01` (`s2_rimelm_town01`) spends
+through the init, `map01` -> `town01` (`s2_rimelm_town01`) spends
 `38.3..124.2` inside `FUN_8002541C(0x14)` reading town01's `180`-sector
 pack, reaches the floor test at `141`, past the floor, and stores mode `3`
-at `256`. The BGM poll after the floor runs `109` vsyncs on both. The
-retail-faithful hold adds what the pack read runs past the floor
-(`door_pack_overrun_vsyncs`, `254` for town01); `doman`'s and `balden2`'s
-smaller packs are read under it.
+at `256`. The hold runs the floor's part to the end of those reads
+(`door_pack_overrun_vsyncs`, fit on this one door); `doman`'s and
+`balden2`'s smaller packs are read under the floor.
 
 The departure before the init has a CD wait of its own. The streaming
-actor `FUN_80021934` seeds its `0x46`-frame countdown in state 0, streams
-the destination's chunk (raw TOC entry `DAT_8007B768 + 3`, the fourth of the
-destination's block) in state 2, and in states 1 and 3 waits on the CD queue
-(`FUN_8003DE7C(1)`) before state 4 tests the countdown. A chunk that reads
-longer than the countdown holds the departure past it: PCSX-Redux door hops
-with `autorun_door_hop.lua`'s `depart.csv` (the countdown `gp+0x710` a vsync)
-read the countdown at `-26` when `tunnela` hands off to `rayman2` (`181`
-sectors, `96` vsyncs after the seed) and `-2` behind every chunk of `82..106`
-sectors (`72` vsyncs). About two sectors a vsync
-(`CHUNK_SECTORS_PER_VSYNC_X100`) fits `jagaroom` (`143`, `76`), `koin2` and
-`balden2` (`163`, `84`) to two vsyncs. `map02` -> `stone` (`127`, `78` at
-step `3`) reads six past it, and the six are not the door's: breakpoints on
-the actor's states put its state-1 CD wait at `6` vsyncs there (none on
-`ropeway` -> `map02`), behind a `4`-sector read of the battle-mesh assembly
-`FUN_80052770` (through `FUN_800559EC`), which streams the party's battle
-data in steps for about `190` vsyncs after a scene entry. The hop left
-`map02` inside that window; a departure taken later finds the CD idle. The
-engine does not stream the assembly, so it does not model the wait. The retail-faithful mode sets the hold's
-`stream_vsyncs` from the chunk's size, the default reads the chunk at once.
+actor `FUN_80021934` runs from the actor-list walk, once a game frame with
+the frame step. It seeds its `0x46`-frame countdown in state 0, streams the
+destination's chunk (raw TOC entry `DAT_8007B768 + 3`, the fourth of the
+destination's block) in state 2, and in states 1 and 3 polls the CD queue
+(`FUN_8003DE7C(1)`) before state 4 tests the countdown. A state-3 poll that
+finds the read done steps to state 4, which hands off on the next frame, so
+a chunk that reads longer than the countdown holds the departure to the
+frame after the first poll past the read's end.
+
+The read is the drive's. The chunk stream (`FUN_8001EEF0` -> `FUN_8003EB98`
+-> `FUN_8003E800`) queues the sector count and the driver `FUN_8003DAA8`
+issues `CdlSetloc`, `CdlSetmode` (`0xA0`, double speed) and `CdlReadN` from
+its callbacks within a fiftieth of a vsync. On PCSX-Redux
+([`autorun_field_cd_trace.lua`](../../scripts/pcsx-redux/autorun_field_cd_trace.lua)
+over the `map03` -> `son`, `map03` -> `doman` and `map01` -> `town01`
+departures) the first sector arrives `7_229_850` cycles (`12.8` vsyncs)
+after `CdlReadN` on every read, whatever its distance from the head, then
+one every `0.4` vsyncs; the last sector's interrupt issues the `CdlPause`,
+whose completion sets the driver state `6` the poll reads as idle
+(`chunk_stream_vsyncs`). Door hops with
+[`autorun_door_hop.lua`](../../scripts/pcsx-redux/autorun_door_hop.lua)'s
+`depart.csv` (`LEGAIA_DEPART_CSV=1`, the countdown `gp+0x710` a vsync) read
+mode `0x02` `76` vsyncs after the seed behind `jagaroom`'s `143` sectors,
+`84` behind `koin2`'s and `balden2`'s `163` and `92` behind `rayman2`'s
+`181`, all at step `2`, each where the rule puts it; a chunk of `82..106`
+sectors ends inside the countdown (`72`). `map02` -> `stone` (`127`
+sectors, `78` at step `3`) reads one frame past the rule, and the frame is
+not the door's: breakpoints on the actor's states hold it in state 1 for
+`6` vsyncs there (none on `ropeway` -> `map02`), behind a `4`-sector read
+of the battle-mesh assembly `FUN_80052770` (through `FUN_800559EC`), which
+streams the party's battle data in steps for about `190` vsyncs after a
+scene entry. The hop left `map02` inside that window; a departure taken
+later finds the CD idle. The engine does not stream the assembly, so it
+does not model the wait.
+
+The retail-faithful mode ticks the actor on the vsyncs that open a game
+frame, runs the read on every vsync (`SceneTransitionHold::tick_vsync`) and
+sets the hold's `stream_vsyncs` from the chunk's size. The default, whose
+loads are instant, reads the chunk at once and ticks the actor every vsync
+at a step of one, which hands a door off a frame sooner. A door's streamed pack in the init
+reads by the same rule and a vsync of its call's own: town01's `180`
+sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its return, the
+drive's `84.8` from the read command.
 
 A battle's return to the field runs the same init with the field-entry word
 at `2`, which skips the floor (`0x801D70E8..0x801D70F4`), so its length is
@@ -2722,7 +2779,7 @@ then only says there is nothing more to learn: nothing on the disc raises `0x20C
 retail can never leave Rim Elm. The port's Tetsu spar order fix lets that spar count; see
 [`field-sequence-breaks.md`](../reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring).
 
-Two of the beats lean on ops the port had to get exactly right:
+Two of the beats lean on ops the port has to get exactly right:
 
 - `P2[4]` opens Mei's front door (`P0[1]`) as she walks out and closes it behind her with
   `CC 01 A0 00 05 00` (skip the `JmpRel` while the door's `+0x10` bit 0 is up),

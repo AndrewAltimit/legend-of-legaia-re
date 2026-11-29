@@ -29,6 +29,22 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world.clock.display_frames
     }
 
+    /// `0x64`'s roll, on the pass the arm runs: the outcome, the flee count
+    /// and the party's run staging with the camera's escape shot.
+    /// REF: FUN_801E791C
+    fn roll_escape(&mut self) -> Option<bool> {
+        let escaped = self.world.roll_battle_escape();
+        if escaped {
+            self.world.count_battle_escape();
+            self.world.stage_party_flee(false);
+        }
+        // The outcome line the same pass raises reads it off the world's
+        // context (`World::run_message_text`), which the step's own copy
+        // replaces when it returns.
+        self.world.battle_ctx.absorbed_seru = u8::from(escaped);
+        Some(escaped)
+    }
+
     fn battle_frame(&self) -> u64 {
         self.world.battle_frame_id()
     }

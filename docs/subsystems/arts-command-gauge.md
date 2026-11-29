@@ -226,6 +226,10 @@ A flag-0 record does not gate the pass: the stepper `FUN_801D9BBC` returns the f
 
 The cursor reads the pad in the attack cursor's order (`801d21d4`..`801d228c`): Right, then Left, each stepping the ring through `FUN_801D8D00` from the member's current target `+0x1DD` and ending the pass when the seat moved; then Up or Down, which commit under the directional entry; then the confirm. There is no separate review: the first press after the entry ends is already the cursor's.
 
+**The cursor is up before the first press.** Every exit into `0x5A` - the auto-end and the confirm (`801d20ac`..`801d20c8`) and the replay (`801d2024`..`801d2040`) - calls `FUN_801D388C(0xC)`, the ring builder `FUN_801D8A88` and the tint `FUN_801DA6B4(0)` on the pass that stores the flow byte. Step `0xC` arms the camera's case `1` on the target ([`battle-stage-camera.md`](battle-stage-camera.md)) and the target plaque, and the ring starts from `+0x1DD`, so the camera swings onto the member's current target and the plaque names it with no press.
+
+A PCSX-Redux run from `battle_menu_rugi_barra_retail` (Begin, Attack, Command, then Up until the gauge ran out) read the tint words `5` on the target (`+0x1DD = 3`) and `200` on the other two monsters on the pass the flow read `0x5A`; the frame 30 vsyncs on shows the camera on `Barra A` under its plaque, and a Cross 70 vsyncs in committed it (`0x5A -> 0x28`). Port: `ArtsCommandInputSession::raise_cursor`, run by `World::tick_battle_arts_input` on the pass the entry ends, which also stamps the tint (`World::apply_target_cursor_tint`).
+
 A step that moved calls case `0xD`, which clears the glide flag before its tail re-spawns records `0x29` / `0x2A` over `0x10` frames, so the cancel is held for that long after each step, as after a pennant. The arts entry's retail differential drives the cursor with Left, Right and the cancel after the entry ends. Port: `ArtsCommandInputSession::cancel_to_entry`, taken from the review and from the picker alike.
 
 **The restart's pennants slide off the bottom.** Case `0xF`'s tail, which case `0x26` falls into (`801d52e4`..`801d5334`), rewrites each pennant record `0x20 + k`'s seat A to its own seat B's `x` and `y = 0xE8` (`li s1,0xe8`, `sh s1,0x4(v0)`, `sh v1,0x2(v0)`) and re-spawns it in mode `1`: it starts on its bar seat and glides straight down over `ctx[+0x1C] = 0x10` frames to a seat below the 228-line display, where it stays until the next press retires it.
@@ -511,7 +515,7 @@ A modification that wants the penalty to travel with the sword must add an `0xBA
 1. The Arts command opens a per-press directional entry.
 2. Each press appends its command byte to the actor's buffer and debits that command's `+0x74` cost from the turn pool.
 3. Entry ends by itself once nothing is affordable, or on the confirm mask ([`0x50` exits](#leaving-state-0x50)).
-4. The review screen's next press picks the target and commits the entry.
+4. The entry's end raises the target cursor on the member's current target, its plaque, camera framing and monster tint up before any press; the cursor's press steps or commits it.
 5. **Begin | Reselect** (`0x6E`) is raised once for the whole party, after the last member that can act has committed ([battle-command-flow.md](battle-command-flow.md#the-commit-confirm-screen-0x6e)). A party of one reaches it straight off its arts entry.
 
 The entered sequence resolves through the `legaia-art` matcher family. An exact Miracle string replaces the whole queue, a recognised sequence ending on a Super combination replaces the tail, and otherwise each named art contributes its record's strikes with unmatched directions staying plain swings.
@@ -530,7 +534,7 @@ Costs come from the equipped set at scene entry ([above](#reading-it)) into `Wor
 | cancel, buffer typed | clears the entry, refunds the pool | same |
 | cancel, buffer empty | leaves to `0x78` / `0x28` | leaves to the command menu |
 | art body | paid from **Spirit** `+0x170`, in the cleanup arm | same |
-| target | the `0x5A` cursor after the entry (Left / Right walk `+0x1DD` through `FUN_801D8D00`, `0x801D21D4..0x801D2268`) | the target picker after the review press |
+| target | the `0x5A` cursor after the entry (Left / Right walk `+0x1DD` through `FUN_801D8D00`, `0x801D21D4..0x801D2268`) | the target picker, raised on the member's `+0x1DD` the frame the entry ends |
 
 `ap_gauge` (`crates/engine-battle/src/ap_gauge.rs`) backs the Spirit-command path and the Spirit side of an art; it is not what an Arts input spends.
 

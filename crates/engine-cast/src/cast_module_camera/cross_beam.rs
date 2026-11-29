@@ -58,6 +58,9 @@ pub fn cross_beam_camera(
                 ..SHOWN
             };
             arm.others_write = HIDDEN;
+            // The monster row by its count (`3 .. 3 + ctx[+0x01]`,
+            // `0x801F6BE8..0x801F6C58`): a fifth monster at seat 7 hides too.
+            arm.others_reach_seat_7 = true;
             // `0x801F6C64..0x801F6CA8`.
             arm.vram_move = Some(super::GIMARD_BREATH_CLUT_MOVE);
             arm.shot = Some(ModuleShot {
@@ -135,6 +138,8 @@ pub fn cross_beam_camera(
             // clip still playing behind the hide, is the phase chain's
             // (`CROSS_BEAM_CHAIN` arm 5).
             arm.others_write = SHOWN;
+            // The same count walk (`0x801F7140..0x801F71AC`) shows seat 7.
+            arm.others_reach_seat_7 = true;
         }
         _ => {}
     }

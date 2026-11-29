@@ -480,6 +480,12 @@ impl MonsterAnimPlayer {
         self.solo_flag
     }
 
+    /// Overwrite the entry's solo byte `+0x87`, as a cast module's direct
+    /// store into the clip record does (PROT 0910's arm 7).
+    pub fn set_solo_flag(&mut self, flag: u8) {
+        self.solo_flag = flag;
+    }
+
     /// The playing clip's impact-effect class (entry `+0x7A`; see the
     /// field docs). `0` = a landed hit from this clip tints nothing.
     pub fn impact_class(&self) -> u8 {

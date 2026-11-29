@@ -667,6 +667,16 @@ pub trait BattleActionHost {
     /// Default no-op.
     fn duck_audio_level(&mut self, _target_pct: u8) {}
 
+    /// The escape roll `FUN_801E791C`, which `0x64` calls first thing
+    /// (`jal 0x801E791C` at `0x801E57C8`): on success it counts the flee,
+    /// stages the party's run and cuts the camera to the escape shot.
+    /// `Some(escaped)` from a host that rolls it here; the default `None`
+    /// keeps the outcome the context already carries
+    /// ([`BattleActionCtx::absorbed_seru`]).
+    fn roll_escape(&mut self) -> Option<bool> {
+        None
+    }
+
     /// Notify the host the battle is ending. The state machine sets the
     /// retail `DAT_8007BD71 = 0xFE`; engines wire this to "unload battle
     /// overlay." Default no-op.

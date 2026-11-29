@@ -1318,6 +1318,9 @@ fn a_crawl_config_op_moves_the_crawl_as_retail_moves_it() {
     cpu.mem.wr32(0x801C_6EA4, SCENE);
     cpu.mem.wr8(0x1F80_0393, 1);
     cpu.mem.wr32(CTX + 0x94, SCRIPT);
+    // A marked word where a null link's `+0x10` would land.
+    cpu.mem.wr32(0x10, 0x5A5A_0400);
+    let clean_low = cpu.mem.rd32(0x10);
     let gp = cpu.regs.r[GP];
     let clean = cpu.mem.clone();
     let mut rng = crate::common::Rng(0x4352_4157);
@@ -1417,7 +1420,13 @@ fn a_crawl_config_op_moves_the_crawl_as_retail_moves_it() {
                 .map_or((retail_crawl.unwrap().0, false), |n| (n.is_paused(), true))
         });
         // The parent's halt bit: freed by the kill alone, through the link.
-        let retail_held = cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0;
+        // With no link the kill writes no parent at all (`beqz a0` at
+        // `0x801E3454`), so the word behind a null link stands.
+        let retail_held = if waiter == 0 {
+            cpu.mem.rd32(0x10) == clean_low && cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0
+        } else {
+            cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0
+        };
         let port_held = w.field_vm.channels[0].ctx.flags & 0x400 != 0;
         seen.insert((w3.min(4), present));
         if port_seed != retail_seed || port_crawl != retail_crawl || port_held != retail_held {
@@ -1490,9 +1499,13 @@ fn an_effect_colour_retires_and_latches_as_retail_does() {
             [0u8, 2, 8][rng.below(3) as usize],
         );
         let op0 = rng.below(8) as u8;
-        let rgb = match rng.below(5) {
+        let rgb = match rng.below(6) {
             0 => [0, 0, 0],
             1 => [0xFF, 0xFF, 0xFF],
+            // A grey short of white: the eighth's test is red `== 0xFF`
+            // first, then green and blue equal to the one before
+            // (`0x801DFE24..0x801DFE58`), so equal bytes alone are not white.
+            5 => [1 + rng.below(0xFE) as u8; 3],
             // Red and green clear, blue not: the black test reads all three
             // (`0x801DFDE4..0x801DFE00`), so this is a colour, not a retire.
             2 => [0, 0, 1 + rng.below(255) as u8],
@@ -1818,6 +1831,9 @@ fn a_seek_ahead_holds_the_script_as_retail_holds_it() {
         cpu.mem.wr8(BUSY, if entry { 0 } else { 0x80 });
 
         let mut w = legaia_engine_core::world::World::new();
+        // The hook answers the seek settled at once: a console's timing, not
+        // PCSX-Redux's four-sector seek.
+        w.toggles.field_cd_timing = legaia_engine_battle_loop::frame_clock::CdTiming::Console;
         w.field_bytecode = script.to_vec();
         w.field_pc = 0;
         w.drive_field_xa_seek_stage(stage as u8);

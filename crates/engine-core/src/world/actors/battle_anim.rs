@@ -339,12 +339,15 @@ impl World {
         // (`FUN_8004CE2C` pass 2 / `FUN_80050120` arm 0) - before the
         // cursor advance so an in-window freeze stops THIS frame's step,
         // like retail's tick order (the maintenance sweep runs off the
-        // XA-template tick ahead of the anim node advance). Their counters
-        // are written in vsyncs, so a pass runs one per vsync it spans.
-        for _ in 0..vsyncs {
-            if only.is_some() {
-                break;
-            }
+        // XA-template tick ahead of the anim node advance). Once a pass:
+        // the template tick `FUN_8004DA00` calls the sweep once a frame
+        // (`jal 0x8004CE2C` at `0x8004DC4C`) and the frame driver the tint
+        // pass once (`jal 0x80050120` at `0x8004712C`), which scales its
+        // eases by the frame step itself. Run once a vsync instead, Noa's
+        // tag-`0x29` / `0x2D` arm drew `rand()` (`0x8004D0EC`) once a vsync
+        // where retail draws once a frame, and the tint's arm 0 ran its
+        // three one-phase-a-call retires up to a step's worth a pass.
+        if only.is_none() {
             self.tick_battle_impact_fx();
         }
         // The tag-`0x67` arm's ribbon call, once a pass, on the game's

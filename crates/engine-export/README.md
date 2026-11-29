@@ -57,6 +57,8 @@ binary is its one consumer.
 `tests/glb_export_real.rs` is the disc-gated oracle: it assembles a town
 scene, bakes every family and validates each `.glb` container and the
 manifest's cross-references. It skips when `extracted/` or `LEGAIA_DISC_BIN`
-is missing.
+is missing. `tests/mesh_catalog_disc.rs` holds the committed borrowed-mesh
+catalog (`legaia_expansion_format::mesh_catalog`) to the disc: every
+catalogued scene's objects, sizes, `solid` and triangle counts.
 
 Reference: [`docs/tooling/vrchat-world-export.md`](../../docs/tooling/vrchat-world-export.md).

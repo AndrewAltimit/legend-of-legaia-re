@@ -247,9 +247,13 @@ pub(super) fn op_43<H: FieldHost>(
                 if z != 0xFFFF {
                     ctx.world_z = z;
                 }
-                // ctx.flags & 0x20000000 mirrors -y onto +0x8E (face_8E).
-                // We don't have that field exposed yet; the host can read
-                // ctx.flags + ctx.world_y after the call.
+                // Under the inverted-Y bit `0x20000000` the seat mirrors
+                // `-Y` into `+0x8E`, whether or not `Y` itself was kept
+                // (`0x801DF81C..0x801DF840`).
+                // PORT: FUN_801DE840 (`43 09`'s immediate seat, `0x801DF7C8..0x801DF840`)
+                if ctx.flags & 0x2000_0000 != 0 {
+                    ctx.field_8e = (ctx.world_y as i16).wrapping_neg();
+                }
             }
             StepResult::Advance {
                 next_pc: pc + header_size + 9,

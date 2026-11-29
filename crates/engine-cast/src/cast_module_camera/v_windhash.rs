@@ -138,6 +138,9 @@ pub fn v_windhash_camera(
                 ..SHOWN
             };
             arm.others_write = HIDDEN;
+            // The monster row by its count (`3 .. 3 + ctx[+0x01]`,
+            // `0x801F6C2C..0x801F6CA0`): a fifth monster at seat 7 hides too.
+            arm.others_reach_seat_7 = true;
             // `0x801F6CB4..0x801F6CF0`.
             arm.vram_move = Some(super::GIMARD_BREATH_CLUT_MOVE);
             arm.shot = Some(ModuleShot {
@@ -263,6 +266,8 @@ pub fn v_windhash_camera(
                 return arm;
             }
             arm.others_write = SHOWN;
+            // The same count walk (`0x801F77D0..0x801F783C`) shows seat 7.
+            arm.others_reach_seat_7 = true;
         }
         _ => {}
     }

@@ -421,6 +421,94 @@ fn the_buy_list_routes_a_confirmed_row_as_retail_routes_it() {
     assert!(seen.iter().all(|&n| n > 1000), "{seen:?}");
 }
 
+/// The buy list's other two verdicts: the list kernel's cancel (`3`) and a
+/// frame with no verdict yet (`0`, `1`, the idle `4`). `FUN_801DB21C` at step
+/// `2` tests the verdict word `0x8007BB94` for `3` first (`0x801DB2D4`): it
+/// clears the word and returns to the Buy / Sell / Quit select `0x1A`, with no
+/// cue of its own (the list kernel sounds the cancel). Any verdict but `2`
+/// and `3` leaves the screen where it is (`0x801DB2E8`). Every verdict
+/// stages the list's item and a quantity of one first. The port's side is
+/// the shop runtime on the buy list: a cancel press backs out to the mode
+/// select, a frame with no press stays on the list.
+#[test]
+fn the_buy_list_cancels_to_the_mode_select_as_retail_does() {
+    use legaia_engine_core::world::World;
+    use legaia_engine_menu_runtime::menu_runtime::MenuRuntime;
+    use legaia_engine_menus::menu::{MenuInput, MenuState};
+    use legaia_engine_menus::shop::{ShopInventory, ShopItem, ShopSession};
+    differential!(prot(899, BUY_LIST));
+    let Some(Rig { mut cpu, log, .. }) = rig() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let on_the_buy_list = || {
+        let mut rt = MenuRuntime::new(std::env::temp_dir().join("legaia-retail-exec-buy-list"));
+        rt.open_shop_menu(ShopSession::new(ShopInventory::new(
+            1,
+            vec![ShopItem {
+                item_id: 0x77,
+                price: 50,
+            }],
+        )));
+        let mut w = World::default();
+        w.party.money = 10_000;
+        rt.tick(
+            &mut w,
+            MenuInput {
+                cross: true,
+                ..MenuInput::default()
+            },
+        );
+        assert_eq!(MenuState::from_byte(rt.ctx.state), Some(MenuState::ShopBuy));
+        (rt, w)
+    };
+    let screen_of = |s: Option<MenuState>| match s {
+        Some(MenuState::ShopMenu) => 0x1A,
+        Some(MenuState::ShopBuy) => 0x1B,
+        other => panic!("the buy list left for {other:?}"),
+    };
+    let mut rng = Rng(0x4342_4C43);
+    let (mut cancels, mut waits) = (0, 0);
+    for case in 0..2000 {
+        let verdict = [0u32, 1, 3, 3, 4][rng.below(5) as usize];
+        let id = rng.below(256);
+        cpu.mem.wr32(STAGED, id);
+        cpu.mem.wr32(STAGED_COUNT, 7);
+        cpu.mem.wr32(LIST_RESULT, verdict);
+        cpu.mem.wr32(STEP, 2);
+        cpu.mem.wr32(SCREEN, 0x1B);
+        *log.borrow_mut() = Log::default();
+        assert_eq!(cpu.call(BUY_LIST, &[]), Stop::Returned, "case {case}");
+        let (mut rt, mut w) = on_the_buy_list();
+        let cancel = verdict == 3;
+        rt.tick(
+            &mut w,
+            MenuInput {
+                circle: cancel,
+                ..MenuInput::default()
+            },
+        );
+        let what = format!("case {case} verdict {verdict}");
+        assert_eq!(
+            cpu.mem.rd32(SCREEN),
+            screen_of(MenuState::from_byte(rt.ctx.state)),
+            "{what}"
+        );
+        assert_eq!(
+            cpu.mem.rd32(LIST_RESULT),
+            if cancel { 0 } else { verdict },
+            "{what}: verdict word"
+        );
+        assert!(log.borrow().cues.is_empty(), "{what}: no cue of its own");
+        assert_eq!(cpu.mem.rd32(STEP), 2, "{what}: step");
+        assert_eq!(cpu.mem.rd32(STAGED_ID), id, "{what}: staged item");
+        assert_eq!(cpu.mem.rd32(STAGED_COUNT), 1, "{what}: quantity seeded");
+        cancels += u32::from(cancel);
+        waits += u32::from(!cancel);
+    }
+    assert!(cancels > 500 && waits > 500, "{cancels} {waits}");
+}
+
 const RECIPIENT: u32 = 0x801D_B380;
 const GIVE: u32 = 0x8004_21D4;
 const HELD_COUNT: u32 = 0x8004_2F4C;

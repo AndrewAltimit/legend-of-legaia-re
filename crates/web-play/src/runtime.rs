@@ -128,6 +128,10 @@ pub struct LegaiaRuntime {
     /// Each env-pack slot's last morph deltas (`field_morph_reach`), `(group,
     /// deltas)`; dropped with the scene's field build.
     pub(crate) field_morph_last: std::collections::HashMap<u32, MorphDeltas>,
+    /// Placement draws drawing a morph of their own object's
+    /// ([`Self::field_object_morph_draws`]): placement index -> placed-object
+    /// record. Dropped with the scene's field build.
+    pub(crate) field_object_morph: std::collections::HashMap<u32, u16>,
     /// Enhanced lighting's derived light sets for the running scene
     /// ([`crate::play_lighting`]), built on the first lit frame after a
     /// scene entry.
@@ -498,6 +502,7 @@ impl LegaiaRuntime {
             field_vram_dirty: false,
             field_morph_memo: Default::default(),
             field_morph_last: Default::default(),
+            field_object_morph: Default::default(),
             scene_lights: None,
             battle_intro: None,
             intro_readback: false,

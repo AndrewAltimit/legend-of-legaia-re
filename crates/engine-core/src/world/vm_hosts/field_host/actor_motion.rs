@@ -328,6 +328,11 @@ impl FieldHostImpl<'_> {
             // actor would be worse than none.
             return;
         };
+        // `FUN_801DE698` allocates the move's actor first, and a null from
+        // the allocator (`beqz v1` at `0x801DE6D8`) seats nothing.
+        if !self.world.actor_pool_has_room() {
+            return;
+        }
         self.world.field_vm.eased_moves.push(FieldEasedMove {
             target,
             target_flags: ctx.flags,
@@ -806,6 +811,24 @@ impl FieldHostImpl<'_> {
 
 #[cfg(feature = "test-drivers")]
 impl World {
+    /// Op `0x43` sub-9's eased move on the player context towards `end` over
+    /// `ticks`: the move it seated, `None` when it seated nothing.
+    pub fn drive_eased_move_spawn(
+        &mut self,
+        end: [u16; 3],
+        ticks: u16,
+    ) -> Option<legaia_engine_field::field_actor_timers::EasedMove> {
+        let mut ctx = FieldCtx {
+            flags: legaia_engine_field::field_player_clip::PARTY_BANK_FLAG,
+            ..FieldCtx::default()
+        };
+        let before = self.field_vm.eased_moves.len();
+        FieldHostImpl { world: self }.tween_actor_position(&mut ctx, end[0], end[1], end[2], ticks);
+        (self.field_vm.eased_moves.len() > before)
+            .then(|| self.field_vm.eased_moves.last().map(|m| m.ease))
+            .flatten()
+    }
+
     /// Placement `slot`'s held glide height, after seating `set` when given:
     /// what the seat's floor re-sample drops.
     pub fn drive_glide_y(&mut self, slot: u8, set: Option<i16>) -> Option<i16> {

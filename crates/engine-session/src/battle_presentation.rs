@@ -135,6 +135,19 @@ impl<S: AudioSink> BootSession<S> {
                 hud.push_damage(f.target_slot, f.amount);
             }
         }
+        // The numerals' timer steps on the vsync that opens a battle frame,
+        // where retail's draw tick runs `FUN_801DF6B8`; the placement-record
+        // glides step on the same vsync, ahead of the tick's opens
+        // (`BattleHud::step_slides`).
+        let pass_step = if world.mode == SceneMode::Battle && world.toggles.battle_sm_frame_cadence
+        {
+            let fc = &world.battle.frame_clock;
+            (fc.ticks_into_frame(world.clock.display_frames) == 0)
+                .then(|| world.battle_frame_step())
+        } else {
+            Some(1)
+        };
+        hud.step_slides(pass_step);
         let hit_events = world.drain_battle_hit_events();
         // A melee hit that landed its target's total opens the cluster the
         // hits above counted on the next battle frame
@@ -146,17 +159,11 @@ impl<S: AudioSink> BootSession<S> {
         }
         let routed_effect_spawns = world.route_battle_effect_spawns();
         sync_battle_hud(hud, world);
-        // The numerals' timer steps on the vsync that opens a battle frame,
-        // where retail's draw tick runs `FUN_801DF6B8`.
-        let pass_step = if world.mode == SceneMode::Battle && world.toggles.battle_sm_frame_cadence
-        {
-            let fc = &world.battle.frame_clock;
-            (fc.ticks_into_frame(world.clock.display_frames) == 0)
-                .then(|| world.battle_frame_step())
-        } else {
-            Some(1)
-        };
-        hud.tick_frame(pass_step);
+        // The numeral renderer is one of the draw tick's once-a-frame passes,
+        // which run only while the battle is live (`DAT_8007BD71 == 0xFF`,
+        // `0x80048114..0x80048138`): from the end signal on, no entry steps
+        // or retires (nor draws, `battle_value_readout_layout`).
+        hud.tick_frame(pass_step.filter(|_| world.battle.end.is_none()));
         if let Some((frames, _)) = banner {
             *frames = frames.saturating_sub(1);
             if *frames == 0 {

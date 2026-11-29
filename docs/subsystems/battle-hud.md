@@ -593,8 +593,35 @@ The glide stepper `FUN_801D9BBC` walks `ctx[+0x11B4 + slot * 0xC]` -
 `[total][elapsed] .. [target x][target y][start x][start y]`, linear, snapping
 on arrival. `elapsed` grows by the frame step `*(0x1F800393)` per battle pass
 and a pass spans that many vsyncs, so `total` counts vsyncs: the sixteen-frame
-raise lasts sixteen vsyncs at any cadence. The port ticks once per vsync and
-steps every tracked glide by one a tick.
+raise lasts sixteen vsyncs at any cadence. The records a host draws without a
+gate on them - the combo cluster, the multi-row value window and the
+target-select plaque pair - step as retail's do, by the frame step on the vsync
+that opens a battle frame and not between (`BattleHud::step_slides`, ahead of the
+tick's opens, so a record draws its spawn pass at `elapsed = 0`). Stepped by one
+a vsync, a slide drew between retail's pass positions on two vsyncs of every
+three at step `3`; on the pass seats every arts film rises (`.9646` to `.9652`
+over the set, none falls). Grade `disassembly` + `capture`.
+
+The menu-side records step the same way: the plates, the round prompt, the
+ring, the surface hold, the Done band's closing glides and the result windows
+move by the frame step on the tick that opens a battle frame and stand between
+(`BattleState::pass_step`), and the stepper's return stands with them. The
+menu SM's gate is decided on that pass and holds the frame
+(`BattleState::menu_gate_held`, `World::battle_command_glide_gate`), so a record
+that lands on a pass still gates that pass's frame, and the first press a
+surface reads is on the pass after - retail's, where the port's per-vsync step
+had opened the surface on the tick the record landed. A glide a surface raises
+between passes holds the gate at once, as the next pass's stepper would. Grade
+`disassembly`.
+
+A state arm spawns its records behind that pass's stepper, so they draw the
+spawn pass at `elapsed = 0`. The fight's first round prompt is one: `0x0B`
+stores `0x14` on the pass its intro timer expires, and the next pass runs
+`0x14`, whose sub-draw step `0` (`FUN_801D388C(0, 0)` at `0x801D0EE4`) spawns
+the prompt after `jal 0x801D9BBC` at `0x801D0B2C`. That pass dispatched `0x14`,
+not `0x1E`, so it reads no press (`World::open_first_round_on_pass`); the
+sparring fight's round start after its caption drains takes the same pass.
+Grade `disassembly`.
 
 Which seat is on screen is per record, so "mode 0" means *appear* for the bar
 and *unfold* for a chip. The port's `SubdrawStep::shows` reads it as "seat B is
@@ -806,9 +833,8 @@ seats.
 
 Differences from retail:
 
-- the port ticks once per vsync and retail's pass spans the frame step, so the
-  parking window opens on the tick the return first reads `5` rather than on
-  the pass that contains it - one vsync later at the battle's step of `2`;
+- the port reads a press on any vsync of an ungated frame, where retail's menu
+  SM reads one a pass;
 - the `ctx[+0x26A]` term of the exit is not modelled;
 - `Run` sliding off the right edge as the ring opens is not drawn;
 - the steps past the ring - the windows, the arms the attack-mode prompt
@@ -1046,7 +1072,7 @@ opening: PROT 0915's rolls store `0` there and its arm `0xC`'s pass raises it
 (`0x801F7DA0`), so `0x8D` holds `75`, then `2574`, in the window from arm 8 on and
 shows the rows only at arm `0xD`. PROT 0904's sweep does the same: each ray hit in
 arm 12 stores `0` (`0x801F7D58`) and the pass that leaves the arm raises it
-(`0x801F7F00`), so Theeder's rows open with arm 13, where the port had opened them on
+(`0x801F7F00`), so Theeder's rows open with arm 13 in the port as in retail, not on
 the first ray's fold (the `0x82` film's retail frames show no plate until arm 13).
 Zenoir's slam raises it on its own exit pass (`0x801F8104`), the fold's pass.
 A held cluster or row set opens two battle frames after the pass that lets it go:
@@ -2125,6 +2151,24 @@ speed on a step-`3` frame: the arts films' banner pixels landed in a dozen vsync
 where retail's take forty, and the Hyper Art films rise on the fix (Tornado Flame
 `.809` to `.838`, Thunder Punch `.849` to `.883`, Frost Breath `.880` to `.913`).
 Grade `disassembly` (the call site) and `capture` (the films).
+
+The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then
+`0x801E2600..0x801E2630`), and the port draws from the walked clock. Drawn from the clock
+before the walk instead, the films fall (Tri-Somersault `.941` to `.926`, Thunder Punch
+`.917` to `.894`): the films' display lag already pairs the port's walked clock with the
+frame retail shows. Tri-Somersault's banner still stands some `10` pixels off retail's on
+its worst frames (`0x1E`, about `317` game ticks in) at the same letter height, so the
+clock is not what parts them. Grade `capture`.
+
+The emitter's travel term, its four seat rows and its texel rows match the routine
+(`0x801E26F0..0x801E2908`), so the geometry does not part them either. What the film
+shows is the clock's phase: the slide walks `8 * step` a frame, `32` on that stretch's
+step-`4` frames, so a draw can only part from retail's by a frame's walk or by the step
+of the frame that raised it. Retail runs the frame ahead of the banner's first big draw
+at step `3` (nine vsyncs long) and the engine its matching frame at step `3` and then
+`4` a vsync apart, and a raise on a step-`3` frame leaves the clock `8` units (`16`
+pixels of travel, under `3` of height a side) off a raise on a step-`4` one for the
+whole slide. Grade `capture` for the steps, `inference` for the raise frame.
 
 <a id="battle-hud-model"></a>
 ## Engine port: the battle HUD model

@@ -8,6 +8,7 @@
 //! `cargo test -p legaia-web-play --lib integration::<name>::`.
 
 mod attached_light_page_prims;
+mod battle_body_color_parity;
 mod battle_hud_badges;
 mod battle_overlay_parity;
 mod battle_render_ladder;
@@ -26,6 +27,8 @@ mod fishing_banner_ladder;
 mod fishing_line_hosts;
 mod fog_page_prims;
 mod front_end_audio_parity;
+mod ghost_shatter_page;
+mod jou_object_morph_page;
 mod map03_conkram_shell_page;
 mod map_display_pointer_page;
 mod menu_depth_ladder;
@@ -35,6 +38,7 @@ mod new_game_flow_parity;
 mod occlusion_fade_page;
 mod page_compose_ladder;
 mod passive_badge_page;
+mod pause_blip_timing_page;
 mod pause_window_slide;
 mod play_actor_tints_disc;
 mod play_audio_parity;

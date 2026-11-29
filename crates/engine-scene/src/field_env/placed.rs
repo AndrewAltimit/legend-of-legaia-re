@@ -56,6 +56,16 @@ pub fn resolve_placed_env_draws(
             });
             continue;
         };
+        // The placed-object layer (the sweeps' actors): a record without the
+        // mesh bit spawns on draw kind `0` and never draws. The bind-less
+        // terrain / decoration sweeps do not test the bit.
+        if binds.is_some() && p.flags & legaia_scene_formats::field_objects::FLAG_MESH_DRAWN == 0 {
+            drops.push(EnvDrawDrop::NotDrawn {
+                world_x: p.world_x,
+                world_z: p.world_z,
+            });
+            continue;
+        }
         let anchor = (p.anchor_col, p.anchor_row);
         let anim_id = match binds {
             None => 0,

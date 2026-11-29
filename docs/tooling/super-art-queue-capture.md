@@ -99,9 +99,8 @@ the action queue (active-actor index `1` = Noa). Her resident queue decodes
 to `Right, Left, Up, Down, SpecialStarter, Art2A, Art26, Art27, Art2B, Art24,
 Art2C, Art2D` - **byte-identical to the modeled replacement string in
 `crates/art/src/miracle.rs`** (the Acrobatic Blitz → Dolphin Attack → Mirage
-Lancer → Lizard Tail → Swan Driver → Jurassic Blow 1+2 Miracle, previously
-sourced from a researcher spreadsheet). So the engine's Miracle queue and the
-`ActionConstant` byte encoding are now **runtime-validated** against retail RAM,
+Lancer → Lizard Tail → Swan Driver → Jurassic Blow 1+2 Miracle). So the engine's
+Miracle queue and the `ActionConstant` byte encoding are **runtime-validated** against retail RAM,
 and the queue location is pinned.
 
 ## Result - Super path validated (Vahn Tri-Somersault)

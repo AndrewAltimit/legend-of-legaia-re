@@ -39,7 +39,7 @@ fn the_hold_is_ninety_frames_then_the_labels_go() {
     let mut world = intro_world();
     world.arm_battle_intro_names();
     assert_eq!(world.battle.intro_names_frames, 0x5A);
-    world.battle.intro_lead_ticks = 0;
+    world.battle.intro_lead_passes = 0;
     for _ in 0..0x59 {
         world.battle.step_battle_intro_names();
     }
@@ -71,14 +71,14 @@ fn the_labels_come_up_as_the_lead_ends() {
     let font = legaia_font::synthetic_for_tests();
     let mut world = intro_world();
     world.arm_battle_intro_names();
-    assert!(world.battle.intro_lead_ticks > 0);
+    assert!(world.battle.intro_lead_passes > 0);
     assert!(legaia_engine_battle_hud::battle_intro_names(&world, &font).is_empty());
     world.battle.step_battle_intro_names();
     assert_eq!(
         world.battle.intro_names_frames, 0x5A,
         "no drain in the lead"
     );
-    world.battle.intro_lead_ticks = 0;
+    world.battle.intro_lead_passes = 0;
     assert_eq!(
         legaia_engine_battle_hud::battle_intro_names(&world, &font).len(),
         1,
@@ -145,7 +145,7 @@ fn the_names_wait_out_the_entry_sweep() {
     );
     assert!(legaia_engine_battle_hud::battle_intro_names(&world, &font).is_empty());
     world.battle.camera = None;
-    world.battle.intro_lead_ticks = 0;
+    world.battle.intro_lead_passes = 0;
     assert_eq!(
         legaia_engine_battle_hud::battle_intro_names(&world, &font).len(),
         1
@@ -162,7 +162,7 @@ fn an_escaped_name_wears_its_badge_on_the_intro_label() {
     let font = legaia_font::synthetic_for_tests();
     let mut world = intro_world();
     world.arm_battle_intro_names();
-    world.battle.intro_lead_ticks = 0;
+    world.battle.intro_lead_passes = 0;
     let bare = legaia_engine_battle_hud::battle_intro_names(&world, &font);
     assert_eq!(bare.len(), 1);
     assert_eq!(bare[0].2, None, "no escape, no badge");

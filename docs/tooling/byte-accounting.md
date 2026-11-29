@@ -435,8 +435,8 @@ length the container states: the `count + 1` sector bounds its reader indexes,
 then per bank the two DATA_FIELD chunk headers, the header part, the VAG bodies,
 the stream terminator and the sector slack. `scan_bytes` is zero across the
 entry. The `pBAV` magic gates the class and is never a claim boundary - the
-distinction matters here because the previous account of this entry *was* the
-magic sweep, at 96 % accounted and 0 % structural. Walker `vab_multi_bank`;
+distinction matters here because the magic sweep alone accounts this entry at
+96 % and 0 % structural. Walker `vab_multi_bank`;
 parser [`legaia_container_formats::vab_multi_bank`](../formats/vab.md#the-multi-bank-archive-monstersnd).
 
 The sector slack is claimed as `pad` rather than left as residue, and the reason
@@ -684,8 +684,8 @@ glyph that way), the words are a pointer table and are claimed with the strings.
 
 "Printable" is the dialog font's alphabet, not only ASCII: a `0xCE` escape and
 the index byte after it count as text (a label may open on a glyph escape - the
-`0976` head pool's third label does, which used to stop its eleven-word pointer
-table at two entries), and so does a Shift-JIS pair when the run holds no
+`0976` head pool's third label does, and a printable test without the escape
+stops its eleven-word pointer table at two entries), and so does a Shift-JIS pair when the run holds no
 control byte past its first. PROT `0896` is a Japanese build whose labels are
 `[count][SJIS pairs][NUL]` records padded to a word; the menu overlay carries
 two SJIS glyph strings of its own.
@@ -711,9 +711,8 @@ what closed the largest ASCII runs in the overlay set: `0967`'s prompt pool
 
 The battle overlay's first `0xDF8` bytes are a short C-string pool and then
 **twenty-two** `switch` jump tables, back to back, with a zero word of alignment
-between a few of them. An earlier reading counted **nine**, and the count was an
-artifact: it measured runs of in-image VA words, and tables with no padding
-between them merge into one run. What separates them is their consumers, not
+between a few of them. Counting runs of in-image VA words finds **nine**, an
+artifact: tables with no padding between them merge into one run. What separates them is their consumers, not
 their bytes.
 
 Every consumer has the same five-instruction shape - `sltiu $v0,$vN,arms`,
@@ -1112,16 +1111,15 @@ residue.
 
 The two sides are held to each other cut for cut
 (`crates/disc-audit/tests/inherited_tail_real.rs`) and they agree on every mapped
-image. PROT `0944` used to be the one exception, and the disagreement was in the
-own-content figure both sides call, not in either tail implementation: this
-side chained `0944`'s top record's **zero padding** (`0x1988..0x199C`) as a
-`[model_sel 0]` record whose program is `0x00` opcodes, then walked on through
-PROT `0942`'s records to `0x1EC8`, while the Python walker, which lacked the
-`WAIT 0x0FFF` bound, left that top record unbounded and stopped at `0x1948`.
-Both walkers now carry the same two rules - the forever-`WAIT` fallback and
+image. PROT `0944` is the case that needs both rules, in the own-content figure
+both sides call rather than in either tail implementation: a walker without the
+zero-padding rule chains `0944`'s top record's **zero padding** (`0x1988..0x199C`)
+as a `[model_sel 0]` record whose program is `0x00` opcodes and walks on through
+PROT `0942`'s records to `0x1EC8`, and one without the `WAIT 0x0FFF` bound leaves
+that top record unbounded and stops at `0x1948`. Both walkers carry the same two rules - the forever-`WAIT` fallback and
 "eight zero bytes are padding, never a record header" - and both cut `0944` at
 `0x199C` with `0942` as donor ([`slot-b-module-layout.md`](../formats/slot-b-module-layout.md#the-chain-stops-at-zero-padding)).
-The byte account claims 1636 bytes of tail there where it used to claim 224.
+The byte account claims 1636 bytes of tail there.
 
 The claim is made before any walker runs, so a walker that reaches into the
 tail loses nothing (claims merge) while the residue classifier no longer sees
@@ -1129,8 +1127,8 @@ the run. On the slot-B images it is also fed back into the walk:
 `slot_b_module::parse_with_tail` drops every spawn record at or above the cut,
 because a spawn call site up there belongs to the donor and so does the record
 pointer it forms. Four band images report slightly *more* residue for that
-reason - the record chain used to run past the cut and claim the donor's
-bytes - and that is the instrument getting stricter, not worse.
+reason - without the cut the record chain runs past it and claims the donor's
+bytes - and that is the instrument being strict, not worse.
 
 ### A bundle's last sector is the packer's buffer
 
@@ -1259,9 +1257,9 @@ images select this walker, over 653312 bytes, and every claim is structural -
 magic guess. Residue is 8187 bytes (1.25%), and 3262 of those bytes are
 `zero_pad`. Per entry the accounted share runs 91.2% to 100.0% with a median of
 99.2%; the floor is `0954`, whose largest run is a mostly-zero `ascii_text`
-stretch below its tail. `0967` used to be the floor at 69.2%, on a string pool
-whose consumer is the module's own code
-([above](#a-string-is-claimed-by-the-address-its-image-forms)). The classes the entries carry
+stretch below its tail. `0967`'s string pool, whose consumer is the module's own
+code, is claimed by the address its image forms
+([above](#a-string-is-claimed-by-the-address-its-image-forms)); without that rule it reads 69.2%. The classes the entries carry
 (`overlay_ptr_table` 42, `mips_overlay` 22, `overlay_data_blob` 6) are a
 statistic over the bytes and do **not** select the walker - the link base does.
 
@@ -1339,11 +1337,11 @@ the same figure, so no part of the accounted share rests on a guessed magic.
 | `overlay_ptr_table`, `mips_overlay` | `low_entropy` runs with a `plausible_mips` minority - the tables beside code the dump corpus has not reached. | Dump worklist; agrees with [`disc-coverage.md`](disc-coverage.md)'s gap list. |
 | `init_pak` (`0895`) | The head pointer table, the SCUS-name string, and a tail past the last logo. | Closed but for those three; see the composition rule below. |
 | `lzs_container` | `0981` alone - the one class member that is a code image rather than a container. The per-entry tails past the last descriptor's stream were the packer's buffer ([below](#a-bundles-last-sector-is-the-packers-buffer)) and are claimed. | One mis-classed entry. |
-| `scene_asset_table`, `pack` | Nothing but `zero_pad`. The one run per bundle that used to rank here - every class member's single largest - is an earlier entry's bytes at the same file offsets, above the last descriptor's LZS stream ([below](#a-bundles-last-sector-is-the-packers-buffer)). | Closed. "Walker tails" was the wrong verdict: the walker reached the end of the content. |
-| `scene_vab_stream`, `scene_tmd_stream`, `data_field_streaming` | Nothing: the chunk walk reaches the terminator and what is left of the entry's last sector is claimed as slack. This class's residue used to be its single largest figure and read as "walker tails". | Closed; see the fixed-stride section above. |
+| `scene_asset_table`, `pack` | Nothing but `zero_pad`. The one run per bundle that would rank here - every class member's single largest - is an earlier entry's bytes at the same file offsets, above the last descriptor's LZS stream ([below](#a-bundles-last-sector-is-the-packers-buffer)). | Closed. "Walker tails" was the wrong verdict: the walker reached the end of the content. |
+| `scene_vab_stream`, `scene_tmd_stream`, `data_field_streaming` | Nothing: the chunk walk reaches the terminator and what is left of the entry's last sector is claimed as slack. Unclaimed, that slack is the class's single largest figure and reads as "walker tails". | Closed; see the fixed-stride section above. |
 | `battle_data_pack` | Nothing but inter-record alignment: all four entries account whole. | Closed; the table-to-data gap is declared slack. |
 | `bse_bank` | Nothing but `zero_pad`; its non-slack tail was the packer's buffer. | Closed. |
-| `scene_event_scripts` | Nothing. The one sector that used to rank here was PROT `0780` (`edteien`) whole: its prescript holds two records, the standalone count floor rejected it, and the walker - selected by the class, so the entry is already placed - now reads it positionally, as the scene loader does. | Closed. "Walker tail" was the wrong verdict: the walker never started. |
+| `scene_event_scripts` | Nothing. The one sector that would rank here is PROT `0780` (`edteien`) whole: its prescript holds two records, which the standalone count floor rejects, so the walker - selected by the class, so the entry is already placed - reads it positionally, as the scene loader does. | Closed. "Walker tail" was the wrong verdict: the walker never started. |
 | `efect_pack` (`0873`) | Nothing: the header, the inline sprite atlas, and both packs' members account fully. | Closed. |
 | `pochi_filler`, `all_zeros`, `scene_v12_table` | Nothing, or `zero_pad`. | The disc's own slack. Not work. |
 | `summon_readef` | Tens of bytes of inter-record alignment. Each slot's fill is claimed out to the stride the stream SM transfers. | Closed. |
@@ -1395,8 +1393,8 @@ outside the question entirely.
 The VAB carriers are the worked case. `psx_vab::parse` claims the same spans
 whichever offset its callers hand it, so correcting a call site - the boot
 stager, the audio and PCM oracles, the browser runtime, the dialogue path, the
-minigame SFX resolver, the patcher - moves nothing here. The figure was right
-before the fix and is the same number after it.
+minigame SFX resolver, the patcher - moves nothing here: the figure is the same
+whichever origin a call site uses.
 
 So read an unchanged structural percentage across a wave of wiring work as the
 expected result rather than as evidence the wiring did not land, and reach for a

@@ -102,6 +102,7 @@ fn the_battle_drive_round_trips_through_its_env_form() {
                 idle_bystanders: 0x18,
                 tough: true,
                 rung: Some(0x200),
+                round: Some(2),
                 ..ActionSteer::default()
             },
         },
@@ -289,4 +290,21 @@ fn an_accumulator_older_than_the_seed_does_not_place_the_band() {
     // Far stops the counter; a counter under the seed's rung is no rung of it.
     assert!(!accum_predates_seed(384, None));
     assert!(!accum_predates_seed(384, Some(0x200)));
+}
+
+/// A capture's round pin rides the drive as `R<round>` and gives the drive a
+/// round's ticks more per round it must play through first
+/// (`battle_deene_lapis_strike`: Lapis strikes Noa in round `1`).
+#[test]
+fn a_round_pin_reads_back_and_widens_the_budget() {
+    let d = BattleDrive::from_env("action,3,30,3,7,1,0,6,0,3,t1,R1").unwrap();
+    assert_eq!(d.steering().and_then(|s| s.round), Some(1));
+    assert_eq!(BattleDrive::from_env(&d.to_env()), Some(d));
+    let unpinned = BattleDrive::from_env("action,3,30,3,7,1,0,6,0,3,t1").unwrap();
+    assert_eq!(d.budget(), unpinned.budget() + ROUND_DRIVE_EXTRA_TICKS);
+    // A first-round capture's pin rides as `R0`, on no wider budget.
+    let first = BattleDrive::from_env("action,3,30,3,7,1,0,6,0,3,t1,R0").unwrap();
+    assert_eq!(first.steering().and_then(|s| s.round), Some(0));
+    assert_eq!(BattleDrive::from_env(&first.to_env()), Some(first));
+    assert_eq!(first.budget(), unpinned.budget());
 }

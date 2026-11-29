@@ -207,3 +207,68 @@ fn the_page_continue_load_swells_fades_and_rests_the_level() {
     assert_ne!(d.last_started, Some(title), "the title theme is let go");
     assert_ne!(d.duck_level(), 0, "the field enters at the rested level");
 }
+
+/// The page's NEW GAME in the retail-faithful mode (`set_retail_mode`, the
+/// page's Retail box) is silent through the field MAIN INIT's load, as the
+/// native session's (`new_game_launch_audio_disc`): the launch frame stops
+/// the title theme, the opening's commands wait while
+/// `World::field_init_hold` runs, and the opening's track starts once it
+/// runs out. A page that ended the hold on the launch frame played the
+/// opening under the load's black.
+#[test]
+fn the_page_faithful_new_game_load_is_silent_until_the_field() {
+    let Some(mut rt) = loaded() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    rt.set_retail_mode(true);
+    assert!(rt.play_title_bgm(), "the title theme starts on the page");
+    rt.play_new_game()
+        .expect("the page's New Game enters the opening");
+    let host = |rt: &LegaiaRuntime| {
+        let w = &rt.scene_host.host().expect("the page's host").world;
+        (w.launch_fade.is_some(), w.field_init_hold)
+    };
+    assert!(
+        !rt.scene_host
+            .host()
+            .expect("host")
+            .world
+            .toggles
+            .skip_load_holds,
+        "the faithful mode keeps the load holds"
+    );
+    let (mut launched, mut field, mut heard) = (None, None, None);
+    for t in 0..800u32 {
+        rt.set_pad(0);
+        rt.tick_frame().expect("tick_frame");
+        let (fading, init_hold) = host(&rt);
+        if launched.is_none() && !fading {
+            launched = Some(t);
+        }
+        if launched.is_some() && field.is_none() && init_hold == 0 {
+            field = Some(t);
+        }
+        let d = rt.scene_host.director().expect("the page's director");
+        if launched.is_some() && field.is_none() {
+            assert!(!d.is_playing(), "nothing plays under the load (t{t})");
+            assert!(d.launch_holding(), "the opening's commands wait (t{t})");
+        }
+        if field.is_some() && d.is_playing() {
+            heard = Some(t);
+            break;
+        }
+    }
+    let (launched, field) = (launched.expect("launch"), field.expect("field"));
+    let heard = heard.expect("the opening's track starts");
+    eprintln!("[page-new-game-load] launch t{launched}, field t{field}, track t{heard}");
+    assert_eq!(
+        field - launched,
+        380,
+        "the MAIN INIT's load, as the native session's"
+    );
+    assert!(
+        heard - field <= 20,
+        "the opening's track follows the load (retail: 13 vsyncs past mode 3)"
+    );
+}

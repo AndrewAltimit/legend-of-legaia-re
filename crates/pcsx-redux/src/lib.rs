@@ -145,6 +145,124 @@ fn memory_members(payload: &[u8]) -> Option<Vec<(usize, usize)>> {
     None
 }
 
+/// Size of the SPU's sound RAM (512 KiB).
+pub const SPU_RAM_LEN: usize = 0x8_0000;
+
+/// Walk one protobuf message as `(field, wire type, payload start, len)`,
+/// the length a length-delimited field's and zero otherwise; the varint
+/// value of a wire-type-0 field rides in `len`. `None` unless the message
+/// consumes exactly `[start, end)`.
+fn numbered_fields(buf: &[u8], start: usize, end: usize) -> Option<Vec<(u64, u8, usize, usize)>> {
+    let mut out = Vec::new();
+    let mut off = start;
+    while off < end {
+        let (tag, o) = varint(buf, off)?;
+        let (field, wt) = (tag >> 3, (tag & 7) as u8);
+        match wt {
+            0 => {
+                let (v, o2) = varint(buf, o)?;
+                out.push((field, wt, o, usize::try_from(v).unwrap_or(usize::MAX)));
+                off = o2;
+            }
+            1 => off = o.checked_add(8)?,
+            2 => {
+                let (len, o2) = varint(buf, o)?;
+                let len = usize::try_from(len).ok()?;
+                let stop = o2.checked_add(len)?;
+                if stop > end {
+                    return None;
+                }
+                out.push((field, wt, o2, len));
+                off = stop;
+            }
+            5 => off = o.checked_add(4)?,
+            _ => return None,
+        }
+    }
+    (off == end).then_some(out)
+}
+
+/// The SPU as the state's SPU thread left it: its sound RAM and where each
+/// voice's sample starts.
+///
+/// PCSX-Redux runs its SPU on a thread paced by the host's audio clock, not
+/// the emulated one, so what a state's channel records say about a voice's
+/// progress (its current pointer, its envelope) can trail the CPU's view of
+/// time by many vsyncs; a one-shot can read as sounding long after it ended
+/// on emulated time. The sample itself is static: whether it loops is in its
+/// blocks' flags ([`Self::sample_loops`]).
+pub struct SpuView {
+    pub ram: Vec<u8>,
+    /// Each channel record's start pointer (byte address in sound RAM).
+    pub voice_start: [u32; 24],
+}
+
+impl SpuView {
+    /// Read the SPU out of a decompressed `.sstate` payload: the top-level
+    /// member that holds one blob of [`SPU_RAM_LEN`] bytes beside 24 members
+    /// of field 6 (the channels), each channel's first message
+    /// member carrying its start pointer as varint field 7. Structural, as
+    /// [`memory_members`] is; `None` when no member has that shape.
+    pub fn from_payload(payload: &[u8]) -> Option<Self> {
+        for (_, wt, start, len) in numbered_fields(payload, 0, payload.len())? {
+            if wt != 2 {
+                continue;
+            }
+            let Some(inner) = numbered_fields(payload, start, start + len) else {
+                continue;
+            };
+            let Some(&(_, _, ram_at, _)) = inner
+                .iter()
+                .find(|&&(_, w, _, l)| w == 2 && l == SPU_RAM_LEN)
+            else {
+                continue;
+            };
+            let channels: Vec<_> = inner
+                .iter()
+                .filter(|&&(f, w, _, l)| w == 2 && f == 6 && l != SPU_RAM_LEN)
+                .collect();
+            if channels.len() != 24 {
+                continue;
+            }
+            let mut voice_start = [0u32; 24];
+            for (v, &&(_, _, cs, cl)) in channels.iter().enumerate() {
+                let data = numbered_fields(payload, cs, cs + cl)?
+                    .into_iter()
+                    .find(|&(f, w, _, _)| f == 1 && w == 2)?;
+                let fields = numbered_fields(payload, data.2, data.2 + data.3)?;
+                voice_start[v] = fields
+                    .iter()
+                    .find(|&&(f, w, _, _)| f == 7 && w == 0)
+                    .map_or(0, |&(_, _, _, val)| val as u32);
+            }
+            let ram = payload.get(ram_at..ram_at + SPU_RAM_LEN)?.to_vec();
+            return Some(Self { ram, voice_start });
+        }
+        None
+    }
+
+    /// Whether `voice`'s sample loops: its first block carrying the end flag
+    /// (bit 0 of a block's flag byte) also carries repeat (bit 1), which on
+    /// hardware jumps back to the loop point; an end without repeat mutes
+    /// the voice. `None` when the start is out of range or no end is found.
+    pub fn sample_loops(&self, voice: usize) -> Option<bool> {
+        sample_loops(&self.ram, *self.voice_start.get(voice)? as usize)
+    }
+}
+
+/// [`SpuView::sample_loops`] over any sound-RAM image.
+pub fn sample_loops(ram: &[u8], start: usize) -> Option<bool> {
+    let mut at = start;
+    while at + 16 <= ram.len() {
+        let flags = ram[at + 1];
+        if flags & 1 != 0 {
+            return Some(flags & 2 != 0);
+        }
+        at += 16;
+    }
+    None
+}
+
 /// Locate the 64 KiB `hardware` blob: the memory submessage's member of
 /// exactly that length.
 fn find_hardware(payload: &[u8]) -> Option<&[u8]> {
@@ -380,5 +498,60 @@ impl SaveState {
     /// Scene + mode + player position in one record.
     pub fn identity(&self) -> StateIdentity {
         psx_ram_image::game_anchors::identify(&self.ram)
+    }
+}
+
+#[cfg(test)]
+mod spu_view_tests {
+    use super::*;
+
+    fn put_varint(out: &mut Vec<u8>, mut v: u64) {
+        loop {
+            let b = (v & 0x7F) as u8;
+            v >>= 7;
+            if v == 0 {
+                out.push(b);
+                return;
+            }
+            out.push(b | 0x80);
+        }
+    }
+
+    fn put_bytes(out: &mut Vec<u8>, field: u64, body: &[u8]) {
+        put_varint(out, field << 3 | 2);
+        put_varint(out, body.len() as u64);
+        out.extend_from_slice(body);
+    }
+
+    /// The SPU member is found by its shape (a 512 KiB blob beside 24
+    /// field-6 channels), each channel's start pointer read off its data
+    /// message, and a sample loops only when its end block repeats.
+    #[test]
+    fn the_spu_member_reads_back_its_voices_and_their_loops() {
+        let mut ram = vec![0u8; SPU_RAM_LEN];
+        ram[0x1000 + 0x30 + 1] = 3;
+        ram[0x2000 + 1] = 4;
+        ram[0x2000 + 0x10 + 1] = 1;
+        let mut spu = Vec::new();
+        put_bytes(&mut spu, 1, &ram);
+        for v in 0..24u64 {
+            let mut data = Vec::new();
+            put_varint(&mut data, 7 << 3);
+            put_varint(&mut data, if v == 5 { 0x1000 } else { 0x2000 });
+            put_varint(&mut data, 10 << 3);
+            put_varint(&mut data, 1);
+            let mut chan = Vec::new();
+            put_bytes(&mut chan, 1, &data);
+            put_bytes(&mut spu, 6, &chan);
+        }
+        let mut payload = Vec::new();
+        put_bytes(&mut payload, 3, &[0u8; 16]);
+        put_bytes(&mut payload, 6, &spu);
+        let view = SpuView::from_payload(&payload).expect("spu member");
+        assert_eq!(view.voice_start[5], 0x1000);
+        assert_eq!(view.voice_start[6], 0x2000);
+        assert_eq!(view.sample_loops(5), Some(true));
+        assert_eq!(view.sample_loops(6), Some(false));
+        assert!(SpuView::from_payload(&payload[..payload.len() / 2]).is_none());
     }
 }

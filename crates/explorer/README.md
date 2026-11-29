@@ -20,6 +20,7 @@ runtime, and writes only into folders the user chooses.
 | 3D model | Every TMD (`tmd_scan`, `scene_tmd_stream`) in an orbit view (drag, scroll, double-click to reset; the triangle count and the hint are drawn inside the view, on the theme's `stage` backdrop) with retail shading (`texel * colour / 128`), as a see-through wireframe, or untextured under a viewer light, picked from one compact toolbar row that holds at the minimum window width. Textures come from the entry's own TIMs or from its **scene** (see below); the view opens on the entry only when its TIMs hold every CLUT and texel the textured prims read (`Model::texture_coverage`), else on the scene; OBJ and textured `.glb` export from the *Export* menu. |
 | Audio | VAB banks (spans resolved through the DATA_FIELD body chunk) with per-sample length, waveform (decoded as a row scrolls into view; it narrows to leave the row's Play and WAV buttons on screen at the minimum window width, `wave_width`), play and WAV export; SEQ playback on the `legaia-engine-audio` SPU + sequencer with a chosen bank. The [transport row](#the-audio-transport) shows how far the sound is. |
 | Text | Field dialog read out of the scene MAN script and raw carriers the way `legaia-patcher translate export` reads it, in the language-pack markup and with the build's own codec (accented cells shown as letters on the PAL builds, `legaia_font::latin`); MES messages (Compact: per offset-table message; Records: the `0x1F`-led segments of each record); a *Find* field that keeps the lines holding every typed word (`line_matches`) and says how many; text export of every line, whatever is found. |
+| Script | A scene bundle's field-VM scripts, one per MAN record (`analyze::scene_scripts`, over `legaia_scene_formats::field_disasm::man_script_spans` and its `LinearWalker`): the scene-entry system script and the placed actors first (each named with its model byte and spawn tile), then the objects and the cutscene events. Each line is the record-relative offset, the first bytes and the mnemonic, a text segment with the dialog line it carries; a byte the walk cannot read is a `.byte` line in the warning colour. A *Record* picker, a *Find* field that searches every record, a virtualised listing and *Save script* (every record as text). |
 | Hex | A virtualised hex / ASCII dump of the whole entry, 16 bytes a row, or 8 where 16 do not fit the pane (`hex_row_bytes`), so a row never wraps; *Go to* takes a hex offset (`parse_hex_offset`) and puts its row at the top, or says the entry is shorter. |
 | Characters & monsters | The four party members assembled from their player files (PROT 863..866) with a per-section equipment picker named from the build's own executable (`ItemNameTable::from_exe`: the USA table or the French, German or Italian one, accents kept), and the monster archive (PROT 867) listed by name as the font draws it, with its element badge; every battle animation clip, and for Vahn, Noa and Gala every Tactical Art by name, plays or steps frame by frame (`Space` plays and pauses where it stopped, `Left` / `Right` step a frame); animated `.glb` export. The five equipment pickers fold under one *Equipment* header (closed, naming how many pieces are changed) when they would need more than one row; the view's tools keep one row, a long name above them. |
 | Movies & voice | The STR movies (`MOV/*.STR`), each saying where it plays and which scene the game goes on in (`media::movie_note`, from the FMV table's hand-offs in [`str-fmv-table.md`](../../docs/formats/str-fmv-table.md)): frames decoded on demand (Iki MDEC), played paced by their XA soundtrack's clock (a movie resumed from a paused frame resumes its soundtrack at that frame's sample), PNG frame export, with the same `Space` and `Left` / `Right` keys as the animations; the CD-XA files (`XA/*.XA`) demultiplexed per `(file, channel)` and decoded at their subheader rate, with play and WAV export, each file and channel naming what plays where a cue table does (`media::xa_file_note`, `xa_channel_note`); a channel plays under the [transport row](#the-audio-transport). Disc images only. |
@@ -113,7 +114,8 @@ finished or cancelled run with *Show folder*, a failure on the error banner
   field-character atlas (PROT 874 section 2 entries 1..=3, strip CLUTs) for
   field and world-map loads, and the effect-texture pool (`etim`) laid
   under every load. Built on a worker, cached per block.
-- **Actors** are `legaia_actor_formats` end to end (`actors`):
+- **Actors** are `legaia_actor_formats` end to end (`actors`, with the
+  Tactical Arts clip naming in `arts`):
   `battle_char_assembly::loadout::build` gives a character's assembled mesh,
   its VRAM band and its clip bank (record[0] actions, the equipment-spliced
   swings, and the Tactical Arts `loadout::decode_art_clips` resolves from
@@ -209,7 +211,8 @@ Characters & monsters, Movies & voice and Extract, F5 plays the open disc,
 Shift+F5 opens the game's options (its launcher screen),
 Ctrl+E presses the shown view's main export (the selected texture's PNG, the
 model as textured glTF, the raw `.BIN` on Overview and Hex, the first text
-block, the character or monster `.glb`, the movie frame; a view with nothing
+block, the scene's script as text, the character or monster `.glb`, the movie
+frame; a view with nothing
 to save says so on the status line),
 Ctrl+F focuses the archive search (Escape clears it), Ctrl+Tab /
 Ctrl+Shift+Tab (or Ctrl+Page Down / Up) step through the preview tabs the

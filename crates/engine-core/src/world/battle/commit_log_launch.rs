@@ -326,6 +326,34 @@ impl World {
     pub(in crate::world) fn battle_command_glide_gate(&mut self) -> bool {
         use legaia_engine_system::option_values::BattleCommandOpt;
         let ret = self.battle.widget_glide_return;
+        // Between passes the gate stands on the pass's answer (the stepper's
+        // return has not moved), and a glide a surface raised since that pass
+        // holds it as the next pass's stepper will. A press still parks.
+        let pass = self.battle.pass_step() != 0;
+        if !pass && !self.battle.menu_gate_held && !self.battle.tracked_glide_in_flight() {
+            return false;
+        }
+        if !pass {
+            let pressed = self.battle_command_s2() != 0;
+            if ret != 0
+                && ret < Self::GLIDE_PAD_BUFFER_BELOW
+                && pressed
+                && self.battle.command_pad_buffer.is_none()
+                && self.toggles.battle_command == BattleCommandOpt::DirectionalButtons
+            {
+                self.battle.command_pad_buffer = Some(self.battle_command_pad_edges());
+            }
+            return true;
+        }
+        let held = self.battle_command_glide_gate_pass(ret);
+        self.battle.menu_gate_held = held;
+        held
+    }
+
+    /// [`Self::battle_command_glide_gate`] on a tick that runs the menu SM's
+    /// pass.
+    fn battle_command_glide_gate_pass(&mut self, ret: u8) -> bool {
+        use legaia_engine_system::option_values::BattleCommandOpt;
         if ret != 0 {
             let pressed = self.battle_command_s2() != 0;
             if ret < Self::GLIDE_PAD_BUFFER_BELOW

@@ -268,7 +268,8 @@ fn failed_run_consumes_the_turn_and_the_battle_continues() {
     world.actors[0].battle.action_category = 5;
     world.battle_ctx.active_actor = 0;
     world.battle_ctx.queued_action = 5;
-    world.battle_ctx.absorbed_seru = 0; // roll failed
+    // `0x64` rolls it (`FUN_801E791C`); a no-escape fight's roll fails.
+    world.battle.no_escape = true;
     world.battle_ctx.action_state = ActionState::Begin.as_byte();
     for _ in 0..0x100 {
         if matches!(
@@ -477,7 +478,7 @@ fn a_granted_flee_turns_the_standing_party_around_and_regroups_it() {
         world.actors[1].move_state.world_z,
         world.actors[1].battle.facing_angle,
     );
-    world.stage_party_flee();
+    world.stage_party_flee(false);
     let runners = [0usize, 2];
     for &i in &runners {
         let b = &world.actors[i].battle;

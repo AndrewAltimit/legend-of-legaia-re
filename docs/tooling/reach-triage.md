@@ -302,7 +302,7 @@ page's `LegaiaRuntime` owns one too and reconciles it from its own frame path.
 ([the port's seat](../subsystems/boot.md#the-ports-seat-at-the-mode-table))
 carries the shape. What made it takeable:
 
-- The lossy map is no longer lossy. `ModeDriver::tick`'s first act is
+- The mode map is not lossy. `ModeDriver::tick`'s first act is
   `world.mode = self.scene_mode()`, and that resolves the `(GameMode, warp
   sub-id)` **pair** through `GameMode::scene_mode_with_warp`, so a running
   fishing / dance / casino / duel session is not dropped into `Title` on the
@@ -428,7 +428,7 @@ a missing call. Recorded per row so the decision is not re-derived:
 | rows | verdict | the capability that is missing |
 |---|---|---|
 | `card_bu_io.rs` x4, `card_flow.rs` | already `REPLACED-BY` | nothing - the tree re-verdicted these; a drain pass that re-opens them is counting work that will never be done |
-| `shop.rs` `801db7f4` `801dbd94` | resolved | `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is no longer reached from the shop flow. See [shop.md](../subsystems/shop.md#the-quantity-screen-is-a-stepper) |
+| `shop.rs` `801db7f4` `801dbd94` | resolved | `MenuRuntime::quantity_session` installs the retail stepper when a list stages a stack and takes the pad for the screen; `ShopConfirm` is not reached from the shop flow. See [shop.md](../subsystems/shop.md#the-quantity-screen-is-a-stepper) |
 | `morph_weight_apply.rs` `8002174c` | resolved | the spawn site exists and is hosted: field-VM `4C D8` -> `FUN_801D77F4` -> descriptor `0x8007068C`, seated by `World::spawn_morph_weight_actor` |
 | `effect_ribbon.rs` `801cfa48` | resolved | the move VM's op-`0x42` carriers arm it and both battle hosts draw its mesh through `World::active_effect_ribbons` |
 | `scene_transition_actor.rs` `80021934` | resolved | the deferred drain: `SceneTransitionHold` holds the parked request for the `0x46`-frame countdown with the departing scene ticking and the player engaged, so a door's exit fade lands before the switch. The streaming half stays with the `Scene` load |
@@ -506,8 +506,7 @@ content rather than an entry point.
 |---|---|---|---|
 | `engine-audio::sfx.rs` | 1 | `80065034` | Converted by `native_minigame_ladder` rung 9, through a different producer than the cell named: the slot machine's **reel motor**, a directly keyed voice (`World::take_sfx_voice_keys` -> the native director). The rung is the one run without `--no-audio` and seeds the coin bank so the machine spins; it skips on a machine with no output device. The dome tally's key-on (`801d1288`'s consumer) is still taken only by the native minigame side-channel and the standalone minigames page |
 
-One row moved rather than converting. `801d5510` (the shop's buy-quantity
-panel) is no longer a *host* gap: the missing native window-35 painter that
+One row moved rather than converting. `801d5510` (the shop's buy-quantity panel) is not a *host* gap: the missing native window-35 painter that
 its column called for is written, so the kernel is a both-hosts panel and
 what enters it is either host driven to the buy-quantity phase. It sits in
 [the `engine-ui` table](#engine-ui) with its history, which is worth reading -
@@ -635,8 +634,7 @@ pass** call when the row was written: the native window made it from its draw
 prep and the browser page from its screen-prim assembly, so a headless ladder
 could walk the scene that raises the gate and still never touch them.
 
-That premise no longer holds, and the reason is a host fix rather than a
-fixture. The step moved into the session as `BootSession::step_field_fog`,
+That premise does not hold, and the reason is a host fix rather than a fixture. The step moved into the session as `BootSession::step_field_fog`,
 run once per sim tick: natively from the tick body's frame tail
 (`run_sim_ticks` -> `tick_frame_tail_effects`), on the page from
 `tick_field_fog_prims`, and for a driver that draws nothing through
@@ -922,8 +920,7 @@ cross and the level-up banner.
 
 The character-parameter editor (`801d6e18`) left this bucket: the play page's
 dev-menu opt-in is itself pad-driven library code, so the composition ladder
-walks its rows and the "not playthrough-shaped" reading no longer holds for
-the browser host. The EVENT FLAG editor (`801ea51c` value edit, `801ea10c`
+walks its rows and the "not playthrough-shaped" reading does not hold for the browser host. The EVENT FLAG editor (`801ea51c` value edit, `801ea10c`
 list cursor, both printed `0xE818` low by their dumps) followed it the same
 way, once the list had something to walk:
 the cursor kernels walk the field overlay's own flag table (`DAT_801F2E94`,
@@ -1141,12 +1138,10 @@ rule](#a-row-can-leave-this-page-without-a-ladder-reaching-it) allows.
 | module | n | bucket | reach | addresses |
 |---|---|---|---|---|
 | `battle_trail.rs` | 1 | (b), **converted** | the weapon-trail gate is the committed clip's `+0x77` identity byte, not the move-power record: `FUN_8005112C` fires only on four swing clips (Vahn `0x29`, Noa `0x1E` / `0x2A`, Gala `0x64`), and the earlier reading here borrowed `801e1ab0`'s `+0x0b` gate. On the disc, Vahn's `0x29` is his art-bank clip `0x2B`. `battle_render_ladder`'s rung 6 seats that clip in a forced fight through the page's `debug_stage_battle_anim` and requires the page to plan and compose the sweep, against the same fight before seating, which plans none. `weapon_trail_prims` is called on both hosts' battle render passes (`redraw_passes.rs`, `play_battle.rs`) | `800485bc` |
-| `menu/window_painters.rs` | 1 | (a), **converted** by `prize_confirm_page` | the casino prize-exchange Yes/No confirm (window 46). No longer disclosed: both hosts draw it through `engine-ui::prize_exchange::prize_exchange_draws_for` (`legaia_engine_screens::prize_window_draws`) whenever the session's confirm phase is up, so what enters it is a ladder that walks a prize past the coin and held-cap gates on the `koin1` counter. Its sibling `801d5510` (window 35, see below) is entered by the promoted `w4a_shop_quantity_compose` | `801d603c` |
+| `menu/window_painters.rs` | 1 | (a), **converted** by `prize_confirm_page` | the casino prize-exchange Yes/No confirm (window 46). Not a disclosure: both hosts draw it through `engine-ui::prize_exchange::prize_exchange_draws_for` (`legaia_engine_screens::prize_window_draws`) whenever the session's confirm phase is up, so what enters it is a ladder that walks a prize past the coin and held-cap gates on the `koin1` counter. Its sibling `801d5510` (window 35, see below) is entered by the promoted `w4a_shop_quantity_compose` | `801d603c` |
 | `gte/math.rs` | 1 | (b), **converted** | `GteMat3::rot_y` runs inside `camera_view_rotation` (the `FUN_8001CF50` port) on both hosts' part passes, only for a part whose `+0x52` keeps yaw. One disc word does: `urudre1` stager record 14's `0x0080` ([`renderer.md`](../subsystems/renderer.md#camera-relative-nodes-fun_8001cf50)). `dream_yaw_part_page_ladder` walks the play page onto the dream's walk-on band at tile `(97, 10)`, pages cutscene record `P2[1]` to its `34 30 05`, and composes the sprite-arm quads record 14 spawns through `play_field_fx_sync` | `8004629c` |
 
-The crate used to be the largest one-reason cluster on this page: with no
-rendering host in the union, every anchored builder read never-entered at
-once. That bulk is gone rather than narrowed. The composition ladder took the
+With no rendering host in the union, every anchored builder of the crate would read never-entered at once, the largest one-reason cluster this page could hold. None does. The composition ladder took the
 pause-menu screens, field panels, window painters, name entry, dev-menu list,
 records screen and the live fishing HUD rows; `fishing_banner_ladder`
 took the five one-shot banner animators; `battle_render_ladder` took the
@@ -1208,8 +1203,7 @@ SsAPI per-frame calc tier, whose host is the `note-trace` CLI rather than the
 audio output path - and the full union **enters every one of them**. The
 verdict was about the production route and the measurement is about the
 binaries: the audio session ladder links the crate and runs the tier. Read
-their tags for what calls them; the reach column no longer has anything to
-say, so the rows are gone.
+their tags for what calls them; the reach column has nothing to say, so the rows are not listed.
 
 `seq_slots.rs`'s `8001ff58` has also left, and its exit is the useful one to
 record because its cell named an **owner** rather than a tick:
@@ -1295,14 +1289,9 @@ the verdict said it would.
 
 `FUN_801D6628` is the actor / sprite VM - the first VM ported and the `Host`
 trait shape every later VM port follows. Its interpreter is
-`legaia_engine_vm::run`. This section previously graded the seven tagged
-addresses "(c): no host reaches it" and pinned the reason precisely: **the
-missing prerequisite was a bytecode source, not a call site** - nothing
-resolved the VM's programs out of the disc, so any new call site could only
-synthesize its operands, and a call proving the interpreter runs on invented
-input would have been a fake wire.
+`legaia_engine_vm::run`. What a host needs to reach the seven tagged addresses is **a bytecode source, not a call site**: without the VM's programs resolved out of the disc, any call site could only synthesize its operands, and a call proving the interpreter runs on invented input would be a fake wire.
 
-The prerequisite is resolved. The programs are **data resident in the menu
+The source exists. The programs are **data resident in the menu
 overlay itself** (PROT 0899 - a program table in the overlay's data segment,
 [`window-script.md`](../formats/window-script.md)), which also dissolves the
 "per-scene lookup" framing: the carrier is per-boot overlay data, and what
@@ -1424,12 +1413,10 @@ gates:
 The party-panel row was the sharper finding: `engine-ui` reproduced
 `panel_anchors`' constants as its own `party_panel_stage_x` literals, and an
 `engine-shell` test pinned the two equal - the gate passed, the numbers
-agreed, and the ported kernel was dead. `party_panel_stage_x` now reads
-`panel_anchors` directly, and the shell test asserts the production path
+agreed, and the ported kernel was dead. `party_panel_stage_x` reads `panel_anchors` directly, and the shell test asserts the production path
 returns the kernel's values. `DamagePopupRing` was the same shape one level
 down: it models retail's **8-slot wrapping** ring while the live HUD kept an
-unbounded `Vec<DamagePopup>`; `BattleHud::push_popup` now delegates every
-push to the ring, so retail's "a ninth simultaneous popup overwrites the
+unbounded `Vec<DamagePopup>`; `BattleHud::push_popup` delegates every push to the ring, so retail's "a ninth simultaneous popup overwrites the
 first" holds in the port.
 
 Four `PORT` tags moved off module scope in the same pass, onto the routines
@@ -1460,8 +1447,7 @@ stashes its handle;
 the port's battle HUD rebuilds every `TextDraw` from the live model each frame
 on both hosts, so there is no handle to hold and no host is owed one. It carries
 `REPLACED-BY:` and is out of the wiring denominator, while the panel build
-remains a declared gap. The cross-out mark is no longer one: both play hosts
-draw it over the command ring.
+remains a declared gap. The cross-out mark is not one: both play hosts draw it over the command ring.
 
 So every instrument that keys on the address answers for `panel_labels`, and
 the catalog reads it inert with a disclosure. Crediting the row as
@@ -1777,7 +1763,7 @@ small enough to empty, and retail's own "scan the bag, buzz if empty" dispatch
 then swallowed the Arrange confirm. The idempotence check the rung scores on
 cannot see that, because a sort that never runs leaves the drawn list
 identical to itself - the assertion is true of both outcomes it was written to
-separate. Arrange now runs first, on the untouched bag, behind an explicit
+separate. Arrange runs first, on the untouched bag, behind an explicit
 non-empty precondition.
 
 The generalisable part is the shape rather than the bag: **an invariant
@@ -1829,7 +1815,7 @@ reached them.
 | `801d6310` | (a), **converted** | the Baka cameo's pose, with `801d65f8` - see [the rows no ladder converts](#rows-no-ladder-converts-and-why) |
 | `801dbddc` `801dbec4` | (b), **converted** | the Rot stamp on the arts entry and the Curse plate on the ring, both behind an ailment on the acting member. `status_marks_page` seeds it through the tracker an inflicting strike writes and scores each mark against the same fight with no ailment |
 | `801f6d48` `801f7088` | (b), **converted** | retail's visible-tile crop, which the shared kernel answers only at the **retail** camera preset - and both hosts start on a wider one. `view_window_crop_page` takes the page's distance control to `retail` and back |
-| `801f2134` | (c), **wired** | the hub's close tick (slot `0`): `FUN_80035A4C` begins closing every panel, then the text actors tick and `scene[+0x3E]` clears once the input lock `_DAT_8007BB80` is down. Three retire arms store `+0x50 = 0` (slots `4` / `6`, `FUN_801F1CD8` / `FUN_801F1D48`, and `FUN_801EE5D4`'s case 4 at `0x801EE8EC`). `PanelActorHost::retire` used to drop the actor at that exit; it now follows id `0` into `PanelActorKind::CloseTick` and retires off the tick, and `world_map_render_ladder`'s fill-fade rung requires the tick to have run |
+| `801f2134` | (c), **wired** | the hub's close tick (slot `0`): `FUN_80035A4C` begins closing every panel, then the text actors tick and `scene[+0x3E]` clears once the input lock `_DAT_8007BB80` is down. Three retire arms store `+0x50 = 0` (slots `4` / `6`, `FUN_801F1CD8` / `FUN_801F1D48`, and `FUN_801EE5D4`'s case 4 at `0x801EE8EC`). `PanelActorHost::retire` follows id `0` into `PanelActorKind::CloseTick` and retires off the tick rather than dropping the actor at that exit, and `world_map_render_ladder`'s fill-fade rung requires the tick to have run |
 | `801d6058` | **tag move** | the `PORT:` sat on `AmbientEmitter::step`, a collecting wrapper only unit tests call; the world tick runs `step_with` on every cold field entry. The tag is on `step_with` now - the row was the anchor, not the reach |
 
 Three of these failed the same way the Arrange rung did above: a rung, a
@@ -1894,7 +1880,7 @@ every one has a production caller on both hosts.
 ## Rows no ladder converts, and why
 
 The rows below are never entered over the current union and were either not
-cited on this page before or were cited with a verdict that no longer holds.
+cited on this page before or were cited with a verdict that does not hold.
 Each carries the reason the [corpus survey](#the-fastest-converter-is-the-test-corpus-run-under-coverage)
 found no driver - either no test in the engine crates enters it, or the only
 one that does was declined for the reason given.

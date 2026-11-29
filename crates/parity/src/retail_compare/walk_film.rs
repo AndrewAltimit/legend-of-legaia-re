@@ -94,8 +94,20 @@ impl WalkFilm {
             .fold(timeline, |p, s| p | s.2)
     }
 
-    pub(super) fn run(&self, session: &mut NativeSession, retail: &RetailObs) -> Result<()> {
+    pub(super) fn run(
+        &self,
+        session: &mut NativeSession,
+        retail: &RetailObs,
+        overlay: &mut legaia_engine_menu_runtime::menu_runtime::MenuRuntime,
+    ) -> Result<()> {
         crate::retail_compare::seat_host_camera(&mut session.camera);
+        // A film replays retail's pad, and retail's accept opens the menu on
+        // Select as on Triangle (`conc`'s menu films press Select); the hosts
+        // leave Select to their settings chord, which a film has none of. A
+        // harness seat; `LEGAIA_RC_NO_SELECT_MENU=1` keeps the hosts' keys.
+        if std::env::var_os("LEGAIA_RC_NO_SELECT_MENU").is_none() {
+            session.set_menu_buttons(legaia_engine_session::RETAIL_MENU_BUTTONS);
+        }
         // The lead's clip players, as a play host binds them.
         // It also hands the session's headless frame tail the scene's clip
         // banks (`SceneHost::headless_clip_banks`), so the clip cues drain as
@@ -203,6 +215,18 @@ impl WalkFilm {
                 );
             }
         }
+        // Each placed object's op-`0x4B` envelope where the state holds it:
+        // where a pulse stands is time since its arm, which the seed's settle
+        // does not replay (`jou`'s flesh mounds). A harness seat;
+        // `LEGAIA_RC_NO_MORPH_SEAT=1` keeps the seed's envelopes.
+        if std::env::var_os("LEGAIA_RC_NO_MORPH_SEAT").is_none() {
+            for m in &retail.morphs_ram {
+                session
+                    .host
+                    .world
+                    .seed_field_morph(m.flat, &m.weights, m.done_mask, m.env);
+            }
+        }
         // The ambient parts' programs where the state holds them: a part's
         // waits run from its spawn on the game pass, so the pass its next
         // `rand()` op lands on is time since the entry, which the seed's
@@ -240,6 +264,12 @@ impl WalkFilm {
         // stretch runs on at the raised step until those samples leave the
         // ring, and falls to the floor when retail's does. A harness seat;
         // `LEGAIA_RC_NO_FRAME_RING=1` holds the state's step instead.
+        // A swap the seed's replay started that retail had finished at the
+        // save: its install is no frame of the film's to pay for
+        // (`World::forgo_bgm_install_price`). A harness seat.
+        if !retail.bgm_swap_in_flight {
+            session.host.world.forgo_bgm_install_price();
+        }
         let mut anchor_cost = None;
         if std::env::var_os("LEGAIA_RC_NO_FRAME_RING").is_none()
             && let Some((history, cursor, step, cost)) = retail.frame_cost_seat()
@@ -359,11 +389,23 @@ impl WalkFilm {
         // The seek-ahead stage and the field XA drive, to tag their edges in
         // the `cues` column (`seek<stage>`, `xa` for a one-shot's start).
         let mut seek_was = session.host.world.field_xa_seek_stage();
+        let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
+        let menu_cues = std::env::var_os("LEGAIA_RC_NO_MENU_CUES").is_none();
+        let mut prev_pad = 0u16;
+        // The screen blip the overlay raised this tick: a play host keys it
+        // on its own channel, so it reaches the film's `cues` column here.
+        let mut overlay_cue: Option<u8> = None;
         let mut xa_was = session.host.world.field_xa_busy();
         let mut actors = self.out.clone();
         actors.set_extension("actors.csv");
         let mut a = std::io::BufWriter::new(std::fs::File::create(&actors)?);
         writeln!(a, "tick,flat,x,z,heading,clip,cursor,rate")?;
+        // Each placed object's op-`0x4B` lane weights, against retail's
+        // `walk_film_actors.csv` `morph_w*` columns (actor `+0xA0..`).
+        let mut morphs_path = self.out.clone();
+        morphs_path.set_extension("morphs.csv");
+        let mut mo = std::io::BufWriter::new(std::fs::File::create(&morphs_path)?);
+        writeln!(mo, "tick,record,w0,w1,w2,w3,w4")?;
         // Each ambient channel's `rand()` draws, per tick: what a split against
         // retail's `draws.csv` (a breakpoint on `0x80056798`) names.
         let mut draws_path = self.out.clone();
@@ -412,7 +454,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles"
                 )?;
                 Some(w)
             }
@@ -420,9 +462,12 @@ impl WalkFilm {
         };
         // A state saved mid-departure holds the scene-change actor's
         // countdown in RAM (`RetailObs::departure_countdown`): seat the
-        // engine's parked hold on it, in state 4, the first time one is
-        // parked inside the film's opening ticks, less the frame steps the
-        // film has already opened. Left to the engine's own fresh actor,
+        // engine's parked hold on it, the first time one is parked inside the
+        // film's opening ticks, less the frame steps the film has already
+        // opened, with the actor's state and, for one still waiting on its
+        // chunk, the driver's sectors still to arrive
+        // (`RetailObs::cd_read_sectors_left`). The hold ticks the actor on the
+        // engine's own frames. Left to the engine's own fresh actor,
         // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
         // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
         // engine's.
@@ -433,9 +478,17 @@ impl WalkFilm {
         // The pad the state's last frame latched: the frame after the save
         // reads it, not the film's first pad (`kor3_field_route_walk` holds
         // the route walk's Left and steps once more under it before the
-        // film's Up). A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1` keeps the
-        // pipeline empty.
+        // film's Up). Only a state saved inside the pacer's wait
+        // (`vsync_phase` past `0`) opens its next pass on the film's first
+        // vsyncs, on the buffer as saved; one saved on the vblank its frame
+        // opened on has built that frame's pad already, and its next build
+        // reads the film's. `kor_field_route_walk` and `kor4_field_route_walk`
+        // (phase `0`, the buffer holding another press than the held word)
+        // stood still on retail and stepped once under the seat, which put
+        // every camera row off. A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1`
+        // keeps the pipeline empty.
         if !session.host.world.toggles.immediate_pad
+            && retail.vsync_phase != 0
             && std::env::var_os("LEGAIA_RC_NO_PAD_SEAT").is_none()
         {
             session.host.world.seat_retail_frame_pad(retail.pad_buffer);
@@ -460,35 +513,82 @@ impl WalkFilm {
             {
                 // The frames the film already opened count down from the
                 // RAM's value, a frame step each.
-                let spent = depart_spent;
                 use legaia_engine_field::scene_transition_actor::{
-                    STATE_COUNT, TRANSITION_COUNTDOWN,
+                    STATE_COUNT, chunk_read_left_vsyncs,
                 };
                 let state = retail.departure_state.unwrap_or(STATE_COUNT - 1);
                 hold.actor.state = state.min(STATE_COUNT - 1);
-                // Retail counts down a frame step at each frame it opens and
-                // hands off on the first frame past zero; the hold here counts
-                // a vsync a tick. Seat the vsync of that frame: the first frame
-                // opens `step - phase` vsyncs into the film.
-                let step = i32::from(session.host.world.clock.frame_step.max(1));
-                let phase = (retail.vsync_phase as i32).min(step);
-                let handoff = (step - phase) + (cd.max(0) / step) * step;
-                hold.actor.countdown = handoff - spent.max(0);
-                // An actor still in state 3 waits on its chunk: what is left
-                // of the read the hold's own size law gives, counted from
-                // state 2, two frames past the seed.
+                hold.actor.countdown = cd - depart_spent.max(0);
+                // An actor still in state 3 waits on its chunk: the sectors
+                // the driver had still to deliver, less the vsyncs the film
+                // has run, and two vsyncs more: the hold's count falls on the
+                // vsync it is seated on, and the film's tick `t` runs the
+                // frame retail's row `t - 1` records (a departure's mode store
+                // reads on the row after its frame, on both sides). Seated so,
+                // `son`'s, `doman`'s and `town01`'s polls find the read done on
+                // retail's frames.
                 if state == 3 {
-                    let read_since = (TRANSITION_COUNTDOWN - cd) - 2 * step + spent;
-                    let left = i64::from(hold.stream_vsyncs) - i64::from(read_since.max(0));
-                    hold.seat_stream_left(left.max(0) as u32);
+                    let left = retail
+                        .cd_read_sectors_left
+                        .map_or(0, |n| chunk_read_left_vsyncs(n) + 2)
+                        .saturating_sub(t as u32);
+                    hold.seat_stream_left(left);
                 }
                 depart_seat = None;
             }
             let pad = self.pad_at(t);
-            // The hosts' pad entry, so the retail-faithful pad pipeline
-            // (`World::retail_frame_pad`) runs as it does in play.
-            session.host.world.set_pad(pad);
-            session.tick()?;
+            let edge = pad & !prev_pad;
+            prev_pad = pad;
+            // A shop or prize counter on the menu-overlay runtime runs as a
+            // play host runs it: under a suspending screen the field is
+            // frozen and the screen alone steps on the tick's edges (retail
+            // swaps the field overlay out at mode `0x17`); otherwise the
+            // field ticks, a screen the field VM opened this tick takes its
+            // first step on no edge, and an open one steps on the edge. A
+            // shop state's screen is open from the menu drive. A harness
+            // seat; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone.
+            if run_overlay && overlay.suspends_field() {
+                // The pad pump a host's tick claim runs for a suspending
+                // screen (`BootSession::claim_tick`): the screen's edges and
+                // auto-repeat read off it.
+                session.host.world.input.pump_held(pad);
+                let cue = overlay.step_field_session(&mut session.host.world, edge);
+                overlay_cue = cue.or(overlay_cue);
+            } else {
+                // The pause menu's blips, which the hosts key on their own
+                // (`AudioDirector::queue_ui_cue`) by the engine rule both ask
+                // (`field_menu_dispatch::pause_frame_blip`), off the edge the
+                // menu reads: the session's menu step keys it the same way
+                // (`BootSession::take_pause_menu_blip`), on the retail pad
+                // pipeline's vsync and never under the open wipe. An open
+                // that is not the field VM's blips as a confirm. Retail's ring
+                // carries them, so the film's column does too. A harness seat;
+                // `LEGAIA_RC_NO_MENU_CUES=1` leaves them out.
+                let menu_was_open = session.field_menu_is_open();
+                let scripted_open = session.host.world.scripted_menu_open_pending();
+                // The hosts' pad entry, so the retail-faithful pad pipeline
+                // (`World::retail_frame_pad`) runs as it does in play.
+                session.host.world.set_pad(pad);
+                session.tick()?;
+                if let Some(blip) = session.take_pause_menu_blip()
+                    && menu_cues
+                {
+                    overlay_cue = Some(blip.cue()).or(overlay_cue);
+                }
+                if menu_cues && !menu_was_open && !scripted_open && session.field_menu_is_open() {
+                    overlay_cue =
+                        Some(legaia_engine_session::audio_director::RETAIL_MENU_CONFIRM_CUE as u8)
+                            .or(overlay_cue);
+                }
+                if run_overlay {
+                    let opened = overlay.poll_field_overlay(&mut session.host.world);
+                    let cue = match opened {
+                        Some(cue) => cue,
+                        None => overlay.step_field_session(&mut session.host.world, edge),
+                    };
+                    overlay_cue = cue.or(overlay_cue);
+                }
+            }
             // A scene change binds the new scene's actors, as a play host
             // does on entry.
             if !no_cue_drain && session.host.world.active_scene_label != bound_scene {
@@ -576,7 +676,7 @@ impl WalkFilm {
                 // model's finer counts (`field_frame_units`).
                 writeln!(
                     w,
-                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     legaia_engine_core::world::field_frame_cost::field_frame_cost(&f),
                     legaia_engine_core::world::field_frame_units::derived_field_frame_cost(&f),
                     f.decoration_box_cells,
@@ -606,6 +706,7 @@ impl WalkFilm {
                     f.default_arm_packets,
                     f.default_arm_textured_packets,
                     f.mesh_parts,
+                    f.event_cycles,
                 )?;
             }
             if session.host.world.active_scene_label != n0_scene {
@@ -635,6 +736,9 @@ impl WalkFilm {
                 .map(|id| id.to_string())
                 .collect();
             let mut cues = cues;
+            if let Some(cue) = overlay_cue.take() {
+                cues.push(cue.to_string());
+            }
             let seek_now = session.host.world.field_xa_seek_stage();
             if seek_now != seek_was {
                 cues.push(format!("seek{seek_now}"));
@@ -679,6 +783,23 @@ impl WalkFilm {
                     a,
                     "{t},{},{x},{z},{h},{clip},{cursor},{rate}",
                     n0 + u16::from(slot)
+                )?;
+            }
+            for &record in world.npcs.object_pack_slots.keys() {
+                let Some(lanes) =
+                    world.field_morph_lanes(legaia_engine_core::world::MorphOwner::Object(record))
+                else {
+                    continue;
+                };
+                let w = |i: usize| lanes.get(i).map_or(0, |l| l.1);
+                writeln!(
+                    mo,
+                    "{t},{record},{},{},{},{},{}",
+                    w(0),
+                    w(1),
+                    w(2),
+                    w(3),
+                    w(4)
                 )?;
             }
             // The pause menu: `1` from its open, `2` once the wipe has spawned it.
@@ -737,6 +858,7 @@ impl WalkFilm {
         }
         f.flush()?;
         a.flush()?;
+        mo.flush()?;
         d.flush()?;
         Ok(())
     }

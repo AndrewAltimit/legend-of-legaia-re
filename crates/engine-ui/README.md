@@ -132,6 +132,10 @@ navigation logic depends on the GPU backend.
   `seat_screen` projects a mode seat into it - the world's, through
   `legaia-engine-screens`, or the World-free modes page's - and
   `mode_screen_labels` hands the labels unmeasured to a host with no font.
+- `run_rules_screen` - the run rules' screens (the New Game rules screen,
+  the Boss Rush intermission and result) as one composition,
+  `RulesMenuView`, in the pause menu's own style.
+  `legaia-engine-screens::run_rules` projects the session into it.
 - `shop_screen` - the gold shop's screen composition: window frames, the
   Buy / Sell / Quit picker, the paged lists and the party-compare column.
   `legaia-engine-screens` projects the live shop state into it.

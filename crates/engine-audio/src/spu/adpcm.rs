@@ -110,7 +110,11 @@ impl AdpcmDecoder {
                 // Sign-extend 4-bit signed nibble.
                 let s = ((nibble as i8) << 4) >> 4;
                 let mut sample = (s as i32) << (12 - shift);
-                sample += (self.prev1 * f0 + self.prev2 * f1 + 32) >> 6;
+                // Each weight's product floors on its own, with no `+ 32`
+                // rounding term: the prediction mednafen's recordings and
+                // PCSX-Redux's decoder both run (psx-spx writes the rounded
+                // sum). The rounded sum left the core channel at -43 dB.
+                sample += ((self.prev2 * f1) >> 6) + ((self.prev1 * f0) >> 6);
                 let clamped = sample.clamp(i16::MIN as i32, i16::MAX as i32);
                 out[idx] = clamped as i16;
                 idx += 1;
@@ -125,6 +129,20 @@ impl AdpcmDecoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each weight's product floors on its own: history `(1, 1)` through
+    /// filter 2 (`115`, `-52`) predicts `1 + (-1) = 0`, where the rounded sum
+    /// `(115 - 52 + 32) >> 6` predicts `1`.
+    #[test]
+    fn prediction_floors_each_weight() {
+        let mut d = AdpcmDecoder::new();
+        d.prev1 = 1;
+        d.prev2 = 1;
+        let mut block = [0u8; BLOCK_BYTES];
+        block[0] = 0x20; // filter 2, shift 0
+        let (pcm, _) = d.decode_block(&block);
+        assert_eq!(pcm[0], 0);
+    }
 
     /// All-zero filter=0 shift=0 block decodes to exactly 28 zero samples
     /// when history is zero, and leaves history at zero.

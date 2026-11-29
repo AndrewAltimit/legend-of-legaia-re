@@ -1057,6 +1057,8 @@ impl LegaiaRuntime {
             "song_len": g.song_len(),
             "over": g.finished(),
             "passed": g.passed(),
+            // The pose each face rig's live window holds (`-1` = none).
+            "faces": g.face_rig_poses().map(|p| p.map_or(-1, i32::from)),
         })
         .to_string()
     }

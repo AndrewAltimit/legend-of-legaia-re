@@ -205,7 +205,7 @@ The repository is one Cargo workspace of small crates, each with a one-page `REA
   </picture>
 </p>
 
-**Explore it interactively on the [crate map](https://andrewaltimit.github.io/legend-of-legaia-re/crates.html):** hover a crate to light what it uses and what uses it, open its scope, binaries and modules, filter by track, and follow a scene from the disc to the screen. The page, this diagram and the layer list below are generated from the workspace itself (every `Cargo.toml`, the crate tables in [`CLAUDE.md`](CLAUDE.md) and the [layering table](scripts/ci/crate-layering.toml)) by [`scripts/ci/gen-crate-map.py`](scripts/ci/gen-crate-map.py), and a gate fails a commit that leaves them stale.
+**Explore it interactively on the [crate map](https://andrewaltimit.github.io/legend-of-legaia-re/crates.html):** hover a crate to light what it uses and what uses it, open its scope, binaries and modules, filter by track, and follow a scene from the disc to the screen. The page, this diagram and the layer list below are generated from the workspace itself (every `Cargo.toml`, the crate tables in [`crates/README.md`](crates/README.md) and the [layering table](scripts/ci/crate-layering.toml)) by [`scripts/ci/gen-crate-map.py`](scripts/ci/gen-crate-map.py), and a gate fails a commit that leaves them stale.
 
 ### Four tracks
 
@@ -280,7 +280,7 @@ A scene takes one path through the stack on every host: [`iso`](crates/iso/READM
 | `ghidra/`, `scripts/` | Analysis scripts (dumps are gitignored), CI gates, capture automation ([map](scripts/README.md)). |
 | `extracted/` | Your disc's assets. Sony bytes, gitignored, never committed. |
 
-[`CLAUDE.md`](CLAUDE.md) is the full map of the repository - every doc page and every crate, one line each - and [crate layering](docs/subsystems/engine.md#crate-layering) explains the rules the stack keeps and the gate that holds the engine's kernel ranks.
+[`CLAUDE.md`](CLAUDE.md) is the map of the repository - it points at the index page for each area of the docs and at [`crates/README.md`](crates/README.md), one row per crate - and [crate layering](docs/subsystems/engine.md#crate-layering) explains the rules the stack keeps and the gate that holds the engine's kernel ranks.
 
 ## Reusable for other PS1 games
 

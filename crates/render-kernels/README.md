@@ -54,6 +54,16 @@ or cpal, so it builds for native and `wasm32` alike.
 - `gte` - fixed-point GTE arithmetic (`q3.12` rotation, `q19.12`
   translation, the UNR divide, NCLIP/AVSZ, register-transfer + memory ops,
   the from-scratch `psx_sin` / `psx_cos` trig LUT).
+- `vram_grab` - the projection half of the move-VM framebuffer grab (render
+  mode `7`, `legaia_engine_vm::vram_grab`): the part's point through the
+  frame's field camera, turned into the `FUN_800468A4` copy the arm makes.
+- `frame_persist` - the frame ring a persisting battle frame reads from
+  (`World::cast_frame_persists`): retail's battle draw environment never
+  clears, so a host loads the frame it presented twice the battle frame's
+  span back.
+- `wipe_curtain` - the screen wipe's two soft-edged curtains the SCUS
+  emitter `FUN_8003479C` closes from top and bottom while the pause menu's
+  brightness accumulator `_DAT_8007B440` ramps.
 - `vram_capture` - quantising an RGBA8 frame readback to BGR555 and blitting
   it into a `psx_tim::Vram` rect, plus the transition's capture-rect
   constants.

@@ -580,3 +580,13 @@ its own `NetPlay`, through the relay core on loopback links:
   player dropping mid-round (total kept, nothing more scored, no prize); a
   desynced golf round voided while the night goes on; a late joiner moved
   off the seats and watching to the end.
+- `field_hunt.rs` - prop hunt in the field: two worlds in one scene, the
+  host's session fed from both players' field positions, tags by Cross next
+  to a prop, a decoy's penalty, disguises, and the match ending in the lobby.
+- `trades.rs` - card trades the host settles move the cards on both worlds'
+  collections, or on neither.
+- `build_check.rs` - two peers of one release share a room, two releases are
+  refused with both named, and development builds join each other but no
+  release build.
+- `keys.rs` - a key press in a room goes through one table,
+  `NetPlay::room_key`, that both play hosts ask.

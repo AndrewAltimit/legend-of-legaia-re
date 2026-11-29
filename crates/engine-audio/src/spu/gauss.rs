@@ -5,15 +5,19 @@
 //! index `i`, and the output mixes the four most recent decoded samples
 //!
 //! ```text
-//!   out =       (gauss[0x0FF - i] * oldest) >> 15
-//!   out = out + (gauss[0x1FF - i] * older ) >> 15
-//!   out = out + (gauss[0x100 + i] * old   ) >> 15
-//!   out = out + (gauss[0x000 + i] * new   ) >> 15
+//!   out = (gauss[0x0FF - i] * oldest + gauss[0x1FF - i] * older
+//!        + gauss[0x100 + i] * old    + gauss[0x000 + i] * new) >> 15
 //! ```
 //!
-//! Table + formula are the published PSX hardware documentation (the no$psx /
+//! The table is the published PSX hardware documentation (the no$psx /
 //! psx-spx SPU spec, "4-Point Gaussian Interpolation") - the same provenance
-//! class as the libspu reverb presets in [`super::reverb`]. Each 4-coefficient
+//! class as the libspu reverb presets in [`super::reverb`]. psx-spx writes the
+//! formula with a `>> 15` on each product; the four products are summed before
+//! the one shift here, which is what mednafen's recordings measure: with the
+//! decoder's per-weight prediction ([`super::adpcm`]) a resumed state's SPU
+//! matches the recording sample for sample once the resume's own transient has
+//! passed (`docs/subsystems/audio.md`, "The SPU core is mednafen's to the
+//! sample"). Four floors bias every sample low by up to three LSBs. Each 4-coefficient
 //! set sums to `0x7F7F..=0x7F81` (the documented hardware table is slightly
 //! under unity), so interpolation can never overflow i16.
 //!
@@ -96,16 +100,24 @@ pub const GAUSS: [i16; 512] = [
 #[inline]
 pub fn interpolate(hist: &[i16; 4], i: u8) -> i32 {
     let i = i as usize;
-    let mut out = (GAUSS[0x0FF - i] as i32 * hist[0] as i32) >> 15;
-    out += (GAUSS[0x1FF - i] as i32 * hist[1] as i32) >> 15;
-    out += (GAUSS[0x100 + i] as i32 * hist[2] as i32) >> 15;
-    out += (GAUSS[i] as i32 * hist[3] as i32) >> 15;
-    out
+    (GAUSS[0x0FF - i] as i32 * hist[0] as i32
+        + GAUSS[0x1FF - i] as i32 * hist[1] as i32
+        + GAUSS[0x100 + i] as i32 * hist[2] as i32
+        + GAUSS[i] as i32 * hist[3] as i32)
+        >> 15
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The products are summed before the shift: four `-1` samples read `-1`,
+    /// where a `>> 15` per product floors each to `-1` and reads `-4`.
+    #[test]
+    fn products_sum_before_the_shift() {
+        assert_eq!(interpolate(&[-1; 4], 0x80), -1);
+        assert_eq!(interpolate(&[1; 4], 0x80), 0);
+    }
 
     /// The documented hardware property: every 4-coefficient set sums just
     /// under unity (0x7F7F..=0x7F81), so interpolation cannot overflow.

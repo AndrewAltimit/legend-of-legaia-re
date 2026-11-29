@@ -3206,6 +3206,353 @@ fn the_spikefish_round_tail_counts_and_refunds_as_retail_does() {
     );
 }
 
+/// PROT 0925's arm 8 on an ordinary fight, which stages the party's flee
+/// (`0x801F7440..0x801F7874`) ahead of the round tail: each party seat set
+/// running (`+0x1DA` / `+0x1DC = 1`, facing `0x800`, target `9`), its `x`
+/// halved and `z` quartered toward zero, the group re-centred on
+/// `(0, 0x400)` and every pair closer than `200` in `x` pushed apart; then
+/// each downed member stood up on 1 HP (`0x801F7964..0x801F7984`) and the
+/// round tail run. Against `World::spikefish_outcome` over party rows of one
+/// to three seats at random positions, negative and odd ones included (the
+/// toward-zero fix-ups at `0x801F7488` and `0x801F74A8` and the push's two
+/// directions at `0x801F77FC`). Retail stages a downed member as well and
+/// the port leaves it where it fell (`World::stage_party_flee`), so a row
+/// with one down compares the HP floor and the cursor only.
+#[test]
+#[allow(clippy::needless_range_loop)]
+fn the_spikefish_flee_stages_the_party_as_retail_does() {
+    differential!(prot(925, 0x801F_6A00));
+    let (Some(_), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const COUNTDOWN: u32 = 0x801F_800C;
+    const MODELS: u32 = 0x801C_9360;
+    const MODEL: u32 = 0x8016_0000;
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    let module = disc.read_entry(925).expect("PROT 0925");
+    let mut rng = crate::common::Rng(0x5350_494B);
+    let mut w = legaia_engine_core::world::World::new();
+    let (mut placed, mut pushed, mut odd) = (0, 0, 0);
+    let mut failures = Vec::new();
+    for round in 0..600 {
+        let n = 1 + rng.below(3) as u8;
+        let downed = n > 1 && rng.below(4) == 0;
+        let spread = [0x40, 0x180, 0x600][rng.below(3) as usize];
+        let seats: Vec<(i16, i16, u16)> = (0..n)
+            .map(|s| {
+                let x = rng.below(2 * spread + 1) as i32 - spread as i32;
+                let z = rng.below(2 * spread + 1) as i32 - spread as i32;
+                let hp = if downed && s == n - 1 {
+                    0
+                } else {
+                    1 + rng.below(999) as u16
+                };
+                (x as i16, z as i16, hp)
+            })
+            .collect();
+        let c = format!("round {round}: {seats:?}");
+        let mut cpu = scus_cpu().expect("SCUS");
+        cpu.mem.load(OVERLAY_BASE, &overlay);
+        cpu.mem.load(BASE, &module);
+        cpu.mem.wr32(CTX_PTR, CTX);
+        cpu.mem.wr32(0x8007_B81C, 0x8007_0A2C);
+        cpu.mem.wr32(0x8007_B7F8, 0x8007_0A2C + 0x800);
+        for target in jal_targets(&module) {
+            cpu.stub(target, 0);
+        }
+        for b in 0..0x1100 {
+            cpu.mem.wr8(CTX + b, 0);
+        }
+        cpu.mem.wr8(CTX, n);
+        cpu.mem.wr8(CTX + 1, 2);
+        cpu.mem.wr8(CTX + 0x1A, 5);
+        cpu.mem.wr8(CTX + 0x279, 8);
+        cpu.mem.wr32(COUNTDOWN, 0);
+        cpu.mem.wr8(SCALAR, SPEED_SCALAR as u8);
+        cpu.mem.wr8(STEP, 1);
+        for m in 0..3u32 {
+            cpu.mem.wr8(ROSTER + m, m as u8 + 1);
+            cpu.mem.wr32(MODELS + m * 4, MODEL);
+        }
+        cpu.mem.wr32(MODEL + 4, MODEL + 0x100);
+        for s in 0..8u32 {
+            let a = ACTOR + s * STRIDE;
+            cpu.mem.wr32(ACTORS + s * 4, a);
+            for o in (0..STRIDE).step_by(4) {
+                cpu.mem.wr32(a + o, 0);
+            }
+            cpu.mem.wr32(a + 0x22C, NODES + s * 0x100);
+        }
+        for (s, &(x, z, hp)) in seats.iter().enumerate() {
+            let a = ACTOR + s as u32 * STRIDE;
+            cpu.mem.wr16(a + 0x34, x as u16);
+            cpu.mem.wr16(a + 0x38, z as u16);
+            cpu.mem.wr16(a + 0x14C, hp);
+        }
+        assert_eq!(cpu.call(SPIKEFISH, &[]), Stop::Returned, "{c}");
+        assert_eq!(cpu.mem.rd8(CTX + 0x279), 9, "{c}: the arm leaves");
+
+        w.load_party(legaia_save::Party::zeroed(usize::from(n)));
+        w.enter_battle(n, 2);
+        w.party.party_count = n;
+        w.battle.no_escape = false;
+        for (s, &(x, z, hp)) in seats.iter().enumerate() {
+            let a = &mut w.actors[s];
+            a.move_state.world_x = x;
+            a.move_state.world_z = z;
+            a.battle.hp = hp;
+            a.battle.liveness = u16::from(hp != 0);
+            a.battle.facing_angle = 0;
+        }
+        let cursor = w.drive_spikefish_outcome(5);
+        if cpu.mem.rd8(CTX + 0x1A) != cursor {
+            failures.push(format!(
+                "{c}: cursor retail {} port {cursor}",
+                cpu.mem.rd8(CTX + 0x1A)
+            ));
+        }
+        for s in 0..usize::from(n) {
+            let a = ACTOR + s as u32 * STRIDE;
+            let b = &w.actors[s];
+            if cpu.mem.rd16(a + 0x14C) != b.battle.hp {
+                failures.push(format!(
+                    "{c} seat {s}: hp retail {} port {}",
+                    cpu.mem.rd16(a + 0x14C),
+                    b.battle.hp
+                ));
+            }
+            if downed {
+                continue;
+            }
+            let retail = (
+                cpu.mem.rd16(a + 0x34) as i16,
+                cpu.mem.rd16(a + 0x38) as i16,
+                cpu.mem.rd16(a + 0x46),
+                cpu.mem.rd8(a + 0x1DA),
+                cpu.mem.rd8(a + 0x1DC),
+                cpu.mem.rd8(a + 0x1DD),
+            );
+            let port = (
+                b.move_state.world_x,
+                b.move_state.world_z,
+                b.battle.facing_angle,
+                b.battle.queued_anim,
+                b.battle.flag_bits.0,
+                b.battle.active_target,
+            );
+            if retail != port {
+                failures.push(format!("{c} seat {s}: retail {retail:?} port {port:?}"));
+            }
+            placed += 1;
+            let (x, z, _) = seats[s];
+            odd += usize::from((x < 0 && x % 2 != 0) || (z < 0 && z % 4 != 0));
+        }
+        if !downed && n > 1 {
+            let xs: Vec<i32> = (0..u32::from(n))
+                .map(|s| i32::from(seats[s as usize].0) / 2)
+                .collect();
+            pushed += usize::from(
+                xs.iter()
+                    .enumerate()
+                    .any(|(i, a)| xs[i + 1..].iter().any(|b| (a - b).abs() < 200)),
+            );
+        }
+    }
+    failures.truncate(12);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        placed > 600 && pushed > 100 && odd > 100,
+        "{placed} {pushed} {odd}"
+    );
+}
+
+/// PROT 0925's arm 7 (`0x801F71F0`): on the pass it hands over it halts
+/// every ring part the stager seated (`ori 8` into each `+0x10` of the
+/// handle table `0x801F809C`, the stager's count `0x801F8018` the bound,
+/// `0x801F7210..0x801F7254`). Run over counts `0..=16` with the table's
+/// tail pointing at parts of its own, held and passing, against
+/// `CastFxState::late_creature_stager_words` on a scene of as many ring
+/// parts seated from the two ring records, beside the ring emitter and a
+/// shell that the arm leaves alone.
+#[test]
+fn the_spikefish_ring_halts_with_its_arm_as_retail_does() {
+    differential!(prot(925, 0x801F_6A00));
+    use legaia_engine_cast::cast_module_ticks::{
+        SPIKEFISH_RING_EMITTER_RECORD, SPIKEFISH_RING_RECORDS,
+    };
+    use legaia_overlay_images::summon_overlay::{SUMMON_OVERLAY_LINK_BASE, parse_records_at};
+    let (Some(_), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const COUNTDOWN: u32 = 0x801F_800C;
+    const RING_COUNT: u32 = 0x801F_8018;
+    const HANDLES: u32 = 0x801F_809C;
+    const PARTS: u32 = 0x8017_0000;
+    const SHELL: u32 = 0x801F_7DB0;
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    let module = disc.read_entry(925).expect("PROT 0925");
+    let off = |va: u32| (va - SUMMON_OVERLAY_LINK_BASE) as usize;
+    let (mut halted, mut held) = (0, 0);
+    for count in 0..=16u32 {
+        for word in [0i32, 3] {
+            let c = format!("count {count} word {word}");
+            let mut cpu = scus_cpu().expect("SCUS");
+            cpu.mem.load(OVERLAY_BASE, &overlay);
+            cpu.mem.load(BASE, &module);
+            cpu.mem.wr32(CTX_PTR, CTX);
+            for target in jal_targets(&module) {
+                cpu.stub(target, 0);
+            }
+            for b in 0..0x1100 {
+                cpu.mem.wr8(CTX + b, 0);
+            }
+            cpu.mem.wr8(CTX, 1);
+            cpu.mem.wr8(CTX + 1, 1);
+            cpu.mem.wr8(CTX + 0x279, 7);
+            cpu.mem.wr32(COUNTDOWN, word as u32);
+            cpu.mem.wr8(SCALAR, SPEED_SCALAR as u8);
+            cpu.mem.wr8(STEP, 1);
+            for s in 0..8u32 {
+                let a = ACTOR + s * STRIDE;
+                cpu.mem.wr32(ACTORS + s * 4, a);
+                cpu.mem.wr32(a + 0x22C, NODES + s * 0x100);
+            }
+            cpu.mem.wr32(RING_COUNT, count);
+            for i in 0..16u32 {
+                let part = PARTS + i * 0x100;
+                cpu.mem.wr32(HANDLES + i * 4, part);
+                cpu.mem.wr32(part + 0x10, 0x0000_0001);
+            }
+            assert_eq!(cpu.call(SPIKEFISH, &[]), Stop::Returned, "{c}");
+            let passed = cpu.mem.rd8(CTX + 0x279) == 8;
+            let retail: Vec<bool> = (0..16u32)
+                .map(|i| cpu.mem.rd32(PARTS + i * 0x100 + 0x10) & 8 != 0)
+                .collect();
+
+            let mut fx = legaia_engine_battle_loop::cast_fx_state::CastFxState::new();
+            let mut records: Vec<u32> = (0..count)
+                .map(|i| SPIKEFISH_RING_RECORDS[usize::from(i & 1 == 0)])
+                .collect();
+            records.extend([SPIKEFISH_RING_EMITTER_RECORD, SHELL]);
+            let mut scene =
+                legaia_engine_effects::summon::SummonScene::spawn_parts(&[], &module, 0, [0; 3]);
+            for &r in &records {
+                let picked: Vec<_> = parse_records_at(&module, &[off(r)])
+                    .into_iter()
+                    .filter(|p| p.record_off == off(r))
+                    .collect();
+                assert_eq!(picked.len(), 1, "{c}: record {r:#x}");
+                let first = scene.parts.len();
+                scene.push_parts_scaled(&picked, &module, [0; 3], [0; 3], 0x1000);
+                assert_eq!(scene.parts.len(), first + 1, "{c}: record {r:#x} seated");
+                scene.parts[first].tag = Some(r);
+            }
+            fx.active_summon = Some(scene);
+            fx.late_creature_stager_words(925, 7, passed);
+            let port: Vec<bool> = fx
+                .active_summon
+                .as_ref()
+                .expect("scene")
+                .parts
+                .iter()
+                .map(|p| p.finished)
+                .collect();
+            let want: Vec<bool> = retail[..count as usize].to_vec();
+            assert_eq!(&port[..count as usize], &want[..], "{c}: the ring parts");
+            assert!(
+                retail[count as usize..].iter().all(|&h| !h),
+                "{c}: retail halted past the count"
+            );
+            assert_eq!(
+                &port[count as usize..],
+                &[false, false],
+                "{c}: emitter and shell"
+            );
+            halted += want.iter().filter(|&&h| h).count();
+            held += usize::from(!passed);
+        }
+    }
+    assert!(halted > 100 && held == 17, "{halted} {held}");
+}
+
+/// PROT 0925's arm 1 kills the fade parked at `ctx[+0x102C]` - the summon
+/// band's own flash-out - on every pass, held or not (`ori 8` into its
+/// `+0x10` and the slot cleared, `0x801F6C44..0x801F6C6C`), and skips the
+/// kill on an empty slot (`beqz` at `0x801F6C54`). The port carries the
+/// arm as the presentation decoder's site (`cast_presentation::decode`):
+/// the arm's `ActorKill` of `HandleSlot::Ctx(0x102C)`, timed on every pass,
+/// which `World`'s presentation runner applies only to a parked actor.
+/// Run with the slot empty and parked, the stage's busy byte `ctx[+0x276]`
+/// up (held) and down (passing).
+#[test]
+fn the_spikefish_arm_1_kills_the_band_flash_as_retail_does() {
+    differential!(prot(925, 0x801F_6A00));
+    use legaia_overlay_images::cast_presentation::{
+        self, HandleSlot, PresentationCall, SiteTiming,
+    };
+    use legaia_overlay_images::slot_b_module::{SLOT_B_LINK_BASE, content_end};
+    let (Some(_), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const FADE: u32 = 0x8017_0000;
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    let module = disc.read_entry(925).expect("PROT 0925");
+    let decoded = cast_presentation::decode(&module, content_end(&module, SLOT_B_LINK_BASE));
+    let kills: Vec<_> = decoded
+        .arm_sites(Some(SPIKEFISH), 1)
+        .filter(|s| {
+            matches!(
+                s.call,
+                PresentationCall::ActorKill {
+                    slot: HandleSlot::Ctx(0x102C)
+                }
+            )
+        })
+        .collect();
+    assert_eq!(kills.len(), 1, "the decoder's arm-1 kill: {kills:?}");
+    let every = kills[0].timing == SiteTiming::Every && kills[0].guard.is_none();
+    let mut runs = 0;
+    for parked in [false, true] {
+        for busy in [0u8, 8] {
+            let c = format!("parked {parked} busy {busy}");
+            let mut cpu = scus_cpu().expect("SCUS");
+            cpu.mem.load(OVERLAY_BASE, &overlay);
+            cpu.mem.load(BASE, &module);
+            cpu.mem.wr32(CTX_PTR, CTX);
+            for target in jal_targets(&module) {
+                cpu.stub(target, 0);
+            }
+            for b in 0..0x1100 {
+                cpu.mem.wr8(CTX + b, 0);
+            }
+            cpu.mem.wr8(CTX, 1);
+            cpu.mem.wr8(CTX + 1, 1);
+            cpu.mem.wr8(CTX + 0x279, 1);
+            cpu.mem.wr8(CTX + 0x276, busy);
+            for s in 0..8u32 {
+                let a = ACTOR + s * STRIDE;
+                cpu.mem.wr32(ACTORS + s * 4, a);
+                cpu.mem.wr32(a + 0x22C, NODES + s * 0x100);
+            }
+            cpu.mem.wr32(FADE + 0x10, 1);
+            cpu.mem.wr32(CTX + 0x102C, if parked { FADE } else { 0 });
+            assert_eq!(cpu.call(SPIKEFISH, &[]), Stop::Returned, "{c}");
+            let passed = cpu.mem.rd8(CTX + 0x279) == 2;
+            assert_eq!(passed, busy == 0, "{c}: the arm's stage gate");
+            let killed = cpu.mem.rd32(FADE + 0x10) & 8 != 0;
+            // The port's runner kills only a parked actor, on every pass
+            // the decoder times the site on.
+            assert_eq!(killed, parked && every, "{c}: the fade's kill bit");
+            assert_eq!(cpu.mem.rd32(CTX + 0x102C), 0, "{c}: the slot");
+            runs += 1;
+        }
+    }
+    assert_eq!(runs, 4);
+}
+
 /// PROT 0903's settle arm 12 (`0x801F7628..0x801F76D8`) at frame steps 1 to
 /// 4, on countdown words either side of the pass's drain and a victim
 /// standing idle or not, fallen faded or not: retail drains `0x801F7960` by

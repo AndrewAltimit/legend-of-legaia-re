@@ -11,9 +11,11 @@
 //!
 //! ## Frame timing
 //!
-//! Damage popups carry a `frames_remaining` counter; [`BattleHud::tick`]
-//! decrements it each frame and drops popups whose counter reaches zero.
-//! Default lifetime is 60 frames (~1 s at PSX 60 Hz). Simultaneous popups
+//! Damage popups carry retail's ring timer, which [`BattleHud::tick_frame`]
+//! steps once a battle frame as the numeral renderer `FUN_801DF6B8` does; an
+//! entry retires on the frame after the draw whose stepped timer passed
+//! `0x240` ([`DamagePopup::retired`]), so its life is a count of battle
+//! frames, not of vsyncs. Simultaneous popups
 //! are bounded by retail's 8-slot ring (`FUN_801F44A0`, delegated to
 //! `legaia_engine_battle_vm::battle_gauge_rearm::DamagePopupRing` by
 //! [`BattleHud::push_popup`]): a ninth push overwrites the slot the ring
@@ -750,49 +752,43 @@ impl BattleHud {
     /// One-frame advance on a host that draws a battle frame every vsync
     /// ([`Self::tick_frame`] with a step of one).
     pub fn tick(&mut self) -> usize {
+        self.step_slides(Some(1));
         self.tick_frame(Some(1))
     }
 
-    /// One-vsync advance. Decrements every popup's `frames_remaining`
-    /// and drops popups that have expired. Returns the number of popups
-    /// remaining after the tick.
+    /// Step the HUD's placement-record glides - the combo cluster (record
+    /// `80`), the multi-row value window and the target-select plaque pair -
+    /// as the glide stepper `FUN_801D9BBC` does: once a battle pass, by the
+    /// frame step (`lbu v1,0x393(v1)` / `addu` at `0x801D9C18..0x801D9C28`),
+    /// so `total` counts vsyncs but the records move only on the pass. A
+    /// record that lands within the step snaps to its seat, which is where a
+    /// saturating `elapsed` draws it.
     ///
     /// `pass_step` is the step of the battle frame this vsync opens, `None`
-    /// on a vsync inside one. Retail's numeral renderer `FUN_801DF6B8` runs
-    /// in the frame's draw tick, once a battle frame, and steps each live
-    /// entry's timer by `0x10 * DAT_1F800393` there, so a numeral pushed on
-    /// a frame is first drawn at `0x10 * step` and holds until the next
-    /// frame's draw ([`DamagePopup::step_timer`]).
-    pub fn tick_frame(&mut self, pass_step: Option<u8>) -> usize {
-        // Keep the ring-slot record paired with the entries that survive.
-        self.popup_ring_slots.resize(self.popups.len(), 0xFF);
-        let slots = &mut self.popup_ring_slots;
-        let mut i = 0;
-        self.popups.retain(|p| {
-            let keep = p.frames_remaining > 0;
-            if keep {
-                i += 1;
-            } else {
-                slots.remove(i);
-            }
-            keep
-        });
-        for p in self.popups.iter_mut() {
-            p.frames_remaining = p.frames_remaining.saturating_sub(1);
-            if let Some(step) = pass_step {
-                p.step_timer(step);
-            }
-        }
+    /// on a vsync inside one ([`Self::tick_frame`]'s). The stepper runs in the
+    /// menu SM (`jal 0x801D0748` at `0x80047014`) ahead of the action SM whose
+    /// readout pass spawns the cluster, so a host steps the slides ahead of
+    /// the tick's opens: a record spawned on a pass draws its first frame at
+    /// `elapsed = 0`. Stepped by one on every vsync instead, a slide drew
+    /// between retail's pass positions on two vsyncs of every three at step
+    /// `3`.
+    ///
+    /// REF: FUN_801D9BBC
+    pub fn step_slides(&mut self, pass_step: Option<u8>) {
+        let Some(step) = pass_step else {
+            return;
+        };
+        let step = step.max(1);
         if let Some(c) = &mut self.combo {
-            c.age = c.age.saturating_add(1);
+            c.age = c.age.saturating_add(u16::from(step));
         }
         if let Some(m) = &mut self.multi_readout {
-            m.age = m.age.saturating_add(1);
+            m.age = m.age.saturating_add(u16::from(step));
         }
         if let Some(t) = &mut self.target_select
             && !t.settled()
         {
-            t.elapsed += 1;
+            t.elapsed = t.elapsed.saturating_add(step).min(t.total);
             if t.settled() {
                 t.outgoing = None;
             }
@@ -804,9 +800,43 @@ impl BattleHud {
         {
             self.combo = None;
         }
-        // Re-prune in case the saturating_sub above dropped any to zero
-        // (kept above zero before, zero now - render once more then drop
-        // on the next tick).
+    }
+
+    /// One-vsync advance of the popups. Returns the number of popups
+    /// remaining after the tick.
+    ///
+    /// `pass_step` is the step of the battle frame this vsync opens, `None`
+    /// on a vsync inside one - or on any vsync the numeral renderer does not
+    /// run. Retail's numeral renderer `FUN_801DF6B8` runs in the frame's draw
+    /// tick, once a battle frame, and steps each live entry's timer by
+    /// `0x10 * DAT_1F800393` there, so a numeral pushed on a frame is first
+    /// drawn at `0x10 * step` and holds until the next frame's draw
+    /// ([`DamagePopup::step_timer`]). The draw that steps an entry past
+    /// `0x240` is its last ([`DamagePopup::retired`]): the next frame's
+    /// renderer skips it, so it leaves the list on that frame. Between
+    /// frames, and while the renderer does not run, nothing retires.
+    pub fn tick_frame(&mut self, pass_step: Option<u8>) -> usize {
+        // Keep the ring-slot record paired with the entries that survive.
+        self.popup_ring_slots.resize(self.popups.len(), 0xFF);
+        if let Some(step) = pass_step {
+            let slots = &mut self.popup_ring_slots;
+            let mut i = 0;
+            self.popups.retain(|p| {
+                let keep = !p.retired();
+                if keep {
+                    i += 1;
+                } else {
+                    slots.remove(i);
+                }
+                keep
+            });
+            for p in self.popups.iter_mut() {
+                p.step_timer(step);
+            }
+        }
+        for p in self.popups.iter_mut() {
+            p.vsyncs = p.vsyncs.saturating_add(1);
+        }
         self.popups.len()
     }
 

@@ -504,6 +504,20 @@ impl World {
         session.cross_entry = self.toggles.battle_command
             == legaia_engine_system::option_values::BattleCommandOpt::CrossButton;
         session.input(ev, party, monsters);
+        // The entry's exits into `0x5A` raise the cursor on the same pass
+        // (`FUN_801D388C(0xC)` and the ring build): the target plaque and
+        // the camera's target framing come up before the first press.
+        session.raise_cursor(party, monsters);
+        // The raise ends in `FUN_801DA6B4(0)` (`0x801D20C4`), the monster
+        // tint the cursor walks; leaving the cursor clears it.
+        let cursor_before = matches!(
+            phase_before,
+            legaia_engine_battle::arts_command_input::ArtsInputPhase::Targeting { .. }
+        );
+        if cursor_before || session.picker().is_some() {
+            let state = session.picker().map(|p| p.state());
+            self.apply_target_cursor_tint(session.actor, state);
+        }
         // `FUN_801D0748` runs the arts-list driver `FUN_801D3444` after the
         // frame's input: the Triangle list window slides by the frame step.
         session.step_list_slide(self.battle.anim_pass_vsyncs);

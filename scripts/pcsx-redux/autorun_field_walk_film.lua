@@ -99,7 +99,8 @@ fh:write("vsync,x,y,z,prev_x,prev_z,heading,clip,pitch,yaw,h,eye_x,eye_y,eye_z,f
     "ring_cur,frame_cost,step,talk,enc,cues\n")
 
 local afh = assert(io.open(probe.out_path("walk_film_actors.csv"), "w"))
-afh:write("vsync,flat,x,y,z,heading,flags,model,saved,record,clip,clip_cursor,rate,depth,k52,kind,radius\n")
+afh:write("vsync,flat,x,y,z,heading,flags,model,saved,record,clip,clip_cursor,rate,depth,k52,kind,radius," ..
+    "morph_env,morph_done,morph_w0,morph_w1,morph_w2,morph_w3,morph_w4\n")
 
 -- Every placement the field actor tick runs (retail_actor_facings' walk).
 local function screenshot(stem)
@@ -127,7 +128,8 @@ local function log_actors(el, player)
                 local flat = probe.read_u16(n + 0x50)
                 if not seen_flat[flat] then
                     seen_flat[flat] = true
-                    afh:write(string.format("%d,%d,%d,%d,%d,%d,%08X,%d,%d,%d,%d,%d,%d,%d,%04X,%d,%d\n", el, flat,
+                    afh:write(string.format("%d,%d,%d,%d,%d,%d,%08X,%d,%d,%d,%d,%d,%d,%d,%04X,%d,%d," ..
+                        "%04X,%08X,%d,%d,%d,%d,%d\n", el, flat,
                         s16(n + 0x14), s16(n + 0x16), s16(n + 0x18), s16(n + 0x26),
                         probe.read_u32(n + 0x10), s16(n + 0x64),
                         -- the talk save +0x5A, the record cursor +0x9E, and
@@ -135,7 +137,13 @@ local function log_actors(el, player)
                         s16(n + 0x5A), probe.read_u16(n + 0x9E),
                         s16(n + 0x5C), s16(n + 0x68), s16(n + 0x6A),
                         s32(n + 0x34), probe.read_u16(n + 0x52), probe.read_u16(n + 0x56),
-                        s16(n + 0x58)))
+                        s16(n + 0x58),
+                        -- the op-0x4B morph envelope: +0x62 control word,
+                        -- +0x7C lane-done mask, +0xA0.. lane weights
+                        probe.read_u16(n + 0x62), probe.read_u32(n + 0x7C),
+                        probe.read_u16(n + 0xA0), probe.read_u16(n + 0xA2),
+                        probe.read_u16(n + 0xA4), probe.read_u16(n + 0xA6),
+                        probe.read_u16(n + 0xA8)))
                 end
             end
             n = probe.read_u32(n)

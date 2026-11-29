@@ -33,6 +33,9 @@ through, the tick ABI and the damage shapes are in
 | `seru_magic_ticks` | The player Seru-magic bodies, spell ids `0x81..=0x8B` (PROT 0903..0913), one child module per Seru. |
 | `cast_module_camera` | Each module's own camera arms and its countdown (`ModuleCountdown`, `ModuleFollow`), one director per module. The shot value itself, `ModuleShot`, is `battle_cam_script`'s in `legaia-engine-battle-vm`, which steps it. |
 | `cast_fatal_decision` | PROT 0954, Fatal Decision: the thirteen-arm roulette, its wheel and outcome. |
+| `cast_module_impact` | The hit-tint stores a tick body makes into a struck seat (colour word, blend, impact selector), as data keyed on the arm that makes them (`MODULE_IMPACTS`). |
+| `cast_module_rumble` | The modules' controller rumble writes behind the vibration setting, as data keyed on the arm and the edge they fire on (`MODULE_RUMBLE`). |
+| `cast_module_frame_step` | The frame step a retail recording ran each module arm at: a measured table (`cast_arm_frame_step`), not game data. |
 
 What stays below, in `legaia-engine-battle-vm`, is the action SM's side of a
 cast (`battle_cast_census`, `battle_cast_cue`, `battle_cast_dispatch`) and
@@ -49,6 +52,9 @@ binary:
   trampoline-reached bodies and the battle overlay's effect-child hit arm.
 - `cast_chain_bodies_real` - disc-gated: every phase-chain body descriptor
   re-derived from its owning image's bytes.
+- `capture_target_aim_sites` - disc-gated: the capture-class bodies that
+  turn their caster onto the target group's centroid, re-derived from the
+  module bytes.
 - `cast_arm_retail_gating` - the arm walk retail entered per action id,
   measured under PCSX-Redux and pinned.
 

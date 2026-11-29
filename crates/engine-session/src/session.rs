@@ -23,7 +23,7 @@ use legaia_engine_battle::magic_xp::SpellLevelNotice;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_menu_runtime::field_menu_dispatch::{
     FieldMenuSubsession, SubsessionHandoff, finish_subsession, journal_on_select, open_journal,
-    pause_slide_gate, take_raised_notices, tick_open_subsession, tick_root_list,
+    pause_frame_blip, pause_slide_gate, take_raised_notices, tick_open_subsession, tick_root_list,
 };
 use legaia_engine_menus::field_menu::{FieldMenuGate, FieldMenuSession};
 use legaia_engine_menus::options::OptionsState;
@@ -63,6 +63,12 @@ pub use tick_owner::{TickClaims, TickOwner, world_holds_field_pad};
 /// chord, and a Select edge opening the menu first would take that chord.
 // REF: FUN_801D01B0
 pub const MENU_BUTTONS: u16 = PadButton::Start as u16 | PadButton::Triangle as u16;
+
+/// Retail's menu mask, `_DAT_800846D8`'s Triangle widened by Select
+/// (`0x801D0258..0x801D0284`), plus the port's Start: what a driver with no
+/// settings chord opens the menu on ([`BootSession::set_menu_buttons`]).
+// REF: FUN_801D01B0
+pub const RETAIL_MENU_BUTTONS: u16 = MENU_BUTTONS | PadButton::Select as u16;
 
 /// What one menu-button press did ([`BootSession::press_field_menu`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -286,6 +292,10 @@ pub struct BootSession<S: AudioSink> {
     /// The field's fade to black around the pause menu (`FUN_801ED308`'s
     /// `_DAT_8007B440`) - see [`legaia_engine_system::pause_wipe`].
     pause_wipe: legaia_engine_system::pause_wipe::PauseWipe,
+    /// The blip the pause menu's last [`Self::tick`] sounds
+    /// ([`Self::take_pause_menu_blip`]): the play hosts' rule
+    /// (`field_menu_dispatch::pause_frame_blip`) over the edge the menu read.
+    pause_menu_blip: Option<legaia_engine_menus::menu_cues::MenuBlip>,
     /// The save / load pick the last finished Save sub-session produced, if
     /// any. **Not** acted on here: the persistence backend is host-owned (a
     /// save directory, a card image), so `BootSession` runs the *flow* and
@@ -316,6 +326,10 @@ pub struct BootSession<S: AudioSink> {
     /// [`Self::tick`] neither auto-opens [`Self::field_menu`] on Start nor
     /// ticks it.
     host_owns_pause_menu: bool,
+    /// The pad buttons whose edge opens the pause menu: [`MENU_BUTTONS`],
+    /// or retail's own mask with Select in it for a driver that has no
+    /// settings chord ([`Self::set_menu_buttons`]).
+    menu_buttons: u16,
 }
 
 /// How much of each per-tick world queue a tick left behind.

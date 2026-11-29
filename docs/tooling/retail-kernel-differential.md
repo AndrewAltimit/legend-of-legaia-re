@@ -660,7 +660,7 @@ field-usable item, found the port answering it from the catalog's effect where r
 An MP restore lit for a fallen member, a stat seed for a member already at the stat's cap, and an arts
 book for a party without its reader (classes `0x0B..0x0D` match one roster id); the Doors never read
 system flags `5` / `6`. The Items screen's confirm used the same stand-in, so it could use a row the list
-had greyed. The probe now runs the ported validator over the roster records, and the party heal's walk
+had greyed. The probe runs the ported validator over the roster records, and the party heal's walk
 reads a present id of `3` as the dead quad: out of battle the validator's pointer arrays stop at three,
 so that read is stale stack in retail. The spell twin `FUN_8003053C`, which greys a Magic row and refuses
 its cast, matches over the same seeding.
@@ -688,7 +688,7 @@ now pays the stepper's `(item-table price * qty) >> 1`.
 
 The round end's waker `FUN_801F45A4` read only the raw half of the port's status word, so a Numb the
 status tracker held drew no `rand()` and never woke; it also wore off on a three-round count retail does
-not have. The waker now reads and clears both halves, and Numb lasts until it or a hit's strip clears it.
+not have. The waker reads and clears both halves, and Numb lasts until it or a hit's strip clears it.
 
 The partition-2 record dispatcher `FUN_8003BDE0` matches over every such record of every scene MAN on the
 disc: the record it locates, its C1-any and C2-all story-flag gates, and the script entry it installs.
@@ -714,7 +714,7 @@ an enemy special's Venom and Toxic and a cast's raw bits are written whatever th
 walk takes off each bit the wearer's guards cover, fallen or not; so in the port a Poison, Curse or Numb
 Guard stopped nothing that reached the word that way, and Master Guard only stopped Rot. Maximum AP, which
 the same walk uses to hold a living wearer's gauge at 100, did nothing. `World::tick_battle_passive_sweep`
-now runs the walk at the head of each battle frame and matches it over every guard combination, with the
+runs the walk at the head of each battle frame and matches it over every guard combination, with the
 word split between the port's raw half and its tracker. The infliction-time guard tests the port keeps
 (Glare, the Rot arms) are retail's own: PROT 0940 tests Stone and Master Guard before it writes the bit
 (`0x801F7054..0x801F7070`), and the Rot arms read both guards ahead of their draw.
@@ -881,9 +881,9 @@ frame steps and busy frames, matches `EscapeTimer::tick` and `EscapeTimerHud::st
 fires, the phase machine and its kill bit, the digits and the ink.
 The casino coin counter `FUN_801F0ADC` (`coin_counter`), driven frame by frame with generated pad words over
 every purse and bank shape, matches `coin_exchange` on the cells, the cursor, the hold, the ceiling, the sale and
-the stings, and found the two flag calls the port had no arm for: opening raises system flag `8` and clears the
+the stings, and the two flag calls: opening raises system flag `8` and clears the
 flag the opening script names (`FUN_8003CE9C(_DAT_8007B450 + 2)`, `0x801F0B74..0x801F0B8C`), and a sale raises
-that flag (`0x801F1000..0x801F1010`), so the script that opened the counter could never tell a sale from a walk-off.
+that flag (`0x801F1000..0x801F1010`), which is how the script that opened the counter tells a sale from a walk-off.
 The follow camera's per-frame kernels (`camera_follow`), the ease `FUN_801DB510` with the composer
 `FUN_801DAB90` beneath it and the focus edge clamp `FUN_801DAA50` after it, match `compose`, `ease_step` and
 `clamp_focus` over generated parameter blocks of every mode and sweep nibble, attribute boxes, floors, live
@@ -898,8 +898,8 @@ at every phase. Loaded from a template through `FUN_80020B00` and played out, a 
 `FadeState` shows, including some 40000 vsyncs past its ramp, where retail's halfword duration count wraps positive
 and the port's stays at its end: the channels sit on the target either way. A zero duration differed. The loader's
 `div` (`0x80020B84`) has no `break` guard, so the R3000's quotient ships, `-1` for a non-negative difference and `1`
-for a negative one, and the first tick clamps onto the target; the port had divided by one, and a frame step above
-one then overflowed the channel. No shipped template has a zero duration.
+for a negative one, and the first tick clamps onto the target; the port takes the same quotient, where dividing by one
+would overflow the channel on a frame step above one. No shipped template has a zero duration.
 The two scans of a caster's learned-spell list in the battle overlay (`spell_list_scans`), the killing blow's
 already-known Seru test `FUN_801E91E8` and the summon return's "No effect." pass `FUN_801F3C34`, match over lists of
 every length and every gate once the first compares as the bytes do: `id - 0x80` is a word (`0x801E92B0`), so an id
@@ -925,10 +925,10 @@ arm re-floors every placement every tick (`field_npc_height`); the second only r
 that reads the player context's `+0x8C` / `+0x8D` after a `0x23`.
 The seat `4C 51` is the op the port hands its host whole, so a second pass steps it on the real `World`, as a live
 placement channel's op, and compares the tile on the context and on the drawn seat, the party-bank bit, `+0x62`,
-`+0x5C` and the stored heading. Every seat matched but the hide box: the host returned early on tile `(127, 127)`, a
-guard left from when the op started a walk, where the arm writes it like any tile (`0x801E1880`, `0x801E1898`) and
+`+0x5C` and the stored heading. Every seat matches, the hide box included: the host takes tile `(127, 127)` with no early return, as
+the arm writes it like any tile (`0x801E1880`, `0x801E1898`) and
 the cull hides the actor. `town01`'s blackboard tour parks the villagers round the map that way and re-seats them
-with `CC <id> C3`, which the talk runner then ran on the talker's own context; both now land on the placement. The
+with `CC <id> C3`, which the talk runner runs on the placement, not the talker's own context. The
 player arm keeps the guard, unmeasured against the follow camera.
 The separation driver `FUN_80051078`, run over the actor table against `World::tick_battle_separation`
 (`separation`), found two. Its gate is each seat's colour word `+0x04` (`0x800510B4..0x800510DC`), where the
@@ -1150,7 +1150,7 @@ The shadow also compares each seated seat's ground trio, animation rate `+0x21D`
 render node scale `+0x72`, on dead seats too. It found Terra's arm `0x14` turning and
 slowing a felled seat whose fade had run out: retail tests the colour word
 (`lw v0,4(v1)` / `beqz`), and the engine's resting shown word is `0` under a lowered
-marker, so the port now reads a seat as drawn on its word, or, alive, on its marker. The
+marker, so the port reads a seat as drawn on its word, or, alive, on its marker. The
 shadow runs the retail mode (`WorldToggles::pin_retail`), which matters on one pass:
 PROT 0921's exit (arm `0xB`) restores each seat's trio, facing, body radius `+0x58` and
 size byte `+0x1F` (`0x801F7F40..0x801F7F98`) but no scale, so a Stoned seat, which arm 9
@@ -1287,6 +1287,35 @@ PROT 0930's fallen runs seed an unhurt Venomed member and a Stoned one. These fo
 `0xD` levelled the bank one tick's share on the tick that hands over, and Horn's heal arm cleared no status
 (`sh zero,0x16e` at `0x801F7ACC`), so a Venomed or Stoned member kept the ailment through the summon.
 
+The capture-camera walk takes the phase-chain bodies that carry a director
+too (PROT 0935..0937, 0947, 0948 among them). It found V-Windhash's and Cross
+Beam's directors stopping short of seat 7 where both images hide and show the
+monster row by its count, so a fifth monster stayed drawn through their
+close-ups, and Hyper Lightning's arm 6 not re-arming its countdown and arm 7
+cutting to the victim a pass early at frame steps above 1. The object sweep
+`FUN_8003A55C`, its spawn template now compared, showed the port drawing placed
+records retail spawns on draw kind `0` (`jiji`'s five counter records).
+
+PROT 0925's arm 8 flee, run over random party rows, found the port staging it
+with the run band's floor shifts where the flute divides toward zero, so a
+member at a negative odd `x`, or a negative `z` off a multiple of four, ran
+from a spot one unit off. Two of the image's arms run on their own: arm 7's
+ring halt, bounded by the stager's count, and arm 1's kill of the band's
+flash-out, against the presentation decoder's every-pass site. Two of its
+unchecked directions are equivalent mutants: arm 1's party hide repeats arm
+0's on the same seats (`0x801F6CC4`), and the spacing push's self-pair skip
+(`0x801F77C4`) would push a seat against itself and store it back unmoved.
+
+The TMD renderer `FUN_8002735C` runs a second time with its clip live and its
+packet call hooked, each ring it hands on held against `far_arm_mesh`. Its
+shape arms looked unchecked because a flat object is one colour throughout
+and the triangles drawn before its quads leave that colour in the corner
+records; the test poisons the records ahead of the arms. The Auto
+assembler's Noa tier floor (`0x801F1184`) bars a pick only on gauges past
+`140`: Noa's low arts take too many arrows for a second one to fit before.
+Those rounds run on one command cost, since mixed costs hang the spend loop
+on some rounds and a mutant's run counts each hang as an abnormal stop.
+
 The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918,
 0919) have ported tick bodies, which their own tick differentials compare; of
 their host's half only Theeder's and Gizam's side-band arm runs beside retail
@@ -1402,7 +1431,7 @@ vsyncs, so a slower frame step cuts no wait short.
 (`lw v0,4(s3)` / `bnez` at `0x801F8870` in PROT 0916 and `0x801F81A4` in PROT 0917; a live victim on its clip
 `+0x1D9` reading idle), a word that eases out only under the defeat fade the commit's monster-death arm arms at the
 knockdown's end (`0x8004B66C`). The port had also let both arms go on the down clip, which above step 1 came in
-ahead of the fade's end; the arms now wait out the fade as retail does. A dead body standing lit outside the fade
+ahead of the fade's end; the arms wait out the fade as retail does. A dead body standing lit outside the fade
 is put into it by the battle fade pass (`DEAD_IDLE_FADE_PASSES`), so the wait always lets go. With the step-3
 runs, Mule's backdrop follow on a negative pitch (`0x801F8B80`) is driven both ways. `mule_wave` runs its 600
 rounds at steps 1, 2 and 3, the wave's damage, spirit and XP compared live at each, and so does `ozma_ladder` over
@@ -1422,7 +1451,7 @@ inside retail's last held pass). They found:
 - PROT 0956's arm 3 adds `4 * scalar * step` to the parts' level once a pass and leaves on a level past `0x1000`
   (`slti 0x1001` at `0x801F7130`), where the port left on reaching it, a pass early at any step.
 - Fatal Decision scales every drain, spin, spread and snap by the step once a pass; run a vsync at a time, arm 7's
-  slowdown spun on each tick's drained word and the wheel could stop on another slot. The host now runs the body
+  slowdown spun on each tick's drained word and the wheel could stop on another slot. The host runs the body
   on the pass's opening tick at the pass's step (`World::run_fatal_decision`).
 - Spikefish's arm 8 adds `step << 3` to the creature's shatter word ahead of its gate and leaves on that pass; the
   tick it leaves on owes the rest (`spikefish_shatter_add`).
@@ -1437,7 +1466,7 @@ arm's first calls, with the shadow's walk-in reading the same answer. It found t
 creature by the pass's whole `step * scalar` ahead of its gate (`0x801F6E78..0x801F6E94`), so the tick the arm
 leaves on owes the rest of its pass's sink. And arm 11 skips a Stoned victim (`andi 4` / `bne` at
 `0x801F7494..0x801F749C`): no roll, no reaction and no turn onto the creature, where the host's fold struck it and
-turned it. Gimard now sits in `STONE_SKIPPING_HITS`.
+turned it. Gimard sits in `STONE_SKIPPING_HITS`.
 
 The summon walk runs Kemaro (PROT 0918) as a paced director too. Its part handles are real, so the spear's
 `+0x16` that arm `0x11` frames on is the part's own, and its arm `0xE` framing call `FUN_801F0348` runs live,
@@ -1484,7 +1513,7 @@ The capture walk runs PROT 0949's Water Crystals, a single-body module at its im
 the monster row by its count (`3 .. 3 + ctx[+0x01]`, `0x801F6D98..0x801F6E04`) and arm 5 shows it again, so a
 fifth monster at seat 7 hides and shows with the rest, where the port's seven-seat walk left it standing. Arm 5
 waits on the victim (`0x801F7438..0x801F7478`): a live one idle, a fallen one on clip `8` or faded out, and the
-port's victim settle now reads the fade (`CaptureVictimSettle::RestOrFaded`). The walk also drives its hit past
+port's victim settle reads the fade (`CaptureVictimSettle::RestOrFaded`). The walk also drives its hit past
 the victim's HP and a victim radius past its framing cap.
 
 The capture walk also checks Thunder Storm's party sweep against the host's fold: the seats retail's sweep rolls
@@ -1630,15 +1659,15 @@ The fog particle pass joins them (`fog_render`): the walk `FUN_8003F348`, the pe
 `FUN_8003F3FC` and the half-sheet emitter `FUN_8003F86C`, run whole and step by step over random
 cameras the matrix build made, pools, windows, tints and both arms of the overworld bit, record for
 record and packet for packet with each packet's ordering-table bucket. Through the `f32` view the
-port's corners matched retail's on fewer than one half in twenty; a map01 capture's 104 sheets went from 6
-to 103 exact. The `f32` path also dropped a particle at or behind the eye where retail draws the
+port's corners matched retail's on fewer than one half in twenty; a map01 capture's 104 sheets are
+6 exact on it and 103 on the integer view. The `f32` path also dropped a particle at or behind the eye where retail draws the
 saturated corners, and its overworld `NCLIP` bent all three corners where retail bends only the one it
 writes back (`SXY2`).
 
 The battle routines too large to run whole in one pass run arm by arm, each against the kernel its port keeps for
 that arm. The Triangle arts-list driver `FUN_801D3444` (`arts_list_driver`) carries a caption latch `0x801F4E08`
 the port did not have: the closed list's `View Hyper Arts list` is latched in the entry and stays up while a list
-closed just before the entry ended slides out, which the port now draws. The battle-result build `FUN_801D84C0`
+closed just before the entry ended slides out, which the port draws. The battle-result build `FUN_801D84C0`
 (`party_panel_build`) publishes the context's `+0x1F9` buffer into two placement records, `0x59` and `0x65`, where
 the port's list named one. The Final Heal sweep `FUN_801E6968` (`final_heal`) keeps the ability bit on a member
 whose bit is set with no Lost Grail equipped, where the port cleared it; the engine still sweeps the whole party
@@ -1688,7 +1717,7 @@ committing a redeem on the Yes press: retail stores state `3` there and commits 
 so the jingle lands a frame after a silent Yes. The menu's decimal writers `FUN_80034B78` / `FUN_80034E4C`
 (`menu_numerals`) decide each of nine places alone, and six copies in the port right-aligned a string instead: a value
 wider than its field prints its overflow's non-zero digits from the pen in retail, where the port stacked them on the
-first cell, and the zero-padded writer cut the value to its field. One kernel, `decimal_field_cells`, now stands for
+first cell, and the zero-padded writer cut the value to its field. One kernel, `decimal_field_cells`, stands for
 both. The HP and MP ink tiers `FUN_800349EC` / `FUN_80035EA8` match both hosts' readers, and the field's text
 balloon, its spawner `FUN_8003C764` and handler `FUN_801DA7F0` (`text_balloon`), matches tick by tick.
 The property-ramp ticker `FUN_80036D80` walks a list, not the slots: the installer `FUN_8003C5F0` links each
@@ -1698,7 +1727,7 @@ let an older ramp in a higher slot overwrite it. `RampScheduler` keeps the insta
 shares destinations. The motion VM's player box `FUN_801CF8AC` and its wander fan `FUN_801D5A68` match
 `AmbientPlayerProbe` (`ambient_probe`) on the class arm every placement takes. The party-table rebuild
 `FUN_801DE190` matches `rebuild_battle_party_table` (`party_table`), the kernel the battle entry's companion seat
-now reads; retail would also append Terra beside a full party or beside Terra, which the engine's seat refuses.
+reads; retail would also append Terra beside a full party or beside Terra, which the engine's seat refuses.
 
 The move VM `FUN_80023070`, run over short random programs on a record of random bytes (`move_vm`), found the
 loop's exit wrong: an opcode past `0x46` does not end the frame. The bound check branches to the epilogue
@@ -1747,9 +1776,9 @@ The battle weapon trail runs whole: the band emitter `FUN_800485BC` with the bil
 `FUN_800195A8` live beneath it (`weapon_trail`), its sweep driver `FUN_80048310` and the trigger
 `FUN_8005112C`. The emitter hands the projector a box of half-size `1` and points all four of its
 out-pointers at one slot, so the point it keeps is the last corner, a view unit right and down of the
-control point, projected through the matrix the battle frame loads. The port projected through the
-hosts' `f32` battle view instead, a pixel off on about one point in twenty;
-`FieldGteView::from_battle_pose` now builds the integer matrix and `project_trail_point` stands for
+control point, projected through the matrix the battle frame loads. The port projects through it too (the
+hosts' `f32` battle view is a pixel off on about one point in twenty):
+`FieldGteView::from_battle_pose` builds the integer matrix and `project_trail_point` stands for
 the projector call, and the packets and their ordering-table links match.
 
 The op-`0x45` camera mover's tick `FUN_801DC0BC` (`camera_mover`) has stores for nine of its ten pairs:
@@ -1826,8 +1855,8 @@ panels of the menu overlay, the save-flow confirms, and the save screen's box gu
 The STR overlay (PROT 0970) runs from the frame bytes to the MDEC word list. Its Iki converter
 `FUN_801D0378` with the table LZSS `FUN_801D0604` (`iki_decode`) matches `psx_mdec::iki_mdec_codes`
 word for word over sampled frames of all six movies, header copy and `0xFE00` padding included;
-`MdecDecoder::decode_frame` now runs through that list and the MDEC stage `decode_mdec_codes` as
-retail splits the work, pixel-identical to the fused decoder it replaced. The STRv2 decoder
+`MdecDecoder::decode_frame` runs through that list and the MDEC stage `decode_mdec_codes` as
+retail splits the work, pixel-identical to a fused decoder. The STRv2 decoder
 `FUN_801D070C` (`strv2_decode`), one-shot and resumed in chunks, and its table unpacker
 `FUN_801F1A00` match on generated streams. The play loop's context init, frame poll and slice callback,
 the stream open and frame pump over the nine retail dispatch slots on their own movies, the MDEC output
@@ -1953,7 +1982,7 @@ had never reached a host right. `InputState::set_pad`, the entry every host take
 the raw pad word, and the cursor auto-repeat `FUN_80035C24` masked it with the packed layout's chord
 (`0xF00F`: the d-pad and the shoulders once byte-swapped). So a held direction never repeated in any
 menu, and a held face button, Start or Select re-fired as a direction: a Cross held for a third of a
-second walked a list down. The mask entry now runs the repeat on the packed form.
+second walked a list down. The mask entry runs the repeat on the packed form.
 
 The top-level command list and the Equip main window draw each hand in the mode the cursor word
 names: `FUN_8002B994` mode `0` (static) under bit `0x1000`, mode `1` (the idle bob) otherwise, and
@@ -2077,7 +2106,7 @@ song timer, raises the load gate that turns presses away while the Disco King ta
 triangles and sends the hall back to its count-in, none of which the port did. The triangle window
 `DAT_801D5144` is stepped by the lesson's practice step alone; the port decayed it every frame of
 every mode, and the whole-song differential had been patching retail's word to agree. The same
-window now reads retail's own word in `dance_floor`, with the miss window and the frames danced.
+window reads retail's own word in `dance_floor`, with the miss window and the frames danced.
 
 The beat track `FUN_801D2524` (`dance_hud`) opens its draw area through column `x + 0x50` (the
 `E4` corner is the last column drawn) where the port cropped one column short, and lights its second
@@ -2167,7 +2196,7 @@ top-view debug camera moved across the axis retail moves along.
 The fishing result actor's draw `FUN_801D67BC`, run to its part loop, found the scale step keeping the low
 halfword of each product, where the port grew past `i16`; no hook strength reaches a scale that wraps. Baka
 Fighter's developer dump `FUN_801D553C` prints every action record's eight leading words and each live
-sub-keyframe, where the port printed two columns; the port now prints the routine's numbers line for line.
+sub-keyframe, where the port printed two columns; the port prints the routine's numbers line for line.
 The ground emitter's cell loop `FUN_801F6D48`, the stage placement `FUN_801D6D60`, the tile board's install
 state of `FUN_801EF2B0`, the fishing session machine's power meter entered at `FUN_801CF3BC` and the Hyper
 Crush and Hyper Lightning stagers match.
@@ -2327,3 +2356,24 @@ and magic lists drawing both one pixel low and the next-page triangle one pixel 
 capture rather than the live node `(174, 36, 131, 120)` the kernel draws from. A walk of PROT 0963's Genocidal Cannon
 at a party row with a fallen and a stoned seat showed its sweep's rate store sitting past the skip label, so every
 party seat takes rate `2`, not only the struck ones.
+
+The save screen's confirm, run with its centring drawer `FUN_801E3EE0` and
+the width measure live, showed the question opening with four spaces (the
+room the `No.NN` badge sits in, the question appended by `strcat`) and the
+`No` row's string with two trailing blanks, each line centred whole; the
+port centred the bare words, the question two space widths left of retail
+and `No` one right. The move projectile's streak loop and its list spawns'
+CLUT copies, compared once the test logged the afterimage and `MoveImage`
+it had stubbed, agree, and so do the shop buy list's cancel and waiting
+verdicts against the shop runtime.
+
+The tile board's render tail, its model draws hooked on the fade-in frames,
+showed the windowed arm leaving the event tiles to a fixed-slot pass that
+draws each at the point the fill scattered it to, inside the window or not;
+the port drew them only as cells inside the window. The status renderer's
+more-rows arrows, held against its pictograms, showed the Magic page's row
+count stored only with a Ra-Seru seated, so a page with none draws no down
+arrow; the port counted the spells regardless. The dialog pager's drawn
+rows, the Baka round SM's result banners and round clock, the launch
+tails' clone loops on an empty log, and the logo sequencer's hand-off on
+both entry-word routes agree with the port.

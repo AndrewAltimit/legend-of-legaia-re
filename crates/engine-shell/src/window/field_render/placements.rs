@@ -485,6 +485,12 @@ impl PlayWindowApp {
                             world_z
                         );
                     }
+                    legaia_engine_scene::field_env::EnvDrawDrop::NotDrawn { world_x, world_z } => {
+                        log::info!(
+                            "DIAG place drop: record lacks the mesh bit (draw kind 0) at \
+                             ({world_x}, {world_z})"
+                        );
+                    }
                     legaia_engine_scene::field_env::EnvDrawDrop::Unbound {
                         anchor,
                         world_x,

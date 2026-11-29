@@ -226,7 +226,8 @@ and receivers are untyped, so a field name two structs share is skipped unless
 `--shared` asks for it, and a kernel input struct filled by a literal `0` reads as
 tier C by design. A literal written through a `use ... as` alias counts for the
 aliased struct, and a `const fn` builder that a `const` table calls counts as
-setup, like the table's own keys. `--soft` judges writers on the receiver-gated graph, which
+setup, like the table's own keys. A write through a `RefCell`'s `borrow_mut()` counts as a write to
+the field it borrows, so a host's per-frame carry cell is not a tier C row. `--soft` judges writers on the receiver-gated graph, which
 finds more and invents some; `--loose-readers` counts readers on parked kernels.
 
 A row settles the way any audit row does, from the disassembly:
@@ -1240,8 +1241,7 @@ kernel's reading is never exercised, so a misreading survives:
   (`level = 2`, `program = 1`). The program is what makes the browser page's
   `tones[1]` bank lookup correct rather than a guess - and
   `minigame-dance.md` had recorded it correctly all along, which is the
-  reminder to grep `docs/` before re-deriving. The page now takes the whole
-  triple from the kernel, so the row is wired; see below.
+  reminder to grep `docs/` before re-deriving. The page takes the whole triple from the kernel, so the row is wired; see below.
 - **`minigame_slot_scene::sin_4096` / `cos_4096`** reproduced the two SCUS
   quadrature tables with `.round()`. The retail entries are
   `trunc(0x1000 * sin)`: truncation matches all 4096, rounding matches 2088.
@@ -1295,8 +1295,7 @@ Neither needed the quad sink, and both are now live:
 - **`muscle_dome_hud::decimal_slots`.** Its reason said "reached only through
   `decimal_quads`", which was true and hid that the fill is *shared*:
   `FUN_801D1308` and the fishing overlay's `FUN_801D76E0` open with the
-  identical eight-slot loop, register allocation apart. `number_digit_cells`
-  now takes its slots from here, which puts the row on the live fishing HUD
+  identical eight-slot loop, register allocation apart. `number_digit_cells` takes its slots from here, which puts the row on the live fishing HUD
   path on both hosts. The two retail routines diverge only after the fill -
   one emitter and a patched descriptor column against two emitters and two pen
   pitches - so the emit halves stay separate, and delegating the whole routine
@@ -1919,9 +1918,7 @@ them.
 byte on the disc is in `FUN_8004AD80`, which is SCUS-resident, so an overlay
 sweep for the raiser returns nothing and reads as a negative result; the only
 overlay write is the tick's own clear, `sb zero,0x28b(v0)` at `0x801E263C`
-inside `FUN_801E2524` itself. The routine's commit body was already ported and
-already live; the raise is one arm (`0x8004B754..0x8004BB44`) beside the
-slow-motion arm the port had.
+inside `FUN_801E2524` itself. The routine's commit body is ported and live; the raise is one arm (`0x8004B754..0x8004BB44`) beside the port's slow-motion arm.
 
 The lesson for a blocker sentence: "unfound in *X*" is a claim about where
 the search ran, and it ages into "does not exist" unless the scope is written
@@ -2022,7 +2019,7 @@ reach the address; the verdict is what the call site supports.
 | `8001fa00` `init_identity_index_list` | live | MAIN_INIT's `jal` at `0x801D7384` seeds the fog-particle pool's free stack (`pool, pool + 4, 0x50`); `FogPool::reset` now seeds through it |
 | `800265e8` `seed_boot_offset_table` | `REPLACE` | boot `jal` at `0x8001601C`; the audio host keeps one flat `SpuRam`, no slot-indexed base map |
 | `8001d7f8` / `8001d424` scene-name sync | `REPLACE` | `0x8001FDC0` (the op-`0x3F` packet) and the dev-arm boot read at `0x80016024`; the port carries the destination as a label |
-| `8003cb54` `mes_append_escape` / `mes_string_end_offset` | live | its three sites compose the death-spoils captions; the knockdown-end commit now runs `FUN_8004AD80`'s arm (`engine-battle::battle_steal`) and composes them the same way - see [steal-table.md](../formats/steal-table.md#the-steal-attack) |
+| `8003cb54` `mes_append_escape` / `mes_string_end_offset` | live | its three sites compose the death-spoils captions; the knockdown-end commit runs `FUN_8004AD80`'s arm (`engine-battle::battle_steal`) and composes them the same way - see [steal-table.md](../formats/steal-table.md#the-steal-attack) |
 | `80050e74` `halt_part_actor` / `flush_part_actor_pool` | `REPLACE` | 89 `jal`s, all in the stager overlays PROT 0911..0969; `World::tick_summon` drops the whole `SummonScene` once it finishes, so no seat outlives the cast |
 | `801d0748` `timed_fight_turns_left` | held | the gate and the draw are one `FUN_8003541C` registration (key `1`, `288 x 12` at `(16, 14)`) plus two digit records; the actor's teardown and its precedence over the plaque on the same seat are not pinned, and no capture holds the Koru fight |
 | `8003bc08` `rotate_toward_clamped` | wired | every placement carries `0x20000`, so `FUN_8003BC08`'s height arm rewrites each visible placement's Y every tick; `World::tick_field_npc_heights` runs the glide arm through it, behind the visibility cull `world::field_npc_cull` (`FUN_801D79E8`) |
@@ -2037,8 +2034,8 @@ structure they blamed and are rewritten; every row stays held.
 | anchor | verdict | the call site, and the structure |
 |---|---|---|
 | `801cf00c` `duel_overlay_init` | held | the mode-24 door warp's `enter_baka_from_overlay` is the overlay-entry host the tag said did not exist; of the seeds only the win target and fighter slots have a consumer (both already the rules engine's constants), and the stage seed, arena camera, `6 x 6` window and the two stream ids have no duel-side counterpart |
-| `801d6704` `field_bgm_plan` | live | the two-part arm is the credits theme, now staged at scene entry through `mode_entry_init::two_part_bgm_stream`; the one-shot latch's stand-in is the directors' same-track suppression |
-| `801d4a60` `step_scene_program` / `lift_step` / `entry_successor` | wired | the pair it parks on is the side-band **bank** request / acknowledge, live as `World::audio.sound_stream`, not a BGM latch; `World::tick_scene_programs` now steps each resumed program from the handler pass |
+| `801d6704` `field_bgm_plan` | live | the two-part arm is the credits theme, staged at scene entry through `mode_entry_init::two_part_bgm_stream`; the one-shot latch's stand-in is the directors' same-track suppression |
+| `801d4a60` `step_scene_program` / `lift_step` / `entry_successor` | wired | the pair it parks on is the side-band **bank** request / acknowledge, live as `World::audio.sound_stream`, not a BGM latch; `World::tick_scene_programs` steps each resumed program from the handler pass |
 | `801d72a0` `help_panel_layout` | wired | its callers are states `0x65` / `0x66`, reached from the venue menu's row 1; the menu opens from the idle shore on Triangle / Select (state `0x0C`, `& 0x110` at `0x801CF9EC`), which no host had bound. `engine-core::world::fishing_hub_exits` runs the menu, help pages and tackle list on the shared `PondSession`, with the text read off the disc, on all three hosts |
 | `801d26cc` `bite_pad_nudge` | wired | the play hosts' `PondSession::tick` did run the band; what was off was the count - retail adds one per mask hit on `_DAT_8007B874` (`0x8000`, `0x2000`, and `0xC0` as one mask; the cast press none, `0x801D343C..0x801D3468`), and all three hosts now count through `PondInput::from_engine_pad` |
 | `801d56e4` `clip_segment_2d` | wired | its one caller clips the fishing line's packet (`0x801D3D00`). The blamed endpoint was never the angler: `*s4 + 0x128` is vertex 37 of the **rod actor's** own model (scene models `0x19..0x1B`, spawned by the cast lock), posed in view space and bent by VDF sub-entry 0. `RodActor` ports `FUN_801D1C5C`, and `PondSession::line_frame` builds and clips the line on all three hosts - see [minigame-fishing.md](../subsystems/minigame-fishing.md#the-fishing-line) |
@@ -2047,7 +2044,7 @@ structure they blamed and are rewritten; every row stays held.
 | `8003053c` `spell_party_broadcast::broadcast` | wired | its three `jal` sites are menu code; the out-of-battle validator host `menu_validator` greys and refuses a Magic row that would affect nobody, on both hosts |
 | `80046870` `top_up_cooldown` | wired | the Incense window: an Incense confirm tops it up, the field region roll skips while it is open, and the Use list greys the row from `0xE0`. The world map runs no walk-regen tick, so its encounters are not gated |
 | `80030628` `build_shop_buy_rows` | wired | `ShopInventory::from_stock_record` keeps the record's order, and `World::try_arm_field_shop` - the merchant path both play hosts open through - runs the builder with the live Platinum Card probe (`shop_tail_rows_allowed`); a retail capture pins both row lists |
-| `80017bec` `refresh_object_grid_marks` | wired | retail runs it once at field init (`0x801D6BF8`) over the fresh `.MAP`, which is where the engine's field entry now runs it; the `retona` capture holds a refreshed cell the disc lacks |
+| `80017bec` `refresh_object_grid_marks` | wired | retail runs it once at field init (`0x801D6BF8`) over the fresh `.MAP`, which is where the engine's field entry runs it; the `retona` capture holds a refreshed cell the disc lacks |
 | `801d7b50` `window_rebuild_spawns_resident` | wired | retail's callers are the camera re-centre pair `FUN_80017DD4` / `FUN_80017EC8` (`0x80017E14` / `0x80017F08`), each after `FUN_800180EC` latches the box at the re-centre tile. `World::recentre_field_window` is that pair, called from the field entry's window install and the warp landing, `0x23` / `4C 51` player and leader-swap re-centres; the descriptor region stays resident on `FieldTerrain::static_window`, and both play hosts gate the sweep's placements on the list through `field_env::placed_draw_live`. The descriptor bits were checked in `FUN_8001ADA4` / `FUN_80043390`: draw kind `0` never draws, the `+0x74` bits stage an `IR0 = 0` depth cue (the identity) and `+0x10 \| 4` only culls off-screen |
 | `801d0748` `battle_magic_chip_mark` | live | the ring greys the Ra-Seru chip and refuses its arm on both hosts, and both draw the red cross-out `FUN_801DBC30(0xF8, 0x42)` (`0x801D12DC..0x801D12F4`) over it from the chrome atlas, alongside the Rot / Curse marks (`battle_hud::battle_ring_marks`) |
 | `801cef54` `dance_scene_entry` | wired | the mode half is `World::enter_dance` (the spawned actor is the beat clock); the venue half is `dance_venue`: `sync_dance_venue` stages the block base, view window and venue camera over the walked-in scene and restores them after, on the native window and the browser play page, and `DanceVenue::build` loads the `other7` block the stream id names with the five face stamps applied - drawn by the native window in place of the walked-in scene and baked by both browser pages, which frame it through the same camera |

@@ -29,6 +29,31 @@ pub enum ClutCellFxPhase {
 pub struct ClutCellFx {
     pub op: ClutCellFxOp,
     pub phase: ClutCellFxPhase,
+    /// The context the arm's halt-acquire raised `0x400` on, which the fade
+    /// clears when it completes. `None` for a fade spawned without the
+    /// acquire (the plain form, or a zero frame count: `a0 = 0`).
+    pub holder: Option<ClutFadeHolder>,
+}
+
+/// The context a halt-acquiring CLUT-cell fade holds: the arm's resolved
+/// target `s5`, which it passes the emitter as `a0` (`0x801E1C50`) and the
+/// fade keeps at `+0x94` until its completion clears that context's
+/// `+0x10 & 0x400` (`0x801E4B08..0x801E4B24`). A cross-context op on a held
+/// target waits at the dispatcher prologue (`0x801DE90C..0x801DE944`), so a
+/// record that fades one actor twice in a row holds at the second until the
+/// first has run its frames: `garmel`'s Zeto's-defeat record parks on
+/// `CC 1D 61 .. 08 00` for three frames behind the one before it.
+///
+/// REF: FUN_801DE840 (0x801E1B9C..0x801E1C58), FUN_801E4794
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClutFadeHolder {
+    /// The engine's single field context ([`World::field_ctx`]), standing in
+    /// for a context the channel set does not carry.
+    FieldCtx,
+    /// A MAN partition-1 placement's channel, by placement slot.
+    Npc(u8),
+    /// A partition-0 object-bind channel, by its flat record index.
+    Object(u16),
 }
 
 /// One live single-source CLUT blend fade - the actor field-VM `4C DB`
@@ -81,13 +106,72 @@ impl World {
     ///
     /// PORT: FUN_801E4C58
     pub fn spawn_clut_cell_fx(&mut self, payload: &[u8; 14]) {
+        self.spawn_held_clut_cell_fx(payload, None);
+    }
+
+    /// [`Self::spawn_clut_cell_fx`] for an arm that took the halt-acquire:
+    /// the fade holds `holder` until it completes ([`ClutFadeHolder`]).
+    ///
+    /// PORT: FUN_801E4C58
+    pub fn spawn_held_clut_cell_fx(&mut self, payload: &[u8; 14], holder: Option<ClutFadeHolder>) {
         let op = ClutCellFxOp::from_payload(payload);
         let phase = if op.frames == 0 {
             ClutCellFxPhase::Immediate
         } else {
             ClutCellFxPhase::Pending
         };
-        self.ambient.clut_fx.push(ClutCellFx { op, phase });
+        let holder = holder.filter(|_| op.frames != 0);
+        self.ambient.clut_fx.push(ClutCellFx { op, phase, holder });
+    }
+
+    /// Whether a live CLUT-cell fade still holds `holder` (its `0x400`).
+    pub fn clut_fade_holds(&self, holder: ClutFadeHolder) -> bool {
+        self.ambient
+            .clut_fx
+            .iter()
+            .any(|fx| fx.holder == Some(holder))
+    }
+
+    /// The halt clear `32 <id> 0A` on a context a fade holds: the bit drops
+    /// and the fade runs on to its frames.
+    // REF: FUN_801DE840 (op 0x32)
+    pub fn clear_clut_fade_hold(&mut self, holder: ClutFadeHolder) {
+        for fx in self
+            .ambient
+            .clut_fx
+            .iter_mut()
+            .filter(|fx| fx.holder == Some(holder))
+        {
+            fx.holder = None;
+        }
+    }
+
+    /// A completed fade's teardown: clear the held context's `0x400`.
+    // REF: FUN_801E4794 (0x801E4B08..0x801E4B24)
+    fn release_clut_fade_holder(&mut self, holder: ClutFadeHolder) {
+        match holder {
+            ClutFadeHolder::FieldCtx => self.field_ctx.flags &= !0x400,
+            ClutFadeHolder::Npc(slot) => {
+                for c in self
+                    .field_vm
+                    .channels
+                    .iter_mut()
+                    .filter(|c| !c.object_bind && c.placement_index == usize::from(slot))
+                {
+                    c.ctx.flags &= !0x400;
+                }
+            }
+            ClutFadeHolder::Object(key) => {
+                for c in self
+                    .field_vm
+                    .channels
+                    .iter_mut()
+                    .filter(|c| c.object_bind && c.placement_index == usize::from(key))
+                {
+                    c.ctx.flags &= !0x400;
+                }
+            }
+        }
     }
 
     /// Spawn the single-source CLUT blend fade from field-VM `4C DB`'s
@@ -116,9 +200,10 @@ impl World {
     /// each advancing the fade by [`legaia_engine_vm::frame_clock::FrameClock::frame_step`] vsyncs (the retail
     /// `counter += DAT_1F800393` cadence) and writing the interpolated row to
     /// the destination cell. A completed fade performs the final cell-B copy
-    /// / flat fill and clears the script context's halt bit, matching the
-    /// retail teardown (`*(ctx+0x94)+0x10 &= ~0x400`; the engine's single
-    /// [`Self::field_ctx`] stands in for the spawning context).
+    /// / flat fill and clears the halt bit of the context it holds
+    /// ([`ClutFadeHolder`]), matching the retail teardown
+    /// (`*(fade+0x94)+0x10 &= ~0x400`); a fade spawned without the acquire
+    /// holds nothing.
     ///
     /// Returns `true` when any VRAM word changed (the host re-uploads its
     /// GPU copy). No-op (and drains the tick backlog) when no effects are
@@ -132,10 +217,10 @@ impl World {
         }
         let dt = self.clock.frame_step.max(1);
         let mut wrote = self.step_clut_blend_fx(vram, ticks, dt);
-        let mut clear_halt = false;
+        let mut released: Vec<ClutFadeHolder> = Vec::new();
         let mut still: Vec<ClutCellFx> = Vec::new();
         for fx in std::mem::take(&mut self.ambient.clut_fx) {
-            let ClutCellFx { op, phase } = fx;
+            let ClutCellFx { op, phase, holder } = fx;
             let mut fade = match phase {
                 ClutCellFxPhase::Immediate => {
                     apply_cell_write(vram, &op);
@@ -167,7 +252,7 @@ impl World {
                     ClutFadeStep::Done => {
                         apply_cell_write(vram, &op);
                         wrote = true;
-                        clear_halt = true;
+                        released.extend(holder);
                         done = true;
                         break;
                     }
@@ -178,12 +263,12 @@ impl World {
                     Some(f) => ClutCellFxPhase::Running(f),
                     None => ClutCellFxPhase::Pending,
                 };
-                still.push(ClutCellFx { op, phase });
+                still.push(ClutCellFx { op, phase, holder });
             }
         }
         self.ambient.clut_fx = still;
-        if clear_halt {
-            self.field_ctx.flags &= !0x400;
+        for h in released {
+            self.release_clut_fade_holder(h);
         }
         wrote
     }

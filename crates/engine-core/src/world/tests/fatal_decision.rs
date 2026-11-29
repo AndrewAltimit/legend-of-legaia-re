@@ -132,6 +132,38 @@ fn the_full_heal_cures_and_fills() {
     assert_eq!((fx[0].amount, fx[0].is_heal), (99, true));
 }
 
+/// Disc-gated: a party victim's full heal expands cue group `2` on its seat
+/// (`FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)` at `0x801F8110`), so the
+/// seat takes the call's colour word.
+#[test]
+fn the_full_heal_flashes_the_party_seat() {
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    let mut archive =
+        legaia_prot::archive::Archive::open(&dir.join("PROT.DAT")).expect("open PROT.DAT");
+    let entry =
+        archive.entries[legaia_game_tables::move_power::BATTLE_ACTION_OVERLAY_PROT_INDEX].clone();
+    let mut bytes = Vec::new();
+    archive.read_entry(&entry, &mut bytes).expect("read 0898");
+    let mut w = fd_world();
+    w.tables.move_power = Some(
+        legaia_engine_battle::move_power::MovePowerCatalog::from_overlay_0898(&bytes)
+            .expect("catalog"),
+    );
+    w.actors[VICTIM as usize].battle.render_color = 0x0080_8080;
+    w.apply_fatal_outcome(CASTER, VICTIM, FatalOutcome::FullHeal);
+    assert_eq!(
+        w.actors[VICTIM as usize].battle.render_color,
+        fd::FULL_HEAL_CUE_STATE
+    );
+    // A monster victim's heal makes no call.
+    w.actors[CASTER as usize].battle.render_color = 0x0080_8080;
+    w.apply_fatal_outcome(VICTIM, CASTER, FatalOutcome::FullHeal);
+    assert_eq!(w.actors[CASTER as usize].battle.render_color, 0x0080_8080);
+}
+
 #[test]
 fn the_steal_destroys_a_bag_item_and_the_tithe_takes_a_tenth() {
     // The first world seed whose draws pass the gate and reach the one

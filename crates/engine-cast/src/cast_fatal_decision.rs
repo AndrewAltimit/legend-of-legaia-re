@@ -37,8 +37,10 @@
 //! victim's wheel stops itself.
 //!
 //! The camera's `FUN_801D5854(caster, 8)` framing calls in arms 11 and 12
-//! and the full heal's CLUT reload and effect-list spawn (`FUN_800583C8`,
-//! `FUN_801E22C8`) are not ported here.
+//! are not ported here. The full heal's party-seat CLUT reload
+//! (`FUN_800583C8`) is the status-word sync's restore
+//! (`battle_status_clut::StatusClutState::sync_word`), and its cue group
+//! (`FUN_801E22C8`) the host's (`World::apply_fatal_outcome`).
 //!
 //! PORT: overlay_cast_fatal_decision_0954_801f6a58 (PROT 0954; every arm: the camera, the wheel, the stop, the sixteen outcomes)
 
@@ -91,6 +93,13 @@ pub const OPEN_CUE: u16 = 0x149;
 pub const STOP_CUE: u16 = 0x14A;
 /// Arm 7's landing cue when the slot is the full heal.
 pub const FULL_HEAL_STOP_CUE: u16 = 0x14B;
+/// The full heal's `FUN_801E22C8` call on a party victim (`0x801F80EC..
+/// 0x801F8110`): tint `a0`, colour word `a1`, group `a3`.
+pub const FULL_HEAL_CUE_TINT: u32 = 0x0080_8080;
+/// See [`FULL_HEAL_CUE_TINT`].
+pub const FULL_HEAL_CUE_STATE: u32 = 0x000F_FFFF;
+/// See [`FULL_HEAL_CUE_TINT`].
+pub const FULL_HEAL_CUE_GROUP: u8 = 2;
 
 /// The neutral tint word `0x20080200` the arms show a seat with.
 pub const NEUTRAL_TINT: u32 = 0x2008_0200;

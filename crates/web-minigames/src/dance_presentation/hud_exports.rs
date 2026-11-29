@@ -165,4 +165,40 @@ impl LegaiaMinigames {
             .join(",");
         format!("[{rows}]")
     }
+
+    /// The pose each face rig's live window holds in the running dance, one
+    /// entry per rig of [`Self::dance_face_rgba`] (`-1` = nothing stamped, or
+    /// no run): the run's own stamps (`DanceGame::face_rig_poses`) - the
+    /// entry's, then what each dancer tick and miss re-stamps, Noa's pose `4`
+    /// face once her misses reach four included.
+    pub fn dance_face_poses(&self) -> Vec<i32> {
+        let poses = self
+            .dance
+            .as_ref()
+            .map_or(legaia_engine_minigames::dance::ENTRY_FACE_RIG_POSES, |g| {
+                g.face_rig_poses()
+            });
+        poses.iter().map(|p| p.map_or(-1, i32::from)).collect()
+    }
+
+    /// Stamp the faces the run re-stamped since the last call into the
+    /// cast's VRAM ([`Self::dance_body_vram`]) through the kernel both play
+    /// hosts stamp with
+    /// (`legaia_engine_minigame_scenes::dance_venue::apply_face_restamps`),
+    /// and return the whole VRAM when it changed; empty otherwise.
+    pub fn dance_face_vram_step(&mut self) -> Vec<u8> {
+        let (Some(g), Some(b)) = (self.dance.as_mut(), self.dance_bodies.as_mut()) else {
+            return Vec::new();
+        };
+        if b.vram.len() != 1024 * 512 * 2 {
+            return Vec::new();
+        }
+        let mut vram = psx_tim::Vram::new();
+        vram.write_block(0, 0, 1024, 512, &b.vram);
+        if !legaia_engine_minigame_scenes::dance_venue::apply_face_restamps(g, &mut vram) {
+            return Vec::new();
+        }
+        b.vram = vram.as_bytes().to_vec();
+        b.vram.clone()
+    }
 }

@@ -29,10 +29,11 @@ nothing. This crate is the projection between them for:
   and the **rod and line** screen prims (`fishing_line_screen_prims`), and
   the **venue screens** (`fishing_venue_screen`: the hub menu, help pages,
   tackle list and point exchange, layered back to front);
-- the **battle value readout's layout** (`battle_value_readout_layout`): the
+- the **battle value readout's layout** (`battle_value_readout`,
+  `battle_value_readout_layout`): the
   combo cluster and the newest numeral per struck actor, seated through the
   host's camera;
-- smaller projections each host used to carry a copy of: the battle item
+- smaller projections both hosts draw from one copy: the battle item
   window's frame (`with_battle_item_frame`), the command-menu chip cluster
   (`battle_command`), the inventory item-use screen
   (`inventory_use_session_draws`), the developer menu's row list and Records
@@ -49,6 +50,13 @@ nothing. This crate is the projection between them for:
   Save, projected from the live sessions into `engine-ui::pause_menu`'s views
   for a host's `PauseMenuCtx`; and the save-select screen itself
   (`save_select_overlay_draws`), which the boot Continue -> Load path shares;
+- the **battle screen-FX layers** (`battle_fx`): the weapon-trail bands,
+  the move-FX afterimage streak and its ribbon, and PROT 0904's Theeder
+  beam, projected through the battle camera into PSX primitives;
+- the **title card** (`title_screens`): which title-TIM bands are up and how
+  bright, and the menu-glyph rows the no-title-art fallback draws;
+- the **run rules' screens** (`run_rules`): the New Game rules screen, the
+  Boss Rush intermission and result, and the pause menu's run line;
 - the **battle text list** (`battle_screens::battle_text_draws`,
   `battle_tutorial_stage_draws`): the HUD text, the submenu stand-ins, the
   tutorial rows and the timed-fight strip;

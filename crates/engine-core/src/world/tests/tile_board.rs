@@ -308,7 +308,9 @@ fn draw_list_places_each_cell_actor_at_world_centre() {
     assert_eq!(w.board.draw_list.len(), board.cells.len());
 }
 
-/// (c) Windowed mode restricts the draw set to the radius around the player.
+/// (c) Windowed mode restricts the cell pass to the radius around the
+/// player, and draws the three event tiles at their scatter points after it,
+/// inside the window or not (`0x801F02CC..0x801F03BC`).
 #[test]
 fn windowed_mode_restricts_draw_set_to_radius() {
     // 5x5 board, windowed (flag != 0), radius 1, player at the start cell
@@ -316,7 +318,13 @@ fn windowed_mode_restricts_draw_set_to_radius() {
     let mut w = install_board(hdr(5, 5, 0, 0, 1, 1, 0x30));
     let _ = w.tick();
     assert!(!w.board.draw_list.is_empty());
-    for d in &w.board.draw_list {
+    let board = w.board.grid.as_ref().unwrap().clone();
+    let (cells, events): (Vec<&legaia_engine_minigames::tile_board::TileDraw>, Vec<_>) = w
+        .board
+        .draw_list
+        .iter()
+        .partition(|d| !(8..=0xA).contains(&d.cell_value));
+    for d in &cells {
         assert!(
             d.col >= 3 && d.row <= 1,
             "cell ({},{}) outside the radius-1 window",
@@ -325,13 +333,17 @@ fn windowed_mode_restricts_draw_set_to_radius() {
         );
     }
     // The far corner is drawable on the board but excluded by the window.
-    assert!(
-        w.board
-            .draw_list
-            .iter()
-            .all(|d| !(d.col == 0 && d.row == 4))
-    );
-    assert!(w.board.draw_list.len() <= 4);
+    assert!(cells.iter().all(|d| !(d.col == 0 && d.row == 4)));
+    assert!(cells.len() <= 4);
+    let at: Vec<(u8, u8, u8)> = events
+        .iter()
+        .map(|d| (d.cell_value, d.col, d.row))
+        .collect();
+    let want: Vec<(u8, u8, u8)> = (8..=0xA)
+        .zip(board.event_tiles)
+        .map(|(v, (c, r))| (v, c, r))
+        .collect();
+    assert_eq!(at, want, "the event tiles at their scatter points");
 }
 
 /// (d) Exiting the board (landing on an event cell) despawns the tile actors

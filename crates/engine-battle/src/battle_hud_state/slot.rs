@@ -19,11 +19,6 @@ pub struct SlotSyncInfo<'a> {
     pub ap: Option<&'a ApGauge>,
 }
 
-/// Default popup lifetime in frames. PSX retail held damage numbers for
-/// roughly 1 s after the strike; the renderer fades them out over the
-/// last 16 frames.
-pub const DEFAULT_POPUP_FRAMES: u16 = 60;
-
 /// Per-slot HUD snapshot. Engines fold a battle-actor + status state
 /// into one of these once per frame; the renderer iterates `slots`.
 #[derive(Debug, Clone, Default)]
@@ -268,10 +263,9 @@ pub struct DamagePopup {
     /// Optional status hint for popups that surface a status application
     /// (`Toxic!` / `Sleep`). `None` for plain damage / heal popups.
     pub status: Option<StatusKind>,
-    /// Frames left before the popup expires.
-    pub frames_remaining: u16,
-    /// Total lifetime - used by the renderer to compute the fade alpha.
-    pub frames_total: u16,
+    /// Vsyncs since the push: the popup's age on the host's clock, for a
+    /// harness that seats it ([`Self::timer`] is what retires it).
+    pub vsyncs: u16,
     /// The ring timer `ctx[+0x85C]` as the renderer `FUN_801DF6B8` left it
     /// on its last draw: zeroed on push, stepped `0x10 * DAT_1F800393` by
     /// each draw (`0x801DF7B8..0x801DF7C8`), once a battle frame.
@@ -289,8 +283,7 @@ impl DamagePopup {
             is_heal: false,
             is_crit: false,
             status: None,
-            frames_remaining: DEFAULT_POPUP_FRAMES,
-            frames_total: DEFAULT_POPUP_FRAMES,
+            vsyncs: 0,
             timer: 0,
             drawn_step: 0,
         }
@@ -310,12 +303,6 @@ impl DamagePopup {
 
     pub fn with_status(mut self, status: StatusKind) -> Self {
         self.status = Some(status);
-        self
-    }
-
-    pub fn with_lifetime(mut self, frames: u16) -> Self {
-        self.frames_remaining = frames;
-        self.frames_total = frames;
         self
     }
 
@@ -339,13 +326,24 @@ impl DamagePopup {
         })
     }
 
-    /// Fade alpha in 0..=1, computed from frames_remaining / frames_total.
-    /// Engines render the popup with this multiplied into the text colour.
+    /// Whether the renderer has retired the entry: retail zeroes the ring
+    /// value after the draw whose stepped timer passed
+    /// [`POPUP_TIMER_LIMIT`](legaia_engine_battle_vm::battle_value_readout::POPUP_TIMER_LIMIT)
+    /// (`slti v0,v0,0x241` / `sw zero,0x83c(v1)` at `0x801DFD94..0x801DFDA0`),
+    /// and a zero value is skipped by every later draw (`beq v0,zero` at
+    /// `0x801DF730`). The numeral therefore lives a number of battle frames
+    /// set by the frame step, not a fixed span of vsyncs: thirteen draws at
+    /// step `3` (`battle_deene_lapis_strike`'s `--popup-trace` recording,
+    /// timers `48..=624`), nineteen at step `2`, thirty-seven at step `1`.
+    ///
+    /// PORT: FUN_801DF6B8 (`0x801DFD7C..0x801DFDA0`, the value's retirement)
+    pub fn retired(&self) -> bool {
+        self.timer > legaia_engine_battle_vm::battle_value_readout::POPUP_TIMER_LIMIT
+    }
+
+    /// Draw alpha: retail's quads are opaque and unmodulated (`0x2C808080`),
+    /// so a live numeral draws at full strength and a retired one not at all.
     pub fn alpha(&self) -> f32 {
-        if self.frames_total == 0 {
-            0.0
-        } else {
-            (self.frames_remaining as f32 / self.frames_total as f32).clamp(0.0, 1.0)
-        }
+        if self.retired() { 0.0 } else { 1.0 }
     }
 }

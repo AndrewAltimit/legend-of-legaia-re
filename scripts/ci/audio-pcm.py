@@ -12,7 +12,8 @@ Two channels per state:
     track  the state's track from its libsnd read cursor on: sequencer + SPU
     core   the state's SPU resumed sample for sample, with the state's open
            sequence bitmap zeroed in a scratch copy so nothing writes a voice:
-           the SPU model alone
+           the SPU model alone; ratchets its residual (dB) beside corr and level,
+           since a sample-exact core reads 1.0000 whatever moves under it
     xa     the same recording of a state with a CD-XA clip sounding, the resumed
            SPU subtracted: the CD input against the channel through the port's
            rate converter and cue gain. Rate, level and waveform; not the start.
@@ -21,7 +22,9 @@ Two channels per state:
     cast   the track channel with the engine's own cues mixed in: the fight
            seeded into a battle state by the retail comparison corpus's child,
            its mix recorded from the seed's gate on with the music bus silent
-           (`LEGAIA_DIAG_AUDIO_WAV`), over the cast's own seconds. A state inside
+           (`LEGAIA_DIAG_AUDIO_WAV`), over the cast's own seconds, its world
+           stream seated on the state's `rand()` word past the gate
+           (`LEGAIA_SEAT_GATE_RAND`). A state inside
            the capture band's `0x6F` seek seats what the seek has left off the
            state's CD controller (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`)
     cast_core  the engine's cast against a recording of the state with its open
@@ -110,10 +113,15 @@ STATES = [
     "noa_levelup_field_post",
     "ending_vignette_biron",
     "v0_1_battle_command_menu",
+    "menu_equipment_field",
+    "menu_options_field",
+    "door_warp_rim_elm_to_mei_house",
+    "noa_levelup_banner",
 ]
 CORE_STATES = ["mei_house_inside", "keikoku_chest_pre", "title_screen_new_game"]
-# The title screen times out into the attract sequence past this.
-SHORT_WINDOWS = {"title_screen_new_game": 10}
+# The title screen times out into the attract sequence past this; the level-up
+# banner's script leaves the victory theme seven seconds in.
+SHORT_WINDOWS = {"title_screen_new_game": 10, "noa_levelup_banner": 7}
 # A state with a CD-XA one-shot sounding: the decoded channel it reads, where in
 # that channel the state stands, and the stereo samples before the clip's stop.
 # The start is on the converter's own six-step phase: it repeats every 6 samples,
@@ -202,6 +210,9 @@ CUE_OWNER = 0x21  # a record's `+0x10` owner for the cue slot
 ADSR_RELEASE = 3  # mednafen's ADSR.Phase for release
 CORR_SLACK = 0.002
 LEVEL_SLACK = 0.05
+# The `core` channel's residual (dB under the recording): sample-exact cores sit
+# on the recorder's own rounding, so a rise of a dB is a model change.
+RESIDUAL_SLACK = 1.0
 
 
 def state_file(label: str, library: Path, manifest: dict) -> Path | None:
@@ -285,6 +296,20 @@ def capture_read_left(state: Path) -> int | None:
     if status == 2 and psr and psr > 0:
         return -(-psr * VSYNC_HZ // CPU_HZ) + LOGICAL_SEEK_VSYNCS
     return None
+
+
+RAND_SEED_WORD = 0x9010  # 0x80009010, the BIOS rand() seed word
+
+
+def state_rand_seed(state: Path) -> int:
+    """The state's BIOS `rand()` seed word (`0x80009010`): the world stream at
+    the state's own instant. A harness seat (`LEGAIA_SEAT_GATE_RAND`) at the
+    cast recording's gate, so a draw the cast makes past it (an arts shout's
+    clip pick) draws from retail's stream, not the seed's replay of the fight.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    return struct.unpack_from("<I", b, main_ram_offset(b) + RAND_SEED_WORD)[0]
 
 
 def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
@@ -511,6 +536,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
     if (st := state_file(label, library, manifest)) and (left := capture_read_left(st)):
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
+    if st := state_file(label, library, manifest):
+        env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
     if fresh:
         env["LEGAIA_DIAG_AUDIO_WAV_FRESH"] = "1"
     env.update({
@@ -705,7 +732,8 @@ def main() -> int:
         s = score(exe, ["--resume-state", str(silent)], wav, CORE_SECONDS * 44100,
                   work / f"{label}.core.json")
         results.setdefault(label, {})
-        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"])
+        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"],
+                              core_residual=s["residual_db"])
     for label, (channel, start, samples) in XA_STATES.items():
         if not want(label):
             continue
@@ -747,6 +775,8 @@ def main() -> int:
                     drops.append(f"{label}.{c}: {was} -> {v}")
                 elif c.endswith("level") and abs(v) > abs(was) + LEVEL_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")
+                elif c.endswith("residual") and v > was + RESIDUAL_SLACK:
+                    drops.append(f"{label}.{c}: {was} -> {v} dB")
         for d in drops:
             print(f"[drop] {d}")
         print(f"audio-pcm check: {len(drops)} drop(s)")

@@ -52,6 +52,7 @@ impl World {
         let seek = self.casting.module_cam.creature_seek.take();
         let rate = self.casting.module_cam.creature_rate.take();
         let impact = self.casting.module_cam.creature_impact.take();
+        let tint = self.casting.module_cam.creature_tint.take();
         let Some(slot) = self.casting.summon_actor_slot else {
             return;
         };
@@ -95,6 +96,12 @@ impl World {
         // An impact-selector store behind the installer (PROT 0904's arm 4).
         if let Some(sel) = impact {
             a.battle.impact_state = sel;
+        }
+        // A colour word and render flag behind the installer (PROT 0906's
+        // arm 4 hide).
+        if let Some((colour, flag)) = tint {
+            a.battle.render_color = colour;
+            a.battle.render_flag = flag;
         }
         // An anim-rate store `+0x21D` (PROT 0914's arm `0xC` ramp).
         if let Some(r) = rate {

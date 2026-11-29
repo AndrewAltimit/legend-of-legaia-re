@@ -89,12 +89,9 @@ impl World {
     /// REF: FUN_80056208 (called by the frame driver `FUN_80046A20` at
     /// `0x80046D60`, ahead of both battle state machines)
     pub(in crate::world) fn tick_battle_sideband(&mut self) -> bool {
-        // The fight's first round start, once the battle open lets the flow
-        // reach `0x14` ([`BattleState::battle_open_held`]).
-        if self.battle.round_open_pending && !self.battle.battle_open_held() {
-            self.battle.round_open_pending = false;
-            self.begin_battle_round();
-        }
+        // The fight's first round start is the menu SM's `0x14` arm, behind
+        // the glide stepper (`World::open_first_round_on_pass`), not the
+        // side-band's.
         // Cort's arrival starts after the entry sweep. Its flow byte reaches
         // `0x0C` only in state `0x0A`'s `0xB5` arm, which the battle tick
         // runs once the frame driver's counter has parked at `0xFF`
@@ -162,7 +159,7 @@ impl World {
     /// is idle until the fourth lesson is done; then it holds the fight until
     /// the countdown runs out (or a press lands with the sign-off box gone),
     /// and its expiry is the fight's exit arm.
-    fn run_sparring_hook_frame(&mut self) {
+    pub(in crate::world) fn run_sparring_hook_frame(&mut self) {
         use legaia_engine_battle::battle_tutorial::{COMPLETION_FADE, CountdownTick};
         // The completion tail runs on every hook frame, not only on a flow
         // edge: a lesson counter bumped to `4` outside a flow change (the
@@ -192,8 +189,20 @@ impl World {
         // the sign-off box is aged here (Cross skips it; it is non-waiting
         // style 9).
         self.tick_battle_tutorial_boxes();
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // The side-band calls the hook once a battle pass (`jal 0x801F6B70`
+        // at `0x80056418`), and its countdown drains by the pass's frame
+        // step times the rate byte (`0x801F7244..0x801F7274`): between passes
+        // it stands. The pad word it tests is the pass's, so a press made on
+        // a tick between passes is held for the next pass's test; the masks
+        // it clears (`0x801F7240..0x801F726C`) eat every press meanwhile.
+        // REF: FUN_801F6B70
+        let step = self.battle.pass_step();
+        self.battle.sparring_countdown_press |= pad_edge;
+        if step == 0 {
+            self.input.clear_edges();
+            return;
+        }
+        let pad_edge = std::mem::take(&mut self.battle.sparring_countdown_press);
         let Some(tut) = self.battle.tutorial.as_mut() else {
             return;
         };
@@ -338,8 +347,13 @@ impl World {
         // (`cort_evolved_card_first_menu`: both columns at `y = 0`).
         self.battle.arrival_spawn_anchor =
             Some(([v.seat.x, v.seat.y, v.seat.z], [0, v.seat.facing as i16, 0]));
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // Once a battle pass by the frame step (`DAT_1F800393`): the module's
+        // frame counter spawns its drops every eighth call, so run once a
+        // vsync it dropped them a step's times too often.
+        let step = self.battle.pass_step();
+        if step == 0 {
+            return;
+        }
         let effects = stage::arrival_tick(&mut self.battle.arrival, &mut v, step);
         self.battle.sideband.phase = v.phase;
         self.battle.sideband.ramp_delay = v.ramp_delay;
@@ -402,8 +416,12 @@ impl World {
             camera: self.stage_camera_or_seed(),
             seats: std::array::from_fn(|i| seat_of(self, slots[i])),
         };
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // Once a battle pass by the frame step, as the arrival's: the bursts
+        // (and their three `rand()` draws) fall every eighth call.
+        let step = self.battle.pass_step();
+        if step == 0 {
+            return;
+        }
         let mut st = self.battle.form_transition;
         let effects = {
             let mut rand = || self.next_rand() as u16;
@@ -604,13 +622,14 @@ impl World {
 
     /// `DrainFloatingElements` (`FUN_800355F0`) at the caption's expiry:
     /// the caption goes, the hold drops, and the flow SM's `0x14` arm - held
-    /// since the round start - runs.
+    /// since the round start - runs on the menu SM's pass, behind its glide
+    /// stepper (`World::open_first_round_on_pass`).
     fn drain_sparring_caption(&mut self) {
         // The caption is the one box any press dismisses.
         self.battle
             .tutorial_boxes
             .retain(|b| !b.any_press_dismisses);
-        self.begin_battle_round();
+        self.battle.round_open_pending = true;
         // The press that ended the caption is spent on it. The side-band runs
         // ahead of the tutorial-box ticker in the same frame, so without this
         // the one edge would also confirm the lesson box the round start just

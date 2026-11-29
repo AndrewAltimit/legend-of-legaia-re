@@ -1,7 +1,7 @@
 //! The field dialog pager `FUN_801D84D0` (PROT 0897) call by call against the
 //! panel's row window: typewriter pacing, the short-row hold, scrolling, page
-//! turns and confirm taps, over generated pages at every frame step and window
-//! size. The script feed `_DAT_801F3538` is the test's; transitional load states
+//! turns, confirm taps and the rows each call draws, over generated pages at
+//! every frame step and window size. The script feed `_DAT_801F3538` is the test's; transitional load states
 //! are dropped on both sides, so what compares is the record of states the
 //! player can see. Text is generated; no disc text is read.
 
@@ -177,8 +177,23 @@ fn the_pager_pages_as_retail_pages() {
             ));
         });
     }
+    // The rows each call drew (`FUN_80036888`: lead, unit cap, x, y).
+    let texts: std::rc::Rc<std::cell::RefCell<Vec<RowDraw>>> = Default::default();
+    {
+        let t = texts.clone();
+        cpu.hook(TEXT_DRAW, move |r, m| {
+            let y = m.rd32(r.r[psx_retail_exec::SP] + 0x10) as i16 as i32;
+            t.borrow_mut().push((
+                (r.r[psx_retail_exec::A0].wrapping_sub(1 + TEXT)) as usize,
+                r.r[psx_retail_exec::A2],
+                r.r[psx_retail_exec::A3] as i16 as i32,
+                y,
+            ));
+        });
+    }
     let world = legaia_engine_core::world::World::new();
     let mut framed = 0u32;
+    let mut typed_rows = [0u32; 3];
     let mut rng = Rng(0x5041_4745);
     let (mut waits, mut taps, mut autos) = (0, 0, 0);
     let mut ends = std::collections::BTreeMap::<u32, u32>::new();
@@ -235,6 +250,7 @@ fn the_pager_pages_as_retail_pages() {
             cpu.mem.wr32(0x1F80_03A0, 0x8018_0000);
             marks.set(0);
             boxes.borrow_mut().clear();
+            texts.borrow_mut().clear();
             assert_eq!(
                 cpu.call(PAGER, &[ACTOR]),
                 Stop::Returned,
@@ -242,6 +258,7 @@ fn the_pager_pages_as_retail_pages() {
                 cpu.calls
             );
             let mut drawn = boxes.borrow().clone();
+            let mut rows_drawn = texts.borrow().clone();
             cpu.mem.wr32(PRESSED, 0);
             // The script feed sees a free state as the call returns - or a
             // call later, when the record runs ops first.
@@ -260,8 +277,10 @@ fn the_pager_pages_as_retail_pages() {
                 cpu.mem.wr32(0x1F80_03A0, 0x8018_0000);
                 marks.set(0);
                 boxes.borrow_mut().clear();
+                texts.borrow_mut().clear();
                 assert_eq!(cpu.call(PAGER, &[ACTOR]), Stop::Returned);
                 drawn = boxes.borrow().clone();
+                rows_drawn = texts.borrow().clone();
                 resumed |= idle_call(&mut cpu, &text, &retail_prev, &mut rng, &mut idles);
                 feed(&mut cpu, &text, &retail_prev);
                 retail_calls += 1;
@@ -334,6 +353,49 @@ fn the_pager_pages_as_retail_pages() {
                     retail.0
                 );
                 framed += 1;
+                // The rows: retail's table rows at the scroll, or in `0x0B`
+                // the typed rows and the typing row cut at the reveal
+                // counter (`0x801D96A0..0x801D975C`), against the page the
+                // host draws, split on its newlines at the box's pen.
+                let retail_rows: Vec<(Vec<u8>, i32, i32)> = rows_drawn
+                    .iter()
+                    .map(|&(at, cap, x, y)| {
+                        let row: Vec<u8> = text[at + 1..]
+                            .iter()
+                            .take_while(|&&b| b != 0)
+                            .copied()
+                            .collect();
+                        let n = if cap == 0 {
+                            row.len()
+                        } else {
+                            (cap as usize).min(row.len())
+                        };
+                        (row[..n].to_vec(), x, y)
+                    })
+                    .filter(|(row, _, _)| !row.is_empty())
+                    .collect();
+                let page = port.page_bytes();
+                let port_rows: Vec<(Vec<u8>, i32, i32)> = page
+                    .split(|&b| b == legaia_font::NEWLINE)
+                    .enumerate()
+                    .map(|(i, row)| {
+                        (
+                            row.to_vec(),
+                            main.0,
+                            main.1 + snap.scroll_px + i as i32 * 0xF,
+                        )
+                    })
+                    .filter(|(row, _, _)| !row.is_empty())
+                    .collect();
+                assert_eq!(
+                    retail_rows, port_rows,
+                    "scenario {scenario} call {call} cap {capacity} state {:#x}: the rows",
+                    retail.0
+                );
+                if retail.0 == 0x0B {
+                    let full = rows_drawn.iter().filter(|r| r.1 == 0).count();
+                    typed_rows[full.min(2)] += 1;
+                }
             }
             assert_eq!(
                 cpu.mem.rd16(AUTO_PRESS) as i16,
@@ -406,7 +468,13 @@ fn the_pager_pages_as_retail_pages() {
     assert!(idles.iter().all(|&n| n > 50), "{idles:?}");
     assert!(resumes > 100, "{resumes}");
     assert!(framed > 5000, "{framed}");
+    // Typing with no row above, one, and two or more (`0x801D96B8`,
+    // `0x801D9714`).
+    assert!(typed_rows.iter().all(|&n| n > 100), "{typed_rows:?}");
 }
+
+/// One `FUN_80036888` row: `(lead, unit cap, x, y)`.
+type RowDraw = (usize, u32, i32, i32);
 
 /// A pager call in a free state before the feed, as when the record runs
 /// ops between two lines: the idle arm (`0x801D8708..0x801D8768`) clears the

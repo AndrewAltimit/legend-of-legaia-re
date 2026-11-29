@@ -298,8 +298,13 @@ impl World {
                     seq.phase = VictoryPhase::Loading {
                         frames_left: frames_left - 1,
                     };
-                } else {
+                } else if self.battle.pass_step() != 0 {
+                    // The load window is measured in vsyncs (the CD's), but
+                    // the results frame is a sequencer pass: it opens on the
+                    // first pass once the loads are in.
                     self.open_battle_results_frame(&mut seq);
+                } else {
+                    seq.phase = VictoryPhase::Loading { frames_left: 1 };
                 }
             }
             VictoryPhase::Results { hold } => {
@@ -308,8 +313,12 @@ impl World {
                     seq.pose_actor,
                     legaia_engine_battle_vm::battle_action::Pose::Idle,
                 );
-                let hold = hold.saturating_add(1);
-                if hold >= VICTORY_RESULTS_HOLD_FRAMES {
+                // `gp+0xA54 += DAT_1F800393` once a sequencer pass
+                // (`0x8004F758..0x8004F76C`), tested on the same pass
+                // (`0x8004F770..0x8004F77C`); between passes it stands.
+                let step = self.battle.pass_step();
+                let hold = hold.saturating_add(u16::from(step));
+                if step != 0 && hold >= VICTORY_RESULTS_HOLD_FRAMES {
                     // The exit fade (`0x8004F7B4..0x8004F7F0` / the wipe
                     // twin at `0x8004FB1C`): the same kind-2 template the
                     // escape teardown spawns - `B - F`, black -> white, a
@@ -324,22 +333,38 @@ impl World {
                         // returns to the field with the party standing.
                         self.floor_wiped_party_hp();
                     }
+                    // The fade pass stores `2` and falls through to the
+                    // tail's `+= DAT_1F800393` (`0x8004F7FC`, then
+                    // `0x8004FC50..0x8004FC7C`), so the phase leaves the
+                    // pass one step past its seed.
                     seq.phase = VictoryPhase::Exit {
-                        phase: VICTORY_FADE_PHASE_SEED,
+                        phase: VICTORY_FADE_PHASE_SEED + u16::from(step),
                     };
                 } else {
                     seq.phase = VictoryPhase::Results { hold };
                 }
             }
             VictoryPhase::Exit { phase } => {
-                let phase = phase.saturating_add(1);
+                // Once a pass: the frame driver's exit gate reads the
+                // halfword first (`slti v0,v0,0x43` at `0x80046DAC`) and the
+                // sequencer it calls later in the pass (`jal 0x8004E568` at
+                // `0x800470E4`) adds the frame step (`0x8004FC6C..0x8004FC7C`;
+                // the escape arm's `0x8004E70C..0x8004E724`). So the pass
+                // after the add that reaches `0x43` leaves. One a vsync with
+                // the test after the add, the battle left a pass early.
+                let step = self.battle.pass_step();
+                if step == 0 {
+                    return;
+                }
                 if phase >= VICTORY_EXIT_PHASE {
                     self.battle.victory = None;
                     self.battle.spoils_frames = 0;
                     self.finish_battle();
                     return;
                 }
-                seq.phase = VictoryPhase::Exit { phase };
+                seq.phase = VictoryPhase::Exit {
+                    phase: phase.saturating_add(u16::from(step)),
+                };
             }
         }
         self.battle.victory = Some(seq);
@@ -404,7 +429,7 @@ impl World {
         // fade lands on retail's pass.
         // PORT: FUN_8004E568 (`0x8004F738..0x8004F76C`, `0x8004F9DC..0x8004F9F8`)
         let hold = if seq.cause == BattleEndCause::MonsterWipe {
-            u16::from(super::BATTLE_PASS_STEP_PER_TICK)
+            u16::from(self.battle.pass_step())
         } else {
             0
         };

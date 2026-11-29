@@ -946,6 +946,46 @@ pub fn retail_ambient_streams(ram: &[u8]) -> Vec<RetailAmbientStream> {
         .collect()
 }
 
+/// Every field-actor-ticked placement whose walk kernel runs a budgeted
+/// op-`0x38` turn at the save: the halt bit `+0x10 & 0x400` up and the op
+/// the acquire seated at `+0x94` (`sw s0,0x94(s5)`, the shared halt-acquire
+/// store) a `38 <op0> <op1>` with a non-zero budget. Returns the flat index
+/// `+0x50`, the two operands and the frames the kernel has spent on it
+/// (`+0x54`). How far a turn has run is time since its arm, which a seed's
+/// own run does not replay.
+// REF: FUN_801DE840 (case 0x38), FUN_8003774C (case 0x38)
+pub fn retail_held_turns(ram: &[u8]) -> Vec<(u16, u8, u8, u16)> {
+    let player = game_anchors::player_ptr(ram);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| Some(n) != player && game_anchors::u32_at(ram, n + 0x0C) == 0x8003_BC08)
+        .filter(|&n| game_anchors::u32_at(ram, n + 0x10) & 0x400 != 0)
+        .filter_map(|n| {
+            let op = game_anchors::u32_at(ram, n + 0x94);
+            if !(0x8000_0000..0x8020_0000).contains(&op) {
+                return None;
+            }
+            let code = game_anchors::u8_at(ram, op);
+            if code & 0x7F != 0x38 {
+                return None;
+            }
+            let at = op + if code & 0x80 != 0 { 2 } else { 1 };
+            let (op0, op1) = (
+                game_anchors::u8_at(ram, at),
+                game_anchors::u8_at(ram, at + 1),
+            );
+            (op1 & 0x7F != 0).then(|| {
+                (
+                    game_anchors::u16_at(ram, n + 0x50),
+                    op0,
+                    op1,
+                    game_anchors::u16_at(ram, n + 0x54),
+                )
+            })
+        })
+        .collect()
+}
+
 /// The placement a talk holds and the heading its touch saved: the one
 /// field-actor-ticked placement whose own record runs (`+0x10 & 0x100`), and
 /// its `+0x5A`, which the touch post copies from `+0x26` before the snap
@@ -994,8 +1034,18 @@ pub fn walker_displayed_seat(pos: (i16, i16), prev: (i16, i16), lag: i32) -> (i1
 /// weights are the **displayed** frame's: the RAM's taken back by the
 /// display lag ([`rewind_morph_weights`]).
 pub fn retail_morphs(ram: &[u8]) -> Vec<MorphSeed> {
+    retail_morphs_lagged(ram, crate::retail_compare_battle::DISPLAY_LAG_PASSES)
+}
+
+/// [`retail_morphs`] as the RAM holds them, not taken back by the display
+/// lag: the walk film's seat, whose first engine step is the frame after
+/// the save.
+pub fn retail_morphs_ram(ram: &[u8]) -> Vec<MorphSeed> {
+    retail_morphs_lagged(ram, 0)
+}
+
+fn retail_morphs_lagged(ram: &[u8], lag_frames: u16) -> Vec<MorphSeed> {
     let step = crate::retail_compare_battle::frame_step(ram).max(1);
-    let lag_frames = crate::retail_compare_battle::DISPLAY_LAG_PASSES;
     let mut seen = std::collections::BTreeSet::new();
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
@@ -1470,6 +1520,36 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 wait_timer: game_anchors::i16_at(ram, n + 0x54),
                 loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
+            })
+        })
+        .collect()
+}
+
+/// The live positional sound emitters: [`retail_part_vm`]'s parts whose
+/// part-tick mode `+0x5A` is `5`, with their world position and levels.
+pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::AmbientEmitterSeed> {
+    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::u16_at(ram, n + 0x5A) == 5
+        })
+        .filter_map(|n| {
+            let rec = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
+            (rec < 0x10_0000).then_some(())?;
+            let h = |o: u32| game_anchors::i16_at(ram, n + o);
+            Some(legaia_engine_core::world::ambient::AmbientEmitterSeed {
+                vm: legaia_engine_core::world::ambient::AmbientVmSeed {
+                    record_off: rec,
+                    pc: h(0x70),
+                    wait_timer: h(0x54),
+                    loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+                    field_5c: h(0x5C),
+                },
+                pos: [h(0x14), h(0x16), h(0x18)],
+                levels: (h(0x90), h(0x92)),
             })
         })
         .collect()

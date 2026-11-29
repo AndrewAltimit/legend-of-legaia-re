@@ -1351,8 +1351,7 @@ impl PondSession {
             // state `0x1E` (`sw zero` at `0x801CFD44`), from the frame after
             // the landing - the lure tick lands the fish after the driver's
             // tail has drawn the landing frame's HUD.
-            visible: !matches!(self.phase, PondPhase::Idle | PondPhase::NoLure)
-                && !(self.phase == PondPhase::Landed && self.tick_entry == PondPhase::Landed),
+            visible: Self::catch_hud_drawn(self.phase, self.tick_entry),
             record: self.line_record,
             cast_power: self.cast_power(),
             line_extent: self.lure_actor.map_or(0, |l| l.y_fixed),
@@ -1360,6 +1359,16 @@ impl PondSession {
             tension: self.gauge.tension(),
             gauges_visible: self.phase == PondPhase::Hooked,
         }
+    }
+
+    /// Whether the session tail draws the catch HUD (`FUN_801d1580`, behind
+    /// the HUD word `DAT_801D9058` at `0x801D02F0..0x801D0304`) on a tick
+    /// that entered in `entry` and stands in `phase`: never at the shore or
+    /// on the no-lure screen, and not once the catch close-up (state `0x1E`)
+    /// has run its arm, which clears the word.
+    pub fn catch_hud_drawn(phase: PondPhase, entry: PondPhase) -> bool {
+        !matches!(phase, PondPhase::Idle | PondPhase::NoLure)
+            && !(phase == PondPhase::Landed && entry == PondPhase::Landed)
     }
 
     /// The landed catch's result plate this frame (`FUN_801D5298`, the

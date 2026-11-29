@@ -57,10 +57,10 @@ The sample pack is built for the climb from there to 99.
 | `maps/genesis_1f.toml` ... `_8f.toml` | The eight floors of the tower. |
 | `battle.toml` | The derived monsters, formations (five in waves), the tower and Isles encounter tables, one retail-scene override, eight bosses (every one refuses Run). |
 | `progression.toml` | The level curve past 40, EXP and gold multipliers, enemy scaling, level-up rewards at 55, 60, 70, 80, 90 and 99. |
-| `quests.toml` | An eleven-quest main chain ending in the First Breath, ten side quests, four Isles quests, five challenges. |
+| `quests.toml` | An eleven-quest main chain ending in the First Breath, twelve side quests, four Isles quests, five challenges. |
 | `dialog.toml` | Every line the pack says. |
 | `cutscenes.toml` | The tower intro on the first arrival in the Atrium, the voice on the throne speaking at the Gambler's Rest, the Sovereign rising before the last fight and the throne breaking after it, and each floor keeper's intro and fall. |
-| `modes.toml` | Two poker tables, two card duels, three golf courses, three race tracks (one each on the 1F floor), two prop-hunt arenas. |
+| `modes.toml` | Two poker tables, two card duels, three golf courses, three race tracks (one each on the 1F floor), two prop-hunt arenas, and Tower Game Night, a party night. |
 | `cards.toml` | The trading cards, boosters, dealer and drop rules. |
 | `items.toml` | 20 pack items (consumables, the Warden and Vigil gear, accessories), the Vigil set and the 5F Tower Armory. |
 | `audio.toml` | The pack's own drone track, its ambient loops (fire, water, wind, crowd, engine, drips, surf, birdsong) and boss stings, the tower bosses' victory music, the mode music at the Rest's tables. |
@@ -236,7 +236,9 @@ bounties (**Ironhide Ogres**, **Brass Sentinels**), **A Remedy for Stone**
 (hand in five Healing Fruit), **The Gilded Herd**, **Seasoned Hunter** (a
 hundred wins), **Echo of the Throne** (repeatable superboss rematch),
 **The Keeper's Tables** (win each of the Rest's five tables), **High
-Roller** and **Trial Master** (clear three challenges).
+Roller**, **Trial Master** (clear three challenges), **Tower Bounty
+Hunter** (four tower bounties) and **Echo Breaker** (break the Echo five
+times).
 
 Challenges: **Bare Hands** (ten rounds, no items, no magic), **Garden
 Sprint** (the Garden Gauntlet in twelve rounds), **Lone Fist** (Vahn alone

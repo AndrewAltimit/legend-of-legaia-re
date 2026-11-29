@@ -91,6 +91,24 @@ impl World {
             .into_iter()
             .find(|v| v.selector & 0x0FFF == seat.selector & 0x0FFF)
         else {
+            // A stream the capture holds unstarted: no variant selected
+            // (`+0x86` zero) and the cursor at its head, as one deferred
+            // since the scene's entry stands (`doman` flat 21 under its
+            // prologue's budgeted turn). The preamble selects its variant on
+            // the first tick it runs, from the head; the seed's own run had
+            // already started it.
+            if seat.selector == 0 && seat.pc == 0 {
+                let Some(chan) = self.npcs.ambient.get_mut(&slot) else {
+                    return false;
+                };
+                chan.live = None;
+                chan.vm.pc = 0;
+                chan.vm.cursor = seat.cursor;
+                chan.vm.wander_dir = seat.wander_dir;
+                chan.vm.wander_phase = seat.wander_phase;
+                chan.vm.default_move = seat.default_move;
+                return true;
+            }
             return false;
         };
         let Some(chan) = self.npcs.ambient.get_mut(&slot) else {

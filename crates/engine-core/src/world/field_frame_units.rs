@@ -312,6 +312,58 @@ pub fn derived_field_frame_cost(f: &FieldFrameFeatures) -> i32 {
     derived_field_frame_parts(f)[5]
 }
 
+/// A mid-scene camera re-centre `FUN_80017EC8` less its window sweep: the
+/// region latch `FUN_800180EC` and the `32 x 32` per-cell emit through the
+/// empty stub `FUN_8002B96C` (`0x80017F18..0x80017F78`), the same every call.
+/// A cycle-stamped PCSX-Redux profile of `son_arrival_from_doman`'s first
+/// field frame reads `39721` cycles (`810503` for the call, `770782` for the
+/// sweep); the disassembly's paths count `39708`.
+pub const RECENTRE_CYCLES: u32 = 39_721;
+
+/// The window sweep `FUN_801D7B50` by path, on PCSX-Redux's scale (`2` an
+/// instruction and `1` a data access, counted off the disassembly): the
+/// prologue, the empty-list exit and the epilogue; a row of the box
+/// (`0x801D7C2C..0x801D7C48`, `0x801D7E58..0x801D7E6C`); a cell without
+/// the spawn bit (`0x801D7C4C..0x801D7C84` and the inner tail); a cell
+/// whose anchor leaves the grid, by the test that drops it; one the init
+/// sweep owns; a spawning cell less its spawn call, and each optional actor
+/// flag it raises (`0x801D7D78`, `0x801D7DA8`, `0x801D7DD8`); and an actor
+/// the sweep frees off the old list (`0x801D7BC4..0x801D7BFC` with the free
+/// pair `FUN_80024DFC` / `FUN_800204A4`, `7` and `39` cycles on `kor5`).
+const SWEEP_FIXED_CYCLES: u32 = 73 + 24 + 34;
+const SWEEP_ROW_CYCLES: u32 = 31;
+const SWEEP_PLAIN_CELL_CYCLES: u32 = 46;
+const SWEEP_OFF_GRID_CELL_CYCLES: [u32; 4] = [58, 62, 66, 70];
+const SWEEP_OWNED_CELL_CYCLES: u32 = 89;
+const SWEEP_SPAWN_CELL_CYCLES: u32 = 273;
+const SWEEP_SPAWN_FLAG_CYCLES: u32 = 10;
+const SWEEP_FREE_CYCLES: u32 = 26 + 7 + 39;
+/// The spawn call `FUN_80024C88` (`FUN_80020DE0`'s actor create from the
+/// template and the `FUN_8003D344` copy), from the disassembly's straight
+/// path: no profiled re-centre spawns.
+const SWEEP_SPAWN_CALL_CYCLES: u32 = 1_200;
+
+/// The cycles one window sweep `FUN_801D7B50` over `paths` costs, `freed`
+/// actors coming off the old list first.
+pub fn window_sweep_cycles(
+    paths: &legaia_engine_field::field_regions::WindowSweepPaths,
+    freed: u32,
+) -> u32 {
+    SWEEP_FIXED_CYCLES
+        + freed * SWEEP_FREE_CYCLES
+        + paths.rows * SWEEP_ROW_CYCLES
+        + paths.plain * SWEEP_PLAIN_CELL_CYCLES
+        + paths
+            .off_grid
+            .iter()
+            .zip(SWEEP_OFF_GRID_CELL_CYCLES)
+            .map(|(n, c)| n * c)
+            .sum::<u32>()
+        + paths.owned * SWEEP_OWNED_CELL_CYCLES
+        + paths.spawns * (SWEEP_SPAWN_CELL_CYCLES + SWEEP_SPAWN_CALL_CYCLES)
+        + paths.spawn_flags * SWEEP_SPAWN_FLAG_CYCLES
+}
+
 /// One clip-arm primitive's price: kept models link theirs.
 const fn clip_prim(kept: bool) -> i64 {
     if kept {
@@ -361,6 +413,8 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     let actors = 5 * 120
         + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
         + match (f.player, f.player_clipped) {
+            // Its list entry is among the fixed ones.
+            _ if f.player_near_rejected => 0,
             (None, false) => PLAYER_CYCLES,
             (None, true) => {
                 NPC_CYCLES
@@ -397,7 +451,10 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
-        + n(f.sprite_parts).saturating_sub(n(f.default_arm_parts)) * SPRITE_PART_CYCLES
+        + n(f.sprite_parts)
+            .saturating_sub(n(f.default_arm_parts))
+            .saturating_sub(n(f.sprite_skipped_parts))
+            * SPRITE_PART_CYCLES
         + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
@@ -428,6 +485,9 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
             .saturating_sub(n(f.scroll_parts))
             .saturating_sub(n(f.emitter_parts))
             * TICK_PLAIN_PART_CYCLES;
+    // The frame's mid-scene camera re-centres, whose sweep the field VM runs
+    // inside the tick pass.
+    let tick = tick + n(f.event_cycles);
     let cycles = decoration + ground + actors + fog + tick;
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
@@ -602,5 +662,48 @@ mod tests {
         let cycles = (derived_field_frame_cost(&rings) - derived_field_frame_cost(&flat)) * 2146
             + 5 * SPRITE_PART_CYCLES as i32;
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
+    }
+
+    /// A player behind the near reject draws nothing: `garmel`'s Zeto
+    /// rising holds Vahn (`10` objects, `380` primitives) at view depth
+    /// `-3943`, and retail's draw walk spends `111` cycles on his entry.
+    #[test]
+    fn a_near_rejected_player_draws_nothing() {
+        let player = Some(crate::world::field_frame_cost::MeshCost {
+            objects: 10,
+            verts: 270,
+            groups: 41,
+            kinds: [0, 0, 0, 0, 21, 12, 197, 96, 3, 1, 43, 7],
+        });
+        let drawn = FieldFrameFeatures {
+            player,
+            ..FieldFrameFeatures::default()
+        };
+        let rejected = FieldFrameFeatures {
+            player_near_rejected: true,
+            ..drawn
+        };
+        let d = derived_field_frame_cost(&drawn) - derived_field_frame_cost(&rejected);
+        // The model's `59993` cycles of his draw, the interrupts on them.
+        assert!((27..=31).contains(&d), "{d}");
+        // The lists' fixed entries alone.
+        assert_eq!(derived_field_frame_parts(&rejected)[2], 0);
+    }
+
+    /// A sprite part the walk's first gate passes over (`+0x10 & 0xA`)
+    /// costs no draw.
+    #[test]
+    fn a_gated_sprite_part_draws_nothing() {
+        let drawn = FieldFrameFeatures {
+            sprite_parts: 12,
+            ..FieldFrameFeatures::default()
+        };
+        let gated = FieldFrameFeatures {
+            sprite_skipped_parts: 12,
+            ..drawn
+        };
+        let d = derived_field_frame_parts(&drawn)[2] - derived_field_frame_parts(&gated)[2];
+        // Twelve sprite draws at `3071` cycles.
+        assert!((16..=18).contains(&d), "{d}");
     }
 }

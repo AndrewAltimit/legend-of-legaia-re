@@ -16,6 +16,7 @@ mod arts_randomizer_runtime_e2e;
 mod arts_voice_retail_capture_disc;
 mod attached_light_cave01_retail_capture_disc;
 mod attached_light_retail_capture_disc;
+mod audio_sweep_looping_cues_disc;
 mod audio_trace;
 mod audio_trace_multi;
 mod battle_actor_tint_retail_capture;

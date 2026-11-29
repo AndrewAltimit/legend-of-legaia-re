@@ -78,7 +78,7 @@ mod spirit;
 use spirit::*;
 pub use spirit::{
     SPIRIT_AP_BAR_ELEMENT, SPIRIT_AP_PLATE_ELEMENT, SPIRIT_AP_RETAIL, SPIRIT_BAR_WIDTH_BIAS,
-    SPIRIT_CAMERA_DEPTH, SPIRIT_TURN_GAIN, extended_gauge, spirit_turn_gains,
+    SPIRIT_CAMERA_DEPTH, SPIRIT_TURN_GAIN, expand_cue_group_on, extended_gauge, spirit_turn_gains,
 };
 
 mod done;
@@ -88,7 +88,10 @@ pub use done::{hp_bar_drain_pending, restore_action_anim_rates, tick_cast_census
 
 mod run;
 use run::*;
-pub use run::{RUN_MESSAGE_ELEMENT, capture_takedown};
+pub use run::{
+    ESCAPE_EYE_Z_PULL_PER_VSYNC, RUN_MESSAGE_ELEMENT, capture_takedown, escape_exit_eye_z_pull,
+    run_band_eye_z_pull,
+};
 
 mod enemy_budget;
 pub use enemy_budget::*;

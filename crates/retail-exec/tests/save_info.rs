@@ -314,15 +314,21 @@ fn the_info_panel_draws_what_retail_draws() {
             // The caption wrapper draws from `x - width / 2` at `y + 7`
             // (`save_grid`'s differential): the port's line sits there.
             let text = slot_info_caption_draws_for(&rig.font, caption, off, (0, 0), 1);
-            let width = rig.font.layout_ascii(caption).advance_x as i32;
-            assert_eq!(
-                (text[0].dst.0, text[0].dst.1),
-                (
-                    0xA0 - width / 2 + rig.font.layout_ascii(caption).glyphs[0].dst_x,
-                    y + 0x18 + 7 + rig.font.layout_ascii(caption).glyphs[0].dst_y
-                ),
-                "{what}"
-            );
+            // Slid past the wrapper's `0xF1` gate the wrapper draws nothing
+            // (`save_grid` runs it live), and neither does the port.
+            if y + 0x18 >= 0xF1 {
+                assert!(text.is_empty(), "{what}: a gated caption");
+            } else {
+                let width = rig.font.layout_ascii(caption).advance_x as i32;
+                assert_eq!(
+                    (text[0].dst.0, text[0].dst.1),
+                    (
+                        0xA0 - width / 2 + rig.font.layout_ascii(caption).glyphs[0].dst_x,
+                        y + 0x18 + 7 + rig.font.layout_ascii(caption).glyphs[0].dst_y
+                    ),
+                    "{what}"
+                );
+            }
             let quads: Vec<&Ui> = body.iter().filter(|c| matches!(c, Ui::Quad(..))).collect();
             let icon = info_mode == SlotInfoMode::FreeBlock && saving;
             if !icon {

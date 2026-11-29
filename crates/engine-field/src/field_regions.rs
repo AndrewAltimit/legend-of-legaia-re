@@ -716,6 +716,83 @@ pub fn window_rebuild_spawns_resident(
     out
 }
 
+/// How the window sweep's cell loop leaves each cell of its box, by the path
+/// [`window_rebuild_spawns_resident`] takes through it: what the frame-cost
+/// model prices a re-centre's sweep from
+/// (`legaia_engine_core::world::field_frame_units::window_sweep_cycles`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WindowSweepPaths {
+    /// Rows of the box the outer loop visits (`x0..x1`, `0x801D7C2C`).
+    pub rows: u32,
+    /// Cells whose descriptor lacks the spawn bit (`0x801D7C80` taken).
+    pub plain: u32,
+    /// Cells whose footprint anchor leaves the grid, by the test that drops
+    /// them: `x < 0`, `z < 0`, `x >= 0x80`, `z >= 0x80`
+    /// (`0x801D7C94..0x801D7CAC`).
+    pub off_grid: [u32; 4],
+    /// Cells whose anchor tile the init sweep owns (`0x801D7CD0` taken).
+    pub owned: u32,
+    /// Cells that spawn, and of them those whose descriptor raises each of
+    /// the optional actor flags (`+0x1E`, `0x800`, `0x1000`).
+    pub spawns: u32,
+    pub spawn_flags: u32,
+}
+
+/// The paths [`window_rebuild_spawns_resident`] takes over `window`, cell by
+/// cell, with the same gates.
+pub fn window_sweep_paths(
+    descriptors: &[u8],
+    cells: &[u16],
+    window: (u8, u8, u8, u8),
+) -> WindowSweepPaths {
+    let (x0, z0, x1, z1) = window;
+    let mut p = WindowSweepPaths::default();
+    let cell_at = |tx: usize, tz: usize| -> Option<u16> { cells.get(tx + tz * 0x80).copied() };
+    for tx in i32::from(x0)..i32::from(x1) {
+        p.rows += 1;
+        for tz in i32::from(z0)..i32::from(z1) {
+            let d = cell_at(tx as usize, tz as usize).and_then(|cell| {
+                let base = usize::from(cell & 0x1FF) * MAP_OBJECT_DESCRIPTOR_STRIDE;
+                descriptors.get(base..base + MAP_OBJECT_DESCRIPTOR_STRIDE)
+            });
+            let Some(d) = d else {
+                p.plain += 1;
+                continue;
+            };
+            let flags = u16::from_le_bytes([d[0x12], d[0x13]]);
+            if flags & MAP_OBJECT_SPAWN_BIT as u16 == 0 {
+                p.plain += 1;
+                continue;
+            }
+            let (ax, az) = (tx + i32::from(d[6] as i8), tz + i32::from(d[7] as i8));
+            let off = if ax < 0 {
+                Some(0)
+            } else if az < 0 {
+                Some(1)
+            } else if ax >= 0x80 {
+                Some(2)
+            } else if az >= 0x80 {
+                Some(3)
+            } else {
+                None
+            };
+            if let Some(i) = off {
+                p.off_grid[i] += 1;
+                continue;
+            }
+            if cell_at(ax as usize, az as usize).is_none_or(|c| c & CELL_BIND_OWNED != 0) {
+                p.owned += 1;
+                continue;
+            }
+            p.spawns += 1;
+            p.spawn_flags += u32::from(d[0x1E] != 0)
+                + u32::from(flags & 0x800 != 0)
+                + u32::from(flags & 0x1000 != 0);
+        }
+    }
+    p
+}
+
 /// Region-record stride. Retail reads it from the resident byte
 /// `DAT_8007B31B`; in the disc corpus the table body is 8-byte records
 /// (`[x0, z0, x1, z1, type, 0, 0, 0]` - see the disc-gated structural test).

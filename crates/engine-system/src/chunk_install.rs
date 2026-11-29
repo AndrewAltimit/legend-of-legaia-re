@@ -136,6 +136,56 @@ pub fn seq_chunk_offset(stream: &[u8]) -> Option<usize> {
     host.hit
 }
 
+/// What one install of `stream` costs the CPU on PCSX-Redux's scale (`2` an
+/// instruction, `1` a data access): the BGM swap poller's stage 5
+/// (`FUN_8001E54C`), which runs inside a field frame's tick pass.
+///
+/// The copies are the byte loop `FUN_8001A8B0` (`0x8001A8BC..0x8001A8D0`, six
+/// instructions and two accesses a byte: `14` cycles); the VAB open and body
+/// transfer `FUN_8002630C`, whose SPU transfer is a DMA PCSX-Redux charges
+/// nothing for, and the release `FUN_8001FF58` and the SEQ open
+/// `FUN_80026410` are what a cycle-stamped profile read on `kor5`'s swap to
+/// its next track (`25000`, `355` and `950` cycles), and each chunk the walk
+/// steps costs its header read and dispatch. That swap's install read
+/// `242339` cycles less its interrupts.
+///
+/// REF: FUN_8001A8B0, FUN_8002630C, FUN_8001FF58, FUN_80026410
+pub fn install_cycles(stream: &[u8]) -> u32 {
+    const COPY_BYTE: u32 = 14;
+    const COPY_CALL: u32 = 12;
+    const VAB_OPEN: u32 = 24_657;
+    const SEQ_RELEASE: u32 = 355;
+    const SEQ_OPEN: u32 = 950;
+    const CHUNK: u32 = 80;
+    const FIXED: u32 = 160;
+    struct Pricer {
+        cycles: u32,
+    }
+    impl InstallHost for Pricer {
+        fn seq_release(&mut self, _id: i8) {
+            self.cycles += SEQ_RELEASE;
+        }
+        fn raw_copy(&mut self, _dest: CopyDest, data: &[u8]) {
+            self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32;
+        }
+        fn vab_upload(&mut self, _id: i8, _data: &[u8], _budget: Option<usize>) {
+            self.cycles += CHUNK + VAB_OPEN;
+        }
+        fn seq_install(&mut self, _record: SeqRecord, _id: i8, data: &[u8]) {
+            self.cycles += CHUNK + COPY_CALL + COPY_BYTE * data.len() as u32 + SEQ_OPEN;
+        }
+        fn set_stream_flag(&mut self) {
+            self.cycles += CHUNK;
+        }
+        fn transfer_mode(&self) -> u32 {
+            0
+        }
+    }
+    let mut host = Pricer { cycles: FIXED };
+    install_chunks(&mut host, &mut SeqSlot::default(), stream, usize::MAX);
+    host.cycles
+}
+
 /// Where a global-pool `music_01` entry's own bank and score sit: the byte
 /// offsets of the `pBAV` VAB header part and of the `pQES` score, both as the
 /// installer walk reaches them.
@@ -277,6 +327,25 @@ pub fn install_chunks<H: InstallHost>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The install's price is its copies at `14` cycles a byte, the VAB open
+    /// and the SEQ open, over the chunks the walk steps.
+    #[test]
+    fn the_install_price_follows_the_copied_bytes() {
+        let chunk = |kind: u32, body: &[u8]| -> Vec<u8> {
+            let mut v = ((kind << 24) | body.len() as u32).to_le_bytes().to_vec();
+            v.extend_from_slice(body);
+            v
+        };
+        let mut a = chunk(0, &[0; 64]);
+        a.extend(chunk(2, &[0; 32]));
+        a.extend([0; 4]);
+        let mut b = chunk(0, &[0; 128]);
+        b.extend(chunk(2, &[0; 32]));
+        b.extend([0; 4]);
+        assert_eq!(install_cycles(&b) - install_cycles(&a), 64 * 14);
+        assert!(install_cycles(&a) > 950 + 96 * 14);
+    }
 
     /// Records every leaf call so tests can assert routing + payloads.
     #[derive(Default)]

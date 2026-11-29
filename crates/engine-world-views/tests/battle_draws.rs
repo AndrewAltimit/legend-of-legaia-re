@@ -153,6 +153,27 @@ fn special_starter_commit_freezes_the_battle_and_ghosts_the_dash() {
         legaia_engine_world_views::battle_draws::battle_ghost_draws(&world).len(),
         2
     );
+    // The render dispatcher's near reject drops a body behind the eye ahead
+    // of its draw tick, and the walk with it (`0x8001AEE0..0x8001AEF4`).
+    let stand = (
+        world.actors[0].move_state.world_x,
+        world.actors[0].move_state.world_z,
+    );
+    let pose = world.battle_draw_pose();
+    let behind = [(0, 30000), (0, -30000), (30000, 0), (-30000, 0)]
+        .into_iter()
+        .find(|&(x, z)| {
+            world.actors[0].move_state.world_x = x;
+            world.actors[0].move_state.world_z = z;
+            !world.battle_body_dispatched(0, &pose)
+        });
+    assert!(behind.is_some(), "one of the four stands is behind the eye");
+    assert!(legaia_engine_world_views::battle_draws::battle_ghost_draws(&world).is_empty());
+    assert_eq!(world.battle_frame_load().1, 0, "the frame cost counts none");
+    (
+        world.actors[0].move_state.world_x,
+        world.actors[0].move_state.world_z,
+    ) = stand;
     world.actors[0].active = false;
     assert!(legaia_engine_world_views::battle_draws::battle_ghost_draws(&world).is_empty());
 }
@@ -529,6 +550,7 @@ fn a_monster_ghost_draws_only_its_streams_channels() {
         color: [0x50, 0x20, 0x20],
         drawn,
         monster_parts,
+        shatter: None,
     };
     let d = ghost(None, Some(15)).drawn_objects(16).expect("bounded");
     assert!(d[..15].iter().all(|&o| o) && !d[15]);

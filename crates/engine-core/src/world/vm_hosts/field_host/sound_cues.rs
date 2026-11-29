@@ -103,6 +103,9 @@ impl FieldHostImpl<'_> {
             // the poller installs the incoming track and clears bit 0
             // (`0x8002472C`).
             self.world.audio.start_pending_commit = false;
+            // The release closes the slot's occupant (`FUN_80026520` at
+            // `0x801E029C`), whose `VSync(0)` holds the frame a vblank.
+            self.world.note_field_frame_vsync_wait();
         } else if sub_op == 6 {
             // Sub-6 raises sound-flag bit 2 (`0x801E01D8`): the next field
             // init keeps the audio ([`World::release_field_init_voices`]).

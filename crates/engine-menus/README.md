@@ -73,7 +73,9 @@ link into a dependent crate.
   window-list model the shop open / Sell slide-away programs run against,
   with engine-menu-runtime's `MenuRuntime::tick` driving the edges as `FUN_801DAFD4`
   does; see [`docs/formats/window-script.md`](../../docs/formats/window-script.md)),
-  `menu_open_sequence` (`FUN_801DAD6C`), `menu_cues` (which blip a frame's pad
+  `menu_open_sequence` (`FUN_801DAD6C`), `menu_slide_lock` (the
+  window-slide input lock `_DAT_8007BB80` every sub-screen reads before the
+  pad), `menu_cues` (which blip a frame's pad
   edges fire), `menu_glyph_atlas`, `save_menu_atlas` (the shared 256x256
   save / pause / battle-badge sprite bake), `debug_char_editor` (the
   developer character editor), `dev_menu_host` (the developer menu screen

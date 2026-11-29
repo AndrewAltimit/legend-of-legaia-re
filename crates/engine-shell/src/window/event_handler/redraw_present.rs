@@ -692,6 +692,20 @@ impl PlayWindowApp {
                 w.casting.sideband_read_left,
                 w.cast_drive_waiting()
             );
+            // `LEGAIA_SEAT_GATE_RAND`: the state's BIOS `rand()` seed word
+            // (`0x80009010`), the stream at the state's own instant, seated
+            // ahead of the next tick (`PlayWindowApp::seat_gate_rand`), so a
+            // draw the cast makes past its gate (an arts shout's clip pick)
+            // draws from retail's stream instead of the seed's replay.
+            if let Some(seed) = std::env::var("LEGAIA_SEAT_GATE_RAND")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+            {
+                GATE_RAND_SEAT.store(
+                    (1u64 << 32) | u64::from(seed),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+            }
             rec.start = Some(tick);
         }
         let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
@@ -851,7 +865,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 meta,
-                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk"
+                "tick,st7,phase,acting,frames,c6d8,cd,yaw,c87c,fade_white,fade_age,hp0,hp1,hp2,hp3,hp4,hp5,hp6,hp7,shot,rand,drive_seek_arm,drive_poll_arm,drive_busy,fade_level,guard,cost,parts,ghosts,over,work,wash,linked,lk_stage,lk_grid,lk_bodies,lk_ghosts,lk_shadows,lk_fx,lk_sprites,lk_trails,walk,pushes,p_leaf,p_derived,d_units,d_parts,d_walker,d_extra,d_irqs,p_pushed"
             );
             let mut cam = std::io::BufWriter::new(std::fs::File::create(dir.join("cam.csv")).ok()?);
             let _ = writeln!(cam, "tick,st7,phase,pitch,yaw,trx,try,trz,fx,fy,fz,c6da,step");
@@ -1095,7 +1109,7 @@ impl PlayWindowApp {
         use std::io::Write as _;
         let _ = writeln!(
             rec.meta,
-            "{tick},{st},{},{acting},{},{},{},{},{accum},{fade_white},{fade_age},{},{shot},{},{seek_arm},{poll_arm},{busy},{fade_level},{guard},{},{},{},{over},{},{},{},{},{}",
+            "{tick},{st},{},{acting},{},{},{},{},{accum},{fade_white},{fade_age},{},{shot},{},{seek_arm},{poll_arm},{busy},{fade_level},{guard},{},{},{},{over},{},{},{},{},{},{}",
             w.casting.module_phase,
             w.clock.display_frames,
             w.battle_ctx.frame_timer,
@@ -1127,6 +1141,15 @@ impl PlayWindowApp {
             },
             // The effect walker's price on the newest priced pass.
             w.battle.effect_walk_cost,
+            // Both pricings of the newest push's census
+            // (`BattleState::price_diag`), its derived terms in cycles.
+            w.battle.price_diag.map_or_else(
+                || "-1,-1,-1,-1,-1,-1,-1,-1,-1".to_string(),
+                |(n, leaf, derived, t)| format!(
+                    "{n},{leaf},{derived},{},{},{},{},{},{}",
+                    t.units, t.parts, t.walker, t.extra, t.irqs, w.battle.shadow_cost
+                )
+            ),
         );
         // `units.csv`: the census's count of the frame by the derived
         // pricing's units (`derived_cost::DerivedUnits`), beside `meta.csv`'s
@@ -1311,7 +1334,7 @@ impl PlayWindowApp {
                 let h = |o: usize| st.actor_u16(o) as i16;
                 let _ = writeln!(
                     f,
-                    "{tick},{i},{},{},{:#010x},{},{:#06x},{:#06x},{:#010x},{:#010x},{},{},{},{},{},{},{},{},{},{:#06x},{},{:#06x},{:#06x},{:#06x},{:#06x},{},{:#010x},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    "{tick},{i},{},{},{:#010x},{},{:#06x},{:#06x},{:#010x},{:#010x},{},{},{},{},{},{},{},{},{},{:#06x},{},{:#06x},{:#06x},{:#06x},{:#06x},{},{:#010x},{},{},{},{},{},{},{},{},{},{},{},{},{},{:#06x},{:#06x}",
                     part.model_sel,
                     u8::from(part.finished),
                     st.field_74,
@@ -1351,6 +1374,8 @@ impl PlayWindowApp {
                     h(0xBE),
                     h(0xC8),
                     h(0xCA),
+                    st.actor_u16(0xAA),
+                    st.actor_u16(0xAE),
                 );
             }
         }
@@ -1756,5 +1781,26 @@ fn retake_note(sc: &super::super::launch_options::ScreenshotConfig, want: u64) -
             legaia_engine_capture::camera_align::cam_pose_to_env(&t)
         ),
         None => want.to_string(),
+    }
+}
+
+/// The gate's `rand()` seat, pending for the next tick: bit 32 set and the
+/// seed word below it ([`PlayWindowApp::seat_gate_rand`]). The recorder runs
+/// on the present (`&self`), the tick on `&mut self`.
+#[cfg(feature = "oracles")]
+pub(super) static GATE_RAND_SEAT: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(feature = "oracles")]
+impl PlayWindowApp {
+    /// Seat the world stream on the word the audio recorder's gate left
+    /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
+    /// gate. A play host never sets it.
+    pub(super) fn seat_gate_rand(&mut self) {
+        let pending = GATE_RAND_SEAT.swap(0, std::sync::atomic::Ordering::Relaxed);
+        if pending >> 32 != 0 {
+            self.session.host.world.rng_state = pending as u32;
+            eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+        }
     }
 }

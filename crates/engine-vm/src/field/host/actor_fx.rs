@@ -131,8 +131,14 @@ pub trait FieldActorFxHost {
     /// `flags |= 0x400`) plus optional system-channel mirror via
     /// [`super::FieldHaltHost::field_halt_acquire_apply`]).
     ///
+    /// `acquired` is `true` when the arm took the halt-acquire before the
+    /// call (the extended form with a non-zero frame count): the emitter is
+    /// handed `ctx` as its owner (`a0 = s5`, `0x801E1C50`) and the fade's
+    /// completion clears that context's `0x400` (`0x801E4B08..0x801E4B24`).
+    /// On `false` the arm passes no owner (`a0 = 0`).
+    ///
     /// Default no-op. Hosts that model the emitter graph override.
-    fn spawn_clut_cell_fx(&mut self, ctx: &mut FieldCtx, payload: [u8; 14]) {
-        let _ = (ctx, payload);
+    fn spawn_clut_cell_fx(&mut self, ctx: &mut FieldCtx, payload: [u8; 14], acquired: bool) {
+        let _ = (ctx, payload, acquired);
     }
 }

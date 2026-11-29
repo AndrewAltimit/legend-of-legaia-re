@@ -136,6 +136,12 @@ pub struct CaptureCamArm {
     /// reads (PROT 0960's arm 5 zeroes Lu's `0x0D` so her charge stops
     /// where the arm leaves her).
     pub caster_clip_speed: Option<(u8, i16)>,
+    /// `(clip, byte)`: the arm's store into the solo byte `+0x87` of the
+    /// same action entry, which the anim tick stamps the history ring from
+    /// (`0x80048044..0x80048060`: id `0x11` for exactly `1`), so it turns
+    /// the clip's after-images on or off (PROT 0961's evolved-Cort fork
+    /// clears clip `6`'s on arm 2 and puts it back on its `0xFF` arm).
+    pub caster_clip_solo: Option<(u8, u8)>,
     /// `(clip, [start, end])`: the arm's stores into the loop window's bounds
     /// `+0x85` / `+0x86` alone, the count `+0x84` left as it stands (PROT
     /// 0963's arms 2 and 6 move clip 8's loop through the cannon's charge).
@@ -1036,6 +1042,18 @@ pub fn dead_end_crisis_camera(
     // (`0x801F6DDC`) bumps the stage and stores no rate.
     let caster_rate =
         (b5 && (phase == 2 || (phase == 1 && !hold))).then_some(FINAL_CRISIS_CASTER_RATE);
+    // The evolved Cort's after-images: arm 2's pass zeroes his ring id column
+    // (`sb zero,0x1fb(v0)` over `0x20` bytes, `0x801F7018..0x801F7028`) and
+    // the solo byte of clip `6` in his record (`lw v0,-0x6CB8(v0)` the record
+    // table `0x801C9348`, seat 3's, `lw v0,0x64(v0)`, `sb zero,0x87(v0)` at
+    // `0x801F7044`), so the clip arm 1 staged stops leaving them; the `0xFF`
+    // arm stores `1` back (`0x801F7850..0x801F786C`). Both behind the
+    // `0xB5` test.
+    let (ghost_ring_clear, caster_clip_solo) = match phase {
+        2 if b5 && !hold => (true, Some((FINAL_CRISIS_CLIP, 0))),
+        DEAD_END_CRISIS_DONE if b5 => (false, Some((FINAL_CRISIS_CLIP, 1))),
+        _ => (false, None),
+    };
     CaptureCamArm {
         shot: if hold { None } else { shot },
         drift,
@@ -1047,11 +1065,18 @@ pub fn dead_end_crisis_camera(
         },
         caster_write: CaptureSeatWrite {
             rate: caster_rate,
+            ghost_ring_clear,
             ..Default::default()
         },
+        caster_clip_solo,
         ..Default::default()
     }
 }
+
+/// The evolved Cort's clip PROT 0961's arm 1 stages in the `0xB5` formation
+/// (`sb v0,0x1da(s2)` at `0x801F6D58`), whose solo byte arms 2 and `0xFF`
+/// write ([`dead_end_crisis_camera`]).
+pub const FINAL_CRISIS_CLIP: u8 = 6;
 
 /// The anim rate PROT 0961 holds the evolved Cort's staged clip `6` at
 /// ([`dead_end_crisis_camera`], arms 1 and 2 of the `0xB5` formation).

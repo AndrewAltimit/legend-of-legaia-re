@@ -73,6 +73,7 @@ impl LegaiaRuntime {
         story: bool,
     ) -> Result<String, String> {
         self.field_morph_last.clear();
+        self.field_object_morph.clear();
         let host = self
             .scene_host
             .host_mut()

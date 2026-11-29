@@ -49,6 +49,25 @@ pub const ZENOIR_NEUTRAL_COLOUR: u32 = 0x2008_0200;
 /// to `0` (`0x801F787C`).
 pub const ZENOIR_RISE_ARM: u8 = 9;
 
+/// The creature record's entry PROT 0908's arm 9 slows: the record's third
+/// part offset (`lw v0,-0x6CA8(v0)` the record `0x801C9358`,
+/// `lw a2,0x54(v0)`), clip `2`, the run the creature plays from arm 7 and
+/// crosses over the victim on in arm 10.
+pub const ZENOIR_BRAKE_CLIP: u8 = 2;
+
+/// What each pass of arms 9 and 10 takes off [`ZENOIR_BRAKE_CLIP`]'s root
+/// speed `+0x0C`: `(step * scalar) / 4` (`mult` of `0x1F800393` by
+/// `0x1F80037D`, `sra v1,v1,0x2`, `subu` / `sh v0,0xc(..)` at
+/// `0x801F7830..0x801F7870` and `0x801F7914..0x801F7954`), the frame step
+/// times two at the normal scalar `8`. Arm 10 runs it ahead of its countdown
+/// test, so every pass of the arm slows the run that carries the creature
+/// over the victim, and the leaving pass zeroes the speed (`sh zero,0xc(v0)`
+/// at `0x801F79E4`) as it stands the creature on the victim's pair. A
+/// recording's run gains `936, 872, 808, ..` units every two passes.
+pub fn zenoir_brake(step: u8, scalar: u8) -> i16 {
+    ((i32::from(step) * i32::from(scalar)) >> 2) as i16
+}
+
 /// The arm PROT 0908's quarter-strength opening hit fires in.
 pub const ZENOIR_OPENER_ARM: u8 = 8;
 

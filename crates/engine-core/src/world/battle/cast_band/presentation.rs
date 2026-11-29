@@ -636,15 +636,18 @@ impl World {
 
     /// The armed wash as the drain draws it (`FUN_80046978`), for a host that
     /// keeps its target ([`Self::cast_frame_persists`]): subtractive, in the
-    /// farthest bucket, the colour times the frame step. The arms that arm it
-    /// run at the step's top (`4`, measured on PROT 0934's arms 6..24), and the
-    /// engine's own step is a vsync, so the drain takes the arms' value:
-    /// `0x101010` is the `(64, 64, 64)` a retail ordering table holds.
+    /// farthest bucket, each lane times the frame step `0x1F800393` and
+    /// clamped to `0xFF` (`lbu a0,0x7f(a3)` / `mult` / `slti 0x100` at
+    /// `0x80046994..0x800469EC`): at step `4` the `0x101010` PROT 0934's arms
+    /// 6..24 arm is the `(64, 64, 64)` a retail ordering table holds, at step
+    /// `3` it is `(48, 48, 48)`. The step is the frame's
+    /// ([`Self::module_frame_step`]); a fixed `4` darkened every step-`3` and
+    /// step-`2` frame of Ozma's arms by a quarter or a half again.
     pub fn cast_armed_wash_prim(&self) -> Option<legaia_render_kernels::screen_prim::ScreenPrim> {
         use legaia_render_kernels::screen_prim::{CornerDepth, ScreenPrim, fade_prim};
-        const ARMED_ARM_FRAME_STEP: u32 = 4;
         let rgb = self.cast_armed_wash()?;
-        let scaled = |shift: u32| (((rgb >> shift) & 0xFF) * ARMED_ARM_FRAME_STEP).min(0xFF);
+        let step = u32::from(self.module_frame_step());
+        let scaled = |shift: u32| (((rgb >> shift) & 0xFF) * step).min(0xFF);
         let word = scaled(16) << 16 | scaled(8) << 8 | scaled(0);
         let mut prim = fade_prim(word, 2, 0);
         if let ScreenPrim::Flat(q) = &mut prim {

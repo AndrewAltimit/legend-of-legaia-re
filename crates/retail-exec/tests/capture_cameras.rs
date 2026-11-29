@@ -1,6 +1,7 @@
 //! The capture-class bodies' cameras and countdowns, arm by arm off their module
 //! images, against the camera directors
-//! (`cast_module_camera::capture_camera_director`).
+//! (`cast_module_camera::capture_camera_director`), the phase-chain bodies
+//! (`cast_module_ticks::chain_bodies`) that carry a director among them.
 //!
 //! Each arm runs twice: once with its countdown word high, where a gated arm
 //! must hold, and once with the word one drain from zero, where it must pass.
@@ -91,6 +92,32 @@ fn bodies() -> Vec<Body> {
             action: 0xAE,
             director,
         });
+    }
+    // The phase-chain bodies (`cast_module_ticks::chain_bodies`) that carry a
+    // director: their cameras are framed by the same builder call.
+    for body in t::chain_bodies() {
+        let key = if t::capture_trampoline_for(body.prot_entry).is_some() {
+            body.body
+        } else {
+            cam::SINGLE_BODY
+        };
+        let Some(director) = cam::capture_camera_director(body.prot_entry, key) else {
+            continue;
+        };
+        for &action in body.action_ids {
+            if out
+                .iter()
+                .any(|b: &Body| (b.entry, b.va) == (body.prot_entry, body.body))
+            {
+                continue;
+            }
+            out.push(Body {
+                entry: body.prot_entry,
+                va: body.body,
+                action,
+                director,
+            });
+        }
     }
     // PROT 0949's Water Crystals (`0x59`) is a single-body module the
     // trampolines do not name: its body sits at the image's own entry.
@@ -286,6 +313,11 @@ fn seed(cpu: &mut Cpu, rng: &mut Rng, module: &[u8], body: &Body, phase: u8) -> 
 #[test]
 fn the_capture_cameras_frame_and_gate_as_retail_does() {
     differential!(
+        prot(935, 0x801F_69D8),
+        prot(936, 0x801F_69D8),
+        prot(937, 0x801F_69D8),
+        prot(947, 0x801F_69F0),
+        prot(948, 0x801F_69F0),
         prot(938, MYSTIC_CIRCLE),
         prot(938, CHAOS_BREATH),
         prot(940, MYSTIC_SHIELD),
@@ -1050,6 +1082,12 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 // (`0x801F828C..0x801F82A0`): on odd rounds the caster is on it.
                 if body.action == 0x6F && phase == 3 && round % 2 == 1 {
                     cpu.mem.wr8(ca + 0x1D9, 7);
+                }
+                // Earthquake's arm 3 waits for the caster's node cursor past
+                // `0x160` (`0x801F7140`), which arm 2's clip seat rewinds
+                // (`0x801F6FD0`): the clip has played on by the next pass.
+                if body.entry == 935 && phase == 3 {
+                    cpu.mem.wr16(NODES + caster * 0x100 + 0x68, 0x7FFF);
                 }
                 // Plasma Strike's clip gates on odd rounds: arm 5 waits for
                 // the caster's strike clip `0x0D` (`0x801F7B60`) and its

@@ -288,23 +288,20 @@ impl RetailBattle {
     /// The image child then retakes across the state's entry
     /// ([`Self::retake_across_band_entry`]). `battle_jou_party_wipe_results_retail`
     /// holds `3` against a lag of `6`.
-    /// The span gate on the engine's clock. A results gate's hold is
-    /// retail's `gp+0xA54`, which the results frame zeroes and then advances
-    /// by its own pass's vsync delta (`0x8004F738..0x8004F76C`): the results
-    /// pass already reads the frame step. The engine does the same at its
-    /// own step of one vsync a tick: it reads hold `1` on the tick that
-    /// stands for retail's results pass (a win's opening tick, the tick after
-    /// a wipe's signal), so retail's hold `h` is the engine's `h - step + 1`
-    /// (`battle_jou_gala_finisher_results_retail`, hold `3` at step `3`: the
-    /// RAM's camera still on the load window's stand-off). A harness mapping;
-    /// every other gate passes through.
+    /// The span gate on the engine's clock: retail's own. The results frame
+    /// zeroes `gp+0xA54` and advances it by its pass's frame step
+    /// (`0x8004F738..0x8004F76C`), and the engine's sequencer counts the
+    /// same way once a pass, so a capture's hold names the engine's pass
+    /// that reaches it. A hold no larger than the capture's step is the
+    /// results pass itself, whatever step the engine's pass runs at: the
+    /// engine's first pass with a hold (`battle_jou_gala_finisher_results_retail`,
+    /// hold `3` at step `3`: the RAM's camera still on the load window's
+    /// stand-off). A harness mapping; every other gate passes through.
     pub fn engine_span_gate(&self) -> SpanGate {
         match self.span_gate {
-            SpanGate::Results { hold } => SpanGate::Results {
-                hold: hold
-                    .saturating_sub(u16::from(self.frame_step.max(1)))
-                    .saturating_add(1),
-            },
+            SpanGate::Results { hold } if hold <= u16::from(self.frame_step.max(1)) => {
+                SpanGate::Results { hold: 1 }
+            }
             g => g,
         }
     }
@@ -1707,6 +1704,9 @@ impl RetailBattle {
                     arrival_walk: self
                         .arrival_walk_cursor
                         .filter(|_| !self.walk_clock_capture()),
+                    // The passes' own steps: a history that left the step
+                    // walked its units in other vsyncs than one step does.
+                    ring_steps: (self.step_run.1 < 16).then_some(self.recent_steps),
                 },
             )
     }
@@ -1781,6 +1781,7 @@ impl RetailBattle {
             target_ground,
             walk_phase: None,
             arrival_walk: None,
+            ring_steps: None,
         })
     }
 
@@ -1948,11 +1949,41 @@ impl RetailBattle {
     /// instead kills a monster the capture holds standing
     /// (`battle_tunnelb_warman_strike`'s Warman A, struck down where
     /// retail's idles behind the fight).
+    ///
+    /// A member who could not command sat the round out as well: a Numb or
+    /// Stone seat (the `& 0x404` whole-actor early-out; Numb zeroes `+0x1DE`
+    /// at `0x801EC09C`) or a fallen one reads category `0`, not `4`.
+    /// `battle_deroa_iota_v2_strike` holds Vahn and Gala on Spirit beside a
+    /// Numb Noa (Paralyzing Wave's), both Iotas on the round's wounded `833`;
+    /// a replay that read Noa's `0` as a swing struck Iota A down, and its
+    /// defeat fade drew additive over the cave's mist (a white body retail
+    /// does not show).
     pub fn party_spirit_round(&self) -> bool {
+        use legaia_engine_battle_vm::status_effects::display_flags::{NUMB, STONE};
+        let sat_out = |seat: usize, c: u8| {
+            c == 4
+                || (c == 0
+                    && (self
+                        .status
+                        .get(seat)
+                        .copied()
+                        .flatten()
+                        .is_some_and(|s| s & (NUMB | STONE) != 0)
+                        || self
+                            .party
+                            .get(seat)
+                            .copied()
+                            .flatten()
+                            .is_some_and(|p| p.hp == 0)))
+        };
         self.active_actor >= 3
             && self.queued_category == 3
-            && !self.party_categories.is_empty()
-            && self.party_categories.iter().all(|&c| c == 4)
+            && self.party_categories.contains(&4)
+            && self
+                .party_categories
+                .iter()
+                .enumerate()
+                .all(|(seat, &c)| sat_out(seat, c))
     }
 
     /// The maximum HP engine slot `slot` stands on when the capture's seat
@@ -2271,6 +2302,17 @@ impl RetailBattle {
                         && self.arts_queue
                         && self.harvest_pacing,
                     approach_idle: self.approach_start.and_then(|a| a.target_idle),
+                    // A monster's own physical turn only: the replay plays
+                    // it from the AI's stream every round, where a forced
+                    // cast or a seeded party action fires on the first turn
+                    // it is offered. Not past the end signal: the
+                    // sequencer's gate frames its pose seat, whatever round
+                    // the last swing fell in.
+                    round: (self.round_pin
+                        && seat >= 3
+                        && self.queued_category == 3
+                        && !self.span_gate.is_end())
+                    .then_some(self.round),
                     tough: self.party.iter().enumerate().any(|(i, c)| {
                         c.as_ref()
                             .is_some_and(|c| self.party_seat_pool_raised(i, c).is_some())

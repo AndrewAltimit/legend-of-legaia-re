@@ -87,6 +87,15 @@ pub fn party_cursor_on_entry(screen: PartyCursorScreen, cursor: u8) -> u8 {
 /// the row stays, at `0` coins too.
 pub const SYSTEM_FLAG_CASINO_COIN_ROW: u16 = 8;
 
+/// Whether the menu-open state raises [`SYSTEM_FLAG_CASINO_COIN_ROW`]: the
+/// casino coin bank is non-zero (`beqz a0` at `0x801DC7F4` over the bank
+/// word `0x800845A4`).
+///
+/// PORT: FUN_801DC6B4 (state 0's coin-row flag, `0x801DC7EC..0x801DC800`)
+pub fn menu_open_raises_coin_row(coins: u32) -> bool {
+    coins != 0
+}
+
 /// The ready check's Yes row (`DAT_801E46D0 & 0xFFF == 0` at `0x801d6de4`).
 pub const READY_CONFIRM_YES_ROW: u8 = 0;
 /// The row retail seeds the ready check's cursor to - `1`, which is No

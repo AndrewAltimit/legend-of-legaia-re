@@ -174,3 +174,50 @@ fn the_win_pose_and_its_camera_are_retails() {
     }
     assert!(halved > 500 && selected > 1000, "{halved} {selected}");
 }
+
+/// The sequencer's escape arm (`ctx[+0x07] == 0x67`, `0x8004E63C..0x8004E724`)
+/// against `run::escape_exit_eye_z_pull`: whatever the teardown byte
+/// `ctx[+0x0C]` reads (`1` hides the bodies and moves to `2`, `2` polls the
+/// fade), every pass pulls the eye-Z word `0x800840C0` in by `32 * step`
+/// and adds the step to the exit phase `ctx[+0x6CE]`.
+#[test]
+fn the_escape_arm_pulls_the_eye_in_every_pass() {
+    use legaia_engine_battle_vm::battle_action::escape_exit_eye_z_pull;
+    differential!(scus(SEQUENCER));
+    let (Some(mut cpu), Some(_scus)) = (scus_cpu(), scus()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    // The body hide and the fade poll.
+    for stub in [0x8001_7B94u32, 0x8002_5358] {
+        cpu.stub(stub, 0);
+    }
+    const EYE_Z: u32 = 0x8008_40C0;
+    const FRAME_STEP: u32 = 0x1F80_0393;
+    let gp = cpu.regs.r[GP];
+    let mut rng = Rng(0x4553_4350);
+    for round in 0..2000 {
+        let step = 1 + rng.below(4) as u8;
+        let teardown = rng.below(3) as u8;
+        let eye = rng.next() as i32 >> 8;
+        let phase = rng.below(0x40) as u16;
+        cpu.mem.wr32(CTX_PTR, CTX);
+        cpu.mem.wr32(gp + 0xA0C, CTX);
+        cpu.mem.load(CTX, &[0u8; 0x900]);
+        cpu.mem.wr8(CTX + 7, 0x67);
+        cpu.mem.wr8(CTX + 0xC, teardown);
+        cpu.mem.wr16(CTX + 0x6CE, phase);
+        cpu.mem.wr8(gp + 0x332, 0);
+        cpu.mem.wr8(FRAME_STEP, step);
+        cpu.mem.wr32(EYE_Z, eye as u32);
+        for s in 0..8u32 {
+            cpu.mem.wr32(ACTORS + 4 * s, ACTOR + 0x400 * s);
+        }
+        let at = format!("round {round}: step {step} teardown {teardown} eye {eye} phase {phase}");
+        assert_eq!(cpu.call(SEQUENCER, &[]), Stop::Returned, "{at}");
+        let pulled = eye.wrapping_sub(cpu.mem.rd32(EYE_Z) as i32);
+        assert_eq!(pulled, escape_exit_eye_z_pull(step), "{at}");
+        assert_eq!(cpu.mem.rd16(CTX + 0x6CE), phase + u16::from(step), "{at}");
+        assert_eq!(cpu.mem.rd8(CTX + 7), 0x67, "{at}");
+    }
+}

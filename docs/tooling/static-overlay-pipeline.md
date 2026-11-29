@@ -154,7 +154,7 @@ internal `jal` targets, above the map's default `--min-votes` floor - so
 flag at all. Three further signals, each independent of that vote:
 
 - All 218 internal `j` instructions (122 distinct targets) land inside the file
-  at that base, and none does at the two bases previously cited for it.
+  at that base, and none does at the two other bases a reading could take for it.
 - Ten of the eleven `jal` targets land on an `addiu sp, sp, -X` prologue; the
   eleventh lands on the image's first frameless leaf at file `+0x424`.
 - Three runs of consecutive in-image VA words - file `0x2b0..0x424`,
@@ -278,8 +278,8 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   file. The reproducibility test excludes both regions from the measurement -
   neither credited nor charged - keeping the ratio a statement about
   self-references. Those three read 6/6, 1/1 and 11/11 with the exclusion, are
-  mapped, and the acceptance floor rose from 0.60 to 0.90 because the noise the
-  old floor accommodated is gone. The bounds come from the map itself: a
+  mapped, and the acceptance floor is 0.90: with both regions excluded there is
+  no noise for a lower floor to accommodate. The bounds come from the map itself: a
   committed slot-A row's span, and the longest committed slot-B image.
 
   **`pointer_resolution` is one-sided and needs the string-anchor
@@ -331,8 +331,9 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   `0958..0960` are the decoded members of the band: RAM-anchored at the
   slot-B link base `0x801F69D8` (scenario `nivora_duel_mid_blazing_slash`
   holds 958 byte-resident there), module anatomy on
-  [`cast-module.md`](../subsystems/cast-module.md); they are not yet rows
-  in `static-overlays.toml`. See
+  [`cast-module.md`](../subsystems/cast-module.md); `static-overlays.toml`
+  carries them as `cast_blazing_slash`, `cast_megaton_press` and
+  `cast_plasma_strike`. See
   [`open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 
 ### A slot-B image is based by its own operands, not by `scan`

@@ -2,6 +2,7 @@
 
 mod actors_ui;
 mod media_ui;
+mod script_ui;
 mod viewport;
 
 use std::collections::HashMap;
@@ -54,16 +55,18 @@ pub enum Tab {
     Model,
     Audio,
     Text,
+    Script,
     Hex,
 }
 
 impl Tab {
-    const ALL: [Tab; 6] = [
+    const ALL: [Tab; 7] = [
         Tab::Overview,
         Tab::Textures,
         Tab::Model,
         Tab::Audio,
         Tab::Text,
+        Tab::Script,
         Tab::Hex,
     ];
 
@@ -74,6 +77,7 @@ impl Tab {
             Tab::Model => "3D model",
             Tab::Audio => "Audio",
             Tab::Text => "Text",
+            Tab::Script => "Script",
             Tab::Hex => "Hex",
         }
     }
@@ -86,6 +90,7 @@ impl Tab {
             Tab::Model => "model",
             Tab::Audio => "audio",
             Tab::Text => "text",
+            Tab::Script => "script",
             Tab::Hex => "hex",
         }
     }
@@ -127,8 +132,8 @@ pub struct Automation {
     pub media: Option<String>,
     /// `LEGAIA_EXPLORER_SEARCH`: start with this text in the archive search.
     pub search: Option<String>,
-    /// `LEGAIA_EXPLORER_FIND`: start with this text in the Text tab's find
-    /// field.
+    /// `LEGAIA_EXPLORER_FIND`: start with this text in the Text and Script
+    /// tabs' find fields.
     pub find: Option<String>,
     /// `LEGAIA_EXPLORER_PLAY`: press Play once the disc has loaded;
     /// `options` presses *Game options* instead, the game's launcher screen
@@ -398,6 +403,17 @@ pub struct App {
     hex_goto: String,
     /// The Text tab's find field: only lines holding every word show.
     text_filter: String,
+    /// The Text tab shows item-name tokens as the item's name.
+    text_item_names: bool,
+    /// The Script tab's record pick and find field.
+    script: script_ui::ScriptState,
+    /// The open disc's item names (`ItemNameTable::from_exe`), keyed by the
+    /// disc path they were read from; `None` inside when the executable has
+    /// no table this program knows.
+    item_names: Option<(
+        PathBuf,
+        Option<legaia_game_tables::item_names::ItemNameTable>,
+    )>,
     /// Where the transport's seek slider is being dragged to (seconds); the
     /// stream moves there when the pointer lets go.
     seek_drag: Option<f64>,
@@ -544,6 +560,9 @@ impl App {
             player,
             seek_drag: None,
             text_filter: String::new(),
+            text_item_names: true,
+            script: Default::default(),
+            item_names: None,
             hex_goto: String::new(),
             out_text,
             job: None,
@@ -610,6 +629,7 @@ impl App {
             app.filter = q;
         }
         if let Some(q) = app.auto.find.clone() {
+            app.script.filter = q.clone();
             app.text_filter = q;
         }
         if let Some(dir) = app.auto.extract_to.clone() {
@@ -2194,6 +2214,7 @@ impl App {
             Tab::Model => Some(a.tmds.len()),
             Tab::Audio => Some(a.vabs.len() + a.seqs.len()),
             Tab::Text => Some(a.mes.len() + a.dialog.len()),
+            Tab::Script => Some(a.scripts.len()),
             _ => None,
         };
         // The chosen tab stays the preference while walking entries; an entry
@@ -2231,12 +2252,16 @@ impl App {
         // row to one line at the minimum window width.
         ui.horizontal_wrapped(|ui| {
             // Tabs sit closer than ordinary buttons: a selectable tab needs
-            // no gap to read as separate, and the six fit one row of the
+            // no gap to read as separate, and the seven fit one row of the
             // narrowest pane.
             ui.spacing_mut().item_spacing.x = 2.0;
             // An entry with big counts would wrap the last tab onto a row of
-            // its own at the narrowest pane; the counts go first.
+            // its own at the narrowest pane; the counts go first, and the
+            // tabs' padding narrows with them.
             let room_for_counts = ui.available_width() >= TAB_COUNTS_MIN_WIDTH;
+            if !room_for_counts {
+                ui.spacing_mut().button_padding.x = TAB_PADDING_NARROW;
+            }
             for t in Tab::ALL {
                 let n = count(t);
                 let label = tab_label(t.name(), n.filter(|_| room_for_counts));
@@ -2259,6 +2284,7 @@ impl App {
             Tab::Model => self.model_tab(ui, &lib, &a),
             Tab::Audio => self.audio(ui, &lib, &a),
             Tab::Text => self.text(ui, &lib, &a),
+            Tab::Script => self.script_tab(ui, &lib, &a),
             Tab::Hex => {
                 if self.take_export_key() {
                     let name = format!("{}.BIN", lib.stem(a.index));
@@ -2347,6 +2373,37 @@ impl App {
                     .on_hover_text(format!("PROT index {} (0x{:X})", e.index, e.index));
                 ui.end_row();
             });
+        // A map-side entry shows nothing here; the place's dialog and the
+        // scripts that run its people are in the scene bundle of its block.
+        if crate::scripts_live_in_bundle(kind, holds.is_empty())
+            && let Some(b) = block
+        {
+            let bundle = (0..lib.entries.len()).find(|&p| {
+                lib.retail_block(lib.entries[p].index) == Some(b)
+                    && self.explorer.class_of(p).is_some_and(|c| {
+                        crate::kind_of_class(c.name()) == "Scene textures and models"
+                    })
+            });
+            if let Some(p) = bundle {
+                ui.add_space(6.0);
+                ui.add(
+                    egui::Label::new(format!(
+                        "This place's dialog and the scripts that run its people are in its \
+                         scene bundle, entry {:04}.",
+                        lib.entries[p].index
+                    ))
+                    .wrap(),
+                );
+                if ui
+                    .button(format!("Open entry {:04}", lib.entries[p].index))
+                    .on_hover_text("Select the scene bundle and show its dialog")
+                    .clicked()
+                {
+                    self.select(p);
+                    self.tab = Tab::Text;
+                }
+            }
+        }
         ui.add_space(8.0);
         // The technical half, behind a toggle the settings remember.
         let details = self.explorer.settings.overview_details;
@@ -3158,6 +3215,34 @@ impl App {
         }
         // Ctrl+E saves the first text block the tab shows.
         let mut key = self.take_export_key();
+        // Item-name tokens read as the item's name, from the disc's own
+        // executable; Save text keeps the markup a language pack takes.
+        if self
+            .item_names
+            .as_ref()
+            .is_none_or(|(p, _)| p != lib.source.path())
+        {
+            let exe_name = lib
+                .exe
+                .clone()
+                .unwrap_or_else(|| crate::library::USA_EXE.to_string());
+            let table = lib.executable().ok().and_then(|b| {
+                legaia_game_tables::item_names::ItemNameTable::from_exe(&b, &exe_name)
+            });
+            self.item_names = Some((lib.source.path().to_path_buf(), table));
+        }
+        let names = self
+            .item_names
+            .as_ref()
+            .and_then(|(_, t)| t.as_ref())
+            .filter(|_| self.text_item_names);
+        let shown_text = |raw: &str| -> String {
+            match names {
+                Some(t) => crate::splice_item_names(raw, |id| t.name(id).map(str::to_string)),
+                None => raw.to_string(),
+            }
+        };
+        let dialog_shown: Vec<String> = a.dialog.iter().map(|l| shown_text(&l.text)).collect();
         // The find field sits above the scrolling text, so it stays in
         // reach however far the lines are scrolled.
         let total_lines = a.dialog.len() + a.mes.iter().map(|m| m.messages.len()).sum::<usize>();
@@ -3179,10 +3264,9 @@ impl App {
                     self.text_filter.clear();
                 }
                 let terms = find_terms(&self.text_filter);
-                let shown = a
-                    .dialog
+                let shown = dialog_shown
                     .iter()
-                    .filter(|l| line_matches(&l.text, &terms))
+                    .filter(|l| line_matches(l, &terms))
                     .count()
                     + a.mes
                         .iter()
@@ -3221,6 +3305,11 @@ impl App {
                             }
                         }
                         ui.label(RichText::new(count_noun(a.dialog.len(), "dialog line")).strong());
+                        ui.checkbox(&mut self.text_item_names, "Item names")
+                            .on_hover_text(
+                                "Show the item-name tokens ({c2:77}) as the item's name, read \
+                             from the disc. Save text keeps the tokens either way.",
+                            );
                         const MARKUP: &str =
                             "language-pack markup: | = line break, {c1:00} = a name";
                         ui.add(egui::Label::new(RichText::new(MARKUP).weak()).truncate())
@@ -3231,11 +3320,16 @@ impl App {
                         .striped(true)
                         .num_columns(2)
                         .show(ui, |ui| {
-                            for l in a.dialog.iter().filter(|l| line_matches(&l.text, &terms)) {
+                            for (l, text) in a
+                                .dialog
+                                .iter()
+                                .zip(&dialog_shown)
+                                .filter(|(_, t)| line_matches(t, &terms))
+                            {
                                 any = true;
                                 let space = if l.from_man { "man" } else { "raw" };
                                 ui.monospace(format!("{space}:0x{:05X}", l.offset));
-                                ui.label(l.text.replace('|', "\n"));
+                                ui.label(text.replace('|', "\n"));
                                 ui.end_row();
                             }
                         });
@@ -4327,6 +4421,10 @@ fn cycle_tab(from: Tab, forward: bool, enabled: impl Fn(Tab) -> bool) -> Tab {
 /// The preview pane's width below which the tab labels leave out their counts.
 const TAB_COUNTS_MIN_WIDTH: f32 = 430.0;
 
+/// A tab's side padding below [`TAB_COUNTS_MIN_WIDTH`], where the seven tabs
+/// share one row of the narrowest pane.
+const TAB_PADDING_NARROW: f32 = 3.0;
+
 /// The hover line on each view's main export button.
 const EXPORT_KEY_HINT: &str = "Ctrl+E";
 
@@ -4907,7 +5005,7 @@ mod layout_tests {
 
     #[test]
     fn tab_cycling_skips_empty_tabs_and_wraps() {
-        let has = |t: Tab| !matches!(t, Tab::Audio | Tab::Text);
+        let has = |t: Tab| !matches!(t, Tab::Audio | Tab::Text | Tab::Script);
         assert_eq!(cycle_tab(Tab::Model, true, has), Tab::Hex);
         assert_eq!(cycle_tab(Tab::Hex, true, has), Tab::Overview);
         assert_eq!(cycle_tab(Tab::Overview, false, has), Tab::Hex);

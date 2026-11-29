@@ -928,6 +928,21 @@ fn the_options_window_and_its_popup_match() {
             (r.x, r.y),
         );
         same_text(&rig, &log, &text, &what);
+        // The cursor row's hand (`FUN_8002B994` kind 0 at `0x801D29DC`, the
+        // row test `0x801D29B8..0x801D29C0`), where the pause host seats
+        // `options_hand_cursor_sprite`: the row walk's advances above the
+        // cursor, ten pixels left of the pen.
+        let row_y_off: i32 = rows.iter().take(cursor as usize).map(|o| o.advance).sum();
+        let at = legaia_engine_ui::options_hand_cursor_sprite(
+            &legaia_engine_ui::SaveMenuAtlasRects::default(),
+            (r.x, r.y),
+            row_y_off,
+            (0, 0),
+            1,
+        )
+        .dst;
+        let got: Vec<(i32, i32)> = hands(&log).iter().map(|h| (h.x, h.y)).collect();
+        assert_eq!(got, vec![(at.0, at.1)], "{what}: the hand");
         edits += u32::from(edit);
         greys += log
             .iter()

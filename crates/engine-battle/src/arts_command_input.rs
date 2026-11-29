@@ -19,7 +19,9 @@
 //! count `ctx+0x19` and both are detailed at their sites in
 //! [`ArtsCommandInputSession::input`].
 //!
-//! The review screen's next press picks the art's target and commits it.
+//! The entry ends on the target cursor `0x5A`, raised on the member's current
+//! target before any press ([`ArtsCommandInputSession::raise_cursor`]); its
+//! press steps the target or commits it.
 //! **Begin | Reselect** (`0x6E`) is not this session's: retail raises it once
 //! for the whole party, after the last member that can act has committed
 //! (`crate::battle_input::CommandPhase::CommitConfirm`), and only a party of
@@ -140,7 +142,11 @@ pub enum ArtsInputPhase {
     /// bar up: Left / Right step the cursor (and raise the picker), Up /
     /// Down under the directional entry and the confirm commit on the
     /// member's current target, the cancel returns to the entry
-    /// ([`ArtsCommandInputSession::input`]).
+    /// ([`ArtsCommandInputSession::input`]). The battle host raises the
+    /// picker on the frame the entry ends
+    /// ([`ArtsCommandInputSession::raise_cursor`]), as retail does, so a
+    /// battle session passes through it within the frame; the Muscle Dome's
+    /// one-opponent flow keeps it.
     Review,
     /// Picking the art's target (retail's `0x5A` target cursor, with the
     /// committed bar still up).
@@ -806,6 +812,61 @@ impl ArtsCommandInputSession {
         };
     }
 
+    /// Raise the `0x5A` target cursor over an ended entry ([`ArtsInputPhase::Review`]),
+    /// standing on the member's current target [`Self::target_seat`]. A
+    /// no-op in any other phase.
+    ///
+    /// Every exit from the entry into `0x5A` (the auto-end and the confirm,
+    /// `0x801D20AC..0x801D20C8`; the replay, `0x801D2024..0x801D2040`)
+    /// calls `FUN_801D388C(0xC)`, the step that arms the camera's case `1`
+    /// on the target and slides the target plaque in, then the ring builder
+    /// `FUN_801D8A88` from `+0x1DD`, on the pass the flow byte changes. So
+    /// the cursor, its plaque and the camera are up before the first press;
+    /// the battle host raises it the frame the entry ends. With no live
+    /// monster to stand on the session stays in the review, whose first
+    /// press resolves it.
+    ///
+    /// PORT: FUN_801D0748 (`0x801D20AC..0x801D20C8`, the entry's `0x5A` raise)
+    pub fn raise_cursor(&mut self, party: [SlotState; 3], monsters: [SlotState; 5]) {
+        if !matches!(self.phase, ArtsInputPhase::Review) {
+            return;
+        }
+        let picker = self.seated_picker(party, monsters);
+        if !matches!(picker.outcome(), Some(PickerOutcome::NoCandidates)) {
+            self.phase = Self::picker_phase(picker);
+        }
+    }
+
+    /// A single-enemy picker standing on [`Self::target_seat`].
+    fn seated_picker(
+        &self,
+        party: [SlotState; 3],
+        monsters: [SlotState; 5],
+    ) -> TargetPickerSession {
+        let mut picker =
+            TargetPickerSession::new(TargetKind::SingleEnemy, self.party_slot, party, monsters);
+        if let Some(seat) = self.target_seat {
+            picker.seat_cursor(CursorRow::Enemy, seat);
+        }
+        picker
+    }
+
+    /// The phase a fresh picker leaves the session in.
+    fn picker_phase(picker: TargetPickerSession) -> ArtsInputPhase {
+        match picker.outcome() {
+            Some(PickerOutcome::Single { slot, row }) => ArtsInputPhase::Confirmed {
+                target_row: row,
+                target_slot: slot,
+            },
+            Some(PickerOutcome::Sweep { row }) => ArtsInputPhase::Confirmed {
+                target_row: row,
+                target_slot: 0,
+            },
+            Some(PickerOutcome::NoCandidates) => ArtsInputPhase::Aborted,
+            _ => ArtsInputPhase::Targeting { picker },
+        }
+    }
+
     /// Retail's `0x5A` cancel (`0x801D2304..0x801D23DC`): wipe the sixteen
     /// queue bytes and, for an entry opened from the arts input, return to
     /// it (`0x50`, case `0xF`), the committed pennants sliding off. The wipe
@@ -966,9 +1027,10 @@ impl ArtsCommandInputSession {
             }
             ArtsInputPhase::Review => {
                 // Retail's `0x5A` (`0x801D21CC..0x801D23EC`): one state for
-                // the review and the cursor. The picker is raised on the
-                // first press, standing on the member's current target, and
-                // the press is the cursor's.
+                // the review and the cursor. A session the battle host has
+                // not raised ([`Self::raise_cursor`]) raises the picker on
+                // the first press, standing on the member's current target,
+                // and the press is the cursor's.
                 let moves = ev.left || ev.right || ev.up || ev.down || ev.cross;
                 if !moves {
                     // A bare cancel is the cursor's last test, and needs no
@@ -980,27 +1042,7 @@ impl ArtsCommandInputSession {
                     }
                     return;
                 }
-                let mut picker = TargetPickerSession::new(
-                    TargetKind::SingleEnemy,
-                    self.party_slot,
-                    party,
-                    monsters,
-                );
-                if let Some(seat) = self.target_seat {
-                    picker.seat_cursor(CursorRow::Enemy, seat);
-                }
-                self.phase = match picker.outcome() {
-                    Some(PickerOutcome::Single { slot, row }) => ArtsInputPhase::Confirmed {
-                        target_row: row,
-                        target_slot: slot,
-                    },
-                    Some(PickerOutcome::Sweep { row }) => ArtsInputPhase::Confirmed {
-                        target_row: row,
-                        target_slot: 0,
-                    },
-                    Some(PickerOutcome::NoCandidates) => ArtsInputPhase::Aborted,
-                    _ => ArtsInputPhase::Targeting { picker },
-                };
+                self.phase = Self::picker_phase(self.seated_picker(party, monsters));
                 if matches!(self.phase, ArtsInputPhase::Targeting { .. }) {
                     self.cursor_input(ev);
                 }

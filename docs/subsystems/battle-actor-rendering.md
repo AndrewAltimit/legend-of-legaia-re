@@ -369,6 +369,11 @@ The per-actor draw tick `FUN_800480D8` runs `FUN_80049348`, which draws **two gh
 
 **A hidden body has none.** The tick reaches the walk only past its word-zero test (`bne v0,zero,0x80048244` at `0x800481CC`), so a cast module's hide (`+0x04 = 0`, `+0x21C = 0xFF`) takes the ghosts off with the body. PROT 0947 hides its caster on arm 2 and then flies the camera past where it stands.
 
+**Nor does a body behind the eye.** The render dispatcher `FUN_8001ADA4` calls the draw tick only for a node whose view depth `+0x34` is above `0xA0` (`slti v0,v0,0xa1` at `0x8001AEE8`, the battle body's arm), so the near reject that drops the body drops its ghosts with it. PROT 0910's creature stands behind the camera from arm 10 on: a `--ghost-trace` recording of `s88` draws its two ghosts on every frame of arm 9 and none from arm 10's first, with its clip, ring and rate unchanged. The port gates the ghost plan and the frame cost's ghost count on the same test (`World::battle_body_dispatched`), and counts no ghost of a retired seat. Grade `disassembly` + `capture`.
+
+**A shattering body's ghosts shatter.** The walk re-draws through the node, whose `+0x7A` it leaves alone, and `FUN_80048A08` routes every object of a node with a non-zero `+0x7A` to the shatter renderer `FUN_80029888` (`0x80048EE0..0x80048FC4`). That renderer reads the ghost word's mode byte itself: bit `0x80` raises ABE on every packet and the low bits pick the rule (`0x80029A84..0x80029AB0`), so the shards stay additive; it has no bank 2 and no `NCLIP`.
+PROT 0914's creature shatters through arm 14 with its after-images on, and a ghost drawn whole stood as an olive copy of Gola Gola across the shot where retail's shards have flown off it. Both hosts build a shattered ghost through the same kernel (`BattleGhostDraw::shatter`): the native window at the ghost's pose, the browser page from `play_battle_actor_ghost_shatter`, the kernel's corners over the bound mesh posed with the ghost's pose and drawn de-indexed in the ghost's place, as the page draws the body's own shards. Grade `disassembly` + `capture`.
+
 **Gate.** Ring id `> 0x10` (`sltiu 0x11` at `0x80049460`). The anim tick stamps the ring id from the committed record's own bytes, never from staging state:
 
 - A party seat copies the committed dynamic slot `+0x1D9` (`0x80047FCC`). A party art materialises at dynamic slot `0x10`, except the `0x1A` / re-staged-`0x10` commits, which land at `0x11`. Party mesh ghosts therefore belong to the **SpecialStarter dash** and to **chained** arts (a re-staged `0x10`); an ordinary art swing leaves the 2D weapon trail instead. Capture `battle_melee_hit_spark` holds Vahn at `+0x1D9 = +0x1FB = 0x11` mid-Somersault with his ghosts drawn, and Gimard at ring id `0x10` with none.
@@ -439,6 +444,7 @@ Facts pinned by capture and data:
 
 - `battle_gimard_tail_fire_a` / `_b` (Tail Fire striking Vahn) hold `+0x21F = 1`, `+0x0C = 0x1000` and a red `+0x04` word eight lane-units apart between the two frames (the arm-0 ease at `1 * 8` per frame). The struck Vahn reads red `160..248` over green / blue `8..80` across his texture.
 - The impact table's five words are red, two blues, a violet and white (`0x801F53D4`, parsed by `legaia_game_tables::move_power::parse_impact_effect_table`).
+- `battle_ropeway_party_gala_flying_knee_late` (Gala's Flying Knee on a Killer Bee) puts no tint on either monster seat: a store watch on seats `3` and `4` (`+0x04`, `+0x0C`, `+0x21C`, `+0x21F`) logs only arm 0's pass over a neutral word (`0x8005059C`) and the selector clear (`0x80050210`) every pass of the film. The orange on the bee in its first frames is the hit sparks over it, not the body's colour.
 - A colour word of `0` is the summon-hide's "not drawn" value (`FUN_800480D8`'s word-zero arm), not a black tint.
 
 **Engine.** Both hosts render the whole tint pass through the per-draw depth-cue seam, one rule for every writer. `World::battle_actor_draw_plan` runs `engine-battle-vm::battle_actor_tint` (the port of `FUN_8004A908`) and the draw tick `engine-battle-vm::battle_actor_tick` (`FUN_800480D8`) per body per frame; both hosts take the far colour and `IR0` from it and skip the bodies it does not draw.
@@ -591,11 +597,11 @@ The emitter is a loop of four (`0x801E0C64..0x801E0CE8`): a party acting actor (
 
 The packet builder `afterimage::build_afterimage_quad` carries retail's jitter law, brightness band, UVs, CLUT (`0x7700 + trail id`) and texpage (`0x0027`).
 
-The hosts used to rebuild one ribbon at draw time on a private generator for every move whose effect scene staged, whatever its list byte; no capture holds a retail streak from these three moves, so the gates are `disassembly`-grounded.
+No host rebuilds a ribbon at draw time or runs one for a move whose list byte does not gate it; no capture holds a retail streak from these three moves, so the gates are `disassembly`-grounded.
 
 Both hosts draw it through one function, `engine-screens::battle_fx::battle_fx_prims`: the packets as semi-transparent screen prims at `streak_pass::MOVE_FX_STREAK_OT`, projected through the battle VP with the 4x world scale composed.
 
-The layer composites under the text layer (`engine-screens::screen_layers`, split at `screen_prim::push_covers_text` as the screen-effect pushes are): its buckets, `0x18` and deeper, lie behind the HUD's `1` and `0`, so the status panels and the caption draw over a ribbon. Composited over the text, a Thunder Storm ribbon crossed Noa's panel and tinted the caption's last word; the `noaru_gilium_lv2_thunder_storm` film reads arm 5 `.977` to `.981` and arm 6 `.915` to `.919` under it.
+The layer composites under the text layer (`engine-screens::screen_layers`, split at `screen_prim::push_covers_text` as the screen-effect pushes are): its buckets, `0x18` and deeper, lie behind the HUD's `1` and `0`, so the status panels and the caption draw over a ribbon. Composited over the text, a Thunder Storm ribbon would cross Noa's panel and tint the caption's last word; the `noaru_gilium_lv2_thunder_storm` film reads arm 5 `.981` and arm 6 `.919` with the layer under it.
 
 Differences from retail:
 

@@ -148,6 +148,12 @@ impl LegaiaMinigames {
         if s.done {
             self.dance_countin = None;
         }
+        // The dancers' ticks run on every hall frame below state 10.
+        if s.ran
+            && let Some(g) = self.dance.as_mut()
+        {
+            g.advance_idle_clips(legaia_engine_minigames::dance::HALL_FRAME_STEP);
+        }
         let (ready, x, b, hold) = match s.banner {
             Some(e) => (1, e.x_offset, e.brightness, i32::from(e.hold)),
             None => (0, 0, 0, 0),

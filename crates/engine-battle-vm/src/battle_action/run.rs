@@ -10,10 +10,49 @@ use super::*;
 /// 0x18`).
 pub const RUN_MESSAGE_ELEMENT: u8 = 0x43;
 
+/// How far a granted flee pulls the eye-Z word `0x800840C0` in per vsync of
+/// frame step (`lbu 0x393` / `sll 0x5` / `subu` / `sw`).
+pub const ESCAPE_EYE_Z_PULL_PER_VSYNC: i32 = 32;
+
+/// The action SM's pull on the eye-Z word on a run-band pass of `state`:
+/// `0x64`'s success arm (`0x801E58D8..0x801E58F0`, behind the outcome
+/// pointer's `ctx + 0x189` test at `0x801E58BC`), each of `0x65`'s success
+/// passes (`0x801E59A4..0x801E59BC`, the failure arm stepping the yaw
+/// instead) and `0x66`'s teardown, unconditionally
+/// (`0x801E5A40..0x801E5A74`). `0` on any other state or a failed run.
+///
+/// PORT: FUN_801E295C (`0x801E58D8..0x801E58F0`, `0x801E59A4..0x801E59BC`, `0x801E5A40..0x801E5A74`)
+pub fn run_band_eye_z_pull(state: u8, escaped: bool, step: u8) -> i32 {
+    let pulls = match state {
+        0x64 | 0x65 => escaped,
+        0x66 => true,
+        _ => false,
+    };
+    if pulls {
+        ESCAPE_EYE_Z_PULL_PER_VSYNC * i32::from(step)
+    } else {
+        0
+    }
+}
+
+/// The results sequencer's escape arm (`ctx[+0x07] == 0x67`): every pass
+/// pulls the eye-Z word in by the same `32 * step`
+/// (`0x8004E6E8..0x8004E708`), ahead of the exit phase's add.
+///
+/// PORT: FUN_8004E568 (`0x8004E6E8..0x8004E708`)
+pub fn escape_exit_eye_z_pull(step: u8) -> i32 {
+    ESCAPE_EYE_Z_PULL_PER_VSYNC * i32::from(step)
+}
+
 pub(super) fn run_begin<H: BattleActionHost + ?Sized>(
     host: &mut H,
     ctx: &mut BattleActionCtx,
 ) -> StepOutcome {
+    // The roll is the arm's first call (`jal 0x801E791C` at `0x801E57C8`),
+    // ahead of the outcome line and the turn skip.
+    if let Some(escaped) = host.roll_escape() {
+        ctx.absorbed_seru = u8::from(escaped);
+    }
     ctx.frame_timer = 0x3C;
     // The outcome line: record `0x43`, whose content word `0x8007726C` the
     // roll pointed at the escaped (`ctx + 0x159`) or could-not-escape

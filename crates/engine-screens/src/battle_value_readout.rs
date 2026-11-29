@@ -102,10 +102,15 @@ pub fn battle_value_readout_layout_with(
     };
     let heal_tint = world.toggles.heal_numerals;
     let mut runs = Vec::new();
+    // The numeral renderer `FUN_801DF6B8` is a pass of the draw tick's
+    // preamble, which runs only while the battle is live
+    // (`DAT_8007BD71 == 0xFF`, `0x80048114..0x80048138`): once the end
+    // signal is up no numeral draws, whatever its timer.
+    let numerals_drawn = world.battle.end.is_none();
     for p in hud
         .popups_in_ring_order()
         .into_iter()
-        .filter(|p| p.status.is_none())
+        .filter(|p| numerals_drawn && p.status.is_none())
     {
         // The timer the renderer's last draw stepped, once a battle frame
         // (`DamagePopup::step_timer`); a numeral no draw has reached yet

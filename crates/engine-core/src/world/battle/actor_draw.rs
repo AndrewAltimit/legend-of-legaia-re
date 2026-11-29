@@ -257,10 +257,14 @@ impl crate::world::BattleGhostDraw {
     /// the walk's word never carries the double-sided bit, so a ghost keeps
     /// only its front faces. Drawn both-sided, an additive ghost adds its
     /// far shell over its near one and reads about twice retail's
-    /// (`battle_melee_hit_spark`'s Vahn).
+    /// (`battle_melee_hit_spark`'s Vahn). A shattering body's ghost draws
+    /// through the shatter renderer, which emits every triangle with no
+    /// `NCLIP` ([`BattleActorDrawPlan::nclip_mode`]).
     pub fn nclip_mode(&self) -> u32 {
         let word = legaia_engine_battle::battle_afterimage::ghost_draw_word(self.color);
-        if word & DOUBLE_SIDED_BIT != 0 {
+        if self.shatter.is_some() {
+            legaia_render_kernels::shatter::SHATTER_NCLIP
+        } else if word & DOUBLE_SIDED_BIT != 0 {
             0
         } else {
             BATTLE_BODY_NCLIP
@@ -344,6 +348,33 @@ impl World {
             *w = table.row(id);
         }
         out
+    }
+
+    /// Whether the render dispatcher reaches body `actor_idx`'s draw tick
+    /// under `pose`: its mode-2 near reject on the node's view depth
+    /// (`0x8001AEE0..0x8001AEF4`), the test
+    /// [`Self::battle_actor_draw_plan`] folds into its `drawn`. The draw tick
+    /// `FUN_800480D8` runs the after-image walk (`jal 0x80049348` at
+    /// `0x80048254`), so a body the dispatcher drops draws no ghosts either:
+    /// PROT 0910's creature stands behind the eye from arm 10 on, and a
+    /// `--ghost-trace` recording of `s88` holds two ghosts a frame through
+    /// arm 9 and none from arm 10's first frame, its clip, ring and rate
+    /// unchanged.
+    // REF: FUN_8001ADA4, FUN_800480D8
+    pub fn battle_body_dispatched(&self, actor_idx: usize, pose: &BattleCamPose) -> bool {
+        let Some(actor) = self.actors.get(actor_idx) else {
+            return false;
+        };
+        let view_z = legaia_engine_camera::projection::battle_view_depth(
+            pose,
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+            [
+                f32::from(actor.move_state.world_x),
+                f32::from(actor.move_state.world_y),
+                f32::from(actor.move_state.world_z),
+            ],
+        ) as i32;
+        tick::dispatch_draws(tick::FLAG_TRANSFORM, view_z)
     }
 
     /// This frame's draw decision for battle body `actor_idx` - `None` for an

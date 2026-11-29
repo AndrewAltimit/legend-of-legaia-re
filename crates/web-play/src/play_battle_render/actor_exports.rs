@@ -338,28 +338,59 @@ impl LegaiaRuntime {
         // ([`Self::play_battle_actor_pose`]) through the body's view map, as
         // the native override does.
         let view = self.battle_shatter_view(a.actor_idx);
-        let bones: Vec<legaia_render_kernels::shatter::BonePose> = self
-            .play_battle_actor_pose(i)
-            .as_chunks::<6>()
-            .0
-            .iter()
-            .map(|p| {
-                (
-                    [p[0] as i16, p[1] as i16, p[2] as i16],
-                    [p[3] as i16, p[4] as i16, p[5] as i16],
-                )
-            })
-            .collect();
-        legaia_render_kernels::shatter::shatter_local_triangles(
+        shatter_corners(
             &a.mesh.mesh.positions,
             &a.mesh.mesh.indices,
             &a.object_ids,
             &input,
-            |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, &view),
+            &self.play_battle_actor_pose(i),
+            &view,
         )
-        .into_iter()
-        .flatten()
-        .collect()
+    }
+
+    /// Ghost `g` of battle actor `i` broken by the shatter renderer
+    /// (`BattleGhostDraw::shatter`: the after-image walk re-draws through
+    /// the node, whose `+0x7A` routes every object to `FUN_80029888`), in
+    /// the [`Self::play_battle_actor_shatter`] shape: one object-local corner
+    /// per index of the bound mesh, swept at the ghost's own pose
+    /// ([`Self::play_battle_actor_ghost_pose`]) over the ghost frame's
+    /// morphed positions, as the native window's ghost pass builds it. The
+    /// page poses these with the ghost pose and draws them de-indexed in the
+    /// ghost's place. Empty while the body is whole or the ghost is not
+    /// active.
+    pub fn play_battle_actor_ghost_shatter(&self, i: u32, g: u32) -> Vec<f32> {
+        let (Some(br), Some(host)) = (self.battle_render.as_ref(), self.scene_host.host()) else {
+            return Vec::new();
+        };
+        let Some(a) = br.actors.get(i as usize) else {
+            return Vec::new();
+        };
+        if a.object_ids.is_empty() {
+            return Vec::new();
+        }
+        let Some(input) = legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world)
+            .into_iter()
+            .filter(|d| d.actor_slot as usize == a.actor_idx)
+            .nth(g as usize)
+            .and_then(|d| d.shatter)
+        else {
+            return Vec::new();
+        };
+        let morph = self.play_battle_actor_ghost_morph(i, g);
+        let positions: Vec<[f32; 3]> = if morph.len() == a.mesh.mesh.positions.len() * 3 {
+            morph.as_chunks::<3>().0.to_vec()
+        } else {
+            a.mesh.mesh.positions.clone()
+        };
+        let view = self.battle_shatter_view(a.actor_idx);
+        shatter_corners(
+            &positions,
+            &a.mesh.mesh.indices,
+            &a.object_ids,
+            &input,
+            &self.play_battle_actor_ghost_pose(i, g),
+            &view,
+        )
     }
 
     /// Battle actor `i`'s **arts after-image ghosts** this frame - the
@@ -403,6 +434,8 @@ impl LegaiaRuntime {
             .map(|(p, _)| ai::placement_pos(p));
         let mut out = Vec::new();
         for g in legaia_engine_world_views::battle_draws::battle_ghost_draws(&host.world) {
+            // A shattering body's ghost breaks up with it: the page draws
+            // it from [`Self::play_battle_actor_ghost_shatter`].
             if g.actor_slot as usize != a.actor_idx {
                 continue;
             }
@@ -528,4 +561,39 @@ impl LegaiaRuntime {
         }
         out
     }
+}
+
+/// The shatter renderer's object-local corners of a bound mesh, one per
+/// index: each object swept by the deformation row through the body's view
+/// map at `pose` (the page's six-`i32`-a-part pose shape), as the native
+/// window's shattered override builds them (`legaia_render_kernels::shatter`).
+fn shatter_corners(
+    positions: &[[f32; 3]],
+    indices: &[u32],
+    object_ids: &[u32],
+    input: &legaia_render_kernels::shatter::ShatterInput,
+    pose: &[i32],
+    view: &[[f32; 3]; 3],
+) -> Vec<f32> {
+    let bones: Vec<legaia_render_kernels::shatter::BonePose> = pose
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .map(|p| {
+            (
+                [p[0] as i16, p[1] as i16, p[2] as i16],
+                [p[3] as i16, p[4] as i16, p[5] as i16],
+            )
+        })
+        .collect();
+    legaia_render_kernels::shatter::shatter_local_triangles(
+        positions,
+        indices,
+        object_ids,
+        input,
+        |o| legaia_render_kernels::shatter::bone_sweep_frame(&bones, o, true, view),
+    )
+    .into_iter()
+    .flatten()
+    .collect()
 }

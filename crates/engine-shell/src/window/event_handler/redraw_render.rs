@@ -124,6 +124,8 @@ impl PlayWindowApp {
                 color_meshes: &self.color_meshes,
                 field_lit: &self.field_lit,
                 field_morph_live: &self.field_morph_live,
+                field_morph_obj: &self.field_morph_obj,
+                field_morph_sig: &self.field_morph_sig,
                 ground_heightfield: &self.ground_heightfield,
                 ground_crop: &self.ground_crop,
                 baka_gpu: &self.baka_gpu,

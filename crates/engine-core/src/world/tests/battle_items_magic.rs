@@ -169,17 +169,23 @@ fn battle_item_escape_returns_to_field() {
         "item consumed"
     );
     let mut exit_tick = None;
-    for i in 1..=(usize::from(World::VICTORY_EXIT_PHASE) + 8) {
+    for i in 1..=(usize::from(World::VICTORY_EXIT_PHASE) + 16) {
         world.tick();
         if world.mode != SceneMode::Battle {
             exit_tick = Some(i);
             break;
         }
     }
-    assert_eq!(
-        exit_tick,
-        Some(usize::from(World::VICTORY_EXIT_PHASE)),
-        "the `0x43` gate fires once the phase halfword reaches it"
+    // The halfword climbs by the frame step once a pass and the gate reads
+    // it on the pass after (`0x80046DAC` ahead of `jal 0x8004E568`): the
+    // exit falls within two passes past `0x43` vsyncs.
+    let exit = exit_tick.expect("the `0x43` gate fires");
+    let step = usize::from(world.battle_frame_step());
+    assert!(
+        (usize::from(World::VICTORY_EXIT_PHASE)
+            ..=usize::from(World::VICTORY_EXIT_PHASE) + 2 * step)
+            .contains(&exit),
+        "the `0x43` gate fires the pass after the phase halfword reaches it (tick {exit}, step {step})"
     );
     assert_eq!(world.mode, SceneMode::Field, "escaped back to the field");
     assert!(!world.battle.escaped, "escape flag reset by finish_battle");
@@ -747,17 +753,23 @@ fn battle_magic_escape_returns_to_field() {
         "submenu dropped on escape"
     );
     let mut exit_tick = None;
-    for i in 1..=(usize::from(World::VICTORY_EXIT_PHASE) + 8) {
+    for i in 1..=(usize::from(World::VICTORY_EXIT_PHASE) + 16) {
         world.tick();
         if world.mode != SceneMode::Battle {
             exit_tick = Some(i);
             break;
         }
     }
-    assert_eq!(
-        exit_tick,
-        Some(usize::from(World::VICTORY_EXIT_PHASE)),
-        "the `0x43` gate fires once the phase halfword reaches it"
+    // The halfword climbs by the frame step once a pass and the gate reads
+    // it on the pass after (`0x80046DAC` ahead of `jal 0x8004E568`): the
+    // exit falls within two passes past `0x43` vsyncs.
+    let exit = exit_tick.expect("the `0x43` gate fires");
+    let step = usize::from(world.battle_frame_step());
+    assert!(
+        (usize::from(World::VICTORY_EXIT_PHASE)
+            ..=usize::from(World::VICTORY_EXIT_PHASE) + 2 * step)
+            .contains(&exit),
+        "the `0x43` gate fires the pass after the phase halfword reaches it (tick {exit}, step {step})"
     );
     assert_eq!(world.mode, SceneMode::Field, "escape returns to the field");
     assert!(

@@ -529,6 +529,9 @@ impl World {
             if let Some((clip, speed)) = arm.caster_clip_speed {
                 self.write_clip_root_speed(caster_slot, clip, speed);
             }
+            if let Some((clip, flag)) = arm.caster_clip_solo {
+                self.write_clip_solo_flag(caster_slot, clip, flag);
+            }
             run.capture_focus_z = arm.focus_z;
             run.capture_drift_first = arm.drift_first;
             capture_held = arm.hold;
@@ -568,6 +571,22 @@ impl World {
                         applied: (i32::from(opened[i]) + 3) >> 2,
                     });
                     run.aoe_hits.extend(pops);
+                }
+                // Result 4's two `FUN_801E22C8(0x808080, 0xFFFFF, seat, 2)`
+                // calls, the caster's then the victim's (`0x801F97CC`,
+                // `0x801F97E8`), ahead of cue `0x20F`.
+                if outcome == legaia_engine_cast::cast_module_camera::DeathGameOutcome::BothHeal {
+                    use legaia_engine_cast::cast_fatal_decision as fd;
+                    let mut host = crate::world::vm_hosts::BattleHostImpl { world: self };
+                    for seat in [caster_slot, victim_slot] {
+                        legaia_engine_battle_vm::battle_action::expand_cue_group_on(
+                            &mut host,
+                            fd::FULL_HEAL_CUE_TINT,
+                            fd::FULL_HEAL_CUE_STATE,
+                            fd::FULL_HEAL_CUE_GROUP,
+                            seat,
+                        );
+                    }
                 }
             }
         }
@@ -1749,24 +1768,46 @@ impl World {
                             let mut rolled: Vec<(u8, u32)> = Vec::new();
                             // Arm 4 seats the creature between the caster and
                             // the victim, facing the victim (`0x801F6EEC`).
-                            // No later arm writes the seat's position, so it
-                            // stays pinned there for the rest of the cast.
-                            if ctx.phase == ticks_a::THEEDER_RISE_ARM {
+                            // No later arm writes the seat's position: only
+                            // the root-motion term moves it, on the speed arm
+                            // 10 stores (below).
+                            let rise = ctx.phase == ticks_a::THEEDER_RISE_ARM;
+                            if rise {
                                 // A replayed capture hands the seat its
                                 // creature already held
                                 // (`BattleState::summon_seat_seed`); arm 4
                                 // re-seats on every pass, so it stands for
-                                // the whole arm.
-                                self.casting.module_theeder.seat = self
-                                    .battle
-                                    .summon_seat_seed
-                                    .or_else(|| self.theeder_seat_for(caster_slot, victim_slot));
+                                // the whole arm. A capture taken past arm 11
+                                // holds the stand the back-off left, off the
+                                // arm-4 placement: that seat holds for the
+                                // whole cast, with no second back-off.
+                                let placed = self.theeder_seat_for(caster_slot, victim_slot);
+                                let seed = self.battle.summon_seat_seed;
+                                self.casting.module_theeder.seat = seed.or(placed);
+                                self.casting.module_theeder.seat_past_backoff =
+                                    seed.is_some_and(|s| placed.is_some_and(|p| p != s));
                             }
                             if let Some(seat) = self.casting.module_theeder.seat {
-                                self.pin_theeder_seat(seat_slot, seat);
-                                // The camera arms frame slot 7 as arm 4 left
-                                // it: one seat, which the director reads.
-                                let (x, z, facing) = seat;
+                                // Nothing moves the seat from arm 4 until the
+                                // speed arm 10 stores plays out in arm 11, so
+                                // it holds there.
+                                if ctx.phase < ticks_a::THEEDER_RETARGET_ARM
+                                    || self.casting.module_theeder.seat_past_backoff
+                                {
+                                    self.pin_theeder_seat(seat_slot, seat);
+                                }
+                                // The camera arms frame slot 7 where it stands
+                                // (`lhu v0,0x34(s4)` / `lhu v1,0x38(s4)`, `s4`
+                                // the table's slot 7): arm 4's seat, and from
+                                // arm 11 on wherever the back-off took it.
+                                let (x, z, facing) =
+                                    self.actors.get(usize::from(seat_slot)).map_or(seat, |a| {
+                                        (
+                                            a.move_state.world_x,
+                                            a.move_state.world_z,
+                                            a.battle.facing_angle & 0xFFF,
+                                        )
+                                    });
                                 self.casting.module_cam.creature =
                                     Some(legaia_engine_cast::cast_module_camera::ModuleSeat {
                                         x,
@@ -1786,6 +1827,7 @@ impl World {
                                     .then_some(!self.casting.module_pass_repeat),
                             );
                             let attack_in = ctx.phase == ticks_a::THEEDER_ATTACK_ARM;
+                            let phase_in = ctx.phase;
                             let mut struck = false;
                             let mut faced: Vec<u8> = Vec::new();
                             let tick = ticks_a::theeder_tick(
@@ -1834,6 +1876,26 @@ impl World {
                                     legaia_engine_cast::cast_module_ticks::THEEDER_HIT_SPRITE_SCALE;
                             }
                             self.casting.module_theeder = fx;
+                            // Arm 10 stores the root speed `-2` into the
+                            // creature record's attack entry and arm 11's pass
+                            // stores `0` back (`0x801F7780`, `0x801F794C`): the
+                            // creature, held on that clip's last frame, backs
+                            // off along its facing through arm 11.
+                            let backoff = match phase_in {
+                                _ if self.casting.module_theeder.seat_past_backoff => None,
+                                ticks_a::THEEDER_RAMP_RESET_ARM => {
+                                    Some(ticks_a::THEEDER_BACKOFF_SPEED)
+                                }
+                                ticks_a::THEEDER_RETARGET_ARM if ctx.phase != phase_in => Some(0),
+                                _ => None,
+                            };
+                            if let Some(speed) = backoff {
+                                self.write_clip_root_speed(
+                                    seat_slot,
+                                    ticks_a::THEEDER_BACKOFF_CLIP,
+                                    speed,
+                                );
+                            }
                             // Arm 7's shot is armed on the pass its clip wait
                             // lets through (`0x801F7274`).
                             if attack_in
@@ -2242,6 +2304,17 @@ impl World {
             && seat.render_21f != seat_orig.render_21f
         {
             self.casting.module_cam.creature_impact = Some(seat.render_21f);
+        }
+        // And for the colour word and render flag a tick stores behind the
+        // installer (PROT 0906's arm 4 hide, `0x801F6D10..0x801F6D38`): the
+        // seat's reset would light the creature through the phase-5 hole.
+        if self.casting.summon_actor_slot != Some(seat_slot)
+            && (self.casting.summon_seat_owed.is_some()
+                || self.casting.pending_summon_spawn.is_some())
+            && (seat.present_04 != seat_orig.present_04
+                || seat.render_flag != seat_orig.render_flag)
+        {
+            self.casting.module_cam.creature_tint = Some((seat.present_04, seat.render_flag));
         }
         // PROT 0903's depth stores: arm 10's pass parks the walk-in's
         // `ctx[+0x6D0] = 0x800` (`0x801F7380`), and arm 11's pass - the hit -
@@ -3150,16 +3223,6 @@ impl World {
         }
     }
 
-    /// PROT 0925's outcome arm (arm 8, `FUN_801F6A00`). With the no-escape
-    /// byte `ctx[+0x287]` clear (`0x801F7764`) the arm stages the party's
-    /// flee - the same staging, camera cut and HP floor the run band's
-    /// granted escape uses (`World::stage_party_flee`; the HP floor is
-    /// `0x801F7964..0x801F7984`) - and hands the action SM state `0x65` with
-    /// `ctx[+0x6D8] = 0x3C` and the escape outcome, which the step applies
-    /// after its write-back. On every fight it then runs the round tail.
-    ///
-    /// PORT: FUN_801F6A00 (arm 8: flee staging + round tail; the record-side
-    /// HP / MP write-back is the battle teardown's)
     /// The target-size framing `FUN_801F0348` for a cast by `caster_slot`:
     /// the `ctx[+0x6D0]` depth its target's (or, for a monster caster, its
     /// own) size class gives.
@@ -3185,6 +3248,17 @@ impl World {
         )
     }
 
+    /// PROT 0925's outcome arm (arm 8, `FUN_801F6A00`). With the no-escape
+    /// byte `ctx[+0x287]` clear (`0x801F7764`) the arm stages the party's
+    /// flee - the staging, camera cut and HP floor the run band's granted
+    /// escape uses (`World::stage_party_flee`, halving and quartering toward
+    /// zero where the run band rounds down; the HP floor is
+    /// `0x801F7964..0x801F7984`) - and hands the action SM state `0x65` with
+    /// `ctx[+0x6D8] = 0x3C` and the escape outcome, which the step applies
+    /// after its write-back. On every fight it then runs the round tail.
+    ///
+    /// PORT: FUN_801F6A00 (arm 8: flee staging + round tail; the record-side
+    /// HP / MP write-back is the battle teardown's)
     fn spikefish_outcome(
         &mut self,
         ctx: &mut legaia_engine_cast::cast_module_ticks::CastModuleCtx,
@@ -3196,7 +3270,7 @@ impl World {
         )
         .min(self.actors.len());
         if !self.battle.no_escape {
-            self.stage_party_flee();
+            self.stage_party_flee(true);
             for a in self.actors.iter_mut().take(party_n) {
                 if a.battle.hp == 0 {
                     a.battle.hp = 1;
@@ -3224,4 +3298,19 @@ impl World {
 fn director_lands_hits(entry: u32) -> bool {
     legaia_engine_cast::cast_module_ticks::damage_shape_for(entry).is_some()
         && matches!(entry, 958 | 959)
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// [`Self::spikefish_outcome`], PROT 0925's arm 8 exit, on a module
+    /// context whose turn cursor `ctx[+0x1A]` stands at `turn_cursor`;
+    /// returns the cursor the round tail leaves.
+    pub fn drive_spikefish_outcome(&mut self, turn_cursor: u8) -> u8 {
+        let mut ctx = legaia_engine_cast::cast_module_ticks::CastModuleCtx {
+            turn_cursor,
+            ..Default::default()
+        };
+        self.spikefish_outcome(&mut ctx);
+        ctx.turn_cursor
+    }
 }

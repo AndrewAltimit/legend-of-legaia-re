@@ -31,7 +31,7 @@ pub use sync::sync_dance_venue;
 use legaia_actor_formats::player_anm::PlayerAnmBundle;
 use legaia_engine_camera::psx_camera::FieldCameraView;
 use legaia_engine_minigames::dance::{
-    DanceMode, DanceSceneEntry, dance_face_rig, dance_scene_entry,
+    DanceGame, DanceMode, DanceSceneEntry, dance_face_rig, dance_scene_entry,
 };
 use legaia_engine_scene::field_env::{self, EnvDraw};
 use legaia_engine_scene::scene::{ProtIndex, Scene};
@@ -267,6 +267,24 @@ pub fn stamp_face(vram: &mut Vram, rig: &FaceRig, frames: &[[u8; 4]], pose: usiz
         vram.move_image(m.src.0, m.src.1, m.size.0, m.size.1, m.dst.0, m.dst.1);
     }
     true
+}
+
+/// Stamp the faces `game`'s ticks re-stamped since the last call into
+/// `vram`, a venue VRAM the entry's stamps built
+/// ([`DanceGame::take_face_restamps`]: a rig whose pose changed gets its two
+/// `MoveImage`s, [`stamp_face`]). Both play hosts call it once a frame through
+/// `World::step_dance_ambient`, the minigames page through its own run.
+/// Returns `true` when it wrote.
+// PORT: FUN_801d03c4 (the per-frame stamps of the dancer tick and the award)
+pub fn apply_face_restamps(game: &mut DanceGame, vram: &mut Vram) -> bool {
+    let mut wrote = false;
+    for (rig, pose) in game.take_face_restamps() {
+        let Some(r) = dance_art::FACE_RIGS.get(rig) else {
+            continue;
+        };
+        wrote |= stamp_face(vram, r, game.face_frames(rig), usize::from(pose));
+    }
+    wrote
 }
 
 /// The extraction-frame PROT entry of the entry's audio bank - raw

@@ -91,8 +91,8 @@ Sub-`0` and sub-`1` are a 2-byte pair that raise and clear one word,
 (`addiu s8,s8,2` / `j 0x801E3628`), the exit sub-`4` / sub-`B` / sub-`C` and
 op `0x31` take, so the context's slice goes on to its next op: a walk film of
 `vozz_ozma_hatching_hover` reads `P2[17]`'s `+0x9E` going from its `4A 3C`
-past `4C 31` to its `4A 08` in one pass. The port had ended the slice there,
-and every beat behind one of these ops ran a game frame late (`P2[17]` seated
+past `4C 31` to its `4A 08` in one pass, and the port's slice goes on too; ending the slice there
+would run every beat behind one of these ops a game frame late (`P2[17]` would seat
 the Ozma shot's cast two vsyncs after retail).
 
 The word is the **ambient-particle master gate**, not an input lock. Its six

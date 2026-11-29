@@ -47,6 +47,19 @@ mode) compares against a snapshot lifted from a mednafen `.mc{slot}` save:
 - [`cast_sequence`](src/cast_sequence.rs) - one cast scored against retail
   frame by frame, behind `legaia-engine cast-sequence-score`
   ([`docs/tooling/cast-sequence-oracle.md`](../../docs/tooling/cast-sequence-oracle.md)).
+- [`cast_sequence_camera`](src/cast_sequence_camera.rs),
+  [`cast_sequence_sound`](src/cast_sequence_sound.rs) - that oracle's camera
+  and sound channels: each side's camera on the pairing's own clock, and the
+  cues each side plays through the cast matched on id and action-SM clock.
+- [`audio_sweep`](src/audio_sweep.rs) - what the music and sound effects are
+  doing in each retail library state against the engine seeded into it,
+  behind `legaia-engine audio-sweep`.
+- [`retail_coverage`](src/retail_coverage.rs) - capture coverage: what the
+  corpus shows, read off each library state's RAM with no engine run, beside
+  the disc's own lists of what there is to show
+  ([`docs/tooling/capture-coverage.md`](../../docs/tooling/capture-coverage.md)).
+- [`window_child`](src/window_child.rs) - spawning a `play-window` child
+  that survives winit's X11 startup race (one retry).
 
 [`capture_observations`](src/capture_observations.rs) codifies byte-level
 findings from `mednafen-state diff` pairs as pinned offsets the tests assert

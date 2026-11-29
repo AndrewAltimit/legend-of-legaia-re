@@ -386,6 +386,13 @@ walk SM off op `0x49` sub-5. The play-window's `LEGAIA_TILE_BOARD_DEMO=1`
 synthesizes a retail-shaped install near the player, since no scene provides
 one.
 
+The fill keeps the event tiles' scatter points (`TileBoard::event_tiles`, the
+table at `DAT_801f35e0`), and the windowed board's draw list ends with the
+fixed-slot pass: each event tile at its scatter point, so an exit outside the
+window still draws, and one a later scatter overwrote draws on the cell that
+overwrote it. The retail kernel differential holds the board pass draw for
+draw against the render tail's model draws on the fade-in frames.
+
 The port runs the board on the vsync: the walk moves `TILE / 8` a tick, which
 at the field's frame step `2` is retail's `+-0x20` a game frame, and the
 retail kernel differential holds state 2's position and facing to the walker

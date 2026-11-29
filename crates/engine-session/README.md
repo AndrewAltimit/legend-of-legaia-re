@@ -65,6 +65,17 @@ over its `AudioOut`); a `wasm32` build never links cpal.
   file's demuxed channels become bank entries. The native boot reads the
   sectors off the disc image, the play page slices them out of its disc
   bytes; both stage through `install_shout_file` / `install_clip_file`.
+- [`run_rules`](src/run_rules.rs) - the run rules both hosts run: the New
+  Game rules screen between the title's NEW GAME and the opening, the run's
+  start (story or Boss Rush), the Boss Rush's stage entries and
+  intermission, and the ironman save rules over the card ports.
+- [`session_switches`](src/session_switches.rs) - the port-only gameplay and
+  overlay toggles both hosts throw onto a live `World` with no persisted
+  option behind them (`SessionSwitches`), and how retail-faithful mode masks
+  them.
+- [`ssao_scope`](src/ssao_scope.rs) - which frames take the
+  ambient-occlusion enhancement: the one predicate both hosts ask before
+  staging the SSAO camera.
 
 Both types are generic over the audio output. The native instantiations
 are named once, in [`native`](src/native.rs): `NativeSession` =

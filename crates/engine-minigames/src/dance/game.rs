@@ -113,6 +113,26 @@ pub struct DanceGame {
     /// The hall's animated plain floor actors, one cursor per clip
     /// ([`super::HallProps`]); empty until the bank is attached.
     pub(super) hall_props: super::HallProps,
+    /// The face selector's per-dancer pose latch `DAT_801D56CC` (four words,
+    /// `-1` = nothing stamped). The entry leaves the first three at `-1` (its
+    /// closing clear, `0x801CF3D8..0x801CF3F8`) and never writes the fourth.
+    pub(super) face_latch: [i32; 4],
+    /// The pose each face rig's live window last had stamped (the strip a
+    /// stamp's two `MoveImage`s write), starting from the entry's five stamps.
+    pub(super) face_rig_pose: [Option<u8>; 4],
+    /// What a host last stamped into its VRAM per rig
+    /// ([`Self::take_face_restamps`]); `None` until the first call, which so
+    /// stamps every rig over whatever VRAM the host holds.
+    pub(super) face_applied: [Option<u8>; 4],
+    /// The stamps this game frame made, in call order.
+    pub(super) frame_face_stamps: Vec<super::FaceStamp>,
+    /// Each rig's per-pose eye / mouth source offsets off the overlay
+    /// (`legaia_minigame_formats::dance_art::parse_face_frames`); empty on a
+    /// chart-only run.
+    pub(super) face_frames: Vec<Vec<[u8; 4]>>,
+    /// Bound clip shapes `(frames, step)` keyed by `(anim id, rate)`, for the
+    /// clip driver's end flag ([`DanceGame::attach_clip_bank`]).
+    pub(super) clip_shapes: std::collections::HashMap<(u16, u16), (u16, u16)>,
 }
 
 impl DanceGame {
@@ -178,6 +198,12 @@ impl DanceGame {
             award_sounds: Vec::new(),
             best_score: 0,
             hall_props: super::HallProps::default(),
+            face_latch: super::ENTRY_FACE_LATCH,
+            face_rig_pose: super::ENTRY_FACE_RIG_POSES,
+            face_applied: [None; 4],
+            frame_face_stamps: Vec::new(),
+            face_frames: Vec::new(),
+            clip_shapes: std::collections::HashMap::new(),
         };
         // A chart-only run still spawns its floor - the actors just stand at
         // the origin and bind no clip, because both of those come off the
@@ -257,6 +283,13 @@ impl DanceGame {
         }
         game.camera = super::DanceCameraTrack::from_overlay(overlay);
         game.finish_programs = super::finish_programs(overlay);
+        game.face_frames = legaia_minigame_formats::dance_art::FACE_RIGS
+            .iter()
+            .map(|r| {
+                legaia_minigame_formats::dance_art::parse_face_frames(overlay, r)
+                    .unwrap_or_default()
+            })
+            .collect();
         game.spawn_dancer_actors(&spawns);
         // PORT: FUN_801d0190 (the mode-2 Disco King spawn, 0x801D0338..0x801D0390)
         if mode == DanceMode::HowTo {
@@ -297,6 +330,8 @@ impl DanceGame {
                     (id, c.rate),
                     legaia_engine_vm::actor_tick::clip_end_ticks(rec.frame_count, step).max(1),
                 );
+                self.clip_shapes
+                    .insert((id, c.rate), (rec.frame_count, step));
             }
         }
         self.clip_ticks = Some(map);
@@ -1336,6 +1371,7 @@ impl DanceGame {
         press: Option<DanceDir>,
     ) -> Option<DanceEvent> {
         let mut event = None;
+        self.frame_face_stamps.clear();
         // The tick's head raises the best off the score the last frame left,
         // ahead of this frame's beat clock and judge.
         self.raise_best_score();
@@ -1390,6 +1426,7 @@ impl DanceGame {
             }
             // Groovy-move spin: the dancer turns once per SPIN_TURN_UNITS of
             // accumulated yaw, `lane + 1` turns in all.
+            let mut spun_out = false;
             if d.spin_turns > 0 {
                 let rate = SPIN_RATE_BASE + d.lane(rows) * SPIN_RATE_PER_LANE;
                 d.spin_acc += rate * frame_delta;
@@ -1399,8 +1436,27 @@ impl DanceGame {
                 }
                 if d.spin_turns == 0 {
                     d.spin_acc = 0;
+                    spun_out = true;
                 }
             }
+            let (loop_end, kind) = (d.drv_end, d.kind);
+            // The spin's last turn stamps the dancer's pose `3`
+            // (`0x801D146C..0x801D1478`), and a clip end that rebinds the
+            // dance loop re-stamps the dancer's face and Noa's
+            // (`0x801D158C..0x801D15F0`), ahead of this dancer's award.
+            if spun_out {
+                self.face_stamp(i, 3);
+            }
+            if loop_end && self.rebinds_dance_loop(kind) {
+                self.face_stamp(i, u8::from(free_play));
+                let noa = if self.dancers[0].misses as i32 >= 4 {
+                    4
+                } else {
+                    1
+                };
+                self.face_stamp(0, noa);
+            }
+            let d = &mut self.dancers[i];
             // The bound judge move plays on (the clip driver's cursor).
             d.move_just_ended = d.move_left > 0 && d.move_left <= frame_delta;
             d.move_left = d.move_left.saturating_sub(frame_delta);
@@ -1466,6 +1522,11 @@ impl DanceGame {
                 self.bind_loop_clip(i);
             }
         }
+        // Each dancer's tick ends in the clip driver `FUN_800204F8`, whose end
+        // flag the next tick's rebind reads.
+        for i in 0..self.dancers.len() {
+            self.step_clip_driver(i, frame_delta);
+        }
         // The human's track arms the combo call on a flash beat
         // (`0x801D2648..0x801D2654`).
         let beat = self.phase / BEAT_PERIOD;
@@ -1522,6 +1583,7 @@ impl DanceGame {
             let same = d.move_just_ended && d.last_move == clip.anim_id & 0x1FF;
             d.last_move = clip.anim_id & 0x1FF;
             d.bind_move(&clip);
+            d.clamp = !loops.contains(&(clip.anim_id & 0x1FF));
             d.move_left = if same { len.min(1) } else { len };
         }
     }
@@ -1589,6 +1651,9 @@ impl DanceGame {
             tri_cursor: d.tri_cursor,
             tri_meter: d.tri_meter,
             clip: d.clip,
+            clamp: d.clamp,
+            clip_end: d.drv_end,
+            clip_cursor: d.drv_cursor,
         }
     }
 
@@ -1782,6 +1847,9 @@ impl DanceGame {
             // The Circle arm adds its own `2` (`li s5,0x2` at `0x801D20B0`), the
             // Square arm `1`.
             d.misses += u32::from(dir.symbol());
+            // A miss stamps the dancer's pose `2` (`0x801D20E0..0x801D20EC`).
+            // PORT: FUN_801d1af4 (the miss face stamp)
+            self.face_stamp(i, 2);
             return DanceEvent::Miss;
         }
         d.cursor += 1;

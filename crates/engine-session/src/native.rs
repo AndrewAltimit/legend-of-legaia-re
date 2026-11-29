@@ -277,6 +277,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_PLACED_WALK",
             &mut toggles.field_cost_placed_walk,
         ),
+        // A field frame priced off its own draw
+        // (`WorldToggles::field_cost_own_draw`).
+        (
+            "LEGAIA_FIELD_COST_OWN_DRAW",
+            &mut toggles.field_cost_own_draw,
+        ),
         // Decoration primitives priced by their leaf outcome
         // (`WorldToggles::field_cost_prim_outcomes`).
         (

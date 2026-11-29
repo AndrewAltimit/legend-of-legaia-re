@@ -1,6 +1,8 @@
 //! `FUN_80053CB8`, a party actor's battle-load stat block, against
-//! `World::seed_party_battle_stats`. Both run over a record the aggregator has
-//! just rebuilt, as a battle entry does.
+//! `World::seed_party_battle_stats`, and the Miracle marker it arms at
+//! `ctx[+0x25F + slot]` (`0x800541D0..0x80054274`) against
+//! `miracle_marker_armed`. Both run over a record the aggregator has just
+//! rebuilt, as a battle entry does.
 
 use crate::common::{Rng, scus, scus_cpu};
 use legaia_engine_battle::accessory_passives::AccessoryPassives;
@@ -65,15 +67,38 @@ fn a_party_actor_opens_a_fight_on_retails_numbers() {
     cpu.mem.wr32(ACTORS, ACTOR);
     cpu.mem.wr32(MODEL + 0x50, 0x8013_0000);
     cpu.mem.wr32(0x8007_BD24, CTX);
-    cpu.mem.wr8(SEATS, 1);
 
     let mut rng = Rng(0x5345_4544);
+    let mut armed = [0u32; 2];
     for round in 0..3000 {
         let top = if round % 2 == 0 { 400 } else { 1000 };
-        let raw = seed(&mut rng, top, &gear);
-        cpu.mem.load(RECORDS, &raw);
+        let mut raw = seed(&mut rng, top, &gear);
+        // The marker reads the seated character's Ra-Seru byte: `+0x198` for
+        // Gala (id `2`), `+0x199` for the others; either may stand empty.
+        for slot in [2, 3] {
+            if rng.below(3) == 0 {
+                raw[0x196 + slot] = 0;
+            }
+        }
+        // The same record in every roster slot, so the seat picks only the
+        // gate's byte.
+        let id = 1 + rng.below(3) as u8;
+        cpu.mem.wr8(SEATS, id);
+        for r in 0..3 {
+            cpu.mem.load(RECORDS + r * STRIDE, &raw);
+        }
+        cpu.mem.wr8(CTX + 0x25F, 0);
         assert_eq!(cpu.call(AGGREGATOR, &[]), Stop::Returned);
         assert_eq!(cpu.call(SEED, &[MODEL, 0]), Stop::Returned);
+        let marker = cpu.mem.rd8(CTX + 0x25F) != 0;
+        let mut slots = [0u8; 8];
+        slots.copy_from_slice(&raw[0x196..0x19E]);
+        assert_eq!(
+            marker,
+            legaia_engine_battle_vm::battle_action::miracle_marker_armed(id, &slots),
+            "round {round}: the Miracle marker, char {id} equip {slots:02x?}"
+        );
+        armed[usize::from(marker)] += 1;
         let mut rd = |off: u32| cpu.mem.rd16(ACTOR + off);
         let retail = [
             ("atk", rd(0x15A)),
@@ -105,4 +130,5 @@ fn a_party_actor_opens_a_fight_on_retails_numbers() {
             &raw[0x196..0x19E]
         );
     }
+    assert!(armed.iter().all(|&n| n > 300), "{armed:?}");
 }

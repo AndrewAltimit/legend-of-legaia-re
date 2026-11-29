@@ -280,7 +280,9 @@ pub fn field_frame_cost(f: &FieldFrameFeatures) -> i32 {
         .iter()
         .chain(&cycler)
         .map(|&(n, w)| i64::from(n) * w)
-        .sum();
+        .sum::<i64>()
+        // The re-centres' measured cycles, at PCSX-Redux's `2146.31` an hblank.
+        + i64::from(f.event_cycles) * 102_400 / 214_631;
     (FIELD_FRAME_BASE_COST + (sum >> 10)).clamp(0, FIELD_FRAME_COST_MAX) as i32
 }
 
@@ -547,6 +549,10 @@ pub struct FieldFrameFeatures {
     pub player_moving: bool,
     /// The live move-VM parts on draw kind `4` (the sprite emitter).
     pub sprite_parts: u32,
+    /// Of [`Self::sprite_parts`] off the default arm: those the draw walk
+    /// passes over at its first gate (`+0x10 & 0xA`, `0x8001AE54`), whose
+    /// list entry is all they cost.
+    pub sprite_skipped_parts: u32,
     /// Of [`Self::sprite_parts`]: those on the default arm (`+0x9E & 0x6000`
     /// clear), and the packets their builds write
     /// (`effect_default_arm::default_arm_packet_count`).
@@ -567,10 +573,18 @@ pub struct FieldFrameFeatures {
     pub morph_calls: u32,
     pub morph_copied: u32,
     pub morph_vertices: u32,
+    /// The cycles of the one-off work the frame's tick pass runs: a
+    /// mid-scene camera re-centre (`FUN_80017EC8` and its window sweep
+    /// `FUN_801D7B50`, [`World::note_field_recentre`]) and the BGM swap
+    /// poller's install (`FUN_8001E54C`, [`World::tick_bgm_swap`]).
+    pub event_cycles: u32,
     /// The player's model, when the scene's table holds it.
     pub player: Option<MeshCost>,
     /// The player's `+0x42` is raised: its model takes the clip arm.
     pub player_clipped: bool,
+    /// The draw walk's near reject drops the player's model (view depth
+    /// under `0xA1`, `0x8001AE9C`): only its list entry runs.
+    pub player_near_rejected: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
 }
@@ -585,6 +599,11 @@ impl World {
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
+        // A re-price owed to the departing scene's last frame is not the
+        // new scene's.
+        self.field_cost_reprice_due = false;
+        self.field_cost_event_cycles = 0;
+        self.field_cost_vsync_wait = false;
         if table.is_some() {
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -609,19 +628,151 @@ impl World {
         if !self.field_frame_priced_mode() {
             return;
         }
-        if let Some(f) = self.field_frame_features() {
-            let cost = self.field_price(&f) + self.field_cost_offset;
-            // Retail's entry is `max(cpu, gpu of the previous table)`.
-            let cost = match self.field_drawn_table_cost {
-                Some(gpu) if self.toggles.field_gpu_cost_step => cost.max(i32::from(gpu)),
-                _ => cost,
-            };
-            self.field_cost_work = cost;
-            self.field_cost_xa_loaded = self.field_xa_reading();
-            let cost = self.field_xa_polled_cost(cost);
-            self.clock.frame_cost = Some(cost.clamp(0, 0x7FFF));
-            self.field_cost_priced = true;
+        self.field_cost_vsync_wait = false;
+        // The one-off work owed is what this frame's own tick runs: a
+        // re-centre outside a priced frame (a seed's replay, a frame the
+        // model left unpriced) is no frame's.
+        self.field_cost_event_cycles = 0;
+        // The swap poller's stage 5 installs the incoming track on this
+        // frame's tick (`World::tick_bgm_swap`).
+        if self.audio.bgm_install_price_frames > 0 {
+            self.audio.bgm_install_price_frames -= 1;
+            if self.audio.bgm_install_price_frames == 0 {
+                self.field_cost_event_cycles = self
+                    .field_cost_event_cycles
+                    .saturating_add(self.audio.bgm_install_cycles);
+            }
         }
+        if let Some(cost) = self.field_frame_price_now(false) {
+            self.clock.frame_cost = Some(cost);
+            self.field_cost_priced = true;
+            self.field_cost_reprice_due = self.toggles.field_cost_own_draw;
+        }
+    }
+
+    /// A mid-scene camera re-centre ran (`FUN_80017EC8`): its fixed work and
+    /// the window sweep it just planned, `freed` actors off the old list
+    /// first, go into the price of the frame whose scripts ran it.
+    ///
+    /// A PCSX-Redux profile of `son_arrival_from_doman` puts `378` hblanks
+    /// of the first `son` frame inside the arrival record's player move, the
+    /// re-centre, nearly all of it the sweep's cell loop. That frame costs `1005` hblanks to the `616` after it: past the
+    /// `0x2D0` rung, so it runs `4` vsyncs and so does the next.
+    ///
+    /// REF: FUN_80017EC8, FUN_801D7B50
+    pub(in crate::world) fn note_field_recentre(
+        &mut self,
+        paths: &legaia_engine_field::field_regions::WindowSweepPaths,
+        freed: u32,
+    ) {
+        if !self.toggles.field_frame_cost {
+            return;
+        }
+        let cycles = super::field_frame_units::RECENTRE_CYCLES
+            + super::field_frame_units::window_sweep_cycles(paths, freed);
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
+    /// The frame in flight's scripts closed a sound source through
+    /// `FUN_80026520`, whose `VSync(0)` (`0x8002654C`) waits for the next
+    /// vblank before `SsSeqClose`.
+    ///
+    /// The wait costs the frame wall time and nothing in its ring sample:
+    /// libetc's `VSync` stores the root counter and the vblank count on its
+    /// return (`0x8005FC9C..0x8005FCB0`), so the pacer's `VSync(1)` in
+    /// `FUN_800173BC` measures the frame's time from that vblank, and its
+    /// `VSync(step)` counts the step from it. A frame whose work before the
+    /// close fits inside its first vsync runs one vsync longer than its step
+    /// law says. `kor5`'s BGM swap commit (`0x801E0264`, the close at
+    /// `0x801E029C`) runs `4` vsyncs at step `3` on a ring sample of `562`
+    /// on PCSX-Redux, its field VM's own work `25` hblanks before the wait.
+    ///
+    /// REF: FUN_80026520, FUN_8005FB84, FUN_80016B6C
+    pub fn note_field_frame_vsync_wait(&mut self) {
+        if !self.field_cost_priced || !self.toggles.field_frame_cost {
+            return;
+        }
+        if !std::mem::replace(&mut self.field_cost_vsync_wait, true) {
+            self.field_cost_reprice_due |= self.toggles.field_cost_own_draw;
+        }
+    }
+
+    /// The model's price of what the field draws now, CD-XA load included,
+    /// recording its work and load ([`Self::field_cost_work`],
+    /// [`Self::field_cost_xa_loaded`]). `None` with no published view.
+    ///
+    /// `reprice` keeps the CLUT-cell cycler uploads the frame opened with:
+    /// that count already names the uploads the frame's own tick runs (the
+    /// parts whose gate reads past `1` as the frame opens), and counted
+    /// again after the tick it names the next frame's.
+    fn field_frame_price_now(&mut self, reprice: bool) -> Option<i32> {
+        let mut f = self.field_frame_features()?;
+        if reprice {
+            (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels) = self.field_cost_open_cyclers;
+        } else {
+            self.field_cost_open_cyclers = (f.cycler_calls, f.cycler_texels, f.cycler_zero_texels);
+        }
+        let cost = self.field_price(&f) + self.field_cost_offset;
+        // Retail's entry is `max(cpu, gpu of the previous table)`.
+        let cost = match self.field_drawn_table_cost {
+            Some(gpu) if self.toggles.field_gpu_cost_step => cost.max(i32::from(gpu)),
+            _ => cost,
+        };
+        self.field_cost_work = cost;
+        self.field_cost_xa_loaded = self.field_xa_reading();
+        Some(self.field_xa_polled_cost(cost).clamp(0, 0x7FFF))
+    }
+
+    /// Re-price the game frame in flight off its own draw, on the vsync after
+    /// it opened, under
+    /// [`WorldToggles::field_cost_own_draw`](super::WorldToggles::field_cost_own_draw).
+    ///
+    /// The pacer stores the frame's own time (`FUN_80016B6C`, the ring write
+    /// at the frame's end), and that time is the work of a frame whose draw
+    /// walk `FUN_8001ADA4` runs after its actor ticks: what the frame's
+    /// scripts stage, it draws. The engine prices a frame as it opens, before
+    /// its scripts, so a change a script makes was priced a frame late.
+    /// `garmel`'s Zeto's-defeat record arms the op-`0x4B` lanes on Noa's
+    /// placement (`2637` morph vertices) on the frame retail's work steps
+    /// from `317` to `435` hblanks and the frame runs `6` vsyncs to the `5`
+    /// before it; priced off the frame before, the port ran that frame at `5`
+    /// and every later frame of the line one vsync behind retail's.
+    ///
+    /// The frame's length and its ring sample both take the new price: the
+    /// wait still to run ([`FrameClock::pass_wait`]) and the step the next
+    /// frame resolves ([`FrameStepTelemetry::revise_last`]).
+    ///
+    /// [`FrameClock::pass_wait`]: legaia_engine_vm::frame_clock::FrameClock::pass_wait
+    /// [`FrameStepTelemetry::revise_last`]: legaia_engine_vm::actor_tick::FrameStepTelemetry::revise_last
+    ///
+    /// REF: FUN_80016B6C, FUN_8001ADA4
+    pub(in crate::world) fn reprice_field_frame_in_flight(&mut self) {
+        if !std::mem::take(&mut self.field_cost_reprice_due)
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let Some(cost) = self.field_frame_price_now(true) else {
+            return;
+        };
+        self.field_cost_event_cycles = 0;
+        let wait = u8::from(self.field_cost_vsync_wait);
+        if self.clock.frame_cost == Some(cost) && wait == 0 {
+            return;
+        }
+        self.clock.frame_cost = Some(cost);
+        let step = self.clock.frame_step;
+        self.clock.pass_wait =
+            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        let floor = self.clock.frame_step_floor;
+        self.clock.next_frame_step = Some(
+            self.clock
+                .frame_step_telemetry
+                .revise_last(cost, true, floor)
+                .vsyncs_per_tick(),
+        );
     }
 
     /// Stretch the game frame in flight when its own scripts started a
@@ -678,12 +829,22 @@ impl World {
             return cost;
         }
         let work = cost.clamp(0, i32::from(u16::MAX)) as u16;
-        i32::from(match self.toggles.field_cd_timing {
+        let loaded = match self.toggles.field_cd_timing {
             CdTiming::PcsxRedux => field_xa_loaded_frame_cost(work),
             CdTiming::Console | CdTiming::Mednafen => {
                 legaia_engine_cast::cast_module_frame_step::console_poll_cost(work)
             }
-        })
+        };
+        // A read that ends inside the frame loads only its first vsyncs: the
+        // stop watch pauses the drive once the head passes the end sector,
+        // and the frame's work past that runs at full speed. Record 14's
+        // line (Zeto's defeat) clears the drive word `3.4` vsyncs into the
+        // frame that opens `378` vsyncs after its one-shot, and that frame
+        // runs `5` vsyncs where a frame loaded throughout runs `6`.
+        let left = u32::from(self.audio.field_xa_busy_frames);
+        i32::from(legaia_engine_battle_loop::frame_clock::xa_poll_tail_cost(
+            left, work, loaded,
+        ))
     }
 
     /// Whether the draw walk's near reject drops field NPC model `slot`
@@ -801,7 +962,11 @@ impl World {
     /// carries only the change. A scene entry drops it. `None` without a
     /// published view.
     pub fn anchor_field_frame_cost(&mut self, measured: i32) -> Option<i32> {
-        let f = self.field_frame_features()?;
+        // The level is the frame's standing work, not a one-off its tick ran.
+        let f = FieldFrameFeatures {
+            event_cycles: 0,
+            ..self.field_frame_features()?
+        };
         self.field_cost_offset = measured - self.field_price(&f);
         Some(self.field_cost_offset)
     }
@@ -857,7 +1022,10 @@ impl World {
         let table = self.field_cost_table.as_ref()?;
         let view = self.npcs.cull_view.as_ref()?;
         let cells: ViewCells = view_cells(view);
-        let mut f = FieldFrameFeatures::default();
+        let mut f = FieldFrameFeatures {
+            event_cycles: self.field_cost_event_cycles,
+            ..FieldFrameFeatures::default()
+        };
         let outcome_gte = (self.toggles.derived_frame_cost
             && self.toggles.field_cost_prim_outcomes)
             .then(|| self.npcs.cull_camera.as_ref().map(placed_cull_gte))
@@ -1123,6 +1291,23 @@ impl World {
             .player_actor_slot
             .is_some_and(|s| self.locomotion.actor_moving.contains(&s));
         f.player = table.player;
+        // The player's model takes the kind-1 arm's near reject as every
+        // walker's does (`slti v0,v0,0xa1` at `0x8001AE9C`, unless
+        // `+0x52 & 0x20`): a cutscene camera turned past it draws none of
+        // it. `garmel`'s Zeto rising holds Vahn at view depth `-3943`, his
+        // list entry `111` cycles on retail's draw walk.
+        f.player_near_rejected = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+            .zip(gte.as_ref())
+            .is_some_and(|(a, g)| {
+                let m = &a.move_state;
+                walker_near_rejected(
+                    g.rtps([m.world_x, m.world_y, m.world_z]).mac[2],
+                    true,
+                    m.field_52 & 0x20 != 0,
+                )
+            });
         // The player's model takes the clip arm on its own `+0x42` too
         // (`CC F8 C2`, `World::field_vm.player_field_42`): the animated
         // renderer reads the word off whichever actor it draws.
@@ -1154,6 +1339,21 @@ impl World {
             .fx
             .iter()
             .filter(|p| !p.finished && p.state.move_substate == 4)
+            .count() as u32;
+        // The walk's first gate (`andi v0,v0,0xa` at `0x8001AE54`) passes
+        // over a part whose `+0x10` holds `0x2` or `0x8` before its kind's
+        // arm: `jagaroom`'s twelve kind-`4` parts (`+0x10 = 0x00044882`) cost
+        // `61` cycles each on retail's draw walk.
+        f.sprite_skipped_parts = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_substate == 4
+                    && p.state.flags & 0xA != 0
+                    && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
+            })
             .count() as u32;
         for p in self
             .ambient
@@ -1503,6 +1703,57 @@ mod tests {
         w.install_field_cost_table(Some(FieldCostTable::default()));
         w.price_field_frame();
         assert_eq!(w.clock.frame_cost, Some(model));
+    }
+
+    /// A mid-scene re-centre the frame's scripts run goes into its re-price
+    /// and no later frame's, priced by the sweep's paths.
+    #[test]
+    fn a_recentre_prices_the_frame_its_scripts_run_it_in() {
+        use legaia_engine_field::field_regions::WindowSweepPaths;
+        let son = WindowSweepPaths {
+            rows: 128,
+            plain: 16_128,
+            ..WindowSweepPaths::default()
+        };
+        let sweep = super::super::field_frame_units::window_sweep_cycles(&son, 0);
+        assert_eq!(sweep, 131 + 128 * 31 + 16_128 * 46);
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let plain = w.clock.frame_cost.unwrap();
+        w.note_field_recentre(&son, 0);
+        w.reprice_field_frame_in_flight();
+        let priced = w.clock.frame_cost.unwrap();
+        assert!(priced - plain > 360, "{plain} -> {priced}");
+        w.price_field_frame();
+        assert_eq!(
+            w.clock.frame_cost,
+            Some(plain),
+            "the next frame pays nothing"
+        );
+    }
+
+    /// A sound-source close in the frame's scripts holds the frame a vblank
+    /// past its step law, and leaves its price alone.
+    #[test]
+    fn a_vsync_wait_holds_the_frame_one_vblank() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let cost = w.clock.frame_cost.unwrap();
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(w.clock.frame_step, cost);
+        w.note_field_frame_vsync_wait();
+        w.reprice_field_frame_in_flight();
+        assert_eq!(w.clock.frame_cost, Some(cost));
+        assert_eq!(w.clock.pass_wait, Some(wall + 1));
+        w.price_field_frame();
+        assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
     }
 
     /// The derived per-unit table prices the frame under its toggle (the

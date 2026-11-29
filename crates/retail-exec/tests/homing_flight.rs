@@ -23,6 +23,7 @@ use legaia_engine_battle_vm::battle_cast_census::{
     CensusSlot, EffectChildVictim, cast_census, effect_child_hit,
 };
 use legaia_engine_effects::action_effect_script::{HomingSlot, HomingSlots, MoveFxStreak};
+use legaia_render_kernels::streak_pass::{StreakPassEmit, streak_pass_schedule};
 use psx_retail_exec::{A0, A1, A2, RA, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -69,6 +70,10 @@ type Spawn = (u8, u8, [i16; 3], u16, bool);
 struct Seen {
     spawns: Vec<Spawn>,
     ribbons: Vec<(u8, [i16; 3])>,
+    /// The single afterimage `FUN_801E1AB0`'s trail ids.
+    afterimages: Vec<u8>,
+    /// Each `MoveImage` RECT's source x: the CLUT copy a list spawn makes.
+    cluts: Vec<u16>,
     hits: Vec<u8>,
     damage: Vec<i32>,
     next_handle: u32,
@@ -168,8 +173,27 @@ fn the_projectile_flies_lands_and_hits_as_retails_does() {
             r.r[V0] = dmg as u32;
         });
     }
-    cpu.stub(SFX, 0);
-    cpu.stub(STREAK_QUAD, 0);
+    {
+        let s = seen.clone();
+        cpu.hook(SFX, move |r, m| {
+            assert_eq!(
+                (
+                    m.rd16(r.r[A0] + 2),
+                    m.rd16(r.r[A0] + 4),
+                    m.rd16(r.r[A0] + 6),
+                    r.r[A1],
+                    r.r[A2]
+                ),
+                (0x1DC, 0x10, 1, 0xE0, 0x1DC),
+                "the CLUT copy's RECT and destination"
+            );
+            s.borrow_mut().cluts.push(m.rd16(r.r[A0]));
+        });
+        let s = seen.clone();
+        cpu.hook(STREAK_QUAD, move |r, _| {
+            s.borrow_mut().afterimages.push(r.r[A0] as u8)
+        });
+    }
     cpu.stub(CUE, 0);
     // The status arm's draws (`0x801E1630`, `0x801E1660`, `0x801E16FC`) come
     // off the LCG `World::next_rand` steps; every other caller reads `1`.
@@ -226,6 +250,8 @@ fn the_projectile_flies_lands_and_hits_as_retails_does() {
     let (mut flown, mut landed_counting, mut hit, mut trailed, mut tracked, mut flashed) =
         (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     let (mut sole, mut idle, mut staged) = (0u32, 0u32, 0u32);
+    // Streaking passes that called nothing, the ribbon, the afterimage.
+    let (mut streaked, mut cluts) = ([0u32; 3], 0u32);
     'scenario: for scenario in 0..3000 {
         let pick = rng.below(shipped.len() as u32) as usize;
         let mut rec = shipped[pick].clone();
@@ -479,8 +505,58 @@ fn the_projectile_flies_lands_and_hits_as_retails_does() {
             }
             flashed += u32::from(seen_now.spawns.iter().any(|s| s.4));
 
-            if !streaking {
-                let mut want = Vec::new();
+            // Each list spawn's CLUT copy (`0x801F6418[byte]`, a `MoveImage`
+            // onto `(224, 476)` ahead of the prototype spawn), against the
+            // stage the World's drain makes of the same spawn. The flight
+            // list's arm (`0x801E11A8`) indexes the map with no bound and the
+            // hand-over and landing arms below `0x64`, so a mutated byte in
+            // `0x3D..0x7F` reads past the 61-entry map into the cue-group
+            // table, which the port's aux parse does not hold; no shipped
+            // list byte below `0x64` passes `0x2C`, so those passes are left
+            // out. (The drain's `0x32` gate is the effect script's; the map
+            // holds zero from `0x2D` to its end, so it copies nothing more.)
+            let want_cluts: Vec<u16> = spawns
+                .iter()
+                .filter(|s| !s.flash)
+                .filter_map(|s| w.effect_clut_stage(s.effect & 0x7F, s.effect & 0x80 != 0))
+                .map(u16::from)
+                .collect();
+            let past_the_map = spawns
+                .iter()
+                .any(|s| !s.flash && s.effect & 0x80 == 0 && s.effect >= 0x3D);
+            if !past_the_map && seen_now.cluts != want_cluts {
+                why.push(format!(
+                    "CLUT copies retail {:x?} port {want_cluts:x?}",
+                    seen_now.cluts
+                ));
+            }
+            cluts += seen_now.cluts.len() as u32;
+
+            // The streak loop (`0x801E0C64..0x801E0CE8`): with slot 0 in
+            // phase 1 on a live counter and the record's `+0x0E` byte `0xFF`
+            // (`World::deal_move_fx_streak`'s gates), the loop's emitter
+            // choice on the counter it just walked, for the acting seat
+            // `ctx[+0x13]`. Every ribbon anchors on slot 0 `ctx[+0x1144]`.
+            let mut want_after = Vec::new();
+            let mut want = Vec::new();
+            if streaking && rec[0x0E] == 0xFF {
+                let party = cpu.mem.rd8(CTX + 0x13) < 3;
+                match streak_pass_schedule(streak.counter_word, party) {
+                    StreakPassEmit::Afterimage => want_after.push(rec[0x0B]),
+                    StreakPassEmit::Nothing => {}
+                    StreakPassEmit::Ribbons(n) => {
+                        want.extend((0..n).map(|_| (0, i16s(port.slots[0].pos))))
+                    }
+                }
+                streaked[2 * want_after.len() + usize::from(!want.is_empty())] += 1;
+            }
+            if seen_now.afterimages != want_after {
+                why.push(format!(
+                    "afterimages retail {:x?} port {want_after:x?}",
+                    seen_now.afterimages
+                ));
+            }
+            {
                 let trail_bytes = rec[0x12..0x16].iter().filter(|&&b| b == 0xFF).count();
                 let shock_bytes = rec[0x16..0x1A].iter().filter(|&&b| b == 0xFF).count();
                 for i in 0..4 {
@@ -685,6 +761,10 @@ fn the_projectile_flies_lands_and_hits_as_retails_does() {
     );
     assert!(flown > 1000 && landed_counting > 100 && hit > 1000);
     assert!(trailed > 100 && tracked > 100 && flashed > 10);
+    assert!(
+        streaked.iter().all(|&n| n > 50) && cluts > 500,
+        "streaked {streaked:?} cluts {cluts}"
+    );
     assert!(
         sole > 100 && idle > 100 && staged > 1000,
         "sole {sole} idle {idle} staged {staged}"

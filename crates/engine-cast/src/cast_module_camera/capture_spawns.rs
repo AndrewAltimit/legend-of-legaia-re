@@ -542,6 +542,9 @@ const E940_45_COUNTED: [ModuleSpawn; 1] = [spawn(0x801F84EC, CASTER)];
 // See `ghidra/scripts/funcs/overlay_cast_glare_divide_0940_801f69f8.txt`.
 /// Glare's action id, the one PROT 0940's trampoline sends to `0x801F69F8`.
 pub const GLARE_ACTION: u8 = 0x3C;
+/// Curse All's action id, the one PROT 0944's trampoline sends to
+/// `0x801F7470` (`super::CURSE_ALL_BODY`).
+pub const CURSE_ALL_ACTION: u8 = 0x53;
 /// The record Glare's arm 0 seats (`0x8020 - 0x7A74`).
 pub const GLARE_SPHERE_RECORD: u32 = 0x801F_858C;
 const E940_GLARE_0: [ModuleSpawn; 1] = [spawn(GLARE_SPHERE_RECORD, SpawnAnchor::ShotFocus)];
@@ -840,6 +843,22 @@ pub fn ozma_ray_seed(record: u32, n: usize) -> Option<(u16, u16)> {
         .then(|| (0xB8, 0x56CE - n as u16 * 0x20))
 }
 
+/// The ribbon seed `+0xB8` a module stores into the `n`th part of record
+/// `record` as it seats it, over the `0x3039` the record's own `DK4_RIBBON`
+/// op wrote: [`ozma_ray_seed`]'s run for PROT 0934 and 0957, PROT 0964's
+/// Thunder ring (`0x801F9A34`, eight round the caster on arm `0x68`'s leaving
+/// pass: `li v1,0x56CE`, `subu v1,v1,s8 << 5`, `sh v1,0xB8(v0)` at
+/// `0x801F7450..0x801F7458`) and PROT 0923's arm-4 ring (`0x801F928C`, six,
+/// `sh v1,0xB8(v0)` at `0x801F6F50`). The seed is the ribbon's own `rand()`
+/// stream, so it shapes every segment the ribbon draws.
+pub fn seated_ribbon_seed(prot_entry: u32, record: u32, n: usize) -> Option<(u16, u16)> {
+    match (prot_entry, record) {
+        (934 | 957, _) => ozma_ray_seed(record, n),
+        (964, 0x801F_9A34) | (923, 0x801F_928C) => Some((0xB8, 0x56CE - n as u16 * 0x20)),
+        _ => None,
+    }
+}
+
 /// A capture arm's spawn made on a pass counted by the body's own frame
 /// counter: PROT 0940's word `0x801F8650`, which arms 2, 4 and 5 read and
 /// bump once a pass and arms 1 and 3 zero as they pass
@@ -1122,12 +1141,35 @@ pub fn capture_arm_flush_spares(prot_entry: u32, phase: u8) -> &'static [u32] {
     }
 }
 
-/// [`capture_arm_flushes_pool`] for the action the cast runs: PROT 0940's
-/// table is Mystic Shield's arm 7, and Glare (`0x3C`) flushes on its arm 1
-/// instead (`jal 0x80050E74` at `0x801F6DE4`, behind the countdown gate).
+/// [`capture_arm_flushes_pool`] for the action the cast runs. A cell's table
+/// is one body's, and the flush is that body's own `jal 0x80050E74`, so the
+/// cell's other bodies take their own arms or none:
+///
+/// - PROT 0940's table is Mystic Shield's arm 7 (body `0x801F7240`); Glare
+///   (`0x3C`) flushes on its arm 1 instead (`0x801F6DE4`, behind the
+///   countdown gate), and the `0x50` / `0xAE` body `0x801F78B8` never.
+/// - PROT 0938's arms 2 and 3 are Mystic Circle's (`0xB7`, body
+///   `0x801F69EC`); Chaos Breath's body `0x801F726C` makes no flush.
+/// - PROT 0943's arm 2 is the `0xB5` body's (`0x801F6C5C`); Curse's body
+///   `0x801F6EF4` makes none.
+/// - PROT 0944's arms 2 and 4 are Guilty Cross's (body `0x801F6A04`): Curse
+///   All's body `0x801F7470` makes none, so arm 1's rings run on through
+///   arms 3 and 4 (a `--retail-parts` recording of
+///   `battle_kor_dead_bone_curse_all_mid_cast` holds them beside arm 3's
+///   record).
+/// - PROT 0962's arm 3 is Blade Breath's (`0x801F7E9C`) and Thunder
+///   Needle's (`0x801F7828`); Gigaton Press flushes on arm 3 and on arm 4's
+///   leaving pass too (`0x801F70F8`, `0x801F745C`), and Ultra Charge, whose
+///   body runs arms 0 and 1, on arm 1's leaving pass (`0x801F6CB8`).
 pub fn capture_arm_flushes_pool_for(prot_entry: u32, phase: u8, action: u8) -> bool {
     match prot_entry {
         940 if action == GLARE_ACTION => phase == 1,
+        940 if matches!(action, 0x50 | 0xAE) => false,
+        938 if action == 0x4E => false,
+        943 if action == 0x40 => false,
+        944 if action == CURSE_ALL_ACTION => false,
+        962 if action == 0xA4 => matches!(phase, 3 | 4),
+        962 if action == 0xA5 => phase == 1,
         // Arm 12's pass is Shadow Break's `FUN_80050E74` (`0x801F7920`).
         950 if action == 0xAB => phase == 12,
         _ => capture_arm_flushes_pool(prot_entry, phase),
@@ -1182,7 +1224,7 @@ pub fn capture_arm_spawns_for(prot_entry: u32, phase: u8, action: u8) -> &'stati
         (945, _) if action != 0x54 => &[],
         // PROT 0944's per-arm tables are Guilty Cross's; Curse All (`0x53`)
         // seats its two records through its director.
-        (944, _) if action == 0x53 => &[],
+        (944, _) if action == CURSE_ALL_ACTION => &[],
         // PROT 0962's arms are per body: Ultra Charge (`0xA5`) seats on
         // arms 0 and 1, the three charge bodies on arm 3.
         (962, 3) if action == 0xA2 => &super::blade_breath::E962_A2_3,

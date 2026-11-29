@@ -6,23 +6,28 @@
 use crate::battle_state::BattleState;
 
 /// What one engine tick adds to a battle-pass counter that retail advances
-/// by the frame step: a tracked widget glide's `elapsed` byte, the intro
-/// names' hold, the timed message's hold.
+/// by the frame step, where the counter is not one the battle pass steps
+/// ([`BattleState::pass_step`] is the pass's).
 ///
 /// `FUN_801D9BBC` adds the frame step `*(0x1F800393)` per battle pass
 /// (`lbu v1,0x393(v1)` / `addu v0,a0,v1` at `0x801D9C18..0x801D9C28`), and a
 /// pass spans that many vsyncs, so a glide's `total` counts vsyncs: the
-/// sixteen-frame raise lasts sixteen vsyncs at any cadence. The holds drain
-/// the same way (`ctx[+0x6D6] -= 0x1F800393`, `0x801D0E3C..0x801D0E58`;
-/// the `0x801F6964` hold in `FUN_80046A20`). The world ticks once per vsync
-/// (the action SM's own timers drain by `1` a tick), so the per-tick step is
-/// `1`. Stepping by the frame step on every tick ran each of them at twice
-/// retail's speed under the battle's step of `2`
-/// (`nivora_duel_mid_blazing_slash`: retail's plaque and bar are ten of
-/// sixteen into their raise, the engine's had landed).
+/// sixteen-frame raise lasts sixteen vsyncs at any cadence. A counter the
+/// engine runs on every vsync tick takes `1` a tick to keep that total.
 pub const BATTLE_PASS_STEP_PER_TICK: u8 = 1;
 
 impl BattleState {
+    /// The frame step a battle-pass counter takes on this tick: the step on
+    /// the tick that opens a battle frame, `0` on the ticks between, `1` on
+    /// the per-vsync cadence ([`Self::anim_pass_vsyncs`]). Retail runs the
+    /// menu SM, its glide stepper `FUN_801D9BBC` and the frame driver's holds
+    /// once a pass by `DAT_1F800393`, so the records move only on the pass:
+    /// stepped by one on every vsync, a glide drew between retail's pass
+    /// seats and landed up to a step's worth of vsyncs early.
+    pub fn pass_step(&self) -> u8 {
+        self.anim_pass_vsyncs
+    }
+
     /// The flag byte a glide record carries: `ctx[+0x1B]`, `1` from the
     /// round reset (`li v0,0x1` / `sb v0,0x1b(a0)` at
     /// `0x801D88FC..0x801D8900`). The arts entry's own spawns clear it
@@ -53,21 +58,30 @@ impl BattleState {
     ///
     /// REF: FUN_80046A20, FUN_801D0748
     pub fn battle_open_held(&self) -> bool {
-        self.battle_entry_sweeping() || self.intro_lead_ticks > 0 || self.intro_names_frames > 0
+        self.battle_entry_sweeping() || self.intro_lead_passes > 0 || self.intro_names_frames > 0
     }
 
     /// One tick of the intro timer: `ctx[+0x6D6] -= 0x1F800393` per battle
     /// pass, expiring at or below zero (`0x801D0E3C..0x801D0E58`) - one a
-    /// vsync tick ([`crate::hud_glides::BATTLE_PASS_STEP_PER_TICK`]).
+    /// battle pass ([`Self::pass_step`]).
     /// The timer holds while the entry sweep runs
     /// ([`Self::battle_entry_sweeping`]) and through the two passes ahead of
-    /// the composer ([`Self::intro_lead_ticks`]).
+    /// the composer ([`Self::intro_lead_passes`]).
     pub fn step_battle_intro_names(&mut self) {
-        if self.battle_entry_sweeping() || self.intro_lead_ticks > 0 {
+        if self.battle_entry_sweeping() || self.intro_lead_passes > 0 {
             return;
         }
-        let step = u16::from(crate::hud_glides::BATTLE_PASS_STEP_PER_TICK);
+        let step = u16::from(self.pass_step());
+        let before = self.intro_names_frames;
         self.intro_names_frames = self.intro_names_frames.saturating_sub(step);
+        // The expiry pass's `FUN_800355F0` sweeps every text actor, the
+        // formation banner with the names.
+        if before > 0
+            && self.intro_names_frames == 0
+            && let Some(group) = self.open_banner_group.take()
+        {
+            self.tutorial_boxes.retain(|b| b.group != group);
+        }
     }
 
     /// Raise a launch in `inbound`'s direction.
@@ -77,12 +91,15 @@ impl BattleState {
         ));
     }
 
-    /// One tick of the launch glide ([`BATTLE_PASS_STEP_PER_TICK`]). A
+    /// One pass of the launch glide ([`Self::pass_step`]). A
     /// settled inbound launch retires - the log is back at rest; a settled
     /// outbound one stays, which keeps the log hidden until the member
     /// returns to the ring or commits.
     pub fn step_commit_log_launch(&mut self) {
-        let step = BATTLE_PASS_STEP_PER_TICK;
+        let step = self.pass_step();
+        if step == 0 {
+            return;
+        }
         if let Some(l) = self.commit_log_launch.as_mut() {
             l.step(step);
             if l.inbound && l.settled() {
@@ -185,8 +202,8 @@ impl BattleState {
         self.pass_glide_gated = false;
     }
 
-    /// One tick of the tracked widget glides, on the step the commit log's
-    /// launch takes ([`BATTLE_PASS_STEP_PER_TICK`]; `FUN_801D9BBC` walks
+    /// One pass of the tracked widget glides, on the step the commit log's
+    /// launch takes ([`Self::pass_step`]; `FUN_801D9BBC` walks
     /// every tracked widget in one pass), and the pass's return value.
     ///
     /// The stepper returns `a3`: seeded from the first live record's flag
@@ -201,7 +218,11 @@ impl BattleState {
     /// PORT: FUN_801D9BBC (the return value)
     /// REF: FUN_801D8DE8, FUN_801DB7B0
     pub fn step_action_plate_glides(&mut self) {
-        let step = BATTLE_PASS_STEP_PER_TICK;
+        // Between passes the stepper does not run and its return stands.
+        let step = self.pass_step();
+        if step == 0 {
+            return;
+        }
         let mut ret = 0u8;
         // The Done band's closing launches are records of the same table
         // (`FUN_801D8DE8(id, 1)` registers them through `FUN_801DB7B0`), so
@@ -305,6 +326,12 @@ impl BattleState {
         // let the flow to `0x14` ([`Self::battle_open_held`]).
         // REF: FUN_80046A20
         if self.battle_entry_sweeping() || self.round_open_pending {
+            return true;
+        }
+        // The menu SM gated the pass this battle frame opened with, and the
+        // ticks between passes stand on that answer
+        // (`World::battle_command_glide_gate`).
+        if self.menu_gate_held {
             return true;
         }
         [

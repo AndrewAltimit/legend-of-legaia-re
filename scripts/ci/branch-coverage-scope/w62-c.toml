@@ -1,0 +1,223 @@
+# Interpreter-wide coverage rows: field VM, menus, minigames, shops, item apply, title, save, text.
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0C24..0x801E0C24"
+verdict = "unreachable"
+reason = "PROT 0899 info panel: skips the member columns when the summary's party count +0x28 is zero; the summary writer stores it from the party count 0x80084594 (sb v1,0x28(s6) at 0x801E1A50), which a game that reaches a save never holds at zero"
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0D2C..0x801E0D2C"
+verdict = "unreachable"
+reason = "PROT 0899 info panel HP ink: the round-toward-zero fix-up of max HP / 4 for a negative signed halfword; the summary copies the record's max HP, which the game caps at 9999, so the lh is never negative"
+
+[[arm]]
+entry = "0x801E08D8"
+image = "eb3ca26f1d3ad227"
+range = "0x801E0DB4..0x801E0DB4"
+verdict = "unreachable"
+reason = "PROT 0899 info panel MP ink: the round-toward-zero fix-up of max MP / 4 for a negative signed halfword; the summary copies the record's max MP, which the game caps at 999, so the lh is never negative"
+
+[[arm]]
+entry = "0x801E1C1C"
+image = "fa3ffdbb31fb7007"
+range = "0x801E1D14..0x801E1D14"
+verdict = "unreachable"
+reason = "PROT 0899 save-panel slide mode 0: the round-toward-zero fix-up of the sweep 0x801EF160 >> 5; its one writer, the title tick's head (sw at 0x801DD738), clamps it to 0..0x1000 right after (0x801DD740..0x801DD76C), so every draw reads it non-negative"
+
+[[arm]]
+entry = "0x801E1C1C"
+image = "fa3ffdbb31fb7007"
+range = "0x801E1E14..0x801E1E14"
+verdict = "unreachable"
+reason = "PROT 0899 save-panel slide mode 2: the round-toward-zero fix-up of the pre-roll 0x801EF120 >> 5; the attract arm's count-down stores it negative (0x801DDB50) and zeroes it in the same arm (0x801DDB8C) before the tick's draws, and its other writers store 0, 0x1000 or a ramp clamped at 0x1000, so the pills never read it negative"
+
+[[arm]]
+entry = "0x801DD35C"
+image = "4612e100f59ba766"
+range = "0x801DE898..0x801DE898"
+verdict = "unported"
+reason = "PROT 0899 title tick 0x0A: splits the blocks left to scan (total - done - 1, held at 0) into two 0x4F-based digits at 0x801EEEA6 / 0x801EEEA8; a sweep of every lui / addiu form in the image finds no reader of that string, so the store is dead and the port keeps no copy (TitleCardStatus::scan_done carries the walk)"
+
+[[arm]]
+entry = "0x801DD35C"
+image = "4612e100f59ba766"
+range = "0x801DEFF8..0x801DEFF8"
+verdict = "unported"
+reason = "PROT 0899 title tick 0x12: skips the Now formatting / Do not remove MEMORY CARD messagebox (FUN_801E3EE0, FUN_801E36C4 at 0x801DF000..0x801DF02C) on op phase 0xC; the port's title draws carry no format-screen text, and the tick test compares the op words around it"
+
+[[arm]]
+entry = "0x801EAD98"
+range = "0x801EC2A4..0x801EC2DC"
+verdict = "unported"
+reason = "PROT 0897 dev row drawer, row 0x11 under the cursor: the flag grid's per-cell ink (0x118888 below 0x140, 0x118811 below 0x40, 0x888811 below 0x20 into _DAT_8007B7B8 after each cell's print at 0x801EC298); the grid is the 0x40-flag page the engine's EVENT_FLAG row replaces with the field overlay's editor page"
+
+[[arm]]
+entry = "0x801D6E18"
+range = "0x801D7530..0x801D7AC4"
+verdict = "unported"
+reason = "PROT 0899 character-parameter editor: the renderer half (0x801D7524 to the epilogue) - the row labels, the stat readouts through the numeral writer FUN_80034B78 and the 999 clamp on the readout it loads at 0x801D7AB8; the port keeps the input and clamp halves and draws the dev menu's own page, not this renderer"
+
+[[arm]]
+entry = "0x801CEFD4"
+range = "0x801CF4F8..0x801CF4F8"
+verdict = "unported"
+reason = "PROT 0895 sequencer hand-off: the _DAT_8007B868 gate over the XA clip-table fill FUN_801CFA78 and FUN_8003F120 (0x801CF500..0x801CF50C); the port resolves XA clips from the disc's directory itself and keeps no clip table"
+
+[[arm]]
+entry = "0x8003CBF8"
+range = "0x8003CC68..0x8003CC68"
+verdict = "unported"
+reason = "SCUS delimiter locator, a miss: under the debug-mode word _DAT_8007B98C stores the marker 0x174B into 0x8007B828 (0x8003CC5C..0x8003CC74); retail leaves the word clear outside a poked debug build, and the port's delimited_field_offset answers the miss as None with no debug marker"
+
+[[arm]]
+entry = "0x801CEFD4"
+range = "0x801CF51C..0x801CF51C"
+verdict = "unported"
+reason = "PROT 0895 sequencer hand-off: the card-scan port 0x801F39A0 gate over one more tick of init.pak's card scan FUN_801CFF68 (the READ INIT tail parks it at -1, 0x801CECC4; the sequencer seats 1 then 0, 0x801CF050 / 0x801CF1F4, so -1 survives only a dev boot that raises the done bit at once, 0x801CEBE8..0x801CEC00); the port keeps no scan, whose BISCUS- prefix match count is zero on the US disc (TitleSession opens on NEW GAME)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1428..0x801D149C"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, centre and upper lines: the round-toward-zero fix-ups of each reel position >> 8. The state machine calls it only once all three positions' low bytes read zero (the three lbu at 0x801CF808..0x801CF834), and the positions stay in 0..0x1400 (the advance wraps at 0x801CF6AC and the velocity is never negative), so the fix-up never runs and its skip computes the same row"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1534..0x801D15AC"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, second line: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D1648..0x801D16C0"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, third line: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D13E8"
+image = "124fa3d304224650"
+range = "0x801D179C..0x801D1814"
+verdict = "unreachable"
+reason = "PROT 0975 win evaluation, the diagonal: the same round-toward-zero fix-ups of the reel positions, which reach it whole-row and non-negative (0x801CF808..0x801CF834, 0x801CF6AC)"
+
+[[arm]]
+entry = "0x801D2114"
+image = "dbdd75d271704047"
+range = "0x801D2150..0x801D2150"
+verdict = "unreachable"
+reason = "PROT 0975 stop plan: the jump table's bound test on the feature mode DAT_801D3CAC (sltiu 7); its fifteen stores in the overlay write only 0, 1, 2, 3 and 6 (the feature roll FUN_801D258C, the jackpot at 0x801D1918 / 0x801D19D8, the bonus close), so every stop takes the table"
+
+[[arm]]
+entry = "0x801D2114"
+image = "dbdd75d271704047"
+range = "0x801D2354..0x801D2354"
+verdict = "unreachable"
+reason = "PROT 0975 stop plan, feature mode 4: keeps the first landing while the spin timer DAT_801D3C90 is still non-negative after its decrement. No store in the overlay writes mode 4 to DAT_801D3CAC (they write 0, 1, 2, 3 and 6), and were it reached, state 3 takes a stop only once state 2 has run that timer below zero (0x801CF668..0x801CF684), so the re-land would always run"
+
+[[arm]]
+entry = "0x8001EEF0"
+range = "0x8001EF10..0x8001EFD4"
+verdict = "unported"
+reason = "The bundle load's source selection and reads: the stream word 0x8007B868, the PROT flag 0x8007B8C2, the caller's mode a3 and the sector windows 0x8007B6FC / 0x8007B730 picking among FUN_8003EB98, FUN_8003E8A8 + FUN_8003E800 and FUN_80020310. The engine reads whole PROT entries through legaia_prot, so the port keeps only the byte-to-sector tail (overlay_images::boot_overlay::bytes_to_sectors)"
+
+[[arm]]
+entry = "0x8003E360"
+range = "0x8003E3C4..0x8003E470"
+verdict = "unreachable"
+reason = "The effect data's host-PC branch: it opens a PC path through FUN_800608F0, whose body is the debug-station trap break 0x103, which answers -1 on a console with no host attached; so only the failure count runs, and the seek, read, close and the zero pad to the sector (0x8003E3FC..0x8003E474) never do"
+
+[[arm]]
+entry = "0x8002541C"
+range = "0x8002547C..0x800254EC"
+verdict = "unported"
+reason = "The streaming-asset driver's 0xA (tim.dat: one FUN_800198E0 upload per pack entry) and 0xF (move.mdt: a FUN_80017888 heap block, FUN_8001A8B0 into it, error bit 0x20 of 0x8007B828 when the alloc fails) branches. The PORT tag claims only the 0x14 DATA_FIELD walk; the engine parses those files off PROT and has no PSX heap or streaming driver for them"
+
+[[arm]]
+entry = "0x8002C488"
+range = "0x8002C4A4..0x8002C4B0"
+verdict = "unported"
+reason = "The pictogram emitter's arm for codes 0x86..0x8A (a scratch-pad SPRT whose CLUT comes from the table 0x80073DB8 and whose draw mode it links itself, 0x8002C4B8..0x8002C57C). The port bakes only the menus' codes (MENU_PICTOGRAMS), none in that band"
+
+[[arm]]
+entry = "0x8002C488"
+range = "0x8002C5B8..0x8002C5E4"
+verdict = "unported"
+reason = "The record arm's attribute bits: +3 bit 0x80 makes the sprite semi-transparent (code 0x66) and bit 0x40 takes the CLUT from the low bits instead of the 0x7FC0 row. No code the menus bake (MENU_PICTOGRAMS) carries either bit, and menu_pictogram keeps a fixed row per baked code"
+
+[[arm]]
+entry = "0x80024E08"
+range = "0x80024E44..0x80024E44"
+verdict = "unreachable"
+reason = "The model swap's world-map test on the game mode word 0x8007B83C == 0xF (MAP MODE). Mode 15 is never entered: its INIT 0x8002B904 stores mode 0, the only route to it is mode 14, and no store of 0xF to the word exists in any image (FieldHost::set_actor_model's note), so every swap takes the field arm"
+
+[[arm]]
+entry = "0x80026B4C"
+range = "0x80026B68..0x80026B68"
+verdict = "unported"
+reason = "The TMD registrar's bad-magic report: a block whose first word is not 0x80000002 latches 0xFFFF into the load error word 0x8007B828 and prints, then registers like any other (0x80026B88 on). The engine numbers the block the same way (model_bank::resolve_model_id) and keeps no load error word"
+
+[[arm]]
+entry = "0x801D1A90"
+image = "1ffd9cc8a1c1c48f"
+range = "0x801D1AE8..0x801D1AFC"
+verdict = "unreachable"
+reason = "PROT 0972 power bar: the round-toward-zero fix-ups of segments * value * 8 and value * 255 before >> 12. Its one caller (0x801D17B8) passes 0xC segments and the cast-power word DAT_801D9274, which the sweep clamps to 0x20..0x1000 (0x801CFB5C..0x801CFB94) and the flight drain zeroes the moment it would go negative (0x801D2920..0x801D2944), so neither product is ever negative"
+
+[[arm]]
+entry = "0x801D08F0"
+image = "7426a256870493ac"
+range = "0x801D0904..0x801D0904"
+verdict = "unreachable"
+reason = "PROT 0895 PROKION pair draw: clamps its level argument to 0x80. Its two callers already hand it at most 0x80: the fade-in clamps first (slti 0x81 at 0x801CF294..0x801CF2A0) and the wash-out passes the literal 0x80 (0x801CF344)"
+
+[[arm]]
+entry = "0x8003C764"
+range = "0x8003C798..0x8003C798"
+verdict = "unported"
+reason = "The text balloon spawn's null test on the actor allocator FUN_80020DE0 (pool exhausted: no balloon). The engine's balloon is one value its owner holds and replaces (TextBalloon::spawn), not a pool actor, so there is no allocation to fail"
+
+[[arm]]
+entry = "0x801E57F0"
+image = "f5db5caa814e0d02"
+range = "0x801E5814..0x801E5814"
+verdict = "unported"
+reason = "PROT 0897 CLUT blend spawn: the null test on the actor allocator FUN_80020DE0 (pool exhausted: no fade). World::spawn_clut_blend_fx pushes onto the ambient effect list, which has no PSX actor pool to run out"
+
+[[arm]]
+entry = "0x801CF00C"
+image = "ff9c3a27e10c31b1"
+range = "0x801CF10C..0x801CF164"
+verdict = "unported"
+reason = "PROT 0976 duel init's loads: the source pick on the PROT flag 0x8007B8C2 (a named file through FUN_8003E6BC, or PROT 0x4B5 through FUN_8003EB98) and the streaming-driver call FUN_8002541C on the descriptor walk's high bits (0x801CF160). The port reads the duel's assets off PROT and makes no stream loads (duel_overlay_init's note), so only the constants are ported"
+
+[[arm]]
+entry = "0x801D65F8"
+image = "e90247d1125d39b5"
+range = "0x801D65FC..0x801D65FC"
+verdict = "unreachable"
+reason = "PROT 0976 cameo blit helper: skips the table and rect seats for a non-zero mode. Both callers pass mode 0 (move a0,a1 after a1 = 0 at 0x801D631C / 0x801D6358, and move a0,zero at 0x801D63AC), so the seats always run"
+
+[[arm]]
+entry = "0x80021DF4"
+range = "0x800220F4..0x800220F4"
+verdict = "unported"
+reason = "The part tick's mode-5 arm prints the emitter's volume line (FUN_8001A068, the 'vol %c5 w %d %d %d' dev text at 0x800106D0) when the dev display word 0x8007B6D0 equals the mode (5); the port draws no dev text, and the test stubs the printer"
+
+[[arm]]
+entry = "0x80021DF4"
+range = "0x80022810..0x80022810"
+verdict = "unported"
+reason = "The mode-3 cycler hands FUN_80019D50 the captured texels' address: the heap buffer +0xA8 op 0x2C allocates for a rect wider than 0x10, else the inline cells at +0xAC (move-vm.md, op 0x2C). The port keeps the capture in BattleState::cell_captures keyed by the rect and allocates no PSX heap, so no Rust chooses between the two"
+
+[[arm]]
+entry = "0x8003A55C"
+range = "0x8003A728..0x8003A728"
+verdict = "unported"
+reason = "The init sweep ORs the spawned actor's colour word +0x74 with 0x40000000 when the descriptor's cull radius +0x1E is non-zero; the prim dispatcher FUN_80043390 reads the high byte as a blend argument with IR0 cleared, an identity depth cue (field_regions::WindowSpawn::drawn), so the port's placed draw keeps no colour word and no Rust sets the bit"

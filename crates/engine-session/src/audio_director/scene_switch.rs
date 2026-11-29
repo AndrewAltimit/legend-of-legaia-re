@@ -61,6 +61,10 @@ pub(super) struct SceneSwitchHold {
     /// on under the black and nothing ends the hold but
     /// [`AudioDirector::end_launch_hold`].
     launch: bool,
+    /// The launch frame has stopped the title theme
+    /// ([`AudioDirector::stop_launch_source`]); the opening's commands still
+    /// wait for the field init's load.
+    launch_source_stopped: bool,
 }
 
 impl<S: AudioSink> AudioDirector<S> {
@@ -146,6 +150,7 @@ impl<S: AudioSink> AudioDirector<S> {
         self.switch.queued.clear();
         self.switch.active = true;
         self.switch.launch = true;
+        self.switch.launch_source_stopped = false;
     }
 
     /// Whether a New Game's launch is holding the BGM commands.
@@ -154,19 +159,39 @@ impl<S: AudioSink> AudioDirector<S> {
     }
 
     /// The launch frame: retail's `LaunchGame` (sub-mode `6`) stops the
-    /// title's source (`FUN_800266E0(0x8007052C)` then `FUN_80026520`, `0x801DFB60..0x801DFB80`), already at
-    /// level `0`; the scene load rests the level on the configured one; and
-    /// the opening's held commands run.
+    /// title's source (`FUN_800266E0(0x8007052C)` then `FUN_80026520`,
+    /// `0x801DFB60..0x801DFB80`), already at level `0`. The level stays where
+    /// the ramp left it and the opening's commands stay held through the
+    /// field init's load ([`Self::end_launch_hold`]). Once per launch.
     ///
     /// PORT: FUN_801DD35C (LaunchGame's source stop, `0x801DFB5C..0x801DFB80`)
+    pub fn stop_launch_source(&mut self) {
+        if !self.switch.launch || self.switch.launch_source_stopped {
+            return;
+        }
+        self.switch.launch_source_stopped = true;
+        // The title's stop is the launch's own, not a held command.
+        self.switch.active = false;
+        BgmDirector::stop(self);
+        self.switch.active = true;
+        self.last_started = None;
+    }
+
+    /// The field's first frame after a New Game's load: the MAN load has
+    /// rested the level on the configured one (`0x8003B6B4`) and the
+    /// opening's held commands run. A retail key-on census from
+    /// `title_menu_idle` (Up, Cross) reads master mode `2` at vsync `202`,
+    /// the rest at `418`, mode `3` at `582` and the opening's first note at
+    /// `595`: nothing sounds under the load's black. Stops the title theme
+    /// first when the launch frame has not ([`Self::stop_launch_source`]).
     pub fn end_launch_hold(&mut self) {
         if !self.switch.launch {
             return;
         }
+        self.stop_launch_source();
         self.switch.launch = false;
+        self.switch.launch_source_stopped = false;
         self.switch.active = false;
-        BgmDirector::stop(self);
-        self.last_started = None;
         self.rest_audio_level();
         self.replay_held();
     }

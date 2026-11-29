@@ -578,8 +578,30 @@ fn the_magic_page_matches() {
         panel_interior: (0x740, 0, 16, 16),
         ..Default::default()
     };
+    // The list arrows' cells, so the port lays them out.
+    let cell = |id| legaia_font::SpriteCellSrc {
+        id,
+        w: 8,
+        h: 8,
+        rgba: vec![0xFF; 8 * 8 * 4],
+    };
+    rig.font = rig.font.clone().with_sprite_cells(&[
+        cell(legaia_font::sprite_cell_ids::LIST_UP),
+        cell(legaia_font::sprite_cell_ids::LIST_DOWN),
+    ]);
+    let arrow_cell = |id: u16| {
+        rig.font
+            .sprite_cell(id)
+            .map(|c| (c.atlas_x, c.atlas_y, c.w, c.h))
+            .expect("an arrow cell")
+    };
+    let (up, down) = (
+        arrow_cell(legaia_font::sprite_cell_ids::LIST_UP),
+        arrow_cell(legaia_font::sprite_cell_ids::LIST_DOWN),
+    );
     let mut rng = Rng(0x4D41_4749);
     let (mut empty, mut previewed, mut latched, mut halved) = (0, 0, 0, 0);
+    let mut arrows = 0;
     for run in 0..3_000 {
         let id = rng.below(3);
         let seat = rng.below(3);
@@ -702,8 +724,10 @@ fn the_magic_page_matches() {
             list,
             scroll: top as usize,
         };
-        let port =
-            status_screen_draws_for_with(&rig.font, Some(&pool), &panel, None, (r.x, r.y), true);
+        let (arrow_draws, port): (Vec<TextDraw>, Vec<TextDraw>) =
+            status_screen_draws_for_with(&rig.font, Some(&pool), &panel, None, (r.x, r.y), true)
+                .into_iter()
+                .partition(|t| t.src == up || t.src == down);
         let text: Vec<Ev> = log
             .iter()
             .filter(|e| matches!(e, Ev::Text(..) | Ev::Number(..) | Ev::Separator(..)))
@@ -758,13 +782,26 @@ fn the_magic_page_matches() {
         got.sort();
         want.sort();
         assert_eq!(got, want, "{what}: hands");
+        // The more-rows arrows, pictograms `0x67` / `0x68`
+        // (`0x801D4794..0x801D4808`), against the port's two list cells.
+        let port_arrows: Vec<(u8, i32, i32)> = arrow_draws
+            .iter()
+            .map(|t| (if t.src == up { 0x67 } else { 0x68 }, t.dst.0, t.dst.1))
+            .collect();
+        let retail_arrows: Vec<(u8, i32, i32)> = crate::menu_painters::pictos(&log)
+            .iter()
+            .filter(|p| matches!(p.id, 0x67 | 0x68))
+            .map(|p| (p.id, p.x, p.y))
+            .collect();
+        assert_eq!(retail_arrows, port_arrows, "{what}: the more-rows arrows");
+        arrows += u32::from(retail_arrows.iter().any(|a| a.0 == 0x68));
         empty += u32::from(count == 0 || seru_id == 0);
         previewed += u32::from(hand.is_some());
         latched += u32::from(latch.is_some());
     }
     assert!(
-        empty > 300 && previewed > 1000 && latched > 300 && halved > 1000,
-        "{empty} {previewed} {latched} {halved}"
+        empty > 300 && previewed > 1000 && latched > 300 && halved > 1000 && arrows > 300,
+        "{empty} {previewed} {latched} {halved} {arrows}"
     );
 }
 
@@ -882,6 +919,18 @@ fn the_moves_page_matches() {
             });
         }
     }
+    // And the list's more-rows arrows.
+    for id in [
+        legaia_font::sprite_cell_ids::LIST_UP,
+        legaia_font::sprite_cell_ids::LIST_DOWN,
+    ] {
+        cells.push(legaia_font::SpriteCellSrc {
+            id,
+            w: 8,
+            h: 8,
+            rgba: vec![0xFF; 8 * 8 * 4],
+        });
+    }
     rig.font = rig.font.clone().with_sprite_cells(&cells);
     let font_cells = rig.font.clone();
     let cell = move |id: u16| {
@@ -953,6 +1002,7 @@ fn the_moves_page_matches() {
     };
     let mut rng = Rng(0x4D4F_5645);
     let (mut empty, mut previewed, mut halved, mut inked, mut arrowed) = (0, 0, 0, 0, 0);
+    let mut listed = 0;
     for run in 0..3_000 {
         let id = rng.below(3);
         let seat = rng.below(3);
@@ -1068,6 +1118,22 @@ fn the_moves_page_matches() {
             });
             arrowed += 1;
         }
+        // The more-rows arrows, pictograms `0x67` / `0x68`
+        // (`0x801D4794..0x801D4808`).
+        for p in crate::menu_painters::pictos(&log) {
+            let id = match p.id {
+                0x67 => legaia_font::sprite_cell_ids::LIST_UP,
+                0x68 => legaia_font::sprite_cell_ids::LIST_DOWN,
+                _ => continue,
+            };
+            let src = cell(id);
+            want.push(TextDraw {
+                dst: (p.x, p.y, src.2, src.3),
+                src,
+                color: [1.0; 4],
+            });
+            listed += u32::from(p.id == 0x68);
+        }
         let on_grid = |d: &[TextDraw]| -> Vec<_> {
             let mut v: Vec<_> = d
                 .iter()
@@ -1114,7 +1180,7 @@ fn the_moves_page_matches() {
         halved += u32::from(half && count > 0);
     }
     assert!(
-        empty > 300 && previewed > 1000 && halved > 500 && arrowed > 3000,
-        "{empty} {previewed} {halved} {arrowed} {inked}"
+        empty > 300 && previewed > 1000 && halved > 500 && arrowed > 3000 && listed > 300,
+        "{empty} {previewed} {halved} {arrowed} {inked} {listed}"
     );
 }

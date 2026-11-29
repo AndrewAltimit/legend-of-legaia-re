@@ -49,6 +49,10 @@ impl VoiceBus {
     }
 }
 
+/// The newest interpolator tap's index in a sample-ending block at which the
+/// decoder's read-ahead reaches the block after it (see [`Voice::tick`]).
+const END_MUTE_TAP: u8 = 21;
+
 /// Where [`Voice::resume`] stands a voice.
 #[derive(Debug, Clone)]
 pub struct VoiceResume {
@@ -320,6 +324,26 @@ impl Voice {
                 self.step_pitch_counter(ram);
             }
             return (0, 0);
+        }
+        // A block that ends the sample without repeating mutes the voice when
+        // the decoder, running ahead of the interpolator, starts on the block
+        // after it: the hardware decodes four samples at a time whenever fewer
+        // than eleven stand from the oldest tap on, so that read lands on the
+        // first sample whose newest tap reaches index `21` of the end block.
+        // The envelope drops to `0` in Release there, and the block's last
+        // samples sound at no level (mednafen's `RunDecoder` handles the
+        // delayed end flag on that read; it notes the hardware's own cut is
+        // earlier still).
+        if self.resume_next.is_none() && self.sample_idx >= END_MUTE_TAP && self.adsr.level != 0 {
+            let flag = ram
+                .slice(self.cur_block_addr + 1, 1)
+                .first()
+                .copied()
+                .unwrap_or(0);
+            if flag & 0x03 == 0x01 {
+                self.adsr.phase = Phase::Release;
+                self.adsr.level = 0;
+            }
         }
         let env = self.adsr.tick(&self.adsr_cfg) as i32;
         // Resample through the hardware's 4-point Gaussian interpolator:

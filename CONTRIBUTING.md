@@ -2,7 +2,7 @@
 
 Thanks for looking. This page covers the rules of engagement: what will never land, which gates your change has to pass, and the conventions that make a change reviewable.
 
-[`CLAUDE.md`](CLAUDE.md) is the full repository map - which doc covers what, which crate owns what - and is worth skimming before you start.
+[`CLAUDE.md`](CLAUDE.md) is the repository map - it points at the index page for each docs area and at the crate index, [`crates/README.md`](crates/README.md) - and is worth skimming before you start.
 
 ## What this project is
 
@@ -74,15 +74,15 @@ The hook is scoped to what you staged, so a docs-only commit doesn't pay for a c
 | any docs | `check-doc-density.py --staged` (legibility linter), `check-md-links.py --staged` (intra-repo links + heading anchors) |
 | `site/` | internal links + anchors, CSS cascade order, the JS syntax / case-fold / play-page state checks, generated-page freshness |
 | `scripts/vrc-diorama/` | `codegen.py --check` (generated register drift) |
-| every commit | baseline loosening, shell observer traps, integration-test declarations, crate layering, crate-map freshness, and the disc-coverage / byte-accounting / dump-integrity / port-catalog ratchets (each self-skips when its gitignored input is absent) |
-| `Cargo.toml`, `Cargo.lock`, `crates/`, `rust-toolchain*`, `.cargo/` | `cargo fmt --check`, `cargo clippy -D warnings`, UI host drift, trait-override symmetry, `check-port-tags.py` (warn-only) |
+| every commit | baseline loosening, shell observer traps, integration-test declarations, crate layering, crate-map freshness, the disc-coverage / byte-accounting / dump-integrity / port-catalog / differential-coverage / port-provenance ratchets (each self-skips when its gitignored input is absent), landing-page metric freshness and the retail-compare baseline lists |
+| `Cargo.toml`, `Cargo.lock`, `crates/`, `rust-toolchain*`, `.cargo/` | `cargo fmt --check`, `cargo clippy -D warnings`, UI host drift, play-page export reach, trait-override symmetry, `check-port-tags.py` (warn-only) |
 | the wasm-sensitive crates | the wasm32 type-check (`scripts/ci/check-wasm-target.sh`) |
 
 Two things to know: a `cargo fmt` failure is **auto-fixed** - the hook runs `cargo fmt --all` and re-stages the `.rs` files it had staged, then asks you to review. And the hook does **not** run the test suite; that's the manual `cargo test --workspace --profile release-test` above.
 
 Set `LEGAIA_SKIP_PRECOMMIT=1` to bypass in an emergency.
 
-Two gates cover the docs, and both scope to `docs/**/*.md`, each `crates/*/README.md`, and the top-level `*.md` (this file, `README.md`, `CLAUDE.md`).
+Two gates cover the docs, and both scope to `docs/**/*.md`, each `crates/*/README.md`, the crate index `crates/README.md`, every subtree `CLAUDE.md`, and the top-level `*.md` (this file, `README.md`, `CLAUDE.md`).
 
 [`check-doc-density.py`](scripts/ci/check-doc-density.py) caps lines at 800 characters and table cells at 150 words. These are backstops against unreadable walls of text, **not targets to write up to** - prose that lands at 799 characters was written for the linter rather than for a reader.
 
@@ -105,7 +105,7 @@ LEGAIA_DISC_BIN="/path/to/Legend of Legaia (USA).bin" cargo test --workspace --p
 
 With it unset, they **skip and pass**. That's deliberate - it's what lets CI run without disc data - so don't "fix" a skipping test by removing the gate. Find them with `grep -rl LEGAIA_DISC_BIN crates/*/tests`.
 
-Every push to a pull request runs the disc-free repo gates plus `cargo fmt`, `cargo clippy` and a wasm32 type-check; the full test pass runs after merge. The disc-gated suite runs as a separate job, on manual dispatch or when a maintainer adds the `disc-test` label to a pull request. If your change touches disc-gated behaviour, say so in the PR so the label gets applied - and run the suite locally against your own image first.
+Every push to a pull request runs the disc-free repo gates plus `cargo fmt`, `cargo clippy` and a wasm32 type-check; the full test pass runs after merge. The disc-gated suite runs as a separate job, on manual dispatch or when a maintainer adds the `disc-test` label to a pull request, and nightly on `main` (`disc-nightly.yml`). If your change touches disc-gated behaviour, say so in the PR so the label gets applied - and run the suite locally against your own image first.
 
 If you're adding one, follow the shape of its neighbours: a disc round-trip oracle asserts invariants survive a patch/re-decode cycle, and a runtime oracle drives the actual engine kernel rather than a save-state RAM cache. Keep a non-disc baseline assertion so the test isn't vacuous when it does run.
 

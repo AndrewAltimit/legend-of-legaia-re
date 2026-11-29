@@ -229,6 +229,7 @@ mod scripted_battle_low_op0_disc;
 mod scripted_fight_intro_style_disc;
 mod scripted_scene_program_gate;
 mod seq_chunk_walk_disc;
+mod shared_morph_slot_census_disc;
 mod shop_catalog_disc;
 mod slot_minigame_real;
 mod south_gate_disc;

@@ -291,9 +291,9 @@ impl PlayWindowApp {
                     .popups
                     .iter_mut()
                     .filter(|p| p.slot == slot && p.status.is_none())
-                    .min_by_key(|p| p.frames_total.saturating_sub(p.frames_remaining))
+                    .min_by_key(|p| p.vsyncs)
             {
-                p.frames_remaining = p.frames_total.saturating_sub(age);
+                p.vsyncs = age;
                 // The renderer draws `0x10 * (age + step)` on a frame of
                 // `step` vsyncs, its anchor `0x10 * age`.
                 let w = &self.session.host.world;
@@ -1017,11 +1017,10 @@ impl PlayWindowApp {
                     world.reseat_capture_pins_on_gate();
                 }
             }
-            // ... and every other body on its loop as the state's RAM holds it.
-            if on_gate
-                && seat_now
-                && let Some(seeds) = sc.cast_seq_seat_clips.take()
-            {
+            // ... and every other body on its loop as the state's RAM holds it
+            // (a gate film), or as retail's cast begin holds it (a spell film,
+            // seated with the caster's cursor on the begin).
+            if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
                 for s in seeds {
                     world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
                 }

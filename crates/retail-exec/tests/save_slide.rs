@@ -8,7 +8,10 @@
 //! and the icon blit `FUN_8002C488`, which are recorded.
 
 use crate::common::{Rng, STACK_TOP, disc, scus_cpu};
-use legaia_engine_menus::save_select::interpolate_anim;
+use legaia_engine_menus::save_screen::save_confirm_prompt;
+use legaia_engine_menus::save_select::{
+    SaveSelectMode, SlotContent, SlotInfoMode, SlotSnapshot, interpolate_anim,
+};
 use legaia_engine_ui::{
     CARD_WORK_PANEL, CARD_WORK_SLIDE_START_X, CONFIRM_DIALOG_CENTER_X,
     CONFIRM_DIALOG_SLIDE_START_Y, CONFIRM_DIALOG_SLIDE_TARGET_Y, NOW_CHECKING_SLIDE_START_X,
@@ -24,6 +27,12 @@ const SLIDE_END: u32 = SLIDE + 4520;
 const PANEL: u32 = 0x801E_36C4;
 const TEXT: u32 = 0x801E_3EE0;
 const ICON: u32 = 0x8002_C488;
+/// The op flag (`0` on the Save path), the focused block `state[+0x210]` and
+/// the directory walk's scan and class bytes per block.
+const OP_FLAG: u32 = 0x801F_0200;
+const BLOCK: u32 = 0x801F_0210;
+const SCANNED: u32 = 0x801F_2A68;
+const CLASSES: u32 = 0x801F_2A48;
 /// The confirm dialog's cursor word (`_DAT_801F01FC`): row `(w + 1) & 1`.
 const CONFIRM_CURSOR: u32 = 0x801F_01FC;
 /// The "Now checking" dialog's parked centre rect height and its `y` above
@@ -56,17 +65,44 @@ fn the_slid_elements_land_where_the_port_puts_them() {
         l.borrow_mut().push(Call::Panel(a(0), a(1), a(2), a(3)));
     });
     let l = log.clone();
-    cpu.hook(TEXT, move |r, _| {
+    let texts = Rc::new(RefCell::new(Vec::<String>::new()));
+    let tx = texts.clone();
+    cpu.hook(TEXT, move |r, m| {
         l.borrow_mut()
             .push(Call::Text(r.r[A1] as i32, r.r[A2] as i32));
+        let s: Vec<u8> = (0..64)
+            .map(|i| m.rd8(r.r[A0] + i))
+            .take_while(|&b| b != 0)
+            .collect();
+        tx.borrow_mut()
+            .push(String::from_utf8_lossy(&s).into_owned());
     });
     let l = log.clone();
     cpu.hook(ICON, move |r, _| {
         l.borrow_mut()
             .push(Call::Icon(r.r[A0] as i32, r.r[A1] as i32, r.r[A2]));
     });
+    // BIOS `A(0x15)` `strcat`, which appends the question to the four
+    // spaces the confirm's line opens with.
+    cpu.hook(0x8005_6728, |r, m| {
+        let mut at = r.r[A0];
+        while m.rd8(at) != 0 {
+            at += 1;
+        }
+        let mut from = r.r[A1];
+        loop {
+            let b = m.rd8(from);
+            m.wr8(at, b);
+            if b == 0 {
+                break;
+            }
+            at += 1;
+            from += 1;
+        }
+    });
     let rects = SaveMenuAtlasRects::default();
     let mut rng = Rng(0x534C_4944);
+    let mut asked = std::collections::BTreeMap::<String, u32>::new();
     for case in 0..3000 {
         let t = if rng.below(4) == 0 {
             [0, 0x1000][rng.below(2) as usize]
@@ -90,6 +126,16 @@ fn the_slid_elements_land_where_the_port_puts_them() {
         };
         let cursor = rng.below(4);
         cpu.mem.wr32(CONFIRM_CURSOR, cursor);
+        // The confirm's question: the op flag (Save `0` / Load), the block
+        // `state[+0x210]`, its scan byte and its class (`0x801E2540..`).
+        let (op, block) = (rng.below(2), rng.below(16));
+        let scanned = u8::from(rng.below(6) != 0);
+        let class = [0u8, 1, 2, 3, rng.next() as u8][rng.below(5) as usize];
+        cpu.mem.wr32(OP_FLAG, op);
+        cpu.mem.wr32(BLOCK, block);
+        cpu.mem.wr8(SCANNED + block, scanned);
+        cpu.mem.wr8(CLASSES + block, class);
+        texts.borrow_mut().clear();
         cpu.mem.wr32(STACK_TOP + 0x10, target.0 as u32);
         cpu.mem.wr32(STACK_TOP + 0x14, target.1 as u32);
         log.borrow_mut().clear();
@@ -124,6 +170,34 @@ fn the_slid_elements_land_where_the_port_puts_them() {
                     "{ctx}: the hand at {:?}",
                     hand.dst
                 );
+                // The block as `FUN_801E3F74` classes it (an unscanned block
+                // answers `2`, as the class-0 one does), through the port's
+                // reading of the class byte (`save_grid`'s mode test).
+                let content = match (scanned, class) {
+                    (0, _) | (_, 0) => SlotContent::Foreign,
+                    (_, 1) => SlotContent::LegaiaSave,
+                    _ => SlotContent::Free,
+                };
+                let snap = SlotSnapshot {
+                    content,
+                    ..SlotSnapshot::empty(block as u8)
+                };
+                let free =
+                    SlotInfoMode::for_grid_cell(block as u8, &snap) == SlotInfoMode::FreeBlock;
+                let mode = if op == 0 {
+                    SaveSelectMode::Save
+                } else {
+                    SaveSelectMode::Load
+                };
+                let want = save_confirm_prompt(mode, free);
+                let line = texts.borrow().first().cloned().unwrap_or_default();
+                let said = line.trim_start().to_string();
+                assert_eq!(line.len() - said.len(), 4, "{ctx}: the badge's four spaces");
+                assert_eq!(
+                    said, want,
+                    "{ctx}: op {op} block {block} scanned {scanned} class {class}"
+                );
+                *asked.entry(said).or_default() += 1;
             }
             _ => {
                 let (py, pw, ph, _) = CARD_WORK_PANEL;
@@ -131,6 +205,10 @@ fn the_slid_elements_land_where_the_port_puts_them() {
             }
         }
     }
+    assert!(
+        asked.len() == 3 && asked.values().all(|&n| n > 50),
+        "{asked:?}"
+    );
 }
 
 /// Mode `1`, the header tab, as the dispatcher calls it (`0x801DFD40..`:
@@ -222,6 +300,165 @@ fn the_header_tab_sits_where_the_port_draws_it() {
         }
         assert_eq!(got, want, "op {op} title screen {title_screen}: {calls:?}");
     }
+}
+
+/// Mode `3`, the confirm, with the centring text drawer `FUN_801E3EE0` and
+/// its measure `FUN_80035F04` run live and the raw string emitter
+/// `FUN_80036888` recorded: the question is built as four spaces
+/// (`0x801E24F4..0x801E2508`, the room the `No.NN` badge sits in) with the
+/// question appended by BIOS `A(0x15)` `strcat` (`0x80056728`), and centred
+/// on `0xA0 + 0x1A` whole, so its first glyph lands two spaces right of
+/// where the bare question would centre. `Yes` and `No` follow. Against the
+/// glyphs `confirm_dialog_text_draws_for` places, glyph for glyph, by the
+/// first visible glyph of each line.
+#[test]
+fn the_confirm_question_lands_where_the_port_draws_it() {
+    differential!(prot(899, SLIDE));
+    use legaia_engine_ui::confirm_dialog_text_draws_for;
+    use psx_retail_exec::A3;
+    const EMIT: u32 = 0x8003_6888;
+    const STRCAT: u32 = 0x8005_6728;
+    let (Some(mut cpu), Some(d), Some(scus)) = (scus_cpu(), disc(), crate::common::scus()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(899).expect("PROT 0899"));
+    let tim = d
+        .read_prot_bytes(
+            legaia_font::FONT_TIM_PROT_DAT_OFFSET,
+            legaia_font::FONT_TIM_LEN,
+        )
+        .expect("font TIM");
+    let font = legaia_font::Font::from_disc_tim_and_scus(&tim, &scus).expect("font");
+    let lines = Rc::new(RefCell::new(Vec::<(String, i32, i32)>::new()));
+    let l = lines.clone();
+    cpu.hook(EMIT, move |r, m| {
+        let y = m.rd32(r.r[psx_retail_exec::SP] + 0x10) as i32;
+        let text: Vec<u8> = (0..64)
+            .map(|i| m.rd8(r.r[A0] + i))
+            .take_while(|&b| b != 0)
+            .collect();
+        l.borrow_mut().push((
+            String::from_utf8_lossy(&text).into_owned(),
+            r.r[A3] as i32,
+            y,
+        ));
+    });
+    cpu.hook(STRCAT, |r, m| {
+        let mut at = r.r[A0];
+        while m.rd8(at) != 0 {
+            at += 1;
+        }
+        let mut from = r.r[A1];
+        loop {
+            let b = m.rd8(from);
+            m.wr8(at, b);
+            if b == 0 {
+                break;
+            }
+            at += 1;
+            from += 1;
+        }
+    });
+    cpu.hook(PANEL, |_, _| {});
+    cpu.hook(ICON, |_, _| {});
+    cpu.stub(0x8005_67A8, 0);
+    cpu.hook(0x8005_6788, |r, m| {
+        for i in 0..r.r[psx_retail_exec::A2] {
+            m.wr8(r.r[A0] + i, r.r[psx_retail_exec::A1] as u8);
+        }
+    });
+    let mut rng = Rng(0x434F_4E46);
+    let mut asked = std::collections::BTreeSet::new();
+    let mut shown_lines = 0u32;
+    for case in 0..1200 {
+        let (op, block) = (rng.below(2), rng.below(15));
+        let class = [0u8, 1, 3][rng.below(3) as usize];
+        cpu.mem.wr32(OP_FLAG, op);
+        cpu.mem.wr32(BLOCK, block);
+        cpu.mem.wr8(SCANNED + block, 1);
+        cpu.mem.wr8(CLASSES + block, class);
+        let cursor = rng.below(2);
+        cpu.mem.wr32(CONFIRM_CURSOR, cursor);
+        let t = rng.below(0x1001);
+        cpu.mem
+            .wr32(STACK_TOP + 0x10, CONFIRM_DIALOG_CENTER_X as u32);
+        cpu.mem
+            .wr32(STACK_TOP + 0x14, CONFIRM_DIALOG_SLIDE_TARGET_Y as u32);
+        cpu.mem.wr32(0x1F80_03A0, 0x8016_0000);
+        cpu.mem.wr32(0x1F80_03F4, 0x8018_0000);
+        lines.borrow_mut().clear();
+        let args = [
+            3,
+            t,
+            CONFIRM_DIALOG_CENTER_X as u32,
+            CONFIRM_DIALOG_SLIDE_START_Y as u32,
+        ];
+        assert_eq!(cpu.call(SLIDE, &args), Stop::Returned, "case {case}");
+        let (_, y) = interpolate_anim(
+            (CONFIRM_DIALOG_CENTER_X, CONFIRM_DIALOG_SLIDE_START_Y),
+            (CONFIRM_DIALOG_CENTER_X, CONFIRM_DIALOG_SLIDE_TARGET_Y),
+            t as u16,
+        );
+        let got = lines.borrow().clone();
+        // `FUN_801E3EE0` draws nothing for a line at `y >= 0xF1`
+        // (`slti s2,0xf1` at `0x801E3EFC`): below the stage, where the port's
+        // glyphs for the same line sit too.
+        let ys = [y, y + 0x20, y + 0x30];
+        let shown: Vec<usize> = (0..3).filter(|&i| ys[i] < 0xF1).collect();
+        assert_eq!(got.len(), shown.len(), "case {case}: t {t:#x} {got:?}");
+        let question = save_confirm_prompt(
+            if op == 0 {
+                SaveSelectMode::Save
+            } else {
+                SaveSelectMode::Load
+            },
+            class == 3,
+        );
+        let row = ((cursor + 1) & 1) as u8;
+        let port = confirm_dialog_text_draws_for(&font, question, row, y, (0, 0), 1);
+        // The first visible glyph of each line, retail's (the emitter's pen
+        // past the line's leading blanks) against the port's.
+        let mut port_lines = Vec::new();
+        let mut k = 0;
+        for (i, text) in [question, "Yes", "No"].into_iter().enumerate() {
+            let n = font.layout_ascii(text).glyphs.len();
+            let g = &port[k];
+            if shown.contains(&i) {
+                port_lines.push((g.dst.0, g.dst.1));
+            } else {
+                assert!(
+                    g.dst.1 >= 240,
+                    "case {case}: line {i} hidden at {:?}",
+                    g.dst
+                );
+            }
+            k += n;
+        }
+        let retail_lines: Vec<(i32, i32)> = got
+            .iter()
+            .map(|(text, x, y)| {
+                let lead = text.len() - text.trim_start().len();
+                let pen = font.layout_ascii(&text[..lead]).advance_x as i32;
+                let g = &font.layout_ascii(text.trim_start()).glyphs[0];
+                (x + pen + g.dst_x, y + g.dst_y)
+            })
+            .collect();
+        assert_eq!(
+            retail_lines, port_lines,
+            "case {case}: op {op} block {block} class {class} t {t:#x}: {got:?}"
+        );
+        if let Some((text, ..)) = got.first().filter(|_| shown.contains(&0)) {
+            assert_eq!(text.trim_start(), question, "case {case}: the question");
+        }
+        shown_lines += shown.len() as u32;
+        asked.insert(question);
+    }
+    assert!(
+        asked.len() == 3 && shown_lines > 1000,
+        "{asked:?} {shown_lines}"
+    );
 }
 
 /// Mode `2`, the card pills, as the dispatcher calls it (`0x801DFD5C..`:

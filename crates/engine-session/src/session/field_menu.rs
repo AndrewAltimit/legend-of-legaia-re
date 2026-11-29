@@ -53,7 +53,8 @@ impl<S: AudioSink> BootSession<S> {
         // Menu-open state 0 (`FUN_801DC6B4`, `0x801DC7EC..0x801DC800`): a
         // non-zero casino coin bank raises the system flag the money box's
         // coin row tests. The flag is never cleared.
-        if world.minigames.casino_coins != 0 {
+        if legaia_engine_menus::field_menu::menu_open_raises_coin_row(world.minigames.casino_coins)
+        {
             world.system_flag_set(legaia_engine_menus::field_menu::SYSTEM_FLAG_CASINO_COIN_ROW);
         }
         // The same state zeroes the menu's cursor words (`0x801DC8E8..
@@ -356,7 +357,9 @@ impl<S: AudioSink> BootSession<S> {
     /// shipped hosts implemented the stack privately. Keeping it on the
     /// session is what lets an oracle and a host walk the same screens.
     pub(super) fn tick_field_menu(&mut self) -> bool {
-        // No menu exists until the wipe spawns it; the pad goes nowhere.
+        self.pause_menu_blip = None;
+        // No menu exists until the wipe spawns it; the pad goes nowhere,
+        // and no press sounds (retail's menu has not run).
         if !self.pause_wipe.menu_spawned() {
             // The list opens on a clean count, whatever was held coming in.
             self.host.world.input.reset_menu_repeat();
@@ -378,6 +381,17 @@ impl<S: AudioSink> BootSession<S> {
             pressed = 0;
         }
 
+        // The blip, as the play hosts key it: off the edge the menu reads,
+        // ahead of the step. The Save / Load grid's blip waits for the edge
+        // its card flow lets through (`tick_field_menu_sub`).
+        if !matches!(self.field_menu_sub, Some(FieldMenuSubsession::Save(_))) {
+            self.pause_menu_blip = pause_frame_blip(
+                pressed,
+                self.field_menu_sub.is_none(),
+                self.field_menu.as_ref(),
+                self.field_menu_sub.as_ref(),
+            );
+        }
         if self.field_menu_sub.is_some() {
             self.tick_field_menu_sub(pressed);
         } else {
@@ -408,6 +422,18 @@ impl<S: AudioSink> BootSession<S> {
         self.field_menu.as_ref().and_then(|m| m.outcome()).is_some()
     }
 
+    /// The pause menu's blip for the last [`Self::tick`] that stepped it, as
+    /// a play host keys it on its own channel (`AudioDirector::queue_ui_cue`)
+    /// off the same rule (`field_menu_dispatch::pause_frame_blip`) and the
+    /// same edge: the one the menu read, so in the retail-faithful mode a
+    /// press sounds on retail's pipeline (two vsyncs on for a confirm, three
+    /// for a cursor step), and nothing sounds before the wipe spawns the
+    /// menu. A harness that films a menu (the walk film's cue column) takes
+    /// it here rather than spelling the rule over the raw pad.
+    pub fn take_pause_menu_blip(&mut self) -> Option<legaia_engine_menus::menu_cues::MenuBlip> {
+        self.pause_menu_blip.take()
+    }
+
     /// Route one pad edge into the open sub-session and, when it finishes,
     /// drain its outcome into the world before resuming the root list -
     /// through the same engine steps both shipped hosts call
@@ -419,6 +445,7 @@ impl<S: AudioSink> BootSession<S> {
         // The Save / Load rows run under the two-stage card flow: it
         // pre-empts the grid edges and resolves the card-read beat.
         let mut edge = pressed;
+        let mut save_edge = None;
         if let FieldMenuSubsession::Save(s) = active {
             if let Some(port) = self.save_flow.pending_read(s) {
                 let blocks = self
@@ -429,11 +456,17 @@ impl<S: AudioSink> BootSession<S> {
                 self.save_flow.install_blocks(port, blocks);
             }
             edge = self.save_flow.before_tick(s, pressed);
+            save_edge = Some(self.save_flow.blip_edge(edge));
             // A card Save's write: `BootSession` has no save backend, so the
             // write is the latch below and always goes through.
             if self.save_flow.save_request(s).is_some() {
                 self.save_flow.finish_save_request(s, true);
             }
+        }
+        // The grid's blip, off the edge its card flow let through; a grid
+        // confirm the flow refused still sounds (`blip_edge`).
+        if let Some(e) = save_edge {
+            self.pause_menu_blip = pause_frame_blip(e, false, None, Some(active));
         }
         // No key table here: a headless driver has no bindings to rebind.
         let _ = tick_open_subsession(active, edge, None, &mut self.host.world);

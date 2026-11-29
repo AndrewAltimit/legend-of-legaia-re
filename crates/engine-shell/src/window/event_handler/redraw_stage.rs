@@ -401,6 +401,26 @@ impl PlayWindowApp {
                 }
             }
         }
+        // The per-object meshes of shared morph slots (`field_morph_sig`):
+        // this frame's new lane sets, then drop the ones no object draws.
+        for (key, vmesh) in self.pending_object_morphs.drain(..) {
+            if let Ok(m) = r.upload_vram_mesh(
+                &vmesh.positions,
+                &vmesh.uvs,
+                &vmesh.cba_tsb,
+                &vmesh.normals,
+                &vmesh.colors,
+                &vmesh.indices,
+            ) {
+                self.field_morph_sig.insert(key, m);
+            }
+        }
+        if !self.field_morph_sig.is_empty() {
+            let used = &self.field_morph_obj;
+            self.field_morph_sig.retain(|&(mesh_idx, sig), _| {
+                used.iter().any(|(&(_, m), &s)| m == mesh_idx && s == sig)
+            });
+        }
         for (slot, halves) in npc_morph_rebuilds {
             let Some((vmesh, cmesh)) = halves else {
                 self.npc_morph_static.remove(&slot);

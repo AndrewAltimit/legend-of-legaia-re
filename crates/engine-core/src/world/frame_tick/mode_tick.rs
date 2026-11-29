@@ -4,6 +4,23 @@ use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
 impl World {
+    /// The first tick after a door's field MAIN INIT opens a game frame.
+    /// The init returns inside a vsync and the main loop runs the field frame
+    /// straight after it, its pacer wait coming at that frame's end: a
+    /// PCSX-Redux film of `juui1` -> `rugi` reads the player's clip, the
+    /// placements' ambient turns (flats `40..=42`, `0xC0` a pass) both a
+    /// frame on in the first mode-`3` vsync, and a breakpoint film of
+    /// `map03` -> `son` reaches the first actor-list walk in the vsync the
+    /// init stores mode `3` in. Left on the accumulators the departing frame
+    /// stopped at, the first frame opened up to a step later.
+    ///
+    /// REF: FUN_801D6704 (`0x801D7484`, mode `3`), FUN_80016B6C
+    pub fn open_game_frame_after_field_init(&mut self) {
+        let ready = self.clock.game_frame_wait().saturating_sub(1);
+        self.clock.actor_vsync_accum = ready;
+        self.ambient.clut_vsync_accum = ready;
+    }
+
     /// The bag's active window off the party: retail's selector `FUN_8004313C`
     /// runs ahead of every bag helper, and a lone character before story flag
     /// `20` gets one half of the array, the low half for Vahn and the high for
@@ -431,6 +448,7 @@ impl World {
             self.clock.actor_vsync_accum += 1;
         }
         self.release_field_frame_cost();
+        self.reprice_field_frame_in_flight();
         self.stretch_frame_for_xa_start();
         let cadence = self.clock.game_frame_wait();
         let actor_tick_fired = self.clock.actor_vsync_accum >= cadence && runs_master_driver;

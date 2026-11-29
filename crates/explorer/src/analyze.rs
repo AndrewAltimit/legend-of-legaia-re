@@ -95,7 +95,167 @@ pub struct Analysis {
     /// Dialog lines found by the translation pipeline's scanners: the
     /// scene-bundle MAN script (`from_man`) and raw dialog carriers.
     pub dialog: Vec<DialogLine>,
+    /// The scene bundle's field-VM scripts, one per MAN record, decoded
+    /// ([`scene_scripts`]); empty for an entry with no scene MAN.
+    pub scripts: Vec<ScriptRecord>,
     pub chunks: Vec<StreamChunk>,
+}
+
+/// One MAN record's field-VM script, disassembled
+/// (`legaia_scene_formats::field_disasm`).
+#[derive(Debug, Clone)]
+pub struct ScriptRecord {
+    /// The MAN record partition: `0` objects, `1` actor placements (record
+    /// `0` is the scene-entry system script), `2` cutscene-timeline events.
+    pub partition: usize,
+    /// Record index inside its partition.
+    pub record: usize,
+    /// Where the record starts in the decompressed MAN; every `pc` below is
+    /// relative to it, as the VM's jump targets are.
+    pub start: usize,
+    /// The first opcode's offset in the record.
+    pub pc0: usize,
+    /// For an actor placement: its spawn tile and model byte.
+    pub placement: Option<(u8, u8, u8)>,
+    pub lines: Vec<ScriptLine>,
+}
+
+impl ScriptRecord {
+    /// The record's name in the Script tab's picker.
+    pub fn label(&self) -> String {
+        match (self.partition, self.record) {
+            (1, 0) => "Scene entry (system script)".to_string(),
+            (1, r) => match self.placement {
+                Some((model, x, z)) => format!("Actor {r} (model {model:#04X}, tile {x},{z})"),
+                None => format!("Actor {r}"),
+            },
+            (0, r) => format!("Object {r}"),
+            (_, r) => format!("Event {r}"),
+        }
+    }
+
+    /// Instructions that did not decode.
+    pub fn errors(&self) -> usize {
+        self.lines.iter().filter(|l| l.error).count()
+    }
+}
+
+/// One disassembled instruction, or one byte the decoder could not read.
+#[derive(Debug, Clone)]
+pub struct ScriptLine {
+    /// Offset in the record.
+    pub pc: usize,
+    /// The instruction's bytes in hex, cut to the first six.
+    pub bytes: String,
+    /// The mnemonic and operands, or the decode error.
+    pub text: String,
+    /// The dialog this instruction carries, when it is a text segment.
+    pub dialog: Option<String>,
+    /// `true`: a byte the decoder could not read (`.byte`).
+    pub error: bool,
+}
+
+/// Bytes shown in a script line's hex column before it is cut.
+const SCRIPT_LINE_BYTES: usize = 6;
+
+/// Disassemble every field-VM script a scene MAN carries, record by record
+/// (`field_disasm::man_script_spans`, the walk the op census uses): the
+/// scene-entry system script and the actors first, then the objects and the
+/// cutscene events. A byte
+/// the decoder cannot read is a `.byte` line and the walk resumes one byte
+/// on, as `asset field-disasm` prints it. `dialog` is the entry's dialog in
+/// the language-pack markup; a text segment shows the line it carries.
+pub fn scene_scripts(man: &[u8], dialog: &[DialogLine]) -> Vec<ScriptRecord> {
+    use legaia_scene_formats::field_disasm::{LinearWalker, format_instruction, man_script_spans};
+    use legaia_scene_formats::man_section;
+    let Ok(file) = man_section::parse(man) else {
+        return Vec::new();
+    };
+    let placements = file.actor_placements(man);
+    let hex = |b: &[u8]| -> String {
+        let mut s: String = b
+            .iter()
+            .take(SCRIPT_LINE_BYTES)
+            .map(|x| format!("{x:02X}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        if b.len() > SCRIPT_LINE_BYTES {
+            s.push_str(" ..");
+        }
+        s
+    };
+    let mut spans = man_script_spans(&file, man);
+    // The scene-entry system script and the actors first, then the objects
+    // and the cutscene events: the order a reader follows a scene in.
+    spans.sort_by_key(|&(partition, record, ..)| {
+        ([1, 0, 2].iter().position(|&p| p == partition), record)
+    });
+    spans
+        .into_iter()
+        .map(|(partition, record, start, pc0, len)| {
+            let body = &man[start..start + len];
+            let lines = LinearWalker::new(body, pc0)
+                .map(|step| match step {
+                    Ok(insn) => {
+                        let end = (insn.pc + insn.size).min(body.len());
+                        let raw = &body[insn.pc..end];
+                        // The mnemonic is the formatted line past its fixed
+                        // `pc  bytes  ` columns.
+                        let full_hex = raw
+                            .iter()
+                            .map(|x| format!("{x:02X}"))
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        let line = format_instruction(&insn, body);
+                        let lead = format!("  0x{:04X}  {:24}  ", insn.pc, full_hex).len();
+                        let text = line.get(lead..).unwrap_or(&line).to_string();
+                        let at = start + insn.pc..start + end;
+                        let dialog = matches!(
+                            insn.info,
+                            legaia_scene_formats::field_disasm::InsnInfo::TextSegment { .. }
+                        )
+                        .then(|| {
+                            // A segment can hold several of the Text tab's
+                            // lines; they join with its line-break mark.
+                            let lines: Vec<&str> = dialog
+                                .iter()
+                                .filter(|d| d.from_man && at.contains(&d.offset))
+                                .map(|d| d.text.as_str())
+                                .collect();
+                            (!lines.is_empty()).then(|| lines.join("|"))
+                        })
+                        .flatten();
+                        ScriptLine {
+                            pc: insn.pc,
+                            bytes: hex(raw),
+                            text,
+                            dialog,
+                            error: false,
+                        }
+                    }
+                    Err((pc, err)) => ScriptLine {
+                        pc,
+                        bytes: hex(&body[pc..(pc + 1).min(body.len())]),
+                        text: format!(".byte ({err})"),
+                        dialog: None,
+                        error: true,
+                    },
+                })
+                .collect();
+            let placement = (partition == 1)
+                .then(|| placements.iter().find(|p| p.index == record))
+                .flatten()
+                .map(|p| (p.model_index, p.tile_x, p.tile_z));
+            ScriptRecord {
+                partition,
+                record,
+                start,
+                pc0,
+                placement,
+                lines,
+            }
+        })
+        .collect()
 }
 
 /// One dialog line, in the language-pack markup (`|` = line break,
@@ -270,6 +430,7 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
     // bundles carry an empty MES stub); read it the way `legaia-patcher
     // translate export` does, with the build's own codec.
     let mut dialog: Vec<DialogLine> = Vec::new();
+    let mut scripts = Vec::new();
     if let Some(man) = legaia_translate::export::SceneManText::locate(buf) {
         dialog.extend(
             legaia_translate::export::scene_man_lines(&man, codec)
@@ -280,6 +441,7 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
                     text: render_cells(&l.source, high),
                 }),
         );
+        scripts = scene_scripts(&man.decoded, &dialog);
     }
     dialog.extend(
         legaia_translate::export::raw_lines(buf, codec)
@@ -304,6 +466,7 @@ pub fn analyze(pos: usize, index: u32, bytes: Vec<u8>, codec: TextCodec) -> Anal
         seqs,
         mes,
         dialog,
+        scripts,
         chunks,
     };
     let counts: Vec<usize> = a

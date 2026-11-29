@@ -207,6 +207,7 @@ impl<S: AudioSink> BootSession<S> {
             save_port_blocks: Vec::new(),
             save_flow: SaveScreenFlow::new(),
             pause_wipe: Default::default(),
+            pause_menu_blip: None,
             last_save_commit: None,
             spell_level_notice: None,
             art_learned_notice: None,
@@ -216,6 +217,7 @@ impl<S: AudioSink> BootSession<S> {
             queue_marks: HostQueueMarks::default(),
             camera_azimuth_override: None,
             host_owns_pause_menu: false,
+            menu_buttons: super::MENU_BUTTONS,
         })
     }
 
@@ -234,6 +236,14 @@ impl<S: AudioSink> BootSession<S> {
     /// [`Self::tick`] leaves the Start edge and [`Self::field_menu`] alone.
     pub fn set_host_owns_pause_menu(&mut self, on: bool) {
         self.host_owns_pause_menu = on;
+    }
+
+    /// The pad buttons whose edge opens the pause menu: [`super::MENU_BUTTONS`]
+    /// by default, [`super::RETAIL_MENU_BUTTONS`] for a driver replaying a
+    /// retail pad schedule (a walk film), where Select opens the menu as
+    /// retail's accept does and no settings chord reads it.
+    pub fn set_menu_buttons(&mut self, mask: u16) {
+        self.menu_buttons = mask;
     }
 }
 

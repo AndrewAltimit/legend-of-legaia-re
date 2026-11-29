@@ -122,6 +122,16 @@ impl World {
                             is_crit: false,
                         });
                 }
+                // Arm 7's pass stores the solo byte `1` into the creature
+                // record's strike entry (`0x801F7708`), which gives the
+                // strike its after-images.
+                if phase_in == seru::SWORDIE_WINDUP_ARM && ctx.phase != phase_in {
+                    self.write_clip_solo_flag(
+                        summon_slot,
+                        seru::SWORDIE_SOLO_CLIP,
+                        seru::SWORDIE_SOLO_FLAG,
+                    );
+                }
                 self.swordie_blades(
                     phase_in,
                     ctx.phase,

@@ -352,7 +352,7 @@ fn drift(tr_z: i16, tr_y: i16) -> Option<CaptureDrift> {
 /// feeds the pad, and carries out the cues, the parts and the outcome. This
 /// director owns the phase. Arms 5 and 6's packets are [`DeathGame::sprites`].
 ///
-/// PORT: FUN_801F798C, overlay_summon_effect_table_0957_801f798c (PROT 0957 `0x76`; the phase walk, deal, shuffle, pad, pick, labels and results; the heal flash `FUN_801E22C8` is not drawn)
+/// PORT: FUN_801F798C, overlay_summon_effect_table_0957_801f798c (PROT 0957 `0x76`; the phase walk, deal, shuffle, pad, pick, labels and results; result 4's heal flash `FUN_801E22C8` is the host's)
 pub fn death_game_camera(
     st: &mut ModuleCamState,
     phase: u8,

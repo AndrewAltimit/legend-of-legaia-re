@@ -207,7 +207,7 @@
       <path class="dg-edge-dim" d="M765 196 L765 280 L400 280 L400 40 L428 40" marker-end="url(#bkf-a2)"/>
       <text class="dg-edge-label" x="580" y="274">match open: next round</text>
     </svg>
-    <figcaption>A committed exchange returns to Open once its damage is booked. A round does not end when HP reaches zero: the standing fighter then auto-commits the special, and its last keyframe credits the round. The round-over hold runs <code>0xB5</code> frames from the deciding exchange; until it is out, fighters, HP and result banners stay as the exchange left them. The pause menu (Select or Triangle) is not drawn.</figcaption>
+    <figcaption>A committed exchange returns to Open once its damage is booked. A round does not end when HP reaches zero: the standing fighter then auto-commits the special, and its last keyframe credits the round. The round-over hold runs <code>0xB5</code> frames from the deciding exchange; until it is out, HP and result banners stay as the exchange left them. A double KO downs neither fighter, so the round state machine goes on resolving through its hold: both fighters keep trading blows under the DRAW banner until the next round's setup, on both play hosts as on retail. The pause menu (Select or Triangle) is not drawn.</figcaption>
   </figure>
   <h3>Who wins an exchange</h3>
   <div class="table-wrap">
@@ -487,7 +487,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
     <li>The result banners last for the round-over hold, not retail&rsquo;s spawn template (no library capture holds a result screen).</li>
     <li>The play hosts draw the tally&rsquo;s digit strips as font glyphs, and the VITAL bars untextured with the system texel&rsquo;s grey folded into their colour.</li>
     <li>The minigames page draws the duel HUD page-side rather than through the shared builder.</li>
-    <li>The keyframe editor's tick is not ported; its slot helpers, the developer menu and the action-table dump are.</li>
+    <li>The keyframe editor&rsquo;s tick is ported as a kernel, with its slot helpers, the developer menu and the action-table dump; no shipped path reaches the editor.</li>
   </ul>
 </section>
 

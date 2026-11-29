@@ -31,6 +31,7 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 | `placement` | `restore` / `restore_physical`: where a window reopens. The outer position a program saved when it last closed (physical pixels) is put back only when enough of the title bar to grab lands on a monitor that is still connected; otherwise the desktop places the window. Explorer, the launcher and the play window all use it. |
 | `folder_list` | `list`, `drive_places`, `find_dumps`: the folder listing behind the in-app file finders a controller can work (the launcher's disc / card / pack finder, Explorer's file browser), and the first-run search both make for a file named like a Legend of Legaia dump. |
 | `release_layout` | `find_engine`: the release archive keeps every command-line program in `command-line-tools/` below the two double-click programs, and this finds `legaia-engine` there, beside the program (a `cargo build`), or inside `Legend of Legaia.app`. The `legaia-launch` stub and Explorer's Play button both use it. |
+| `disc_text` | `incomplete_image` / `is_short_read`: the wording for a disc image cut short (an interrupted copy or download), which opens fine and fails only on a read past its end; the launcher and Explorer both report it through this. |
 
 `win_icon`, `release_layout`, `drop_backend`, `settings_file` and `folder_list` need `std`
 (processes, paths, files, the environment); the palette does not. None of them adds a

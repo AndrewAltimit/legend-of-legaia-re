@@ -17,7 +17,15 @@ form in both directions.
   battle action a capture sits at (`LEGAIA_CAPTURE_GATE`).
 - [`battle_drive`](src/battle_drive.rs) - `BattleDrive`, the pad path that
   reaches a battle capture past the round prompt (`LEGAIA_BATTLE_DRIVE`),
-  with its `SpanGate` and `ActionSteer`.
+  with its `SpanGate` and `ActionSteer`; [`drive_clock`](src/drive_clock.rs)
+  is its clock in the image child, so the child presses on the battle ticks
+  the headless seed presses on.
+- [`arrival_gate`](src/arrival_gate.rs) - a gate on the evolved Cort's
+  arrival columns (`LEGAIA_CAPTURE_ARRIVAL`), which dates a round-prompt
+  capture of that fight by the PROT 0968 drop's crystal columns.
+- [`strike_deal`](src/strike_deal.rs) - a recorded monster strike dealt the
+  hand retail was dealt (`LEGAIA_STRIKE_DEAL`): the swing queue and the
+  draws each hit's block roll, damage and impact cue read.
 - [`script_gate`](src/script_gate.rs) - `ScriptGate`, a field script's phase
   (`LEGAIA_SCRIPT_GATE`), the drive that resumes its record and pages its
   dialog boxes, and the engine's own field contexts it is matched against.
@@ -47,7 +55,8 @@ form in both directions.
   already landed, replayed at retail's amounts (`LEGAIA_BATTLE_MELEE_HITS`).
 - [`cast_parts`](src/cast_parts.rs) - a captured cast's live effect parts
   (`LEGAIA_SEAT_CAST_PARTS`), seated over the replay's own parts on the
-  capture frame.
+  capture frame; [`effect_children`](src/effect_children.rs) does the same
+  for the live effect-pool children (`LEGAIA_SEAT_EFFECT_CHILDREN`).
 - [`cast_rand`](src/cast_rand.rs) - a recorded cast's `rand()` seed on one
   cast key (`LEGAIA_CAST_RAND_SEED`), set on the world stream before every
   tick under that key, so the arm that leaves it draws as retail's did.

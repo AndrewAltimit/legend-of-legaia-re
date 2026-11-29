@@ -821,8 +821,31 @@ fn final_crisis_cuts_behind_cort_and_drifts_out() {
     }
     let low = passed.expect("arm 1 passes");
     assert_eq!((low.angles[0], low.tr), (-0x70, [0, 0xA20, 0x9F0 - 0x280]));
-    dead_end_crisis_camera(&mut st, 0xFF, seats);
+    // Arm 2's pass takes the evolved Cort's after-images off clip 6: his
+    // ring ids and the clip's solo byte (`0x801F7018..0x801F7044`); a held
+    // pass stores neither.
+    let held = dead_end_crisis_camera(&mut st, 2, seats);
+    assert!(held.hold);
+    assert!(!held.caster_write.ghost_ring_clear && held.caster_clip_solo.is_none());
+    let pass = (0..400)
+        .map(|_| dead_end_crisis_camera(&mut st, 2, seats))
+        .find(|a| !a.hold)
+        .expect("arm 2 passes");
+    assert!(pass.caster_write.ghost_ring_clear);
+    assert_eq!(pass.caster_clip_solo, Some((FINAL_CRISIS_CLIP, 0)));
+    let done = dead_end_crisis_camera(&mut st, 0xFF, seats);
     assert_eq!(st.yaw_base, 0x780);
+    // The `0xFF` arm stores the byte back (`0x801F786C`).
+    assert_eq!(done.caster_clip_solo, Some((FINAL_CRISIS_CLIP, 1)));
+    // Outside the `0xB5` formation neither store runs.
+    let koru = ModuleCamSeats {
+        first_monster: 0x10,
+        ..seats
+    };
+    assert_eq!(
+        dead_end_crisis_camera(&mut st, 0xFF, koru).caster_clip_solo,
+        None
+    );
 }
 
 /// A capture body's finishing arm leaves the yaw counter at `0x780`: Zora's
@@ -1345,6 +1368,37 @@ fn a_creature_body_anchor_takes_the_display_trio_unturned() {
     );
 }
 
+/// PROT 0906 arm 7 seats its spray record on the creature's display trio
+/// and its own angle trio (`a0 = creature + 0x3C`, `a1 = creature + 0x44`,
+/// `0x801F6F28..0x801F6F38`), not on the seat.
+#[test]
+fn gizams_spray_record_stands_on_the_creature_body_point() {
+    let body = ModuleSeat {
+        x: 63,
+        y: -133,
+        z: -543,
+        facing: 13,
+    };
+    let seat = ModuleSeat {
+        x: 63,
+        y: 0,
+        z: -591,
+        facing: 13,
+    };
+    let seats = AnchorSeats {
+        creature_body: Some(body),
+        ..Default::default()
+    };
+    assert_eq!(
+        GIZAM_SPRAY_SPAWNS[0].anchor,
+        SpawnAnchor::CreatureBodyFacing
+    );
+    assert_eq!(
+        spawn_anchor_point_with(GIZAM_SPRAY_SPAWNS[0].anchor, Some(seat), None, None, seats),
+        Some(([63, -133, -543], [0, 13, 0]))
+    );
+}
+
 /// Mule's swim-in: arm 5's pass stages clip 1 as an at-once cut (`+0x1DA`
 /// and `+0x1DC` bumped together), and the cuts of arms 6 and 7 set the
 /// creature's clip cursor to `0x78` and `0x20` - the frames a retail RAM
@@ -1496,6 +1550,17 @@ fn ozma_ray_fans_take_their_seeds_in_seat_order() {
         Some((0xB8, 0x56CE - 15 * 0x20))
     );
     assert_eq!(ozma_ray_seed(0x801F_A170, 0), None);
+    // PROT 0964's Thunder ring takes the same run; another image's record at
+    // that VA does not.
+    assert_eq!(
+        seated_ribbon_seed(964, 0x801F_9A34, 7),
+        Some((0xB8, 0x56CE - 7 * 0x20))
+    );
+    assert_eq!(seated_ribbon_seed(934, 0x801F_9A34, 0), None);
+    assert_eq!(
+        seated_ribbon_seed(957, 0x801F_A1BC, 1),
+        Some((0xB8, 0x56AE))
+    );
 }
 
 /// The side-band poll sits on the arm the table in `cast-module.md` names:
@@ -1666,6 +1731,29 @@ fn cort_terminal_flushes_sit_past_their_gates() {
     assert_eq!(super::summon_holds::gate_va(938, 4), Some(0x801F_7210));
     assert!(0x801F_7220 > super::summon_holds::gate_va(938, 4).unwrap());
     assert!(0x801F_7870 > super::summon_holds::gate_va(940, 7).unwrap());
+}
+
+/// A cell's pool flushes are each body's own `jal 0x80050E74`: PROT 0944's
+/// are Guilty Cross's (`0x801F6E50`, `0x801F7268`), and Curse All's body
+/// makes none.
+#[test]
+fn each_body_of_a_cell_flushes_on_its_own_arms() {
+    assert!(capture_arm_flushes_pool_for(944, 2, 0x37));
+    assert!(capture_arm_flushes_pool_for(944, 4, 0x37));
+    for arm in 0..=4 {
+        assert!(!capture_arm_flushes_pool_for(944, arm, CURSE_ALL_ACTION));
+        // Chaos Breath's, Curse's and the `0x50` body's bodies make none.
+        assert!(!capture_arm_flushes_pool_for(938, arm, 0x4E));
+        assert!(!capture_arm_flushes_pool_for(943, arm, 0x40));
+        assert!(!capture_arm_flushes_pool_for(940, arm, 0x50));
+    }
+    assert!(capture_arm_flushes_pool_for(938, 2, 0xB7));
+    // PROT 0962 per body: Gigaton Press's arms 3 and 4, Ultra Charge's 1.
+    assert!(capture_arm_flushes_pool_for(962, 4, 0xA4));
+    assert!(!capture_arm_flushes_pool_for(962, 4, 0xA2));
+    assert!(capture_arm_flushes_pool_for(962, 3, 0xA3));
+    assert!(capture_arm_flushes_pool_for(962, 1, 0xA5));
+    assert!(!capture_arm_flushes_pool_for(962, 3, 0xA5));
 }
 
 /// Big Wave's arm-6 halt walk misses the two arm-5 records whose handles the

@@ -452,7 +452,9 @@ pub fn first_divergences(
 /// session frame; the first line two sessions disagree on is where they
 /// parted (`scripts/ci/tick-digest-diff.py`). The line carries the pad word,
 /// the stream, the action SM's context, the field compass, the player's
-/// engaged bit, mode word, scene, position and dialog pager state, the battle camera and every
+/// engaged bit, mode word, scene, position and dialog pager state, the
+/// backdrop pair's depth-cue weight beside the latch `ctx[+0x243]` (`bd=`),
+/// the close-up accumulator and yaw counter (`acc=` / `yb=`), the battle camera and every
 /// active actor's ground, HP and clip cursor - the channels a battle replay
 /// rides on - and none of the per-host clocks.
 pub fn emit_tick_digest<S: AudioSink>(session: &BootSession<S>) {
@@ -512,10 +514,19 @@ pub fn emit_tick_digest<S: AudioSink>(session: &BootSession<S>) {
     // The battle clock's frame step (`DAT_1F800393`'s twin).
     let (parts, ghosts) = world.battle_frame_load();
     line.push_str(&format!(
-        " fs={} fl={parts},{ghosts} xa={}",
+        " fs={} fl={parts},{ghosts} xa={} bd={},{}",
         world.battle_frame_step(),
-        world.audio.battle_xa_busy_frames
+        world.audio.battle_xa_busy_frames,
+        world.battle.backdrop_cue,
+        world.battle_ctx.gauge_rearm_latch,
     ));
+    if let Some(cam) = world.battle.camera.as_ref() {
+        line.push_str(&format!(
+            " acc={} yb={}",
+            cam.close_up_accum(),
+            cam.action_yaw_base()
+        ));
+    }
     if let Some(cam) = world.battle.camera.as_ref() {
         let p = cam.framing_pose();
         line.push_str(&format!(

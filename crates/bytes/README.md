@@ -35,7 +35,7 @@ above the leaf codecs (`legaia-container-formats`, `legaia-scene-formats`,
 `legaia-actor-formats`, `legaia-game-tables`, `legaia-overlay-images`,
 `legaia-disc-audit`) and by the engine and patcher crates that read raw disc
 buffers (`legaia-engine-battle`, `legaia-engine-mode`, `legaia-parity`,
-`legaia-party-swap`, `legaia-patcher`), wherever a
+`legaia-party-swap`, `legaia-patcher`) and the `asset` tool, wherever a
 raw little-endian read is needed. Other
 parser crates still carry their own private helpers; each is a candidate to
 fold in here.

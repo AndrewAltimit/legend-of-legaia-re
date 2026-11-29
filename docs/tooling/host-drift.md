@@ -322,7 +322,7 @@ So a missing pair reads two ways, and they are opposites. Before restoring
 one, look at where the constant went: a *shared* constant needs no pair, a
 *re-duplicated* one needs its row back. The checker cannot tell them apart -
 it only reports that a named constant is gone - so the reasoning belongs in
-the comment where the row used to be, which is where it now sits.
+a comment where the row stood.
 
 ## Tier 3 - simulation: do both hosts feed the same kernel?
 
@@ -919,10 +919,9 @@ step budget (its frame function steps the pond in a loop and draws once); the
 other four run their frame function at most once, and not at all on a frame
 the stepper answers `0` - each of them draws inside it, so a catch-up frame
 would be an extra 3D or raster pass, and a slow machine plays them in slow
-motion rather than spiralling. The page used to step every game once per
-`requestAnimationFrame` - and fishing rounded its own wall-clock gap up to at
-least one frame - so on a 120 Hz display every minigame on the page ran at
-twice retail speed.
+motion rather than spiralling. Stepped once per `requestAnimationFrame`, with
+fishing rounding its own wall-clock gap up to at least one frame, every
+minigame on a 120 Hz display would run at twice retail speed.
 
 Both halves are derived from the sources rather than declared, so a new arm or
 a new kernel joins the measurement by existing. The ratchet is the `skips`
@@ -942,11 +941,10 @@ as well as on the tick, so a decision that went stale on a guarded frame
 cannot reach the screen whichever host skipped the step.
 
 The predicate they ask is one kernel,
-`legaia_engine_world_views::world_map_panel_host::field_hud_suppressed`. It used to be
-an enumeration spelled out in each host, and the copies had drifted: the page's
-was missing all three of the window-side terms, and the native window gated the
-badge column on a different test again - which put the badges over every dialog
-box, every cutscene beat and every fight. Retail reaches the badge routine
+`legaia_engine_world_views::world_map_panel_host::field_hud_suppressed`, not an
+enumeration spelled out in each host: copies drift (a page copy missing the
+window-side terms, or a badge column gated on a different test, puts the badges
+over every dialog box, every cutscene beat and every fight). Retail reaches the badge routine
 `FUN_801d095c` from exactly one place, `FUN_801D0D38`'s `jal` at `0x801D130C`,
 eight bytes above the epilogue the suppress arm jumps to, so the badges carry
 the readout's suppression exactly (see `ghidra/scripts/funcs/overlay_0897_801d0d38.txt`).
@@ -1413,12 +1411,12 @@ holds and nothing compared the two hosts across a door.
 Two narrower pairs ride beside it.
 [`movie_play_clock_host_parity.rs`](../../crates/engine-shell/tests/movie_play_clock_host_parity.rs)
 holds both hosts under one movie and reads the play clock: the window claims
-no tick while a movie holds the world and used to count none, where the page
-counts each through `claim_tick`.
+no tick while a movie holds the world yet counts each on the play clock, as the
+page does through `claim_tick`.
 [`host_screen_sfx_host_parity.rs`](../../crates/engine-shell/tests/host_screen_sfx_host_parity.rs)
 queues one cue under the party-wipe hold on both directors and compares their
-command records frame by frame: the page's hold stepped no scheduler, so the
-cue stayed queued for the length of the hold.
+command records frame by frame: both holds step the scheduler, so the cue does
+not stay queued for the length of the hold.
 
 ## The host pair run
 
@@ -1513,29 +1511,29 @@ by a few hundredths of a percent under `--mode retail`. The rows that read more 
 SwiftShader's texel ties in the minigame venues (`slots`, `dance`, `baka`, about a
 tenth to a fifth of a percent).
 
-The screen primitives used to read differently by rasteriser, so a row that stood out
-was read on both (`--gl egl` is the real GPU). They are level now:
+A row that stands out is read on both rasterisers (`--gl egl` is the real GPU); the
+screen primitives read level on both:
 
-| Scene (retail mode) | SwiftShader mean, worst frame | Real GPU mean, worst frame | What it was |
+| Scene (retail mode) | SwiftShader mean, worst frame | Real GPU mean, worst frame | What the residual is |
 |---|---|---|---|
-| `slots` | `0.18%`, `0.29%` (was `1.05%`, `1.44%`) | `0.02%`, `0.26%` (was `0.28%`, `0.41%`) | textured tie rows: the dot matrix and the panel edges a row apart |
-| `cast_cannon` | `0.18%`, `0.64%` (was `0.47%`, `2.45%` at tick `921`) | `0.19%`, `0.64%` (was `0.23%`, `2.23%` at tick `81`) | tick `921` the wash's starfield page, one-texel stars a texel apart on SwiftShader; tick `81` the battle intro's rotated shards on the GPU |
-| `baka`, `dance`, `muscle` | `0.22%`, `0.31%`, `0.01%` (were `0.40%`, `0.40%`, `0.16%`) | `0.21%`, `0.31%`, `0.01%` (level) | the same tie rows |
-| `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` (were `0.29%`, `0.30%`, `0.22%`, `0.24%`; worst frame `0.78%` to about `0.5%`) | the intro's shards again, in every fight |
+| `slots` | `0.18%`, `0.29%` | `0.02%`, `0.26%` | textured tie rows: the dot matrix and the panel edges a row apart |
+| `cast_cannon` | `0.18%`, `0.64%` | `0.19%`, `0.64%` | tick `921` the wash's starfield page, one-texel stars a texel apart on SwiftShader; tick `81` the battle intro's rotated shards on the GPU |
+| `baka`, `dance`, `muscle` | `0.22%`, `0.31%`, `0.01%` | `0.21%`, `0.31%`, `0.01%` | the same tie rows |
+| `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
-All of it was one thing: the fill rule, read upside down. A corner snapped to the
+The tie rows have one cause: the fill rule, read upside down. A corner snapped to the
 GPU's sample point puts an edge exactly through pixel centres. The window's target
 runs top-down and the page's framebuffer bottom-up, so the rasteriser's tie rule
 handed those pixels the other way. On a flat edge that is a row, which a nudge of
 a fraction of a row gave back, on a real GPU at least. On a slanted edge, and on
 the seam between a rotated quad's two triangles, no nudge serves both slants: the
-battle intro's shards drew in hairlines (`cast_cannon`, every tick of the intro,
-`3.9%` of a frame at its worst). The page now draws its screen primitives upside
+battle intro's shards would draw in hairlines (`cast_cannon`, every tick of the intro).
+The page therefore draws its screen primitives upside
 down into a copy of the frame and flips the copy back
 (`ScreenPrimPass.drawRuns`), so every edge has the window's rule and the nudge is
 only the fallback for a framebuffer that cannot be copied. `--page-init
-"window.__psxFlipPrims=false"` draws them the old way for a comparison.
+"window.__psxFlipPrims=false"` draws them unflipped for a comparison.
 
 The 3D pass on the native target read the same rule upside down, which a nudge of
 its own (`PSX_NATIVE_TIE_ROWS`) settled on flat edges only: a cast's rotated shards
@@ -1627,8 +1625,8 @@ the world was right and the picture was not:
 The window's blend pass has no draw boundaries: every semi prim of every draw
 is keyed by its centroid's depth and the one list is blended far to near
 (`psx_blend::sort_blend_list`). The page draws mesh by mesh, and keying every
-prim of every mesh costs a draw per run (`town01` went from 44 draws a frame
-to 550 when it was tried), so the page merges only where the order can show:
+prim of every mesh costs a draw per run (`town01` takes 550 draws a frame that way
+against 44), so the page merges only where the order can show:
 
 | Step | What it does |
 |---|---|
@@ -1991,7 +1989,7 @@ lands a hair under `241` on part of the primitive, so the page read texel row
 | both hosts truncating the clean UV past `PSX_TEXEL_TIE_BIAS` | `cast_big_wave` `0.08%` worst, `cast_cannon` `0.01%` |
 
 PSX mode already read the bias past its half texel, which is why retail mode
-paired; the clean frame now reads it too (`psx_sample_uv`, `psxSampleUv`),
+paired; the clean frame reads it too (`psx_sample_uv`, `psxSampleUv`),
 pinned by `the_clean_texel_is_past_the_tie_bias_on_both_hosts`. A 256th of a
 texel moves no texel a real UV does not already sit on.
 
@@ -2080,10 +2078,9 @@ while an in-window movie holds the world, and counts the held ticks the same
 way: a movie is a counting mode, and the page hands its ticks through the
 claim.
 
-Both hosts once read their wall clock instead, behind a stall guard for a
-backgrounded tab. A host that runs no ticks now counts nothing by
-construction, and the window's pause menu - whose arm skipped the old
-wall-clock step - counts as retail's does.
+Neither host reads its wall clock for this (a wall clock needs a stall guard for a
+backgrounded tab). A host that runs no ticks counts nothing by construction, and
+the window's pause menu counts as retail's does.
 
 <a id="the-steps-around-the-tick"></a>
 

@@ -21,6 +21,7 @@ Rules, the session contract and the lockstep rationale are in
 | `map_frame` | `MapFrame`: where a golf hole or race track laid on a pack map (or a race run across a kingdom overworld) sits on the field (origin and world units per mode unit). |
 | `prop_hunt` | Prop-hunt round rules over a minimal 2D arena. |
 | `active` | `ActiveMode`, any one session behind one surface (build by instance id, tick, view, settle with the mode reward rules), the instance list and the built-in practice set (`builtin/`). |
+| `party` | Party night: `PartyNight`, a points-based playlist of short rounds of the other modes with a scoreboard between them, catch-up rules and prizes; a host ticks it and plays each round. |
 
 Every mode builds its config from the matching expansion-pack instance
 (`PokerConfig::from_table`, `DuelConfig::from_duel`,

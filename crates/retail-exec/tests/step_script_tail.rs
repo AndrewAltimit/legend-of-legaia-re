@@ -55,15 +55,28 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    cpu.mem
-        .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
+    let image = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &image);
     let spawned: Rc<RefCell<Vec<u32>>> = Rc::default();
     let modes: Rc<RefCell<Vec<(u32, u32)>>> = Rc::default();
+    // The spawns the tail's own pair loop makes (`jal 0x801D8DE8` at
+    // `0x801D4CB8`, returning to `0x801D4CC0`), apart from a case body's.
+    let tail_pairs: Rc<RefCell<Vec<(u8, u8)>>> = Rc::default();
     let log = spawned.clone();
     let mlog = modes.clone();
+    let tlog = tail_pairs.clone();
+    // And the launch tails' clone loops' (`0x801D50AC` / `0x801D5104`).
+    let launch_spawns: Rc<RefCell<Vec<(u32, u32)>>> = Rc::default();
+    let llog = launch_spawns.clone();
     cpu.hook(0x801D_8DE8, move |r, _| {
         log.borrow_mut().push(r.r[A0]);
         mlog.borrow_mut().push((r.r[A0], r.r[A1]));
+        if r.r[psx_retail_exec::RA] == 0x801D_4CC0 {
+            tlog.borrow_mut().push((r.r[A0] as u8, r.r[A1] as u8));
+        }
+        if matches!(r.r[psx_retail_exec::RA], 0x801D_50B4 | 0x801D_510C) {
+            llog.borrow_mut().push((r.r[A0], r.r[A1]));
+        }
         r.r[V0] = scratch(r.r[A0] & 0xFF);
     });
     for leaf in [
@@ -93,10 +106,13 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
     let mut rng = Rng(0x5441_494C);
     let (mut resets, mut lit, mut cases_run) = (0u32, 0u32, [0u32; 0x32]);
     let (mut launches, mut swaps) = (0u32, 0u32);
+    let mut empty_launches = 0u32;
     for n in 0..6000 {
         let case = rng.below(0x32);
         cpu.mem = clean.clone();
         spawned.borrow_mut().clear();
+        tail_pairs.borrow_mut().clear();
+        launch_spawns.borrow_mut().clear();
         modes.borrow_mut().clear();
         let rows = rng.below(4);
         cpu.mem.wr8(CTX + 0x1F, rows as u8);
@@ -139,6 +155,21 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
             want.is_empty() || got.windows(want.len()).any(|w| w == want.as_slice()),
             "spawns {got:?} want {want:?}: {at}"
         );
+        // The tail's own loop, pair for pair, against the port's decode of
+        // the step (`subdraw_step`): a step of no pairs spawns nothing
+        // there (`beqz` on the count at `0x801D4C94`).
+        let port_step = legaia_engine_battle::battle_hud_state::subdraw_step(
+            &image,
+            OVERLAY_BASE,
+            case as usize,
+        )
+        .expect("the step decodes");
+        assert_eq!(
+            *tail_pairs.borrow(),
+            port_step.pairs,
+            "the tail's pairs: {at}"
+        );
+        assert_eq!(port_step.panel, chips, "the step's panel: {at}");
 
         // The launch tails clone the log's `3 * rows` elements into
         // `LAUNCH_FIRST_RECORD + i` in the caller's mode (`0x801D5080..
@@ -166,6 +197,12 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
             );
         }
         launches += u32::from(launch && rows > 0);
+        // The clone loops alone: no rows clone nothing (`beqz` on `3 * rows`
+        // at `0x801D5090` / `0x801D50E8`).
+        if launch {
+            assert_eq!(*launch_spawns.borrow(), tail, "the launch clones: {at}");
+            empty_launches += u32::from(rows == 0);
+        }
 
         // Kind 3 sends the list back to row 0.
         let reset = kind == 3;
@@ -228,8 +265,8 @@ fn the_step_script_tail_spawns_and_stashes_as_retail() {
         lit += u32::from(port.is_some());
     }
     assert!(
-        resets > 500 && lit > 500 && launches > 500 && swaps > 500,
-        "{resets} {lit} {launches} {swaps}"
+        resets > 500 && lit > 500 && launches > 500 && swaps > 500 && empty_launches > 100,
+        "{resets} {lit} {launches} {swaps} {empty_launches}"
     );
     assert!(cases_run.iter().all(|&c| c > 0), "{cases_run:?}");
 }

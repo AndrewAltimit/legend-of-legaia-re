@@ -278,7 +278,7 @@
   </figure>
   <ul class="bullets">
     <li><strong>Score is clamped to 999</strong> and the gauge to <code>[0, 2999]</code>. Every writer of the gauge in the overlay is an award, a clamp, or a run / tutorial reset.</li>
-    <li><strong>Feedback is the human&rsquo;s only.</strong> The banner, the sound and the face pose fire for player 0; the rivals score silently.</li>
+    <li><strong>Feedback is the human&rsquo;s only.</strong> The banner and the sound fire for player 0; the rivals score silently, though a rival&rsquo;s miss still stamps its own face.</li>
   </ul>
   <h3>The rivals</h3>
   <p>The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by kind, which selects their row of the two scoring tables. A rival therefore hits every note its own lane calls for (so its gauge climbs and promotes it), takes the flat table bonus for each closed chain with no accuracy weighting, and throws its groovy moves on the disc&rsquo;s schedule. Only the press latch and the move clip it is playing hold it, so it presses again as soon as both allow, several times a beat, and so can you: a second press inside one beat&rsquo;s window counts toward the chain. In free play the rivals ride your gauge.</p>
@@ -360,7 +360,7 @@
   </div>
   <ul class="bullets">
     <li><strong>A move is a clip.</strong> Each descriptor carries eleven move pairs: the miss reaction for Square and Circle, a chain-complete move per lane, and a groovy-move step per lane. A dancer is judged only while its bound clip is the idle or the dance loop, so any move, the miss reaction included, locks its presses out for its whole length.</li>
-    <li><strong>Faces are stamped, not modelled.</strong> Each dancer&rsquo;s eyes and mouth are two VRAM blits from a per-rig pose bank (open / blink / intense / wink) into the window the head samples. The human&rsquo;s pose switches on a scoring event.</li>
+    <li><strong>Faces are stamped, not modelled.</strong> Each dancer&rsquo;s eyes and mouth are two VRAM blits from a per-rig pose bank (open / blink / intense / wink) into the window the head samples. A miss stamps the dancer&rsquo;s pose 2; the end of a spin stamps pose 3; and each time a dancer&rsquo;s dance loop comes round, Noa&rsquo;s face is re-stamped, with the sad pose 4 once she has missed four times. The port runs the same stamps every frame on the native window, the play page and the minigames page.</li>
     <li><strong>The Disco King is an off-screen voice.</strong> He stands on the lower floor so close to the eye that, under the how-to&rsquo;s fixed camera, he projects below the frame; nothing judges or scores him. A retail lesson shows Noa alone centre-stage, and the port frames it the same way.</li>
   </ul>
   <p class="dg-note">Spawner <code>FUN_801D0190</code>, descriptors at <code>0x801D4E1C</code>, face stamp <code>FUN_801D03C4</code>, per-dancer handler <code>FUN_801D1358</code>. The party-clip-bank bit <code>0x200</code> of a descriptor anim word is carried by no clip on the disc.</p>

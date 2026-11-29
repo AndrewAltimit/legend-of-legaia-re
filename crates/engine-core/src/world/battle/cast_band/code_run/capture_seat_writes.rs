@@ -344,6 +344,57 @@ impl World {
         }
     }
 
+    /// The root speed `+0x0C` of seat `slot`'s action entry `clip`, as a
+    /// module's `lhu v0,0xc(..)` reads it back before an add.
+    pub(in crate::world::battle::cast_band) fn clip_root_speed(&self, slot: u8, clip: u8) -> i16 {
+        use legaia_actor_formats::monster_archive::ENTRY_ROOT_SPEED_OFFSET as AT;
+        let Some(a) = self.actors.get(usize::from(slot)) else {
+            return 0;
+        };
+        if a.battle.current_anim == clip
+            && let Some(p) = a.battle_animation.as_ref()
+        {
+            return p.root_speed();
+        }
+        a.battle_action_clips
+            .as_ref()
+            .and_then(|clips| clips.get(usize::from(clip)))
+            .and_then(Option::as_ref)
+            .and_then(|entry| entry.effect_script.get(AT..AT + 2))
+            .map_or(0, |b| i16::from_le_bytes([b[0], b[1]]))
+    }
+
+    /// A module's store into the solo byte `+0x87` of seat `slot`'s action
+    /// entry `clip` (PROT 0910's arm 7 on the creature). The anim tick reads
+    /// the playing entry's byte every tick for the history ring
+    /// (`0x80048044..0x80048060`) and the clip commit reads it on each
+    /// commit (`FUN_8004E13C`), so both copies take it.
+    pub(in crate::world::battle::cast_band) fn write_clip_solo_flag(
+        &mut self,
+        slot: u8,
+        clip: u8,
+        flag: u8,
+    ) {
+        use legaia_actor_formats::monster_archive::ENTRY_SOLO_FLAG_OFFSET as AT;
+        let Some(a) = self.actors.get_mut(usize::from(slot)) else {
+            return;
+        };
+        if let Some(byte) = a
+            .battle_action_clips
+            .as_mut()
+            .and_then(|clips| std::sync::Arc::make_mut(clips).get_mut(usize::from(clip)))
+            .and_then(Option::as_mut)
+            .and_then(|entry| entry.effect_script.get_mut(AT))
+        {
+            *byte = flag;
+        }
+        if a.battle.current_anim == clip
+            && let Some(p) = a.battle_animation.as_mut()
+        {
+            p.set_solo_flag(flag);
+        }
+    }
+
     /// The every-pass move in a held arm's seat write - `(slot, dz, dy)` -
     /// that the rest of a handing-over pass repeats (`World::module_pass`):
     /// only a write that stores no position of its own.

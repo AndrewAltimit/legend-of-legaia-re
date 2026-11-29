@@ -1129,8 +1129,28 @@ impl PlayWindowApp {
                 .filter(|d| !d.iter().all(|&drawn| drawn))
                 .map(|d| legaia_engine_battle::battle_attach_swap::mask_tmd(tmd, &d));
             let tmd = masked.as_ref().unwrap_or(tmd);
-            let mut vmesh =
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &g.pose.bone_outputs);
+            // A shattering body's ghost breaks up with it: the walk's draw
+            // routes the ghost through the shatter renderer on the node's
+            // `+0x7A` (`BattleGhostDraw::shatter`), at the ghost's own pose.
+            let mut vmesh = match g.shatter.as_ref() {
+                Some(input) => {
+                    let (local, object_ids) =
+                        legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw);
+                    let bones = g.pose.bone_outputs.as_slice();
+                    let view = self.body_shatter_view(i);
+                    legaia_render_kernels::shatter::shatter_vram_mesh(
+                        &local,
+                        &object_ids,
+                        input,
+                        bones,
+                        true,
+                        |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, true, &view),
+                    )
+                }
+                None => {
+                    legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &g.pose.bone_outputs)
+                }
+            };
             if vmesh.indices.is_empty() {
                 continue;
             }
@@ -1146,8 +1166,11 @@ impl PlayWindowApp {
                 &mut vmesh.cba_tsb,
                 Some(legaia_engine_battle::battle_afterimage::GHOST_ABR),
             );
-            // The walk's word takes bank 2: flat packets.
-            legaia_engine_battle::battle_body_blend::apply_flat_bank(&mut vmesh.cba_tsb);
+            // The walk's word takes bank 2: flat packets. The shatter
+            // renderer has no bank: it keeps each packet's own shading.
+            if g.shatter.is_none() {
+                legaia_engine_battle::battle_body_blend::apply_flat_bank(&mut vmesh.cba_tsb);
+            }
             match r.upload_vram_mesh(
                 &vmesh.positions,
                 &vmesh.uvs,

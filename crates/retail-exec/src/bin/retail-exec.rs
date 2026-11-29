@@ -473,6 +473,22 @@ fn battle_cost(s: &PcsxState, frames: usize, mode: &str) -> Result<()> {
                 }
             }
         }
+        "primhist" => {
+            let mut run = bc::BattleRunner::new(s, bc::CONTEXTS)?;
+            let probe = bc::LeafProbe::arm(&mut run.run);
+            println!("frame,leaf,fate,cycles,n");
+            for f in 0..frames {
+                run.frame()?;
+                let mut agg: std::collections::BTreeMap<(u32, bc::PrimFate, u64), u64> =
+                    Default::default();
+                for v in probe.take() {
+                    *agg.entry((v.leaf, v.fate, v.cycles)).or_default() += 1;
+                }
+                for ((leaf, fate, c), n) in agg {
+                    println!("{f},{leaf:08X},{fate:?},{c},{n}");
+                }
+            }
+        }
         "prims" => {
             let mut run = bc::BattleRunner::new(s, bc::CONTEXTS)?;
             let probe = bc::LeafProbe::arm(&mut run.run);

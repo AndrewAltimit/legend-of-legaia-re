@@ -34,8 +34,10 @@
 //! - `tempo` - the record's `+0x94` is one of the tempos the track's score
 //!   writes (rounded as `FUN_80061954` rounds), which a tempo slide would
 //!   break;
-//! - `ambient` - where retail has a cue voice sounding, the engine sounds at
-//!   least one SFX-bus voice over the settle window's second half.
+//! - `ambient` - where retail has cue voices sounding, the engine sounds as
+//!   many SFX-bus voices over the settle window's second half; on a
+//!   PCSX-Redux state only the looping cues count, against the engine's
+//!   looping SFX voices ([`RetailAudio::cue_loop_sounds`]).
 //!
 //! `docs/subsystems/audio.md` ("The audio state sweep") records what it
 //! measures; `scripts/ci/audio-sweep.py` drives it.
@@ -148,6 +150,18 @@ pub struct RetailAudio {
     /// at `7FFF` past its sample's end, so two key-ons of one cue a period
     /// apart read as two voices where one sounds.
     pub cue_sounds: usize,
+    /// On a PCSX-Redux state, how many distinct cues (counted as
+    /// [`Self::cue_sounds`] counts them) sound on a **looping** sample, read
+    /// off the state's own sound RAM ([`psx_pcsx_redux::SpuView`]); `None`
+    /// on a mednafen state. A one-shot's sample ends in an end block without
+    /// repeat, which mutes its voice, but PCSX-Redux's SPU thread runs on
+    /// the host's audio clock, so a state can catch a one-shot that ended
+    /// many vsyncs before on emulated time still `on` at `7FFF`: the
+    /// fishing shore's three cue voices were keyed before the state it was
+    /// played forward from, which keys none over the next 300 vsyncs. Only a
+    /// looping sample's voice is evidence of a sound at the state's instant.
+    #[serde(default)]
+    pub cue_loop_sounds: Option<usize>,
     /// Sounding sequence-owned voices.
     pub seq_voices: u32,
     /// The card manager's `LaunchFade` under a Continue's Load, when the
@@ -173,6 +187,11 @@ pub struct EngineAudio {
     pub sfx_voices_peak: u32,
     /// Most BGM-bus voices sounding on one frame of the same span.
     pub bgm_voices_peak: u32,
+    /// Most SFX-bus voices on a looping sample sounding on one frame of the
+    /// same span ([`psx_pcsx_redux::sample_loops`] over the engine's sound
+    /// RAM): the side [`RetailAudio::cue_loop_sounds`] is scored against.
+    #[serde(default)]
+    pub sfx_loop_voices_peak: u32,
     /// Every cue id that keyed a voice during the settle window.
     pub cues_fired: BTreeSet<u16>,
     /// The same keys in order, each on the listener's tick count (the
@@ -183,9 +202,10 @@ pub struct EngineAudio {
     /// Audio frames heard ([`listen_frame`] calls).
     #[serde(default)]
     pub ticks: u32,
-    /// `(sfx, bgm)` sounding-voice counts of the last [`LISTEN_SPAN`] ticks.
+    /// `(sfx, bgm, looping sfx)` sounding-voice counts of the last
+    /// [`LISTEN_SPAN`] ticks.
     #[serde(skip)]
-    recent: Vec<(u32, u32)>,
+    recent: Vec<(u32, u32, u32)>,
     /// The sequence volume after the last tick's frame body, ahead of the
     /// vsync's mix ([`listen_frame`]).
     #[serde(skip)]
@@ -314,6 +334,17 @@ impl RetailAudio {
     /// voice records' envelope copies with the SPU's own (a mednafen state's
     /// SPU section), when the caller has it.
     pub fn from_ram(ram: &[u8], bank: &TrackBank, env: Option<[u16; 24]>) -> Self {
+        Self::from_ram_with_spu(ram, bank, env, None)
+    }
+
+    /// [`Self::from_ram`] with a PCSX-Redux state's SPU, which sets
+    /// [`Self::cue_loop_sounds`].
+    pub fn from_ram_with_spu(
+        ram: &[u8],
+        bank: &TrackBank,
+        env: Option<[u16; 24]>,
+        spu: Option<&psx_pcsx_redux::SpuView>,
+    ) -> Self {
         let at = |va: u32| (va & 0x1F_FFFF) as usize;
         let rd8 = |va: u32| ram.get(at(va)).copied().unwrap_or(0);
         let rd16 = |va: u32| u16::from_le_bytes([rd8(va), rd8(va + 1)]);
@@ -357,6 +388,7 @@ impl RetailAudio {
         }
         let mut cue_voices = Vec::new();
         let mut cue_keys = BTreeSet::new();
+        let mut cue_key_of = Vec::new();
         let mut seq_voices = 0;
         for v in 0..24u32 {
             let r = VOICE_RECORDS + v * VOICE_STRIDE;
@@ -367,12 +399,14 @@ impl RetailAudio {
             match rd16(r + 0x10) {
                 CUE_OWNER => {
                     cue_voices.push((v as u8, rd16(r + 0x18)));
-                    cue_keys.insert([
+                    let key = [
                         rd16(r + 0x12),
                         rd16(r + 0x14),
                         rd16(r + 0x16),
                         rd16(r + 0x18),
-                    ]);
+                    ];
+                    cue_keys.insert(key);
+                    cue_key_of.push(key);
                 }
                 0xFFFF => {}
                 _ => seq_voices += 1,
@@ -391,6 +425,15 @@ impl RetailAudio {
             battle_alt: rd8(0x8007_B64B),
             formation_head: rd8(FORMATION),
             seqs,
+            cue_loop_sounds: spu.map(|spu| {
+                cue_voices
+                    .iter()
+                    .zip(&cue_key_of)
+                    .filter(|((v, _), _)| spu.sample_loops(usize::from(*v)) == Some(true))
+                    .map(|(_, k)| *k)
+                    .collect::<BTreeSet<_>>()
+                    .len()
+            }),
             cue_voices,
             cue_sounds,
             seq_voices,
@@ -446,12 +489,17 @@ pub fn listen_frame<S: AudioSink>(session: &mut BootSession<S>, obs: &mut Engine
         }
     });
     let counts = d.audio().with_spu(|spu| {
+        let ram = spu.ram.slice(0, psx_pcsx_redux::SPU_RAM_LEN as u32);
         spu.voices
             .iter()
             .filter(|v| !v.is_off() && v.adsr.level > 0)
-            .fold((0, 0), |(s, b), v| match v.bus {
-                VoiceBus::Sfx => (s + 1, b),
-                VoiceBus::Bgm => (s, b + 1),
+            .fold((0, 0, 0), |(s, b, l), v| match v.bus {
+                VoiceBus::Sfx => {
+                    let looping =
+                        psx_pcsx_redux::sample_loops(ram, v.start_addr as usize) == Some(true);
+                    (s + 1, b, l + u32::from(looping))
+                }
+                VoiceBus::Bgm => (s, b + 1, l),
             })
     });
     obs.recent.push(counts);
@@ -464,6 +512,7 @@ pub fn listen_frame<S: AudioSink>(session: &mut BootSession<S>, obs: &mut Engine
 pub fn finish_listen<S: AudioSink>(session: &BootSession<S>, obs: &mut EngineAudio) {
     obs.sfx_voices_peak = obs.recent.iter().map(|c| c.0).max().unwrap_or(0);
     obs.bgm_voices_peak = obs.recent.iter().map(|c| c.1).max().unwrap_or(0);
+    obs.sfx_loop_voices_peak = obs.recent.iter().map(|c| c.2).max().unwrap_or(0);
     obs.track_word = session.host.bgm_track_word;
     let Some(d) = session.bgm.as_ref() else {
         return;
@@ -546,7 +595,26 @@ pub fn score(
             ),
         );
     }
-    if !retail.cue_voices.is_empty() {
+    if let Some(loops) = retail.cue_loop_sounds {
+        // A PCSX-Redux state vouches only for its looping cues
+        // ([`RetailAudio::cue_loop_sounds`]); with none the channel has
+        // nothing to score.
+        if loops > 0 {
+            put(
+                "ambient",
+                engine.sfx_loop_voices_peak as usize >= loops,
+                format!(
+                    "retail cue voices {:?} ({} looping at once) engine looping sfx peak {} \
+                     (sfx peak {}) cues {:?}",
+                    retail.cue_voices,
+                    loops,
+                    engine.sfx_loop_voices_peak,
+                    engine.sfx_voices_peak,
+                    engine.cues_fired
+                ),
+            );
+        }
+    } else if !retail.cue_voices.is_empty() {
         put(
             "ambient",
             engine.sfx_voices_peak as usize >= retail.cue_sounds,
@@ -612,7 +680,9 @@ pub fn score_battle(retail: &RetailAudio) -> (BTreeMap<String, f64>, BTreeMap<St
 }
 
 /// Read a corpus state's RAM (and, for mednafen, the SPU envelopes).
-fn read_state(entry: &CorpusEntry, scus: &[u8]) -> Result<(Vec<u8>, Option<[u16; 24]>)> {
+type StateAudio = (Vec<u8>, Option<[u16; 24]>, Option<psx_pcsx_redux::SpuView>);
+
+fn read_state(entry: &CorpusEntry, scus: &[u8]) -> Result<StateAudio> {
     if entry.emulator == "mednafen" {
         let st = psx_mednafen::SaveState::from_path(&entry.path)?;
         let ram = st.main_ram()?.to_vec();
@@ -621,10 +691,14 @@ fn read_state(entry: &CorpusEntry, scus: &[u8]) -> Result<(Vec<u8>, Option<[u16;
         for (i, v) in spu.voices().iter().enumerate() {
             env[i] = v.adsr_env_level.unwrap_or(0);
         }
-        Ok((ram, Some(env)))
+        Ok((ram, Some(env), None))
     } else {
         let (st, _) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, scus)?;
-        Ok((st.main_ram().to_vec(), None))
+        let raw = std::fs::read(&entry.path)?;
+        let spu = psx_pcsx_redux::sstate_payload(&raw)
+            .ok()
+            .and_then(|p| psx_pcsx_redux::SpuView::from_payload(&p));
+        Ok((st.main_ram().to_vec(), None, spu))
     }
 }
 
@@ -670,14 +744,14 @@ pub fn run_sweep(
                 return row;
             }
         };
-        let (ram, env) = match read_state(entry, &scus) {
+        let (ram, env, spu) = match read_state(entry, &scus) {
             Ok(x) => x,
             Err(e) => {
                 row.unseeded = Some(format!("unreadable state: {e:#}"));
                 return row;
             }
         };
-        row.retail = RetailAudio::from_ram(&ram, &bank, env);
+        row.retail = RetailAudio::from_ram_with_spu(&ram, &bank, env, spu.as_ref());
         obs.settle_on_loaded_scene(&cdname);
         row.scene = obs.scene.clone();
         row.class = format!("{:?}", obs.class);
@@ -925,6 +999,56 @@ mod tests {
         env[23] = 0x7FFF;
         let a = RetailAudio::from_ram(&ram, &bank, Some(env));
         assert_eq!(a.cue_sounds, 3);
+    }
+
+    /// On a PCSX-Redux state the channel scores the looping cues only: a
+    /// one-shot's record is no evidence it sounds at the state's instant,
+    /// and a state of one-shots alone leaves `ambient` unscored.
+    #[test]
+    fn a_pcsx_state_scores_its_looping_cues_against_the_engines() {
+        let mut ram = row_ram();
+        let put16 = |ram: &mut [u8], va: u32, v: u16| {
+            let o = (va & 0x1F_FFFF) as usize;
+            ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+        };
+        // Voice 19: a looping sample (end + repeat); 22 and 23: one-shots
+        // (end alone), the same cue.
+        let mut spu = psx_pcsx_redux::SpuView {
+            ram: vec![0u8; psx_pcsx_redux::SPU_RAM_LEN],
+            voice_start: [0; 24],
+        };
+        spu.ram[0x1000 + 0x20 + 1] = 3;
+        spu.ram[0x2000 + 0x40 + 1] = 1;
+        spu.voice_start[19] = 0x1000;
+        for v in [22usize, 23] {
+            spu.voice_start[v] = 0x2000;
+        }
+        for (v, tone) in [(19u32, 0u16), (22, 5), (23, 5)] {
+            let r = VOICE_RECORDS + v * VOICE_STRIDE;
+            put16(&mut ram, r + 6, 0x7FFF);
+            put16(&mut ram, r + 0x10, CUE_OWNER);
+            put16(&mut ram, r + 0x16, tone);
+            put16(&mut ram, r + 0x18, 3);
+        }
+        let bank = TrackBank { tracks: Vec::new() };
+        let a = RetailAudio::from_ram_with_spu(&ram, &bank, None, Some(&spu));
+        assert_eq!((a.cue_sounds, a.cue_loop_sounds), (2, Some(1)));
+        let mut engine = EngineAudio {
+            sfx_voices_peak: 2,
+            ..Default::default()
+        };
+        assert_eq!(score(&a, &engine, &bank).0.get("ambient"), Some(&0.0));
+        engine.sfx_loop_voices_peak = 1;
+        assert_eq!(score(&a, &engine, &bank).0.get("ambient"), Some(&1.0));
+        // One-shots alone: nothing to score.
+        spu.voice_start[19] = 0x2000;
+        let a = RetailAudio::from_ram_with_spu(&ram, &bank, None, Some(&spu));
+        assert_eq!(a.cue_loop_sounds, Some(0));
+        assert!(!score(&a, &engine, &bank).0.contains_key("ambient"));
+        // A mednafen state's envelopes count every sounding voice.
+        let a = RetailAudio::from_ram(&ram, &bank, Some([0x7FFF; 24]));
+        assert_eq!(a.cue_loop_sounds, None);
+        assert_eq!(score(&a, &engine, &bank).0.get("ambient"), Some(&0.0));
     }
 
     #[test]

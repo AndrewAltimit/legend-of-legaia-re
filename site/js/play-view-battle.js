@@ -494,9 +494,32 @@
               const gm = rt.play_battle_actor_ghost_morph(i, g);
               if (gm.length === a.base.length) gsrc = gm;
             }
-            poseInto(a.out, gsrc, a.objectIds, pose, pose.length / 6, 0);
-            hideObjects(a.out, a.objectIds, hiddenOf(rt, i, g));
-            this.renderer.updateSceneMeshPositions(a.ghostMeshIds[g], a.out);
+            /* A shattering body's ghost breaks up with it (the walk's draw
+             * routes it through the shatter renderer on the node's +0x7A):
+             * the engine's shattered corners at the ghost's pose, posed into
+             * a de-indexed companion of the ghost mesh, as the body's shards
+             * are. Guarded against a cached WASM without the export. */
+            let ghostMeshId = a.ghostMeshIds[g];
+            const gsp = (typeof rt.play_battle_actor_ghost_shatter === 'function')
+              ? rt.play_battle_actor_ghost_shatter(i, g) : null;
+            if (gsp && gsp.length) {
+              a.ghostShards = a.ghostShards || [];
+              let gs = a.ghostShards[g];
+              if (!gs || gs.out.length !== gsp.length) {
+                gs = window.LegaiaFieldActors.shardMesh(this.renderer,
+                  BATTLE_MESH_BASE + 160 + i * 2 + g, rt.play_battle_actor_indices(i),
+                  rt.play_battle_actor_uvs(i), a.ghostCt, a.ghostFlat, a.objectIds);
+                a.ghostShards[g] = gs;
+              }
+              poseInto(gs.out, gsp, gs.objectIds, pose, pose.length / 6, 0);
+              hideObjects(gs.out, gs.objectIds, hiddenOf(rt, i, g));
+              this.renderer.updateSceneMeshPositions(gs.meshId, gs.out);
+              ghostMeshId = gs.meshId;
+            } else {
+              poseInto(a.out, gsrc, a.objectIds, pose, pose.length / 6, 0);
+              hideObjects(a.out, a.objectIds, hiddenOf(rt, i, g));
+              this.renderer.updateSceneMeshPositions(a.ghostMeshIds[g], a.out);
+            }
             const j = g * STRIDE;
             /* Drawn by link (PSX mode), a ghost stands at its own pose and
              * links twenty buckets behind its corners (meanDepth 1 +
@@ -508,7 +531,7 @@
               ? rt.play_battle_actor_ghost_link_pos(i, g) : null;
             const at = link && link.length === 3 ? link : null;
             draws.push({
-              meshId: a.ghostMeshIds[g],
+              meshId: ghostMeshId,
               x: (at ? at[0] : gh[j]) * S, y: (at ? at[1] : gh[j + 1]) * S, z: (at ? at[2] : gh[j + 2]) * S,
               rotY: -tf[o + 3],
               scale: at ? S : S * gh[j + 6],
@@ -727,6 +750,9 @@
               (actorFlat && actorFlat.length) ? actorFlat : null);
             if (gid) rec.ghostMeshIds.push(gid);
           }
+          /* Kept for a shattering ghost's de-indexed companion. */
+          rec.ghostCt = ghostCt;
+          rec.ghostFlat = (actorFlat && actorFlat.length) ? actorFlat : null;
         }
         /* Pose to the rest/idle frame immediately: an unposed multi-part
          * character is a heap of limbs at the origin. (Empty objectIds =

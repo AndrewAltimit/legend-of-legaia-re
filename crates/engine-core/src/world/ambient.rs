@@ -196,6 +196,17 @@ pub struct AmbientVmSeed {
     pub field_5c: i16,
 }
 
+/// A positional sound emitter retail holds, for
+/// [`World::seat_missing_emitters`]: its program words, its world position
+/// (`+0x14`, `+0x16`, `+0x18`) and its left / right levels (`+0x90`,
+/// `+0x92`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AmbientEmitterSeed {
+    pub vm: AmbientVmSeed,
+    pub pos: [i16; 3],
+    pub levels: (i16, i16),
+}
+
 /// Seat a keyframe-pose node so its mode-6 pack reproduces `entries`: each
 /// part's current and target keyframes both hold the packed values, so the
 /// blend at any cursor packs them back byte for byte.
@@ -567,6 +578,79 @@ impl World {
             st.field_5c = seed.field_5c;
         }
         (seated, seeds.len())
+    }
+
+    /// Spawn each positional sound emitter retail holds (`+0x5A == 5`) whose
+    /// record no live part of this world runs, at its retail position, and
+    /// set its program words and levels to retail's. The emitter's own arm
+    /// keys its voices on the next part tick, as it does once a spawn first
+    /// finds the focus inside its box. Returns the records spawned.
+    ///
+    /// An emitter is scene history a card load does not replay: `garmel`'s
+    /// `P2[12]` installs stager record 4 (`34 30 03`, cue `0x20C` on voices
+    /// 19 / 20, looping while flag `0x363` is up), so the Zeto states hold it
+    /// and an engine seeded from the card never spawned it.
+    pub fn seat_missing_emitters(&mut self, seeds: &[AmbientEmitterSeed]) -> Vec<usize> {
+        let mut spawned = Vec::new();
+        for seed in seeds {
+            let off = seed.vm.record_off as usize;
+            if self
+                .ambient
+                .fx
+                .iter()
+                .any(|p| !p.finished && p.record_off == off)
+            {
+                continue;
+            }
+            let Some(id) = self.props.stagers.iter().position(|r| r.record_off == off) else {
+                continue;
+            };
+            let before = self.ambient.fx.len();
+            if !self.spawn_ambient_record_at(id, seed.pos, [0, 0, 0]) {
+                continue;
+            }
+            let Some(part) = self
+                .ambient
+                .fx
+                .get_mut(before)
+                .filter(|p| p.record_off == off)
+            else {
+                continue;
+            };
+            let st = &mut part.state;
+            st.pc = seed.vm.pc;
+            st.wait_timer = seed.vm.wait_timer;
+            [st.field_88, st.field_8a, st.field_8c, st.field_8e] = seed.vm.loops;
+            st.field_5c = seed.vm.field_5c;
+            (st.tween_src_x, st.tween_src_y) = seed.levels;
+            spawned.push(off);
+        }
+        spawned
+    }
+
+    /// Retire a [`Self::seat_missing_emitters`] part once the world's own
+    /// history spawns the same record (a seed whose replay reaches the
+    /// installing op after the seat), without the release a freed emitter
+    /// keys: the voices are the newer part's now. `seated` loses each record
+    /// retired.
+    pub fn retire_seated_emitter_duplicates(&mut self, seated: &mut Vec<usize>) {
+        seated.retain(|&off| {
+            let live: Vec<usize> = self
+                .ambient
+                .fx
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !p.finished && p.record_off == off)
+                .map(|(i, _)| i)
+                .collect();
+            if live.len() < 2 {
+                return true;
+            }
+            let p = &mut self.ambient.fx[live[0]];
+            p.state.move_submode = 0;
+            p.finished = true;
+            false
+        });
     }
 
     /// Spawn prescript stager record `id` as an ambient part at `origin`
