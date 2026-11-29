@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>The Drake overworld, <code>map01</code>, is a hub: towns, caves and castles hang off it, and each one is a separate <em>scene</em> entered by stepping on a tile. A <em>leg</em> on this page is one such scene together with its way in and its ways out. An entrance is a script record in the scene's MAN; it ends in the scene-change op <code>0x3F</code> and can sit behind story flags.</p>
+  <p>The Drake overworld, <code>map01</code>, is a hub: towns, caves and castles hang off it, and each one is a separate <em>scene</em> entered by stepping on a tile. A <em>leg</em> on this page is one such scene together with its way in and its ways out. An entrance is a script record in the scene's MAN; it ends in the scene-change op <code>0x3F</code> and can sit behind <a href="../reference/glossary.html#t-story-flag">story flags</a>.</p>
   <dl class="kv">
     <dt>Scope</dt><dd><code>map01</code>'s interior legs beyond the story spine (<code>town01 &rarr; map01 &rarr; keikoku</code>, <code>map01 &rarr; rikuroa / dolk &rarr; dolk2</code>): <code>cave01</code>, <code>vell</code>, <code>vozz</code>, <code>suimon</code>, <code>jou</code>, and the four-deep Drake Castle interior.</dd>
     <dt>Method</dt><dd>Decode each leg from disc bytes, then drive it in the engine: walk <code>town01 &rarr; map01</code>, step on the portal tile, confirm the scene loads with its MAN present.</dd>

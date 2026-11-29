@@ -7,7 +7,7 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <p>The field VM is the bytecode interpreter that runs a scene's scripts: one dispatcher routine reads an opcode byte and jumps to the code for it. The tables on this page use a few terms throughout:</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Context</dt><dd>The state record of one running script (<a href="#context-struct">fields</a>). <code>ctx+0x9E</code> means the field at that offset in it.</dd>
     <dt><code>op0</code>, <code>op1</code></dt><dd>The first and second operand bytes after the opcode.</dd>
     <dt>Arm, sub-op</dt><dd>An arm is one case of a jump table. A sub-op is an operand value that picks an arm inside one opcode.</dd>
@@ -15,7 +15,7 @@
     <dt>Halt, spin</dt><dd>An op that returns its own PC runs again next frame; the tables say it halts at PC, or spins.</dd>
   </dl>
   <dl class="kv">
-    <dt>Dispatcher</dt><dd><code>FUN_801DE840(buffer, pc, ctx)</code> in PROT 0897 (the field overlay, entry 897 of the disc's main archive), returns the new PC. Dump <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</dd>
+    <dt>Dispatcher</dt><dd><code>FUN_801DE840(buffer, pc, ctx)</code> in PROT 0897 (the field <a href="../reference/glossary.html#t-overlay">overlay</a>, entry 897 of the disc's main archive), returns the new PC. Dump <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</dd>
     <dt>Three exits</dt><dd><strong>Advance</strong> (add the op's width), <strong>halt at PC</strong> (return the PC unchanged, so the op re-runs next frame - how every wait works), <strong>halt-acquire</strong> (freeze another actor by setting its halt bit and parking its resume pointer).</dd>
     <dt>PC</dt><dd>A signed 16-bit halfword at <code>ctx+0x9E</code>: every relative jump is <code>(base + delta) mod 0x10000</code>, so <code>0xFFFE</code> is "back 2".</dd>
     <dt>In the port</dt><dd><code>engine-vm::field</code> (<code>step.rs</code> per opcode), <code>engine-vm::field::dispatch_leaves</code> (the pure leaf helpers), <code>legaia_scene_formats::field_disasm</code> (widths for every opcode and every <code>0x4C</code> nibble).</dd>
@@ -355,7 +355,7 @@ asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt;
 
 <section class="doc-section" id="flag-census">
   <h2>Flag census: when a row lies</h2>
-  <p>The flag census is the disc-wide listing of every script site that sets, clears or tests a story flag. It walks bytecode linearly, and four things mislead it. A marked row means "check the record disassembly", never "discard".</p>
+  <p>The flag census is the disc-wide listing of every script site that sets, clears or tests a <a href="../reference/glossary.html#t-story-flag">story flag</a>. It walks bytecode linearly, and four things mislead it. A marked row means "check the record disassembly", never "discard".</p>
   <ul class="bullets">
     <li><strong>Text aliases.</strong> Dialogue bytes land on the flag ops: <code>S..W</code> read as Set, <code>a..g</code> as Clear, <code>q..w</code> as Test. Rows carry <code>clean</code> and <code>text_alias</code> marks; a non-printable operand cannot be minted by prose.</li>
     <li><strong>Width blindness.</strong> A wrong sub-op width desyncs the walk and hides a real site behind a phantom; every <code>0x4C</code> nibble decodes with the executing VM's widths.</li>

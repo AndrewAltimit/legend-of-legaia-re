@@ -69,7 +69,7 @@
     <li>rotate, translate and project the corners (<code>RTPT</code>);</li>
     <li>drop the primitive if it faces away (<code>NCLIP</code>);</li>
     <li>average its depth (<code>AVSZ3</code>/<code>AVSZ4</code>);</li>
-    <li>run the colour through the depth cue (<code>DPCS</code>).</li>
+    <li>run the colour through the <a href="../reference/glossary.html#t-depth-cue">depth cue</a> (<code>DPCS</code>).</li>
   </ul>
   <p>The result is wrapped in a GPU packet and linked into the ordering-table bucket its depth picks. Textures and palettes are rectangles inside video memory, addressed by their top-left corner, and the GPU looks them up per pixel as it paints.</p>
   <p>The field's ground plane is a separate pass in the field render library (PROT 0900): a per-tile emitter over the camera's visible tile window, which sends most floor cells to the farthest bucket so everything else draws over them.</p>
@@ -112,8 +112,8 @@
 
 <section class="doc-section" id="view-matrix">
   <h2>Where the camera transform comes from</h2>
-  <p>Once a frame, one routine (<code>FUN_800172C0</code>) turns the field camera's globals into the GTE's rotation and translation registers. The field controller ends on it, and every minigame overlay and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
-  <pre><code>screen = proj(H) * ( S * Rot(pitch, yaw, roll) * (v - focus) + tr_eye )</code></pre>
+  <p>Once a frame, one routine (<code>FUN_800172C0</code>) turns the field camera's globals into the GTE's rotation and translation registers. The field controller ends on it, and every minigame <a href="../reference/glossary.html#t-overlay">overlay</a> and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
+  <pre class="formula">screen = proj(H) * ( S * Rot(pitch, yaw, roll) * (v - focus) + tr_eye )</pre>
   <ul class="bullets">
     <li><strong><code>S</code> is a per-mode uniform scale</strong> held in a base matrix at <code>0x8007BF10</code>: a live town holds 6&times; (GTE <code>4096</code> is 1.0). The eye offset <code>tr_eye</code> is in <em>unscaled</em> units, so a renderer that draws geometry at 1&times; reproduces the frame by dividing the eye trio by <code>S</code> - the perspective divide is invariant under a uniform scale of the whole eye-space vector.</li>
     <li><strong>There is no eye-back depth constant</strong> in the chain. The live eye trio is the whole offset.</li>
@@ -155,7 +155,7 @@
   </div>
   <h3 id="coplanar-lift">The lift is taken in depth, not in space</h3>
   <p>Where two map cells overlap on one plane, the smaller or later one wins by standing a fraction of a unit nearer.</p>
-  <p>Moved in space, that lift also opened a step wherever the lifted cell met a neighbour it did not overlap, and from the angles that look into the step the ground showed a dashed crack along the seam. Both hosts (the native window and the browser page) now take the lift in depth only, in PSX mode as on a clean frame: the cell stays where it stands and tests its depth a fraction nearer the eye. It still wins its tie, and its edges meet its neighbours'.</p>
+  <p>Moved in space, that lift also opened a step wherever the lifted cell met a neighbour it did not overlap, and from the angles that look into the step the ground showed a dashed crack along the seam. Both hosts (the native window and the browser page) now take the lift in depth only, in <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> as on a clean frame: the cell stays where it stands and tests its depth a fraction nearer the eye. It still wins its tie, and its edges meet its neighbours'.</p>
   <h3 id="centroid-sampling">Antialiased edges sample inside the polygon</h3>
   <p>The play page's enhanced mode draws on an antialiased canvas, where a pixel a polygon only partly covers used to be textured from a point outside the polygon. On the battle ground grid that point read the blank VRAM beside the tile, so every grid seam showed as a dashed bright line (green on the overworld's grass).</p>
   <p>The page now samples its texture coordinates inside the polygon (centroid sampling). The PSX frame, drawn without antialiasing, is unchanged.</p>
@@ -163,7 +163,7 @@
   <p>The port adds no frustum cull, draw distance or level of detail of its own; a field scene's draw list is resolved once at load. What it removes is what retail removes.</p>
   <p>Retail's field render library never draws the whole map. It walks only the map cells inside the camera's visible tile window, clipped to the walk region, and culls placed actors against the same view.</p>
   <ul class="bullets">
-    <li><strong>At retail's framing</strong> both hosts reproduce that crop.</li>
+    <li><strong>At retail's framing</strong> <a href="../reference/glossary.html#t-host">both hosts</a> reproduce that crop.</li>
     <li><strong>Under the port's wider default camera, the zoom and tilt knobs or the debug orbit</strong> the map is drawn whole, because the window was sized for retail's frustum and would open black edges.</li>
   </ul>
   <p>The per-primitive rejects (back faces, a near-plane test) apply everywhere.</p>
@@ -268,7 +268,7 @@
     <figcaption>A cell is drawn at all only when its object-grid word carries bit <code>0x1000</code>. Bit <code>0x8000</code> then decides whether it competes for depth or simply lies under the whole frame.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><strong>The window is the crop.</strong> Four signed bytes in the scratchpad give the tile window as offsets around the camera's tile, so the pass runs a fixed-size double loop - 32 by 48 cells in one measured scene - and nothing outside it exists that frame.</li>
+    <li><strong>The window is the crop.</strong> Four signed bytes in the <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> give the tile window as offsets around the camera's tile, so the pass runs a fixed-size double loop - 32 by 48 cells in one measured scene - and nothing outside it exists that frame.</li>
     <li><strong>A far-bucket cell is painted under everything, nearer or not.</strong> A depth buffer agrees for a flat cell but not for a sloped one: where a cell's corners are a cliff apart it is a near-vertical sheet of ground texture that retail never shows, because the cliff mesh in front paints over it. The port carries the bit per cell and its ground shader pushes such cells to the back of the depth range, flat ones by a hair and sloped ones into a thin far slice.</li>
     <li><strong>Off retail&rsquo;s vantage the floor is tested a few units lower.</strong> The two buckets are only faithful under retail&rsquo;s steep follow camera. The scenes keep meshes under the floor (the sky shell beneath <code>taiku2</code>&rsquo;s throne room, a brick triangle under a <code>town01</code> path) that a swung, tilted or pulled-back camera would see painted over the ground.
       <ul class="bullets">
@@ -450,7 +450,7 @@
   </div>
   <p><strong>Where the enhanced lamps sit.</strong> A prop's lamp lights are read from its mesh posed on the first frame of its clip, the pose the window draws before the clip player runs: read unposed, a clip prop's parts all sit at its origin, and a lamp the clip lifts onto a post or a roof would light the ground under it. The lamp shadow pass recovers each draw's model the same way the shading does, grouping the matrix product identically; grouped differently, it rounded ground under its own depth on some frames and tiles under a lamp blinked dark.</p>
   <p><strong>Retail dithers.</strong> The draw-environment initialiser stamps the GPU's dither bit to 0, but the frame driver re-stamps it every frame from a global that boots at 1 and a script opcode can change. The port's clean default is a choice about the look, not a reading of the executable.</p>
-  <p><strong>A battle frame can lose it.</strong> The dither bit lives in the GPU's draw mode, so a draw-mode packet in the ordering table moves it for everything drawn after. The wash a cast arms is drawn through the fade quad, whose packet clears the bit in the farthest bucket; the ground grid's own pair of packets sets it again. A frame that arms the wash over a stage the grid does not draw, such as the closing arms of the Ozma summon, is drawn with no dither at all. The port follows the same rule in PSX mode on both hosts.</p>
+  <p><strong>A battle frame can lose it.</strong> The dither bit lives in the GPU's draw mode, so a draw-mode packet in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> moves it for everything drawn after. The wash a cast arms is drawn through the fade quad, whose packet clears the bit in the farthest bucket; the ground grid's own pair of packets sets it again. A frame that arms the wash over a stage the grid does not draw, such as the closing arms of the Ozma summon, is drawn with no dither at all. The port follows the same rule in PSX mode on both hosts.</p>
   <p><strong>Semi-transparency</strong> is per texel on a textured primitive: palette entries with the STP bit blend, others draw opaque. The four blend equations are on <a href="shading.html#chain">shading</a>.</p>
   <h3 id="psx-blend">PSX mode blends at the GPU's 5-bit precision</h3>
   <p>The GPU blends on 5-bit channels and truncates, so a float blend over the same two pixels keeps the half step that mode 0's average drops and the fraction that mode 3's quarter drops. A fixed-function blend cannot floor, and it does not need to: every PSX-mode write leaves a channel whose 5-bit value is its top five bits, so a blend only has to land its result in the right 8-wide bin. Each blend mode's fragment entry writes the term that does that, and the background brings its own low bits:</p>

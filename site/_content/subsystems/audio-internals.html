@@ -7,14 +7,14 @@
 <section class="doc-section" id="terms">
   <h2>Terms this page uses</h2>
   <p>The tour introduces these at length; they are restated here so the page reads on its own.</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>SPU</dt><dd>The PlayStation's sound chip: 24 voices, each playing one compressed sample, plus a reverb unit and an input for CD audio.</dd>
     <dt>VAB</dt><dd>An instrument bank: a header describing programs and tones, followed by the samples (VAGs) they play (<a href="../formats/vab.html">format</a>).</dd>
     <dt>SEQ</dt><dd>A score: a MIDI-like event stream that plays a VAB's instruments (<a href="../formats/seq.html">format</a>).</dd>
     <dt>libsnd, libspu</dt><dd>Sony's libraries, linked into the game executable. libsnd is the sequencer that walks a SEQ; libspu is the driver that writes the SPU's registers.</dd>
     <dt>BGM slot</dt><dd>The libsnd sequence slot the background music occupies. &ldquo;Closing the slot&rdquo; stops and frees the score in it.</dd>
     <dt>XA</dt><dd>Audio streamed straight off the CD (voice lines, announcer lines, movie sound) instead of played from a sample in SPU memory.</dd>
-    <dt>vsync</dt><dd>One display refresh, a sixtieth of a second. A game frame can last several vsyncs.</dd>
+    <dt>vsync</dt><dd>One display refresh, a sixtieth of a second. A game frame can last several <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</dd>
     <dt>Sub-op</dt><dd>The second byte of the field script's sound instruction, op <code>0x35</code>. Each sub-op is one music command; this page uses sub-ops 1 (start a track), 2 (stop), 3 (pause), 4 (replay), 5 (timed release), 6 (keep the music across a scene load), 9 (start a track the script will commit itself) and <code>0xA</code> (commit).</dd>
   </dl>
 </section>
@@ -202,7 +202,7 @@
     <li>One pan attenuation is applied per source: tone, program, channel.</li>
     <li>A closing square taper, <code>v &times; v / 0x3FFF</code>.</li>
   </ol>
-  <p>A mid-note CC7 or CC10 (pan) re-runs the whole chain for every sounding voice on the channel. Against three retail save states, every sounding BGM voice&rsquo;s pitch, envelope, left / right volume and reverb send matches what the engine programs.</p>
+  <p>A mid-note CC7 or CC10 (pan) re-runs the whole chain for every sounding voice on the channel. Against three retail <a href="../reference/glossary.html#t-save-state">save states</a>, every sounding BGM voice&rsquo;s pitch, envelope, left / right volume and reverb send matches what the engine programs.</p>
   <p>Three rules follow from the chain:</p>
   <ul class="bullets">
     <li><strong>A sequence-volume change re-volumes the held notes.</strong> <code>SsSeqSetVol</code> on a playing slot, and every step of its slide, runs <code>FUN_80067E9C</code>. That routine stores the new volume and then recomputes every voice the sequence owns through the same chain, so a note held across a summon duck (the lowering of the music level while a summon plays) comes down with it. The port does the same at the next flush.</li>
@@ -219,7 +219,10 @@
   <h3 id="retail-tempo">Tempo is quantised to an integer tick budget</h3>
   <p>Tempo becomes an integer tick step at the point where the wall clock meets the sequencer. The decoder does not consume a whole event per call.</p>
   <p>A tempo set stores the integer <code>60000000 / us_per_qn</code> as the BPM, and installs a budget of tenths of a tick per call:</p>
-  <p><code>resolution &times; bpm &times; 10 / (divisor &times; 60)</code>, rounded to nearest.</p>
+  <figure class="formula">
+    <pre>budget = resolution &times; bpm &times; 10 / (divisor &times; 60)</pre>
+    <figcaption>Tenths of a tick per call, rounded to nearest.</figcaption>
+  </figure>
   <p>The divisor <code>0x801CD2BC</code> reads <code>60</code> in every catalogued save state. Two routines set a tempo and share one tail: the open <code>FUN_80062410</code> and the tempo meta event <code>FUN_80061954</code>.</p>
   <p>A track therefore runs at <code>budget &times; 6</code> ticks a second rather than at its written tempo. Over the <code>music_01</code> scores that is 0.44&nbsp;% off on average; <code>120</code> BPM is exact, and <code>24.83</code> BPM plays 3.4&nbsp;% slow.</p>
   <h3 id="libsnd-catalogue">libsnd functions</h3>

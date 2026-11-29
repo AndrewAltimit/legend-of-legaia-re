@@ -18,7 +18,7 @@
     <dt>Input</dt><dd>A disc image in the browser tab. Save-state captures only refine camera anchors and the script-placed actors</dd>
     <dt>Kingdom bundles</dt><dd>PROT 0086 Drake / 0245 Sebucus / 0392 Karisto; the walk <code>.MAP</code> is the first entry of each scene block - two below its CDNAME number (CDNAME is the disc's table of named scene blocks) - with a fixed <code>0x12000</code>-byte footprint</dd>
     <dt>Ocean</dt><dd>A static 4bpp tile (four bits per pixel, so each pixel is an index into 16 palette entries) at VRAM <code>(768, 256)</code> whose first 16 palette entries at row <code>(0, 506)</code> are rewritten from a 13-frame table</dd>
-    <dt>Haze</dt><dd>Retail's walk-view depth cue (ground toward <code>0x100</code>, trees toward <code>0xD0</code>), measured from a virtual walk camera on the view centre</dd>
+    <dt>Haze</dt><dd>Retail's walk-view <a href="../reference/glossary.html#t-depth-cue">depth cue</a> (ground toward <code>0x100</code>, trees toward <code>0xD0</code>), measured from a virtual walk camera on the view centre</dd>
     <dt>Mist</dt><dd>The kingdom MAN's fog-region table drawn through the field fog pool's rules: additive cloud sheets wherever an area's Mist has not lifted</dd>
     <dt>Code</dt><dd><code>legaia_web_viewer::{build_walk_ground, build_walk_placements, world_mist, ocean, sentinel_placements, scene_export}</code>; <code>site/js/world-overview-app.js</code>, <code>world-overview-mist.js</code>, <code>webgl-tmd.js</code>, <code>webgl-math.js</code></dd>
     <dt>Confidence</dt><dd>Heightfield, stamps and ocean: Confirmed against the engine and save-state VRAM. Haze and Mist follow retail's rules from the disassembly; the virtual walk camera and the Mist's whole-map spread are viewer conventions, as are the unplaced-mesh layout and global-pool placeholders</dd>
@@ -169,7 +169,7 @@
     <li><strong>Whole meshes.</strong> Each stamped mesh uploads its textured primitives and its untextured colour primitives together: Rim Elm's roofs are gouraud triangles, and the Uru Mais temple on Karisto is colour primitives only. Retail draws both families through one dispatch, and the distance haze applies to both.</li>
     <li><strong>Posed landmarks.</strong> A placed landmark whose object bind names an animation clip draws at the clip frame its spawn script picks, not as its raw parts: Conkram's shell lid on Karisto, the three Sebucus windmills, a Drake gate.
       <ul class="bullets">
-        <li>The viewer runs each spawn script against a chosen set of story flags with the play hosts' own code (the play hosts are the native window and the browser page that run the port).</li>
+        <li>The viewer runs each spawn script against a chosen set of story flags with the <a href="../reference/glossary.html#t-host">play hosts</a>' own code (the play hosts are the native window and the browser page that run the port).</li>
         <li>Conkram's script tests flag <code>0x4C8</code>, raised once the party escapes Jette's Fortress: clear, the lid stands open behind the town; set, it lies shut over it.</li>
         <li>The <strong>late story</strong> checkbox raises every flag these scripts test; off, the kingdom is a new game, the same point the Mist shows.</li>
       </ul>
@@ -181,7 +181,7 @@
 
   <h3 id="sentinel-placements">Script-placed actors come from save-state captures</h3>
   <p>Some MAN placement records carry no real coordinate: the encoded pair <code>(0x7F, 0x7F)</code> decodes to the world's north-east corner and means "a script will put me somewhere".</p>
-  <p>Retail's placement walker sees a leading op <code>0x24</code> / <code>0x25</code> in the record's trailing bytes and enters a field-VM loop that writes the actor's position from per-record state. That bytecode branches on actor type, story flags and overlay tables (an overlay is a chunk of code streamed into RAM on demand), so it is not resolved statically. Four tools recover the resting positions from a running game instead:</p>
+  <p>Retail's placement walker sees a leading op <code>0x24</code> / <code>0x25</code> in the record's trailing bytes and enters a field-VM loop that writes the actor's position from per-record state. That bytecode branches on actor type, story flags and <a href="../reference/glossary.html#t-overlay">overlay</a> tables (an overlay is a chunk of code streamed into RAM on demand), so it is not resolved statically. Four tools recover the resting positions from a running game instead:</p>
 
   <table class="data-table">
     <thead><tr><th>Tool</th><th>Role</th></tr></thead>
@@ -219,7 +219,7 @@
 
 <section class="doc-section" id="ocean-tile">
   <h2>Water and atmosphere: ocean, haze and Mist</h2>
-  <p>Three effects sit over the land. The ocean is a palette animation, the haze is a depth cue on the ground and the trees, and the Mist is a particle effect tied to story flags.</p>
+  <p>Three effects sit over the land. The ocean is a palette animation, the haze is a depth cue on the ground and the trees, and the Mist is a particle effect tied to <a href="../reference/glossary.html#t-story-flag">story flags</a>.</p>
 
   <h3>The ocean is one tile with a 13-frame palette animation</h3>
 
@@ -234,7 +234,7 @@
     </tbody>
   </table>
   <p>The stepping table is the slot-5 CLUT-walk table the live engine steps directly - <em>not</em> the script-driven CLUT-cell family, which only carries the row-498 park one-shots. Code: <code>legaia_scene_formats::ocean::find_ocean_assets</code>.</p>
-  <p>Before a disc is loaded the sea is a solid tint from <code>ocean_color</code>, CLUT-sampled out of a save state.</p>
+  <p>Before a disc is loaded the sea is a solid tint from <code>ocean_color</code>, CLUT-sampled out of a <a href="../reference/glossary.html#t-save-state">save state</a>.</p>
 
   <h3 id="haze">Distance haze is the walk view's depth cue</h3>
   <p>In the walk view, far ground pales toward white. That is a depth cue, not a coloured fog. The world-map code in PROT 0901 computes it on the GTE, the PlayStation's geometry coprocessor, whose <code>SZ</code> register holds a vertex's depth and whose <code>IR0</code> register is the blend factor:</p>
@@ -315,7 +315,7 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>One frame.</strong> The label table's coordinates are <code>map &lt;&lt; 7</code>, the position the game's own map screen projects each name from. That is the walk frame the heightfield and the stamps are built in, so a label lands on its town with no transform. A disc-gated test asserts every label falls inside its own kingdom's heightfield bounds and that the three kingdoms partition the 29-record table.</li>
+    <li><strong>One frame.</strong> The label table's coordinates are <code>map &lt;&lt; 7</code>, the position the game's own map screen projects each name from. That is the walk frame the heightfield and the stamps are built in, so a label lands on its town with no transform. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test asserts every label falls inside its own kingdom's heightfield bounds and that the three kingdoms partition the 29-record table.</li>
     <li><strong>Orientation and fit.</strong> Screen-right is world <code>+X</code> and screen-up is world <code>+Z</code>, the basis of the 3D scene's default camera. The plot is fitted to the bounding box of the land cells, widened to hold every marker, with a fixed margin and one scale for both axes, so a kingdom wider than it is tall is letterboxed, not stretched. Nothing is clamped to the canvas: a record with no position is not plotted.</li>
     <li><strong>Left out, and counted.</strong> The legend names what it does not plot: the scripted actors parked at the <code>(0x7F, 0x7F)</code> sentinel (<a href="#sentinel-placements">script-placed actors</a>), and any stamp the 3D scene suppresses.</li>
     <li><strong>Names come from your disc.</strong> Place names are read when the kingdom loads and are never written into the site; the committed placement JSON carries coordinates, ids and counts only. Without a disc the canvas shows a prompt.</li>

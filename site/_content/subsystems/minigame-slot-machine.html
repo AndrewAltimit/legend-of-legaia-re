@@ -14,7 +14,7 @@
     <dt>Bonus round</dt><dd>Pays the product of the three centre numerals, <code>1</code> to <code>1000</code>; the machine does not steer it</dd>
     <dt>Coins</dt><dd>Copied from the casino coin bank on entry, assigned back on exit</dd>
   </dl>
-  <p class="dg-note">Provenance: the machine&rsquo;s code is an overlay (a chunk the game streams into RAM on demand), extraction PROT 975 at base <code>0x801CE818</code> (init <code>FUN_801CEC94</code>, reel state machine <code>FUN_801CF0D8</code>, win evaluation <code>FUN_801D13E8</code>). The reel layout, RNG, bet charge, feature odds, payout lookup, entry seed and coin commit are confirmed from the disassembly. The payout <em>values</em> decode from your own disc and are not reproduced here.</p>
+  <p class="dg-note">Provenance: the machine&rsquo;s code is an <a href="../reference/glossary.html#t-overlay">overlay</a> (a chunk the game streams into RAM on demand), extraction PROT 975 at base <code>0x801CE818</code> (init <code>FUN_801CEC94</code>, reel state machine <code>FUN_801CF0D8</code>, win evaluation <code>FUN_801D13E8</code>). The reel layout, RNG, bet charge, feature odds, payout lookup, entry seed and coin commit are confirmed from the disassembly. The payout <em>values</em> decode from your own disc and are not reproduced here.</p>
   <div class="callout callout-tip">
     <p class="callout-title">Not the prize counter</p>
     <p>Trading coins for items is a separate static table and a separate screen at the koin1 / balden prize counters. Buying coins with gold is a third screen, in the field overlay. The slot machine only pays <em>into</em> the coin balance; the exchange spends it.</p>
@@ -313,7 +313,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
     <summary>The coin-exchange counter (buying coins with gold)</summary>
     <div class="disclosure-body">
       <p>Coins are bought at a counter, not inside the slot overlay. The counter is a field-overlay screen: field-VM op <code>0x49</code> sub-op 6 at the koin1 / balden counters. Its entry panel shows the coin bank, a six-digit entry field, party gold and the total cost; the cost is <code>entry &times; 100</code> gold, drawn in the warning pen when party gold is below it or the entry exceeds <code>min(gold / 100, 9999999 &minus; bank)</code>. A Yes / No confirm opens over the entry panel, which stays drawn underneath it.</p>
-      <p class="dg-note">Provenance: submode handler <code>FUN_801F0ADC</code> and entry panel <code>FUN_801E6F70</code> in PROT 0897. Port <code>engine-field::submode_hub_actors::coin_exchange</code>, drawn on both hosts through one builder.</p>
+      <p class="dg-note">Provenance: submode handler <code>FUN_801F0ADC</code> and entry panel <code>FUN_801E6F70</code> in PROT 0897. Port <code>engine-field::submode_hub_actors::coin_exchange</code>, drawn on <a href="../reference/glossary.html#t-host">both hosts</a> through one builder.</p>
     </div>
   </details>
 </section>

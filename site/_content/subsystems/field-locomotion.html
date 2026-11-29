@@ -7,11 +7,11 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Controller</dt><dd><code>FUN_801D01B0</code> in the <strong>field overlay</strong> (PROT <code>0897</code>), shared by towns, dungeons and the overworld walk. Not the tile-board puzzle mode that shares the overlay.</dd>
+    <dt>Controller</dt><dd><code>FUN_801D01B0</code> in the <strong>field overlay</strong> (PROT <code>0897</code>), shared by towns, dungeons and the overworld walk. Not the tile-board puzzle mode that shares the <a href="../reference/glossary.html#t-overlay">overlay</a>.</dd>
     <dt>Collision grid</dt><dd>Per scene, one byte per 128-unit tile: high nibble = four sub-cell wall bits, low nibble = floor tier. Streamed from the scene's <code>.MAP</code> file at load; scripts paint story-conditional changes on top.</dd>
-    <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running - counted in vsyncs, so the same on a busy frame as an empty one.</dd>
+    <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running - counted in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>, so the same on a busy frame as an empty one.</dd>
     <dt>Height</dt><dd>A second controller after the walk: floor sampled from the grid's low nibble, or from per-tile ramp records; ledges trigger a scripted hop.</dd>
-    <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the play hosts turn on by default (<a href="#engine-port">in the port</a>).</dd>
+    <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the <a href="../reference/glossary.html#t-host">play hosts</a> turn on by default (<a href="#engine-port">in the port</a>).</dd>
     <dt>Confidence</dt><dd>Confirmed - runtime write-watchpoints on the player position, wall-press captures, disassembly (<a href="#how-we-know">how we know</a>).</dd>
   </dl>
   <p>The page follows a walk in the order the game runs it:</p>
@@ -110,7 +110,7 @@
 
 <section class="doc-section" id="frame-denomination" data-doc="the-frame-denomination-law">
   <h2>How fast is a frame?</h2>
-  <p>Retail runs two clocks: the <strong>vsync</strong> (60/s) and the <strong>game tick</strong>, one pass of the master frame driver. A scratchpad byte, the frame scalar, says how many vsyncs the last tick spanned (1..4, floored at 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so a cadence change moves the sample rate, never the speed.</p>
+  <p>Retail runs two clocks: the <strong>vsync</strong> (60/s) and the <strong>game tick</strong>, one pass of the master frame driver. A <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> byte, the frame scalar, says how many vsyncs the last tick spanned (1..4, floored at 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so a cadence change moves the sample rate, never the speed.</p>
   <table class="data-table">
     <thead><tr><th>Base step</th><th>Selected when</th><th>Units / second</th><th>Tiles / second</th></tr></thead>
     <tbody>
@@ -335,7 +335,7 @@
     <li><strong>All of it is off while the player is engaged</strong> - the same flag that gates movement - or while a dialog owns field control.</li>
   </ul>
   <p><strong>Two prop classes on one authored bit.</strong> Pressing the action button runs a separate probe: a radius-64 compass point in the facing sector against a &plusmn;72 NPC box. A hit engages the NPC's script and turns the player toward it. Props divide into two classes on one authored bit: doors open on body contact, cupboards (which run <code>31 1E</code> in their spawn prologue) only on the button.</p>
-  <p>The spawn prologue is a real run of the script, so its class bits land in order: a door may raise the pass-through bit and drop it again on the arm its story flags pick. Biron Monastery&rsquo;s airtight-chamber door does exactly that until its lever is pulled, and the wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</p>
+  <p>The spawn prologue is a real run of the script, so its class bits land in order: a door may raise the pass-through bit and drop it again on the arm its <a href="../reference/glossary.html#t-story-flag">story flags</a> pick. Biron Monastery&rsquo;s airtight-chamber door does exactly that until its lever is pulled, and the wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</p>
   <h3 id="touch-probe-order">A door is touched from where the sub-step starts</h3>
   <p>A walking frame moves the player in two-unit sub-steps, and each sub-step runs its probes <em>before</em> it moves, from where it starts. So the frame on which the probe point would first cross into a door&rsquo;s box does not touch the door: its last sub-step probed from outside and then moved in. The next frame&rsquo;s first sub-step probes from inside, posts the touch, and is refused.</p>
   <figure class="diagram">

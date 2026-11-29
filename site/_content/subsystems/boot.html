@@ -19,7 +19,7 @@
     <li><b>Mode 17 &middot; READ</b><span>the publisher logos fade in, hold and fade out</span></li>
     <li><b>Mode 22 &middot; CARD INIT</b><span>stream PROT 0899 into slot A</span></li>
     <li><b>Mode 23 &middot; CARD</b><span>the title screen, ticking as a spawned actor</span></li>
-    <li><b>Mode 2 &middot; MAIN INIT</b><span>NEW GAME: stream the field overlay 0897, load <code>opdeene</code></span></li>
+    <li><b>Mode 2 &middot; MAIN INIT</b><span>NEW GAME: stream the field <a href="../reference/glossary.html#t-overlay">overlay</a> 0897, load <code>opdeene</code></span></li>
     <li><b>Mode 3 &middot; MAIN</b><span>the field loop - the game proper</span></li>
   </ol>
   <p>An <em>overlay</em> is a chunk of code streamed from the disc into RAM on demand, and <em>slot A</em> is the fixed window of RAM most of them load into (<a href="#overlay-slots">two slots and one index rule</a>).</p>
@@ -162,7 +162,7 @@
     <li><strong>The fade is not alpha.</strong> The quads are opaque and the sequencer scales their vertex colour, so the PSX texture blend <code>texel &times; colour / 128</code> darkens them to black.</li>
     <li><strong>The warning is uploaded and never drawn</strong> - its sprite descriptor is the one no emit call passes.</li>
     <li><strong>PROKION does not fade out.</strong> It holds at full while an additive grey quad over the screen rises a step a frame to white, and the white background carries into the loading frames.</li>
-    <li><strong>The port</strong> draws that wash on both hosts and is checked against the retail sequencer frame by frame - logo, level, wash grey and the tail's white.</li>
+    <li><strong>The port</strong> draws that wash on <a href="../reference/glossary.html#t-host">both hosts</a> and is checked against the retail sequencer frame by frame - logo, level, wash grey and the tail's white.</li>
   </ul>
   <h3>Title wordmark - PROT 0890</h3>
   <p>One 256&times;256 sheet holds the orb, wordmark, Press Start prompt, copyright lines and the NEW GAME / CONTINUE footer; retail samples it in bands, and a demo-build label on the sheet is never drawn.</p>
@@ -236,7 +236,7 @@
   </figure>
   <ul class="bullets">
     <li><strong>The fresh-state seed.</strong> Gold is set to a hard-coded 500, a story-flag region is zeroed, and the executable&rsquo;s <a href="../formats/new-game-table.html">starting-party template</a> is expanded into the live <code>0x414</code>-byte character records, default names included.</li>
-    <li><strong>The intro skip.</strong> Once <code>opdeene</code>&rsquo;s timeline raises a scratchpad flag bit, a held Select fades out, sets the <code>town01</code> entry coordinates and issues a name-based scene change to <code>town01</code>. The target name is a literal in the field overlay, which is why <code>opdeene</code>&rsquo;s own data holds no <code>town01</code> string.</li>
+    <li><strong>The intro skip.</strong> Once <code>opdeene</code>&rsquo;s timeline raises a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag bit, a held Select fades out, sets the <code>town01</code> entry coordinates and issues a name-based scene change to <code>town01</code>. The target name is a literal in the field overlay, which is why <code>opdeene</code>&rsquo;s own data holds no <code>town01</code> string.</li>
     <li><strong>Name entry</strong> opens from <code>town01</code>&rsquo;s opening timeline (field-VM op <code>0x49</code> sub-op 3, an instruction of the scene-script interpreter). The name lands in the character record at <code>+0x2A7</code>.
       <ul class="bullets">
         <li><strong>The grid.</strong> A 6&times;17 letter grid plus a Backspace / Default / End row, and a Yes/No commit. The cancel button (Circle) takes the last letter. A name holds at most nine letters and 57 pixels.</li>

@@ -21,7 +21,7 @@
     <dt>Currency</dt><dd>Fishing points, capped at 999,999, one pool both venues spend</dd>
     <dt>Saved</dt><dd>Points, best catch and its fish, lure, rod, cast counter, one-time prize bits (<code>0x8008444C..0x8008446C</code>)</dd>
   </dl>
-  <p class="dg-note">Provenance: the fishing overlay (the minigame&rsquo;s own code, a chunk the game streams into RAM on demand) is PROT 0972 (<code>data\OTHER1</code>) at base <code>0x801CE818</code>; mode driver <code>FUN_801CF3BC</code>, lure / bite tick <code>FUN_801D26CC</code>, fish AI and tension <code>FUN_801D4004</code>, cadence recogniser <code>FUN_801D3DB4</code>, scoring <code>FUN_801D5298</code>. Venue scene bundle <code>other1</code>.</p>
+  <p class="dg-note">Provenance: the fishing <a href="../reference/glossary.html#t-overlay">overlay</a> (the minigame&rsquo;s own code, a chunk the game streams into RAM on demand) is PROT 0972 (<code>data\OTHER1</code>) at base <code>0x801CE818</code>; mode driver <code>FUN_801CF3BC</code>, lure / bite tick <code>FUN_801D26CC</code>, fish AI and tension <code>FUN_801D4004</code>, cadence recogniser <code>FUN_801D3DB4</code>, scoring <code>FUN_801D5298</code>. Venue scene bundle <code>other1</code>.</p>
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
@@ -132,7 +132,7 @@
   </table>
   </div>
   <h3 id="pace">The venue&rsquo;s pace</h3>
-  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, and the game&rsquo;s frame driver sets it from how long recent frames took.</p>
+  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts, and the game&rsquo;s frame driver sets it from how long recent frames took.</p>
   <p>The venue never runs faster than one game frame every two vsyncs: its init stores a frame-step floor of <code>2</code>. Above that the step is the frame driver&rsquo;s measure of how long each frame took, the longest of the last sixteen.</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Phase</th><th>Frame step</th><th>Why</th></tr></thead>
@@ -421,7 +421,7 @@ credit = (band countdown + 2)          0x40 on the frame a rhythm matches
   <h2>Running out of lures</h2>
   <p>A <a href="#exits">line break</a> spends a lure, and the session cannot go on without one.</p>
   <p>Every time the angler comes back to the shore, the game checks the tackle: if the equipped lure is gone it switches to one the bag still holds. Only a broken line spends a lure, so the check only bites after the last one snaps. With nothing left it shows the &ldquo;lost the lure&rdquo; line, and any face button leaves the venue.</p>
-  <p>The port runs the same check on the native window, the play page and the minigames page. The play hosts draw the line on its panel.</p>
+  <p>The port runs the same check on the native window, the play page and the minigames page. The <a href="../reference/glossary.html#t-host">play hosts</a> draw the line on its panel.</p>
   <p>Leaving the venue waits for the CD&rsquo;s XA voice stream to fall idle. Nothing in the venue starts one, the Leave row clears the flag itself, and loading the venue stops any stream still playing, so in practice the wait never holds the screen.</p>
 </section>
 

@@ -9,11 +9,11 @@
   <p>A <em>scene</em> is one town or dungeon map, and its scripts are run by a bytecode interpreter, the field VM. A <em>record</em> is one script in a scene, here the innkeeper's conversation. &ldquo;Retail&rdquo; is the original game; &ldquo;the port&rdquo; is this project's engine.</p>
   <dl class="kv">
     <dt>Where</dt><dd>Inside each scene's <strong>MAN</strong> (the scene's script-and-data bundle, asset type <code>0x03</code>) - the innkeeper's own dialogue record.</dd>
-    <dt>Runs on</dt><dd>The <a href="script-vm.html">field / event script VM</a>, in the field overlay (a code image streamed into RAM on demand), entry <code>0897</code> of the disc's main archive PROT. No inn overlay, no menu sub-screen.</dd>
+    <dt>Runs on</dt><dd>The <a href="script-vm.html">field / event script VM</a>, in the field <a href="../reference/glossary.html#t-overlay">overlay</a> (a code image streamed into RAM on demand), entry <code>0897</code> of the disc's main archive PROT. No inn overlay, no menu sub-screen.</dd>
     <dt>Price</dt><dd>A u16 literal in a gold-compare instruction, repeated as the magnitude of a debit a few bytes later.</dd>
     <dt>Restore</dt><dd>One heal instruction per party slot (<code>4C 82 &lt;slot&gt;</code>) - the only inn-specific opcode in the game.</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::inn_costs</code> (price scan); engine path <code>engine-field::inline_dialogue</code> over <code>engine-vm::field</code>.</dd>
-    <dt>Confidence</dt><dd>Confirmed - disassembly + disc sweep + disc-gated engine test (<a href="#how-we-know">how we know</a>).</dd>
+    <dt>Confidence</dt><dd>Confirmed - disassembly + disc sweep + <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> engine test (<a href="#how-we-know">how we know</a>).</dd>
   </dl>
 </section>
 
@@ -54,7 +54,7 @@
   <h3>What is drawn</h3>
   <p>Nothing but the record's own text boxes is drawn during a stay. The rest is the colour fade, the rest cue and two waits, with no caption over the dark screen; then the record stops the cue, resumes the music, fades back and says good morning.</p>
   <h3>What the stay sounds like</h3>
-  <p>Measured per vsync (one display refresh, a sixtieth of a second) from a retail Retock stay, counting from the music-control op that opens the stay, the <em>release</em>:</p>
+  <p>Measured per <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> (one display refresh, a sixtieth of a second) from a retail Retock stay, counting from the music-control op that opens the stay, the <em>release</em>:</p>
   <div class="table-wrap">
   <table class="data-table compact narrow">
     <thead><tr><th>Vsync after the release</th><th>What happens</th></tr></thead>
@@ -71,7 +71,7 @@
     <li>A second stay in the same run reads the same timeline.</li>
   </ul>
   <h3>The dream warp is a dice roll</h3>
-  <p>The dream warp some inns add is a dice roll behind its story flags: the record compares a random byte against a threshold before it changes the scene, so a stay that meets every flag can still end on the morning fade. In Retock the second dream comes on about two stays in five, at the Usha Research Center on about one in two.</p>
+  <p>The dream warp some inns add is a dice roll behind its <a href="../reference/glossary.html#t-story-flag">story flags</a>: the record compares a random byte against a threshold before it changes the scene, so a stay that meets every flag can still end on the morning fade. In Retock the second dream comes on about two stays in five, at the Usha Research Center on about one in two.</p>
 </section>
 
 <section class="doc-section" id="trigger">

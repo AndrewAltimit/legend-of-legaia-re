@@ -7,13 +7,13 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
   <p>Each mode is a small game with its own rules, played by <em>seats</em> that are humans or AIs. The rules know nothing about the rest of the engine: a play host feeds a running game one controller reading per seat per frame and draws what it reports back. The page leans on these terms:</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Mode, instance</dt><dd>A mode is one of the five games. An instance is one configured game of a mode - a particular course, table or track - defined by a pack or by the built-in practice set.</dd>
     <dt>Session</dt><dd>A running instance: the object that holds its state and advances it one tick at a time.</dd>
     <dt>Seat</dt><dd>A player position in a session, held by a human or an AI. The <em>host seat</em> (<code>PackModeSeat</code>) is a different thing: the one slot on the <code>World</code> that holds whichever session is running.</dd>
     <dt>Pad word</dt><dd>One frame of controller state for one seat.</dd>
     <dt>Pack</dt><dd>An expansion pack, the add-on whose <code>modes.toml</code> and <code>cards.toml</code> configure the modes.</dd>
-    <dt><code>World</code>, play hosts</dt><dd><code>World</code> is the engine's whole running game. The two play hosts are the programs that run it: the native window and the browser play page.</dd>
+    <dt><code>World</code>, play hosts</dt><dd><code>World</code> is the engine's whole running game. The two <a href="../reference/glossary.html#t-host">play hosts</a> are the programs that run it: the native window and the browser play page.</dd>
     <dt>Retail</dt><dd>The original game, as shipped on the disc.</dd>
   </dl>
   <p>Where each piece lives:</p>
@@ -471,7 +471,7 @@
       <ul class="bullets">
         <li>The racers, kerbs, gates and power-ups follow the overworld's heightfield through the floor sampler.</li>
         <li>The native window draws the overworld under the seat as in the overworld walk, and nothing of the walk runs (no encounters, no entrances).</li>
-        <li>The sample pack's courses are checked against <code>map01</code>'s collision grid by a disc-gated test (one that runs only when a disc image is supplied).</li>
+        <li>The sample pack's courses are checked against <code>map01</code>'s collision grid by a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test (one that runs only when a disc image is supplied).</li>
       </ul>
     </li>
     <li><strong>Drawing it.</strong> Both hosts draw the field as for any scene, with the camera from the shared resolver's venue arm (its case for a mode venue), and the balls, cup, aim arrow, bodies and boost trail as depth-tested screen primitives built in code from no disc bytes, under the in-world HUD.</li>
@@ -505,7 +505,7 @@
       </ol>
     </li>
     <li><strong>Sound.</strong> Retail cue ids for the deal, the place, the flip and the result, pushed on the field's SFX ring (the table's <code>sfx</code>, or menu cues).</li>
-    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the ordering table is the array of depth buckets every drawn packet is linked into). The HUD is only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
+    <li><strong>Drawing it.</strong> Depth-tested screen primitives in explicit ordering-table bands (the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> is the array of depth buckets every drawn packet is linked into). The HUD is only the score plates, the turn prompt and the selected card's panel. Drawn on the table:
       <ul class="bullets">
         <li>a wooden table on four legs (or a prop of the map);</li>
         <li>the gold-rimmed felt board (or a texture of the base scene);</li>

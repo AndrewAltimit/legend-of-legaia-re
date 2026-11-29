@@ -16,7 +16,7 @@
 
 <section class="doc-section" id="nesting">
   <h2>How the dispatchers nest</h2>
-  <p>The dispatchers are not peers: some are reached only through an opcode of another. An <em>overlay</em> is a chunk of code streamed into RAM on demand, so a dispatcher that lives in one exists only while that overlay is resident.</p>
+  <p>The dispatchers are not peers: some are reached only through an opcode of another. An <em>overlay</em> is a chunk of code streamed into RAM on demand, so a dispatcher that lives in one exists only while that <a href="../reference/glossary.html#t-overlay">overlay</a> is resident.</p>
   <ul class="bullets">
     <li>The per-actor animation dispatch calls the move VM, whose opcode <code>0x2F</code> reaches the overlay extension while the field overlay is resident.</li>
     <li>The field / event VM reaches the MENU_CTRL sub-dispatchers through opcode <code>0x4C</code> and the tile-board walk machine through opcode <code>0x49</code>.</li>

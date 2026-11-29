@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>Form</dt><dd><code>[4C, op0, operands&hellip;]</code>; the <strong>high nibble</strong> of <code>op0</code> selects the dispatcher</dd>
-    <dt>Outer table</dt><dd>Sixteen entries at <code>0x801CEE60</code>, inside the field VM <code>FUN_801DE840</code> (field overlay, PROT 0897)</dd>
+    <dt>Outer table</dt><dd>Sixteen entries at <code>0x801CEE60</code>, inside the field VM <code>FUN_801DE840</code> (field <a href="../reference/glossary.html#t-overlay">overlay</a>, PROT 0897)</dd>
     <dt>Inner tables</dt><dd>Most arms index a second table on the low nibble; every sub-op has its own byte width</dd>
     <dt>Disassembler</dt><dd><code>legaia_scene_formats::field_disasm</code> carries the widths for all sixteen nibbles</dd>
     <dt>Confidence</dt><dd>Confirmed - arm addresses and widths read from the disassembly; shipped usage checked by the disc-wide opcode census</dd>
@@ -158,7 +158,7 @@
   <p>Sub 2 writes the actor&rsquo;s height slot <code>+0x8E</code>. An actor with flag bit <code>0x20000000</code> takes <code>Y = -(+0x8E)</code> every frame in the per-actor tick&rsquo;s height arm instead of the ground sample. That arm sits ahead of both floor arms, so the held height follows the actor wherever it moves.</p>
   <p>A placed object is drawn at its actor, and the height is absolute rather than an offset from its map seat. This is how a script lifts or drops scenery (a collapsing dungeon&rsquo;s boulders tween down to the stairs) and how a walking boss can stay at a fixed altitude while its motion stream walks it.</p>
   <p>The tween lands on whichever actor the op names - a placement as readily as an object. Octam&rsquo;s underground bridge collapses this way: its planks are parked level with the ledges and then tweened down into the chasm while a look turn tips each one over.</p>
-  <p>The port runs the arm for its placement NPCs (<code>World::tick_field_npc_heights</code>) and steps their height tweens (<code>World::npcs.slot_ramps</code>), and both play hosts draw from it.</p>
+  <p>The port runs the arm for its placement NPCs (<code>World::tick_field_npc_heights</code>) and steps their height tweens (<code>World::npcs.slot_ramps</code>), and <a href="../reference/glossary.html#t-host">both play hosts</a> draw from it.</p>
   <p>The same arm holds the player&rsquo;s height while its script raises the law. Subs 3 and 4 tween an actor&rsquo;s X and Z angles the same way, tipping objects, townsfolk and the player as the scene asks - in Rugi&rsquo;s portal beat the player tips nearly flat and is set upright again.</p>
   <p>A scripted arc jump writes the held height as it flies: on every frame and on the landing it stores the arc&rsquo;s height into <code>+0x8E</code> of any actor but the player, so a held actor stays where it landed when it walks on. In the Nivora ravine the Delilas siblings leap down from their ledges and line up for their pose, and the port writes the slot as the arc does, so they stay down once they step off the landing spot.</p>
   <p>Two arcs on one actor fly side by side. The arc spawner allocates a fresh helper each time and never looks for one already on the actor, and every helper writes its actor&rsquo;s position each frame until it lands. In one of the credits&rsquo; vignettes an actor leaps off on a long arc, the script drops its hold mid-flight and sends it on a short drop onto its mark; the long arc outlives the drop and lands it on its own tile. The port keeps both arcs, rather than letting the second replace the first.</p>

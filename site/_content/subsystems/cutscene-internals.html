@@ -152,9 +152,9 @@
       <tr><td>4</td><td>Ease-in-out</td><td>Curve 3 to the midpoint over <code>d &gt;&gt; 1</code>, then curve 2</td></tr>
     </tbody>
   </table>
-  <p>Port: <code>legaia_engine_camera::camera_mover</code>, and both play hosts draw a scripted shot from the camera globals it writes (<code>frame_step::scripted_view</code>). Because retail scales the world 6&times; and the engine renders at 1&times;, <code>tr_eye</code> is divided by 6 - the perspective divide makes both project identically. Reference frame: focus <code>(8640, 0, 10304)</code>, pitch 180, yaw &minus;2967, <code>H</code> 792, <code>tr_eye (260, 1293, 17145)</code> projects the party to <code>(172, 180)</code>, matching the capture.</p>
+  <p>Port: <code>legaia_engine_camera::camera_mover</code>, and <a href="../reference/glossary.html#t-host">both play hosts</a> draw a scripted shot from the camera globals it writes (<code>frame_step::scripted_view</code>). Because retail scales the world 6&times; and the engine renders at 1&times;, <code>tr_eye</code> is divided by 6 - the perspective divide makes both project identically. Reference frame: focus <code>(8640, 0, 10304)</code>, pitch 180, yaw &minus;2967, <code>H</code> 792, <code>tr_eye (260, 1293, 17145)</code> projects the party to <code>(172, 180)</code>, matching the capture.</p>
   <h4 id="smooth-camera">The port's smooth camera draws the vsyncs between</h4>
-  <p>Because the mover steps once a game frame, a glide moves a whole frame step at a time and holds between: <code>izumi</code>&rsquo;s arrival glide runs at step 4 and draws 15 poses a second.</p>
+  <p>Because the mover steps once a game frame, a glide moves a whole <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> at a time and holds between: <code>izumi</code>&rsquo;s arrival glide runs at step 4 and draws 15 poses a second.</p>
   <p>The port&rsquo;s default draws the vsyncs between (<code>WorldToggles::smooth_camera</code>, off under <code>--retail</code>). A draw that falls part of the way through its game frame takes that part of the move to the pose the next frame will store, which the mover fixes in advance. The stored poses stay retail&rsquo;s integers and the draws between land on fractions of a unit, so a slow pan does not stutter on the integer grid.</p>
   <ul class="bullets">
     <li><strong>Cuts stay cuts.</strong> A snap or a scene change leaves no mover in flight, so a cut draws as a cut, and a battle never leads.</li>
@@ -256,7 +256,10 @@
 
   <h3 id="gold-grade">The gold grade is a palette rewrite</h3>
   <p>The gold look of the three prologue scenes <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> is a palette-space law applied to the loaded assets. The CLUT (palette) rects <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> are rewritten entry for entry from the disc value to</p>
-  <p><code>(L, (L&middot;247) &gt;&gt; 8, L &gt;&gt; 1)</code> with <code>L = max(r, g, b)</code>, STP bit preserved.</p>
+  <figure class="formula">
+    <pre>(r, g, b) &rarr; (L, (L&middot;247) &gt;&gt; 8, L &gt;&gt; 1)    with L = max(r, g, b)</pre>
+    <figcaption>Per palette entry; the STP bit is preserved.</figcaption>
+  </figure>
   <p><strong>Who writes it.</strong> The writer is four mode-3 CLUT-cell cyclers, records 10..13 of each prologue scene's effect-script bundle, working in two passes through <code>FUN_80019D50</code>:</p>
   <ol class="bullets">
     <li>Two capture the rects and re-upload them grey (op <code>0x2B</code> saturation <code>-0x400</code>).</li>
@@ -268,7 +271,7 @@
     <li>The ground kernel's runtime neutral <code>0x80</code> stays neutral and draws gold purely through its collapsed CLUT.</li>
     <li>Each resident TMD's authored colour words are rewritten by the scripts' own two <code>4C E6</code> HSV ops (saturation <code>-0x100</code>, then hue <code>+0x38</code> / saturation <code>+0x90</code> / value <code>-0x1E</code>) to <code>(V, V&middot;246 &gt;&gt; 8, V&middot;112 &gt;&gt; 8)</code> with <code>V = min(max(r,g,b), 0xF8) &minus; 30</code>. A retail <code>opdeene</code> state holds every resident word on that curve.</li>
   </ul>
-  <p>No depth cue runs: <code>IR0</code> is 0 on every render node throughout the opening.</p>
+  <p>No <a href="../reference/glossary.html#t-depth-cue">depth cue</a> runs: <code>IR0</code> is 0 on every render node throughout the opening.</p>
   <p><strong>In the port.</strong> The port runs the four cyclers as retail does, the tinters capturing the rows the greyers left, so its VRAM holds the rewritten rows. It also applies the same laws in its mesh shaders, idempotent over those rows (<code>palette_law_word</code> / <code>prologue_sepia_word</code>, CPU mirrors in lockstep tests), because a 4/8bpp texel <em>is</em> a palette entry. Exact-neutral words stay neutral, and the screen tint rides the same uniform. The ground matches the capture at <code>G/R 0.890</code>, <code>B/R 0.46..0.48</code>.</p>
   <p><strong>The far spires are the exception that is not a palette law.</strong> They are light-source rows, which the <code>4C E6</code> rewrite never touches, and retail shades them through <code>opdeene</code>'s dim scene back colour <code>0x202020</code> (<code>B/R &asymp; 0.15</code> in the capture).</p>
   <details class="disclosure">
@@ -343,7 +346,7 @@
   <details class="disclosure">
     <summary>The per-STR trigger capture corpus</summary>
     <div class="disclosure-body">
-  <p>Nine save states, one per <code>fmv_id 0..=8</code>, captured immediately before each movie starts, pin the trigger-side state: <code>_DAT_8007BA78</code> = the expected id, <code>_DAT_8007B83C = 0x1A</code>, BGM id 2000, active scene <code>map01</code>.</p>
+  <p>Nine <a href="../reference/glossary.html#t-save-state">save states</a>, one per <code>fmv_id 0..=8</code>, captured immediately before each movie starts, pin the trigger-side state: <code>_DAT_8007BA78</code> = the expected id, <code>_DAT_8007B83C = 0x1A</code>, BGM id 2000, active scene <code>map01</code>.</p>
   <p>The states were produced through the dev menu's register editor (<code>FUN_801DBD04</code> family), not by stepping a scene's trigger op. They therefore prove the id/mode tuple across the whole range but not the per-scene assignment - that comes from the MAN walk above.</p>
   <p>There is no per-movie event record carrying post-play flags; the dev menu's &ldquo;jump to beat&rdquo; is the MAP CHANGE warp appliers plus the event-flag editor.</p>
     </div>

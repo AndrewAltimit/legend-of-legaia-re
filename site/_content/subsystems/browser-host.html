@@ -11,7 +11,7 @@
     <dt>Session</dt><dd><code>legaia_engine_session::BootSession</code> over the page&rsquo;s audio output - the type the native window runs</dd>
     <dt>Frame</dt><dd><code>tick_frame()</code> calls the session&rsquo;s tick in the native frame order and returns the scene a door just walked into</dd>
     <dt>Draw side</dt><dd>Resolved against the <em>same</em> scene resources the host built at scene entry; nothing is decoded twice</dd>
-    <dt>Parity</dt><dd>Disc-gated tests pair this host against the native window; a source-derived gate fails when a screen reaches one host only</dd>
+    <dt>Parity</dt><dd><a href="../reference/glossary.html#t-disc-gated-test">Disc-gated</a> tests pair this host against the native window; a source-derived gate fails when a screen reaches one host only</dd>
   </dl>
 </section>
 
@@ -93,7 +93,7 @@
     <li><strong><code>play</code></strong> is what the page draws: the assembled map, the lead&rsquo;s mesh posed from the world&rsquo;s live pose frame, and the scene&rsquo;s placed NPCs at their live positions.</li>
   </ul>
   <p>The page hands each animation frame&rsquo;s sim ticks to <code>play_frame_ticks</code> (<code>runtime/frame_ticks.rs</code>), which gives each tick to the owner <code>BootSession::claim_tick</code> names - the field, the pause menu, a shop or name entry - in the order the native window&rsquo;s <code>sim_tick</code> uses. Menus, shops and name entry therefore step on the sim tick, not the display frame, and the whole frame body is compared state by state against the native window in <code>engine-shell/tests/host_frame_parity.rs</code>.</p>
-  <p>Much of a frame&rsquo;s work has an answer nothing reads, since at a town&rsquo;s camera most bodies are off screen. Outside PSX mode the page leaves out a draw wholly past the side of the clip volume, keeping the others in their order, and holds a posed actor or a morph&rsquo;s mesh build until the camera or a light can reach it. The overlay canvas and the HUD&rsquo;s text repaint only when what they show has changed. The picture stays the one the unconditional work gives, which the frame-hash oracle pins.</p>
+  <p>Much of a frame&rsquo;s work has an answer nothing reads, since at a town&rsquo;s camera most bodies are off screen. Outside <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> the page leaves out a draw wholly past the side of the clip volume, keeping the others in their order, and holds a posed actor or a morph&rsquo;s mesh build until the camera or a light can reach it. The overlay canvas and the HUD&rsquo;s text repaint only when what they show has changed. The picture stays the one the unconditional work gives, which the frame-hash oracle pins.</p>
   <p>The map and NPC layers make the native window&rsquo;s exact resolver calls. NPC clip playback runs in <strong>simulation-tick time</strong> - one clip player per placed slot, advanced once per tick - so cadence does not depend on the display&rsquo;s refresh rate and scripted actors perform their cued beats.</p>
 </section>
 
@@ -140,7 +140,7 @@
   <h2>Keeping two hosts in step</h2>
   <p>The play page and the native window are two framebuffers over one engine, and the failure that costs most is quiet: a screen is wired natively and the web host drifts behind with nothing in any diff to say so.</p>
   <p>Every screen&rsquo;s geometry is a draw-list builder in <code>engine-ui</code>, and a host <em>has</em> that screen exactly when it calls the builder. So the feature surface can be derived from source, and a gate fails when a builder reaches the native window but not this crate. One-host cases live in a waiver file, each with a reason, validated in both directions so it cannot decay into a stale list.</p>
-  <p><strong>A screen can be fully wired and connected to nothing.</strong> The gate answers &ldquo;does this host call the builder&rdquo;; it cannot answer &ldquo;does this host feed it the same model&rdquo;. The options screen was drawn on both hosts with the gate green while one of them rebuilt its session from defaults on every open and dropped the result on close.</p>
+  <p><strong>A screen can be fully wired and connected to nothing.</strong> The gate answers &ldquo;does this host call the builder&rdquo;; it cannot answer &ldquo;does this host feed it the same model&rdquo;. The options screen was drawn on <a href="../reference/glossary.html#t-host">both hosts</a> with the gate green while one of them rebuilt its session from defaults on every open and dropped the result on close.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Area</th><th>State against the native window</th></tr></thead>
@@ -197,10 +197,10 @@
     <li><strong>An unlisted line is deferred.</strong> It plays when its row is served, a read and at least a frame after the request.</li>
     <li><strong>Neither path reaches the simulation,</strong> which never reads the XA lane back.</li>
   </ul>
-  <p>The listed lines are a scene&rsquo;s op-<code>0x36</code> clips and its minigame door&rsquo;s announcer lines at scene load, a round&rsquo;s at battle entry, and the scripted-scene voice line at its program&rsquo;s seek-ahead, the vsyncs before that program starts it.</p>
+  <p>The listed lines are a scene&rsquo;s op-<code>0x36</code> clips and its minigame door&rsquo;s announcer lines at scene load, a round&rsquo;s at battle entry, and the scripted-scene voice line at its program&rsquo;s seek-ahead, the <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> before that program starts it.</p>
   <p><strong>Failures.</strong> A read that fails is tried three times, a quarter of a second and half a second apart. Then the window is reported failed until its release: the movie finishes unplayed, the clip&rsquo;s row is installed empty and dropped. The next ask reads again. Since the bytes are not in memory, a file moved or changed on disk during a session costs every movie and clip not yet read.</p>
   <p><strong>A trapped engine</strong> is rebuilt by reading the head again (<code>recoverRuntime</code>), which goes to the <code>Blob</code> and not through the cap, and the voice banks are read again the same way.</p>
-  <p>While a movie is up its overlay covers the GL view, and the frame skips its GL draws: the world is held, and every pass that reads the frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn earlier in the same frame. The sync with the engine still runs each frame, and the 2D overlay is still drawn.</p>
+  <p>While a movie is up its <a href="../reference/glossary.html#t-overlay">overlay</a> covers the GL view, and the frame skips its GL draws: the world is held, and every pass that reads the frame (bloom, fog, ambient occlusion, the transition capture) reads one drawn earlier in the same frame. The sync with the engine still runs each frame, and the 2D overlay is still drawn.</p>
 </section>
 
 <section class="doc-section" id="battle-edge">

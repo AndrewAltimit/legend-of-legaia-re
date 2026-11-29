@@ -123,7 +123,7 @@
       <tr><td>4</td><td>Header only</td></tr>
     </tbody>
   </table>
-  <p>The Magic and Moves pages show up and down arrows when the list scrolls past its seven rows. The down arrow reads the row count the page body left behind, and the Magic page counts its spells only when a Ra-Seru is seated: with none it draws neither the spell rows nor the down arrow. The port follows, and a retail kernel differential holds both pages' arrows against retail's.</p>
+  <p>The Magic and Moves pages show up and down arrows when the list scrolls past its seven rows. The down arrow reads the row count the page body left behind, and the Magic page counts its spells only when a Ra-Seru is seated: with none it draws neither the spell rows nor the down arrow. The port follows, and a retail <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> holds both pages' arrows against retail's.</p>
   <p>Everything the pages print comes from the live character record and the executable's static name tables - item names, spell names, equipment stats, accessory passives, arts (<a href="#record-fields">record fields</a>).</p>
   <details class="disclosure">
     <summary>Deep dive: pixel layout of the status page, tab plaque and satellites</summary>
@@ -189,7 +189,7 @@
     <summary>Deep dive: popup geometry and the debug flag editor</summary>
     <div class="disclosure-body">
       <p>Popup (window 47): x/w static <code>(170,128)</code>; <code>y = settings-window y + 0x16 + &Sigma; advances above the cursor row</code>, <code>h = choices &times; 13 - 4</code>, flipped up when the bottom would pass <code>0xB0</code>. Rows advance 14 px, 20 px across the two group separators; labels ink 7 white (ink 5 teal on the indented Dual Shock sub-rows), values ink 6 gold at <code>x+140</code>. Committing Events to Off also zeroes the live rumble state.</p>
-      <p>The retail <em>debug</em> build's developer menu (overlay 0897) carries a raw EVENT FLAG index/value poke tool - not part of the retail pause menu. Two kernels are ported for completeness: the value step (Up/Down &plusmn;<code>0x8</code>, &plusmn;<code>0x80</code> with Triangle, Left/Right &plusmn;1, clamped <code>[0, 0xFFF]</code>) and the wrapping list cursor. Engine: <code>engine-dev-menu::dev_menu_flags</code>.</p>
+      <p>The retail <em>debug</em> build's developer menu (<a href="../reference/glossary.html#t-overlay">overlay</a> 0897) carries a raw EVENT FLAG index/value poke tool - not part of the retail pause menu. Two kernels are ported for completeness: the value step (Up/Down &plusmn;<code>0x8</code>, &plusmn;<code>0x80</code> with Triangle, Left/Right &plusmn;1, clamped <code>[0, 0xFFF]</code>) and the wrapping list cursor. Engine: <code>engine-dev-menu::dev_menu_flags</code>.</p>
     </div>
   </details>
 </section>
@@ -207,7 +207,7 @@
 
 <section class="doc-section" id="cursor-repeat">
   <h2>Holding a direction: the cursor repeat</h2>
-  <p>The list kernel does not read the pad's plain "just pressed" word. It reads a cursor word of its own, built by <code>FUN_80035C24</code>: a chord held unchanged is folded back in as a fresh press after <code>0x14</code> vsyncs (a third of a second), and then every <code>3</code>. The chord is the D-pad plus the four shoulder buttons, or the D-pad alone in battle, so a held face button never repeats.</p>
+  <p>The list kernel does not read the pad's plain "just pressed" word. It reads a cursor word of its own, built by <code>FUN_80035C24</code>: a chord held unchanged is folded back in as a fresh press after <code>0x14</code> <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (a third of a second), and then every <code>3</code>. The chord is the D-pad plus the four shoulder buttons, or the D-pad alone in battle, so a held face button never repeats.</p>
   <figure class="diagram">
     <svg class="dg-fit" viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A held Down on a timeline. The press itself moves the cursor once. Nothing happens for 0x14 vsyncs. After that the cursor moves again every 3 vsyncs for as long as the direction is held. A list that opens while the direction is already held clears the chord, so the whole delay runs again from the opening.">
       <text class="dg-sub dg-start" x="20" y="22">Down held</text>
@@ -231,7 +231,7 @@
       <text class="dg-sub dg-start" x="20" y="136">so the whole delay runs again from the opening.</text>
     </svg>
   </figure>
-  <p>The same word drives the shop's quantity steppers and the naming screen's letter grid. Engine port: <code>engine-system::retail_pad::MenuRepeat</code>, folded in where the pause menu, the shop session, the naming grid and the battle spell and item lists take their edges, on both hosts.</p>
+  <p>The same word drives the shop's quantity steppers and the naming screen's letter grid. Engine port: <code>engine-system::retail_pad::MenuRepeat</code>, folded in where the pause menu, the shop session, the naming grid and the battle spell and item lists take their edges, on <a href="../reference/glossary.html#t-host">both hosts</a>.</p>
 </section>
 
 <section class="doc-section" id="items-use-flows">

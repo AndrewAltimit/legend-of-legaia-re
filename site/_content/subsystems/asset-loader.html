@@ -117,7 +117,7 @@
 
 <section class="doc-section" id="warp-flow">
   <h2>Door warps into minigames (opcode 0x3E)</h2>
-  <p>The fishing pond, the casino machines, the Baka Fighter booth, the dance floor: stepping onto those is a different kind of transition. The script hands over a small number instead of a name, the game swaps in that minigame's whole code overlay, and remembers where you came from.</p>
+  <p>The fishing pond, the casino machines, the Baka Fighter booth, the dance floor: stepping onto those is a different kind of transition. The script hands over a small number instead of a name, the game swaps in that minigame's whole code <a href="../reference/glossary.html#t-overlay">overlay</a>, and remembers where you came from.</p>
   <ul class="bullets">
     <li>Op <code>0x3E</code> with <code>op0 &ge; 100</code> stores <code>sub_id = op0 - 100</code> and flips the game mode to OTHER INIT.</li>
     <li>The handler backs up the active scene name and id, loads the per-sub-id minigame overlay, and calls its init entry.</li>

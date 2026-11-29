@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>The field overlay is the chunk of code, streamed into RAM on demand, that runs towns and dungeons; it is entry 0897 of PROT, the disc's main archive of numbered entries. The field VM is its script interpreter. This page calls one numbered case of a state machine an <em>arm</em> or a state, and one pass of the game's update a <em>tick</em>.</p>
+  <p>The field <a href="../reference/glossary.html#t-overlay">overlay</a> is the chunk of code, streamed into RAM on demand, that runs towns and dungeons; it is entry 0897 of PROT, the disc's main archive of numbered entries. The field VM is its script interpreter. This page calls one numbered case of a state machine an <em>arm</em> or a state, and one pass of the game's update a <em>tick</em>.</p>
   <dl class="kv">
     <dt>Installed by</dt><dd>Field-VM op <code>0x49</code> sub-op <code>0x05</code>, a fixed 14-byte inline header (<code>_DAT_8007B450</code>)</dd>
     <dt>Controller</dt><dd>Walk state machine <code>FUN_801EF2B0</code> in PROT 0897, fifteen states, jump table <code>0x801CF65C</code></dd>

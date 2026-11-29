@@ -58,12 +58,12 @@
     </tbody>
   </table>
   </div>
-  <p>Exec breakpoints on <code>cave01</code> count hundreds of kind-8 and kind-9 entries per second, every one returning into the decoration pass; the port's frame of that state, shaded this way, matches retail to within image noise. On a kingdom overworld the same breakpoints catch nothing - with a control group of the overworld's own overlay leaves firing on the same frames - and no TMD in the kingdom bundles or the party pack carries a light-source group. Both hosts shade lit meshes through one kernel, <code>engine-field::field_lit_mesh</code>, with one shaded copy per mesh and rotation.</p>
+  <p>Exec breakpoints on <code>cave01</code> count hundreds of kind-8 and kind-9 entries per second, every one returning into the decoration pass; the port's frame of that state, shaded this way, matches retail to within image noise. On a kingdom overworld the same breakpoints catch nothing - with a control group of the overworld's own <a href="../reference/glossary.html#t-overlay">overlay</a> leaves firing on the same frames - and no TMD in the kingdom bundles or the party pack carries a light-source group. Both hosts shade lit meshes through one kernel, <code>engine-field::field_lit_mesh</code>, with one shaded copy per mesh and rotation.</p>
 </section>
 
 <section class="doc-section" id="prim-dispatch">
   <h2>Per-primitive dispatch table</h2>
-  <p><code>FUN_80043390</code> decodes a kind (<code>0..19</code>) and tail-calls a 20-slot &times; 4-bank jump table: <code>0x8007657C</code> on the SCUS path, <code>0x801F8968</code> when the world-map overlay is paged in. Each handler runs <code>RTPT</code>/<code>RTPS</code> &rarr; <code>NCLIP</code> &rarr; <code>AVSZ3</code>/<code>AVSZ4</code> &rarr; packet into the ordering table. Even kinds are triangles, odd kinds quads.</p>
+  <p><code>FUN_80043390</code> decodes a kind (<code>0..19</code>) and tail-calls a 20-slot &times; 4-bank jump table: <code>0x8007657C</code> on the SCUS path, <code>0x801F8968</code> when the world-map overlay is paged in. Each handler runs <code>RTPT</code>/<code>RTPS</code> &rarr; <code>NCLIP</code> &rarr; <code>AVSZ3</code>/<code>AVSZ4</code> &rarr; packet into the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. Even kinds are triangles, odd kinds quads.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Kinds</th><th>Banks</th><th>Colour op</th><th>Reached by</th></tr></thead>
@@ -111,7 +111,7 @@
     </tbody>
   </table>
   </div>
-  <p>Placement rotation is three angles on every surface (<code>Rx &middot; Ry &middot; Rz</code>); a yaw-only builder loses maps like <code>juui1</code>, which tilts all nine placements a quarter turn about X. The battle backdrop is one TMD retail draws twice, the second copy under a per-stage transform; both hosts append the copy at build time.</p>
+  <p>Placement rotation is three angles on every surface (<code>Rx &middot; Ry &middot; Rz</code>); a yaw-only builder loses maps like <code>juui1</code>, which tilts all nine placements a quarter turn about X. The battle backdrop is one TMD retail draws twice, the second copy under a per-stage transform; <a href="../reference/glossary.html#t-host">both hosts</a> append the copy at build time.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">

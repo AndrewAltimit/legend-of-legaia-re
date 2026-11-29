@@ -7,7 +7,7 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
   <p>Players meet in a <em>room</em> on a <em>relay</em>: a small server that carries messages between their games and holds no game data. A game then runs across the room under one of two models. The page leans on these terms:</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Relay</dt><dd>The server every player's game connects to. It keeps the rooms and forwards messages; it never simulates anything.</dd>
     <dt>Room, lobby</dt><dd>A room is a group of players under one six-character code. Its lobby is the room before a game starts and again after one ends.</dd>
     <dt>Host</dt><dd>The player who created the room (or inherited it). Not to be confused with a <em>play host</em>, which is one of the two programs that run the port: the native play window (<code>play-window</code>) and the browser play page (<code>web-play</code>).</dd>
@@ -165,7 +165,7 @@
     <li><code>state_hash()</code> must be equal for equal states on every platform: no pointer values, no <code>HashMap</code> iteration order, no floating point a target can round differently.</li>
     <li><code>tick()</code> must depend on nothing but the state and the pad words - no wall clock, no host RNG.</li>
   </ul>
-  <p>It is the contract the <a href="../tooling/determinism-replay.html">replay harness</a> already holds <code>World::tick</code> to. A <code>World</code>-backed simulation additionally has to give each seat's word somewhere to go - retail reads only pad port 0 - which is the play hosts' multi-avatar work, not this crate's.</p>
+  <p>It is the contract the <a href="../tooling/determinism-replay.html">replay harness</a> already holds <code>World::tick</code> to. A <code>World</code>-backed simulation additionally has to give each seat's word somewhere to go - retail reads only pad port 0 - which is the <a href="../reference/glossary.html#t-host">play hosts</a>' multi-avatar work, not this crate's.</p>
   <h3 id="rollback">Rollback: why the core is delay-based</h3>
   <p>Rollback - predict missing inputs, simulate ahead, restore a snapshot and re-simulate on a misprediction - needs a snapshot cheap enough to take every frame. The mode sessions could provide one; a whole <code>World</code> cannot (it is large and holds scene resources), which is why the core is delay-based.</p>
   <p>Input packets already carry frame numbers, so rollback would add a <code>RollbackSimulation</code> trait (<code>snapshot</code> / <code>restore</code>) and leave the wire format unchanged.</p>

@@ -16,15 +16,15 @@
     </tbody>
   </table>
   <p>A few terms recur on this page:</p>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt>Overlay</dt><dd>Code streamed from the disc into a shared RAM window on demand. The movie player is an <em>overlay</em>, which is why its addresses sit in the <code>0x801C0000+</code> band alongside the field, battle and menu overlays.</dd>
     <dt><code>FUN_80xxxxxx</code></dt><dd>Function names of this form are RAM addresses of routines traced in the original executable.</dd>
-    <dt>PROT <em>nnnn</em></dt><dd>A numbered entry of the disc's main archive. The movie overlay is entry 0970.</dd>
+    <dt>PROT <em>nnnn</em></dt><dd>A numbered entry of the disc's main archive. The movie <a href="../reference/glossary.html#t-overlay">overlay</a> is entry 0970.</dd>
     <dt>Game mode</dt><dd>A numbered top-level state of the main loop: the field is mode 3, the movie player modes 26 and 27.</dd>
     <dt>Field VM, record</dt><dd>The field VM is the bytecode interpreter that runs a scene's scripts. A <em>record</em> is one of those scripts, stored in the scene's MAN (its script-and-data bundle).</dd>
-    <dt>Vsync, game frame</dt><dd>A vsync is one display refresh, a sixtieth of a second. A game frame is one step of game logic; the <em>frame step</em> is how many vsyncs it lasts.</dd>
+    <dt>Vsync, game frame</dt><dd>A <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> is one display refresh, a sixtieth of a second. A game frame is one step of game logic; the <em>frame step</em> is how many vsyncs it lasts.</dd>
     <dt>Arm</dt><dd>One numbered case of a state machine or jump table.</dd>
-    <dt>Retail, port, hosts</dt><dd>Retail is the original game. The port is this project's engine, which runs in two play hosts: the native window and the browser page.</dd>
+    <dt>Retail, port, hosts</dt><dd>Retail is the original game. The port is this project's engine, which runs in two <a href="../reference/glossary.html#t-host">play hosts</a>: the native window and the browser page.</dd>
   </dl>
 </section>
 
@@ -227,7 +227,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <tr><td><code>town01</code></td><td>Establishing pan, name entry, Vahn's walk-out</td><td>Walk-on tile trigger at <code>(0x1D, 0x5B)</code>, one-shot gate</td><td>play</td></tr>
     </tbody>
   </table>
-  <p>Once the first crawl arms story flag 26, a held Select fires the <code>town01</code> packet (the scene-change request) - the <a href="#intro-skip"><strong>intro skip</strong></a>.</p>
+  <p>Once the first crawl arms <a href="../reference/glossary.html#t-story-flag">story flag</a> 26, a held Select fires the <code>town01</code> packet (the scene-change request) - the <a href="#intro-skip"><strong>intro skip</strong></a>.</p>
   <p>The engine drives the whole chain by executing the same records (<code>World::step_cutscene_timeline</code>), pinned against a cold-boot pixel capture.</p>
   <h3 id="narration-format">The narration crawl</h3>
   <ul class="bullets">
@@ -247,7 +247,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
       <ul class="bullets">
         <li><strong>How it is drawn.</strong> Two move-VM stager parts draw it, spawned as children down a chain the opening timeline installs. Both are camera-locked sprites over the same rect, one the face and one a shadow a pixel down-right in a different blend mode.</li>
         <li><strong>The fade-in.</strong> Each starts fully cued to black and ramps to full colour.</li>
-        <li><strong>Evidence and port.</strong> A cold-boot capture holds both nodes on the actor lists and their two packets in the ordering table (the PlayStation's per-frame draw list), shadow first. The engine spawns and draws the same two parts (<code>engine-effects::effect_sprite_arm</code>).</li>
+        <li><strong>Evidence and port.</strong> A cold-boot capture holds both nodes on the actor lists and their two packets in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's per-frame draw list), shadow first. The engine spawns and draws the same two parts (<code>engine-effects::effect_sprite_arm</code>).</li>
       </ul>
     </li>
     <li><strong>Pacing.</strong> Retail counts every wait in display frames at 60 Hz, through the adaptive frame-skip factor: a logic tick that spans two or three display frames credits two or three. One engine tick is one vsync, and the script's frame delta is the game frame's length on the vsyncs that are game frames and zero between them, so a wait's sum moves exactly as retail's does (<a href="cutscene-internals.html#pacing">the wait law</a>).</li>
@@ -295,7 +295,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
   </figure>
   <p>Two things had to match retail for this beat to draw correctly:</p>
   <ul class="bullets">
-    <li><strong>The pop.</strong> Drawn from the bound cursor before the restart is consumed, the pose would show record 45&rsquo;s frame 0 for one vsync, hand at his side and head up, in the default mode and under <code>--retail</code> (the port's retail-faithful mode) alike. The port seats the restart - moves the cursor to where the reversed clip starts - before the pose is drawn (<code>FieldClipPlayer::tick_with</code>), and a disc-gated test walks the opening from New Game to the name entry in both modes and fails on any one-vsync pose pop.</li>
+    <li><strong>The pop.</strong> Drawn from the bound cursor before the restart is consumed, the pose would show record 45&rsquo;s frame 0 for one vsync, hand at his side and head up, in the default mode and under <code>--retail</code> (the port's retail-faithful mode) alike. The port seats the restart - moves the cursor to where the reversed clip starts - before the pose is drawn (<code>FieldClipPlayer::tick_with</code>), and a <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test walks the opening from New Game to the name entry in both modes and fails on any one-vsync pose pop.</li>
     <li><strong>The player steps on the game-frame grid.</strong> Retail runs that tick once a game frame with its step multiplied by the frame step, as it does for every villager.
       <ul class="bullets">
         <li>The port stepped the player half a step every vsync and drew before the step, so every pose of Vahn&rsquo;s was a vsync behind retail&rsquo;s and a one-shot clip&rsquo;s end landed a vsync late.</li>
@@ -339,7 +339,7 @@ legaia-engine play-str MOV/MV1.STR --disc "Legend of Legaia (USA).bin"</code></p
     <li><strong>Effect colour</strong> (op <code>0x34</code> sub-0): a separate ramp on the effect layer, driven in the crawl gaps. It is <em>not</em> a screen fade - the capture holds the lit tableau across it.</li>
     <li id="sepia-grade"><strong>Sepia grade.</strong> <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> render gold because four CLUT-cell cyclers in the scene&rsquo;s effect scripts rewrite two rects of the CLUT (the colour look-up table, the palette in video memory), <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code>, as <code>L = max(r,g,b) &rarr; (L, (L&middot;247)&gt;&gt;8, L&gt;&gt;1)</code>.
       <ul class="bullets">
-        <li>That is a palette-space luminance collapse, not a per-frame tint and not a depth cue. The engine applies the same law in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau.</li>
+        <li>That is a palette-space luminance collapse, not a per-frame tint and not a <a href="../reference/glossary.html#t-depth-cue">depth cue</a>. The engine applies the same law in its mesh shaders (<code>Renderer::set_palette_grade</code>), pixel-matched on the villager tableau.</li>
         <li>A packet built at draw time keeps its colour, because it is made after the rewrite and outside the resident meshes it walks: the <a href="#narration-format">caption sprites</a> are such packets, so both hosts&rsquo; shaders skip the grade for them. Detail on <a href="cutscene-internals.html#grade">internals</a>.</li>
       </ul>
     </li>

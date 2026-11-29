@@ -11,7 +11,7 @@
     <dt>Palette</dt><dd>16 (or 256) 15-bit colours plus an STP bit, read from the VRAM cell the primitive names <em>at draw time</em> - not from the texture's own file.</dd>
     <dt>Transparency</dt><dd><code>0x0000</code> is never drawn; <code>0x8000</code> is opaque black.</dd>
     <dt>Shading</dt><dd><code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; most field surfaces sit below it, so they draw darker than their texture.</dd>
-    <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the depth cue.</dd>
+    <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>.</dd>
     <dt>Blending</dt><dd>Per texel: STP colours of a semi-transparent primitive blend with the screen in one of four modes.</dd>
     <dt>Output</dt><dd>15-bit framebuffer, dithered by retail (on at boot, script-controlled).</dd>
     <dt>In the port</dt><dd>Shading defaults to retail; rasterisation (vertex snap, dither) defaults to clean, one switch away.</dd>
@@ -67,8 +67,8 @@
     <li><b>Key</b><span>A <code>0x0000</code> entry skips the texel, opaque primitive or not.</span></li>
     <li><b>Colour word</b><span>One per primitive (flat) or per corner (gouraud), baked by the artists.</span></li>
     <li><b>Depth cue</b><span><code>c + (far &minus; c) &times; IR0 / 4096</code>; unfogged field scenes use <code>IR0 = 0</code>.</span></li>
-    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated - the console averages <code>(B+F)&gt;&gt;1</code>; PCSX-Redux does too on textured polygons but halves each side first on sprites and untextured flats. PSX mode blends the same way on both hosts.</span></li>
-    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one has no page: it blends in the mode the GPU's draw-mode register holds when it is reached, which the last <code>E1</code> packet or the last textured polygon in the ordering table set. A census of every drawn table in the retail save-state library finds that carried mode is <code>B/2+F/2</code> everywhere but inside a battle body under a translucent colour word, where its untextured prims take the body's own texture mode (<code>B+F</code> or <code>B+F/4</code>); the port draws those prims as a second mesh of the body, in that mode.</span></li>
+    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated - the console averages <code>(B+F)&gt;&gt;1</code>; PCSX-Redux does too on textured polygons but halves each side first on sprites and untextured flats. PSX mode blends the same way on <a href="../reference/glossary.html#t-host">both hosts</a>.</span></li>
+    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one has no page: it blends in the mode the GPU's draw-mode register holds when it is reached, which the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> set. A census of every drawn table in the retail save-state library finds that carried mode is <code>B/2+F/2</code> everywhere but inside a battle body under a translucent colour word, where its untextured prims take the body's own texture mode (<code>B+F</code> or <code>B+F/4</code>); the port draws those prims as a second mesh of the body, in that mode.</span></li>
     <li><b>Dither</b><span>4&times;4 ordered offset, then each channel cut to 5 bits.</span></li>
   </ol>
 </section>

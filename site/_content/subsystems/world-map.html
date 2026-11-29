@@ -13,18 +13,18 @@
     <li>The <strong><code>.MAP</code></strong> is a scene's grid of 128-unit tiles: walkability, floor heights and walk-on triggers.</li>
     <li>The <strong>MAN</strong> is a scene's script-and-data bundle. Its partition 1 holds placement records (actors on the map) and its partition 2 holds event-script records, written <code>P2[n]</code> on this page.</li>
     <li>An <strong>overlay</strong> is a chunk of code streamed into RAM on demand; the always-resident part is the executable. A town and a kingdom map both run under the <em>field overlay</em>.</li>
-    <li>A <strong>vsync</strong> is one display refresh, a sixtieth of a second. A game frame lasts a whole number of vsyncs.</li>
+    <li>A <strong>vsync</strong> is one display refresh, a sixtieth of a second. A game frame lasts a whole number of <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>.</li>
     <li>The <strong>play hosts</strong> are the two programs that run the port: the native window and the browser page.</li>
   </ul>
   <dl class="kv">
     <dt>Scenes</dt><dd>Three kingdoms: <code>map01</code> / <code>map02</code> / <code>map03</code> (Drake / Sebucus / Karisto). Kingdom bundles PROT 0086 / 0245 / 0392; the walk <code>.MAP</code> is the first entry of each scene block.</dd>
-    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field overlay resident. The overworld is recognised by scene name, not by mode.</dd>
+    <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The overworld is recognised by scene name, not by mode.</dd>
     <dt>Walking</dt><dd>Byte-for-byte the <a href="field-locomotion.html">field locomotion</a>, against the same kind of walkability grid.</dd>
     <dt>Camera</dt><dd>The field zone camera: per-region pitch and eye distance from the kingdom MAN, projected at a 6x world scale.</dd>
     <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html">encounter record</a>).</dd>
     <dt>Entrances</dt><dd>Walk-on tile triggers spawn scene-script records, each with its own story-flag gates and a named scene change.</dd>
     <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon bends through a curvature table; the sea shimmers by palette animation from slot 5.</dd>
-    <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both play hosts run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
+    <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both <a href="../reference/glossary.html#t-host">play hosts</a> run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
   </dl>
 </section>
 
@@ -268,7 +268,7 @@
     <li><strong>The mesh resolver runs inside the allocator.</strong> Spawning a placed actor reads its object record and picks <code>record[+0x10]</code> plus the scene pack&rsquo;s base index out of the global mesh table; a placed spawn is also gated on the MAN interaction record for its cell.</li>
     <li><strong>A landmark whose bind names a clip is posed by it.</strong> As in a town, a multi-object landmark draws each part at its bone&rsquo;s transform for the actor&rsquo;s clip frame.
       <ul class="bullets">
-        <li><strong>Conkram&rsquo;s giant shell</strong> on the Karisto map is one. The lid is a one-bone clip whose first frame lifts it, moves it north and pitches it back so it stands open behind the town, and the bind script picks the first or the last frame on a story flag. Drawn unposed, the lid lay flat in front of the town; posed off both script arms at once it lay over the town.</li>
+        <li><strong>Conkram&rsquo;s giant shell</strong> on the Karisto map is one. The lid is a one-bone clip whose first frame lifts it, moves it north and pitches it back so it stands open behind the town, and the bind script picks the first or the last frame on a <a href="../reference/glossary.html#t-story-flag">story flag</a>. Drawn unposed, the lid lay flat in front of the town; posed off both script arms at once it lay over the town.</li>
         <li><strong>The other clip-bound landmarks</strong> are on the Drake and Sebucus maps. Both play hosts pose them, and the shell, from the clip. Those pick their arm on a flag too: Sebucus&rsquo;s three stamps hold their first frame once flag <code>0x1D5</code> is up and loop while it is down, and every retail Sebucus state holds them still.</li>
       </ul>
     </li>
@@ -279,7 +279,7 @@
         <li>The port runs the same per-tick height pass on the overworld as in a field.</li>
       </ul>
     </li>
-    <li><strong>The sky band</strong> is five 128&times;128 sprites linked into the farthest bucket of the ordering table (the PlayStation's depth-sorted draw list), scrolled by the player&rsquo;s X and the camera yaw and dimmed once a story flag is set. It shows only where the coast or the visible-tile window leaves the top of the frame open.</li>
+    <li><strong>The sky band</strong> is five 128&times;128 sprites linked into the farthest bucket of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's depth-sorted draw list), scrolled by the player&rsquo;s X and the camera yaw and dimmed once a story flag is set. It shows only where the coast or the visible-tile window leaves the top of the frame open.</li>
   </ul>
 </section>
 
@@ -327,7 +327,7 @@
   <p>The same type-6 table drives ambient walks in twelve carriers, not only kingdoms. Format and cadence arithmetic: <a href="world-map-internals.html#clut-walk">internals</a>.</p>
 
   <h3 id="bulk-continent-terrain-emit-mechanism-pinned">Overlay-replaced terrain renderers</h3>
-  <p>With the world-map overlay paged in, a scratchpad flag swaps the per-primitive dispatcher onto the overlay's own table. Its eight depth-cued slots point at overlay copies of the executable's renderers with one insertion between the projection and the packet write:</p>
+  <p>With the world-map overlay paged in, a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag swaps the per-primitive dispatcher onto the overlay's own table. Its eight depth-cued slots point at overlay copies of the executable's renderers with one insertion between the projection and the packet write:</p>
   <ul class="bullets">
     <li>a depth-cue pass (<code>dpcs</code> / <code>dpct</code> toward the far colour), plus</li>
     <li>a per-depth screen-Y nudge read from the curvature table. That table is the horizon bend, not a fog ramp.</li>
