@@ -147,7 +147,7 @@
     <summary>Where these boundaries come from</summary>
     <div class="disclosure-body">
       <p>Three sources fix the boundaries:</p>
-      <ul>
+      <ul class="bullets">
         <li><strong>The executable's own header fixes the bottom half:</strong> <code>t_addr = 0x80010000</code>, <code>t_size = 0x6B800</code>, initial PC <code>0x80026C28</code>, initial <code>sp = 0x801FFFF0</code> (which the startup code at <code>0x80026C74</code> replaces with <code>0x80200000</code>), and <strong>no BSS</strong> (<code>b_addr = b_size = 0</code>) - so nothing above the image end is cleared by the loader. The first <code>jr ra</code> in the image is at <code>0x80016228</code> and the last at <code>0x8006F178</code>, which is what places the code between the table head and the data.</li>
         <li><strong><code>main()</code> sets the heap</strong> from <code>DAT_8007B414 = 0x80091800</code> with size <code>0x134800</code> (<code>0x200000</code> on the 8 MB development console), so the heap ends at <code>0x801C6000</code>.</li>
         <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a>).</li>
@@ -305,7 +305,7 @@
     <summary id="tmd-table">The global TMD pointer table</summary>
     <div class="disclosure-body">
       <p>Every populated entry <code>[0..DAT_8007BB38]</code> is a post-fixup Legaia TMD (magic <code>0x80000002</code>, group descriptors at <code>+0xC</code>, stride <code>0x1C</code>).</p>
-      <ul>
+      <ul class="bullets">
         <li><strong>Writer.</strong> The sole writer is the installer at <code>FUN_80026B4C @ 0x80026BA8</code>; its store through <code>gp[+0x820]</code> is what hides the walker counter from Ghidra's xref database.</li>
         <li><strong>Contents.</strong> A settled field-scene snapshot (<code>dolk</code>) holds 143 entries: five character meshes from PROT 0874 section 0, then a contiguous 138-entry scene pack installed by the single descriptor walk. Type-<code>0x05</code> slot-4 bodies never install here - only dispatcher cases <code>0x02</code> / <code>0x09</code> reach the installer.</li>
         <li><strong>Consumers.</strong> The world-map top-view renderer, the SCUS and overlay actor allocators, the table walker and the per-party-member equipment-conditional group patch (<a href="../formats/character-mesh.html">character mesh</a>).</li>
@@ -484,14 +484,14 @@
   <p>Above the largest slot-B image nothing is loaded. The stack starts at <code>0x80200000</code> and grows down; interrupt callbacks run on their own stack at <code>0x8007A7F0</code>, and the render pass moves onto the scratchpad, so only the main thread's own calls land here.</p>
   <p>A canary fill over the band measures how deep those calls go:</p>
   <table class="narrow">
-    <thead><tr><th>Activity</th><th>Lowest stack address reached</th></tr></thead>
+    <thead><tr><th>Lowest stack address reached</th><th>Activity</th></tr></thead>
     <tbody>
-      <tr><td>Boot, once: <code>FUN_8001D8FC</code> reads <code>CDNAME.TXT</code> into a 4 KB stack buffer</td><td class="hex"><code>0x801FE420</code> (7,136 bytes)</td></tr>
-      <tr><td>Anything after boot (the floor is the FMV decoder, which reserves a per-frame macroblock table on the stack)</td><td class="hex">never below <code>0x801FF138</code></td></tr>
-      <tr><td>Battles</td><td class="hex">above <code>0x801FFD30</code></td></tr>
-      <tr><td>Scene loads and card saves</td><td class="hex">above <code>0x801FFA20</code></td></tr>
-      <tr><td>The minigames, bar the dance contest</td><td class="hex">above <code>0x801FFA88</code></td></tr>
-      <tr><td>The dance contest's hall load</td><td class="hex"><code>0x801FF9E0</code></td></tr>
+      <tr><td class="hex"><code>0x801FE420</code> (7,136 bytes)</td><td>Boot, once: <code>FUN_8001D8FC</code> reads <code>CDNAME.TXT</code> into a 4 KB stack buffer</td></tr>
+      <tr><td class="hex">never below <code>0x801FF138</code></td><td>Anything after boot (the floor is the FMV decoder, which reserves a per-frame macroblock table on the stack)</td></tr>
+      <tr><td class="hex">above <code>0x801FFD30</code></td><td>Battles</td></tr>
+      <tr><td class="hex">above <code>0x801FFA20</code></td><td>Scene loads and card saves</td></tr>
+      <tr><td class="hex">above <code>0x801FFA88</code></td><td>The minigames, bar the dance contest</td></tr>
+      <tr><td class="hex"><code>0x801FF9E0</code></td><td>The dance contest's hall load</td></tr>
     </tbody>
   </table>
   <p><code>0x801FD000..0x801FE000</code> is therefore free, which is why the disc patcher parks injected code there (<a href="../tooling/randomizer.html">randomizer</a>).</p>
