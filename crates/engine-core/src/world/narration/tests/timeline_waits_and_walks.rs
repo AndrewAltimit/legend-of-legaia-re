@@ -359,6 +359,55 @@ fn cutscene_timeline_npc_compass_walk_moves_the_placement_while_the_record_waits
     );
 }
 
+/// A record that ends with an NPC compass walk in flight leaves the walk to
+/// the placement: the arm seats the op on the target (`+0x94`, `0x400`) and
+/// the walk kernel steps it from the target's own tick (`FUN_8003BC08`,
+/// `FUN_8003774C`), so the leg runs on to its distance after the record's
+/// `26 FF FF` park ends the port's timeline. `juui1`'s vortex exit glides
+/// flats `9..=11` on under its `3F` to `rugi`; dropped with the record, the
+/// three stopped four passes short. The handover tick's step is the
+/// record's, so the leg still takes one step a tick.
+#[test]
+fn an_npc_compass_walk_runs_on_past_the_record_that_armed_it() {
+    use legaia_engine_field::cutscene_timeline::CutsceneTimeline;
+    use legaia_engine_field::field_channels::FieldChannel;
+    use legaia_engine_vm::field::FieldCtx;
+    let bc = vec![
+        0xB7, 0x40, 0x00, 0x84, // compass walk: dir 0 (-Z), 4 x div 16
+        0x26, 0xFF, 0xFF, // park on itself: the port ends the record here
+    ];
+    let mut w = World::new();
+    w.cutscene.timeline = Some(CutsceneTimeline::new(bc, 0));
+    w.field_vm.channels = vec![FieldChannel {
+        placement_index: 4,
+        ctx: FieldCtx {
+            script_id: 0x40,
+            ..FieldCtx::default()
+        },
+        record_offset: 0,
+        pc: 0,
+        done: false,
+        object_bind: false,
+    }];
+    w.npcs.positions.insert(4, (0x29C0, 0x1940));
+    let mut ticks = 0;
+    while w.npcs.positions.get(&4) != Some(&(0x29C0, 0x1940 - 512)) {
+        w.step_cutscene_timeline();
+        w.tick_field_npc_motions();
+        ticks += 1;
+        assert!(
+            ticks < 200,
+            "the leg stopped at {:?}",
+            w.npcs.positions.get(&4)
+        );
+    }
+    assert!(w.cutscene.timeline.is_none(), "the record ended mid-walk");
+    assert_eq!(ticks, 64, "sixty-four speed units at one per tick");
+    w.tick_field_npc_motions();
+    assert_eq!(w.npcs.positions.get(&4), Some(&(0x29C0, 0x1940 - 512)));
+    assert!(w.npcs.glide_legs.is_empty(), "the leg landed");
+}
+
 /// The `AD F8 08` spin after a scene-bank clip poke holds for the clip's
 /// end-latch length (the `FUN_800204F8` latch): two ticks a frame for an
 /// ungated record, four for a gated divisor-4 one, then steps past.

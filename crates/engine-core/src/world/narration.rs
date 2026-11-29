@@ -1139,6 +1139,29 @@ impl World {
         }
     }
 
+    /// A record that ends with an NPC compass walk (`C1 <id> b0 b1`) still
+    /// in flight: the leg is the target's, not the record's. The arm seats
+    /// the op on the target's `+0x94` and raises its `0x400`, and the walk
+    /// kernel steps it from the target's own tick until it lands, whatever
+    /// the record that armed it does next. The port's leg lives on the
+    /// record, so a record that ends here (a door record's `3F` and its
+    /// `26 FF FF` park, a frame cap) hands its legs to the placement walk
+    /// the field tick steps ([`crate::world::FieldNpcState::glide_legs`]).
+    /// `juui1`'s vortex exit (`P2[0]`) glides flats `9..=11` on toward the
+    /// player under its closing flash and `3F` to `rugi`: dropped with the
+    /// record, the three stood still four passes short of retail's.
+    ///
+    /// REF: FUN_801DE840 (0x801DEE90..0x801DEF1C), FUN_8003BC08, FUN_8003774C (the 0x37 / 0x41 arm)
+    pub(crate) fn hand_npc_glides_to_kernel(
+        &mut self,
+        tl: &mut legaia_engine_field::cutscene_timeline::CutsceneTimeline,
+    ) {
+        for glide in std::mem::take(&mut tl.npc_glides) {
+            self.npcs.glide_legs_handed.insert(glide.slot);
+            self.npcs.glide_legs.insert(glide.slot, glide);
+        }
+    }
+
     // REF: FUN_8003BDE0
     pub fn step_cutscene_timeline(&mut self) {
         let Some(mut tl) = self.cutscene.timeline.take() else {
@@ -1630,6 +1653,7 @@ impl World {
         Self::hold_finished_record_for_walk(&mut tl);
         if tl.done {
             self.land_player_walk_past_record(&mut tl);
+            self.hand_npc_glides_to_kernel(&mut tl);
             for mut face in std::mem::take(&mut tl.npc_faces) {
                 for _ in 0..WALK_PARK_TIMEOUT {
                     if self.step_npc_face_leg(face.slot, &mut face.ramp) {
@@ -1840,6 +1864,7 @@ impl World {
         }
         for tl in contexts.iter_mut().filter(|tl| tl.done) {
             self.land_player_walk_past_record(tl);
+            self.hand_npc_glides_to_kernel(tl);
         }
         contexts.retain(|tl| !tl.done);
         self.field_vm.helper_contexts = contexts;

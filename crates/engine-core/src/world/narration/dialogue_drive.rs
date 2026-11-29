@@ -2259,6 +2259,9 @@ impl World {
     /// compass-walk leg.
     /// REF: FUN_8003774C (the 0x4C arm), FUN_8003BC08
     pub(crate) fn tick_field_npc_face_legs(&mut self) {
+        // Legs a record that ended this tick handed over have had this
+        // frame's step on the record's own frame.
+        let handed = std::mem::take(&mut self.npcs.glide_legs_handed);
         // On the game-frame grid: a vsync between two game frames moves no
         // leg, and a game frame spends the frame step.
         let grid = self.clock.script_frame_delta();
@@ -2310,6 +2313,10 @@ impl World {
         // poked again.
         // REF: FUN_8003BC08 (the 0x400 kernel visit), FUN_8003774C (the 0x37 / 0x41 arm)
         for (slot, mut leg) in std::mem::take(&mut self.npcs.glide_legs) {
+            if handed.contains(&slot) {
+                self.npcs.glide_legs.insert(slot, leg);
+                continue;
+            }
             leg.state.speed = grid;
             if self.step_npc_glide(&mut leg) {
                 self.npcs.glide_legs.insert(slot, leg);
