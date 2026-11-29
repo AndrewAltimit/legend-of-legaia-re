@@ -71,9 +71,12 @@ Field offsets are pinned by a fusion of three sources:
                                            ; while experience stayed 0). Seeded per
                                            ; char to reach(L2): Vahn 121, Noa 102,
                                            ; Gala 140.
-+0x008  u8[8]    header_tail              ; (function unmapped). Starts at +0x008:
-                                           ; +0x004 is a u32, so +0x006/+0x007 are
-                                           ; its high halfword, not tail bytes.
++0x008  u8[8]    header_tail              ; (not named as a field; the per-spell
+                                           ; u32 counter array `+0x08 + i*4` starts
+                                           ; here - see the `+0x161..` note).
+                                           ; Starts at +0x008: +0x004 is a u32, so
+                                           ; +0x006/+0x007 are its high halfword,
+                                           ; not tail bytes.
 +0x010  u8[228]  stat_block_unmapped      ; (function partially mapped via
                                            ; FUN_80042558; not all bytes named)
 +0x0F4  u8[16]   ability_bits             ; OR'd into 0x80074358 by the
@@ -150,15 +153,50 @@ Field offsets are pinned by a fusion of three sources:
 +0x1B7  u8[16]   auto_command_string_b   ; the same, secondary band
 +0x1C7  u8[224]  post_equipment_unmapped_b
 +0x2A7  u8[9]    display_name            ; NUL-padded; see the top of this page
-+0x2B0  ...      summon_stash_slots[14]   ; 14 x 0x14-byte stash slots: the
++0x2B0  u8[100]  summon_stash_slots[5]    ; 5 x 0x14-byte stash slots: the
                                            ; level (+5) and u32 counter
                                            ; (+1..+4) of an equipment-granted
                                            ; summon while its item is
-                                           ; unequipped. Code addresses slots
-                                           ; 0..4 only. Accessor
+                                           ; unequipped. See note. Accessor
                                            ; `active_spell_slot()`
-+0x380  u8[148]  tail_unmapped
++0x314  u8[256]  tail_unmapped
 ```
+
+## The summon stash (`+0x2B0`)
+
+The stash is where a Talisman summon's level and counter wait while the
+Talisman is off, so re-equipping it brings the summon back at the level it had.
+Retail addresses it as `record + 0x2B0 + slot * 0x14` and uses slots `0..4`; of
+each slot's `0x14` bytes it touches only `+1..+4` (the `u32` counter,
+unaligned) and `+5` (the level).
+
+| Stash slot | Item | Spell id |
+|---:|---|---|
+| 0 | `0x72` | `0x9A` |
+| 1 | `0x73` | `0x9B` |
+| 2 | `0x74` | `0x9C` |
+| 3 | `0x75` | `0x9D` |
+| 4 | `0x76` | `0x99` |
+
+Both directions run inside the stat aggregator `FUN_80042558`. Its grant scan
+(`0x80042714..0x80042890`) walks the eight equipment bytes and, for a granting
+item whose spell is not listed, calls `FUN_800432BC`, which inserts the spell at
+the head of the list with the slot's counter and level (`lbu` at
+`0x800432F4..0x80043304`; a stashed level of `0` is raised to `1`) and leaves the
+stash bytes in place. Its revoke scan (`0x80042894..0x80042990`) walks the list
+and, for a summon `0x99..0x9D` whose Talisman is in none of the three accessory
+bytes, calls `FUN_80042DBC`, which stores the entry's counter and level into the
+slot (`sb` at `0x80042E34..0x80042E6C`) and closes the gap in the three parallel
+arrays. The final-form Ra-Seru items `0x09` / `0x11` / `0x19` grant `0x9E` /
+`0x9F` / `0xA0` through the same insert, all three passing slot `0`; the revoke
+scan stops at `0x9D`, so those are never parked.
+
+The slot count is what the code uses, not a size the record declares: both
+routines take the slot as an unchecked byte, and the only callers found are the two
+scans, which pass the constants `0..4`. So `+0x2B0..+0x313` is the extent retail
+touches. The `legaia_save` accessor is still named `active_spell_slot()` and
+accepts ten slots (the room up to `+0x380` over the stride), which is a bound of
+the accessor, not of the game.
 
 ## The two auto command strings (`+0x1A7` / `+0x1B7`)
 
