@@ -259,6 +259,9 @@ fn an_auto_round_builds_the_queue_retail_builds() {
 /// on the first passes), the cost halved, a full gauge and Spirit, every art
 /// learned. The tail's later picks then meet the tier floor a placed low-tier
 /// art raises (`0x11` for Noa, `0xF` otherwise, `0x801F1164..0x801F11A4`).
+/// Noa's low arts take so many arrows that a gauge of 140 leaves none of
+/// them a second pick, so the floor's Noa arm (`0x801F1184`) only bars one
+/// on the larger gauges a late-game AGL buys: the rounds draw 140 to 330.
 #[test]
 fn a_rich_round_places_its_arts_behind_the_tier_floor() {
     differential!(prot(898, ASSEMBLER));
@@ -269,7 +272,7 @@ fn a_rich_round_places_its_arts_behind_the_tier_floor() {
             r.armed[s] = true;
             r.halved[s] = true;
             r.spirit[s] = 100;
-            r.gauge[s] = 140;
+            r.gauge[s] = [140, 200, 270, 330][(r.seed >> (2 * s)) as usize & 3];
             r.known[s] = (0..15).collect();
         }
     };
