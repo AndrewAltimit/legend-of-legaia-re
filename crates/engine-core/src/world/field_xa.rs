@@ -191,13 +191,18 @@ impl World {
         self.audio.field_xa_seek_stage = 0;
         self.audio.field_xa_seek_parked = false;
         // Under the frame-span law the drive word holds past the span by the
-        // read tail, as `garmel` `P2[12]`'s does (`554` vsyncs for a `0x216`
-        // line): the stop `FUN_8003EE00` clears it once the read is done.
+        // read tail, which grows with the clip
+        // (`frame_clock::xa_read_tail_vsyncs`): the one-shot issues its
+        // `CdlReadS` inside the op's frame, the stop watch polls until the
+        // head passes the end sector and pauses, and the stop `FUN_8003EE00`
+        // clears the word (`0x8003EE2C`). `garmel` `P2[12]`'s `0x216` line
+        // holds it `554` vsyncs, and record 14's `0x16B` (Zeto's defeat,
+        // `--cd-trace` with the clear stamped) `381.3`.
         let tail = if self.toggles.field_frame_span_law
             && self.toggles.field_cd_timing
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
         {
-            legaia_engine_battle_loop::frame_clock::XA_READ_TAIL_VSYNCS
+            legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs(dur)
         } else {
             0
         };
@@ -408,8 +413,8 @@ mod tests {
             }]
         );
         // The span, then the read tail the frame-span law holds the drive
-        // word for (`XA_READ_TAIL_VSYNCS`).
-        let tail = legaia_engine_battle_loop::frame_clock::XA_READ_TAIL_VSYNCS;
+        // word for (`xa_read_tail_vsyncs`, `13` past a short span).
+        let tail = legaia_engine_battle_loop::frame_clock::xa_read_tail_vsyncs(3);
         for _ in 0..3 + tail - 1 {
             w.tick();
         }

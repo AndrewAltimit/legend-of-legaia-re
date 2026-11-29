@@ -748,12 +748,22 @@ impl World {
             return cost;
         }
         let work = cost.clamp(0, i32::from(u16::MAX)) as u16;
-        i32::from(match self.toggles.field_cd_timing {
+        let loaded = match self.toggles.field_cd_timing {
             CdTiming::PcsxRedux => field_xa_loaded_frame_cost(work),
             CdTiming::Console | CdTiming::Mednafen => {
                 legaia_engine_cast::cast_module_frame_step::console_poll_cost(work)
             }
-        })
+        };
+        // A read that ends inside the frame loads only its first vsyncs: the
+        // stop watch pauses the drive once the head passes the end sector,
+        // and the frame's work past that runs at full speed. Record 14's
+        // line (Zeto's defeat) clears the drive word `3.4` vsyncs into the
+        // frame that opens `378` vsyncs after its one-shot, and that frame
+        // runs `5` vsyncs where a frame loaded throughout runs `6`.
+        let left = u32::from(self.audio.field_xa_busy_frames);
+        i32::from(legaia_engine_battle_loop::frame_clock::xa_poll_tail_cost(
+            left, work, loaded,
+        ))
     }
 
     /// Whether the draw walk's near reject drops field NPC model `slot`

@@ -294,7 +294,7 @@ pub struct WorldToggles {
     /// frame stretches by their share of the CPU ([`Self::field_cd_timing`]:
     /// about two thirds on PCSX-Redux, `.065` on a console). Under
     /// PCSX-Redux's timing the drive word holds for the read tail as well
-    /// (`XA_READ_TAIL_VSYNCS`). Off, a voiced
+    /// (`xa_read_tail_vsyncs` of the clip's span). Off, a voiced
     /// field frame costs what it draws. A timing model, so
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_FRAME_SPAN=0` / `=1` over the default.
