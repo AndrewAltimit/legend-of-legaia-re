@@ -92,6 +92,11 @@
   <p>Battles add two runtime terms: an ambient that the ground grid is shaded from (it dims while a summon is on screen and fades in at the start of every fight), and a per-actor tint that darkens distant bodies, colours status ailments and draws a rotted limb dark.</p>
 </section>
 
+<section class="doc-section" id="cue-before-multiply">
+  <h2>The cue dims the colour, not the pixel</h2>
+  <p>The depth cue works on the packet's colour word, and the GPU multiplies the texel by the result afterwards. So a textured primitive's far colour is <code>texel * FC / 128</code>, not <code>FC</code>. The order also decides what clips. The multiply saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour: an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
+</section>
+
 <section class="doc-section" id="animated">
   <h2>Palettes that move</h2>
   <div class="table-wrap">
@@ -118,11 +123,6 @@
     <li><strong>Animated palettes overwrite the file's colours</strong> in the cells they walk.</li>
   </ul>
   <p>Replacing a texture on your disc is done in the <a href="../tooling/rom-patcher.html">ROM patcher</a>; the byte-level rules are on the <a href="../formats/tim.html">TIM page</a>.</p>
-</section>
-
-<section class="doc-section" id="cue-before-multiply">
-  <h2>The cue dims the colour, not the pixel</h2>
-  <p>The depth cue works on the packet's colour word, and the GPU multiplies the texel by the result afterwards. So a textured primitive's far colour is <code>texel * FC / 128</code>, not <code>FC</code>. The order also decides what clips. The multiply saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour: an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
 </section>
 
 <section class="doc-section" id="port">

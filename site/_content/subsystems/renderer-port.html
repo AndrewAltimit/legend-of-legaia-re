@@ -17,7 +17,7 @@
 </section>
 
 <section class="doc-section" id="frame">
-  <h2>A frame</h2>
+  <h2>A frame: a scene pass, a blend pass and an overlay</h2>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The port renderer frame, left to right: the software VRAM page is uploaded; the opaque scene pass draws all meshes, discarding the semi-transparent texels of blended primitives; the blend pass re-draws only those primitives far to near, one pipeline per blend mode; the screen-space overlay draws quads in ordering-table order; then the battle HUD, menu chrome and text. A capture path writes a drawn frame back into the VRAM page. Enhancement passes hang off the scene passes and are identity when off.">
       <defs><marker id="rp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -70,7 +70,7 @@
 </section>
 
 <section class="doc-section" id="psx">
-  <h2>What is PlayStation about it</h2>
+  <h2>Which PlayStation traits are always on, and which are opt-in</h2>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Trait</th><th>Gate</th><th>What it reproduces</th></tr></thead>
@@ -83,7 +83,7 @@
       <tr><td>GTE register limits</td><td>PSX mode</td><td>a corner whose eye-space X / Y or depth passes the GTE&rsquo;s 16-bit <code>IR</code> / <code>SZ</code> saturation lands where <code>RTPS</code> wrote it, not where a plain projection puts it (<a href="renderer.html#gte-limits">renderer</a>)</td></tr>
       <tr><td>Sub-pixel vertex snap</td><td>PSX mode</td><td>the per-vertex shimmer on slow geometry; corners truncate onto the 320&times;240 grid and each scanline takes its texels at the row itself</td></tr>
       <tr><td>15-bit ordered dither</td><td>PSX mode</td><td>the cross-hatched gradients of a 5-bit-per-channel framebuffer, on every Gouraud quad including the screen pass&rsquo;s opaque ones</td></tr>
-      <tr><td>Field draw order</td><td>PSX mode</td><td>a nearer primitive losing to a farther one, as the ordering table paints it (<a href="#field-link-order">below</a>)</td></tr>
+      <tr><td>Field draw order</td><td>PSX mode</td><td>a nearer primitive losing to a farther one, as the ordering table paints it (<a href="#field-link-order">the field link order</a>)</td></tr>
     </tbody>
   </table>
   </div>
@@ -167,37 +167,6 @@
   <p class="dg-note">A walking NPC carries <code>0x800000</code> from the cell it stands on: the field actor tick <code>FUN_8003BC08</code> runs the floor sampler on every placement it neither culls nor holds at a script height. Not modelled: a posed prop&rsquo;s record flag <code>0x800</code>, and the order inside one bucket. Links <code>FUN_80043B58</code>, <code>FUN_80045194</code>; actor base <code>FUN_8001ADA4</code>, <code>FUN_8001B964</code>; floor sampler <code>FUN_80019278</code>.</p>
 </section>
 
-<section class="doc-section" id="enhancements">
-  <h2>Enhancement passes</h2>
-  <ul class="bullets">
-    <li><strong>Enhanced lighting</strong> shades the scene under a time-of-day mood, adds lamp point lights, draws emissive-tagged primitives at a gain and composites glow sprites and light shafts. Three rules keep it honest:
-      <ul class="bullets">
-        <li>A light is as bright as its emitter, so a faint additive sheet casts faintly and a green glow casts green.</li>
-        <li>An emissive primitive ignores the point lights, since a light derived from a glow would otherwise light that glow with itself.</li>
-        <li>A lamp whose cell the visible-tile crop leaves out keeps shading the cells that draw but has no halo, which would float over the clear colour.</li>
-      </ul>
-      The derivation lives in the shared kernel so both hosts light from the same values; per-light shadows are the part only wgpu has.</li>
-    <li><strong>Camera-occlusion fade</strong> dissolves environment fragments that stand between the camera and the player into a 4x4 screen-door pattern, armed only when a five-point ray-cast finds the character completely hidden by geometry the frame actually draws (a wall the visible-tile crop or the actor cull dropped does not count). It is a fragment discard, not a per-body cull.</li>
-    <li><strong>Volumetric ground fog</strong> is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a> and never touches it. It lies on the ground the scene actually draws.
-      <ul class="bullets">
-        <li><strong>Coverage.</strong> A coverage field rasterised once per scene from the static geometry stops the bank over open air (the Sky Gardens' tower top carries no flat sheet across the sky).</li>
-        <li><strong>Rims.</strong> Past a rim the bank spills over the edge as slow, broken fog - wisps and tendrils with gaps between them, some stretches of rim pouring and others barely, falling almost straight down the wall face with a third of the bank's weight - above a faint haze far below the rim, so the drop into the void reads as misty rather than ending on nothing.</li>
-        <li><strong>What counts as ground.</strong> Only what is on screen shapes it: objects a script hid, near-invisible cutouts and blended veils are not ground, and an invisible marker does not part the bank.</li>
-        <li><strong>Battle.</strong> In battle it drops to a thin, ankle-high haze - a third of the field opacity - so the stage floor stays readable, and it eases in rather than popping at the cut.</li>
-      </ul>
-    </li>
-    <li><strong>Ambient occlusion</strong> (SSAO, on by default; <kbd>Home</kbd> or <code>--no-ssao</code> turns it off) darkens creases and contact points from a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and multiplied in right after the opaque draws, so water, glass, halos, effects and the HUD never darken.
-      <ul class="bullets">
-        <li><strong>Characters</strong> receive none - the estimator would read an arm against a torso as a crevice - but still occlude, so the ground under their feet keeps its contact shadow.</li>
-        <li><strong>In battle</strong> the stage counts as environment: the backdrop shell, the ground grid and the backdrop&rsquo;s ribbon take the same AO a field floor does.</li>
-        <li><strong>Scope.</strong> It runs where frames are drawn through the scene camera with that actor split - the field, expansion maps, the world map and a battle - and nowhere else. A minigame venue (the Baka duel, the Muscle Dome, the fishing pond, the dance hall, the slot machine) owns its frame and camera, and both hosts ask one shared scope test before staging the pass.</li>
-      </ul>
-    </li>
-    <li><strong>Bloom</strong> (off by default) lets the bright parts of the 3D frame - lamp halos, glowing props, lit windows, sunlit sky - bleed a soft glow. The scene renders offscreen; a quarter-resolution pass keeps only what is already bright (a soft-knee threshold), a two-round Gaussian blurs it, and a composite adds it back under every screen layer, so the HUD never blooms. The threshold and strength follow enhanced lighting&rsquo;s mood - darker moods bloom lower and stronger - from one shared kernel, and the browser draws the same passes from a GLSL twin held to the WGSL by a parity test.</li>
-  </ul>
-  <p>Each is identity when disabled: the shader helper returns its input when the uniform enable is zero, so the disabled path is pixel-identical to the faithful render.</p>
-</section>
-
 <section class="doc-section" id="overlay">
   <h2>The screen-space overlay</h2>
   <p>A screen primitive is a textured quad or a flat quad carrying an ordering-table index. The pass reproduces the retail walk - farthest bucket first, later-submitted-first inside a bucket - and draws coalesced runs by blend class. Primitives are authored in the 320x240 display space every retail emitter clamps against, and the overlay stretches over the surface.</p>
@@ -236,6 +205,37 @@
   <p><strong>When the ring starts filling.</strong> The ring fills from the moment a cast module is resident, not from the first frame that keeps. An arm arms the wash a pass after the arm before it hands over, so its first kept frames read pages from before the arm. Started on copies of the last frame, Thunder Storm's second pass of arm 4 built on its first pass's white where retail's other page still held the dark frame before the arm.</p>
   <p><strong>On the play page.</strong> The play page does the same under PSX rasterisation: <code>LegaiaPsxTarget</code> in <code>webgl-psx-target.js</code> holds the same ring and reads it as deep as the engine says, and the ring's size and the read are one shared kernel, <code>render_kernels::frame_persist</code>.</p>
   <p><strong>Where it stands down.</strong> Bloom stands the frames down on both hosts, since it reads the frame it adds to. The window's own target and the browser's canvas still clear, and there the additive arms draw dimmer than retail.</p>
+</section>
+
+<section class="doc-section" id="enhancements">
+  <h2>Enhancement passes: what the port adds over retail</h2>
+  <ul class="bullets">
+    <li><strong>Enhanced lighting</strong> shades the scene under a time-of-day mood, adds lamp point lights, draws emissive-tagged primitives at a gain and composites glow sprites and light shafts. Three rules keep it honest:
+      <ul class="bullets">
+        <li>A light is as bright as its emitter, so a faint additive sheet casts faintly and a green glow casts green.</li>
+        <li>An emissive primitive ignores the point lights, since a light derived from a glow would otherwise light that glow with itself.</li>
+        <li>A lamp whose cell the visible-tile crop leaves out keeps shading the cells that draw but has no halo, which would float over the clear colour.</li>
+      </ul>
+      The derivation lives in the shared kernel so both hosts light from the same values; per-light shadows are the part only wgpu has.</li>
+    <li><strong>Camera-occlusion fade</strong> dissolves environment fragments that stand between the camera and the player into a 4x4 screen-door pattern, armed only when a five-point ray-cast finds the character completely hidden by geometry the frame actually draws (a wall the visible-tile crop or the actor cull dropped does not count). It is a fragment discard, not a per-body cull.</li>
+    <li><strong>Volumetric ground fog</strong> is separate from the retail <a href="field-ambient-fx.html#fog">fog pool</a> and never touches it. It lies on the ground the scene actually draws.
+      <ul class="bullets">
+        <li><strong>Coverage.</strong> A coverage field rasterised once per scene from the static geometry stops the bank over open air (the Sky Gardens' tower top carries no flat sheet across the sky).</li>
+        <li><strong>Rims.</strong> Past a rim the bank spills over the edge as slow, broken fog - wisps and tendrils with gaps between them, some stretches of rim pouring and others barely, falling almost straight down the wall face with a third of the bank's weight - above a faint haze far below the rim, so the drop into the void reads as misty rather than ending on nothing.</li>
+        <li><strong>What counts as ground.</strong> Only what is on screen shapes it: objects a script hid, near-invisible cutouts and blended veils are not ground, and an invisible marker does not part the bank.</li>
+        <li><strong>Battle.</strong> In battle it drops to a thin, ankle-high haze - a third of the field opacity - so the stage floor stays readable, and it eases in rather than popping at the cut.</li>
+      </ul>
+    </li>
+    <li><strong>Ambient occlusion</strong> (SSAO, on by default; <kbd>Home</kbd> or <code>--no-ssao</code> turns it off) darkens creases and contact points from a depth and normal pre-pass of the opaque scene. The result is blurred along depth and normal edges and multiplied in right after the opaque draws, so water, glass, halos, effects and the HUD never darken.
+      <ul class="bullets">
+        <li><strong>Characters</strong> receive none - the estimator would read an arm against a torso as a crevice - but still occlude, so the ground under their feet keeps its contact shadow.</li>
+        <li><strong>In battle</strong> the stage counts as environment: the backdrop shell, the ground grid and the backdrop&rsquo;s ribbon take the same AO a field floor does.</li>
+        <li><strong>Scope.</strong> It runs where frames are drawn through the scene camera with that actor split - the field, expansion maps, the world map and a battle - and nowhere else. A minigame venue (the Baka duel, the Muscle Dome, the fishing pond, the dance hall, the slot machine) owns its frame and camera, and both hosts ask one shared scope test before staging the pass.</li>
+      </ul>
+    </li>
+    <li><strong>Bloom</strong> (off by default) lets the bright parts of the 3D frame - lamp halos, glowing props, lit windows, sunlit sky - bleed a soft glow. The scene renders offscreen; a quarter-resolution pass keeps only what is already bright (a soft-knee threshold), a two-round Gaussian blurs it, and a composite adds it back under every screen layer, so the HUD never blooms. The threshold and strength follow enhanced lighting&rsquo;s mood - darker moods bloom lower and stronger - from one shared kernel, and the browser draws the same passes from a GLSL twin held to the WGSL by a parity test.</li>
+  </ul>
+  <p>Each is identity when disabled: the shader helper returns its input when the uniform enable is zero, so the disabled path is pixel-identical to the faithful render.</p>
 </section>
 
 <section class="doc-section" id="profiler">

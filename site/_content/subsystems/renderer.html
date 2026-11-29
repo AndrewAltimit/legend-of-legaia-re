@@ -15,6 +15,12 @@
     <dt>Port defaults</dt><dd><strong>Shading defaults to retail</strong> (baked colour plus the light-source rows); <strong>rasterisation defaults to clean</strong> (the GTE register limits, vertex snap and dither are opt-in). Affine UVs are always on.</dd>
     <dt>In the port</dt><dd><code>legaia-tmd</code> (prim walk, mesh build), <code>engine-render</code> (wgpu, native), <code>site/js/webgl-shaders.js</code> (browser), shared kernels in <code>engine-core</code> / <code>engine-ui</code>.</dd>
   </dl>
+  <p>Three pages cover rendering, and they read best in this order:</p>
+  <ol class="bullets">
+    <li><a href="shading.html">Shading and palettes</a> - how one pixel gets its colour.</li>
+    <li><strong>This page</strong> - how retail builds a whole frame: <a href="#how-it-works">the pipeline</a>, <a href="#frame-setup">the screen</a> and <a href="#view-matrix">the camera</a>, <a href="#lighting">lighting</a>, <a href="#coplanar">depth</a>, <a href="#rejects">what is thrown away</a>, and the special draws. It ends with <a href="#psx-mode">what the port changes</a>.</li>
+    <li><a href="renderer-port.html">The port&rsquo;s wgpu renderer</a> - how the Rust port draws the same frame on a modern GPU.</li>
+  </ol>
 </section>
 
 <section class="doc-section" id="how-it-works">
@@ -86,23 +92,8 @@
   <p>Bit <code>(flags &gt;&gt; 1) &amp; 1</code> picks quad over triangle. Typed lookup: <code>legaia_tmd::descriptor::Descriptor::for_flags</code>; byte layouts per mode on the <a href="../formats/tmd.html">TMD format</a> page.</p>
 </section>
 
-<section class="doc-section" id="lighting">
-  <h2>Lighting: painted, with one exception</h2>
-  <p>Legaia's towns look lit - shadowed alleys, bright plazas, a glow around lamps - but almost none of it is computed at run time. The artists painted a colour word into every polygon, and the GPU multiplies the texture by it: <code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; across the field environment packs about four in five components sit below it, which is where retail's contrast comes from. A renderer that adds its own "helpful" light makes the game look wrong.</p>
-  <ul class="bullets">
-    <li><strong>The depth cue.</strong> Before the multiply, <code>DPCS</code> pulls the colour word toward a far colour by <code>IR0</code>. An unfogged field scene passes <code>IR0 = 0</code>, so the cue is the identity - a retail capture's corner colours leave the op byte-unchanged.</li>
-    <li><strong>The light-source rows.</strong> Rows 0 and 1 carry a normal instead of a colour word. The dispatcher sends them (kinds 8..11) to its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner from the scene light against its world normal: back colour plus the first light's intensity, times the object colour. Under the scene-load light a face turned away keeps an eighth of its texel, and a face square to it a little over the whole. Most packs hold few or none of these rows; <code>cave01</code>'s rock walls are nothing else, and their dark and bright sides are this light.</li>
-    <li><strong>Where the light comes from.</strong> Every scene load resets the light angles to <code>(0x994, 0x9CC, -0x62C)</code> and the back colour to <code>0x202020</code>; field-VM op <code>4C 8A</code> sets other values (<code>town01</code> uses a white back colour, which is why its few lit rows look unlit). The kingdom overworlds carry no light-source rows at all.</li>
-  </ul>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a missing colour reads as too bright</p>
-    <p>This is what keeps a synthetic light alive in a port. An unbound colour attribute defaults to white, and white is <code>texel &times; 255/128</code> - so a missing colour stream reads as "too bright", not as "unlit". Both site shader paths upload the packet colour for that reason.</p>
-  </aside>
-  <p>Formulas and register sources: <a href="renderer-internals.html#light-rows">internals</a>.</p>
-</section>
-
 <section class="doc-section" id="frame-setup">
-  <h2>The screen</h2>
+  <h2>The screen: 320 by 224, centred on row 114</h2>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Quantity</th><th>Retail value</th><th>Read from</th></tr></thead>
@@ -117,6 +108,35 @@
   <p>All four hold across field, battle, battle load and the dance minigame - unlike the projection distance <code>H</code>, which is set per phase (256 in battle, 512 in the field). <code>OFY = 114</code> is <code>228 / 2</code>, the centre of the display window; it only looks "six pixels high" against a 240-line frame, which retail never draws.</p>
   <p>The port keeps a 320&times;240 logical screen, because every 2D rectangle it draws is a retail draw-area coordinate copied verbatim, and moves the GTE origin onto row 114 with a constant bias on clip <code>y</code>. The residual is the frame height: retail's picture fills <code>224/240</code> of the port's, so everything reads about 7% smaller.</p>
   <p>On the overworld a second table bends the world: a screen-Y curvature table, indexed by depth and added to each vertex's screen Y, gives the continent its rounded horizon (<a href="world-map.html#render-pipeline">world map</a>).</p>
+</section>
+
+<section class="doc-section" id="view-matrix">
+  <h2>Where the camera transform comes from</h2>
+  <p>Once a frame, one routine (<code>FUN_800172C0</code>) turns the field camera's globals into the GTE's rotation and translation registers. The field controller ends on it, and every minigame overlay and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
+  <pre><code>screen = proj(H) * ( S * Rot(pitch, yaw, roll) * (v - focus) + tr_eye )</code></pre>
+  <ul class="bullets">
+    <li><strong><code>S</code> is a per-mode uniform scale</strong> held in a base matrix at <code>0x8007BF10</code>: a live town holds 6&times; (GTE <code>4096</code> is 1.0). The eye offset <code>tr_eye</code> is in <em>unscaled</em> units, so a renderer that draws geometry at 1&times; reproduces the frame by dividing the eye trio by <code>S</code> - the perspective divide is invariant under a uniform scale of the whole eye-space vector.</li>
+    <li><strong>There is no eye-back depth constant</strong> in the chain. The live eye trio is the whole offset.</li>
+    <li><strong>The focus is X and Z only.</strong> The focus globals hold the <em>negated</em> anchor, and in the field only X and Z are ever written; the Y global reads zero on every sampled frame while the player's footing does not. The camera's vertical framing rides the composed eye Y.</li>
+    <li><strong>The roll is drawn whoever framed the shot.</strong> The rotation takes all three camera angles. Scene entry zeroes the roll and the follow camera never moves it, so a plain walk stands level, but a scripted shot can stage one and every view built from the globals carries it: the ending&rsquo;s Karisto vignette tilts about 0.9 degrees, three pixels across the frame.</li>
+    <li><strong>The d-pad ring goes with the framing.</strong> Retail rings the pad heading at 45 degrees against the camera, so &ldquo;up&rdquo; is always away from the lens (<a href="field-locomotion.html">field locomotion</a>).</li>
+  </ul>
+  <p>A probe that samples the registers every frame confirms the formula across three field states, including frames where the camera's staging values differ from the live ones.</p>
+</section>
+
+<section class="doc-section" id="lighting">
+  <h2>Lighting: painted, with one exception</h2>
+  <p>Legaia's towns look lit - shadowed alleys, bright plazas, a glow around lamps - but almost none of it is computed at run time. The artists painted a colour word into every polygon, and the GPU multiplies the texture by it: <code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; across the field environment packs about four in five components sit below it, which is where retail's contrast comes from. A renderer that adds its own "helpful" light makes the game look wrong.</p>
+  <ul class="bullets">
+    <li><strong>The depth cue.</strong> Before the multiply, <code>DPCS</code> pulls the colour word toward a far colour by <code>IR0</code>. An unfogged field scene passes <code>IR0 = 0</code>, so the cue is the identity - a retail capture's corner colours leave the op byte-unchanged.</li>
+    <li><strong>The light-source rows.</strong> Rows 0 and 1 carry a normal instead of a colour word. The dispatcher sends them (kinds 8..11) to its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner from the scene light against its world normal: back colour plus the first light's intensity, times the object colour. Under the scene-load light a face turned away keeps an eighth of its texel, and a face square to it a little over the whole. Most packs hold few or none of these rows; <code>cave01</code>'s rock walls are nothing else, and their dark and bright sides are this light.</li>
+    <li><strong>Where the light comes from.</strong> Every scene load resets the light angles to <code>(0x994, 0x9CC, -0x62C)</code> and the back colour to <code>0x202020</code>; field-VM op <code>4C 8A</code> sets other values (<code>town01</code> uses a white back colour, which is why its few lit rows look unlit). The kingdom overworlds carry no light-source rows at all.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a missing colour reads as too bright</p>
+    <p>This is what keeps a synthetic light alive in a port. An unbound colour attribute defaults to white, and white is <code>texel &times; 255/128</code> - so a missing colour stream reads as "too bright", not as "unlit". Both site shader paths upload the packet colour for that reason.</p>
+  </aside>
+  <p>Formulas and register sources: <a href="renderer-internals.html#light-rows">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="coplanar">
@@ -215,20 +235,6 @@
   <h3 id="facing-cells">Camera-facing decoration cells</h3>
   <p>About a third of the field maps carry decoration cells whose record flags (<code>+0x12 &amp; 0x380</code>) drop camera pitch, yaw or roll from the cell's matrix, so the cell keeps facing the camera. The candle glows in <code>rugi</code> stay square to the lens; the Voz forest trees (<code>vell</code>, <code>vozz</code>) and the billboards of <code>deene</code> and <code>retona</code> turn with the view.</p>
   <p>The field decoration pass <code>FUN_801F7088</code> builds that matrix per cell. Drawn under the full camera instead, the glows lie flat as ellipses. Both play hosts rebuild a flagged cell every frame through one kernel (<code>gte::decoration_cell_basis</code>).</p>
-</section>
-
-<section class="doc-section" id="view-matrix">
-  <h2>Where the camera transform comes from</h2>
-  <p>Once a frame, one routine (<code>FUN_800172C0</code>) turns the field camera's globals into the GTE's rotation and translation registers. The field controller ends on it, and every minigame overlay and the world-map renderer call it too. It builds the light matrix first, then the view:</p>
-  <pre><code>screen = proj(H) * ( S * Rot(pitch, yaw, roll) * (v - focus) + tr_eye )</code></pre>
-  <ul class="bullets">
-    <li><strong><code>S</code> is a per-mode uniform scale</strong> held in a base matrix at <code>0x8007BF10</code>: a live town holds 6&times; (GTE <code>4096</code> is 1.0). The eye offset <code>tr_eye</code> is in <em>unscaled</em> units, so a renderer that draws geometry at 1&times; reproduces the frame by dividing the eye trio by <code>S</code> - the perspective divide is invariant under a uniform scale of the whole eye-space vector.</li>
-    <li><strong>There is no eye-back depth constant</strong> in the chain. The live eye trio is the whole offset.</li>
-    <li><strong>The focus is X and Z only.</strong> The focus globals hold the <em>negated</em> anchor, and in the field only X and Z are ever written; the Y global reads zero on every sampled frame while the player's footing does not. The camera's vertical framing rides the composed eye Y.</li>
-    <li><strong>The roll is drawn whoever framed the shot.</strong> The rotation takes all three camera angles. Scene entry zeroes the roll and the follow camera never moves it, so a plain walk stands level, but a scripted shot can stage one and every view built from the globals carries it: the ending&rsquo;s Karisto vignette tilts about 0.9 degrees, three pixels across the frame.</li>
-    <li><strong>The d-pad ring goes with the framing.</strong> Retail rings the pad heading at 45 degrees against the camera, so &ldquo;up&rdquo; is always away from the lens (<a href="field-locomotion.html">field locomotion</a>).</li>
-  </ul>
-  <p>A probe that samples the registers every frame confirms the formula across three field states, including frames where the camera's staging values differ from the live ones.</p>
 </section>
 
 <section class="doc-section" id="ground-pass">
@@ -366,8 +372,37 @@
 </section>
 
 <section class="doc-section" id="psx-mode">
-  <h2>Faithful and default are different axes</h2>
+  <h2>What the port changes: faithful and default are different axes</h2>
   <p>Shading - which polygon is which colour - defaults to retail. The PS1's rasterisation artefacts default off and sit one switch away. The enhancements default on in the play hosts and leave the faithful render pixel-identical when switched off.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One primitive through six stages, top to bottom, with what PSX mode and the clean default each do. Project, the GTE's RTPS per corner: PSX mode applies the register limits, IR clamped to 16 bits and SZ to 0 to 65535; clean uses a plain projection. Pixel grid: PSX mode snaps corners onto the 320 by 240 grid, truncated; clean does not snap. Order: PSX mode draws each primitive at its ordering-table link, its mean depth; clean tests depth per pixel. Texel and colour: the same in both, affine UVs, the palette read from VRAM and texel times colour over 128. Blend: the four equations are the same in both; PSX mode blends in truncating 5-bit arithmetic, clean in float. Write: PSX mode applies the 4 by 4 ordered dither of a 15-bit framebuffer; clean does not dither.">
+      <defs><marker id="rs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="8" y="18">stage</text><text class="dg-edge-label" x="290" y="18">PSX mode: what the console does</text><text class="dg-edge-label" x="590" y="18">clean (the default)</text>
+      <rect class="dg-node" x="8" y="28" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="47">Project</text><text class="dg-sub" x="133" y="63">GTE RTPS, per corner</text>
+      <path class="dg-edge" d="M133 72 L133 84" marker-end="url(#rs-arrow)"/>
+      <rect class="dg-node-accent" x="290" y="28" width="282" height="44" rx="4"/><text class="dg-label" x="431" y="47">register limits</text><text class="dg-sub" x="431" y="63">IR clamped to 16 bits, SZ to 0..65535</text>
+      <rect class="dg-node" x="590" y="28" width="282" height="44" rx="4"/><text class="dg-label" x="731" y="47">plain projection</text><text class="dg-sub" x="731" y="63">no clamps</text>
+      <rect class="dg-node" x="8" y="86" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="105">Pixel grid</text><text class="dg-sub" x="133" y="121">where a corner lands</text>
+      <path class="dg-edge" d="M133 130 L133 142" marker-end="url(#rs-arrow)"/>
+      <rect class="dg-node-accent" x="290" y="86" width="282" height="44" rx="4"/><text class="dg-label" x="431" y="105">vertex snap</text><text class="dg-sub" x="431" y="121">truncated onto the 320x240 grid</text>
+      <rect class="dg-node" x="590" y="86" width="282" height="44" rx="4"/><text class="dg-label" x="731" y="105">no snap</text><text class="dg-sub" x="731" y="121">sub-pixel corners</text>
+      <rect class="dg-node" x="8" y="144" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="163">Order</text><text class="dg-sub" x="133" y="179">what paints over what</text>
+      <path class="dg-edge" d="M133 188 L133 200" marker-end="url(#rs-arrow)"/>
+      <rect class="dg-node-accent" x="290" y="144" width="282" height="44" rx="4"/><text class="dg-label" x="431" y="163">ordering-table link</text><text class="dg-sub" x="431" y="179">each primitive at its mean depth</text>
+      <rect class="dg-node" x="590" y="144" width="282" height="44" rx="4"/><text class="dg-label" x="731" y="163">depth test</text><text class="dg-sub" x="731" y="179">per pixel</text>
+      <rect class="dg-node" x="8" y="202" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="221">Texel and colour</text><text class="dg-sub" x="133" y="237">palette, then multiply</text>
+      <path class="dg-edge" d="M133 246 L133 258" marker-end="url(#rs-arrow)"/>
+      <rect class="dg-node-ok" x="290" y="202" width="582" height="44" rx="4"/><text class="dg-label" x="581" y="221">the same in both: retail</text><text class="dg-sub" x="581" y="237">affine UVs, palette read from VRAM, texel x colour / 128</text>
+      <rect class="dg-node" x="8" y="260" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="279">Blend</text><text class="dg-sub" x="133" y="295">four equations, per texel</text>
+      <path class="dg-edge" d="M133 304 L133 316" marker-end="url(#rs-arrow)"/>
+      <rect class="dg-node-accent" x="290" y="260" width="282" height="44" rx="4"/><text class="dg-label" x="431" y="279">5-bit, truncating</text><text class="dg-sub" x="431" y="295">half and half is (B + F) &gt;&gt; 1</text>
+      <rect class="dg-node" x="590" y="260" width="282" height="44" rx="4"/><text class="dg-label" x="731" y="279">float blend</text><text class="dg-sub" x="731" y="295">keeps the half step</text>
+      <rect class="dg-node" x="8" y="318" width="250" height="44" rx="4"/><text class="dg-label" x="133" y="337">Write</text><text class="dg-sub" x="133" y="353">into the frame</text>
+      <rect class="dg-node-accent" x="290" y="318" width="282" height="44" rx="4"/><text class="dg-label" x="431" y="337">4x4 ordered dither</text><text class="dg-sub" x="431" y="353">15-bit framebuffer</text>
+      <rect class="dg-node" x="590" y="318" width="282" height="44" rx="4"/><text class="dg-label" x="731" y="345">no dither</text>
+    </svg>
+    <figcaption>One primitive, six stages. The texel-and-colour stage is retail in every mode: that is the shading, and it is why the two renders show the same colours. <code>set_psx_mode</code> switches the other five together; the blend <em>equations</em> stay retail either way and only their arithmetic changes.</figcaption>
+  </figure>
   <figure class="diagram">
     <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two independent switches give four renders. Across: rasterisation, clean or PlayStation. Up: shading, retail or enhanced. Clean rasterisation with enhanced shading is the default. PlayStation rasterisation with enhanced shading is --psx-render. Clean rasterisation with retail shading is --retail, the launcher's Original game only. PlayStation rasterisation with retail shading is both flags, the launcher's Original look, and the picture the retail comparison scores.">
       <defs><marker id="re-ax-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -436,7 +471,7 @@
 </section>
 
 <section class="doc-section" id="vram-emulation">
-  <h2>VRAM in the port</h2>
+  <h2>What the port keeps: VRAM as one shared image</h2>
   <p>The PS1 keeps every texture and palette in one shared 1&nbsp;MB image, and a polygon does not say "use texture X" - it says "read pixels from this rectangle and look them up in the palette at that row". The port keeps that image as a real 1024&times;512 16-bit texture and decodes 4/8/15-bit texels and palettes per pixel in the fragment shader, so one draw call carries every texture mode exactly as the hardware samples it.</p>
   <p>Most of the port's VRAM work is deciding which bytes to write: Legaia's palettes are scattered across many PROT entries, and uploading every texture a scene owns lets one image overwrite another mesh's palette row - rainbow noise. The scene builder unions the palette rows and texture pages its meshes actually sample, uploads shared blocks first, then images, then palettes (<a href="renderer-internals.html#vram-upload">upload passes</a>). Every colour stays a PSX framebuffer value end to end; the output is never sRGB-encoded.</p>
 </section>
