@@ -1859,7 +1859,11 @@ Four need more than a descriptor:
   raises the party-wipe end itself (signal `0xFE`, cause `5`), the same end
   the action SM's `0x5A` gate raises. The port lands both through the fold
   (`World::dead_end_crisis_wipes`), and the engine's own wipe scan ends the
-  fight.
+  fight. The `0xB5` fork also turns the evolved Cort's after-images off: arm 2's
+  pass zeroes his ring ids (`0x801F7018..0x801F7028`) and the solo byte `+0x87`
+  of clip `6` in his record (`0x801C9348[0]`, `lw v0,0x64(v0)`, `sb zero,0x87(v0)`
+  at `0x801F7044`), and the `0xFF` arm stores `1` back (`0x801F786C`)
+  (`CaptureCamArm::caster_clip_solo`).
 - **PROT 0919 heals.** It writes `+0x14C` directly, with no wrapper.
 
 The hit on every chain body is the fold's; the descriptor records the site
@@ -6197,7 +6201,9 @@ Megaton Press's sibling body. Arm 0 stands Lu at `(0, 0x80)` and the victim at
 framing depth, staging Lu's `0x0E` at rate `1`. Arms 1..4 walk TR z `+s/4` a
 vsync (arm 3 spins the yaw a full turn); arm 4 stages `0x0C`, stores
 `0x1000` into both backdrop records' `+0x78` and the stage byte `3`, so the
-backdrop leaves the screen for the rest of the cast. Arm 5 cuts to the pair's
+backdrop leaves the screen for the rest of the cast, and zeroes Lu's ring ids
+(`sb zero,0x1fb(v0)` over `0x20` bytes, `0x801F7AA4..0x801F7AB4`), so no
+after-image of the clip she leaves outlives the stage. Arm 5 cuts to the pair's
 midpoint every pass and waits for Lu's clip `0x0D` to reach cursor `0x90`;
 arm 6 waits for its loop counter to leave `0xFF`. As arm 5 passes it also stores zero
 into the root speed `+0x0C` of Lu's action entry for clip `0x0D` (the record off
