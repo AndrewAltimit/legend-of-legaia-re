@@ -1287,6 +1287,15 @@ PROT 0930's fallen runs seed an unhurt Venomed member and a Stoned one. These fo
 `0xD` levelled the bank one tick's share on the tick that hands over, and Horn's heal arm cleared no status
 (`sh zero,0x16e` at `0x801F7ACC`), so a Venomed or Stoned member kept the ailment through the summon.
 
+The capture-camera walk takes the phase-chain bodies that carry a director
+too (PROT 0935..0937, 0947, 0948 among them). It found V-Windhash's and Cross
+Beam's directors stopping short of seat 7 where both images hide and show the
+monster row by its count, so a fifth monster stayed drawn through their
+close-ups, and Hyper Lightning's arm 6 not re-arming its countdown and arm 7
+cutting to the victim a pass early at frame steps above 1. The object sweep
+`FUN_8003A55C`, its spawn template now compared, showed the port drawing placed
+records retail spawns on draw kind `0` (`jiji`'s five counter records).
+
 The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918,
 0919) have ported tick bodies, which their own tick differentials compare; of
 their host's half only Theeder's and Gizam's side-band arm runs beside retail

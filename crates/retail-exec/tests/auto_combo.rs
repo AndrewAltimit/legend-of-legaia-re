@@ -254,12 +254,11 @@ fn an_auto_round_builds_the_queue_retail_builds() {
     assert!(spent > 1000 && hangs > 0, "{spent} {hangs}");
 }
 
-/// Rounds rich enough for the art tail to place a second art: every member
-/// flagged on an Attack, the Miracle marker worn (no `100`-arrow demand on the
-/// first passes), the cost halved, a full gauge and Spirit, every art learned.
-/// A low-tier art placed raises the tier floor (`0x11` for Noa, `0xF`
-/// otherwise, `0x801F1164..0x801F11A4`), which is what keeps the second pick
-/// off the low arts.
+/// Rounds rich enough for the art tail to place more than one art: every
+/// member flagged on an Attack, the Miracle marker worn (no `100`-arrow demand
+/// on the first passes), the cost halved, a full gauge and Spirit, every art
+/// learned. The tail's later picks then meet the tier floor a placed low-tier
+/// art raises (`0x11` for Noa, `0xF` otherwise, `0x801F1164..0x801F11A4`).
 #[test]
 fn a_rich_round_places_its_arts_behind_the_tier_floor() {
     differential!(prot(898, ASSEMBLER));
