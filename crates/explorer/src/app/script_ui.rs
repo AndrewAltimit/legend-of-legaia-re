@@ -269,7 +269,7 @@ impl App {
         ui.label(
             RichText::new(if terms.is_empty() {
                 format!(
-                    "{}; offsets count from the record's start; go to follows a jump",
+                    "{}; offsets count from the record's start; > follows a jump",
                     count_noun(total, "instruction")
                 )
             } else {
@@ -295,6 +295,17 @@ impl App {
             )
         };
         let marked = self.script.mark.and_then(|(rec, pc)| row_of(rec, pc));
+        // The go-to gutter's width: its widest label, in the code font.
+        let gutter_w = {
+            let font = egui::TextStyle::Monospace.resolve(ui.style());
+            let w = |t: &str| {
+                ui.painter()
+                    .layout_no_wrap(t.to_string(), font.clone(), egui::Color32::WHITE)
+                    .size()
+                    .x
+            };
+            w("> 0x0000").max(w("> 99 jumps")) + ui.spacing().button_padding.x * 2.0
+        };
         // Every row is a horizontal strip (a line with its jump links), at
         // least one control tall: the virtualised rows need one height.
         let h = ui
@@ -343,6 +354,58 @@ impl App {
                     Row::Line(rec, l) => {
                         ui.horizontal(|ui| {
                             ui.set_min_height(h);
+                            // The go-to gutter leads the row, one width on
+                            // every row, so a long line cannot push its jump
+                            // off the right edge of a narrow window and the
+                            // instruction text stays in one column.
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(gutter_w, h),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.set_min_width(gutter_w);
+                                    match l.jumps.as_slice() {
+                                        [] => {}
+                                        [t] => {
+                                            let t = *t;
+                                            if ui
+                                                .link(
+                                                    RichText::new(format!("> 0x{t:04X}"))
+                                                        .monospace(),
+                                                )
+                                                .on_hover_text(format!(
+                                                    "Go to the instruction at 0x{t:04X} in \
+                                                     this record; Back returns here"
+                                                ))
+                                                .clicked()
+                                            {
+                                                jump = Some((*rec, l.pc, t));
+                                            }
+                                        }
+                                        many => {
+                                            ui.menu_button(
+                                                RichText::new(format!("> {} jumps", many.len()))
+                                                    .monospace(),
+                                                |ui| {
+                                                    for &t in many {
+                                                        if ui
+                                                            .button(format!("Go to 0x{t:04X}"))
+                                                            .clicked()
+                                                        {
+                                                            jump = Some((*rec, l.pc, t));
+                                                            ui.close();
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                            .response
+                                            .on_hover_text(
+                                                "Each place this line can jump to in this \
+                                                 record; Back returns here",
+                                            );
+                                        }
+                                    }
+                                },
+                            );
                             // An explicit ink: a label with a context menu
                             // otherwise takes the dimmer interactive colour.
                             let text = RichText::new(line_text(l, item)).monospace();
@@ -378,18 +441,6 @@ impl App {
                                     }
                                 }
                             });
-                            for &t in &l.jumps {
-                                if ui
-                                    .link(RichText::new(format!("go to 0x{t:04X}")).monospace())
-                                    .on_hover_text(format!(
-                                        "Scroll to the instruction at 0x{t:04X} in this \
-                                         record; Back returns here"
-                                    ))
-                                    .clicked()
-                                {
-                                    jump = Some((*rec, l.pc, t));
-                                }
-                            }
                         });
                     }
                 }

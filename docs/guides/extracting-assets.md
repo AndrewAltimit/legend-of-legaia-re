@@ -38,7 +38,8 @@ common cases with buttons:
    one unless *Item names* is cleared; *Find* keeps the lines holding every
    word you type), *Script* (a scene bundle's field scripts disassembled into
    their operations, one record at a time, with the item a give names;
-   *go to* beside a jump scrolls to where it lands and *Back* returns;
+   the *> 0x...* link that leads a jump's line scrolls to where it lands
+   (a choice lists its targets) and *Back* returns;
    *Find* searches every record of the scene, *Copy* takes the lines shown
    and *Save script* writes them all as text), *Hex* (*Go to*
    jumps to a hex offset). *Overview* says
