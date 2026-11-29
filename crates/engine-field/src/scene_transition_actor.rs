@@ -83,9 +83,10 @@
 //!
 //! The port seats the actor in [`SceneTransitionHold`]: `SceneHost::tick`
 //! parks every named transition and every overworld-portal crossing there,
-//! ticks the actor on each vsync that opens a game frame, with the frame
-//! step, while the departing scene keeps running (the chunk read runs on
-//! every vsync), and commits the switch on the tick the actor writes the
+//! ticks the actor while the departing scene keeps running - in the
+//! retail-faithful mode on each vsync that opens a game frame, with the frame
+//! step, the chunk read running on every vsync; in the default every vsync at
+//! a step of one - and commits the switch on the tick the actor writes the
 //! mode-2 hand-off. The streaming half (the `.LZS` stream
 //! into `_DAT_8007B85C`, the name-buffer rotation) is done by the
 //! `legaia_engine_scene::scene::Scene` load the commit runs, so those effects are read

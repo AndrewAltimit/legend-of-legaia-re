@@ -37,10 +37,16 @@ impl SceneHost {
         self.world.pending_named_scene_transition = None;
         while self.world.take_world_map_transition().is_some() {}
         // The actor runs from the actor-list walk, once a game frame with the
-        // frame step; the chunk read runs on every vsync
-        // (`SceneTransitionHold::tick_vsync`).
-        let dt = self.world.clock.script_frame_delta();
-        let frame = (dt > 0).then(|| dt.clamp(1, u16::from(u8::MAX)) as u8);
+        // frame step, and the chunk read runs on every vsync
+        // (`SceneTransitionHold::tick_vsync`): the retail-faithful mode's
+        // load timing. The default, whose loads are instant, ticks the actor
+        // every vsync at a step of one, which hands off a frame sooner.
+        let frame = if self.world.toggles.skip_load_holds {
+            Some(1)
+        } else {
+            let dt = self.world.clock.script_frame_delta();
+            (dt > 0).then(|| dt.clamp(1, u16::from(u8::MAX)) as u8)
+        };
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
             return false;
         };

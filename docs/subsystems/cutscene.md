@@ -2218,10 +2218,11 @@ scene entry. The hop left `map02` inside that window; a departure taken
 later finds the CD idle. The engine does not stream the assembly, so it
 does not model the wait.
 
-The port ticks the actor on the vsyncs that open a game frame and runs the
-read on every vsync (`SceneTransitionHold::tick_vsync`). The
-retail-faithful mode sets the hold's `stream_vsyncs` from the chunk's size,
-the default reads the chunk at once. A door's streamed pack in the init
+The retail-faithful mode ticks the actor on the vsyncs that open a game
+frame, runs the read on every vsync (`SceneTransitionHold::tick_vsync`) and
+sets the hold's `stream_vsyncs` from the chunk's size. The default, whose
+loads are instant, reads the chunk at once and ticks the actor every vsync
+at a step of one, which hands a door off a frame sooner. A door's streamed pack in the init
 reads by the same rule and a vsync of its call's own: town01's `180`
 sectors read `85.9` vsyncs from `FUN_8002541C`'s entry to its return, the
 drive's `84.8` from the read command.
