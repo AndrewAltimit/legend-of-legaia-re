@@ -384,6 +384,7 @@ impl WalkFilm {
         // the `cues` column (`seek<stage>`, `xa` for a one-shot's start).
         let mut seek_was = session.host.world.field_xa_seek_stage();
         let run_overlay = std::env::var_os("LEGAIA_RC_NO_OVERLAY").is_none();
+        let menu_cues = std::env::var_os("LEGAIA_RC_NO_MENU_CUES").is_none();
         let mut prev_pad = 0u16;
         // The screen blip the overlay raised this tick: a play host keys it
         // on its own channel, so it reaches the film's `cues` column here.
@@ -548,10 +549,37 @@ impl WalkFilm {
                 let cue = overlay.step_field_session(&mut session.host.world, edge);
                 overlay_cue = cue.or(overlay_cue);
             } else {
+                // The pause menu's blips, which the hosts key on their own
+                // (`AudioDirector::queue_ui_cue`) off the raw edge before the
+                // tick, by the engine rule both hosts ask
+                // (`field_menu_dispatch::pause_frame_blip`); an open that is
+                // not the field VM's blips as a confirm. Retail's ring carries them, so
+                // the film's column does too. A harness seat;
+                // `LEGAIA_RC_NO_MENU_CUES=1` leaves them out.
+                let menu_was_open = session.field_menu_is_open();
+                let scripted_open = session.host.world.scripted_menu_open_pending();
+                if menu_cues && menu_was_open {
+                    let sub = session.field_menu_sub.as_ref();
+                    if let Some(blip) =
+                        legaia_engine_menu_runtime::field_menu_dispatch::pause_frame_blip(
+                            edge,
+                            sub.is_none(),
+                            session.field_menu.as_ref(),
+                            sub,
+                        )
+                    {
+                        overlay_cue = Some(blip.cue()).or(overlay_cue);
+                    }
+                }
                 // The hosts' pad entry, so the retail-faithful pad pipeline
                 // (`World::retail_frame_pad`) runs as it does in play.
                 session.host.world.set_pad(pad);
                 session.tick()?;
+                if menu_cues && !menu_was_open && !scripted_open && session.field_menu_is_open() {
+                    overlay_cue =
+                        Some(legaia_engine_session::audio_director::RETAIL_MENU_CONFIRM_CUE as u8)
+                            .or(overlay_cue);
+                }
                 if run_overlay {
                     let opened = overlay.poll_field_overlay(&mut session.host.world);
                     let cue = match opened {
