@@ -6,8 +6,8 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>Legaia's physical attack is typed, not picked: the player presses a string of directions, each direction is one <strong>command</strong> (a swing of an arm or a leg), and certain strings spell a named <strong>art</strong> (<a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>). Each command is drawn on the bar as a <strong>pennant</strong>, a small labelled text window whose width is its price in action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>).</p>
-  <p>Offsets below are into two structs: <code>actor</code> is one combatant's battle record and <code>ctx</code> is the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle state block.</p>
+  <p>In the Arts input the player presses a string of directions. Each press is one <strong>command</strong> (High, Low or one of the two arm swings) with a one-byte cost, and the directions can spell a named <strong>art</strong> (<a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>). A committed command is drawn on the bar as a <strong>pennant</strong>, a small text window <code>cost &minus; 6</code> pixels wide, and the pool it spends is the turn's action points (<a href="../reference/glossary.html#t-ap-gauge">AP</a>).</p>
+  <p>Offsets below are into two structs: <code>actor</code> is one combatant's battle actor record and <code>ctx</code> is the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct behind the pointer at <code>0x8007BD24</code>.</p>
   <dl class="kv">
     <dt>Turn pool</dt><dd>The acting actor's <strong>AGL</strong> (<code>actor+0x154</code>), copied into <code>ctx+0x6DC</code>; input ends when the next command would not fit</dd>
     <dt>Command cost</dt><dd>Runtime command record <code>DAT_801C9360[char][cmd] + 0x74</code> - one byte is both the AP price and the pennant width</dd>
@@ -75,7 +75,7 @@
     <li><b>Press</b><span>if the pool is below the cost the press is refused; otherwise <code>pool &minus;= cost</code> and the committed count <code>ctx+0x19</code> goes up by one</span></li>
     <li><b>Auto-end</b><span>once none of the four costs fits the pool, the entry ends by itself</span></li>
   </ol>
-  <p>A <strong>chip</strong> is one of the four direction buttons drawn around the D-pad glyph; a pennant is the copy of a chip that lands on the bar when its direction is pressed.</p>
+  <p>A <strong>chip</strong> is one of the entry's four direction windows (Left, High, Low, Right), each labelled with a word. A committed pennant carries its chip's word onto the bar.</p>
 
   <h3>One byte is both price and width</h3>
   <p>A larger button and a more expensive command are the same value. The pennant is a text window and its label has to fit, which bounds how cheap a command can be made:</p>
@@ -93,7 +93,7 @@
   <p>Each chip's label is an icon id into the label-strip words <code>RaSeru</code>, <code>Arms</code>, <code>Right</code>, <code>Left</code>, <code>High</code>, <code>Low</code>.</p>
   <ul class="bullets">
     <li>The entry opener stamps them so the Left chip reads <code>Arms</code> and the Right chip <code>RaSeru</code>.</li>
-    <li>Noa's two arm seats are swapped, because her record holds the Ra-Seru in equipment index 2 and the weapon in index 3.</li>
+    <li>Noa's two arm seats (the Left and Right chip positions) are swapped, because her record holds the Ra-Seru in equipment index 2 and the weapon in index 3.</li>
     <li>An arm whose equipment byte is empty takes the plain direction word instead.</li>
     <li>A committed pennant copies its chip's word, so the bar reads <code>RaSeru</code> / <code>Arms</code> too.</li>
   </ul>
@@ -142,33 +142,28 @@
   </figure>
 
   <h3>The three exits</h3>
-  <ul class="bullets">
-    <li>
-      <strong>Auto-end.</strong> The arm walks the four costs at <code>ctx+0x14</code> against the pool; when none is affordable it writes <code>0x5A</code>.
-      <br>The walk runs only on a pass with no direction pressed, so the entry ends on the pass after the exhausting press - and stays open while a direction is held.
-    </li>
-    <li><strong>Confirm</strong> uses the configurable confirm mask <code>_DAT_800846D0</code> - the same one the round prompt and every menu read - and is only tested once something is committed.</li>
-    <li>
-      <strong>Cancel</strong> uses the sibling mask <code>_DAT_800846D4</code> and forks on the count.
-      <br>With nothing typed it leaves to the attack-mode prompt <code>0x78</code> (<code>0x28</code> instead when <code>_DAT_800846C4</code> is set).
-      <br>With a typed buffer it restarts the entry: the gauge handler's case <code>0x26</code> wipes all sixteen queue bytes, re-seeds the pool from AGL and zeros the count, and the flow byte stays at <code>0x50</code>.
-    </li>
-  </ul>
+  <h4>Auto-end</h4>
+  <p>The arm walks the four costs at <code>ctx+0x14</code> against the pool; when none is affordable it writes <code>0x5A</code>.</p>
+  <p>The walk runs only on a pass with no direction pressed, so the entry ends on the pass after the exhausting press - and stays open while a direction is held.</p>
+  <h4>Confirm</h4>
+  <p>Confirm uses the configurable confirm mask <code>_DAT_800846D0</code> - the same one the round prompt and every menu read - and is only tested once something is committed.</p>
+  <h4>Cancel</h4>
+  <p>Cancel uses the sibling mask <code>_DAT_800846D4</code> and forks on the count.</p>
+  <p>With nothing typed it leaves to the attack-mode prompt <code>0x78</code> (<code>0x28</code> instead when <code>_DAT_800846C4</code> is set).</p>
+  <p>With a typed buffer it restarts the entry: the gauge handler's case <code>0x26</code> wipes all sixteen queue bytes, re-seeds the pool from AGL and zeros the count, and the flow byte stays at <code>0x50</code>.</p>
 
   <h3>What the player sees around an exit</h3>
-  <ul class="bullets">
-    <li>
-      <strong>A gliding pennant holds the cancel.</strong> Each committed pennant slides from its chip to the bar over 24 frames, and a restart slides the pennants back off over 16.
-      <br>Their glides do not hold the pass the way a window's do, but while one is still moving the entry and its review do not read the cancel at all: a Circle pressed straight after a direction is dropped. Directions and the confirm still go through.
-    </li>
-    <li>
-      <strong>The target cursor is up before you press anything.</strong> Every way out of the entry - the auto-end, the confirm, the replay - raises the cursor on the same pass, standing on the member's current target: the camera swings onto that monster, its name plaque slides in and the other monsters dim.
-      <br>Left and Right step it; a bare Cross strikes the monster it already shows.
-      <br>A retail capture on the Barra fight shows the camera on Barra A, under its plaque, before any press.
-    </li>
-    <li><strong>One cancel leaves the target cursor.</strong> After the entry ends you pick the target; a single Circle there, even after moving the cursor, wipes the string and goes back to the entry.</li>
-    <li><strong>A restart's pennants drop off the bottom.</strong> When a cancel wipes the typed string, the pennants do not vanish: each slides straight down from its seat on the bar and out below the screen over 16 frames.</li>
-  </ul>
+  <h4>A gliding pennant holds the cancel</h4>
+  <p>Each committed pennant slides from its chip to the bar over 24 frames, and a restart slides the pennants back off over 16.</p>
+  <p>Their glides do not hold the pass the way a window's do, but while one is still moving the entry and its review do not read the cancel at all: a Circle pressed straight after a direction is dropped. Directions and the confirm still go through.</p>
+  <h4>The target cursor is up before you press anything</h4>
+  <p>Every way out of the entry - the auto-end, the confirm, the replay - raises the cursor on the same pass, standing on the member's current target: the camera swings onto that monster, its name plaque slides in and the other monsters dim.</p>
+  <p>Left and Right step it; a bare Cross strikes the monster it already shows.</p>
+  <p>A retail capture on the Barra fight shows the camera on Barra A, under its plaque, before any press.</p>
+  <h4>One cancel leaves the target cursor</h4>
+  <p>After the entry ends you pick the target; a single Circle there, even after moving the cursor, wipes the string and goes back to the entry.</p>
+  <h4>A restart's pennants drop off the bottom</h4>
+  <p>When a cancel wipes the typed string, the pennants do not vanish: each slides straight down from its place on the bar and out below the screen over 16 frames.</p>
 
   <h3>Which pad word the entry reads</h3>
   <p>The four direction tests read the <em>packed</em> pad word (<code>_DAT_8007B874 | _DAT_8007B938</code>), whose byte halves are swapped against the raw BIOS word.</p>
@@ -200,7 +195,7 @@
 
   <h3>Preseed</h3>
   <p><code>FUN_801DA34C</code> copies the string back when the attack-mode prompt takes Command, and the gauge build draws it:</p>
-  <ol class="bullets">
+  <ol class="seq">
     <li>each command is tested against a scratch pool seeded from AGL, drawn as an ordinary pennant and debited;</li>
     <li>at the first command the pool cannot pay, the string is cut;</li>
     <li>the pool is then reset to full.</li>
@@ -228,15 +223,15 @@
 <section class="doc-section" id="art-cost">
   <h2>What a named art costs</h2>
   <p>The number of directions is paid from the AGL pool; the <em>art</em> those directions spell is paid from a different gauge - the Spirit gauge, <code>actor+0x170</code>, capped at 100. The game stores no per-art price. The arts queue builder computes it:</p>
-<pre><code>art cost = multiplier &times; command count
+<pre class="formula">art cost = multiplier &times; command count
 multiplier = 11 for the character's first art row, 10 for rows 1-3, 6 from row 4 on
-             (halved while the AP Used Down passive - the Mettle Gem - is worn)</code></pre>
+             (halved while the AP Used Down passive - the Mettle Gem - is worn)</pre>
   <p><strong>Example.</strong> Noa's Vulture Blade is a five-command art on a multiplier-10 row: 50 Spirit, 25 with the Mettle Gem.</p>
 
   <h3>The price is charged when the action ends</h3>
   <ul class="bullets">
-    <li><strong>When it is paid.</strong> The builder only adds the price to the accumulator <code>actor+0x224</code>; the action&rsquo;s cleanup arm (<code>0x801E5D74</code>) takes it off the gauge. So the AP plate holds its figure until the art ends, and an art typed short of its price stays plain swings.</li>
-    <li><strong>Where the charge lands.</strong> The builder only tentatively debits (so a chained second art sees what the first committed) and puts the real charge in an accumulator <code>actor+0x224</code>, subtracted once in the Done band (the action state machine's closing states). A mod that changes an art's cost has to move the accumulator.</li>
+    <li><strong>When it is paid.</strong> The price leaves the gauge once, when the action ends: the action&rsquo;s cleanup arm (<code>0x801E5D74</code>, in the Done band, action states <code>0x50..0x52</code>) subtracts it. So the AP plate holds its figure until the art ends, and an art typed short of its price stays plain swings.</li>
+    <li><strong>Where the charge lands.</strong> The builder only adds the price to an accumulator, <code>actor+0x224</code>, and that accumulator is the real charge. The debit the builder makes on the gauge itself is tentative: it is there so a chained second art sees what the first committed. A mod that changes an art's cost has to move the accumulator.</li>
   </ul>
 
   <h3>Where the Spirit gauge comes from</h3>
