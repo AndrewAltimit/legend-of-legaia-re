@@ -1487,10 +1487,14 @@ Phases 4 to 6 run at exactly one unit a vsync. Phases 1 to 3 - the drop, the
 descent trail and the landing, which spawn records every eighth frame - run at a
 quarter to a half of that: the step the module reads stays at `4` while a pass
 takes up to fifteen vsyncs, so the countdown spans more vsyncs than it has units.
-That is frame lag in the capture, not a different count. The port runs the same
-arithmetic at one unit a tick (`battle_stage_module::arrival_tick`), so its
-arrival hands back after about 2000 ticks where this capture took about 3400
-vsyncs from mode `0x15`.
+That is frame lag in the capture, not a different count. The port runs both
+modules once a battle pass by the frame step (`World::run_arrival_module`,
+`World::run_form_transition_module`, on `BattleState::pass_step`), so the
+countdowns span the same vsyncs and the eighth-frame spawns - with the form
+transition's three `rand()` draws each - fall every eighth pass, as retail's
+frame counter takes them; run once a vsync, they fell a step's times too
+often. The capture's long frames are not priced, so the arrival still hands
+back sooner than this capture's about 3400 vsyncs from mode `0x15`.
 
 **The arrival starts after the entry sweep.** The flow byte reaches `0x0C`
 only in state `0x0A`'s `0xB5` arm, and the frame driver calls the battle tick

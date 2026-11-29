@@ -338,8 +338,13 @@ impl World {
         // (`cort_evolved_card_first_menu`: both columns at `y = 0`).
         self.battle.arrival_spawn_anchor =
             Some(([v.seat.x, v.seat.y, v.seat.z], [0, v.seat.facing as i16, 0]));
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // Once a battle pass by the frame step (`DAT_1F800393`): the module's
+        // frame counter spawns its drops every eighth call, so run once a
+        // vsync it dropped them a step's times too often.
+        let step = self.battle.pass_step();
+        if step == 0 {
+            return;
+        }
         let effects = stage::arrival_tick(&mut self.battle.arrival, &mut v, step);
         self.battle.sideband.phase = v.phase;
         self.battle.sideband.ramp_delay = v.ramp_delay;
@@ -402,8 +407,12 @@ impl World {
             camera: self.stage_camera_or_seed(),
             seats: std::array::from_fn(|i| seat_of(self, slots[i])),
         };
-        // Per battle pass by the frame step, so one a vsync tick.
-        let step = super::BATTLE_PASS_STEP_PER_TICK;
+        // Once a battle pass by the frame step, as the arrival's: the bursts
+        // (and their three `rand()` draws) fall every eighth call.
+        let step = self.battle.pass_step();
+        if step == 0 {
+            return;
+        }
         let mut st = self.battle.form_transition;
         let effects = {
             let mut rand = || self.next_rand() as u16;
