@@ -38,7 +38,7 @@ All five hub minigames are variants of the same overlay binary (101–154 shared
 - Baka Fighter `FUN_801D3468`
 - Dance `FUN_801CF470` (`DAT_801d5334` SM)
 
-The previously-listed per-minigame "main entry" addresses (`801D63B0` / `801D2CC0` / `801D5ED0` / `801D2F38`) are the shared **textured-quad sprite/HUD emitter** the minigame reuses for every draw - their high caller counts reflect that, not control flow. All functions dumped.
+The per-minigame addresses that read like "main entries" (`801D63B0` / `801D2CC0` / `801D5ED0` / `801D2F38`) are the shared **textured-quad sprite/HUD emitter** the minigame reuses for every draw - their high caller counts reflect that, not control flow. All functions dumped.
 
 **"They VA-alias" is a fact per address, not per image.** A capture window is
 wider than the overlay resident in it, so everything above an image's own

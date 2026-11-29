@@ -492,7 +492,7 @@ slot per-axis, and runs [`camera_mover`](../../crates/engine-camera/src/camera_m
 for `apply != 0` beats. Measured alignment-free over the opening chain, the
 angle channels reproduce retail exactly (`opstati` mid-window pitch/yaw
 `4066` / `3706` against retail's `65506` / `65146` masked to 12 bits) and
-the eye channels overlap where they previously could not (`opstati`
+the eye channels overlap (`opstati`
 `eye.x` shares 308 of retail's 323 distinct values).
 
 **Pose changes are held, not interpolated** - same root cause, now confirmed

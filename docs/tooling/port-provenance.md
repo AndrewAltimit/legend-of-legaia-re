@@ -309,10 +309,10 @@ Both corpora are gitignored, so a worktree has neither and the run there would
 otherwise examine nothing. `--funcs` / `--extracted` rebind them to another
 checkout's copies by path - which is the supported way to run the checker from
 a worktree, because *copying* either corpus in would stage Sony bytes.
-`--extracted` defaults to the `extracted/` of the checkout `--funcs` names: a
-worktree run that rebound only the dumps used to read its own absent
-`extracted/`, switch off both byte tests, and report about ninety rows those
-tests settle - every caller-site citation as a `doc-citation`, every
+`--extracted` defaults to the `extracted/` of the checkout `--funcs` names, so a
+worktree run that rebinds only the dumps does not read its own absent
+`extracted/`; reading it would switch off both byte tests and report about ninety
+rows those tests settle - every caller-site citation as a `doc-citation`, every
 image-qualified tag as a `non-entry` - as a worklist.
 `--live-only` needs `target/port-catalog/catalog.csv`, which
 `port-catalog.py --live-only` writes. Prefer it: a wrong tag on an inert port is

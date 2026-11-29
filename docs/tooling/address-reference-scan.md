@@ -53,8 +53,8 @@ scripts/ghidra-analysis/find-address-word-refs.py --file addrs.txt --context
 ## What a hit's VA means
 
 Reporting a hit as a VA requires knowing where the containing image loads, and
-conflating the three cases is how this repo has previously claimed a VA the
-bytes could not support ([`call-target-integrity.md`](call-target-integrity.md),
+conflating the three cases claims a VA the
+bytes cannot support ([`call-target-integrity.md`](call-target-integrity.md),
 [`phantom-print-index.md`](phantom-print-index.md)). The tool keeps them apart:
 
 | Image | Base | What a hit is reported as |
@@ -286,23 +286,23 @@ Every path is bounded by the scan's window and each word is walked once per
 path a register really arrived by at a join, and the `code` count plus the
 disassembly settle it the same way they do for the five-form scan.
 
-### The walk used to be lax
+### Why the walk is strict
 
-Before the shared walk, both scans stopped only when the register was re-loaded
-by *another `lui`*. Any other write - `lw v0,x(v0)`, `ori a3,a3,0x314`, a
-call's return value - left the old high half paired with whatever low half came
-next. Counted over SCUS plus every mapped overlay, the lax walk formed 23,200
-`lui`+memory pairs inside the pair window; the strict walk keeps 17,476 of them,
-drops 6,015 and adds 291 it had missed (branch targets and copies). A sample of
-eight dropped pairs read in the disassembly was eight false pairs, each a
-register already rewritten: `lui v1,0x8008; lw v1,-0x42dc(v1); lbu v1,0(v1)`
-had been reported as a reference to `0x80080000`.
+A lax walk stops only when the register is re-loaded by *another `lui`*. Any
+other write - `lw v0,x(v0)`, `ori a3,a3,0x314`, a call's return value - leaves
+the old high half paired with whatever low half comes next. Counted over SCUS
+plus every mapped overlay, a lax walk forms 23,200 `lui`+memory pairs inside
+the pair window; the strict walk keeps 17,476 of them, drops 6,015 and adds 291
+the lax one misses (branch targets and copies). A sample of eight dropped pairs
+read in the disassembly is eight false pairs, each a register already
+rewritten: the lax walk reports `lui v1,0x8008; lw v1,-0x42dc(v1); lbu v1,0(v1)`
+as a reference to `0x80080000`.
 
-None of this moved a recorded negative. Re-running both scans over every
-address the ignore list's reachability rows and `docs/` cite as unreferenced
-(89 addresses) changes no verdict: every address with hits before has hits
-after, and no zero became non-zero. What moved is the hit lists behind the
-positives - the scratchpad byte `0x1F800393` gains 143 sites and loses none.
+The strict walk moves no recorded negative. Both scans over every address the
+ignore list's reachability rows and `docs/` cite as unreferenced (89 addresses)
+give the same verdict under either walk: every address with hits under one has
+hits under the other, and no zero is non-zero. What differs is the hit lists behind
+the positives - the scratchpad byte `0x1F800393` gains 143 sites and loses none.
 
 ### The indexed form (`lui`, `addu`, `lw lo`)
 
