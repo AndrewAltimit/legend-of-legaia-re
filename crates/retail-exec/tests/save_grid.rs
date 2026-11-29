@@ -231,12 +231,40 @@ fn the_guarded_box_and_the_caption_match() {
         let text = 0x8013_0000;
         cpu.mem.load(text, caption.as_bytes());
         cpu.mem.wr8(text + caption.len() as u32, 0);
-        let offset = rng.below(0x40) as i32 - 0x20;
+        // Parked, and slid down onto and past the wrapper's `0xF1` gate.
+        for offset in [
+            rng.below(0x40) as i32 - 0x20,
+            0xF0 - 0x18 - legaia_engine_ui::SLOT_INFO_PANEL_PARKED_Y,
+            0xF1 - 0x18 - legaia_engine_ui::SLOT_INFO_PANEL_PARKED_Y + rng.below(0x40) as i32,
+        ] {
+            caption_case(&mut cpu, &font, &log, text, caption, offset, run);
+        }
+    }
+}
+
+#[allow(clippy::type_complexity)]
+fn caption_case(
+    cpu: &mut psx_retail_exec::Cpu,
+    font: &legaia_font::Font,
+    log: &std::rc::Rc<std::cell::RefCell<Vec<(u32, [i32; 4])>>>,
+    text: u32,
+    caption: &str,
+    offset: i32,
+    run: usize,
+) {
+    {
         let y = legaia_engine_ui::SLOT_INFO_PANEL_PARKED_Y + offset + 0x18;
         log.borrow_mut().clear();
         assert_eq!(cpu.call(CAPTION, &[text, 0xA0, y as u32]), Stop::Returned);
+        let port = legaia_engine_ui::slot_info_caption_draws_for(font, caption, offset, (0, 0), 1);
+        if log.borrow().is_empty() {
+            assert!(
+                port.is_empty(),
+                "caption {run} {caption:?} at y {y}: retail draws nothing"
+            );
+            return;
+        }
         let (_, [rx, ry, ..]) = log.borrow()[0];
-        let port = legaia_engine_ui::slot_info_caption_draws_for(&font, caption, offset, (0, 0), 1);
         let want = legaia_engine_ui::text_draws_for(
             &font.layout(caption.as_bytes()),
             (rx, ry),

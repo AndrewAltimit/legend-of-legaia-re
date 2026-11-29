@@ -60,6 +60,9 @@ pub const SLOT_INFO_TIME_VALUE_OFFSET: (i32, i32) = (0xEC, 4);
 /// passes straight to the raw emitter, this one goes through the wrapper.
 pub const SLOT_INFO_CAPTION_CENTER_X: i32 = 160;
 pub const SLOT_INFO_CAPTION_Y_OFFSET: i32 = 31;
+/// The centred-caption wrapper's bottom gate: a `y` at or past `0xF1` draws
+/// nothing (`FUN_801E3EE0`, `0x801E3EFC`).
+pub const SLOT_INFO_CAPTION_Y_GATE: i32 = 0xF1;
 
 /// "Able to save."'s picture: the block's save-icon face (record 0, tile =
 /// block) at `(0x58, local_34 + 0x1C)` inside the empty-cell frame, record
@@ -491,7 +494,11 @@ pub fn slot_info_caption_draws_for(
     stage_origin: (i32, i32),
     stage_scale: u32,
 ) -> Vec<TextDraw> {
-    if caption.is_empty() {
+    // The wrapper draws nothing once the `y` it is handed (`local_34 +
+    // 0x18`) reaches `0xF1` (`slti 0xF1` at `0x801E3EFC`), which the panel's
+    // slide carries it past on its way off the bottom.
+    let wrapper_y = SLOT_INFO_PANEL_PARKED_Y + panel_y_offset + SLOT_INFO_CAPTION_Y_OFFSET - 7;
+    if caption.is_empty() || wrapper_y >= SLOT_INFO_CAPTION_Y_GATE {
         return Vec::new();
     }
     let scale = stage_scale.max(1);
