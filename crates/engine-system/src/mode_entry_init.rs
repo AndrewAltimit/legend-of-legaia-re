@@ -255,85 +255,130 @@ pub const CREDITS_FIELD_INIT_HOLD_VSYNCS: u16 = 130;
 // REF: FUN_80018DB0 (the counter's tick), FUN_800243F0 (the BGM poller the init loops)
 pub const FIELD_INIT_FLOOR_VSYNCS: u16 = 0x7E;
 
-/// Vsyncs an ordinary door's field MAIN INIT (game mode `0x02`) holds the
-/// black screen when the door keeps the music (sound-flag bit 2, op-`0x35`
-/// sub-op `6`): the init leaves the field-BGM source sounding and loads no
-/// track. Measured on PCSX-Redux door hops: `kor` -> `koin2`, `balden` ->
-/// `balden2`, `jouind` -> `jouinc` read mode `0x02` for `184` vsyncs,
-/// `map03` -> `son` `185`, whatever the destination's size: the floor
-/// [`FIELD_INIT_FLOOR_VSYNCS`] and the init's reads around it.
-pub const DOOR_FIELD_INIT_HOLD_KEPT_VSYNCS: u16 = 184;
+/// What a door's field MAIN INIT (game mode `0x02`) is measured from: the
+/// state the outgoing scene left behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DoorFieldInit {
+    /// Sound-flag bit 2 as the door left it (op-`0x35` sub-op `6`): the init
+    /// keeps the field-BGM source sounding and loads no track.
+    pub keeps_music: bool,
+    /// The field-BGM source `0x8007052C` is open on a track (`_DAT_80070534`,
+    /// its `+8` word): the init closes it once its floor is out.
+    pub source_open: bool,
+    /// The departing frame's step (`DAT_1F800393`).
+    pub departure_step: u8,
+    /// The destination's streamed pack read ([`door_pack_overrun_vsyncs`]),
+    /// `0` for a scene that streams none.
+    pub pack_read_vsyncs: u32,
+}
 
-/// Vsyncs an ordinary door's field MAIN INIT holds when the door does not
-/// keep the music: the init ramps the field-BGM source down, closes it and
-/// forces the loaded-index barrier to `-100` (`0x801D70D4`), so its poll
-/// loop (`0x801D72D4..0x801D731C`) reads the scene's track from the disc
-/// before mode `3` - the same id included. Measured on PCSX-Redux door hops:
-/// `ropeway` -> `map02` `241`, `map02` -> `stone`, `stone` -> `tunnela`,
-/// `korb2` -> `doman` `242`, `tunnela` -> `rayman2`, `retockin` ->
-/// `jagaroom` `241`. A destination whose streamed pack outlasts the floor
-/// holds longer ([`door_pack_overrun_vsyncs`]): `map01` -> `town01` reads
-/// `256`.
-pub const DOOR_FIELD_INIT_HOLD_RELOAD_VSYNCS: u16 = 241;
+/// Vsyncs from a door's first mode-`2` vsync to the init's counter zero
+/// (`0x801D6A64`), past the departing frame's step: the frame that stored
+/// mode `2` waits out its `VSync(step)` before the init runs, and the
+/// init's set-up before the map read takes the vsync after. PCSX-Redux door
+/// hops read the zero `step + 1` vsyncs in on every one filmed: `3` behind a
+/// step-`2` frame (`retockin` -> `jagaroom`, `tunnela` -> `rayman2`, `map01`
+/// -> `town01`), `4` behind a step-`3` one (`juui1` -> `rugi`, `korb2` ->
+/// `doman`, `map03` -> `son`).
+pub const DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS: u16 = 1;
 
-/// Vsyncs from a door's mode-`2` start to the init's floor test
-/// (`0x801D7110`) when the destination streams no pack: the block's reads,
-/// the MAN install and the CD wait at `0x801D70E0`. Cycle-stamped on
-/// PCSX-Redux door hops `ropeway` -> `map02` and `map02` -> `stone`
-/// (`52.0` both); the floor itself ends at `127`, a vsync past
-/// [`FIELD_INIT_FLOOR_VSYNCS`] (the counter is zeroed a vsync in).
-pub const DOOR_FIELD_INIT_LOADS_VSYNCS: u32 = 52;
+/// Vsyncs the init's close of the outgoing field-BGM source takes: with
+/// sound-flag bit 2 clear and the source open (`_DAT_80070534`), the init
+/// detaches and closes it after the floor (`0x801D7154..0x801D7170`) with a
+/// `VSync(0)` either side of `FUN_80064BD0(0)` (`0x801D7174`, `0x801D7184`).
+/// `juui1` -> `rugi`, whose track word holds the park sentinel (`0x1000`),
+/// has no source open and holds `240` where `korb2` -> `doman`, on the same
+/// step, holds `242`.
+pub const DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS: u16 = 2;
 
-/// Vsyncs a door's field init spends on its reads outside the streamed pack
-/// when the destination streams one: `map01` -> `town01` enters
-/// `FUN_8002541C(0x14)` `38.3` vsyncs into mode `2` and reaches the floor
-/// test `16.8` after it returns, three more than a scene with no pack spends
-/// ([`DOOR_FIELD_INIT_LOADS_VSYNCS`]).
-pub const DOOR_FIELD_INIT_PACK_LOADS_VSYNCS: u32 = 55;
+/// Vsyncs the init's poll loop (`0x801D72D4..0x801D731C`) runs past its
+/// floor when the door does not keep the music, the first mode-`3` vsync
+/// included: two reads of `0x34800` bytes at the drive's rate, the scene's
+/// track (stage 2's `FUN_8001FC00`, `0x80024678`) and then its side-band
+/// bank (`0x800249E4` / `0x80024A0C`), whatever the entries' own sizes. A
+/// per-vsync film of the poller's stage words (`gp+0x744`, `gp+0x748`) and
+/// the driver's sectors left (`gp+0x968`) reads `104` sectors left at the
+/// first poll and `110` vsyncs to mode `3` on `juui1` -> `rugi`.
+pub const DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS: u16 = 110;
 
-/// The vsync of a door's mode `2` at which the floor
-/// ([`FIELD_INIT_FLOOR_VSYNCS`]) lets the init on.
-pub const DOOR_FIELD_INIT_FLOOR_END_VSYNCS: u32 = FIELD_INIT_FLOOR_VSYNCS as u32 + 1;
+/// [`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`] for a door that keeps the music:
+/// the poller latches the track word without a read (`0x80024518..0x8002456C`)
+/// and reads only the side-band bank. `map03` -> `son` reads it in `55`.
+pub const DOOR_FIELD_INIT_KEPT_POLL_VSYNCS: u16 = 55;
+
+/// Vsyncs from a door's mode-`2` start to the end of the init's reads that
+/// come before its floor test when the destination streams a pack: the
+/// block's reads, the pack (`FUN_8002541C(0x14)`, entered `38.3` vsyncs in
+/// on `map01` -> `town01`) and the read after it, past which the floor test
+/// lets the init on at once. Fit on `map01` -> `town01`, the one door
+/// filmed whose pack outlasts the floor (mode `3` at `256`).
+pub const DOOR_FIELD_INIT_PACK_LOADS_VSYNCS: u32 = 58;
 
 /// Vsyncs a door's field init runs past its floor reading the destination's
 /// streamed pack: `pack_read_vsyncs` is the read of the block's `+4` entry
 /// (`<scene>.pac`), which the init issues when the scene's asset table
 /// carries a `Flag(0x14)` / `Flag(0x0A)` descriptor (the status word's
 /// `>> 8`, `FUN_8002541C` at `0x801D6C18`, its `FUN_8003DE7C(0)` wait at
-/// `0x80025468`), before the floor test. A pack the floor hides costs
-/// nothing.
+/// `0x80025468`), before the floor test, and `floor_end` the vsync of mode
+/// `2` the floor alone would end on. A pack the floor hides costs nothing.
 ///
 /// `map01` -> `town01` (`s2_rimelm_town01`, cycle-stamped on PCSX-Redux):
 /// the init enters `FUN_8002541C(0x14)` `38.3` vsyncs in and leaves it at
 /// `124.2` (town01's `180`-sector pack), reaches the floor test at `141`,
-/// past the floor, and stores mode `3` at `256`; the BGM poll after the
-/// floor runs the same `109` vsyncs as on `map02` -> `stone`. The scenes
-/// whose packs are smaller (`doman` `56` sectors, `balden2` `63`) read
-/// them under the floor, as their `242` / `184` holds say.
+/// past the floor, and stores mode `3` at `256`. The scenes whose packs are
+/// smaller (`doman` `56` sectors, `balden2` `63`) read them under the floor.
 ///
 /// REF: FUN_801D6704 (`0x801D6BF8..0x801D6C20`), FUN_8002541C, FUN_800255B8
-pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32) -> u16 {
+pub fn door_pack_overrun_vsyncs(pack_read_vsyncs: u32, floor_end: u16) -> u16 {
     if pack_read_vsyncs == 0 {
         return 0;
     }
     let end = DOOR_FIELD_INIT_PACK_LOADS_VSYNCS.saturating_add(pack_read_vsyncs);
-    u16::try_from(end.saturating_sub(DOOR_FIELD_INIT_FLOOR_END_VSYNCS)).unwrap_or(u16::MAX)
+    u16::try_from(end.saturating_sub(u32::from(floor_end))).unwrap_or(u16::MAX)
 }
 
-/// The field MAIN INIT hold of an ordinary door ([`DOOR_FIELD_INIT_HOLD_KEPT_VSYNCS`],
-/// [`DOOR_FIELD_INIT_HOLD_RELOAD_VSYNCS`]): `keeps_music` is sound-flag
-/// bit 2 as the door left it, `pack_read_vsyncs` the destination's streamed
-/// pack read ([`door_pack_overrun_vsyncs`], `0` for a scene that streams
-/// none).
+/// Vsyncs of game mode `0x02` an ordinary door's field MAIN INIT reads,
+/// from the first vsync of the mode to the last before mode `3`: the
+/// departing frame's step and a vsync to the counter zero
+/// ([`DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS`]), the floor
+/// ([`FIELD_INIT_FLOOR_VSYNCS`]) or the pack read past it
+/// ([`door_pack_overrun_vsyncs`]), the source's close
+/// ([`DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS`]) and the poll's reads
+/// ([`DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS`],
+/// [`DOOR_FIELD_INIT_KEPT_POLL_VSYNCS`]).
 ///
-/// REF: FUN_801D6704 (`0x801D7110..0x801D713C` the floor, `0x801D72D4..0x801D731C` the BGM poll)
-pub fn door_field_init_hold_vsyncs(keeps_music: bool, pack_read_vsyncs: u32) -> u16 {
-    let base = if keeps_music {
-        DOOR_FIELD_INIT_HOLD_KEPT_VSYNCS
+/// PCSX-Redux door hops, per-vsync: `juui1` -> `rugi` `240` (step `3`, no
+/// source), `korb2` -> `doman` `242` (step `3`), `retockin` -> `jagaroom`
+/// and `tunnela` -> `rayman2` `241` (step `2`), `map01` -> `town01` `256`
+/// (step `2`, the pack past the floor), `map03` -> `son` `185` (step `3`,
+/// kept), `kor` -> `koin2` and `balden` -> `balden2` `184` (step `2`,
+/// kept).
+///
+/// REF: FUN_801D6704 (`0x801D6A64` the zero, `0x801D7110..0x801D713C` the floor, `0x801D7154..0x801D718C` the close, `0x801D72D4..0x801D731C` the BGM poll), FUN_800243F0
+pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
+    let zero = u16::from(door.departure_step.max(1)) + DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
+    let floor_end = zero + FIELD_INIT_FLOOR_VSYNCS;
+    let floor_end = floor_end + door_pack_overrun_vsyncs(door.pack_read_vsyncs, floor_end);
+    let (close, poll) = if door.keeps_music {
+        (0, DOOR_FIELD_INIT_KEPT_POLL_VSYNCS)
+    } else if door.source_open {
+        (
+            DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS,
+            DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS,
+        )
     } else {
-        DOOR_FIELD_INIT_HOLD_RELOAD_VSYNCS
+        (0, DOOR_FIELD_INIT_RELOAD_POLL_VSYNCS)
     };
-    base.saturating_add(door_pack_overrun_vsyncs(pack_read_vsyncs))
+    floor_end + close + poll
+}
+
+/// The field MAIN INIT hold of an ordinary door: the black ticks after the
+/// tick that commits the door, [`door_field_init_mode2_vsyncs`] less that
+/// tick. The commit tick is the first vsync of mode `2`, and the first tick
+/// after the hold is the first of mode `3`, which opens a game frame at
+/// once (`World::open_game_frame_after_field_init`).
+pub fn door_field_init_hold_vsyncs(door: DoorFieldInit) -> u16 {
+    door_field_init_mode2_vsyncs(door).saturating_sub(1)
 }
 
 /// Vsyncs a battle's way back to the field holds in game mode `0x02`, a
@@ -376,15 +421,14 @@ pub fn battle_return_hold_vsyncs(skip_load_holds: bool, block_sectors: u32) -> u
 pub fn field_init_hold_vsyncs(
     credits_latch: bool,
     skip_load_holds: bool,
-    keeps_music: bool,
-    pack_read_vsyncs: u32,
+    door: DoorFieldInit,
 ) -> u16 {
     if credits_latch {
         CREDITS_FIELD_INIT_HOLD_VSYNCS
     } else if skip_load_holds {
         0
     } else {
-        door_field_init_hold_vsyncs(keeps_music, pack_read_vsyncs)
+        door_field_init_hold_vsyncs(door)
     }
 }
 
@@ -846,7 +890,7 @@ pub const ENTRY_WORD_FROM_ATTRACT: u32 = 2;
 /// `title_attract` reads mode `0x02` from vsync `132` to `511` and mode `3`
 /// at `512`. The New Game is the one entry that reads the overlay and the
 /// opening scene together, so it holds longer than a door
-/// ([`DOOR_FIELD_INIT_HOLD_RELOAD_VSYNCS`]).
+/// ([`door_field_init_mode2_vsyncs`]).
 pub const NEW_GAME_FIELD_INIT_HOLD_VSYNCS: u16 = 380;
 
 /// The New Game's field MAIN INIT hold, in the retail-faithful mode only
@@ -929,16 +973,36 @@ mod tests {
     /// port's load-hold skip off, longer when its init reloads the track.
     #[test]
     fn a_door_holds_for_its_field_init_only_in_the_retail_mode() {
-        assert_eq!(field_init_hold_vsyncs(true, true, false, 0), 130);
-        assert_eq!(field_init_hold_vsyncs(true, false, true, 0), 130);
-        assert_eq!(field_init_hold_vsyncs(false, true, false, 88), 0);
-        assert_eq!(field_init_hold_vsyncs(false, false, true, 0), 184);
-        assert_eq!(field_init_hold_vsyncs(false, false, false, 0), 241);
-        // A pack the floor hides (`doman`'s 56 sectors, about 36 vsyncs)
-        // costs nothing; town01's 180 sectors (86 vsyncs) run past it,
-        // a vsync short of the measured 256.
-        assert_eq!(field_init_hold_vsyncs(false, false, false, 36), 241);
-        assert_eq!(field_init_hold_vsyncs(false, false, false, 86), 255);
+        let door = |keeps_music, source_open, departure_step, pack_read_vsyncs| DoorFieldInit {
+            keeps_music,
+            source_open,
+            departure_step,
+            pack_read_vsyncs,
+        };
+        assert_eq!(
+            field_init_hold_vsyncs(true, true, door(false, true, 3, 0)),
+            130
+        );
+        assert_eq!(
+            field_init_hold_vsyncs(true, false, door(true, true, 3, 0)),
+            130
+        );
+        assert_eq!(
+            field_init_hold_vsyncs(false, true, door(false, true, 2, 88)),
+            0
+        );
+        // The measured doors' mode-2 vsyncs (PCSX-Redux, per vsync).
+        for (d, measured) in [
+            (door(false, false, 3, 0), 240), // juui1 -> rugi
+            (door(false, true, 3, 36), 242), // korb2 -> doman, its pack under the floor
+            (door(false, true, 2, 0), 241),  // retockin -> jagaroom, tunnela -> rayman2
+            (door(false, true, 2, 86), 256), // map01 -> town01, its pack past the floor
+            (door(true, true, 3, 0), 185),   // map03 -> son
+            (door(true, true, 2, 0), 184),   // kor -> koin2, balden -> balden2
+        ] {
+            assert_eq!(door_field_init_mode2_vsyncs(d), measured, "{d:?}");
+            assert_eq!(field_init_hold_vsyncs(false, false, d), measured - 1);
+        }
         // A battle's return follows the block: the four measured returns
         // within six vsyncs, none in the default mode.
         for (sectors, measured) in [(209, 325), (291, 346), (319, 363), (491, 424)] {
@@ -949,8 +1013,6 @@ mod tests {
             );
         }
         assert_eq!(battle_return_hold_vsyncs(true, 491), 0);
-        // Both stand past the floor the init waits out on its vsync counter.
-        const { assert!(DOOR_FIELD_INIT_HOLD_KEPT_VSYNCS > FIELD_INIT_FLOOR_VSYNCS) };
     }
 
     #[test]

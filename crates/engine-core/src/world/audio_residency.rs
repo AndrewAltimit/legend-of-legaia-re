@@ -144,6 +144,17 @@ impl World {
         self.audio.keep_audio_across_field_init
     }
 
+    /// Whether the field-BGM source `0x8007052C` holds a track a door's
+    /// field init would close (`_DAT_80070534`, tested at `0x801D6A84`): the
+    /// track word names one, not the park sentinel a cutscene leaves
+    /// silent behind it. The close costs the init two vsyncs
+    /// ([`legaia_engine_system::mode_entry_init::DOOR_FIELD_INIT_SOURCE_CLOSE_VSYNCS`]).
+    pub fn field_bgm_source_open(&self) -> bool {
+        self.audio
+            .current_bgm
+            .is_some_and(|id| id != crate::world::BGM_PARK_SENTINEL)
+    }
+
     /// Drain the SPU voices field-VM ops asked the host to stop this tick.
     pub fn take_sfx_voice_stops(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.audio.sfx_voice_stops)
@@ -193,6 +204,29 @@ mod tests {
         w.mode = mode;
         w.active_scene_label = scene.into();
         w
+    }
+
+    /// The field-BGM source a door's init closes is open on a named track,
+    /// not on the park sentinel or with no track started.
+    #[test]
+    fn the_field_bgm_source_is_open_on_a_named_track() {
+        let mut w = world_in(SceneMode::Field, "juui1");
+        assert!(!w.field_bgm_source_open());
+        w.audio.current_bgm = Some(crate::world::BGM_PARK_SENTINEL);
+        assert!(!w.field_bgm_source_open());
+        w.audio.current_bgm = Some(2011);
+        assert!(w.field_bgm_source_open());
+    }
+
+    /// The tick after a door's field init opens a game frame at once.
+    #[test]
+    fn the_first_tick_after_a_field_init_opens_a_game_frame() {
+        let mut w = world_in(SceneMode::Field, "rugi");
+        w.clock.frame_step = 3;
+        w.clock.actor_vsync_accum = 0;
+        w.open_game_frame_after_field_init();
+        assert_eq!(w.clock.actor_vsync_accum, 2);
+        assert_eq!(w.ambient.clut_vsync_accum, 2);
     }
 
     #[test]

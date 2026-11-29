@@ -2153,34 +2153,44 @@ theme's start) a committed scene change arms `World::field_init_hold` for
 `CREDITS_FIELD_INIT_HOLD_VSYNCS` (`130`): `SceneHost::tick` runs none of the
 scene and both hosts draw the frame black (`screen_layers`).
 
-An ordinary door holds too, and its length is the music. With sound-flag
-bit 2 clear the init closes the field-BGM source and forces the loaded index
-to `-100` (`0x801D70D4`), so its poll reads the scene's track from the disc,
-the same id included; with the bit up (op `0x35` sub-op `6` on the door's
-path) it loads no track. PCSX-Redux door hops (`autorun_door_hop.lua`, which
-logs the sound-flag word at each mode change) read mode `0x02` for `184`
-vsyncs behind every door that kept the music (`kor` -> `koin2`, `balden` ->
-`balden2`, `jouind` -> `jouinc`; `map03` -> `son` `185`) and `241` or `242`
-behind every door that did not (`ropeway` -> `map02` -> `stone` ->
-`tunnela` -> `rayman2`, `retockin` -> `jagaroom`, `korb2` -> `doman`),
-whatever the scene. The retail-faithful mode
+An ordinary door holds too, and its length is what the outgoing scene left
+behind it. A per-vsync PCSX-Redux film of the init's own words (the vsync
+counter `_DAT_8007B8AC`, the poller's stages `gp+0x744` / `gp+0x748`, the
+request and loaded indices, the driver's sectors left `gp+0x968`) on eight
+door hops reads the mode-`2` vsyncs as five parts:
+
+| Part | Vsyncs | What |
+|---|---|---|
+| To the counter zero (`0x801D6A64`) | the departing frame's step (`DAT_1F800393`) + 1 | the frame that stored mode `2` waits out its `VSync(step)`, then the init's set-up |
+| The floor | `126` | `VSync(0)` until the counter reads `0x7E` (`0x801D7110..0x801D713C`) |
+| The source's close | `2` or `0` | with sound-flag bit 2 clear and the field-BGM source open (`_DAT_80070534`), the init detaches and closes it with a `VSync(0)` either side of `FUN_80064BD0(0)` (`0x801D7154..0x801D718C`) |
+| The poll loop | `110`, or `55` behind a door that keeps the music | two `0x34800`-byte reads at the drive's rate, the scene's track (`0x80024678`) and its side-band bank, whatever the entries' own sizes; behind sub-op `6` the track is latched without a read |
+| A pack past the floor | the overrun | below |
+
+So `juui1` -> `rugi` reads `240` (step `3`, the track word on the park
+sentinel, no source to close), `korb2` -> `doman` `242` (step `3`),
+`retockin` -> `jagaroom` and `tunnela` -> `rayman2` `241` (step `2`),
+`map03` -> `son` `185` and `kor` -> `koin2`, `balden` -> `balden2` `184`
+(kept, steps `3` and `2`). The retail-faithful mode
 (`WorldToggles::skip_load_holds` off, as `--retail` sets it) arms
-`field_init_hold` for those two figures
-(`mode_entry_init::door_field_init_hold_vsyncs`); the default keeps the load
-instant.
+`field_init_hold` for those vsyncs less the commit's own tick
+(`mode_entry_init::door_field_init_mode2_vsyncs`, `DoorFieldInit`, read off
+the outgoing scene before the destination loads), and the tick after the hold
+opens a game frame at once (`World::open_game_frame_after_field_init`): the
+init returns inside a vsync and the main loop runs the field frame straight
+after it, so the first mode-`3` vsync already carries a frame's work. The
+default keeps the load instant.
 
 A destination that streams a pack the floor cannot hide holds longer. The
 init reads the block's `+4` entry when the scene's asset table carries a
 `Flag(0x14)` / `Flag(0x0A)` descriptor (`FUN_8002541C`, `0x801D6C18`),
 before the floor test. Cycle-stamped on PCSX-Redux with exec breakpoints
-through the init, `map02` -> `stone` reaches the floor test `52` vsyncs in
-and waits it out to `127`; `map01` -> `town01` (`s2_rimelm_town01`) spends
+through the init, `map01` -> `town01` (`s2_rimelm_town01`) spends
 `38.3..124.2` inside `FUN_8002541C(0x14)` reading town01's `180`-sector
 pack, reaches the floor test at `141`, past the floor, and stores mode `3`
-at `256`. The BGM poll after the floor runs `109` vsyncs on both. The
-retail-faithful hold adds what the pack read runs past the floor
-(`door_pack_overrun_vsyncs`, `255` for town01); `doman`'s and `balden2`'s
-smaller packs are read under it.
+at `256`. The hold runs the floor's part to the end of those reads
+(`door_pack_overrun_vsyncs`, fit on this one door); `doman`'s and
+`balden2`'s smaller packs are read under the floor.
 
 The departure before the init has a CD wait of its own. The streaming
 actor `FUN_80021934` runs from the actor-list walk, once a game frame with

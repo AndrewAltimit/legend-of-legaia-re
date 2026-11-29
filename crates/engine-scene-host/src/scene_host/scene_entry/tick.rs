@@ -114,19 +114,36 @@ impl SceneHost {
     /// loaded and nothing of it runs, under a black frame, for the vsyncs
     /// retail spends in game mode `0x02` loading it. The credits chain holds
     /// in every mode; an ordinary door only in the retail-faithful mode
-    /// (`WorldToggles::skip_load_holds` off), where its length follows
-    /// whether the door kept the music (`keeps_music`, sound-flag bit 2 as
-    /// the door left it).
+    /// (`WorldToggles::skip_load_holds` off), where its length follows what
+    /// the outgoing scene left (`departure`: the music it kept, the source it
+    /// left open, its last frame's step) and the pack the destination
+    /// streams.
     ///
     /// REF: FUN_801D6704 (the floor `0x801D7110..0x801D713C`, the BGM poll `0x801D72D4..0x801D731C`)
-    fn arm_door_field_init_hold(&mut self, keeps_music: bool) {
-        let pack = self.entered_scene_pack_vsyncs();
+    fn arm_door_field_init_hold(&mut self, departure: DoorDeparture) {
+        let door = legaia_engine_system::mode_entry_init::DoorFieldInit {
+            keeps_music: departure.keeps_music,
+            source_open: departure.source_open,
+            departure_step: departure.step,
+            pack_read_vsyncs: self.entered_scene_pack_vsyncs(),
+        };
         self.world.field_init_hold = legaia_engine_system::mode_entry_init::field_init_hold_vsyncs(
             self.world.audio.credits_latch,
             self.world.toggles.skip_load_holds,
-            keeps_music,
-            pack,
+            door,
         );
+        self.world.field_init_hold_opens_frame =
+            self.world.field_init_hold > 0 && !self.world.audio.credits_latch;
+    }
+
+    /// What a door's field init is timed from, read off the outgoing scene
+    /// before the destination loads over it.
+    fn door_departure(&self) -> DoorDeparture {
+        DoorDeparture {
+            keeps_music: self.world.keeps_audio_across_field_init(),
+            source_open: self.world.field_bgm_source_open(),
+            step: self.world.clock.frame_step,
+        }
     }
 
     /// [`super::streamed_pack_read_vsyncs`] of the scene just entered.
@@ -175,6 +192,7 @@ impl SceneHost {
                 self.world.toggles.skip_load_holds,
                 sectors,
             );
+        self.world.field_init_hold_opens_frame = false;
     }
 
     /// The exit fade of the overworld entrance at entity `slot`, on the
@@ -258,6 +276,7 @@ impl SceneHost {
                     legaia_engine_system::mode_entry_init::new_game_field_init_hold_vsyncs(
                         self.world.toggles.skip_load_holds,
                     );
+                self.world.field_init_hold_opens_frame = false;
             }
             return Ok(SceneTickEvent::Stepped);
         }
@@ -273,6 +292,11 @@ impl SceneHost {
                 .display_frame_step
                 .clamp(1, u16::from(u8::MAX));
             self.world.field_init_hold = self.world.field_init_hold.saturating_sub(dt);
+            if self.world.field_init_hold == 0
+                && std::mem::take(&mut self.world.field_init_hold_opens_frame)
+            {
+                self.world.open_game_frame_after_field_init();
+            }
             return Ok(SceneTickEvent::Stepped);
         }
         let was_battle = matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Battle);
@@ -459,7 +483,7 @@ impl SceneHost {
             // scene somebody actually walked into.
             self.world.arm_arrival_facing(dir);
             self.set_entry_seat_tile(entry_x, entry_z);
-            let keeps_music = self.world.keeps_audio_across_field_init();
+            let departure = self.door_departure();
             if is_world_map_scene(&name) {
                 self.enter_world_map_scene(&name)?;
             } else {
@@ -480,7 +504,7 @@ impl SceneHost {
             // record - this is how the opening chain's `map01` fly-in and the
             // natural `town01` opening launch.
             self.spawn_arrival_trigger_record(entry_x, entry_z);
-            self.arm_door_field_init_hold(keeps_music);
+            self.arm_door_field_init_hold(departure);
             return Ok(SceneTickEvent::SceneEntered { name });
         }
         // GAP-1: overworld-portal scene transition. The world-map entity SM
@@ -585,7 +609,7 @@ impl SceneHost {
                 }
                 self.world.arm_arrival_facing(dir);
                 self.set_entry_seat_tile(entry_x, entry_z);
-                let keeps_music = self.world.keeps_audio_across_field_init();
+                let departure = self.door_departure();
                 if is_world_map_scene(&name) {
                     self.enter_world_map_scene(&name)?;
                 } else {
@@ -594,7 +618,7 @@ impl SceneHost {
                 self.world.seat_player_at_tile(entry_x, entry_z);
                 self.world.face_player_sector(dir);
                 self.spawn_arrival_trigger_record(entry_x, entry_z);
-                self.arm_door_field_init_hold(keeps_music);
+                self.arm_door_field_init_hold(departure);
                 return Ok(SceneTickEvent::SceneEntered { name });
             }
             // The config row is gone (a host installed the event by hand, or
@@ -697,4 +721,13 @@ impl SceneHost {
             self.world.fog_volume.field_luma = Some((self.world.active_scene_label.clone(), l));
         }
     }
+}
+
+/// The outgoing scene's state a door's field init is timed from
+/// ([`legaia_engine_system::mode_entry_init::DoorFieldInit`]).
+#[derive(Debug, Clone, Copy)]
+struct DoorDeparture {
+    keeps_music: bool,
+    source_open: bool,
+    step: u8,
 }

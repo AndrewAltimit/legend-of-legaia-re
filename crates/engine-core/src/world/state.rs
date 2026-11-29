@@ -190,6 +190,10 @@ pub struct World {
     /// every door
     /// ([`legaia_engine_system::mode_entry_init::door_field_init_hold_vsyncs`]).
     pub field_init_hold: u16,
+    /// The [`Self::field_init_hold`] in force is a door's: the tick after it
+    /// runs out opens a game frame at once
+    /// ([`Self::open_game_frame_after_field_init`]).
+    pub field_init_hold_opens_frame: bool,
     /// The title's `LaunchFade` / `LaunchGame` frames a New Game runs before
     /// its field MAIN INIT ([`legaia_engine_system::mode_entry_init::LaunchFade`]):
     /// the opening scene is loaded, nothing of it runs and the frame is black
@@ -535,6 +539,7 @@ impl World {
             pending_named_scene_transition: None,
             scene_transition_hold: None,
             field_init_hold: 0,
+            field_init_hold_opens_frame: false,
             launch_fade: None,
             encounters: EncounterState::new(),
             pending_field_events: Vec::new(),
@@ -767,6 +772,7 @@ impl World {
         // follows.
         self.audio.credits_latch = false;
         self.field_init_hold = 0;
+        self.field_init_hold_opens_frame = false;
         self.launch_fade = None;
         // The staged run's rules take over (retail when nothing is staged).
         self.begin_run_new_game();
