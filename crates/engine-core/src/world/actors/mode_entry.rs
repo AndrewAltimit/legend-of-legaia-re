@@ -326,6 +326,9 @@ impl World {
         // REF: FUN_80055B6C
         self.battle.victory = None;
         self.battle.loot_applied = false;
+        // The seek-ahead selector opens held on an idle drive, as a fresh
+        // world's: the round's first pick re-arms it.
+        self.reset_voice_seek();
         self.battle.result_windows_glide = None;
         // Effect pool is reused across scenes - reset to a fresh instance
         // (per-battle the head/free-list rebuilds from scratch). This is

@@ -156,6 +156,13 @@ impl World {
         self.battle.voice_seek_drive_at = self.clock.display_frames;
     }
 
+    /// The selector and its drive as a fresh world holds them.
+    pub(in crate::world) fn reset_voice_seek(&mut self) {
+        self.battle.voice_seek_latch = 0;
+        self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
+        self.battle.voice_seek_drive_at = 0;
+    }
+
     /// A harness seat stands `0x0A`'s poll on what the recording's drive had
     /// left: the modelled seek gives way to it.
     pub(in crate::world) fn idle_voice_seek_drive(&mut self) {
