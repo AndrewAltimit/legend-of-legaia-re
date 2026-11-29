@@ -849,6 +849,34 @@ fn a_let_go_cluster_opens_two_battle_frames_after_the_release() {
 }
 
 #[test]
+fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
+    let mut h = BattleHud::default();
+    h.arm_combo(Some(ComboStyle::Damage), 3);
+    h.push_damage(4, 35);
+    h.release_cast_open(20);
+    assert!(h.combo.unwrap().hidden, "the hit's own frame");
+    h.release_cast_open(21);
+    assert!(
+        h.combo.unwrap().hidden,
+        "the readout pass answers next pass"
+    );
+    h.release_cast_open(22);
+    let c = h.combo.unwrap();
+    assert!(!c.hidden, "the record glides from the pass after");
+    assert_eq!((c.age, c.total), (0, 35));
+    // A second hit leaves the cluster up where it stands until its own open
+    // restarts the slide.
+    h.combo.as_mut().unwrap().age = 5;
+    h.push_damage(4, 20);
+    h.release_cast_open(23);
+    let c = h.combo.unwrap();
+    assert!(!c.hidden);
+    assert_eq!((c.age, c.total), (5, 55));
+    h.release_cast_open(25);
+    assert_eq!(h.combo.unwrap().age, 0);
+}
+
+#[test]
 fn the_gauge_tier_reads_the_value_the_frame_opened_on() {
     let mut h = BattleHud::default();
     let sync = |h: &mut BattleHud, hp: u16| {

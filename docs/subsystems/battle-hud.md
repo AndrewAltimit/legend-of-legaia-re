@@ -988,7 +988,18 @@ action SM, and with it the readout pass, ahead of the actor-list walk whose
 anim tick raised the flag, so the flag waits a frame. On
 `map03_speed_wolf_strike`'s film retail's cluster stands at `x = 274` twelve
 vsyncs past the bank on the displayed frame, where a same-tick open put the
-engine's there in eight. A cast's hit opens it as it lands (below).
+engine's there in eight.
+
+**A cast's hit opens it two battle frames on.** The finisher `FUN_801DDB30` raises the
+flag on the hit's own pass (below), the readout pass answers it at the head of the next
+(`0x801E8068`) by seating record 80 at seat A, and the record takes its first glide step
+on the pass after, the delay a released module cluster takes as well. On the recordings'
+own steps (`--retail-steps`) the `DAMAGE` word of Gimard's Tail Fire, Zenoir's Fire Claw,
+Nighto's Eye Beam, Orb's Jewel Beam, Zeto's Poisonous Bubbles and Aluru's Cannon reached
+each slide position two passes ahead of retail's while the port opened it on the hit's
+frame. A later hit leaves a cluster already up where it stands until its own open
+restarts the slide. Port: `BattleHud::release_cast_open`. Grade `disassembly` for the
+order, `capture` for the films.
 
 **A hit that clears the flag counts without opening.** PROT 0959's wrapper
 hits store `0` into `DAT_8007B64C` beside each HP write
