@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; MAN relocation</div>
   <h1>MAN relocation <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every town and dungeon ships a <strong>MAN</strong> - the per-scene data file that carries, among other things, the scene's event scripts, including its doors. A door is a tiny script op (<code>0x3F</code>) that names its destination scene <em>inline, as a length-prefixed string</em> - so re-pointing a door at a scene with a longer or shorter name physically changes the record's size, and every byte-offset stored elsewhere in the file that points past the edit goes stale. This page is how to resize such a record and rebuild the MAN so every internal offset stays valid.</p>
+  <p class="lede">Every town and dungeon ships a <strong>MAN</strong> - the per-scene data file that carries, among other things, the scene's event scripts, including its doors. A door is a tiny script op (<code>0x3F</code>) that names its destination scene <em>inline, as a length-prefixed string</em>. Re-pointing a door at a scene with a longer or shorter name therefore changes the record's size, and every byte offset stored elsewhere in the file that points past the edit goes stale. This page is how to resize such a record and rebuild the MAN so every internal offset stays valid.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -81,7 +81,15 @@
 
 <section class="doc-section" id="text-growth">
   <h2>Generalized interior-text growth</h2>
-  <p>The same machinery generalizes from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> and rebuilds the MAN through the identical <code>rebuild_man</code> path. A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream - most often a bare segment the actor-dialog state machine parks on, otherwise the inline text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon. The decoder walks bare segments and the <code>0x27..0x2A</code> picker jump tables as strides of the stream, so a record's walk crosses its dialogue, a grown run keeps the fall-through decode in sync, and a picker's <code>i16</code> entries (each relative to its own offset) are relocated with the jumps. The walk starts at each partition's own script start.</p>
+  <p>The same machinery generalizes from a door's destination <em>name</em> to any interior byte run - the dialog text a localization grows or shrinks. <code>man_edit::apply_text_edits</code> takes a set of <code>TextEdit { offset, old_len, new_bytes }</code> and rebuilds the MAN through the identical <code>rebuild_man</code> path.</p>
+  <p>A dialog segment is a <code>0x1F &lt;text&gt; 0x00</code> run in the script stream. It is most often a bare segment the actor-dialog state machine parks on, otherwise the inline text of a <code>0x49 0x00</code> state-resume or a <code>0x4C E1</code> balloon.</p>
+  <p>The decoder walks bare segments and the <code>0x27..0x2A</code> picker jump tables as strides of the stream. Three things follow:</p>
+  <ul class="bullets">
+    <li>a record's walk crosses its dialogue,</li>
+    <li>a grown run keeps the fall-through decode in sync,</li>
+    <li>and a picker's <code>i16</code> entries (each relative to its own offset) are relocated with the jumps.</li>
+  </ul>
+  <p>The walk starts at each partition's own script start.</p>
   <p>Three invariants keep this safe:</p>
   <ol class="bullets">
     <li><strong>Record-region gate.</strong> Every edit must lie strictly before section 0, inside a partition record. Dialog is field-VM script, never a data section, so an edit that would touch the section chain (whose length prefixes this pass does not fix) is refused.</li>
@@ -94,8 +102,22 @@
 <section class="doc-section" id="pack-growth">
   <h2>The same question for a mesh pack</h2>
   <p>A scene's TMD pack poses the relocation question in its simplest form, and the answer runs the other way: <strong>nothing outside the pack holds a byte offset into it</strong>, so growing a member costs a rebuild of the pack entry and nothing else. The worked case is the Nivora Ravine duel scene's NPC mesh pack, whose 112 members tile its declared stream exactly - the first begins where the header ends and the last ends at the declared length, with no gap between any pair.</p>
-  <p>Every reference from outside is an <em>index</em>. The runtime mesh pool is simply the descriptor walk's registration order, one slot per member; a placement names a pool slot; a scene animation record names a record number; and the scene bundle's own descriptors carry offsets into the bundle, which is a different entry entirely. A byte scan across every entry on the disc agrees and sharpens it: each of the three Delilas members' offsets occurs exactly once, in the pack's own table, and the pack's declared length occurs nowhere outside the header that encodes it.</p>
-  <p>So the cost of growing a member is: rewrite the offset table from that member onward, rewrite the declared length, and keep the result inside the entry's sector footprint. The same pack carried <em>inside</em> a bundle adds two words in the carrying entry - that descriptor's decompressed size and the header's size sum - and the requirement that the recompressed stream still fits its span. The budget is the one the MAN faces above: retail's scene entries are sector-aligned with no padding, so a member that grows is paid for by another member shrinking.</p>
+  <p>Every reference from outside is an <em>index</em>:</p>
+  <ul class="bullets">
+    <li>the runtime mesh pool is simply the descriptor walk's registration order, one slot per member;</li>
+    <li>a placement names a pool slot;</li>
+    <li>a scene animation record names a record number;</li>
+    <li>and the scene bundle's own descriptors carry offsets into the bundle, which is a different entry entirely.</li>
+  </ul>
+  <p>A byte scan across every entry on the disc agrees and sharpens it: each of the three Delilas members' offsets occurs exactly once, in the pack's own table, and the pack's declared length occurs nowhere outside the header that encodes it.</p>
+  <p>So the cost of growing a member is three edits:</p>
+  <ol class="bullets">
+    <li>rewrite the offset table from that member onward,</li>
+    <li>rewrite the declared length,</li>
+    <li>and keep the result inside the entry's sector footprint.</li>
+  </ol>
+  <p>The same pack carried <em>inside</em> a bundle adds two words in the carrying entry - that descriptor's decompressed size and the header's size sum - and the requirement that the recompressed stream still fits its span.</p>
+  <p>The budget is the one the MAN faces above: retail's scene entries are sector-aligned with no padding, so a member that grows is paid for by another member shrinking.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
