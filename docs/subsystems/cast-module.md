@@ -4325,7 +4325,15 @@ set the word `0x801F9A84`: `ctx[+0x285] = -((yaw & 0xFFF) / 8 + TR x / 24)`
 and `ctx[+0x286] = pitch / 16 - (TR y - 0x400) / 48`, clamped to
 `0..=0x20`, so the underwater backdrop pans as the shots turn
 (`cast_module_camera::mule_backdrop_origin`; four retail RAM reads in arms
-15 and 16 hold exactly those values). Arm 14 seats its last four parts on
+15 and 16 hold exactly those values). Palma's tick epilogue
+(`0x801F8C78..0x801F8E30`, every pass) does the same off three words of its
+own: a turn `0x801FA0D4` stepping `p / 4` a pass, and `u` `0x801FA0D8` and
+`v` `0x801FA0DC`, which arm 0 zeroes and arms 3..6, `0x10` and `0x11` slide
+by their own shares of `p`. It stores `(u & 0xFF) + sin(yaw) / 16 +
+sin(turn) / 64` into `ctx[+0x285]`, `(v & 0xFF) + sin(pitch) / 16 +
+cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns arm 2's
+planet record (handle `0x801FA0E0`) by a roll `+0x28` built off the same
+angles (`cast_module_camera::PalmaSky`). Mule's arm 14 seats its last four parts on
 the creature's display trio `+0x3C` (`SpawnAnchor::CreatureBody`), and arms
 15 and 16 copy that trio over two of them on every pass
 (`MULE_CREATURE_RIDERS`), so the two camera-facing domes ride with the
@@ -6350,15 +6358,27 @@ two; TR `(0, 0x400, 0x800)` for all three. From there:
   `0x3FF00000`), arm 4 for cursor `0x1C0`, then bumps the caster's `+0x1DC`.
   It calls no case 8. Arm 4 also draws sixteen streaks (`FUN_801E1D98`,
   trail `0xC`) on every pass, ahead of its gate, while its word `0x801F89B0`
-  (zeroed on arm 2, stepped by the frame step) is under `0x41`: streak `i`
+  (zeroed on arm 2, stepped by the frame step once a pass ahead of the ring,
+  `0x801F796C..0x801F7978`) is under `0x41`: streak `i`
   stands on the ground at angle `(i << 8) + (w & 0xFF)` and radius `w`
   about the caster's live pair (each lane `table * w >> 7` off the sine and
   cosine views), a ring of lightning that widens and turns for 64 vsyncs
   (`thunder_needle_ring`; the hosts draw it beside the clip-tag ribbon).
+  The host deals the ring on a pass's first tick, so the word steps there by
+  the whole frame step: stepped one a tick, each ring stood `step - 1` short
+  of retail's, its streaks drew fewer `rand()` words, and every later bolt's
+  zigzag drew on a shifted stream (Koru's Thunder Needle film, arm 4 `.876`
+  to `.949`).
 - **`0xA4` Gigaton Press** (`0x801F6D54`): arm 3 drifts TR z `+2s` and lifts
   the caster on `-sin(16 w) / 8` off a word stepped by the frame step, waiting
-  for cursor `0x100`; its pass grounds the caster, seats five records on it and
-  lands the hit. Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
+  for cursor `0x100`; its pass seats five records on the caster at the pass's
+  jump height (`sh v0,0x36(s2)` at `0x801F70E0`, the records off `caster +
+  0x34` at `0x801F70FC..0x801F7178`), only then grounds it (`sh zero` at
+  `0x801F72AC`) and lands the hit. The strike comes late in the jump, where
+  the height is below the floor, so the pillar and its disc stand that deep:
+  stood on the floor instead, the disc lay edge-on under arm 4's low camera
+  (`CaptureCamArm::spawn_caster_y`; Koru's Gigaton Press film, arm 4 `.875`
+  to `.887`). Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
   a pass and the word falling `s d / 2`, until the victim settles: its playing
   clip `+0x1D9` on idle `0` or the down clip `8`, whatever its HP
   (`0x801F7440..0x801F7454`, and Blade Breath's arm 4 the same). The host
