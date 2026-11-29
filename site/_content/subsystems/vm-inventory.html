@@ -8,9 +8,9 @@
   <h2>Three facts to keep apart</h2>
   <p>A VM here is a small interpreter inside the game: a dispatcher reads a byte and jumps to the handler for it. Each handler is an <em>arm</em> - one numbered case of the jump table or switch. For each one the page keeps three facts apart:</p>
   <ul class="bullets">
-    <li><strong>&ldquo;Five VMs&rdquo; is an orientation, not a census.</strong> Five bytecode-and-state drivers share the actor model. The <code>0x2F</code> extension, the <code>0x4C</code> sub-dispatcher and the battle-action, world-map and tile-board state machines are separate dispatchers with their own tables.</li>
+    <li><strong>&ldquo;Five VMs&rdquo; is an orientation, not a census.</strong> Five bytecode-and-state drivers share the actor model (the runtime VM family table on <a href="move-vm.html">move VM</a>). The <code>0x2F</code> extension, the <code>0x4C</code> sub-dispatcher and the battle-action, world-map and tile-board state machines are separate dispatchers with their own tables.</li>
     <li><strong>&ldquo;Ported&rdquo; is not &ldquo;live&rdquo;.</strong> Port status and reachability are separate columns. A faithful, tested module that nothing outside its crate calls is inert.</li>
-    <li><strong>Whether the disc uses an op is a third fact.</strong> A ported, live handler can still have no carrier - no shipped scene issuing that opcode. For the field VM a disc-wide opcode census answers it per arm, and its zeros separate &ldquo;no fixture drives this&rdquo; from &ldquo;there is nothing to drive&rdquo;.</li>
+    <li><strong>Whether the disc uses an op is a third fact.</strong> A ported, live handler can still have no carrier - no shipped scene issuing that opcode. For the field VM a disc-wide <a href="../tooling/field-op-census.html">opcode census</a> answers it per arm, and its zeros separate &ldquo;no fixture drives this&rdquo; from &ldquo;there is nothing to drive&rdquo;.</li>
   </ul>
 </section>
 
@@ -77,61 +77,151 @@
 
 <section class="doc-section" id="inventory">
   <h2>The inventory</h2>
-  <p>One row per dispatcher: the routine that drives it, the size of its opcode or state space, and the port module that implements it. PROT is the disc's main archive of numbered entries.</p>
+  <p>One row per dispatcher: the routine that drives it, the size of its opcode or state space, how far it is decoded, and the port module that implements it. PROT is the disc's main archive of numbered entries, and a table address is the dispatcher's jump table. The op and state spaces are structural invariants, read off the dispatcher's bound in the disassembly (the <code>sltiu</code> immediate before the <code>jr</code>), not off the port.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Subsystem</th><th>Driver</th><th>Op / state space</th><th>Port</th></tr></thead>
+    <thead><tr><th>Subsystem</th><th>Driver</th><th>Op / state space</th><th>Decode</th><th>Port</th></tr></thead>
     <tbody>
-      <tr><td><a href="actor-vm.html">Actor / sprite VM</a></td><td><code>FUN_801D6628</code></td><td>13 opcodes, table <code>0x801CED70</code></td><td><code>engine-vm</code> root; live in the shop widget choreography</td></tr>
-      <tr><td><a href="move-vm.html">Move VM</a></td><td><code>FUN_80023070</code></td><td>71 opcodes <code>0x00..0x46</code>, table <code>0x80010778</code></td><td><code>move_vm</code></td></tr>
-      <tr><td><a href="move-vm-overlay-ext.html">Move-VM extension</a></td><td><code>FUN_801D362C</code></td><td>61 sub-opcodes, table <code>0x801CE868</code></td><td><code>move_vm::ext</code></td></tr>
-      <tr><td><a href="motion-vm.html">Motion VM</a>, pursue / patrol</td><td><code>FUN_8003774C</code></td><td>22-slot table <code>0x80010EE0</code></td><td><code>motion_vm</code></td></tr>
-      <tr><td><a href="motion-vm.html">Motion VM</a>, scripted</td><td><code>FUN_80038158</code></td><td>32-slot table <code>0x80010FE8</code>, ops <code>0x01..=0x20</code></td><td><code>ambient_motion</code></td></tr>
-      <tr><td><a href="script-vm.html">Field / event VM</a></td><td><code>FUN_801DE840</code></td><td>43 opcodes <code>0x21..0x4F</code> with gaps</td><td><code>field</code></td></tr>
-      <tr><td><a href="script-vm-menuctrl.html">Field VM MENU_CTRL</a></td><td>inline in the field VM</td><td>16 outer nibbles; two reach the error printer</td><td><code>field::step::menu_ctrl</code></td></tr>
-      <tr><td><a href="effect-vm.html">Effect VM</a></td><td><code>FUN_801E0088</code></td><td><strong>none</strong> - see <a href="#effect-vm">the effect VM</a></td><td><code>effect_vm</code></td></tr>
-      <tr><td><a href="battle-action.html">Battle-action SM</a></td><td><code>FUN_801E295C</code></td><td>256-slot table <code>0x801CED44</code>, sparse bands, no default arm</td><td><code>battle_action</code></td></tr>
-      <tr><td><a href="world-map.html">World-map entity SM</a></td><td><code>FUN_801DA51C</code></td><td>5 states</td><td><code>engine-field::world_map_entity</code></td></tr>
-      <tr><td><a href="tile-board.html">Tile-board walk SM</a></td><td><code>FUN_801EF2B0</code></td><td>15 states, table <code>0x801CF65C</code></td><td><code>engine-minigames::tile_board</code></td></tr>
-      <tr><td><a href="cast-module.html">Cast-module phase machine</a></td><td>one tick per PROT 0903..0966 image</td><td>per image: the <code>ctx+0x279</code> byte through a word table or a compare chain</td><td><code>cast_module_ticks</code></td></tr>
-      <tr><td>Per-actor anim dispatch</td><td><code>FUN_80021DF4</code></td><td>7 dispatch bytes at <code>actor[+0x5A]</code></td><td><code>anim_vm</code></td></tr>
-      <tr><td>Title-screen tick</td><td><code>FUN_801DD35C</code></td><td>25-slot table <code>0x801CF244</code></td><td><code>title_overlay</code>, owned by <code>engine-title::title::TitleSession</code></td></tr>
-      <tr><td>Per-prim render dispatch</td><td><code>FUN_80043390</code></td><td>20 kind slots &times; 4 alpha banks</td><td><code>prim_dispatch</code></td></tr>
-      <tr><td>Status-effect ticker</td><td><code>FUN_801E752C</code></td><td>per-actor condition set</td><td><code>status_effects</code></td></tr>
+      <tr><td><a href="actor-vm.html">Actor / sprite VM</a></td><td><code>FUN_801D6628</code></td><td>13 opcodes, table <code>0x801CED70</code></td><td>resolved</td><td><code>legaia_engine_vm</code> root</td></tr>
+      <tr><td><a href="move-vm.html">Move VM</a></td><td><code>FUN_80023070</code></td><td>71 opcodes <code>0x00..0x46</code>, table <code>0x80010778</code></td><td>resolved</td><td><code>move_vm</code></td></tr>
+      <tr><td><a href="move-vm-overlay-ext.html">Move-VM <code>0x2F</code> extension</a></td><td><code>FUN_801D362C</code></td><td>61 sub-opcodes <code>0x00..0x3C</code>, table <code>0x801CE868</code></td><td>resolved</td><td><code>move_vm::ext</code></td></tr>
+      <tr><td><a href="motion-vm.html">Motion VM</a>, pursue / patrol</td><td><code>FUN_8003774C</code></td><td>22-slot table <code>0x80010EE0</code>, index <code>(op &amp; 0x7F) - 0x37</code></td><td>resolved</td><td><code>motion_vm</code></td></tr>
+      <tr><td><a href="motion-vm.html">Motion VM</a>, scripted</td><td><code>FUN_80038158</code></td><td>32-slot table <code>0x80010FE8</code>, ops <code>0x01..=0x20</code></td><td>resolved</td><td><code>ambient_motion</code> + <code>ambient_motion_ops</code></td></tr>
+      <tr><td><a href="script-vm.html">Field / event VM</a></td><td><code>FUN_801DE840</code></td><td>43 opcodes <code>0x21..0x4F</code> with gaps</td><td>resolved</td><td><code>field</code></td></tr>
+      <tr><td><a href="script-vm-menuctrl.html">Field VM <code>0x4C</code> MENU_CTRL</a></td><td>inline in <code>FUN_801DE840</code></td><td>16 outer nibbles; <code>B</code> and <code>F</code> reach retail's error printer, <code>F</code> sub-<code>F</code> excepted</td><td>resolved</td><td><code>field::step::menu_ctrl</code></td></tr>
+      <tr><td><a href="effect-vm.html">Effect VM</a></td><td><code>FUN_801E0088</code></td><td><strong>none</strong> - see <a href="#effect-vm">the effect VM</a></td><td>resolved</td><td><code>effect_vm</code></td></tr>
+      <tr><td><a href="battle-action.html">Battle-action SM</a></td><td><code>FUN_801E295C</code></td><td>256-slot table <code>0x801CED44</code>, sparse handled bands, no default arm</td><td>partial</td><td><code>battle_action</code></td></tr>
+      <tr><td><a href="world-map.html">World-map entity SM</a></td><td><code>FUN_801DA51C</code></td><td>5 states</td><td>resolved</td><td><code>engine-field::world_map_entity</code></td></tr>
+      <tr><td><a href="tile-board.html">Tile-board walk SM</a></td><td><code>FUN_801EF2B0</code> in PROT 0897</td><td>15 states, table <code>0x801CF65C</code></td><td>resolved</td><td><code>engine-minigames::tile_board</code></td></tr>
+      <tr><td><a href="cast-module.html">Cast-module phase machine</a></td><td>one tick body per PROT 0903..0966 image</td><td>per image: the <code>ctx+0x279</code> phase byte through a word table or a <code>beq</code> / <code>slti</code> chain</td><td>resolved</td><td><code>cast_module_ticks</code> + <code>cast_arm_ticks</code> + <code>seru_magic_ticks</code></td></tr>
+      <tr><td>Per-actor anim dispatch</td><td><code>FUN_80021DF4</code></td><td>7 dispatch bytes <code>0x01..=0x07</code> at <code>actor[+0x5A]</code></td><td>resolved</td><td><code>anim_vm</code> / <code>actor_tick</code></td></tr>
+      <tr><td>Ambient facing channel</td><td><code>FUN_80038158</code> ops <code>0x04</code> / <code>0x0D</code></td><td>2 of the 32-slot table</td><td>resolved</td><td><code>ambient_motion</code>, the same interpreter as the scripted motion VM</td></tr>
+      <tr><td><a href="#title-tick">Title-screen tick</a></td><td><code>FUN_801DD35C</code></td><td>25-slot table <code>0x801CF244</code>, sub-mode word <code>+0x204</code></td><td>resolved</td><td><code>title_overlay</code></td></tr>
+      <tr><td>Per-prim render dispatch</td><td><code>FUN_80043390</code></td><td>20 kind slots &times; 4 alpha banks</td><td>resolved</td><td><code>prim_dispatch</code></td></tr>
+      <tr><td>Status-effect ticker</td><td><code>FUN_801E752C</code></td><td>per-actor condition set</td><td>resolved</td><td><code>status_effects</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>Every row has a live caller in the port.</p>
+  <p>Every row has a live caller in the port; the remaining exceptions are support modules, listed under <a href="#inert">ported but inert</a>. Three rows name a specific caller:</p>
+  <ul class="bullets">
+    <li><strong>Actor / sprite VM:</strong> the shop widget choreography (<code>engine-menus::menu_widget</code>).</li>
+    <li><strong>Cast-module phase machine:</strong> <code>World::run_cast_module_code</code>. Its tick bodies are named by the battle overlay's tables at <code>0x801CF4EC</code> / <code>0x801CF56C</code> (PROT 0898).</li>
+    <li><strong>Title-screen tick:</strong> <code>TitleSession</code> (<a href="#title-tick">below</a>).</li>
+  </ul>
   <p>The battle-action state machine is the one row whose decode is graded partial: its table is sparse and not every band is mapped.</p>
+</section>
+
+<section class="doc-section" id="rows-that-need-a-note">
+  <h2>Four rows that need more than a row</h2>
+  <p>Four entries of the table cannot be read correctly from their cells: one is 64 dispatchers, one has no opcodes, one reads as two rows, and one is hosted by an overlay it does not serve.</p>
 
   <h3 id="cast-band">The cast band is 64 dispatchers and one row</h3>
-  <p>Each of the 64 slot-B images carries its own phase machine over the same context byte, so the &ldquo;cast-module phase machine&rdquo; is not one interpreter - it is a family that shares an ABI.</p>
-  <p>The battle-action state machine re-enters the paged module&rsquo;s tick every frame and advances only on a zero return. See <a href="cast-module.html">cast modules</a>.</p>
+  <p>A <a href="../reference/glossary.html#t-cast-module">cast module</a> is one of the 64 small code images (PROT 0903..0966) that the battle pages into its second overlay window, <a href="../reference/glossary.html#t-slot-a-slot-b">slot B</a>, for the length of one summon or special attack. The band is the one entry whose "op space" column cannot name a single table, because there is no single dispatcher.</p>
+  <ul class="bullets">
+    <li><strong>64 bodies.</strong> Each image carries its own tick body, and each body switches on the same battle-context byte <code>+0x279</code> through whichever shape its module was compiled with: a word table at the image head for some, a <code>beq</code> / <code>slti</code> chain for others, with per-module bounds running from five arms to thirty-two.</li>
+    <li><strong>One row.</strong> What makes it one row rather than 64 is that the <strong>phase byte is shared</strong>: one battle context, one byte, re-entered every frame by the battle-action state machine until the resident body reports done.</li>
+  </ul>
+  <p>Three properties follow, and they are why the band belongs in this census rather than under "battle":</p>
+  <ol class="seq">
+    <li><strong>A stuck gate is a softlock.</strong> A module phase whose exit gate can never pass hangs the battle, because the drive loop has no timer.</li>
+    <li><strong>A body is only meaningful as an <code>(entry, address)</code> pair.</strong> <code>0x801F69D8</code> alone is the tick body of six modules, so a dispatcher keyed on the address runs the wrong choreography for five of them.</li>
+    <li><p><strong>How long an arm holds is not in the disassembly.</strong> The dwell is a countdown resident in the module, and its drain is a per-arm multiplier of the scratchpad frame byte at <code>0x1F800393</code>: the product with <code>0x1F80037D</code>, twice that byte, or once it. So a drain measured on one arm describes that arm, and a run that stops short of expiry is indistinguishable from a gate firing.</p>
+      <p>The dwell is measured per arm for the player-Seru half and for all fourteen trampoline-reached arms. Two of them, PROT 0943's <code>0x40</code> and PROT 0944's <code>0x53</code>, read as faulting before their first tick until the caster was changed. The body does tick; the unmapped read is the main executable walking a caster whose spell-entry array is shorter than the clip the arm stages. The tables are on <a href="cast-module.html">cast modules</a>.</p></li>
+  </ol>
 
   <h3 id="effect-vm">The effect VM has no opcode space</h3>
   <p>A low opcode count is not evidence of an incomplete decode, and here the count is zero by construction. <code>FUN_801E0088</code> has no central switch on a per-slot opcode byte: the bytes that look like state tokens are 5.3 fixed-point <strong>wait counters</strong>, and the walker is a pair of countdown-driven cursor walks.</p>
   <aside class="callout callout-trap">
     <p>Searching for its opcode table is a documented dead end.</p>
   </aside>
+  <p>The port runs on the live path: <code>World::tick_effects</code> sweeps <code>Pool::tick_retail</code> once per retail frame from the per-frame tick.</p>
+
+  <h3 id="scripted-motion">The scripted motion VM has one interpreter and one static decoder</h3>
+  <p><code>FUN_80038158</code> is the one entry that reads as two rows. Its bytecode arrives as tail-section 1 of the MAN (the scene's object and script file) rather than through the actor tick's own buffer, so a <em>static</em> decode of the same bytes exists alongside the running VM. The two are not rival ports:</p>
+  <dl class="kv terms">
+    <dt>The interpreter</dt>
+    <dd>
+      <p><code>legaia_engine_motion_vm::ambient_motion</code>. Its loop reaches all twenty-four case bodies that the table's twenty-six defined op bytes select.</p>
+      <p>The bodies are split across two files for length only: the facing ramps, the walk ops, the waits and the ramp scheduler in <code>ambient_motion.rs</code>, the rest in <code>ambient_motion_ops.rs</code> as further <code>impl</code> blocks on the same type. Nothing is stepped over by width.</p>
+    </dd>
+    <dt>The static decoder</dt>
+    <dd><code>legaia_engine_field::man_field_scripts::npc_motion</code> answers questions about a stream without running it: which placement a record binds to, what pace its walk ops carry, what its first <code>0x17</code> default-move write is. The scene loader uses it to seed the channels that the interpreter then ticks.</dd>
+  </dl>
+  <p>Several arms write state that no engine mechanism consumes yet. They are named on <a href="motion-vm.html">motion VM</a>, which is the page to read before assuming an op is missing rather than un-consumed.</p>
+
+  <h3 id="title-tick">One function, two ports: the title-screen tick lives in the menu overlay</h3>
+  <p><code>FUN_801DD35C</code> is a single 3026-instruction dispatcher, and its disassembly is <strong>identical</strong> across the <code>overlay_menu</code>, <code>overlay_title</code>, <code>overlay_save_ui_*</code> and <code>overlay_shop_save</code> dumps. That is one resident function under many scenario labels, the same shape that settled where the <a href="move-vm-overlay-ext.html"><code>0x2F</code> extension</a> lives.</p>
+  <p><strong>Which overlay owns it</strong> is settled by a byte search. Its 48-byte prologue occurs exactly once on the disc, inside PROT <strong>0899</strong> at file <code>+0xEB44</code> (<code>0x801CE818 + 0xEB44</code> reproduces the address), and it is absent from <code>SCUS_942.54</code>, the main executable. The short <code>overlay_801dd35c.txt</code> that reads differently is a 436-byte PROT 0897 routine, <code>FUN_801DD310</code>, at an aliased address.</p>
+  <p><strong>What it does is the title-screen tick.</strong> It is hosted in the menu overlay's image, but it is not the menu overlay's top-level dispatcher. The routine's own operands show that:</p>
+  <ul class="bullets">
+    <li><strong>Its sub-mode writes stay in the title's range.</strong> Its 56 <code>sw ..,0x204(..)</code> writes store only <code>0x02..=0x18</code>, inside the jump table's <code>sltiu v0,s2,0x19</code> bound at <code>0x801DD7F8</code>. The pause-menu, shop and inn screen bytes that the port's <code>menu.rs</code> enumerates are never written by it, and the <code>0x70</code> literals in its body are the <code>y</code> argument of the centred-text helper <code>FUN_801E1C1C</code>.</li>
+    <li><strong>Its mode stores are the title's exits.</strong> Its two stores into the master game mode <code>0x8007B83C</code> are <code>0x1A</code> at <code>0x801DDCF0</code> (attract movie) and <code>2</code> at <code>0x801DFC00</code> (NEW GAME into the field).</li>
+    <li><strong>Its one caller is the title mode.</strong> <code>FUN_801E36A0</code> (0899 <code>+0x14E88</code>) is nine instructions: <code>jal 0x801dd35c</code> with both arguments zeroed, spawned by master mode 22.</li>
+  </ul>
+  <p>So in the port <code>title_overlay.rs</code> carries the <code>PORT:</code> tag for this routine and <code>menu.rs</code> only a <code>REF:</code>. <code>menu.rs</code> remains the engine's own pause / shop / inn screen graph - its state bytes are engine-chosen and its per-screen behaviour is sourced from <a href="shop.html">shop</a>, <a href="inn.html">inn</a> and <a href="field-menu.html">field menu</a> - and is not a port of this routine.</p>
+
+  <h4 id="title-menu-laws">What of the tick runs on both hosts</h4>
+  <p><code>TitleMenuState::step</code> is the executable half: the <code>AttractIdle</code> (<code>0x10</code>) block at <code>0x801DDB74..0x801DDCF4</code>, which is where every player-visible rule of the title menu lives.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Rule</th><th>Retail</th><th>In the port</th></tr></thead>
+    <tbody>
+      <tr><td>Cursor step</td><td>Down <code>0x4000</code> is <code>+1</code>, Up <code>0x1000</code> is <code>-1</code>, cue <code>0x21</code> (<code>0x801DDB9C..0x801DDBE0</code>)</td><td><code>TitleMenuState::step</code></td></tr>
+      <tr><td>Row space</td><td><code>andi v1,v1,0x1</code> at <code>0x801DDC00</code>: two rows</td><td><code>TITLE_MENU_ROWS</code></td></tr>
+      <tr><td>Confirm</td><td><code>pad &amp; 0x844</code> (Start / L1 / Cross), cue <code>0x20</code> (<code>0x801DDC04</code>)</td><td><code>TitleMenuEvent::Confirmed</code></td></tr>
+      <tr><td>Input freeze</td><td>the whole block is skipped while the countdown is <code>&lt; 0x11</code> (<code>0x801DDB84</code>)</td><td><code>ATTRACT_INPUT_FREEZE_BELOW</code></td></tr>
+      <tr><td>Attract countdown</td><td><code>0x5DC</code>, re-armed on any held pad, <code>-= frame scalar</code> (<code>0x801DDC74..0x801DDCC8</code>)</td><td><code>TitleMenuState::countdown</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>One owner.</strong> <code>engine-title::title::TitleSession</code> owns one <code>TitleMenuState</code> and steps it every frame, so the native window and the browser play page share it without either <a href="../reference/glossary.html#t-host">host</a> changing.</li>
+    <li><strong>CONTINUE is live.</strong> The shipped front end opens every title with CONTINUE live, as retail does. The <code>continue_enabled</code> row skip remains only for the synthetic <code>legaia-engine title</code> driver, and the module docs say so.</li>
+    <li><strong>The whole dispatcher is ported beside it</strong> as <code>title_overlay::TitleTickState::step</code>: one arm per sub-mode plus the shared epilogue, over the state fields the handlers read. Its graph is the <code>STATE_204_WRITES</code> table - all 56 <code>state[+0x204]</code> stores, each with the handler and guard it belongs to - and <code>cold_boot_reachable_modes</code> walks it.</li>
+    <li><strong>Which sub-mode a cold boot shows is settled:</strong> <code>0x10</code>, always (<a href="boot.html">boot</a>).</li>
+  </ul>
+  <h4>The attract movie is wired per host</h4>
+  <p>The attract fire arm is wired on <strong>both</strong> hosts behind <code>TitleSession::attract_enabled</code>. Each host sets it for itself, because a host with no movie destination would freeze input for the last sixteen frames of every idle period and then do nothing.</p>
+  <ul class="bullets">
+    <li><strong>The native window</strong> plays retail's <code>fmv_id 0</code> through the same MDEC path the field VM's movie trigger uses.</li>
+    <li><strong>The browser play page</strong> enters the same <code>TitlePhase::Attract</code> and plays it through its own movie lane (<code>play_fmv</code>): the page slices the STR segment out of the disc bytes it holds, and the engine decodes it. It counts a skip only when the page never installed the segment.</li>
+  </ul>
+
+  <h3 id="one-copy">There is one copy of the <code>0x2F</code> extension dispatcher</h3>
+  <p><code>FUN_801D362C</code> exists once, in the field overlay (PROT 0897). It is not one flavour per overlay: all seven dumps - six derived from captures and the static one of 0897 - carry the same 1293 instructions with a byte-identical disassembly section. The spread in whole-file line counts between those dumps is header and decompiled-section noise.</p>
+  <p>The consequence is a real constraint on the engine: op <code>0x2F</code> is executable only while 0897 is resident, so battle-side move records cannot reach the extension dispatcher at all.</p>
 </section>
 
 <section class="doc-section" id="inert">
   <h2>Ported but inert</h2>
-  <p>&ldquo;Inert&rdquo; is a reachability statement, not a correctness one. Two support modules stay inert today, and neither is owed a host:</p>
+  <p>&ldquo;Inert&rdquo; is a reachability statement, not a correctness one: the port is faithful and tested, and nothing outside its own crate calls it. Three things stay inert today:</p>
+  <dl class="kv terms">
+    <dt><code>title_prim</code></dt>
+    <dd><code>engine-title::title_prim</code> is the executable's sprite-emit dispatcher <code>FUN_800198E0</code>, beside two forwarding shims for the libgpu wrappers <code>FUN_80058298</code> / <code>FUN_80058490</code> that carry <code>REF:</code> only. It has no caller outside its own module and is tagged <code>REPLACED-BY:</code> the <code>engine-ui</code> title / save draw-list builders, so no host is owed it.</dd>
+    <dt><code>move_vm_overlay_ext::step</code> / <code>walk</code></dt>
+    <dd>
+      <p>A standalone walker over <code>FUN_801D362C</code>, and <strong>no host is owed it</strong>. A disc-wide five-form reference scan for <code>0x801D362C</code> finds exactly one caller, the move-VM arm in the main executable at <code>0x80023AE0</code>, and the port hosts that caller live through <code>move_vm::ext::ext_default_dispatch</code> (the default body of <code>MoveHost::ext_dispatch</code>, inherited by <code>engine-core::world::vm_hosts</code>).</p>
+      <p>The module's <code>canonical_size</code> width table is live on its own account: it is the disassembly-sourced mirror that <code>move_vm::ext</code> is tested against, and the VDF-pulse scanner (<code>engine-field::vdf_pulse</code>) reads it to skip <code>0x2F</code> instructions.</p>
+    </dd>
+    <dt><code>World::run_actor_bytecode</code> / <code>FieldDemoHandler</code></dt>
+    <dd>A demo-only field-actor host for the actor VM. The interpreter itself is live through the menu widgets (below).</dd>
+  </dl>
+  <h3>Live, and worth knowing why</h3>
   <ul class="bullets">
-    <li><strong><code>engine-title::title_prim</code></strong> - the executable's sprite-emit dispatcher, beside two forwarding shims for libgpu wrappers. It is marked as replaced by the <code>engine-ui</code> title and save draw-list builders.</li>
-    <li><strong>A standalone walker over the <code>0x2F</code> dispatcher.</strong> A disc-wide reference scan finds exactly one caller of that dispatcher, and the port hosts that caller.</li>
+    <li><strong>The actor / sprite VM</strong> (<code>legaia_engine_vm::run</code>). Its programs are data resident in the menu overlay (<a href="../formats/window-script.html">window scripts</a>; parser <code>legaia_game_tables::widget_script</code>). <code>MenuRuntime::tick</code> runs the shop-open and Sell slide-away programs through the interpreter over <code>MenuWidgetState</code> (<code>engine-menus::menu_widget</code>), on the transitions that retail's <code>FUN_801DAFD4</code> drives. Triage: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/reach-triage.md" target="_blank" rel="noopener"><code>docs/tooling/reach-triage.md</code></a>.</li>
+    <li><strong><code>title_overlay</code>.</strong> <code>TitleSession</code> (<code>engine-title::title</code>) owns both the menu half (<a href="#title-menu-laws"><code>TitleMenuState</code></a>) and a <code>TitleTickState</code>.</li>
+    <li><strong><code>vram_rect_copy</code></strong> is called from <code>engine-core::world::vram_rect_fx</code>.</li>
   </ul>
-  <p>Two further cases sit outside that list:</p>
+  <h3>Three cases the lists above do not show</h3>
   <ul class="bullets">
-    <li>A live arm whose host hook is still its trait default is inert too, and no reachability column shows it.</li>
-    <li>One module is not a port at all: <code>engine-system::movie::cutscene_trigger</code> is a static catalogue of the three retail writers of the movie game mode, read only by tests and docs; the triggers it names run through the field VM&rsquo;s op <code>0x4C</code> movie arm and the title&rsquo;s attract arm.</li>
+    <li><strong>A hook left on its default.</strong> A live arm whose host hook is still its trait default is inert too, and no reachability column shows it (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/live-audit-triage.md" target="_blank" rel="noopener"><code>docs/tooling/live-audit-triage.md</code></a>).</li>
+    <li><strong>A module that is not a port at all.</strong> <code>cutscene_trigger</code> (<code>engine-system::movie::cutscene_trigger</code>) is a static catalogue of the three retail writers of the <code>StrInit</code> (movie) game mode, with no <code>PORT:</code> tag. Only tests and doc links read it; the trigger paths it names run through the field VM&rsquo;s op <code>0x4C</code> <code>0xE2</code> arm and <code>TitleSession</code>&rsquo;s attract arm.</li>
+    <li><strong>A false "live" in the audit.</strong> In <code>port-catalog.py --live-audit</code>, <code>move_vm_overlay_ext</code>'s <code>step</code> and <code>walk</code> show as <em>live</em>, and they are not. Both names collide with live free functions in the same crate (<code>motion_vm::step</code> among them), which is why neither carries a <code>NOT WIRED:</code> tag.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>The per-row decode status, the two-ports-of-one-function note on the title tick, the inert list and the count of dispatcher copies are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/vm-inventory.md" target="_blank" rel="noopener"><code>docs/subsystems/vm-inventory.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="move-vm.html">Move VM</a>
