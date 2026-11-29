@@ -32,7 +32,7 @@
   <p>A crate is compiled whole when it or anything under it changes, because cargo has no early cut-off on an unchanged interface. So the cost of an edit is the crates above it in the dependency graph.</p>
   <p>An edit in <code>engine-core</code> recompiles everything from <code>engine-scene-host</code> up to <code>engine-shell</code>&rsquo;s <code>integration</code> test binary, each from scratch under <code>release-test</code>.</p>
   <p><code>dev-fast</code> recompiles the same crates, and each reuses the codegen units the edit did not reach. That is the whole difference, and it is an order of magnitude on an edit in the middle of the graph.</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An edit in engine-core recompiles the chain above it: engine-scene-host, engine-session, engine-netplay, web-play, parity, engine-shell and its integration binary. Under release-test each is compiled whole; under dev-fast each reuses the codegen units the edit did not reach.">
       <defs><marker id="bs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-warn" x="10" y="30" width="130" height="50" rx="4"/><text class="dg-label" x="75" y="60">engine-core</text>
@@ -49,6 +49,18 @@
     </svg>
     <figcaption>The chain is why profile choice matters more than any one crate&rsquo;s compile time.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <p>An edit in <code>engine-core</code> recompiles the chain above it:</p>
+    <ol class="seq">
+      <li><code>engine-core</code>, where the edit is</li>
+      <li><code>engine-scene-host</code></li>
+      <li><code>engine-session</code></li>
+      <li><code>engine-netplay</code>, <code>web-play</code> and <code>parity</code></li>
+      <li><code>engine-shell</code> and its integration binary</li>
+    </ol>
+    <p>Under <code>release-test</code> each is compiled whole. Under <code>dev-fast</code> the same crates reuse the codegen units the edit did not reach.</p>
+    <p class="caption">The chain is why profile choice matters more than any one crate&rsquo;s compile time.</p>
+  </div>
   <p>Four measurements say where the compile time itself goes:</p>
   <ul class="bullets">
     <li>LLVM dominates. Type-checking and borrow-checking are a small part of nearly every crate.</li>

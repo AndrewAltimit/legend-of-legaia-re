@@ -79,7 +79,7 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
   </div>
   <h3 id="frame">One rotation converts the game's axes to glTF's</h3>
   <p>Every position in the export is in one coordinate frame, a half-turn of the game's own:</p>
-  <figure class="diagram">
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PSX frame has X right, Y down and Z into the screen. The export frame maps a point x, y, z to x, minus y, minus z: a 180-degree turn about X, with determinant plus one, so Y points up as glTF expects and nothing is mirrored. Triangle winding is reversed, because a PSX front face runs clockwise on the Y-down screen and glTF's front face runs counter-clockwise.">
       <defs><marker id="vw-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label" x="140" y="24">PSX world</text>
@@ -99,6 +99,15 @@ legaia-engine export-glb --party --out glb-export              # Vahn, Noa, Gala
     </svg>
     <figcaption>Both frames are right-handed, so one rotation is the whole conversion: stand at the eye retail's camera uses, look where it looks, and a glTF viewer draws what retail draws. The world glb, the NPC and prop files and every number in the manifest share this frame (<code>conventions.world_frame: "psx_rx180"</code>), and placement rotations carry all three authored angles, so a leaning plank keeps its tilt.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv terms">
+      <dt>PSX world</dt><dd>X right, Y down, Z into the screen.</dd>
+      <dt>The conversion</dt><dd><code>(x, y, z) &rarr; (x, &minus;y, &minus;z)</code>: a 180-degree turn about X, with determinant +1.</dd>
+      <dt>Export (glTF)</dt><dd>X right, Y up, Z toward the viewer.</dd>
+      <dt>Winding</dt><dd>It is a rotation, not a mirror. Triangle winding is reversed, because a PSX front face runs clockwise on the Y-down screen and glTF's front face runs counter-clockwise, so retail's front faces stay front-facing.</dd>
+    </dl>
+    <p class="caption">Both frames are right-handed, so one rotation is the whole conversion: stand at the eye retail's camera uses, look where it looks, and a glTF viewer draws what retail draws. The world glb, the NPC and prop files and every number in the manifest share this frame (<code>conventions.world_frame: "psx_rx180"</code>).</p>
+  </div>
   <ul class="bullets">
     <li><strong>Winding.</strong> Retail's field front face runs clockwise on its Y-down screen; glTF's runs counter-clockwise, so the bake reverses every triangle and a viewer that culls by winding keeps what retail's cull keeps. Materials stay double-sided anyway: retail's camera never walks round a building, and a VR player does.</li>
     <li><strong>The landmark test.</strong> Handedness is settled by looking, not by counting reflections: render the raw glb from a retail state's own camera, and the picture must match retail's frame better than its left-right flip.</li>

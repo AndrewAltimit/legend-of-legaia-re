@@ -14,7 +14,7 @@
     <li><strong>Measure how far the engine can be played</strong> with the pad as the only actuator. The two ladders below score chapter 1 that way.</li>
   </ul>
   <p>The round trip has four stages:</p>
-  <ol class="steps">
+  <ol class="steps steps-vertical">
     <li><b>Record</b><span>play in the window; every pad-mask change is logged, Escape flushes the file <code>legaia-engine record</code></span></li>
     <li><b>Replay file</b><span><code>j-replay-v1</code> TOML: meta + sparse pad events + optional checkpoints <code>replay.rs</code></span></li>
     <li><b>Replay</b><span>a synthetic <code>World</code> ticks once per frame; per-frame mode trace out as JSONL <code>legaia-engine replay</code></span></li>

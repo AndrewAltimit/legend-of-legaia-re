@@ -19,7 +19,7 @@
     <li>a result anyone can reproduce from their own disc, including overlays nobody has captured live.</li>
   </ul>
   <p>The pipeline has four stages. A <em>base</em> is the RAM address an overlay's first byte loads at, and <code>jal</code> is the MIPS call instruction:</p>
-  <ol class="steps">
+  <ol class="steps steps-vertical">
     <li><b>PROT entry</b><span>the overlay's on-disc bytes, exactly <code>[entry start, next entry start)</code> <code>legaia-prot</code></span></li>
     <li><b>Recover the base</b><span>vote <code>B = jal_target - prologue_offset</code> over the internal call graph; cross-check with an anchor function <code>asset overlay scan</code></span></li>
     <li><b>Pin identity</b><span>row in <code>static-overlays.toml</code>: entry, base, eligibility, sha256 of the as-loaded bytes <code>asset overlay generate / verify</code></span></li>

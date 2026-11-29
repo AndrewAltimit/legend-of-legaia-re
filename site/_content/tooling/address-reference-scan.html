@@ -14,7 +14,7 @@
   </ul>
   <p>Reach for this scan whenever a <a href="port-catalog.html">port-catalog</a> row says "no caller", before you either port the routine or declare it dead. It is the instrument behind the rule that <strong>zero static callers in <code>SCUS_942.54</code> does not mean dead in retail</strong>.</p>
   <p>One run takes an address through four stages:</p>
-  <ol class="steps">
+  <ol class="steps steps-vertical">
     <li><b>One address</b><span>a stalled worklist row, or a whole table via <code>--range</code></span></li>
     <li><b>Sweep five forms</b><span>word / <code>lui</code> pair / <code>jal</code> / <code>j</code> / branch, over SCUS + 31 overlays (+ raw PROT) <code>find-address-word-refs.py</code></span></li>
     <li><b>Attribute + classify</b><span>each hit named by image; word hits triaged as table / template / incidental <code>static-overlays.toml</code></span></li>
