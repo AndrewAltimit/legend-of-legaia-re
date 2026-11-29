@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>Two state machines share a battle. The <strong>command flow</strong> on this page collects the party&rsquo;s commands; the <strong>action SM</strong> (the <a href="battle-action.html">action state machine</a>) then plays them out. Each is a cursor byte in the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct written <code>ctx</code> below: the flow byte is <code>ctx[+0x06]</code> and the action byte is <code>ctx[+0x07]</code>. Routines are named by their RAM address (<a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></a>); <a href="../reference/glossary.html#t-retail">retail</a> is the shipped game and the <a href="../reference/glossary.html#t-port">port</a>, or engine, is this project&rsquo;s reimplementation.</p>
+  <p>Two state machines share a battle. The <strong>command flow</strong> on this page collects the party&rsquo;s commands; the <strong>action SM</strong> (the <a href="battle-action.html">action state machine</a>) then plays them out. Each is a cursor byte in the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the per-battle struct written <code>ctx</code> below: the flow byte is <code>ctx[+0x06]</code> and the action byte is <code>ctx[+0x07]</code>. A <strong>seat</strong> is a combatant&rsquo;s slot number in the battle&rsquo;s actor table (the party first, then the monsters). Routines are named by their RAM address (<a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></a>); <a href="../reference/glossary.html#t-retail">retail</a> is the shipped game and the <a href="../reference/glossary.html#t-port">port</a>, or engine, is this project&rsquo;s reimplementation.</p>
   <dl class="kv">
     <dt>Driver</dt><dd><code>FUN_801D0748</code> in the battle overlay (PROT 0898, base <code>0x801CE818</code>)</dd>
     <dt>State</dt><dd>One byte, <code>ctx[+0x06]</code>. Dispatch is a comparison tree at <code>0x801D0C84..0x801D0DC8</code>, not a jump table; 22 live cases, everything else falls to a default</dd>
@@ -121,19 +121,18 @@
     </tbody>
   </table>
   </div>
-  <p class="dg-note">The &ldquo;leaves to&rdquo; column is the exhaustive set of byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
+  <p class="provenance">The &ldquo;leaves to&rdquo; column is the exhaustive set of byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
 
   <h3>Three things in the table that are easy to get wrong</h3>
-  <ul class="bullets">
-    <li>
-      <strong>The target sub-cursors are two disjoint runs</strong>, <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. Nothing handles <code>0x5F..0x63</code>.
-      <br>The row's target flags pick one: <code>0x40</code> the enemy side, <code>0x20</code> every target on it.
-      <br>Raising an all-target state writes the side's group code into the member's target byte <code>+0x1DD</code> (<code>9</code> for every monster, <code>8</code> for the whole party), and backing out re-picks the first living monster.
-      <br>The Spikefish Flute is the one consumable that reaches the all-enemies state <code>0x5D</code>.
-    </li>
-    <li><strong>The one-ally cursors open on the caster.</strong> <code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</li>
-    <li><strong><code>0xFF</code> is not a case.</strong> Nothing tests for it; idle is reached by falling through to the default like any unlisted value. <code>0xFE</code> is the real &ldquo;round armed&rdquo; case.</li>
-  </ul>
+  <h4>The target sub-cursors are two disjoint runs</h4>
+  <p>The two runs are <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. Nothing handles <code>0x5F..0x63</code>.</p>
+  <p>The row's target flags pick one: <code>0x40</code> the enemy side, <code>0x20</code> every target on it.</p>
+  <p>Raising an all-target state writes the side's group code into the member's target byte <code>+0x1DD</code> (<code>9</code> for every monster, <code>8</code> for the whole party), and backing out re-picks the first living monster.</p>
+  <p>The Spikefish Flute is the one consumable that reaches the all-enemies state <code>0x5D</code>.</p>
+  <h4>The one-ally cursors open on the caster</h4>
+  <p><code>0x64</code> (item) and <code>0x65</code> (magic) start on the acting member's own seat; Left adds one to the seat and Right subtracts one, both wrapping on the party count.</p>
+  <h4><code>0xFF</code> is not a case</h4>
+  <p>Nothing tests for it; idle is reached by falling through to the default like any unlisted value. <code>0xFE</code> is the real &ldquo;round armed&rdquo; case.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">A state number means nothing without its byte</p>
     <p>This byte and the action SM's <code>ctx[+0x07]</code> are cursors over the same struct and their value spaces collide: <code>ctx[7] == 0x64</code> is the start of a party run, <code>ctx[6] == 0x64</code> is a target confirm. Say which byte a state number belongs to.</p>
@@ -199,7 +198,11 @@
 
   <h3>A press waits for the battle frame</h3>
   <p>The flow, the action state machine, the item and magic windows and the tutorial all read the pad word the pad builder latched at the previous frame's end (<code>_DAT_8007B874</code>). A press therefore acts on the next battle frame that opens after the frame before sampled it.</p>
-  <p>At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame. PCSX-Redux films of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode. The engine's default takes a press on its own vsync.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>At step 3 a cue sounds two, three or four vsyncs after the press, by where the press lands in the frame.</dd>
+    <dt class="rpe-port">Port</dt><dd>The engine's retail-faithful mode waits the same way. The engine's default takes a press on its own vsync.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>PCSX-Redux films of the round prompt, the Auto / Command prompt and the arts entry, the target cursor and the item window agree vsync for vsync with the engine's retail-faithful mode.</dd>
+  </dl>
 
   <h3>A menu frame is a whole battle frame</h3>
   <p>While a menu is up, retail still runs the action state machine, draws the stage, the combatants and the HUD, and the frame pacer stores what the frame cost.</p>
@@ -250,17 +253,19 @@
 
 <section class="doc-section" id="tutorial">
   <h2>The sparring tutorial (overlay 967)</h2>
-  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay, a piece of per-stage code paged in beside the battle overlay.</p>
+  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay: per-stage battle code that the battle loader pages in only when the battle-stage id is non-zero (<a href="battle.html#scene-loader">loading the fight</a>).</p>
   <p>Its hook <code>FUN_801F6B70</code> is indexed by <code>ctx[+0x06]</code>, and its nine live table slots are exactly the command-flow states above <strong>minus the magic window</strong> - the spar teaches attacks, items, Spirit and Hyper Arts, never magic.</p>
   <p>The hook table and every prompt string are resident in the overlay; the battle script, the MES text and the battle overlay carry none of them. The machine exists in exactly one place on the disc.</p>
-  <ul class="bullets">
-    <li><strong>The party.</strong> Retail has no party override for the spar: it is Vahn against Tetsu only because the story's party is Vahn alone at that point. The port makes that a rule and seats Vahn alone whenever the fight is the spar, whatever the field party holds.</li>
-    <li><strong>The ending.</strong> The fight ends on a countdown the hook arms in <code>ctx[+0x6B4]</code>, not on a wipe.</li>
-    <li>
-      <strong>The opening caption</strong> is a timed hold the side-band tick raises before the first prompt. Its skip reads the press <em>or</em> the pad pump&rsquo;s 32-vsync held window (<code>_DAT_8007B938</code>, tested at <code>0x80056384..0x80056398</code>), so a button held through the caption cuts it as a press does.
-      <br>The same window is what the failed-run message and the level-up banner skips of the action state machine read.
-    </li>
-  </ul>
+  <h3>Vahn fights alone</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Retail has no party override for the spar: it is Vahn against Tetsu only because the story's party is Vahn alone at that point.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port makes that a rule and seats Vahn alone whenever the fight is the spar, whatever the field party holds.</dd>
+  </dl>
+  <h3>The fight ends on a countdown</h3>
+  <p>The fight ends on a countdown the hook arms in <code>ctx[+0x6B4]</code>, not on a wipe.</p>
+  <h3>The opening caption can be cut by a held button</h3>
+  <p>The opening caption is a timed hold the side-band tick raises before the first prompt. Its skip reads the press <em>or</em> the pad pump&rsquo;s 32-vsync held window (<code>_DAT_8007B938</code>, tested at <code>0x80056384..0x80056398</code>), so a button held through the caption cuts it as a press does.</p>
+  <p>The same window is what the failed-run message and the level-up banner skips of the action state machine read.</p>
 </section>
 
 <section class="doc-section" id="boss-stage">
