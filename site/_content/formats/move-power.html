@@ -8,37 +8,31 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Every named monster special attack's damage roll, approach motion, hit reaction, sound cue and effect bursts</dd>
-    <dt>Where</dt><dd>Battle-action overlay, PROT entry <strong>0898</strong>: table at runtime VA <code>0x801F4F5C</code> (file <code>0x26744</code>); id&rarr;index map at <code>0x801F4E63</code> (file <code>0x2664B</code>)</dd>
+    <dt>Where</dt><dd>Battle-action overlay, PROT entry <strong>0898</strong> (CDNAME <code>overlay_battle_action</code>), load base <code>0x801CE818</code></dd>
     <dt>Reached by</dt><dd><code>table[map[move_id]]</code> - the move id is the same id space as the <a href="spell-table.html">spell-name table</a></dd>
     <dt>Size / stride</dt><dd>44 records &times; 26 bytes; map is 128 bytes (move ids <code>0x00..=0x7F</code>)</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::move_power</code> (<code>crates/game-tables/src/move_power.rs</code>); CLI <code>asset move-power</code>; engine <code>engine-battle::move_power::MovePowerCatalog</code>, loaded onto <code>World::tables.move_power</code> from PROT 0898</dd>
     <dt>Confidence</dt><dd>Confirmed - the raw PROT bytes byte-match the in-RAM table across unrelated battle states, and every field read is pinned in the instruction stream (<a href="#how-we-know">how we know</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a>, <a href="../subsystems/battle-action.html">Battle action SM</a>, <a href="../subsystems/move-vm.html">Move VM</a>, <a href="../tooling/randomizer.html">Randomizer</a> (move-power slider)</dd>
   </dl>
-  <details class="disclosure" id="glance-detail">
-    <summary>Detail: the table&rsquo;s properties and its place in the overlay</summary>
-    <div class="disclosure-body">
-      <p>All addresses are in the battle-action overlay, PROT entry 0898 (CDNAME <code>overlay_battle_action</code>), load base <code>0x801CE818</code>.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Thing</th><th>Runtime VA</th><th>File offset</th><th>Shape</th></tr></thead>
-        <tbody>
-          <tr><td>id &rarr; index map</td><td><code>0x801F4E63</code></td><td><code>0x2664B</code> (table &minus; <code>0xF9</code>)</td><td><code>0x80</code> bytes, move ids <code>0x00..=0x7F</code></td></tr>
-          <tr><td>Move-power table</td><td><code>0x801F4F5C</code></td><td><code>0x26744</code></td><td>44 records &times; 26 bytes</td></tr>
-          <tr><td>Impact-config table</td><td><code>0x801F53D4</code></td><td>-</td><td>5 packed <code>u32</code> words</td></tr>
-          <tr><td>Effect-prototype table</td><td><code>0x801F6324</code></td><td><code>0x27B0C</code></td><td>61 &times; <code>u32</code> overlay VA</td></tr>
-          <tr><td>CLUT source-x table</td><td><code>0x801F6418</code></td><td><code>0x27C00</code></td><td><code>u8</code> per effect id</td></tr>
-          <tr><td>Cue-group table</td><td><code>0x801F6470</code></td><td><code>0x27C58</code></td><td>13 records &times; 5 bytes</td></tr>
-        </tbody>
-      </table></div>
-      <p>The whole <code>0x801F4F5C..0x801F69D8</code> window is static overlay data, not built per battle: the raw PROT 0898 bytes match the in-RAM table, and two unrelated battle save states are byte-identical there. Confidence: <strong>Confirmed</strong>.</p>
-      <p>Dumps under <code>ghidra/scripts/funcs/</code> are labelled <code>overlay_battle_action_*</code>. The aliases <code>overlay_0897_*</code> / <code>overlay_magic_*</code> / <code>overlay_muscle_dome_*</code> carry the same bytes at wrong printed addresses (wrong load base); take addresses from the extracted overlay image (dump-corpus-integrity.md).</p>
-    </div>
-  </details>
+  <p>The power table shares one band of the overlay with the map that indexes it and the tables its records index:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Thing</th><th>Runtime VA</th><th>File offset</th><th>Shape</th></tr></thead>
+    <tbody>
+      <tr><td>id &rarr; index map</td><td><code>0x801F4E63</code></td><td><code>0x2664B</code> (table &minus; <code>0xF9</code>)</td><td><code>0x80</code> bytes, move ids <code>0x00..=0x7F</code></td></tr>
+      <tr><td>Move-power table</td><td><code>0x801F4F5C</code></td><td><code>0x26744</code></td><td>44 records &times; 26 bytes</td></tr>
+      <tr><td>Impact-config table</td><td><code>0x801F53D4</code></td><td>-</td><td>5 packed <code>u32</code> words</td></tr>
+      <tr><td>Effect-prototype table</td><td><code>0x801F6324</code></td><td><code>0x27B0C</code></td><td>61 &times; <code>u32</code> overlay VA</td></tr>
+      <tr><td>CLUT source-x table</td><td><code>0x801F6418</code></td><td><code>0x27C00</code></td><td><code>u8</code> per effect id</td></tr>
+      <tr><td>Cue-group table</td><td><code>0x801F6470</code></td><td><code>0x27C58</code></td><td>13 records &times; 5 bytes</td></tr>
+    </tbody>
+  </table></div>
+  <p>The whole <code>0x801F4F5C..0x801F69D8</code> window is static overlay data, not built per battle: the raw PROT 0898 bytes match the in-RAM table, and two unrelated battle save states are byte-identical there.</p>
 </section>
 
 <section class="doc-section" id="record-layout">
   <h2>Record layout (26 bytes)</h2>
-  <p>Every record has the same 26 bytes: a power halfword, the timing and homing fields of the strike, a sound cue, and three short effect lists. The map below draws one record as two rows.</p>
+  <p>Every record has the same 26 bytes: a power halfword, the timing and homing fields of the strike, a sound cue, and the effect lists. The map below draws one record as two rows; the hatched cell has no runtime reader.</p>
   <div class="byte-map" role="img" aria-label="Move-power record bytes 0x00 to 0x0D: power, strike Y offset, move counter, phase duration, homing, tracking, impact, trail page, tag, sound cue">
     <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">power</span><span class="bm-size">i16</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">strike Y offset</span><span class="bm-size">u16</span></div>
@@ -51,82 +45,87 @@
     <div class="bm-cell bm-pad" style="--w:2.6"><span class="bm-off">+0x0C</span><span class="bm-name">tag</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2.6"><span class="bm-off">+0x0D</span><span class="bm-name">sound cue</span><span class="bm-size">u8</span></div>
   </div>
-  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x0E to 0x19: effect-list head, contact effects, launch effects">
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0E</span><span class="bm-name">effect-list head</span><span class="bm-size">u8 &times; 4</span></div>
+  <div class="byte-map" role="img" aria-label="Move-power record bytes 0x0E to 0x19: effect-list head, three bytes reached only by the setup walk, contact effects, launch effects">
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x0E</span><span class="bm-name">effect-list head</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+0x0F</span><span class="bm-name">reached by walk only</span><span class="bm-size">u8 &times; 3</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x12</span><span class="bm-name">contact effects</span><span class="bm-size">u8 &times; 4</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x16</span><span class="bm-name">launch effects</span><span class="bm-size">u8 &times; 4</span></div>
   </div>
-  <p>Two rows of one 26-byte record; hatched = no runtime reader. Three overlay functions read it, and only the damage kernel touches <code>+0x00</code>:</p>
+  <p>Three battle-action functions consume the record:</p>
   <ul class="bullets">
-    <li>The <strong>damage kernel</strong> reads <strong>only <code>+0x00</code></strong>.</li>
-    <li>The <strong>action setup</strong> computes the record address once and caches it in the battle context.</li>
-    <li>The <strong>per-frame tick</strong> reads the rest off that pointer.</li>
+    <li><code>FUN_801dd0ac</code>, the <strong>damage kernel</strong>, reads <strong>only <code>+0x00</code></strong>.</li>
+    <li><code>FUN_801dea50</code>, the <strong>action setup</strong>, computes the record address once, stores it at <code>ctx+0x1014</code> (<code>sw v0,0x1014(a0)</code> at <code>0x801df284</code>) and reads <code>+0x04</code> and <code>+0x0e</code>.</li>
+    <li><code>FUN_801e09f8</code>, the <strong>per-frame action tick</strong>, reads the rest through that held pointer.</li>
   </ul>
-  <p>No consumer ever touches <code>+0x0c</code>.</p>
-  <table class="layout">
-    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Type</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x00</code></td><td>2 (<code>i16</code>)</td><td>power</td><td>Damage magnitude, a signed <strong>halfword</strong>. Four derived shifts feed the roll (<a href="#power-shifts">details</a>).</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x02</code></td><td>2 (<code>u16</code>)</td><td>strike Y offset</td><td>Subtracted from the per-arm Y lane when the hit point is seeded from the target.</td><td>Inferred (read confirmed)</td></tr>
-      <tr><td><code>+0x04</code></td><td>2 (<code>u16</code>)</td><td>move counter</td><td>Whole-move timing counter, decremented each frame.</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x06</code></td><td>2 (<code>u16</code>)</td><td>phase duration</td><td>Per-arm phase length written at the strike / re-arm transitions.</td><td>Inferred (read confirmed)</td></tr>
-      <tr><td><code>+0x08</code></td><td>1</td><td>homing speed</td><td>Scales the per-frame XY step toward the target; <code>0x40 - speed</code> reseeds the approach counter.</td><td>Inferred (read confirmed)</td></tr>
-      <tr><td><code>+0x09</code></td><td>1</td><td>tracking flag</td><td>Non-zero: the live XY is copied into the spawned effect each frame, so the effect follows the strike.</td><td>Confirmed (read); semantic Inferred</td></tr>
-      <tr><td><code>+0x0a</code></td><td>1</td><td>impact-effect selector</td><td>Enum 1..5 (<code>0</code> = none) into a 5-entry packed-config table; 3/4/5 branch to extra status-proc rolls.</td><td>Confirmed (read); naming Inferred</td></tr>
-      <tr><td><code>+0x0b</code></td><td>1</td><td>trail texpage</td><td>Afterimage sprite-page id; becomes the GP0 texpage word <code>0x7700 + id</code>.</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x0c</code></td><td>1</td><td>designer tag</td><td><code>'C'/'E'/'G'/0</code> annotation on the internal-tier records only; <strong>no runtime reader</strong> (<a href="#no-reader-sweep">the sweep</a>).</td><td>Unknown (no reader)</td></tr>
-      <tr><td><code>+0x0d</code></td><td>1</td><td>sound cue id</td><td>Handed to the cue dispatcher, which queues the <a href="sfx-table.html">SFX ring</a>.</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x0e</code></td><td>1</td><td>effect-list head</td><td><code>0xFF</code> broadcasts the trail to all four arms; otherwise the head of the effect-id list (<a href="#effect-list-framing">two consumers frame it differently</a>).</td><td>Confirmed (read)</td></tr>
-      <tr><td><code>+0x12</code></td><td>4</td><td>on-contact effects</td><td>Effect-id list dispatched on the hit branch, terminator-ended.</td><td>Confirmed</td></tr>
-      <tr><td><code>+0x16</code></td><td>4</td><td>launch effects</td><td>Effect-id list dispatched at the initial strike; same dispatch as <code>+0x12</code>.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x00</code></td><td><code>i16</code></td><td>power</td><td>Damage magnitude, a signed <strong>halfword</strong>. Derived shifts feed the roll (<a href="#power-shifts">power shifts</a>).</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x02</code></td><td><code>u16</code> (<code>lhu</code>)</td><td>strike Y offset</td><td>Subtracted from the per-arm Y lane (<code>ctx + arm*8 + 0x1146</code>) when the hit point is seeded from the target's position. The parser reports it as <code>i16</code>.</td><td>Inferred (read confirmed)</td></tr>
+      <tr><td><code>+0x04</code></td><td><code>u16</code></td><td>move counter</td><td>Whole-move timing counter, seeded into <code>ctx+0x6c6</code> and decremented each frame.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x06</code></td><td><code>u16</code></td><td>phase duration</td><td>Written to <code>ctx + arm*2 + 0x6c6</code> at the strike / re-arm transitions.</td><td>Inferred (read confirmed)</td></tr>
+      <tr><td><code>+0x08</code></td><td><code>u8</code></td><td>homing speed</td><td>Scales the per-frame XY step toward the target (<code>* DAT_1f800393 * 8</code>); <code>0x40 - speed</code> reseeds the approach counter.</td><td>Inferred (read confirmed)</td></tr>
+      <tr><td><code>+0x09</code></td><td><code>u8</code></td><td>effect-tracks-strike flag</td><td>Non-zero: between two flight spawns, each homing slot's position octet <code>+0x1144..+0x114B</code> is copied into its handle actor's <code>+0x14..+0x1B</code>, so the effect follows the strike (<a href="../subsystems/battle-action-helpers.html">the drag</a>).</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x0a</code></td><td><code>u8</code></td><td>impact-effect selector</td><td><code>0</code> = none, else <code>1..5</code> into the 5-entry packed-config table; values 3/4/5 branch to extra status-proc rolls (<a href="#impact-selector">below</a>).</td><td>Confirmed (read); enum naming Inferred</td></tr>
+      <tr><td><code>+0x0b</code></td><td><code>u8</code></td><td>trail texture page</td><td>Afterimage sprite-page id: the streak draw helper <code>FUN_801e1ab0</code> makes the GP0 texpage word <code>0x7700 + id</code>.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x0c</code></td><td><code>u8</code></td><td>designer tag</td><td><code>'C'</code> on records 1/2/3, <code>'E'</code> on 9, <code>'G'</code> on 12/15, else 0. <strong>No runtime reader</strong> (<a href="#no-reader-sweep">the sweep</a>).</td><td>Unknown (no reader)</td></tr>
+      <tr><td><code>+0x0d</code></td><td><code>u8</code></td><td>sound cue id</td><td>Handed to the cue dispatcher <code>FUN_8004fcc8</code>, which queues the <a href="sfx-table.html">SFX ring</a>.</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x0e</code></td><td><code>u8</code></td><td>effect-list head</td><td><code>0xFF</code> broadcasts to all four party arms; otherwise the head of the setup's effect-id run (<a href="#effect-list-framing">two consumers frame it differently</a>). Parser accessor: <code>list_mode()</code>.</td><td>Confirmed (read)</td></tr>
+      <tr><td><code>+0x12</code></td><td><code>[u8;4]</code></td><td>on-contact effects</td><td>Effect-id list fired on the hit branch (<a href="#effect-lists">semantics</a>).</td><td>Confirmed</td></tr>
+      <tr><td><code>+0x16</code></td><td><code>[u8;4]</code></td><td>launch effects</td><td>Effect-id list fired at the initial-strike transition; same dispatch as <code>+0x12</code>.</td><td>Confirmed</td></tr>
     </tbody>
-  </table>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Power is a halfword</p>
-    <p>A byte-wide reading of <code>+0x00</code> truncates most of the table.</p>
-  </aside>
-  <p><strong>Worked example.</strong> Record 3 (move id <code>0x06</code>, the third internal-tier attack) decodes as a homing physical strike: power 1500, approach speed <code>0x20</code>, a 480-frame strike phase, Y offset 250, impact effect 1, cue <code>0x4d</code>, designer tag <code>C</code>, one effect list on launch and a different one on contact.</p>
-  <details class="disclosure" id="record-detail">
-    <summary>Detail: the record field by field, with a worked example</summary>
+  </table></div>
+  <p>The offsets any consumer touches are exactly <code>+0x00,02,04,06,08,09,0a,0b,0d,0e,12,16</code> (static displacements). Bytes <code>+0x0f..+0x11</code> are reachable only by index, through <code>FUN_801DEA50</code>'s contiguous walk from <code>+0x0e</code>.</p>
+  <details class="disclosure" id="load-sites">
+    <summary>Provenance: the load sites of each field</summary>
     <div class="disclosure-body">
-      <p>Three battle-action functions consume the record. <code>FUN_801dd0ac</code> (the damage kernel) reads only <code>+0x00</code>. <code>FUN_801dea50</code> (action setup) computes the record address once, stores it at <code>ctx+0x1014</code> (<code>sw v0,0x1014(a0)</code> at <code>0x801df284</code>) and reads <code>+0x04</code> and <code>+0x0e</code>. <code>FUN_801e09f8</code> (per-frame action tick) reads the rest through that held pointer.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Off</th><th>Type</th><th>Field</th><th>Meaning</th><th>Confidence</th></tr></thead>
+      <div class="table-wrap"><table class="byte-layout">
+        <thead><tr><th>Field</th><th>Load sites</th><th>Other sites</th></tr></thead>
         <tbody>
-          <tr><td><code>+0x00</code></td><td><code>i16</code></td><td>power</td><td>Damage magnitude; see power shifts. Loads <code>0x801dd1c0</code>, <code>0x801dd38c</code>, <code>0x801dd3cc</code></td><td>Confirmed</td></tr>
-          <tr><td><code>+0x02</code></td><td><code>u16</code> (<code>lhu</code>)</td><td>strike Y offset</td><td>Subtracted from the per-arm Y lane (<code>ctx + arm*8 + 0x1146</code>) when the hit point is seeded from the target's position. Loads <code>0x801e0dc4</code>, <code>0x801e13b8</code>. The parser reports it as <code>i16</code></td><td>Inferred (read confirmed)</td></tr>
-          <tr><td><code>+0x04</code></td><td><code>u16</code></td><td>move counter</td><td>Whole-move timing counter, seeded into <code>ctx+0x6c6</code> and decremented each frame. Load <code>0x801df288</code>, store <code>0x801df290</code></td><td>Confirmed</td></tr>
-          <tr><td><code>+0x06</code></td><td><code>u16</code></td><td>phase duration</td><td>Written to <code>ctx + arm*2 + 0x6c6</code> at the strike / re-arm transitions. Loads <code>0x801e0d70</code>, <code>0x801e1360</code></td><td>Inferred (read confirmed)</td></tr>
-          <tr><td><code>+0x08</code></td><td><code>u8</code></td><td>homing speed</td><td>Scales the per-frame XY step toward the target (<code>* DAT_1f800393 * 8</code>); <code>0x40 - speed</code> reseeds the approach counter. Loads <code>0x801e1018</code>, <code>0x801e1074</code>, <code>0x801e1274</code></td><td>Inferred (read confirmed)</td></tr>
-          <tr><td><code>+0x09</code></td><td><code>u8</code></td><td>effect-tracks-strike flag</td><td>Non-zero: between two flight spawns, each homing slot's position octet <code>+0x1144..+0x114B</code> is copied into its handle actor's <code>+0x14..+0x1B</code> (<a href="../subsystems/battle-action-helpers.html">the drag</a>). Load <code>0x801e10d4</code></td><td>Confirmed</td></tr>
-          <tr><td><code>+0x0a</code></td><td><code>u8</code></td><td>impact-effect selector</td><td><code>0</code> = none, else <code>1..5</code>: stored at <code>actor+0x21f</code>, indexes the packed-config table <code>0x801f53d4</code> (<code>(value-1)*4</code>) into <code>actor+0x04</code>; values 3/4/5 branch to extra status-proc rolls. The table holds packed <code>u32</code> words (<code>0x3FF</code>-masked lanes), not pointers</td><td>Confirmed (read); enum naming Inferred</td></tr>
-          <tr><td><code>+0x0b</code></td><td><code>u8</code></td><td>trail texture page</td><td>The streak draw helper <code>FUN_801e1ab0</code> (called at <code>0x801e0ca4</code>) makes the GP0 texpage word <code>0x7700 + id</code> at <code>0x801e1d54</code>. Loads <code>0x801e0ca0</code>, <code>0x801e0cd0</code></td><td>Confirmed</td></tr>
-          <tr><td><code>+0x0c</code></td><td><code>u8</code></td><td>designer tag</td><td><code>'C'</code> on records 1/2/3, <code>'E'</code> on 9, <code>'G'</code> on 12/15, else 0. No runtime reader</td><td>Unknown (no reader)</td></tr>
-          <tr><td><code>+0x0d</code></td><td><code>u8</code></td><td>sound cue id</td><td>Handed to the cue dispatcher <code>FUN_8004fcc8</code> (<code>lbu a0,0xd(v0)</code> at <code>0x801e184c</code>, <code>jal</code> at <code>0x801e1854</code>)</td><td>Confirmed</td></tr>
-          <tr><td><code>+0x0e</code></td><td><code>u8</code></td><td>effect-list head</td><td>See effect-list framing. Loads <code>0x801e0c54</code> (<code>0xFF</code> test at <code>0x801e0c58</code>), <code>0x801df408</code>, <code>0x801df4fc</code>. Parser accessor: <code>list_mode()</code></td><td>Confirmed (read)</td></tr>
-          <tr><td><code>+0x12</code></td><td><code>[u8;4]</code></td><td>on-contact effects</td><td>Effect-id list fired on the hit branch. Loads <code>0x801e0d00</code>, <code>0x801e114c</code>, <code>0x801e1250</code>, <code>0x801e12ac</code></td><td>Confirmed</td></tr>
-          <tr><td><code>+0x16</code></td><td><code>[u8;4]</code></td><td>launch effects</td><td>Effect-id list fired at the initial-strike transition. Loads <code>0x801e0ddc</code>, <code>0x801e0f54</code>, <code>0x801e13d0</code>, <code>0x801e1550</code>, <code>0x801e1800</code></td><td>Confirmed</td></tr>
+          <tr><td><code>+0x00</code></td><td><code>0x801dd1c0</code>, <code>0x801dd38c</code>, <code>0x801dd3cc</code></td><td></td></tr>
+          <tr><td><code>+0x02</code></td><td><code>0x801e0dc4</code>, <code>0x801e13b8</code></td><td></td></tr>
+          <tr><td><code>+0x04</code></td><td><code>0x801df288</code></td><td>store <code>0x801df290</code></td></tr>
+          <tr><td><code>+0x06</code></td><td><code>0x801e0d70</code>, <code>0x801e1360</code></td><td></td></tr>
+          <tr><td><code>+0x08</code></td><td><code>0x801e1018</code>, <code>0x801e1074</code>, <code>0x801e1274</code></td><td></td></tr>
+          <tr><td><code>+0x09</code></td><td><code>0x801e10d4</code></td><td></td></tr>
+          <tr><td><code>+0x0a</code></td><td>-</td><td>stored at <code>actor+0x21f</code></td></tr>
+          <tr><td><code>+0x0b</code></td><td><code>0x801e0ca0</code>, <code>0x801e0cd0</code></td><td>helper called at <code>0x801e0ca4</code>; texpage word made at <code>0x801e1d54</code></td></tr>
+          <tr><td><code>+0x0d</code></td><td><code>lbu a0,0xd(v0)</code> at <code>0x801e184c</code></td><td><code>jal</code> at <code>0x801e1854</code></td></tr>
+          <tr><td><code>+0x0e</code></td><td><code>0x801e0c54</code>, <code>0x801df408</code>, <code>0x801df4fc</code></td><td><code>0xFF</code> test at <code>0x801e0c58</code></td></tr>
+          <tr><td><code>+0x12</code></td><td><code>0x801e0d00</code>, <code>0x801e114c</code>, <code>0x801e1250</code>, <code>0x801e12ac</code></td><td></td></tr>
+          <tr><td><code>+0x16</code></td><td><code>0x801e0ddc</code>, <code>0x801e0f54</code>, <code>0x801e13d0</code>, <code>0x801e1550</code>, <code>0x801e1800</code></td><td></td></tr>
         </tbody>
       </table></div>
-      <p>The offsets any consumer touches are exactly <code>+0x00,02,04,06,08,09,0a,0b,0d,0e,12,16</code> (static displacements). Bytes <code>+0x0f..+0x11</code> are reachable only by index, through <code>FUN_801DEA50</code>'s contiguous walk from <code>+0x0e</code>.</p>
-      <h4 id="record-worked-example-real-disc-bytes">Worked example (real disc bytes)</h4>
-      <p>Record 3 (move id <code>0x06</code>, the third internal-tier attack):</p>
-<pre><code>power 1500  ctr 0  phase 480  homing 0x20  yoff 250  impact 1  trail 0
-sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</code></pre>
-      <p>A homing strike: it approaches at speed <code>0x20</code>, runs its strike phase for 480 frames, plays impact effect 1 and cue <code>0x4d</code>, and spawns one effect list on launch and another on contact.</p>
     </div>
   </details>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: power is a halfword</p>
+    <p><strong><code>+0x00</code> is a signed halfword</strong>: <code>lhu</code> then <code>sll 0x10</code> / <code>sra</code>. A byte-wide reading truncates every power above 255, which is most of the table.</p>
+  </aside>
+
+  <h3 id="impact-selector">The impact-effect selector (<code>+0x0a</code>)</h3>
+  <p>The selector is stored at <code>actor+0x21f</code> and indexes the packed-config table <code>0x801f53d4</code> (<code>(value-1)*4</code>) into <code>actor+0x04</code>. The table holds packed <code>u32</code> words (<code>0x3FF</code>-masked lanes), not pointers.</p>
+
+  <h3 id="record-worked-example-real-disc-bytes">Worked example (real disc bytes)</h3>
+  <p>Record 3 (move id <code>0x06</code>, the third internal-tier attack):</p>
+<pre><code>power 1500  ctr 0  phase 480  homing 0x20  yoff 250  impact 1  trail 0
+sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</code></pre>
+  <p>A homing strike: it approaches at speed <code>0x20</code>, runs its strike phase for 480 frames, plays impact effect 1 and cue <code>0x4d</code>, and spawns one effect list on launch and another on contact.</p>
 </section>
 
 <section class="doc-section" id="indexing">
   <h2>What indexes it - <code>table[map[move_id]]</code></h2>
-  <p>The record index is <strong>not</strong> the move id. Setup reads the actor's move id (<code>actor[+0x1df]</code>), looks it up in the 128-byte map, and indexes the table with the result; a map byte of <code>0x00</code> or <code>0xFF</code> means &ldquo;no record&rdquo;.</p>
-  <p>Joining the map with the spell table labels every record:</p>
-  <ul class="bullets">
-    <li>records <code>0x10..=0x2b</code> (move ids <code>0x25..=0x74</code>) - the <strong>named monster special attacks</strong>;</li>
-    <li>records <code>0x01..=0x0f</code> (move ids <code>0x04..=0x1f</code>) - the spell table's unnamed <strong>internal enemy-attack tiers</strong> (escalating-power triplets);</li>
-    <li>record 0 - an all-zero unused slot.</li>
-  </ul>
+  <p>The record index is <strong>not</strong> the move id. The setup site reads the actor's move id at <code>actor[+0x1df]</code>, looks it up in the 128-byte map, and indexes the table with the result:</p>
+<pre><code>record = &amp;table[ map[ actor[0x1df] ] ]</code></pre>
+  <p>A map byte of <code>0x00</code> or <code>0xFF</code> means "no power record". The map resolves move ids <code>0x04..=0x74</code> to indices <code>0x01..=0x2b</code>; record 0 is an all-zero unused slot.</p>
+  <p>The move id is the same id space as the SCUS spell-name table (<code>DAT_800754C8</code>, <a href="spell-table.html">spell table</a>), which labels the records:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Records</th><th>Move ids</th><th>What they are</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x01..=0x0f</code></td><td><code>0x04..=0x1f</code></td><td>the spell table's unnamed <strong>internal enemy-attack tiers</strong> (escalating-power triplets)</td></tr>
+      <tr><td><code>0x10..=0x2b</code></td><td><code>0x25..=0x74</code></td><td><strong>named monster special attacks</strong> (Fire Breath <code>0x25</code>, Tail Fire <code>0x27</code>, &hellip; late-game <code>0x61..=0x74</code>)</td></tr>
+    </tbody>
+  </table></div>
   <figure class="diagram">
     <svg viewBox="0 0 880 370" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The move id at actor+0x1DF indexes the 128-byte map at 0x801F4E63; the map byte is the record index into the 26-byte records at 0x801F4F5C. The record's +0x00 power feeds the damage kernel FUN_801DD0AC, +0x0d the sound cue FUN_8004FCC8, +0x0a the impact-config table 0x801F53D4, and the +0x12 and +0x16 effect-id lists bit 7 picks the space: clear spawns the 3D prototype from 0x801F6324 through FUN_80021B04, set spawns an efect.dat pack1 billboard.">
       <defs><marker id="mp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -157,42 +156,22 @@ sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</cod
     </svg>
     <figcaption><code>table[map[move_id]]</code> and what each field feeds. Only the damage kernel reads the power halfword; the per-frame tick reads the rest off the record pointer the setup caches.</figcaption>
   </figure>
-  <h3 id="special-attack-only">Special-attack-only</h3>
-  <p>The map covers exactly 44 ids. The basic-attack and Tactical-Art bands (<code>0x08..=0x11</code>, <code>0x16..=0x18</code>) are unmapped - a queued Somersault or a Gobu Gobu basic attack both resolve to record 0. Damage sources split cleanly:</p>
-  <table>
-    <thead><tr><th>Attack</th><th>Power source</th></tr></thead>
-    <tbody>
-      <tr><td>Enemy special attack</td><td>This table, <code>+0x00</code></td></tr>
-      <tr><td>Party Tactical Art</td><td>Art-record power byte at <code>record0 +0x24</code> (<a href="art-data.html">art data</a>)</td></tr>
-      <tr><td>Basic physical attack</td><td>Generic physical path (<a href="../subsystems/battle-formulas.html#physical-damage">battle formulas</a>)</td></tr>
-      <tr><td>Seru summon</td><td>Caster / summon state - the kernel's summon arm never reads the table</td></tr>
-    </tbody>
-  </table>
-  <p>Of the 29 mapped named ids, 28 are attacks enemies cast. The table is a <em>subset</em> of the enemy roster's attack ids: the 18 ids missing from it are the magic / elemental casts, whose damage is caster-derived.</p>
-  <p>The one mapped record with no caster (move id <code>0x2C</code>) is the unused <strong>Freeze Thunder</strong>: power 37, cue <code>0x4A</code>, empty effect lists. Forcing it crashes on a missing asset (<a href="#roster-cross-check">roster numbers</a>).</p>
-  <details class="disclosure" id="indexing-detail">
-    <summary>Detail and provenance: the indexing in instructions, the special-attack-only band and the archive cross-check</summary>
+  <p>Three properties of the code hide this table from a constant search: the map base is never a literal, neither is the stride, and one of the three sites that materialise the table base is split across a branch.</p>
+  <details class="disclosure" id="index-instructions">
+    <summary>Provenance: the indexing and the power read in instructions</summary>
     <div class="disclosure-body">
-      <p>The record index is not the move id. The setup site reads the actor's move id at <code>actor[+0x1df]</code>, looks it up in the map, and indexes the table with the result:</p>
-<pre><code>record = &amp;table[ map[ actor[0x1df] ] ]</code></pre>
-      <p>A map byte of <code>0x00</code> or <code>0xFF</code> means "no power record". The map resolves move ids <code>0x04..=0x74</code> to indices <code>0x01..=0x2b</code>; record 0 is an all-zero unused slot. The move id is the same id space as the SCUS spell-name table (<code>DAT_800754C8</code>, <a href="spell-table.html">spell table</a>), which labels the records:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Records</th><th>Move ids</th><th>What they are</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x01..=0x0f</code></td><td><code>0x04..=0x1f</code></td><td>the spell table's unnamed internal enemy-attack tiers (escalating-power triplets)</td></tr>
-          <tr><td><code>0x10..=0x2b</code></td><td><code>0x25..=0x74</code></td><td>named monster special attacks (Fire Breath <code>0x25</code>, Tail Fire <code>0x27</code>, … late-game <code>0x61..=0x74</code>)</td></tr>
-        </tbody>
-      </table></div>
-      <h4 id="indexing-indexing-and-power-read-in-instructions">Indexing and power read in instructions</h4>
+      <h4 id="indexing-indexing-and-power-read-in-instructions">The map base is never a literal</h4>
       <p>The map lookup, at the call site in <code>FUN_801e09f8</code> (<code>overlay_battle_801e09f8.txt</code>):</p>
-<pre><code>801e1874  lui  v0,0x801f
+<pre><code><pre><code>801e1874  lui  v0,0x801f
 801e1878  addiu v0,v0,0x4e64      ; note 0x4E64 - the base is one BELOW this
 801e187c  lbu  v1,0x1df(v1)       ; v1 = actor[+0x1DF], the move id
 801e1884  addu v1,v1,v0
 801e1888  lbu  a0,-0x1(v1)        ; a0 = map[move_id], map base = 0x801F4E63
-801e188c  jal  0x801dd0ac         ; ... passed as param_1</code></pre>
-      <p>The constant <code>0x4e63</code> appears nowhere in the code; it is <code>addiu 0x4e64</code> plus <code>lbu -0x1</code>. The stride and power read, in <code>FUN_801dd0ac</code>'s non-summon arm (<code>overlay_battle_action_801dd0ac.txt</code>):</p>
-<pre><code>801dd19c  lui  a1,0x801f
+801e188c  jal  0x801dd0ac         ; ... passed as param_1</code></pre></code></pre>
+      <p>The code materialises <code>0x801F4E64</code> and reads one byte below it, so the constant <code>0x4e63</code> appears nowhere in the code; it is <code>addiu 0x4e64</code> plus <code>lbu -0x1</code>.</p>
+      <h4 id="index-stride">Neither is the stride</h4>
+      <p>The stride and power read, in <code>FUN_801dd0ac</code>'s non-summon arm (<code>overlay_battle_action_801dd0ac.txt</code>):</p>
+<pre><code><pre><code>801dd19c  lui  a1,0x801f
 801dd1a0  addiu a1,a1,0x4f5c      ; table base 0x801F4F5C
 801dd1a4  andi a0,s5,0xff         ; a0 = param_1 = map[move_id]
 801dd1a8  sll  v1,a0,0x1
@@ -205,112 +184,184 @@ sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</cod
 801dd1c8  sll  a1,a1,0x10
 801dd1cc  sra  v1,a1,0x12         ; (i16)power &gt;&gt; 2
 801dd1d0  addiu v1,v1,0x1
-801dd1d4  div  s0,v1              ; rand % ((power&gt;&gt;2) + 1)</code></pre>
-      <p>The stride <code>26</code> is never a literal (<code>13a &lt;&lt; 1</code>). <strong><code>+0x00</code> is a signed halfword</strong>: <code>lhu</code> then <code>sll 0x10</code> / <code>sra</code>. A byte-wide reading truncates every power above 255, which is most of the table.</p>
-      <h4 id="indexing-this-table-is-special-attack-only">This table is special-attack-only</h4>
-      <p>The map covers 44 special-attack ids: the internal tiers <code>0x04..=0x07</code> / <code>0x12..=0x1F</code> and the named attacks <code>0x25..=0x74</code>. The basic-attack and Tactical-Art bands <code>0x08..=0x11</code> and <code>0x16..=0x18</code> are unmapped (<code>map[id] == 0</code>). In a live battle capture, Vahn's queued Somersault carries move id <code>0x0F</code> and a Gobu Gobu basic attack <code>0x09</code>; both resolve to record 0.</p>
-      <p>Damage sources therefore split:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Attack</th><th>Power source</th></tr></thead>
-        <tbody>
-          <tr><td>Enemy special attack</td><td>this table, rolled by <code>FUN_801dd0ac</code></td></tr>
-          <tr><td>Party Tactical Art</td><td>the art record's power byte at <code>record0 +0x24</code>, read by <code>FUN_801ec3e4</code> (<a href="art-data.html">art data</a>)</td></tr>
-          <tr><td>Enemy basic attack</td><td>the generic physical path</td></tr>
-          <tr><td>Summon (<code>FUN_801dd0ac</code> with attacker slot <code>7</code>)</td><td>caster / summon battle state, no table read (<a href="spell-table.html">spell table</a>)</td></tr>
-        </tbody>
-      </table></div>
-      <p>The engine mirrors this: the table is wired for enemy specials only, rolled through the arts / physical kernel (<a href="../subsystems/battle-formulas.html">battle formulas</a>). <code>move_power_map_is_special_attack_only</code> pins the coverage on disc.</p>
-      <h4 id="indexing-cross-check-against-the-monster-archive">Cross-check against the monster archive</h4>
-      <p>The monster records (PROT 867 <code>+0x21..=+0x23</code>) list each enemy's magic-attack ids. Across 186 monsters, 46 distinct ids appear, all <code>&gt;= 0x25</code>; 95 monsters carry none.</p>
-      <ul class="bullets">
-        <li>28 of the 29 mapped named ids are attacks enemies cast.</li>
-        <li>The other 18 enemy attack ids (<code>0x2E</code> / <code>0x2F</code> / <code>0x3C</code> / <code>0x4A..=0x6E</code>, and <code>0xA7</code> / <code>0xB8</code>, which are past the map) have no power record. They are the magic / elemental casts, whose damage is caster-state-derived (<a href="../reference/open-rev-eng-threads.html">open rev eng threads</a>).</li>
-        <li>The one mapped named record with no caster is move id <code>0x2C</code> (record 22), the unused "Freeze Thunder" enemy spell. Its record survives (power 37, <code>sfx 0x4A</code>) with empty effect lists. Community testing reports that forcing it (GameShark <code>30084845 002C</code>) crashes on a missing asset.</li>
-      </ul>
+801dd1d4  div  s0,v1              ; rand % ((power&gt;&gt;2) + 1)</code></pre></code></pre>
+      <p>The stride <code>26</code> is never a literal (<code>13a &lt;&lt; 1</code>), so a search for <code>0x1a</code> finds nothing either.</p>
+      <h4 id="sweep-the-split-lui-addiu-site">The split <code>lui</code> / <code>addiu</code> site</h4>
+      <p><code>0x801dd36c</code> is a base materialisation a linear pair matcher misses. Its <code>lui a0,0x801f</code> sits in the branch delay slot at <code>0x801dd2f8</code>, belonging to <code>bne s0,v0,0x801dd36c</code> at <code>0x801dd2f4</code>, whose target is the <code>addiu</code>.</p>
+      <p>The halves are <code>0x74</code> bytes apart, <code>a0</code> is clobbered in between (<code>0x801dd304</code>, <code>0x801dd30c</code>, <code>0x801dd314</code>), and the fall-through path jumps away at <code>0x801dd364</code>. A sweep that folds <code>lui</code> / <code>addiu</code> pairs must follow branch targets, not adjacency.</p>
+      <p>This site indexes the same base with the same <code>&times;26</code> chain and reads only <code>+0x00</code>.</p>
     </div>
   </details>
+
+  <h3 id="special-attack-only">This table is special-attack-only</h3>
+  <p id="indexing-this-table-is-special-attack-only">The map covers 44 special-attack ids: the internal tiers <code>0x04..=0x07</code> / <code>0x12..=0x1F</code> and the named attacks <code>0x25..=0x74</code>. The basic-attack and Tactical-Art bands <code>0x08..=0x11</code> and <code>0x16..=0x18</code> are unmapped (<code>map[id] == 0</code>).</p>
+  <p>In a live battle capture, Vahn's queued Somersault carries move id <code>0x0F</code> and a Gobu Gobu basic attack <code>0x09</code>; both resolve to record 0. Damage sources therefore split:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Attack</th><th>Power source</th></tr></thead>
+    <tbody>
+      <tr><td>Enemy special attack</td><td>this table's <code>+0x00</code>, rolled by <code>FUN_801dd0ac</code></td></tr>
+      <tr><td>Party Tactical Art</td><td>the art record's power byte at <code>record0 +0x24</code>, read by <code>FUN_801ec3e4</code> (<a href="art-data.html#power-encoding">art data</a>)</td></tr>
+      <tr><td>Enemy basic attack</td><td>the generic physical path (<a href="../subsystems/battle-formulas.html#physical-damage">battle formulas</a>)</td></tr>
+      <tr><td>Summon (<code>FUN_801dd0ac</code> with attacker slot <code>7</code>)</td><td>caster / summon battle state, no table read (<a href="spell-table.html">spell table</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>The engine mirrors this: the table is wired for enemy specials only, rolled through the arts / physical kernel (<a href="../subsystems/battle-formulas.html">battle formulas</a>). <code>move_power_map_is_special_attack_only</code> pins the coverage on disc.</p>
+
+  <h3 id="roster-cross-check">Cross-check against the monster archive</h3>
+  <p id="indexing-cross-check-against-the-monster-archive">The monster records (PROT 867 <code>+0x21..=+0x23</code>) list each enemy's magic-attack ids. Across 186 monsters, 46 distinct ids appear, all <code>&gt;= 0x25</code>; 95 monsters carry none. The table is a <em>subset</em> of those ids:</p>
+  <ul class="bullets">
+    <li>28 of the 29 mapped named ids are attacks enemies cast.</li>
+    <li>The other 18 enemy attack ids (<code>0x2E</code> / <code>0x2F</code> / <code>0x3C</code> / <code>0x4A..=0x6E</code>, and <code>0xA7</code> / <code>0xB8</code>, which are past the map) have no power record. They are the magic / elemental casts, whose damage is caster-state-derived (<a href="../reference/open-rev-eng-threads.html">open rev eng threads</a>).</li>
+    <li>The one mapped named record with no caster is move id <code>0x2C</code> (record 22), the unused <strong>"Freeze Thunder"</strong> enemy spell. Its record survives (power 37, <code>sfx 0x4A</code>) with empty effect lists. Community testing reports that forcing it (GameShark <code>30084845 002C</code>) crashes on a missing asset.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="power-shifts">
+  <h2>How the damage kernel uses the power halfword</h2>
+  <p><code>FUN_801dd0ac</code> loads <code>+0x00</code> at three sites and derives the terms below. They are not a full / half / quarter ladder: two bound a random roll, and the others are summed into the damage accumulator.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Load</th><th>Derived</th><th>Shift site</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 2</code></td><td><code>0x801dd1cc</code> (<code>sll 0x10; sra 0x12</code>)</td><td>roll modulus, <code>div</code> at <code>0x801dd1d4</code></td></tr>
+      <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 0</code></td><td><code>0x801dd240</code> (<code>sra 0x10</code>)</td><td>additive damage term, <code>addu</code> at <code>0x801dd254</code></td></tr>
+      <tr><td><code>0x801dd38c</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd39c</code> (<code>sll 0x10; sra 0x11</code>)</td><td>additive threshold term, <code>addu</code> at <code>0x801dd3a0</code></td></tr>
+      <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 3</code></td><td><code>0x801dd3d8</code> (<code>sll 0x10; sra 0x13</code>)</td><td>roll modulus, <code>div</code> at <code>0x801dd3e0</code></td></tr>
+      <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd448</code> (<code>sra 0x11</code>)</td><td>additive damage term, <code>addu</code> at <code>0x801dd454</code></td></tr>
+    </tbody>
+  </table></div>
+  <ul class="bullets">
+    <li>Both moduli are used as <code>rand % (x + 1)</code>, so power <code>&lt; 4</code> rolls a constant <code>0</code> on the <code>&gt;&gt; 2</code> branch and power <code>&lt; 8</code> on the <code>&gt;&gt; 3</code> branch.</li>
+    <li>The half and eighth scales belong to the retry arm, which re-floors a too-low attacker score rather than clamping it.</li>
+    <li>The branch split is on the kernel's <code>param_2</code> (<code>s3</code>): <code>bne a1,0x7</code> at <code>0x801dd104</code> takes the non-summon path to the first table read, and <code>bne s0,0x7</code> at <code>0x801dd2f4</code> to the second. With <code>param_2 == 7</code> the magnitude comes from caster / summon actor state (<code>0x168(s1)</code> etc.) and no table read happens.</li>
+    <li>The roll is then scaled by the element-affinity matrix (<code>FUN_801dd864</code>), a sibling table in the same overlay: <a href="../subsystems/battle-formulas.html">battle formulas &sect; Element-affinity matrix</a> (parser <code>legaia_game_tables::element_affinity</code>).</li>
+  </ul>
+  <p>The kernel's operand is therefore the <strong>whole</strong> word: every shift above is taken inside <code>FUN_801dd0ac</code>, and the unshifted word is the largest term of the attacker roll.</p>
+  <aside class="callout callout-trap" id="power-shifts-detail">
+    <p class="callout-title">Trap: the power figures shown are quarters</p>
+    <p>The <code>power</code> column <code>asset move-power</code> prints, and the figures quoted on this page (record 3's <code>1500</code> from raw <code>0x1770</code>, Freeze Thunder's 37), is the <code>&gt;&gt; 2</code> modulus base, <code>MoveRecord::power()</code>. The damage path takes <code>power_raw</code> (<code>MovePowerCatalog::power_for_move_id</code>).</p>
+    <p>Fed the quarter, the roll shifts twice and the retry arm rebuilds almost every hit at a fraction of retail's. Tail Fire (raw <code>0x1E</code>) on a Spirit-guarding Vahn (INT <code>9</code>, UDF <code>16</code>, LDF <code>12</code>) from Gimard (INT <code>20</code>) reads <code>16</code> on the captured number ring (<code>battle_gimard_tail_fire_a</code>), where the quartered roll lands on <code>6</code> or <code>7</code> and the whole word on <code>10..=22</code>.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="effect-lists">
   <h2>Effect-id lists (<code>+0x12</code> / <code>+0x16</code>)</h2>
-  <p>Both lists hold up to four ids, and each plays at a different moment of the attack:</p>
+  <p id="effect-lists-effect-id-list-semantics-0x12-0x16">Each list is up to 4 ids, read up to the first zero, and each plays at a different moment of the attack:</p>
   <ul class="bullets">
-    <li>The <code>+0x12</code> list is the projectile's <strong>flight list</strong>, spawned at its head each time its counter runs out.</li>
-    <li>The <code>+0x16</code> list is its <strong>landing list</strong>, spawned on the target.</li>
+    <li>The <code>+0x12</code> list is the <strong>flight's</strong>: spawned at the head of a phase-2 slot each time its counter runs out (<code>0x801E116C..0x801E125C</code>).</li>
+    <li>The <code>+0x16</code> list is the <strong>landing's</strong>: spawned on the target (<code>0x801E0E00..0x801E0F60</code> on the hand-over and <code>0x801E1400..0x801E155C</code> on arrival).</li>
   </ul>
-  <p>Each byte multiplexes two id spaces by bit 7, and the two walks do not read the low range alike:</p>
-  <table>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Two sets of names for the same lists</p>
+    <p>The record table and the parser call <code>+0x12</code> the on-contact list and <code>+0x16</code> the launch list; the walks above spawn <code>+0x12</code> during the flight and <code>+0x16</code> on the target. Read the offsets, not the names.</p>
+  </aside>
+  <p>Bit 7 of each byte selects one of two id spaces, and the two walks do not test the low range alike:</p>
+  <div class="table-wrap"><table>
     <thead><tr><th>Entry</th><th><code>+0x16</code> (landing)</th><th><code>+0x12</code> (flight)</th></tr></thead>
     <tbody>
-      <tr><td><code>0x00</code></td><td>Terminator</td><td>Terminator</td></tr>
-      <tr><td><code>0x01..=0x63</code></td><td><strong>Move-FX space</strong>: spawn the 3D prototype record the effect-prototype table points at, and copy the effect's CLUT row from the sibling table when non-zero</td><td>The same</td></tr>
-      <tr><td><code>0x64</code> (100)</td><td>A screen flash: black to a dim red over <code>0x78</code> frames</td><td>A prototype spawn like any other byte</td></tr>
-      <tr><td><code>0x65..=0x7F</code></td><td>Nothing</td><td>A prototype spawn, read past the table's end</td></tr>
-      <tr><td>bit 7 set, <code>!= 0xFF</code></td><td><strong>2D-sprite space</strong>: <code>id &amp; 0x7F</code> into the <a href="effect.html"><code>efect.dat</code></a> <code>pack1</code> billboard pool</td><td>The same</td></tr>
-      <tr><td><code>0xFF</code></td><td>No spawn; one streak ribbon at the slot on each pass of the landed countdown</td><td>No spawn; one streak ribbon at the projectile's head on each pass of the flight</td></tr>
+      <tr><td><code>0x00</code></td><td>terminator</td><td>terminator</td></tr>
+      <tr><td><code>0x01..=0x63</code></td><td><strong>move-FX space</strong>: spawn the 3D prototype <code>0x801f6324[id]</code> via <code>FUN_80050ED4</code> &rarr; <code>FUN_80021B04</code>, and copy the effect's CLUT row from source x <code>0x801f6418[id]</code> when non-zero</td><td>the same</td></tr>
+      <tr><td><code>0x64</code> (100)</td><td>a screen flash, black to a dim red: the template at <code>0x801C9070</code> (kind <code>1</code>, <code>0x78</code> frames, black to <code>(0x80, 0x40, 0x40)</code>, hold <code>1</code>) through <code>FUN_80024E80(0x801C9070, 2)</code></td><td>a prototype spawn like any other byte: the flight walk has no <code>sltiu 0x64</code> test</td></tr>
+      <tr><td><code>0x65..=0x7F</code></td><td>nothing</td><td>a prototype spawn, read past the table's end</td></tr>
+      <tr><td>bit 7 set, <code>!= 0xFF</code></td><td><strong>2D-sprite space</strong>: <code>id &amp; 0x7F</code> to <code>FUN_801dfdf0</code> &rarr; the <a href="effect.html"><code>efect.dat</code></a> <code>pack1</code> billboard</td><td>the same</td></tr>
+      <tr><td><code>0xFF</code></td><td>no spawn; on each pass of the landed countdown, one streak ribbon at the slot</td><td>no spawn; on each pass of the flight, one streak ribbon at the slot's head (<code>0x801E1284..0x801E12D8</code>)</td></tr>
     </tbody>
-  </table>
-  <p>No shipped flight list holds a byte in <code>0x64..=0x7F</code>. Four records carry a flight list of four <code>0xFF</code> and trail four ribbons from caster to target.</p>
-  <p>Both lists index the same two side tables, which sit after the power table in the same overlay (parser <code>move_power::EffectAuxTables</code>):</p>
-  <table class="layout">
+  </table></div>
+  <ul class="bullets">
+    <li>No shipped flight list holds a byte in <code>0x64..=0x7F</code>; record 3's landing list (<code>0x28, 0x64, 0x9D</code>) is the one flash.</li>
+    <li>The two ribbon walks read all four bytes whatever their order, so a list of four <code>0xFF</code> (records <code>0x11</code>, <code>0x18</code>, <code>0x1F</code>, <code>0x28</code>) draws four ribbons a pass, trailing from caster to target.</li>
+    <li>Ids <code>0x0A</code>, <code>0x2D</code> and <code>0x2E</code> also latch the spawned handle into <code>ctx+0x1028</code> and seed the per-frame delta triple at <code>ctx+0x1184</code>, which makes their effect follow the actor.</li>
+    <li>On the 2D path, <code>FUN_801DFDF8</code> special-cases pack1 <code>0x04</code> &rarr; <code>0x801F5D90</code> and <code>0x13</code> &rarr; <code>0x801F5CF8</code>, which are burst-arm move-VM trigger programs, not pack1 scripts.</li>
+  </ul>
+  <p>Engine: <code>game-tables::move_power::EffectListEntry::classify</code> - <code>Spawn</code> (<code>0x01..=0x63</code>), <code>AltEffect</code> (bit 7), <code>FixedFlash</code> (<code>0x64</code>), <code>Skip</code>, <code>Terminator</code>.</p>
+
+  <h3 id="effect-list-framing">Effect-list framing: the two consumers disagree</h3>
+  <p id="effect-lists-effect-list-framing">The setup and the tick read the same bytes with different list boundaries, so a parser must say which it models.</p>
+  <ul class="bullets">
+    <li><strong><code>FUN_801DEA50</code></strong> (action setup) walks one contiguous run from <code>+0x0E</code>, stopping only on a zero byte. <code>0xFF</code> is <em>not</em> a terminator there: bit 7 is set, so it routes to the 2D sprite path with id <code>0x7F</code>.</li>
+    <li><strong><code>FUN_801E09F8</code></strong> (per-frame tick) reads <code>+0x12</code> and <code>+0x16</code> as two separate 4-byte lists and treats <code>+0x0E == 0xFF</code> as a broadcast to all four party arms.</li>
+  </ul>
+  <p>The setup's walk runs on the terminator's pass, before the flight's first phase (<code>0x801DF3E0..0x801DF508</code>). A table id spawns at slot <code>0</code>'s position and rotation trio and becomes slot <code>k</code>'s handle; a bit-7 id goes to <code>FUN_801DFDF0</code> at slot <code>k</code>'s position and heading. Aluru Cannon's <code>2C 29</code> is the muzzle's charge and ring. Port: <code>World::spawn_launch_run</code>.</p>
+
+  <h3 id="effect-lists-the-aux-tables">The side tables the lists index</h3>
+  <p>Both lists index the same tables, which follow the power table in PROT 0898. <code>legaia_game_tables::move_power::EffectAuxTables</code> parses all three.</p>
+  <div class="table-wrap"><table>
     <thead><tr><th>VA</th><th>File</th><th>Table</th><th>Contents</th></tr></thead>
     <tbody>
-      <tr><td><code>0x801f6324</code></td><td><code>0x27B0C</code></td><td>effect-prototype pointers</td><td>61 &times; <code>u32</code> overlay VAs, each a variable-length move-VM scene-graph record; packed, not a fixed stride</td></tr>
-      <tr><td><code>0x801f6418</code></td><td><code>0x27C00</code></td><td>per-effect CLUT source x</td><td>61 &times; <code>u8</code>, <code>0</code> = no palette copy. <strong>Not a sound id</strong></td></tr>
-      <tr><td><code>0x801F6470</code></td><td><code>0x27C58</code></td><td>cue-group table</td><td>13 records &times; 5 bytes, indexed by group id (<a href="#cue-groups">details</a>)</td></tr>
+      <tr><td><code>0x801f6324</code></td><td><code>0x27B0C</code></td><td>effect-prototype pointers</td><td>61 &times; <code>u32</code> overlay VA, one per id, each pointing at a variable-length move-VM scene-graph record</td></tr>
+      <tr><td><code>0x801f6418</code></td><td><code>0x27C00</code></td><td>per-effect CLUT source x</td><td>61 &times; <code>u8</code>, <code>0</code> = no palette copy</td></tr>
+      <tr><td><code>0x801f6470</code></td><td><code>0x27C58</code></td><td>cue-group table</td><td>13 records &times; 5 bytes, indexed by group id (<a href="#cue-groups">below</a>)</td></tr>
     </tbody>
-  </table>
-  <p>A <code>0x01..=0x63</code> byte spawns a record that is <strong>byte-identical to a summon part record</strong> (<code>i16 model_sel</code>, <code>u16 reserved</code>, then move-VM bytecode). It goes through the same stager and <a href="../subsystems/move-vm.html">move VM</a> the summon renderer uses (<a href="#spawn-path">spawn path</a>).</p>
-  <p>The join from effect back to triggering move is disc-derivable: <code>asset move-power --effect-index</code> emits it.</p>
-  <details class="disclosure" id="effect-lists-detail">
-    <summary>Detail and provenance: effect-list semantics, framing, the aux tables, the cue-group table and the inverse index</summary>
+  </table></div>
+  <ul class="bullets">
+    <li>The prototype records are packed, not a fixed <code>0x20</code> stride (ids <code>0x27</code> / <code>0x28</code> &rarr; <code>0x801F5BBC</code> / <code>0x801F5BDC</code>). How one becomes a running actor: <a href="#spawn-path">the spawn path</a>.</li>
+    <li><code>(0x6418 - 0x6324) / 4 = 61</code> entries bound both tables; the runtime's <code>&lt; 100</code> spawn guard is looser than the table.</li>
+    <li>The CLUT source-x byte is <strong>not a sound id</strong>; its readers end in <code>MoveImage</code> (<a href="art-data.html#the-cue-tables">art data</a>).</li>
+  </ul>
+
+  <h3 id="cue-groups">The cue-group table <code>0x801F6470</code></h3>
+  <p id="effect-lists-the-cue-group-table-0x801f6470">The table is indexed by <strong>group id</strong>, not effect id. The cue expander <code>FUN_801E22C8</code> reads it at <code>addiu v1, v0, 0x6470</code> (<code>0x801E2374</code>), one 5-byte record per call:</p>
+  <div class="byte-map" role="img" aria-label="Cue-group record, 5 bytes: count at 0, four cue ids at 1">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">count</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x01</span><span class="bm-name">cue ids</span><span class="bm-size">u8 &times; 4</span></div>
+  </div>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u8</td><td>count</td><td><code>0..=4</code>; zero spawns nothing</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8 &times; 4</td><td>cue ids</td><td>only the first <code>count</code> are read</td></tr>
+    </tbody>
+  </table></div>
+  <p>A cue id with bit <code>0x80</code> set is an <strong>actor</strong> cue: <code>FUN_801DFDF0(id &amp; 0x7F, pos, yaw)</code>, the strike pose. Any other id indexes both effect tables with the same value: <code>0x801F6418[id]</code> for the CLUT row, <code>0x801F6324[id]</code> for the prototype.</p>
+  <p>The table holds <strong>13 records</strong>, by two independent bounds:</p>
+  <ul class="bullets">
+    <li>On disc the records fill <code>0x801F6470..0x801F64B5</code>, followed by three padding bytes and the <code>data\battle\summon.DAT</code> path literal at <code>0x801F64B8</code>.</li>
+    <li>Retail's callers never index past <code>0xC</code>.</li>
+  </ul>
+  <p>All thirteen pass the parser's shape check (count within the record, every non-actor id inside the 61-entry space).</p>
+  <p>The table has one consumer. A reference scan of <code>SCUS_942.54</code> plus every base-mapped overlay image (literal word at any alignment, <code>lui</code> pairs, <code>jal</code> / <code>j</code>) finds <code>0x801F6470</code> materialised once, at <code>0x801E2370</code>. Its two sibling tables are reached from five sites each, always in pairs.</p>
+  <p>The caller is the damage-application primitive <code>FUN_800402F4</code>, which reaches <code>jal 0x801e22c8</code> from eleven branches: eight literal group ids (<code>5..0xC</code>), two computed, one forwarding its own <code>param_2</code>.</p>
+  <p>Port: <code>legaia_engine_battle_vm::battle_cue_group::expand_cue_group</code>. <code>cue_group_for</code> maps the committed <code>(class, tier)</code> to the branch site, and the battle-action applier (<code>battle_action::spirit</code>) places the group once on the target, or once per occupied slot on the class-<code>1</code> arm.</p>
+
+  <h3 id="effect-lists-effect-id-triggering-move-inverse-index">Effect-id &rarr; triggering-move inverse index</h3>
+  <p>The join from an effect back to the moves that trigger it derives from the disc alone: walk every mapped record, classify each <code>+0x12</code> / <code>+0x16</code> byte, and invert.</p>
+  <ul class="bullets">
+    <li>The key is <code>(space, id)</code>: <code>Proto3D(id)</code>, <code>Efect2D(id)</code> or <code>Flash</code>.</li>
+    <li>The <code>+0x0a</code> impact selector is a separate <code>1..5</code> config index and is not part of the key space.</li>
+    <li>There is no symbolic effect-name table, so an effect is named only by its key.</li>
+  </ul>
+  <p><code>legaia_game_tables::move_power::effect_trigger_index</code> builds the map; <code>asset move-power --effect-index</code> prints it.</p>
+</section>
+
+<section class="doc-section" id="spawn-path">
+  <h2>Effect-prototype records: the spawn path</h2>
+  <p>A <code>0x01..=0x63</code> list byte spawns the move-VM record <code>0x801f6324[id]</code> points at. The record is <strong>the summon part-record format</strong>, and it goes through the same stager, <a href="../subsystems/move-vm.html">move VM</a> and <code>DAT_8007C018</code> TMD-pool bridge the summon renderer uses (<code>legaia_overlay_images::summon_overlay</code>).</p>
+  <div class="byte-map" role="img" aria-label="Effect-prototype record: model_sel at 0, reserved at 2, move-VM bytecode from 4 to the end of the record">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">model_sel</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+0x02</span><span class="bm-name">reserved</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:10"><span class="bm-off">+0x04</span><span class="bm-name">move-VM bytecode</span><span class="bm-size">variable length</span></div>
+  </div>
+  <p>A list byte turns into a running move-VM actor in five steps:</p>
+  <ol class="bullets">
+    <li><code>FUN_801e09f8</code> calls <code>FUN_80050ed4(world_pos, src_pos, 0x801f6324[id], 0x1000)</code>, a 0x60-slot allocator.</li>
+    <li>The allocator tail-calls the shared stager <code>FUN_80021B04</code> with <code>a0..a3</code> intact (visible in the disassembly; the decompiled C drops them).</li>
+    <li>The stager reads the record's <code>+0x00</code> <code>model_sel</code> (<code>lh</code> / <code>lhu</code> at <code>80021b2c</code> / <code>b30</code>). <code>&lt; 0</code>, <code>0x4000</code> and <code>0x4001</code> are transform-node / render-mode sentinels; otherwise the mesh is <code>DAT_8007C018[model_sel + gp[0x754]]</code>.</li>
+    <li>It allocates an actor (<code>FUN_80020de0</code>, <code>jal 0x80020de0</code>), stores the record pointer as the actor's move-VM buffer base (<code>*(actor+0x48) = record</code>, <code>80021c80</code>), and sets the move-VM PC to u16-index 2 (<code>*(actor+0x70) = 2</code>, <code>80021c78</code>), i.e. bytecode at <code>record+4</code>.</li>
+    <li>It drives the actor through the move VM (<code>FUN_80023070</code>, <code>jal 0x80023070</code>, <code>80021dc0</code>).</li>
+  </ol>
+  <p><code>move_power::parse_effect_proto_records</code> decodes the table to part records (VA &rarr; file offset via <code>BATTLE_OVERLAY_BASE</code> / <code>EffectAuxTables::proto_record_offset</code>). All 54 unique records run through the ported move VM, seeded at PC = 2 under the same <code>wait_timer</code> gate and per-frame budget, with no unimplemented opcode (disc-gated <code>move_fx_records_vm_exec_disc</code>; about 20 distinct move-VM ops).</p>
+  <p>A live capture seats one: the enemy Gimard "Fire Tail" mid-cast holds a part actor whose <code>+0x48</code> record pointer is <code>0x801F5484</code> - proto entries <code>0</code> / <code>0x30</code> / <code>0x31</code> (<code>model_sel</code> 5), the record <code>move_fx_records_real</code> pins statically (<code>firetail_movefx_liveness</code>; <a href="../subsystems/battle-action.html">battle action &sect; Enemy "Fire Tail"</a>).</p>
+
+  <h3 id="prototype-the-model-base-gp-0x754">The model base <code>gp[0x754]</code></h3>
+  <p><code>gp[0x754]</code> (global <code>0x8007BA6C</code>, <code>gp = 0x8007B318</code>) is where the battle effect-model library starts in the TMD pool. Across the mednafen save corpus it takes two kinds of value:</p>
+  <ul class="bullets">
+    <li><code>0</code> whenever no battle effect library is resident (field, town, menu, minigame, cutscene, battle loading);</li>
+    <li><strong><code>party_count + 2</code></strong> in battle: <code>3</code> for the 1-member training party, <code>5</code> for the 3-member party.</li>
+  </ul>
+  <p>The two fixed pool slots plus the live party meshes precede the library (PROT 0871). <code>model_sel</code> is therefore library-relative, and move-FX and summon-part spawns share the one per-battle base. The <code>+2</code> is pinned on those two party sizes; no 2-member capture is in the corpus.</p>
+  <details class="disclosure" id="prototype-detail">
+    <summary>Provenance: the spawn chain under an exec breakpoint</summary>
     <div class="disclosure-body">
-      <h4 id="effect-lists-effect-id-list-semantics-0x12-0x16">Effect-id list semantics (<code>+0x12</code> / <code>+0x16</code>)</h4>
-      <p>Each list is up to 4 ids, read up to the first zero. The <code>+0x12</code> list is the flight's (spawned at the head of a phase-2 slot each time its counter runs out, <code>0x801E116C..0x801E125C</code>); the <code>+0x16</code> list is the landing's (spawned on the target, <code>0x801E0E00..0x801E0F60</code> on the hand-over and <code>0x801E1400..0x801E155C</code> on arrival). Bit 7 of each byte selects one of two id spaces, and the two walks do not test the low range alike:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Entry</th><th><code>+0x16</code> (landing)</th><th><code>+0x12</code> (flight)</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x00</code></td><td>terminator</td><td>terminator</td></tr>
-          <tr><td><code>0x01..=0x63</code></td><td><strong>move-FX space</strong>: spawn the 3D prototype <code>0x801f6324[id]</code> via <code>FUN_80050ED4</code> &rarr; <code>FUN_80021B04</code>, and copy the effect's CLUT row from source x <code>0x801f6418[id]</code> when non-zero</td><td>the same</td></tr>
-          <tr><td><code>0x64</code></td><td>a screen flash: the template at <code>0x801C9070</code> (kind <code>1</code>, <code>0x78</code> frames, black to <code>(0x80, 0x40, 0x40)</code>, hold <code>1</code>) through <code>FUN_80024E80(0x801C9070, 2)</code></td><td>a prototype spawn like any other byte: the flight walk has no <code>sltiu 0x64</code> test</td></tr>
-          <tr><td><code>0x65..=0x7F</code></td><td>nothing</td><td>a prototype spawn, read past the table's end</td></tr>
-          <tr><td>bit 7 set, <code>!= 0xFF</code></td><td><strong>2D-sprite space</strong>: <code>id &amp; 0x7F</code> to <code>FUN_801dfdf0</code> &rarr; the <code>efect.dat</code> <code>pack1</code> billboard (<a href="effect.html">effect</a>). <code>FUN_801DFDF8</code> special-cases pack1 <code>0x04</code> &rarr; <code>0x801F5D90</code> and <code>0x13</code> &rarr; <code>0x801F5CF8</code>, which are burst-arm move-VM trigger programs, not pack1 scripts</td><td>the same</td></tr>
-          <tr><td><code>0xFF</code></td><td>no spawn; on each pass of the landed countdown, one streak ribbon at the slot</td><td>no spawn; on each pass of the flight, one streak ribbon at the slot's head (<code>0x801E1284..0x801E12D8</code>)</td></tr>
-        </tbody>
-      </table></div>
-      <p>No shipped flight list holds a byte in <code>0x64..=0x7F</code>; record 3's landing list (<code>0x28, 0x64, 0x9D</code>) is the one flash. The two ribbon walks read all four bytes whatever their order, so a list of four <code>0xFF</code> (records <code>0x11</code>, <code>0x18</code>, <code>0x1F</code>, <code>0x28</code>) draws four ribbons a pass.</p>
-      <p>Ids <code>0x0A</code>, <code>0x2D</code> and <code>0x2E</code> also latch the spawned handle into <code>ctx+0x1028</code> and seed the per-frame delta triple at <code>ctx+0x1184</code>, which makes their effect follow the actor.</p>
-      <p>Engine: <code>game-tables::move_power::EffectListEntry::classify</code> - <code>Spawn</code> (<code>0x01..=0x63</code>), <code>AltEffect</code> (bit 7), <code>FixedFlash</code> (<code>0x64</code>), <code>Skip</code>, <code>Terminator</code>.</p>
-      <h4 id="effect-lists-effect-list-framing">Effect-list framing</h4>
-      <p>The two consumers frame the list differently, so a parser must say which it models.</p>
-      <ul class="bullets">
-        <li><p><strong><code>FUN_801DEA50</code></strong> (action setup) walks one contiguous run from <code>+0x0E</code>, stopping only on a zero byte. <code>0xFF</code> is not a terminator there: bit 7 is set, so it routes to the 2D sprite path with id <code>0x7F</code>. That walk runs on the terminator's pass, before the flight's first phase: a table id spawns at slot <code>0</code>'s position and rotation trio and becomes slot <code>k</code>'s handle, a bit-7 id goes to <code>FUN_801DFDF0</code> at slot <code>k</code>'s position and heading (<code>0x801DF3E0..0x801DF508</code>).</p><p>Aluru Cannon's <code>2C 29</code> is the muzzle's charge and ring. Port: <code>World::spawn_launch_run</code>.</p></li>
-        <li><strong><code>FUN_801E09F8</code></strong> (per-frame tick) reads <code>+0x12</code> and <code>+0x16</code> as two separate 4-byte lists and treats <code>+0x0E == 0xFF</code> as a broadcast to all four party arms.</li>
-      </ul>
-      <h4 id="effect-lists-the-aux-tables">The aux tables</h4>
-      <p>Both lists index the same tables, which follow the power table in PROT 0898:</p>
-      <ul class="bullets">
-        <li><strong><code>0x801f6324</code></strong> - effect-prototype pointer table. One <code>u32</code> overlay VA per id, pointing at a variable-length move-VM scene-graph record (ids <code>0x27</code> / <code>0x28</code> &rarr; <code>0x801F5BBC</code> / <code>0x801F5BDC</code>). The records are packed, not a fixed <code>0x20</code> stride. <code>(0x6418 - 0x6324) / 4 = 61</code> entries; the runtime's <code>&lt; 100</code> spawn guard is looser than the table.</li>
-        <li><strong><code>0x801f6418</code></strong> - per-effect CLUT source x (<code>u8</code>, <code>0</code> = no palette copy). It is not a sound id; its readers end in <code>MoveImage</code> (<a href="art-data.html">art data</a>).</li>
-        <li><strong><code>0x801f6470</code></strong> - the cue-group table, below.</li>
-      </ul>
-      <p><code>legaia_game_tables::move_power::EffectAuxTables</code> parses all three.</p>
-      <h4 id="effect-lists-the-cue-group-table-0x801f6470">The cue-group table <code>0x801F6470</code></h4>
-      <p>Indexed by <strong>group id</strong>, not effect id. The cue expander <code>FUN_801E22C8</code> reads it at <code>addiu v1, v0, 0x6470</code> (<code>0x801E2374</code>), one record per call:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
-        <tbody>
-          <tr><td><code>+0x00</code></td><td>u8</td><td>count</td><td><code>0..=4</code>; zero spawns nothing</td></tr>
-          <tr><td><code>+0x01</code></td><td>u8 &times; 4</td><td>cue ids</td><td>only the first <code>count</code> are read</td></tr>
-        </tbody>
-      </table></div>
-      <p>A cue id with bit <code>0x80</code> set is an <strong>actor</strong> cue: <code>FUN_801DFDF0(id &amp; 0x7F, pos, yaw)</code>, the strike pose. Any other id indexes both effect tables with the same value: <code>0x801F6418[id]</code> for the CLUT row, <code>0x801F6324[id]</code> for the prototype.</p>
-      <p>The table holds <strong>13 records</strong>, by two independent bounds. On disc the records fill <code>0x801F6470..0x801F64B5</code>, followed by three padding bytes and the <code>data\battle\summon.DAT</code> path literal at <code>0x801F64B8</code>; and retail's callers never index past <code>0xC</code>. All thirteen pass the parser's shape check (count within the record, every non-actor id inside the 61-entry space).</p>
-      <p>The table has one consumer: a reference scan of <code>SCUS_942.54</code> plus every base-mapped overlay image (literal word at any alignment, <code>lui</code> pairs, <code>jal</code> / <code>j</code>) finds <code>0x801F6470</code> materialised once, at <code>0x801E2370</code>. Its two sibling tables are reached from five sites each, always in pairs.</p>
-      <p>The caller is the damage-application primitive <code>FUN_800402F4</code>, which reaches <code>jal 0x801e22c8</code> from eleven branches: eight literal group ids (<code>5..0xC</code>), two computed, one forwarding its own <code>param_2</code>. Port: <code>legaia_engine_battle_vm::battle_cue_group::expand_cue_group</code>; <code>cue_group_for</code> maps the committed <code>(class, tier)</code> to the branch site, and the battle-action applier (<code>battle_action::spirit</code>) places the group once on the target, or once per occupied slot on the class-<code>1</code> arm.</p>
-      <h4 id="effect-lists-effect-id-triggering-move-inverse-index">Effect-id &rarr; triggering-move inverse index</h4>
-      <p>The join from an effect back to the moves that trigger it derives from the disc alone. Walk every mapped record, classify each <code>+0x12</code> / <code>+0x16</code> byte, and invert. The key is <code>(space, id)</code>: <code>Proto3D(id)</code>, <code>Efect2D(id)</code> or <code>Flash</code>. The <code>+0x0a</code> impact selector is a separate <code>1..5</code> config index and is not part of the key space. There is no symbolic effect-name table, so an effect is named only by its key. <code>legaia_game_tables::move_power::effect_trigger_index</code> builds the map;</p>
-      <p><code>asset move-power --effect-index</code> prints it.</p>
+      <p>A PCSX-Redux exec breakpoint on <code>FUN_80021B04</code> (probe <code>autorun_summon_model_base</code>) confirms the chain <code>FUN_801e09f8 → FUN_80050ed4 → FUN_80021B04</code> (<code>ra = 0x80050F08</code>, <code>a3 = 0x1000</code>, table base <code>0x801F6324</code>, list id <code>0x22</code> in registers). Test: <code>crates/mednafen/tests/summon_model_base.rs</code> (<code>model_library_base_tracks_party_size</code>).</p>
     </div>
   </details>
 </section>
@@ -318,215 +369,34 @@ sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</cod
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
   <p>The table is Confirmed two ways: every field read is pinned in the instruction stream of its three readers, and the raw PROT bytes byte-match the in-RAM table across unrelated battle states.</p>
-  <details class="disclosure">
-    <summary>Readers of every field, and the byte-identity check</summary>
-    <div class="disclosure-body">
-  <table>
+  <div class="table-wrap"><table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
-      <tr><td>Damage kernel</td><td><code>FUN_801dd0ac</code></td><td>Reads <code>+0x00</code> only (<code>lhu</code>, sign-extended); stride built as <code>13a &lt;&lt; 1</code>; map base materialised at <code>0x801dd1a0</code> and <code>0x801dd36c</code>; summon arm (<code>bne a1,0x7</code> at <code>0x801dd104</code>) skips the table.</td><td><code>funcs/801dd0ac.txt</code></td></tr>
-      <tr><td>Action setup</td><td><code>FUN_801dea50</code></td><td>Computes <code>table[map[actor+0x1df]]</code> (map base at <code>0x801df27c</code>) and caches it at <code>ctx+0x1014</code> (<code>sw</code> at <code>0x801df284</code>); walks the effect list from <code>+0x0e</code>.</td><td><code>funcs/801dea50.txt</code></td></tr>
-      <tr><td>Per-frame tick</td><td><code>FUN_801e09f8</code></td><td>Dereferences the cached pointer ~25 times for every field except <code>+0x00</code> / <code>+0x0c</code>; dispatches both effect lists; calls the streak draw <code>FUN_801e1ab0</code> and the cue dispatcher <code>FUN_8004fcc8</code>.</td><td><code>funcs/801e09f8.txt</code></td></tr>
-      <tr><td>Streak draw</td><td><code>FUN_801e1ab0</code></td><td><code>+0x0b</code> becomes the texpage word <code>0x7700 + id</code> at <code>0x801e1d54</code>.</td><td><code>funcs/801e1ab0.txt</code></td></tr>
-      <tr><td>Spawn allocator + stager</td><td><code>FUN_80050ed4</code> &rarr; <code>FUN_80021B04</code></td><td>Move-FX spawn chain, pinned live by an exec breakpoint with the prototype base and list id in registers.</td><td><code>funcs/80050ed4.txt</code>, <code>80021b04.txt</code></td></tr>
-      <tr><td>Cue expander</td><td><code>FUN_801E22C8</code></td><td>Sole reader of the cue-group table (<code>addiu v1, v0, 0x6470</code> at <code>0x801E2374</code>); called from <code>FUN_800402F4</code>.</td><td><code>funcs/801e22c8.txt</code></td></tr>
-      <tr><td>Table extent</td><td>-</td><td><code>0x801F4F5C + 44*26 = 0x801F53D4</code>, exactly where the impact-config table begins; the record count is pinned by the next referenced address.</td><td>overlay image</td></tr>
-      <tr><td>Byte identity</td><td>-</td><td>The <code>0x801F4F5C..0x801F69D8</code> window is byte-identical across unrelated battle saves and matches the raw PROT 0898 bytes at file <code>0x26744</code>; the overlay loads at slot-A base <code>0x801CE818</code> (file <code>0x25178</code>).</td><td>battle save states</td></tr>
+      <tr><td>Damage kernel</td><td><code>FUN_801dd0ac</code></td><td>Reads <code>+0x00</code> only (three <code>lhu</code>, sign-extended); stride built as <code>13a &lt;&lt; 1</code>; table base materialised at <code>0x801dd1a0</code> and <code>0x801dd36c</code>; the summon arm skips the table.</td><td><code>overlay_battle_action_801dd0ac.txt</code></td></tr>
+      <tr><td>Action setup</td><td><code>FUN_801dea50</code></td><td>Computes <code>table[map[actor+0x1df]]</code> (table base at <code>0x801df27c</code>) and caches it at <code>ctx+0x1014</code>; reads <code>+0x04</code> and <code>+0x0e</code> and walks the effect run from <code>+0x0e</code>.</td><td><code>overlay_battle_action_801dea50.txt</code></td></tr>
+      <tr><td>Per-frame tick</td><td><code>FUN_801e09f8</code></td><td>Supplies the rest through 24 derefs of <code>ctx+0x1014</code>; dispatches both effect lists; calls the streak draw and the cue dispatcher.</td><td><code>overlay_battle_action_801e09f8.txt</code></td></tr>
+      <tr><td>Streak draw</td><td><code>FUN_801e1ab0</code></td><td><code>+0x0b</code> becomes the texpage word <code>0x7700 + id</code>.</td><td><code>overlay_battle_action_801e1ab0.txt</code></td></tr>
+      <tr><td>Spawn allocator + stager</td><td><code>FUN_80050ed4</code> &rarr; <code>FUN_80021B04</code></td><td>Move-FX spawn chain, pinned live by an exec breakpoint with the prototype base and list id in registers.</td><td><code>80050ed4.txt</code>, <code>80021b04.txt</code></td></tr>
+      <tr><td>Cue expander</td><td><code>FUN_801E22C8</code></td><td>Sole reader of the cue-group table; called from <code>FUN_800402F4</code>.</td><td><code>overlay_battle_action_801e22c8.txt</code></td></tr>
+      <tr><td>Table extent</td><td>-</td><td><code>0x801F4F5C + 44*26 = 0x801F53D4</code>, where the impact-config table begins, so the record count is pinned by the next referenced address.</td><td>overlay image</td></tr>
+      <tr><td>Byte identity</td><td>-</td><td>The static window is byte-identical across unrelated battle saves and matches the raw PROT 0898 bytes at file <code>0x26744</code>.</td><td>battle save states</td></tr>
     </tbody>
-  </table>
-    </div>
-  </details>
-</section>
+  </table></div>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Some dumps of these functions print wrong addresses</p>
+    <p>Dumps under <code>ghidra/scripts/funcs/</code> are labelled <code>overlay_battle_action_*</code>. The aliases <code>overlay_0897_*</code> / <code>overlay_magic_*</code> / <code>overlay_muscle_dome_*</code> carry the same bytes at wrong printed addresses (wrong load base); take addresses from the extracted overlay image (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/dump-corpus-integrity.md"><code>dump-corpus-integrity.md</code></a>).</p>
+  </aside>
 
-<section class="doc-section" id="details">
-  <h2>Details</h2>
-  <p>The instruction-level evidence behind the sections above, one topic per panel.</p>
-
-  <details class="disclosure" id="power-shifts">
-    <summary>The four power shifts in the damage kernel</summary>
-    <div class="disclosure-body">
-      <p>The kernel reads <code>+0x00</code> at three load sites and derives four shifts. They are not a full / half / quarter ladder: two bound a random roll, two are summed straight into the damage accumulator.</p>
-      <table>
-        <thead><tr><th>Load</th><th>Shift</th><th>Site</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 2</code></td><td><code>0x801dd1cc</code></td><td>roll modulus, <code>div</code> at <code>0x801dd1d4</code></td></tr>
-          <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 0</code></td><td><code>0x801dd240</code></td><td>additive damage term</td></tr>
-          <tr><td><code>0x801dd38c</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd39c</code></td><td>additive threshold term</td></tr>
-          <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 3</code></td><td><code>0x801dd3d8</code></td><td>roll modulus, <code>div</code> at <code>0x801dd3e0</code></td></tr>
-          <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd448</code></td><td>additive damage term</td></tr>
-        </tbody>
-      </table>
-      <p>Both moduli are used as <code>rand % (x + 1)</code>, so power <code>&lt; 4</code> rolls a constant 0 on the <code>&gt;&gt; 2</code> branch and <code>&lt; 8</code> on <code>&gt;&gt; 3</code>. The half and eighth scales appear only in the retry arm, which re-floors a too-low attacker score. The roll is then scaled by the element-affinity matrix <code>FUN_801dd864</code>, a sibling table in the same overlay.</p>
-      <p>So the kernel takes the <strong>whole</strong> halfword and does every shift itself; the unshifted word is the biggest term of the attack roll.</p>
-      <aside class="callout callout-trap">
-        <p class="callout-title">The power figures shown are quarters</p>
-        <p>The power figures on this page (record 3's 1500 from raw <code>0x1770</code>, Freeze Thunder's 37) and the <code>asset move-power</code> column are the <code>&gt;&gt; 2</code> modulus base. Fed that quarter instead, the roll shifts twice: Tail Fire (raw <code>0x1E</code>) on a Spirit-guarding Vahn reads 16 on retail's damage ring, where the quartered roll lands on 6 or 7.</p>
-      </aside>
-    </div>
-  </details>
-
-  <details class="disclosure" id="index-instructions">
-    <summary>Indexing in instructions - the odd map base and the delay-slot <code>lui</code></summary>
-    <div class="disclosure-body">
-      <p>Three properties of the code hide this table from a constant search:</p>
-      <ul class="bullets">
-        <li><strong>The map base is never a literal.</strong> The map lookup in the tick materialises <code>0x801F4E64</code> and reads <code>lbu a0,-0x1(v1)</code>; the <code>0x801F4E63</code> base is that <code>addiu 0x4e64</code> / <code>lbu -0x1</code> pair, so the constant <code>0x4e63</code> appears nowhere in the code.</li>
-        <li><strong>Neither is the stride.</strong> It is built as <code>13a &lt;&lt; 1</code>, so a search for <code>0x1a</code> finds nothing either.</li>
-        <li><strong>One base is split across a branch.</strong> Of the three sites that materialise the base, the one at <code>0x801dd36c</code> defeats a linear <code>lui</code>+<code>addiu</code> matcher: its <code>lui a0,0x801f</code> sits in the branch delay slot at <code>0x801dd2f8</code> and the <code>addiu</code> is the branch target, <code>0x74</code> bytes later with <code>a0</code> clobbered in between. A sweep folding pairs must follow branch targets, not adjacency.</li>
-      </ul>
-      <p>Per-field load sites:</p>
-      <table class="layout">
-        <thead><tr><th>Field</th><th>Load sites</th><th>Note</th></tr></thead>
-        <tbody>
-          <tr><td><code>+0x02</code></td><td><code>0x801e0dc4</code>, <code>0x801e13b8</code></td><td></td></tr>
-          <tr><td><code>+0x04</code></td><td><code>0x801df288</code></td><td></td></tr>
-          <tr><td><code>+0x06</code></td><td><code>0x801e0d70</code>, <code>0x801e1360</code></td><td></td></tr>
-          <tr><td><code>+0x08</code></td><td><code>0x801e1018</code>, <code>0x801e1074</code>, <code>0x801e1274</code></td><td></td></tr>
-          <tr><td><code>+0x09</code></td><td><code>0x801e10d4</code></td><td></td></tr>
-          <tr><td><code>+0x0a</code></td><td>-</td><td>stored at <code>actor+0x21f</code>; see below</td></tr>
-          <tr><td><code>+0x0b</code></td><td><code>0x801e0ca0</code>, <code>0x801e0cd0</code></td><td></td></tr>
-          <tr><td><code>+0x0d</code></td><td><code>0x801e184c</code></td><td></td></tr>
-          <tr><td><code>+0x0e</code></td><td><code>0x801e0c54</code>, <code>0x801df408</code>, <code>0x801df4fc</code></td><td></td></tr>
-          <tr><td><code>+0x12</code></td><td><code>0x801e0d00</code>, <code>0x801e114c</code>, <code>0x801e1250</code>, <code>0x801e12ac</code></td><td></td></tr>
-          <tr><td><code>+0x16</code></td><td><code>0x801e0ddc</code>, <code>0x801e0f54</code>, <code>0x801e13d0</code>, <code>0x801e1550</code>, <code>0x801e1800</code></td><td></td></tr>
-        </tbody>
-      </table>
-      <p>The impact selector <code>+0x0a</code> is stored at <code>actor+0x21f</code>, indexing <code>0x801f53d4</code> (<code>(v-1)*4</code>, packed <code>u32</code> words with <code>0x3FF</code>-masked lanes, not pointers) into <code>actor+0x04</code>.</p>
-    </div>
-  </details>
-
+  <h3 id="no-reader-sweep-summary">Nothing reads the designer tag at <code>+0x0c</code></h3>
+  <p>The claim that nothing reads <code>+0x0c</code> is a negative, so its strength is the reach of the sweep behind it. The sweep runs over <strong>bytes, not dumps</strong>, since part of the dump corpus carries no disassembly. Across the three consumers, 30 memory operations span 12 distinct displacements, and none is <code>+0x0c</code>.</p>
+  <p><code>+0x0d</code>, by contrast, <em>is</em> read - once, as a byte, at <code>0x801E184C</code>, feeding the cue dispatcher.</p>
   <details class="disclosure" id="no-reader-sweep">
-    <summary>The <code>+0x0c</code> no-reader sweep - what the negative covers</summary>
-    <div class="disclosure-body">
-      <p>The claim that nothing reads <code>+0x0c</code> is a negative, so its strength is the reach of the sweep behind it.</p>
-      <p><strong>What was swept.</strong> <strong>Bytes, not dumps</strong>: <code>SCUS_942.54</code> plus every overlay image in <code>static-overlays.toml</code>, every 4-byte word decoded independently, for every valid R3000 load / store and <code>j</code> / <code>jal</code> target (not COP2, which cannot address a record).</p>
-      <p><strong>Access shapes modelled:</strong></p>
-      <ul class="bullets">
-        <li>absolute constants (<code>lui</code>+<code>addiu</code>/<code>ori</code> pairs folded and tested against <code>[table, table + 44*26)</code>);</li>
-        <li>base-folded displacements;</li>
-        <li><code>&times;26</code>-indexed registers;</li>
-        <li>pointer-relative reads through <code>lw rD, 0x1014(rB)</code>;</li>
-        <li>straddling loads;</li>
-        <li>data-resident pointers.</li>
-      </ul>
-      <p><strong>What it found.</strong> No reference lands at a shifted offset, and no data word holds an in-table address. PROT 0898's five byte-width <em>loads</em> at literal displacement <code>0xc</code> all sit on unrelated RAM structs (the image has 134 memory operations at that displacement; the other 38 byte-width ones are stores). PROT 0896 is closed by bytes, producing zero hits in either base-independent encoding.</p>
-      <p><strong>What an absolute scan cannot see.</strong> The one such form is impossible here: <code>$gp</code> is <code>0x8007B318</code>, so a signed-16 displacement off it reaches <code>0x80073318..0x80083317</code> and the table sits about 1.5 MB outside that window.</p>
-      <p><code>+0x0d</code>, by contrast, <em>is</em> read - once, as a byte, at <code>0x801E184C</code>, feeding the cue dispatcher.</p>
-    </div>
-  </details>
-
-  <details class="disclosure" id="effect-list-framing">
-    <summary>Effect-list framing - the two consumers disagree</summary>
-    <div class="disclosure-body">
-      <p>The setup and the tick read the same bytes with different list boundaries:</p>
-      <ul class="bullets">
-        <li><strong>Setup</strong> walks one contiguous run from <code>+0x0E</code>, stopping only on a zero byte. <code>0xFF</code> is <em>not</em> a terminator there: it has bit 7 set and routes to the 2D path with id <code>0x7F</code>.</li>
-        <li><strong>Tick</strong> reads <code>+0x12</code> and <code>+0x16</code> as two separate 4-byte lists and treats <code>+0x0E == 0xFF</code> as a broadcast to all four arms.</li>
-      </ul>
-      <p>Three more details of the dispatch:</p>
-      <ul class="bullets">
-        <li>Ids <code>0x0A</code>, <code>0x2D</code> and <code>0x2E</code> additionally latch the spawned handle into <code>ctx+0x1028</code> and seed the per-frame delta triple at <code>ctx+0x1184</code>, which is what makes their effect follow the actor.</li>
-        <li>The 2D path (<code>FUN_801dfdf0</code> &rarr; <code>FUN_801DFDF8</code>) special-cases pack1 <code>0x04</code> &rarr; <code>0x801F5D90</code> and <code>0x13</code> &rarr; <code>0x801F5CF8</code>, the two burst-arm move-VM trigger programs.</li>
-        <li>The 61-entry space bounds both side tables; the runtime's <code>&lt; 100</code> spawn guard is a loose safety check.</li>
-      </ul>
-    </div>
-  </details>
-
-  <details class="disclosure" id="cue-groups">
-    <summary>The cue-group table <code>0x801F6470</code></summary>
-    <div class="disclosure-body">
-      <p>Indexed by <strong>group id</strong> rather than effect id; the cue expander reads one 5-byte record per call:</p>
-      <table class="layout">
-        <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
-        <tbody>
-          <tr><td><code>+0x00</code></td><td>1</td><td>cue count</td><td><code>0..=4</code>; zero spawns nothing</td></tr>
-          <tr><td><code>+0x01</code></td><td>4</td><td>cue ids</td><td>Only the first <code>count</code> are read</td></tr>
-        </tbody>
-      </table>
-      <p>A cue id with bit <code>0x80</code> set is an <strong>actor</strong> cue (<code>FUN_801DFDF0(id &amp; 0x7F, pos, yaw)</code>, the strike pose); any other id indexes <em>both</em> effect side tables.</p>
-      <p>13 records fill <code>0x801F6470..0x801F64B5</code>, followed by padding and the <code>summon.DAT</code> path literal; callers never index past <code>0xC</code>.</p>
-      <p>The table has exactly one consumer - a reference scan of SCUS plus every base-mapped overlay finds the address materialised once - while its two sibling tables are reached from five sites each, always in pairs. The caller is the damage-application primitive <code>FUN_800402F4</code> (eleven branches, group ids <code>5..0xC</code> literal or computed).</p>
-      <p>The port carries the kernel, both tables and the per-branch dispatch (<code>legaia_engine_battle_vm::battle_cue_group</code>).</p>
-    </div>
-  </details>
-
-  <details class="disclosure" id="spawn-path">
-    <summary>Effect-prototype records - the spawn path and <code>model_sel</code></summary>
-    <div class="disclosure-body">
-      <p>A move-FX list byte turns into a running move-VM actor in five steps:</p>
-      <ol class="bullets">
-        <li>The tick calls <code>FUN_80050ed4(world_pos, src_pos, 0x801f6324[id], 0x1000)</code>, a 0x60-slot allocator.</li>
-        <li>The allocator tail-calls the shared stager <code>FUN_80021B04</code> (the disassembly preserves <code>a0..a3</code>; the C decomp drops them).</li>
-        <li>The stager reads the record's <code>+0x00 model_sel</code>: <code>&lt; 0</code> / <code>0x4000</code> / <code>0x4001</code> are transform-node / render-mode sentinels, else the mesh is <code>DAT_8007C018[model_sel + gp[0x754]]</code>.</li>
-        <li>It allocates an actor (<code>FUN_80020de0</code>) and stores the record as the actor's move-VM buffer (<code>+0x48</code>).</li>
-        <li>It forces the PC to u16-index 2 (bytecode at <code>record+4</code>) and drives it through the move VM (<code>FUN_80023070</code>).</li>
-      </ol>
-      <p><code>move_power::parse_effect_proto_records</code> decodes the whole table (ids <code>0x27</code> / <code>0x28</code> &rarr; <code>0x801F5BBC</code> / <code>0x801F5BDC</code>); a live Gimard &ldquo;Fire Tail&rdquo; mid-cast holds a part-actor whose <code>+0x48</code> is <code>0x801F5484</code>.</p>
-      <p><code>gp[0x754]</code> (global <code>0x8007BA6C</code>) is <strong><code>party_count + 2</code> in battle</strong>: <code>0</code> when no effect-model library is resident, <code>3</code> for the 1-member training party, <code>5</code> for the full party.</p>
-      <p>The two fixed pool slots plus the live party meshes precede the effect-model library (PROT 0871, engine <code>global_tmd_pool[3..=32]</code>), so <code>model_sel</code> is library-relative and there is no per-summon base.</p>
-    </div>
-  </details>
-
-  <details class="disclosure" id="roster-cross-check">
-    <summary>Roster cross-check numbers</summary>
-    <div class="disclosure-body">
-      <p>Across 186 monsters, 46 distinct attack ids appear in the monster record's special-attack bytes (<code>+0x21..=+0x23</code>); 28 are in this table. The other 18 (<code>0x2E</code> / <code>0x2F</code> / <code>0x3C</code> / <code>0x4A..=0x6E</code>, plus <code>0xA7</code> / <code>0xB8</code> beyond the map) are the magic / elemental casts. 95 of 186 monsters carry no magic attack at all. Freeze Thunder is record 22.</p>
-    </div>
-  </details>
-
-  <details class="disclosure" id="power-shifts-detail">
-    <summary>Detail and provenance: the four power shifts</summary>
-    <div class="disclosure-body">
-      <p><code>FUN_801dd0ac</code> loads <code>+0x00</code> at three sites and derives these terms. Two bound a random roll; the others are summed into the damage accumulator.</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Load</th><th>Derived</th><th>Shift site</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 2</code></td><td><code>0x801dd1cc</code> (<code>sll 0x10; sra 0x12</code>)</td><td>roll modulus, <code>div</code> at <code>0x801dd1d4</code></td></tr>
-          <tr><td><code>0x801dd1c0</code></td><td><code>&gt;&gt; 0</code></td><td><code>0x801dd240</code> (<code>sra 0x10</code>)</td><td>additive damage term, <code>addu</code> at <code>0x801dd254</code></td></tr>
-          <tr><td><code>0x801dd38c</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd39c</code> (<code>sll 0x10; sra 0x11</code>)</td><td>additive threshold term, <code>addu</code> at <code>0x801dd3a0</code></td></tr>
-          <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 3</code></td><td><code>0x801dd3d8</code> (<code>sll 0x10; sra 0x13</code>)</td><td>roll modulus, <code>div</code> at <code>0x801dd3e0</code></td></tr>
-          <tr><td><code>0x801dd3cc</code></td><td><code>&gt;&gt; 1</code></td><td><code>0x801dd448</code> (<code>sra 0x11</code>)</td><td>additive damage term, <code>addu</code> at <code>0x801dd454</code></td></tr>
-        </tbody>
-      </table></div>
-      <p>Both moduli are used as <code>rand % (x + 1)</code>, so power <code>&lt; 4</code> rolls a constant <code>0</code> on the <code>&gt;&gt; 2</code> branch and power <code>&lt; 8</code> on the <code>&gt;&gt; 3</code> branch. The half and eighth scales belong to the retry arm, which re-floors a too-low attacker score rather than clamping it.</p>
-      <p>The kernel's operand is therefore the <strong>whole</strong> word: every shift above is taken inside <code>FUN_801dd0ac</code>, and the unshifted word is the largest term of the attacker roll. The <code>power</code> column <code>asset move-power</code> prints (and the figures quoted on this page, such as record 3's <code>1500</code> from raw <code>0x1770</code>) is the <code>&gt;&gt; 2</code> modulus base, <code>MoveRecord::power()</code>; the damage path takes <code>power_raw</code> (<code>MovePowerCatalog::power_for_move_id</code>).</p>
-      <p>Fed the quarter, the roll shifts twice and the retry arm rebuilds almost every hit at a fraction of retail's: Tail Fire (raw <code>0x1E</code>) on a Spirit-guarding Vahn (INT <code>9</code>, UDF <code>16</code>, LDF <code>12</code>) from Gimard (INT <code>20</code>) reads <code>16</code> on the captured number ring (<code>battle_gimard_tail_fire_a</code>), where the quartered roll lands on <code>6</code> or <code>7</code> and the whole word on <code>10..=22</code>.</p>
-      <p>The branch split is on the kernel's <code>param_2</code> (<code>s3</code>): <code>bne a1,0x7</code> at <code>0x801dd104</code> takes the non-summon path to the first table read, and <code>bne s0,0x7</code> at <code>0x801dd2f4</code> to the second. With <code>param_2 == 7</code> the magnitude comes from caster / summon actor state (<code>0x168(s1)</code> etc.) and no table read happens.</p>
-      <p>The roll is then scaled by the element-affinity matrix (<code>FUN_801dd864</code>), a sibling table in the same overlay: <a href="../subsystems/battle-formulas.html">battle formulas &sect; Element-affinity matrix</a> (parser <code>legaia_game_tables::element_affinity</code>).</p>
-    </div>
-  </details>
-  <details class="disclosure" id="prototype-detail">
-    <summary>Detail and provenance: effect-prototype records and the model base <code>gp[0x754]</code></summary>
-    <div class="disclosure-body">
-      <p>A <code>0x01..=0x63</code> list byte spawns the move-VM record <code>0x801f6324[id]</code> points at. <code>FUN_801e09f8</code> calls <code>FUN_80050ed4(world_pos, src_pos, 0x801f6324[id], 0x1000)</code>. <code>FUN_80050ed4</code> is a 0x60-slot allocator that tail-calls the shared stager <code>FUN_80021B04</code> with <code>a0..a3</code> intact (visible in the disassembly; the decompiled C drops them). <code>FUN_80021B04</code>:</p>
-      <ul class="bullets">
-        <li>reads the record's <code>+0x00</code> <code>model_sel</code> (<code>lh</code> / <code>lhu</code> at <code>80021b2c</code> / <code>b30</code>). <code>&lt; 0</code>, <code>0x4000</code> and <code>0x4001</code> are transform-node / render-mode sentinels; otherwise the mesh is <code>DAT_8007C018[model_sel + gp[0x754]]</code>;</li>
-        <li>allocates an actor (<code>jal 0x80020de0</code>), stores the record pointer as the actor's move-VM buffer base (<code>*(actor+0x48) = record</code>, <code>80021c80</code>), and sets the move-VM PC to u16-index 2 (<code>*(actor+0x70) = 2</code>, <code>80021c78</code>), i.e. bytecode at <code>record+4</code>;</li>
-        <li>drives it through the move VM (<code>jal 0x80023070</code>, <code>80021dc0</code>).</li>
-      </ul>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
-        <tbody>
-          <tr><td><code>+0x00</code></td><td>i16</td><td><code>model_sel</code></td></tr>
-          <tr><td><code>+0x02</code></td><td>u16</td><td>reserved</td></tr>
-          <tr><td><code>+0x04</code></td><td>…</td><td>move-VM bytecode</td></tr>
-        </tbody>
-      </table></div>
-      <p>This is the summon part-record format, with the same stager, move VM and <code>DAT_8007C018</code> TMD-pool bridge (<code>legaia_overlay_images::summon_overlay</code>). <code>move_power::parse_effect_proto_records</code> decodes the table to part records (VA &rarr; file offset via <code>BATTLE_OVERLAY_BASE</code> / <code>EffectAuxTables::proto_record_offset</code>).</p>
-      <p>All 54 unique records run through the ported move VM, seeded at PC = 2 under the same <code>wait_timer</code> gate and per-frame budget, with no unimplemented opcode (disc-gated <code>move_fx_records_vm_exec_disc</code>; about 20 distinct move-VM ops).</p>
-      <p>A live capture seats one: the enemy Gimard "Fire Tail" mid-cast holds a part actor whose <code>+0x48</code> record pointer is <code>0x801F5484</code> - proto entries <code>0</code> / <code>0x30</code> / <code>0x31</code> (<code>model_sel</code> 5), the record <code>move_fx_records_real</code> pins statically (<code>firetail_movefx_liveness</code>; <a href="../subsystems/battle-action.html">battle action &sect; Enemy "Fire Tail"</a>).</p>
-      <h4 id="prototype-the-model-base-gp-0x754">The model base <code>gp[0x754]</code></h4>
-      <p><code>gp[0x754]</code> (global <code>0x8007BA6C</code>, <code>gp = 0x8007B318</code>) is where the battle effect-model library starts in the TMD pool. Across the mednafen save corpus it is <code>0</code> whenever no battle effect library is resident (field, town, menu, minigame, cutscene, battle loading) and <strong><code>party_count + 2</code></strong> in battle: <code>3</code> for the 1-member training party, <code>5</code> for the 3-member party. The two fixed pool slots plus the live party meshes precede the library.</p>
-      <p><code>model_sel</code> is therefore library-relative, and move-FX and summon-part spawns share the one per-battle base. The <code>+2</code> is pinned on those two party sizes; no 2-member capture is in the corpus.</p>
-      <p>A PCSX-Redux exec breakpoint on <code>FUN_80021B04</code> (probe <code>autorun_summon_model_base</code>) confirms the chain <code>FUN_801e09f8 → FUN_80050ed4 → FUN_80021B04</code> (<code>ra = 0x80050F08</code>, <code>a3 = 0x1000</code>, table base <code>0x801F6324</code>, list id <code>0x22</code> in registers). Test: <code>crates/mednafen/tests/summon_model_base.rs</code> (<code>model_library_base_tracks_party_size</code>).</p>
-    </div>
-  </details>
-  <details class="disclosure" id="sweep-detail">
-    <summary>Sweep evidence: the <code>+0x0c</code> no-reader sweep, the split <code>lui</code> / <code>addiu</code> site and <code>0x801F3990</code></summary>
-    <div class="disclosure-body">
-      <p><code>+0x0c</code> has no runtime reader. The claim is swept over bytes, not dumps, since part of the dump corpus carries no disassembly (dump-corpus-integrity.md).</p>
-      <p><strong>Corpus.</strong> <code>SCUS_942.54</code> (text base <code>0x80010000</code>, exhaustive over the segment) plus every overlay image in <code>static-overlays.toml</code>, each at its recorded base, every 4-byte word decoded independently. PROT 0965 and 0971 are in the map. PROT 0896 is covered by base-independent encodings: neither the <code>lui</code> materialisation nor an <code>lw …,0x1014(…)</code> deref occurs in <code>0896_bat_back_dat.BIN</code>.</p>
-      <p><strong>Soundness.</strong> Every word whose primary opcode is a valid R3000 load or store decodes, so the sweep is sound for <code>lb/lbu/lh/lhu/lw/lwl/lwr/sb/sh/sw/swl/swr</code> and <code>j</code> / <code>jal</code> targets (about 95% of words decode; the rest is data and COP2 ops, which cannot address a record). <code>gp</code>-relative access is impossible: <code>$gp = 0x8007B318</code> reaches <code>0x80073318..0x80083317</code>, and the table is about 1.5 MB outside that.</p>
+    <summary>Provenance: the <code>+0x0c</code> no-reader sweep - corpus, soundness, access shapes and result</summary>
+    <div class="disclosure-body" id="sweep-detail">
+      <p><strong>Corpus.</strong> <code>SCUS_942.54</code> (text base <code>0x80010000</code>, exhaustive over the segment) plus every overlay image in <code>static-overlays.toml</code>, each at its recorded base, every 4-byte word decoded independently. PROT 0965 and 0971 are in the map.</p>
+      <p>PROT 0896 is covered by base-independent encodings: neither the <code>lui</code> materialisation nor an <code>lw …,0x1014(…)</code> deref occurs in <code>0896_bat_back_dat.BIN</code>.</p>
+      <p><strong>Soundness.</strong> Every word whose primary opcode is a valid R3000 load or store decodes, so the sweep is sound for <code>lb/lbu/lh/lhu/lw/lwl/lwr/sb/sh/sw/swl/swr</code> and <code>j</code> / <code>jal</code> targets (about 95% of words decode; the rest is data and COP2 ops, which cannot address a record).</p>
+      <p><code>gp</code>-relative access is impossible: <code>$gp = 0x8007B318</code> reaches <code>0x80073318..0x80083317</code> with a signed-16 displacement, and the table is about 1.5 MB outside that.</p>
       <p><strong>Access shapes matched.</strong></p>
       <div class="table-wrap"><table>
         <thead><tr><th>Shape</th><th>How</th></tr></thead>
@@ -539,53 +409,42 @@ sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]</cod
           <tr><td>Data-resident pointer</td><td>all corpus words scanned for a literal in-table address</td></tr>
         </tbody>
       </table></div>
-      <p><strong>Result.</strong> The table base is materialised at three sites: <code>0x801dd1a0</code> and <code>0x801dd36c</code> (<code>FUN_801dd0ac</code>) and <code>0x801df27c</code> (<code>FUN_801dea50</code>). No reference lands at a shifted offset. Per consumer:</p>
-      <ul class="bullets">
-        <li><code>FUN_801dd0ac</code> reads <code>+0x00</code> only (three <code>lhu</code>).</li>
-        <li><code>FUN_801dea50</code> reads <code>+0x04</code> and <code>+0x0e</code>.</li>
-        <li><code>FUN_801e09f8</code> supplies the rest through 24 derefs of <code>ctx+0x1014</code>.</li>
-      </ul>
-      <p>All 28 seeds (26 <code>lw …,0x1014(…)</code> derefs plus two base materialisations) produce at least one hit, and widening the propagation window to 4000 instructions changes nothing. 30 memory operations span 12 distinct displacements; none is <code>+0x0c</code>. Every load below <code>+0x0d</code> is an <code>lbu</code> at <code>+0x08..+0x0b</code>, and the only wide loads are <code>lhu</code> at <code>+0x00..+0x06</code>, so nothing straddles the byte.</p>
+      <p><strong>Result.</strong> The table base is materialised at three sites: <code>0x801dd1a0</code> and <code>0x801dd36c</code> (<code>FUN_801dd0ac</code>) and <code>0x801df27c</code> (<code>FUN_801dea50</code>). No reference lands at a shifted offset, and no data word holds an in-table address.</p>
+      <p>All 28 seeds (26 <code>lw …,0x1014(…)</code> derefs plus two base materialisations) produce at least one hit, and widening the propagation window to 4000 instructions changes nothing. Every load below <code>+0x0d</code> is an <code>lbu</code> at <code>+0x08..+0x0b</code>, and the only wide loads are <code>lhu</code> at <code>+0x00..+0x06</code>, so nothing straddles the byte.</p>
       <p>Supporting checks:</p>
       <ul class="bullets">
         <li><strong>The held pointer stays in PROT 0898.</strong> Over 1317 images, displacement <code>0x1014</code> appears in code 27 times, all in <code>0898/battle_action</code> (one writer at <code>0x801DF284</code>, 26 readers), none in SCUS. The split form (<code>addiu rD,rS,A</code> then <code>B(rD)</code> with <code>A + B == 0x1014</code>) finds nothing over 38 785 candidate bases.</li>
         <li><strong>No pre-linked pointer exists.</strong> A byte-granular scan for every 4-byte value in <code>[0x801F4F5C, 0x801F53D4)</code> over 1317 images / 123.1 MB returns 46 hits, all in base-less PROT data entries (34 unaligned), none in SCUS or a based overlay - coincidental payload bytes.</li>
         <li><strong>Literal <code>0xc</code> byte loads.</strong> PROT 0898 has five byte-width loads at displacement <code>0xc</code> (of 134 memory operations there, 43 byte-width, 38 of them <code>sb</code>). Two write <code>actor[+0x1dd]</code> from an unrelated struct; three sit on a base written at <code>+0xc</code> just before, a RAM working struct.</li>
-        <li><strong>Table extent.</strong> <code>0x801F4F5C + 44*26 = 0x801F53D4</code>, where the impact-config table begins, so the record count is pinned by the next referenced address.</li>
       </ul>
-      <h4 id="sweep-the-split-lui-addiu-site">The split lui addiu site</h4>
-      <p><code>0x801dd36c</code> is a base materialisation a linear pair matcher misses. Its <code>lui a0,0x801f</code> sits in the branch delay slot at <code>0x801dd2f8</code>, belonging to <code>bne s0,v0,0x801dd36c</code> at <code>0x801dd2f4</code>, whose target is the <code>addiu</code>. The halves are <code>0x74</code> bytes apart, <code>a0</code> is clobbered in between (<code>0x801dd304</code>, <code>0x801dd30c</code>, <code>0x801dd314</code>), and the fall-through path jumps away at <code>0x801dd364</code>. A sweep that folds <code>lui</code> / <code>addiu</code> pairs must follow branch targets, not adjacency.</p>
-      <p>This site indexes the same base with the same <code>×26</code> chain and reads only <code>+0x00</code>.</p>
-      <h4 id="sweep-0x801f3990-is-a-real-function-and-not-a-consumer-of-this-table"><code>0x801F3990</code> is a real function, and not a consumer of this table</h4>
-      <p><code>0x801F3990</code> is a distinct battle-overlay function (file <code>0x25178</code>): a clean prologue (<code>addiu sp,sp,-0x20</code>), reached by one <code>jal</code> at <code>0x801E3E04</code> inside <code>FUN_801E295C</code>. It reads <code>ctx[+0x13]</code> and the per-slot char-kind table <code>0x8007BD10</code>, and is the cast audio-cue dispatcher (<a href="../subsystems/battle-action.html">battle action</a>). It reads no field of the move-power record.</p>
-      <p>Not a second damage kernel: the dump <code>overlay_0897_801f3990.txt</code> holds <code>FUN_801DD0AC</code>'s bytes, printed from a program imported at <code>0x801C0000</code> instead of <code>0x801CE818</code>. Every <code>overlay_0897_801fxxxx</code> dump of the <code>0x801F</code> region has that defect; resolve such addresses against the extracted overlay bytes (dump-corpus-integrity.md).</p>
     </div>
   </details>
+
+  <h3 id="sweep-0x801f3990-is-a-real-function-and-not-a-consumer-of-this-table"><code>0x801F3990</code> is a real function, and not a consumer of this table</h3>
+  <p><code>0x801F3990</code> is a distinct battle-overlay function (file <code>0x25178</code>): a clean prologue (<code>addiu sp,sp,-0x20</code>), reached by one <code>jal</code> at <code>0x801E3E04</code> inside <code>FUN_801E295C</code>. It reads <code>ctx[+0x13]</code> and the per-slot char-kind table <code>0x8007BD10</code>, and is the cast audio-cue dispatcher (<a href="../subsystems/battle-action.html">battle action</a>). It reads no field of the move-power record.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: <code>overlay_0897_801f3990.txt</code> is not a second damage kernel</p>
+    <p>That dump holds <code>FUN_801DD0AC</code>'s bytes, printed from a program imported at <code>0x801C0000</code> instead of <code>0x801CE818</code>. Every <code>overlay_0897_801fxxxx</code> dump of the <code>0x801F</code> region has that defect; resolve such addresses against the extracted overlay bytes.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="runtime-resolution">
   <h2>In the port</h2>
+  <p id="port-detail"><code>legaia_game_tables::move_power</code> parses the table, the map and the side tables. <code>MovePowerCatalog::fx_for_move_id</code> resolves a move id to a <code>MoveFx</code> descriptor: every field past <code>+0</code>, the <code>+0x0a</code> selector's config word, and each list byte as an <code>EffectListEntry</code> with its prototype VA and CLUT source x.</p>
+  <h3 id="port-scene-graph">Scene graph</h3>
+  <p><code>World::spawn_move_fx(move_id, origin)</code> parses the move's <code>Spawn</code> records with the summon-record reader and stages them as a <code>SummonScene</code>, ticked by <code>World::tick_move_fx</code> and drawn from <code>active_move_fx_part_draws</code>.</p>
+  <p>The engine registers the PROT 0871 effect-model library at a fixed pool base 3 (<code>global_tmd_pool[3..=32]</code>) rather than <code>party_count + 2</code>; <code>model_sel</code> is library-relative, so the same models resolve. The per-part transform composition is shared with the summon path (<code>FUN_801F811C</code> / PROT 0900).</p>
+  <h3 id="port-trigger">Trigger</h3>
+  <p>The shared cast path <code>World::cast_spell_on_slots</code> (player spells and monster-AI specials) calls <code>World::request_move_fx_spawn</code> for any non-summon move with a spawnable entry (<code>MovePowerCatalog::move_has_spawn_fx</code>), at the target's battle position. The host drains <code>World::take_pending_move_fx_spawn()</code>.</p>
+  <p>Player Seru-magic ids <code>0x81..=0x8b</code> go to the summon path; plain physical attacks carry no move id. In <code>play-window</code>, <code>H</code> cycles the renderable moves (<code>MovePowerCatalog::spawnable_move_ids()</code>).</p>
+  <h3 id="port-outputs">2D effects, trail, sound cue and cue groups</h3>
   <ul class="bullets">
-    <li><code>legaia_game_tables::move_power</code> parses the table, the map and the side tables.</li>
-    <li><code>engine-battle::move_power::MovePowerCatalog</code> resolves a move id to a full <code>MoveFx</code> descriptor (every behavioural field, the impact-config join, each list byte classified as a 3D spawn, a 2D pool effect or a flash).</li>
-    <li>A cast of a non-summon move stages its spawn records through the same move VM the summon renderer uses (<code>World::spawn_move_fx</code>).</li>
-    <li>The cue groups are placed by <code>engine-battle-vm::battle_cue_group</code> from the battle-action applier.</li>
+    <li><strong>2D effects.</strong> <code>AltEffect</code> entries spawn through the <code>efect.dat</code> pool: <code>World::try_spawn_effect</code> (<code>spawn_by_ui_id</code>, <code>FUN_801dfdf0</code>) by 7-bit id, a no-op when <code>efect.dat</code> is not loaded. They fire whether or not a 3D scene stages.</li>
+    <li><strong>Trail.</strong> <code>+0x0b</code> surfaces as <code>World::active_move_fx_trail_texpage()</code>. <code>FUN_801e1ab0</code> is ported as <code>legaia_render_kernels::afterimage::build_afterimage_quad</code> (the jittered semi-transparent <code>POLY_FT4</code>); the GTE projection of its corners stays caller-side.</li>
+    <li><strong>Sound cue.</strong> <code>+0x0d</code> surfaces as <code>World::take_pending_move_fx_cue()</code>, routed through the ported <code>FUN_8004fcc8</code> decode (<code>legaia_engine_audio::classify_cue</code> &rarr; <code>CueDispatch::Ring</code> / <code>Voice</code>). A ring cue resolves through the <a href="sfx-table.html">SFX descriptor table</a> and keys the bank its category names.</li>
+    <li><strong>Cue groups.</strong> Placed by <code>engine-battle-vm::battle_cue_group</code> from the battle-action applier (<a href="#cue-groups">above</a>).</li>
   </ul>
-  <p>The exact per-part transform composition of a spawned scene-graph is the piece still shared-open with the summon renderer.</p>
-  <details class="disclosure" id="port-detail">
-    <summary>Detail: the engine port, piece by piece</summary>
-    <div class="disclosure-body">
-      <p><code>MovePowerCatalog::fx_for_move_id</code> resolves a move id to a <code>MoveFx</code> descriptor: every field past <code>+0</code>, the <code>+0x0a</code> selector's config word, and each list byte as an <code>EffectListEntry</code> with its prototype VA and CLUT source x.</p>
-      <ul class="bullets">
-        <li><p><strong>Scene graph.</strong> <code>World::spawn_move_fx(move_id, origin)</code> parses the move's <code>Spawn</code> records with the summon-record reader and stages them as a <code>SummonScene</code>, ticked by <code>World::tick_move_fx</code> and drawn from <code>active_move_fx_part_draws</code>. The engine registers the PROT 0871 effect-model library at a fixed pool base 3 (<code>global_tmd_pool[3..=32]</code>) rather than <code>party_count + 2</code>; <code>model_sel</code> is library-relative, so the same models resolve.</p><p>The per-part transform composition is shared with the summon path (<code>FUN_801F811C</code> / PROT 0900).</p></li>
-        <li><p><strong>Trigger.</strong> The shared cast path <code>World::cast_spell_on_slots</code> (player spells and monster-AI specials) calls <code>World::request_move_fx_spawn</code> for any non-summon move with a spawnable entry (<code>MovePowerCatalog::move_has_spawn_fx</code>), at the target's battle position. The host drains <code>World::take_pending_move_fx_spawn()</code>. Player Seru-magic ids <code>0x81..=0x8b</code> go to the summon path; plain physical attacks carry no move id.</p><p>In <code>play-window</code>, <code>H</code> cycles the renderable moves (<code>MovePowerCatalog::spawnable_move_ids()</code>).</p></li>
-        <li><strong>2D effects.</strong> <code>AltEffect</code> entries spawn through the <code>efect.dat</code> pool: <code>World::try_spawn_effect</code> (<code>spawn_by_ui_id</code>, <code>FUN_801dfdf0</code>) by 7-bit id, a no-op when <code>efect.dat</code> is not loaded. They fire whether or not a 3D scene stages.</li>
-        <li><strong>Trail.</strong> <code>+0x0b</code> surfaces as <code>World::active_move_fx_trail_texpage()</code>. <code>FUN_801e1ab0</code> is ported as <code>legaia_render_kernels::afterimage::build_afterimage_quad</code> (the jittered semi-transparent <code>POLY_FT4</code>); the GTE projection of its corners stays caller-side.</li>
-        <li><strong>Sound cue.</strong> <code>+0x0d</code> surfaces as <code>World::take_pending_move_fx_cue()</code>, routed through the ported <code>FUN_8004fcc8</code> decode (<code>legaia_engine_audio::classify_cue</code> &rarr; <code>CueDispatch::Ring</code> / <code>Voice</code>). A ring cue resolves through the <a href="sfx-table.html">SFX descriptor table</a> and keys the bank its category names.</li>
-      </ul>
-      <p>The trail texpage and sound cue surface only when a scene-graph spawn stages.</p>
-    </div>
-  </details>
+  <p>The trail texpage and sound cue surface only when a scene-graph spawn stages.</p>
 </section>
 
 <section class="doc-section" id="cli">
