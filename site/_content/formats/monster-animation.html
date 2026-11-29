@@ -10,7 +10,7 @@
     <dt>Where</dt><dd>The monster archive, extraction PROT 0867 (CDNAME block <code>monster_data</code>), one block per enemy; per-action entries reached through the monster record's <code>+0x4C</code> offset array. The <a href="battle-data-pack.html">player battle files</a> (extraction 863..866) carry the same entry family for the party</dd>
     <dt>Reached by</dt><dd>The slot loader reads a monster's fixed <code>0x14000</code>-byte archive slot whole and <a href="lzs.html">LZS</a>-decodes it from <code>slot + 4</code> (<a href="#slot-transfer">below</a>)</dd>
     <dt>Size / stride</dt><dd>Entry head <code>0x8C</code> bytes, then <code>[parts][frames]</code> + <code>frames &times; parts</code> 9-byte keyframe records</dd>
-    <dt>Parser</dt><dd><code>legaia_actor_formats::monster_archive</code> (<code>animations</code>, <code>idle_animation</code>, <code>action_tags</code>, <code>juggle_windows</code>, <code>animation_cue_tracks</code>); playback <code>engine-battle::battle_anim</code>; export <code>monster_gltf</code></dd>
+    <dt>Parser</dt><dd><code>legaia_actor_formats::monster_archive</code> in <code>crates/actor-formats</code> (<code>MonsterAnimation</code>, <code>PartPose</code>, <code>animations</code>, <code>animations_by_entry</code>, <code>idle_animation</code>, <code>action_tags</code>, <code>juggle_windows</code>, <code>animation_cue_tracks</code>); playback <code>engine-battle::battle_anim</code>; export <code>monster_gltf</code></dd>
     <dt>Confidence</dt><dd>Confirmed - decoder, draw, installer and commit routines all traced; the "contact" reading of the event-frame list is Inferred</dd>
     <dt>Used by</dt><dd><a href="../monsters.html">Enemy table</a> (idle loops + glb export), <a href="../subsystems/battle.html">battle scene</a>, <a href="../subsystems/battle-action.html">battle action SM</a>, <a href="../subsystems/battle-formulas.html">battle formulas</a> (juggle window)</dd>
   </dl>
@@ -22,11 +22,12 @@
   <ol class="bullets">
     <li>the stat record, with its <code>+0x4C</code> action-offset array;</li>
     <li>the monster's name;</li>
-    <li>the TMD mesh;</li>
+    <li>the TMD mesh (the stat record's <code>+0x04</code> word holds its block-relative offset);</li>
     <li>the per-action entries;</li>
-    <li>the texture pool.</li>
+    <li>the texture pool (offset in the stat record's <code>+0x08</code> word).</li>
   </ol>
-  <p>The <code>+0x4A</code> count says how many entries there are. Each entry is an action descriptor - not just a spell - with a semantic tag, costs, effect and sound cue scripts, and a packed keyframe stream at <code>+0x8C</code>.</p>
+  <p>The stat record's <code>magic_count</code> byte (<code>+0x4A</code>) counts the action entries the <code>+0x4C</code> <code>u32</code> array points at. They are not just "spells": every animation the monster has is one of them. Each entry is an action descriptor with a semantic tag, costs, effect and sound cue scripts, and a packed keyframe stream at <code>+0x8C</code>.</p>
+  <p>Action <strong>index 0</strong> is the neutral <strong>idle</strong> the engine loops. Index 1 is the <strong>move</strong> cycle played while the monster advances on a target (a walk, or a flight cycle for fliers). The rest are reactions, attacks and special actions.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 364" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PROT 867, the monster archive, holds one slot per monster at (id - 1) * 0x14000 with an LZS stream at slot + 4. The decoded block holds the stat record (+0x4A count, +0x4C u32 offsets array), the TMD mesh at +0x04 and the texture pool at +0x08. Each offset leads to action entry i, made of the head +0x00..+0x8B (tag, beats, effects, cues, motion) and the packed stream at +0x8C (parts x frames x 9 bytes).">
       <defs><marker id="mon-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -74,14 +75,14 @@
       <tr><td><code>+0x00</code></td><td>u8</td><td>action tag</td><td>Semantic tag (idle / walk / flinch / knockdown / attack &hellip;), <em>not</em> an index - <a href="#action-tags">table below</a></td></tr>
       <tr><td><code>+0x00..+0x03</code></td><td>u8[4]</td><td>power bytes</td><td>One per hit, indexed by the actor's per-clip hit index <code>+0x1F4</code>; the damage kernel reads byte <code>+0x00</code> as the first power byte, the installers and searches read it as the tag</td></tr>
       <tr><td><code>+0x04</code>, <code>+0x08</code></td><td>u32</td><td>clip-morph lanes</td><td>1-based index (<code>0</code> = none) the loader turns into a pointer to a <a href="#clip-morphs">clip morph</a></td></tr>
-      <tr><td><code>+0x0C</code></td><td>i16</td><td>root speed</td><td>Signed per-tick drive of the actor along its facing while the clip plays</td></tr>
+      <tr><td><code>+0x0C</code></td><td>i16</td><td>root speed</td><td>Signed per-tick approach speed: drives the actor along its facing while the clip plays</td></tr>
       <tr><td><code>+0x0E</code></td><td>i16</td><td>end step</td><td>How far the clip leaves the body from where it began (<a href="#end-step">below</a>); 0 on every idle</td></tr>
-      <tr><td><code>+0x10</code></td><td>u8[4]</td><td>event frames</td><td>Zero-terminated ascending list of the clip's beats; drives the juggle window</td></tr>
+      <tr><td><code>+0x10</code></td><td>u8[4]</td><td>event frames</td><td>Zero-terminated ascending list of the clip's beats; drives the hits and the juggle window</td></tr>
       <tr><td><code>+0x14</code></td><td>8 &times; 8</td><td>effect script</td><td>Up to eight <code>[gate][effect][x][y][z]</code> records placing the action's visual effects</td></tr>
       <tr><td><code>+0x54</code></td><td>8 &times; 4</td><td>sound cues</td><td><code>[u16 frame][u16 cue]</code> pairs, truncated at the first zero cue</td></tr>
-      <tr><td><code>+0x74</code></td><td>u8</td><td>AGL cost</td><td>Action cost</td></tr>
-      <tr><td><code>+0x76</code></td><td>u8</td><td>event gate</td><td>Zero lets a queued clip commit mid-clip at the first beat</td></tr>
-      <tr><td><code>+0x77</code></td><td>u8</td><td>sub-id</td><td>Also the after-image ring id (<code>+0x10</code>); on a monster seat, the move-name id (<a href="#move-name">below</a>)</td></tr>
+      <tr><td><code>+0x74</code></td><td>u8</td><td>AGL cost</td><td>Action cost spent from the AGL gauge</td></tr>
+      <tr><td><code>+0x76</code></td><td>u8</td><td>event gate</td><td><code>0</code> enables the hit-event side and lets a queued clip commit mid-clip at the first beat</td></tr>
+      <tr><td><code>+0x77</code></td><td>u8</td><td>sub-id / attach key</td><td>Read by the equipment attach scan and the weapon-trail trigger; the after-image ring id is this byte plus <code>0x10</code>; on a monster seat, the move-name id (<a href="#move-name">below</a>)</td></tr>
       <tr><td><code>+0x78</code></td><td>u8</td><td>rate</td><td>Playback rate (1 or 2 across the retail corpus); a clip lasts <code>frames &times; 8 / rate</code> ticks</td></tr>
       <tr><td><code>+0x7A</code></td><td>u8</td><td>status / impact selector</td><td>Tint flash + status roll on the struck actor; the same enum as a <a href="move-power.html">move-power</a> record's <code>+0x0A</code></td></tr>
       <tr><td><code>+0x84</code></td><td>u8</td><td>loop hold</td><td>Seeds a finite loop-hold budget on the actor</td></tr>
@@ -92,29 +93,31 @@
     </tbody>
   </table>
   <h3 id="slot-transfer">The archive slot moves whole</h3>
-  <p>The archive is a flat array of fixed <code>0x14000</code>-byte slots, <code>slot = (id - 1) &times; 0x14000</code>. The loader reads the slot's full <code>0x28</code> sectors whatever the block costs, then LZS-decodes from <code>slot + 4</code> until the stream's own terminator.</p>
-  <p>The run between a block's compressed stream and the slot end is transferred and never interpreted - declared slack, not a hidden format.</p>
-  <p>Not every slot is a monster. Slots whose head word is <code>0x10</code> hold a raw PSX TIM instead. The loader reads one eight slots past any formation id above <code>0xB2</code> - Cort's two forms - and uploads it to texture page <code>0x16</code> and CLUT row 485 whatever its header says: the page the Mystic Shield's sphere is drawn from.</p>
+  <p>The archive is a flat array of fixed <code>0x14000</code>-byte slots, <code>slot = (id - 1) &times; 0x14000</code>. The loader <code>FUN_800542C8</code> reads the slot's full <code>0x28</code> sectors whatever the block costs, then LZS-decodes from <code>slot + 4</code> until the stream's own terminator.</p>
+  <p>So the bytes between a block's compressed stream and the end of its slot are transferred and never interpreted. Every slot ends in such a run and the entry's extent is an exact multiple of the stride, so the slot boundary is a <strong>declared</strong> bound. <a href="../tooling/byte-accounting.html">Byte accounting</a> claims those runs as <code>pad</code>; they are the largest run of declared slack on the disc and hide no format.</p>
+  <p>Not every slot is a monster. Slots whose head word is <code>0x10</code> are not blocks: they carry a raw PSX TIM at the slot head, zero-filled to the same stride. The loader reads one eight slots past any formation id above <code>0xB2</code> - Cort's two forms - and uploads it at fixed coordinates, texture page <code>0x16</code> and CLUT row 485, whatever its header says: the page the Mystic Shield's sphere is drawn from (<a href="../subsystems/battle.html">battle</a>).</p>
   <details class="disclosure" id="slot-transfer-detail">
-    <summary>Detail: the block order, the loader&rsquo;s three steps and their addresses</summary>
+    <summary>Provenance: the loader&rsquo;s three steps and their addresses</summary>
     <div class="disclosure-body">
-      <p>Each monster's decoded archive block is <code>[stat record + +0x4C action-offset array][name][TMD mesh @ +0x04][per-action entries][texture pool @ +0x08]</code>. The stat record's <code>magic_count</code> byte (<code>+0x4A</code>) counts the action entries the <code>+0x4C</code> <code>u32</code> array points at. They are not just "spells": every animation the monster has is one of them.</p>
-      <p>Action <strong>index 0</strong> is the neutral <strong>idle</strong> the engine loops. Index 1 is the <strong>move</strong> cycle played while the monster advances on a target (a walk, or a flight cycle for fliers). The rest are reactions, attacks and special actions.</p>
-      <p>The archive is a flat array of fixed <code>0x14000</code>-byte slots, <code>slot = (id-1) * 0x14000</code>. The loader <code>FUN_800542C8</code> (<code>ghidra/scripts/funcs/800542c8.txt</code>):</p>
+      <p>From <code>ghidra/scripts/funcs/800542c8.txt</code>:</p>
       <ol class="bullets">
-        <li>Computes the slot offset as <code>(id-1) * 5 &lt;&lt; 14</code> (<code>sll v0,v1,0x2; addu v0,v0,v1; sll v0,v0,0xe</code> at <code>0x80054524</code>) and turns it into a sector seek.</li>
-        <li>Reads a literal <code>0x28</code> sectors (<code>li a1,0x28</code> at <code>0x80054608</code>, before <code>jal 0x8003E800</code>). The host-file branch at <code>0x800545F0</code> passes the same span as a byte count (<code>lui a2,0x1; ori a2,a2,0x4000</code>).</li>
-        <li>Hands <code>slot + 4</code> to the LZS decoder (<code>jal 0x8001A55C</code> at <code>0x8005465C</code>), which stops at the stream's own terminator.</li>
+        <li>It computes the slot offset as <code>(id-1) * 5 &lt;&lt; 14</code> (<code>sll v0,v1,0x2; addu v0,v0,v1; sll v0,v0,0xe</code> at <code>0x80054524</code>), the same value as <code>(id-1) * 0x14000</code>, and turns it into a sector seek.</li>
+        <li>It reads a literal <code>0x28</code> sectors (<code>li a1,0x28</code> at <code>0x80054608</code>, before <code>jal 0x8003E800</code>). The host-file branch at <code>0x800545F0</code> passes the same span as a byte count (<code>lui a2,0x1; ori a2,a2,0x4000</code>).</li>
+        <li>It hands <code>slot + 4</code> to the LZS decoder (<code>jal 0x8001A55C</code> at <code>0x8005465C</code>).</li>
       </ol>
-      <p>So the bytes between a block's compressed stream and the end of its slot are transferred and never interpreted. Every slot ends in such a run and the entry's extent is an exact multiple of the stride, so the slot boundary is a <strong>declared</strong> bound. <a href="../tooling/byte-accounting.html">Byte accounting</a> claims those runs as <code>pad</code>; they are the largest run of declared slack on the disc and hide no format.</p>
-      <p>Slots whose head word is <code>0x10</code> are not blocks: they carry a raw PSX TIM at the slot head, zero-filled to the same stride. The loader reads one eight slots past any formation id above <code>0xB2</code> and uploads it at fixed coordinates (<a href="../subsystems/battle.html">battle</a>).</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="packed-stream" data-doc="packed-stream-entry-0x8c">
   <h2>Keyframe records</h2>
-  <p>The stream at <code>+0x8C</code> opens with <code>[u8 parts][u8 frames]</code> and then holds one record per part per frame. Each part record is 9 bytes holding six 12-bit fields. Low bytes sit at <code>[0,1,3,4,6,7]</code>; the high nibbles pack into <code>[2,5,8]</code>:</p>
+  <p>The stream at <code>+0x8C</code> is two count bytes and then one record per part per frame:</p>
+<pre><code>u8  part_count    // animated objects per frame == TMD object count
+u8  frame_count
+frames[frame_count]:
+  parts[part_count]:
+    u8 b[9]       // six packed 12-bit fields (see below)</code></pre>
+  <p>Each part record is 9 bytes encoding six 12-bit fields. Low bytes sit at <code>[0,1,3,4,6,7]</code>; the high nibbles are packed into <code>[2,5,8]</code>:</p>
   <div class="byte-map" role="img" aria-label="Nine-byte keyframe record: tx low, ty low, high nibbles of tx and ty, tz low, rx low, their high nibbles, ry low, rz low, their high nibbles">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">0</span><span class="bm-name">tx lo</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">1</span><span class="bm-name">ty lo</span></div>
@@ -130,48 +133,24 @@
 tz = b3 | (b5 &amp; 0x0f) &lt;&lt; 8      rx = b4 | (b5 &amp; 0xf0) &lt;&lt; 4
 ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</code></pre>
   <ul class="bullets">
-    <li><code>tx, ty, tz</code>: sign-extended 12-bit translation (<code>-2048..2047</code>) in model units.</li>
-    <li><code>rx, ry, rz</code>: unsigned 12-bit Euler angles, <code>4096</code> = one full turn.</li>
-    <li>One part = one TMD object. The part count equals the object count for over 98% of actions (one model carries an extra static object).</li>
+    <li><code>tx, ty, tz</code> are <strong>sign-extended</strong> 12-bit (<code>-2048..2047</code>) translation in TMD model units.</li>
+    <li><code>rx, ry, rz</code> are <strong>unsigned</strong> 12-bit Euler angles (<code>0..4095</code>, where <code>4096</code> = a full turn); values near <code>4095</code> are small negative rotations.</li>
+    <li>One part maps to one <a href="tmd.html">TMD</a> object (a rigid body part). Across the retail roster the part count equals the TMD object count for &gt;98% of actions (one model carries an extra non-animated object).</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">The transform is absolute, not a delta</p>
-    <p>The transform is <strong>absolute model-space, not a delta</strong>: <code>world = Rz&middot;Ry&middot;Rx &middot; v_local + t</code>. Frame 0 is the assembled rest pose; a raw monster TMD drawn without it is a heap of parts piled at the origin.</p>
+    <p class="callout-title">Trap: the transform is absolute, not a delta</p>
+    <p>The transform is <strong>absolute model-space</strong>, not a delta from a rest pose. Each TMD object is modelled at its own local origin (all parts overlap near <code>(0,0,0)</code>), and the per-part <code>[tx, ty, tz]</code> places that object at its socket while <code>[rx, ry, rz]</code> orients it about its local origin. The assembled vertex is <code>world = Rz·Ry·Rx · v_local + t</code>.</p>
+    <p><strong>Frame 0 is therefore the assembled rest pose</strong>; a raw monster TMD drawn without it is a heap of parts piled at the origin. The translations of a humanoid's left / right limb objects are mirror-symmetric (Gobu Gobu's arm sockets sit at <code>tx ≈ +120</code> / <code>-115</code>), and assembling frame 0 spreads the collapsed model into its full silhouette.</p>
   </aside>
   <h3 id="short-clips">A clip with fewer parts than the model</h3>
-  <p>Such a clip leaves the extra objects where the last clip left them: the decoder <code>FUN_8004998C</code> writes the pose pool only as far as the stream&rsquo;s count. Some of Ozma&rsquo;s clips animate 15 parts of 21 objects, and the other six hold the previous clip&rsquo;s final pose throughout. The engine carries that tail the same way.</p>
-  <p>Those poses are held but not drawn: the draw pass stops at the stream&rsquo;s part count too (<a href="../subsystems/battle-actor-rendering.html">battle actor rendering</a>).</p>
-  <details class="disclosure" id="packed-stream-detail">
-    <summary>Detail: the stream grammar, held poses in retail RAM and the rest-pose reading</summary>
-    <div class="disclosure-body">
-<pre><code>u8  part_count    // animated objects per frame == TMD object count
-u8  frame_count
-frames[frame_count]:
-  parts[part_count]:
-    u8 b[9]       // six packed 12-bit fields (see below)</code></pre>
-      <p>Each part record is 9 bytes encoding six 12-bit fields. Low bytes sit at <code>[0,1,3,4,6,7]</code>; the high nibbles are packed into <code>[2,5,8]</code>:</p>
-<pre><code>v0 = b0 | (b2 &amp; 0x0f) &lt;&lt; 8     tx  (translation X)
-v1 = b1 | (b2 &amp; 0xf0) &lt;&lt; 4     ty
-v2 = b3 | (b5 &amp; 0x0f) &lt;&lt; 8     tz
-v3 = b4 | (b5 &amp; 0xf0) &lt;&lt; 4     rx  (rotation X)
-v4 = b6 | (b8 &amp; 0x0f) &lt;&lt; 8     ry
-v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
-      <ul class="bullets">
-        <li><code>tx, ty, tz</code> are <strong>sign-extended</strong> 12-bit (<code>-2048..2047</code>) translation in TMD model units.</li>
-        <li><code>rx, ry, rz</code> are <strong>unsigned</strong> 12-bit Euler angles (<code>0..4095</code>, where <code>4096</code> = a full turn); values near <code>4095</code> are small negative rotations.</li>
-      </ul>
-      <p>One part maps to one <a href="tmd.html">TMD</a> object (a rigid body part). Across the retail roster the part count equals the TMD object count for &gt;98% of actions (one model carries an extra non-animated object).</p>
-      <p>A clip with fewer parts than the model leaves the extra objects where the last clip left them: the decoder <code>FUN_8004998C</code> writes the pose pool <code>ctx+0x6F4</code> only as far as the stream's count. Ozma's clips 2 and 3 are 15 parts over 21 objects, and in retail RAM entries 15..20 hold clip 1's final pose, folded onto the shoulders, through both clips. The engine carries the tail the same way, from the pose before a looping clip's wrap (<code>World::tick_battle_animations</code>).</p>
-      <p>Those poses are held but not drawn: the draw pass stops at the stream's part count (<a href="../subsystems/battle-actor-rendering.html">the model table</a>), and a retail table of Ozma's arm 21 holds a fifth of arm 9's prims on the shell's CLUT <code>0x7980</code>.</p>
-      <p>The transform is <strong>absolute model-space</strong>, not a delta from a rest pose: each TMD object is modelled at its own local origin (all parts overlap near <code>(0,0,0)</code>), and the per-part <code>[tx, ty, tz]</code> places that object at its socket while <code>[rx, ry, rz]</code> orients it about its local origin. The assembled vertex is <code>world = Rz·Ry·Rx · v_local + t</code>. <strong>Frame 0 is therefore the assembled rest pose</strong> - the translations of a humanoid's left/right limb objects are mirror-symmetric (e.g.</p>
-      <p>Gobu Gobu's arm sockets at <code>tx ≈ +120</code> / <code>-115</code>), and assembling frame 0 spreads the collapsed model into its full silhouette.</p>
-    </div>
-  </details>
+  <p>Such a clip leaves the extra objects where the last clip left them: the decoder <code>FUN_8004998C</code> writes the pose pool <code>ctx+0x6F4</code> only as far as the stream's count. Ozma's clips 2 and 3 are 15 parts over 21 objects, and in retail RAM entries 15..20 hold clip 1's final pose, folded onto the shoulders, through both clips.</p>
+  <p>The engine carries the tail the same way, from the pose before a looping clip's wrap (<code>World::tick_battle_animations</code>).</p>
+  <p>Those poses are held but not drawn: the draw pass stops at the stream's part count too (<a href="../subsystems/battle-actor-rendering.html">the model table</a>), and a retail table of Ozma's arm 21 holds a fifth of arm 9's prims on the shell's CLUT <code>0x7980</code>.</p>
 </section>
 
 <section class="doc-section" id="action-tags" data-doc="action-tags-and-the-0x1ef-reaction-map,anim-selection-actor-0x1d90x1da--entry">
   <h2>Action tags and the reaction map</h2>
-  <p>When a monster takes a hit, the game must find "the flinch" or "the knockdown" without knowing which entry index that is for this monster. The first byte of every entry is a semantic tag that makes the lookup possible:</p>
+  <p>When a monster takes a hit, the game must find "the flinch" or "the knockdown" without knowing which entry index that is for this monster. The first byte of every entry (<code>+0x00</code>) is a semantic <strong>tag</strong>, not just an index, that makes the lookup possible:</p>
   <table>
     <thead><tr><th>Tag</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -182,179 +161,187 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
       <tr><td><code>5</code></td><td>get-up</td></tr>
       <tr><td><code>7</code>, <code>8</code>, <code>9</code></td><td>ready / recover / defeat poses (player files)</td></tr>
       <tr><td><code>0x0B</code></td><td>block</td></tr>
-      <tr><td><code>0x0C..0x1F</code></td><td>castable spell / special actions; <code>0x0D..0x0F</code> are the monster's attack moves</td></tr>
+      <tr><td><code>0x0C..0x1F</code></td><td>castable spell / special actions (monster AI roll space)</td></tr>
       <tr><td><code>0x20</code>, <code>0x21</code>, <code>0x22</code></td><td>attack pre-approach / close-in / knockout taunt (monster files)</td></tr>
+      <tr><td><code>0x23</code></td><td>cast clip - the entry a magic pick plays (<a href="#cast-clip">below</a>)</td></tr>
     </tbody>
   </table>
-  <p>The knockout taunt <code>0x22</code> plays when the monster's attack downs its target while a party member still stands.</p>
-  <p>At battle start the monster installer scans the entry table once and caches the <strong>entry index</strong> of each tag in <code>{2, 3, 4, 5, 0x0B}</code> into five actor bytes at <code>+0x1EF..+0x1F3</code>. That cache is the <strong>reaction map</strong>. The party installer hardcodes <code>[2,3,4,5,0xB]</code> because player files store that family in order. Rules of the scan:</p>
+  <p>Three rows need more than a cell:</p>
   <ul class="bullets">
-    <li>Single forward pass, no early exit - a duplicated tag resolves to the <strong>last</strong> match.</li>
-    <li>"Absent" is zero; a monster with no knockdown entry reuses its light flinch.</li>
-    <li>The damage primitive stages the target's reaction from this map; the anim commit chains a finished knockdown into the get-up while the actor lives.</li>
+    <li>Within <code>0x0C..0x1F</code>, tags <code>0x0D</code>, <code>0x0E</code>, <code>0x0F</code> are the monster's <strong>attack moves</strong> - each a distinct move per monster, gameplay-verified across the archive.</li>
+    <li>The knockout taunt <code>0x22</code> plays when the monster's attack downs its target while a party member still stands (<a href="../subsystems/battle-action.html">battle action</a>).</li>
+    <li>The cast clip <code>0x23</code> is addressed by the monster's magic <strong>slot</strong>, not by the spell id.</li>
+  </ul>
+  <h3 id="reaction-map">The reaction map (<code>+0x1EF..+0x1F3</code>)</h3>
+  <p>At battle init the monster installer <code>FUN_80054CB0</code> scans the entry table once and caches the <strong>entry index</strong> of each tag in <code>{2,3,4,5,0x0B}</code> into five battle-actor bytes at <code>+0x1EF..+0x1F3</code>. That cache is the <strong>reaction map</strong>. The party installer <code>FUN_80053CB8</code> hardcodes <code>[2,3,4,5,0xB]</code> because the player files store the family identity-ordered.</p>
+  <p>Two properties of the scan matter to a port:</p>
+  <ul class="bullets">
+    <li><strong>Last match wins.</strong> It is a single forward pass with no <code>break</code>: one loop over the entry array (<code>0x80055338</code>..<code>0x80055408</code>), five independent tag compares per entry, every match stored unconditionally. A duplicated tag resolves to the last match.</li>
+    <li><strong>"Absent" is zero, not <code>0xFF</code>.</strong> Nothing pre-initialises <code>+0x1EF..+0x1F3</code> (the actor block arrives zeroed), and the knockdown fallback at <code>0x80055428</code> tests <code>+0x1F1</code> against zero before copying <code>+0x1EF</code> over it. A monster with no knockdown entry reuses its light flinch. A knockdown entry at index <code>0</code> would be indistinguishable from absent, but entry <code>0</code> is the idle loop for every monster in the archive.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Two tag searches, two rules</p>
-    <p>Attack animations (tags <code>0x20</code> / <code>1</code> / <code>0x21</code> / <code>0x22</code>) use a different, <em>first</em>-match search with a <code>0xFF</code> not-found sentinel (ported as <code>find_action_by_tag</code>). Do not build the reaction map from it.</p>
+    <p class="callout-title">Trap: two tag searches, two rules</p>
+    <p>Attack animations (tags <code>0x20</code> / <code>1</code> / <code>0x21</code> / <code>0x22</code>) use a different, <em>first</em>-match search, <code>FUN_80050E2C</code>, with a <code>0xFF</code> not-found sentinel (ported as <code>find_action_by_tag</code>). Do not build the reaction map out of it; the <code>0xFF</code> sentinel belongs only to that search.</p>
   </aside>
+  <p>Four routines read the map or the tags:</p>
+  <ul class="bullets">
+    <li><strong>The damage primitive</strong> <code>FUN_800402F4</code> stages the target's reaction from the map: a surviving target with no get-up entry queues <code>+0x1EF</code> (light flinch, with the exit-to-idle flag), any other hit queues <code>+0x1F1</code> (knockdown).</li>
+    <li><strong>The melee / arts kernel</strong> <code>FUN_801EC3E4</code> picks its own reaction per connecting hit rather than the primitive's. Most swings flinch, and a combo's closing hit is what knocks down (rule in the disclosure below).</li>
+    <li><strong>The anim commit</strong> <code>FUN_8004AD80</code> stages behind a committed knockdown (record tag 4) the get-up <code>+0x1F2</code> while the actor lives, or anim id 7 for a downed party member (whose own commit stages 8). It also tests the queued id against <code>+0x1EF/+0x1F0/+0x1F3</code> to seed the sound-cue cursor <code>+0x1F6</code> (<a href="#sound-cues">below</a>).</li>
+    <li><strong>The battle-action SM</strong> (<code>FUN_801E295C</code>) resolves monster attack anims by <strong>first-byte search</strong> over the entry table (<code>FUN_80050E2C</code> with tags <code>0x20</code>/<code>1</code>/<code>0x21</code>/<code>0x22</code>), staging the returned <em>index</em>.</li>
+  </ul>
   <details class="disclosure" id="action-tags-detail">
-    <summary>Detail and provenance: the tag table, the installer&rsquo;s scan and who reads the map</summary>
+    <summary>The melee / arts kernel&rsquo;s reaction rule, with addresses</summary>
     <div class="disclosure-body">
-      <p>The entry's first byte (<code>+0x00</code>) is a semantic <strong>tag</strong>, not just an index:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>tag</th><th>meaning</th></tr></thead>
-        <tbody>
-          <tr><td><code>0</code></td><td>idle loop</td></tr>
-          <tr><td><code>1</code></td><td>walk / approach cycle</td></tr>
-          <tr><td><code>2</code>, <code>3</code></td><td>light hit reactions (flinch variants)</td></tr>
-          <tr><td><code>4</code></td><td>knockdown (heavy hit / death fall)</td></tr>
-          <tr><td><code>5</code></td><td>get-up</td></tr>
-          <tr><td><code>7</code>, <code>8</code>, <code>9</code></td><td>ready / recover / defeat poses (player files)</td></tr>
-          <tr><td><code>0x0B</code></td><td>block</td></tr>
-          <tr><td><code>0x0C..0x1F</code></td><td>castable spell / special actions (monster AI roll space); within it <code>0x0D</code>, <code>0x0E</code>, <code>0x0F</code> are the monster's <strong>attack moves</strong> (each a distinct move per monster, gameplay-verified across the archive)</td></tr>
-          <tr><td><code>0x20</code>, <code>0x21</code>, <code>0x22</code></td><td>attack pre-approach / close-in / knockout taunt - <code>0x22</code> plays when the monster's attack downs its target while a party member still stands, see <a href="../subsystems/battle-action.html">battle action</a> (monster files)</td></tr>
-          <tr><td><code>0x23</code></td><td>cast clip - the entry a magic pick plays, addressed by the monster's magic <strong>slot</strong>, not by the spell id (below)</td></tr>
-        </tbody>
-      </table></div>
-      <p>At battle init the monster installer <code>FUN_80054CB0</code> scans the entry table and caches the <strong>entry index</strong> of each tag in <code>{2,3,4,5,0x0B}</code> into battle-actor bytes <code>+0x1EF..+0x1F3</code>. The party installer <code>FUN_80053CB8</code> hardcodes <code>[2,3,4,5,0xB]</code> because the player files store the family identity-ordered.</p>
-      <p>Two properties of the scan matter to a port:</p>
       <ul class="bullets">
-        <li><strong>Last match wins.</strong> It is a single forward pass with no <code>break</code>: one loop over the entry array (<code>0x80055338</code>..<code>0x80055408</code>), five independent tag compares per entry, every match stored unconditionally. Do not build it out of the first-match search <code>FUN_80050E2C</code>; the <code>0xFF</code> sentinel belongs only to that search.</li>
-        <li><strong>"Absent" is zero, not <code>0xFF</code>.</strong> Nothing pre-initialises <code>+0x1EF..+0x1F3</code> (the actor block arrives zeroed), and the knockdown fallback at <code>0x80055428</code> tests <code>+0x1F1</code> against zero before copying <code>+0x1EF</code> over it. A monster with no knockdown entry reuses its light flinch. A knockdown entry at index <code>0</code> would be indistinguishable from absent, but entry <code>0</code> is the idle loop for every monster in the archive.</li>
-      </ul>
-      <p>Consumers:</p>
-      <ul class="bullets">
-        <li>the damage primitive <code>FUN_800402F4</code> stages the target's reaction from the map - a surviving target with no get-up entry queues <code>+0x1EF</code> (light flinch, with the exit-to-idle flag), any other hit queues <code>+0x1F1</code> (knockdown);</li>
-        <li><p>the melee / arts kernel <code>FUN_801EC3E4</code> picks its own reaction per connecting hit rather than the primitive's: a flinch on the struck half - <code>+0x1EF</code> when the power byte's <code>(byte - 0x0C) % 10 &lt; 5</code>, else <code>+0x1F0</code>, each falling back to the other when absent (<code>0x801EDE18..0x801EDEBC</code>) - escalated to the knockdown <code>+0x1F1</code> only on a hit that reaches the kill compare and either kills, or leaves a get-up-carrying survivor whose combo total exceeds a quarter of its max HP or whose HP it drops under a quarter (<code>0x801EE1C0..0x801EE3B4</code>).</p><p>So most swings flinch, and a combo's closing hit is what knocks down. Two exceptions keep the flinch: a kill with a Seru staged in <code>ctx[+0x269]</code> skips the knockdown load (<code>0x801EE350</code>) unless the absorb that staged it found a get-up entry (<code>0x801EE2F4..0x801EE304</code>), and the War God Icon carry (apply mode <code>0xFF</code>) branches to <code>0x801EE3B8</code>, past every knockdown load;</p></li>
-        <li>the anim commit <code>FUN_8004AD80</code> stages behind a committed knockdown (record tag 4) the get-up <code>+0x1F2</code> while the actor lives, or anim id 7 for a downed party member (whose own commit stages 8), and tests the queued id against <code>+0x1EF/+0x1F0/+0x1F3</code> to seed the sound-cue cursor <code>+0x1F6</code> (below);</li>
-        <li>the battle-action SM (<code>FUN_801E295C</code>) resolves monster attack anims by <strong>first-byte search</strong> over the entry table (<code>FUN_80050E2C</code> with tags <code>0x20</code>/<code>1</code>/<code>0x21</code>/<code>0x22</code>), staging the returned <em>index</em>.</li>
+        <li><strong>Flinch.</strong> The struck half flinches on <code>+0x1EF</code> when the power byte's <code>(byte - 0x0C) % 10 &lt; 5</code>, else on <code>+0x1F0</code>, each falling back to the other when absent (<code>0x801EDE18..0x801EDEBC</code>).</li>
+        <li><strong>Knockdown.</strong> The flinch is escalated to the knockdown <code>+0x1F1</code> only on a hit that reaches the kill compare and either kills, or leaves a get-up-carrying survivor whose combo total exceeds a quarter of its max HP or whose HP it drops under a quarter (<code>0x801EE1C0..0x801EE3B4</code>).</li>
+        <li><strong>A Seru kill keeps the flinch.</strong> A kill with a Seru staged in <code>ctx[+0x269]</code> skips the knockdown load (<code>0x801EE350</code>) unless the absorb that staged it found a get-up entry (<code>0x801EE2F4..0x801EE304</code>).</li>
+        <li><strong>So does the War God Icon carry</strong> (apply mode <code>0xFF</code>): it branches to <code>0x801EE3B8</code>, past every knockdown load.</li>
       </ul>
     </div>
   </details>
   <h3 id="cast-clip">Which clip a monster's spell plays</h3>
-  <p>A cast's clip is not looked up by spell id. The AI picker chooses it in the same pass that chooses the spell:</p>
+  <p>A cast's clip is not looked up by spell id. The monster AI picker <code>FUN_801E9FD4</code> chooses it in the same pass of its generic magic pick that chooses the spell:</p>
   <ol class="steps steps-vertical">
-    <li><b>Roll</b><span>The AI picker counts the record's live magic slots and rolls <code>k = rand() % count</code>.</span></li>
-    <li><b>Walk to the k-th cast entry</b><span>It walks to the <code>k</code>-th entry tagged <code>0x23</code> (counting from index 2) - the spell is magic slot <code>count - 1 - k</code>, so the pairing runs in reverse.</span></li>
-    <li><b>Keep walking</b><span>A match does not end the walk: every later tag-<code>0x23</code> entry matches again and overwrites the clip, so the clip is the <em>last</em> tag-<code>0x23</code> entry from the <code>k</code>-th on (the Tower Guardian stages entry <code>0x0B</code> for both Windhash and V-Windhash).</span></li>
-    <li><b>Store twice</b><span>It writes the clip to both <code>+0x1E0</code> and <code>+0x1E7</code>, and the cast route decides which is played.</span></li>
+    <li><b>Roll</b><span>It counts the record's live magic slots (<code>+0x21..+0x23</code> at <code>&gt;= 2</code>) and rolls <code>k = rand() % count</code>.</span></li>
+    <li><b>Walk to the k-th cast entry</b><span>It walks the entry table from index 2 counting the entries tagged <code>0x23</code>. The <code>k</code>-th such entry is the clip, and the spell is magic slot <code>count - 1 - k</code> - the pairing runs in reverse.</span></li>
+    <li><b>Store twice</b><span>It writes the clip to <code>+0x1E7</code> and, one instruction later, to <code>+0x1E0</code> behind the spell id; the cast route decides which is played.</span></li>
+    <li><b>Keep walking</b><span>A match does not end the walk. With <code>k</code> spent, every later tag-<code>0x23</code> entry matches again and overwrites <code>+0x1E0</code> / <code>+0x1E7</code>, so the clip is the <strong>last</strong> tag-<code>0x23</code> entry from the <code>k</code>-th on.</span></li>
   </ol>
-  <p>The three cast routes read different bytes:</p>
+  <p>Two monsters show the rule:</p>
+  <ul class="bullets">
+    <li><strong>Gimard.</strong> His lone Tail Fire <code>0x27</code> plays entry 8, his only tag-<code>0x23</code> entry (the <code>battle_gimard_tail_fire_a</code> capture reads <code>+0x1E0 = 8</code>); no entry carries tag <code>0x27</code>.</li>
+    <li><strong>The Tower Guardian</strong> (slots <code>0x57</code>, <code>0x34</code>; tag-<code>0x23</code> entries <code>0x0A</code>, <code>0x0B</code>) stages entry <code>0x0B</code> for both Windhash and V-Windhash: <code>battle_tower_guardian_windhash_mid_cast</code> holds <code>34 0B 0E FF</code> and <code>battle_tower_guardian_v_windhash_mid_cast</code> <code>57 0B 07 FF</code>.</li>
+  </ul>
+  <p>A re-match also re-runs the MP test and the target-class arm: the single-target arm draws its target again, and the heal (class <code>0x00</code>) and <code>0x20</code> arms loop on <code>s1</code>, so the slot the next match reads (<code>+0x21 + s1 - 1</code>) is no longer the <code>k</code>-th one.</p>
+  <p>The port walks it as the picker does (<code>legaia_engine_battle::monster_ai::generic_core</code>) and stages the clip the last match stored; <code>World::monster_cast_clip</code> resolves the clip.</p>
+  <details class="disclosure" id="cast-clip-detail">
+    <summary>Provenance: the picker&rsquo;s walk, instruction by instruction</summary>
+    <div class="disclosure-body">
+      <table>
+        <thead><tr><th>Step</th><th>Instructions</th></tr></thead>
+        <tbody>
+          <tr><td>Count the live magic slots</td><td><code>0x801EA3E0..0x801EA408</code></td></tr>
+          <tr><td>Count tag-<code>0x23</code> entries from index 2</td><td><code>0x801EA4C8..0x801EA4D0</code></td></tr>
+          <tr><td>Store the clip, first copy</td><td><code>sb s2,0x1e7(s4)</code> at <code>0x801EA53C</code></td></tr>
+          <tr><td>Store the clip, second copy</td><td><code>sb s2,0x1e0(s4)</code> at <code>0x801EA540</code></td></tr>
+          <tr><td>Loop bottom: step on to the next entry</td><td><code>0x801EA948</code></td></tr>
+          <tr><td>The only exit: empty slot or MP short</td><td><code>0x801EA8B4</code>, which sets <code>s2 = 0xFFFE</code></td></tr>
+        </tbody>
+      </table>
+      <p>The stores and the target-class arm after them fall through to the loop bottom; no other arm leaves the loop.</p>
+    </div>
+  </details>
+  <h4 id="which-byte-a-cast-actually-plays">Which byte a cast actually plays</h4>
+  <p>The action seed routes the cast into one of three bands, each of which takes the caster's clip from a different place:</p>
   <table>
     <thead><tr><th>Route</th><th>Taken when</th><th>Caster clip</th></tr></thead>
     <tbody>
-      <tr><td>action phase <code>0x28 &rarr; 0x29</code></td><td>spell class <code>&ge; 0x14</code> (or id <code>&ge; 0x65</code>), not <code>0x63</code></td><td><code>+0x1E0</code></td></tr>
-      <tr><td>Spirit band <code>0x3C</code></td><td>class <code>&lt; 0x14</code> and id <code>&lt; 0x65</code> - heals and buffs</td><td><code>+0x1E7</code></td></tr>
-      <tr><td>capture band <code>0x28 &rarr; 0x6E</code></td><td>class <code>0x63</code> - most monster specials</td><td>neither: the <a href="../subsystems/cast-module.html">cast module</a> stages literal entry indices of its own</td></tr>
+      <tr><td>action phase <code>0x28 &rarr; 0x29</code></td><td>the spell record's class byte is <code>&gt;= 0x14</code> (or the id <code>&gt;= 0x65</code>) and not <code>0x63</code></td><td><code>+0x1E0</code>, staged by the <code>0x29</code> arm</td></tr>
+      <tr><td>Spirit band <code>0x3C</code></td><td>class <code>&lt; 0x14</code> and id <code>&lt; 0x65</code> - the heals and buffs (<code>0x801E2EEC..0x801E2EFC</code>)</td><td><code>+0x1E7</code>, held until it commits and runs back to idle</td></tr>
+      <tr><td>capture band <code>0x28 &rarr; 0x6E</code></td><td>class <code>0x63</code> - most monster specials</td><td>neither: the slot-B <a href="../subsystems/cast-module.html">cast module</a> stages literal entry indices of its own</td></tr>
     </tbody>
   </table>
-  <p>Because the capture modules hard-code entry indices, a module only lines up with the monsters built for it; some stage nothing on the caster, which then holds its idle through the cast in retail too. Melee bodies first walk the caster into reach and hold on the range poll; nothing walks it home afterwards.</p>
-  <p>The port replays each body&rsquo;s staged clips at the head of the capture band, except where a body places its stores inside its arms - those clips go in on the tick the arm passes, as retail stages them (<code>legaia_engine_cast::cast_module_ticks::CAPTURE_CASTER_STAGES</code>).</p>
-  <details class="disclosure" id="cast-clip-detail">
-    <summary>Detail and provenance: the AI picker&rsquo;s walk, the three cast routes and the capture bodies</summary>
-    <div class="disclosure-body">
-      <p>The monster AI picker <code>FUN_801E9FD4</code> does not look a cast's clip up by the spell id. Its generic magic pick counts the record's live magic slots (<code>+0x21..+0x23</code> at <code>&gt;= 2</code>, <code>0x801EA3E0..0x801EA408</code>), rolls <code>k = rand() % count</code>, then walks the entry table from index 2 counting the entries tagged <code>0x23</code> (<code>0x801EA4C8..0x801EA4D0</code>).</p>
-      <p>The <code>k</code>-th such entry is the clip, stored at <code>+0x1E0</code> behind the spell id (<code>sb s2,0x1e0(s4)</code> at <code>0x801EA540</code>), and the spell is magic slot <code>count - 1 - k</code> - the pairing runs in reverse. The action SM's <code>0x29</code> arm stages that byte into <code>+0x1DA</code> and runs the <code>0x2A</code> / <code>0x2B</code> animation chain on it. Gimard's lone Tail Fire <code>0x27</code> therefore plays entry 8, his only tag-<code>0x23</code> entry (the <code>battle_gimard_tail_fire_a</code> capture reads <code>+0x1E0 = 8</code>); no entry carries tag <code>0x27</code>. Engine: <code>World::monster_cast_clip</code>.</p>
-      <p>A match does not end the walk. The stores and the target-class arm after them fall through to the loop bottom (<code>0x801EA948</code>), which steps on to the next entry; only the empty-slot or MP-short arm (<code>0x801EA8B4</code>, which sets <code>s2 = 0xFFFE</code>) leaves the loop. With <code>k</code> spent, every later tag-<code>0x23</code> entry matches again and overwrites <code>+0x1E0</code> / <code>+0x1E7</code>, so the clip is the <strong>last</strong> tag-<code>0x23</code> entry from the <code>k</code>-th on.</p>
-      <p>The Tower Guardian (slots <code>0x57</code>, <code>0x34</code>; tag-<code>0x23</code> entries <code>0x0A</code>, <code>0x0B</code>) stages entry <code>0x0B</code> for both spells: <code>battle_tower_guardian_windhash_mid_cast</code> holds <code>34 0B 0E FF</code> and <code>battle_tower_guardian_v_windhash_mid_cast</code> <code>57 0B 07 FF</code>. A re-match also re-runs the MP test and the target-class arm: the single-target arm draws its target again, and the heal (class <code>0x00</code>) and <code>0x20</code> arms loop on <code>s1</code>, so the slot the next match reads (<code>+0x21 + s1 - 1</code>) is no longer the <code>k</code>-th one.</p>
-      <p>The port walks it as the picker does (<code>legaia_engine_battle::monster_ai::generic_core</code>) and stages the clip the last match stored.</p>
-      <h4 id="which-byte-a-cast-actually-plays">Which byte a cast actually plays</h4>
-      <p>The picker writes the clip twice - <code>+0x1E7</code> one instruction ahead of <code>+0x1E0</code> (<code>sb s2,0x1e7(s4)</code> at <code>0x801EA53C</code>) - and the action seed then routes the cast into one of three bands, each of which takes the caster's clip from a different place:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Route</th><th>Taken when</th><th>Caster clip</th></tr></thead>
-        <tbody>
-          <tr><td><code>0x28</code> -&gt; <code>0x29</code></td><td>the spell record's class byte is <code>&gt;= 0x14</code> (or the id <code>&gt;= 0x65</code>) and not <code>0x63</code></td><td><code>+0x1E0</code>, staged by the <code>0x29</code> arm</td></tr>
-          <tr><td><code>0x3C</code> Spirit band</td><td>class <code>&lt; 0x14</code> and id <code>&lt; 0x65</code> - the heals and buffs (<code>0x801E2EEC..0x801E2EFC</code>)</td><td><code>+0x1E7</code> (<code>lbu v0,0x1e7(s3); sb v0,0x1da(s3)</code> at <code>0x801E3B4C..0x801E3B54</code>), held until it commits and runs back to idle</td></tr>
-          <tr><td><code>0x28</code> -&gt; <code>0x6E</code> capture band</td><td>class <code>0x63</code></td><td>neither: the slot-B cast module stages literals of its own</td></tr>
-        </tbody>
-      </table></div>
-      <p>The capture route is where most monster specials go, and its clips are code, not data:</p>
-      <ul class="bullets">
-        <li>Each module body loads the caster from <code>actor_table[ctx[+0x13]]</code> and writes <code>sb &lt;clip&gt;,0x1DA(&lt;caster&gt;)</code> with a literal, then closes with <code>sb zero,0x1DA</code>.</li>
-        <li>Usually that is one wind-up or cast entry at arm <code>0</code>. Sometimes it is two in sequence (PROT 0937 Hyper Lightning stages <code>0x0D</code> then <code>0x0C</code>), occasionally chosen on a monster id (PROT 0940's <code>0x3C</code> stages <code>9</code> for monster <code>0xA9</code> and <code>8</code> for anyone else).</li>
-        <li>The literal is an entry index into the caster's own record, so a module only lines up with the monsters built for it.</li>
-        <li>Several bodies stage nothing on the caster; their only <code>+0x1DA</code> writes are the victim's reaction, so the caster holds its idle through those casts in retail too.</li>
-        <li>Melee bodies walk the caster into reach first: arm <code>0</code> turns the caster onto its victim, stages the walk entry <code>1</code> (its root motion carries the body) and holds on the range poll <code>FUN_8004E2F0</code> until it reads zero. Nothing walks it home afterwards.</li>
-      </ul>
-      <p>Engine side: the per-body table with the stage sites is <code>legaia_engine_cast::cast_module_ticks::CAPTURE_CASTER_STAGES</code> and <code>CAPTURE_BODIES_WITHOUT_CASTER_STAGE</code>; <code>CAPTURE_APPROACH_BODIES</code> lists the ported walking bodies beyond the table's <code>approach</code> rows.</p>
-      <p>The engine replays the listed stages, each to its clip's natural end, at the head of battle phase <code>0x70</code> (<code>World::capture_stager_tick</code>), except where a row places its stores in their arms (<code>CasterStageRow::arms</code>): those clips go in on the tick the arm passes, with the module's arms running on, as retail stages them.</p>
-      <p>The disc-gated sweep <code>crates/engine-core/tests/monster_special_anim_sweep_disc.rs</code> casts every monster's every magic-slot spell plus the scripted per-monster AI's casts, and asserts the caster plays a moving special clip unless its body is one of the non-staging ones. It arms its seeded cast and the record's clips before the fight, so the monster's first pick is the cast and no world-stream draw (a strike, another spell, the flee checkpoint <code>FUN_801EC0DC</code>) sits in front of it.</p>
-    </div>
-  </details>
-  <h3 id="anim-selection">The anim id is the entry index</h3>
-  <p>Per actor, <code>+0x1DA</code> is the queued anim id and <code>+0x1D9</code> the current one. The id <em>is</em> the entry index - the commit routine installs <code>entry = offsets[id]</code> with no remap table. Retail's idle id is 0. Party ids <code>&ge; 0x10</code> take the dynamic-slot path of the <a href="battle-data-pack.html">player battle files</a>.</p>
-  <details class="disclosure" id="anim-selection-detail">
-    <summary>Detail and provenance: how the commit resolves an id to an entry</summary>
-    <div class="disclosure-body">
-      <p>The per-actor anim state is a pair of bytes: <code>+0x1DA</code> = queued anim id, <code>+0x1D9</code> = current. The id <strong>is the entry index</strong>. The commit function <code>FUN_8004AD80</code> installs the entry and then snaps <code>+0x1D9 = +0x1DA</code>:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Actor</th><th>Install</th><th>Table</th></tr></thead>
-        <tbody>
-          <tr><td>Monster</td><td><code>node+0x4C = *(record_ptr + 0x4C + id*4)</code></td><td>record pointers at <code>0x801C9348 + (slot-3)*4</code></td></tr>
-          <tr><td>Party</td><td><code>node+0x4C = *(table + id*4)</code></td><td>per-character record[0] tables at <code>0x801C9360 + slot*4</code></td></tr>
-        </tbody>
-      </table></div>
-      <p>There is no remap table and no special case for id 6: retail's idle id is <strong>0</strong>. The battle SM's <code>FUN_801D5854(actor, 6..9)</code> "pose" calls are a separate camera / presentation program space that never touches the anim fields.</p>
-      <p>Party ids <code>&gt;= 0x10</code> trigger the dynamic-slot path instead. Basic swings staged as direction bytes <code>0x0C..0x0F</code> are still table-direct; art starters <code>0x19</code>/<code>0x1A</code> and art constants <code>0x1B+</code> are not. The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack.html">battle data pack &sect; Battle animations</a>.</p>
-    </div>
-  </details>
-  <h3 id="move-name">A monster clip names its move</h3>
-  <p>The anim commit <code>FUN_8004AD80</code> gives a monster seat (never a party seat) a move-name label straight off the clip entries. It reads the <code>+0x77</code> byte of both clips involved:</p>
+  <p>The <code>0x29</code> arm stages <code>+0x1E0</code> into <code>+0x1DA</code> and runs the <code>0x2A</code> / <code>0x2B</code> animation chain on it. The Spirit band copies its byte the same way (<code>lbu v0,0x1e7(s3); sb v0,0x1da(s3)</code> at <code>0x801E3B4C..0x801E3B54</code>).</p>
+  <p>The capture route's clips are code, not data:</p>
   <ul class="bullets">
-    <li><strong>The outgoing clip</strong> <code>+0x1D9</code>: a non-zero <code>+0x77</code> destroys the label widget.</li>
-    <li><strong>The incoming clip</strong> <code>+0x1DA</code>: a non-zero <code>+0x77</code> is a <a href="spell-table.html">spell-table</a> id. The commit measures that record&rsquo;s name, centres it on X <code>0xA0</code>, stores it in the label&rsquo;s two placement records and opens the label.</li>
+    <li>Each module body loads the caster from <code>actor_table[ctx[+0x13]]</code> and writes <code>sb &lt;clip&gt;,0x1DA(&lt;caster&gt;)</code> with a literal, then closes with <code>sb zero,0x1DA</code>.</li>
+    <li>Usually that is one wind-up or cast entry at arm <code>0</code>. Sometimes it is two in sequence (PROT 0937 Hyper Lightning stages <code>0x0D</code> then <code>0x0C</code>), occasionally chosen on a monster id (PROT 0940's <code>0x3C</code> stages <code>9</code> for monster <code>0xA9</code> and <code>8</code> for anyone else).</li>
+    <li>The literal is an entry index into the caster's own record, so a module only lines up with the monsters built for it.</li>
+    <li>Several bodies stage nothing on the caster; their only <code>+0x1DA</code> writes are the victim's reaction, so the caster holds its idle through those casts in retail too.</li>
+    <li>Melee bodies walk the caster into reach first: arm <code>0</code> turns the caster onto its victim, stages the walk entry <code>1</code> (its root motion carries the body) and holds on the range poll <code>FUN_8004E2F0</code> until it reads zero. Nothing walks it home afterwards.</li>
+  </ul>
+  <p>In the port, three tables in <code>legaia_engine_cast::cast_module_ticks</code> carry this:</p>
+  <ul class="bullets">
+    <li><code>legaia_engine_cast::cast_module_ticks::CAPTURE_CASTER_STAGES</code> is the per-body table with the stage sites;</li>
+    <li><code>CAPTURE_BODIES_WITHOUT_CASTER_STAGE</code> lists the bodies that stage nothing;</li>
+    <li><code>CAPTURE_APPROACH_BODIES</code> lists the ported walking bodies beyond the table's <code>approach</code> rows.</li>
+  </ul>
+  <p>The engine replays the listed stages, each to its clip's natural end, at the head of battle phase <code>0x70</code> (<code>World::capture_stager_tick</code>). The exception is a row that places its stores in their arms (<code>CasterStageRow::arms</code>): those clips go in on the tick the arm passes, with the module's arms running on, as retail stages them.</p>
+  <p>The disc-gated sweep <code>crates/engine-core/tests/monster_special_anim_sweep_disc.rs</code> casts every monster's every magic-slot spell plus the scripted per-monster AI's casts, and asserts the caster plays a moving special clip unless its body is one of the non-staging ones. It arms its seeded cast and the record's clips before the fight, so the monster's first pick is the cast and no world-stream draw (a strike, another spell, the flee checkpoint <code>FUN_801EC0DC</code>) sits in front of it.</p>
+  <h3 id="anim-selection">The anim id is the entry index</h3>
+  <p>The per-actor anim state is a pair of bytes: <code>+0x1DA</code> = queued anim id, <code>+0x1D9</code> = current. The id <strong>is the entry index</strong>. The commit function <code>FUN_8004AD80</code> installs the entry and then snaps <code>+0x1D9 = +0x1DA</code>:</p>
+  <table>
+    <thead><tr><th>Actor</th><th>Install</th><th>Table</th></tr></thead>
+    <tbody>
+      <tr><td>Monster</td><td><code>node+0x4C = *(record_ptr + 0x4C + id*4)</code></td><td>record pointers at <code>0x801C9348 + (slot-3)*4</code></td></tr>
+      <tr><td>Party</td><td><code>node+0x4C = *(table + id*4)</code></td><td>per-character record[0] tables at <code>0x801C9360 + slot*4</code></td></tr>
+    </tbody>
+  </table>
+  <p>There is no remap table and no special case for id 6: retail's idle id is <strong>0</strong>. The battle SM's <code>FUN_801D5854(actor, 6..9)</code> "pose" calls are a separate camera / presentation program space that never touches the anim fields.</p>
+  <p>Party ids <code>&gt;= 0x10</code> trigger the dynamic-slot path instead. Basic swings staged as direction bytes <code>0x0C..0x0F</code> are still table-direct; art starters <code>0x19</code>/<code>0x1A</code> and art constants <code>0x1B+</code> are not.</p>
+  <p>The party's entries use the same head layout with the packed stream at entry <code>+0xAC</code> instead of <code>+0x8C</code>, and <code>parts</code> = the character's skeleton bone count. See <a href="battle-data-pack.html">battle data pack &sect; Battle animations</a>.</p>
+  <h3 id="move-name">A monster clip names its move</h3>
+  <p>The anim commit <code>FUN_8004AD80</code> gives a monster seat a move-name label straight off the clip entries; <code>sltiu v0,s3,0x3</code> at <code>0x8004AEBC</code> skips the block for a party seat. It reads the seat's entry table <code>0x801C9348 + (seat - 3) * 4</code>, then entry <code>+0x4C + clip * 4</code>, and looks at the <code>+0x77</code> byte of both clips involved:</p>
+  <ul class="bullets">
+    <li><strong>The outgoing clip</strong> <code>+0x1D9</code>: a non-zero <code>+0x77</code> destroys widget <code>0x21</code>, the label (<code>jal 0x800319A8</code> with <code>a0 = 0x21</code>, <code>0x8004AED8..0x8004AF04</code>).</li>
+    <li><strong>The incoming clip</strong> <code>+0x1DA</code>: a non-zero <code>+0x77</code> is a <a href="spell-table.html">spell-table</a> id. The commit measures that record's <code>+8</code> name (<code>FUN_80035F04</code>), centres it by writing <code>0xA0 - width / 2</code> into the four X fields of placement records 76 / 77, stores the string in both and opens the label with <code>FUN_801D8DE8(0x4C, 0)</code> (<code>0x8004AF08..0x8004AF88</code>).</li>
   </ul>
   <p>Three consequences follow:</p>
   <ul class="bullets">
     <li><strong>Every commit runs it</strong>, the hand-off to idle included, so the label stands for exactly the clip that named it.</li>
-    <li><strong>A physical attack names its move this way</strong> with no spell queued; retail films show a monster&rsquo;s strike name at the label&rsquo;s seat for the length of its clip.</li>
-    <li><strong>The port</strong> sets <code>BattleState::monster_move_label</code> at the staged-anim commit boundary and the battle HUD reads it. A still saved on the pass a swing committed holds the label in its RAM but not yet on its frame, which lags two passes, so the retail comparison seats the label closed there.</li>
+    <li><strong>A physical attack names its move this way</strong> with no spell queued: the films of <code>battle_vell_nighto_49_strike</code> and <code>battle_rugi_caruban_3_strike</code> hold <code>Propeller</code>, <code>Flap</code> and <code>Bite</code> at the label's seat for their clips.</li>
+    <li><strong>The port</strong> keeps the label in <code>BattleState::monster_move_label</code>, set in <code>World::commit_staged_battle_anim_at_boundary</code> and read by <code>legaia_engine_battle_hud::battle_move_name</code>.</li>
   </ul>
-  <details class="disclosure" id="move-name-detail">
-    <summary>Detail and provenance: the move-name label&rsquo;s stores, widths and captures</summary>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A still can hold the label in RAM and not on its frame</p>
+    <p>A still saved on the pass a swing committed (<code>battle_map02_hell_s_trigger_strike</code>, cursor <code>0</code>) holds the label in its RAM and not on its frame, which lags two passes. The retail comparison seats the label closed there (<code>RetailBattle::move_label_unseen</code>, from the clip the history ring shows displayed).</p>
+  </aside>
+  <h3 id="chain">A special attack can be a chain of entries</h3>
+  <p>An action id is one entry, but a <strong>move</strong> need not be. The per-spell cast modules paged into the slot-B overlay window for a capture-class cast (<a href="spell-table.html">spell table &sect; Capture-class module index</a>; module anatomy on <a href="../subsystems/cast-module.html">cast module</a>) drive the caster's clip themselves, writing <code>actor[+0x1DA]</code> directly.</p>
+  <p>A boss signature attack is therefore several archive entries staged in sequence - a wind-up, a carry and a strike - rather than one long clip. Nothing in the archive marks the grouping: the chain lives in the module's code. For the three Delilas siblings:</p>
+  <table>
+    <thead><tr><th>Module</th><th>Cast</th><th>Caster stages (entry indices, hex)</th><th>Closing entry</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 958</td><td>Gi, <code>0x79</code></td><td><code>0x0A &rarr; 0x0B &rarr; 0x0C &rarr; 0x0A &rarr; 0x0B</code></td><td><code>0x0D</code></td></tr>
+      <tr><td>PROT 959</td><td>Che, <code>0x7A</code></td><td><code>0x0A &rarr; 0x0B</code></td><td>none</td></tr>
+      <tr><td>PROT 960</td><td>Lu, <code>0x7B</code></td><td><code>0x0E &rarr; 0x0C &rarr; 0x0D</code></td><td><code>0x0F</code></td></tr>
+    </tbody>
+  </table>
+  <p>The archive agrees with those walks:</p>
+  <table>
+    <thead><tr><th>Monster</th><th>Stage entries</th><th>Tag</th><th>Frames</th><th>Rates</th><th>Tag-<code>0x22</code> close</th></tr></thead>
+    <tbody>
+      <tr><td>Gi</td><td><code>0x0A</code>/<code>0x0B</code>/<code>0x0C</code>, three consecutive entries</td><td><code>0x23</code></td><td>11 / 30 / 23</td><td>1 / 2 / 2</td><td><code>0x0D</code></td></tr>
+      <tr><td>Che</td><td><code>0x0A</code>/<code>0x0B</code>, his only two tag-<code>0x23</code> entries</td><td><code>0x23</code></td><td>50 / 50</td><td>-</td><td>none</td></tr>
+      <tr><td>Lu</td><td><code>0x0E</code>, then <code>0x0C</code>/<code>0x0D</code></td><td><code>0x23</code>, then <code>0x0C</code> twice</td><td>16 / 19 / 39</td><td>1 / 2 / 2</td><td><code>0x0F</code></td></tr>
+    </tbody>
+  </table>
+  <p>Che's archive carries no tag-<code>0x22</code> entry at all, which is why his module stages no closing index.</p>
+  <p>Two consequences for anyone reading a chain out of the archive:</p>
+  <ul class="bullets">
+    <li><strong>The stages are addressed by entry index, not by tag.</strong> Gi's and Che's are all tagged <code>0x23</code>, so no tag search separates a stage from a generic castable.</li>
+    <li><strong>Stages do not share a rate byte</strong>, so a chain's real duration is <code>sum(frames_i * 8 / rate_i)</code> ticks, not a frame sum.</li>
+  </ul>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A staging site is not editable in isolation</p>
+    <p>A staging literal can carry a <strong>paired confirmation literal</strong> elsewhere in the module (a phase gate on <code>lbu +0x1D9</code>), so no staging site may be edited in isolation - see <a href="../subsystems/cast-module.html">cast module</a>.</p>
+  </aside>
+  <details class="disclosure" id="chain-detail">
+    <summary>Provenance: the chain&rsquo;s staging sites, module by module</summary>
     <div class="disclosure-body">
-      <p>The anim commit <code>FUN_8004AD80</code> gives a monster seat a move-name label off the clip entries themselves (<code>sltiu v0,s3,0x3</code> at <code>0x8004AEBC</code> skips the block for a party seat). It reads the seat's entry table <code>0x801C9348 + (seat - 3) * 4</code>, then entry <code>+0x4C + clip * 4</code>:</p>
+      <p>The staging sites are <code>sb ?,0x1DA(&lt;caster&gt;)</code> in the module image, at module VA = the slot-B link base <code>0x801F69D8</code> + file offset. Two kinds of site are not caster stages:</p>
       <ul class="bullets">
-        <li>the outgoing clip <code>+0x1D9</code>: a non-zero <code>+0x77</code> destroys widget <code>0x21</code>, the label (<code>jal 0x800319A8</code> with <code>a0 = 0x21</code>, <code>0x8004AED8..0x8004AF04</code>);</li>
-        <li>the incoming clip <code>+0x1DA</code>: a non-zero <code>+0x77</code> is a <a href="spell-table.html">spell-table</a> id. The commit measures that record's <code>+8</code> name (<code>FUN_80035F04</code>), writes <code>0xA0 - width / 2</code> into the four X fields of placement records 76 / 77, stores the string in both and opens the label with <code>FUN_801D8DE8(0x4C, 0)</code> (<code>0x8004AF08..0x8004AF88</code>).</li>
+        <li>sites that store <code>&lt;target&gt;[+0x1F1]</code> (the knockdown index from the reaction map) are the victim's clip, not the caster's;</li>
+        <li>the ~936-byte tail the modules share - including a <code>sb zero,0x1DA(s0)</code> at <code>0x801F96F4</code> - is a common epilogue rather than a per-move stage.</li>
       </ul>
-      <p>Every commit runs it, the hand-off to idle included, so the label stands for exactly the clip that named it. A physical attack shows its move's name this way with no spell queued: the films of <code>battle_vell_nighto_49_strike</code> and <code>battle_rugi_caruban_3_strike</code> hold <code>Propeller</code>, <code>Flap</code> and <code>Bite</code> at the label's seat for their clips. Port: <code>BattleState::monster_move_label</code>, set in <code>World::commit_staged_battle_anim_at_boundary</code> and read by <code>legaia_engine_battle_hud::battle_move_name</code>.</p>
-      <p>A still saved on the pass a swing committed (<code>battle_map02_hell_s_trigger_strike</code>, cursor <code>0</code>) holds the label in its RAM and not on its frame, which lags two passes; the retail comparison seats the label closed there (<code>RetailBattle::move_label_unseen</code>, from the clip the history ring shows displayed).</p>
-    </div>
-  </details>
-  <details class="disclosure">
-    <summary>A special attack can be a chain of entries</summary>
-    <div class="disclosure-body">
-      <p>An action id is one entry, but a <em>move</em> need not be. The per-spell <a href="../subsystems/cast-module.html">cast modules</a> write <code>actor[+0x1DA]</code> directly, so a boss signature attack is several entries staged in sequence. Nothing in the archive marks the grouping; the chain lives in the module's code.</p>
+      <p>Two staging idioms appear. A <strong>literal</strong> seeds or jumps the chain; a <strong>stepper</strong> advances it in place (<code>lbu +0x1DA; addiu +1; sb</code>):</p>
       <table>
-        <thead><tr><th>Module</th><th>Cast</th><th>Caster stages (entry indices)</th><th>Closing entry</th></tr></thead>
+        <thead><tr><th>Module</th><th>Idiom</th><th>Sites</th></tr></thead>
         <tbody>
-          <tr><td>PROT 958</td><td>Gi, <code>0x79</code></td><td><code>0x0A &rarr; 0x0B &rarr; 0x0C &rarr; 0x0A &rarr; 0x0B</code></td><td><code>0x0D</code></td></tr>
-          <tr><td>PROT 959</td><td>Che, <code>0x7A</code></td><td><code>0x0A &rarr; 0x0B</code></td><td>none</td></tr>
-          <tr><td>PROT 960</td><td>Lu, <code>0x7B</code></td><td><code>0x0E &rarr; 0x0C &rarr; 0x0D</code></td><td><code>0x0F</code></td></tr>
+          <tr><td>Gi</td><td>literal seed</td><td><code>li v0,0xA</code> at <code>0x801F6F88</code></td></tr>
+          <tr><td>Gi</td><td>steppers</td><td><code>0x801F72C0</code> / <code>0x801F7628</code> / <code>0x801F854C</code></td></tr>
+          <tr><td>Gi</td><td>rewinding stepper</td><td><code>addiu v0,v0,-2</code> at <code>0x801F839C</code></td></tr>
+          <tr><td>Gi</td><td>closing literal</td><td><code>li v0,0xD</code> at <code>0x801F89B0</code></td></tr>
+          <tr><td>Che</td><td>literal seed</td><td><code>li v1,0xA</code> at <code>0x801F6F40</code></td></tr>
+          <tr><td>Che</td><td>his single stepper</td><td><code>0x801F768C</code></td></tr>
+          <tr><td>Lu</td><td>her whole chain, three literals</td><td><code>li v0,0xE</code> at <code>0x801F7744</code>, <code>li v1,0xC</code> at <code>0x801F7A6C</code>, <code>li v0,0xD</code> at <code>0x801F7AE0</code></td></tr>
+          <tr><td>Lu</td><td>closing literal</td><td><code>li v0,0xF</code> at <code>0x801F8214</code></td></tr>
         </tbody>
       </table>
-      <p>Stages are addressed by entry index, not tag (Gi's and Che's are all tagged <code>0x23</code>), and stages do not share a rate byte, so a chain lasts <code>sum(frames_i &times; 8 / rate_i)</code> ticks. Pinned by a staging-site scan of the modules and per-frame capture of natural duel casts.</p>
-    </div>
-  </details>
-  <details class="disclosure" id="chain-detail">
-    <summary>Detail and provenance: the chain&rsquo;s staging sites, module by module</summary>
-    <div class="disclosure-body">
-      <p>An action id is one entry, but a <strong>move</strong> need not be. The per-spell cast modules paged into the slot-B overlay window for a capture-class cast (<a href="spell-table.html">spell table &sect; Capture-class module index</a>; module anatomy on <a href="../subsystems/cast-module.html">cast module</a>) drive the caster's clip themselves, writing <code>actor[+0x1DA]</code> directly, and a boss signature attack is several archive entries staged in sequence - a wind-up, a carry and a strike - rather than one long clip.</p>
-      <p>Nothing in the archive marks the grouping: the chain lives in the module's code.</p>
-      <p>The staging sites are <code>sb ?,0x1DA(&lt;caster&gt;)</code> in the module image, at module VA = the slot-B link base <code>0x801F69D8</code> + file offset. Sites that store <code>&lt;target&gt;[+0x1F1]</code> (the knockdown index from the reaction map) are the victim's clip, not the caster's, and the ~936-byte tail the modules share - including a <code>sb zero,0x1DA(s0)</code> at <code>0x801F96F4</code> - is a common epilogue rather than a per-move stage. For the three Delilas siblings:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Module</th><th>Cast</th><th>Caster stages (entry indices, hex)</th><th>Closing entry</th></tr></thead>
-        <tbody>
-          <tr><td>PROT 958</td><td>Gi, <code>0x79</code></td><td><code>0x0A -&gt; 0x0B -&gt; 0x0C -&gt; 0x0A -&gt; 0x0B</code></td><td><code>0x0D</code></td></tr>
-          <tr><td>PROT 959</td><td>Che, <code>0x7A</code></td><td><code>0x0A -&gt; 0x0B</code></td><td>none</td></tr>
-          <tr><td>PROT 960</td><td>Lu, <code>0x7B</code></td><td><code>0x0E -&gt; 0x0C -&gt; 0x0D</code></td><td><code>0x0F</code></td></tr>
-        </tbody>
-      </table></div>
-      <p>Two staging idioms appear. A <strong>literal</strong> seeds or jumps the chain: <code>li v0,0xA</code> at <code>0x801F6F88</code> (Gi), <code>li v1,0xA</code> at <code>0x801F6F40</code> (Che), and Lu's whole chain as three of them - <code>li v0,0xE</code> at <code>0x801F7744</code>, <code>li v1,0xC</code> at <code>0x801F7A6C</code>, <code>li v0,0xD</code> at <code>0x801F7AE0</code>. A <strong>stepper</strong> advances it in place, <code>lbu +0x1DA; addiu +1; sb</code>: Gi's at <code>0x801F72C0</code> / <code>0x801F7628</code> / <code>0x801F854C</code>, Che's single one at <code>0x801F768C</code> - and one stepper <strong>rewinds</strong>: Gi's <code>addiu v0,v0,-2</code> at <code>0x801F839C</code> steps <code>0x0C</code> back to <code>0x0A</code>, replaying the wind-up/smash pair before the close, so his walk is not linear. The closing entries are literals too - <code>li v0,0xD</code> at <code>0x801F89B0</code> and <code>li v0,0xF</code> at <code>0x801F8214</code>.</p>
-      <p>The walks are pinned two ways: the staging-site scan above, and per-frame capture of natural duel casts (the choreography watcher <code>autorun_delilas_enemy_cast_watch.lua</code> logs the <code>+0x1D9..+0x1DB</code> transitions against the module phase byte) - the capture is what exposed Gi's rewind. A staging literal can also carry a <strong>paired confirmation literal</strong> elsewhere in the module (a phase gate on <code>lbu +0x1D9</code>), so no staging site may be edited in isolation - see <a href="../subsystems/cast-module.html">cast module</a>.</p>
-      <p>The archive agrees with the scan. Gi's <code>0x0A</code>/<code>0x0B</code>/<code>0x0C</code> are his three consecutive tag-<code>0x23</code> entries (11 / 30 / 23 frames, rates 1 / 2 / 2) with <code>0x0D</code> his tag-<code>0x22</code> close; Che's <code>0x0A</code>/<code>0x0B</code> are his only two tag-<code>0x23</code> entries (50 / 50 frames) and his archive carries no tag-<code>0x22</code> entry at all, which is why his module stages no closing index; Lu's <code>0x0E</code> is her tag-<code>0x23</code> entry and <code>0x0C</code>/<code>0x0D</code> her two tag-<code>0x0C</code> entries (16 / 19 / 39 frames, rates 1 / 2 / 2), with <code>0x0F</code> her tag-<code>0x22</code> close.</p>
-      <p>Two consequences for anyone reading a chain out of the archive. <strong>The stages are addressed by entry index, not by tag</strong> - Gi's and Che's are all tagged <code>0x23</code>, so no tag search separates a stage from a generic castable. And <strong>stages do not share a rate byte</strong>, so a chain's real duration is <code>sum(frames_i * 8 / rate_i)</code> ticks, not a frame sum.</p>
+      <p>Gi's rewinding stepper steps <code>0x0C</code> back to <code>0x0A</code>, replaying the wind-up / smash pair before the close, so his walk is not linear.</p>
+      <p>The walks are pinned two ways: the staging-site scan above, and per-frame capture of natural duel casts. The choreography watcher <code>autorun_delilas_enemy_cast_watch.lua</code> logs the <code>+0x1D9..+0x1DB</code> transitions against the module phase byte, and that capture shows Gi's rewind.</p>
     </div>
   </details>
 </section>
@@ -363,12 +350,20 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
   <h2>Beats, effects and sound cues</h2>
   <p>Three tracks in the entry head are walked every frame while a clip plays: a short list of beat frames, a script that spawns visual effects, and a list of sound cues.</p>
   <h3 id="event-frames">Event frames (<code>+0x10..+0x13</code>)</h3>
-  <p>Up to four ascending clip frame indices - the action's significant beats. The per-frame anim tick uses the <strong>first</strong> beat for two things:</p>
+  <p>Four bytes ahead of the effect script are a <strong>zero-terminated list of up to four clip frame indices</strong> - the action's own significant beats. They are frames, not sixteenths: each is compared against the anim tick's integer frame, <code>cursor &gt;&gt; 4</code>.</p>
+  <p>The list is strictly ascending and never holed. Across every action entry of every archive in PROT 867 no populated run is out of order and no zero is followed by a non-zero, and only four entries carry a value at or past their own <code>frame_count</code> (<a href="#last-tick">below</a>).</p>
+  <p><strong>The damage kernel fires one hit per beat.</strong> <code>FUN_801EC3E4</code> reads the list directly, indexed by the actor's per-clip hit index <code>+0x1F4</code>. The anim tick calls it every frame a battle clip plays (<code>0x800478A0</code>, <code>0x80047BF0</code>, with <code>cursor &gt;&gt; 4</code> in <code>a2</code>), and it:</p>
+  <ol class="bullets">
+    <li>fires one hit on the first frame with <code>frame + 1 &gt;= entry[+0x10 + idx]</code> (<code>0x801EC45C..0x801EC484</code>);</li>
+    <li>resolves it with the power byte at the same index of <code>+0x00..+0x03</code>;</li>
+    <li>bumps <code>+0x1F4</code> in its epilogue. Every commit zeroes the index (<code>0x8004B064</code>).</li>
+  </ol>
+  <p>A swing entry's single beat is therefore its one hit and an art entry's ascending run its combo, paced by the clip rather than by the action stream (<a href="../subsystems/battle-action.html">battle action</a>).</p>
+  <p><strong>The anim tick uses one beat for two more things.</strong> Both traced consumers are in the anim tick <code>FUN_80047430</code>, and both locate the slot through the helper <code>FUN_80050E00(entry + 0x10)</code> (<code>ghidra/scripts/funcs/80050e00.txt</code>), which walks <code>+0x11..+0x13</code>. The tick reads <code>entry[+0x10 + v0 &amp; 0xFF]</code>, with <code>v0</code> the helper's result:</p>
   <ul class="bullets">
-    <li>a queued clip commits mid-clip once <code>beat + 2 &lt; frame</code>;</li>
-    <li>the actor byte <code>+0x1F7</code> latches <code>frame &lt; beat</code> - the battle's <strong>juggle window</strong>.</li>
+    <li><strong>The event-flag path</strong> (<code>0x80047918</code>). With <code>actor[+0x1DC]</code> bit 1 set and <code>entry[+0x76] == 0</code>, the queued clip commits mid-clip once <code>event_frame + 2 &lt; frame</code> (the bit-1 arm of <a href="#the-commit-shape">the commit</a>).</li>
+    <li><strong>The juggle window</strong> (<code>0x80047E28</code>). Every tick latches <code>actor[+0x1F7] = (frame &lt; event_frame)</code>.</li>
   </ul>
-  <p>Every flinch and block entry carries exactly one early beat; the attack band carries one to four. Reader <code>monster_archive::juggle_windows</code>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The first event-frame beat feeds the anim tick, which latches actor byte 0x1F7 as frame less than beat: the juggle window. Two readers consume that byte. The damage kernel grows the juggle counter while the defender's byte is up. The anim commit FUN_8004AD80 seeds the sound-cue cursor at 1 instead of 0 when it re-stages the clip already playing while the byte is up, so a juggled re-hit restarts its reaction without the track's first cue. The same beat also lets a queued clip commit mid-clip once beat plus 2 is below the frame.">
       <defs><marker id="ma-jw-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -387,220 +382,251 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
       <path class="dg-edge" d="M440 103 L498 103" marker-end="url(#ma-jw-arrow)"/>
       <path class="dg-edge-dim" d="M100 131 L100 168 L498 168" marker-end="url(#ma-jw-arrow)"/>
     </svg>
-    <figcaption>The window byte has exactly two writers (both in the anim tick, pinned by a write watch) and these readers; it also paces the arts-input band. A flinch&rsquo;s beat over its rate is the window: Gobu Gobu&rsquo;s beat <code>8</code> at rate <code>2</code> is 16 ticks at the normal speed scale.</figcaption>
+    <figcaption>Where the first beat goes. Dashed: the mid-clip commit reads the beat itself, not the window byte.</figcaption>
   </figure>
-  <h4 id="four-slot-beats">Four-slot lists read a byte the fight's heap layout picks</h4>
-  <p>The routine returns the beat as an index taken from the low byte of <code>entry + 0x13</code>, so for every list shorter than four entries - every reaction entry - the beat is simply the first byte. A full four-slot list, which 34 attack-band entries carry, hands the tick the byte at <code>entry[0x23 + 4k]</code> in RAM, with <code>k</code> set by the block's address.</p>
-  <p>That address is not random, because the heap is filled the same way every fight:</p>
+  <p>The window byte <code>+0x1F7</code> has three readers:</p>
   <ul class="bullets">
-    <li>the battle heap starts empty each fight;</li>
-    <li>the loader <code>FUN_800542C8</code> loads monster ids in ascending order;</li>
-    <li>each block takes <code>block[+0x08]</code> bytes from the top of the free node;</li>
-    <li>the first one ends at <code>0x800B9A50</code> with one party member seated, <code>0xA8</code> lower per further member.</li>
+    <li>the damage kernel grows the juggle counter while the <em>defender's</em> byte is up (<a href="../subsystems/battle-formulas.html">battle formulas</a>);</li>
+    <li>the commit <code>FUN_8004AD80</code> reads it (<code>0x8004AFD4</code>) to seed the sound-cue cursor <code>actor[+0x1F6]</code> at <code>1</code> on a juggled re-commit (<a href="#sound-cues">sound cues</a>);</li>
+    <li>it paces the arts-input band.</li>
   </ul>
-  <p>One relocated word is in reach: each entry's <code>+0x88</code> becomes the address of its own stream, so <code>k = 0x1A</code> reads <code>0x80</code>.</p>
-  <p>145 placements and 22 reads across 86 retail battle states match this law, and the reads are mostly not zero - Demon Fly's attack reads 209 in a three-member fight, longer than its 80-frame clip. The port resolves the beat when it installs a monster's clips (<code>monster_archive::four_slot_beats</code>).</p>
+  <p>A write-watch on a live fight pins it: the two stores in the anim tick are the byte's only writers, and the flinch's beat over its rate is the window (Gobu Gobu <code>8</code> at rate <code>2</code> = 16 ticks at the normal speed scale <code>8</code>).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the helper returns a byte, not the terminator's index</p>
+    <p>Read the return <strong>register</strong>, not the loop counter. The walk keeps its 1-based position in <code>v1</code>, but the caller consumes <code>v0</code> (<code>andi v0,v0,0xff</code> at <code>0x8004791C</code> / <code>0x80047E30</code>), and <code>v0</code> is the byte that ended the walk: <code>0</code> whenever any of <code>+0x11..+0x13</code> is zero. The decompiled C renders the routine as <code>void</code>.</p>
+    <p>So for every list short of four entries - every reaction entry on the disc - the consumed beat is the <strong>first</strong> byte, <code>entry[+0x10]</code>. It is not "the index of the terminator".</p>
+  </aside>
+  <p><strong>The beats are not only hit frames.</strong> Reading the field as "the hit frames" fits the offensive entries and no more. The archive census by tag shows three shapes:</p>
+  <ul class="bullets">
+    <li>idle, walk, knockdown, get-up and the approach / victory tags are all-zero almost everywhere;</li>
+    <li><strong>every</strong> light-flinch (tags <code>2</code>/<code>3</code>) and every block (<code>0x0B</code>) entry carries exactly one early frame;</li>
+    <li>the castable / attack band (<code>0x0C..0x15</code>) carries one to four ascending ones.</li>
+  </ul>
+  <p>So the field marks a clip's beats generally, of which contact is the offensive case; a reaction's single value is the beat its own clip turns on, not a hit it deals. The layout, the ordering invariant and the two consumers are <strong>Confirmed</strong>; "contact" for the offensive band is <strong>Inferred</strong>.</p>
+  <p>The same field sits at the same offset on the player battle files' record[0] entries, their equipment swing records and the art-bank records' embedded entries (<a href="battle-data-pack.html">battle data pack</a>), with the same shape: Vahn's flinch and block entries each carry a single frame <code>3</code>, his idle / walk / knockdown / get-up entries none.</p>
+  <p>Reader: <code>legaia_actor_formats::monster_archive::juggle_windows</code> (<code>gate_frame()</code> is the plain beat, <code>None</code> for the four-slot case below).</p>
+  <h4 id="four-slot-beats">Four-slot lists read a byte the fight's heap layout picks</h4>
+  <p>With all three of <code>+0x11..+0x13</code> non-zero, the helper leaves by its fall-through exit, whose delay slot is <code>addu v0,v1,a0</code>: the result is <code>entry + 0x13</code> itself, and its low byte then indexes the list. A four-slot list therefore hands the tick an index taken from the entry's load address. Only attack-band entries carry one.</p>
+  <p>Every action entry sits on a word boundary of a word-aligned block, so the low byte of <code>entry + 0x13</code> is one of the 64 values <code>0x13 + 4k</code>, and the tick reads <code>entry[0x23 + 4k]</code> as RAM holds it: the high byte of a head word or, from <code>k = 0x1B</code>, a byte of the animation stream.</p>
+  <p>RAM differs from the decoded block at the words the loader relocates, and one of them is in reach. The loader rewrites every entry's <code>+0x88</code> to the absolute address of its own <code>+0x8C</code> stream (<code>addiu v0,v1,0x8c; sw v0,0x88(v1)</code> at <code>0x8005473C..0x80054740</code>), so <code>k = 0x1A</code> reads that address's high byte, <code>0x80</code>.</p>
+  <p><code>k</code> is decided by the fight, and the disc decides it. The battle heap starts empty for every fight and allocates in a fixed order (<a href="../subsystems/battle.html">battle</a>), so a monster block's address follows from three inputs:</p>
+  <table>
+    <thead><tr><th>Input</th><th>Rule</th><th>Instructions</th></tr></thead>
+    <tbody>
+      <tr><td>Load order</td><td>Blocks load in ascending monster id order, not seat order</td><td>outer loop <code>s5</code> <code>0x800543EC..0x800549F0</code>; seat match <code>0x80054414..0x8005442C</code>; pointer copy <code>0x80054454..0x800544F0</code></td></tr>
+      <tr><td>Block cost</td><td><code>block[+0x08]</code> bytes, carved from the <strong>top</strong> of the free node</td><td><code>lw s0,8(s1)</code> <code>0x80054668</code>; <code>jal 0x80017888</code> <code>0x8005468C</code></td></tr>
+      <tr><td>First top</td><td><code>0x800B9A50</code> with one party member seated, <code>0xA8</code> lower per further seated member</td><td>measured</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Load order.</strong> The loader <code>FUN_800542C8</code> walks monster ids <strong>upward</strong> and, for each id, the four seats <code>0x8007BD0C[s3]</code>; the first seat naming the id loads it, a later one copies the pointer.</li>
+    <li><strong>Block cost.</strong> Because each block is carved from the top, it ends one 12-byte node header below the last.</li>
+    <li><strong>First top.</strong> The <code>0xA8</code> step is a render node and its header, so the first block ends at <code>0x800B9900</code> with three members seated.</li>
+    <li><strong>Seated means seated by the battle, not the roster.</strong> The AI-companion seat (<code>0x8007BD10</code> value <code>4</code>) is a seated member: the two-member state is Noa beside Terra, and its first block ends at <code>0x800B99A8</code>. A Muscle Dome leg seats its one fighter with three members in the party (<code>0x80084594</code>), and its block ends at <code>0x800B9A50</code>.</li>
+  </ul>
+  <p>All of it is measured: 145 seat placements across 86 retail battle save states (one, two and three members seated) and the 22 four-slot reads in them match the law byte for byte. The reads are not mostly zero.</p>
   <details class="disclosure" id="event-frames-detail">
-    <summary>Detail and provenance: the event-frame readers, the returned index and the heap-placement law</summary>
+    <summary>Measured four-slot reads</summary>
     <div class="disclosure-body">
-      <p>Four bytes ahead of the effect script are a <strong>zero-terminated list of up to four clip frame indices</strong> - the action's own significant beats. The list is strictly ascending and never holed: across every action entry of every archive in PROT 867 no populated run is out of order and no zero is followed by a non-zero, and only four entries carry a value at or past their own <code>frame_count</code>. Frames, not sixteenths - these are compared against the anim tick's integer frame, <code>cursor &gt;&gt; 4</code>.</p>
-      <p>The damage kernel <code>FUN_801EC3E4</code> reads the list directly, indexed by the actor's per-clip hit index <code>+0x1F4</code>: called from the anim tick every frame a battle clip plays (<code>0x800478A0</code>, <code>0x80047BF0</code>, with <code>cursor &gt;&gt; 4</code> in <code>a2</code>), it fires one hit on the first frame with <code>frame + 1 &gt;= entry[+0x10 + idx]</code> (<code>0x801EC45C..0x801EC484</code>), resolves it with the power byte at the same index of <code>+0x00..+0x03</code>, and bumps <code>+0x1F4</code> in its epilogue; every commit zeroes the index (<code>0x8004B064</code>).</p>
-      <p>A swing entry's single beat is therefore its one hit and an art entry's ascending run its combo, paced by the clip rather than by the action stream (<a href="../subsystems/battle-action.html">battle action</a>). The frame is the cursor before the natural-end test, so on the tick a clip ends it is the frame count and a beat one past the count still lands.</p>
-      <p>None of the four entries with a beat at or past their count is in that reach: each stands three or more keyframes past it (monster <code>0xA8</code> entry 5 at <code>255</code>, <code>0xB5</code> entry 2 at <code>10</code> over 7 keyframes, <code>0xB6</code> entries 5 and 6 at <code>200</code>), and a pass advances at most two keyframes, so those beats never land in retail. The two <code>FUN_80050E00</code> consumers below are the other readers.</p>
-      <p>Both traced consumers are in the anim tick <code>FUN_80047430</code>, and both locate the slot through the helper <code>FUN_80050E00(entry + 0x10)</code> (<code>ghidra/scripts/funcs/80050e00.txt</code>), which walks <code>+0x11..+0x13</code>.</p>
-      <p>Read the return <strong>register</strong>, not the loop counter: the walk keeps its 1-based position in <code>v1</code>, but the caller consumes <code>v0</code> (<code>andi v0,v0,0xff</code> at <code>0x8004791C</code> / <code>0x80047E30</code>), and <code>v0</code> is the byte that ended the walk - <code>0</code> whenever any of <code>+0x11..+0x13</code> is zero - or, on the fall-through exit with all three non-zero, the delay-slot <code>addu v0,v1,a0</code>, i.e. <code>entry + 0x13</code> itself, whose low byte then indexes the list. The tick reads <code>entry[+0x10 + v0 &amp; 0xFF]</code>:</p>
-      <ul class="bullets">
-        <li><code>0x80047918</code> - the event-flag path. With <code>actor[+0x1DC]</code> bit 1 set and <code>entry[+0x76] == 0</code>, the queued clip commits mid-clip once <code>event_frame + 2 &lt; frame</code> (the bit-1 arm of Playback below).</li>
-        <li><p><code>0x80047E28</code> - runs every tick and latches <code>actor[+0x1F7] = (frame &lt; event_frame)</code>. That byte is the battle's <strong>juggle window</strong>: the damage kernel grows the juggle counter while the <em>defender's</em> byte is up (<a href="../subsystems/battle-formulas.html">battle formulas</a>), the commit <code>FUN_8004AD80</code> reads it (<code>0x8004AFD4</code>) to seed the sound-cue cursor <code>actor[+0x1F6]</code> at <code>1</code> on a juggled re-commit (sound-cue track), and it paces the arts-input band.</p><p>Live-pinned by a write-watch: these two stores are the byte's only writers, and the flinch's beat over its rate is the window (Gobu Gobu <code>8</code> at rate <code>2</code> = 16 ticks at the normal speed scale <code>8</code>).</p></li>
-      </ul>
-      <p>So for every list short of four entries - every reaction entry on the disc - the consumed beat is the <strong>first</strong> byte, <code>entry[+0x10]</code>. It is not "the index of the terminator": the routine's result lives in <code>v0</code>, which the decompiled C renders as <code>void</code>. A four-slot list hands the tick an index taken from the entry's load address instead; only attack-band entries carry one.</p>
-      <p><strong>The four-slot read.</strong> Every action entry sits on a word boundary of a word-aligned block, so the low byte of <code>entry + 0x13</code> is one of the 64 values <code>0x13 + 4k</code>, and the tick reads <code>entry[0x23 + 4k]</code> as RAM holds it: the high byte of a head word or, from <code>k = 0x1B</code>, a byte of the animation stream.</p>
-      <p>RAM differs from the decoded block at the words the loader relocates, and one of them is in reach: the loader rewrites every entry's <code>+0x88</code> to the absolute address of its own <code>+0x8C</code> stream (<code>addiu v0,v1,0x8c; sw v0,0x88(v1)</code> at <code>0x8005473C..0x80054740</code>), so <code>k = 0x1A</code> reads that address's high byte, <code>0x80</code>.</p>
-      <p><code>k</code> is decided by the fight, and the disc decides it. The battle heap starts empty for every fight and allocates in a fixed order (<a href="../subsystems/battle.html">battle</a>), so a monster block's address follows from three inputs:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Input</th><th>Rule</th><th>Instructions</th></tr></thead>
+      <table>
+        <thead><tr><th>Entry</th><th>Fight</th><th>Read</th></tr></thead>
         <tbody>
-          <tr><td>Load order</td><td>The loader <code>FUN_800542C8</code> walks monster ids <strong>upward</strong> and, for each id, the four seats <code>0x8007BD0C[s3]</code>; the first seat naming the id loads it, a later one copies the pointer. Blocks load in ascending id order, not seat order.</td><td>outer loop <code>s5</code> <code>0x800543EC..0x800549F0</code>; seat match <code>0x80054414..0x8005442C</code>; pointer copy <code>0x80054454..0x800544F0</code></td></tr>
-          <tr><td>Block cost</td><td><code>block[+0x08]</code> bytes, carved from the <strong>top</strong> of the free node, so each block ends one 12-byte node header below the last.</td><td><code>lw s0,8(s1)</code> <code>0x80054668</code>; <code>jal 0x80017888</code> <code>0x8005468C</code></td></tr>
-          <tr><td>First top</td><td>The first block ends at <code>0x800B9A50</code> with one party member seated and <code>0xA8</code> (a render node and its header) lower per further seated member: <code>0x800B9900</code> with three.</td><td>measured</td></tr>
+          <tr><td>Demon Fly's tag-<code>0x0C</code> entry</td><td>three members seated</td><td><code>209</code></td></tr>
+          <tr><td>Swordie's entry</td><td></td><td><code>227</code></td></tr>
+          <tr><td>id 24's entry</td><td></td><td><code>215</code></td></tr>
+          <tr><td>id 1's entry</td><td>beside Gobu Gobu, Vahn alone</td><td><code>16</code></td></tr>
+          <tr><td>id 101's entry 6</td><td>beside id 45</td><td><code>0</code></td></tr>
+          <tr><td>id 101's entry 6</td><td>beside id 134</td><td><code>0x80</code></td></tr>
+          <tr><td>Nivora's id 164 entry <code>0x0C</code>, at <code>0x800B5D2C</code></td><td></td><td><code>0</code></td></tr>
+          <tr><td>id 22 entry 5, at <code>0x800B7740</code></td><td>the Terra fight</td><td><code>0</code></td></tr>
         </tbody>
-      </table></div>
-      <p>All of it is measured: 145 seat placements across 86 retail battle save states (one, two and three members seated) and the 22 four-slot reads in them match the law byte for byte. The two-member state is Noa beside Terra: the AI-companion seat (<code>0x8007BD10</code> value <code>4</code>) is a seated member, and the first block ends at <code>0x800B99A8</code>.</p>
-      <p>The seated count is what the battle seats, not the roster: a Muscle Dome leg seats its one fighter with three members in the party (<code>0x80084594</code>), and its block ends at <code>0x800B9A50</code>. The reads are not mostly zero: Demon Fly's tag-<code>0x0C</code> entry reads <code>209</code> in a three-member fight (its clip runs 80 frames, so the window holds for the whole clip and the event-path commit never cuts it), Swordie's <code>227</code>, id 24's <code>215</code>, id 1's <code>16</code> beside Gobu Gobu with Vahn alone, and id 101's entry 6 reads <code>0</code> beside id 45 but <code>0x80</code> beside id 134. Nivora's id 164 entry <code>0x0C</code> at <code>0x800B5D2C</code> and the Terra fight's id 22 entry 5 at <code>0x800B7740</code> read <code>0</code>.</p>
-      <p>The disc carries 34 four-slot entries, one per monster id, all attack-band (Gaza's Astral Slash entry <code>0x0A</code>, id 165, among them); 11 lack the <code>+0x76</code> lock, so for those the beat also decides how early a staged byte cuts the clip. No third consumer exists: a word-wise <code>jal</code> scan over <code>SCUS_942.54</code> and every image in <code>extracted/overlays/</code> finds no third call site for <code>FUN_80050E00</code>.</p>
-      <p>Port: <code>legaia_actor_formats::monster_archive::monster_block_bases</code> places the blocks and <code>four_slot_beats</code> reads each entry through the relocation; the scene host resolves them when it installs a monster's clips (<code>install_battle_monster_action_clips</code>), and both consumers take the resolved beat (<code>battle_action::event_commit_gate_frame</code>). An entry with no resolved placement falls back to <code>battle_action::FOUR_SLOT_GATE_FRAME</code> (<code>0</code>).</p>
-      <p>Reader <code>legaia_actor_formats::monster_archive::juggle_windows</code> (<code>gate_frame()</code> is the plain beat, <code>None</code> for the four-slot case). Disc test <code>actor-formats/tests/monster_heap_placement_real.rs</code> pins the measured placements and reads.</p>
-      <p>Reading the field as "the hit frames" fits the offensive entries and no more. The archive census by tag is unambiguous about that - idle, walk, knockdown, get-up and the approach/victory tags are all-zero almost everywhere, while <strong>every</strong> light-flinch (tags <code>2</code>/<code>3</code>) and every block (<code>0x0B</code>) entry carries exactly one early frame, and the castable/attack band (<code>0x0C..0x15</code>) carries one to four ascending ones.</p>
-      <p>So the field marks a clip's beats generally, of which contact is the offensive case; a reaction's single value is the beat its own clip turns on, not a hit it deals (Confidence: the layout, the ordering invariant and the two consumers are <strong>Confirmed</strong>; "contact" for the offensive band is <strong>Inferred</strong>).</p>
-      <p>The same field sits at the same offset on the player battle files' record[0] entries, their equipment swing records and the art-bank records' embedded entries (<a href="battle-data-pack.html">battle data pack</a>), with the same shape - Vahn's flinch and block entries each carry a single frame <code>3</code>, his idle / walk / knockdown / get-up entries none.</p>
+      </table>
+      <p>Demon Fly's clip runs 80 frames, so with a beat of <code>209</code> the window holds for the whole clip and the event-path commit never cuts it.</p>
     </div>
   </details>
+  <p>The disc carries 34 four-slot entries, one per monster id, all attack-band (Gaza's Astral Slash entry <code>0x0A</code>, id 165, among them). 11 lack the <code>+0x76</code> lock, so for those the beat also decides how early a staged byte cuts the clip.</p>
+  <p>No third consumer exists: a word-wise <code>jal</code> scan over <code>SCUS_942.54</code> and every image in <code>extracted/overlays/</code> finds no third call site for <code>FUN_80050E00</code>.</p>
+  <p>In the port:</p>
+  <ul class="bullets">
+    <li><code>legaia_actor_formats::monster_archive::monster_block_bases</code> places the blocks and <code>four_slot_beats</code> reads each entry through the relocation;</li>
+    <li>the scene host resolves them when it installs a monster's clips (<code>install_battle_monster_action_clips</code>), and both consumers take the resolved beat (<code>battle_action::event_commit_gate_frame</code>);</li>
+    <li>an entry with no resolved placement falls back to <code>battle_action::FOUR_SLOT_GATE_FRAME</code> (<code>0</code>);</li>
+    <li>the disc test <code>actor-formats/tests/monster_heap_placement_real.rs</code> pins the measured placements and reads.</li>
+  </ul>
   <h3 id="effect-script">Effect script (<code>+0x14..+0x53</code>)</h3>
-  <p>Up to eight 8-byte records walked once per frame to place dust, impact flashes and emitter trains:</p>
+  <p>Every per-action entry's head carries the action's <strong>battle effect script</strong>: up to eight 8-byte records the battle anim-node tick walks once per frame to place the action's visual effects. Retail walk clips carry per-footfall dust records, hit reactions carry impact flashes, and monster casts carry per-frame emitter trains.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>+0</code></td><td>u8</td><td><code>frame_gate</code></td><td>Skip while <code>frame + 1 &lt; gate</code>; 0 ends the walk</td></tr>
-      <tr><td><code>+1</code></td><td>u8</td><td><code>effect</code></td><td><code>&amp; 0x7F == 0x7F</code> terminates and installs move power; <code>&amp; 0x80</code> selects a direct 2D spawn, else the effect-pool index (<a href="effect.html#records">effect &sect; bit-7 multiplex</a>)</td></tr>
-      <tr><td><code>+2</code>, <code>+4</code>, <code>+6</code></td><td>i16 &times; 3</td><td><code>off_x/y/z</code></td><td>Actor-local offsets scaled by the render node's mesh scale and rotated by its facing; Y is subtracted</td></tr>
+      <tr><td><code>+0x00</code></td><td>u8</td><td><code>frame_gate</code></td><td>Skip while anim <code>frame + 1 &lt; gate</code>; 0 ends the walk</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8</td><td><code>effect</code></td><td><code>&amp; 0x7F == 0x7F</code> terminates and installs move power; <code>&amp; 0x80</code> selects the direct 2D spawn (<code>FUN_801DFDF0</code>), else the effect-pool index <code>0x801F6324[effect]</code> via <code>FUN_80050ED4</code> (<a href="effect.html#records">effect &sect; bit-7 multiplex</a>)</td></tr>
+      <tr><td><code>+0x02</code>, <code>+0x04</code>, <code>+0x06</code></td><td>i16 &times; 3</td><td><code>off_x</code>, <code>off_y</code>, <code>off_z</code></td><td>Actor-local offsets scaled by the render node's mesh scale (<code>+0x72</code>) and rotated by the actor's facing (<code>+0x46</code>); Y is subtracted</td></tr>
     </tbody>
   </table>
-  <p>Port <code>engine-effects::action_effect_script::step_effect_script</code>.</p>
+  <p>Terminator (<code>0x7F</code>) records appear only on entries that install a move-power record (<a href="move-power.html">move power</a>).</p>
+  <p>The same region exists on the player battle files' record[0] entries, the equipment swing records, and the art-bank records' embedded entries (<a href="battle-data-pack.html">battle data pack</a>).</p>
+  <p>In the port the region rides <code>legaia_actor_formats::monster_archive::MonsterAnimation::effect_script</code> (the entry head <code>+0x00..+0x54</code>); the walker port is <code>legaia_engine_effects::action_effect_script::step_effect_script</code>.</p>
   <details class="disclosure" id="effect-script-detail">
-    <summary>Detail and provenance: the effect-script walker, its spawn paths and the angle tables</summary>
+    <summary>Provenance: the walker&rsquo;s call sites and the sine table it rotates with</summary>
     <div class="disclosure-body">
-      <p>Every per-action entry's head carries the action's <strong>battle effect script</strong>: up to eight 8-byte records the battle anim-node tick walks once per frame to place the action's visual effects.</p>
-      <p>The walker is <code>FUN_801DEA50</code>, reached only from the per-frame anim-node tick <code>FUN_80047430</code> (<code>jal</code> sites <code>0x800478B8</code> / <code>0x80047C08</code>); its block argument is the committed anim record itself (<code>node[+0x4C]</code>, shadowed from <code>actor[+0x234 + i*4]</code> by <code>FUN_80049348</code>), so "the effect script" is simply this region of the entry - record <code>cursor</code> sits at <code>entry + 0x14 + cursor*8</code> (<code>0x801deca8</code>), cursor bound <code>8</code>.</p>
-<pre><code>+0x00  u8   frame_gate   // skip while anim frame+1 &lt; gate; 0 ends the walk
-+0x01  u8   effect       // &amp; 0x7F == 0x7F terminates (installs move power);
-                         // &amp; 0x80 selects the direct spawn (FUN_801DFDF0),
-                         // else 0x801F6324[effect] via FUN_80050ED4
-+0x02  i16  off_x        // actor-local offsets, scaled by the render node's
-+0x04  i16  off_y        //   mesh scale (+0x72) and rotated by the actor's
-+0x06  i16  off_z        //   facing (+0x46); Y is SUBTRACTED</code></pre>
-      <p>The rotation reads the sin/cos pair <code>_DAT_8007B81C</code> / <code>_DAT_8007B7F8</code> - both point into <strong>one</strong> static SCUS sine table at <code>0x80070A2C</code> (5120 <code>i16</code> entries of <code>trunc(sin(i*2pi/4096)*4096)</code>, installed by <code>FUN_80026BE0</code>; the <code>+0x800</code>-byte second pointer is the quarter-revolution cosine view, and the table's last 1024 entries repeat its first 1024 so that read never wraps).</p>
-      <p>The same region exists on the player battle files' record[0] entries, the equipment swing records, and the art-bank records' embedded entries (<a href="battle-data-pack.html">battle data pack</a>) - retail walk clips carry per-footfall dust records, hit reactions carry impact flashes, and monster casts carry per-frame emitter trains. Terminator (<code>0x7F</code>) records appear only on entries that install a move-power record (<a href="move-power.html">move power</a>).</p>
-      <p>Parser: the region rides <code>legaia_actor_formats::monster_archive::MonsterAnimation::effect_script</code> (the entry head <code>+0x00..+0x54</code>); the walker port is <code>legaia_engine_effects::action_effect_script::step_effect_script</code>. <code>see ghidra/scripts/funcs/overlay_battle_action_801dea50.txt</code>.</p>
+      <p>The walker is <code>FUN_801DEA50</code>, reached only from the per-frame anim-node tick <code>FUN_80047430</code> (<code>jal</code> sites <code>0x800478B8</code> / <code>0x80047C08</code>); <code>see ghidra/scripts/funcs/overlay_battle_action_801dea50.txt</code>.</p>
+      <p>Its block argument is the committed anim record itself (<code>node[+0x4C]</code>, shadowed from <code>actor[+0x234 + i*4]</code> by <code>FUN_80049348</code>), so "the effect script" is this region of the entry: record <code>cursor</code> sits at <code>entry + 0x14 + cursor*8</code> (<code>0x801deca8</code>), cursor bound <code>8</code>.</p>
+      <p>The rotation reads the sin/cos pair <code>_DAT_8007B81C</code> / <code>_DAT_8007B7F8</code>. Both point into <strong>one</strong> static SCUS sine table at <code>0x80070A2C</code>: 5120 <code>i16</code> entries of <code>trunc(sin(i*2pi/4096)*4096)</code>, installed by <code>FUN_80026BE0</code>.</p>
+      <p>The <code>+0x800</code>-byte second pointer is the quarter-revolution cosine view, and the table's last 1024 entries repeat its first 1024 so that read never wraps.</p>
     </div>
   </details>
   <h3 id="sound-cues">Sound cues (<code>+0x54..+0x73</code>)</h3>
-  <p>Eight <code>[u16 frame][u16 cue]</code> pairs, truncated at the first zero cue - footsteps, swing whooshes, the per-punch impacts of the Delilas flurries. The per-frame player resumes at the actor's cue cursor and hands each cue to the sound ring (layout on <a href="sfx-table.html">sfx-table</a>); cue ids <code>&ge; 0x100</code> bypass the ring for the XA player. Reader <code>monster_archive::animation_cue_tracks</code>.</p>
-  <p>The anim commit seeds the cursor. Every commit stores <code>0</code>; a commit that re-stages the clip already playing while the juggle byte is up stores <code>1</code> instead when the entry is one of:</p>
+  <p>Eight <code>[u16 frame][u16 cue]</code> pairs, walked in order and truncated at the first zero cue. This is the carrier of every clip-synchronised battle sound that is not an effect-script cue: footsteps on the walk clips, swing whooshes, and the per-punch impact volleys of the Delilas cast flurries (monster 164's flurry entries fire a <code>0x4A</code> + <code>0x172</code> pair at each punch frame).</p>
+  <p>The per-frame player is <code>FUN_800508DC(slot, entry, frame)</code>. It resumes at the actor's cue cursor (<code>actor +0x1F6</code>), fires every pair whose <code>frame</code> the clip cursor has reached, and hands each cue to the ring producer <code>FUN_8004FE5C</code>, with <strong>per-arm id treatment</strong>:</p>
+  <ul class="bullets">
+    <li>a monster actor's cue passes verbatim;</li>
+    <li>a party actor's cue <code>&gt;= 0xC8</code> (outside the special-cased <code>0xD7/0xE7/0xF7/0xFA</code> swing set) takes <code>+0x38</code> first;</li>
+    <li>the producer then maps per band (<code>id-1</code> / raw / <code>+0x19C</code> / <code>+0x281</code> element-tinted; the full band table is on the <code>8004FE5C</code> row of the function directory);</li>
+    <li>a party id <code>&gt;= 0x100</code> bypasses the ring for the XA-direct player (busy-guarded).</li>
+  </ul>
+  <p>The ring itself is the scheduled-delay pair documented in <a href="sfx-table.html">sfx table</a>. Reader: <code>legaia_actor_formats::monster_archive::animation_cue_tracks</code> (index-aligned with <code>animations</code>).</p>
+  <p>The anim commit <code>FUN_8004AD80</code> seeds the cursor. Every commit stores <code>0</code> (<code>0x8004AFD0</code>); a commit that re-stages the clip already playing (<code>+0x1DA == +0x1D9</code>, <code>0x8004AFCC</code>) while the juggle byte <code>+0x1F7</code> is up stores <code>1</code> instead (<code>0x8004B05C</code>) when the entry is one of:</p>
   <ul class="bullets">
     <li>the light flinch (<code>+0x1EF</code> / <code>+0x1F0</code>);</li>
-    <li>the block (<code>+0x1F3</code>), on a party seat or with a first cue id of <code>0x64</code> or more.</li>
+    <li>the block (<code>+0x1F3</code>), on a party seat or with a first cue id <code>entry[+0x56] &gt;= 0x64</code> (<code>0x8004B048..0x8004B050</code>).</li>
   </ul>
   <p>A juggled re-hit therefore restarts its reaction without the track&rsquo;s first cue. Port: <code>clip_ladder::recommit_cue_cursor</code>.</p>
   <details class="disclosure" id="sound-cues-detail">
-    <summary>Detail and provenance: the cue player, the ring and the commit&rsquo;s cursor seed</summary>
+    <summary>Capture: the three fires of one punch volley</summary>
     <div class="disclosure-body">
-      <p>Eight <code>[u16 frame][u16 cue]</code> pairs, walked in order and truncated at the first zero cue. This is the carrier of every clip-synchronised battle sound that is not an effect-script cue: footsteps on the walk clips, swing whooshes, and the per-punch impact volleys of the Delilas cast flurries (monster 164's flurry entries fire a <code>0x4A</code> + <code>0x172</code> pair at each punch frame).</p>
-      <p>The per-frame player is <code>FUN_800508DC(slot, entry, frame)</code>: it resumes at the actor's cue cursor (<code>actor +0x1F6</code>), fires every pair whose <code>frame</code> the clip cursor has reached, and hands each cue to the ring producer <code>FUN_8004FE5C</code> - with <strong>per-arm id treatment</strong>: a monster actor's cue passes verbatim, a party actor's cue <code>&gt;= 0xC8</code> (outside the special-cased <code>0xD7/0xE7/0xF7/0xFA</code> swing set) takes <code>+0x38</code> first, and the producer then maps per band (<code>id-1</code> / raw / <code>+0x19C</code> / <code>+0x281</code> element-tinted; the full band table is on the <code>8004FE5C</code> row).</p>
-      <p>A party id <code>&gt;= 0x100</code> bypasses the ring for the XA-direct player (busy-guarded). The ring itself is the scheduled-delay pair documented in <a href="sfx-table.html">sfx table</a>.</p>
-      <p>The anim commit <code>FUN_8004AD80</code> seeds the cursor. Every commit stores <code>0</code> (<code>0x8004AFD0</code>); a commit that re-stages the clip already playing (<code>+0x1DA == +0x1D9</code>, <code>0x8004AFCC</code>) while the juggle byte <code>+0x1F7</code> is up stores <code>1</code> instead (<code>0x8004B05C</code>) when the entry is the light flinch <code>+0x1EF</code> / <code>+0x1F0</code>, or the block <code>+0x1F3</code> on a party seat or with a first cue id <code>entry[+0x56] &gt;= 0x64</code> (<code>0x8004B048..0x8004B050</code>). A juggled re-hit therefore restarts its reaction without the track's first cue. Port: <code>clip_ladder::recommit_cue_cursor</code>.</p>
-      <p>Capture-pinned (retail Lu Plasma Strike, FE5C-arg probe): each punch volley is three fires - the VICTIM's reaction-clip track fires <code>0xAD</code> (ring <code>0x249</code>) and <code>0xD</code> (ring <code>0xC</code>), the CASTER's flurry track fires <code>0x172</code> (ring <code>0x30E</code>, a runtime-bank voice line of the battle's own VAB). Reader: <code>legaia_actor_formats::monster_archive::animation_cue_tracks</code> (index-aligned with <code>animations</code>).</p>
+      <p>A probe on the arguments of <code>FUN_8004FE5C</code> during a retail Lu Plasma Strike shows each punch volley as three fires:</p>
+      <table>
+        <thead><tr><th>Track</th><th>Cue</th><th>Ring id</th></tr></thead>
+        <tbody>
+          <tr><td>the victim's reaction clip</td><td><code>0xAD</code></td><td><code>0x249</code></td></tr>
+          <tr><td>the victim's reaction clip</td><td><code>0xD</code></td><td><code>0xC</code></td></tr>
+          <tr><td>the caster's flurry</td><td><code>0x172</code></td><td><code>0x30E</code>, a runtime-bank voice line of the battle's own VAB</td></tr>
+        </tbody>
+      </table>
     </div>
   </details>
   <h3 id="last-tick">A clip&rsquo;s last tick reaches one past its last keyframe</h3>
-  <p>The beat, effect-script and cue walks all read the cursor as the tick&rsquo;s advance left it, before the natural-end test, so on the tick a clip ends they see the frame count.</p>
-  <p>A cue, beat or effect record authored there lands as the clip ends - the thud a ropeway monster&rsquo;s get-up plays as it stands, a get-up&rsquo;s dust - and a loop&rsquo;s ending cycle walks it before the re-commit resets the cursors. The four beats authored past their count stand three or more keyframes beyond it, out of a pass&rsquo;s reach, so they never land.</p>
+  <p>The beat, effect-script and cue walks all read the cursor as the tick&rsquo;s advance left it, before the natural-end test, so on the tick a clip ends they see the frame count, and a beat one past the count still lands.</p>
+  <p>A cue, beat or effect record authored there lands as the clip ends - the thud a ropeway monster&rsquo;s get-up plays as it stands, a get-up&rsquo;s dust - and a loop&rsquo;s ending cycle walks it before the re-commit resets the cursors.</p>
+  <p>None of the four entries with a beat at or past their count is in that reach. Each stands three or more keyframes past it (monster <code>0xA8</code> entry 5 at <code>255</code>, <code>0xB5</code> entry 2 at <code>10</code> over 7 keyframes, <code>0xB6</code> entries 5 and 6 at <code>200</code>), and a pass advances at most two keyframes, so those beats never land in retail.</p>
 </section>
 
 <section class="doc-section" id="playback" data-doc="playback,engine-playback">
   <h2>Playback</h2>
   <p>Playback is a per-actor clock stepping through the keyframes, with the decoder interpolating between neighbours so motion is smooth at any rate.</p>
-  <ul class="bullets">
-    <li><strong>Phase.</strong> The battle draw keeps a 12.4 fixed-point phase per actor: frame index = <code>phase &gt;&gt; 4</code>, sub-frame fraction = <code>phase &amp; 0xF</code>.</li>
-    <li><strong>Advance.</strong> Each tick advances <code>phase += (frame_dt &times; speed_scale &times; rate) &gt;&gt; 1</code>, where the actor's speed scale is normally 8 and <code>rate</code> is the entry's <code>+0x78</code> byte.</li>
-    <li><strong>Interpolation.</strong> The decoder interpolates between frame <code>i</code> and the next entry (<code>i+1</code>, the loop window's start, or the queued clip's frame 0) - <strong>linear</strong> for translation, <strong>shortest-path wrap</strong> for rotation - into a pose buffer of six shorts per object.</li>
-    <li><strong>Euler-flip retry.</strong> When a part's three angle steps total more than <code>0xC00</code> it blends the angles again against the next frame's equivalent Euler triple <code>(x+0x800, -(y+0x800), z+0x800)</code>, the same retry the field blender runs; about one blended part sample in ninety on the disc takes it, which the draw loop applies per object through the GTE.</li>
-  </ul>
-  <p>Three behaviours at the edges of a clip matter to anything that replays it:</p>
-  <ul class="bullets">
-    <li><strong>Transitions tween.</strong> On the last frame of a clip the decoder cross-blends toward frame 0 of the <em>queued</em> entry, so transitions tween rather than snap.</li>
-    <li><strong>Loop windows park.</strong> A clip with a loop window (<code>+0x85..+0x86</code>) parks or replays inside it before the natural-end test runs; the hold is a finite budget seeded from <code>+0x84</code>, and a cast module can end a park early - timing choreography, not a terminal hold.</li>
-    <li><strong>The centroid is the body position.</strong> The decoder also leaves the pose <strong>centroid</strong> on the actor: the average part translation, rotated by the facing and scaled, is added to the live position to give the body position the range checks measure.</li>
-  </ul>
-  <details class="disclosure" id="playback-detail">
-    <summary>Detail and provenance: the decoder, the blend, the cursor advance and the commit shape</summary>
-    <div class="disclosure-body">
-      <p>The renderer (<code>FUN_80048a08</code>) keeps a 12.4 fixed-point phase in the per-actor draw struct (<code>+0x68</code>): integer frame index = <code>phase &gt;&gt; 4</code>, sub-frame fraction = <code>phase &amp; 0xf</code>. The decoder (<code>FUN_8004998c</code>) interpolates between the cursor's frame and the entry the next-entry rule picks: <strong>linear</strong> for translation, <strong>shortest-path angle-wrap</strong> for rotation, with an Euler-flip retry when a part's three angle steps run long (see the blend).</p>
-      <p>The result is written to a pose buffer (6 shorts per object) and applied per object via the GTE in the draw loop. The entry's clip morphs deform the mesh's vertices around that draw.</p>
-      <p>The decoder also leaves one value on the actor. While it builds the pose it sums every part's translation into scratch <code>+0x120/+0x122/+0x124</code> (halfword adds in both the blending and the exact-frame loop), divides each by the part count - the pose <strong>centroid</strong> - and writes the actor's body pair <code>+0x3C/+0x3E/+0x40</code> as the live position <code>+0x34/+0x36/+0x38</code> plus that centroid rotated by the facing <code>+0x46</code> and scaled by the render scale <code>+0x72</code> (<code>0x8004A3DC..0x8004A5F8</code>).</p>
-      <p>Every drawn frame re-takes it, so the pair is where the body is, not a seat; the range law and the separation pass measure actors by it (<a href="../subsystems/battle-action.html">battle action</a>).</p>
-      <h4 id="the-blend-short-arcs-a-per-part-step-sum-and-the-euler-flip-retry">The blend: short arcs, a per-part step sum, and the Euler-flip retry</h4>
-      <p>A zero fraction skips the blend and decodes the cursor's frame alone (<code>beq v0,zero,0x8004A284</code> at <code>0x80049A1C</code>), so whole-frame samples are the plain decode. Otherwise one pass per part (<code>0x80049C18..0x8004A21C</code>):</p>
-      <ul class="bullets">
-        <li><strong>Translations</strong> are sign-extended 12-bit values lerped as <code>cur + (((next - cur) * frac) &gt;&gt; 4)</code> - an arithmetic shift, stored with <code>sh</code>. The Z delta carries one extra term before the multiply (<code>addu v1,v1,s7</code> at <code>0x80049D64</code>): the committed entry's <code>+0xE</code> halfword when the next entry is the queued clip's frame 0 and the actor's <code>+0x228</code> byte is clear (<code>0x80049BA8..0x80049BC8</code>), zero otherwise.</li>
-        <li><strong>Angles</strong> are unsigned 12-bit values. Two sequential guards bring the pair onto the short arc: if <code>next - cur &gt; 0x800</code> add a turn to <code>cur</code>, then (on the bumped <code>cur</code>) if <code>cur - next &gt; 0x800</code> add a turn to <code>next</code>, each a signed <code>slti 0x801</code>. The blend is <code>(cur + (((next - cur) * frac) &gt;&gt; 4)) &amp; 0xFFF</code>. The field's angle helper <code>FUN_8001D088</code> runs the same two guards on <code>&gt;= 0x800</code>, so the two decoders part at exactly half a turn: a <code>-0x800</code> step runs backward here and forward in the field (<a href="anm.html">anm</a>).</li>
-        <li><strong>The step sum.</strong> Each axis's <code>|next - cur|</code> after the unwrap goes into <code>gp+0xA10</code> (<code>_DAT_8007BD28</code>, the field blender's counter too). The part's Z-translation arm zeroes it (<code>sw zero,0xa10(gp)</code> at <code>0x80049D6C</code>) and X stores rather than adds, so the sum is <strong>per part</strong>. The unwrapped pairs are journaled at <code>0x801C9060</code> (<code>next</code> at <code>+0/+4/+8</code>, <code>cur</code> at <code>+2/+6/+A</code>), a scratch block the next part overwrites.</li>
-        <li><p><strong>The retry.</strong> <code>slti v0,s1,0xc01</code> at <code>0x80049FD8</code>: when the three steps total more than <code>0xC00</code>, the three angles are blended again against the <strong>next</strong> frame's equivalent Euler triple - <code>(x + 0x800, -(y + 0x800), z + 0x800)</code>, masked to 12 bits and built from the journaled unwrapped <code>next</code> (<code>0x80049FE4</code>, <code>0x8004A094..0x8004A0A4</code>, <code>0x8004A15C</code>) - with the journaled <code>cur</code> masked back to 12 bits as the other operand. The rewrite goes to the journal only; the keyframe stream is never written.</p><p>There is no second gate. For a Z-Y-X composition the triple is the same orientation, so the retry takes the shorter path when three individually short arcs together turn a long way (a pose passing near gimbal lock).</p></li>
-      </ul>
-      <p><strong>The next-entry rule.</strong> The next entry is the cursor frame plus one, with two exceptions tested in order:</p>
-      <ol class="bullets">
-        <li>On frame <code>+0x86 - 1</code> of the committed entry while the loop counter <code>actor+0x21B</code> is non-zero, the next entry is frame <code>+0x85</code> - the loop window's start (<code>0x80049A28..0x80049A78</code>).</li>
-        <li><p>On the stream's last frame, the next entry is frame 0 of the <strong>queued</strong> clip when the actor's HP (<code>+0x14C</code>) is non-zero and its queued id (<code>+0x1DA</code>) is below <code>0x10</code>: entry 0 when <code>+0x1DC</code> bit 2 (stage idle at the end) is set, else entry <code>+0x1DA</code>, looked up through the party table <code>0x801C9360</code> or the monster record table <code>0x801C9348</code> by seat (the part count is checked only on the monster's non-idle arm).</p><p>A monster whose queued stream has a different part count blends the last frame toward itself but keeps the Z term (<code>0x80049B9C</code> falls into the <code>+0xE</code> arm with <code>a1 = t0</code>); every other case blends toward itself with no Z term (<code>0x80049A7C..0x80049BD0</code>).</p></li>
-      </ol>
-      <p>Census over the monster archive (PROT 867, every decodable action clip, every in-clip frame pair, every non-zero fraction, every part): 103650 of 9448740 blended part samples take the retry, in 832 of 1811 clips, and the retry changes every one of them; the 653436 whole-frame part samples are the plain decode. Disc-gated test <code>parity/tests/battle_anim_real.rs::monster_archive_pose_blend_retry_census</code>.</p>
-      <h5 id="cursor-advance-and-commit">Cursor advance and commit</h5>
-      <p>The per-frame cursor advance lives in the anim-node tick <code>FUN_80047430</code>:</p>
+  <p>The renderer (<code>FUN_80048A08</code>) keeps a 12.4 fixed-point phase in the per-actor draw struct (<code>+0x68</code>): integer frame index = <code>phase &gt;&gt; 4</code>, sub-frame fraction = <code>phase &amp; 0xf</code>. The decoder (<code>FUN_8004998C</code>) interpolates between the cursor's frame and the entry <a href="#next-entry">the next-entry rule</a> picks: <strong>linear</strong> for translation, <strong>shortest-path angle-wrap</strong> for rotation, with an Euler-flip retry when a part's three angle steps run long.</p>
+  <p>The result is written to a pose buffer (6 shorts per object) and applied per object via the GTE in the draw loop. The entry's <a href="#clip-morphs">clip morphs</a> deform the mesh's vertices around that draw.</p>
+  <h3 id="cursor-advance-and-commit">Cursor advance and commit</h3>
+  <p>The per-frame cursor advance lives in the anim-node tick <code>FUN_80047430</code>:</p>
 <pre><code>phase += (frame_dt * actor[+0x21D] * entry[+0x78]) &gt;&gt; 1</code></pre>
-      <ul class="bullets">
-        <li><code>actor[+0x21D]</code> is the actor's speed scale: <code>8</code> in normal play (a live watch reads <code>8</code> on every actor of a plain Gobu Gobu fight), dropped to <code>4</code> / <code>2</code> on everyone by an Art's slow-motion arms.</li>
-        <li><code>entry[+0x78]</code> is the <strong>playback rate</strong>, <code>1</code> or <code>2</code> across the retail corpus: <code>rate/4</code> keyframes per 60 Hz tick at scale <code>8</code>.</li>
-        <li><p>When the cursor passes the stream's frame count, or the <code>+0x1DC</code> event flags fire mid-clip, the tick calls the commit <code>FUN_8004AD80</code>. The natural end is <code>(+0x68 &lt;&lt; 16 &gt;&gt; 20) &lt; stream[1]</code> on the cursor the pass's advance already stored (<code>0x80047764</code>, then <code>0x80047A48..0x80047A60</code>, <code>stream</code> = <code>entry[+0x88]</code>): byte <code>1</code> of the packed stream, the frame count itself, not count minus one. The <a href="../tooling/retail-kernel-differential.html">differential</a> pins it at advances <code>2</code>, <code>3</code>, <code>4</code>, <code>8</code> and <code>16</code> over every count to <code>40</code>.</p><p>A clip that ends a pass earlier is cut by a stage, as Evil Seru Magic's arms 12..15 cut the party's get-ups (<a href="../subsystems/cast-module.html">PROT 0966</a>). The commit swaps the entry, zeroes the cursor, and converges <code>+0x1D9 = +0x1DA</code>.</p></li>
-        <li>On the last frame the decoder cross-blends toward frame 0 of the queued entry's stream (looked up by <code>+0x1DA</code>), so transitions tween rather than snap.</li>
-      </ul>
-      <h5 id="head-bytes-the-tick-and-the-commit-read">Head bytes the tick and the commit read</h5>
-      <p><strong>Loop window (<code>+0x84..+0x86</code>).</strong> <code>+0x84</code> seeds a loop-hold counter (<code>actor +0x176</code>) and <code>+0x85</code> / <code>+0x86</code> bound the window; the player defeat entries hold a 2-frame loop. The window test runs <strong>before</strong> the natural-end test, so a windowed clip parks or replays inside its window instead of reaching the re-commit. The Delilas cast clips lean on this through their long module stage dwells. Reader: <code>legaia_actor_formats::monster_archive::animation_loop_windows</code>.</p>
-      <p>The seed is a <strong>finite hold budget</strong>, and a module can end a park early by clearing the actor's <code>+0x176</code> / <code>+0x21B</code> pair. Module 0960 releases Lu's strike from its authored <code>[15, 15]</code> park this way (file <code>+0x1638</code>), letting the cursor run frames 15..22 so the damage tick's <code>&gt;= 0x160</code> test fires a fixed 28 ticks after the release. The park is timing choreography, not a terminal hold.</p>
-      <p><strong>Solo / freeze (<code>+0x87</code>).</strong> Not a sound cue. A non-zero value is passed to <code>FUN_8004E13C</code>, the solo / freeze dispatcher: it writes battle ctx <code>+0x243</code> and raises the other actors' pause flag <code>+0x21C</code> (the "everyone freezes during a special" spotlight). Value 2 additionally re-rolls a coin into ctx <code>+0x6DA</code> when a party member is acting.</p>
-      <p>The anim tick reads the byte again when it stamps the after-image history ring: a monster record with <code>+0x87 == 1</code> gets ring id <code>0x11</code> (otherwise <code>+0x77 + 0x10</code>), which lets the ghost walk <code>FUN_80049348</code> trail that clip - see <a href="../subsystems/battle-action.html">battle action</a>. Parser field <code>MonsterAnimation::solo_flag</code>.</p>
-      <p><strong>Status / impact selector (<code>+0x7A</code>).</strong> The same enum space as a move-power record's <code>+0x0A</code>. When the action lands, the melee / arts routine <code>FUN_801EC3E4</code> acts on it:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th><code>sel</code></th><th>Effect on the struck actor</th></tr></thead>
-        <tbody>
-          <tr><td><code>1..=5</code></td><td>Stamps <code>0x801F53D4[sel - 1]</code> into the <code>+0x04</code> tint word, with <code>+0x21F = sel</code> and <code>+0x0C = 0x1000</code> (<code>sltiu v0,v0,0x6</code> at <code>0x801EE3E0</code>)</td></tr>
-          <tr><td><code>3</code> / <code>4</code></td><td>Also rolls bit <code>1</code> / bit <code>2</code> into <code>+0x16E</code>, one in eight</td></tr>
-          <tr><td><code>5</code></td><td>Also rolls a rot-limb bit on a party target</td></tr>
-          <tr><td><code>6</code></td><td>Rolls bit <code>0x1000</code> into <code>+0x16E</code> one in four with <strong>no</strong> tint (<code>0x801EE690</code>): the Curse class</td></tr>
-        </tbody>
-      </table></div>
-      <p>Six archive entries carry <code>6</code> (two three-member families, all on attack tag <code>0x10</code>), which is what the <code>sltiu</code> guard exists for. See <a href="../subsystems/battle.html">battle</a>. Parser field <code>MonsterAnimation::impact_class</code>; the player-file art records carry the same byte (<code>ArtAnimRecord::impact_class</code>). Census: <code>crates/engine-battle/tests/battle_afterimage_gate_real.rs</code>.</p>
-      <h5 id="the-commit-shape">The commit shape</h5>
-      <p>Three consequences of that commit shape:</p>
-      <ul class="bullets">
-        <li><strong>A "looping" clip (idle, the walk/Move cycle) loops by re-committing.</strong> Nothing counts loops: at every natural end the commit re-installs the still-queued <code>+0x1DA</code> and zeroes the cursor, so the same entry replays seamlessly until something re-stages <code>+0x1DA</code>.</li>
-        <li><p><strong>The event-flag byte <code>actor +0x1DC</code> steers the commit.</strong> Bit 0 = commit now; bit 1 = commit when the cursor passes the entry's event frame (list at entry <code>+0x10</code>, gated on <code>entry[+0x76] == 0</code>); bit 2 = <strong>stage idle at the natural end</strong> (the tick clobbers <code>+0x1DA</code> to <code>0</code> at <code>0x80047B44</code> before committing - the exit-to-idle that returns a hit reaction to the idle loop, set with bit 0 by the damage primitive <code>FUN_800402F4</code>); bit 3 = the root-motion latch (blocks the drive below).</p><p>Its writers are the commit of a <strong>tag-8</strong> entry (<code>0x8004BF28..0x8004BF4C</code>) - the end of a downed party member's knockdown -&gt; <code>7</code> -&gt; <code>8</code> chain - and the monster-death arm (<code>0x8004B664..0x8004B674</code>); the knockdown's own commit clears the whole byte, so a knockdown is never latched and the bit does not belong to the tag-4 chain (see <a href="../subsystems/battle.html">battle</a>).</p><p>The two commit sites clear the byte <strong>asymmetrically</strong>: the mid-clip event path clears bits 0-1 only (<code>andi 0xFC</code>) while the natural-end path clears bits 0-2 (<code>andi 0xF8</code>) - so a pending bit 2 survives an event-path commit onto the next clip, the race behind the summon-then-melee <code>0x19</code> park (<a href="../subsystems/battle-action.html">battle action</a>).</p></li>
-        <li><strong>Approach root motion is the tick's, not the SM's</strong>: while a clip plays (and <code>+0x1DC</code> bit 3 is clear), <code>0x80047D20..0x80047E18</code> advances the actor by <code>facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] &gt;&gt; 0xF</code> per tick while out of range, and entry <code>+0xE</code> contributes a phase-proportional displacement at clip end - which is how a monster slides toward its target during the <code>0x19</code> range poll.</li>
-      </ul>
-    </div>
-  </details>
-  <details class="disclosure" id="engine-playback-detail">
-    <summary>Detail: how the engine plays the stream</summary>
-    <div class="disclosure-body">
-      <p>The engine plays this stream for battle actors.</p>
-      <ul class="bullets">
-        <li><p><strong>Decode and blend.</strong> At battle entry the shell decodes each monster's clips into a <code>legaia_engine_battle::battle_anim::MonsterAnimPlayer</code>, an 8.8 fixed-point loop cursor.</p><p>Its <code>tick()</code> blends the keyframes on the cursor's 1/16 nibble through <code>legaia_engine_battle_vm::battle_pose_blend::blend_part_pose</code> (the blend arm above, retry included, with the loop-window arm of the next-entry rule) into a <code>legaia_anm::PoseFrame</code>: one <code>(translation, rotation)</code> per object, the same shape the field ANM player produces.</p></li>
-        <li><strong>Deform.</strong> <code>World::tick_battle_animations</code> advances every battle actor's player each frame. The renderer deforms the mesh with the rigid <code>legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot</code> builder (<code>R·v + T</code>, <code>Rz·Ry·Rx</code> about each object's local origin), the same composition as the glTF export below and the site animator.</li>
-        <li><strong>Rate.</strong> The per-tick phase advance is retail-pinned through the entry's rate byte (<code>battle_anim::step_for_rate</code>, the <code>FUN_80047430</code> formula reduced to the normal <code>frame_dt = 1</code>, <code>+0x21D = 8</code> case).</li>
-        <li><strong>Reactions.</strong> <code>World::queue_battle_reaction</code> mirrors the <code>FUN_800402F4</code> staging and <code>tick_battle_animations</code> the knockdown &rarr; get-up chain.</li>
-        <li><p><strong>Cross-blend.</strong> The decoder's blend into the queued clip is ported with its <code>+0xE</code> Z term. <code>World::battle_tween_target</code> resolves the entry the engine will install at the natural end (the reaction channel's staged entry, a byte staged behind a swing, the swing itself on a re-commit, else the idle), applies retail's HP / <code>&lt; 0x10</code> gate, and hands its frame 0 to the player. The one-shot runs to the frame count (retail's natural end) rather than stopping on its last keyframe.</p><p>The crossing tick draws the queued frame 0 and moves the actor by the entry's <code>+0xE</code> (below).</p></li>
-        <li><strong>Entry head.</strong> The player carries what the tick and the damage kernel read off the committed entry: the <code>+0x84..+0x86</code> loop window (<code>apply_loop_window</code>, run before the natural-end test), the signed <code>+0x0C</code> root speed (<code>root_speed</code>, driven by <code>World::tick_battle_locomotion</code>) and the <code>+0x00..+0x03</code> / <code>+0x10..+0x13</code> / <code>+0x76</code> hit-event side (<code>hit_source</code>, read by <code>World::tick_battle_hit_events</code>).</li>
-        <li><strong>Positional install.</strong> The hosts install a monster's clips by <code>+0x4C</code> index with holes kept (<code>monster_archive::animations_by_entry</code>). A monster's staged anim id is that index, so the compacted <code>animations</code> list would mis-address every entry after the first undecodable one.</li>
-      </ul>
-      <p>The disc-gated <code>battle_anim_real</code> test drives the whole decode &rarr; player &rarr; deform path on a real monster and asserts the posed mesh moves frame to frame.</p>
-    </div>
-  </details>
-  <h3 id="end-step">The end-of-clip step (<code>+0x0E</code>)</h3>
-  <p>A lunge ends one step forward without a snap, because the decoder and the anim tick apply the same step from two sides:</p>
   <ul class="bullets">
-    <li><strong>In the pose.</strong> The decoder adds <code>+0x0E</code> to the Z delta of the last frame's blend into the queued frame 0, carrying the body forward in model space.</li>
-    <li><strong>On the actor.</strong> At the natural end the anim tick moves the actor by the same step along its facing (<code>+0x34 += sin &middot; step &gt;&gt; 12</code>, <code>+0x38 += cos &middot; step &gt;&gt; 12</code>) and the pose snaps back to frame 0 at the new position.</li>
-    <li><strong>On an early cut.</strong> An event-cut clip moves it pro-rated by <code>frame / frames</code>.</li>
+    <li><code>actor[+0x21D]</code> is the actor's speed scale: <code>8</code> in normal play (a live watch reads <code>8</code> on every actor of a plain Gobu Gobu fight), dropped to <code>4</code> / <code>2</code> on everyone by an Art's slow-motion arms.</li>
+    <li><code>entry[+0x78]</code> is the <strong>playback rate</strong>, <code>1</code> or <code>2</code> across the retail corpus: <code>rate/4</code> keyframes per 60 Hz tick at scale <code>8</code>.</li>
   </ul>
-  <p>The tick skips the move while the root latch is up or a dead actor has no Seru staged.</p>
-  <p class="caption">In the port: <code>engine-battle::battle_anim::MonsterAnimPlayer</code> (blend kernel <code>engine-battle-vm::battle_pose_blend</code>), end-step kernels <code>engine-battle-vm::battle_action::motion</code>.</p>
-  <details class="disclosure" id="end-step-detail">
-    <summary>Detail and provenance: the end-of-clip step&rsquo;s two sides, addresses and census</summary>
-    <div class="disclosure-body">
-      <p>The entry's signed <code>+0x0E</code> halfword is the distance the clip leaves the body from where it began, along the actor's facing. Two readers take it, and they agree by construction:</p>
-      <ul class="bullets">
-        <li>The <strong>decoder</strong> adds it to the Z delta of the last frame's blend into the queued frame 0 (above), so the body travels the step in model space over the final interval.</li>
-        <li>The <strong>anim tick</strong>, at the natural end, moves the live pair by it - <code>+0x34 += sin(facing) * step &gt;&gt; 12</code>, <code>+0x38 += cos(facing) * step &gt;&gt; 12</code> - unless the <code>+0x1DC</code> bit-3 root latch is up, the actor's HP is <code>0</code> with no Seru staged in <code>ctx[+0x269]</code>, or the <code>+0x228</code> byte is set (<code>0x80047A68..0x80047B2C</code>). The event-path commit, which cuts a clip short, moves it by the step pro-rated as <code>trig * step * frame / frames &gt;&gt; 12</code> (<code>0x80047950..0x80047A28</code>), with no HP test.</li>
-      </ul>
-      <p>So a lunge ends one step forward, drawn without a snap: the tween carries the body to <code>frame0 + step</code>, and the commit puts the actor there and the pose back at <code>frame0</code>. The <code>+0x228</code> byte has three readers and no store in the dump corpus; the port takes it as clear. Every monster's idle entry carries <code>0</code> and the action entries carry steps up to several hundred units (<code>battle_anim_real.rs::monster_archive_end_step_census</code>). Kernels: <code>legaia_engine_battle_vm::battle_action::motion::{end_root_step, event_cut_root_step}</code>.</p>
-    </div>
-  </details>
+  <p>When the cursor passes the stream's frame count, or the <code>+0x1DC</code> event flags fire mid-clip, the tick calls the commit <code>FUN_8004AD80</code>. The commit swaps the entry, zeroes the cursor, and converges <code>+0x1D9 = +0x1DA</code>.</p>
+  <p>The natural end is <code>(+0x68 &lt;&lt; 16 &gt;&gt; 20) &lt; stream[1]</code> on the cursor the pass's advance already stored (<code>0x80047764</code>, then <code>0x80047A48..0x80047A60</code>, <code>stream</code> = <code>entry[+0x88]</code>): byte <code>1</code> of the packed stream, the frame count itself, not count minus one. The <a href="../tooling/retail-kernel-differential.html">differential</a> pins it at advances <code>2</code>, <code>3</code>, <code>4</code>, <code>8</code> and <code>16</code> over every count to <code>40</code>.</p>
+  <p>A clip that ends a pass earlier is cut by a stage, as Evil Seru Magic's arms 12..15 cut the party's get-ups (<a href="../subsystems/cast-module.html">PROT 0966</a>).</p>
+  <h3 id="the-blend-short-arcs-a-per-part-step-sum-and-the-euler-flip-retry">The blend: short arcs, a per-part step sum, and the Euler-flip retry</h3>
+  <p>A zero fraction skips the blend and decodes the cursor's frame alone (<code>beq v0,zero,0x8004A284</code> at <code>0x80049A1C</code>), so whole-frame samples are the plain decode. Otherwise one pass per part (<code>0x80049C18..0x8004A21C</code>):</p>
+  <ul class="bullets">
+    <li><strong>Translations</strong> are sign-extended 12-bit values lerped as <code>cur + (((next - cur) * frac) &gt;&gt; 4)</code> - an arithmetic shift, stored with <code>sh</code>. The Z delta carries one extra term before the multiply (<code>addu v1,v1,s7</code> at <code>0x80049D64</code>): the committed entry's <code>+0xE</code> halfword when the next entry is the queued clip's frame 0 and the actor's <code>+0x228</code> byte is clear (<code>0x80049BA8..0x80049BC8</code>), zero otherwise.</li>
+    <li><strong>Angles</strong> are unsigned 12-bit values. Two sequential guards bring the pair onto the short arc: if <code>next - cur &gt; 0x800</code> add a turn to <code>cur</code>, then (on the bumped <code>cur</code>) if <code>cur - next &gt; 0x800</code> add a turn to <code>next</code>, each a signed <code>slti 0x801</code>. The blend is <code>(cur + (((next - cur) * frac) &gt;&gt; 4)) &amp; 0xFFF</code>.</li>
+    <li><strong>The step sum.</strong> Each axis's <code>|next - cur|</code> after the unwrap goes into <code>gp+0xA10</code> (<code>_DAT_8007BD28</code>, the field blender's counter too). The part's Z-translation arm zeroes it (<code>sw zero,0xa10(gp)</code> at <code>0x80049D6C</code>) and X stores rather than adds, so the sum is <strong>per part</strong>. The unwrapped pairs are journaled at <code>0x801C9060</code> (<code>next</code> at <code>+0/+4/+8</code>, <code>cur</code> at <code>+2/+6/+A</code>), a scratch block the next part overwrites.</li>
+    <li><strong>The retry.</strong> <code>slti v0,s1,0xc01</code> at <code>0x80049FD8</code>: when the three steps total more than <code>0xC00</code>, the three angles are blended again against the <strong>next</strong> frame's equivalent Euler triple, <code>(x + 0x800, -(y + 0x800), z + 0x800)</code>, the same retry the field blender runs.</li>
+  </ul>
+  <p>The retry's triple is masked to 12 bits and built from the journaled unwrapped <code>next</code> (<code>0x80049FE4</code>, <code>0x8004A094..0x8004A0A4</code>, <code>0x8004A15C</code>), with the journaled <code>cur</code> masked back to 12 bits as the other operand. The rewrite goes to the journal only; the keyframe stream is never written. There is no second gate.</p>
+  <p>For a Z-Y-X composition the triple is the same orientation, so the retry takes the shorter path when three individually short arcs together turn a long way (a pose passing near gimbal lock).</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">The battle and field decoders part at exactly half a turn</p>
+    <p>The field's angle helper <code>FUN_8001D088</code> runs the same two guards on <code>&gt;= 0x800</code>, so a <code>-0x800</code> step runs backward here and forward in the field (<a href="anm.html">anm</a>).</p>
+  </aside>
+  <p id="next-entry"><strong>The next-entry rule.</strong> The next entry is the cursor frame plus one (<code>i+1</code>), with two exceptions tested in order:</p>
+  <ol class="bullets">
+    <li><strong>Loop window.</strong> On frame <code>+0x86 - 1</code> of the committed entry while the loop counter <code>actor+0x21B</code> is non-zero, the next entry is frame <code>+0x85</code> - the loop window's start (<code>0x80049A28..0x80049A78</code>).</li>
+    <li><strong>Queued clip.</strong> On the stream's last frame, the next entry is frame 0 of the <strong>queued</strong> clip when the actor's HP (<code>+0x14C</code>) is non-zero and its queued id (<code>+0x1DA</code>) is below <code>0x10</code>, so transitions tween rather than snap.</li>
+  </ol>
+  <p>The queued clip is entry 0 when <code>+0x1DC</code> bit 2 (stage idle at the end) is set, else entry <code>+0x1DA</code>, looked up through the party table <code>0x801C9360</code> or the monster record table <code>0x801C9348</code> by seat. The part count is checked only on the monster's non-idle arm.</p>
+  <p>A monster whose queued stream has a different part count blends the last frame toward itself but keeps the Z term (<code>0x80049B9C</code> falls into the <code>+0xE</code> arm with <code>a1 = t0</code>); every other case blends toward itself with no Z term (<code>0x80049A7C..0x80049BD0</code>).</p>
+  <p>Census over the monster archive (PROT 867, every decodable action clip, every in-clip frame pair, every non-zero fraction, every part): 103650 of 9448740 blended part samples take the retry, in 832 of 1811 clips, and the retry changes every one of them; the 653436 whole-frame part samples are the plain decode. Disc-gated test <code>parity/tests/battle_anim_real.rs::monster_archive_pose_blend_retry_census</code>.</p>
+  <h3 id="centroid">The decoder leaves the pose centroid on the actor</h3>
+  <p>While it builds the pose the decoder sums every part's translation into scratch <code>+0x120/+0x122/+0x124</code> (halfword adds in both the blending and the exact-frame loop) and divides each by the part count: the pose <strong>centroid</strong>.</p>
+  <p>It then writes the actor's body pair <code>+0x3C/+0x3E/+0x40</code> as the live position <code>+0x34/+0x36/+0x38</code> plus that centroid rotated by the facing <code>+0x46</code> and scaled by the render scale <code>+0x72</code> (<code>0x8004A3DC..0x8004A5F8</code>).</p>
+  <p>Every drawn frame re-takes it, so the pair is where the body is, not a seat; the range law and the separation pass measure actors by it (<a href="../subsystems/battle-action.html">battle action</a>).</p>
+  <h3 id="head-bytes-the-tick-and-the-commit-read">Head bytes the tick and the commit read</h3>
+  <p><strong>Loop window (<code>+0x84..+0x86</code>).</strong> <code>+0x84</code> seeds a loop-hold counter (<code>actor +0x176</code>) and <code>+0x85</code> / <code>+0x86</code> bound the window; the player defeat entries hold a 2-frame loop. The window test runs <strong>before</strong> the natural-end test, so a windowed clip parks or replays inside its window instead of reaching the re-commit.</p>
+  <p>The Delilas cast clips lean on this through their long module stage dwells. Reader: <code>legaia_actor_formats::monster_archive::animation_loop_windows</code>.</p>
+  <p>The seed is a <strong>finite hold budget</strong>, and a module can end a park early by clearing the actor's <code>+0x176</code> / <code>+0x21B</code> pair. Module 0960 releases Lu's strike from its authored <code>[15, 15]</code> park this way (file <code>+0x1638</code>), letting the cursor run frames 15..22 so the damage tick's <code>&gt;= 0x160</code> test fires a fixed 28 ticks after the release. The park is timing choreography, not a terminal hold.</p>
+  <p><strong>Solo / freeze (<code>+0x87</code>).</strong> A non-zero value is passed to <code>FUN_8004E13C</code>, the solo / freeze dispatcher: it writes battle ctx <code>+0x243</code> and raises the other actors' pause flag <code>+0x21C</code> (the "everyone freezes during a special" spotlight). Value 2 additionally re-rolls a coin into ctx <code>+0x6DA</code> when a party member is acting. Parser field <code>MonsterAnimation::solo_flag</code>.</p>
+  <p>The anim tick reads the byte again when it stamps the after-image history ring: a monster record with <code>+0x87 == 1</code> gets ring id <code>0x11</code> (otherwise <code>+0x77 + 0x10</code>), which lets the ghost walk <code>FUN_80049348</code> trail that clip - see <a href="../subsystems/battle-action.html">battle action</a>.</p>
+  <p><strong>Status / impact selector (<code>+0x7A</code>).</strong> When the action lands, the melee / arts routine <code>FUN_801EC3E4</code> acts on it:</p>
+  <table>
+    <thead><tr><th><code>sel</code></th><th>Effect on the struck actor</th></tr></thead>
+    <tbody>
+      <tr><td><code>1..=5</code></td><td>Stamps <code>0x801F53D4[sel - 1]</code> into the <code>+0x04</code> tint word, with <code>+0x21F = sel</code> and <code>+0x0C = 0x1000</code> (<code>sltiu v0,v0,0x6</code> at <code>0x801EE3E0</code>)</td></tr>
+      <tr><td><code>3</code> / <code>4</code></td><td>Also rolls bit <code>1</code> / bit <code>2</code> into <code>+0x16E</code>, one in eight</td></tr>
+      <tr><td><code>5</code></td><td>Also rolls a rot-limb bit on a party target</td></tr>
+      <tr><td><code>6</code></td><td>Rolls bit <code>0x1000</code> into <code>+0x16E</code> one in four with <strong>no</strong> tint (<code>0x801EE690</code>): the Curse class</td></tr>
+    </tbody>
+  </table>
+  <p>Six archive entries carry <code>6</code> (two three-member families, all on attack tag <code>0x10</code>), which is what the <code>sltiu</code> guard exists for. See <a href="../subsystems/battle.html">battle</a> for how the tint word reaches the pixel.</p>
+  <p>Parser field <code>MonsterAnimation::impact_class</code>; the player-file art records carry the same byte (<code>ArtAnimRecord::impact_class</code>). Census: <code>crates/engine-battle/tests/battle_afterimage_gate_real.rs</code>.</p>
+  <h3 id="the-commit-shape">The commit shape</h3>
+  <p>Three consequences of that commit shape:</p>
+  <ul class="bullets">
+    <li><strong>A "looping" clip (idle, the walk/Move cycle) loops by re-committing.</strong> Nothing counts loops: at every natural end the commit re-installs the still-queued <code>+0x1DA</code> and zeroes the cursor, so the same entry replays seamlessly until something re-stages <code>+0x1DA</code>.</li>
+    <li><strong>The event-flag byte <code>actor +0x1DC</code> steers the commit</strong> (bits in the table below).</li>
+    <li><strong>Approach root motion is the tick's, not the SM's</strong>: while a clip plays (and <code>+0x1DC</code> bit 3 is clear), <code>0x80047D20..0x80047E18</code> advances the actor by <code>facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] &gt;&gt; 0xF</code> per tick while out of range, and entry <code>+0xE</code> contributes a phase-proportional displacement at clip end - which is how a monster slides toward its target during the <code>0x19</code> range poll.</li>
+  </ul>
+  <table>
+    <thead><tr><th><code>+0x1DC</code> bit</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Commit now</td></tr>
+      <tr><td>1</td><td>Commit when the cursor passes the entry's event frame (list at entry <code>+0x10</code>, gated on <code>entry[+0x76] == 0</code>)</td></tr>
+      <tr><td>2</td><td><strong>Stage idle at the natural end</strong>: the exit-to-idle that returns a hit reaction to the idle loop</td></tr>
+      <tr><td>3</td><td>The root-motion latch (blocks the approach drive)</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Bit 2</strong> is set with bit 0 by the damage primitive <code>FUN_800402F4</code>; the tick clobbers <code>+0x1DA</code> to <code>0</code> at <code>0x80047B44</code> before committing.</li>
+    <li><strong>Bit 3's writers</strong> are the commit of a <strong>tag-8</strong> entry (<code>0x8004BF28..0x8004BF4C</code>) - the end of a downed party member's knockdown -&gt; <code>7</code> -&gt; <code>8</code> chain - and the monster-death arm (<code>0x8004B664..0x8004B674</code>). The knockdown's own commit clears the whole byte, so a knockdown is never latched and the bit does not belong to the tag-4 chain (see <a href="../subsystems/battle.html">battle</a>).</li>
+    <li><strong>The two commit sites clear the byte asymmetrically</strong>: the mid-clip event path clears bits 0-1 only (<code>andi 0xFC</code>) while the natural-end path clears bits 0-2 (<code>andi 0xF8</code>). A pending bit 2 therefore survives an event-path commit onto the next clip, the race behind the summon-then-melee <code>0x19</code> park (<a href="../subsystems/battle-action.html">battle action</a>).</li>
+  </ul>
+  <h3 id="end-step">The end-of-clip step (<code>+0x0E</code>)</h3>
+  <p>The entry's signed <code>+0x0E</code> halfword is the distance the clip leaves the body from where it began, along the actor's facing. Two readers take it, and they agree by construction:</p>
+  <ul class="bullets">
+    <li><strong>In the pose.</strong> The decoder adds it to the Z delta of the last frame's blend into the queued frame 0 (<a href="#next-entry">above</a>), so the body travels the step in model space over the final interval.</li>
+    <li><strong>On the actor.</strong> At the natural end the anim tick moves the live pair by it - <code>+0x34 += sin(facing) * step &gt;&gt; 12</code>, <code>+0x38 += cos(facing) * step &gt;&gt; 12</code> (<code>0x80047A68..0x80047B2C</code>).</li>
+    <li><strong>On an early cut.</strong> The event-path commit, which cuts a clip short, moves it by the step pro-rated as <code>trig * step * frame / frames &gt;&gt; 12</code> (<code>0x80047950..0x80047A28</code>), with no HP test.</li>
+  </ul>
+  <p>The natural-end move is skipped in three cases: the <code>+0x1DC</code> bit-3 root latch is up, the actor's HP is <code>0</code> with no Seru staged in <code>ctx[+0x269]</code>, or the <code>+0x228</code> byte is set. The <code>+0x228</code> byte has three readers and no store in the dump corpus; the port takes it as clear.</p>
+  <p>So a lunge ends one step forward, drawn without a snap: the tween carries the body to <code>frame0 + step</code>, and the commit puts the actor there and the pose back at <code>frame0</code>.</p>
+  <p>Every monster's idle entry carries <code>0</code> and the action entries carry steps up to several hundred units (<code>battle_anim_real.rs::monster_archive_end_step_census</code>).</p>
+  <p class="caption">In the port: end-step kernels <code>legaia_engine_battle_vm::battle_action::motion::{end_root_step, event_cut_root_step}</code>.</p>
   <h3 id="clip-morphs">Clip morphs (<code>+0x04</code> / <code>+0x08</code>)</h3>
-  <p>An entry's <code>+0x04</code> and <code>+0x08</code> are two <strong>morph lanes</strong>: per-vertex deltas over the monster's own mesh that the battle draw blends in while the clip plays, on top of the rigid part motion. Each lane points at four envelope keys and a run list - the same record shape as a field scene's VDF morph:</p>
+  <p>An action entry's <code>+0x04</code> and <code>+0x08</code> are two <strong>morph lanes</strong>: per-vertex deltas the battle draw blends onto the monster's own mesh while the clip plays, on top of the rigid part motion. The decoded rigid pose is not involved: the morph moves the mesh's vertices, and the per-part matrices then place them.</p>
+  <p>On disc each lane is a 1-based index (<code>0</code> = none) into the offsets that follow the <code>+0x4C</code> entry array; <code>FUN_800542C8</code> turns it into a pointer (<code>0x80054750..0x800547D8</code>). Every resolved target on the disc is a clip morph, 313 lanes in all; each one parses, and each run stays inside the object it names.</p>
+  <p>A clip morph is four envelope keys and a run list:</p>
   <div class="byte-map" role="img" aria-label="Clip morph layout: an unread byte, the four envelope keys k1 to k4, three unread bytes, the record count at +0x08, then records of object, first vertex, count and 8-byte deltas">
     <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+0x00</span><span class="bm-name">-</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x01</span><span class="bm-name">k1 k2 k3 k4</span><span class="bm-size">u8 &times; 4</span></div>
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x05</span><span class="bm-name">-</span><span class="bm-size">u8 &times; 3</span></div>
     <div class="bm-cell" style="--w:3"><span class="bm-off">+0x08</span><span class="bm-name">record count</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">object, first vertex, count, deltas</span><span class="bm-size">3 &times; u32 + count &times; 8 B</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">records</span><span class="bm-size">each 3 &times; u32 + count &times; 8 B</span></div>
   </div>
+  <table class="layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u8</td><td>-</td><td>unread</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8</td><td><code>k1</code></td><td>ramp-up start frame</td></tr>
+      <tr><td><code>+0x02</code></td><td>u8</td><td><code>k2</code></td><td>full-weight frame</td></tr>
+      <tr><td><code>+0x03</code></td><td>u8</td><td><code>k3</code></td><td>hold end frame</td></tr>
+      <tr><td><code>+0x04</code></td><td>u8</td><td><code>k4</code></td><td>ramp-down end frame</td></tr>
+      <tr><td><code>+0x05</code></td><td>u8[3]</td><td>-</td><td>unread</td></tr>
+      <tr><td><code>+0x08</code></td><td>u32</td><td><code>record_count</code></td><td>number of records that follow</td></tr>
+      <tr><td><code>+0x0C</code></td><td>var</td><td><code>record[record_count]</code></td><td>each: u32 <code>object</code> (TMD object index), u32 <code>first_vertex</code>, u32 <code>count</code>, then <code>count</code> x 8-byte <code>(x, y, z, pad)</code> i16 deltas</td></tr>
+    </tbody>
+  </table>
+  <p>From <code>+0x08</code> on it is a scene VDF sub-entry (see <a href="../subsystems/field-ambient-fx.html">field ambient fx</a>) behind an eight-byte envelope head.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Lane weight over the clip: zero before frame k1, rising linearly to 0x1000 at k2, holding at 0x1000 through k3, falling linearly to zero at k4, and zero after.">
       <path class="dg-edge-dim" d="M60 180 L680 180"/>
@@ -617,36 +643,34 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
     </svg>
     <figcaption>The lane weight against the clip cursor (frames in 12.4 fixed point): a linear ramp from <code>k1</code> to <code>k2</code>, a hold to <code>k3</code>, a linear fall to <code>k4</code>. Equal keys skip a ramp.</figcaption>
   </figure>
-  <p>The per-actor draw blends each lane in just before it draws the actor and undoes it just after: for every run it saves the authored vertices, adds <code>delta &times; weight &gt;&gt; 12</code> to them in place, and after the draw copies the saved vertices back, second lane first, so the next frame starts from the rest pose.</p>
-  <p>Every one of the disc's 313 lanes parses, and each run stays inside the object it names.</p>
-  <p class="caption">In the port: <code>legaia_actor_formats::monster_archive::{clip_morph_table, clip_morph_weight, apply_clip_morphs}</code>; <code>World::battle_morphed_tmd</code> blends the playing clip's lanes, and both the native window and the browser play page draw the blended mesh.</p>
-  <details class="disclosure" id="clip-morphs-detail">
-    <summary>Detail and provenance: the morph record, the envelope arithmetic and the save / restore pair</summary>
-    <div class="disclosure-body">
-      <p>An action entry's <code>+0x04</code> and <code>+0x08</code> are two <strong>morph lanes</strong>: per-vertex deltas the battle draw blends onto the monster's own mesh while the clip plays. On disc each is a 1-based index (<code>0</code> = none) into the offsets that follow the <code>+0x4C</code> entry array; <code>FUN_800542C8</code> turns it into a pointer (<code>0x80054750..0x800547D8</code>). Every resolved target on the disc is one, 313 lanes in all.</p>
-<pre><code>+0x00  u8      unread
-+0x01  u8      k1   ramp-up start frame
-+0x02  u8      k2   full-weight frame
-+0x03  u8      k3   hold end frame
-+0x04  u8      k4   ramp-down end frame
-+0x05  u8[3]   unread
-+0x08  u32     record_count
-+0x0C  record[record_count]:
-         u32 object         TMD object index
-         u32 first_vertex
-         u32 count
-         count x 8-byte (x, y, z, pad) i16 deltas</code></pre>
-      <p>From <code>+0x08</code> on it is a scene VDF sub-entry (see <a href="../subsystems/field-ambient-fx.html">field ambient fx</a>) behind an eight-byte envelope head.</p>
-      <p>The per-actor draw <code>FUN_80048A08</code> calls <code>FUN_800495C8</code> before it draws (<code>jal</code> at <code>0x80048A7C</code>) and <code>FUN_80049858</code> after (<code>0x800492C0</code>):</p>
-      <ul class="bullets">
-        <li><strong>Weight.</strong> With <code>f = phase &gt;&gt; 4</code> (actor <code>+0x68</code>, frames in 12.4), the lane weight is a trapezoid (<code>0x80049634..0x80049704</code>): <code>((phase - k1*16) &lt;&lt; 12) / ((k2 - k1)*16)</code> while <code>k1 &lt;= f &lt; k2</code>, <code>0x1000</code> while <code>k2 &lt;= f &lt;= k3</code>, <code>((k4*16 - phase) &lt;&lt; 12) / ((k4 - k3)*16)</code> while <code>k3 &lt; f &lt;= k4</code>, else <code>0</code>.</li>
-        <li><strong>Blend.</strong> Per lane (<code>+0x04</code>, then <code>+0x08</code>) and per record, <code>FUN_800495C8</code> finds the object through the mesh's <code>0x1C</code>-stride table (actor table <code>0x801C9370[+0x5A]</code> -&gt; <code>+0x230</code>), saves the <code>count</code> authored vertices from <code>first_vertex</code> into the per-slot buffer at <code>gp[+0xA0C] + 0x1060</code> (<code>0x80049778..0x800497C4</code>), then blends the deltas into them in place through <code>FUN_8005B038</code> at the lane weight (<code>0x800497DC</code>).</li>
-        <li><strong>Restore.</strong> <code>FUN_80049858</code> copies the saved vertices back, lane <code>+0x08</code> first (<code>li t1,0x1</code> at <code>0x80049860</code>, counting down), so overlapping runs unwind to the rest pose and the next frame starts clean.</li>
-      </ul>
-      <p>The decoded rigid pose is not involved: the morph moves the mesh's vertices, and the per-part matrices then place them. <strong>Port.</strong> <code>monster_archive::clip_morph_table</code> builds the per-monster table the indices address, and the scene host installs it on each monster actor with its action clips (<code>Actor::battle_clip_morphs</code>). The animation player keeps the playing entry's two indices;</p>
-      <p><code>World::battle_clip_morph_lanes</code> weighs them at the clip cursor (<code>clip_morph_weight</code>), and <code>World::battle_morphed_tmd</code> blends them into a clone of the monster's TMD (<code>apply_clip_morphs</code>), Both play hosts draw that clone: the native window builds its posed mesh from it, and the browser page poses <code>play_battle_actor_morph</code>'s positions in place of the rest upload. Pinned by <code>engine-core</code>'s <code>battle_clip_morph_disc</code>.</p>
-    </div>
-  </details>
+  <p>The per-actor draw <code>FUN_80048A08</code> calls <code>FUN_800495C8</code> before it draws (<code>jal</code> at <code>0x80048A7C</code>) and <code>FUN_80049858</code> after (<code>0x800492C0</code>):</p>
+  <ul class="bullets">
+    <li><strong>Weight.</strong> With <code>f = phase &gt;&gt; 4</code> (actor <code>+0x68</code>, frames in 12.4), the lane weight is the trapezoid above (<code>0x80049634..0x80049704</code>): <code>((phase - k1*16) &lt;&lt; 12) / ((k2 - k1)*16)</code> while <code>k1 &lt;= f &lt; k2</code>, <code>0x1000</code> while <code>k2 &lt;= f &lt;= k3</code>, <code>((k4*16 - phase) &lt;&lt; 12) / ((k4 - k3)*16)</code> while <code>k3 &lt; f &lt;= k4</code>, else <code>0</code>.</li>
+    <li><strong>Blend.</strong> Per lane (<code>+0x04</code>, then <code>+0x08</code>) and per record, <code>FUN_800495C8</code> finds the object through the mesh's <code>0x1C</code>-stride table (actor table <code>0x801C9370[+0x5A]</code> -&gt; <code>+0x230</code>), saves the <code>count</code> authored vertices from <code>first_vertex</code> into the per-slot buffer at <code>gp[+0xA0C] + 0x1060</code> (<code>0x80049778..0x800497C4</code>), then blends the deltas into them in place through <code>FUN_8005B038</code> at the lane weight (<code>0x800497DC</code>): <code>delta &times; weight &gt;&gt; 12</code>.</li>
+    <li><strong>Restore.</strong> <code>FUN_80049858</code> copies the saved vertices back, lane <code>+0x08</code> first (<code>li t1,0x1</code> at <code>0x80049860</code>, counting down), so overlapping runs unwind to the rest pose and the next frame starts clean.</li>
+  </ul>
+  <p>In the port:</p>
+  <ul class="bullets">
+    <li><code>monster_archive::clip_morph_table</code> builds the per-monster table the indices address, and the scene host installs it on each monster actor with its action clips (<code>Actor::battle_clip_morphs</code>);</li>
+    <li>the animation player keeps the playing entry's two indices, and <code>World::battle_clip_morph_lanes</code> weighs them at the clip cursor (<code>clip_morph_weight</code>);</li>
+    <li><code>World::battle_morphed_tmd</code> blends them into a clone of the monster's TMD (<code>apply_clip_morphs</code>);</li>
+    <li>both play hosts draw that clone: the native window builds its posed mesh from it, and the browser page poses <code>play_battle_actor_morph</code>'s positions in place of the rest upload.</li>
+  </ul>
+  <p class="caption">Kernels: <code>legaia_actor_formats::monster_archive::{clip_morph_table, clip_morph_weight, apply_clip_morphs}</code>. Pinned by <code>engine-core</code>'s <code>battle_clip_morph_disc</code>.</p>
+  <h3 id="engine-playback">How the port plays the stream</h3>
+  <p>The engine plays this stream for battle actors.</p>
+  <ul class="bullets">
+    <li><strong>Decode.</strong> At battle entry the shell decodes each monster's clips into a <code>legaia_engine_battle::battle_anim::MonsterAnimPlayer</code>, an 8.8 fixed-point loop cursor.</li>
+    <li><strong>Blend.</strong> Its <code>tick()</code> blends the keyframes on the cursor's 1/16 nibble through <code>legaia_engine_battle_vm::battle_pose_blend::blend_part_pose</code> (the blend above, retry included, with the loop-window arm of the next-entry rule) into a <code>legaia_anm::PoseFrame</code>: one <code>(translation, rotation)</code> per object, the same shape the field ANM player produces.</li>
+    <li><strong>Deform.</strong> <code>World::tick_battle_animations</code> advances every battle actor's player each frame. The renderer deforms the mesh with the rigid <code>legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot</code> builder (<code>R·v + T</code>, <code>Rz·Ry·Rx</code> about each object's local origin), the same composition as the glTF export below and the site animator.</li>
+    <li><strong>Rate.</strong> The per-tick phase advance is retail-pinned through the entry's rate byte (<code>battle_anim::step_for_rate</code>, the <code>FUN_80047430</code> formula reduced to the normal <code>frame_dt = 1</code>, <code>+0x21D = 8</code> case).</li>
+    <li><strong>Reactions.</strong> <code>World::queue_battle_reaction</code> mirrors the <code>FUN_800402F4</code> staging and <code>tick_battle_animations</code> the knockdown &rarr; get-up chain.</li>
+    <li><strong>Cross-blend.</strong> The decoder's blend into the queued clip is ported with its <code>+0xE</code> Z term. <code>World::battle_tween_target</code> resolves the entry the engine will install at the natural end (the reaction channel's staged entry, a byte staged behind a swing, the swing itself on a re-commit, else the idle), applies retail's HP / <code>&lt; 0x10</code> gate, and hands its frame 0 to the player.</li>
+    <li><strong>Natural end.</strong> The one-shot runs to the frame count (retail's natural end) rather than stopping on its last keyframe. The crossing tick draws the queued frame 0 and moves the actor by the entry's <code>+0xE</code> (<a href="#end-step">the end-of-clip step</a>).</li>
+    <li><strong>Entry head.</strong> The player carries what the tick and the damage kernel read off the committed entry: the <code>+0x84..+0x86</code> loop window (<code>apply_loop_window</code>, run before the natural-end test), the signed <code>+0x0C</code> root speed (<code>root_speed</code>, driven by <code>World::tick_battle_locomotion</code>) and the <code>+0x00..+0x03</code> / <code>+0x10..+0x13</code> / <code>+0x76</code> hit-event side (<code>hit_source</code>, read by <code>World::tick_battle_hit_events</code>).</li>
+    <li><strong>Positional install.</strong> The hosts install a monster's clips by <code>+0x4C</code> index with holes kept (<code>monster_archive::animations_by_entry</code>). A monster's staged anim id is that index, so the compacted <code>animations</code> list would mis-address every entry after the first undecodable one.</li>
+  </ul>
+  <p>The disc-gated <code>battle_anim_real</code> test drives the whole decode &rarr; player &rarr; deform path on a real monster and asserts the posed mesh moves frame to frame.</p>
 </section>
 
 <section class="doc-section" id="texture-pool" data-doc="-">
@@ -657,48 +681,38 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
 
 <section class="doc-section" id="export" data-doc="export">
   <h2>Export (glTF)</h2>
-  <p><code>legaia_actor_formats::monster_gltf::export_glb</code> packs mesh, baked texture and <strong>every</strong> action into one <code>.glb</code>. The rigid-per-object model maps straight onto glTF node animation:</p>
-  <ul class="bullets">
-    <li>each TMD object becomes a node;</li>
-    <li>the keyframe translation and Euler rotation (recomposed as a quaternion in <code>Rz&middot;Ry&middot;Rx</code> order) drive its channels;</li>
-    <li>a root node rotates the rig 180&deg; about X for glTF's Y-up;</li>
-    <li>the per-primitive palettes are baked into a vertical atlas with each vertex's V remapped into its band.</li>
-  </ul>
+  <p><code>legaia_actor_formats::monster_gltf::export_glb(entry, id)</code> packs a monster's mesh, its baked texture and <strong>every</strong> action animation into one binary glTF (<code>.glb</code>).</p>
   <div class="cli"><code>asset monster-archive &hellip; --id N --glb enemy.glb</code></div>
   <p class="caption">The <a href="../monsters.html">enemy table</a> exposes the same export as a per-enemy download button.</p>
-  <details class="disclosure" id="export-detail">
-    <summary>Detail: what the exported glTF contains</summary>
-    <div class="disclosure-body">
-      <p><code>legaia_actor_formats::monster_gltf::export_glb(entry, id)</code> packs a monster's mesh, its baked texture, and <strong>every</strong> action animation into one binary glTF (<code>.glb</code>). CLI: <code>asset monster-archive --id N --glb &lt;out&gt;</code>; the site's enemy table exposes the same export as a download button.</p>
-      <ul class="bullets">
-        <li><strong>Nodes.</strong> The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its <code>translation</code> / <code>rotation</code> channels (the <code>Rz·Ry·Rx</code> order recomposed as a quaternion).</li>
-        <li><strong>Axes.</strong> A root node rotates the rig 180° about X to convert the PSX <code>+Y</code>-down space to glTF's <code>+Y</code>-up.</li>
-        <li><strong>Palettes.</strong> The per-prim CLUTs (<code>cba &amp; 0x3F</code>) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's <code>V</code> remapped into its palette band.</li>
-        <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer.html">the renderer page</a>.</li>
-      </ul>
-    </div>
-  </details>
+  <ul class="bullets">
+    <li><strong>Nodes.</strong> The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its <code>translation</code> / <code>rotation</code> channels (the <code>Rz·Ry·Rx</code> order recomposed as a quaternion).</li>
+    <li><strong>Axes.</strong> A root node rotates the rig 180° about X to convert the PSX <code>+Y</code>-down space to glTF's <code>+Y</code>-up.</li>
+    <li><strong>Palettes.</strong> The per-prim CLUTs (<code>cba &amp; 0x3F</code>) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's <code>V</code> remapped into its palette band.</li>
+    <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer.html">the renderer page</a>.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="how-we-know" data-doc="provenance">
   <h2>How we know</h2>
-  <p>The decoder, draw, installer and commit routines are all traced in the disassembly, and PCSX-Redux captures of live casts pin the runtime behaviour. One reading stays Inferred: the event-frame list as the clip's &ldquo;contact&rdquo; frames.</p>
-  <details class="disclosure">
-    <summary>Decoder, installer and commit routines</summary>
+  <p>The decoder, draw, installer and commit routines are all traced in the disassembly, and PCSX-Redux captures of live casts pin the runtime behaviour. One reading stays Inferred: the event-frame list as the clip's &ldquo;contact&rdquo; frames. Dumps are under <code>ghidra/scripts/funcs/</code>.</p>
+  <details class="disclosure" id="provenance-detail">
+    <summary>The routines, what each proves, and its dump</summary>
     <div class="disclosure-body">
   <table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
-      <tr><td>Packed-stream decoder</td><td><code>FUN_8004998C</code></td><td>9-byte / six-field unpack; linear + angle-wrap interpolation with the Euler-flip retry</td><td><code>8004998c.txt</code></td></tr>
-      <tr><td>Battle draw</td><td><code>FUN_80048A08</code></td><td>12.4 phase at draw <code>+0x68</code>; per-object GTE apply</td><td><code>80048a08.txt</code></td></tr>
-      <tr><td>Anim-node tick</td><td><code>FUN_80047430</code></td><td>Phase advance with rate byte; event-frame consumers at <code>0x80047918</code> / <code>0x80047E28</code> (juggle latch <code>+0x1F7</code>)</td><td><code>80047430.txt</code></td></tr>
-      <tr><td>Monster installer</td><td><code>FUN_80054CB0</code></td><td>Tag scan <code>0x80055338..0x80055408</code> into <code>+0x1EF..+0x1F3</code>; flinch fallback at <code>0x80055428</code></td><td><code>80054cb0.txt</code></td></tr>
+      <tr><td>Packed-stream decoder</td><td><code>FUN_8004998C</code></td><td>9-byte / six-field unpack; frame interpolation, linear + angle-wrap, with the Euler-flip retry</td><td><code>ghidra/scripts/funcs/8004998c.txt</code></td></tr>
+      <tr><td>Per-actor battle draw</td><td><code>FUN_80048A08</code></td><td>Reads the 12.4 phase at draw <code>+0x68</code>, drives the decoder, applies the pose per object through the GTE</td><td><code>ghidra/scripts/funcs/80048a08.txt</code></td></tr>
+      <tr><td>Weapon swept-trail builder</td><td><code>FUN_80048310</code>, emitter <code>FUN_800485BC</code></td><td>A second decoder consumer: calls <code>FUN_8004998C</code> per sweep step, then submits the swept quads through the GTE emitter</td><td><code>ghidra/scripts/funcs/80048310.txt</code>, <code>800485bc.txt</code></td></tr>
+      <tr><td>Anim-node tick</td><td><code>FUN_80047430</code></td><td>Cursor advance with rate byte, end-of-clip detect, commit dispatch; event-frame consumers at <code>0x80047918</code> / <code>0x80047E28</code> (juggle latch <code>+0x1F7</code>)</td><td><code>ghidra/scripts/funcs/80047430.txt</code></td></tr>
+      <tr><td>Monster installer</td><td><code>FUN_80054CB0</code></td><td>Copies the action/effect pointer (record <code>+0x04</code>) into actor <code>+0x230</code>; tag scan <code>0x80055338..0x80055408</code> into <code>+0x1EF..+0x1F3</code>; flinch fallback at <code>0x80055428</code></td><td><code>ghidra/scripts/funcs/80054cb0.txt</code></td></tr>
       <tr><td>Party installer</td><td><code>FUN_80053CB8</code></td><td>Hardcoded <code>[2,3,4,5,0xB]</code></td><td><code>80053cb8.txt</code></td></tr>
-      <tr><td>Anim commit</td><td><code>FUN_8004AD80</code></td><td>id = entry index; knockdown &rarr; get-up chain</td><td><code>8004ad80.txt</code></td></tr>
-      <tr><td>Damage primitive</td><td><code>FUN_800402F4</code></td><td>Reaction staged from the tag map</td><td><code>800402f4.txt</code></td></tr>
-      <tr><td>First-match tag search</td><td><code>FUN_80050E2C</code></td><td>Attack-anim lookup, <code>0xFF</code> sentinel</td><td><code>80050e2c.txt</code></td></tr>
+      <tr><td>Anim commit / transition</td><td><code>FUN_8004AD80</code></td><td>id &rarr; entry install (id = entry index), <code>+0x1D9</code> convergence, reaction chaining (knockdown &rarr; get-up), dynamic party art slots</td><td><code>ghidra/scripts/funcs/8004ad80.txt</code></td></tr>
+      <tr><td>Damage primitive</td><td><code>FUN_800402F4</code></td><td>Stages the target's hit reaction from the <code>+0x1EF</code> map</td><td><code>ghidra/scripts/funcs/800402f4.txt</code></td></tr>
+      <tr><td>First-match tag search</td><td><code>FUN_80050E2C</code></td><td>Attack-anim lookup over the entry-pointer array, <code>0xFF</code> sentinel</td><td><code>ghidra/scripts/funcs/80050e2c.txt</code></td></tr>
       <tr><td>Effect-script walker</td><td><code>FUN_801DEA50</code> (battle overlay)</td><td>Gate / effect / offset semantics</td><td><code>overlay_battle_action_801dea50.txt</code></td></tr>
-      <tr><td>Clip morphs</td><td><code>FUN_800495C8</code> / <code>FUN_80049858</code> / <code>FUN_8005B038</code></td><td>Envelope weight, save and in-place blend; restore</td><td><code>800495c8.txt</code>, <code>80049858.txt</code></td></tr>
+      <tr><td>Clip-morph lanes</td><td><code>FUN_800495C8</code> / <code>FUN_8005B038</code></td><td>Envelope weight, vertex save, in-place delta blend</td><td><code>ghidra/scripts/funcs/800495c8.txt</code>, <code>8005b038.txt</code></td></tr>
+      <tr><td>Clip-morph restore</td><td><code>FUN_80049858</code></td><td>Copies the saved vertices back, lane <code>+0x08</code> first</td><td><code>ghidra/scripts/funcs/80049858.txt</code></td></tr>
       <tr><td>Texture-pool loader</td><td><code>FUN_80055468</code></td><td>15 palettes + 4bpp page</td><td><code>80055468.txt</code></td></tr>
       <tr><td>Slot loader</td><td><code>FUN_800542C8</code></td><td><code>(id-1) &times; 0x14000</code> slot, literal <code>0x28</code>-sector read at <code>0x80054608</code>, LZS from <code>slot + 4</code></td><td><code>800542c8.txt</code></td></tr>
       <tr><td>AI cast pick</td><td><code>FUN_801E9FD4</code> (battle overlay)</td><td>Reverse slot pairing; clip written to <code>+0x1E7</code> / <code>+0x1E0</code> at <code>0x801EA53C</code> / <code>0x801EA540</code></td><td>overlay dump</td></tr>
@@ -707,28 +721,22 @@ v5 = b7 | (b8 &amp; 0xf0) &lt;&lt; 4     rz</code></pre>
   </table>
     </div>
   </details>
-  <details class="disclosure" id="provenance-detail">
-    <summary>Per-routine provenance, and what the disc cannot pin</summary>
-    <div class="disclosure-body">
-      <ul class="bullets">
-        <li><code>FUN_8004998c</code> - packed-stream decoder + frame interpolation (<code>ghidra/scripts/funcs/8004998c.txt</code>).</li>
-        <li><code>FUN_80048a08</code> - per-actor battle draw; reads the phase, drives the decoder, applies the pose per object (<code>ghidra/scripts/funcs/80048a08.txt</code>).</li>
-        <li><code>FUN_80048310</code> - a second decoder consumer: the weapon swept-trail builder (documented in <a href="../subsystems/battle.html">battle</a>) calls <code>FUN_8004998c</code> per sweep step, then submits the swept quads through the GTE emitter <code>FUN_800485bc</code>. Ported: <code>render-kernels::battle_trail</code> + <code>render-kernels::battle_trail</code>, sweeping the engine's pose-history ring instead of re-decoding (<code>ghidra/scripts/funcs/80048310.txt</code>, <code>800485bc.txt</code>).</li>
-        <li><code>FUN_800495c8</code> / <code>FUN_8005b038</code> - the clip-morph lanes: envelope weight, vertex save, in-place delta blend (<code>ghidra/scripts/funcs/800495c8.txt</code>, <code>8005b038.txt</code>).</li>
-        <li><code>FUN_80049858</code> - the clip-morph restore: copies the saved vertices back, lane <code>+0x08</code> first (<code>ghidra/scripts/funcs/80049858.txt</code>).</li>
-        <li><code>FUN_80054cb0</code> - monster init; copies the action/effect pointer (record <code>+0x04</code>) into actor <code>+0x230</code> and builds the <code>+0x1EF..+0x1F3</code> tag map (<code>ghidra/scripts/funcs/80054cb0.txt</code>).</li>
-        <li><code>FUN_80047430</code> - per-frame anim-node tick: cursor advance, end-of-clip detect, commit dispatch (<code>ghidra/scripts/funcs/80047430.txt</code>). Its own caller is not in the dump corpus (open).</li>
-        <li><code>FUN_8004AD80</code> - anim commit/transition: id &rarr; entry install, <code>+0x1D9</code> convergence, reaction chaining, dynamic party art slots (<code>ghidra/scripts/funcs/8004ad80.txt</code>).</li>
-        <li><code>FUN_800402F4</code> - damage primitive; stages the target's hit reaction from the <code>+0x1EF</code> map (<code>ghidra/scripts/funcs/800402f4.txt</code>).</li>
-        <li><code>FUN_80050E2C</code> - <strong>first-match</strong> tag search over the entry-pointer array. Signature <code>(table, tag, count) -&gt; idx_or_0xFF</code>; both <code>count</code> and the result are byte-truncated, so a table longer than 255 entries is unrepresentable and index <code>0xFF</code> is indistinguishable from the "not found" sentinel. Ported as <code>legaia_actor_formats::monster_archive::find_action_by_tag</code> (sentinel surfaced as <code>None</code>).</li>
-      </ul>
-      <p><code>ghidra/scripts/funcs/80050e2c.txt</code> disassembles the whole 72-byte body of <code>FUN_80050E2C</code>, including the returning <code>addiu v0,zero,0xff</code> at <code>0x80050e68</code>.</p>
-      <p>Both the search port and the reaction-map port take their tags from <code>action_tags</code>, which walks <strong>every</strong> entry in the <code>+0x4C</code> array. That matters: <code>animations</code> skips entries whose keyframe stream is empty or malformed, and since the engine addresses animations by raw entry index (<code>+0x1DA</code>), pairing an index against the filtered list mis-maps it.</p>
-      <p>Two properties of the map are <strong>not observable on the retail disc</strong>, so no disc-gated test can pin them and the CI-side synthetic tests in <code>legaia_actor_formats::monster_archive::animation</code> are what hold them: no shipped monster duplicates a reaction tag (so last-wins and first-wins agree everywhere on disc), and every monster carrying a light-flinch entry also carries a real tag-4 knockdown (so the fallback never fires).</p>
-      <p>The disc-gated <code>monster_reaction_maps_match_an_independent_last_wins_transcription</code> checks the port against a separate transcription of the loop over all 120 archives and reports the duplicate-tag census rather than asserting a behaviour it cannot reach.</p>
-    </div>
-  </details>
-  <p>Open: the caller of the anim-node tick is not in the dump corpus. Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/monster-animation.md" target="_blank" rel="noopener"><code>docs/formats/monster-animation.md</code></a>.</p>
+  <p>The trail builder is documented on <a href="../subsystems/battle.html">battle</a> and ported as <code>render-kernels::battle_trail</code>, which sweeps the engine's pose-history ring instead of re-decoding.</p>
+  <h3 id="first-match-search">The first-match search and the tags it reads</h3>
+  <p><code>FUN_80050E2C</code> is a <strong>first-match</strong> tag search with the signature <code>(table, tag, count) -&gt; idx_or_0xFF</code>. Both <code>count</code> and the result are byte-truncated, so a table longer than 255 entries is unrepresentable and index <code>0xFF</code> is indistinguishable from the "not found" sentinel. It is ported as <code>legaia_actor_formats::monster_archive::find_action_by_tag</code> (sentinel surfaced as <code>None</code>).</p>
+  <p><code>ghidra/scripts/funcs/80050e2c.txt</code> disassembles the whole 72-byte body of <code>FUN_80050E2C</code>, including the returning <code>addiu v0,zero,0xff</code> at <code>0x80050e68</code>.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: pair an entry index with the unfiltered list</p>
+    <p>Both the search port and the reaction-map port take their tags from <code>action_tags</code>, which walks <strong>every</strong> entry in the <code>+0x4C</code> array. That matters: <code>animations</code> skips entries whose keyframe stream is empty or malformed, and since the engine addresses animations by raw entry index (<code>+0x1DA</code>), pairing an index against the filtered list mis-maps it.</p>
+  </aside>
+  <h3 id="not-on-disc">What the retail disc cannot pin</h3>
+  <p>Two properties of the reaction map are <strong>not observable on the retail disc</strong>, so no disc-gated test can pin them and the CI-side synthetic tests in <code>legaia_actor_formats::monster_archive::animation</code> are what hold them:</p>
+  <ul class="bullets">
+    <li>no shipped monster duplicates a reaction tag, so last-wins and first-wins agree everywhere on disc;</li>
+    <li>every monster carrying a light-flinch entry also carries a real tag-4 knockdown, so the fallback never fires.</li>
+  </ul>
+  <p>The disc-gated <code>monster_reaction_maps_match_an_independent_last_wins_transcription</code> checks the port against a separate transcription of the loop over all 120 archives and reports the duplicate-tag census rather than asserting a behaviour it cannot reach.</p>
+  <p>Open: the caller of the anim-node tick <code>FUN_80047430</code> is not in the dump corpus. Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/monster-animation.md" target="_blank" rel="noopener"><code>docs/formats/monster-animation.md</code></a>.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
