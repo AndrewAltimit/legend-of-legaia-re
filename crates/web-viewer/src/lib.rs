@@ -510,15 +510,17 @@ const WALK_FIELD_MAP_LEN: usize = 0x12000;
 /// `ProtIndex`/CDNAME machinery (the world-overview viewer already has the raw
 /// PROT.DAT bytes in hand):
 ///
-/// - **Walk `.MAP`** is the entry two slots before the kingdom block start
-///   (`prot_base - 2`), whose extended on-disc footprint is exactly
-///   `WALK_FIELD_MAP_LEN` (`0x12000`): the `.MAP` is slot 0 of the scene
-///   block and the bundle `prot_base` names is slot 2 (pinned 14/14 against
-///   a live `map01` walk capture). Falls back to scanning the block when that
-///   slot isn't a `0x12000` entry.
+/// - **Walk `.MAP`** is extraction entry `prot_base - 2`, whose extended
+///   on-disc footprint is exactly `WALK_FIELD_MAP_LEN` (`0x12000`):
+///   `prot_base` is the scene's raw CDNAME number (`85` for `map01`), and
+///   raw numbers sit two above extraction indices, so Drake's `.MAP` is
+///   entry `0083` (`0084` its `.PCH`, `0085` the field-object pack; pinned
+///   14/14 against a live `map01` walk capture). Falls back to scanning the
+///   block when that entry isn't a `0x12000` one.
 /// - **Floor-height LUT** is `man[+0x02..+0x22]` (16 `s16` LE) from the kingdom
 ///   bundle's MAN slot (slot 2), the same bytes `Scene::field_floor_height_lut`
-///   reads.
+///   reads; the bundle is extraction entry `prot_base` or `prot_base + 1`
+///   (`0086` for Drake), probed in that order.
 ///
 /// Reuses [`legaia_scene_formats::field_objects::build_ground_heightfield`] for the grid
 /// math, with the overworld's cell gate. Returns `None` when either source can't be resolved.
