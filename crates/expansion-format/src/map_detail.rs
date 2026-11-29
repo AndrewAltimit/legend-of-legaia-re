@@ -361,8 +361,9 @@ pub struct DecalDef {
     pub size_jitter: f32,
     /// Yaw range in degrees (a single decal takes `yaw[0]`).
     pub yaw: [f32; 2],
-    /// `4` is a rectangle; `5..=16` an inscribed polygon (a round stain, an
-    /// octagonal cap).
+    /// Corner count, `3..=16` (the checker rejects anything else; the build
+    /// clamps): `4` is a rectangle, `3` and `5..=16` an inscribed polygon (a
+    /// round stain, an octagonal cap).
     pub sides: u8,
     /// Modulation colour: `[128, 128, 128]` draws the texel as it is.
     pub color: [u8; 3],
