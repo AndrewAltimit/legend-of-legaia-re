@@ -7,8 +7,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>The <code>.dpk</code> payloads are the <code>sound_data2</code> PROT family (<code>0877</code>..<code>0885</code>); <code>bse.dat</code> is the battle SFX descriptor bank, loaded from battle init (<code>FUN_800513F0</code>), not at boot</dd>
+    <dt>Where</dt><dd>The <code>.dpk</code> payloads are the <code>sound_data2</code> PROT family (<code>0877</code>..<code>0885</code>); <a href="bse-dat.html"><code>bse.dat</code></a> is the battle SFX descriptor bank, loaded from battle init (<code>FUN_800513F0</code>), not at boot</dd>
     <dt>Magic</dt><dd>none - a string cluster in <code>SCUS_942.54</code> at RAM <code>0x8007B380</code> (file offset <code>0x6BB80</code>)</dd>
+    <dt>Retail reader</dt><dd><code>FUN_8001FA88</code> (battle sound loader), <code>FUN_8001FC00</code> (streaming-asset loader), <code>FUN_8001FE70</code> (chunk walker), <code>FUN_8001F7C0</code> (field-file loader)</dd>
     <dt>In the port</dt><dd><code>legaia_container_formats::sound_pack</code> (<code>extract</code> returns the reconstituted VAB + SEQ); walker <code>parse_streaming_with(.., StreamTerminator::TypeTwo)</code></dd>
     <dt>Confidence</dt><dd>Confirmed - loader, path builders and chunk walker traced (<a href="#how-we-know">how we know</a>); VAB reconstitution byte-verified across <code>0877</code>..<code>0885</code></dd>
     <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a></dd>
@@ -17,11 +18,11 @@
 
 <section class="doc-section" id="dpk-payload">
   <h2>The <code>.dpk</code> sound pack is a VAB + SEQ bundle</h2>
-  <p>A per-scene sound pack is a <strong>VAB followed by a SEQ</strong> in a streaming-chunk container - not a novel <code>.MAP</code> / <code>.PCH</code> / <code>.spk</code> layout. Each chunk is <code>[u32 (type &lt;&lt; 24) | size][payload, 4-padded]</code>; the walk ends on the type-2 chunk, which is itself the SEQ.</p>
+  <p>A per-scene sound pack is a <strong>VAB followed by a SEQ</strong> in a streaming-chunk container - not a novel <code>.MAP</code> / <code>.PCH</code> / <code>.spk</code> layout. Each chunk is <code>[u32 (type &lt;&lt; 24) | (size &amp; 0xFFFFFF)][size bytes, 4-padded]</code>, the walker advances by <code>(size &amp; ~3) + 4</code>, and the walk ends on the type-2 chunk, which is itself the SEQ.</p>
   <div class="byte-map" role="img" aria-label="Chunk header: type in the top byte, size in the low 24 bits, then the 4-padded payload">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">size (low 24 bits)</span><span class="bm-size">u24</span></div>
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">+0</span><span class="bm-name">size (low 24 bits)</span><span class="bm-size">u24</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+3</span><span class="bm-name">type</span><span class="bm-size">u8</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">payload, padded to 4</span><span class="bm-size">size</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+4</span><span class="bm-name">payload</span><span class="bm-size">size bytes, padded to 4</span></div>
   </div>
   <figure class="diagram">
     <svg viewBox="0 0 840 180" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A .dpk pack: chunk type 0 holds the VAB header, type 1 the VAB samples, type 2 the SEQ terminator; types 0 and 1 concatenate into one VAB">
@@ -51,14 +52,23 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Decisive invariant:</strong> type-0 + type-1 reconstitute one contiguous VAB whose header <code>total_size</code> equals <code>chunk[0].size + chunk[1].size</code>. Holds across <code>0877</code>&ndash;<code>0885</code> (PROT 0877: <code>0x2820 + 0x1BA90 = 0x1E2B0</code>).</li>
-    <li><strong>Type-1 depends on the consumer.</strong> On the graphics battle-init walk, the type-1 handler is the TIM/CLUT upload; in a sound pack it is the VAB's sample pool.</li>
-    <li>The content shape matches the <a href="scene-bundles.html">scene_vab_stream</a> BGM wrapper; only the container differs.</li>
+    <li><strong>Decisive invariant:</strong> type-0 + type-1 reconstitute one contiguous VAB whose header <code>total_size</code> (<code>+0x0C</code>) equals <code>chunk[0].size + chunk[1].size</code>. It holds, byte-verified, across <code>0877</code>&ndash;<code>0885</code> (PROT 0877: <code>0x2820 + 0x1BA90 = 0x1E2B0</code>). The reconstituted VAB parses with <code>psx_vab</code> and the terminator SEQ with <code>psx_seq</code>.</li>
+    <li><strong>Type-1 depends on the consumer.</strong> On the graphics battle-init walk, <code>FUN_8001FE70</code>'s type-1 handler is the TIM/CLUT upload (<code>FUN_800198E0</code>); a sound pack's type-1 chunk is not a TIM but the VAB's sample pool.</li>
+    <li><strong>Not a bare VAG-record container.</strong> The VAG samples are the type-1 section <em>of a VAB</em>, indexed by the type-0 header, not a header-less stream.</li>
+    <li>The content shape matches the <a href="scene-bundles.html">scene_vab_stream</a> BGM wrapper (VAB + SEQ); only the container differs: type-2-terminated streaming chunks here, the chunk0-prefixed form there.</li>
   </ul>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: same walker, different terminator</p>
-    <p>The chunk walker is the one the <a href="data-field.html">DATA_FIELD</a> dispatcher models, but it ends on a type-<code>0x02</code> chunk (non-zero size) where DATA_FIELD ends on a zero-size header - so the DATA_FIELD parser mis-reads a <code>.dpk</code>. Use <code>StreamTerminator::TypeTwo</code>.</p>
+    <p>The chunk walker is the one the <a href="data-field.html">DATA_FIELD</a> dispatcher models, but <code>FUN_8001FE70</code> ends on a type-<code>0x02</code> chunk (non-zero size) where the DATA_FIELD walker <code>FUN_8002541C</code> ends on a zero-size header - so the DATA_FIELD parser mis-reads a <code>.dpk</code>. Use <code>legaia_container_formats::parse_streaming_with(buf, max, StreamTerminator::TypeTwo)</code>.</p>
   </aside>
+  <h3 id="dpk-consumer">Who reads the pack</h3>
+  <p><code>FUN_8001FA88</code> loads the per-scene <code>.dpk</code> into the caller's buffer (<code>param_3</code>) and does <strong>not</strong> read it. The consumer is <code>FUN_8001FE70</code>, which battle init <code>FUN_800513F0</code> calls on that same buffer right after the load (<code>ghidra/scripts/funcs/800513f0.txt:405-413</code> passes <code>gp[0xA8C]</code> to both).</p>
+  <p><code>FUN_8001FE70</code> (<code>ghidra/scripts/funcs/8001fe70.txt</code>) is the generic streaming-chunk walker: type <code>1</code> goes to <code>FUN_800198E0</code>, type <code>2</code> is the terminator. Against the disc, PROT <code>0877</code> (<code>sound_data2</code>) walks cleanly as <code>[type 0: 0x2820][type 1: 0x1BA90][type 2: terminator]</code>, and the type-<code>2</code> marker lands inside the file.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the loader's hardcoded <code>0x37A</code> is not the <code>.dpk</code></p>
+    <p>Raw TOC <code>0x37A</code> is extraction 888, which is <a href="bse-dat.html"><code>bse.dat</code></a>, and that load is on the retail branch. It sits in the same PROT block but does not tie the <code>.dpk</code> file name to it. The <code>.dpk</code> is the routine's other load, <code>param_1 + 5</code>.</p>
+  </aside>
+  <p>Tests (disc-gated): <code>sound_pack_stream_real</code> pins the clean type-2 walk of PROT <code>0877</code>; <code>sound_pack_vab_seq_real</code> pins the VAB + SEQ reconstitution. The decoder is <code>legaia_container_formats::sound_pack</code> (<code>crates/container-formats/src/sound_pack.rs</code>).</p>
 </section>
 
 <section class="doc-section" id="cluster-layout">
@@ -71,9 +81,9 @@
       <tr><td><code>0x8007B38C</code></td><td><code>"sound\"</code></td><td>Path prefix for streaming-asset loads.</td></tr>
       <tr><td><code>0x8007B394</code></td><td><code>".spk"</code></td><td>SPU sample bank.</td></tr>
       <tr><td><code>0x8007B39C</code></td><td><code>".LZS"</code></td><td>Compressed wrapper (per-file).</td></tr>
-      <tr><td><code>0x8007B3A4</code></td><td>8 bytes</td><td><strong>Not sound data</strong> - the per-character equipment-swap selector bytes read by a graphics-side routine; adjacent in BSS but unrelated (<a href="#not-a-sound-consumer">trap below</a>).</td></tr>
-      <tr><td><code>0x8007B3AC</code></td><td><code>"bse.dat"</code></td><td>Battle SFX descriptor-bank file name (loaded at battle init).</td></tr>
-      <tr><td><code>0x8007B3B4</code></td><td><code>".dpk"</code></td><td>Per-scene sound pack - the VAB + SEQ bundle above.</td></tr>
+      <tr><td><code>0x8007B3A4</code></td><td>8 bytes</td><td><strong>Not sound data</strong> - the per-character equipment-swap selector bytes read by a graphics-side routine; adjacent to the path strings in the data section but unrelated (<a href="#not-a-sound-consumer">trap below</a>).</td></tr>
+      <tr><td><code>0x8007B3AC</code></td><td><code>"bse.dat"</code></td><td>Battle SFX descriptor-bank file name (loaded at battle init; <a href="bse-dat.html">bse.dat</a>).</td></tr>
+      <tr><td><code>0x8007B3B4</code></td><td><code>".dpk"</code></td><td>Per-scene sound pack - the VAB + SEQ bundle above, the format <code>FUN_8001FA88</code> loads.</td></tr>
       <tr><td><code>0x8007B3BC</code></td><td><code>".MAP"</code></td><td><strong>Not sound.</strong> The <a href="field-map.html">field map</a> <code>DATA\FIELD\&lt;scene&gt;.MAP</code>, loaded by <code>FUN_8001F7C0</code>.</td></tr>
       <tr><td><code>0x8007B3C4</code></td><td><code>".PCH"</code></td><td><strong>Not sound.</strong> The <a href="scene-v12-table.html">walk-on trigger sidecar</a> <code>&lt;scene&gt;.PCH</code>, loaded by <code>FUN_8001F7C0</code>.</td></tr>
       <tr><td><code>0x8007B3CC</code></td><td><code>".LZS"</code></td><td>Duplicate, fallback.</td></tr>
@@ -83,24 +93,41 @@
   </table>
   <aside class="callout callout-trap" id="not-a-sound-consumer">
     <p class="callout-title">Trap: a graphics routine that looks like a sound consumer</p>
-    <p>A third routine reads the <code>0x8007B3A4</code>/<code>0x8007B3A8</code> bytes and looks like a sound consumer, but it is the character-TMD equipment-conditional group-transform swap - a graphics function. See <a href="character-mesh.html">character-mesh</a> and <a href="#how-we-know">how we know</a>.</p>
+    <p>A third routine the locator flags, <code>FUN_8001EBEC</code>, reads <code>_DAT_8007B824</code> and the tables at <code>0x8007B3A4</code> / <code>0x8007B3A8</code>. It is not an extension dispatcher and not part of the sound subsystem: it is the character-TMD equipment-conditional group-transform swap, a graphics function.</p>
+    <p>The eight bytes are its per-character selector tables: 3 equip-condition offsets at <code>0x8007B3A4</code> and 3 group indices at <code>0x8007B3A8</code>. It reads the loaded battle-character TMD pointers from <code>DAT_8007C018[_DAT_8007B824 + 0..2]</code>, where <code>_DAT_8007B824</code> is the party base index, and copies group transforms. See <a href="character-mesh.html">character-mesh</a> and <a href="#how-we-know">how we know</a>.</p>
   </aside>
+  <h3 id="consumers">The two sound-side consumers</h3>
+  <p>Two functions in the executable touch the cluster as sound code (located with <code>ghidra/scripts/find/find_sound_path_builders.py</code>).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Function</th><th>Role</th><th>Strings it touches</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_8001FA88</code></td><td><strong>Battle sound loader</strong> (<code>bse.dat</code> + the per-set <code>.dpk</code>), called once per battle from battle init</td><td><code>0x8007B3AC</code> (<code>bse.dat</code>), <code>0x8007B3B4</code> (<code>.dpk</code>)</td></tr>
+      <tr><td><code>FUN_8001FC00</code></td><td><strong>Streaming-asset loader</strong>: builds paths under the <code>sound\</code> prefix; the XA / <code>.pac</code> / <code>STR</code> consumer</td><td><code>0x8007B38C</code> (<code>sound\</code>)</td></tr>
+    </tbody>
+  </table></div>
+  <p><code>FUN_8001FA88</code> allocates a <code>0x1800</code>-byte buffer at <code>_DAT_8007B8D0</code> and loads <code>bse.dat</code> into it. Its dev branch then assembles <code>h:\main\bg\domepack\&lt;name&gt;.dpk</code> (template at <code>0x800105C8</code> + the extension at <code>0x8007B3B4</code>) and opens it.</p>
 </section>
 
 <section class="doc-section" id="map-and-pch-are-field-files">
   <h2><code>.MAP</code> and <code>.PCH</code> are field files</h2>
-  <p>The cluster is a run of short path strings several loaders share, not a sound table. <code>.MAP</code> and <code>.PCH</code> are referenced once each, by the field-file loader <code>FUN_8001F7C0</code>, which has two branches:</p>
+  <p>The cluster is a run of short path strings several loaders share, not a sound table. Every reference to it is a <code>lui</code> + <code>addiu</code> pair; there is no pointer word to any of the strings.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>String</th><th>Referenced by</th><th>Site</th></tr></thead>
+    <tbody>
+      <tr><td><code>.spk</code></td><td>streaming-asset loader <code>FUN_8001FC00</code>, dev branch only (<code>sound\</code> + name + <code>.spk</code>; skipped when <code>_DAT_8007B8C2 != 0</code> at <code>0x8001FC4C</code>)</td><td><code>0x8001FCA8</code></td></tr>
+      <tr><td>first <code>.LZS</code></td><td>field-load step <code>FUN_80020118</code></td><td><code>0x80020170</code></td></tr>
+      <tr><td>second <code>.LZS</code></td><td>transition streamer <code>FUN_80021934</code></td><td><code>0x80021AAC</code></td></tr>
+      <tr><td><code>.pac</code></td><td><code>FUN_800255B8</code></td><td><code>0x800256D0</code></td></tr>
+      <tr><td><code>.MAP</code></td><td>field-file loader <code>FUN_8001F7C0</code></td><td><code>0x8001F834..0x8001F83C</code></td></tr>
+      <tr><td><code>.PCH</code></td><td>field-file loader <code>FUN_8001F7C0</code></td><td><code>0x8001F8CC..0x8001F8D4</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>The field-file loader has two branches:</p>
   <ul class="bullets">
-    <li><strong>Dev branch.</strong> It builds <code>DATA\FIELD\</code> + scene name + <code>.MAP</code> into the caller's buffer, the same stem + <code>.PCH</code> into buffer <code>+0x12000</code> (zero-filling one sector when the open fails), then the scene's <code>efect.dat</code>.</li>
-    <li><strong>Retail branch</strong> (<code>0x8001F9A4..0x8001F9B4</code>). It reads <code>0x28</code> sectors from the scene block in one call: the <code>0x12000</code>-byte <a href="field-map.html">field map</a>, the one-sector <a href="scene-v12-table.html">walk-on trigger sidecar</a> and the prescript after it.</li>
+    <li><strong>Dev branch.</strong> It builds <code>DATA\FIELD\</code> (<code>0x80010490</code>) + the scene name + <code>.MAP</code> and reads it into the caller's buffer. It then reads the same stem + <code>.PCH</code> into buffer <code>+0x12000</code>, zero-filling <code>0x800</code> bytes (one sector) there when the open fails (<code>0x8001F8F0..0x8001F908</code>). Last it reads <code>h:\PROT\FIELD\&lt;scene&gt;\efect.dat</code> into <code>_DAT_8007B8D0</code>.</li>
+    <li><strong>Retail branch</strong> (<code>0x8001F9A4..0x8001F9B4</code>). It reads <code>0x28</code> sectors from the scene block's base in one call: the <code>0x12000</code>-byte map, the one-sector <code>.PCH</code> and the prescript after it.</li>
   </ul>
-  <p>Both files are on the retail disc; neither is a PsyQ SoundArtist intermediate.</p>
-  <p>The other strings each belong to one loader:</p>
-  <ul class="bullets">
-    <li><code>.spk</code> is built only on the dev branch of <code>FUN_8001FC00</code>;</li>
-    <li>the two <code>.LZS</code> belong to the field-load step <code>FUN_80020118</code> and the transition streamer <code>FUN_80021934</code>;</li>
-    <li><code>.pac</code> belongs to <code>FUN_800255B8</code>.</li>
-  </ul>
+  <p>So <code>.MAP</code> is the <a href="field-map.html">field map</a> (slot 0 of every scene block, the fixed <code>0x12000</code> footprint) and <code>.PCH</code> the <a href="scene-v12-table.html">walk-on trigger sidecar</a> (slot 1, one <code>0x800</code> sector). Both files are on the retail disc; neither is a PsyQ SoundArtist intermediate.</p>
 </section>
 
 <section class="doc-section" id="bse-dat-header">
@@ -110,30 +137,30 @@
   <div class="byte-map" role="img" aria-label="bse.dat: u16 tag, u16 byte offset of the record table, then 8-byte records">
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">tag</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">table offset (rounded even) = 4</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+4</span><span class="bm-name">8-byte SFX descriptor records ...</span><span class="bm-size">n &times; 8</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+4</span><span class="bm-name">8-byte SFX descriptor records</span><span class="bm-size">n &times; 8</span></div>
   </div>
-  <p>The loader computes <code>gp[0x678] = base + (word@2 &amp; ~1)</code> - a round-to-even byte offset, not a record-count divisor.</p>
+  <p>The loader (<code>ghidra/scripts/funcs/8001fa88.txt</code>) reads <code>count = *(u16 *)(bse_base + 2)</code> and computes <code>gp[0x678] = bse_base + (count &amp; ~1)</code>, written in the code as <code>(count/2)*2</code>. So <code>gp[0x678] = base + (word@2 &amp; ~1)</code>: the <code>&gt;&gt;1 &hellip; *2</code> is a round-to-even of a byte offset, not a division of the data and not a record-count divisor.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: "two sections" overstates the split</p>
-    <p><code>@2</code> is <code>4</code> in both retail carriers, so the "second section" is simply the record table and nothing precedes it but the header. What follows the table in entry 888 belongs to a different file - a foreign VAB tone table left in the sector.</p>
+    <p><code>@2</code> is <code>4</code> in both retail carriers, so the "second section" is simply the record table and nothing precedes it but the header. What follows the table in entry 888 belongs to a different file - a foreign VAB tone table left in the sector (<a href="bse-dat.html#residue">bse.dat &sect; residue</a>).</p>
   </aside>
   <p>The pointer indexes the battle-loaded bank, not the per-scene <code>.dpk</code>. The records use the <a href="sfx-table.html#ids-above-0x200">SFX descriptor</a> columns, for cue ids <code>&ge; 0x200</code>.</p>
 </section>
 
 <section class="doc-section" id="dev-build-vs-retail-build-paths">
   <h2>Dev-build vs retail-build paths: only one runs on a disc</h2>
-  <p>Both path builders carry a debug-flag carve-out (<code>_DAT_8007B8C2</code>):</p>
+  <p>Both <code>FUN_8001FA88</code> and <code>FUN_8001FC00</code> carry a debug-flag carve-out (<code>_DAT_8007B8C2</code>):</p>
   <ul class="bullets">
-    <li><strong>Retail branch</strong> (flag non-zero, the value retail boots with) loads sound data by PROT index via the index-based loader: raw TOC <code>0x37A</code> = extraction 888, which is <code>bse.dat</code> rather than the <code>.dpk</code>, plus <code>param_1 + 5</code> for the per-set pack.</li>
-    <li><strong>Dev branch</strong> (flag zero) opens an <code>h:\main\bg\domepack\&lt;name&gt;.dpk</code> path through a helper that is <code>strcpy</code>, a dev-station host trap (<code>break 0x103</code>), then fseek/fread/fclose. Retail hardware cannot service it.</li>
+    <li><strong>Retail branch</strong> (flag non-zero, the value retail boots with) loads sound data by PROT index via the index-based loader <code>FUN_8003EB98</code>: raw TOC <code>0x37A</code> = extraction 888, which is <code>bse.dat</code> rather than the <code>.dpk</code>, plus <code>param_1 + 5</code> for the per-set pack.</li>
+    <li><strong>Dev branch</strong> (flag zero) opens an <code>h:\main\bg\domepack\&lt;name&gt;.dpk</code> path through <code>FUN_8003E6BC</code>. That helper does no name resolution: it is <code>strcpy</code>, then <code>FUN_800608F0</code> (<code>break 0x103</code>, a dev-station host trap), then fseek/fread/fclose. Retail hardware cannot service it.</li>
   </ul>
-  <p>Only the retail branch runs on a real disc; the dev branch is a build-time artefact whose paths are not in the filesystem. The same split appears in the <a href="../subsystems/asset-loader.html">asset loader</a>, so it is a pattern that repeats across loading subsystems.</p>
+  <p>Only the retail branch runs on a real disc; the dev branch is a build-time artefact whose paths are not in the filesystem. The same split appears in the <a href="../subsystems/asset-loader.html">asset loader</a>'s <code>FUN_800255B8</code>, so it is a pattern that repeats across loading subsystems.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
   <p>The loader, both path builders and the chunk walker are traced, and the VAB reconstitution is byte-verified across <code>0877</code>..<code>0885</code>.</p>
-  <details class="disclosure"><summary>Provenance by function</summary>
+  <details class="disclosure"><summary>Provenance by function</summary><div class="disclosure-body">
   <div class="table-wrap"><table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -145,7 +172,7 @@
       <tr><td>Disc check</td><td>PROT <code>0877</code>..<code>0885</code></td><td>PROT <code>0877</code> walks as <code>[0: 0x2820][1: 0x1BA90][2: SEQ]</code>; <code>0x2820 + 0x1BA90 == 0x1E2B0</code> = the VAB's declared <code>total_size</code>; verified across <code>0877</code>..<code>0885</code></td><td>-</td></tr>
     </tbody>
   </table></div>
-  </details>
+  </div></details>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -154,6 +181,8 @@
     <span class="see-also-label">Reference</span>
     <a href="vab.html">VAB sound bank</a>
     <a href="seq.html">SEQ sequence</a>
+    <a href="bse-dat.html">bse.dat</a>
+    <a href="field-map.html">Field map</a>
     <a href="data-field.html">DATA_FIELD streaming</a>
     <a href="../subsystems/audio.html">Audio stack</a>
     <a href="../subsystems/asset-loader.html">Asset loader</a>

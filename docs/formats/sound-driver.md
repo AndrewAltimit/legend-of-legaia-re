@@ -10,7 +10,7 @@ The SCUS string cluster at RAM `0x8007B380` (file offset `0x6BB80`) holds the fi
 | `0x8007B38C` | `"sound\"` | Path prefix for streaming-asset loads. |
 | `0x8007B394` | `".spk"` | SPU sample bank. |
 | `0x8007B39C` | `".LZS"` | Compressed wrapper (per-file). |
-| `0x8007B3A4` | 8 bytes | **Not sound data.** This window holds the per-character equipment-swap selector bytes (3 equip-condition offsets at `0x8007B3A4` + 3 group indices at `0x8007B3A8`) consumed by the graphics-side `FUN_8001EBEC` - see [character-mesh.md § equipment-conditional group-transform swap](character-mesh.md#10-group-cap--equipment-conditional-swap). Adjacent to the path cluster in BSS but unrelated to it. |
+| `0x8007B3A4` | 8 bytes | **Not sound data.** This window holds the per-character equipment-swap selector bytes (3 equip-condition offsets at `0x8007B3A4` + 3 group indices at `0x8007B3A8`) consumed by the graphics-side `FUN_8001EBEC` - see [character-mesh.md § equipment-conditional group-transform swap](character-mesh.md#10-group-cap--equipment-conditional-swap). Adjacent to the path cluster in the data section but unrelated to it. |
 | `0x8007B3AC` | `"bse.dat"` | Battle SFX descriptor-bank file name (loaded at battle init, see [`bse-dat.md`](bse-dat.md)). |
 | `0x8007B3B4` | `".dpk"` | Per-scene sound pack - the format `FUN_8001FA88` loads. |
 | `0x8007B3BC` | `".MAP"` | **Not sound.** The field map, `DATA\FIELD\<scene>.MAP` ([`field-map.md`](field-map.md)); `FUN_8001F7C0`. |
