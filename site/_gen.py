@@ -1097,6 +1097,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/randomizer.html",    "Randomizer / disc patcher",     "tooling/randomizer",         "tooling/randomizer.html"),
     ("tooling/randomizer-internals.html","Randomizer: internals",   "tooling/randomizer-internals","tooling/randomizer-internals.html"),
     ("tooling/randomizer-delilas.html", "Delilas Challenge and party swap", "tooling/randomizer-delilas", "tooling/randomizer-delilas.html"),
+    ("tooling/rom-patcher-options.html", "ROM patcher: every option", "tooling/rom-patcher-options", "tooling/rom-patcher-options.html"),
     ("tooling/translation.html",   "Translation / language packs",  "tooling/translation",        "tooling/translation.html"),
     ("tooling/pal-localizations.html", "Official PAL localizations", "tooling/pal-localizations", "tooling/pal-localizations.html"),
     ("tooling/port-catalog.html",  "Port catalog",                  "tooling/port-catalog",       "tooling/port-catalog.html"),

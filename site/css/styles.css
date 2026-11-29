@@ -5219,3 +5219,14 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
    The uppercase label is set small (0.78rem); a flag or a path in the key
    is read character by character, so it takes the table-code size. */
 dl.kv:not(.terms) > dt code { font-size: 0.82rem; }
+
+/* ---------- Two-column link list: ul.bullets.cols-2 ----------
+   A list of short links into the page's own sections or into the reference
+   pages split off a tour ran to twenty-odd single lines down the left edge
+   of the column. From 760px it sets in two columns, read down then across;
+   an item never breaks between them. Below that it is the ordinary list. */
+@media (min-width: 760px) {
+  :is(.doc-section, .notice) ul.bullets.cols-2 { columns: 2; column-gap: 2.2rem; }
+  :is(.doc-section, .notice) ul.bullets.cols-2 > li { break-inside: avoid; }
+  :is(.doc-section, .notice) ul.bullets.cols-2 > li:first-child { margin-top: 0; }
+}

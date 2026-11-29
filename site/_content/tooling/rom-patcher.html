@@ -1,16 +1,25 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; ROM patcher</div>
   <h1>ROM patcher (in browser)</h1>
-  <p class="lede">Pick a preset or fine-tune the options, choose a seed, and download a re-rolled copy of your own Legend of Legaia disc. Everything runs in this tab as WebAssembly - the disc never leaves your machine and nothing is uploaded. What each option does, in depth: <a href="randomizer.html">the randomizer reference</a>.</p>
+  <p class="lede">Pick a preset or fine-tune the options, choose a seed, and download a re-rolled copy of your own Legend of Legaia disc. Everything runs in this tab as WebAssembly - the disc never leaves your machine and nothing is uploaded. Every option of the form with its description, as a page to read: <a href="rom-patcher-options.html">ROM patcher: every option</a>. What each option does, in depth: <a href="randomizer.html">the randomizer reference</a>.</p>
 </header>
 
 <section class="doc-section" id="first-run">
   <h2>How to use this page</h2>
-  <p>You need one thing: a disc image of the USA release of Legend of Legaia (serial <code>SCUS-94254</code>), ripped from your own disc as a raw <code>.bin</code> (Mode 2/2352, about 470&nbsp;MB). The patcher's edits target that build, so a European disc is refused rather than half-patched. Use a desktop browser; a full disc is held in memory while it is patched.</p>
+  <p>The patcher takes a copy of your game disc, changes it the way you ask, and gives you the changed copy back as a download. Your original file is not modified. You need one thing to start, and two more to finish:</p>
+  <dl class="kv terms">
+    <dt>A disc image</dt>
+    <dd>One file that holds a copy of the whole game disc. It has to be the USA release of Legend of Legaia (serial <code>SCUS-94254</code>), ripped from your own disc as a raw <code>.bin</code> (Mode 2/2352, about 470&nbsp;MB). The patcher's edits target that build, so a European disc is refused rather than half-patched.</dd>
+    <dt>A desktop browser</dt>
+    <dd>A full disc is held in memory while it is patched, which is more than a phone browser has to spare.</dd>
+    <dt>An emulator</dt>
+    <dd>The program you already play the game in. It is what opens the patched files in the last step.</dd>
+  </dl>
+  <p>Then the five steps, top to bottom on this page:</p>
   <ol class="steps steps-vertical">
     <li><b>Choose your disc image.</b><span>Pick the <code>.bin</code> in the first field. It is read in this tab and never uploaded.</span></li>
     <li><b>Choose a seed, or leave it blank.</b><span>The seed is any word or number. The same seed with the same settings always makes the same disc, so two people who share a seed play the same game. Left blank, the current time is used as the seed, so every run differs; the summary prints the seed that was used.</span></li>
-    <li><b>Pick a preset, then adjust.</b><span>A preset fills in the options below it; changing any option afterwards turns the preset into <em>Custom</em>. Each option has a <strong>?</strong> that explains it in a sentence or two, and the <a href="randomizer.html">randomizer reference</a> has the long form. Options that cannot be combined are flagged as soon as you select both.</span></li>
+    <li><b>Pick a preset, then adjust.</b><span>A preset fills in the options below it; changing any option afterwards turns the preset into <em>Custom</em>. Each option has a <strong>?</strong> that explains it in a sentence or two; <a href="rom-patcher-options.html">every option</a> lists the same explanations on one page, and the <a href="randomizer.html">randomizer reference</a> has the long form. Options that cannot be combined are flagged as soon as you select both.</span></li>
     <li><b>Press &ldquo;Patch &amp; download&rdquo;.</b><span>The status line under the button reports each stage and ends with <em>Done</em>. Two files download: the patched <code>.bin</code> and a matching <code>.cue</code>. A summary of what was changed appears below. It is spoiler-safe: a random starting-item fill, for example, prints how many items were added and not which.</span></li>
     <li><b>Play it.</b><span>Keep the two files together and point your emulator at the <code>.cue</code>. Start from the title screen or from a memory-card save, not from an emulator save state made on the unpatched disc: a save state carries the old game's memory with it, so parts of the patch would not take effect.</span></li>
   </ol>
@@ -931,6 +940,7 @@
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
+    <a href="rom-patcher-options.html">ROM patcher: every option</a>
     <a href="randomizer.html">Randomizer / disc patcher</a>
     <a href="translation.html">Translation packs</a>
     <a href="../writeups/disc-patching/index.html">How it works: disc-patching techniques</a>

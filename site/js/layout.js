@@ -317,6 +317,7 @@ const NAV = [
       { href: 'tooling/randomizer.html', text: 'Randomizer and disc patcher', key: 'tooling/randomizer' },
       { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals', indent: true },
       { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas', indent: true },
+      { href: 'tooling/rom-patcher-options.html', text: 'ROM patcher: every option', key: 'tooling/rom-patcher-options', indent: true },
       { href: 'tooling/translation.html', text: 'Translation packs', key: 'tooling/translation' },
       { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations', indent: true },
       { heading: 'Dig in Ghidra' },
