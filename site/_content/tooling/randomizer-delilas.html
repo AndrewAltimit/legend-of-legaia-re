@@ -16,10 +16,19 @@
     </tbody>
   </table>
   </div>
+  <p>On the command line each feature is one flag of <code>randomize</code>:</p>
   <div class="cli"><code>legaia-patcher randomize --input DISC.bin --delilas-challenge --custom-items</code></div>
   <div class="cli"><code>legaia-patcher randomize --input DISC.bin --delilas-party gi,lu,che --delilas-moves delilas</code></div>
-  <p>Sub-options of the swap are <code>--delilas-moves hybrid|delilas</code>, <code>--delilas-arts-voice original|adjusted|removed</code> and <code>--delilas-che-hammer</code>. Two read-only checkers ship with them: <code>legaia-patcher delilas-verify</code> and <code>delilas-audit</code>. The shared write path and the injected-code arenas are on <a href="randomizer-internals.html">Randomizer: internals</a>; all three features also run in the in-browser <a href="rom-patcher.html">ROM patcher</a>.</p>
-  <dl class="kv">
+  <ul class="bullets">
+    <li>Sub-options of the swap are <code>--delilas-moves hybrid|delilas</code>, <code>--delilas-arts-voice original|adjusted|removed</code> and <code>--delilas-che-hammer</code>.</li>
+    <li>Two read-only checkers ship with them: <code>legaia-patcher delilas-verify</code> and <code>delilas-audit</code>.</li>
+    <li>All three features also run in the in-browser <a href="rom-patcher.html">ROM patcher</a>, with no command line.</li>
+    <li>The shared write path and the injected-code arenas are on <a href="randomizer-internals.html">Randomizer: internals</a>.</li>
+  </ul>
+  <p>The page takes the features in that order: the challenge (its menu, its arena course, its battle rules and its reward), then the party swap (models, field form, poses, voices, the signature art, the move set, the enemy side, saves), then the cast route the signature arts share.</p>
+  <h3 id="terms">Words this page uses</h3>
+  <p>The sections below are written for someone changing or extending these mods, and they use the patcher's vocabulary. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF).</p>
+  <dl class="kv terms">
     <dt>PROT</dt><dd>the disc archive <code>PROT.DAT</code>, addressed by entry number; 0898 is the battle overlay, 0977 the Muscle Dome arena overlay</dd>
     <dt>SCUS</dt><dd>the executable <code>SCUS_942.54</code></dd>
     <dt>Cave</dt><dd>injected code hosted in bytes nothing references</dd>
