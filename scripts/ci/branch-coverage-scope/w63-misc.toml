@@ -69,3 +69,66 @@ image = "683f2c402cca0cf7"
 range = "0x801D7B8C..0x801D7B8C"
 verdict = "unreachable"
 reason = "PROT 0897 window rebuild: skips the sweep when bit 1 of _DAT_8007B868 is set; that word is the dev/retail discriminator the overlay loader and the frame stage branch on (crates/engine-scene/src/overlay_loader.rs), zero on the retail disc"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1B58..0x801D1B58"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1B94..0x801D1B94"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1BCC..0x801D1BCC"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1CEC..0x801D1CEC"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1D2C..0x801D1D2C"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1D64..0x801D1D64"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1E90..0x801D1E90"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1ED0..0x801D1ED0"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"
+
+[[arm]]
+entry = "0x801D1AF4"
+image = "e4a63dd3da7f9d76"
+range = "0x801D1F08..0x801D1F08"
+verdict = "unreachable"
+reason = "PROT 0975 slot bonus scanner: the round-toward-zero fix-up of a reel position / 0x100 for a negative position; the reel advance adds the non-negative spin speed (0x801CF62C..0x801CF644 caps it at 0x66) and wraps at 0x1400 (0x801CF6AC..0x801CF6BC), and the whole-session differential (slot_machine) holds every reel inside 0..0x1400 each frame"

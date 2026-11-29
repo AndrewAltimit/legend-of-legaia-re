@@ -668,6 +668,13 @@ fn whole_sessions_play_out_as_retail_plays_them() {
             assert_eq!(cpu.call(SM, &[ACTOR]), Stop::Returned, "frame {frame}");
             let raw: [i32; 3] =
                 std::array::from_fn(|r| cpu.mem.rd32(REEL_POS + r as u32 * 4) as i32);
+            // Retail keeps each reel inside one turn of its strip (the wrap
+            // at `0x801CF6AC..0x801CF6BC`), as the port's position is held
+            // modulo the turn; the comparison below only sees the phase.
+            assert!(
+                raw.iter().all(|p| (0..0x1400).contains(p)),
+                "frame {frame}: reel positions {raw:x?}"
+            );
             let mut strips = [[0u8; 20]; 3];
             for (r, strip) in strips.iter_mut().enumerate() {
                 for (i, cell) in strip.iter_mut().enumerate() {
