@@ -12,7 +12,8 @@ Two channels per state:
     track  the state's track from its libsnd read cursor on: sequencer + SPU
     core   the state's SPU resumed sample for sample, with the state's open
            sequence bitmap zeroed in a scratch copy so nothing writes a voice:
-           the SPU model alone
+           the SPU model alone; ratchets its residual (dB) beside corr and level,
+           since a sample-exact core reads 1.0000 whatever moves under it
     xa     the same recording of a state with a CD-XA clip sounding, the resumed
            SPU subtracted: the CD input against the channel through the port's
            rate converter and cue gain. Rate, level and waveform; not the start.
@@ -207,6 +208,9 @@ CUE_OWNER = 0x21  # a record's `+0x10` owner for the cue slot
 ADSR_RELEASE = 3  # mednafen's ADSR.Phase for release
 CORR_SLACK = 0.002
 LEVEL_SLACK = 0.05
+# The `core` channel's residual (dB under the recording): sample-exact cores sit
+# on the recorder's own rounding, so a rise of a dB is a model change.
+RESIDUAL_SLACK = 1.0
 
 
 def state_file(label: str, library: Path, manifest: dict) -> Path | None:
@@ -710,7 +714,8 @@ def main() -> int:
         s = score(exe, ["--resume-state", str(silent)], wav, CORE_SECONDS * 44100,
                   work / f"{label}.core.json")
         results.setdefault(label, {})
-        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"])
+        results[label].update(core_corr=s["corr_median"], core_level=s["level_db"],
+                              core_residual=s["residual_db"])
     for label, (channel, start, samples) in XA_STATES.items():
         if not want(label):
             continue
@@ -752,6 +757,8 @@ def main() -> int:
                     drops.append(f"{label}.{c}: {was} -> {v}")
                 elif c.endswith("level") and abs(v) > abs(was) + LEVEL_SLACK:
                     drops.append(f"{label}.{c}: {was} -> {v}")
+                elif c.endswith("residual") and v > was + RESIDUAL_SLACK:
+                    drops.append(f"{label}.{c}: {was} -> {v} dB")
         for d in drops:
             print(f"[drop] {d}")
         print(f"audio-pcm check: {len(drops)} drop(s)")

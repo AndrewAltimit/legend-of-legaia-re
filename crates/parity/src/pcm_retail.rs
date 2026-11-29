@@ -686,6 +686,11 @@ pub fn spu_resumed_from_retail(st: &psx_mednafen::SaveState) -> Result<Spu> {
                 prev: (ring(decoded + 1) as i32, ring(decoded + 2) as i32),
             },
         );
+        // Where the envelope's rate divider stands: the resumed voice steps
+        // on retail's sample, not a whole period early.
+        if let Some(div) = v.adsr_divider {
+            voice.adsr.seat_divider(div);
+        }
     }
     if let Some(r) = psx.reverb_state() {
         let size = spu.reverb.work_area_base_bytes();
