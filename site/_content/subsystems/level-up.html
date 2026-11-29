@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; level-up</div>
   <h1>Level-Up</h1>
-  <p class="lede">The last enemy falls, the spoils window counts out EXP and gold, and sometimes a second window announces that someone's level went up. Underneath, the game splits the EXP among the survivors, compares each one against a threshold curve, and grows eight stats per level crossed. The numbers are tidy: the whole XP curve is a closed form, and every stat's growth is a normalised curve that lands each character exactly on their level-99 ceiling.</p>
+  <p class="lede">How Legend of Legaia turns a won fight into levels and stats. The last enemy falls, the spoils window counts out EXP and gold, and sometimes a second window announces that someone's level went up. Underneath, the game splits the EXP among the survivors, compares each one against a threshold curve, and grows eight stats per level crossed. The numbers are tidy: the whole XP curve is a closed form, and every stat's growth is a normalised curve that lands each character exactly on their level-99 ceiling.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -18,8 +18,9 @@
 
 <section class="doc-section" id="what-players-see">
   <h2>From victory to banner</h2>
-  <ol class="steps">
-    <li><b>Victory</b><span>the end-of-action gate sees no living monster</span></li>
+  <p>A level-up is the tail of the victory sequence. Six things happen in order between the last enemy falling and the banner:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Victory</b><span>the end-of-action gate (the check that closes every battle action) sees no living monster</span></li>
     <li><b>Spoils</b><span>the EXP pool is scaled by 3/4 and ceiling-divided among the members standing and not Stoned (the rest take nothing and leave the divisor); gold is halved twice; then the level-ups, then the drop</span></li>
     <li><b>Threshold</b><span>each survivor&rsquo;s cumulative XP is compared against the scaled curve, looping while it is crossed</span></li>
     <li><b>Growth</b><span>per level crossed: HP max, MP max and six stats grow along the character&rsquo;s curve, with jitter</span></li>
@@ -49,43 +50,72 @@
     </svg>
     <figcaption>Why every stat ends exactly on its ceiling: the curve is normalised, so 98 level-ups hand out exactly <code>max &minus; start</code> before jitter. The jitter averages out but is not corrected for.</figcaption>
   </figure>
-  <p>Two things surprise players: a level-up raises <strong>maximum</strong> HP and MP but does not heal you, and one big award can jump several levels at once. Dead party members get no XP.</p>
+  <p>Two things surprise players:</p>
+  <ul class="bullets">
+    <li>a level-up raises <strong>maximum</strong> HP and MP but does not heal you (<a href="#record-fields">why</a>);</li>
+    <li>one big award can jump several levels at once.</li>
+  </ul>
+  <p>Dead party members get no XP.</p>
 </section>
 
 <section class="doc-section" id="xp-table">
-  <h2>XP curve</h2>
-  <p>The per-level XP delta is <code>&lfloor;n&sup2;/4&rfloor; + 1</code> (1, 2, 3, 5, 7, 10, &hellip;, 2402 over 98 levels); the base threshold for a level is the running sum of those deltas. The applier then scales that sum and, for Noa and Gala, corrects it.</p>
+  <h2>The XP curve is a closed form</h2>
+  <p>The XP needed for each level comes from one table of per-level deltas. The delta for step <code>n</code> is:</p>
+<pre><code>delta(n) = &lfloor;n&sup2;/4&rfloor; + 1          1, 2, 3, 5, 7, 10, &hellip;, 2402 over 98 levels</code></pre>
+  <p>The base threshold for a level is the running sum of those deltas. The applier (the routine that grants a level, <code>FUN_801E9504</code>) then scales that sum and, for Noa and Gala, corrects it:</p>
   <table class="data-table">
     <thead><tr><th>Step</th><th>Rule</th></tr></thead>
     <tbody>
       <tr><td>Base sum</td><td><code>sum(level) = &Sigma; delta[0..level]</code></td></tr>
       <tr><td>Scale, level &lt; 17</td><td><code>threshold = sum &times; 9,999,999 / 0x140FE</code> (about &times;121.69)</td></tr>
       <tr><td>Scale, level &ge; 17</td><td><code>threshold = sum &times; 121</code></td></tr>
-      <tr><td>Party-slot correction</td><td>Noa subtracts and Gala adds <code>threshold &times; 20 / divisor(level)</code>; the divisor curve runs 125, 251, 376, &hellip; so the correction shrinks from ~16% at L1 to ~0.5% mid-game.</td></tr>
-      <tr><td>Loop</td><td><code>do { level++; grow stats } while (threshold &le; XP)</code> - several levels per award are possible.</td></tr>
+      <tr><td>Party-slot correction</td><td>Noa subtracts and Gala adds <code>threshold &times; 20 / divisor(level)</code></td></tr>
+      <tr><td>Loop</td><td><code>do { level++; grow stats } while (threshold &le; XP)</code></td></tr>
     </tbody>
   </table>
-  <p>Worked example - the level-2 thresholds a New Game Status screen shows: Vahn and Terra 121, Noa 102, Gala 140. The base curve continues 365, 730, 1338, 2190, &hellip; 9,646,483 at level 99. The engine carries the closed-form curve as <code>legaia_save::RETAIL_XP_CUMULATIVE</code> (exposed as <code>engine-battle::levelup::retail_xp_table</code>) and re-reads the same values from the user's executable at boot, so the two cross-check each other.</p>
+  <ul class="bullets">
+    <li><strong>The correction shrinks as levels rise.</strong> The divisor curve runs 125, 251, 376, &hellip; so the correction goes from ~16% at L1 to ~0.5% mid-game.</li>
+    <li><strong>The loop is why one award can cross several levels.</strong> It keeps levelling while the new threshold is still at or under the member's XP.</li>
+  </ul>
+  <h3 id="xp-example">Worked example: the level-2 thresholds</h3>
+  <p>These are the figures a New Game Status screen shows:</p>
+  <table class="data-table">
+    <thead><tr><th>Character</th><th>XP for level 2</th></tr></thead>
+    <tbody>
+      <tr><td>Vahn and Terra</td><td class="num">121</td></tr>
+      <tr><td>Noa</td><td class="num">102</td></tr>
+      <tr><td>Gala</td><td class="num">140</td></tr>
+    </tbody>
+  </table>
+  <p>The base curve continues 365, 730, 1338, 2190, &hellip; 9,646,483 at level 99.</p>
+  <p>The engine carries the closed-form curve as <code>legaia_save::RETAIL_XP_CUMULATIVE</code> (exposed as <code>engine-battle::levelup::retail_xp_table</code>) and re-reads the same values from the user's executable at boot, so the two cross-check each other.</p>
 </section>
 
 <section class="doc-section" id="stat-gains">
-  <h2>Stat gains</h2>
-  <p>Each level crossed grows eight stats - HP max, MP max and the six battle stats - from two tables: three growth <em>curves</em> (one byte per level, each ramp settling to a plateau) and a per-character block of eight <code>{start, max, jitter, row}</code> entries, one per stat.</p>
-  <table class="data-table">
-    <thead><tr><th>Term</th><th>Rule</th></tr></thead>
-    <tbody>
-      <tr><td>Core gain</td><td><code>(max &minus; start) &times; curve[row][level&minus;1] / 0x24C0</code> (<code>/ 0x18C0</code> for AGL)</td></tr>
-      <tr><td>Jitter</td><td><code>+ rand() % (2&times;jitter + 1) &minus; jitter</code>, one BIOS <code>rand()</code> per stat per level</td></tr>
-      <tr><td>Floor and caps</td><td><code>max(1, core + jitter)</code>; then HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</td></tr>
-      <tr><td>Why <code>0x24C0</code></td><td>Every curve sums to exactly 9408, so the gains accumulate to exactly <code>max &minus; start</code> over 98 levels: each stat lands on its ceiling at level 99.</td></tr>
-      <tr><td>AGL is the exception</td><td>Its block divides by <code>0x18C0</code> (6336), not <code>0x24C0</code>, so AGL accumulates about one and a half times its span and hits its cap long before level 99. Three retail readings of Vahn's AGL at levels 6 / 11 / 16 match the <code>0x18C0</code> core exactly and miss the <code>0x24C0</code> one by 5 / 10 / 15.</td></tr>
-    </tbody>
-  </table>
-  <p>Worked example - Noa, L2 to L3, HP: <code>(4500 &minus; 150) &times; 82 / 9408 = 37</code>, jitter &plusmn;4; the capture shows +39. Every one of her eight deltas that battle (MP +5, stats +2/+4/+4/+3/+4/+3) sits inside its core &plusmn; jitter band. Two per-character facts from the captures: Noa also gains +40 max Spirit per level, Gala gains none.</p>
+  <h2>Stat gains follow a normalised curve</h2>
+  <p>Each level crossed grows eight stats - HP max, MP max and the six battle stats. Two tables feed the growth:</p>
+  <ul class="bullets">
+    <li>three growth <em>curves</em>, one byte per level, each ramp settling to a plateau;</li>
+    <li>a per-character block of eight <code>{start, max, jitter, row}</code> entries, one per stat. <code>row</code> picks the curve.</li>
+  </ul>
+<pre><code>core   = (max &minus; start) &times; curve[row][level&minus;1] / 0x24C0        (/ 0x18C0 for AGL)
+jitter = rand() % (2&times;jitter + 1) &minus; jitter                    one BIOS rand() per stat per level
+gain   = max(1, core + jitter)
+then cap: HP &le; 9999, MP &le; 999, SP &le; 280, others &le; 999</code></pre>
+  <p><strong>Why <code>0x24C0</code>.</strong> Every curve sums to exactly 9408, which is <code>0x24C0</code>. So the gains accumulate to exactly <code>max &minus; start</code> over 98 levels: each stat lands on its ceiling at level 99.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">AGL is the exception</p>
+    <p>Its block divides by <code>0x18C0</code> (6336), not <code>0x24C0</code>, so AGL accumulates about one and a half times its span and hits its cap long before level 99.</p>
+    <p>Three retail readings of Vahn's AGL at levels 6 / 11 / 16 match the <code>0x18C0</code> core exactly and miss the <code>0x24C0</code> one by 5 / 10 / 15.</p>
+  </aside>
+  <h3 id="gain-example">Worked example: Noa, L2 to L3</h3>
+  <p>HP: <code>(4500 &minus; 150) &times; 82 / 9408 = 37</code>, jitter &plusmn;4; the capture shows +39. Every one of her eight deltas that battle (MP +5, stats +2/+4/+4/+3/+4/+3) sits inside its core &plusmn; jitter band.</p>
+  <p>Two per-character facts from the captures: Noa also gains +40 max Spirit per level, Gala gains none.</p>
 </section>
 
 <section class="doc-section" id="record-fields">
   <h2>What a level-up writes</h2>
+  <p>The applier touches four places in the character record, and none of them is current HP or MP.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Field</th><th>Note</th></tr></thead>
     <tbody>
@@ -95,16 +125,49 @@
       <tr><td><code>+0x130</code></td><td>Displayed level</td><td>The byte the Status screen reads as LV and the "Level 99" cheat targets. Incremented once per level-up event, never re-derived from XP.</td></tr>
     </tbody>
   </table>
-  <p><strong>A level-up is not a heal.</strong> The applier stores to eleven addresses and every one is a maximum, a stat or a level; current HP and MP appear nowhere in it, and its only call is the BIOS <code>rand</code>. The capture agrees: Noa enters her L2-to-L3 fight at 164/182 HP and settles at 164/221 - ceiling up, wound unchanged. The ceiling that grows is the <em>base</em> one: the stat aggregator then adds the equipment&rsquo;s percent boosts on top, so a Max HP +25% accessory is never folded into the base by a level-up.</p>
+  <h3 id="not-a-heal">A level-up is not a heal</h3>
+  <p>The applier stores to eleven addresses and every one is a maximum, a stat or a level; current HP and MP appear nowhere in it, and its only call is the BIOS <code>rand</code>.</p>
+  <p>The capture agrees: Noa enters her L2-to-L3 fight at 164/182 HP and settles at 164/221 - ceiling up, wound unchanged.</p>
+  <p>The ceiling that grows is the <em>base</em> one. The stat aggregator then adds the equipment&rsquo;s percent boosts on top, so a Max HP +25% accessory is never folded into the base by a level-up.</p>
 </section>
 
 <section class="doc-section" id="engine-wiring">
   <h2>In the port</h2>
-  <p><code>legaia_game_tables::level_up_tables</code> reads the three tables from the player&rsquo;s own executable at boot, and <code>engine-battle::levelup::LevelUpTracker</code> applies them: the XP share is the 3/4-scaled pool ceiling-divided among survivors (<code>battle_formulas::victory_exp_per_member</code>), a multi-level jump collapses into one result, the first character to level takes the banner and any others queue behind it, and the record&rsquo;s maxima grow while current HP and MP stay where they were. Terra is credited her share and never levels: the applier returns at once for her record, which the tracker mirrors. A win with only Terra standing divides by zero in retail, since the divisor leaves her out: the R3000 answers all ones, her EXP wraps down by one or caps at 9,999,999 from 0, and the window shows <code>0</code>. It needs a monster to flee while Noa is down and before Terra revives her, which Snowdrift Cave cannot produce; a Hornet on Drake's overworld is the one open path (<a href="../writeups/glitches/items-and-equipment.html#terra-only-win">glitch write-up</a>); the port floors the divisor at one and pays her the share. The jitter runs on the world&rsquo;s <code>rand()</code> stream: <code>World::credit_character_xp</code> lends it to the tracker for the grant, since retail&rsquo;s <code>rand()</code> has one seed, and a disc-gated <a href="../tooling/retail-kernel-differential.html">differential</a> runs <code>FUN_801E9504</code> off the disc on the same stream and holds the record and the draw count equal. A tracker with no stream lent applies only the deterministic core and draws nothing. The spoils and level-up windows are retail&rsquo;s two framed windows, drawn from geometry measured off a capture (<code>engine-ui</code>). The EXP share and the gold in the spoils sentence are number records, not text: the number draw <code>FUN_8003563C</code> appends each to the window's text actor, right-aligned in a five-cell field, and the actor-list draw renders it in the menu numeral cells (8 px a digit, leading zeros blank), so the figures are in the numeral face rather than the dialog font; the out-of-battle level-up banner is composed in <code>engine-screens</code> for both hosts.</p>
+  <p><code>legaia_game_tables::level_up_tables</code> reads the three tables from the player&rsquo;s own executable at boot, and <code>engine-battle::levelup::LevelUpTracker</code> applies them:</p>
+  <ul class="bullets">
+    <li>the XP share is the 3/4-scaled pool ceiling-divided among survivors (<code>battle_formulas::victory_exp_per_member</code>);</li>
+    <li>a multi-level jump collapses into one result;</li>
+    <li>the first character to level takes the banner and any others queue behind it;</li>
+    <li>the record&rsquo;s maxima grow while current HP and MP stay where they were.</li>
+  </ul>
+
+  <h3 id="terra">Terra is credited and never levels</h3>
+  <p>Terra is credited her share and never levels: the applier returns at once for her record, which the tracker mirrors.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A Terra-only win divides by zero in retail</p>
+    <p>A win with only Terra standing divides by zero in retail, since the divisor leaves her out. The R3000 answers all ones, her EXP wraps down by one or caps at 9,999,999 from 0, and the window shows <code>0</code>.</p>
+    <p>It needs a monster to flee while Noa is down and before Terra revives her, which Snowdrift Cave cannot produce; a Hornet on Drake's overworld is the one open path (<a href="../writeups/glitches/items-and-equipment.html#terra-only-win">glitch write-up</a>).</p>
+    <p>The port floors the divisor at one and pays her the share.</p>
+  </aside>
+
+  <h3 id="jitter-stream">The jitter draws from the game's one random stream</h3>
+  <p>The jitter runs on the world&rsquo;s <code>rand()</code> stream: <code>World::credit_character_xp</code> lends it to the tracker for the grant, since retail&rsquo;s <code>rand()</code> has one seed.</p>
+  <p>A disc-gated <a href="../tooling/retail-kernel-differential.html">differential</a> runs <code>FUN_801E9504</code> off the disc on the same stream and holds the record and the draw count equal.</p>
+  <p>A tracker with no stream lent applies only the deterministic core and draws nothing.</p>
+
+  <h3 id="windows">The spoils and level-up windows</h3>
+  <p>The spoils and level-up windows are retail&rsquo;s two framed windows, drawn from geometry measured off a capture (<code>engine-ui</code>).</p>
+  <p>The EXP share and the gold in the spoils sentence are number records, not text:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Append</b><span>the number draw <code>FUN_8003563C</code> appends each to the window's text actor, right-aligned in a five-cell field</span></li>
+    <li><b>Render</b><span>the actor-list draw renders it in the menu numeral cells (8 px a digit, leading zeros blank)</span></li>
+  </ol>
+  <p>So the figures are in the numeral face rather than the dialog font. The out-of-battle level-up banner is composed in <code>engine-screens</code> for both hosts (the desktop build and the browser build).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>The routines and tables each claim above is read from, with the dump file under <code>ghidra/scripts/funcs/</code> where there is one.</p>
   <table class="data-table">
     <thead><tr><th>Function / data</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -128,13 +191,23 @@
           <tr><td>Settle</td><td>mid&#x2082; &rarr; post</td><td><code>+0x106 / +0x10A / +0x10E</code> - the battle-end resync, not a refill</td></tr>
         </tbody>
       </table>
-      <p>Multi-level captures (<code>vahn_4_level_jump</code> and siblings, codified in <code>engine_battle::levelup::observations</code>) pin write regions but not per-level rates; the single-level Noa pair is the arithmetic oracle. A Fire Book I use writes one region, <code>+0x185..+0x188</code>: a count-prefixed list of displayed-skill ids read only by the menu's status renderer (<code>CharacterRecord::displayed_skills</code>). The Seru-struct <code>+0x74</code> reads are the actor's colour word (<code>FUN_800480D8</code> stamps <code>0x00808080</code>), not a growth grant. The grant tables are not in <code>PROT.DAT</code> at all.</p>
+      <p>The table above is the three-phase write order the single-level capture shows. What the other captures do and do not prove:</p>
+      <ul class="bullets">
+        <li><strong>Multi-level captures</strong> (<code>vahn_4_level_jump</code> and siblings, codified in <code>engine_battle::levelup::observations</code>) pin write regions but not per-level rates; the single-level Noa pair is the arithmetic oracle.</li>
+        <li><strong>A Fire Book I use</strong> writes one region, <code>+0x185..+0x188</code>: a count-prefixed list of displayed-skill ids read only by the menu's status renderer (<code>CharacterRecord::displayed_skills</code>).</li>
+        <li><strong>The Seru-struct <code>+0x74</code> reads</strong> are the actor's colour word (<code>FUN_800480D8</code> stamps <code>0x00808080</code>), not a growth grant.</li>
+        <li><strong>The grant tables</strong> are not in <code>PROT.DAT</code> at all.</li>
+      </ul>
     </div>
   </details>
   <details class="disclosure">
     <summary>Battle-actor stat struct (runtime, distinct from the record)</summary>
     <div class="disclosure-body">
-      <p><code>DAT_801C9370[slot]</code> points at the in-battle actor (8 slots: party 0..2, monsters 3..7). Party actors are initialised by <code>FUN_80053cb8</code> from the record's live window, monsters by <code>FUN_80054cb0</code> from the monster archive; both write the same layout. Stats are working / base pairs - the working copy takes buffs and damage, the <code>+2</code> base copy serves un-buff and percentage math.</p>
+      <p><code>DAT_801C9370[slot]</code> points at the in-battle actor (8 slots: party 0..2, monsters 3..7).</p>
+      <ul class="bullets">
+        <li>Party actors are initialised by <code>FUN_80053cb8</code> from the record's live window, monsters by <code>FUN_80054cb0</code> from the monster archive; both write the same layout.</li>
+        <li>Stats are working / base pairs - the working copy takes buffs and damage, the <code>+2</code> base copy serves un-buff and percentage math.</li>
+      </ul>
       <table class="layout">
         <thead><tr><th>Offset</th><th>Field</th></tr></thead>
         <tbody>
@@ -142,8 +215,8 @@
           <tr><td><code>+0x150 / +0x152</code></td><td>MP current / max (party: live <code>+0x10A / +0x108</code>)</td></tr>
           <tr><td><code>+0x154 / +0x156</code></td><td>AGL working / base</td></tr>
           <tr><td><code>+0x158 / +0x15A</code></td><td>ATK working / base</td></tr>
-          <tr><td><code>+0x15C / +0x15E</code></td><td>UDF (physical defence) working / base, plus equip bonus</td></tr>
-          <tr><td><code>+0x160 / +0x162</code></td><td>LDF (magical defence) working / base, plus equip bonus</td></tr>
+          <tr><td><code>+0x15C / +0x15E</code></td><td>UDF (upper-body defence, read for high strikes) working / base, plus equip bonus</td></tr>
+          <tr><td><code>+0x160 / +0x162</code></td><td>LDF (lower-body defence, read for low strikes) working / base, plus equip bonus</td></tr>
           <tr><td><code>+0x164 / +0x166</code></td><td>SPD working / base, plus equip bonus</td></tr>
           <tr><td><code>+0x168 / +0x16A</code></td><td>INT working / base</td></tr>
           <tr><td><code>+0x16C</code></td><td>AI turn-eligibility gate (<code>FUN_801E9FD4</code> skips the actor when 0)</td></tr>
