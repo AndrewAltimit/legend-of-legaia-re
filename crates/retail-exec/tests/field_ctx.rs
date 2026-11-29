@@ -213,7 +213,21 @@ fn every_instruction_leaves_its_context_as_retail_leaves_it() {
     };
     let gp = cpu.regs.r[GP];
     let clean = cpu.mem.clone();
-    let corpus = corpus();
+    let mut corpus = corpus();
+    // `43 09` with a zero tick count: the immediate seat
+    // (`0x801DF7C8` falls through), whose `+0x8E` mirror of `-Y` under
+    // `+0x10 & 0x20000000` (`0x801DF81C..0x801DF840`) the eased move never
+    // reaches.
+    let immediate: Vec<_> = crate::field_vm::synthetic()
+        .into_iter()
+        .filter(|(_, _, label)| label == "43 09")
+        .filter_map(|(mut s, pc, label)| {
+            s.get_mut(pc + 8..pc + 10)?.copy_from_slice(&[0, 0]);
+            Some((s, pc, label))
+        })
+        .collect();
+    assert!(!immediate.is_empty(), "the synthetic corpus carries 43 09");
+    corpus.extend(immediate);
     let mut rng = Rng(0x4354_5856);
 
     let mut ran = 0u32;
