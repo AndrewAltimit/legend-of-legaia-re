@@ -76,6 +76,8 @@ const STUBS: [u32; 26] = [
 ];
 
 const MAN_PTR: u32 = 0x8007_B898;
+/// The fog pool's live cap `_DAT_8007BCB0`.
+const FOG_CAP: u32 = 0x8007_BCB0;
 const MAP_PTR: u32 = 0x1F80_03EC;
 const FLAG_BANK: u32 = 0x8008_5758;
 const BOOT_LATCH: u32 = 0x8007_B71C;
@@ -180,7 +182,7 @@ fn the_man_installer_is_retails() {
     let (mut seated_loads, mut unseated_loads) = (0, 0);
     let mut rng = Rng(0x4D41_4E49);
     let (mut banners, mut game_overs, mut returns, mut failures) = (0, 0, 0, Vec::new());
-    let (mut retired, mut stamped, mut detached, mut restarts) = (0, 0, 0, 0);
+    let (mut retired, mut stamped, mut detached, mut restarts, mut raised) = (0, 0, 0, 0, 0);
     let mut prerun = 0;
     for case in 0..4000 {
         let bank: [u8; 4] = std::array::from_fn(|_| rng.next() as u8 & rng.next() as u8);
@@ -285,6 +287,7 @@ fn the_man_installer_is_retails() {
             cpu.mem.wr32(ENTRY_OPERAND + 4 * k as u32, *v);
         }
         cpu.mem.load(PLAYER, &[0u8; 0x100]);
+        cpu.mem.wr32(FOG_CAP, 0xDEAD);
         spawned.borrow_mut().clear();
         placed.borrow_mut().clear();
         *width.borrow_mut() = (text_width, Vec::new());
@@ -373,6 +376,20 @@ fn the_man_installer_is_retails() {
             "case {case}: the fog-region table"
         );
         detached += usize::from(fog_count == 0);
+        // The fog particle cap the same install seats (`0x8003B6BC..
+        // 0x8003B6E8`): raised when the header byte carries bit 0 or 2. A
+        // battle return jumps past it (`0x8003B650`) and keeps the scene's,
+        // which is the cap the port's install derives again from the same MAN.
+        assert_eq!(
+            cpu.mem.rd32(FOG_CAP),
+            if entry == 2 {
+                0xDEAD
+            } else {
+                u32::from(w.fog.cap)
+            },
+            "case {case}: the fog cap, header {header:#04x} entry {entry}"
+        );
+        raised += usize::from(header & 5 != 0);
         // The ladder: the scene entry seats the negated header words, and a
         // battle return re-seats them over a ladder its oscillators moved.
         // The resident copy holds an install the return's fresh decode wiped.
@@ -528,7 +545,12 @@ fn the_man_installer_is_retails() {
         "{banners} {game_overs} {returns}"
     );
     assert!(
-        retired > 1000 && stamped > 1000 && detached > 500 && restarts > 200 && prerun > 300,
-        "{retired} {stamped} {detached} {restarts} {prerun}"
+        retired > 1000
+            && stamped > 1000
+            && detached > 500
+            && restarts > 200
+            && prerun > 300
+            && raised > 1000,
+        "{retired} {stamped} {detached} {restarts} {prerun} {raised}"
     );
 }
