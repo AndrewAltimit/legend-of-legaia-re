@@ -1987,6 +1987,23 @@ fn the_capture_seek_seats_hold_the_poll() {
     assert!(!world.capture_read_pending());
 }
 
+/// A seeded state inside the pre-action wait `0x0A` holds its drive poll for
+/// what is left of the battle seek-ahead selector's seek, as `0x6F` does.
+#[test]
+fn the_pre_action_wait_seat_holds_the_poll() {
+    use crate::world::vm_hosts::BattleHostImpl;
+    use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleActionHost};
+    let mut world = World::new();
+    let start = world.clock.display_frames;
+    world.battle_ctx.action_state = S::PreActionWait.as_byte();
+    assert!(BattleHostImpl { world: &mut world }.previous_action_cleared(1));
+    world.seat_capture_seek_left(6);
+    world.clock.display_frames = start + 5;
+    assert!(!BattleHostImpl { world: &mut world }.previous_action_cleared(1));
+    world.clock.display_frames = start + 6;
+    assert!(BattleHostImpl { world: &mut world }.previous_action_cleared(1));
+}
+
 /// `FUN_800520F0` stores no category on the summon seat's node, so its runtime
 /// cues key record `0`; the party's keep the `7` of `0x80051548`.
 #[test]

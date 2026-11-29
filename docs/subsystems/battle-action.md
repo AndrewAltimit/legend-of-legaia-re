@@ -255,7 +255,7 @@ Resets ctx counters at `+0x6DA..+0x6DB`; seeds the [turn cursor](#the-turn-curso
 
 #### State `0x0A` - Pre-action wait
 
-Calls `func_0x8003F2B8(1)` (likely a "pause until previous animation cleared" gate). Arms no camera framing; while it waits the yaw orbits (`0x801E5BE4..0x801E5C04`).
+Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw orbits (`0x801E5BE4..0x801E5C04`).
 
 **Next:** `0x0C` when ready, else stays.
 

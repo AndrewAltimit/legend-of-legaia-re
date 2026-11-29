@@ -1466,14 +1466,19 @@ impl World {
         legaia_engine_battle_vm::battle_cd_drive::voice_cue_clip(id)
     }
 
-    /// A harness seat: stand the capture band's poll `left` vsyncs short of
-    /// its answer, at a seeded state inside `0x6E` / `0x6F` whose read the
+    /// A harness seat: stand the drive poll `FUN_8003F2B8(1)` `left` vsyncs
+    /// short of its answer, at a seeded state inside `0x6E` / `0x6F` (the
+    /// capture band's seek) or `0x0A` (the pre-action wait, which polls the
+    /// battle seek-ahead selector's `CdlSeekL`, `FUN_8004DA00`) whose seek the
     /// seed could not place (the drive's progress is not in RAM). Nothing
     /// outside those states.
     pub fn seat_capture_seek_left(&mut self, left: u16) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
         let state = self.battle_ctx.action_state;
-        if state == S::MagicCaptureBranch.as_byte() || state == S::MagicCaptureFade.as_byte() {
+        if state == S::MagicCaptureBranch.as_byte()
+            || state == S::MagicCaptureFade.as_byte()
+            || state == S::PreActionWait.as_byte()
+        {
             self.battle.capture_read_until = self.clock.display_frames + u64::from(left);
         }
     }
@@ -1488,7 +1493,9 @@ impl World {
         {
             return self.battle_frame_id() < until;
         }
-        (state == S::MagicCaptureBranch.as_byte() || state == S::MagicCaptureFade.as_byte())
+        (state == S::MagicCaptureBranch.as_byte()
+            || state == S::MagicCaptureFade.as_byte()
+            || state == S::PreActionWait.as_byte())
             && self.clock.display_frames < self.battle.capture_read_until
     }
 

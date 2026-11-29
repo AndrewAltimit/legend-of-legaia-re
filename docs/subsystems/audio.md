@@ -4666,6 +4666,21 @@ while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEF
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).
 
+<a id="the-pre-action-wait-polls-the-selectors-seek"></a>
+**The pre-action wait polls the selector's seek.** State `0x0A` makes the same poll,
+`FUN_8003F2B8(1)`, and the command it waits on is the battle seek-ahead selector's: `FUN_8004DA00`
+seeks the acting seat's voice file once per action behind its latch `0x8007BDB0` (party Attack and
+Spirit `(slot - 1) * 2`, `0x8004DAFC`; an Item `slot + 0x19`; a Magic `slot + 0x19` or `7`; a monster its
+`0x800787AF` byte). `evil_medallion_rage_battle` stands in `0x0A` with mednafen's `CdlSeekL` in
+flight (`2.87M` cycles left) and leaves for `0x0C` nine vsyncs on, where the seed's idle drive left
+on its third: every sound of Rage's five-strike string ran six vsyncs early. The cast channel
+seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only), and Rage's rows read
+`cast` `0.658` and `cast_core` `0.906` for `0.394` and `0.091`; on the recording's own frame steps
+(`evil_medallion_rage_battle.steps`) they read `0.861` and `0.993`. The port's own `0x0A` waits on no
+drive: outside a summon's arms it runs no selector
+([the census](#streamed-cue-census-fun_8003eae4--fun_80019794)), so a party action whose seek is
+still in flight starts that much early on a drive with mednafen's seek times.
+
 <a id="plasma-strikes-voice-starts-inside-its-file"></a>
 **Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from
 `XA20.XA`, clip `0x13`: Blazing Slash on channel `0`, Megaton Press on `1`, Plasma Strike on `2`.
