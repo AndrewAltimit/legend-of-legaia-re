@@ -114,6 +114,13 @@ fn the_counter_sells_what_retail_sells() {
             counter.cursor = rng.below(6) as i32;
             1
         } else {
+            // The cells are the last session's: the open clears them
+            // (`0x801F0B94..0x801F0BB0`).
+            if rng.below(2) == 0 {
+                for d in counter.digits.iter_mut() {
+                    *d = rng.below(10) as i8;
+                }
+            }
             0
         };
         for (i, d) in counter.digits.iter().enumerate() {
