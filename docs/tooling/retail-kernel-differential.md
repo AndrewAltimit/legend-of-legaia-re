@@ -2392,3 +2392,9 @@ retail draws the empty box at full height before the collapse ramp. The
 battle HUD's plate runs, the blue and gold skins `FUN_8002C69C` tiles every
 chip, plaque and commit-log element in, match the port's tiles sprite for
 sprite.
+
+The arts entry's end into the target cursor, step `0xC` run with the HUD
+element spawner live and the text-actor register and glide leaf logged,
+sends the four direction chips from where they rest to their seat A and the
+AP plate off the right edge over sixteen frames; the port dropped the chips
+on the confirm frame and kept the plate up under the target cursor.

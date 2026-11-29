@@ -508,6 +508,7 @@ pub fn arts_input_chrome_draws(
     };
     let s = scale.max(1) as i32;
     let bar_origin = (origin.0, origin.1 + bar_dy * s);
+    let plate_dx = plate_dx + view.plate_dx;
     let plate_origin = (origin.0 + plate_dx * s, origin.1);
     let glides: Vec<(usize, u8, u8)> = view
         .pennant_glides
@@ -529,6 +530,12 @@ pub fn arts_input_chrome_draws(
             total: legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
         }),
         chip_slide: view.chip_slide.map(|e| {
+            (
+                e,
+                legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
+            )
+        }),
+        chip_exit: view.chip_exit.map(|e| {
             (
                 e,
                 legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
@@ -565,7 +572,11 @@ pub fn arts_input_chrome_draws(
     }
     // The AP plate is the status screen's own AP-gauge widget, so it reuses
     // the pieces the atlas already carries.
-    if let Some(r) = chrome {
+    // The plate the entry's end sent off the right edge draws nothing.
+    let plate_gone = view.plate_dx
+        >= legaia_engine_battle::arts_command_input::AP_PLATE_SEAT_A_X
+            - legaia_engine_battle::arts_command_input::AP_PLATE_SEAT_B_X;
+    if let Some(r) = chrome.filter(|_| !plate_gone) {
         out.extend(ai::arts_input_ap_plate_draws(
             &ai::ApPlateRects {
                 cap: r.gauge_cap,
@@ -624,6 +635,7 @@ fn arts_list_caption_draws(
         glides: &[],
         retreat: None,
         chip_slide: None,
+        chip_exit: None,
         dpad: false,
         buffer: view.pennants,
         spent: view.pennant_spent,

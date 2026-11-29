@@ -661,6 +661,8 @@ impl MuscleDomeSession {
             pennant_glides: &s.pennant_glides,
             pennant_retreat: s.pennant_retreat.as_ref(),
             chip_slide: s.chip_slide,
+            chip_exit: s.chip_exit,
+            plate_dx: s.plate_dx(),
         })
     }
 

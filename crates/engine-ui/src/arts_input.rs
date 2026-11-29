@@ -441,6 +441,11 @@ pub struct ArtsInputFrame<'a> {
     /// The direction chips' slide-in, `(elapsed, total)` frames, while it
     /// runs ([`Self::chip_anchor`]); `None` draws them on seat B.
     pub chip_slide: Option<(u8, u8)>,
+    /// The chips' slide-out as the entry ends into the `0x5A` surfaces,
+    /// `(elapsed, total)` frames: step `0xC` re-spawns the chip records in
+    /// mode `1`, from seat B back to seat A ([`Self::chip_anchor`]). `None`
+    /// draws no chips outside the entry.
+    pub chip_exit: Option<(u8, u8)>,
     /// Draw the D-pad glyph between the chips. Retail's `0x50` arm draws it
     /// first thing on every pass it is dispatched, and no pass is dispatched
     /// while a sub-draw step's records glide - the chips' slide-in among them
@@ -499,7 +504,7 @@ impl ArtsInputFrame<'_> {
     /// them only during entry - the review / Begin screens keep the bar
     /// and drop the chips.
     pub fn chips_visible(&self) -> bool {
-        self.phase == ArtsInputScreen::Entering
+        self.phase == ArtsInputScreen::Entering || self.chip_exit.is_some()
     }
 
     /// Length of the input bar in stage px: the end pieces plus a body as
@@ -594,9 +599,14 @@ impl ArtsInputFrame<'_> {
         let shift =
             (self.chip_cost(dir) - CHIP_COST_ZERO_POINT) * CHIP_WIDEN_K[dir.seat_slot()] / 2;
         let b = x - shift;
-        match self.chip_slide {
-            Some((elapsed, total)) if total > 0 && elapsed < total => {
-                let a = CHIP_SEAT_A_X[dir.seat_slot()] - shift;
+        let a = CHIP_SEAT_A_X[dir.seat_slot()] - shift;
+        match (self.chip_exit, self.chip_slide) {
+            // The exit runs the same step the other way: `b + (a - b) *
+            // elapsed / total`, from where the chip rests.
+            (Some((elapsed, total)), _) if total > 0 && elapsed < total => {
+                (b + (a - b) * i32::from(elapsed) / i32::from(total), y)
+            }
+            (_, Some((elapsed, total))) if total > 0 && elapsed < total => {
                 (a + (b - a) * i32::from(elapsed) / i32::from(total), y)
             }
             _ => (b, y),
@@ -797,7 +807,7 @@ pub fn arts_input_chrome_draws(
         // The glyph comes and goes with the menu SM's dispatch: no state arm
         // runs while the chips are still sliding in
         // (`engine-battle-hud::battle_chip_dpad_visible`).
-        if frame.dpad {
+        if frame.dpad && frame.phase == ArtsInputScreen::Entering {
             push(
                 rects.dpad,
                 DPAD_SEAT.0,
@@ -833,7 +843,7 @@ pub fn arts_input_rot_stamp_draws(
     stage_scale: u32,
 ) -> Vec<SpriteDraw> {
     use legaia_engine_battle_vm::battle_party_panel as bpp;
-    if !frame.chips_visible() {
+    if frame.phase != ArtsInputScreen::Entering {
         return Vec::new();
     }
     // `ctx[+0x14 + seat]` is in seat order (Left, High, Low, Right); the
@@ -1385,6 +1395,7 @@ mod tests {
             glides: &[],
             retreat: None,
             chip_slide: None,
+            chip_exit: None,
             dpad: true,
         }
     }

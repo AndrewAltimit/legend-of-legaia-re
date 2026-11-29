@@ -254,6 +254,7 @@ impl LegaiaMinigames {
             glides: &glides,
             retreat: None,
             chip_slide: None,
+            chip_exit: None,
             dpad: true,
         };
         let (x, y) = frame.pennant_seat(slot as usize);
@@ -293,6 +294,7 @@ impl LegaiaMinigames {
                 elapsed.min(u32::from(CHIP_SLIDE_FRAMES)) as u8,
                 CHIP_SLIDE_FRAMES,
             )),
+            chip_exit: None,
             dpad: elapsed >= u32::from(CHIP_SLIDE_FRAMES),
         };
         let rows: Vec<String> = [
