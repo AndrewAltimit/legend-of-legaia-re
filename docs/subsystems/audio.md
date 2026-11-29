@@ -4909,16 +4909,34 @@ weights the same way. With all three on mednafen's form the resumed SPU against 
 
 | State | Residual before | after | Samples exact after |
 |---|---|---|---|
-| `mei_house_inside` | `-43.8` dB | `-66.7` dB | `95.5` % |
-| `keikoku_chest_pre` | `-43.2` dB | `-73.5` dB | `97.3` % |
-| `title_screen_new_game` | `-46.1` dB | `-78.5` dB | `98.8` % |
+| `mei_house_inside` | `-43.8` dB | `-66.8` dB | `100` % |
+| `keikoku_chest_pre` | `-43.2` dB | `-73.8` dB | `100` % |
+| `title_screen_new_game` | `-46.1` dB | `-78.6` dB | `100` % |
 
-The misses are `±1` and fall to none by the third second: a resume transient (the
-envelope's divider and the decoder's ring are not part of the seat), not the model. The
-decoder alone took the residual to `-60..-67` dB, the Gaussian the rest; the envelope's
-order against the output (mednafen mixes on the level before its step) moves nothing at
-this precision and stays as it was. The forms are the emulators', which these recordings
-measure; no hardware capture separates them from psx-spx's.
+Every sample of the six seconds matches. The decoder alone took the residual to `-60..-67` dB
+and the Gaussian to `95..99` % exact; three envelope and voice rules close the rest:
+
+- **The envelope paces on a divider.** Each tick adds the rate's increment and the level steps
+  when the divider carries, which zeroes it, as key-on and key-off do. A phase's first step lands
+  one period after the phase starts: the port had stepped a new phase on its first tick, so a
+  decay that crossed into a sustain of rate `0x34` stepped three samples early (`mei_house_inside`'s
+  misses from `0.14` s on, near where its voices `6` and `7` leave their decay, went with it). The exponential increase past `0x6000`
+  quarters its rate as mednafen's `CalcVCDelta` does (by the step below rate `0x28`, by the
+  divider from `0x2C`); rate `0x7C` holds a release. Port: `AdsrState::tick`.
+- **A tick sounds the level it entered with.** The hardware mixes a voice and then steps its
+  envelope (`RunEnvelope` after the mix); the port stepped first, a one-sample lead on every
+  envelope.
+- **A sample's end block mutes ahead of its last samples.** The decoder reads four samples
+  ahead whenever fewer than eleven stand from the oldest tap, so it starts on the block after a
+  non-repeating end block once the newest tap reaches index `21`; there the end flag forces the
+  envelope to `0` in Release, and the block's last seven samples sound at no level. mednafen
+  notes the hardware's cut is earlier still. Port: `Voice::tick`.
+
+The resume seats the divider too (`ADSR.Divider` off the state, `AdsrState::seat_divider`),
+which is harness-only. The forms are the emulators', which these recordings measure; no
+hardware capture separates them from psx-spx's. `audio-pcm.py` ratchets the core's residual
+(`core_residual`) beside its correlation, which a sample-exact core holds at `1.0000` whatever
+moves under it.
 
 ### Below the mix: the output stage
 
