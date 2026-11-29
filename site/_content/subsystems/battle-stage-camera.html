@@ -84,9 +84,9 @@
       <path class="dg-node" d="M300 210 A180 180 0 0 1 660 210" />
       <path class="dg-node-accent" d="M660 210 A180 180 0 0 1 300 210" />
       <text class="dg-label" x="480" y="52">authored half</text><text class="dg-sub" x="480" y="68">backdrop mesh, copy A</text>
-      <text class="dg-label" x="480" y="372">second copy</text><text class="dg-sub" x="480" y="388">same mesh, mirrored or rotated, copy B</text>
+      <text class="dg-label" x="480" y="372">second copy</text><text class="dg-sub" x="480" y="408">same mesh, mirrored or rotated, copy B</text>
       <rect class="dg-group" x="380" y="110" width="200" height="200"/>
-      <path class="dg-edge-dim" d="M380 160 L580 160 M380 210 L580 210 M380 260 L580 260 M430 110 L430 310 M480 110 L480 310 M530 110 L530 310"/>
+      <path class="dg-edge-dim" d="M380 160 L580 160 M380 210 L580 210 M380 260 L580 260 M430 110 L430 310 M480 110 L480 136 M480 154 L480 270 M480 288 L480 310 M530 110 L530 310"/>
       <text class="dg-sub" x="480" y="104">ground grid: 28 &#215; 28 cells, pitch 0x200</text>
       <circle class="dg-node-ok" cx="440" cy="235" r="9"/><circle class="dg-node-ok" cx="480" cy="250" r="9"/><circle class="dg-node-ok" cx="520" cy="235" r="9"/>
       <text class="dg-sub" x="480" y="282">party seats</text>
@@ -96,7 +96,7 @@
       <text class="dg-label" x="135" y="204">Camera</text><text class="dg-sub" x="135" y="222">TR (0, 1280, 7680)</text>
       <path class="dg-edge" d="M210 210 L374 210" marker-end="url(#bsc-arrow)"/>
       <path class="dg-edge-dim" d="M135 180 A345 345 0 0 1 300 60" marker-end="url(#bsc-arrow)"/>
-      <text class="dg-edge-label" x="120" y="110">idle orbit: yaw is a clock</text>
+      <text class="dg-edge-label" x="20" y="96">idle orbit: yaw is a clock</text>
       <rect class="dg-node" x="700" y="180" width="160" height="60" rx="4"/>
       <text class="dg-label" x="780" y="204">Field scenery</text><text class="dg-sub" x="780" y="222">stays resident behind</text>
     </svg>
@@ -566,30 +566,30 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <svg viewBox="0 0 860 214" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One battle pass in retail and in the port. Retail: the anim tick, then the effect-script walk spawns the hit's sparks, then the draw tick links them, and the frame is priced on what it linked. Port: the world tick, then the frame tail routes the spawns and seats the parts, then the host draws, and the next tick's head closes the pass on the census of that drawn frame.">
       <defs><marker id="bsc-fd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="16" y="54">retail</text>
-      <rect class="dg-node" x="90" y="30" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="170" y="50">anim tick</text><text class="dg-sub" x="170" y="66">the hit lands</text>
-      <rect class="dg-node" x="280" y="30" width="170" height="44" rx="5"/>
-      <text class="dg-label" x="365" y="50">effect-script walk</text><text class="dg-sub" x="365" y="66">FUN_801DEA50 spawns</text>
-      <rect class="dg-node" x="480" y="30" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="560" y="50">draw tick</text><text class="dg-sub" x="560" y="66">FUN_800480D8 links</text>
+      <rect class="dg-node" x="90" y="30" width="140" height="44" rx="5"/>
+      <text class="dg-label" x="160" y="50">anim tick</text><text class="dg-sub" x="160" y="66">the hit lands</text>
+      <rect class="dg-node" x="256" y="30" width="204" height="44" rx="5"/>
+      <text class="dg-label" x="358" y="50">effect-script walk</text><text class="dg-sub" x="358" y="66">FUN_801DEA50 spawns</text>
+      <rect class="dg-node" x="490" y="30" width="154" height="44" rx="5"/>
+      <text class="dg-label" x="567" y="50">draw tick</text><text class="dg-sub" x="567" y="66">FUN_800480D8 links</text>
       <rect class="dg-node-accent" x="670" y="30" width="174" height="44" rx="5"/>
       <text class="dg-label" x="757" y="50">priced</text><text class="dg-sub" x="757" y="66">on what it linked</text>
-      <path class="dg-edge" d="M250 52 L278 52" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M450 52 L478 52" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M640 52 L668 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M230 52 L254 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M460 52 L488 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M644 52 L668 52" marker-end="url(#bsc-fd-arrow)"/>
       <text class="dg-label dg-start" x="16" y="134">port</text>
-      <rect class="dg-node" x="90" y="110" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="170" y="130">world tick</text><text class="dg-sub" x="170" y="146">SceneHost::tick</text>
-      <rect class="dg-node" x="280" y="110" width="170" height="44" rx="5"/>
-      <text class="dg-label" x="365" y="130">frame tail</text><text class="dg-sub" x="365" y="146">spawns routed, parts seated</text>
-      <rect class="dg-node" x="480" y="110" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="560" y="130">host draw</text><text class="dg-sub" x="560" y="146">either host</text>
+      <rect class="dg-node" x="90" y="110" width="140" height="44" rx="5"/>
+      <text class="dg-label" x="160" y="130">world tick</text><text class="dg-sub" x="160" y="146">SceneHost::tick</text>
+      <rect class="dg-node" x="256" y="110" width="204" height="44" rx="5"/>
+      <text class="dg-label" x="358" y="130">frame tail</text><text class="dg-sub" x="358" y="146">spawns routed, parts seated</text>
+      <rect class="dg-node" x="490" y="110" width="154" height="44" rx="5"/>
+      <text class="dg-label" x="567" y="130">host draw</text><text class="dg-sub" x="567" y="146">either host</text>
       <rect class="dg-node-accent" x="670" y="110" width="174" height="44" rx="5"/>
       <text class="dg-label" x="757" y="130">next tick's head</text><text class="dg-sub" x="757" y="146">closes the pass</text>
-      <path class="dg-edge" d="M250 132 L278 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M450 132 L478 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M640 132 L668 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge-dim" d="M250 162 C 300 196, 620 196, 668 156" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M230 132 L254 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M460 132 L488 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M644 132 L668 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge-dim" d="M230 162 C 290 196, 620 196, 668 156" marker-end="url(#bsc-fd-arrow)"/>
       <text class="dg-edge-label" x="460" y="204" text-anchor="middle">counted at the tick&rsquo;s end, the census missed the frame tail&rsquo;s spawns</text>
     </svg>
     <figcaption>One pass, left to right. The census the port prices is the drawn frame&rsquo;s, the frame retail&rsquo;s draw tick links.</figcaption>
