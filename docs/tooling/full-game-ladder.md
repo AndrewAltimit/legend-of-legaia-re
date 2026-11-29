@@ -63,12 +63,17 @@ anchor**: a save on one of the library's memory cards, by card file and save
 name, or a catalogued save state, by `scripts/scenarios.toml` label and backup
 fingerprint. The anchor's bytes are read at test time and never committed.
 
-The ladder reads the anchor's **SC save window** - RAM `0x80084140` to
-`0x80086140`, which is exactly the block a memory card stores
+The ladder reads the anchor's **SC save window**: `0x2000` bytes from RAM
+`0x80084140`, the size of a memory-card save block
 (`block_offset = ram - 0x80084140`; [`save-record.md`](../formats/save-record.md)).
-A card save and a live state therefore yield the same thing: party records,
-bag, gold, the system-flag bank at `0x80085758`, the scene label at
-`0x80084548`, and the field position snapshot at `0x80084568` / `0x8008456C`.
+The game's save composer copies the first `0x1A18` of those bytes - the
+[save block](../reference/memory-map.md#save-block-0x80084140-0x80085b57),
+`0x80084140..0x80085B57` - to the front of the card block, and its loader
+copies only those bytes back, so a card save and a live state agree on that
+span, and everything the
+ladder reads lies inside it: party records, bag, gold, the system-flag bank at
+`0x80085758`, the scene label at `0x80084548`, and the field position
+snapshot at `0x80084568` / `0x8008456C`.
 
 The order is the anchors' own:
 

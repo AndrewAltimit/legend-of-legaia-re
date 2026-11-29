@@ -297,7 +297,7 @@ Everything from the image's end to the heap base is uninitialised global storage
 
 ### Save block (`0x80084140-0x80085B57`)
 
-The live game state a save is composed from: the save write copies `0x1A18` bytes from `0x80084140` (`FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)` at `0x801DFA98`), so a save-block offset is `VA - 0x80084140`. It holds the four character records, party and money, the fishing and arena records, the fourth flag bank (`+0x1618`) and the item bag (`+0x1818`) - [`save-screen.md`](../subsystems/save-screen.md), [`save-record.md`](../formats/save-record.md).
+The live game state a save is composed from: the save composer `FUN_801E1934` copies `0x1A18` bytes from `0x80084140` to the front of the `0x2000`-byte card block (`jal 0x8001A8B0` at `0x801E1BD4`, `a2 = 0x1A18`), and a card load copies the same span back (`FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)` at `0x801DFA98`, destination first), so a save-block offset is `VA - 0x80084140`. It holds the four character records, party and money, the fishing and arena records, the fourth flag bank (`+0x1618`) and the item bag (`+0x1818`) - [`save-screen.md`](../subsystems/save-screen.md), [`save-record.md`](../formats/save-record.md).
 
 | Address | Type | Purpose |
 |---|---|---|

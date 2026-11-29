@@ -322,7 +322,7 @@
   </details>
 
   <h3 id="static-globals">The save block (<code>0x80084140..0x80085B57</code>)</h3>
-  <p>The live game state a save is composed from - the save write copies these <code>0x1A18</code> bytes, so a save-block offset is <code>VA - 0x80084140</code> (<a href="../subsystems/save-screen.html">save screen</a>).</p>
+  <p>The live game state a save is composed from. The save composer <code>FUN_801E1934</code> copies these <code>0x1A18</code> bytes to the front of the <code>0x2000</code>-byte memory-card block, and a card load copies the same span back, so a save-block offset is <code>VA - 0x80084140</code> (<a href="../subsystems/save-screen.html">save screen</a>).</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
@@ -550,7 +550,7 @@
       <tr><td>TMD installer</td><td><code>FUN_80026B4C</code> @ <code>0x80026BA8</code></td><td>Sole writer of the global TMD table</td></tr>
       <tr><td>Flag ops</td><td><code>FUN_8003CE08</code> / <code>_CE34</code> / <code>_CE64</code></td><td>The flag bank's addressing</td></tr>
       <tr><td>Bag window installer</td><td><code>FUN_8004313C</code></td><td>The only writer of the bag's active window</td></tr>
-      <tr><td>Save write</td><td><code>0x801DFA98</code></td><td>The save block is <code>0x1A18</code> bytes from <code>0x80084140</code></td></tr>
+      <tr><td>Save compose / card load</td><td><code>FUN_801E1934</code> @ <code>0x801E1BD4</code>; <code>0x801DFA98</code></td><td>The save block is <code>0x1A18</code> bytes from <code>0x80084140</code>: the composer copies them out, the load copies them back</td></tr>
       <tr><td>Cheat corpus</td><td>557 GameShark / PAR codes</td><td>Names the game-state cells directly (<a href="cheats.html">cheats</a>)</td></tr>
     </tbody>
   </table>
