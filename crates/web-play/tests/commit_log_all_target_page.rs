@@ -188,6 +188,8 @@ fn an_all_target_spell_commit_lands_the_row_label_on_the_page() {
     let mut pre_commit = 0usize;
     let mut ring_at: Option<u32> = None;
     let mut commit_at: Option<u32> = None;
+    let mut last_press = 0u32;
+    let mut presses = 0u8;
     for f in 0..4800u32 {
         let active = rt.play_battle_active();
         let mut pad = 0u16;
@@ -196,18 +198,34 @@ fn an_all_target_spell_commit_lands_the_row_label_on_the_page() {
                 (None, _) => {
                     if ring_plates_drawn(&mut rt) {
                         ring_at = Some(f);
+                        last_press = f;
                     } else if f % 20 == 19 {
                         pad = PadButton::Left.mask();
                     }
                 }
                 // The ring opens on a glide and reads no pad until its arms
-                // land (sixteen frames and the landing pass).
-                (Some(r), None) if f == r + 24 => pad = PadButton::Right.mask(),
-                (Some(r), None) if f == r + 44 => pad = PadButton::Cross.mask(),
-                // The confirm surface opens on its own glide too.
-                (Some(r), None) if f == r + 80 => {
-                    pad = PadButton::Cross.mask();
-                    commit_at = Some(f);
+                // land and the menu SM's next pass runs; so do the spell
+                // window and the confirm surface. Each press waits for the
+                // gate (`BattleState::battle_command_pad_held`) as well as a
+                // floor of frames past the last.
+                (Some(_), None) => {
+                    let held = rt
+                        .scene_host
+                        .host()
+                        .is_some_and(|h| h.world.battle.battle_command_pad_held());
+                    let floor = [24u32, 20, 36][usize::from(presses).min(2)];
+                    if !held && f >= last_press + floor {
+                        pad = [
+                            PadButton::Right.mask(),
+                            PadButton::Cross.mask(),
+                            PadButton::Cross.mask(),
+                        ][usize::from(presses)];
+                        last_press = f;
+                        presses += 1;
+                        if presses == 3 {
+                            commit_at = Some(f);
+                        }
+                    }
                 }
                 _ => {}
             }

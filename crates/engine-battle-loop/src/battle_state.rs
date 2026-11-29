@@ -774,6 +774,10 @@ pub struct BattleState {
     /// `ctx[+0x6B2]`: the last non-zero stepper return, which costs a staged
     /// battle (stage id non-zero) one more undispatched pass.
     pub widget_glide_latch: u8,
+    /// What the menu SM's pre-dispatch gate decided on the pass this battle
+    /// frame opened with (`World::battle_command_glide_gate`): the menu SM
+    /// runs once a pass, so the ticks between hold its answer.
+    pub menu_gate_held: bool,
     /// A tracked glide was still in flight as the last battle pass ended,
     /// so the stepper's return on the next pass is non-zero
     /// ([`Self::step_pass_glide_gate`]).
@@ -1863,6 +1867,7 @@ impl BattleState {
             round_armed: false,
             widget_glide_return: 0,
             widget_glide_latch: 0,
+            menu_gate_held: false,
             pass_glide_live: false,
             pass_glide_gated: false,
             command_pad_buffer: None,

@@ -269,3 +269,33 @@ fn the_last_lesson_ends_the_spar_with_no_round_prompt() {
     );
     assert!(world.battle.tutorial.as_ref().is_some_and(|t| t.finished));
 }
+
+/// On retail's cadence the stepper runs once a battle pass by the frame step
+/// (`0x801D9C18..0x801D9C28`): between passes the glide stands, its return
+/// stands, and the gate holds the frame on the pass's answer. At step `3`
+/// the prompt's sixteen-vsync glide is six passes, the landing pass still
+/// gated, and the first press read is on the pass after it.
+#[test]
+fn the_glides_and_their_gate_move_once_a_pass_by_the_step() {
+    let mut world = prompt_world();
+    let mut seen = Vec::new();
+    for vsync in 0..21u32 {
+        // The tick that opens a step-3 frame carries the step.
+        world.battle.anim_pass_vsyncs = if vsync % 3 == 0 { 3 } else { 0 };
+        tick(&mut world, 0);
+        seen.push((elapsed(&world), world.battle.menu_gate_held));
+    }
+    let elapsed_seen: Vec<u8> = seen.iter().map(|s| s.0).collect();
+    assert_eq!(
+        elapsed_seen,
+        [
+            3, 3, 3, 6, 6, 6, 9, 9, 9, 12, 12, 12, 15, 15, 15, 16, 16, 16, 16, 16, 16
+        ]
+    );
+    // The gate holds through the landing pass's frame (the stepper returns
+    // the flag there) and opens on the pass after.
+    let held: Vec<bool> = seen.iter().map(|s| s.1).collect();
+    assert!(held[..18].iter().all(|h| *h), "{held:?}");
+    assert!(held[18..].iter().all(|h| !*h), "{held:?}");
+    assert!(on_prompt(&world));
+}

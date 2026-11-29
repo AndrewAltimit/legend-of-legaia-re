@@ -600,9 +600,19 @@ that opens a battle frame and not between (`BattleHud::step_slides`, ahead of th
 tick's opens, so a record draws its spawn pass at `elapsed = 0`). Stepped by one
 a vsync, a slide drew between retail's pass positions on two vsyncs of every
 three at step `3`; on the pass seats every arts film rises (`.9646` to `.9652`
-over the set, none falls). Grade `disassembly` + `capture`. The menu-side
-records, whose return gates the menu SM's dispatch, still step by one a vsync
-tick (`BATTLE_PASS_STEP_PER_TICK`).
+over the set, none falls). Grade `disassembly` + `capture`.
+
+The menu-side records step the same way: the plates, the round prompt, the
+ring, the surface hold, the Done band's closing glides and the result windows
+move by the frame step on the tick that opens a battle frame and stand between
+(`BattleState::pass_step`), and the stepper's return stands with them. The
+menu SM's gate is decided on that pass and holds the frame
+(`BattleState::menu_gate_held`, `World::battle_command_glide_gate`), so a record
+that lands on a pass still gates that pass's frame, and the first press a
+surface reads is on the pass after - retail's, where the port's per-vsync step
+had opened the surface on the tick the record landed. A glide a surface raises
+between passes holds the gate at once, as the next pass's stepper would. Grade
+`disassembly`.
 
 Which seat is on screen is per record, so "mode 0" means *appear* for the bar
 and *unfold* for a chip. The port's `SubdrawStep::shows` reads it as "seat B is
@@ -814,9 +824,8 @@ seats.
 
 Differences from retail:
 
-- the port ticks once per vsync and retail's pass spans the frame step, so the
-  parking window opens on the tick the return first reads `5` rather than on
-  the pass that contains it - one vsync later at the battle's step of `2`;
+- the port reads a press on any vsync of an ungated frame, where retail's menu
+  SM reads one a pass;
 - the `ctx[+0x26A]` term of the exit is not modelled;
 - `Run` sliding off the right edge as the ring opens is not drawn;
 - the steps past the ring - the windows, the arms the attack-mode prompt

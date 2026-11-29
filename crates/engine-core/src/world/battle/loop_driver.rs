@@ -369,8 +369,9 @@ impl World {
             // and steps every tracked widget glide (`FUN_801D9BBC` at
             // `0x801D0B2C`) - the result windows' raise among them.
             // REF: FUN_801D9BBC
+            let step = self.battle.pass_step();
             if let Some(g) = self.battle.result_windows_glide.as_mut() {
-                g.step(super::BATTLE_PASS_STEP_PER_TICK);
+                g.step(step);
             }
             self.tick_battle_end_sequence();
             return None;
@@ -486,6 +487,9 @@ impl World {
             || self.battle.spell_menu.is_some()
             || self.battle.item_menu.is_some()
             || self.battle.round_armed;
+        if !surface_up && self.battle.pass_step() != 0 {
+            self.battle.menu_gate_held = false;
+        }
         if surface_up && self.battle_command_glide_gate() {
             // The stepper ran ahead of the gate: the arts entry's chips and
             // pennants glide on a held pass too.
