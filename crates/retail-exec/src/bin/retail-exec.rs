@@ -111,6 +111,14 @@ enum Cmd {
         /// The census table, appended to.
         #[arg(long)]
         out: PathBuf,
+        /// Answer the game's CD-ROM from this raw disc image
+        /// (`LEGAIA_DISC_BIN` by default); without one a load stalls the
+        /// run.
+        #[arg(long)]
+        disc: Option<PathBuf>,
+        /// Run with no CD-ROM drive even when a disc is given.
+        #[arg(long)]
+        no_cd: bool,
     },
     /// Price a battle frame by unit (see `battle_cost`).
     BattleCost {
@@ -187,7 +195,18 @@ fn main() -> Result<()> {
             vsyncs,
             pad,
             out,
-        } => census(scenario, list, &manifest, vsyncs, &pad, &out)?,
+            disc,
+            no_cd,
+        } => census(
+            scenario,
+            list,
+            &manifest,
+            vsyncs,
+            &pad,
+            &out,
+            disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from))
+                .filter(|_| !no_cd),
+        )?,
         Cmd::ActorTicks(a) => {
             let s = a.state.load()?;
             println!("actor,handler,kind,submode,flags,cycles");
@@ -832,6 +851,7 @@ fn census(
     vsyncs: u64,
     pad: &str,
     out: &std::path::Path,
+    disc: Option<PathBuf>,
 ) -> Result<()> {
     use psx_retail_exec::census::{self, PadScript};
     use std::io::Write;
@@ -878,12 +898,13 @@ fn census(
         };
         let t0 = std::time::Instant::now();
         let thread_label = label.clone();
+        let disc = disc.clone();
         let res = std::thread::Builder::new()
             .name(thread_label)
             .stack_size(64 << 20)
             .spawn(move || -> Result<census::Census> {
                 let st = PcsxState::from_path(&path)?;
-                Ok(census::run(&st, vsyncs, script))
+                Ok(census::run(&st, vsyncs, script, disc.as_deref()))
             })?
             .join()
             .map_err(|_| anyhow::anyhow!("census thread for {label} panicked"))?;
@@ -900,24 +921,41 @@ fn census(
             .append(true)
             .open(out)?;
         let mut text = format!(
-            "S\t{label}\t{fp}\t{phase}\t{}\t{vsyncs}\t{}\t{}\t{}\t{}\t{ms}\n",
+            "S\t{label}\t{fp}\t{phase}\t{}\t{vsyncs}\t{}\t{}\t{}\t{}\t{ms}\t{}\t{}\n",
             script.name(),
             c.vsyncs,
             c.frames,
             c.instructions,
-            c.end.label()
+            c.end.label(),
+            c.cd_sectors,
+            c.cd_commands,
         );
         let mut rows: Vec<_> = c.hits.iter().collect();
         rows.sort();
         for ((entry, hash), n) in rows {
             text.push_str(&format!("F\t{label}\t{entry:08x}\t{hash:016x}\t{n}\n"));
         }
+        // `J`: a jump through a register (a jump-table arm), `site target
+        // hash count`; `C`: a `jalr` call site, `site target count`.
+        let mut jumps: Vec<_> = c.jumps.iter().collect();
+        jumps.sort();
+        for ((site, t, hash), n) in jumps {
+            text.push_str(&format!(
+                "J\t{label}\t{site:08x}\t{t:08x}\t{hash:016x}\t{n}\n"
+            ));
+        }
+        let mut calls: Vec<_> = c.pointer_calls.iter().collect();
+        calls.sort();
+        for ((site, t), n) in calls {
+            text.push_str(&format!("C\t{label}\t{site:08x}\t{t:08x}\t{n}\n"));
+        }
         f.write_all(text.as_bytes())?;
         eprintln!(
-            "census: {label}: {} vsyncs, {} frames, {} routines, {} ({ms} ms)",
+            "census: {label}: {} vsyncs, {} frames, {} routines, {} sectors, {} ({ms} ms)",
             c.vsyncs,
             c.frames,
             c.hits.len(),
+            c.cd_sectors,
             c.end.label()
         );
     }

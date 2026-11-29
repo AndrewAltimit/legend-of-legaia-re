@@ -29,7 +29,7 @@
 
 use crate::frame_runner::FrameRunner;
 use crate::pcsx_state::PcsxState;
-use crate::{Cpu, PCSX_CYCLES_PER_VBLANK, Stop, branch_cov, ledger};
+use crate::{Cpu, PCSX_CYCLES_PER_VBLANK, Stop, branch_cov, cdrom, ledger};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -78,6 +78,9 @@ pub enum PadScript {
     Menu,
     /// Cross tapped every 20 vsyncs.
     Advance,
+    /// Start and Cross tapped in turn every 30 vsyncs: through the logos
+    /// and the title's first item (New Game) into the opening.
+    NewGame,
 }
 
 impl PadScript {
@@ -88,6 +91,7 @@ impl PadScript {
             "battle" => Self::Battle,
             "menu" => Self::Menu,
             "advance" => Self::Advance,
+            "newgame" => Self::NewGame,
             _ => return None,
         })
     }
@@ -99,6 +103,7 @@ impl PadScript {
             Self::Battle => "battle",
             Self::Menu => "menu",
             Self::Advance => "advance",
+            Self::NewGame => "newgame",
         }
     }
 
@@ -150,6 +155,17 @@ impl PadScript {
                     0
                 }
             }
+            Self::NewGame => {
+                if tap(30, 2) {
+                    if (v / 30).is_multiple_of(2) {
+                        START
+                    } else {
+                        CROSS
+                    }
+                } else {
+                    0
+                }
+            }
         }
     }
 }
@@ -186,17 +202,65 @@ pub struct Census {
     pub end: End,
     /// `(entry, image hash) -> calls`.
     pub hits: HashMap<(u32, u64), u64>,
+    /// With a disc: the sectors the drive delivered and the commands it
+    /// took.
+    pub cd_sectors: u64,
+    pub cd_commands: u64,
+    /// Jumps through a register other than `ra` - a jump table's dispatch
+    /// into one of its arms, mostly - as `(site, target, target image
+    /// hash) -> times`. A dispatcher's leaves are entries no call reaches.
+    pub jumps: HashMap<(u32, u32, u64), u64>,
+    /// `jalr` call sites: `(site, target) -> calls`, the caller of each
+    /// routine reached through a pointer.
+    pub pointer_calls: HashMap<(u32, u32), u64>,
 }
 
 /// Instructions a frame may run before it counts as stalled: about a
 /// hundred vsyncs' worth, past any frame a retail state takes.
 const FRAME_BUDGET: u64 = 100 * PCSX_CYCLES_PER_VBLANK / 2;
+/// With a drive a frame may hold a whole scene load (a few hundred sectors
+/// at 150 a second): about twenty seconds' worth.
+const LOAD_BUDGET: u64 = 1200 * PCSX_CYCLES_PER_VBLANK / 2;
 
-/// Run `state` for `vsyncs` vsyncs under `pad`.
-pub fn run(state: &PcsxState, vsyncs: u64, pad: PadScript) -> Census {
+/// DMA channels' `CHCR` registers: channel `n` at `+0x10 * n`.
+const DMA_CHCR: u32 = 0x1F80_1088;
+
+/// Run `state` for `vsyncs` vsyncs under `pad`. With `disc` (a raw `.bin`)
+/// a [`cdrom::Drive`] answers the game's CD-ROM commands from it, taken up
+/// where the state left the drive, so a load completes instead of stalling
+/// the run.
+pub fn run(
+    state: &PcsxState,
+    vsyncs: u64,
+    pad: PadScript,
+    disc: Option<&std::path::Path>,
+) -> Census {
     let mut runner = FrameRunner::with_routines(state, &[]);
     runner.take_interrupts();
     let cpu = &mut runner.cpu;
+    // Every DMA transfer completes at once here, so one the state saved in
+    // flight (a GPU list mid-send) is done: its busy bit drops, or a
+    // `DrawSync` would wait on it for ever.
+    for ch in 0..7 {
+        let top = DMA_CHCR + 0x10 * ch + 3;
+        let v = cpu.mem.rd8(top);
+        cpu.mem.wr8(top, v & !0x11);
+    }
+    if let Some(path) = disc
+        && let Ok(mut d) = cdrom::Drive::open(path)
+    {
+        d.resume(&state.cdrom, cpu.mem.clock);
+        cpu.mem.cd = Some(Box::new(d));
+    }
+    // The SPU, the SPU DMA's interrupt and the interlaced field bit
+    // (`Memory::stand_ins`): libspu's transfers and an interlaced `VSync`
+    // would wait on them for ever.
+    cpu.mem.stand_ins = true;
+    let budget = if cpu.mem.cd.is_some() {
+        LOAD_BUDGET
+    } else {
+        FRAME_BUDGET
+    };
     let held = Rc::new(Cell::new(0u16));
     let h = held.clone();
     cpu.probe(PAD_READER, move |_, m, _| write_pad(m, h.get()));
@@ -206,24 +270,67 @@ pub fn run(state: &PcsxState, vsyncs: u64, pad: PadScript) -> Census {
         instructions: 0,
         end: End::Done,
         hits: HashMap::new(),
+        cd_sectors: 0,
+        cd_commands: 0,
+        jumps: HashMap::new(),
+        pointer_calls: HashMap::new(),
     };
+    cpu.jumps = Some(Vec::new());
+    cpu.pointer_calls = Some(Vec::new());
     let cov = branch_cov::enabled();
     let mut noted: std::collections::HashSet<(u32, u64)> = Default::default();
-    let start_irqs = cpu.irqs;
+    let start_vblanks = cpu.vblanks;
     let mut pc = state.pc;
     loop {
-        let v = cpu.irqs - start_irqs;
+        let v = cpu.vblanks - start_vblanks;
         held.set(pad.held(v));
         write_pad(&mut cpu.mem, held.get());
-        let stop = cpu.resume(pc, MASTER_TICK, 1, FRAME_BUDGET);
+        let stop = cpu.resume(pc, MASTER_TICK, 1, budget);
         census.instructions += cpu.steps;
         let stalled = !matches!(stop, Stop::Returned);
+        if stalled && std::env::var_os("PSX_RETAIL_EXEC_CENSUS_TAIL").is_some() {
+            eprintln!("census: stop {stop:x?}, tail {}", call_tail(&cpu.calls));
+            let sp = cpu.regs.r[crate::SP];
+            let mut chain = vec![format!("ra={:08X}", cpu.regs.r[crate::RA])];
+            for i in 0..0x200u32 {
+                let w = cpu.mem.rd32(sp.wrapping_add(4 * i));
+                if (0x8001_0000..0x8020_0000).contains(&w) && w & 3 == 0 {
+                    let site = w.wrapping_sub(8);
+                    let ins = cpu.mem.rd32(site);
+                    if ins >> 26 == 3 {
+                        chain.push(format!(
+                            "{site:08X}->{:08X}",
+                            0x8000_0000 | ((ins & 0x03FF_FFFF) << 2)
+                        ));
+                    } else if ins & 0xFC1F_003F == 0x0000_0009 {
+                        chain.push(format!("{site:08X}->jalr"));
+                    }
+                }
+            }
+            cpu.mem.bad = None;
+            eprintln!("census: stack {}", chain.join(" "));
+            let mut first: Vec<u32> = Vec::new();
+            for &c in &cpu.calls {
+                if !first.contains(&c) {
+                    first.push(c);
+                }
+            }
+            eprintln!(
+                "census: first calls {}",
+                first
+                    .iter()
+                    .map(|c| format!("{c:08X}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
         drain(cpu, &mut census.hits, &mut noted, cov, stalled);
+        drain_jumps(cpu, &mut census, stalled);
         match stop {
             Stop::Returned => {
                 pc = MASTER_TICK;
                 census.frames += 1;
-                census.vsyncs = cpu.irqs - start_irqs;
+                census.vsyncs = cpu.vblanks - start_vblanks;
                 if census.vsyncs >= vsyncs {
                     break;
                 }
@@ -238,7 +345,55 @@ pub fn run(state: &PcsxState, vsyncs: u64, pad: PadScript) -> Census {
             }
         }
     }
+    if let Some(cd) = cpu.mem.cd.as_ref() {
+        census.cd_sectors = cd.sectors_read;
+        census.cd_commands = cd.commands;
+    }
     census
+}
+
+/// Fold one frame's register jumps and pointer calls into the census, once
+/// each for a stalled frame as [`drain`] does.
+fn drain_jumps(cpu: &mut Cpu, census: &mut Census, once: bool) {
+    let jumps = cpu.jumps.replace(Vec::new()).unwrap_or_default();
+    let mut image: HashMap<u32, u64> = HashMap::new();
+    let mut seen: std::collections::HashSet<(u32, u32)> = Default::default();
+    for (site, t) in jumps {
+        if once && !seen.insert((site, t)) {
+            continue;
+        }
+        let hash = *image.entry(t).or_insert_with(|| {
+            let bad = cpu.mem.bad.take();
+            let body = cpu.mem.read(t, ledger::BODY_LEN);
+            cpu.mem.bad = bad;
+            branch_cov::image_hash(&body)
+        });
+        *census.jumps.entry((site, t, hash)).or_default() += 1;
+    }
+    seen.clear();
+    for (site, t) in cpu.pointer_calls.replace(Vec::new()).unwrap_or_default() {
+        if once && !seen.insert((site, t)) {
+            continue;
+        }
+        *census.pointer_calls.entry((site, t)).or_default() += 1;
+    }
+}
+
+/// The distinct calls a frame made last, newest first.
+fn call_tail(calls: &[u32]) -> String {
+    let mut tail: Vec<u32> = Vec::new();
+    for &c in calls.iter().rev() {
+        if !tail.contains(&c) {
+            tail.push(c);
+        }
+        if tail.len() >= 24 {
+            break;
+        }
+    }
+    tail.iter()
+        .map(|c| format!("{c:08X}"))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn write_pad(m: &mut crate::Memory, held: u16) {
@@ -293,6 +448,7 @@ mod tests {
             PadScript::Battle,
             PadScript::Menu,
             PadScript::Advance,
+            PadScript::NewGame,
         ] {
             assert!((0..60).all(|v| s.held(v) == 0), "{}", s.name());
             assert_eq!(PadScript::parse(s.name()), Some(s));

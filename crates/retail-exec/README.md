@@ -66,6 +66,13 @@ built with `branch-cov`, it writes the run's branch directions in the
 differential's table format. `scripts/ci/execution-census.py` joins it
 against the port catalog:
 [`docs/tooling/execution-census.md`](../../docs/tooling/execution-census.md).
+With a disc (`--disc`, `LEGAIA_DISC_BIN` by default) `cdrom::Drive` stands
+in for the CD-ROM controller: its registers, its interrupt and DMA channel 3,
+answered from the image and taken up where the state left the drive, so a
+load completes instead of stalling the run. `Memory::stand_ins` adds the
+SPU's register handshake, the SPU DMA's interrupt and the interlaced field
+bit the same runs wait on. The census also records each `jr` through a
+register (jump-table arms) and each `jalr` call site.
 
 `battle_cost::PartRunner` splits a battle frame into its units: every
 dispatcher primitive by leaf and fate (linked, off-screen, culled), every
