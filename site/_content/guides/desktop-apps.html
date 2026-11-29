@@ -56,7 +56,12 @@
       <tr><td>Linux on ARM (aarch64)</td><td><code>legaia-tools-&lt;version&gt;-aarch64-unknown-linux-gnu.tar.gz</code></td></tr>
     </tbody>
   </table>
-  <p>Every archive unpacks into one folder whose top level holds just what you double-click - <em>Legend of Legaia</em> to play and <em>Legaia Explorer</em> for the assets - plus <code>README-PLAY.txt</code> (how to start both, the controls) and the licenses. Every command-line program, the game engine <code>legaia-engine</code> among them, sits one level down in <code>command-line-tools</code>, with a <code>README.txt</code> listing them; you never need to open that folder to play. To check a download was not damaged, fetch <code>SHA256SUMS</code> from the same release and run <code>sha256sum -c SHA256SUMS --ignore-missing</code> (<code>shasum -a 256 -c ...</code> on a Mac).</p>
+  <p>Every archive unpacks into one folder:</p>
+  <ul class="bullets">
+    <li><strong>Its top level holds just what you double-click:</strong> <em>Legend of Legaia</em> to play and <em>Legaia Explorer</em> for the assets, plus <code>README-PLAY.txt</code> (how to start both, the controls) and the licenses.</li>
+    <li><strong>Every command-line program,</strong> the game engine <code>legaia-engine</code> among them, sits one level down in <code>command-line-tools</code>, with a <code>README.txt</code> listing them. You never need to open that folder to play.</li>
+  </ul>
+  <p>To check a download was not damaged, fetch <code>SHA256SUMS</code> from the same release and run <code>sha256sum -c SHA256SUMS --ignore-missing</code> (<code>shasum -a 256 -c ...</code> on a Mac).</p>
 </section>
 
 <section class="doc-section" id="unpack">
@@ -92,24 +97,49 @@
 
 <section class="doc-section" id="explorer">
   <h2>3 &middot; Legaia Explorer</h2>
-  <p>Explorer is the friendly front end to the project's asset tools: everything the command-line extractors do for a single texture, model, sound or line of dialog is a button here, and the whole-disc extraction is a tab with a progress bar.</p>
+  <p>Explorer is the friendly front end to the project's asset tools. Everything the command-line extractors do for a single texture, model, sound or line of dialog is a button here, and the whole-disc extraction is a tab with a progress bar. It also starts the game.</p>
 
-  <h3 id="explorer-open">Open your disc</h3>
+  <h3 id="explorer-open">First run: open your disc</h3>
   <figure class="screenshot">
     <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="500" alt="Legaia Explorer's start page: the title, a gold Open disc image button beside Open extracted folder, and a list of what each view does" loading="lazy">
-    <figcaption>The start page. Once you have opened something, an <em>Open again</em> list holds the last eight discs and folders; click one to reopen it. The same list sits at the foot of the top bar's <em>Open</em> menu. A disc you already chose in the game's launcher is offered here as <em>The disc the game uses</em>, and the launcher in turn offers a disc you opened in Explorer. On a first run with neither, Explorer looks in its own folder, Downloads, the Desktop, Documents and your home folder for a dump named for the game and offers it as <em>Found on this computer</em> (the USA disc first, since that is the one Play starts).</figcaption>
+    <figcaption>The start page, with the gold <em>Open disc image...</em> button and, once you have opened something, the <em>Open again</em> list.</figcaption>
   </figure>
-  <p>Click the gold <em>Open disc image...</em> button (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drop the <code>.bin</code> or <code>.cue</code> onto the window, or type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>). A folder that <code>legaia-extract</code> already wrote opens too, with <em>Open extracted folder...</em>. With a disc open, the top bar keeps every way in under one <em>Open</em> menu: <em>Disc image...</em>, <em>Extracted folder...</em>, <em>Type a path...</em> and the recent list. Explorer checks the image before loading it and reopens the last one at the next start; if the file is not a disc image, a red banner says what it is instead (a 2048-byte <code>.iso</code>, a <code>.chd</code>, an archive, a <code>.cue</code> naming a <code>.bin</code> that is not there) and what to choose, with <em>Copy</em> for a bug report. An expansion pack or a memory card dropped here is named as such and sent to the game's launcher, which plays them; of several dropped files the disc image opens. If Explorer's own settings file cannot be read, the banner says so and where the old file was kept (<code>settings.json.broken</code>); it is never overwritten. The <em>x</em> beside a recent entry takes it off the list, and an entry whose file has been moved or deleted drops off by itself.</p>
+  <p>There are three ways to open the disc image:</p>
+  <ul class="bullets">
+    <li>click the gold <em>Open disc image...</em> button (<kbd>Ctrl</kbd>+<kbd>O</kbd>);</li>
+    <li>drop the <code>.bin</code> or <code>.cue</code> onto the window;</li>
+    <li>type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>).</li>
+  </ul>
+  <p>A folder that <code>legaia-extract</code> already wrote opens too, with <em>Open extracted folder...</em>. With a disc open, the top bar keeps every way in under one <em>Open</em> menu: <em>Disc image...</em>, <em>Extracted folder...</em>, <em>Type a path...</em> and the recent list.</p>
+  <h4 id="explorer-offers">Discs Explorer offers you</h4>
+  <ul class="bullets">
+    <li><strong><em>Open again</em></strong> holds the last eight discs and folders; click one to reopen it. The same list sits at the foot of the top bar's <em>Open</em> menu. The <em>x</em> beside a recent entry takes it off the list, and an entry whose file has been moved or deleted drops off by itself.</li>
+    <li><strong><em>The disc the game uses</em></strong> is a disc you already chose in the game's launcher. The launcher in turn offers a disc you opened in Explorer.</li>
+    <li><strong><em>Found on this computer</em></strong> appears on a first run with neither: Explorer looks in its own folder, Downloads, the Desktop, Documents and your home folder for a dump named for the game, the USA disc first, since that is the one Play starts.</li>
+  </ul>
+  <p>Explorer reopens the last disc at the next start.</p>
+  <h4 id="explorer-checks">When a file is not a disc image</h4>
+  <p>Explorer checks the image before loading it. If the file is not a disc image, a red banner says what it is instead (a 2048-byte <code>.iso</code>, a <code>.chd</code>, an archive, a <code>.cue</code> naming a <code>.bin</code> that is not there) and what to choose, with <em>Copy</em> for a bug report.</p>
+  <ul class="bullets">
+    <li>An expansion pack or a memory card dropped here is named as such and sent to the game's launcher, which plays them. Of several dropped files, the disc image opens.</li>
+    <li>If Explorer's own settings file cannot be read, the banner says so and where the old file was kept (<code>settings.json.broken</code>); it is never overwritten.</li>
+  </ul>
 
   <h3 id="explorer-browse">Browse and search the archive</h3>
   <figure class="screenshot">
     <img src="../img/desktop/explorer-browse.jpg" width="1280" height="800" alt="The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right" loading="lazy">
     <figcaption>Every word of the search must match: <code>rim elm</code> keeps just the Rim Elm scenes, <code>town tmd</code> the town meshes.</figcaption>
   </figure>
-  <p>The left panel is the game's main archive (<code>PROT.DAT</code>), grouped by the name each block carries on the disc and by the place a scene is (<code>town01 - Rim Elm</code>). Each entry shows what kind of data it holds and its size. The search (<kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Esc</kbd> or its <em>x</em> clears it) matches the block name, the place name, the kind of data and the entry number, and says how many entries match; the category menu narrows the list further, <em>Show all</em> drops both, and the arrow keys, <kbd>Page Up</kbd> / <kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> walk it. <em>Disc files</em> at the bottom lists the disc's own file system, each file with a save button.</p>
+  <p>The left panel is the game's main archive (<code>PROT.DAT</code>), grouped by the name each block carries on the disc and by the place a scene is (<code>town01 - Rim Elm</code>). Each entry shows what kind of data it holds and its size.</p>
+  <ul class="bullets">
+    <li><strong>Search</strong> (<kbd>Ctrl</kbd>+<kbd>F</kbd>; <kbd>Esc</kbd> or its <em>x</em> clears it) matches the block name, the place name, the kind of data and the entry number, and says how many entries match.</li>
+    <li><strong>The category menu</strong> narrows the list further, and <em>Show all</em> drops both.</li>
+    <li><strong>The arrow keys,</strong> <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> walk the list.</li>
+    <li><strong><em>Disc files</em></strong> at the bottom lists the disc's own file system, each file with a save button.</li>
+  </ul>
 
-  <h3 id="explorer-preview">Preview and export</h3>
-  <p>The tabs above the preview show what the selected entry holds:</p>
+  <h3 id="explorer-preview">Preview and export: the tabs</h3>
+  <p>The tabs above the preview show what the selected entry holds. Each has its own export.</p>
   <div class="shot-pair">
     <figure class="screenshot">
       <img src="../img/desktop/explorer-textures.jpg" width="836" height="600" alt="The Textures tab listing a Rim Elm entry's 96 textures, one page of ground textures drawn large, the palette slider, zoom and PNG export buttons" loading="lazy">
@@ -120,54 +150,126 @@
       <figcaption><em>3D model</em>: drag to orbit, scroll to zoom (or <kbd>Tab</kbd> to it and use the arrows); <em>scene</em> textures a mesh the way the game does.</figcaption>
     </figure>
   </div>
-  <ul class="bullets">
-    <li><strong>Textures</strong> - a palette slider and zoom (<em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer names the texel it is on). Many textures carry several palettes, and the wrong row looks like static, so try a few before deciding one is broken. Export one image or all of them as PNG.</li>
-    <li><strong>3D model</strong> - the game's own shading, or untextured under a viewer light. Most scene meshes borrow textures another entry of their scene loads, which the <em>scene</em> option resolves. Export as OBJ or as a textured glTF (<code>.glb</code>) that Blender opens directly.</li>
-    <li><strong>Audio</strong> - play the samples of a sound bank one by one, or a music sequence through a chosen bank; a bar shows how far the sound is, and <em>Stop</em> ends it; export WAV.</li>
-    <li><strong>Text</strong> - a scene's dialog and other messages, with the accented letters of the French, German and Italian discs and each item a line names spelled out (clear <em>Item names</em> to see the tokens a language pack uses); <em>Find</em> keeps the lines holding the words you type; <em>Copy</em> puts the lines shown on the clipboard; export as text. A place's dialog and the scripts that run its people are in its scene bundle (<em>Scene textures and models</em>); its <em>Maps and scripts</em> entries name that entry with a button that opens it.</li>
-    <li><strong>Script</strong> - for modders: the scene bundle's event scripts, disassembled into the field script language's operations (<code>GiveItem item_id=119</code>, <code>SysFlag.Set idx=0x0484</code>, <code>SceneFade</code>, <code>Text len=26</code> with the line it shows). <em>Record</em> picks a script: the scene-entry script that runs as the place loads, each placed actor's (named with its model and floor tile), the objects' and the cutscene events'; offsets count from the record's start, as its jumps do. A give names its item (<code>GiveItem item_id=119 (Healing Leaf)</code>, with the Text tab's <em>Item names</em> switch). Each jump, skip and choice leads its line with a <em>&gt; 0x&hellip;</em> link (a choice with several targets lists them): it scrolls to the line the jump lands on and marks it, and <em>Back</em> returns to where you were. <em>Find</em> searches every record of the scene, so <code>GiveItem</code> lists each place an item is handed out, and an item's name finds its gives. <em>Copy</em> puts the lines shown on the clipboard (right-click a line for that line or its whole record), and <em>Save script</em> writes every record as text.</li>
-    <li><strong>Overview</strong> - what the entry is in plain words (<em>Scene textures and models: the main bundle of one place</em>), the place it belongs to, what it holds (<em>18 textures, 70 3D models, 232 lines of dialog</em>), its size, and a raw <code>.BIN</code> export. Hover a row for its technical name; <em>Show technical details</em> opens the archive index, CDNAME block, disc position and chunk table the format pages use, and stays open until you hide it.</li>
-    <li><strong>Hex</strong> - the raw bytes; <em>Go to</em> jumps to an offset.</li>
-  </ul>
+  <dl class="kv terms">
+    <dt>Textures</dt><dd><p>A palette slider and zoom: <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer names the texel it is on. Export one image or all of them as PNG.</p><p>Many textures carry several palettes, and the wrong row looks like static, so try a few before deciding one is broken.</p></dd>
+    <dt>3D model</dt><dd><p>The game's own shading, or untextured under a viewer light. Most scene meshes borrow textures another entry of their scene loads, which the <em>scene</em> option resolves.</p><p>Export as OBJ or as a textured glTF (<code>.glb</code>) that Blender opens directly.</p></dd>
+    <dt>Audio</dt><dd>Play the samples of a sound bank one by one, or a music sequence through a chosen bank. A bar shows how far the sound is, and <em>Stop</em> ends it. Export WAV.</dd>
+    <dt>Text</dt><dd><p>A scene's dialog and other messages, with the accented letters of the French, German and Italian discs and each item a line names spelled out (clear <em>Item names</em> to see the tokens a language pack uses).</p><p><em>Find</em> keeps the lines holding the words you type. <em>Copy</em> puts the lines shown on the clipboard. Export as text.</p><p>A place's dialog and the scripts that run its people are in its scene bundle (<em>Scene textures and models</em>); its <em>Maps and scripts</em> entries name that entry with a button that opens it.</p></dd>
+    <dt>Script</dt><dd>For modders: the scene bundle's event scripts, disassembled (<a href="#explorer-script">below</a>).</dd>
+    <dt>Overview</dt><dd><p>What the entry is in plain words (<em>Scene textures and models: the main bundle of one place</em>), the place it belongs to, what it holds (<em>18 textures, 70 3D models, 232 lines of dialog</em>), its size, and a raw <code>.BIN</code> export.</p><p>Hover a row for its technical name. <em>Show technical details</em> opens the archive index, CDNAME block, disc position and chunk table the format pages use, and stays open until you hide it.</p></dd>
+    <dt>Hex</dt><dd>The raw bytes; <em>Go to</em> jumps to an offset.</dd>
+  </dl>
   <p><kbd>Ctrl</kbd>+<kbd>E</kbd> saves what the view shows without reaching for the button: the selected texture, the model as a textured <code>.glb</code>, the raw entry, the first text block, the scene's script, the character or monster, or the movie frame. After an export, <em>Show folder</em> on the status line opens the folder it went to.</p>
+  <h4 id="explorer-script">The Script tab</h4>
+  <p>The Script tab shows the scene bundle's event scripts, disassembled into the field script language's operations: <code>GiveItem item_id=119</code>, <code>SysFlag.Set idx=0x0484</code>, <code>SceneFade</code>, <code>Text len=26</code> with the line it shows.</p>
+  <ul class="bullets">
+    <li><strong><em>Record</em> picks a script:</strong> the scene-entry script that runs as the place loads, each placed actor's (named with its model and floor tile), the objects' and the cutscene events'. Offsets count from the record's start, as its jumps do.</li>
+    <li><strong>A give names its item:</strong> <code>GiveItem item_id=119 (Healing Leaf)</code>, with the Text tab's <em>Item names</em> switch.</li>
+    <li><strong>Jumps are links.</strong> Each jump, skip and choice leads its line with a <em>&gt; 0x&hellip;</em> link (a choice with several targets lists them). It scrolls to the line the jump lands on and marks it, and <em>Back</em> returns to where you were.</li>
+    <li><strong><em>Find</em> searches every record of the scene,</strong> so <code>GiveItem</code> lists each place an item is handed out, and an item's name finds its gives.</li>
+    <li><strong><em>Copy</em></strong> puts the lines shown on the clipboard; right-click a line for that line or its whole record.</li>
+    <li><strong><em>Save script</em></strong> writes every record as text.</li>
+  </ul>
 
   <h3 id="explorer-actors">Characters &amp; monsters</h3>
   <figure class="screenshot">
     <img src="../img/desktop/explorer-actors.jpg" width="1280" height="800" alt="The Characters &amp; monsters view: the party and monster lists on the left, Vahn in battle form partway through his Pyro Pummel art on the right, with the equipment pickers, the clip picker and the frame slider" loading="lazy">
     <figcaption>The party in battle form with any equipment, and every monster by name with its element; every battle animation plays or steps frame by frame.</figcaption>
   </figure>
-  <p>Pick a party member to see the battle model built from the equipment you choose, or a monster from the list (<code>Gimard Lv2</code>, with its element badge). Every battle animation plays at game speed or steps a frame at a time; for Vahn, Noa and Gala the list includes every Tactical Art by name. <em>Export glTF</em> writes the animated model. On a narrow window a long monster name sits on its own line above the view's buttons, so they stay on one row. On a window too narrow for the five equipment pickers in one row, they fold under one <em>Equipment</em> line, which says how many pieces differ from the default; click it to open them.</p>
+  <p>Pick a party member to see the battle model built from the equipment you choose, or a monster from the list (<code>Gimard Lv2</code>, with its element badge).</p>
+  <ul class="bullets">
+    <li>Every battle animation plays at game speed or steps a frame at a time. For Vahn, Noa and Gala the list includes every Tactical Art by name.</li>
+    <li><em>Export glTF</em> writes the animated model.</li>
+    <li>On a narrow window a long monster name sits on its own line above the view's buttons, so they stay on one row.</li>
+    <li>On a window too narrow for the five equipment pickers in one row, they fold under one <em>Equipment</em> line, which says how many pieces differ from the default; click it to open them.</li>
+  </ul>
 
   <h3 id="explorer-media">Movies &amp; voice</h3>
-  <p>The disc's movies, each naming where in the game it plays and which place the story goes on in, play with their soundtrack, or step frame by frame with PNG export of any frame. The streamed CD-XA audio (voices, some music) is listed file by file and channel by channel, each playable and exportable as WAV; while a channel plays, drag the slider beside <em>Stop</em> to move through it. These read raw CD sectors, so they need the disc image rather than an extracted folder.</p>
+  <ul class="bullets">
+    <li><strong>The disc's movies,</strong> each naming where in the game it plays and which place the story goes on in, play with their soundtrack, or step frame by frame with PNG export of any frame.</li>
+    <li><strong>The streamed CD-XA audio</strong> (voices, some music) is listed file by file and channel by channel, each playable and exportable as WAV. While a channel plays, drag the slider beside <em>Stop</em> to move through it.</li>
+  </ul>
+  <p>These read raw CD sectors, so they need the disc image rather than an extracted folder.</p>
 
   <h3 id="explorer-extract">Extract the whole disc</h3>
   <figure class="screenshot">
     <img src="../img/desktop/explorer-extract.jpg" width="1280" height="800" alt="The Extract tab after a finished run: output folder, the folded Options row, a full progress bar, the step-by-step log and an Open output folder button" loading="lazy">
     <figcaption>The <em>Extract</em> tab writes exactly what <code>legaia-extract --all-textures</code> produces.</figcaption>
   </figure>
-  <p>Choose an output folder (Explorer proposes one beside the disc image), open <em>Options</em> if you want to leave a step out (every step is a box ticked while it runs; clear one to skip it, and keep <em>Every texture as PNG, in a tim_scan folder</em>: it is what puts every texture on the disc in the folder), and start; a note under the folder warns when it already holds files. The tab shows the step, the time so far and, once a step has a steady rate, about how long it has left; the log can be cut down to its warnings, the run can be cancelled, and <em>Open output folder</em> is there whenever the folder exists. The run goes on while you browse, and its end (or its error) shows on the status line of whatever view is open. What the folder holds is described in <a href="getting-started.html#one-shot-extract">Getting started</a>.</p>
+  <ol class="seq">
+    <li><strong>Choose an output folder.</strong> Explorer proposes one beside the disc image. A note under the folder warns when it already holds files.</li>
+    <li><strong>Open <em>Options</em> if you want to leave a step out.</strong> Every step is a box ticked while it runs; clear one to skip it. Keep <em>Every texture as PNG, in a tim_scan folder</em>: it is what puts every texture on the disc in the folder.</li>
+    <li><strong>Start.</strong> The tab shows the step, the time so far and, once a step has a steady rate, about how long it has left. The log can be cut down to its warnings, the run can be cancelled, and <em>Open output folder</em> is there whenever the folder exists.</li>
+  </ol>
+  <p>The run goes on while you browse, and its end (or its error) shows on the status line of whatever view is open. What the folder holds is described in <a href="getting-started.html#one-shot-extract">Getting started</a>.</p>
 
-  <h3 id="explorer-play">Play, and the rest of the window</h3>
-  <p><strong>Play</strong> - the gold button in the top bar, or <kbd>F5</kbd> - starts the game on the open disc, at the title screen. Saves, key bindings and options are the same ones the game uses when you start it directly, and the disc is remembered for the game too: starting <em>Legend of Legaia</em> later finds it ready. Everything you set in the game's launcher (below) applies to a game started from Explorer too: the display options, the gameplay tweaks and the expansion pack. <strong>Game options</strong> beside Play (<kbd>Shift</kbd>+<kbd>F5</kbd>; just <em>Options</em> on a narrow window) opens that launcher on the disc Explorer has open, so you can pick the look - Enhanced or the original game - the enhancements, the keys and the saves, then start from its own Play. Play needs the USA disc image and the <code>command-line-tools</code> folder beside Explorer; when it is greyed out, hover it to see why (on another region's disc the disc line also says <em>Play needs the USA disc</em>). If the game stops with an error, the status line shows the end of its log and where the full log is.</p>
+  <h3 id="explorer-play">Play, and Game options</h3>
+  <p><strong>Play</strong> - the gold button in the top bar, or <kbd>F5</kbd> - starts the game on the open disc, at the title screen.</p>
+  <ul class="bullets">
+    <li>Saves, key bindings and options are the same ones the game uses when you start it directly.</li>
+    <li>The disc is remembered for the game too: starting <em>Legend of Legaia</em> later finds it ready.</li>
+    <li>Everything you set in the game's <a href="#port-launcher">launcher</a> applies to a game started from Explorer too: the display options, the gameplay tweaks and the expansion pack.</li>
+  </ul>
+  <p><strong>Game options</strong> beside Play (<kbd>Shift</kbd>+<kbd>F5</kbd>; just <em>Options</em> on a narrow window) opens that launcher on the disc Explorer has open. There you can pick the look - Enhanced or the original game - the enhancements, the keys and the saves, then start from its own Play.</p>
+  <div class="callout callout-tip"><p class="callout-title">When Play is greyed out</p><p>Play needs the USA disc image and the <code>command-line-tools</code> folder beside Explorer. Hover the button to see why it is greyed out; on another region's disc the disc line also says <em>Play needs the USA disc</em>. If the game stops with an error, the status line shows the end of its log and where the full log is.</p></div>
+
+  <h3 id="explorer-window">The rest of the window</h3>
   <figure class="screenshot">
     <img src="../img/desktop/explorer-light.jpg" width="1280" height="800" alt="Legaia Explorer in its light theme, showing the monster Drake Ghost textured in the Characters &amp; monsters view" loading="lazy">
     <figcaption>The light palette, from <em>View</em> &gt; <em>Menu colours</em>.</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>Status line</strong> - a confirmation (an export written, the game started) clears itself after a few seconds; an error is a red banner that stays until <em>Dismiss</em>, and <em>Copy</em> puts its text on the clipboard for a bug report. A game that stopped with an error adds <em>Show log</em>.</li>
-    <li><strong>Keyboard</strong> - <kbd>Ctrl</kbd>+<kbd>O</kbd> opens a disc image and <kbd>Ctrl</kbd>+<kbd>L</kbd> shows the path field; <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd> switch between Browse, Characters &amp; monsters, Movies &amp; voice and Extract; <kbd>Ctrl</kbd>+<kbd>Tab</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> step through the preview tabs; the arrow keys, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> and <kbd>Home</kbd> / <kbd>End</kbd> walk the archive, the character and monster list and the movie list; <kbd>Ctrl</kbd>+<kbd>E</kbd> saves what the view shows; <kbd>F5</kbd> plays; <kbd>?</kbd> lists every shortcut. <kbd>Tab</kbd> walks every control, the one with the focus ringed in blue (a selected tab or row stays gold); <kbd>Enter</kbd> on <em>Open</em>, <em>View</em> or <em>Export</em> opens the menu with its first item focused, and <kbd>Esc</kbd> closes it back onto its button. With a 3D view focused, the arrows turn the model, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> zoom and <kbd>Home</kbd> resets it.</li>
-    <li><strong>Controller</strong> - a gamepad works Explorer as the keyboard does: the D-pad or left stick walks the lists and moves between controls, Cross presses, Circle backs out, L1 / R1 jump to the previous or next control, L2 / R2 change the preview tab, Select changes view and Start plays; Cross on <em>Open</em> or <em>View</em> opens the menu with the D-pad on its items (the menu colours, the zoom, the export folder, the recent discs), and on a focused 3D view the D-pad turns the model and the right stick zooms it. The <kbd>?</kbd> box lists the buttons too. The desktop's file window wants a mouse, so with a controller in hand <em>Open disc image</em>, <em>Open extracted folder</em> and the Extract tab's <em>Choose...</em> open Explorer's own file browser instead: the D-pad moves, Cross (or Right) opens a folder or takes the file, Left goes up a folder, Circle closes, and the <em>Places</em> below the list jump to your home folder, Downloads, Desktop, Documents and drives. The same browser opens with the keyboard from the start page's <em>find it in this window</em> link, and by itself when the desktop has no file window to show. An export made with a controller skips the save window: it goes into the folder of your last export (at first <code>Legaia Explorer</code> in your Pictures folder) under its own name, never over an earlier file, and the status line says where, with <em>Change folder...</em> beside it to pick another folder in the same browser. On the start page, the first press puts the focus on the disc on offer, or on <em>Open disc image</em>.</li>
-    <li><strong>View</strong> - <em>Menu colours</em>: <em>System</em> (follow the desktop), <em>Light</em> or <em>Dark</em>, one choice under the same name as the game launcher's row (change it in either program); and the zoom of the whole window, also on <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>. Both are remembered. <em>Export folder</em> names the folder exports go into, and its <em>Change...</em> picks another; the save window opens there, and a controller's exports land there, as does an export on a desktop that has no save window to show.</li>
-    <li><strong>Remembered</strong> - the window's size and place, the view and entry you had open, the character or monster and the movie, and the width of each list.</li>
-    <li><strong>About</strong> (<kbd>F1</kbd>) - the version, the keyboard shortcuts, and where the third-party license notices sit.</li>
-  </ul>
-  <p>Explorer remembers its window size, the view you left it on, the recent list and its folders in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS).</p>
+  <dl class="kv terms">
+    <dt>Status line</dt><dd>A confirmation (an export written, the game started) clears itself after a few seconds. An error is a red banner that stays until <em>Dismiss</em>, and <em>Copy</em> puts its text on the clipboard for a bug report. A game that stopped with an error adds <em>Show log</em>.</dd>
+    <dt>View</dt><dd><p><em>Menu colours</em>: <em>System</em> (follow the desktop), <em>Light</em> or <em>Dark</em>. It is one choice under the same name as the game launcher's row; change it in either program.</p><p>The zoom of the whole window is here too, also on <kbd>Ctrl</kbd>+<kbd>=</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd> / <kbd>Ctrl</kbd>+<kbd>0</kbd>. Both are remembered.</p><p><em>Export folder</em> names the folder exports go into, and its <em>Change...</em> picks another. The save window opens there, and a controller's exports land there, as does an export on a desktop that has no save window to show.</p></dd>
+    <dt>Remembered</dt><dd>The window's size and place, the view and entry you had open, the character or monster and the movie, and the width of each list.</dd>
+    <dt>About (<kbd>F1</kbd>)</dt><dd>The version, the keyboard shortcuts, and where the third-party license notices sit.</dd>
+  </dl>
+  <p>Explorer keeps its window size, the view you left it on, the recent list and its folders in <code>legaia-explorer/settings.json</code> under your configuration folder (<code>~/.config</code> on Linux, <code>%APPDATA%</code> on Windows, <code>~/Library/Application Support</code> on macOS).</p>
+  <h4 id="explorer-keyboard">Keyboard</h4>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Open a disc image</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Show the path field</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd></td><td>Switch between Browse, Characters &amp; monsters, Movies &amp; voice and Extract</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Step through the preview tabs</td></tr>
+      <tr><td>Arrow keys, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd> / <kbd>End</kbd></td><td>Walk the archive, the character and monster list and the movie list</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Search the archive</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Save what the view shows</td></tr>
+      <tr><td><kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd></td><td>Play / Game options</td></tr>
+      <tr><td><kbd>?</kbd></td><td>List every shortcut</td></tr>
+      <tr><td><kbd>Tab</kbd></td><td>Walk every control. The one with the focus is ringed in blue; a selected tab or row stays gold.</td></tr>
+      <tr><td><kbd>Enter</kbd> on <em>Open</em>, <em>View</em> or <em>Export</em></td><td>Open the menu with its first item focused; <kbd>Esc</kbd> closes it back onto its button</td></tr>
+      <tr><td>With a 3D view focused: arrows, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd>, <kbd>Home</kbd></td><td>Turn the model, zoom, reset it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="explorer-controller">Controller</h4>
+  <p>A gamepad works Explorer as the keyboard does. The <kbd>?</kbd> box lists the buttons too.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Button</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td>D-pad or left stick</td><td>Walk the lists and move between controls</td></tr>
+      <tr><td>Cross / Circle</td><td>Press / back out</td></tr>
+      <tr><td>L1 / R1</td><td>Jump to the previous or next control</td></tr>
+      <tr><td>L2 / R2</td><td>Change the preview tab</td></tr>
+      <tr><td>Select / Start</td><td>Change view / play</td></tr>
+      <tr><td>Cross on <em>Open</em> or <em>View</em></td><td>Open the menu with the D-pad on its items (the menu colours, the zoom, the export folder, the recent discs)</td></tr>
+      <tr><td>On a focused 3D view: D-pad, right stick</td><td>Turn the model, zoom it</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>On the start page, the first press puts the focus on the disc on offer, or on <em>Open disc image</em>.</p>
+  <p><strong>Picking files.</strong> The desktop's file window wants a mouse, so with a controller in hand <em>Open disc image</em>, <em>Open extracted folder</em> and the Extract tab's <em>Choose...</em> open Explorer's own file browser instead. The D-pad moves, Cross (or Right) opens a folder or takes the file, Left goes up a folder, Circle closes, and the <em>Places</em> below the list jump to your home folder, Downloads, Desktop, Documents and drives.</p>
+  <p>The same browser opens with the keyboard from the start page's <em>find it in this window</em> link, and by itself when the desktop has no file window to show.</p>
+  <p><strong>Exporting.</strong> An export made with a controller skips the save window. It goes into the folder of your last export (at first <code>Legaia Explorer</code> in your Pictures folder) under its own name, never over an earlier file, and the status line says where, with <em>Change folder...</em> beside it to pick another folder in the same browser.</p>
 </section>
 
 <section class="doc-section" id="port">
   <h2>4 &middot; The native port</h2>
-  <p>The port is <em>Legend of Legaia</em> from New Game to the credits on a from-scratch engine, drawn with a modern GPU renderer at any window size. It reads the game's data from your disc as it runs.</p>
+  <p>The port is <em>Legend of Legaia</em> from New Game to the credits on a from-scratch engine, drawn with a modern GPU renderer at any window size. It reads the game's data from your disc as it runs. This section is the tour; <a href="playing-and-viewing.html">Playing and viewing</a> is the full reference for every key, option and flag.</p>
   <figure class="screenshot">
     <img src="../img/desktop/port-town.jpg" width="960" height="720" alt="The native port in Rim Elm: Vahn on the village path between a house, the windmill and the Genesis Tree" loading="lazy">
     <figcaption>Rim Elm in the native window.</figcaption>
@@ -183,17 +285,32 @@
   </ul>
 
   <h3 id="port-launcher">The launcher</h3>
+  <p>The launcher is the screen a double-click opens. It remembers your disc, holds every option, and starts the game.</p>
   <figure class="screenshot">
     <img src="../img/desktop/port-launcher.jpg" width="960" height="720" alt="The launcher: a disc card saying Legend of Legaia (USA) is ready and, at its right, Card 2: epsxe000.mcr, 1 save; the Play, Play online, Change disc, Expansion pack, Controls, Recent, Saves folder and Quit buttons with a help box, the version and the key reminder at the header's right, and the grouped option list with its scroll bar, opening on the Look and feel row, then Display and Enhancements" loading="lazy">
-    <figcaption>The launcher, with an emulator's memory card mounted in port 2 (the disc card names it and counts its saves). Once it knows your disc it letters itself in the game's own font. It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills); a taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape (past that, as on an ultrawide monitor, the rest is margin).</figcaption>
+    <figcaption>The launcher, with an emulator's memory card mounted in port 2: the disc card names it and counts its saves. Once it knows your disc it letters itself in the game's own font.</figcaption>
   </figure>
-  <ol class="steps">
-    <li><b>Choose disc...</b><span>On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc image</em>). <em>Play</em> starts the game on a found disc straight away; <em>Use this disc</em> only takes it. On a controller, Cross opens the launcher's own disc finder, since the desktop's file window needs a mouse: open folders with Cross until you reach the <code>.bin</code> or <code>.cue</code>, and Cross on it uses it. Each image is checked as it is listed, so another release of the game reads <em>Wrong disc</em> before you pick it. Otherwise pick your <code>.bin</code> or <code>.cue</code> (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drag it onto the window, or type or paste its path (<kbd>Ctrl</kbd>+<kbd>V</kbd>); on a desktop with no file window to show, the disc finder opens in its place, as Explorer's own browser does. It is checked and remembered, together with the last few discs you used: right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it to switch back to one (a retail disc beside a randomized copy, say).</span></li>
-    <li><b>Recent</b><span>The discs and memory cards used before, with their state, and the saves on your cards: <kbd>Enter</kbd> on a save starts the game on it without the title screen. <em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</span></li>
-    <li><b>Options</b><span>Turn the enhancements on or off before you start, in a scrolling list grouped as Display, Enhancements, Play, Gameplay tweaks, Battle tuning, Sound and Original game; they are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</span></li>
-    <li><b>Play</b><span>The game opens on the title screen and the launcher closes.</span></li>
+  <p>It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills). A taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape; past that, as on an ultrawide monitor, the rest is margin.</p>
+  <h4 id="port-launcher-first-run">First run: the disc</h4>
+  <ol class="seq">
+    <li><strong>A disc you already have is offered.</strong> On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc image</em>). <em>Play</em> starts the game on a found disc straight away; <em>Use this disc</em> only takes it.</li>
+    <li><strong>Otherwise, choose it.</strong> Pick your <code>.bin</code> or <code>.cue</code> with <em>Choose disc...</em> (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drag it onto the window, or type or paste its path (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
+    <li><strong>It is checked and remembered,</strong> together with the last few discs you used. Right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it to switch back to one (a retail disc beside a randomized copy, say).</li>
+    <li><strong>Play.</strong> The game opens on the title screen and the launcher closes.</li>
   </ol>
-  <p>If nothing can draw the window at all, a message box says so: the usual fix is the latest driver for your graphics card, and a remote desktop session can cause it too. If the game stops with an error, the launcher comes back and says how it ended; <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on the help box, then copies a report to paste into a bug report, with the end of the log and your home folder cut out of it. Explorer's error banner has a <em>Copy report</em> button for the same text.</p>
+  <p><strong>With a controller,</strong> Cross on <em>Choose disc...</em> opens the launcher's own disc finder, since the desktop's file window needs a mouse. Open folders with Cross until you reach the <code>.bin</code> or <code>.cue</code>, and Cross on it uses it. Each image is checked as it is listed, so another release of the game reads <em>Wrong disc</em> before you pick it. On a desktop with no file window to show, the disc finder opens in its place, as Explorer's own browser does.</p>
+  <h4 id="port-launcher-screen">What is on the screen</h4>
+  <dl class="kv terms">
+    <dt>The disc card</dt><dd>At the top. It says whether the disc is ready, or what is wrong with it: moved, not a disc image, another region's disc, or a damaged or partial dump. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</dd>
+    <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused.</dd>
+    <dt><em>Recent</em></dt><dd><p>The discs and memory cards used before, with their state, and the saves on your cards: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
+    <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Display, Enhancements, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>
+    <dt><em>Controls</em></dt><dd>Shows your key bindings, and changes them (<a href="#port-controls">below</a>).</dd>
+    <dt><em>Saves folder</em></dt><dd>Opens the folder your saves and settings live in.</dd>
+  </dl>
+  <p>The launcher and the game window each reopen where you last left them, as Explorer does, unless that spot is no longer on a connected monitor.</p>
+  <h4 id="port-launcher-keys">Working it</h4>
+  <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>To</th><th>Keyboard or mouse</th><th>Controller</th></tr></thead>
     <tbody>
@@ -201,29 +318,50 @@
       <tr><td>Change an option</td><td><kbd>Left</kbd> / <kbd>Right</kbd></td><td>D-pad left / right</td></tr>
       <tr><td>Press a button</td><td><kbd>Enter</kbd>, <kbd>Space</kbd> or click</td><td>Cross</td></tr>
       <tr><td>The second action (previous disc, an option back)</td><td><kbd>Shift</kbd>+<kbd>Enter</kbd> or right-click</td><td>Triangle</td></tr>
-      <tr><td>Page through the options</td><td><kbd>Page Up</kbd> / <kbd>Page Down</kbd></td><td>L1 / R1</td></tr>
-      <tr><td>Put an option back on its default</td><td><kbd>Delete</kbd> or middle-click</td><td>-</td></tr>
+      <tr><td>Page through the options</td><td><kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd></td><td>L1 / R1</td></tr>
+      <tr><td>Put an option back on its default</td><td><kbd>Delete</kbd> or middle-click</td><td>Square</td></tr>
       <tr><td>Start the game</td><td><em>Play</em></td><td>Start</td></tr>
       <tr><td>Find the disc in a list of your folders</td><td><em>Find a disc on this computer...</em> on <em>Recent</em></td><td>Cross on <em>Choose disc...</em></td></tr>
       <tr><td>Leave <em>Controls</em>, <em>Recent</em> or the disc finder</td><td><kbd>Esc</kbd></td><td>Circle</td></tr>
       <tr><td>Quit</td><td><kbd>Esc</kbd> on the main screen</td><td>-</td></tr>
     </tbody>
   </table>
+  </div>
+  <h4 id="port-launcher-options">Reading the option list</h4>
   <ul class="bullets">
-    <li><strong>The disc card</strong> at the top says whether the disc is ready, or what is wrong with it: moved, not a disc image, another region's disc, or a damaged or partial dump. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</li>
-    <li><strong>The help box</strong> under the buttons explains whichever row is focused.</li>
-    <li><strong>Colours</strong> - an option you changed carries a small gold dot. A value drawn green is one the original game does not have, an enhancement or a fix in effect; a dim one is the original&rsquo;s. A row the original game has no setting for (window size, menu colours, time of day) draws a worded value in gold. The help box names the original&rsquo;s value under a row that departs from it.</li>
-    <li><strong><em>Controls</em></strong> shows your key bindings. <strong><em>Saves folder</em></strong> opens the folder your saves and settings live in.</li>
-    <li><strong>Windows</strong> - the launcher and the game window each reopen where you last left them, as Explorer does, unless that spot is no longer on a connected monitor.</li>
+    <li><strong><em>Look and feel</em>,</strong> the first row, is one switch over the rest. <em>Enhanced</em> is the first-start set, <em>Original</em> plays as on a PlayStation, and it reads <em>Custom</em> once you move a row (<kbd>Delete</kbd> on it restores Enhanced).</li>
+    <li><strong><em>PlayStation pixel look</em></strong> draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering.</li>
+    <li><strong><em>Original game only</em></strong> starts the game exactly as the original looks and moves: every enhancement off for that session, your settings kept for next time.</li>
+    <li><strong>A small gold dot</strong> marks an option you changed.</li>
+    <li><strong>A green value</strong> is one the original game does not have, an enhancement or a fix in effect; <strong>a dim one</strong> is the original&rsquo;s. A row the original game has no setting for (window size, menu colours, time of day) draws a worded value in gold.</li>
+    <li>The help box names the original&rsquo;s value under a row that departs from it.</li>
   </ul>
+  <p>Every row, with what it does and its default: <a href="playing-and-viewing.html#launcher-options">options and enhancements</a>.</p>
+  <h4 id="port-launcher-errors">When something goes wrong</h4>
+  <ul class="bullets">
+    <li><strong>Nothing can draw the window at all:</strong> a message box says so. The usual fix is the latest driver for your graphics card, and a remote desktop session can cause it too.</li>
+    <li><strong>The game stops with an error or crashes:</strong> the launcher comes back and says how it ended, the reason its log gives and where that log is. If the disc went missing meanwhile, it asks for the disc again.</li>
+    <li><strong>For a bug report:</strong> <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on the help box, copies a report to paste in, with the end of the log and your home folder cut out of it. Explorer's error banner has a <em>Copy report</em> button for the same text.</li>
+  </ul>
+
   <h4 id="port-memory-card">Saves from another emulator</h4>
-  <p>Drop the emulator's memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, <code>.gme</code>, <code>.mcs</code>) on the launcher, or right-click <em>Saves folder</em> and pick it. The launcher says how many Legend of Legaia saves it holds and keeps the card's name on the disc card's first line (<em>Card 2: epsxe000.mcr, 3 saves</em>), the game shows it as card 2 on the load and save screens, and saves back into it. <kbd>Delete</kbd> on the button takes it off again. The launcher remembers the last few cards: right-click <em>Saves folder</em> again to step to the next one you used, and past the last of them it asks for a file. While the game runs, drop a card on its window to swap card 2 (a <code>.lgsf</code> save file dropped there loads in place, from the title screen or the field), or open the <kbd>F12</kbd> panel's <em>Tools</em> page and use <em>Memory card 2</em> from the keyboard or a controller.</p>
-  <p>The first row, <em>Look and feel</em>, is one switch over the rest: <em>Enhanced</em> is the first-start set, <em>Original</em> plays as on a PlayStation, and it reads <em>Custom</em> once you move a row (<kbd>Delete</kbd> on it restores Enhanced).</p>
-  <p><em>PlayStation pixel look</em> draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering; <em>Original game only</em> starts the game exactly as the original looks and moves - every enhancement off for that session, your settings kept for next time. If the game ever stops with an error or crashes, the launcher comes back and says how it ended, the reason its log gives and where that log is; if the disc went missing meanwhile, it asks for the disc again.</p>
+  <p>Drop the emulator's memory card (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, <code>.gme</code>, <code>.mcs</code>) on the launcher, or right-click <em>Saves folder</em> and pick it.</p>
+  <ul class="bullets">
+    <li>The launcher says how many Legend of Legaia saves it holds and keeps the card's name on the disc card's first line (<em>Card 2: epsxe000.mcr, 3 saves</em>).</li>
+    <li>The game shows it as card 2 on the load and save screens, and saves back into it.</li>
+    <li><kbd>Delete</kbd> on the button takes it off again.</li>
+    <li>The launcher remembers the last few cards: right-click <em>Saves folder</em> again to step to the next one you used, and past the last of them it asks for a file.</li>
+  </ul>
+  <p>While the game runs there are two more ways:</p>
+  <ul class="bullets">
+    <li>Drop a card on the game window to swap card 2. A <code>.lgsf</code> save file dropped there loads in place, from the title screen or the field.</li>
+    <li>Open the <kbd>F12</kbd> panel's <em>Tools</em> page and use <em>Memory card 2</em>, from the keyboard or a controller.</li>
+  </ul>
 
   <h3 id="port-controls">Controls</h3>
   <p>The arrow keys are the D-pad. A gamepad works too, by button position (bottom / right / left / top face buttons are Cross / Circle / Square / Triangle), and either the D-pad or the left stick moves. Plug one in at any time; the game says so and it works at once.</p>
-  <table class="narrow">
+  <div class="table-wrap">
+  <table class="compact narrow">
     <thead><tr><th>Key</th><th>PlayStation button</th></tr></thead>
     <tbody>
       <tr><td><kbd>Z</kbd></td><td>Cross</td></tr>
@@ -236,12 +374,60 @@
       <tr><td>Right <kbd>Shift</kbd></td><td>Select</td></tr>
     </tbody>
   </table>
-  <p>Triangle (<kbd>A</kbd>) opens the pause menu, as it does in the original game, and so does Start (<kbd>Enter</kbd>). Holding Select (<kbd>Right Shift</kbd>) skips the New Game opening; the window says so at its bottom left while the opening runs.</p>
-  <p class="hint">The browser play page starts with a different layout, so moving between the two means relearning a few keys: WASD walks there as well as the arrows, and <kbd>X</kbd> is Circle, <kbd>C</kbd> Triangle, <kbd>V</kbd> Square and <kbd>E</kbd> R1. <kbd>Z</kbd> is Cross on both.</p>
-  <p>To change a key, open <em>Controls</em> in the launcher, press <kbd>Right</kbd> or <kbd>Tab</kbd> to reach the table, press <kbd>Enter</kbd> on a button and then press its new key. A key another button was on swaps with it. A controller button works the same way: a row waiting for its key takes a button pressed on the controller instead. <em>All keys and buttons back to default</em> is the last row. <em>Key Config</em> on the in-game Options screen edits the same table. The mouse turns the camera: drag to orbit around your character, scroll to zoom, double-click to put the game's own framing back.</p>
-  <p><kbd>Esc</kbd> <strong>twice</strong> quits. The first press only shows <em>Press Esc again to quit</em> at the bottom left, so a stray key does not lose an unsaved game; save in the game first.</p>
+  </div>
+  <ul class="bullets">
+    <li><strong>The pause menu:</strong> Triangle (<kbd>A</kbd>) opens it, as it does in the original game, and so does Start (<kbd>Enter</kbd>).</li>
+    <li><strong>Skipping the opening:</strong> holding Select (right <kbd>Shift</kbd>) skips the New Game opening; the window says so at its bottom left while the opening runs.</li>
+    <li><strong>The camera:</strong> the mouse turns it. Drag to orbit around your character, scroll to zoom, double-click to put the game's own framing back.</li>
+    <li><strong>Quitting:</strong> <kbd>Esc</kbd> <strong>twice</strong>. The first press only shows <em>Press Esc again to quit</em> at the bottom left, so a stray key does not lose an unsaved game; save in the game first.</li>
+    <li><strong>Quick save:</strong> <kbd>Page&nbsp;Up</kbd> saves the game to one quick-save slot and <kbd>Page&nbsp;Down</kbd> loads it (<a href="playing-and-viewing.html#quick-save">details</a>).</li>
+  </ul>
+  <div class="callout callout-warn"><p class="callout-title">The browser play page starts with a different layout</p><p>Moving between the two means relearning a few keys: WASD walks there as well as the arrows, and <kbd>X</kbd> is Circle, <kbd>C</kbd> Triangle, <kbd>V</kbd> Square and <kbd>E</kbd> R1. <kbd>Z</kbd> is Cross on both.</p></div>
+  <h4 id="port-rebind">Changing a key</h4>
+  <ol class="seq">
+    <li>Open <em>Controls</em> in the launcher and press <kbd>Right</kbd> or <kbd>Tab</kbd> to reach the table.</li>
+    <li>Press <kbd>Enter</kbd> on a button, then press its new key. A key another button was on swaps with it.</li>
+    <li>A controller button works the same way: a row waiting for its key takes a button pressed on the controller instead.</li>
+  </ol>
+  <p><em>All keys and buttons back to default</em> is the last row. <em>Key Config</em> on the in-game Options screen edits the same table.</p>
 
-  <h3 id="port-toggles">Display toggles and the F12 panel</h3>
+  <h3 id="port-toggles">Display toggles</h3>
+  <p>The port adds a few enhancements over the original, each on its own key (and on the <a href="#port-launcher">launcher</a>), each with the original look one press away. A press shows the toggle's new state at the bottom left for a moment.</p>
+  <p>For its first twelve seconds the window names the keys at the bottom (<em>Z: confirm &nbsp;S: back &nbsp;F12: settings &nbsp;Esc twice: quit</em>, or your controller&rsquo;s buttons and <kbd>Select</kbd> + <kbd>Start</kbd> once you press one), until you open the panel.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Key</th><th>Toggle</th><th>Starts</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>I</kbd></td><td>Enhanced lighting: a time-of-day mood, real light at lamps, glowing props. Off is the game's own baked shading.</td><td>on</td></tr>
+      <tr><td><kbd>F8</kbd></td><td>Lighting time of day: auto, day, dusk, night</td><td>auto</td></tr>
+      <tr><td><kbd>Y</kbd></td><td>Shadows from the enhanced lights</td><td>on</td></tr>
+      <tr><td><kbd>F4</kbd></td><td>See-through walls between the camera and your character (not in story scenes that move the camera)</td><td>on</td></tr>
+      <tr><td><kbd>F9</kbd></td><td>Volumetric ground fog</td><td>off</td></tr>
+      <tr><td><kbd>F10</kbd></td><td>Bloom: lamps, glowing props and bright sky glow softly</td><td>off</td></tr>
+      <tr><td><kbd>Home</kbd></td><td>Ambient occlusion: soft contact shadows where walls meet floors</td><td>on</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Camera distance: retail, far, farther</td><td>far</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Free-angle movement instead of the original eight directions</td><td>on</td></tr>
+      <tr><td><kbd>F2</kbd></td><td>Mute</td><td>off</td></tr>
+      <tr><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Fullscreen (the launcher also sets it, and the window size)</td><td>off</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The visual options (lighting and its time of day, lamp shadows, see-through walls, ground fog, bloom, ambient occlusion), camera distance, movement mode, fullscreen and mute are remembered between sessions.</p>
+  <p>The panel also lists a few keys for tinkering rather than playing: <kbd>F1</kbd> diagnostic text, <kbd>F3</kbd> a free debug camera, <kbd>F6</kbd> to fill the AP gauge and <kbd>F7</kbd> to switch random encounters off and on.</p>
+  <h4 id="port-no-key">Three enhancements with no key</h4>
+  <p>Three more enhancements have no key, only a row on the launcher and the <kbd>F12</kbd> settings page. Each is on by default and remembered, and each turns off alone, so a player who wants the original&rsquo;s stepped camera can keep the rest.</p>
+  <dl class="kv terms">
+    <dt>Smooth motion</dt><dd>Cameras, walking, the townsfolk and cutscene walkers with their animations, and the map screen move every frame, where the original steps them 15 to 30 times a second (<a href="../subsystems/field-locomotion.html#smooth-actors">how it draws</a>).</dd>
+    <dt>Instant controls</dt><dd>A press acts on the frame it lands, not a frame later.</dd>
+    <dt>Skip loading pauses</dt><dd>No black holds around menus, shops, doors and a battle&rsquo;s end.</dd>
+  </dl>
+  <h4 id="port-original">Playing exactly as the original</h4>
+  <p>To play exactly as the original looks and moves, turn on <em>Original game only</em> in the launcher, or start with <code>--retail</code>: every enhancement off and every engine option at its original value for that session, without changing your saved options.</p>
+  <p>It keeps the original's short loading pauses too. The screen holds about a second while the pause menu or a shop loads and again on the way back to the map, and stays black for three to four seconds behind each door and five to seven on the way back from a battle. The default mode skips all of them.</p>
+  <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui --retail</code></div>
+
+  <h3 id="port-f12">The F12 panel, page by page</h3>
+  <p><kbd>F12</kbd> (or <kbd>?</kbd>, or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens a panel over the game, which holds still under it. <kbd>Tab</kbd>, <kbd>L1</kbd> or <kbd>R1</kbd> flips through its five pages; each page names the key at its top right (<em>Tab: cheats</em> on the keyboard, or the controller's own R1 label). Press <kbd>F12</kbd> again to close.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The F12 panel's five pages in order. F12, the question-mark key or Select plus Start opens Settings; Tab, L1 or R1 steps to Cheats, then Scenes, then Tools, then Keys, and on round to Settings. The game is held still while the panel is open; Esc, F12, Circle or Start closes it.">
       <defs><marker id="da-f12-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -263,49 +449,62 @@
       <path class="dg-edge-dim" d="M780 104 V128 H96 V106" marker-end="url(#da-f12-ah)"/>
       <text class="dg-edge-label" x="442" y="142" text-anchor="middle">and round again</text>
     </svg>
-    <figcaption>The panel&rsquo;s pages. <em>Tools</em> holds the session-only debug switches (developer menu, diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing on PCSX-Redux's CD timing, overworld markers, effect outlines), one press for each minigame, the game-mode picker and the card menu, the party, fight-music, teach-a-spell, story-flag (pick a flag with Left / Right, Square for a long step, Cross to raise or clear it, as <code>--set-flag</code> and the play page&rsquo;s <em>Flag</em> box) and GameShark-file controls, <em>Memory card 2</em> (step through the cards the launcher remembers and the card files in the saves folder, Cross to insert one or take the card out, without leaving the game), <em>Export session</em> (the game as it stands, written as an <code>.lgsf</code> file in the saves folder, which the browser play page imports), <em>Copy report</em> (what a bug report needs, on the clipboard: version, system, scene, settings and the end of the log, no game data), and <em>Start a battle here</em>, which arms the scene's first encounter formation through the normal transition. <em>Scenes</em> takes your party and bag to the picked scene, seated as the play page seats a picked scene; it refuses on the title, in a menu, a fight, a movie or a minigame, and says why.</figcaption>
+    <figcaption>The panel&rsquo;s pages, in the order the flip key visits them.</figcaption>
   </figure>
-  <figure class="screenshot">
-    <img src="../img/desktop/port-tools.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Tools page: the developer menu, diagnostics, debug camera, auto-battle, battle cadence, overworld markers and effect outlines switches, the party, battle music and teach-the-lead pickers, the GameShark file row, Memory card 2 focused on epsxe000.mcr, and Export session, with the focused row's help and the controls line below" loading="lazy">
-    <figcaption>The Tools page, on <em>Memory card 2</em>: Left / Right step through the card files it found, Cross inserts the one shown. The rows under it (<em>Export session</em>, <em>Copy report</em>, <em>Start a battle here</em>, the minigames) scroll into view; the bar on the plate's right edge shows where the view is. The help and the controls line speak the device you last pressed: <em>Enter insert</em> and <em>Esc close</em> on the keyboard, the controller&rsquo;s own button labels on a pad.</figcaption>
-  </figure>
+  <p>The help and the controls line speak the device you last pressed: <em>Enter insert</em> and <em>Esc close</em> on the keyboard, the controller&rsquo;s own button labels on a pad. A state the original game does not have is drawn green, as on the launcher.</p>
+  <h4 id="port-f12-settings">Settings</h4>
   <figure class="screenshot">
     <img src="../img/desktop/port-settings.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Settings page: Look and feel focused on Enhanced, then fullscreen, camera distance, the PlayStation pixel look, the lighting rows, bloom, ambient occlusion, fog and see-through walls, each toggle with its key after its label, and the focused row's help and the controls line below" loading="lazy">
-    <figcaption>The settings page, the panel's first: Up / Down pick a row (the gold bar at its left edge marks it, as on the launcher), Left / Right change it and <kbd>Delete</kbd> (<kbd>Square</kbd> on a controller) puts it back on its default, with the game held still and the change showing behind the panel at once. It writes the same <code>legaia-options.toml</code> as the launcher. It carries every launcher row but the window size, the gameplay tweaks and battle tuning among them, under a heading naming the row's group, and each row with a key of its own names the key after its label. Its first row is <em>Look and feel</em>: one Right press plays the original game, the next gives your mix back, and <kbd>Delete</kbd> returns to <em>Enhanced</em>; the launcher's own rows change the game live too, and the launcher remembers them for the next Play.</figcaption>
+    <figcaption>The Settings page, the panel's first, opened on <em>Look and feel</em>. The gold bar at the row's left edge marks the focused row, as on the launcher.</figcaption>
   </figure>
+  <ul class="bullets">
+    <li>Up / Down pick a row, Left / Right change it, and <kbd>Delete</kbd> (Square on a controller) puts it back on its default.</li>
+    <li>The game is held still, and the change shows behind the panel at once.</li>
+    <li>It writes the same <code>legaia-options.toml</code> as the launcher.</li>
+    <li>It carries every launcher row but the window size, the gameplay tweaks and battle tuning among them, under a heading naming the row's group. Each row with a key of its own names the key after its label.</li>
+    <li>Its first row is <em>Look and feel</em>: one Right press plays the original game, the next gives your mix back, and <kbd>Delete</kbd> returns to <em>Enhanced</em>.</li>
+    <li>The launcher's own rows change the game live too, and the launcher remembers them for the next Play.</li>
+  </ul>
   <figure class="screenshot">
     <img src="../img/desktop/port-settings-light.jpg" width="960" height="720" alt="The same F12 Settings page in the light palette: dark lettering on a near-white plate over the town, the key names in blue, the values that depart from the original game in green and the controls line in gold" loading="lazy">
     <figcaption>The panel follows <em>Menu colours</em>, as the launcher does: with it on <em>Light</em> (or on <em>System</em> under a light desktop) every page draws on a light plate.</figcaption>
   </figure>
+  <h4 id="port-f12-cheats">Cheats</h4>
+  <p>The browser play page's cheat list, applied while you play (<a href="playing-and-viewing.html#cheats">the list</a>).</p>
+  <h4 id="port-f12-scenes">Scenes</h4>
+  <p>The play page's scene list: pick a town, field area or overworld and Cross goes there with your party and bag, seated as the play page seats a picked scene. It refuses on the title, in a menu, a fight, a movie or a minigame, and says why.</p>
+  <h4 id="port-f12-tools">Tools</h4>
+  <figure class="screenshot">
+    <img src="../img/desktop/port-tools.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Tools page: the developer menu, diagnostics, debug camera, auto-battle, battle cadence, overworld markers and effect outlines switches, the party, battle music and teach-the-lead pickers, the GameShark file row, Memory card 2 focused on epsxe000.mcr, and Export session, with the focused row's help and the controls line below" loading="lazy">
+    <figcaption>The Tools page, on <em>Memory card 2</em>: Left / Right step through the card files it found, Cross inserts the one shown. The rows under it scroll into view; the bar on the plate's right edge shows where the view is.</figcaption>
+  </figure>
+  <p>Tools holds what otherwise takes a launch switch or a keyboard key:</p>
+  <ul class="bullets">
+    <li><strong>Session-only debug switches:</strong> developer menu, diagnostics, debug camera, auto-battle, battle cadence, field and battle voice pacing on PCSX-Redux's CD timing, overworld markers, effect outlines.</li>
+    <li><strong>The party, fight-music and teach-a-spell controls.</strong></li>
+    <li><strong>The story-flag control:</strong> pick a flag with Left / Right, Square for a long step, Cross to raise or clear it, as <code>--set-flag</code> and the play page&rsquo;s <em>Flag</em> box do.</li>
+    <li><strong>The GameShark-file control.</strong></li>
+    <li><strong><em>Memory card 2</em>:</strong> step through the cards the launcher remembers and the card files in the saves folder, Cross to insert one or take the card out, without leaving the game.</li>
+    <li><strong><em>Export session</em>:</strong> the game as it stands, written as an <code>.lgsf</code> file in the saves folder, which the browser play page imports.</li>
+    <li><strong><em>Copy report</em>:</strong> what a bug report needs, on the clipboard: version, system, scene, settings and the end of the log, no game data.</li>
+    <li><strong><em>Start a battle here</em>,</strong> which arms the scene's first encounter formation through the normal transition.</li>
+    <li><strong>One press for each minigame,</strong> the game-mode picker and the card menu.</li>
+  </ul>
+  <h4 id="port-f12-keys">Keys</h4>
   <figure class="screenshot">
     <img src="../img/desktop/port-help.jpg" width="960" height="720" alt="The F12 panel over a dimmed town on its Keys page: every toggle key with its current state and PrtSc for a screenshot, with the states the original game does not have in green, then the pad key bindings, the mouse controls and a last line reading Rebind: Options, Key Config. Reset: Delete" loading="lazy">
-    <figcaption><kbd>F12</kbd> (or <kbd>?</kbd>, or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens the settings page above. <kbd>Tab</kbd>, <kbd>L1</kbd> or <kbd>R1</kbd> flips to the <strong>Cheats</strong> page (each page names the key at its top right, <em>Tab: cheats</em> on the keyboard or the controller's own R1 label) (the browser play page's cheat list, applied while you play), then to the <strong>Scenes</strong> page (the play page's scene list: pick a town, field area or overworld and Cross goes there with your party), then to <strong>Tools</strong>, then to this page, which lists every toggle key with its current state (fullscreen on <kbd>F11</kbd> too, <kbd>Page Up</kbd> / <kbd>Page Down</kbd> for the quick save and quick load beside <kbd>Esc</kbd>, and <kbd>Print Screen</kbd> for a screenshot unless an expansion pack&rsquo;s reload key takes its row), which key is Cross, Circle, Start and the rest, and what the mouse does; a state the original game does not have is drawn green, as on the launcher. Its last line resets the keys: <kbd>Delete</kbd> pressed twice puts every key and controller button back on its default. Press <kbd>F12</kbd> again to close.</figcaption>
+    <figcaption>The Keys page: every toggle key with its current state, the key each pad button is on, and what the mouse does.</figcaption>
   </figure>
-  <p>The port adds a few enhancements over the original, each on its own key (and on the <a href="#port-launcher">launcher</a>), each with the original look one press away. A press shows the toggle's new state at the bottom left for a moment. For its first twelve seconds the window names the keys at the bottom (<em>Z: confirm &nbsp;S: back &nbsp;F12: settings &nbsp;Esc twice: quit</em>, or your controller&rsquo;s buttons and <kbd>Select</kbd> + <kbd>Start</kbd> once you press one), until you open the panel.</p>
-  <table>
-    <thead><tr><th>Key</th><th>Toggle</th><th>Starts</th></tr></thead>
-    <tbody>
-      <tr><td><kbd>I</kbd></td><td>Enhanced lighting: a time-of-day mood, real light at lamps, glowing props. Off is the game's own baked shading.</td><td>on</td></tr>
-      <tr><td><kbd>F8</kbd></td><td>Lighting time of day: auto, day, dusk, night</td><td>auto</td></tr>
-      <tr><td><kbd>Y</kbd></td><td>Shadows from the enhanced lights</td><td>on</td></tr>
-      <tr><td><kbd>F4</kbd></td><td>See-through walls between the camera and your character (not in story scenes that move the camera)</td><td>on</td></tr>
-      <tr><td><kbd>F9</kbd></td><td>Volumetric ground fog</td><td>off</td></tr>
-      <tr><td><kbd>F10</kbd></td><td>Bloom: lamps, glowing props and bright sky glow softly</td><td>off</td></tr>
-      <tr><td><kbd>Home</kbd></td><td>Ambient occlusion: soft contact shadows where walls meet floors</td><td>on</td></tr>
-      <tr><td><kbd>T</kbd></td><td>Camera distance: retail, far, farther</td><td>far</td></tr>
-      <tr><td><kbd>R</kbd></td><td>Free-angle movement instead of the original eight directions</td><td>on</td></tr>
-      <tr><td><kbd>F2</kbd></td><td>Mute</td><td>off</td></tr>
-      <tr><td><kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd></td><td>Fullscreen (the launcher also sets it, and the window size)</td><td>off</td></tr>
-    </tbody>
-  </table>
-  <p>The panel also lists a few keys for tinkering rather than playing: <kbd>F1</kbd> diagnostic text, <kbd>F3</kbd> a free debug camera, <kbd>F6</kbd> to fill the AP gauge and <kbd>F7</kbd> to switch random encounters off and on. The visual options (lighting and its time of day, lamp shadows, see-through walls, ground fog, bloom, ambient occlusion), camera distance, movement mode, fullscreen and mute are remembered between sessions.</p>
-  <p>Three more enhancements have no key, only a row on the launcher and the <kbd>F12</kbd> settings page, each on by default and remembered: <strong>Smooth motion</strong> (cameras, walking, the townsfolk and cutscene walkers with their animations, and the map screen move every frame, where the original steps them 15 to 30 times a second; <a href="../subsystems/field-locomotion.html#smooth-actors">how it draws</a>), <strong>Instant controls</strong> (a press acts on the frame it lands, not a frame later) and <strong>Skip loading pauses</strong> (no black holds around menus, shops, doors and a battle&rsquo;s end). Each turns off alone, so a player who wants the original&rsquo;s stepped camera can keep the rest.</p>
-  <p>To play exactly as the original looks and moves, turn on <em>Original game only</em> in the launcher, or start with <code>--retail</code>: every enhancement off and every engine option at its original value for that session, without changing your saved options. It keeps the original's short loading pauses too, the screen holding about a second while the pause menu or a shop loads and again on the way back to the map, and black for three to four seconds behind each door and five to seven on the way back from a battle, which the default mode skips.</p>
-  <div class="cli"><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin" --boot-ui --retail</code></div>
+  <ul class="bullets">
+    <li>It lists every toggle key with its current state: fullscreen on <kbd>F11</kbd> too, <kbd>Page&nbsp;Up</kbd> / <kbd>Page&nbsp;Down</kbd> for the quick save and quick load beside <kbd>Esc</kbd>, and <kbd>Print&nbsp;Screen</kbd> for a screenshot unless an expansion pack&rsquo;s reload key takes its row.</li>
+    <li>It says which key is Cross, Circle, Start and the rest, and what the mouse does.</li>
+    <li>Its last line resets the keys: <kbd>Delete</kbd> pressed twice puts every key and controller button back on its default.</li>
+  </ul>
 
   <h3 id="port-saves">Where saves and settings live</h3>
   <p>Started by double-click or from Explorer, the game keeps its files in your per-user folders, so they are the same however you start it:</p>
-  <table>
+  <div class="table-wrap">
+  <table class="compact">
     <thead><tr><th>System</th><th>Disc choice (<code>launcher.toml</code>)</th><th>Saves, options, key bindings</th></tr></thead>
     <tbody>
       <tr><td>Linux</td><td><code>~/.config/legaia-engine</code></td><td><code>~/.local/share/legaia-engine</code></td></tr>
@@ -313,7 +512,14 @@
       <tr><td>macOS</td><td><code>~/Library/Application Support/legaia-engine</code></td><td>the same folder</td></tr>
     </tbody>
   </table>
-  <p>Saves go to <code>saves/memcard1.mcr</code>, a standard PlayStation memory-card image that emulators read too; options to <code>legaia-options.toml</code>, key bindings to <code>legaia-input.toml</code>, and the log of the last launcher-started game to <code>legaia-engine-game.log</code>. A <code>play-window</code> run from a terminal keeps these three in the current directory instead, so run it from the same place each time (or pass <code>--save-dir</code>).</p>
+  </div>
+  <dl class="kv">
+    <dt><code>saves/memcard1.mcr</code></dt><dd>Your saves: a standard PlayStation memory-card image that emulators read too.</dd>
+    <dt><code>legaia-options.toml</code></dt><dd>Options.</dd>
+    <dt><code>legaia-input.toml</code></dt><dd>Key bindings.</dd>
+    <dt><code>legaia-engine-game.log</code></dt><dd>The log of the last launcher-started game.</dd>
+  </dl>
+  <p>A <code>play-window</code> run from a terminal keeps the first three in the current directory instead, so run it from the same place each time (or pass <code>--save-dir</code>).</p>
 </section>
 
 <section class="doc-section" id="see-also">
