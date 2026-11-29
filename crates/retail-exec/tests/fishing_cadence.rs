@@ -1318,3 +1318,120 @@ fn the_banner_timers_run_out_as_retail_runs_them() {
     }
     assert!(both > 2000 && expired > 2000, "{both} {expired}");
 }
+
+/// The shore's run-loop init, state `0xA` (`0x801CF7DC..0x801CF944`), the
+/// one arm of the session machine that play enters and no test did: it
+/// zeroes the per-cast working set - the tension `DAT_801D9168`, the depth
+/// `DAT_801D9298`, the spawn latch `DAT_801D9294` - seeds the cast power
+/// `DAT_801D9274 = 0x40` and its direction `DAT_801D9278 = 1`, and steps to
+/// state `0xB`; while the venue-track latch `DAT_801D92A4` is up (its `-1`
+/// start, or a strike's swap) it first puts the venue's track back, through
+/// the chunk installer `FUN_8001E54C(5, ..)`, and drops the latch. Every
+/// call out is stubbed; the installer is recorded. Against the port's shore:
+/// `PondSession`'s fresh `Idle` (the tension and depth it reads `0`) and the
+/// meter the shore seeds for the cast (`CastPower::seeded`).
+#[test]
+fn the_shore_init_seeds_the_cast_as_the_port_does() {
+    differential!(prot(972, SESSION));
+    use legaia_engine_fishing::fishing::{CastPower, FishingRecord, PondPhase, PondSession};
+    const INSTALL: u32 = 0x8001_E54C;
+    const TENSION: u32 = 0x801D_9168;
+    const DEPTH: u32 = 0x801D_9298;
+    const DIRECTION: u32 = 0x801D_9278;
+    const SPAWN_LATCH: u32 = 0x801D_9294;
+    const TRACK_LATCH: u32 = 0x801D_92A4;
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let overlay = d
+        .read_entry(fs::FISHING_OVERLAY_PROT_INDEX)
+        .expect("PROT 0972");
+    let mut targets: Vec<u32> = overlay
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_le_bytes(*w))
+        .filter(|w| w >> 26 == 3)
+        .map(|w| ((w & 0x03FF_FFFF) << 2) | 0x8000_0000)
+        .filter(|&t| !(SESSION..SESSION_END).contains(&t))
+        .collect();
+    targets.extend([
+        INSTALL,
+        0x8005_FB84,
+        0x8002_66E0,
+        0x8002_6520,
+        0x8002_6478,
+        0x8006_53C8,
+    ]);
+    targets.sort_unstable();
+    targets.dedup();
+    for t in targets {
+        cpu.stub(t, 0);
+    }
+    let installs = std::rc::Rc::new(std::cell::RefCell::new(Vec::<u32>::new()));
+    let i = installs.clone();
+    cpu.hook(INSTALL, move |r, _| {
+        i.borrow_mut().push(r.r[psx_retail_exec::A0])
+    });
+    let port = PondSession::new(
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        0,
+        0,
+        0,
+        0,
+        FishingRecord::default(),
+        0,
+        1,
+    );
+    let mut rng = Rng(0x5348_4F52);
+    let (mut replayed, mut kept) = (0, 0);
+    for case in 0..4000u32 {
+        cpu.mem.load(fs::FISHING_OVERLAY_BASE_VA, &overlay);
+        for w in [TENSION, DEPTH, DIRECTION, SPAWN_LATCH, POWER] {
+            cpu.mem.wr32(w, rng.next());
+        }
+        let latch = [0u32, 0xFFFF_FFFF, 1][rng.below(3) as usize];
+        cpu.mem.wr32(TRACK_LATCH, latch);
+        cpu.mem.wr32(SESSION_STATE, 0x0A);
+        cpu.mem.wr8(FRAME_STEP, 1 + rng.below(3) as u8);
+        cpu.mem.wr32(PRESSED, 0);
+        installs.borrow_mut().clear();
+        assert_eq!(cpu.call(SESSION, &[]), Stop::Returned, "case {case}");
+        let at = format!("case {case} latch {latch:#x}");
+        assert_eq!(
+            cpu.mem.rd32(SESSION_STATE),
+            0x0B,
+            "{at}: on to the shore's wait"
+        );
+        assert_eq!(port.phase(), PondPhase::Idle, "{at}");
+        assert_eq!(
+            cpu.mem.rd32(POWER) as i32,
+            CastPower::seeded().value(),
+            "{at}: the seed"
+        );
+        assert_eq!(cpu.mem.rd32(DIRECTION), 1, "{at}: the seed's direction");
+        assert_eq!(
+            cpu.mem.rd32(TENSION) as i32,
+            port.tension(),
+            "{at}: the tension"
+        );
+        assert_eq!(cpu.mem.rd32(DEPTH) as i32, port.depth(), "{at}: the depth");
+        assert_eq!(cpu.mem.rd32(SPAWN_LATCH), 0, "{at}: the spawn latch");
+        assert_eq!(cpu.mem.rd32(TRACK_LATCH), 0, "{at}: the track latch drops");
+        if latch != 0 {
+            assert_eq!(
+                *installs.borrow(),
+                vec![5],
+                "{at}: the venue track goes back"
+            );
+            replayed += 1;
+        } else {
+            assert!(installs.borrow().is_empty(), "{at}");
+            kept += 1;
+        }
+    }
+    assert!(replayed > 1000 && kept > 500, "{replayed} {kept}");
+}
