@@ -894,14 +894,22 @@ module's CD-seek hold.
 
 ### An arts film's sparks
 
-The party arts films deal their hit words (`--strike-deal`) and nothing else, and an art's
-effect-pool children take their spawn points from `rand()`. Thunder Punch
+The party arts films deal their hit words (`--strike-deal`) over the state's own word at
+the gate, and an art's effect-pool children take their spawn points from `rand()`. Thunder Punch
 (`garmel_gala_thunder_punch_open`) spawns `241` children in state `0x20` on both sides,
 on the same frames and with the same lifetimes, and their spawn points spread the same way
 (retail x `-60 ± 207`, y `-260 ± 146`, z `61 ± 377`; the port `-52 ± 199`, `-250 ± 148`,
 `48 ± 372`), but no one child stands where retail's does. The lightning its worst frames
 part on is that stream, not a placement rule: a harness seat (`--rand-track` reads only a
 module band's words). Grade `capture`.
+
+The gate's word does not reach them. Seated at the gate on top of the hit words, the arts
+and strike sets move by at most `.0001` but on two films (Thunder Punch `.9162` to `.9130`,
+Tornado Flame `.9455` to `.9471`), every cue score unchanged: each hit re-seats the stream,
+the strings draw little between the gate and the first hit, and the children past the last
+hit draw on the words the engine's own frames reach. Seating those needs the per-frame track
+through the strike band (`0x1E..=0x20`), which `RetailRandTrack` keys only inside the module
+bands.
 
 ### The cast-begin seat
 
@@ -912,8 +920,9 @@ the engine recording opens on) and passes retail's word there as `--rand-at` wou
 without it the stream enters the cast on another word and a module that draws its
 look, Earthquake's rocks or a ray fan, plays another pattern every time.
 `--no-cast-rand` leaves the replay's stream, and `--rand-at` / `--rand-track`
-replace the seat. A `--physical` film keeps the state's own word
-(`LEGAIA_FILM_RAND`) or its strike deal. A harness seat.
+replace the seat. A `--physical` film takes the state's own word at its gate
+(`LEGAIA_FILM_RAND`), a dealt strike too, whose hit words then re-seat the stream on
+each hit. A harness seat.
 
 The key counts the module phase only inside the module bands (`0x35`, `0x36`,
 `0x70`), as the step and rand tracks key a frame. Retail's `ctx[+0x279]` keeps the
@@ -2582,6 +2591,45 @@ The table is blessed with the cue baseline, from one run of each set on one buil
 row is a measurement on that build with that film's recording and seats: a film
 re-recorded or re-seated since reads as a move with no engine change behind it, which
 is what the cue channel's recording digest is for.
+
+### A low part shared by many films is the step's
+
+The table's worst enemy films share their low part more often than their casts would
+suggest: `State=0x2B` (the sustained cast clip), `State=0x51` (the Done band's fade-down)
+and, on the arts, `State=0x20` (the return). The states draw nothing of their own that
+would explain it. `0x2B`'s arm (`0x801E4800..0x801E4868`) calls the cast-effect driver
+`FUN_801DC0A0` on the shot byte every pass and leaves when the clip latch `+0x1FA` reads
+clear; `0x51` frames from the yaw counter `ctx[+0x6DA]`, which drifts `max(1, 4 * step / 3)`
+a pass, so its whole-band offset is the steps' rounding. The camera rows show the parting:
+Zeto's Poisonous Bubbles runs retail's step `2` for eight vsyncs where the engine stays on
+`3`, after which every shot cut and the orbit land one pass off. Filmed on the recording's
+own steps (`--retail-steps`) the shared parts close:
+
+| Film | Part | Plain | `--retail-steps` |
+|---|---|---|---|
+| `garmel_zeto_pre_poisonous_bubbles__28` | `0x2B` | `.844` | `.994` |
+| `garmel_zenoir_fire_claw` | `0x2B` | `.862` | `.990` |
+| `jou_nighto_v3_eye_beam` | `0x2B` | `.870` | `.972` |
+| `jou_viguro_v3_thunder_burst` | `0x2D` | `.790` | `.964` |
+| `retona_king_frog_strike` | `0x51` | `.893` | `.984` |
+| `rikuroa_caruban_pre_fire_breath__25` | `0x51` | `.848` | `.972` |
+| `ropeway_curry_devil_pre_cross_beam__58` | `0x51` | `.787` | `.998` |
+| `vozz_gizam_water_column` | `0x51` | `.773` | `.949` |
+| `jou_noa_dragon_fangs_super_open` | `0x20` | `.788` | `.928` |
+
+Dragon Fangs' part is the step-`4` edge the frame cost meets there: retail runs one more
+pass of the dash clip `14` before clip `17` commits, so Noa faces `3851` where the engine's
+`3836`, and the dragon's knockback carries the Theeder `120` units further on the engine's
+side. What stays low on the recording's steps is the film's own content: Orb's Heal and
+Jewel Beam (the Done band's turn and the opening frames' step), Devil Pump's `0x2E`
+(`.892` to `.895`: the far shot at `TR.z 13715`, where retail's dark green shell panel covers
+the top of the frame and the engine's stops at a diagonal), Doomsday's `0x51` (`.608` to
+`.638`: Cort walks `+5` / `+5` a pass back to `(-117, 698)` after the capture band, the engine's
+stands) and the rand stream's sparks (Thunder Punch, Tornado Flame). Two shared content
+causes were found this way: the Spirit / Item band's exit framing
+([battle-stage-camera](../subsystems/battle-stage-camera.md#the-done-band-0x500x52)) and the
+`DAMAGE` cluster's open two battle frames after a cast's hit
+([battle-hud](../subsystems/battle-hud.md)).
 
 ## The step agreement table
 
