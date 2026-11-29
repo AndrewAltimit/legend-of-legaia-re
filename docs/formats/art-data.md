@@ -121,8 +121,13 @@ See [battle-data-pack.md § Battle animations](battle-data-pack.md#battle-animat
 | `+0x0A` | u8[4] | stream sources | `+0x0A` is the record's `"ME"` stream index; a non-zero `+0x0B..+0x0D` chains the next records into one Hyper Art (only Noa's Hurricane Kick, `04 05`), which the queue builder writes as one constant per byte ([Hyper Art arm](../subsystems/battle-action-queue.md#the-hyper-art-arm)) | Confirmed |
 | `+0x10` | 0x14 | name | fixed slot `+0x10..+0x24`. Populated for Super Arts, Miracle finishers, starters (`"Starter"`) and some Hyper Arts; zeros for regular arts, which use the SCUS name table | Confirmed |
 | `+0x24` | u8[1..=4] | power | one damage-power byte per strike ([encoding](#power-encoding)) | Confirmed |
-| `+0x7A` | u8 | impact-effect class | `0` = none, `1..=5` ([below](#impact-effect-class-entry-0x7a)) | Confirmed |
+| entry `+0x7A` | u8 | impact-effect class | `0` = none, `1..=5` ([below](#impact-effect-class-entry-0x7a)). Record offset `+0x9E` | Confirmed |
 | rest of `0xD0` | - | variable fields | see next table | Inferred |
+
+The record embeds a battle action entry at `+0x24`, and the runtime hands that
+entry to its readers (`actor[+0x4C]` points at record `+0x24`), so they address
+fields by *entry* offset: entry `+0` is the power run, entry `+0x7A` is record
+`+0x9E`.
 
 <a id="fixed-prefix"></a>
 
@@ -246,7 +251,7 @@ Dumps: `ghidra/scripts/funcs/overlay_battle_action_801dea50.txt`,
 `…_801e09f8.txt`, `…_801e22c8.txt`, `…_801e6d84.txt`.
 
 **`FUN_801dea50`** reads the hit run at `art_record + cursor*8 + 0x14`
-(`art_record` = `actor[+0x4C]`):
+(`art_record` = `actor[+0x4C]`, the embedded entry at record `+0x24`):
 
 | Entry offset | Field |
 |---|---|
