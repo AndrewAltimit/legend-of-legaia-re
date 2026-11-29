@@ -2058,6 +2058,13 @@ band grows it past the AGL seed) and the plate's value off its `+0x10`. A
 replay reaches the band with its own sizing
 (`delilas_gi_spirit_distortion_v3`: the engine's bar drew some sixty pixels
 short of retail's `199`).
+The seat holds past the band too: the teardown's mode-`1` close keeps both
+records (seats swapped) on the widgets into the next action's `0x0A`, and which
+member's Spirit turn closed last is the replay's turn order, not retail's. The
+pre-cast stills `chitei2_cort_pre_mystic_circle`,
+`nilboa_rock_lizard_pre_earthquake` and `rugi_rogue_pre_rogue_wind` drew
+another member's bar (`283` / `263` / `260` against retail's `262` / `282` /
+`227`) until the closing widgets were read as well.
 
 A menu capture can be younger than the display lag outright.
 `arts_input_start_gala_nail` was saved on the pass that pressed `Command`: the
