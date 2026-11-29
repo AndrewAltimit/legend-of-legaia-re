@@ -317,8 +317,13 @@ pub fn gigaton_press_camera(
                 .is_some_and(|f| f < GIGATON_PRESS_STRIKE_CURSOR);
             if !arm.hold {
                 // The five caster records read the jump height before the
-                // zero lands (`0x801F70E0`, `0x801F70FC`, `0x801F72AC`).
-                arm.spawn_caster_y = arm.caster_write.y;
+                // zero lands (`0x801F70E0`, `0x801F70FC`, `0x801F72AC`), on
+                // the word the passing pass stepped by its whole frame step
+                // ahead of the cursor gate: the port's pass hands over on
+                // its first tick, the rest of the step still owed
+                // (`countdown.1`). Read on the first tick's word, the records
+                // stood `12` deep where retail's stood `50` (step `4`).
+                arm.spawn_caster_y = Some(gigaton_press_jump_height(w + i32::from(st.countdown.1)));
                 arm.caster_write.y = Some(0);
                 arm.victim_write.rate = Some(4);
                 arm.folds_hit = true;
@@ -624,6 +629,25 @@ mod tests {
         assert_eq!(a.drift.unwrap().tr_y, -0x100);
         let a = gigaton_press_camera(&mut st, 4, seats);
         assert_eq!(a.drift.unwrap().tr_y, 0x100 - 4);
+    }
+
+    /// A step-`4` pass that hands over on its first tick seats the strike's
+    /// records on the word the whole pass reached (`w = 128 + 4`, retail's
+    /// `50` on `nilboa_koru_pre_gigaton_press`), not on the first tick's.
+    #[test]
+    fn gigaton_press_records_read_the_whole_pass_word() {
+        let mut st = ModuleCamState {
+            caster_frame: Some(0x100),
+            module_words: [128, 0],
+            opens_pass: true,
+            frame_step: 4,
+            ..Default::default()
+        };
+        st.countdown.1 = 3;
+        let a = gigaton_press_camera(&mut st, 3, ModuleCamSeats::default());
+        assert!(!a.hold);
+        assert_eq!(a.spawn_caster_y, Some(50));
+        assert_eq!(a.spawn_caster_y, Some(gigaton_press_jump_height(132)));
     }
 
     /// The sixteen rocks sit on a `0x400` ring round the victim, one record
