@@ -1481,6 +1481,11 @@ impl World {
         {
             self.battle.capture_read_until = self.clock.display_frames + u64::from(left);
         }
+        // The seat is the recording drive's own remainder of the selector's
+        // seek, in place of the modelled one.
+        if state == S::PreActionWait.as_byte() {
+            self.idle_voice_seek_drive();
+        }
     }
 
     /// Whether the capture band's read has not answered yet

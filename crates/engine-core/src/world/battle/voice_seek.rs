@@ -1,0 +1,327 @@
+//! The battle template's seek-ahead selector and the drive the pre-action
+//! wait polls.
+//!
+//! Retail's battle template tick `FUN_8004DA00` runs once a battle frame and,
+//! once per action, parks the CD drive on the acting seat's voice file
+//! (`FUN_8003EAE4(0, clip)`, `CdlSetloc` + `CdlSeekL`), behind the latch
+//! `0x8007BDB0`. The decision is [`legaia_engine_battle_vm::battle_voice::battle_voice_step`];
+//! this module runs it on every battle frame against the world, issues its
+//! seeks on a modelled drive ([`legaia_engine_battle_vm::battle_cd_drive`],
+//! the law the summon arms and the capture band's `0x6F` already wait on),
+//! and answers state `0x0A`'s poll `FUN_8003F2B8(1)` off that drive: the
+//! state stays while the selector's seek is still in flight.
+//!
+//! Where the head starts: every initiative pick raises the side-band stage
+//! `ctx[+0x276]` and reads the picked seat's slot out of `summon.dat`
+//! (`World::seed_sideband_for_pick`), and the selector declines while the
+//! stage is up, so its seek normally leaves from the side-band region
+//! ([`legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA`]). A battle
+//! CD-XA clip started since stands the head at that clip's file.
+//!
+//! How long a seek takes follows `WorldToggles::battle_cd_timing`, the knob
+//! that says whose drive a battle frame runs on: a console's and Mednafen's
+//! take the seek law (fitted to Mednafen's CD controller, which no console
+//! timing has contradicted); PCSX-Redux's answers any seek in a few vsyncs
+//! ([`legaia_engine_battle_vm::battle_cd_drive::PCSX_REDUX_SEEK_VSYNCS`]),
+//! and a film's own drive seat (`CastFxState::drive_seek_seat`) overrides
+//! either.
+//!
+//! REF: FUN_8004DA00, FUN_8003EAE4, FUN_8003F2B8
+
+use super::*;
+use legaia_engine_battle_vm::battle_cd_drive as cd;
+use legaia_engine_battle_vm::battle_voice as bv;
+
+/// The selector's latch value while no seek is owed: `0x8007BDB0 == -1`.
+pub(in crate::world) const VOICE_SEEK_IDLE: i32 = bv::NO_CLIP;
+
+/// `0x800787AF`: the per-monster voice-file byte the selector's monster arm
+/// seeks (`lbu a1,-0x1(v0)` off `0x800787B0` at `0x8004DC10`), indexed by
+/// the seat's formation cell `0x8007BD09[seat]`.
+const MONSTER_VOICE_CLIP_VA: u32 = 0x8007_87AF;
+
+/// `0x800754C8`: the spell table, `12` bytes a record, its first byte the
+/// class the Magic arm compares against `0x14`.
+const SPELL_TABLE_VA: u32 = 0x8007_54C8;
+
+impl World {
+    /// One battle frame of the seek-ahead selector: advance the drive to this
+    /// vsync, decide, and on an arm latch the clip and send the seek. Returns
+    /// the clip sought.
+    ///
+    /// PORT: FUN_8004DA00 (`0x8004DA00..0x8004DC48`, the world's wiring of the
+    /// decision and its `FUN_8003EAE4` seek)
+    pub(in crate::world) fn tick_voice_seek_selector(&mut self) -> Option<u8> {
+        self.advance_voice_seek_drive();
+        let seat = self.voice_seek_seat();
+        let retail_seat = self.retail_actor_category(seat);
+        let party = retail_seat < bv::SEAT_PARTY_COUNT;
+        let (class, id) = if party {
+            self.voice_seek_party_action(seat)
+        } else {
+            (0, 0)
+        };
+        let mut party_order = [0u8; 8];
+        let mut monster_index = [0u8; 8];
+        let mut spell_class = [0u8; 256];
+        let mut spell_known = true;
+        if party {
+            party_order[usize::from(retail_seat)] =
+                self.party_roster_slot(usize::from(seat)) as u8 + 1;
+            if class == 2 {
+                match self.voice_seek_spell_class(id) {
+                    Some(c) => spell_class[usize::from(id)] = c,
+                    None => spell_known = false,
+                }
+            }
+        } else if retail_seat == 7 {
+            // `0x8007BD09 + 7` is `0x8007BD10`, the party order's first byte:
+            // the last monster seat reads seat 0's party slot as its cell.
+            monster_index[7] = self.party_roster_slot(0) as u8 + 1;
+        } else if let Some(id) = self
+            .actors
+            .get(usize::from(seat))
+            .and_then(|a| a.battle_monster_id)
+        {
+            monster_index[usize::from(retail_seat)] = id.min(0xFF) as u8;
+        }
+        let monster_clips = if party {
+            None
+        } else {
+            self.monster_voice_clips()
+        };
+        let tables = bv::BattleVoiceTables {
+            party_order: &party_order,
+            monster_index: &monster_index,
+            monster_clips: monster_clips.as_deref().unwrap_or(&[]),
+            spell_class: if spell_known { &spell_class } else { &[] },
+        };
+        let step = bv::battle_voice_step(
+            self.audio.battle_xa_busy_frames != 0,
+            if self.battle.end.is_none() {
+                0xFF
+            } else {
+                0xFE
+            },
+            self.battle.voice_seek_latch,
+            bv::BattleVoiceCtx {
+                // `ctx[+0x26B]` is up only for the win-pose stream, which the
+                // battle-end byte already declines.
+                suppress: 0,
+                side_band_stage: self.battle_ctx.menu_open,
+                phase: self.battle_ctx.action_state,
+                seat: retail_seat,
+            },
+            bv::BattleVoiceAction { class, id },
+            tables,
+        );
+        match step {
+            bv::BattleVoiceStep::Arm { clip } => {
+                self.battle.voice_seek_latch = i32::from(clip);
+                if let Some(lba) = cd::clip_lba(u32::from(clip)) {
+                    self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
+                    self.battle.voice_seek_drive.seek(lba);
+                }
+                Some(clip)
+            }
+            bv::BattleVoiceStep::ClearLatch => {
+                self.battle.voice_seek_latch = VOICE_SEEK_IDLE;
+                None
+            }
+            bv::BattleVoiceStep::Hold => None,
+        }
+    }
+
+    /// Whether `FUN_8003F2B8(1)` in state `0x0A` still answers busy: the
+    /// selector's seek has not completed.
+    pub(in crate::world) fn voice_seek_busy(&self) -> bool {
+        let elapsed = self
+            .clock
+            .display_frames
+            .saturating_sub(self.battle.voice_seek_drive_at);
+        u64::from(self.battle.voice_seek_drive.busy) > elapsed
+    }
+
+    /// The head after a battle CD-XA clip starts reading: its file.
+    pub(in crate::world) fn stand_voice_seek_head_on_clip(&mut self, clip: u32) {
+        if let Some(lba) = cd::clip_lba(clip) {
+            self.battle.voice_seek_drive = cd::CdDrive::at(lba);
+            self.battle.voice_seek_drive_at = self.clock.display_frames;
+        }
+    }
+
+    /// The head after an initiative pick's side-band read: `summon.dat`.
+    pub(in crate::world) fn stand_voice_seek_head_on_sideband(&mut self) {
+        self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
+        self.battle.voice_seek_drive_at = self.clock.display_frames;
+    }
+
+    /// A harness seat stands `0x0A`'s poll on what the recording's drive had
+    /// left: the modelled seek gives way to it.
+    pub(in crate::world) fn idle_voice_seek_drive(&mut self) {
+        self.battle.voice_seek_drive.busy = 0;
+        self.battle.voice_seek_drive_at = self.clock.display_frames;
+    }
+
+    fn advance_voice_seek_drive(&mut self) {
+        let now = self.clock.display_frames;
+        let elapsed = now.saturating_sub(self.battle.voice_seek_drive_at);
+        let drive = &mut self.battle.voice_seek_drive;
+        drive.busy = drive
+            .busy
+            .saturating_sub(elapsed.min(u64::from(u32::MAX)) as u32);
+        self.battle.voice_seek_drive_at = now;
+    }
+
+    /// The seek time a drive seat stands in for: a film's own, else
+    /// PCSX-Redux's under its CD timing; `None` takes the law.
+    fn voice_seek_time_seat(&self) -> Option<u32> {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        self.casting
+            .drive_seek_seat
+            .map(u32::from)
+            .or(match self.toggles.battle_cd_timing {
+                CdTiming::PcsxRedux => Some(cd::PCSX_REDUX_SEEK_VSYNCS),
+                CdTiming::Console | CdTiming::Mednafen => None,
+            })
+    }
+
+    /// `ctx[+0x274]`, the turn picker's last pick: the parked pick until it
+    /// dispatches, the acting seat after.
+    fn voice_seek_seat(&self) -> u8 {
+        self.parked_turn_pick()
+            .map_or(self.battle_ctx.active_actor, |(seat, _)| seat)
+    }
+
+    /// A party seat's `+0x1DE` category and `+0x1DF` id as the selector reads
+    /// them: retail stamps both at the commit, the port holds the commit in
+    /// the round flow until the dispatch, and a delegated (Rage) seat carries
+    /// the state-`0x00` fill's Attack.
+    fn voice_seek_party_action(&self, seat: u8) -> (u8, u8) {
+        use legaia_engine_battle_loop::round_flow::PendingPartyAction as P;
+        if self.battle_ctx.delegated_seats & (1 << seat) != 0 {
+            return (3, 0);
+        }
+        if let Some(p) = self
+            .battle
+            .round_flow
+            .pending
+            .get(usize::from(seat))
+            .and_then(Option::as_ref)
+        {
+            return match p {
+                P::Attack { .. } | P::Art { .. } => (3, 0),
+                P::Spell { spell_id, .. } => (2, *spell_id),
+                P::Item { item_id, .. } => (1, *item_id),
+                P::Spirit => (4, 0),
+                P::Run => (5, 0),
+                P::StandBy => (0, 0),
+            };
+        }
+        self.actors
+            .get(usize::from(seat))
+            .map_or((0, 0), |a| (a.battle.action_category, a.battle.params[0]))
+    }
+
+    /// The spell table's class byte the selector's Magic arm reads
+    /// (`0x800754C8 + id * 12`, `0x8004DB30..0x8004DB4C`): the menu tables'
+    /// copy, else the resident SCUS's.
+    fn voice_seek_spell_class(&self, id: u8) -> Option<u8> {
+        self.spell_table_class(id).or_else(|| {
+            let scus = self.tables.scus.as_deref()?;
+            let va = SPELL_TABLE_VA + u32::from(id) * 12;
+            let off = legaia_game_tables::item_names::file_offset_for_va(scus, va)?;
+            scus.get(off).copied()
+        })
+    }
+
+    /// The disc's `0x800787AF` table, read off the resident SCUS.
+    fn monster_voice_clips(&self) -> Option<Vec<u8>> {
+        let scus = self.tables.scus.as_deref()?;
+        let off = legaia_game_tables::item_names::file_offset_for_va(scus, MONSTER_VOICE_CLIP_VA)?;
+        scus.get(off..off + 0x100).map(<[u8]>::to_vec)
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// One selector pass for the retail-kernel differential: the clip it
+    /// sought, if any (the latch is `self.battle.voice_seek_latch`).
+    pub fn drive_voice_seek_selector(&mut self) -> Option<u8> {
+        self.tick_voice_seek_selector()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::world::World;
+    use crate::world::vm_hosts::BattleHostImpl;
+    use legaia_engine_battle_loop::frame_clock::CdTiming;
+    use legaia_engine_battle_loop::round_flow::PendingPartyAction;
+    use legaia_engine_battle_vm::battle_action::{ActionState as S, BattleActionHost};
+    use legaia_engine_battle_vm::battle_cd_drive as cd;
+
+    /// A party seat's Spirit, the head on `summon.dat` after the pick's read,
+    /// the selector re-armed, standing in `0x0A`.
+    fn pre_action(timing: CdTiming) -> World {
+        let mut w = World::new();
+        w.toggles.battle_cd_timing = timing;
+        w.party.party_count = 1;
+        while w.actors.len() < 2 {
+            w.actors.push(Default::default());
+        }
+        w.battle.round_flow.pending[0] = Some(PendingPartyAction::Spirit);
+        w.battle_ctx.active_actor = 0;
+        w.battle.voice_seek_latch = super::VOICE_SEEK_IDLE;
+        w.stand_voice_seek_head_on_sideband();
+        w.battle_ctx.action_state = S::PreActionWait.as_byte();
+        w
+    }
+
+    fn held_vsyncs(w: &mut World) -> u32 {
+        let mut n = 0;
+        while !(BattleHostImpl { world: w }).previous_action_cleared(1) {
+            w.clock.display_frames += 1;
+            n += 1;
+            assert!(n < 200);
+        }
+        n
+    }
+
+    /// `0x0A` waits out the selector's seek: the law's on a console's (and
+    /// Mednafen's) drive, PCSX-Redux's few vsyncs on its own.
+    #[test]
+    fn the_pre_action_wait_holds_for_the_selectors_seek() {
+        let mut w = pre_action(CdTiming::Console);
+        assert_eq!(
+            w.tick_voice_seek_selector(),
+            Some(0),
+            "Spirit seeks (slot - 1) * 2"
+        );
+        let law = cd::seek_vsyncs(cd::SIDE_BAND_LBA, cd::clip_lba(0).unwrap());
+        assert_eq!(held_vsyncs(&mut w), law);
+        // The latch holds: no second seek for the same action.
+        assert_eq!(w.tick_voice_seek_selector(), None);
+        assert_eq!(w.battle.voice_seek_latch, 0);
+
+        let mut w = pre_action(CdTiming::PcsxRedux);
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        assert_eq!(held_vsyncs(&mut w), cd::PCSX_REDUX_SEEK_VSYNCS);
+
+        // A raised side-band stage re-arms the latch and seeks nothing.
+        let mut w = pre_action(CdTiming::Console);
+        w.battle_ctx.menu_open = 1;
+        assert_eq!(w.tick_voice_seek_selector(), None);
+        assert_eq!(w.battle.voice_seek_latch, super::VOICE_SEEK_IDLE);
+        assert_eq!(held_vsyncs(&mut w), 0);
+    }
+
+    /// A harness seat on `0x0A` replaces the modelled seek's remainder.
+    #[test]
+    fn a_pre_action_seat_replaces_the_modelled_seek() {
+        let mut w = pre_action(CdTiming::Mednafen);
+        assert_eq!(w.tick_voice_seek_selector(), Some(0));
+        w.seat_capture_seek_left(6);
+        assert_eq!(held_vsyncs(&mut w), 6);
+    }
+}

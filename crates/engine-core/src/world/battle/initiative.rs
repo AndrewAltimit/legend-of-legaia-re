@@ -123,6 +123,7 @@ impl World {
             };
         }
         self.battle_ctx.menu_open = 1;
+        self.stand_voice_seek_head_on_sideband();
         self.casting.sideband_read_left = Some(
             legaia_engine_battle_vm::battle_action::sideband_turn_seed_vsyncs(
                 self.battle_ctx.summon_frame_idx,

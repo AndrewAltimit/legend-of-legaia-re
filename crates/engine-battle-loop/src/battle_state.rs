@@ -1074,6 +1074,18 @@ pub struct BattleState {
     /// harness seats the recording's own pass count
     /// (`CastFxState::capture_read_seat`). No play path sets it.
     pub capture_read_frame_until: Option<u64>,
+    /// `0x8007BDB0`, the battle seek-ahead selector's latch: the clip its
+    /// last seek parked the drive on, `-1` once a gate has re-armed it
+    /// (`World::tick_voice_seek_selector`). A world stands it held, so a
+    /// battle seeded mid-action owes no seek until the next pick's side-band
+    /// stage re-arms it.
+    pub voice_seek_latch: i32,
+    /// The drive the selector's seek runs on, which state `0x0A`'s
+    /// `FUN_8003F2B8(1)` polls; [`Self::voice_seek_drive_at`] is the display
+    /// tick its `busy` was last counted down to.
+    pub voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive,
+    /// See [`Self::voice_seek_drive`].
+    pub voice_seek_drive_at: u64,
     /// The battle frame the frame driver's discarded `rand()` draw last ran
     /// on (`World::tick_battle_pass_draw`) - one draw a
     /// battle frame, however many vsyncs it spans.
@@ -1991,6 +2003,11 @@ impl BattleState {
             death_game_deal_seat: None,
             capture_read_until: 0,
             capture_read_frame_until: None,
+            voice_seek_latch: 0,
+            voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive::at(
+                legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA,
+            ),
+            voice_seek_drive_at: 0,
             pass_draw_frame: None,
             sm_pass_frame: None,
             surface_pass_frame: None,

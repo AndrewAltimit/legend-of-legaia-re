@@ -17,7 +17,6 @@
 //! No Sony bytes - this is a port from the libspu API surface
 //! and the PSX hardware register layout (see `docs/subsystems/audio.md`).
 
-pub mod battle_voice;
 // The cpal output stream - native only; the browser plays through
 // `WebAudioOut`, and wasm32 builds never link cpal.
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,10 +49,6 @@ pub mod xa_clip_bank;
 pub mod xa_resample;
 pub mod xa_transport;
 
-pub use battle_voice::{
-    BattleVoiceAction, BattleVoiceCtx, BattleVoiceStep, BattleVoiceTables, NO_CLIP,
-    battle_voice_step,
-};
 pub use pcm_bus::{PcmBus, PcmBusKind, PcmClip};
 pub use seq_calc::{
     SeqCalcState, SeqCall, SeqChannel, SlideDir, SlideTick, TempoTick, TrackEnd, dispatch_channel,

@@ -46,6 +46,7 @@ pub mod battle_slot;
 pub mod battle_stream_slot;
 pub mod battle_target_group;
 pub mod battle_value_readout;
+pub mod battle_voice;
 pub mod bgr555_grey;
 pub mod mes_escape_append;
 pub mod move_no_effect_guard;

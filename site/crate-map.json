@@ -863,7 +863,6 @@
    ],
    "lib": true,
    "modules": [
-    "battle_voice",
     "bgm_tail",
     "duck",
     "host_resample",
@@ -1178,6 +1177,7 @@
     "battle_cast_cue",
     "battle_cast_dispatch",
     "battle_cd_drive",
+    "battle_voice",
     "battle_commit_log",
     "battle_cue_group",
     "battle_cursor_pose",
