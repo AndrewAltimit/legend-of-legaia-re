@@ -137,96 +137,129 @@ pub(super) fn run_battle(
         .into_iter()
         .chain(crate::retail_compare_battle::BATTLE_RNG_SEEDS)
         .collect();
-    'search: for &victims in revive {
-        for &seed in &seeds {
-            let mut run = crate::retail_compare_battle::run_engine_battle(
-                opts.extracted,
-                retail,
-                battle,
-                seed,
-                victims,
-            );
-            // An aged action state the engine left younger than retail's:
-            // the same stream again, sampled on that state's last tick.
-            if let Ok(e) = &run
-                && e.age_short.is_some()
-                && battle.strike_stream_steerable()
+    // A monster strike pinned to the capture's round (`RetailBattle::round_pin`)
+    // searches the streams with the pin first; a capture no stream carries
+    // to its round searches them again unpinned, and keeps the round the
+    // replay reaches (`battle_map03_heavy_grude_strike`: its round-1 swing
+    // reaches on no stream the list holds).
+    let mut unpinned = None;
+    let mut battle = battle;
+    let pin_passes = if battle
+        .battle_drive()
+        .and_then(|d| d.steering())
+        .is_some_and(|s| s.round.is_some())
+    {
+        2
+    } else {
+        1
+    };
+    for pass in 0..pin_passes {
+        if pass == 1 {
+            if reached.is_some() || off_hits.is_some() || off_field.is_some() || off_pose.is_some()
             {
-                first.get_or_insert(run);
-                continue;
-            }
-            if let Ok(e) = &run
-                && let Some(accum) = e.age_short
-            {
-                let mut aged = battle.clone();
-                aged.span_gate = legaia_engine_capture::battle_drive::SpanGate::Age { accum };
-                run = crate::retail_compare_battle::run_engine_battle(
-                    opts.extracted,
-                    retail,
-                    &aged,
-                    seed,
-                    victims,
-                )
-                .map(|mut e| {
-                    e.age_short = Some(accum);
-                    e
-                });
+                break;
             }
             if seed_trace() {
-                match &run {
-                    Ok(e) => eprintln!(
-                        "[seed] {} seed={seed:#010X} victims={victims} end={:#010X} mode={:?} prompt={:?} \
+                eprintln!(
+                    "[seed] {}: no stream reached the capture's round; unpinned",
+                    entry.label
+                );
+            }
+            let mut b = battle.clone();
+            b.round_pin = false;
+            battle = unpinned.insert(b);
+        }
+        'search: for &victims in revive {
+            for &seed in &seeds {
+                let mut run = crate::retail_compare_battle::run_engine_battle(
+                    opts.extracted,
+                    retail,
+                    battle,
+                    seed,
+                    victims,
+                );
+                // An aged action state the engine left younger than retail's:
+                // the same stream again, sampled on that state's last tick.
+                if let Ok(e) = &run
+                    && e.age_short.is_some()
+                    && battle.strike_stream_steerable()
+                {
+                    first.get_or_insert(run);
+                    continue;
+                }
+                if let Ok(e) = &run
+                    && let Some(accum) = e.age_short
+                {
+                    let mut aged = battle.clone();
+                    aged.span_gate = legaia_engine_capture::battle_drive::SpanGate::Age { accum };
+                    run = crate::retail_compare_battle::run_engine_battle(
+                        opts.extracted,
+                        retail,
+                        &aged,
+                        seed,
+                        victims,
+                    )
+                    .map(|mut e| {
+                        e.age_short = Some(accum);
+                        e
+                    });
+                }
+                if seed_trace() {
+                    match &run {
+                        Ok(e) => eprintln!(
+                            "[seed] {} seed={seed:#010X} victims={victims} end={:#010X} mode={:?} prompt={:?} \
                          surprise={} driven={:?} inflight={:?} age_short={:?} seated={} drift={:?}",
-                        entry.label,
-                        e.rng_at_end,
-                        e.mode,
-                        e.prompt_tick,
-                        e.surprise_opening,
-                        e.driven,
-                        e.inflight,
-                        e.age_short,
-                        e.seated_monsters,
-                        e.ground_drift,
-                    ),
-                    Err(err) => {
-                        eprintln!("[seed] {} seed={seed:#010X} failed: {err:#}", entry.label)
+                            entry.label,
+                            e.rng_at_end,
+                            e.mode,
+                            e.prompt_tick,
+                            e.surprise_opening,
+                            e.driven,
+                            e.inflight,
+                            e.age_short,
+                            e.seated_monsters,
+                            e.ground_drift,
+                        ),
+                        Err(err) => {
+                            eprintln!("[seed] {} seed={seed:#010X} failed: {err:#}", entry.label)
+                        }
                     }
                 }
-            }
-            match run {
-                Ok(e)
-                    if e.mode == legaia_engine_mode::mode::SceneMode::Battle
-                        && e.prompt_tick.is_some()
-                        && (!e.surprise_opening || opening)
-                        && e.driven != Some(None)
-                        && e.inflight != Some(None) =>
-                {
-                    if battle.win_pose.is_some() && e.win_pose != battle.win_pose {
-                        off_pose.get_or_insert((e, victims));
-                        continue;
+                match run {
+                    Ok(e)
+                        if e.mode == legaia_engine_mode::mode::SceneMode::Battle
+                            && e.prompt_tick.is_some()
+                            && (!e.surprise_opening || opening)
+                            && e.driven != Some(None)
+                            && e.inflight != Some(None) =>
+                    {
+                        if battle.win_pose.is_some() && e.win_pose != battle.win_pose {
+                            off_pose.get_or_insert((e, victims));
+                            continue;
+                        }
+                        if ring_pushes.is_some() && e.action_pushes != ring_pushes {
+                            off_hits.get_or_insert((e, victims));
+                            continue;
+                        }
+                        if e.seated_monsters > battle.monster_ids.len() {
+                            off_field.get_or_insert((e, victims));
+                            continue;
+                        }
+                        if reached.is_none() {
+                            reached = Some(e);
+                            reached_victims = victims;
+                        }
+                        if !seed_scan() {
+                            break 'search;
+                        }
                     }
-                    if ring_pushes.is_some() && e.action_pushes != ring_pushes {
-                        off_hits.get_or_insert((e, victims));
-                        continue;
+                    Ok(e) => {
+                        first.get_or_insert(Ok(e));
                     }
-                    if e.seated_monsters > battle.monster_ids.len() {
-                        off_field.get_or_insert((e, victims));
-                        continue;
-                    }
-                    if reached.is_none() {
-                        reached = Some(e);
-                        reached_victims = victims;
-                    }
-                    if !seed_scan() {
+                    Err(e) => {
+                        first.get_or_insert(Err(e));
                         break 'search;
                     }
-                }
-                Ok(e) => {
-                    first.get_or_insert(Ok(e));
-                }
-                Err(e) => {
-                    first.get_or_insert(Err(e));
-                    break 'search;
                 }
             }
         }

@@ -2268,9 +2268,18 @@ impl RetailBattle {
                         && self.arts_queue
                         && self.harvest_pacing,
                     approach_idle: self.approach_start.and_then(|a| a.target_idle),
-                    // Not past the end signal: the sequencer's gate frames
-                    // its pose seat, whatever round the last swing fell in.
-                    round: (self.round > 0 && !self.span_gate.is_end()).then_some(self.round),
+                    // A monster's own physical turn only: the replay plays
+                    // it from the AI's stream every round, where a forced
+                    // cast or a seeded party action fires on the first turn
+                    // it is offered. Not past the end signal: the
+                    // sequencer's gate frames its pose seat, whatever round
+                    // the last swing fell in.
+                    round: (self.round_pin
+                        && self.round > 0
+                        && seat >= 3
+                        && self.queued_category == 3
+                        && !self.span_gate.is_end())
+                    .then_some(self.round),
                     tough: self.party.iter().enumerate().any(|(i, c)| {
                         c.as_ref()
                             .is_some_and(|c| self.party_seat_pool_raised(i, c).is_some())

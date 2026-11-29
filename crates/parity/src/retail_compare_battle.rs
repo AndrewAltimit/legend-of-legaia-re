@@ -713,6 +713,12 @@ pub struct RetailBattle {
     /// raises it only once no stream reached the phase on the targets the
     /// replay picked itself.
     pub strike_aim_steer: bool,
+    /// A monster strike's drive pinned to the capture's round
+    /// (`ActionSteer::round`). Not a capture fact: the battle search lowers
+    /// it only once no stream reached the phase in the capture's round or
+    /// later, so a capture the replay cannot carry that far still seeds on
+    /// the round it reaches.
+    pub round_pin: bool,
     /// A battle-end capture's win pose seated over the replay's own pick
     /// (`ActionSteer::win_pose`, `BattleState::forced_victory_pose`). Not a
     /// capture fact: the battle search raises it only once every stream that
