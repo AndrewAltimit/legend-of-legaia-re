@@ -280,3 +280,51 @@ fn drain(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_script_opens_on_sixty_idle_vsyncs() {
+        for s in [
+            PadScript::None,
+            PadScript::Field,
+            PadScript::Battle,
+            PadScript::Menu,
+            PadScript::Advance,
+        ] {
+            assert!((0..60).all(|v| s.held(v) == 0), "{}", s.name());
+            assert_eq!(PadScript::parse(s.name()), Some(s));
+        }
+    }
+
+    #[test]
+    fn the_field_script_walks_a_square_and_taps_cross() {
+        let s = PadScript::Field;
+        assert_eq!(s.held(60), btn::UP | btn::CROSS);
+        assert_eq!(s.held(62), btn::UP);
+        assert_eq!(s.held(120 + 5), btn::RIGHT);
+        assert_eq!(s.held(240 + 5), btn::LEFT);
+    }
+
+    #[test]
+    fn a_phase_picks_its_script() {
+        assert_eq!(PadScript::for_phase("battle"), PadScript::Battle);
+        assert_eq!(PadScript::for_phase("world_map"), PadScript::Field);
+        assert_eq!(PadScript::for_phase("menu"), PadScript::Menu);
+        assert_eq!(PadScript::for_phase("cutscene"), PadScript::Advance);
+    }
+
+    #[test]
+    fn the_pad_buffer_is_active_low() {
+        let mut m = crate::Memory::default();
+        write_pad(&mut m, btn::CROSS | btn::UP);
+        assert_eq!(m.rd8(PAD_BUFFER), 0);
+        assert_eq!(m.rd8(PAD_BUFFER + 1), 0x41);
+        // The packer's mask is `!((b2 << 8) | b3)`.
+        let b2 = u16::from(m.rd8(PAD_BUFFER + 2));
+        let b3 = u16::from(m.rd8(PAD_BUFFER + 3));
+        assert_eq!(!((b2 << 8) | b3), btn::CROSS | btn::UP);
+    }
+}
