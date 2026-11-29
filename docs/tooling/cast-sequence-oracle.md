@@ -2331,6 +2331,23 @@ number is `2 * matched / (retail cues + engine cues)`, once each id's pairs are 
 in time order (repeats play in order, and the nearest-free pick can cross them); `id score` is the same
 over the id multisets alone, whatever the time.
 
+**A cue's offset on the plain seat is the frame step.** A matched cue may sit up to the tolerance
+off retail's tick, and on the engine's own clock many do: the arts films' finisher swing and hit
+(`0x19`, `0x4C`, `0x2CC`) four to six ticks late, the enemy films' hit and reaction cues (`0x15` to
+`0x17`) up to eight. Run on `--retail-steps`, every cue of the arts set pairs at `dt 0`, and so does
+every cue of the enemy films with the widest offsets but two; the engine keys each one on
+retail's pass, and what moved it was the pass's step. Of the two, Theeder's Thunder Blast
+(`jou_theeder_v3_thunder_blast`, state `0x2B`) keys the second cue of three same-frame pairs one
+frame (four ticks) late on retail's steps too, and Neo Star Slash's offsets are its dealt kill (a
+`0x10` retail plays where its roll knocks a seat out).
+
+**A cast whose only sound is a CD-XA clip scores nothing here.** These films of the four sets
+carry no ring cue on either side (Mystic Shield, Lapis Wave, Paralyzing Wave, Clone, Spoon's Hyper
+Heal and White Shield, Call Wave, Curse All, Divide, Power Charge, Ultra Charge, Power Up, Element
+Change, Terror Scream, Void Accessories, Bull Charge, and the Frost Breath and Tornado Flame arts
+openers); each plays one clip, which the engine's `xa.csv` lists, and their cue score of `1.000` is
+`0` of `0`. Only a `--sfx-callers` recording scores the clip (**CD-XA clips**).
+
 `--calc-clock` (retail only) writes `calc.csv`: every entry of the libsnd calc `FUN_80062F98` and every
 KON write `FUN_8006B854(1, mask)` with the CPU cycle, the action state and the module phase, so a calc
 skipped or doubled across a cast's blocking arms reads as a cycle gap of `0` or `2` vsyncs. Every row

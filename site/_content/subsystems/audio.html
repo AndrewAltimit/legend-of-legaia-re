@@ -187,6 +187,7 @@
   <p>A summon's voice waits for its module (the per-spell code that runs the cast). The line is called on one step of the cast, after the module has parked the drive and polled it, so Theeder's line comes about two seconds after the cast begins and Juggernaut's almost at once.</p>
   <p>That seek usually queues behind one the battle had just issued for the caster's fanfare, and the game loop stops until the earlier one ends. The port runs the drive on the same seek law, which brings Orb's and Swordie's lines within a few frames of retail's (<a href="cast-module.html#voice">the seek-then-poll sequence</a>).</p>
   <p>The drive then takes its own time: under mednafen about 77&nbsp;ms with the head already in the clip's file and 371&nbsp;ms from the next file along, plus one sector for each channel the clip sits into the file. No console has been timed.</p>
+  <p>One line starts partway into its file: the clip player moves Plasma Strike's request sixteen sectors in, a special case written into the player itself, so Lu Delilas's line skips a tenth of a second that every other line plays from the top. The port reads the clip from the same sector.</p>
   <p>Which line is spoken can depend on the caster or on the module's branch:</p>
   <ul class="bullets">
     <li>Enemies with shared spell code pick their line by who is casting: only Zora speaks Zora's line over Glare.</li>
