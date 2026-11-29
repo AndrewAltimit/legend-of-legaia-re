@@ -358,6 +358,16 @@ impl WalkFilm {
         // them, and only the count is kept. Anchored on an empty sheet list,
         // `retona_field_card_boot`'s `45` sheets had read as a cost rise the
         // moment the first walk drew them.
+        // The HUD panel the state's frame builds is part of the measured
+        // cost the anchor takes the level of: its countdown run out with the
+        // player where the countdown last cached him (`FUN_801D0D38`'s
+        // position compare). Seated before the anchor so the model carries
+        // the panel as part of the level, not as a change past it.
+        let hud_seated = std::env::var_os("LEGAIA_RC_NO_HUD_SEAT").is_none()
+            && retail.hud_countdown == Some(0)
+            && retail.hud_cached.is_some()
+            && retail.hud_cached == retail.player.map(|[x, _, z]| (x, z));
+        session.host.world.note_field_hud_drawn(hud_seated);
         if let Some(cost) = anchor_cost {
             let saved = session.host.world.fog.clone();
             session.host.world.fog.pending_dt = 1;
@@ -506,6 +516,18 @@ impl WalkFilm {
                 .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
         }
         session.host.world.open_sfx_ring_tap();
+        // The field party HUD a play host ticks, seated on the state's own
+        // countdown so its panel goes up on retail's vsync: the frame-cost
+        // model prices the panel into the frame that builds it
+        // (`World::note_field_hud_drawn`). A harness seat;
+        // `LEGAIA_RC_NO_HUD_SEAT=1` starts the kernel unseated.
+        let mut hud = legaia_engine_field::world_map_panel_host::FieldPartyHud::new();
+        let mut hud_scene = session.host.scene.as_ref().map(|s| s.name.clone());
+        if std::env::var_os("LEGAIA_RC_NO_HUD_SEAT").is_none()
+            && let (Some(n), Some(at)) = (retail.hud_countdown, retail.hud_cached)
+        {
+            hud.seat(n, at);
+        }
         for t in 0..self.ticks {
             if t < 8
                 && let Some(cd) = depart_seat
@@ -589,6 +611,7 @@ impl WalkFilm {
                     overlay_cue = cue.or(overlay_cue);
                 }
             }
+            tick_film_party_hud(session, &mut hud, &mut hud_scene);
             // A scene change binds the new scene's actors, as a play host
             // does on entry.
             if !no_cue_drain && session.host.world.active_scene_label != bound_scene {
@@ -879,6 +902,34 @@ impl WalkFilm {
 /// vsync early or late. A phase of `step` was saved on the vblank the wait
 /// returns on, its pass opening on the film's first vsync (`conc_field_card_boot`, `dolk2_market_noa`,
 /// `koin1_field_route_walk`). A harness seat.
+/// The field party HUD's step a play host runs once a frame
+/// (`legaia_engine_screens::field_screens`): its rearm terms, its decision,
+/// and what it hands the frame-cost model. The film has no dialog box or
+/// menu layer of its own beyond the session's pause menu, so that is the
+/// host's suppress term; the projected row only picks where the panel draws.
+fn tick_film_party_hud(
+    session: &mut NativeSession,
+    hud: &mut legaia_engine_field::world_map_panel_host::FieldPartyHud,
+    scene: &mut Option<String>,
+) {
+    legaia_engine_screens::field_screens::field_party_hud_rearm(hud, scene, &session.host);
+    let suppressed = legaia_engine_world_views::world_map_panel_host::field_hud_suppressed(
+        &session.host.world,
+        session.field_menu_is_open(),
+    );
+    legaia_engine_screens::field_screens::field_party_hud_tick(
+        hud,
+        &session.host.world,
+        suppressed,
+        Some(legaia_engine_ui::field_party_hud::NO_PROJECTION_STAND_IN),
+    );
+    legaia_engine_screens::field_screens::field_party_hud_note_cost(
+        hud,
+        &mut session.host.world,
+        suppressed,
+    );
+}
+
 fn seat_frame_phase(world: &mut legaia_engine_core::world::World, phase: u32) -> bool {
     let step = u32::from(world.clock.game_frame_wait());
     if phase > step {

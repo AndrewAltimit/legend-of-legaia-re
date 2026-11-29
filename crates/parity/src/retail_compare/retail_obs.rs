@@ -92,6 +92,9 @@ pub struct RetailObs {
     /// channel lands the engine's countdown on it at the capture tick, so
     /// the readout is up in the engine frame exactly when it is in retail's.
     pub hud_countdown: Option<i16>,
+    /// The position pair the HUD's countdown compares the player's against
+    /// (`_DAT_801F3488` / `_DAT_801F348A`), beside [`Self::hud_countdown`].
+    pub hud_cached: Option<(i16, i16)>,
     /// The field camera parameter block (`0x8007B607..0x8007B627`) on a
     /// walkable state: the camera-region record a script or a walk-on
     /// loader last installed. The seat composes its arrival snap from it
@@ -523,6 +526,8 @@ impl RetailObs {
             save,
             hud_countdown: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| rd16(ram, HUD_COUNTDOWN)),
+            hud_cached: matches!(class, StateClass::Field | StateClass::WorldMap)
+                .then(|| (rd16(ram, HUD_COUNTDOWN - 4), rd16(ram, HUD_COUNTDOWN - 2))),
             camera_block: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| camera_block_bytes(ram))
                 .flatten()
@@ -1334,6 +1339,7 @@ impl RetailObs {
         self.class = StateClass::classify(self.game_mode, &self.scene, self.player.is_some());
         if !matches!(self.class, StateClass::Field | StateClass::WorldMap) {
             self.hud_countdown = None;
+            self.hud_cached = None;
             self.camera_block = None;
             if self.class != StateClass::Menu {
                 self.seat_focus = None;

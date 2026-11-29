@@ -142,6 +142,7 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
       <tr><td><a href="#the-game-frames-phase">The vsync of its frame the state was saved on</a></td><td>-</td></tr>
       <tr><td><a href="#phase-ring">The frame-time ring</a></td><td><code>LEGAIA_RC_NO_FRAME_RING=1</code></td></tr>
       <tr><td><a href="#phase-anchor">The frame-cost anchor</a></td><td><code>LEGAIA_RC_NO_COST_ANCHOR=1</code></td></tr>
+      <tr><td><a href="#phase-hud">The party HUD&rsquo;s countdown</a></td><td><code>LEGAIA_RC_NO_HUD_SEAT=1</code></td></tr>
       <tr><td><a href="#phase-field-move">The Field Move option</a></td><td><code>--run</code> / <code>LEGAIA_RC_WALK_RUN</code> force it</td></tr>
     </tbody>
   </table>
@@ -271,6 +272,11 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>No film&rsquo;s step moves under the anchor: the model&rsquo;s change over <code>doman_field_card_boot</code> and <code>korout_field_door_hop</code> stays under the <code>0x1FE</code> rung that retail&rsquo;s crosses.</p>
   <p>The anchor is taken once the camera and the fog pool stand on the state&rsquo;s, with the sheets a walk over a copy of the pool emits counted. An installed snapshot carries none, and anchored on an empty sheet list <code>retona_field_card_boot</code> read its <code>45</code> sheets as a cost rise on the first walk.</p>
   <p>A harness seat; <code>LEGAIA_RC_NO_COST_ANCHOR=1</code> runs the model unanchored, as play does. A still holds the state&rsquo;s measured step for its whole seed and settle, the image child too (<code>LEGAIA_FIELD_FRAME_COST=0</code>): the model is play&rsquo;s estimate where no capture says what a frame costs.</p>
+
+  <h4 id="phase-hud">The party HUD&rsquo;s countdown</h4>
+  <p>The field party HUD a play host ticks runs in the film too, seated on the state&rsquo;s own countdown and the position it compares the player&rsquo;s against, so its panel goes up on retail&rsquo;s vsync and the frame that builds it pays for it in the frame-cost model.</p>
+  <p class="provenance"><code>RetailObs::hud_countdown</code> / <code>hud_cached</code>: <code>_DAT_801F348C</code>, <code>_DAT_801F3488</code> / <code>_DAT_801F348A</code>; <code>FieldPartyHud::seat</code>, <code>World::note_field_hud_drawn</code>.</p>
+  <p>A panel the state&rsquo;s own frame builds is seated before the anchor, so the anchor takes it as part of the level. Anchored without it, <code>stone_field_route_walk</code> counted its readout twice once the kernel drew it, stepped <code>4</code> past the <code>0x2D0</code> rung, and read <code>221</code> clip-cursor rows off. A harness seat; <code>LEGAIA_RC_NO_HUD_SEAT=1</code> starts the kernel unseated.</p>
 
   <h3 id="phase-field-move">The Field Move option the state was saved under</h3>
   <p>A held pad walks at the speed of the Field Move option the state was saved under (<code>0x800846CC</code>, Walk <code>0</code> / Run <code>1</code>, which the walk XORs with the run button, <code>World::field_run_active</code>). The film seats it (<code>RetailObs::field_move_run</code>); most of the library&rsquo;s states were saved under Run.</p>
