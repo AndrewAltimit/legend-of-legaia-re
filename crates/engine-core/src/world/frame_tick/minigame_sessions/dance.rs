@@ -83,10 +83,16 @@ impl World {
         }
     }
 
-    /// Step the hall's tree against the hall's own VRAM; `true` when it wrote.
+    /// Step the hall's tree against the hall's own VRAM, and stamp the
+    /// dancer faces the run's ticks re-stamped since the last call
+    /// ([`legaia_engine_minigame_scenes::dance_venue::apply_face_restamps`]);
+    /// `true` when either wrote.
     pub fn step_dance_ambient(&mut self, vram: &mut psx_tim::Vram) -> bool {
+        let faces = self.minigames.dance.as_mut().is_some_and(|g| {
+            legaia_engine_minigame_scenes::dance_venue::apply_face_restamps(g, vram)
+        });
         if self.ambient.venue_restore.is_none() {
-            return false;
+            return faces;
         }
         // Ahead of the tree's first pass, whose op `0x2C`s capture from here.
         for ((x, y, w, _), texels) in std::mem::take(&mut self.ambient.cell_source_seed) {
@@ -95,7 +101,7 @@ impl World {
         let moved = self.apply_script_vram_moves(vram);
         let ambient = self.step_ambient_fx(vram);
         let seeded = self.apply_vram_rect_seed(vram);
-        moved | ambient | seeded
+        moved | ambient | seeded | faces
     }
 
     /// Enter the Noa dance (rhythm) minigame on `game`, suspending the current
@@ -301,6 +307,9 @@ impl World {
         }
         if gated && self.minigames.dance_countin.is_some() {
             self.minigames.dance_hall_frame = park_frame;
+            if park_frame && let Some(g) = self.minigames.dance.as_mut() {
+                g.advance_idle_clips(legaia_engine_minigames::dance::HALL_FRAME_STEP);
+            }
             self.step_dance_tutorial();
             return;
         }
@@ -310,6 +319,12 @@ impl World {
         }
         if let Some(mut ci) = self.minigames.dance_countin.take() {
             let step = ci.step();
+            // The dancers' ticks run on every hall frame below state 10.
+            if step.ran
+                && let Some(g) = self.minigames.dance.as_mut()
+            {
+                g.advance_idle_clips(legaia_engine_minigames::dance::HALL_FRAME_STEP);
+            }
             if step.released
                 && let Some(g) = self.minigames.dance.as_mut()
             {

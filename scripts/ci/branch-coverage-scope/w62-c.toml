@@ -203,10 +203,3 @@ image = "e90247d1125d39b5"
 range = "0x801D65FC..0x801D65FC"
 verdict = "unreachable"
 reason = "PROT 0976 cameo blit helper: skips the table and rect seats for a non-zero mode. Both callers pass mode 0 (move a0,a1 after a1 = 0 at 0x801D631C / 0x801D6358, and move a0,zero at 0x801D63AC), so the seats always run"
-
-[[arm]]
-entry = "0x801D1358"
-image = "57b75c18fbf51094"
-range = "0x801D1598..0x801D15D8"
-verdict = "unported"
-reason = "PROT 0980 dancer tick: while the dance loop is bound it re-stamps the dancer's face (FUN_801D03C4(slot, mode == 3)) and Noa's (pose 4 once DAT_801D568C reaches 4 misses, else 1), 0x801D15A0..0x801D15F0. The port stamps the faces only at entry (dance_venue::entry_face_stamps); the per-frame poses are not modelled, and the browser page picks its own (site/js/minigame-dance.js). Port gap"

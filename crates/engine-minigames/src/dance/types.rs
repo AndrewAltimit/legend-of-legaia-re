@@ -241,6 +241,10 @@ pub struct DancerProbe {
     pub clip: i16,
     /// The clip driver's hold bit (`+0x62 & 8`).
     pub clamp: bool,
+    /// The clip driver's end latch (`+0x62 & 0x100`).
+    pub clip_end: bool,
+    /// The clip driver's cursor (`+0x68`).
+    pub clip_cursor: i16,
 }
 
 /// One dancer's live state (the per-player arrays of the retail overlay).
@@ -321,6 +325,14 @@ pub(super) struct Dancer {
     pub(super) last_beat: Option<u32>,
     /// This combo slot is banked into `tri_meter` (`DAT_801d57cc`).
     pub(super) meter_banked: bool,
+    /// The clip driver's bound id (`+0x5E`): a bound clip that differs
+    /// re-seats the cursor. `-1` at spawn.
+    pub(super) drv_bound: i16,
+    /// The clip driver's cursor (`+0x68`, 1/16-frame units).
+    pub(super) drv_cursor: i16,
+    /// The clip driver's end latch (`+0x62 & 0x100`), as the last tick's
+    /// driver call left it.
+    pub(super) drv_end: bool,
 }
 
 impl Dancer {
@@ -328,6 +340,7 @@ impl Dancer {
         Self {
             kind,
             triangles: TRIANGLE_STOCK,
+            drv_bound: -1,
             ..Default::default()
         }
     }

@@ -10,13 +10,15 @@
 //! and `press` on a clone; the words they write are put back before the tick.
 
 use crate::common::{Rng, disc, scus_cpu};
+use legaia_engine_minigame_scenes::dance_venue::{FaceMove, face_moves};
 use legaia_engine_minigames::dance::{
     DanceCameraPose, DanceCameraTrack, DanceDir, DanceEvent, DanceGame, DanceMode,
     dance_camera_ease_table,
 };
+use legaia_minigame_formats::dance_art::FACE_RIGS;
 use legaia_minigame_formats::dance_cast as dc;
-use psx_retail_exec::{Cpu, GP, Stop, V0};
-use std::cell::Cell;
+use psx_retail_exec::{A0, A1, A2, Cpu, GP, Stop, V0};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const OVERLAY_BASE: u32 = 0x801C_E818;
@@ -41,6 +43,9 @@ const LANDED: u32 = 0x801D_570C;
 const TRI_CURSOR: u32 = 0x801D_574C;
 const TRI_METER: u32 = 0x801D_578C;
 const PAD_EDGE: u32 = 0x8007_B874;
+/// The face selector's pose latch and the `MoveImage` its stamps call.
+const POSE_LATCH: u32 = 0x801D_56CC;
+const MOVE_IMAGE: u32 = 0x8005_8490;
 /// The head's camera counters and ease table (`DAT_801D533C`, `DAT_801D5338`,
 /// `0x801D583C`) and the save's best dance score (`0x80084140 + 0x324`).
 const CAMERA_TIMER: u32 = 0x801D_533C;
@@ -72,6 +77,8 @@ struct Row {
     tri_meter: i32,
     clip: i16,
     clamp: bool,
+    clip_end: bool,
+    clip_cursor: i16,
 }
 
 /// A CPU with the dance overlay in, `rand()` on a shared stream, the hall's
@@ -112,6 +119,7 @@ fn hall() -> Option<(
     // The face strip, the stings, the sprite parts.
     for va in [
         0x801D_03C4,
+        MOVE_IMAGE,
         0x801D_3D78,
         0x801D_3FD0,
         0x801D_40DC,
@@ -145,12 +153,26 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
         return;
     };
     cpu.mem.wr32(0x8007_B888, BANK);
+    // The face stamps run whole; their `MoveImage`s are logged.
+    cpu.unhook(0x801D_03C4);
+    let moves = Rc::new(RefCell::new(Vec::<FaceMove>::new()));
+    let log = moves.clone();
+    cpu.hook(MOVE_IMAGE, move |r, m| {
+        let rect = r.r[A0];
+        log.borrow_mut().push(FaceMove {
+            src: (m.rd16(rect), m.rd16(rect + 2)),
+            size: (m.rd16(rect + 4), m.rd16(rect + 6)),
+            dst: (r.r[A1] as u16, r.r[A2] as u16),
+        });
+    });
     let clean = cpu.mem.clone();
     let gp = cpu.regs.r[GP];
 
     let mut rng = Rng(0x4441_4E43);
     let (mut sequences, mut groovies, mut misses, mut cpu_points) = (0u32, 0u32, 0u32, 0u32);
     let (mut fed, mut judged, mut awards) = (0u32, [0u32; 3], 0u32);
+    // Stamps compared, Noa's sad face, spin-end poses, loop ends.
+    let (mut stamps, mut sad, mut spun, mut ends) = (0u32, 0u32, 0u32, 0u32);
     for scenario in 0..400 {
         let mode =
             [DanceMode::Qualifier, DanceMode::Finals, DanceMode::FreePlay][rng.below(3) as usize];
@@ -182,6 +204,16 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             cpu.mem.wr32(KIND + s * 4, kind);
             cpu.mem.wr32(STOCK + s * 4, 3);
         }
+        // The entry's latch, or one a run left behind.
+        let latch: [i32; 4] = if scenario % 2 == 0 {
+            legaia_engine_minigames::dance::ENTRY_FACE_LATCH
+        } else {
+            std::array::from_fn(|_| [-1, 0, 1, 3, 4][rng.below(5) as usize])
+        };
+        for (k, &w) in latch.iter().enumerate() {
+            cpu.mem.wr32(POSE_LATCH + k as u32 * 4, w as u32);
+        }
+        g.seat_face_latch(latch);
         let mut phase = 0u32;
         for frame in 0..4000 {
             if g.song_over() {
@@ -203,6 +235,7 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             phase = (phase + dt * 10) % 0x2320;
             cpu.mem.wr32(PHASE, phase);
             cpu.mem.wr32(PAD_EDGE, edge);
+            moves.borrow_mut().clear();
             for s in 0..n {
                 let stop = cpu.call(TICK, &[ACTORS + s * 0x100]);
                 assert_eq!(stop, Stop::Returned, "frame {frame} dancer {s}");
@@ -219,38 +252,8 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
             );
 
             for s in 0..n as usize {
-                let word = |cpu: &mut Cpu, base: u32| cpu.mem.rd32(base + s as u32 * 4);
-                let retail = Row {
-                    score: word(&mut cpu, SCORE),
-                    gauge: word(&mut cpu, GAUGE),
-                    cursor: word(&mut cpu, CURSOR),
-                    stock: word(&mut cpu, STOCK),
-                    latch: word(&mut cpu, LATCH),
-                    latch_timer: word(&mut cpu, LATCH_TIMER) as i32,
-                    spin: word(&mut cpu, SPIN),
-                    misses: word(&mut cpu, MISSES),
-                    landed: word(&mut cpu, LANDED) != 0,
-                    tri_cursor: word(&mut cpu, TRI_CURSOR),
-                    tri_meter: word(&mut cpu, TRI_METER) as i32,
-                    clip: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x5C) as i16,
-                    clamp: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x62) & 8 != 0,
-                };
-                let p = g.dancer_probe(s);
-                let port = Row {
-                    score: p.score,
-                    gauge: p.gauge,
-                    cursor: p.cursor,
-                    stock: p.triangles,
-                    latch: p.latch,
-                    latch_timer: p.latch_timer,
-                    spin: p.spin_turns,
-                    misses: p.misses,
-                    landed: p.landed,
-                    tri_cursor: p.tri_cursor as u32,
-                    tri_meter: p.tri_meter,
-                    clip: p.clip,
-                    clamp: p.clamp,
-                };
+                let retail = row_of(&mut cpu, s);
+                let port = port_row(&g, s);
                 assert_eq!(
                     retail, port,
                     "scenario {scenario} mode {mode:?} density {density} dt {dt} frame {frame} dancer {s} phase {phase:#x} edge {edge:#x}"
@@ -259,6 +262,40 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
                     cpu_points = cpu_points.max(retail.score);
                 }
             }
+            // The frame's face stamps: every `MoveImage` and the latch.
+            let want: Vec<FaceMove> = g
+                .frame_face_stamps()
+                .iter()
+                .flat_map(|st| {
+                    face_moves(
+                        &FACE_RIGS[st.rig],
+                        g.face_frames(st.rig),
+                        usize::from(st.pose),
+                    )
+                    .expect("pose in the rig's table")
+                })
+                .collect();
+            let retail_latch: [i32; 4] =
+                std::array::from_fn(|k| cpu.mem.rd32(POSE_LATCH + k as u32 * 4) as i32);
+            assert_eq!(
+                (moves.borrow().clone(), retail_latch),
+                (want, g.face_latch()),
+                "scenario {scenario} mode {mode:?} dt {dt} frame {frame} face stamps"
+            );
+            stamps += g.frame_face_stamps().len() as u32;
+            sad += g
+                .frame_face_stamps()
+                .iter()
+                .filter(|st| st.pose == 4)
+                .count() as u32;
+            spun += g
+                .frame_face_stamps()
+                .iter()
+                .filter(|st| st.pose == 3)
+                .count() as u32;
+            ends += (0..n as usize)
+                .filter(|&s| g.dancer_probe(s).clip_end)
+                .count() as u32;
             sequences += u32::from(cpu.mem.rd32(0x801D_5164) != 0);
             groovies += u32::from(cpu.mem.rd32(FEEDBACK) == 0x3C);
             misses += cpu.mem.rd32(MISSES).min(1);
@@ -268,6 +305,10 @@ fn every_dancer_on_the_floor_dances_as_retail_dances() {
     assert!(groovies > 10, "{groovies}");
     assert!(misses > 100, "{misses}");
     assert!(cpu_points > 0, "{cpu_points}");
+    assert!(
+        stamps > 1000 && sad > 50 && spun > 10 && ends > 1000,
+        "{stamps} {sad} {spun} {ends}"
+    );
     assert!(
         fed > 1000 && judged.iter().all(|&n| n > 500) && awards > 1000,
         "{fed} {judged:?} {awards}"
@@ -290,6 +331,8 @@ fn row_of(cpu: &mut Cpu, s: usize) -> Row {
         tri_meter: word(cpu, TRI_METER) as i32,
         clip: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x5C) as i16,
         clamp: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x62) & 8 != 0,
+        clip_end: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x62) & 0x100 != 0,
+        clip_cursor: cpu.mem.rd16(ACTORS + s as u32 * 0x100 + 0x68) as i16,
     }
 }
 
@@ -309,6 +352,8 @@ fn port_row(g: &DanceGame, s: usize) -> Row {
         tri_meter: p.tri_meter,
         clip: p.clip,
         clamp: p.clamp,
+        clip_end: p.clip_end,
+        clip_cursor: p.clip_cursor,
     }
 }
 
@@ -650,6 +695,8 @@ fn whole_songs_run_as_retail_runs_them() {
                         _ => None,
                     },
                 );
+            } else {
+                g.advance_idle_clips(dt);
             }
             let retail: Vec<Row> = (0..n as usize).map(|s| row_of(&mut cpu, s)).collect();
             let port: Vec<Row> = (0..n as usize).map(|s| port_row(&g, s)).collect();

@@ -79,9 +79,10 @@ window.MgDance = (function () {
 
     /* ---- run-local presentation state ---- */
     let banners = [];        /* {w, x, y, t, life, rise} */
-    let poses = [0, 0, 0, 0];   /* face pose per rig (0 = Noa, 1..3 = NPCs) */
-    let poseT = [0, 0, 0, 0];
-    let blinkT = [40, 90, 140, 190];
+    /* Face pose per rig (0 = Noa, 1..3 = NPCs): the run's own stamps
+     * (`dance_face_poses`, FUN_801d03c4 as the dancer tick and the miss
+     * call it), read each frame; the entry's stamps until a run starts. */
+    let poses = [1, 0, 0, 0];
     let flashT = 0;          /* track hit flash */
     let intro = null;        /* pre-run count-in: {t} or null */
     let finished = false;
@@ -472,6 +473,12 @@ window.MgDance = (function () {
      * the sequence move for the beat's direction symbol on their own lane, and
      * the groovy move the frame their triangle stock drops. */
     function bodyRender(st, chart) {
+      /* The faces the run re-stamped this frame, into the cast's VRAM
+       * (the kernel both play hosts stamp their hall's VRAM with). */
+      if (body && body.renderer && typeof api.dance_face_vram_step === 'function') {
+        const v = api.dance_face_vram_step();
+        if (v.length) body.renderer.uploadVram(v);
+      }
       if (body && body.engine) {
         const gen = api.dance_scene_frame();
         if (gen !== body.castGen) {
@@ -930,8 +937,6 @@ window.MgDance = (function () {
          * step that promotes the lane): the combo banner tier by lane. Off the
          * slot it is worth (lane+1)*3 and gets no banner - retail only spawns
          * one when DAT_801d570c says it landed. */
-        poses[0] = Math.min(3, (faces && faces.meta[0] && faces.meta[0].poses - 1) || 2);
-        poseT[0] = 30;
         if (result === 'groovy') {
           flashT = 12;
           const tier = Math.min(st.lane | 0, 2);        /* Cool! / Great!! / Fever!!! */
@@ -944,13 +949,9 @@ window.MgDance = (function () {
         return;
       }
       if (result === 'miss') {
-        poses[0] = 1; poseT[0] = 24;
         spawnBanner(W.MISS, B.miss[0], B.miss[1]);
       } else if (result === 'hit' || result === 'sequence') {
         flashT = 10;
-        poses[0] = Math.min(2 + (result === 'sequence' ? 1 : 0),
-          (faces && faces.meta[0] && faces.meta[0].poses - 1) || 2);
-        poseT[0] = 24;
         if (result === 'sequence') {
           /* No JS spawn here: the rules engine spawned the Good! banner + two
            * stars into its own sprite-part pool on this same judge, and
@@ -966,7 +967,6 @@ window.MgDance = (function () {
 
     function startRun(songSeconds) {
       banners = [];
-      poses = [0, 0, 0, 0]; poseT = [0, 0, 0, 0];
       if (body && body.anim) {
         body.lastBeat = -1;
         for (const a of body.anim) { a.cursor = 0; a.move = null; }
@@ -1005,19 +1005,12 @@ window.MgDance = (function () {
     }
 
     function tickCosmetics(st) {
-      /* Blink + the competitors' on-beat face pose (cosmetic; their scoring
-       * runs are simulated by the rules engine, not by these poses). */
-      for (let d = 0; d < 4; d++) {
-        if (poseT[d] > 0 && --poseT[d] === 0) poses[d] = 0;
-        if (--blinkT[d] <= 0) {
-          blinkT[d] = 80 + ((Math.random() * 80) | 0);
-          if (poseT[d] === 0) { poses[d] = 1; poseT[d] = 8; }
-        }
-      }
-      if (st && !st.dead_zone && (st.beat & 3) === 3 && st.phase < 40) {
-        for (const rig of castRigs()) {
-          if (rig !== 0 && poseT[rig] === 0) { poses[rig] = 2; poseT[rig] = 16; }
-        }
+      /* The faces are the run's (`dance_face_poses`): no blink or on-beat
+       * pose of the page's own - retail stamps only on a loop end, a miss
+       * and a spin's last turn. */
+      if (typeof api.dance_face_poses === 'function') {
+        const kp = api.dance_face_poses();
+        for (let r = 0; r < 4 && r < kp.length; r++) if (kp[r] >= 0) poses[r] = kp[r];
       }
       if (flashT > 0) flashT--;
     }

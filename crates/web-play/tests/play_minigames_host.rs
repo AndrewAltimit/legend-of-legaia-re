@@ -621,3 +621,94 @@ fn dance_on_beat_presses_close_a_chain_and_spawn_its_banner() {
     });
     eprintln!("[ok] dance chain closed: {st}");
 }
+
+/// The play page's dance hall re-stamps the dancers' faces as retail's
+/// dancer tick and award do (`FUN_801D03C4`): a run of blind presses
+/// misses, and once Noa's misses reach four the next loop end stamps her
+/// pose-`4` face, which the page's per-frame VRAM step
+/// (`play_mg_dance_ambient_step`) carries into rig 0's live window - the
+/// pose's eye and mouth cells as the hall's own VRAM holds them, at the
+/// rig's two `MoveImage` destinations.
+#[test]
+fn dance_misses_stamp_noas_sad_face_into_the_page_vram() {
+    use legaia_minigame_formats::dance_art::{FACE_RIGS, parse_face_frames};
+    const SQUARE: u16 = 0x8000;
+    let Some(mut rt) = loaded_in("koin1") else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let disc = std::fs::read(std::env::var("LEGAIA_DISC_BIN").unwrap()).expect("disc");
+    let prot = psx_iso::image::extract_prot_dat(&disc).expect("PROT.DAT");
+    let entries = legaia_prot::toc_index::parse_prot_toc(&prot).expect("toc");
+    let e = entries.iter().find(|x| x.index == 980).expect("PROT 0980");
+    let overlay = &prot[e.byte_offset as usize..(e.byte_offset + e.size_bytes) as usize];
+    let rig = FACE_RIGS[0];
+    let frames = parse_face_frames(overlay, &rig).expect("rig 0 frames");
+
+    warp_into(&mut rt, SUB_DANCE, "Dance", "dance");
+    let base = rt.play_mg_dance_body_vram();
+    assert_eq!(base.len(), 1024 * 512 * 2);
+    // One VRAM halfword rect, row-major.
+    let rect = |v: &[u8], x: u16, y: u16, w: u16, h: u16| -> Vec<u8> {
+        let mut out = Vec::new();
+        for r in 0..h as usize {
+            let o = ((y as usize + r) * 1024 + x as usize) * 2;
+            out.extend_from_slice(&v[o..o + w as usize * 2]);
+        }
+        out
+    };
+    let state = |rt: &LegaiaRuntime| -> serde_json::Value {
+        serde_json::from_str(&rt.play_mg_dance_state_json()).expect("state json")
+    };
+    let mut vram = base.clone();
+    let (mut sad, mut stamps) = (false, 0u32);
+    for frame in 0..6000 {
+        rt.set_pad(if frame % 4 == 0 { SQUARE } else { 0 });
+        tick(&mut rt, 1);
+        let v = rt.play_mg_dance_ambient_step();
+        if !v.is_empty() {
+            if rect(
+                &v,
+                rig.eyes.dst.0,
+                rig.eyes.dst.1,
+                rig.eyes.w_hw,
+                rig.eyes.h,
+            ) != rect(
+                &vram,
+                rig.eyes.dst.0,
+                rig.eyes.dst.1,
+                rig.eyes.w_hw,
+                rig.eyes.h,
+            ) {
+                stamps += 1;
+            }
+            vram = v;
+        }
+        if state(&rt)["faces"][0].as_i64() == Some(4) {
+            sad = true;
+            break;
+        }
+    }
+    rt.set_pad(0);
+    assert!(
+        sad,
+        "blind presses never brought Noa's sad face: {}",
+        state(&rt)
+    );
+    // The frame that stamped it has its VRAM step still to run.
+    let v = rt.play_mg_dance_ambient_step();
+    if !v.is_empty() {
+        vram = v;
+    }
+    let f = frames[4];
+    for (blit, u, v) in [(rig.eyes, f[0], f[1]), (rig.mouth, f[2], f[3])] {
+        let src = (rig.base.0 + u16::from(u >> 2), rig.base.1 + u16::from(v));
+        assert_eq!(
+            rect(&vram, blit.dst.0, blit.dst.1, blit.w_hw, blit.h),
+            rect(&base, src.0, src.1, blit.w_hw, blit.h),
+            "rig 0's live window holds pose 4's cell from {src:?}"
+        );
+    }
+    assert!(stamps > 0, "the face never changed on the page's VRAM");
+    eprintln!("[ok] Noa's pose-4 face stamped; {stamps} eye-window changes before it");
+}
