@@ -1,12 +1,14 @@
 //! The ledge-hop probe `FUN_801D1878` against `World::try_field_ledge_hop`,
 //! the floor sampler live under both: which forward steps start a hop, which
 //! class, where it lands, over generated tier grids and walls. The actor sweep
-//! `FUN_801CFC40` answers clear on retail's side; the arc setup `FUN_801D2404`
-//! is hooked and its landing, apex and frame count compared.
+//! `FUN_801CFC40` is hooked on retail's side: it answers blocked at the
+//! points a generated prop box covers, which the port holds as a solid
+//! static collider; the arc setup `FUN_801D2404` is hooked and its landing,
+//! apex and frame count compared.
 
 use crate::common::{Rng, disc, scus_cpu};
 use legaia_engine_core::world::{Actor, World};
-use psx_retail_exec::{A0, A1, A2, Stop, V0};
+use psx_retail_exec::{A0, A1, A2, A3, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -32,7 +34,28 @@ fn a_ledge_hops_where_retail_hops() {
     cpu.mem
         .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
     cpu.mem.wr32(MAP_PTR, MAP);
-    cpu.stub(SWEEP, 0);
+    // The prop box both sides see: `None`, or the centre of a static box of
+    // the port's half-width `0x50` (`FIELD_PROP_BOX_HALF`).
+    let blocker: Rc<std::cell::Cell<Option<(i32, i32)>>> = Rc::default();
+    let sweeps: Rc<RefCell<Vec<(i32, i32)>>> = Rc::default();
+    {
+        let (b, log) = (blocker.clone(), sweeps.clone());
+        cpu.hook(SWEEP, move |r, m| {
+            // `FUN_801CFC40(actor, list, dx, -dz)`: the point is the actor's
+            // position plus `dx` and minus the fourth argument
+            // (`0x801D1A78..0x801D1A84`, `0x801D1AA0..0x801D1AA8`).
+            let a = r.r[A0];
+            let p = (
+                i32::from(m.rd16(a + 0x14) as i16) + r.r[A2] as i32,
+                i32::from(m.rd16(a + 0x18) as i16) - r.r[A3] as i32,
+            );
+            log.borrow_mut().push(p);
+            r.r[V0] = u32::from(
+                b.get()
+                    .is_some_and(|(cx, cz)| (p.0 - cx).abs() < 0x50 && (p.1 - cz).abs() < 0x50),
+            );
+        });
+    }
     type Arc = (i16, i16, i16, u32, u32);
     let arcs: Rc<RefCell<Vec<Arc>>> = Rc::default();
     {
@@ -49,7 +72,7 @@ fn a_ledge_hops_where_retail_hops() {
         });
     }
     let mut rng = Rng(0x484F_5053);
-    let (mut hops, mut ups, mut failures) = (0, 0, Vec::new());
+    let (mut hops, mut ups, mut blocked, mut failures) = (0, 0, 0, Vec::new());
     for map_round in 0..40 {
         let tiers = 1 + rng.below(16);
         let grid: Vec<u8> = (0..0x4000)
@@ -89,11 +112,40 @@ fn a_ledge_hops_where_retail_hops() {
                 (0, 1),
                 (-1, -1),
             ][rng.below(11) as usize];
-            let (x, z) = (
-                (0x400 + rng.below(0x3400) as i16) & !1,
-                (0x400 + rng.below(0x3400) as i16) & !1,
-            );
+            // Now and then on the map's first row or column, where a probe
+            // point can fall below zero and the sub-cell derivation rounds
+            // toward zero (`0x801D18D4..0x801D1904`, `0x801D19AC..0x801D19DC`).
+            let mut coord = || {
+                if rng.below(8) == 0 {
+                    rng.below(0x30) as i16 & !1
+                } else {
+                    (0x400 + rng.below(0x3400) as i16) & !1
+                }
+            };
+            let (x, z) = (coord(), coord());
             let floor = w.sample_field_floor_height(i32::from(x), i32::from(z)) as i16;
+            // A fifth of the steps put a prop box on the near or the far probe
+            // point (or just past it).
+            let mul = [2, 3][rng.below(2) as usize];
+            let b = (rng.below(5) == 0).then(|| {
+                (
+                    i32::from(x) + mul * i32::from(dx) * 4 + rng.below(0xA0) as i32 - 0x50,
+                    i32::from(z) + mul * i32::from(dz) * 4 + rng.below(0xA0) as i32 - 0x50,
+                )
+            });
+            blocker.set(b);
+            sweeps.borrow_mut().clear();
+            w.props.colliders = b
+                .map(|center| legaia_engine_core::world::FieldPropCollider {
+                    anchor: None,
+                    center,
+                    live: center,
+                    moving_box: false,
+                    interact: false,
+                    solid: true,
+                })
+                .into_iter()
+                .collect();
             cpu.mem.wr16(ACTOR + 0x14, x as u16);
             cpu.mem.wr16(ACTOR + 0x16, floor as u16);
             cpu.mem.wr16(ACTOR + 0x18, z as u16);
@@ -130,6 +182,7 @@ fn a_ledge_hops_where_retail_hops() {
                      retail {retail_hop} {retail_view:?}, port {port_hop} {port_arc:?}"
                 ));
             }
+            blocked += u32::from(b.is_some() && !retail_hop && sweeps.borrow().len() > 0);
             if let Some(a) = retail_arc {
                 hops += 1;
                 ups += u32::from(a.3 == 0x18);
@@ -143,5 +196,8 @@ fn a_ledge_hops_where_retail_hops() {
         failures.len(),
         failures[..failures.len().min(20)].join("\n")
     );
-    assert!(hops > 2000 && ups > 500, "{hops} {ups}");
+    assert!(
+        hops > 2000 && ups > 500 && blocked > 500,
+        "{hops} {ups} {blocked}"
+    );
 }
