@@ -2709,8 +2709,10 @@ so from that pass the ghost walk draws the creature: a `--ghost-trace` recording
 seat 7 at ring depths `2` and `4` on every pass of arm 9 (`0x88`, `46` draws). The port
 drew no ghost of the creature (`SWORDIE_SOLO_FLAG`, `World::write_clip_solo_flag`);
 `s88` reads `.9694` to `.9751` on `--retail-steps --rand-track` and `.9675` to `.9732`
-on its own steps. The engine's ghosts run on into arm 10 and the `0xFF` arm, where
-the recording holds none; those arms' scores do not move. Grade `disassembly` + `capture`.
+on its own steps. From arm 10 the creature stands behind the eye, and the render
+dispatcher's near reject drops its draw tick and the ghost walk inside it, so the
+recording holds no ghost there although the clip, ring and rate run on
+([a body behind the eye](battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)). Grade `disassembly` + `capture`.
 
 ### PROT 0911..0913 arm holds
 
@@ -3592,6 +3594,15 @@ Gola Gola's closing arms tint the creature (`+0x21C = 7`, arm `0xB`), blank the 
 (colour `0`, `+0x21C = 7`, arm `0xC`), show the row turned away from the caster and
 park the creature on `0x3FF` (arm `0xD`), and hide the creature (arm `0xE`):
 `World::apply_gola_gola_writes`.
+Arm `0xB`'s pass also gives the attack clip its after-images: it stores the solo
+byte `1` into the creature record's fourth part entry, clip `3` (`lw v0,0x58(v0)` off
+the record `0x801C9358`, `sb s7,0x87(v0)` at `0x801F72FC`), over the disc's `0`, and a
+`--ghost-trace` recording of `s8C` holds seat 7's ghosts at depths `2` and `4` from
+arm `0xC`'s rate ramp to the cast's end (`GOLA_GOLA_SOLO_FLAG`). Arm `0xE` shatters
+the creature, and its ghosts shatter with it
+([a shattering body's ghosts](battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)):
+drawn whole, they stood across arm `0xE`'s shot as an olive copy of the body, `.953`
+to `.897` on that arm. With both, `s8C` reads `.9601` to `.9605`. Grade `disassembly` + `capture`.
 Ten bodies re-run the target-size framing `FUN_801F0348` at the head of an arm whose
 shot then reads `ctx[+0x6D0]`: 0903, 0906, 0907, 0910, 0913, 0914, 0916, 0917, 0918
 and 0920. Without that call the shot reads the band's `0x600` and frames at half

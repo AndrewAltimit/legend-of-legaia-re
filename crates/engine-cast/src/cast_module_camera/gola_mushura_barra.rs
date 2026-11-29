@@ -34,6 +34,22 @@ pub const GOLA_GOLA_HIT_ARM: u8 = 0xD;
 /// 0x801F792C`).
 pub const GOLA_GOLA_SHATTER_CAP: u16 = 0x7530;
 
+/// The arm whose pass gives Gola Gola's attack clip its solo byte
+/// (`0x801F72FC`, behind the park test at `0x801F72D8`).
+pub const GOLA_GOLA_SOLO_ARM: u8 = 0xB;
+
+/// The creature record entry arm `0xB`'s pass writes: the record's fourth
+/// part offset (`lw v0,-0x6CA8(v0)` the record `0x801C9358`, `lw v0,0x58(v0)`),
+/// clip `3`, the attack clip arm `0xA` stages.
+pub const GOLA_GOLA_SOLO_CLIP: u8 = 3;
+
+/// The solo byte arm `0xB`'s pass stores (`sb s7,0x87(v0)` at `0x801F72FC`,
+/// `s7 = 1`) over the disc's `0`: the anim tick stamps the creature's history
+/// ring `0x11` from then (`0x80048044..0x80048060`), so the spin of arms
+/// `0xC..0xE` draws after-images (a `--ghost-trace` recording holds seat 7 at
+/// depths `2` and `4` from arm `0xC`'s ramp to the cast's end).
+pub const GOLA_GOLA_SOLO_FLAG: u8 = 1;
+
 /// PROT 0914 (Gola Gola): every framing aims at the caster offset by
 /// `(dx, -0x267)`.
 ///

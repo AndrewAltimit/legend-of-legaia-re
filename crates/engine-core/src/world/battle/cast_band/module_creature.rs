@@ -275,6 +275,20 @@ impl World {
         if prot_entry == 908 && phase_in == ZENOIR_REACH_ARM {
             self.close_creature_on_victim();
         }
+        // Arm `0xB`'s pass stores the solo byte `1` into the creature
+        // record's fourth part entry, clip 3, the attack clip arm `0xA`
+        // staged (`sb s7,0x87(v0)` at `0x801F72FC`), so the spin leaves
+        // after-images ([`legaia_engine_cast::cast_module_camera::GOLA_GOLA_SOLO_CLIP`]).
+        if prot_entry == 914
+            && phase_in == legaia_engine_cast::cast_module_camera::GOLA_GOLA_SOLO_ARM
+            && phase != phase_in
+            && let Some(slot) = self.casting.summon_actor_slot
+        {
+            use legaia_engine_cast::cast_module_camera::{
+                GOLA_GOLA_SOLO_CLIP, GOLA_GOLA_SOLO_FLAG,
+            };
+            self.write_clip_solo_flag(slot, GOLA_GOLA_SOLO_CLIP, GOLA_GOLA_SOLO_FLAG);
+        }
         if prot_entry == 909 && phase == VIGURO_ARRIVAL_ARM {
             self.walk_viguro_in();
         }
