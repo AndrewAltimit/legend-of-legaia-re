@@ -6,7 +6,25 @@
 
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
-  <p>Almost everything on the disc lives inside <code>PROT.DAT</code>, one archive of 1233 numbered entries, and most entries are containers within containers: compressed streams, texture packs, mesh bundles, sound banks. Nothing on the disc is a file you can open directly. The extraction tools walk that whole chain so you never have to. Use them to browse the art, models and audio; to feed the engine, the asset viewer and the site's 3D pages (all read the <code>extracted/</code> tree); or to drive one stage while reverse-engineering.</p>
+  <p>Almost everything on the disc lives inside <code>PROT.DAT</code>, one archive of 1233 numbered entries, and most entries are containers within containers: compressed streams, texture packs, mesh bundles, sound banks. Nothing on the disc is a file you can open directly. The extraction tools walk that whole chain so you never have to.</p>
+  <p>People use them for three things:</p>
+  <ul class="bullets">
+    <li>to browse the art, models and audio;</li>
+    <li>to feed the engine, the asset viewer and the site's 3D pages, which all read the <code>extracted/</code> tree;</li>
+    <li>to drive one stage on its own while reverse-engineering.</li>
+  </ul>
+  <h3 id="routes">Three ways to get at the assets</h3>
+  <p>This page is the command-line reference. If you only want to look at the game's art or save a few files, one of the first two routes is quicker.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Route</th><th>Needs</th><th>Good for</th></tr></thead>
+    <tbody>
+      <tr><td><a href="../viewer.html">Web asset viewer</a></td><td>A browser and your disc image; nothing to install, nothing uploaded</td><td>Browsing textures, meshes, dialog and sound banks</td></tr>
+      <tr><td>Legaia Explorer, the desktop app in the release archive (<a href="../guides/extracting-assets.html">guide</a>)</td><td>The release download and your disc image; no terminal</td><td>Browsing, exporting single files, or extracting the whole disc with buttons</td></tr>
+      <tr><td><code>legaia-extract</code> and the per-stage tools (this page)</td><td>A terminal, and the tools from a release archive's <code>command-line-tools/</code> folder or a source build</td><td>The full <code>extracted/</code> tree, scripting, single stages</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="at-a-glance">
@@ -22,7 +40,9 @@
 
 <section class="doc-section" id="top-level-pipeline">
   <h2>Quick start: the one-command pipeline</h2>
+  <p>Run this from the folder that holds <code>legaia-extract</code>, with the path to your own disc image in the quotes. The folder named after <code>--out</code> is created and filled.</p>
   <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
+  <p>The command prints a line per stage, each prefixed <code>[legaia-extract]</code>, and runs these six steps in order:</p>
   <ol class="steps">
     <li><b>Disc image</b><span>ISO9660 walk, fingerprint check. <code>disc-extract</code></span></li>
     <li><b>PROT.DAT</b><span>1233 entries, named via <code>CDNAME.TXT</code>. <code>prot-extract</code></span></li>
@@ -57,10 +77,12 @@
     <figcaption>What <code>legaia-extract</code> runs. Each later stage reads what an earlier one wrote; the CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Green nodes are outputs, each behind its own <code>--skip-*</code> flag.</figcaption>
   </figure>
   <p class="hint">Each stage is a standalone binary; <code>legaia-extract</code> chains them. CD-XA audio skips the walk entirely and is demuxed straight from the raw disc (see below).</p>
+  <h3 id="skip-flags">Skipping the slow stages</h3>
+  <p>Every optional stage has a flag that leaves it out.</p>
   <table>
     <thead><tr><th>Flag</th><th>Skips</th></tr></thead>
     <tbody>
-      <tr><td><code>--skip-verify</code></td><td>SHA verification of the disc's key files.</td></tr>
+      <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc; it compares them against nothing.</td></tr>
       <tr><td><code>--skip-png</code></td><td>Streaming-container TIM &rarr; PNG (a handful of files; the bulk inventory is the catalogs).</td></tr>
       <tr><td><code>--skip-xa</code></td><td>The CD-XA audio demux (voice lines, streamed audio).</td></tr>
       <tr><td><code>--skip-catalog</code></td><td><code>prot_tim_catalog.tsv</code> + <code>prot_tim_deep_catalog.tsv</code>.</td></tr>
@@ -68,7 +90,13 @@
     </tbody>
   </table>
   <p><code>--verbose</code> prints one line per file written. <code>--all-textures</code> adds one stage: every TIM in every PROT entry, raw or LZS-compressed, written as <code>.tim</code> + <code>.png</code> under <code>tim_scan/</code> (<code>asset tim-scan</code> and <code>tim convert-dir</code> in one step).</p>
-  <h3>What lands in <code>extracted/</code></h3>
+  <h3 id="if-it-fails">If it stops early</h3>
+  <ul class="bullets">
+    <li><code>disc image not found: &lt;path&gt;</code> - the path in the quotes does not point at a file. Check the spelling, and quote a path that contains spaces.</li>
+    <li><code>PROT.DAT not found at &lt;path&gt;</code> - a later stage looked for <code>PROT.DAT</code> in the output folder and the disc walk had not written one. Check that the image is the game's raw <code>.bin</code>, or its <code>.cue</code>.</li>
+    <li>A <code>[warn] dialog-font build failed</code> line is a warning, not a failure: the rest of the extraction is complete, and the engine's text falls back to a placeholder font.</li>
+  </ul>
+  <h3 id="what-lands">What lands in <code>extracted/</code></h3>
   <table class="layout">
     <thead><tr><th>Path</th><th>Contents</th></tr></thead>
     <tbody>
