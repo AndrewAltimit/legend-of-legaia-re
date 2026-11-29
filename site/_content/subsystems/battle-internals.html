@@ -492,7 +492,7 @@
 
 <section class="doc-section" id="wipe-path">
   <h2>The party-wipe path</h2>
-  <p>The battle always exits the same way - into MAIN INIT, the game mode that re-enters the field - and the wipe fork lives one mode later. Three steps carry a wipe from the fight to the title screen:</p>
+  <p>The battle always exits the same way - into MAIN INIT, the game mode that loads the field - and the wipe fork lives one mode later. Three steps carry a wipe from the fight to the title screen:</p>
   <ol class="steps">
     <li><b>Detect</b><span>The end-of-action gate counts living, non-petrified party members; none sets the end signal <code>0xFE</code> and wipe cause <code>5</code>, and clears the survived latch &middot; <code>FUN_801E295C</code> state <code>0x5A</code></span></li>
     <li><b>Exit</b><span>The exit selector writes <code>game_mode = 2</code> (MAIN INIT) wipe or no wipe, with the back-from-battle marker set; it never reads the wipe cause &middot; <code>FUN_80046A20</code></span></li>
