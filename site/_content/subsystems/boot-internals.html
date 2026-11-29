@@ -256,17 +256,45 @@
   </table>
   </div>
   <p>Each logo&rsquo;s quads come from a six-record sprite-descriptor table that follows the fourth TIM, so PROKION and SCEA are vertically packed: the top half and the bottom half draw side by side, meeting on the 640&times;480 stage&rsquo;s centre.</p>
-  <p>Pacing, in frames:</p>
-  <table class="data-table compact narrow">
-    <thead><tr><th>Logo</th><th>Fade in</th><th>Hold</th><th>Out</th></tr></thead>
+  <h4 id="logo-timeline">The logo timeline: 575 ticks, state by state</h4>
+  <p>The logos are paced by the sequencer <code>FUN_801CEFD4</code>, a 13-state machine that runs once a frame. Each state draws one thing and counts its own ticks, so the whole pass is a sum. A logo's brightness is a <em>level</em>, where <code>0</code> is black and <code>0x80</code> leaves the texture unmodified.</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>State</th><th>On screen</th><th>Ticks</th><th>Ends at tick</th></tr></thead>
     <tbody>
-      <tr><td>SCEA</td><td>16</td><td>131</td><td>32 (fade out)</td></tr>
-      <tr><td>Contrail</td><td>16</td><td>121</td><td>16 (fade out)</td></tr>
-      <tr><td>PROKION</td><td>16</td><td>92</td><td>65-frame ramp to a white screen</td></tr>
+      <tr><td>0, 1, 2</td><td>black: a 17-tick settle, one tick, a 17-tick settle</td><td>35</td><td>35</td></tr>
+      <tr><td>3</td><td>SCEA fades in, level <code>+8</code> a tick to <code>0x80</code></td><td>16</td><td>51</td></tr>
+      <tr><td>4</td><td>SCEA holds at <code>0x80</code></td><td>131</td><td>182</td></tr>
+      <tr><td>5</td><td>SCEA fades out; the last tick draws level <code>0</code></td><td>32</td><td>214</td></tr>
+      <tr><td>6</td><td>black: a 17-tick settle</td><td>17</td><td>231</td></tr>
+      <tr><td>7</td><td>Contrail fades in over 16 ticks, then holds for 121</td><td>137</td><td>368</td></tr>
+      <tr><td>8</td><td>Contrail fades out, level <code>-8</code> a tick; the last two ticks draw level <code>0</code></td><td>17</td><td>385</td></tr>
+      <tr><td>9</td><td>PROKION fades in, reaching <code>0x80</code> on its 16th tick, then stays there for 91 more</td><td>107</td><td>492</td></tr>
+      <tr><td>10</td><td>PROKION at full under a ramp to white</td><td>65</td><td>557</td></tr>
+      <tr><td>11</td><td>white: one tick</td><td>1</td><td>558</td></tr>
+      <tr><td>12</td><td>white: a 17-tick settle; its last tick raises the done bit</td><td>17</td><td>575</td></tr>
     </tbody>
   </table>
-  <p>On PROKION's ramp the logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white.</p>
-  <p>Settles sit between the logos: black for 35 frames ahead of SCEA, 17 between SCEA and Contrail and two before PROKION, and white for the 18 after it (the sequencer sets both draw backgrounds to white). The pass therefore runs 575 frames from its first state to the frame its done bit rises. The port keeps every one, and the retail <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> holds it to the sequencer frame by frame.</p>
+  </div>
+  <p>Three details of the table:</p>
+  <ul class="bullets">
+    <li><strong>The ramp to white (state 10).</strong> The logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white.</li>
+    <li><strong>The white settles (states 11 and 12).</strong> They are white rather than black because the sequencer sets both draw backgrounds to white. Together they are the 18 ticks after PROKION.</li>
+    <li><strong>No settle state precedes PROKION.</strong> The two black frames ahead of it are the last two ticks of Contrail's fade-out in state 8, so they are already inside the Contrail rows.</li>
+  </ul>
+  <p>The 575 counts sequencer ticks, from the first tick of state 0 to the tick in state 12 that raises the done bit (<code>0x801F3EB0</code> bit 1), both ends included. It assumes one tick a frame, and that state 7 starts counting at once: state 7 first waits for the loader actor&rsquo;s upload arm (<code>FUN_801CECD0</code> arm 3) to clear the upload permit <code>0x801F3EA4</code> that state 5 raised. That arm clears the permit on the first tick it runs with the permit up, so the wait is empty whenever the loader is already parked there by the end of state 6.</p>
+  <p class="provenance">Tick counts read from the state arms of <code>FUN_801CEFD4</code> (<code>overlay_boot_init_pak_0895_801cefd4.txt</code>): a settle advances when its counter passes <code>0x10</code>, state 4 when it passes <code>0x82</code>, state 7 when its <code>+8</code> counter passes <code>0x440</code>, state 9 when it passes <code>0x350</code>, state 10 when its <code>+4</code> counter passes <code>0x100</code>.</p>
+  <p>The port keeps every one of the 575 frames, and the retail <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> holds it to the sequencer frame by frame. It books them per logo rather than per state (<code>RETAIL_SEQUENCE</code> and <code>TAIL_FRAMES</code> in <code>engine-title::publisher_logos</code>):</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Logo</th><th>Black before</th><th>Fade in</th><th>Hold</th><th>Out</th><th>Sum</th></tr></thead>
+    <tbody>
+      <tr><td>SCEA</td><td>35</td><td>16</td><td>131</td><td>32 (fade out)</td><td>214</td></tr>
+      <tr><td>Contrail</td><td>17</td><td>16</td><td>121</td><td>16 (fade out)</td><td>170</td></tr>
+      <tr><td>PROKION</td><td>1</td><td>16</td><td>92</td><td>65-frame ramp to a white screen</td><td>174</td></tr>
+      <tr><td>White tail</td><td>-</td><td>-</td><td>-</td><td>-</td><td>17</td></tr>
+    </tbody>
+  </table>
+  <p>The two tables cut the same 575 frames at different places. The port's session draws a frame and then ticks, so it shows one black frame before the sequencer's first tick, and from then on its frame <em>n</em> shows what tick <em>n</em> drew. Every boundary therefore sits one frame later than in the state table: a fade-in's first frame is the black one before it, PROKION's 92 held frames are state 9's ticks 16 to 107, and the tail shows 17 white frames because the 18th is the tick that raises the done bit and ends the session.</p>
   <p>The warning&rsquo;s descriptor (record 1, <code>tpage 0x000B</code> / <code>clut 0x7E80</code>) is the one id none of the five emit calls passes. A cold-boot capture through the logos, the title, the attract movie and back logs 857 quad emits and none for it, and the menu overlay later parks the memory-card kanji page on top of its VRAM rect.</p>
   <h3 id="title-tim">Title wordmark - PROT 0890</h3>
   <p>One 256&times;256 8-bpp sheet at file offset <code>0x14228</code> (66,080 bytes with its CLUT; byte-matches RAM <code>0x80170DF8</code>) carries the orb, wordmark, prompt and copyright lines. Retail samples it in bands rather than blitting the quad.</p>
