@@ -18,12 +18,13 @@
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
+  <p>There is no container here: the entry is raw code and data linked for one load address. The "format" is the detection rule plus the load base, which the disc does not state in the entry itself.</p>
   <p>Nothing on the disc labels these entries as code - they look like any other binary blob. Every compiled MIPS function opens by moving the stack pointer down to make room for its locals, so a blob that <em>begins</em> with that instruction is a code image whose entry function starts at byte 0.</p>
 
   <div class="byte-map" role="img" aria-label="A MIPS overlay blob: the first word is the stack adjust addiu sp, sp, -X, the second word a prologue follow-up such as sw ra, then the code body">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">addiu sp, sp, -X</span><span class="bm-size">0x27BDFFxx</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">prologue follow-up</span><span class="bm-size">sw ra / addiu / lui / lw</span></div>
-    <div class="bm-cell bm-pad" style="--w:10"><span class="bm-off">+0x08</span><span class="bm-name">code body</span><span class="bm-size">14-37 KB &middot; position-dependent on its load base</span></div>
+    <div class="bm-cell bm-pad bm-var" style="--w:10"><span class="bm-off">+0x08</span><span class="bm-name">code + data</span><span class="bm-size">to end of entry (14-37 KB)</span></div>
   </div>
   <p class="hint">The detector reads only the first two words; everything after them is the overlay body.</p>
 
@@ -32,9 +33,10 @@
     <tbody>
       <tr><td><code>+0x00</code></td><td>4</td><td>first instruction</td><td><code>0x27BDFFxx</code> - <code>addiu sp, sp, -X</code>, the negative stack adjust that opens a compiled function</td></tr>
       <tr><td><code>+0x04</code></td><td>4</td><td>prologue follow-up</td><td><code>sw ra/s*</code> (<code>0xAFB?_00XX</code>), or another <code>addiu</code> / <code>lui</code> / <code>lw</code> / R-type - the second instruction of the entry function's prologue</td></tr>
-      <tr><td><code>+0x08</code></td><td>rest</td><td>code</td><td>The overlay body, position-dependent on its load base</td></tr>
+      <tr><td><code>+0x08</code></td><td>rest</td><td>code</td><td>The remainder of the overlay image (code and data), position-dependent on its load base</td></tr>
     </tbody>
   </table>
+  <p>All three rows are Confirmed as byte facts; the Inferred badge is for the detector as an identification of code.</p>
 </section>
 
 <section class="doc-section" id="detection">
@@ -56,7 +58,7 @@ if let Some(m) = mips_overlay::detect(buf) {
 <section class="doc-section" id="cluster-anatomy">
   <h2>Where they sit and what they do</h2>
   <ul class="bullets">
-    <li><strong>Range.</strong> Every match is in the <code>0901..=0969</code> extraction range, 14 KB to 37 KB, with one 163 KB outlier at <code>0969_xxx_dat.BIN</code>.</li>
+    <li><strong>Range.</strong> Every match is in the <code>0901..=0969</code> extraction range, 14 KB to 37 KB, with one 163 KB outlier at <code>0969_xxx_dat.BIN</code>. The <code>find-overlay</code> heuristic ranks these as MIPS-code-shape candidates; this detector formalises that ranking into the categorize pipeline.</li>
     <li><strong>Load base.</strong> The overlay window is <code>0x801C0000..0x80200000</code>; each blob loads at a fixed offset inside it, determined by the asset chain that pulls it in. Recovered bases are committed in <code>crates/asset/data/static-overlays.toml</code>.</li>
     <li><strong>What the band holds.</strong> The <code>0903..=0966</code> entries are the 64 slot-B cast / summon images, each one special attack's stager (<a href="slot-b-module-layout.html">slot-B module layout</a>, <a href="../subsystems/cast-module.html">cast modules</a>); <code>0968</code> / <code>0969</code> are the two boss-stage modules (<a href="../subsystems/battle.html">battle</a>). Entries that lead with a pointer table instead of a prologue are covered by the <a href="overlay-ptr-table.html">sister detector</a>.</li>
     <li><strong>Importing.</strong> Once a base is known, <a href="../tooling/overlay-capture.html"><code>scripts/ghidra-analysis/bulk-import-overlays.sh</code></a> loads the blob into Ghidra (the disassembler this project uses) at that base.</li>
@@ -65,21 +67,21 @@ if let Some(m) = mips_overlay::detect(buf) {
 
 <section class="doc-section" id="address-attestation">
   <h2>Trusting an address from an overlay dump</h2>
-  <p>A dumped function's <em>printed</em> address is only as good as the base the dump was made at; a filename prefix is not evidence of the base. Before citing an overlay address, run the byte-match arbiter (<code>scripts/ghidra-analysis/classify-worklist.py --explain &lt;addr&gt;</code>) and trust its <code>image=</code> verdict. Only a <code>REAL</code> self-entry body at a recovered base attests a distinct function at its printed address.</p>
+  <p>A dumped function's <em>printed</em> address is only as good as the base the dump was made at; a filename prefix is not evidence of the base. Two failure modes recur across the battle / minigame overlay dumps and disqualify most raw addresses from being documented at their printed address (VA). Before citing an overlay address, run the byte-match arbiter (<code>scripts/ghidra-analysis/classify-worklist.py --explain &lt;addr&gt;</code>) and trust its <code>image=</code> verdict. Only a <code>REAL</code> self-entry body at a recovered base attests a distinct function at its printed address.</p>
   <table>
     <thead><tr><th>Failure mode</th><th>Where it bites</th><th>What the arbiter reports</th></tr></thead>
     <tbody>
-      <tr><td>Mis-recovered base</td><td>The <code>bat_back_dat</code> (PROT 0896) dump family, neither import of which is at the image's own base <code>0x801D4DF0</code></td><td>Field / battle bodies or interior fragments - never a standalone 0896 function at the printed VA</td></tr>
-      <tr><td>Relocation duplicate</td><td>Debug-menu (0971), minigame (0977 / 0978) and menu (0899) overlays re-image a shared library at a different base per mode</td><td><code>DUPLICATE</code> of the canonical VA in 0970 / 0972 / 0899</td></tr>
-      <tr><td>Inherited CDNAME label</td><td>The <code>other_game</code> block opens at extraction 0972 and its name carries forward to 0977</td><td>Name by extraction index: 0977 is the Muscle Dome door/init slot, not a fishing overlay; 0978 opens <code>monster_test</code></td></tr>
-      <tr><td>Inherited CDNAME label, again</td><td>The <code>monster_test</code> block opens at extraction 0978 and its names carry forward too</td><td>Extraction 0981 wears the label while its code is the overworld map display (game mode <code>0x0D</code>) at <code>0x801CE818</code> - entry <code>0x801CE850</code> (the display tick), operands <code>DAT_80073EE0</code> / <code>uRam8007b970</code> / <code>_DAT_80089118</code></td></tr>
+      <tr><td>Mis-recovered base</td><td>The <code>bat_back_dat</code> (PROT 0896) dump family, neither import of which is at the image's own base <code>0x801D4DF0</code></td><td>Field / battle bodies or interior / shared-tail fragments - never a standalone <code>bat_back_dat</code> function at the printed VA</td></tr>
+      <tr><td>Relocation duplicate</td><td>Debug-menu (0971), minigame (0977 / 0978) and menu (0899) overlays re-image a shared render / minigame library at a different base per game-mode context</td><td><code>DUPLICATE</code> of the canonical VA in debug_menu (0970) / the minigame base slot (0972) / menu (0899)</td></tr>
+      <tr><td>Inherited CDNAME label</td><td>The <code>other_game</code> block (<code>#define other_game 974</code>) opens at extraction 0972 and its name carries forward to 0977, so every slot in that span wears one label while the slots do different jobs</td><td>Name by extraction index: 0977 is the <a href="../subsystems/minigame-muscle-dome.html">Muscle Dome</a> arena's door/init slot, not a fishing overlay; 0978 is outside the block and opens <code>monster_test</code></td></tr>
+      <tr><td>Inherited CDNAME label, again</td><td>The <code>monster_test</code> block opens at extraction 0978 and its names carry forward too</td><td>Extraction 0981 wears the label while its code is the overworld map display (game mode <code>0x0D</code>) at <code>0x801CE818</code> - entry <code>0x801CE850</code> (the display tick); its operands are the location table <code>DAT_80073EE0</code>, the kingdom filter <code>uRam8007b970</code> and the world-map camera pair <code>_DAT_80089118</code> (<a href="../subsystems/world-map.html">world map</a>)</td></tr>
     </tbody>
   </table>
   <details class="disclosure">
     <summary>Details: the two 0896 imports and the re-image pairs</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li>PROT 0896 is dumped twice, neither at a runtime base: an untagged batch at <code>0x801C0000</code>, whose prints above 0896's own <code>0x9000</code> bytes read <em>through</em> into the field (0897) and battle-action (0898) overlays, and a batch tagged <code>[overlay_0896 base=0x801C5818]</code> - a phantom base recovered from a <code>jal</code>. No dump in this family can be cited by its printed address. Per-program re-key law: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md"><code>docs/reference/overlay-va-aliases.md</code></a>.</li>
+        <li>PROT 0896 is dumped twice, neither at a runtime base: an untagged batch at <code>0x801C0000</code>, whose prints above 0896's own <code>0x9000</code> bytes read <em>through</em> into the field (0897) and battle-action (0898) overlays, and a batch tagged <code>[overlay_0896 base=0x801C5818]</code> - a phantom base recovered from a <code>jal</code>, printing 0896's own bytes at <code>printed - 0x801C5818</code>. No dump in this family can be cited by its printed address. Per-program re-key law: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md"><code>docs/reference/overlay-va-aliases.md</code></a>.</li>
         <li>The re-image pattern is the same one <a href="../reference/functions.html">functions</a> records for <code>0900</code>&harr;<code>0901</code> and <code>0965</code>&harr;<code>0967</code>: bodies byte-identical modulo relocation to an already-dumped body.</li>
         <li>A CDNAME label is a hint, not a verdict - see <a href="cdname.html">CDNAME numbering</a>.</li>
       </ul>
