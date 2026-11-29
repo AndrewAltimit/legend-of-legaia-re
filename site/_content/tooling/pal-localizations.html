@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>The game was sold in Europe on PAL discs with official French, German and Italian text. If you own one of those discs and the USA disc, this pipeline copies the official translation across (a <em>lift</em>), so the USA game can be played in that language.</p>
   <dl class="kv">
     <dt>What it does</dt><dd>Turns your own PAL disc's official script into a filled language pack keyed for your own USA disc</dd>
     <dt>Why it works</dt><dd>The containers are 1:1: a USA PROT coordinate names the same logical asset on every PAL disc</dd>
@@ -17,6 +18,15 @@
     <dt>Code</dt><dd><code>legaia_translate::lift</code>, <code>legaia_translate::diff</code>; disc-level relayout <code>psx_iso::relayout</code></dd>
   </dl>
   <div class="cli"><code>legaia-patcher translate lift-official --from &lt;PAL-FR.bin&gt; --target &lt;USA.bin&gt; -o fr.yaml</code></div>
+  <h3 id="terms">Words this page uses</h3>
+  <dl class="kv terms">
+    <dt>PAL, NTSC</dt><dd>The European and the American television standards, used here as names for the discs: the PAL discs are the European releases, and the USA disc is the NTSC one.</dd>
+    <dt><code>SCES</code>, <code>SCUS</code></dt><dd>The prefixes of the European and the American executables' file names, and so shorthand for those executables.</dd>
+    <dt>Language pack</dt><dd>A YAML file holding a translation, each line keyed by where it sits on the USA disc (<a href="translation.html">translation packs</a>).</dd>
+    <dt>PROT coordinate</dt><dd>An entry number in <code>PROT.DAT</code>, the disc's main archive, plus an offset inside that entry.</dd>
+    <dt>MAN</dt><dd>A scene's compressed bundle of scripts and dialogue.</dd>
+    <dt>Relayout</dt><dd>Rebuilding the disc with extra sectors for scenes whose translated text no longer fits in place.</dd>
+  </dl>
   <div class="callout callout-warn">
     <p class="callout-title">A lifted pack is Sony text</p>
     <p>The working pack carries both the USA source text and the official translation. Keep it local; <code>translate strip</code> removes the source side before anything is shared.</p>
@@ -25,6 +35,7 @@
 
 <section class="doc-section" id="pipeline" data-doc="-">
   <h2>The lift, end to end</h2>
+  <p>The lift pairs each piece of text on the PAL disc with the same piece on the USA disc, then writes the PAL text under the USA key.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PAL lift pipeline. The PAL disc's build is detected from SYSTEM.CNF. Its PROT.DAT aligns one to one with the USA disc by entry index. Name tables are located in the PAL executable and paired id for id; dialog is paired by walking each MAN record by record, with scan order as a fallback; string pools pair by anchors and in-order alignment. Accent bytes are either kept for the accent font or folded to ASCII. Everything is re-keyed onto USA coordinates as a filled language pack. Import then fits each line in place, or with the relayout grows scene MANs by whole sectors.">
       <defs><marker id="pal-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>

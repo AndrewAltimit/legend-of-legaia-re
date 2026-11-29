@@ -5,7 +5,8 @@
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Three hosts, one engine</h2>
+  <p>A <em>host</em> is a program a player uses to run the engine: it owns the window or the browser canvas, feeds the engine input and draws what the engine produces. The port has three.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Host</th><th>Crate</th><th>Driven by</th></tr></thead>
@@ -16,7 +17,8 @@
     </tbody>
   </table>
   </div>
-  <p>Both play hosts tick one <code>engine-session::BootSession</code>; the minigames page drives the <code>World</code>-free rules engines directly. Every question below narrows the one before it, and each has its own instrument:</p>
+  <p>Both play hosts tick one <code>engine-session::BootSession</code>; the minigames page drives the <code>World</code>-free rules engines directly.</p>
+  <p><em>Drift</em> is what happens when a feature is wired into one host and not another: each host still builds and runs, and nothing in a code diff shows the two side by side. The checks on this page ask a series of questions about the hosts. Every question below narrows the one before it, and each has its own instrument:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four questions in a row. Does each host reach the feature: tiers 1, 8, 9, 10 and 13. Do both feed it the same thing: tiers 2, 3, 4, 5 and 12. Does each host run and draw it every frame: tiers 6, 7, 11, 14 and 17. Do the two frames match: the frame-body trace for world state and the host pair run for pixels. A feature absent on both hosts passes every drift gate; the page export reach check finds those.">
       <defs><marker id="hd-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -41,6 +43,7 @@
 
 <section class="doc-section" id="where" data-doc="where-the-rows-live,where-the-gates-run">
   <h2>Where the rows live and where the gates run</h2>
+  <p>Most of the checks are <em>tiers</em>: numbered source scans, each reading the two hosts' code for one specific kind of mismatch. A tier works from <em>rows</em>, entries in a table that say which pieces of the two hosts are supposed to correspond.</p>
   <p>Tiers 1-3 and 5-17 are <code>scripts/ci/check-ui-host-drift.py</code> (<code>--list</code> prints the surface table, <code>--selftest</code> the detector controls); tier 4 is <code>check-trait-override-symmetry.py</code>. The script is an entry point over a package that keeps the rows a contributor edits (one module per table under <code>rows/</code>), the analysis (one module per tier) and the report apart. A row that names a file no longer on disk would check nothing, so a path check fails the gate on any such row.</p>
   <ul class="bullets">
     <li><strong>CI is the authority.</strong> Every tier runs in the CI gates job and in the pre-commit hook as a fast mirror. A gate may be hook-only only when its input is gitignored (the Ghidra dump corpus, the extracted disc), and it must then skip cleanly where the input is absent.</li>
@@ -51,6 +54,7 @@
 
 <section class="doc-section" id="tiers" data-doc="tier-1---reachability-does-a-screen-reach-both-hosts,tier-2---paired-constants-do-paired-values-agree,tier-3---simulation-do-both-hosts-feed-the-same-kernel,tier-4---trait-override-symmetry,tier-5---input-does-any-page-carry-its-own-keyboard-table,tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts,tier-7---render-kernels-same-draw-list-same-kernel-every-surface,tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it,tier-9---variant-coverage-does-each-host-answer-every-variant,tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key,tier-11---frame-path-does-an-early-exit-skip-a-kernel-the-frame-still-draws,tier-12---content-do-two-paired-kernels-call-the-same-engine,tier-13---boot-installs-does-the-pages-boot-install-what-the-native-boot-installs,tier-14---save-routing-does-every-save-go-through-the-retail-screen,tier-15---engine-environment-reads,tier-16---minigame-cues-key-the-live-spu,tier-17---page-state-the-gl-state-and-frame-order-the-page-owes">
   <h2>The seventeen tiers</h2>
+  <p>Each tier asks one yes-or-no question of the source, and each is blind to something a later tier or a real run has to catch.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Tier</th><th>Question</th><th>Blind to</th></tr></thead>
