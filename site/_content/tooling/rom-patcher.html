@@ -4,7 +4,20 @@
   <p class="lede">Pick a preset or fine-tune the options, choose a seed, and download a re-rolled copy of your own Legend of Legaia disc. Everything runs in this tab as WebAssembly - the disc never leaves your machine and nothing is uploaded. What each option does, in depth: <a href="randomizer.html">the randomizer reference</a>.</p>
 </header>
 
+<section class="doc-section" id="first-run">
+  <h2>How to use this page</h2>
+  <p>You need one thing: a disc image of the USA release of Legend of Legaia (serial <code>SCUS-94254</code>), ripped from your own disc as a raw <code>.bin</code> (Mode 2/2352, about 470&nbsp;MB). The patcher's edits target that build, so a European disc is refused rather than half-patched. Use a desktop browser; a full disc is held in memory while it is patched.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Choose your disc image.</b><span>Pick the <code>.bin</code> in the first field. It is read in this tab and never uploaded.</span></li>
+    <li><b>Choose a seed, or leave it blank.</b><span>The seed is any word or number. The same seed with the same settings always makes the same disc, so two people who share a seed play the same game. Left blank, the current time is used as the seed, so every run differs; the summary prints the seed that was used.</span></li>
+    <li><b>Pick a preset, then adjust.</b><span>A preset fills in the options below it; changing any option afterwards turns the preset into <em>Custom</em>. Each option has a <strong>?</strong> that explains it in a sentence or two, and the <a href="randomizer.html">randomizer reference</a> has the long form. Options that cannot be combined are flagged as soon as you select both.</span></li>
+    <li><b>Press &ldquo;Patch &amp; download&rdquo;.</b><span>The status line under the button reports each stage and ends with <em>Done</em>. Two files download: the patched <code>.bin</code> and a matching <code>.cue</code>. A summary of what was changed appears below. It is spoiler-safe: a random starting-item fill, for example, prints how many items were added and not which.</span></li>
+    <li><b>Play it.</b><span>Keep the two files together and point your emulator at the <code>.cue</code>. Start from the title screen or from a memory-card save, not from an emulator save state made on the unpatched disc: a save state carries the old game's memory with it, so parts of the patch would not take effect.</span></li>
+  </ol>
+</section>
+
 <section class="doc-section" id="patch">
+  <h2>The patcher</h2>
   <div class="rom-form">
 
     <div class="rom-top">
@@ -863,25 +876,52 @@
   <p class="note"><strong>Two files download:</strong> the patched <code>.bin</code> and a matching <code>.cue</code>. Keep them together and point your emulator at the <code>.cue</code>. A full disc is ~470&nbsp;MB, so patching needs a desktop browser with enough RAM. The patched image contains Sony data - it is for your own local play, <strong>do not redistribute it</strong>; to share a run, share the seed (or a PPF from the <a href="randomizer.html#cli">CLI</a>).</p>
 </section>
 
+<section class="doc-section" id="trouble">
+  <h2>If something goes wrong</h2>
+  <p>The status line under the button says what stopped the run. These are the messages a first run usually meets.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>What you see</th><th>What it means</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td>&ldquo;Choose a disc image (.bin) first.&rdquo;</td><td>No file is selected.</td><td>Pick your <code>.bin</code> in the first field.</td></tr>
+      <tr><td>&ldquo;Enable at least one option&hellip;&rdquo;</td><td>Nothing is switched on, so there is nothing to patch.</td><td>Pick a preset, a language, a texture, or any toggle.</td></tr>
+      <tr><td>A message naming two features that cannot be combined</td><td>Both features need the same small region of unused space in the game's executable.</td><td>Switch one of them off. The list of which features share that space is under <a href="#how">How it works</a>.</td></tr>
+      <tr><td>&ldquo;Error: &hellip;&rdquo;</td><td>The disc could not be read or an edit could not be made. The text after <em>Error:</em> is the patcher's own reason.</td><td>Check that the file is the USA release as a raw <code>.bin</code>, not a European disc and not a compressed or converted image.</td></tr>
+      <tr><td>The summary lists items as skipped</td><td>Not an error. An edit that would not fit back into its original space on the disc is left as the game shipped it.</td><td>Nothing; the disc is valid and the rest of the patch is applied.</td></tr>
+      <tr><td>The browser tab runs out of memory</td><td>A full disc is about 470&nbsp;MB and is held in memory while it is patched.</td><td>Close other tabs, or use a desktop browser on a machine with more free memory.</td></tr>
+      <tr><td>The game looks unpatched</td><td>It was started from an emulator save state made on the original disc.</td><td>Start from the title screen or load a memory-card save.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
 <section class="doc-section" id="how">
   <h2>How it works</h2>
-  <p>This is the same <a href="randomizer.html">randomizer / disc patcher</a> the CLI runs, compiled to WebAssembly. Every option is a deterministic, seeded edit - the same seed and settings always produce the same disc, byte for byte the image <code>legaia-patcher randomize</code> writes for that seed and the matching flags - and the post-patch summary is spoiler-safe. Edits that cannot be re-packed into their original footprint are skipped and reported rather than corrupting the disc.</p>
-  <details class="disclosure">
-    <summary>Presets and modes, briefly</summary>
-    <div class="disclosure-body">
-      <ul class="bullets">
-        <li><strong>Vanilla</strong> leaves everything off.</li>
-        <li><strong>Item Mix-up</strong> shuffles drops, chests, shops, the casino and steals, and adds equipment drops.</li>
-        <li><strong>Balanced</strong> shuffles drops, chests, steals, encounters (kingdom pool), arts and gear bonuses, turns on the code-hook extras, the Delilas Challenge and all four bug fixes, and starts the party at level 5 with the starting-bag bundle.</li>
-        <li><strong>Full Chaos</strong> randomizes every randomizer pass with the world-wide monster pool, adds the doors and the unused content, and starts at level 10.</li>
-        <li>No preset turns on Shiny Seru (the Delilas Challenge holds its code space), the Super Arts features, all warps or the value edits.</li>
-        <li>Editing any control flips the row to <em>Custom</em>.</li>
-        <li><strong>Shuffle</strong> permutes what is already on the disc, so totals and difficulty are preserved. <strong>Randomize</strong> draws each slot fresh from the valid pool.</li>
-        <li>Several code-hook features share one small arena of unused executable bytes, so oscillating AP costs, the Super Arts move list and the Super Arts Pack each exclude all the others, and the per-art AP overrides exclude Shiny Seru and the Delilas Challenge; the page flags the conflict as soon as it exists. Shiny Seru and the Delilas Challenge together is not an error: the challenge keeps the space and the summary notes that Shiny Seru was skipped.</li>
-        <li>The language pack is applied around the randomizer passes and validated against your disc first; the coverage report says what landed. Per-feature mechanics, table locations and the code-injection details are on the <a href="randomizer.html">randomizer page</a>.</li>
-      </ul>
-    </div>
-  </details>
+  <p>This is the same <a href="randomizer.html">randomizer / disc patcher</a> the command-line tool runs, compiled to WebAssembly so it runs inside the browser tab. Three properties follow from that:</p>
+  <ul class="bullets">
+    <li><strong>It is repeatable.</strong> Every option is a deterministic, seeded edit - the same seed and settings always produce the same disc, byte for byte the image <code>legaia-patcher randomize</code> writes for that seed and the matching flags.</li>
+    <li><strong>The summary is spoiler-safe.</strong> The post-patch summary says what kind of thing changed and how much, not where each item went.</li>
+    <li><strong>It does not corrupt the disc.</strong> Edits that cannot be re-packed into their original footprint are skipped and reported rather than corrupting the disc.</li>
+  </ul>
+  <h3 id="presets">The four presets</h3>
+  <ul class="bullets">
+    <li><strong>Vanilla</strong> leaves everything off.</li>
+    <li><strong>Item Mix-up</strong> shuffles drops, chests, shops, the casino and steals, and adds equipment drops.</li>
+    <li><strong>Balanced</strong> shuffles drops, chests, steals, encounters (kingdom pool), arts and gear bonuses, turns on the code-hook extras, the Delilas Challenge and all four bug fixes, and starts the party at level 5 with the starting-bag bundle.</li>
+    <li><strong>Full Chaos</strong> randomizes every randomizer pass with the world-wide monster pool, adds the doors and the unused content, and starts at level 10.</li>
+  </ul>
+  <p>No preset turns on Shiny Seru (the Delilas Challenge holds its code space), the Super Arts features, all warps or the value edits. Editing any control flips the row to <em>Custom</em>.</p>
+  <h3 id="modes">Shuffle and Randomize</h3>
+  <p><strong>Shuffle</strong> permutes what is already on the disc, so totals and difficulty are preserved. <strong>Randomize</strong> draws each slot fresh from the valid pool.</p>
+  <h3 id="arena">Features that cannot be combined</h3>
+  <p>Several features work by adding new machine code to the game (the <em>code-hook</em> features), and that code has to live somewhere the game never reads. They share one small arena of unused executable bytes, so only some combinations fit:</p>
+  <ul class="bullets">
+    <li>oscillating AP costs, the Super Arts move list and the Super Arts Pack each exclude all the others;</li>
+    <li>the per-art AP overrides exclude Shiny Seru and the Delilas Challenge.</li>
+  </ul>
+  <p>The page flags the conflict as soon as it exists. Shiny Seru and the Delilas Challenge together is not an error: the challenge keeps the space and the summary notes that Shiny Seru was skipped.</p>
+  <h3 id="language-order">Language packs</h3>
+  <p>The language pack is applied around the randomizer passes and validated against your disc first; the coverage report says what landed. Per-feature mechanics, table locations and the code-injection details are on the <a href="randomizer.html">randomizer page</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
