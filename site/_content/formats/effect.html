@@ -150,8 +150,13 @@
   <details class="disclosure">
     <summary>The battle summon model: geometric, library at 0871</summary>
     <div class="disclosure-body">
-      <p>A player Seru-magic cast pages in a per-summon code overlay (extraction PROT 903..913; Gimard <em>Burning Attack</em> <code>0x81</code> &rarr; 903) that supplies the spawn logic. The effect-model library is <code>etmd.dat</code> (0871): the 30-entry pack loads verbatim at <code>0x800CA25C</code> and registers into <code>DAT_8007C018[3..32]</code>. Gimard's flame is slot 26 (pack entry 23); the engine seeds the same slots at scene entry (<code>engine-scene-host::scene_host::seed_effect_model_library_from_etmd</code>, <code>GIMARD_TAIL_FIRE_MODEL_INDEX = 26</code>). None of 0874 &sect;0's field-character TMDs are resident mid-cast; its smallest TMD bakes a flame-like CLUT and survives only as a preview fallback.</p>
-      <p><strong>Animation is geometric, not CLUT cycling.</strong> Two animation-distinct capture frames share a byte-identical CLUT band (rows 470..499) while their framebuffers differ ~21%. A live trace of the player cast shows the per-actor draw firing once per live actor per frame through the rigid-TRS keyframe decoder, in exact lockstep with it, while the move VM stays at noise level - the player summon is drawn as an ordinary battle actor (engine path <code>engine-vm/anim_vm.rs</code>). The summon overlays do carry real move-VM part records (<code>legaia_overlay_images::summon_overlay</code>, link base <code>0x801F69D8</code>), driven by the engine as a stand-in <code>summon::SummonScene</code>; the overlay's three conditional CLUT uploads target rows 481+, not the flame's row 478. The enemy Gimard's move is a different one - <em>Tail Fire</em>, spell id <code>0x27</code> - and it renders as a single move-VM part-actor over PROT 0900, not through the TRS path.</p>
+      <p>A player Seru-magic cast pages in a per-summon code overlay (extraction PROT 903..913; Gimard <em>Burning Attack</em> <code>0x81</code> &rarr; 903) that supplies the spawn logic.</p>
+  <p>The models those casts draw come from the effect-model library <code>etmd.dat</code> (0871): the 30-entry pack loads verbatim at <code>0x800CA25C</code> and registers into <code>DAT_8007C018[3..32]</code>. Gimard's flame is slot 26 (pack entry 23). The engine seeds the same slots at scene entry (<code>engine-scene-host::scene_host::seed_effect_model_library_from_etmd</code>, <code>GIMARD_TAIL_FIRE_MODEL_INDEX = 26</code>).</p>
+  <p>None of 0874 &sect;0's field-character TMDs are resident mid-cast; its smallest TMD bakes a flame-like CLUT and survives only as a preview fallback.</p>
+      <p><strong>Animation is geometric, not CLUT cycling.</strong> Two animation-distinct capture frames share a byte-identical CLUT band (rows 470..499) while their framebuffers differ ~21%.</p>
+  <p>A live trace of the player cast shows the per-actor draw firing once per live actor per frame through the rigid-TRS keyframe decoder, in exact lockstep with it, while the move VM stays at noise level. So the player summon is drawn as an ordinary battle actor (engine path <code>engine-vm/anim_vm.rs</code>).</p>
+  <p>The summon overlays do carry real move-VM part records (<code>legaia_overlay_images::summon_overlay</code>, link base <code>0x801F69D8</code>), driven by the engine as a stand-in <code>summon::SummonScene</code>. The overlay's three conditional CLUT uploads target rows 481+, not the flame's row 478.</p>
+  <p>The enemy Gimard's move is a different one - <em>Tail Fire</em>, spell id <code>0x27</code> - and it renders as a single move-VM part-actor over PROT 0900, not through the TRS path.</p>
     </div>
   </details>
 </section>
@@ -175,7 +180,8 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The four Arts banners are composed, not stored.</strong> Only one <code>ARTS!!</code> exists on the sheet. The banner emitter <code>FUN_801E2650</code> draws a pair of quads per call - the position-selected word, then always the <code>ARTS!!</code> tail - so the four positions render <code>NEW</code> / <code>HYPER</code> / <code>MIRACLE</code> / <code>SUPER ARTS!!</code>, the halves sliding in from opposite sides to a per-position seam. This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle.html">battle</a>). In the port: <code>engine_battle_vm::battle_value_readout</code>.</p>
+  <p><strong>The four Arts banners are composed, not stored.</strong> Only one <code>ARTS!!</code> exists on the sheet. The banner emitter <code>FUN_801E2650</code> draws a pair of quads per call - the position-selected word, then always the <code>ARTS!!</code> tail - so the four positions render <code>NEW</code> / <code>HYPER</code> / <code>MIRACLE</code> / <code>SUPER ARTS!!</code>, the halves sliding in from opposite sides to a per-position seam.</p>
+  <p>This sheet is distinct from the HUD's <code>cur / max</code> numerals, which are 8&times;12 cells off the menu-glyph atlas through CLUT row 510 (<a href="../subsystems/battle.html">battle</a>). In the port: <code>engine_battle_vm::battle_value_readout</code>.</p>
 </section>
 
 <section class="doc-section" id="consumer-cluster">
@@ -190,7 +196,12 @@
     </tbody>
   </table>
   <p>The three regions account for the pool exactly: <code>16 + 4096 + 896 = 5008</code>, the size init zeroes.</p>
-  <p>A battle move reaches this pool through its <a href="move-power.html">move-power</a> effect lists (<code>+0x12</code> / <code>+0x16</code>). Each list byte multiplexes two id spaces by bit 7: <code>0x01..=0x63</code> is the 3D move-FX path (prototype table <code>0x801F6324</code>, not this pool; <code>0x64</code> = screen flash), while <code>0x80..=0xFE</code> spawns <code>pack1[id &amp; 0x7F]</code> here. Two ids are special-cased: <code>0x04</code> and <code>0x13</code> resolve to 18-byte move-VM trigger programs in the overlay tail (the two arms of the radial particle burst), not pack1 scripts. The engine models the split as <code>EffectListEntry::{Spawn, AltEffect}</code>.</p>
+  <p>A battle move reaches this pool through its <a href="move-power.html">move-power</a> effect lists (<code>+0x12</code> / <code>+0x16</code>). Each list byte multiplexes two id spaces by bit 7:</p>
+  <ul class="bullets">
+    <li><code>0x01..=0x63</code> is the 3D move-FX path (prototype table <code>0x801F6324</code>, not this pool; <code>0x64</code> = screen flash).</li>
+    <li><code>0x80..=0xFE</code> spawns <code>pack1[id &amp; 0x7F]</code> here.</li>
+  </ul>
+  <p>Two ids are special-cased: <code>0x04</code> and <code>0x13</code> resolve to 18-byte move-VM trigger programs in the overlay tail (the two arms of the radial particle burst), not pack1 scripts. The engine models the split as <code>EffectListEntry::{Spawn, AltEffect}</code>.</p>
   <h3 id="side-band-handler">Side-band streaming files</h3>
   <p>A separate loader case streams one of two runtime-only files by raw TOC index: <code>summon.dat</code> (<code>0x37F</code> = extraction 893) when bit 7 of <code>_DAT_8007BD24[0x26B]</code> is set, else <code>readef.DAT</code> (<code>0x380</code> = 894). Both carry per-special-attack CLUT rows, 4bpp pages and summon-creature actor records - decoded on <a href="summon-readef.html">summon-readef</a>.</p>
 </section>
