@@ -1318,6 +1318,9 @@ fn a_crawl_config_op_moves_the_crawl_as_retail_moves_it() {
     cpu.mem.wr32(0x801C_6EA4, SCENE);
     cpu.mem.wr8(0x1F80_0393, 1);
     cpu.mem.wr32(CTX + 0x94, SCRIPT);
+    // A marked word where a null link's `+0x10` would land.
+    cpu.mem.wr32(0x10, 0x5A5A_0400);
+    let clean_low = cpu.mem.rd32(0x10);
     let gp = cpu.regs.r[GP];
     let clean = cpu.mem.clone();
     let mut rng = crate::common::Rng(0x4352_4157);
@@ -1417,7 +1420,13 @@ fn a_crawl_config_op_moves_the_crawl_as_retail_moves_it() {
                 .map_or((retail_crawl.unwrap().0, false), |n| (n.is_paused(), true))
         });
         // The parent's halt bit: freed by the kill alone, through the link.
-        let retail_held = cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0;
+        // With no link the kill writes no parent at all (`beqz a0` at
+        // `0x801E3454`), so the word behind a null link stands.
+        let retail_held = if waiter == 0 {
+            cpu.mem.rd32(0x10) == clean_low && cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0
+        } else {
+            cpu.mem.rd32(WAITER + 0x10) & 0x400 != 0
+        };
         let port_held = w.field_vm.channels[0].ctx.flags & 0x400 != 0;
         seen.insert((w3.min(4), present));
         if port_seed != retail_seed || port_crawl != retail_crawl || port_held != retail_held {
