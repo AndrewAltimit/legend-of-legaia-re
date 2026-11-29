@@ -25,7 +25,9 @@ terrain follow, solid and living NPCs. `--run` sets the Field Move option to Run
 read it off the retail side's step (a run step is `24` at frame step `2`, a walk
 step `16`), since the seed has no host to mirror it.
 
-A state saved mid-departure seats the scene-change actor (`RetailObs::departure_countdown` / `departure_state`: the countdown `gp+0x710` while the screen byte `0x8007B648` reads `0x80`, and `+0x1A` of the `FUN_80021934` actor). The engine's parked hold takes the vsync retail hands off on (the first frame past zero on the state's frame grid) and, for an actor still in state 3, what is left of its chunk read. Left to a fresh actor, `s2_rimelm_town01` left `map01` at vsync `70` where retail leaves at `32`. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the engine's.
+A state saved mid-departure seats the scene-change actor (`RetailObs::departure_countdown` / `departure_state`: the countdown `gp+0x710` while the screen byte `0x8007B648` reads `0x80`, and `+0x1A` of the `FUN_80021934` actor). The engine's parked hold takes the countdown as RAM holds it, less the frame steps the film has opened, and ticks the actor on the engine's own frames.
+
+An actor still in state 3 takes what is left of its chunk read from the sectors the CD driver has still to deliver (`RetailObs::cd_read_sectors_left`, `gp+0x968` while `gp+0x988` holds the read, at the drive's `0.4` vsyncs a sector; [cutscene](../subsystems/cutscene.md)). `son_arrival_from_doman`, `doman_arrival_from_korb2` and `s2_rimelm_town01` then leave the world map on retail's vsync. Left to a fresh actor, `s2_rimelm_town01` left `map01` at vsync `70` where retail leaves at `32`. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the engine's.
 
 Under the retail pad pipeline the film also seats the pad the state's last frame latched (`RetailObs::pad_buffer`, libpad's buffer at `0x800840F8` inverted, `World::seat_retail_frame_pad`): the frame after the save reads it before the film's own pad. `kor3_field_route_walk` steps once more under the route walk's Left before turning under the film's Up, and so follows retail onto its warp pad; `tower_field_walk`'s `rng` agrees to its end (`52` to `150` of `150`).
 
@@ -67,7 +69,13 @@ The engine side also seats every wanderer's ambient stream and the world seed
 from the state's RAM (`retail_compare::retail_ambient_streams`,
 `World::seed_ambient_stream`), and `engine.csv` carries the seed word in its
 `rng` column against retail's `walk_film.csv` `rng`: the free-walk stretch agrees
-draw for draw until an engage or a touch separates the two runs.
+draw for draw until an engage or a touch separates the two runs. A stream the
+state holds unstarted (no variant selected, `+0x86` zero, its cursor at the
+head), as one deferred to its placement's halt since the scene's entry, is
+restarted from its head: `doman_field_card_boot`'s flat `21` sits under its
+prologue's budgeted `38 80 3C` until vsync `20`, and its first draw then lands
+on retail's vsync `103`, where the seed's own run had left the stream a wait
+ahead.
 
 A span names any pad button on both sides (`UP`, `CROSS`, `L1`, `TRIANGLE`, `START`, ...); spans that overlap hold their buttons together, so `10-90:UP,10-90:RIGHT` is a diagonal.
 
@@ -87,7 +95,9 @@ It seats each live ambient part's program from the state too (`retail_part_vm`, 
 
 A retail pass reads the pad the probe set one vsync earlier, and a pass is on a game frame, so a pad file made from an engine digest replays on retail two vsyncs early (each row's `tick - 2`, one-vsync presses widened); `retail - 1` of a draw then pairs with the engine tick.
 
-Both sides log the cue ring. Retail's `cues` column is the ring's four ids (`0x8007B6D8`, `-1` empty), and an id that newly fills a slot is a push (the ager empties a played slot the frame after, so a re-push shows as a new fill). The engine's is the ids its producers handed out that tick, read off a tap on `World::take_sfx_ring_ops` (`World::open_sfx_ring_tap`), since the session drains the ring for its director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs. Cues the hosts key on their own (the pause menu's blips, `AudioDirector::queue_ui_cue`) are not on the ring and not in the column.
+Both sides log the cue ring. Retail's `cues` column is the ring's four ids (`0x8007B6D8`, `-1` empty), and an id that newly fills a slot is a push (the ager empties a played slot the frame after, so a re-push shows as a new fill). The engine's is the ids its producers handed out that tick, read off a tap on `World::take_sfx_ring_ops` (`World::open_sfx_ring_tap`), since the session drains the ring for its director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs.
+
+The hosts key the pause menu's blips on their own (`AudioDirector::queue_ui_cue`), off the raw edge before the tick, so they are not on the engine's ring; the film asks the same engine rule the hosts do (`field_menu_dispatch::pause_frame_blip`, and a confirm for an open that is not the field VM's) and puts the blip in the column, where retail's ring carries it (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out). The menu films pair every retail push; the host's cursor blip lands two or three vsyncs ahead of retail's, which sounds it on the frame its pad pipeline hands the menu the press, and the host blips a cursor press under the open wipe that retail never sounds.
 
 The first pass differs by construction: a state saved mid-walk has one more
 pass of the old pad queued, as `kor3_field_route_walk`'s first row does.
@@ -183,7 +193,7 @@ The pass clock is the cause only in the last row: with the ring seated, every ot
 ### A turn in flight at the save
 
 A placement's own budgeted turn (`38 <op0> <op1>`, `op1 & 0x7F` non-zero) raises its halt bit, and the walk kernel `FUN_8003774C` turns the actor from the next tick (its case `0x38`, landing when the budget less `+0x54` is at most the frame step) and clears the bit as it lands; the actor tick runs the kernel before the ambient stream (`0x8003BD50`, `0x8003BD98`), and a stream whose `+0x8A & 1` is up defers while the bit stands (`0x800381BC..0x800381C8`).
-The port ran no turn for a placement's own op, so the bit stood for good and `doman`'s flat `21` never wandered; it now arms the kernel's leg (`World::arm_npc_rotate_leg`) and a landed turn clears the bit. 
+The port ran no turn for a placement's own op, so the bit stood for good and `doman`'s flat `21` never wandered; it now arms the kernel's leg (`World::arm_npc_rotate_leg`) and a landed turn clears the bit.
 A film seats a turn the state holds in flight as far along as retail's (`RetailObs::held_turns`, `World::seed_npc_turn`): the seed's own run had armed and landed it long before. A harness seat; `LEGAIA_RC_NO_TURN_SEAT=1` keeps the seed's. Flat `21`'s first draw then lands at vsync `101` against retail's `103`, a frame early, so the film parts there; left frozen, the port had agreed to `103` by never drawing for it at all.
 
 ## Menus and shops in a film
