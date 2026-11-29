@@ -148,8 +148,8 @@
       <tr><td>B</td><td>LZS slot</td><td>Decompress, mutate, recompress, pad back into a fixed slot</td><td>Drops, monster stats, arts power and combos, difficulty scale, custom monster models</td></tr>
       <tr><td>C</td><td>Script operand</td><td>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed</td><td>Chests, shops, encounters, house doors, inn costs, Earth Egg threshold</td></tr>
       <tr><td>D</td><td>MAN relocation</td><td>A record grows or shrinks; every dependent offset is fixed</td><td>Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration</td></tr>
-      <tr><td>E</td><td>Code in the rodata gap</td><td>A hand-assembled routine in preserved SCUS padding, reached by a two-word detour</td><td>Equipment drops, run-away EXP, enemy ally, Seru Bell string</td></tr>
-      <tr><td>F</td><td>Overlay dead region / arena</td><td>Code in an overlay's reference-free zero run, or in the verified-dead SCUS arena</td><td>Shiny Seru, Seru trading, Super Arts list, arts AP override, Delilas Challenge, Delilas party swap, custom items</td></tr>
+      <tr><td>E</td><td>Code in the executable's dead space</td><td>A hand-assembled routine in preserved SCUS padding (the rodata gap) or the verified-dead SCUS arena, reached by a two-word detour</td><td>Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string</td></tr>
+      <tr><td>F</td><td>Overlay dead region</td><td>Code in an overlay's reference-free zero run</td><td>Seru trading, arts AP override, Delilas Challenge, Delilas party swap, custom items</td></tr>
       <tr><td>G</td><td>RAM payload carried on disc</td><td>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader</td><td>Super Arts Pack</td></tr>
     </tbody>
   </table>
