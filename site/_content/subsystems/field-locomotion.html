@@ -121,6 +121,42 @@
     </tbody>
   </table>
   <p>The overworld step comes from a per-scene MAN flag set on exactly the three kingdom maps, and each kingdom's entry script also sets the player's multiplier to <code>0xC00</code>, so the overworld walk is <code>(5 &times; 0xC00) &gt;&gt; 12 = 3</code> units per vsync. Reading a per-frame number in the wrong clock is where "the player moves 1.67&times; too fast" comes from; the port ticks once per vsync with the scalar at 1.</p>
+  <h3 id="player-tick">Where the controller sits in the player's tick</h3>
+  <p>The whole field frame lives inside one pass of the frame driver <code>FUN_80016444</code>. It runs the actor-pool sweeps <code>FUN_8002519C</code>, which call each actor's handler; the player's handler is <code>FUN_801D1344</code>, and the walk controller is one leg of it (<code>jal 0x801D01B0</code> at <code>0x801D16F4</code>). The legs run in this order, and the port's field frame follows it:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The player tick FUN_801D1344, top to bottom, each leg with the condition it runs under. Halt, FUN_800196A4, only while the overworld map display fades up, after which the tick returns. Horizon arm, FUN_801D8258, when either scene word is non-zero. Party sync and party HUD, always. Walk regen then the pad controller FUN_801D01B0, only through the walk gate: player lock clear, system lock clear, warp timer not positive, pad hold zero. Settle, FUN_801D1BA0, always. Clip change, when the wanted clip differs from the latch. Zone re-query, on the follow arm with scratchpad bit 22 raised. Camera: the follow pair when the player is free or scratchpad bit 16 is raised, otherwise the held camera. Frame end, FUN_800172C0, always.">
+      <defs><marker id="fl-pt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="8" y="14">leg, in order</text><text class="dg-edge-label" x="340" y="14">runs when</text>
+      <rect class="dg-node-warn" x="8" y="22" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="41">Halt</text><text class="dg-sub" x="163" y="57">FUN_800196A4</text>
+      <path class="dg-edge" d="M163 66 L163 76" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="41">only while the overworld map display fades up (_DAT_8007BAF4 != 0):</text><text class="dg-sub dg-start" x="340" y="57">the player is locked, this one leg runs and the tick returns</text>
+      <rect class="dg-node" x="8" y="78" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="97">Horizon arm</text><text class="dg-sub" x="163" y="113">FUN_801D8258</text>
+      <path class="dg-edge" d="M163 122 L163 132" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="105">when either scene word _DAT_8007BCD0 / _DAT_8007BCD4 is non-zero</text>
+      <rect class="dg-node" x="8" y="134" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="153">Party sync, party HUD</text><text class="dg-sub" x="163" y="169">FUN_801CF754, FUN_801D0D38</text>
+      <path class="dg-edge" d="M163 178 L163 188" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="161">always</text>
+      <rect class="dg-node-accent" x="8" y="190" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="209">Walk regen, then the pad controller</text><text class="dg-sub" x="163" y="225">FUN_801D0B90, FUN_801D01B0</text>
+      <path class="dg-edge" d="M163 234 L163 244" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="209">the walk gate: player lock clear, system lock 0x1F800394 &amp; 0x400 clear,</text><text class="dg-sub dg-start" x="340" y="225">warp timer not positive, pad hold zero</text>
+      <rect class="dg-node" x="8" y="246" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="265">Settle</text><text class="dg-sub" x="163" y="281">FUN_801D1BA0</text>
+      <path class="dg-edge" d="M163 290 L163 300" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="273">always</text>
+      <rect class="dg-node" x="8" y="302" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="321">Clip change</text><text class="dg-sub" x="163" y="337">FUN_80024E08</text>
+      <path class="dg-edge" d="M163 346 L163 356" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="329">when the wanted clip _DAT_8007B8F8 differs from the latch _DAT_8007B8A2</text>
+      <rect class="dg-node" x="8" y="358" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="377">Zone re-query</text><text class="dg-sub" x="163" y="393">FUN_801DE234, FUN_801DE3E0</text>
+      <path class="dg-edge" d="M163 402 L163 412" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="385">on the follow arm, with scratchpad bit 22 raised</text>
+      <rect class="dg-node" x="8" y="414" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="433">Camera</text><text class="dg-sub" x="163" y="449">FUN_801DB510 + FUN_801DAA50, or FUN_801D9D30</text>
+      <path class="dg-edge" d="M163 458 L163 468" marker-end="url(#fl-pt-arrow)"/>
+      <text class="dg-sub dg-start" x="340" y="433">follow arm: the player free (both locks clear) or scratchpad bit 16 raised;</text><text class="dg-sub dg-start" x="340" y="449">otherwise the held camera, FUN_801D9D30</text>
+      <rect class="dg-node" x="8" y="470" width="310" height="44" rx="4"/><text class="dg-label" x="163" y="489">Frame end</text><text class="dg-sub" x="163" y="505">FUN_800172C0</text>
+      <text class="dg-sub dg-start" x="340" y="497">always</text>
+    </svg>
+    <figcaption>One call of the player's handler. The highlighted leg is the subject of this page; <code>FUN_800172C0</code>, the frame end, is the routine that turns the camera into the GTE's registers (<a href="renderer.html#view-matrix">renderer</a>).</figcaption>
+  </figure>
+  <p>Between the HUD and the gate the tick drains the pad hold <code>_DAT_8007B6B4</code> by the frame step, clamped at zero. The walk-regen tick sits <strong>inside</strong> the gate and <strong>ahead of</strong> the controller, so it waits out every frame the player is held. The gates ahead of the controller are locks and timers, not a cadence gate.</p>
 </section>
 
 <section class="doc-section" id="press-latency" data-doc="the-frame-denomination-law">
