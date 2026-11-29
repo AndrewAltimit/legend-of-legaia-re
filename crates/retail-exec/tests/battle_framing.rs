@@ -6,7 +6,7 @@
 //! and raw depth; the per-art tail `FUN_801D71B8` is stubbed.
 
 use crate::common::{Rng, disc, scus_cpu};
-use legaia_engine_battle_vm::battle_attack_camera::AttackCamCtx;
+use legaia_engine_battle_vm::battle_attack_camera::{AttackCamCtx, outer_gate};
 use legaia_engine_battle_vm::battle_cam_script::{
     ActionFraming, AttackCamChannels, BattleCamActor, BattleCamPhase, BattleCamera,
     PostActionTarget, prescale_tr_z,
@@ -60,7 +60,16 @@ fn the_action_framings_are_retails() {
     cpu.mem
         .load(OVERLAY_BASE, &disc.read_entry(898).expect("PROT 0898"));
     cpu.mem.wr32(CTX_PTR, CTX);
-    cpu.stub(ART_TAIL, 0);
+    // The per-art tail is logged, not run: its call is the shared tail's
+    // outer gate (`0x801D7138..0x801D7180`), held against `outer_gate`.
+    let tails: Rc<RefCell<u32>> = Rc::default();
+    {
+        let tails = tails.clone();
+        cpu.hook(ART_TAIL, move |r, _| {
+            *tails.borrow_mut() += 1;
+            r.r[psx_retail_exec::V0] = 0;
+        });
+    }
     let shots: Rc<RefCell<Vec<Tween>>> = Rc::default();
     {
         let shots = shots.clone();
@@ -84,6 +93,7 @@ fn the_action_framings_are_retails() {
     let mut rng = Rng(0x4652_414D);
     let mut failures: Vec<String> = Vec::new();
     let mut hits = [0u32; 3];
+    let mut hits_tail = [0u32; 2];
     for round in 0..120_000 {
         let case = 6 + rng.below(3);
         let slot = if rng.below(4) == 0 {
@@ -254,8 +264,15 @@ fn the_action_framings_are_retails() {
         }
 
         shots.borrow_mut().clear();
+        *tails.borrow_mut() = 0;
         let stop = cpu.call(FRAMING, &[slot, case]);
         assert_eq!(stop, Stop::Returned, "round {round}");
+        assert_eq!(
+            *tails.borrow() == 1,
+            outer_gate(u32::from(option), target as u8),
+            "round {round} case {case}: option {option} target {target}: the per-art tail's gate"
+        );
+        hits_tail[usize::from(*tails.borrow() == 1)] += 1;
         let Some(&(rot, tr, focus, dur)) = shots.borrow().first() else {
             continue;
         };
@@ -333,8 +350,18 @@ fn the_action_framings_are_retails() {
         let (pose, raw) = cam.framing_case_pose(case as u8).expect("case");
         hits[case as usize - 6] += 1;
 
-        let ryaw = i32::from(rot[1] as u16 & 0xFFF);
-        let pyaw = (pose.yaw as i32).rem_euclid(0x1000);
+        // Case 7's yaw as the builder takes it: its one-way unwrap
+        // (`0x801D6700`) adds a full turn below the live yaw, which decides
+        // which way the tween swings. The other cases hand the builder an
+        // unreduced sum the port keeps in one turn.
+        let (ryaw, pyaw) = if case == 7 {
+            (i32::from(rot[1] as i16), pose.yaw as i32)
+        } else {
+            (
+                i32::from(rot[1] as u16 & 0xFFF),
+                (pose.yaw as i32).rem_euclid(0x1000),
+            )
+        };
         let want = (
             i32::from(rot[0]),
             ryaw,
@@ -370,6 +397,7 @@ fn the_action_framings_are_retails() {
     }
     eprintln!("{} of {:?} differ", failures.len(), hits);
     assert!(hits.iter().all(|h| *h > 10_000), "{hits:?}");
+    assert!(hits_tail.iter().all(|h| *h > 1_000), "{hits_tail:?}");
     assert!(
         failures.is_empty(),
         "{} rounds differ:\n{}",
