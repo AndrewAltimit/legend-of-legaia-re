@@ -172,6 +172,15 @@ pub enum EnvDrawDrop {
         world_x: i32,
         world_z: i32,
     },
+    /// A placed record without
+    /// [`FLAG_MESH_DRAWN`](legaia_scene_formats::field_objects::FLAG_MESH_DRAWN):
+    /// both placed-object sweeps hand its actor the spawn template's draw kind
+    /// `0` (`FUN_8003A55C` at `0x8003A66C..0x8003A698`, `FUN_801D7B50` as
+    /// [`WindowSpawn::drawn`](legaia_engine_field::field_regions::WindowSpawn::drawn)),
+    /// which the render dispatcher `FUN_8001ADA4` sends to its no-draw exit.
+    /// The actor exists - its bind record runs (`jiji`'s five counter
+    /// records, descriptor `0x101`, flags `0x15`) - and draws nothing.
+    NotDrawn { world_x: i32, world_z: i32 },
 }
 
 /// Select the scene's **environment geometry pack** entry: the scene-owned

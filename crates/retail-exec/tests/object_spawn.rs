@@ -47,7 +47,12 @@ fn the_object_sweep_binds_what_retail_binds() {
     let index = index();
     // The spawn: a fresh actor seated on the position block `a0` points at.
     let spawned: Rc<RefCell<Vec<u32>>> = Rc::default();
+    // The template's draw kind `+0x14` at each spawn, which `FUN_80020DE0`
+    // copies to the actor's `+0x56`: `5` when the descriptor's flags carry
+    // `0x2`, else `0` (`0x8003A66C..0x8003A698`).
+    let kinds: Rc<RefCell<Vec<u16>>> = Rc::default();
     let log = spawned.clone();
+    let kind_log = kinds.clone();
     cpu.hook(SPAWN, move |r, m| {
         let n = log.borrow().len() as u32;
         let actor = ACTORS + n * ACTOR_STRIDE;
@@ -56,6 +61,9 @@ fn the_object_sweep_binds_what_retail_binds() {
             let v = m.rd16(r.r[A0] + k * 2);
             m.wr16(actor + 0x14 + k * 2, v);
         }
+        kind_log
+            .borrow_mut()
+            .push(m.rd16(r.r[psx_retail_exec::A1] + 0x14));
         log.borrow_mut().push(actor);
         r.r[V0] = actor;
     });
@@ -66,7 +74,7 @@ fn the_object_sweep_binds_what_retail_binds() {
     cpu.mem.load(MAN, &man);
     cpu.mem.wr32(MAN_PTR, MAN);
     let mut rng = Rng(0x4F42_4A53);
-    let (mut scenes, mut binds, mut shared, mut failures) = (0, 0, 0, Vec::new());
+    let (mut scenes, mut binds, mut shared, mut undrawn, mut failures) = (0, 0, 0, 0, Vec::new());
     for name in index.cdname_scene_names() {
         let Ok(scene) = Scene::load(&index, &name) else {
             continue;
@@ -85,6 +93,7 @@ fn the_object_sweep_binds_what_retail_binds() {
         cpu.mem.load(MAP, &image);
         cpu.mem.wr32(MAP_PTR, MAP);
         spawned.borrow_mut().clear();
+        kinds.borrow_mut().clear();
         cpu.step_budget = 50_000_000;
         assert_eq!(cpu.call(SWEEP, &[]), Stop::Returned, "{name}");
         let mut retail: Vec<Spawn> = Vec::new();
@@ -142,6 +151,14 @@ fn the_object_sweep_binds_what_retail_binds() {
         // angles and script id.
         let triggers: Vec<_> = k1p.iter().chain(&k1f).cloned().collect();
         let objects = object_script_bind_objects(&image, &triggers, &ladder);
+        let port_kinds: Vec<u16> = objects.iter().map(|b| b.draw_kind).collect();
+        if port_kinds != *kinds.borrow() && failures.len() < 12 {
+            failures.push(format!(
+                "{name}: bind draw kinds {port_kinds:?}, retail templates {:?}",
+                kinds.borrow()
+            ));
+        }
+        undrawn += kinds.borrow().iter().filter(|&&k| k == 0).count();
         let port_binds: Vec<_> = objects
             .iter()
             .map(|b| (b.seat, b.seat_y as u16, b.rot, b.record as u16))
@@ -197,7 +214,9 @@ fn the_object_sweep_binds_what_retail_binds() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     eprintln!(
-        "{scenes} scenes, {binds} object binds, {shared} on a record an earlier object binds"
+        "{scenes} scenes, {binds} object binds, {shared} on a record an earlier object binds, \
+         {undrawn} on draw kind 0"
     );
     assert!(scenes > 100 && binds > 500, "{scenes} {binds}");
+    assert!(undrawn > 0, "no bound object spawned on draw kind 0");
 }

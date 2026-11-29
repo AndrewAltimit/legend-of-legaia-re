@@ -1063,6 +1063,11 @@ pub struct ObjectScriptBind {
     pub rot: [u16; 3],
     /// The bind-time height, `+0x16` (`ladder[nibble] + y_off`).
     pub seat_y: i16,
+    /// The spawn template's draw kind `+0x14`, which `FUN_80020DE0` copies to
+    /// the actor's `+0x56`: [`crate::field_channels::SEATED_DRAW_KIND`] when
+    /// the descriptor's flags carry the mesh bit `0x2`, else `0`, an actor
+    /// that runs its record and never draws (`0x8003A66C..0x8003A698`).
+    pub draw_kind: u16,
 }
 
 impl ObjectScriptBind {
@@ -1078,6 +1083,7 @@ impl ObjectScriptBind {
             seat,
             rot: [0; 3],
             seat_y: 0,
+            draw_kind: crate::field_channels::SEATED_DRAW_KIND,
         }
     }
 }
@@ -1112,6 +1118,11 @@ pub fn object_script_bind_objects(
             let t = triggers
                 .iter()
                 .find(|t| (t.tile_x, t.tile_z) == obj.key_tile)?;
+            let base =
+                usize::from(obj.descriptor) * crate::field_regions::MAP_OBJECT_DESCRIPTOR_STRIDE;
+            let flags = map
+                .get(base + 0x12..base + 0x14)
+                .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
             Some(ObjectScriptBind {
                 record: usize::from(t.record),
                 tile: obj.tile,
@@ -1119,6 +1130,11 @@ pub fn object_script_bind_objects(
                 seat: obj.world,
                 rot: obj.rot,
                 seat_y: obj.seat_y(runtime_ladder),
+                draw_kind: if flags & 2 != 0 {
+                    crate::field_channels::SEATED_DRAW_KIND
+                } else {
+                    0
+                },
             })
         })
         .collect()

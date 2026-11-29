@@ -123,7 +123,8 @@ fn placement(pack_index: Option<u16>, nibble: Option<u8>, y_off: i16) -> Placeme
         floor_nibble: nibble,
         floor_corner_nibbles: None,
         pack_index,
-        flags: 0x4,
+        // Placed, with the mesh bit: the `0x16` family's draw-relevant bits.
+        flags: 0x6,
         rot_x: 0,
         rot_y: 0x400,
         rot_z: 0,
@@ -457,4 +458,32 @@ fn a_flagged_placed_record_is_exempt_from_the_near_reject() {
     d.near_reject_exempt = true;
     assert!(!placed_draw_near_culled(&d, 0.0));
     assert!(!placed_draw_near_culled(&d, -423.0));
+}
+
+/// A placed record without the mesh bit `0x2` spawns on draw kind `0` in both
+/// sweeps (`FUN_8003A55C` at `0x8003A66C..0x8003A698`) and never draws: the
+/// placed layer drops it (`jiji`'s counters, flags `0x15`), while the bind-less
+/// terrain / decoration resolve, whose sweeps do not test the bit, keeps it.
+#[test]
+fn a_placed_record_without_the_mesh_bit_draws_nothing() {
+    let env_tmds = vec![10, 11, 12];
+    let mut counter = placement(Some(0), None, 0);
+    counter.flags = 0x15;
+    let binds = HashMap::from([(
+        (2u8, 3u8),
+        ObjectBind {
+            record: 3,
+            anim_id: 0,
+        },
+    )]);
+    let (draws, drops) = resolve_placed_env_draws(
+        &env_tmds,
+        std::slice::from_ref(&counter),
+        None,
+        Some(&binds),
+    );
+    assert!(draws.is_empty());
+    assert!(matches!(drops.as_slice(), [EnvDrawDrop::NotDrawn { .. }]));
+    let (draws, _) = resolve_env_draws(&env_tmds, &[counter], None);
+    assert_eq!(draws.len(), 1, "the bind-less sweeps draw it");
 }
