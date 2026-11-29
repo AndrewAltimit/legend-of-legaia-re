@@ -120,6 +120,11 @@ impl PlayWindowApp {
             suppressed,
             projected_y,
         );
+        legaia_engine_screens::field_screens::field_party_hud_note_cost(
+            &self.field_party_hud,
+            &mut self.session.host.world,
+            suppressed,
+        );
         // The overworld's idle (`0xA0`) outlasts the run before the capture
         // tick, so the rearm hold above cannot reach a short retail
         // countdown on its own: clamp the running countdown as well.

@@ -1563,8 +1563,9 @@ pub fn streamed_pack_read_vsyncs(index: &ProtIndex, scene: &Scene) -> u32 {
 
 /// A field scene's static frame-cost inputs: each terrain decoration draw and
 /// placed object with its pack mesh's primitive and vertex counts, and the
-/// `.MAP` grid's walk-visible ground cells. `None` for a world map (its
-/// ground and sweep are another emitter's) or a scene with no `.MAP`.
+/// `.MAP` grid's walk-visible ground cells, or for a kingdom overworld the
+/// overworld emitter's mark (`FieldCostTable::overworld`). `None` for a
+/// scene with no `.MAP`.
 pub fn field_cost_table(
     index: &ProtIndex,
     scene: &Scene,
@@ -1573,9 +1574,10 @@ pub fn field_cost_table(
 ) -> Option<legaia_engine_core::world::field_frame_cost::FieldCostTable> {
     use legaia_engine_core::world::field_frame_cost::{CostCell, CostPlaced, FieldCostTable};
     use legaia_engine_scene::field_env;
-    if legaia_engine_scene::scene::is_world_map_scene(&scene.name) {
-        return None;
-    }
+    // A kingdom overworld's sweep is PROT 0901's clone of the field's
+    // (`FUN_801F69D8`, the same per-cell gates), and its ground is the
+    // overworld emitter's (`FUN_801F89B8`), which the table marks.
+    let overworld = legaia_engine_scene::scene::is_world_map_scene(&scene.name);
     let map = scene.field_map_bytes(index).ok().flatten()?;
     let env = field_env::env_pack_tmd_indices(scene, res);
     let lut = scene.field_floor_height_lut(index).ok().flatten();
@@ -1780,9 +1782,14 @@ pub fn field_cost_table(
                 }
             })
             .collect(),
-        ground: FieldCostTable::ground_from_map(&map),
+        ground: if overworld {
+            Vec::new()
+        } else {
+            FieldCostTable::ground_from_map(&map)
+        },
         ground_tiers,
         ground_sorted,
+        overworld,
         npc_prims: npc_prims.0,
         npc_meshes: npc_prims.1,
         npc_spawns: npc_prims.2,

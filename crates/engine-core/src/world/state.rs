@@ -107,6 +107,10 @@ pub struct World {
     /// (`World::note_field_frame_vsync_wait`): its `VSync(0)` holds the
     /// frame one vblank longer.
     pub field_cost_vsync_wait: bool,
+    /// The host built the field party HUD's panel on the frame in flight
+    /// (`World::note_field_hud_drawn`): the readout `FUN_801D0D38` builds
+    /// inside the player's tick once its idle countdown runs out.
+    pub field_cost_hud_drawn: bool,
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -527,6 +531,7 @@ impl World {
             field_cost_open_cyclers: (0, 0, 0),
             field_cost_event_cycles: 0,
             field_cost_vsync_wait: false,
+            field_cost_hud_drawn: false,
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),

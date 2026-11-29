@@ -103,6 +103,13 @@ impl LegaiaRuntime {
                 projected_y,
             );
         }
+        if let Some(h) = self.scene_host.host_mut() {
+            legaia_engine_screens::field_screens::field_party_hud_note_cost(
+                &self.field_party_hud,
+                &mut h.world,
+                suppressed,
+            );
+        }
     }
 
     /// Resolve this frame's **passive-ability badge column** into

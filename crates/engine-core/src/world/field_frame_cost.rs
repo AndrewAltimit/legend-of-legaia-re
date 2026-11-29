@@ -163,6 +163,13 @@ pub struct FieldCostTable {
     /// The decoration draws' pack meshes as their leaves walk them, one per
     /// distinct mesh ([`CostCell::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    /// A kingdom overworld's table (`map01..map03`): its decoration cells
+    /// are the field sweep's, run by PROT 0901's clone of it
+    /// (`FUN_801F69D8`), and its ground is the overworld emitter
+    /// `FUN_801F89B8`'s, which walks every cell of the window
+    /// ([`FieldFrameFeatures::overworld_ground_cells`]); [`Self::ground`] is
+    /// empty.
+    pub overworld: bool,
 }
 
 impl FieldCostTable {
@@ -587,6 +594,23 @@ pub struct FieldFrameFeatures {
     pub player_near_rejected: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
+    /// The field party HUD's panel the player's tick builds this frame
+    /// (`FUN_801D0D38`): its members, and the digits of the five numbers
+    /// each column prints (level, HP, HP max, MP, MP max). Zero members when
+    /// the panel is not built.
+    pub hud_members: u32,
+    pub hud_digits: u32,
+    /// A kingdom overworld's frame: the sweep's draws take PROT 0901's leaf
+    /// bank, and its ground is the overworld emitter's.
+    pub overworld: bool,
+    /// A kingdom overworld's ground: the window rows and cells the
+    /// overworld emitter `FUN_801F89B8` walks.
+    pub overworld_ground_rows: u32,
+    pub overworld_ground_cells: u32,
+    /// Charge the frame the interrupts of the vblanks its time spans
+    /// ([`WorldToggles::field_cost_irq_count`](super::WorldToggles::field_cost_irq_count))
+    /// rather than a share per hblank of work.
+    pub irq_by_vblank: bool,
 }
 
 impl World {
@@ -695,6 +719,50 @@ impl World {
         if !std::mem::replace(&mut self.field_cost_vsync_wait, true) {
             self.field_cost_reprice_due |= self.toggles.field_cost_own_draw;
         }
+    }
+
+    /// The host built the field party HUD's panel on the game frame in flight,
+    /// or did not. `FUN_801D0D38` runs inside the player's tick
+    /// (`jal 0x801D0D38` at `0x801D1660`) and, once its idle countdown runs
+    /// out, prints a column per party member: `214` cycles a frame on its
+    /// suppress or countdown arm, `12688` with one member and `33107..38239`
+    /// with three (`retail-exec frame-cost --funcs 801D0D38` over the
+    /// library's field states). The frame-cost model prices it under
+    /// [`WorldToggles::field_cost_hud`](super::WorldToggles::field_cost_hud)
+    /// ([`FieldFrameFeatures::hud_members`]); a host calls this once a frame
+    /// with what its own HUD decided.
+    ///
+    /// REF: FUN_801D0D38
+    pub fn note_field_hud_drawn(&mut self, drawn: bool) {
+        self.field_cost_hud_drawn = drawn;
+    }
+
+    /// The members and printed digits of the party HUD's panel
+    /// ([`FieldFrameFeatures::hud_members`]): the party count `0x80084594`
+    /// the column loop walks (`0x801D1010..0x801D1174`), each column's level
+    /// and HP / MP pairs. `(0, 0)` while no panel is built.
+    fn field_cost_hud_panel(&self) -> (u32, u32) {
+        if !self.field_cost_hud_drawn || !self.toggles.field_cost_hud {
+            return (0, 0);
+        }
+        let digits = |v: u32| v.max(1).ilog10() + 1;
+        let count = usize::from(self.party.party_count).min(3);
+        let mut n = 0;
+        let mut d = 0;
+        for ordinal in 0..count {
+            let slot = self.party_roster_slot(ordinal);
+            let Some(rec) = self.party.roster.members.get(slot) else {
+                continue;
+            };
+            let h = rec.hp_mp_sp();
+            n += 1;
+            d += digits(u32::from(rec.magic_rank()))
+                + [h.hp_cur, h.hp_max, h.mp_cur, h.mp_max]
+                    .into_iter()
+                    .map(|v| digits(u32::from(v)))
+                    .sum::<u32>();
+        }
+        (n, d)
     }
 
     /// The model's price of what the field draws now, CD-XA load included,
@@ -931,13 +999,19 @@ impl World {
     }
 
     /// Whether the field model prices this mode's frames: a field or a
-    /// cutscene.
+    /// cutscene, and a kingdom overworld under
+    /// [`WorldToggles::world_map_frame_cost`](super::WorldToggles::world_map_frame_cost).
     pub fn field_frame_priced_mode(&self) -> bool {
-        matches!(
-            self.mode,
+        match self.mode {
             legaia_engine_mode::mode::SceneMode::Field
-                | legaia_engine_mode::mode::SceneMode::Cutscene
-        )
+            | legaia_engine_mode::mode::SceneMode::Cutscene => true,
+            // A kingdom overworld's frames, once its table is installed.
+            legaia_engine_mode::mode::SceneMode::WorldMap => {
+                self.toggles.world_map_frame_cost
+                    && self.field_cost_table.as_ref().is_some_and(|t| t.overworld)
+            }
+            _ => false,
+        }
     }
 
     /// Drop the model's price once the world has left the modes it prices
@@ -1022,8 +1096,12 @@ impl World {
         let table = self.field_cost_table.as_ref()?;
         let view = self.npcs.cull_view.as_ref()?;
         let cells: ViewCells = view_cells(view);
+        let (hud_members, hud_digits) = self.field_cost_hud_panel();
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
+            hud_members,
+            hud_digits,
+            irq_by_vblank: self.toggles.field_cost_irq_count,
             ..FieldFrameFeatures::default()
         };
         let outcome_gte = (self.toggles.derived_frame_cost
@@ -1072,6 +1150,17 @@ impl World {
             let rows = (w0.max(r1 - 1)..(w0 + cells.span[1].max(0)).min(r3)).len() as u32;
             f.decoration_box_cells = cols * rows;
             f.decoration_rows = cells.span[1].max(0) as u32;
+        }
+        if table.overworld {
+            f.overworld = true;
+            // The overworld emitter walks the window's columns by its rows
+            // (`0x801F89FC..0x801F8A24`, the row loop at `0x801F8A48`, the
+            // cell loop at `0x801F8B28`), every cell an `RTPT` of its two
+            // new corners whatever it then links.
+            let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
+            let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
+            f.overworld_ground_rows = rows as u32;
+            f.overworld_ground_cells = (cols * rows) as u32;
         }
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
@@ -1507,6 +1596,7 @@ mod tests {
             player: None,
             part_meshes: Vec::new(),
             decoration_geoms: Vec::new(),
+            overworld: false,
         }));
         assert_eq!(w.field_frame_features(), None, "no view published");
         w.npcs.cull_view = Some(FieldCullView {
