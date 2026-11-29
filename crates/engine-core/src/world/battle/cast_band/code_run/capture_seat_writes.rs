@@ -183,6 +183,20 @@ impl World {
             CaptureVictimSettle::EitherRestClip => self.chain_seat_on_rest_clip(slot),
             CaptureVictimSettle::Rest => self.chain_seat_settled(slot, false),
             CaptureVictimSettle::RestOrFaded => self.chain_seat_settled(slot, true),
+            CaptureVictimSettle::PartyRestMonsterFaded => {
+                // A monster seat down: the word alone, under the hide or the
+                // defeat fade that walks it out (the engine's resting word `0`
+                // is the neutral one, so a zero under a lowered flag is lit).
+                // PORT: overlay_cast_white_shield_0955_801f767c (PROT 0955; Terror Scream arm 4's settle, 0x801F7EB0..0x801F7F18)
+                match self.actors.get(slot) {
+                    Some(a) if slot >= usize::from(self.party.party_count) && a.battle.hp == 0 => {
+                        !a.active
+                            || (a.battle.render_flag != 0
+                                && a.battle.render_color & 0x00FF_FFFF == 0)
+                    }
+                    _ => self.chain_seat_settled(slot, false),
+                }
+            }
         }
     }
 

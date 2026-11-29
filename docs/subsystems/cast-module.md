@@ -5141,6 +5141,18 @@ tail; Medusa `0x83` and Nurga `0x84` never cast it either. The
 `capture_cameras` differential holds the census
 (`terror_scream_casters_all_sit_in_a_framed_band`). Grade `disassembly` + disc data.
 
+Arm 4 drains its word and then waits on the victim, and the wait forks on the victim's
+seat before its HP (`sltiu v0,s1,0x3` at `0x801F7EB0`): a standing victim settles on
+idle clip `0`, a fallen party seat on the down clip `8`, and a fallen monster seat only
+once its prim word `+0x04` reads `0`, with no clip read at all (`0x801F7EE4..0x801F7F18`).
+Melt Spray (`0x801F85F8..0x801F8660`) and Kiss of Death (`0x801F8E14..0x801F8E7C`)
+carry the same fork, so every PROT 0955 body takes
+`CaptureVictimSettle::PartyRestMonsterFaded`: a monster the cast felled holds the arm
+through its defeat fade. A pass the wait holds is still one drain of the word
+(`ModuleCountdown::drain_above_or_unsettled`); the port drained the rest of the pass
+again on each held tick. The `capture_cameras` differential aims every third Terror Scream
+round at a monster seat and fells some of them. Grade `disassembly`.
+
 ### PROT 0955 (White Shield, Power Charge, Melt Spray)
 
 <a id="prot-0955-white-shield-power-charge-melt-spray"></a>

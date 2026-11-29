@@ -586,6 +586,21 @@ impl ModuleCountdown {
         self.holds_after_drain(MODULE_DRAIN_PER_TICK, threshold)
     }
 
+    /// [`Self::drain_above`], then also hold on an unsettled seat: the arm
+    /// that drains its word and then polls a seat (`subu; bgtz` and the poll
+    /// behind it). A pass the poll holds is still one drain of the pass
+    /// (retail's one `subu`), so the rest of the pass drains only on the tick
+    /// the arm leaves.
+    pub fn drain_above_or_unsettled(&mut self, threshold: i32, settled: bool) -> bool {
+        self.0 -= MODULE_DRAIN_PER_TICK;
+        if self.0 > threshold || !settled {
+            true
+        } else {
+            self.drain_rest(MODULE_DRAIN_PER_TICK);
+            false
+        }
+    }
+
     /// Drain, then report whether the word is still non-negative - the
     /// `subu; bgez` form of the gate (PROT 0905), which holds one pass longer
     /// than [`Self::drain_above`]`(0)` on a word that lands on zero.

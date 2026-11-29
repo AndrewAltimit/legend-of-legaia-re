@@ -113,7 +113,7 @@ pub fn power_charge_camera(
         }
         3 => {
             arm.drift = Some(push);
-            if st.countdown.drain_above(0) || !st.victim_settled {
+            if st.countdown.drain_above_or_unsettled(0, st.victim_settled) {
                 arm.hold = true;
             }
         }

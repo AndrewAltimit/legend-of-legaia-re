@@ -360,9 +360,8 @@ pub fn gigaton_press_camera(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureVictimSettle {
     /// A standing victim back on clip `0`, a fallen one on the down clip `8`
-    /// (PROT 0955's Terror Scream, Kiss of Death and Melt Spray, PROT 0952's
-    /// Bloody Horns, PROT 0950's Rolling Flare: `lhu +0x14C`, then `lbu
-    /// +0x1D9` against `0` or `8`). PROT 0951's Scythe Wind also lets a
+    /// (PROT 0952's Bloody Horns, PROT 0950's Rolling Flare: `lhu +0x14C`,
+    /// then `lbu +0x1D9` against `0` or `8`). PROT 0951's Scythe Wind also lets a
     /// fallen victim through once its prim word `+0x04` is `0`
     /// (`0x801F8110..0x801F8128`); a party seat's word is `0` only while a
     /// cast hides it, which nothing does under Scythe Wind's settle, and the
@@ -378,6 +377,14 @@ pub enum CaptureVictimSettle {
     /// while its arm 0 has the whole field hidden (`sw zero,0x4`), so a victim
     /// the crystals fell settles at once.
     RestOrFaded,
+    /// A standing victim back on clip `0`; a fallen party seat on the down
+    /// clip `8`, a fallen monster seat once its prim word `+0x04` reads `0`
+    /// and never on a clip. PROT 0955's three bodies fork on the victim's
+    /// seat first (`sltiu v0,s1,0x3`): Terror Scream's arm 4
+    /// (`0x801F7EB0..0x801F7F18`), Melt Spray's (`0x801F85F8..0x801F8660`)
+    /// and Kiss of Death's (`0x801F8E14..0x801F8E7C`). A monster the cast
+    /// felled holds the arm until its defeat fade has walked the word out.
+    PartyRestMonsterFaded,
 }
 
 /// The [`CaptureVictimSettle`] rule of capture body `body` in PROT `entry`.
@@ -385,6 +392,7 @@ pub fn capture_victim_settle(entry: u32, body: Option<u32>) -> CaptureVictimSett
     match (entry, body) {
         (962, Some(BLADE_BREATH_BODY | GIGATON_PRESS_BODY)) => CaptureVictimSettle::EitherRestClip,
         (949, _) => CaptureVictimSettle::RestOrFaded,
+        (955, _) => CaptureVictimSettle::PartyRestMonsterFaded,
         _ => CaptureVictimSettle::Rest,
     }
 }

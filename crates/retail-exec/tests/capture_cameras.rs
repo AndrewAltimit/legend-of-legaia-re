@@ -730,6 +730,13 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 victim = if round % 2 == 1 { caster } else { 3 };
                 cpu.mem.wr8(ACTOR + caster * STRIDE + 0x1DD, victim as u8);
             }
+            // PROT 0955's settles fork on the victim's seat (`sltiu v0,s1,0x3`):
+            // every third round aims Terror Scream at a monster seat beside
+            // the caster, which its arm 4 waits on by the prim word once down.
+            if body.entry == 955 && body.action == 0x70 && round % 3 == 2 {
+                victim = 3 + (caster - 3 + 1 + round as u32 % 4) % 5;
+                cpu.mem.wr8(ACTOR + caster * STRIDE + 0x1DD, victim as u8);
+            }
             // A spell whose target shape has `& 0x60 == 0` aims at the
             // monster row: the picker names the caster itself or a wounded
             // ally (`0x801EA5E4..0x801EA718`), never a party seat.
@@ -1350,6 +1357,9 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 let victim_settle = match body.action {
                     0x6E => Some(5),
                     0x6F => Some(4),
+                    // Terror Scream's arm 4 (`0x801F7EB0..0x801F7F18`): a
+                    // fallen party victim's clip `8`, a fallen monster's word.
+                    0x70 => Some(4),
                     // Scythe Wind's arm 5 (`0x801F80E8..0x801F8128`), and
                     // Gigaton Press's arm 4 (`0x801F7440..0x801F7454`, a clip of
                     // `0` or `8` whatever the HP).
@@ -1413,6 +1423,17 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                             (false, true) => 8,
                         };
                         cpu.mem.wr8(va_ + 0x1D9, clip);
+                        // A fallen monster under PROT 0955 fades: lit while
+                        // busy, out after (its defeat fade, `+0x21C = 2`), on
+                        // odd rounds with its clip on idle and on even ones
+                        // on the down clip, which retail never reads for it.
+                        let fade_monster = body.entry == 955 && dead && victim >= 3;
+                        if fade_monster {
+                            let word = if busy { 0x1004_0100 } else { 0 };
+                            cpu.mem.wr32(va_ + 4, word);
+                            cpu.mem.wr8(va_ + 0x21C, 2);
+                            cpu.mem.wr8(va_ + 0x1D9, [8, 0][round % 2]);
+                        }
                         // Water Crystals' fallen victim stands lit while
                         // busy, then on odd rounds fades out off its clip.
                         if body.entry == 949 && dead {
@@ -1428,9 +1449,11 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                         while settle_world.actors.len() <= victim as usize {
                             settle_world.actors.push(Default::default());
                         }
+                        settle_world.party.party_count = 3;
                         let sa = &mut settle_world.actors[victim as usize];
                         sa.active = true;
                         sa.battle.render_color = cpu.mem.rd32(va_ + 4);
+                        sa.battle.render_flag = cpu.mem.rd8(va_ + 0x21C);
                         // The host's own flag (`World::capture_victim_settled`)
                         // off the same bytes.
                         st.victim_settled = settle_world.drive_capture_victim_settled(
