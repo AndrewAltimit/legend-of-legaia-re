@@ -3043,7 +3043,8 @@ impl LauncherApp {
             },
             Item::Panel => match self.panel {
                 Panel::Controls => "Back to the options. Right or Tab goes to the keys. In the \
-                                    game, F12 lists the toggle keys too."
+                                    game, F12 lists the toggle keys too; Page Up / Page Down \
+                                    quick save and quick load."
                     .into(),
                 _ => "See and change the keyboard keys. In the game, F12 or Select+Start opens \
                       settings, cheats, scenes, tools and the key list."

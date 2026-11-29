@@ -262,6 +262,8 @@ impl PlayWindowApp {
             // `Print Screen` takes the seat the pack reload leaves free: it
             // is listed whenever no pack is loaded, which is most play.
             .filter(|&&(hk, _)| hk != HostHotkey::Screenshot || self.pack_reload.is_none())
+            // The quick pair has its cell on the first row (`HELP_QUICK`).
+            .filter(|&&(hk, _)| !hk.is_quick_save())
             .map(|&(hk, _)| {
                 let line = if hk.is_action() {
                     states.push(None);
@@ -296,8 +298,11 @@ impl PlayWindowApp {
         let mut y = l.y0 + l.line_h + 2;
         put("Esc", (l.x0, y), ink.key);
         put(HELP_QUIT, (l.x0 + l.key_w[0], y), ink.text);
-        put("F12", (l.x0 + l.col_w, y), ink.key);
-        put(HELP_SELF, (l.x0 + l.col_w + l.key_w[1], y), ink.text);
+        // The quick pair's key is wider than the column's keys: its text
+        // follows its own key, so the column's key cell stays narrow.
+        put(HELP_QUICK_KEYS, (l.x0 + l.col_w, y), ink.key);
+        let quick_key_w = self.font.layout_ascii(HELP_QUICK_KEYS).advance_x as i32 + KEY_TEXT_GAP;
+        put(HELP_QUICK, (l.x0 + l.col_w + quick_key_w, y), ink.text);
         y += l.line_h + 2;
         for (((k, line), &(col, row)), state) in entries.iter().zip(&l.cells).zip(&states) {
             let at = (l.x0 + col * l.col_w, y + row as i32 * l.line_h);
@@ -1056,7 +1061,11 @@ pub(in crate::window) fn diag_rows_top(readout_row: Option<i16>, h: u32) -> i32 
 }
 
 const HELP_QUIT: &str = "Close (2x: quit)";
-const HELP_SELF: &str = "Close (also ?)";
+/// The quick-save pair's one cell, beside `Esc` on the panel's first row:
+/// the panel is full at the disc font's metrics, and `F12` (which opened
+/// it) needs no row of its own.
+const HELP_QUICK_KEYS: &str = "PgUp/Dn";
+const HELP_QUICK: &str = "Quick save/load";
 const HELP_FOOTER: &str = "Rebind pad keys: Options > Key Config";
 /// The footer while the panel holds the game: the rebind pointer and the
 /// reset row, on the keyboard and (`{cross}` filled in) on a controller.
@@ -1272,9 +1281,10 @@ fn help_panel_layout_with(
                 .max()
                 .unwrap_or(0)
         };
-        let keys = [key_w(false, "Esc"), key_w(true, "F12")];
+        let keys = [key_w(false, "Esc"), key_w(true, "")];
         let left_w = keys[0] + text_w(false, HELP_QUIT) + COLUMN_GAP;
-        let right_w = keys[1] + text_w(true, HELP_SELF);
+        let right_w = (keys[1] + text_w(true, ""))
+            .max(width(HELP_QUICK_KEYS) + KEY_TEXT_GAP + width(HELP_QUICK));
         let in_right = right.iter().filter(|r| **r).count();
         let rows = in_right.max(n - in_right);
         let body = (left_w + right_w)
@@ -1414,7 +1424,7 @@ mod help_panel_tests {
     fn entries_without(left_out: HostHotkey) -> Vec<(&'static str, String)> {
         let mut e: Vec<(&'static str, String)> = HOST_HOTKEYS
             .iter()
-            .filter(|&&(hk, _)| hk != left_out)
+            .filter(|&&(hk, _)| hk != left_out && !hk.is_quick_save())
             .map(|&(hk, _)| {
                 let state = match hk {
                     HostHotkey::AudioMute => "muted",
@@ -1517,7 +1527,7 @@ mod help_panel_tests {
         assert_fits(&|s: &str| 6 * s.len() as i32, 13, "6 px metric");
         let l = assert_fits(&|s: &str| 4 * s.len() as i32, 13, "4 px metric");
         // Every hotkey but the screenshot key, and the fullscreen row.
-        let even = HOST_HOTKEYS.len().div_ceil(2);
+        let even = l.cells.len().div_ceil(2);
         assert!(
             l.cells
                 .iter()

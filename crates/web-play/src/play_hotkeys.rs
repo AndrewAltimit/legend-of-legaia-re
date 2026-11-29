@@ -75,7 +75,7 @@ impl LegaiaRuntime {
 
     /// The front-end screens owning the page's frame, as the hotkey gate
     /// reads them.
-    fn hotkey_screens(&self) -> FrontEndScreens {
+    pub(crate) fn hotkey_screens(&self) -> FrontEndScreens {
         FrontEndScreens {
             boot_logos: self.boot_logos_is_active(),
             title: self.boot_title_is_active(),

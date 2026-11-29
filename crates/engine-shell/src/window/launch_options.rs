@@ -1770,6 +1770,9 @@ pub(super) fn key_from_name(name: &str) -> Option<KeyCode> {
         "F12" => KeyCode::F12,
         // The pack reload (`window::pack_reload`).
         "END" => KeyCode::End,
+        // Quick save / quick load (`save_rack_disk::quick_key`).
+        "PAGEUP" | "PGUP" => KeyCode::PageUp,
+        "PAGEDOWN" | "PGDN" => KeyCode::PageDown,
         // The settings page's row reset (`option_keys::panel_key`).
         "DELETE" | "DEL" => KeyCode::Delete,
         "BACKSPACE" => KeyCode::Backspace,
@@ -1973,6 +1976,8 @@ mod key_script_tests {
         names.push("/".to_string());
         names.push("Tab".to_string());
         names.push("End".to_string());
+        names.push("PageUp".to_string());
+        names.push("PageDown".to_string());
         names.push("Home".to_string());
         names.push("Delete".to_string());
         names.push("Backspace".to_string());

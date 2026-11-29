@@ -2008,7 +2008,9 @@ impl OptionRow {
             | H::CheatMaxAp
             | H::CheatEncounters
             | H::ReloadPack
-            | H::Screenshot => {
+            | H::Screenshot
+            | H::QuickSave
+            | H::QuickLoad => {
                 return None;
             }
         })

@@ -575,6 +575,7 @@ enhancement has a retail-faithful off position
 | `F1` | The engine's diagnostic text rows (top left; bottom left while the party readout has that corner) | off | - |
 | `F11`, `Alt+Enter` | Borderless fullscreen (on the play page `F11` alone puts the picture full screen, as its Fullscreen button) | off, remembered | `--fullscreen` / `--windowed` |
 | `End` | Reload the expansion pack in place (see [section 11](#11-playing-an-expansion-pack)) | - | `--expansion-watch` |
+| `Page Up` / `Page Down` | Quick save / quick load: one slot, the running game kept as `quicksave.lgsf` in the saves folder (the play page keeps it in its browser save list as *Quick save*) | - | - |
 
 **Screenshots.** `Print Screen` saves the picture on screen as a PNG, menus
 and text included. The native window writes it into your pictures folder,
@@ -584,6 +585,15 @@ the time (`legaia-town01-1762750000.png`), and says where on the notice line;
 the browser play page downloads the same picture under the same name. A
 desktop that keeps `Print Screen` for its own screenshot tool may not pass the
 key on; the game's shot then needs that shortcut freed.
+
+**Quick save.** `Page Up` writes the game to one quick-save slot and says
+where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,
+the overworld or the title screen (*Quick load: Rim Elm (saved 3 min ago)*).
+The slot is an ordinary `.lgsf` session file, so either host loads the
+other's. Like a dropped save, the keys refuse during a fight, a movie, an open
+menu or a multiplayer room, and say why; they are off in an ironman run (its
+one save is the card's autosave) and under *Original game only* / `--retail`.
+A quick save is not a memory-card save: the in-game Save still writes the card.
 
 In the native window each press shows the toggle's new state at the bottom
 left for a moment (*Ground fog: off*); holding a key toggles once, not
@@ -652,7 +662,8 @@ under the cursor, with a bar on the plate's edge showing where the view is, as
 the settings page has. The play page has the debug camera and the diagnostics bar as
 boxes as well as `F3` and `F1`. **Keys** lists every toggle key with its current state (`F11`
 fullscreen among them; `End` only while an expansion pack is loaded, and
-`PrtSc` for a screenshot in that row's seat otherwise), the key
+`PrtSc` for a screenshot in that row's seat otherwise, and `PgUp/Dn` for the
+quick save beside `Esc` on its first row), the key
 each pad button is on (Cross, Circle, Start, ...), read from the live Key
 Config table, and the mouse's camera controls. Its last line is a reset:
 `Delete`, `Enter` or Cross, pressed twice, puts every key and controller

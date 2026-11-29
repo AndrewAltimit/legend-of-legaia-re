@@ -57,6 +57,15 @@ impl PlayWindowApp {
         if repeat {
             return true;
         }
+        if let Some(op) = match hotkey {
+            HostHotkey::QuickSave => Some(legaia_engine_session::quick_save::QuickOp::Save),
+            HostHotkey::QuickLoad => Some(legaia_engine_session::quick_save::QuickOp::Load),
+            _ => None,
+        } {
+            // An action with its own outcome on the notice line.
+            self.quick_key(op);
+            return true;
+        }
         if hotkey == HostHotkey::ReloadPack {
             // An action with its own outcome on the notice line.
             self.reload_expansion_pack("End");
@@ -87,7 +96,10 @@ impl PlayWindowApp {
             HostHotkey::PreciseMovement => self.key_precise_movement(),
             HostHotkey::Bloom => self.key_bloom(),
             HostHotkey::AmbientOcclusion => self.key_ssao(),
-            HostHotkey::ReloadPack | HostHotkey::Screenshot => {}
+            HostHotkey::ReloadPack
+            | HostHotkey::Screenshot
+            | HostHotkey::QuickSave
+            | HostHotkey::QuickLoad => {}
         }
         let notice = self.hotkey_notice(hotkey);
         self.show_notice(notice);

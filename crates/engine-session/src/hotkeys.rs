@@ -66,10 +66,15 @@ pub enum HostHotkey {
     /// hosts take the key's press or, where the platform delivers only the
     /// release (Windows does for this key), its release: one shot per press.
     Screenshot,
+    /// `Page Up`: quick save - the running game into the one quick-save
+    /// slot ([`crate::quick_save`]).
+    QuickSave,
+    /// `Page Down`: quick load - land the quick-save slot's save.
+    QuickLoad,
 }
 
 /// Every hotkey with its `KeyboardEvent.code`.
-pub const HOST_HOTKEYS: [(HostHotkey, &str); 16] = [
+pub const HOST_HOTKEYS: [(HostHotkey, &str); 18] = [
     (HostHotkey::DiagRows, "F1"),
     (HostHotkey::AudioMute, "F2"),
     (HostHotkey::DebugCamera, "F3"),
@@ -87,6 +92,8 @@ pub const HOST_HOTKEYS: [(HostHotkey, &str); 16] = [
     (HostHotkey::AmbientOcclusion, "Home"),
     (HostHotkey::ReloadPack, "End"),
     (HostHotkey::Screenshot, "PrintScreen"),
+    (HostHotkey::QuickSave, "PageUp"),
+    (HostHotkey::QuickLoad, "PageDown"),
 ];
 
 impl HostHotkey {
@@ -127,6 +134,8 @@ impl HostHotkey {
             HostHotkey::AmbientOcclusion => "ssao",
             HostHotkey::ReloadPack => "reload_pack",
             HostHotkey::Screenshot => "screenshot",
+            HostHotkey::QuickSave => "quick_save",
+            HostHotkey::QuickLoad => "quick_load",
         }
     }
 
@@ -150,14 +159,19 @@ impl HostHotkey {
             HostHotkey::AmbientOcclusion => "Ambient occlusion",
             HostHotkey::ReloadPack => "Reload pack",
             HostHotkey::Screenshot => "Screenshot",
+            HostHotkey::QuickSave => "Quick save",
+            HostHotkey::QuickLoad => "Quick load",
         }
     }
 
     /// The key as a player reads it: `F9`, or `I` for `KeyI`.
     pub fn key_label(self) -> &'static str {
         let code = self.dom_code();
-        if code == "PrintScreen" {
-            return "PrtSc";
+        match code {
+            "PrintScreen" => return "PrtSc",
+            "PageUp" => return "PgUp",
+            "PageDown" => return "PgDn",
+            _ => {}
         }
         code.strip_prefix("Key").unwrap_or(code)
     }
@@ -183,8 +197,18 @@ impl HostHotkey {
     pub fn is_action(self) -> bool {
         matches!(
             self,
-            HostHotkey::CheatMaxAp | HostHotkey::ReloadPack | HostHotkey::Screenshot
+            HostHotkey::CheatMaxAp
+                | HostHotkey::ReloadPack
+                | HostHotkey::Screenshot
+                | HostHotkey::QuickSave
+                | HostHotkey::QuickLoad
         )
+    }
+
+    /// Whether the key is one of the quick-save pair, which a host's help
+    /// lists as one entry (`PgUp/Dn`).
+    pub fn is_quick_save(self) -> bool {
+        matches!(self, HostHotkey::QuickSave | HostHotkey::QuickLoad)
     }
 
     /// Whether a play host refuses this key with `screens` owning its frame:
@@ -258,7 +282,9 @@ pub fn apply_options_hotkey(opts: &mut OptionsState, hotkey: HostHotkey) -> bool
         | HostHotkey::CheatMaxAp
         | HostHotkey::CheatEncounters
         | HostHotkey::ReloadPack
-        | HostHotkey::Screenshot => return false,
+        | HostHotkey::Screenshot
+        | HostHotkey::QuickSave
+        | HostHotkey::QuickLoad => return false,
     }
     true
 }
@@ -289,7 +315,9 @@ pub fn options_hotkey_state(opts: &OptionsState, hotkey: HostHotkey) -> Option<S
         | HostHotkey::CheatMaxAp
         | HostHotkey::CheatEncounters
         | HostHotkey::ReloadPack
-        | HostHotkey::Screenshot => return None,
+        | HostHotkey::Screenshot
+        | HostHotkey::QuickSave
+        | HostHotkey::QuickLoad => return None,
     })
 }
 

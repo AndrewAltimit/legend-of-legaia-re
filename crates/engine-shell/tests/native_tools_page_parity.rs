@@ -160,3 +160,50 @@ fn a_dropped_save_file_loads_from_the_title() {
     assert!(notice.starts_with("Save loaded: "), "{notice}");
     t.display_frame(0, 10);
 }
+
+/// `Page Up` writes the one quick-save slot into the saves folder and
+/// `Page Down` lands it, as the page's twin keys do; an empty slot, a movie
+/// and an ironman run each refuse with a notice naming why.
+#[test]
+fn quick_save_and_quick_load_round_trip_through_the_saves_folder() {
+    let Some(disc) = disc() else { return };
+    let disc = std::path::Path::new(&disc);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let saves = dir.path().join("saves");
+    let mut w = HeadlessPlayWindow::open_in(disc, "town01", &saves).expect("open");
+    w.display_frame(0, 30);
+
+    assert!(w.press_key("PageDown"));
+    assert_eq!(w.notice(), Some("Quick load: no quick save yet"));
+
+    w.session_mut().host.world.party.money = 1357;
+    assert!(w.press_key("PageUp"));
+    let notice = w.notice().expect("a notice").to_string();
+    assert!(notice.starts_with("Quick save: "), "{notice}");
+    let slot = saves.join(legaia_engine_session::quick_save::QUICK_SAVE_FILE);
+    assert_eq!(&std::fs::read(&slot).expect("the slot")[..4], b"LGSF");
+
+    w.session_mut().host.world.party.money = 1;
+    assert!(w.press_key("PageDown"));
+    assert_eq!(w.session().host.world.party.money, 1357);
+    let notice = w.notice().expect("a notice").to_string();
+    assert!(notice.starts_with("Quick load: "), "{notice}");
+    assert!(notice.ends_with("(saved just now)"), "{notice}");
+    w.display_frame(0, 10);
+
+    w.session_mut().host.world.run_rules.rules.ironman = Some(Default::default());
+    assert!(w.press_key("PageUp"));
+    assert_eq!(w.notice(), Some("Quick save: off in an ironman run"));
+    w.session_mut().host.world.run_rules.rules.ironman = None;
+
+    w.stage_movie(600);
+    assert!(w.press_key("PageDown"));
+    assert_eq!(w.notice(), Some("Quick load: not during a movie"));
+    assert_eq!(w.session().host.world.party.money, 1357);
+
+    // The page lands the window's slot file: one format, both hosts.
+    let mut rt = LegaiaRuntime::new();
+    let bytes = std::fs::read(&slot).expect("the slot");
+    let page_notice = rt.play_quick_load(bytes, 0.0).expect("the page loads it");
+    assert!(page_notice.starts_with("Quick load: "), "{page_notice}");
+}

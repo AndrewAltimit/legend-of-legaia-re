@@ -3029,6 +3029,44 @@ div.play-vis-head { cursor: default; }
     }
   }
 
+  const QUICK_SAVE_ID = 'lgsf-quick';
+  function quickNotice(text) {
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice(text);
+    saveMsg(text);
+  }
+
+  /* `Page Up`: the running game into the quick-save slot. */
+  function quickSave() {
+    if (!runtime || typeof runtime.play_quick_save !== 'function') return;
+    let bytes;
+    try { bytes = runtime.play_quick_save(); } catch (err) { quickNotice(String(err.message || err)); return; }
+    let party = [], money = null;
+    try {
+      const sum = JSON.parse(wasm.save_summary_json(bytes));
+      party = sum.party || [];
+      money = sum.money != null ? sum.money : null;
+    } catch (e) { /* the bytes are the save */ }
+    const id = LegaiaSaves.putSession({
+      id: QUICK_SAVE_ID, kind: 'lgsf', name: 'Quick save', scene: active || '', party, money,
+    }, bytes);
+    if (!id) { quickNotice('Quick save: browser storage is full'); return; }
+    let text = '';
+    try { text = runtime.play_quick_save_notice(); } catch (e) { text = 'Quick save: done'; }
+    quickNotice(text);
+  }
+
+  /* `Page Down`: land the quick-save slot's save. */
+  function quickLoad() {
+    if (!runtime || typeof runtime.play_quick_load !== 'function') return;
+    const stored = LegaiaSaves.getSession(QUICK_SAVE_ID);
+    const bytes = stored ? stored.bytes : new Uint8Array(0);
+    const age = stored && stored.meta.updated ? (Date.now() - stored.meta.updated) / 1000 : -1;
+    let text;
+    try { text = runtime.play_quick_load(bytes, age); } catch (err) { quickNotice(String(err.message || err)); return; }
+    resumeLoadedSave();
+    quickNotice(text);
+  }
+
   /* One import path for picked files, stored sessions and ?resume= links.
    * `opts`: { id, name, scene, block, format } - all optional. A card
    * container holding several saves parks a block chooser in the status
@@ -4709,6 +4747,13 @@ div.play-vis-head { cursor: default; }
      * workbench's Play just updated - in place, the player kept where they
      * stand (the native window reloads its `--expansion` folder). */
     reload_pack: () => { if (packLibrary) packLibrary.reloadActive(expansionLive); },
+    /* `Page Up` / `Page Down`: the one quick-save slot, kept in the page's
+     * save store as the entry `lgsf-quick` (the native window's
+     * `quicksave.lgsf`). The engine decides when a key is refused (a fight,
+     * a movie, an open menu, a room, ironman, the original-game mode) and
+     * words every notice (`legaia_engine_session::quick_save`). */
+    quick_save: () => quickSave(),
+    quick_load: () => quickLoad(),
   };
 
   /* Fullscreen `.play-screen` - the canvas wrap plus the minigame status

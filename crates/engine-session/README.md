@@ -110,6 +110,14 @@ makes, which the native window's keyboard handler and the browser page's
 pushes the persisted options onto the world and the camera; both play hosts
 run it ahead of every session tick.
 
+[`quick_save`](src/quick_save.rs) is the quick save / quick load pair
+(`Page Up` / `Page Down` in the hotkey table): one rule for when a press is
+refused (a fight, a movie, an open menu, a multiplayer room, an ironman run,
+the original-game mode), the dropped-save rule it extends, and the notices.
+The slot is an LGSF session file with its resume trailer: `quicksave.lgsf` in
+the native window's saves folder, the entry `lgsf-quick` in the play page's
+browser save store.
+
 [`look_and_feel`](src/look_and_feel.rs) is the *Look and feel* preset over the
 stored options and launch switches (Enhanced, Original, Custom): the native
 launcher's and `F12` panel's first row and the play page's selector all read
