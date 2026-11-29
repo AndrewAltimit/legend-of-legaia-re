@@ -5184,7 +5184,7 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
   .content .table-wrap > table.stack,
   .content .table-wrap > table.stack > tbody,
   .content .table-wrap > table.stack > tbody > tr,
-  .content .table-wrap > table.stack > tbody > tr > td { display: block; width: auto; }
+  .content .table-wrap > table.stack > tbody > tr > :is(td, th) { display: block; width: auto; }
   .content .table-wrap > table.stack > thead {
     position: absolute;
     width: 1px;
@@ -5197,6 +5197,9 @@ dl.kv.stack > dd:last-child { margin-bottom: 0; }
   .content .table-wrap > table.stack > tbody > tr:last-child { border-bottom: 0; }
   .content .table-wrap > table.stack > tbody > tr > td { border: 0; padding: 0.1rem 0.8rem; overflow-wrap: anywhere; text-align: left; }
   .content .table-wrap > table.stack > tbody > tr > td:first-child { font-weight: 600; color: var(--text-bright); }
+  /* A full-width group row (a `th` with a colspan) keeps its band. */
+  .content .table-wrap > table.stack > tbody > tr:has(> th[colspan]) { padding: 0; }
+  .content .table-wrap > table.stack > tbody > tr > th[colspan] { padding: 0.5rem 0.8rem; }
   .content .table-wrap > table.stack > tbody > tr > td:first-child > code:only-child { white-space: normal; }
   .content .table-wrap > table.stack > tbody > tr > td[data-label]:not([data-label=""])::before {
     content: attr(data-label);
