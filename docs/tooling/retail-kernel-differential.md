@@ -881,9 +881,9 @@ frame steps and busy frames, matches `EscapeTimer::tick` and `EscapeTimerHud::st
 fires, the phase machine and its kill bit, the digits and the ink.
 The casino coin counter `FUN_801F0ADC` (`coin_counter`), driven frame by frame with generated pad words over
 every purse and bank shape, matches `coin_exchange` on the cells, the cursor, the hold, the ceiling, the sale and
-the stings, and found the two flag calls the port had no arm for: opening raises system flag `8` and clears the
+the stings, and the two flag calls: opening raises system flag `8` and clears the
 flag the opening script names (`FUN_8003CE9C(_DAT_8007B450 + 2)`, `0x801F0B74..0x801F0B8C`), and a sale raises
-that flag (`0x801F1000..0x801F1010`), so the script that opened the counter could never tell a sale from a walk-off.
+that flag (`0x801F1000..0x801F1010`), which is how the script that opened the counter tells a sale from a walk-off.
 The follow camera's per-frame kernels (`camera_follow`), the ease `FUN_801DB510` with the composer
 `FUN_801DAB90` beneath it and the focus edge clamp `FUN_801DAA50` after it, match `compose`, `ease_step` and
 `clamp_focus` over generated parameter blocks of every mode and sweep nibble, attribute boxes, floors, live
@@ -898,8 +898,8 @@ at every phase. Loaded from a template through `FUN_80020B00` and played out, a 
 `FadeState` shows, including some 40000 vsyncs past its ramp, where retail's halfword duration count wraps positive
 and the port's stays at its end: the channels sit on the target either way. A zero duration differed. The loader's
 `div` (`0x80020B84`) has no `break` guard, so the R3000's quotient ships, `-1` for a non-negative difference and `1`
-for a negative one, and the first tick clamps onto the target; the port had divided by one, and a frame step above
-one then overflowed the channel. No shipped template has a zero duration.
+for a negative one, and the first tick clamps onto the target; the port takes the same quotient, where dividing by one
+would overflow the channel on a frame step above one. No shipped template has a zero duration.
 The two scans of a caster's learned-spell list in the battle overlay (`spell_list_scans`), the killing blow's
 already-known Seru test `FUN_801E91E8` and the summon return's "No effect." pass `FUN_801F3C34`, match over lists of
 every length and every gate once the first compares as the bytes do: `id - 0x80` is a word (`0x801E92B0`), so an id
@@ -925,10 +925,10 @@ arm re-floors every placement every tick (`field_npc_height`); the second only r
 that reads the player context's `+0x8C` / `+0x8D` after a `0x23`.
 The seat `4C 51` is the op the port hands its host whole, so a second pass steps it on the real `World`, as a live
 placement channel's op, and compares the tile on the context and on the drawn seat, the party-bank bit, `+0x62`,
-`+0x5C` and the stored heading. Every seat matched but the hide box: the host returned early on tile `(127, 127)`, a
-guard left from when the op started a walk, where the arm writes it like any tile (`0x801E1880`, `0x801E1898`) and
+`+0x5C` and the stored heading. Every seat matches, the hide box included: the host takes tile `(127, 127)` with no early return, as
+the arm writes it like any tile (`0x801E1880`, `0x801E1898`) and
 the cull hides the actor. `town01`'s blackboard tour parks the villagers round the map that way and re-seats them
-with `CC <id> C3`, which the talk runner then ran on the talker's own context; both now land on the placement. The
+with `CC <id> C3`, which the talk runner runs on the placement, not the talker's own context. The
 player arm keeps the guard, unmeasured against the follow camera.
 The separation driver `FUN_80051078`, run over the actor table against `World::tick_battle_separation`
 (`separation`), found two. Its gate is each seat's colour word `+0x04` (`0x800510B4..0x800510DC`), where the
@@ -1747,9 +1747,9 @@ The battle weapon trail runs whole: the band emitter `FUN_800485BC` with the bil
 `FUN_800195A8` live beneath it (`weapon_trail`), its sweep driver `FUN_80048310` and the trigger
 `FUN_8005112C`. The emitter hands the projector a box of half-size `1` and points all four of its
 out-pointers at one slot, so the point it keeps is the last corner, a view unit right and down of the
-control point, projected through the matrix the battle frame loads. The port projected through the
-hosts' `f32` battle view instead, a pixel off on about one point in twenty;
-`FieldGteView::from_battle_pose` now builds the integer matrix and `project_trail_point` stands for
+control point, projected through the matrix the battle frame loads. The port projects through it too (the
+hosts' `f32` battle view is a pixel off on about one point in twenty):
+`FieldGteView::from_battle_pose` builds the integer matrix and `project_trail_point` stands for
 the projector call, and the packets and their ordering-table links match.
 
 The op-`0x45` camera mover's tick `FUN_801DC0BC` (`camera_mover`) has stores for nine of its ten pairs:
