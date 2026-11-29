@@ -145,15 +145,24 @@
     <thead><tr><th>Tier</th><th>Technique</th><th>What changes</th><th>Features</th></tr></thead>
     <tbody>
       <tr><td>A</td><td>Static table</td><td>Bytes in a <code>SCUS_942.54</code> data table, same size</td><td>Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name</td></tr>
-      <tr><td>B</td><td>LZS slot</td><td>Decompress, mutate, recompress, pad back into a fixed slot</td><td>Drops, monster stats, arts power and combos, difficulty scale, custom monster models</td></tr>
+      <tr><td>B</td><td>LZS slot</td><td>Decompress, mutate, recompress, pad back into a fixed slot</td><td>Drops, monster stats, arts power and combos, difficulty scale, custom monster models, Delilas party swap</td></tr>
       <tr><td>C</td><td>Script operand</td><td>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed</td><td>Chests, shops, encounters, house doors, inn costs, Earth Egg threshold</td></tr>
       <tr><td>D</td><td>MAN relocation</td><td>A record grows or shrinks; every dependent offset is fixed</td><td>Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration</td></tr>
-      <tr><td>E</td><td>Code in the executable's dead space</td><td>A hand-assembled routine in preserved SCUS padding (the rodata gap) or the verified-dead SCUS arena, reached by a two-word detour</td><td>Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string</td></tr>
-      <tr><td>F</td><td>Overlay dead region</td><td>Code in an overlay's reference-free zero run</td><td>Seru trading, arts AP override, Delilas Challenge, Delilas party swap, custom items</td></tr>
+      <tr><td>E</td><td>Code in the executable's dead space</td><td>A hand-assembled routine reached by a two-word detour and hosted in the executable: in preserved SCUS padding (the rodata gap), in the verified-dead SCUS arena, or over a SCUS function nothing on the disc references</td><td>Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items</td></tr>
+      <tr><td>F</td><td>Overlay dead region</td><td>Code hosted inside a resident overlay: in a reference-free zero run, or over a routine nothing on the disc references</td><td>Seru trading, enemy HP bars</td></tr>
       <tr><td>G</td><td>RAM payload carried on disc</td><td>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader</td><td>Super Arts Pack</td></tr>
     </tbody>
   </table>
   </div>
+  <p>A feature is filed under its main technique, as the <a href="../writeups/disc-patching/index.html">mod catalog</a> files it, and some reach into a second tier:</p>
+  <ul class="bullets">
+    <li><strong>Arts AP override.</strong> Its three hook sites are in the battle overlay (PROT 0898), but the routines they jump to sit in the SCUS arena, so it is tier E.</li>
+    <li><strong>Delilas Challenge.</strong> The clerk's new option is a tier D script edit in the <code>koin1</code> scene. The course itself is same-size edits in the arena overlay (PROT 0977) plus routines in the executable: in the SCUS arena at <code>0x8007AE00</code> and over <code>FUN_80035274</code>, a function nothing references.</li>
+    <li><strong>Custom items.</strong> Their routines go over code retail never uses (the arm for an item class no item has, and three more functions nothing references) and into the tails of the course's two routines, with no arena bytes. Their narration is the tier D part.</li>
+    <li><strong>Enemy HP bars.</strong> The routine is laid over four routines nothing references, three in the battle overlay and one (<code>FUN_8005126C</code>) in SCUS.</li>
+    <li><strong>Delilas party swap.</strong> It is a tier B rebuild of the battle files. Its cast route adds routines in the executable's dead space and in the dead party-wipe bodies of two cast modules (PROT 958 and 960).</li>
+  </ul>
+  <p class="provenance">Tiers per feature: <code>site/_content/writeups/disc-patching/mods.toml</code>. Hosts: <a href="#hooks">the hooks table</a> below and <a href="randomizer-delilas.html">the Delilas page</a>.</p>
 </section>
 
 <section class="doc-section" id="hooks">
