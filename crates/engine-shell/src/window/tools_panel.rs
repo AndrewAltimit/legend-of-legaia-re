@@ -8,11 +8,12 @@
 //! file, so a developer tool cannot come back on by itself on a later start.
 //! The browser play page's twins are its dev-menu box, Auto-battle box,
 //! *Overworld markers* box, *Retail battle cadence* box, Minigame list,
-//! *Effect outlines* box, Party field, Battle BGM field, Learn spell row,
+//! *Effect outlines* box, two *PCSX-Redux voice pacing* boxes, Party field, Battle BGM field, Learn spell row,
 //! *Start a battle here* button, GameShark box (a file here: a window has
 //! no text field), *Export session* button and *Copy report* button.
 
 use super::*;
+use legaia_engine_core::world::CdTiming;
 use legaia_engine_save_state::WorldSaveState;
 use std::path::PathBuf;
 
@@ -29,6 +30,14 @@ pub(super) enum ToolRow {
     AutoBattle,
     /// The battle pass on retail's cadence (`LEGAIA_BATTLE_FRAME_CADENCE`).
     BattleCadence,
+    /// Voiced field cutscenes paced on PCSX-Redux's CD timing
+    /// (`LEGAIA_FIELD_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux voice
+    /// pacing* box.
+    FieldVoicePacing,
+    /// Voiced battle frames paced on PCSX-Redux's CD timing
+    /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux battle
+    /// voice pacing* box.
+    BattleVoicePacing,
     /// The port's overworld markers (`--world-map-markers`).
     OverworldMarkers,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`).
@@ -56,7 +65,7 @@ pub(super) enum ToolRow {
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 24] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -81,6 +90,16 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
         ToolRow::BattleCadence,
         "Battle cadence",
         "On: battles advance once a battle frame, as the original does. Off: once a display frame.",
+    ),
+    (
+        ToolRow::FieldVoicePacing,
+        "Field voice pacing",
+        "On: voiced cutscenes keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
+    ),
+    (
+        ToolRow::BattleVoicePacing,
+        "Battle voice pacing",
+        "On: voiced battle lines keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
     ),
     (
         ToolRow::OverworldMarkers,
@@ -168,6 +187,16 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
         "The expansion pack's card menu: binder, boosters, deck. Needs a pack with cards. Key: \\.",
     ),
 ];
+
+/// The other CD timing a voice-pacing row flips to: PCSX-Redux's, or back
+/// to a console's.
+fn flip_cd_timing(t: CdTiming) -> CdTiming {
+    if t == CdTiming::PcsxRedux {
+        CdTiming::Console
+    } else {
+        CdTiming::PcsxRedux
+    }
+}
 
 /// The page's rows.
 pub(super) const TOOL_COUNT: usize = TOOL_ROWS.len();
@@ -437,6 +466,8 @@ impl PlayWindowApp {
             ToolRow::DebugCamera => self.field_debug_camera,
             ToolRow::AutoBattle => !world.battle.player_driven,
             ToolRow::BattleCadence => world.toggles.battle_sm_frame_cadence,
+            ToolRow::FieldVoicePacing => world.toggles.field_cd_timing == CdTiming::PcsxRedux,
+            ToolRow::BattleVoicePacing => world.toggles.battle_cd_timing == CdTiming::PcsxRedux,
             ToolRow::OverworldMarkers => world.toggles.overworld_marker_overlay,
             ToolRow::EffectOutlines => self.fx_outline,
             ToolRow::Party => return ToolValue::Pick(party_label(PARTY_PICKS[page.party])),
@@ -518,6 +549,14 @@ impl PlayWindowApp {
                 if let Some(sw) = self.launch_switches.as_mut() {
                     sw.battle_frame_cadence = on;
                 }
+            }
+            ToolRow::FieldVoicePacing => {
+                let t = &mut self.session.host.world.toggles.field_cd_timing;
+                *t = flip_cd_timing(*t);
+            }
+            ToolRow::BattleVoicePacing => {
+                let t = &mut self.session.host.world.toggles.battle_cd_timing;
+                *t = flip_cd_timing(*t);
             }
             ToolRow::OverworldMarkers => {
                 if self.retail_session() {
