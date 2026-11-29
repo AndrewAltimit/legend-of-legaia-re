@@ -148,11 +148,13 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
             // 0x800) & 0xFFF`); the port keeps it in
             // `Actor::battle.facing_angle`.
             facing: i32::from(a.battle.facing_angle & 0xFFF),
-            world: [
-                a.move_state.world_x as f32,
-                a.move_state.world_y as f32,
-                a.move_state.world_z as f32,
-            ],
+            world: {
+                // The pair the SM's pass read, ahead of its separation nudge.
+                let (x, z) = world
+                    .battle_pre_separation_live(slot as usize)
+                    .unwrap_or((a.move_state.world_x, a.move_state.world_z));
+                [x as f32, a.move_state.world_y as f32, z as f32]
+            },
             height,
         })
     };

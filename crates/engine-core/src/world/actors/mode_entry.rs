@@ -372,6 +372,9 @@ impl World {
         self.battle.form_transition = Default::default();
         // Battle init registers a fresh backdrop pair; any rebind is gone.
         self.battle.backdrop_rebound = false;
+        // The seats are seated afresh, their words lit (`FUN_800513F0`).
+        self.battle.separation_tint_zero = [false; 7];
+        self.battle.separation_nudges.clear();
         self.battle.vram_moves.clear();
         self.battle.vram_scrolls.clear();
         self.battle.cell_fx.clear();

@@ -753,6 +753,7 @@ impl World {
         if sm_pass && self.battle.separation_frame != Some(frame) {
             self.battle.separation_frame = Some(frame);
             self.tick_battle_separation();
+            self.latch_battle_tint_words();
         }
 
         // Apply this step's damage events (art strikes carry a damage value;

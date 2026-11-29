@@ -892,6 +892,17 @@ pub struct BattleState {
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
     pub separation_frame: Option<u64>,
+    /// Per retail seat `0..7`: the colour word `+0x04` still read `0` when the
+    /// last pass's tint tween ran (`FUN_80050120`, after the separation pass
+    /// in `FUN_80046A20`). A hide's release (`+0x21C` cleared by an action
+    /// state) leaves the word at `0` through that pass's separation, which
+    /// gates on the word, and the tween raises it only after: the body joins
+    /// the separation a pass after its release (`World::latch_battle_tint_words`).
+    pub separation_tint_zero: [bool; 7],
+    /// The live-pair nudges the separation pass of frame
+    /// [`Self::separation_frame`] made, by engine slot. The pass's camera arm
+    /// read the pairs ahead of them (`World::battle_pre_separation_live`).
+    pub separation_nudges: Vec<(usize, i16, i16)>,
     /// Battle VRAM `MoveImage`s a stage module issued this frame, in order.
     /// Applied to the host's battle VRAM by
     /// `World::apply_battle_vram_moves`; cleared at battle
@@ -1964,6 +1975,8 @@ impl BattleState {
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
             separation_frame: None,
+            separation_tint_zero: [false; 7],
+            separation_nudges: Vec::new(),
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
             cell_fx: Vec::new(),

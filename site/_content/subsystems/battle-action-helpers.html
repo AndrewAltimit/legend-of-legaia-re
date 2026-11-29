@@ -270,7 +270,8 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
     <li>a monster&rsquo;s size class <code>&lt;&lt; 5</code>.</li>
   </ul>
   <p>Neither routine reads the frame step, so the port runs it once a battle frame on either cadence.</p>
-  <p><strong>A hidden body pushes from where it was last drawn.</strong> A body pair is stored only when the body is drawn (the pose decode runs inside the draw), so a body behind the lens or hidden by a cast keeps the pair it last drew with, and the pass keeps pushing against that spot. After Doomsday&rsquo;s line-up, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it.</p>
+  <p><strong>A hidden body pushes from where it was last drawn.</strong> A body pair is stored only when the body is drawn (the pose decode runs inside the draw), so a body behind the lens or hidden by a cast keeps the pair it last drew with, and the pass keeps pushing against that spot. After Doomsday&rsquo;s line-up, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it. The cast&rsquo;s own seat moves store the live position only, never the body pair, so the port leaves that pair for the draw too.</p>
+  <p><strong>A body released from a hide joins a pass late.</strong> The pass skips a body whose colour word is <code>0</code>, and the tint tween that raises a released word runs after it in the same frame. So the walk starts on the pass after the one that lifts the hide, and the Done band&rsquo;s camera, which reads the positions before the pass nudges them, follows the walk one pass behind.</p>
 
   <p class="provenance">Ports: <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>
 </section>

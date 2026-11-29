@@ -2674,11 +2674,10 @@ impl World {
                     let by = i32::from(units) * i32::from(shove_step);
                     let dx = ((i32::from(sin) * by) >> 12) as i16;
                     let dz = ((i32::from(cos) * by) >> 12) as i16;
+                    // The live pair only: the body pair follows on the
+                    // seat's next drawn frame.
                     a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
                     a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
-                    if let Some((bx, bz)) = a.battle.seat {
-                        a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-                    }
                 }
             }
             if let Some(level) = arm.parts_level

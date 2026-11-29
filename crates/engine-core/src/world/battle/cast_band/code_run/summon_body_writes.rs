@@ -721,15 +721,11 @@ impl World {
                 a.move_state.world_z,
                 a.battle.facing_angle,
             ));
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                z.wrapping_sub(a.move_state.world_z),
-            );
+            // The live pair and heading only (`sh 0x34` / `sh 0x38` /
+            // `sh zero,0x46` at `0x801F6C0C..0x801F6C58`): the body pair
+            // waits for the seat's next drawn frame.
             a.move_state.world_x = x;
             a.move_state.world_z = z;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
             a.battle.facing_angle = 0;
         }
         self.casting.module_cam.caster_saved = self

@@ -1390,7 +1390,21 @@ spot the cast left her, and the separation pass pushes evolved Cort off it
 the window. Two bodies neither of which is drawn are pushed every pass until the
 camera draws one, since nothing else stores the pair. The port's draw makes the store under the same gates
 (`World::refresh_drawn_battle_body_pairs`); harness seats and the per-vsync
-cadence take every pair.
+cadence take every pair. The cast's own seat moves store the live pair alone (PROT 0965's
+line-up `0x801F7778..0x801F7790` and restore `0x801F7A4C..0x801F7A6C`, PROT 0930's re-seat
+and restore, PROT 0961's line-up, PROT 0966's row and PROT 0938's shove), so the port's
+moves leave the body pair for the draw too.
+
+Two orderings inside the pass shape the walk. The separation gates on the colour word
+`+0x04`, and the tint tween `FUN_80050120` that walks a released word up from `0` runs after
+it (`jal 0x80051078` at `0x80047050`, `jal 0x80050120` at `0x8004712C`): Cort's word,
+zeroed by the cast's hide, still reads `0` to the separation of the `0x71` pass that clears
+his `+0x21C` (`0x801E526C`), so the walk starts on the `0x50` pass after it
+(`BattleState::separation_tint_zero`). And the Done band's case 8 frames the pairs the SM read,
+one `jal` ahead of the separation, so the focus trails the walk by a pass
+(`World::battle_pre_separation_live`). On `--retail-steps` evolved Cort walks
+`(-167, 648)` to `(-117, 698)` on retail's passes, the focus on retail's words, and the
+Done band's segment reads `.638` to `.809`.
 
 (`sin` = `*0x8007B81C`, `cos` = `*0x8007B7F8`; a non-zero pitch `+0x44` re-derives `z` through a longer arm, `0x8004A534..0x8004A5F8`.) Everything that measures an actor from outside reads this pair: the target side of the range law `FUN_8004E2F0` and both sides of the separation pass `FUN_80050BB8`. Because it follows the live pair, an overlap the separation nudge resolves stays resolved, and the next attacker walks at where its target actually stands.
 
