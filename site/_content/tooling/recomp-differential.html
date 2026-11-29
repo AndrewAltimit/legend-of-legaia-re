@@ -2,7 +2,7 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; recomp differential</div>
   <h1>Recomp differential oracle</h1>
   <p class="lede">When the engine's camera swings a moment late or an NPC turns the wrong way, "it looks off" is not a bug report. This harness turns it into one. The retail game and the from-scratch engine both write the same per-frame state trace in retail units, and a diff names the <em>first frame</em> on which any channel (camera pose, player position, an NPC's heading) departs from retail.</p>
-  <p class="lede">Retail here runs as a <strong>static recomp</strong>: the game's own machine code translated ahead of time into a native program, built by a separate project (<a href="decomp-recomp-reimplementation.html">the three routes compared</a>). It is the original game's logic at native speed, with a debug server that can read its memory every frame. A note-level variant of the harness does the same comparison for music.</p>
+  <p class="lede">Retail here runs as a <a href="../reference/glossary.html#t-static-recomp"><strong>static recomp</strong></a>: the game's own machine code translated ahead of time into a native program, built by a separate project (<a href="decomp-recomp-reimplementation.html">the three routes compared</a>). It is the original game's logic at native speed, with a debug server that can read its memory every frame. A note-level variant of the harness does the same comparison for music.</p>
 </header>
 
 <section class="doc-section" id="when">

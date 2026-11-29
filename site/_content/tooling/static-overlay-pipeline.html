@@ -2,7 +2,7 @@
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; static overlay pipeline</div>
   <h1>Static overlay pipeline</h1>
   <p class="lede">Most of Legaia's gameplay code lives in RAM <strong>overlays</strong>: chunks of MIPS machine code the game pages into the <code>0x801C0000+</code> address window per game mode. The <a href="overlay-capture.html">dynamic capture</a> workflow recovers them from emulator save states. This page is the <strong>static</strong> complement.</p>
-  <p class="lede">It pulls each overlay straight out of <code>PROT.DAT</code> (the disc's main archive, where overlay code ships as ordinary numbered entries), works out where in RAM it loads, and disassembles it there, with its identity attached from the first byte. No emulator, no save state, reproducible from any copy of the disc.</p>
+  <p class="lede">It pulls each overlay straight out of <code>PROT.DAT</code> (the disc's main archive, where overlay code ships as ordinary numbered entries), works out where in RAM it loads (its <a href="../reference/glossary.html#t-load-base">load base</a>), and disassembles it there, with its identity attached from the first byte. No emulator, no save state, reproducible from any copy of the disc.</p>
 </header>
 
 <section class="doc-section" id="why">
@@ -68,7 +68,7 @@
   <h2>Base recovery: finding where an overlay loads from its own calls</h2>
   <p>The disc does not say where an overlay loads. The base is recovered from the overlay's own internal <code>jal</code> call graph (<code>static_overlay::recover_base</code>), by a vote:</p>
   <ul class="bullets">
-    <li>For the true base <code>B</code>, every internal call target <code>T</code> maps to file offset <code>T - B</code>, and that offset must begin a function <em>prologue</em>: the <code>addiu sp, sp, -X</code> stack adjustment that opens a function.</li>
+    <li>For the true base <code>B</code>, every internal call target <code>T</code> maps to file offset <code>T - B</code>, and that offset must begin a function <a href="../reference/glossary.html#t-prologue"><em>prologue</em></a>: the <code>addiu sp, sp, -X</code> stack adjustment that opens a function.</li>
     <li>So each (call target, prologue) pair casts a vote for <code>B = T - prologue_offset</code>.</li>
     <li>Tallied over every pair, the true base wins by a landslide. The field overlay recovers <code>0x801CE818</code> with dozens of corroborating targets.</li>
   </ul>

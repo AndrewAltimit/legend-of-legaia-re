@@ -450,7 +450,7 @@ name_fmt = "xp+0x%03X"</code></pre>
       <tr><td>Listener garbage-collected</td><td>Probe goes silent mid-run with no error - the <code>createEventListener</code> proxy's finaliser deletes the C++ listener</td><td>Anchor every handle in the global <code>PROBE_LISTENER_ANCHORS</code> table</td></tr>
       <tr><td>2 MiB read inside a vsync callback</td><td>Later vsync callbacks fire rarely or never (the garbage burst triggers the collect above)</td><td>One full dump per launch, or 64 KiB chunks</td></tr>
       <tr><td>~32.7k vsync ceiling</td><td>Unpatched PCSX-Redux leaks two Lua stack slots per event and dies at tick ~32716</td><td>The local build carries a stack-rebalance patch; re-apply after any rebuild</td></tr>
-      <tr><td>Vsync is game-driven</td><td>A boot-phase "wait 600 vsyncs" sits for minutes - events fire on the game's <code>VSync(0)</code> calls, sparse during CD loads</td><td>Trigger on a write watchpoint at a known transition cell instead</td></tr>
+      <tr><td>Vsync is game-driven</td><td>A boot-phase "wait 600 vsyncs" sits for minutes - events fire on the game's <code>VSync(0)</code> calls, sparse during CD loads</td><td>Trigger on a <a href="../reference/glossary.html#t-write-watchpoint">write watchpoint</a> at a known transition cell instead</td></tr>
       <tr><td>Screenshot lags the draw</td><td><code>takeScreenShot()</code> returns the <em>displayed</em> buffer, one game tick behind mid-animation</td><td>Capture something static, or settle a dozen vsyncs and confirm it stopped moving</td></tr>
     </tbody>
   </table>

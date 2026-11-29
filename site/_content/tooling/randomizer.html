@@ -66,8 +66,8 @@
     <dt>LZS</dt><dd>The game's compression. Data stored compressed has to be unpacked, changed and packed again, and the result has to fit where the original sat.</dd>
     <dt>MAN</dt><dd>A scene's script-and-data bundle: its encounters, chests, shops, doors and dialogue, LZS-compressed with no slack. Re-packing it must land inside its original span.</dd>
     <dt>Monster slot</dt><dd>Each monster's record in the battle archive (PROT entry 867) has a fixed <code>0x14000</code>-byte slot, so a re-packed record is zero-padded back to size.</dd>
-    <dt>Code hook</dt><dd>A two-word jump from a retail routine into hand-assembled MIPS (the PlayStation CPU's machine code) hosted in space the game never reads, which replays the displaced instructions and returns.</dd>
-    <dt>Arena</dt><dd>The few small regions of unused bytes in the executable where code hooks are hosted. There is little of it, so several hooks share it and are mutually exclusive: a feature described as an &ldquo;arena feature&rdquo; cannot be combined with another one.</dd>
+    <dt><a href="../reference/glossary.html#t-hook">Code hook</a></dt><dd>A two-word jump from a retail routine into hand-assembled MIPS (the PlayStation CPU's machine code) hosted in space the game never reads, which replays the displaced instructions and returns.</dd>
+    <dt><a href="../reference/glossary.html#t-arena">Arena</a></dt><dd>The few small regions of unused bytes in the executable where code hooks are hosted. There is little of it, so several hooks share it and are mutually exclusive: a feature described as an &ldquo;arena feature&rdquo; cannot be combined with another one.</dd>
     <dt>PPF</dt><dd>A patch file holding only the bytes that differ between your disc and the patched one. It contains none of the game, so it can be shared.</dd>
   </dl>
   <p>The patch chain, the checksum math and the two injection traps are on the <a href="randomizer-internals.html">internals page</a>.</p>
