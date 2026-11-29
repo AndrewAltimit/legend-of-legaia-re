@@ -407,6 +407,51 @@ fn the_two_string_wrappers_draw_and_count_as_retail_does() {
         ),
         "the empty label"
     );
+    // A label opening on a byte below `0x20`: the count `FUN_80036044`
+    // answers `0` below `0x1F` (`0x8003CD30` leaves before a draw), and the
+    // line renderer draws nothing for a `0x1F` lead, which the painter then
+    // walks past by its count, one `0x0D` pitch down
+    // (`0x8003CD60..0x8003CD84`). A colour pair counts nothing, so past one
+    // the walk lands inside the segment and draws its tail.
+    let (mut led, mut rewalked) = (0u32, 0u32);
+    for round in 0..3_000 {
+        let lead = [0x1Fu8, 0x1F, 0x1F, 0x1E, 0x00, 0x0A][rng.below(6) as usize];
+        let mut text = vec![lead];
+        for _ in 0..rng.below(4) {
+            text.extend([0xCF, rng.below(10) as u8]);
+        }
+        text.extend((0..1 + rng.below(12)).map(|_| b"Ab7| Q"[rng.below(6) as usize]));
+        if rng.below(3) == 0 {
+            // A second segment past the first one's terminator.
+            text.push(0);
+            text.push([0x1F, b'K'][rng.below(2) as usize]);
+            text.extend((0..rng.below(6)).map(|_| b"x|Z"[rng.below(3) as usize]));
+        }
+        let (x, y) = (rng.below(300) as i32, rng.below(200) as i32);
+        let what = format!("led round {round}: {text:02x?} at ({x}, {y})");
+        rig.cpu.mem.load(TEXT, &{
+            let mut z = text.clone();
+            z.extend([0u8; 8]);
+            z
+        });
+        rig.reset();
+        assert_eq!(
+            rig.cpu.call(LABEL, &[TEXT, x as u32, y as u32]),
+            Stop::Returned
+        );
+        let got: Vec<(i32, i32, u32, u32)> =
+            rig.glyphs().iter().map(|g| (g.0, g.1, g.2, g.3)).collect();
+        let want: Vec<(i32, i32, u32, u32)> =
+            legaia_engine_ui::label_lines_draws(&rig.font, &text, (x, y), [1.0; 4])
+                .iter()
+                .filter(|d| (d.src.0, d.src.1) != (0, 0))
+                .map(|d| (d.dst.0, d.dst.1, d.src.0 / 14, d.src.1 / 15))
+                .collect();
+        assert_eq!(got, want, "{what}");
+        led += u32::from(lead == 0x1F);
+        rewalked += u32::from(!got.is_empty());
+    }
+    assert!(led > 1000 && rewalked > 300, "{led} {rewalked}");
 }
 
 const SEPARATOR: u32 = 0x8003_C1F8;
