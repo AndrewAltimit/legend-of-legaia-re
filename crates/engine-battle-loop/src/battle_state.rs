@@ -771,8 +771,8 @@ pub struct BattleState {
     /// motion off it (`legaia_engine_battle_hud::surface_record_seat`).
     pub surface_step: Option<u8>,
     /// [`Self::surface_step`] was named by the arm that raised the glide (a
-    /// commit, a cursor step), so the flow edge the same tick records does
-    /// not rename it.
+    /// commit), so the flow edge recorded after it - the ring's next tick -
+    /// does not rename it. Cleared once the glide lands.
     pub surface_step_pinned: bool,
     /// `ctx[+0x06] = 0xFE` stored and its step's records still gliding: the
     /// `0xFE` arm (the action SM's start) runs on the first dispatched pass.

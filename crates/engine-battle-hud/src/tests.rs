@@ -1245,3 +1245,26 @@ fn auto_sends_the_prompt_the_bar_and_the_plate_off() {
     assert_eq!(battle_readout_bar_slot(&w), None);
     assert_eq!(battle_ring_ap_plate_value(&w), None);
 }
+
+/// A commit names its step (`0x0E`, the target cursor walking on to the
+/// next member's ring) and the ring's next tick records the flow byte's
+/// move: the edge keeps the commit's step rather than reading the cursor's
+/// cancel (`0x31`) off the two states, while its records still glide.
+#[test]
+fn a_commits_step_stands_against_the_edge_that_follows_it() {
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
+    let mut w = battle_world(2);
+    w.battle.flow = Flow::TargetSelect;
+    w.battle.start_surface_glide(0x0E);
+    w.battle.step_action_plate_glides();
+    w.battle.set_battle_flow(Flow::CategoryMenu);
+    assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(0x0E));
+    // The edge restarts the hold, as it always has.
+    assert_eq!(w.battle.surface_glide().map(|g| g.1), Some(0));
+    // Landed, the next edge names its own step.
+    for _ in 0..0x11 {
+        w.battle.step_action_plate_glides();
+    }
+    w.battle.set_battle_flow(Flow::ItemWindow);
+    assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(5));
+}

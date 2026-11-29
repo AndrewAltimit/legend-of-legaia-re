@@ -151,8 +151,9 @@ impl BattleState {
     /// Start the glide of sub-draw step `step`: the hold of
     /// [`Self::start_surface_hold`], and the step whose records it moves, so
     /// the HUD draws each of them on its way between its two seats. A step
-    /// named here is kept by a flow edge recorded later on the same tick (a
-    /// commit names its step, then the flow byte follows).
+    /// named here is kept by the flow edge recorded after it while its
+    /// records still glide (a commit names its step, then the ring's next
+    /// tick records the flow byte's move).
     ///
     /// PORT: FUN_801D388C (the shared tail at `0x801D4BA0`: the step's pairs, each through `FUN_801D8DE8`)
     pub fn start_surface_glide(&mut self, step: u8) {
@@ -249,8 +250,6 @@ impl BattleState {
         if step == 0 {
             return;
         }
-        // A step an arm named holds only against the edge of its own tick.
-        self.surface_step_pinned = false;
         let mut ret = 0u8;
         // The Done band's closing launches are records of the same table
         // (`FUN_801D8DE8(id, 1)` registers them through `FUN_801DB7B0`), so
@@ -285,6 +284,12 @@ impl BattleState {
             }
         }
         self.widget_glide_return = ret;
+        // A step an arm named stands against the flow edge that follows it
+        // (the ring's next tick records it) for as long as its records
+        // glide; once they land the next edge names its own.
+        if self.surface_hold_glide.as_ref().is_none_or(|g| g.settled()) {
+            self.surface_step_pinned = false;
+        }
         // An aborted entry's chips have left with the step's other records.
         if matches!(self.surface_step, Some(0x0A | 0x2F)) && self.surface_glide().is_none() {
             self.arts_input_closing = None;
