@@ -111,7 +111,16 @@
 
 <section class="doc-section" id="what-draws-it">
   <h2>What draws it, and when</h2>
-  <p>The still is loaded at a battle's end and drawn a screen later, by the Muscle Dome's contest hub: two textured quads that address it by <em>texture page</em> (<code>0x106</code> and <code>0x109</code>, VRAM x 384 and 576) rather than by pixel column, one 320x240 image split at x = 192. The hub draws them only when it is <strong>re-entered</strong> after a finished leg, as the backdrop of the INTERVAL score tally and the ROUND card that follows - the first visit draws a different backdrop (a 3 &times; 2 tiling of a brick-wall sprite under a full-screen gradient quad). Its brightness is the hub's backdrop fade level, which climbs to full with the INTERVAL heading, dims to half while the tally rolls, returns to full, and fades out with the ROUND card. Checkpoints from a dome contest played through three hub visits show both packets in the frame's primitive pool on the second and third visits, at the level the first of those arms had reached.</p>
+  <p>The still is loaded at a battle's end and drawn a screen later, by the Muscle Dome's contest hub. The hub draws it as two textured quads that address it by <em>texture page</em> (<code>0x106</code> and <code>0x109</code>, VRAM x 384 and 576) rather than by pixel column: one 320x240 image split at x = 192.</p>
+  <p>The hub draws them only when it is <strong>re-entered</strong> after a finished leg, as the backdrop of the INTERVAL score tally and the ROUND card that follows. The first visit draws a different backdrop (a 3 &times; 2 tiling of a brick-wall sprite under a full-screen gradient quad).</p>
+  <p>The still's brightness is the hub's backdrop fade level, which moves in four stages:</p>
+  <ol class="bullets">
+    <li>it climbs to full with the INTERVAL heading,</li>
+    <li>dims to half while the tally rolls,</li>
+    <li>returns to full,</li>
+    <li>and fades out with the ROUND card.</li>
+  </ol>
+  <p>Checkpoints from a dome contest played through three hub visits show both packets in the frame's primitive pool on the second and third visits, at the level the first of those arms had reached.</p>
   <p>Why a search for the rectangle once found nothing: the draw never materialises 384. A textured primitive addresses VRAM by <em>page index</em> (<code>384 / 64 = 6</code>), so the constants in the code are <code>0x106</code> / <code>0x109</code> (<code>0x100</code> = 16-bit direct colour), not <code>0x180</code>.</p>
   <p><strong>In the port:</strong> the format is <code>legaia_minigame_formats::ringside_still</code>; the HP pick, fade envelope and first-visit arms live in <code>legaia_engine_minigames::muscle_ringside</code>, and both play hosts draw the hub through one shared decomposition, <code>legaia_engine_screens::minigame_hud::muscle_hub_sprites</code>. The native window bakes both stills into its hub atlas; the play page samples them out of the hub&rsquo;s own VRAM image through a 15-bit texture page, as retail&rsquo;s packets do.</p>
   <ul class="bullets">
