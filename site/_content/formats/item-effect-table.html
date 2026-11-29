@@ -12,8 +12,10 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>every item use from the field menu or the battle Item command; which items are greyed out where</dd>
-    <dt>Magic / marker</dt><dd>none - a fixed table in <code>SCUS_942.54</code></dd>
-    <dt>Lives in</dt><dd>SCUS VA <code>DAT_800752C0</code> (file <code>0x65AC0</code>), 130 &times; 4-byte records, ending where the <a href="spell-table.html">spell table</a> begins; heal amounts at <code>0x8007655C</code></dd>
+    <dt>Where</dt><dd>SCUS VA <code>DAT_800752C0</code> (file <code>0x65AC0</code>), ending where the <a href="spell-table.html">spell table</a> begins; heal amounts at <code>0x8007655C</code></dd>
+    <dt>Reached by</dt><dd>item id &rarr; subtype byte in its <a href="item-table.html">item-name record</a> &rarr; <code>DAT_800752C0[subtype * 4]</code></dd>
+    <dt>Magic</dt><dd>none - a fixed table in <code>SCUS_942.54</code></dd>
+    <dt>Size / stride</dt><dd>130 &times; 4-byte records</dd>
     <dt>Retail readers</dt><dd>menu-usability gate, field list builder, apply handler (<a href="#how-we-know">how we know</a>)</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::item_effect::ItemEffectTable</code> (<code>from_scus</code>, <code>heal_amounts</code>, <code>restore_amount</code>, <code>stat_effect</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - Ghidra-traced readers; the parsed bytes cross-check against each item's on-disc description string</dd>
@@ -22,11 +24,12 @@
 
 <section class="doc-section" id="overview">
   <h2>What it is and is not</h2>
-  <div class="notice">
-    <div class="notice-title">The amounts are not here</div>
+  <p>The table is the sibling of the <a href="item-table.html">item-name table</a> and the <a href="spell-table.html">spell table</a>: the three are contiguous static data.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The amounts are not here</p>
     <p>This table holds <strong>class + tier + flags</strong>. "Healing Leaf restores 200 HP" is split in two: this table says <code>(class = heal-HP, tier = 0)</code>, and the <code>tier &rarr; 200</code> mapping is the separate, also-static <a href="#heal-amounts">heal-amount table</a>. Stat-up and buff magnitudes (classes 5/6/7) are inline immediates in the apply handler.</p>
-  </div>
-  <p>It is the sibling of the <a href="item-table.html">item-name table</a> and the <a href="spell-table.html">spell table</a>: the three are contiguous static data. The lookup is double-indirected - an item id resolves to a <em>subtype</em> byte in its name-table record, and the subtype picks a descriptor here - so many items share one descriptor, and "key items are unusable" is not a special case at all: a key item simply resolves to a descriptor with neither usability bit set.</p>
+  </aside>
+  <p>The lookup is double-indirected: an item id resolves to a <em>subtype</em> byte in its name-table record, and the subtype picks a descriptor here. So many items share one descriptor, and "key items are unusable" is not a special case at all: a key item simply resolves to a descriptor with neither usability bit set.</p>
   <ol class="steps">
     <li><b>item id &rarr; subtype</b><span><code>item_name_table[id].byte(+1)</code> (<a href="item-table.html">item table</a>)</span></li>
     <li><b>subtype &rarr; descriptor</b><span><code>DAT_800752C0[subtype * 4]</code> - class, tier, flags, passive index</span></li>
@@ -36,6 +39,7 @@
 
 <section class="doc-section" id="table-layout">
   <h2>Record layout (4 bytes, 130 records)</h2>
+  <p>Each descriptor is four one-byte fields:</p>
   <div class="byte-map" role="img" aria-label="Item-effect record: class, tier, flags, passive index, one byte each">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">class</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">tier</span><span class="bm-size">u8</span></div>
@@ -52,18 +56,42 @@
   </tbody>
   </table>
   <h3 id="flags">Flag byte (<code>+2</code>)</h3>
+  <p>The flag byte says whether the descriptor has an effect at all, whom it targets and from which menu it may be used:</p>
   <table>
   <thead><tr><th>Bit</th><th>Meaning</th></tr></thead>
   <tbody>
     <tr><td><code>0x80</code></td><td>populated - set on every descriptor that has an effect</td></tr>
-    <tr><td><code>0x40</code></td><td>target <strong>side</strong> is the enemy party (clear = the ally party); paired with <code>0x20</code> it selects one of four target modes - set on exactly five subtypes, the Point Card and two pairs for the summon flutes. Three consumables select them - the Point Card, the Lippian Flute (subtype <code>0x27</code>, <code>0xC4</code>) and the Spikefish Flute (subtype <code>0x28</code>, <code>0xE4</code>); the <code>0xC6</code> / <code>0xE6</code> rows (subtypes <code>0x23</code>, <code>0x24</code>) are selected by no consumable (see <a href="../subsystems/shop.html">shop</a>)</td></tr>
+    <tr><td><code>0x40</code></td><td>target <strong>side</strong> is the enemy party (clear = the ally party)</td></tr>
     <tr><td><code>0x20</code></td><td><strong>all</strong> targets on the selected side (clear = one)</td></tr>
     <tr><td><code>0x04</code></td><td>usable from the <strong>battle</strong> item menu</td></tr>
     <tr><td><code>0x02</code></td><td>usable from the <strong>field</strong> item menu</td></tr>
   </tbody>
   </table>
-  <p>The <code>0x40</code>/<code>0x20</code> pair is read in exactly one place: the battle Item command in <code>FUN_801D0748</code> (PROT 0898) loads the flag byte at <code>0x801D18D8</code> and forks on <code>andi 0x40</code> / <code>andi 0x20</code> at <code>0x801D18E0</code>/<code>0x801D18E8</code> into phase <code>0x5B</code> (one enemy), <code>0x5D</code> (all enemies), <code>0x64</code> (one ally) or <code>0x66</code> (all allies). The magic arm runs the identical ladder on the spell table’s <code>+2</code> byte at <code>0x801D1C50</code>, and the two tables’ low nibbles agree - an item’s <code>0xC4</code> is the spell table’s “one enemy” <code>0x44</code> with the <code>0x80</code> bit added. Sweeping every image for a <code>+2</code> load followed by <code>andi 0x40</code> finds those two sites and nothing else; the item-info panel <code>FUN_801D0F1C</code> contains no <code>andi 0x40</code> at all, and its <code>slti 0x40</code> tests the record’s <code>+3</code> passive index against the no-passive sentinel, a different field.</p>
-  <p>Healers carry <code>0x04 | 0x02</code>; permanent stat-ups and field-utility items carry <code>0x02</code> only; status-cures and revive carry <code>0x04</code> only. Key items resolve to a descriptor with <strong>neither</strong> usability bit (e.g. flag <code>0x89</code>), which is how the menu greys them out. The class byte is meaningful only together with the usability flags - many key items funnel to class <code>0</code> with no usability bit, so "class 0" alone is not "an HP potion".</p>
+  <h4>Target bits <code>0x40</code> / <code>0x20</code>: four target modes</h4>
+  <p>Paired with <code>0x20</code>, bit <code>0x40</code> selects one of four target modes. The pair is read in exactly one place: the battle Item command in <code>FUN_801D0748</code> (PROT 0898) loads the flag byte at <code>0x801D18D8</code> and forks on <code>andi 0x40</code> / <code>andi 0x20</code> at <code>0x801D18E0</code>/<code>0x801D18E8</code>.</p>
+  <table>
+  <thead><tr><th><code>0x40</code></th><th><code>0x20</code></th><th>Target mode</th><th>Phase</th></tr></thead>
+  <tbody>
+    <tr><td>set</td><td>clear</td><td>one enemy</td><td><code>0x5B</code></td></tr>
+    <tr><td>set</td><td>set</td><td>all enemies</td><td><code>0x5D</code></td></tr>
+    <tr><td>clear</td><td>clear</td><td>one ally</td><td><code>0x64</code></td></tr>
+    <tr><td>clear</td><td>set</td><td>all allies</td><td><code>0x66</code></td></tr>
+  </tbody>
+  </table>
+  <p>Bit <code>0x40</code> is set on exactly five subtypes, the Point Card and two pairs for the summon flutes. Three consumables select them - the Point Card, the Lippian Flute (subtype <code>0x27</code>, <code>0xC4</code>) and the Spikefish Flute (subtype <code>0x28</code>, <code>0xE4</code>). The <code>0xC6</code> / <code>0xE6</code> rows (subtypes <code>0x23</code>, <code>0x24</code>) are selected by no consumable (see <a href="../subsystems/shop.html">shop</a>).</p>
+  <p>The magic arm runs the identical ladder on the spell table’s <code>+2</code> byte at <code>0x801D1C50</code>, and the two tables’ low nibbles agree - an item’s <code>0xC4</code> is the spell table’s “one enemy” <code>0x44</code> with the <code>0x80</code> bit added.</p>
+  <p>Sweeping every image for a <code>+2</code> load followed by <code>andi 0x40</code> finds those two sites and nothing else. The item-info panel <code>FUN_801D0F1C</code> contains no <code>andi 0x40</code> at all, and its <code>slti 0x40</code> tests the record’s <code>+3</code> passive index against the no-passive sentinel, a different field.</p>
+  <h4>Usability bits <code>0x04</code> / <code>0x02</code>: where an item may be used</h4>
+  <ul class="bullets">
+    <li>Healers carry <code>0x04 | 0x02</code>.</li>
+    <li>Permanent stat-ups and field-utility items carry <code>0x02</code> only.</li>
+    <li>Status-cures and revive carry <code>0x04</code> only.</li>
+    <li>Key items resolve to a descriptor with <strong>neither</strong> usability bit (e.g. flag <code>0x89</code>), which is how the menu greys them out.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">"Class 0" alone is not "an HP potion"</p>
+    <p>The class byte is meaningful only together with the usability flags - many key items funnel to class <code>0</code> with no usability bit.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="class-map">
@@ -87,11 +115,14 @@
   </tbody>
   </table>
   <h3 id="arts-books">Arts books: the tier is an art id</h3>
-  <p>Classes <code>11</code>/<code>12</code>/<code>13</code> write the tier byte verbatim into a per-character learned-art list (kept sorted by id), so the tier <em>is</em> the art the book grants, not a book level. The character comes from the class alone - <code>class - 11</code> is the roster slot (0 / 1 / 2) - and the target the menu highlights is never read, so a Fire Book always lands on the same roster slot. The field VM's grant arm <code>4C C7</code> calls the same applier with the slot plus <code>0xB</code>. On disc the nine books carry tiers Fire <code>3/2/1</code>, Wind <code>5/4/1</code>, Thunder <code>3/2/1</code> for I/II/III, all with flag <code>0x83</code> (field use only).</p>
+  <p>Classes <code>11</code>/<code>12</code>/<code>13</code> write the tier byte verbatim into a per-character learned-art list (kept sorted by id), so the tier <em>is</em> the art the book grants, not a book level.</p>
+  <p>The character comes from the class alone - <code>class - 11</code> is the roster slot (0 / 1 / 2) - and the target the menu highlights is never read, so a Fire Book always lands on the same roster slot. The field VM's grant arm <code>4C C7</code> calls the same applier with the slot plus <code>0xB</code>.</p>
+  <p>On disc the nine books carry tiers Fire <code>3/2/1</code>, Wind <code>5/4/1</code>, Thunder <code>3/2/1</code> for I/II/III, all with flag <code>0x83</code> (field use only).</p>
   <details class="disclosure">
     <summary>Class 14: the Point Card strike, reached by item id</summary>
     <div class="disclosure-body">
-      <p>The class-14 arm of the apply handler takes <code>min(points_bank, 9999)</code> off the Point Card bank and applies it as battle damage - a strike scaling with how much the player has shopped. Decoding all 256 item records finds no item carrying class 14, but the arm is live: the battle action state machine tests for item <code>0xFE</code> at <code>0x801E4080</code> and forces the selector to <code>0x0E</code> at <code>0x801E40C0</code>, so the Point Card itself runs it.</p>
+      <p>The class-14 arm of the apply handler takes <code>min(points_bank, 9999)</code> off the Point Card bank and applies it as battle damage - a strike scaling with how much the player has shopped.</p>
+      <p>Decoding all 256 item records finds no item carrying class 14, but the arm is live: the battle action state machine tests for item <code>0xFE</code> at <code>0x801E4080</code> and forces the selector to <code>0x0E</code> at <code>0x801E40C0</code>, so the Point Card itself runs it.</p>
       <p>The apply band reads the overwritten selector, not the descriptor (whose class 1 arm would serve the whole party), so the strike takes its one target byte. The port seeds the card by id (<code>ItemCatalog::apply_point_card_items</code>) and aims it at the enemy rows only, which closes the way into the retail hang when the card is aimed at a living ally.</p>
     </div>
   </details>
@@ -116,7 +147,13 @@
 
 <section class="doc-section" id="stat-items">
   <h2>Stat-up / buff items (classes 5/6/7)</h2>
-  <p>These classes read no data table - their magnitudes are inline immediates in the apply handler's <code>case 5/6/7</code>, so the <code>(class, tier) &rarr; effect</code> mapping is pinned to the disassembly while each item's <code>(class, tier)</code> is parsed from the descriptor. In brief: the Water line adds a flat permanent increment to one stat (tier selects which), the Elixirs multiply a battle-actor stat by <code>6/5</code> for the rest of the battle, and Fury Boost widens the action gauge. Parser: <code>stat_effect(id)</code> &rarr; <code>ActionGauge</code> / <code>Permanent</code> / <code>BuffOneBattle</code>.</p>
+  <p>These classes read no data table - their magnitudes are inline immediates in the apply handler's <code>case 5/6/7</code>. So the <code>(class, tier) &rarr; effect</code> mapping is pinned to the disassembly, while each item's <code>(class, tier)</code> is parsed from the descriptor. In brief:</p>
+  <ul class="bullets">
+    <li>the Water line adds a flat permanent increment to one stat (tier selects which);</li>
+    <li>the Elixirs multiply a battle-actor stat by <code>6/5</code> for the rest of the battle;</li>
+    <li>Fury Boost widens the action gauge.</li>
+  </ul>
+  <p>Parser: <code>stat_effect(id)</code> &rarr; <code>ActionGauge</code> / <code>Permanent</code> / <code>BuffOneBattle</code>.</p>
   <details class="disclosure">
     <summary>Full magnitude tables (Waters, Elixirs, Fury Boost)</summary>
     <div class="disclosure-body">
@@ -134,8 +171,16 @@
         <tr><td>6</td><td>all (AGL/HP/ATK/SPD/INT/MP/DEF)</td><td>-</td><td>+4 each</td><td>AGL 280, HP 9999, else 999</td><td>Honey (<code>0x65</code>), Miracle Water (<code>0x6D</code>)</td></tr>
       </tbody>
       </table>
-      <p id="stat-up-base-window">The handler writes the <strong>base</strong> window (<code>+0x11C..+0x12C</code>) and nothing else. The live window follows because the menu's use routine (<code>FUN_801D8308</code>) calls the stat aggregator straight after it. The aggregator copies each base value over its live one, adds the equipment's percent boosts off the base (ability bit 0 a tenth of base Max HP, bit 1 a quarter, bits 2 and 3 the same two for Max MP), clamps to <code>9999</code> / <code>999</code>, and lowers a current value that now exceeds its maximum. So a raised maximum is the base plus whatever boost is worn, and the gain is not refilled: current HP / MP stay where they were.</p>
-      <p>Port: <code>World::apply_stat_up_item</code> raises the base window and <code>World::rebuild_record_live_hp_mp</code> rebuilds the live window from it - the same rebuild <code>World::refresh_party_ability_bits</code> runs for every party member, since the aggregator is one pass, so an equipment change (the equip screen, a shop's equip-now, the field VM's <code>0x3B</code>) moves the live stats with the accessory. A library save shows the rebuild on its own: a record with base Max HP 521 under a +10% accessory carries a live maximum of 573.</p>
+      <p id="stat-up-base-window">The handler writes the <strong>base</strong> window (<code>+0x11C..+0x12C</code>) and nothing else. The live window follows because the menu's use routine (<code>FUN_801D8308</code>) calls the stat aggregator straight after it. The aggregator does four things:</p>
+      <ol style="list-style: decimal; padding-left: 1.6rem;">
+        <li>copies each base value over its live one;</li>
+        <li>adds the equipment's percent boosts off the base (ability bit 0 a tenth of base Max HP, bit 1 a quarter, bits 2 and 3 the same two for Max MP);</li>
+        <li>clamps to <code>9999</code> / <code>999</code>;</li>
+        <li>lowers a current value that now exceeds its maximum.</li>
+      </ol>
+      <p>So a raised maximum is the base plus whatever boost is worn, and the gain is not refilled: current HP / MP stay where they were.</p>
+      <p>Port: <code>World::apply_stat_up_item</code> raises the base window and <code>World::rebuild_record_live_hp_mp</code> rebuilds the live window from it. That is the same rebuild <code>World::refresh_party_ability_bits</code> runs for every party member, since the aggregator is one pass, so an equipment change (the equip screen, a shop's equip-now, the field VM's <code>0x3B</code>) moves the live stats with the accessory.</p>
+      <p>A library save shows the rebuild on its own: a record with base Max HP 521 under a +10% accessory carries a live maximum of 573.</p>
       <h4>Class 7 - one-battle buff (battle-use, flag <code>0x84</code>)</h4>
       <p>Multiplies the <strong>battle-actor</strong> stat halfwords by <code>6/5</code> (the handler's <code>uVar + uVar/5</code>), clamped to <code>0xFFFF</code>, for the rest of the battle:</p>
       <table>
@@ -148,20 +193,22 @@
       </tbody>
       </table>
       <p>Each Elixir arm multiplies both halfwords of every listed pair on each use, gated only on the target's HP, so a repeat compounds (two Power Elixirs are &times;36/25); the clamp is an unsigned compare against <code>0xFFFF</code>. The port applies the same arithmetic, SPD included.</p>
-      <p><strong>Class 5 - Fury Boost</strong> (<code>0x81</code>) sets the actor <code>+0x1F9</code> gauge flag; the action-SM gauge-build phase then sizes the gauge as <code>gauge_stat * 7 / 5 + 8</code> (clamped to <code>0x120</code>). See the buff-selector table on the <a href="../subsystems/battle-formulas.html">battle-formulas page</a>.</p>
+      <h4>Class 5 - Fury Boost</h4>
+      <p>Fury Boost (<code>0x81</code>) sets the actor <code>+0x1F9</code> gauge flag; the action-SM gauge-build phase then sizes the gauge as <code>gauge_stat * 7 / 5 + 8</code> (clamped to <code>0x120</code>). See the buff-selector table on the <a href="../subsystems/battle-formulas.html">battle-formulas page</a>.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Every field is read off a Ghidra-traced reader, and the parsed bytes cross-check against each item's on-disc description string.</p>
   <details class="disclosure">
     <summary>The readers behind each field</summary>
     <div class="disclosure-body">
   <table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
-      <tr><td>Menu-usability gate</td><td><code>FUN_8003043C</code></td><td>The subtype &rarr; descriptor index chain; the <code>&amp; 0x20</code> all-party test selecting the all-targets validator call; an item is offered only when at least one eligible target would benefit (walks the live party calling <code>FUN_8003fb10(class, tier, target)</code> per member).</td><td><code>funcs/8003043c.txt</code></td></tr>
+      <tr><td>Menu-usability gate</td><td><code>FUN_8003043C</code></td><td>The subtype &rarr; descriptor index chain; the <code>&amp; 0x20</code> all-party test selecting the all-targets validator call; the "would anyone benefit" offer rule (below).</td><td><code>funcs/8003043c.txt</code></td></tr>
       <tr><td>Field list builder</td><td><code>FUN_80030628</code></td><td>Reads the <code>0x02</code> / <code>0x04</code> usability bits - the grey-out logic.</td><td><code>funcs/80030628.txt</code></td></tr>
       <tr><td>Apply handler</td><td><code>FUN_800402F4</code>; HP arm <code>0x800404B8</code>, MP arm <code>0x80040DC0</code>, revive arm <code>0x80040F58</code></td><td>The tier-table reads, deficit clamp, revive formula, and the class 5/6/7 immediates. One handler serves field menu and battle (branching on <code>game_mode == 0x15</code>).</td><td><code>funcs/800402f4.txt</code></td></tr>
       <tr><td>Jump-table callers</td><td>table at <code>0x80014FA0</code> (132 entries); callers <code>0x801D84B4</code>, <code>0x801D9280</code>, <code>0x801E40DC</code></td><td>What indexes the handler depends on the caller: descriptor class (field item use), the item record's own kind byte, or the battle actor's <code>+0x1E8</code>.</td><td>overlay dumps</td></tr>
@@ -169,13 +216,20 @@
       <tr><td>Arts-book arm</td><td><code>0x80041FC0</code> (<code>class - 0xB</code>), <code>0x80042064</code> (<code>sb</code> tier at <code>+0x74E</code>)</td><td>Tier = art id; character = class-derived roster slot; picked target unused.</td><td><code>funcs/800402f4.txt</code></td></tr>
     </tbody>
   </table>
+  <p>The menu-usability gate offers an item only when at least one eligible target would benefit: it walks the live party calling <code>FUN_8003fb10(class, tier, target)</code> per member.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="parser">
   <h2>In the port</h2>
-  <p><code>legaia_game_tables::item_effect::ItemEffectTable::from_scus</code> resolves both tables from a <code>SCUS_942.54</code> image; <code>engine-menus::items::ItemCatalog</code> installs the usability and all-party flags and seeds the stat-up, buff and Fury Boost items from it, and the retail menu-usability gate runs as retail runs it: <code>menu_validator::item_affects_anyone</code> broadcasts the descriptor over the present party through the ported validator <code>FUN_8003fb10</code>, and both the Use list's dim bit and the Items screen's confirm read it. So an MP restore refuses a fallen member, a stat seed a member already at that stat's cap, and an arts book (classes <code>0x0B..0x0D</code>, valid only on its own reader) any party without its reader. Without the table, <code>inventory_use::item_has_valid_target</code> stands in, answering from the catalog effect. Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/item-effect-table.md" target="_blank" rel="noopener"><code>docs/formats/item-effect-table.md</code></a>.</p>
+  <ul class="bullets">
+    <li><code>legaia_game_tables::item_effect::ItemEffectTable::from_scus</code> resolves both tables from a <code>SCUS_942.54</code> image.</li>
+    <li><code>engine-menus::items::ItemCatalog</code> installs the usability and all-party flags and seeds the stat-up, buff and Fury Boost items from it.</li>
+    <li>The retail menu-usability gate runs as retail runs it: <code>menu_validator::item_affects_anyone</code> broadcasts the descriptor over the present party through the ported validator <code>FUN_8003fb10</code>, and both the Use list's dim bit and the Items screen's confirm read it.</li>
+  </ul>
+  <p>So an MP restore refuses a fallen member, a stat seed a member already at that stat's cap, and an arts book (classes <code>0x0B..0x0D</code>, valid only on its own reader) any party without its reader. Without the table, <code>inventory_use::item_has_valid_target</code> stands in, answering from the catalog effect.</p>
+  <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/item-effect-table.md" target="_blank" rel="noopener"><code>docs/formats/item-effect-table.md</code></a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
