@@ -37,6 +37,8 @@
                      may nest in the other); a class-less ul / ol inside a
                      section, list item, callout, disclosure, td or dd gets
                      the same markers
+     Link columns    ul.bullets.cols-2: a list of short links in two columns
+                     from 760px, one column below
      Sequence        ol.seq: numbered steps that need sentences (an item
                      may hold paragraphs, a list, a small table)
      Provenance      p.provenance: the routine / address / dump a claim

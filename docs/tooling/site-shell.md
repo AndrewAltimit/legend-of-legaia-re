@@ -110,6 +110,7 @@ at the top of `site/css/styles.css` with a longer note beside each rule.
 | Sequence | `ol.seq` | Numbered steps that need sentences; an item may hold paragraphs. |
 | Pipeline | `ol.steps` (+ `.steps-vertical`) | A linear sequence of short labelled stages. |
 | Lists | `ul.bullets`, `ol.bullets`, or a class-less list | Parallel items. An item may hold paragraphs, and either kind may nest in the other. |
+| Link columns | `ul.bullets.cols-2` | A list of short links (a tour's list into its reference pages); two columns from 760px, one below. |
 | Sub-heading | `h4` inside a section | A third level under an `h3`. |
 | Provenance line | `p.provenance` | The routine, address range or dump a claim rests on, under the block it sources. |
 | Formula | `pre.formula`, `figure.formula` | One formula, stated once, with the line that reads it out as the caption. |
@@ -209,7 +210,12 @@ pages by the prose they hold in long blocks; a block is an element's own
 text, so a list item that holds several paragraphs counts as that many.
 [`doc-mirror-subheadings.py`](../../scripts/ci/doc-mirror-subheadings.py)
 lists the `###` headings of a mirrored doc that have no counterpart on the
-site page. Both are reports and never fail a build.
+site page.
+[`doc-anchor-report.py`](../../scripts/ci/doc-anchor-report.py) lists the
+cross-page links whose doc source names a heading while the site page links
+the bare page; a target heading is found by its `id`, or by a `data-doc-sub`
+attribute naming the doc heading's slug on the element that carries the `id`.
+All three are reports and never fail a build.
 
 ## Breakpoints
 

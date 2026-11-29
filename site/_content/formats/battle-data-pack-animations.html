@@ -4,7 +4,7 @@
   <p class="lede">The animation half of the <a href="battle-data-pack.html">player battle files</a>. Each of the four files (<code>data\battle\PLAYER1..4</code>, one per party member) holds the character's battle mesh and textures, and its first record also holds every pose the character strikes in a fight: the idle, attack and hit clips, the swing records that come in with each equipped weapon, the bank of Tactical-Art animations, and the tracks that drive the face and the equipment variants. This page is that record's layout and the routines that read it. The file's own layout, the equipment slots and the textures are on the <a href="battle-data-pack.html">format page</a>; read its <a href="battle-data-pack.html#file-layout">file layout</a> first if <code>record[0]</code>, <code>clut_a_off</code> or <code>budget</code> are new.</p>
 </header>
 
-<section class="doc-section" id="battle-animations" data-doc="battle-animations-record0">
+<section class="doc-section" id="battle-animations" data-doc-sub="battle-animations-record0">
   <h2>Battle animations (<code>record[0]</code>)</h2>
   <p>The player files are also the party's in-battle <strong>pose source</strong>. <code>record[0]</code> (the LZS stream at file <code>+0x10</code>, decoded to <code>budget</code> bytes) is more than the battle-palette chain. Its layout:</p>
   <div class="byte-map" role="img" aria-label="Decoded record 0: action-offset table, art-bank offset at 0x58, paired word at 0x5C, action entries and art bank, texture block A at clut_a_off, texture block B at clut_b_off ending at budget">

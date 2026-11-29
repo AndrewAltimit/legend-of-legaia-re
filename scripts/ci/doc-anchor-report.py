@@ -305,25 +305,32 @@ class Scan:
             target_doc, slug = nxt
         return target_doc, slug
 
-    def resolve(self, target_doc: str, slug: str) -> tuple[str, str] | None:
-        """(site page key, id) a doc heading lands on, or None."""
+    def resolve_all(self, target_doc: str, slug: str) -> list[tuple[str, str]]:
+        """Every (site page key, id) a doc heading lands on: a tour's stub and
+        the reference page that took the section may both claim it."""
         if (target_doc, slug) in self.reg:
             page, ident = self.reg[(target_doc, slug)]
-            return page[:-len(".html")], ident
+            return [(page[:-len(".html")], ident)]
         tkey = self.doc_to_key.get(target_doc)
         if tkey is None:
-            return None
+            return []
+        out = []
+        words = norm(self.anchors(target_doc)[0].get(slug, ""))
         for k in group_of(tkey):
             ident = ids_of(self.html(k)).get(slug)
             if ident:
-                return k, ident
-        words = norm(self.anchors(target_doc)[0].get(slug, ""))
+                out.append((k, ident))
         if words:
             for k in group_of(tkey):
                 ident = heading_ids(self.html(k)).get(words)
-                if ident:
-                    return k, ident
-        return None
+                if ident and (k, ident) not in out:
+                    out.append((k, ident))
+        return out
+
+    def resolve(self, target_doc: str, slug: str) -> tuple[str, str] | None:
+        """The first (site page key, id) a doc heading lands on, or None."""
+        hits = self.resolve_all(target_doc, slug)
+        return hits[0] if hits else None
 
     def tour_of(self, target: str, hit: tuple[str, str] | None) -> str:
         if hit:
@@ -359,7 +366,7 @@ class Scan:
                 continue                    # the target doc has no site page
             hit = self.resolve(target, slug)
             tour = self.tour_of(target, hit)
-            if hit and hit in linked:
+            if any(h in linked for h in self.resolve_all(target, slug)):
                 kind = "OK"
             elif spare.get(tour, 0) > 0:
                 kind = "BARE" if hit else "NO-ID"
