@@ -182,6 +182,17 @@ fn an_arts_entry_debits_and_ends_as_retail_does() {
             // The session keeps `Command` bytes; `+ 0x0B` is the queue's alphabet.
             let port_buffer: Vec<u8> = s.committed_string().iter().map(|b| b + 0x0B).collect();
             assert_eq!(buffer, port_buffer, "buffer: {context}");
+            // The whole sixteen-byte queue: the entered string, or the
+            // preseed still standing in it, then zeros - a wipe (the first
+            // press, a restart's case `0x26`, `0x801D52D0..0x801D52DC`)
+            // clears every byte.
+            let mut queue: Vec<u8> = if s.committed_string().is_empty() {
+                s.preseed.iter().map(|b| b + 0x0B).collect()
+            } else {
+                port_buffer.clone()
+            };
+            queue.resize(16, 0);
+            assert_eq!(cpu.mem.read(ACTOR + 0x1DF, 16), queue, "queue: {context}");
             if retail_state == 0x5A {
                 ends += 1;
                 // The target cursor the entry ends on (`0x5A`,
