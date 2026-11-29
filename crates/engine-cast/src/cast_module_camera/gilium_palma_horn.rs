@@ -237,7 +237,24 @@ fn palma_sweep(phase: u8, t: i32, lead_down: bool) -> ArmDirection {
     // TR z lands as stored, not through the builder's prescale.
     ArmDirection {
         tr_z_store: Some(tr_z),
+        roll_store: Some(palma_sweep_roll(phase, t)),
         ..cut([pitch, yaw], [0, tr_y, raw_tr_z(tr_z)], [0; 3], 1)
+    }
+}
+
+/// The roll global `0x8007B794` arms 3 and 4 store beside the others, off
+/// the sine of `2 t`: arm 3 `sin(2t) / 32` from `t = 160 S` on
+/// (`sh v1,0x4(t1)` at `0x801F70B4`) and `sin(2t) / 64` below it
+/// (`0x801F7208`), arm 4 `sin(2t) / 32` (`0x801F73B4`), each rounded toward
+/// zero. The camera matrix build reads it as the third angle
+/// (`FUN_80026988`), so the sweep tilts the whole lifted row about the
+/// world's Z axis; both arms end on `sin(0x1000) = 0`.
+fn palma_sweep_roll(phase: u8, t: i32) -> i32 {
+    let sin = |a: i32| i32::from(legaia_engine_system::trig::sin12((a & 0xFFF) as u16));
+    if phase == 3 && t < 160 * S {
+        sin(2 * t) / 64
+    } else {
+        sin(2 * t) / 32
     }
 }
 
@@ -471,9 +488,13 @@ pub fn palma_direct(st: &mut ModuleCamState, phase: u8, _seats: ModuleCamSeats) 
                     ..palma_sweep(phase, st.countdown.0, st.lead_monster_down)
                 };
             }
+            // The exit pass clamps the word onto its end first (`sw v1` at
+            // `0x801F6EE8`, `sw a1` at `0x801F72DC`) and its stores read the
+            // clamped word.
+            st.countdown.0 = end;
             if phase == 3 {
-                // The exit pass stores the globals at the word it reached
-                // too, before it clears the word.
+                // The exit pass stores the globals at that word too, before
+                // it clears the word.
                 let stores = palma_sweep(phase, st.countdown.0, st.lead_monster_down);
                 st.countdown.0 = 0;
                 return ArmDirection {
@@ -485,12 +506,17 @@ pub fn palma_direct(st: &mut ModuleCamState, phase: u8, _seats: ModuleCamSeats) 
             st.countdown.0 = 384 * S;
             st.creature = Some(ModuleSeat::default());
             // The origin is a store: a pass that leaves the arm on its first
-            // tick lands the globals there once, not once a tick.
-            with_stored_drift(
-                cut([0x100, 0x600], [0, 0xC8, 0x1000], [0; 3], 0x160),
-                origin,
-                None,
-            )
+            // tick lands the globals there once, not once a tick. The roll
+            // is stored off the word clamped onto its end
+            // (`sw a1,-0x5F30(t2)` at `0x801F72DC`).
+            ArmDirection {
+                roll_store: Some(palma_sweep_roll(4, end)),
+                ..with_stored_drift(
+                    cut([0x100, 0x600], [0, 0xC8, 0x1000], [0; 3], 0x160),
+                    origin,
+                    None,
+                )
+            }
         }
         5 => {
             if gated(st, 64 * S) {

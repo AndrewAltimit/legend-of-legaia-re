@@ -14,6 +14,7 @@ pub(super) const SWING_POSE: BattleCamPose = BattleCamPose {
     yaw: 4096.0,
     tr: [0.0, 1536.0, prescale_tr_z(SWING_TR_Z_RAW)],
     focus: [0.0; 3],
+    roll: 0.0,
 };
 
 /// Idle-orbit yaw decrement per camera step (`-4` units per 2 vsyncs
@@ -332,6 +333,13 @@ pub struct BattleCamera {
     pub(super) option: u8,
     /// Live screen shake (`FUN_801D9D30`), held beside the pose.
     pub(super) shake: ShakeState,
+    /// The roll global `0x8007B794`, held beside the pose. The tween builder
+    /// `FUN_801D829C` walks it as a third angle lane, but every battle shot
+    /// hands it `0` (the builders zero the shot's `+4` angle), so only a
+    /// module's straight store moves it off `0` ([`BattleCamera::store_module_roll`]):
+    /// PROT 0928's sweep, whose stores land after each pass's cut and end on
+    /// `0` before the next shot.
+    pub(super) roll: i16,
     /// The per-art attack camera's channel: the disc track table, the battle
     /// context's own counters, and the acting actor's three bytes.
     pub(super) attack: AttackChannel,

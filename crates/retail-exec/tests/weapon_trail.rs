@@ -65,6 +65,7 @@ fn seed_camera(cpu: &mut Cpu, rng: &mut Rng, shift: u32) -> FieldGteView {
             rng.below(0x200) as f32 - 0x100 as f32,
             rng.below(0x800) as f32 - 0x400 as f32,
         ],
+        roll: 0.0,
     };
     let view = FieldGteView::from_battle_pose(&pose);
     let e: Vec<i16> = view.rot.m.iter().flatten().copied().collect();

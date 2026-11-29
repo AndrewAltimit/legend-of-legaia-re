@@ -44,6 +44,7 @@ pub fn cam_align_from_env(
         yaw: n[o + 1],
         tr: [n[o + 2], n[o + 3], n[o + 4]],
         focus: [n[o + 5], n[o + 6], n[o + 7]],
+        roll: 0.0,
     };
     Some((pose(0), pose(8)))
 }
@@ -72,6 +73,7 @@ pub fn cam_pose_from_env(v: &str) -> Option<legaia_engine_camera::projection::Ba
         yaw: n[1],
         tr: [n[2], n[3], n[4]],
         focus: [n[5], n[6], n[7]],
+        roll: 0.0,
     })
 }
 

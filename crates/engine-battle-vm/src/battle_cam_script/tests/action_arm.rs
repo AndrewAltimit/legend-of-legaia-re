@@ -786,6 +786,7 @@ fn a_frame_step_of_three_steps_every_third_frame_and_lands_a_three_frame_tween()
         yaw,
         tr: [0.0, 0.0, 0.0],
         focus: [0.0; 3],
+        roll: 0.0,
     };
     for (step, landed) in [(3.0, 300.0), (2.0, 200.0)] {
         let mut from = pose(0.0);

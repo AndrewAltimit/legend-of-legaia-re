@@ -146,14 +146,14 @@ impl FieldGteView {
     }
 
     /// The matrix `FUN_800172C0` leaves loaded in battle, from the shared
-    /// battle pose: the pitch and yaw are the 12-bit globals (rounded and
-    /// wrapped, the phase script stages no roll), the eye trio the
+    /// battle pose: the pitch, yaw and roll are the 12-bit globals (rounded
+    /// and wrapped; only PROT 0928's sweep stores a roll), the eye trio the
     /// `0x800840B8` words as they are, the focus negated, under the battle
     /// base matrix, `H = 256` and the field's screen centre.
     pub fn from_battle_pose(pose: &legaia_engine_camera::projection::BattleCamPose) -> Self {
         let angle = |a: f32| (a.round() as i64 & 0xFFF) as u16;
         Self::from_globals(
-            [angle(pose.pitch), angle(pose.yaw), 0],
+            [angle(pose.pitch), angle(pose.yaw), angle(pose.roll)],
             pose.tr.map(|c| c.round() as i32),
             pose.focus.map(|c| -(c.round() as i32)),
             &Self::battle_base(),

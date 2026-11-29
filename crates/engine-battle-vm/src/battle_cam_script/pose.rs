@@ -9,6 +9,7 @@ pub(super) const DIALOGUE_POSE: BattleCamPose = BattleCamPose {
     yaw: 0.0,
     tr: [0.0, 1280.0, 1638.0],
     focus: [0.0; 3],
+    roll: 0.0,
 };
 
 /// The monster seat the dialogue close-up frames when a host has no
@@ -54,6 +55,7 @@ pub const BOOT_POSE: BattleCamPose = BattleCamPose {
     yaw: 0.0,
     tr: [MENU_TR_X, MENU_TR_Y, prescale_tr_z(0x800)],
     focus: [0.0; 3],
+    roll: 0.0,
 };
 
 /// `FUN_801D829C`'s TR.z prescale: world distance -> GTE projection units.
@@ -112,6 +114,7 @@ impl BattleCamActor {
                 prescale_tr_z(SUBMENU_TR_Z_RAW),
             ],
             focus: self.world,
+            roll: 0.0,
         }
     }
 }
@@ -180,6 +183,7 @@ pub fn menu_framing(bbox: Option<FormationBox>, yaw: f32) -> BattleCamPose {
         yaw,
         tr: [MENU_TR_X, MENU_TR_Y, prescale_tr_z(menu_raw_z(bbox))],
         focus,
+        roll: 0.0,
     }
 }
 
@@ -233,6 +237,7 @@ pub fn target_enemy_pose(
         yaw: (0x800 - i32::from(bearing)).rem_euclid(4096) as f32,
         tr: super::SWING_POSE.tr,
         focus: member.world,
+        roll: 0.0,
     }
 }
 
@@ -251,5 +256,6 @@ pub fn target_ally_pose(ally: BattleCamActor) -> BattleCamPose {
             prescale_tr_z(SUBMENU_TR_Z_RAW),
         ],
         focus: ally.world,
+        roll: 0.0,
     }
 }

@@ -186,6 +186,7 @@ pub fn recover_framing(
             ((actor.world[1] as i32 + other[1] as i32) >> 1) as f32,
             ((actor.world[2] as i32 + other[2] as i32) >> 1) as f32,
         ],
+        roll: 0.0,
     }
 }
 
@@ -237,6 +238,7 @@ pub fn action_end_framing(
         // Retail writes `sh zero,0x22(sp)` before the fork: the focus height
         // is pinned to the stage floor, not to the framed actor's own Y.
         focus: [framed[0], 0.0, framed[2]],
+        roll: 0.0,
     }
 }
 

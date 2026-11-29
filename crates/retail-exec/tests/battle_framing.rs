@@ -295,6 +295,7 @@ fn the_action_framings_are_retails() {
             yaw: f32::from(live_yaw),
             tr: [0.0, f32::from(live_tr_y), 0.0],
             focus: [0.0; 3],
+            roll: 0.0,
         });
         cam.set_actor(bcam);
         cam.set_post_action_target(post_target);

@@ -299,6 +299,7 @@ fn glide_origin_alignment_takes_only_agreeing_components() {
         yaw: (at.yaw + 4096.0 + 30.0).rem_euclid(4096.0),
         tr: [1.0, 2.0, 3.0],
         focus: [4.0, 5.0, 6.0],
+        roll: 0.0,
     };
     let mask = cam.align_glide_origin(live, end);
     assert_eq!(mask, !0x20u8, "everything but focus.x");

@@ -398,6 +398,7 @@ pub fn action_framing(actor: BattleCamActor, f: ActionFraming) -> BattleCamPose 
             // (`0x801D5D3C..0x801D5D4C`): the display X / Z, the focus
             // height left at the prologue's zero.
             focus: [actor.world[0], 0.0, actor.world[2]],
+            roll: 0.0,
         };
     }
     let mut pitch = 0.0f32;
@@ -426,6 +427,7 @@ pub fn action_framing(actor: BattleCamActor, f: ActionFraming) -> BattleCamPose 
         // `sh v0,0x20(sp)` / `sh v0,0x24(sp)` only (`0x801D64F0..0x801D650C`):
         // X and Z from `+0x34`/`+0x38`, the focus height left at zero.
         focus: [actor.world[0], 0.0, actor.world[2]],
+        roll: 0.0,
     }
 }
 
@@ -486,6 +488,7 @@ pub fn summon_cast_framing(
                 Some([x, z]) => [x, 0.0, z],
                 None => [actor.world[0], 0.0, actor.world[2]],
             },
+            roll: 0.0,
         },
         raw_z,
     )

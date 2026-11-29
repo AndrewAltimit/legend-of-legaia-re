@@ -153,6 +153,7 @@ pub fn snap_battle_ground(world: &mut World, snaps: &[GroundSnap]) -> Option<Bat
         yaw: angle(target.yaw, before.yaw, after.yaw),
         tr: std::array::from_fn(|k| linear(target.tr[k], before.tr[k], after.tr[k])),
         focus: std::array::from_fn(|k| linear(target.focus[k], before.focus[k], after.focus[k])),
+        roll: 0.0,
     })
 }
 

@@ -402,9 +402,17 @@ impl PlayWindowApp {
         // the actor draws *after* this camera, so the focus has to be
         // pre-scaled by the same factor to land on the same eye-space point.
         let focus = focus * super::BATTLE_WORLD_SCALE;
-        // The battle camera's rotation trio is `(pitch, yaw, 0)` - the battle
-        // phase script never stages a roll.
-        Self::psx_camera_mvp(to_rad(pitch), to_rad(yaw), 0.0, 256.0, tr, focus, aspect)
+        // The battle camera's rotation trio is `(pitch, yaw, roll)`; only
+        // PROT 0928's sweep stores a roll.
+        Self::psx_camera_mvp(
+            to_rad(pitch),
+            to_rad(yaw),
+            to_rad(p.roll),
+            256.0,
+            tr,
+            focus,
+            aspect,
+        )
     }
 
     /// The matrix **every** battle draw of this frame goes through: the
@@ -817,18 +825,21 @@ mod battle_cam_shared_tests {
                 yaw: 224.0,
                 tr: [0.0, 1280.0, 7680.0],
                 focus: [100.0, 0.0, -50.0],
+                roll: 0.0,
             },
             projection::BattleCamPose {
                 pitch: 32.0,
                 yaw: 2288.0,
                 tr: [-512.0, 1152.0, 2457.0],
                 focus: [0.0, 0.0, -800.0],
+                roll: 0.0,
             },
             projection::BattleCamPose {
                 pitch: 256.0,
                 yaw: 4064.0,
                 tr: [0.0, 1536.0, 3276.0],
                 focus: [-700.0, 0.0, -900.0],
+                roll: 0.0,
             },
         ];
         for aspect in [4.0f32 / 3.0, 16.0 / 9.0, 1.0] {
@@ -875,6 +886,7 @@ mod battle_cam_shared_tests {
             yaw: 2288.0,
             tr: [-512.0, 1152.0, 2457.0],
             focus: [0.0, 0.0, -800.0],
+            roll: 0.0,
         };
         let cam = PlayWindowApp::psx_camera_mvp(
             to_rad(pose.pitch),

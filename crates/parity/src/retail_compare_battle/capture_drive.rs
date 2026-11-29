@@ -516,6 +516,7 @@ impl RetailBattle {
                 0.0,
                 (fz + sz * stale_pass_gap(fz_step, s1, s2)) as f32,
             ],
+            roll: 0.0,
         })
     }
 
@@ -621,6 +622,7 @@ impl RetailBattle {
                 0.0,
                 walk(start.focus[1], i32::from(gz)) as f32,
             ],
+            roll: 0.0,
         })
     }
 

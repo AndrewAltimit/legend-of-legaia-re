@@ -1398,6 +1398,7 @@ impl ScreenshotConfig {
                         yaw: 0.0,
                         tr: [n[1], n[2], n[3]],
                         focus: [n[4], n[5], n[6]],
+                        roll: 0.0,
                     })
                 }),
             seat_popup_cells: std::env::var("LEGAIA_SEAT_POPUP_CELLS")
@@ -1581,6 +1582,7 @@ impl ScreenshotConfig {
                         yaw: f[1],
                         tr: [f[2], f[3], f[4]],
                         focus: [f[5], f[6], f[7]],
+                        roll: 0.0,
                     })
                 }),
             cast_seq_seat_cursor: std::cell::Cell::new(
@@ -1615,6 +1617,7 @@ impl ScreenshotConfig {
                             yaw: f[1],
                             tr: [f[2], f[3], f[4]],
                             focus: [f[5], f[6], f[7]],
+                            roll: 0.0,
                         })
                     }),
             ),

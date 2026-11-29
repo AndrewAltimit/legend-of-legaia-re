@@ -1073,6 +1073,7 @@ fn the_ghost_pass_reads_the_pose_it_is_handed() {
         yaw: 0.0,
         tr: [0.0, 1280.0, 4915.0],
         focus: [0.0, 0.0, focus_z],
+        roll: 0.0,
     };
     world.refresh_battle_camera_ghost_on(pose(0.0));
     let near = world.actors[1].battle.flag_word & 0x8300_0000;

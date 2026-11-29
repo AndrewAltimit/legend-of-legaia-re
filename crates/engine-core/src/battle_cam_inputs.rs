@@ -1083,6 +1083,7 @@ impl World {
                 yaw: c.yaw as f32,
                 tr: c.tr.map(|v| v as f32),
                 focus: c.focus.map(|v| v as f32),
+                roll: 0.0,
             };
         }
         self.battle

@@ -102,6 +102,7 @@ mod tests {
             yaw: 2048.0,
             tr: [0.0, 1024.0, 3276.0],
             focus: [0.0, 0.0, -800.0],
+            roll: 0.0,
         };
         let vp = battle_vp(&pose, 4.0, 4.0 / 3.0);
         // The hosts draw under `vp * scale(4)` (the battle stage's base matrix).

@@ -137,6 +137,18 @@ impl BattleCamera {
         }
     }
 
+    /// A module arm's straight store of the roll global `0x8007B794`
+    /// (PROT 0928's arms 3 and 4, `sh` at `0x801F70B4` / `0x801F7208` /
+    /// `0x801F73B4`): it holds until the next store.
+    pub fn store_module_roll(&mut self, roll: i32) {
+        self.roll = roll as i16;
+    }
+
+    /// The live roll global `0x8007B794`, 12-bit units.
+    pub fn roll(&self) -> i16 {
+        self.roll
+    }
+
     /// The same direct write into the TR x global `0x800840B8` (PROT 0920's
     /// arm 7 pan), added to the pose as it stands.
     pub fn nudge_module_tr_x(&mut self, tr_x: i16) {
@@ -494,6 +506,7 @@ impl BattleCamera {
             yaw: ESCAPE_SNAP_YAW,
             tr: [0.0, 1536.0, 8192.0],
             focus: [0.0, 0.0, 0.0],
+            roll: 0.0,
         };
         let target = ModuleShot {
             angles: [0, 0x800, 0],
@@ -568,6 +581,7 @@ impl ModuleShot {
                     -f32::from(self.focus[1]),
                     -f32::from(self.focus[2]),
                 ],
+                roll: 0.0,
             },
             raw_z,
         )

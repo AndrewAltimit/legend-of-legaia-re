@@ -200,6 +200,7 @@ pub fn spell_cam_case(i: &SpellCamInputs) -> SpellCamStep {
                 prescale_tr_z(i32::from(tr[2] as i16)),
             ],
             focus: [focus[0], 0.0, focus[1]],
+            roll: 0.0,
         },
         raw_z: i32::from(tr[2] as i16),
         frames,

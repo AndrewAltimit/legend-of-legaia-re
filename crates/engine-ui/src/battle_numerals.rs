@@ -370,6 +370,7 @@ mod tests {
             yaw: 2620.0,
             tr: [0.0, 1024.0, 3283.0],
             focus: [125.0, 0.0, -642.0],
+            roll: 0.0,
         };
         // The retail battle world scale the actor stage is drawn at.
         const SCALE: f32 = 4.0;
@@ -393,6 +394,7 @@ mod tests {
             yaw: 2620.0,
             tr: [0.0, 1024.0, 3283.0],
             focus: [125.0, 0.0, -642.0],
+            roll: 0.0,
         };
         let vp = battle_vp(&pose, 4.0, 4.0 / 3.0);
         let anchor = [144, -112, -1173];
@@ -431,6 +433,7 @@ mod tests {
             yaw: 2925.0,
             tr: [0.0, 1298.0, 3424.0],
             focus: [-2.0, 0.0, 389.0],
+            roll: 0.0,
         };
         const SCALE: f32 = 4.0;
         let vp = battle_vp(&pose, SCALE, 4.0 / 3.0);

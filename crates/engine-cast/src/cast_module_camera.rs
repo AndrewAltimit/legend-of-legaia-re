@@ -654,6 +654,10 @@ pub struct ArmDirection {
     /// builder holds its endpoints in halfwords, so a stored word past
     /// `0x7FFF` cannot ride a cut (Barra's `0xFFFF` in arms 3 and 4).
     pub tr_z_store: Option<i32>,
+    /// A straight store of the roll global `0x8007B794` this pass, landed
+    /// after [`Self::shot`]: no shot moves the roll, so it holds until the
+    /// next store (PROT 0928's arms 3 and 4).
+    pub roll_store: Option<i32>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
@@ -1282,6 +1286,7 @@ impl ArmDirection {
         drift_after_shot: false,
         ribbons: None,
         tr_z_store: None,
+        roll_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1302,6 +1307,7 @@ impl ArmDirection {
         drift_after_shot: false,
         ribbons: None,
         tr_z_store: None,
+        roll_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {

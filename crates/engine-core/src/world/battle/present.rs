@@ -220,7 +220,7 @@ impl BattlePresent {
     }
 
     /// The camera's carry back toward the frame before: `(pitch, yaw, tr,
-    /// focus)` deltas the draw subtracts `lag` of from the live pose.
+    /// focus, roll)` deltas the draw subtracts `lag` of from the live pose.
     fn camera_delta(&self) -> Option<BattleCamPose> {
         let (Some(p), Some(c)) = (self.prev.pose, self.cur.pose) else {
             return None;
@@ -230,6 +230,7 @@ impl BattlePresent {
             yaw: wrap_angle(c.yaw - p.yaw),
             tr: std::array::from_fn(|i| c.tr[i] - p.tr[i]),
             focus: std::array::from_fn(|i| c.focus[i] - p.focus[i]),
+            roll: wrap_angle(c.roll - p.roll),
         })
     }
 
@@ -432,6 +433,7 @@ impl World {
             yaw: live.yaw - lag * d.yaw,
             tr: std::array::from_fn(|i| live.tr[i] - lag * d.tr[i]),
             focus: std::array::from_fn(|i| live.focus[i] - lag * d.focus[i]),
+            roll: live.roll - lag * d.roll,
         }
     }
 

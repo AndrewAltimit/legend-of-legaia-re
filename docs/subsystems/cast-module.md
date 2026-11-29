@@ -3796,9 +3796,22 @@ director (`World::mushura_chase_ahead`). Ozma's arm `0x15` aims its exit cut
 at its spray's last point: the loop leaves the third record's `rand()` pair at
 `sp+0x30` / `sp+0x32`, the exit stores `z = 0x400` over the third word
 (`0x801F8534`) and hands `sp+0x30` to `FUN_801D829C` as the focus, which arms
-`0x16..0x19` keep (`ModuleCamState::ozma_spray_point`). One part stays out:
-Palma's sweep rolls the camera (by up to `0x80`), which the battle camera has
-no channel for.
+`0x16..0x19` keep (`ModuleCamState::ozma_spray_point`).
+
+Palma's sweep also rolls the camera. Arms 3 and 4 store the roll global
+`0x8007B794` beside the others: `sin(2 t) / 64` in arm 3 below `t = 160 S`
+(`0x801F7208`), `sin(2 t) / 32` above it (`0x801F70B4`) and in arm 4
+(`0x801F73B4`), each rounded toward zero, up to `0x80` either way. The camera
+matrix build `FUN_800172C0` reads it as the third angle (`FUN_80026988`,
+`Rx * Ry * Rz`), so the roll turns the lifted row about the world's Z axis rather
+than the screen. Left out, the lifted Gobu Gobu drew `10..25` pixels off retail's
+with the camera and its seat matching. The tween builder `FUN_801D829C` walks the
+roll as a third angle lane, but every battle shot hands it `0` and both arms end on
+`sin(0x1000) = 0`, so the port holds the global beside the pose and lands only the
+module's stores (`ArmDirection::roll_store`, `BattleCamera::store_module_roll`,
+`BattleCamPose::roll`). Each exit pass clamps its word onto the arm's end before
+its stores (`0x801F6EE8`, `0x801F72DC`). The `0x9A` film reads arms 3 and 4 `.949`
+and `.863` to `1.000` on retail's steps. Grade `disassembly` + `capture`.
 
 Palma's arm 3 lifts the monster row and frames on the first seat's height. Below
 `T = scalar * 160` each pass raises every monster with HP by `2 p` (`+0x36 -= 2 p`
