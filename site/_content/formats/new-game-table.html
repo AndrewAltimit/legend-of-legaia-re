@@ -26,7 +26,7 @@
     <div class="num">3</div><div class="layer">World-state seed</div><div class="desc">Fixed immediates into the save context: 500 gold, party-slot bytes, a cleared story-flag bank.</div><div class="crate"><code>new_game_seed_words</code></div>
     <div class="num">4</div><div class="layer">Opening scene</div><div class="desc">The prologue <code>opdeene</code> loads first and the opening chain plays through to <code>town01</code> (Rim Elm), the first interactive scene and the executable's default map name. A developer <code>initmap.txt</code> override exists but is gated off in retail.</div><div class="crate"><code>engine-core::new_game</code></div>
   </div>
-  <p>At a true New Game only Vahn has joined; the other rows are the templates used as each character is introduced.</p>
+  <p>At a true New Game only Vahn has joined; the other rows are the templates used as each character is introduced. The table has no terminator of its own: Tetsu's tutorial-fight dialogue string (<code>"I will show you how to fight&hellip;"</code>) sits immediately after it.</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 760 210" width="100%" style="max-width:760px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Data flow: the 26-byte template row and code literals in the seed routine feed the live 0x414-byte character record and the save context">
@@ -74,7 +74,7 @@
 
 <section class="doc-section" id="table-layout">
   <h2>Record layout: eight stats and a name</h2>
-  <p>One row per character, 26 bytes, no header: eight little-endian <code>u16</code> stats and a NUL-padded name.</p>
+  <p>The table starts at <code>0x80078C4C</code> (Vahn's record) and holds four rows in roster order: Vahn, Noa, Gala, Terra. One row per character, 26 bytes, no header: eight little-endian <code>u16</code> stats and a NUL-padded name.</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">hp_max</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">mp_max</span><span class="bm-size">u16</span></div>
@@ -106,28 +106,57 @@
       <tr><td>3</td><td>Terra</td><td>400</td><td>200</td><td>200</td><td>45</td><td>20</td><td>17</td><td>45</td><td>25</td></tr>
     </tbody>
   </table>
+  <h3 id="agl-and-cap">Where the <code>+4</code> stat lands, and where it does not</h3>
+  <p>The <code>+4</code> stat lands in the live agility cells of both stat blocks of the <a href="save-record.html">save record</a> (<code>+0x110</code> current, <code>+0x122</code> max). The per-character archetypes (Vahn 100, Noa 120, Gala 80) are what make it read as agility.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the cap cells are a literal 100, not the template's <code>+4</code></p>
+    <p>The neighbouring cap cells (<code>+0x10C</code> current, <code>+0x120</code> max) are not fed from <code>+4</code>. The seed routine writes the literal <code>100</code> into both, for every roster slot, inside the four-iteration loop: <code>800561b8 li v0,0x64</code> / <code>800561bc sh v0,0x6d4(s0)</code> / <code>800561c0 sh v0,0x6e8(s0)</code>.</p>
+    <p>Vahn's <code>+4</code> is also <code>100</code>, so a Vahn-only save-state cross-check cannot separate the literal from the template field. Noa and Gala can: they seed <code>100</code> while their agility differs.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="inventory">
   <h2>Starting bag and world state (code literals)</h2>
   <p>The new-game data-init routine holds the save-context base (<code>SC</code>) in a register for its whole body and writes fixed values at offsets from it.</p>
-  <p>The bag is one <code>(id, count)</code> pair in the owned-item array at <code>SC + 0x1818</code> - a single ordered list shared by every item category, which the menu merely filters into Items / Goods / Key tabs. A seeded slot can therefore hold any id, which is how the <a href="../tooling/randomizer.html">randomizer's starting-bag toggles</a> seed keys and accessories.</p>
+  <p>That routine is <code>FUN_80034A6C</code>, and the base it holds in <code>$s0</code> is <code>0x80084140</code> (<code>lui $s0, 0x8008</code> / <code>addiu $s0, $s0, 0x4140</code>), so every seed write is an <code>sb</code> or <code>sw</code> at <code>$s0 + off</code>. In the order the routine runs: the world-state cells, the call to the template expander, the bag pair, then the story-flag clear.</p>
   <table class="layout">
-    <thead><tr><th>SC offset</th><th>Width</th><th>Field</th><th>Value</th></tr></thead>
+    <thead><tr><th>SC offset</th><th>Store</th><th>Value</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x1818</code> / <code>+0x1819</code></td><td>1 + 1</td><td>bag slot 0: item id, count</td><td><code>0x77</code> Healing Leaf, 5</td></tr>
-      <tr><td><code>+0x454</code></td><td>1</td><td>party byte</td><td>3</td></tr>
-      <tr><td><code>+0x457</code> / <code>+0x458</code></td><td>1</td><td>party bytes</td><td>0</td></tr>
-      <tr><td><code>+0x459</code> .. <code>+0x45B</code></td><td>1</td><td>party-slot bytes</td><td>1 / 2 / 3</td></tr>
-      <tr><td><code>+0x45C</code></td><td>4</td><td><strong>gold</strong></td><td><code>0x1F4</code> = 500</td></tr>
-      <tr><td><code>+0x460</code> / <code>+0x464</code> / <code>+0x470</code> / <code>+0x478</code></td><td>4</td><td>counters</td><td>0</td></tr>
-      <tr><td><code>+0x590</code> .. <code>+0x59C</code></td><td>4</td><td>words</td><td><code>0x44</code> / <code>0x21</code> / <code>0x10</code> / <code>0x48</code></td></tr>
-      <tr><td><code>+0x1618</code> .. <code>+0x1817</code></td><td>0x200</td><td>story flags</td><td>cleared after the bag write</td></tr>
+      <tr><td><code>+0x454</code></td><td><code>sb</code></td><td><code>3</code></td><td>the party member count (<a href="save-record.html#bases">save record</a>)</td></tr>
+      <tr><td><code>+0x457</code> / <code>+0x458</code></td><td><code>sb</code></td><td><code>0</code></td><td><code>+0x458</code> is the first byte of the roster-id list</td></tr>
+      <tr><td><code>+0x459</code> / <code>+0x45A</code> / <code>+0x45B</code></td><td><code>sb</code></td><td><code>1</code> / <code>2</code> / <code>3</code></td><td>the rest of the roster-id list</td></tr>
+      <tr><td><code>+0x45C</code></td><td><code>sw</code></td><td><code>0x1F4</code> = <strong>500</strong></td><td>the party's starting gold</td></tr>
+      <tr><td><code>+0x460</code> / <code>+0x464</code> / <code>+0x470</code> / <code>+0x478</code></td><td><code>sw</code></td><td><code>0</code></td><td>-</td></tr>
+      <tr><td><code>+0x590</code> / <code>+0x594</code> / <code>+0x598</code> / <code>+0x59C</code></td><td><code>sw</code></td><td><code>0x44</code> / <code>0x21</code> / <code>0x10</code> / <code>0x48</code></td><td>-</td></tr>
+      <tr><td><code>+0x1818</code> / <code>+0x1819</code></td><td><code>sb</code></td><td><code>0x77</code>, <code>5</code></td><td>bag slot 0: Healing Leaf &times;5</td></tr>
+      <tr><td><code>+0x1618</code> .. <code>+0x1817</code></td><td><code>sb</code> loop</td><td><code>0</code></td><td><code>0x200</code> bytes of story flags, cleared after the bag write</td></tr>
     </tbody>
   </table>
-  <p>The Door-of-Wind warp mask at <code>+0x161C</code> is inside the story-flag range, so any warp preset is applied <em>after</em> the clear.</p>
-  <p>Widths come from the store opcodes (<code>sb</code> / <code>sh</code> / <code>sw</code>), not from the decompiler's globals naming.</p>
-  <p><code>StartingInventory</code> decodes the bag by replaying the routine's register-sourced stores, so it reads back either the retail byte pair or the randomizer's packed halfword (<code>id | count &lt;&lt; 8</code>).</p>
+  <h3 id="starting-bag">The starting bag: Healing Leaf &times;5 and nothing else</h3>
+  <p>The bag is one <code>(id, count)</code> pair written into the live owned-item array at <code>0x80085958</code> (<code>SC + 0x1818</code>; 2 bytes per slot, <code>[id: u8][count: u8]</code>, id <code>0</code> terminates):</p>
+  <table>
+    <thead><tr><th>Address</th><th>Instruction</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x80034b0c</code></td><td><code>addiu $v0, $zero, 0x77</code></td><td>item id = Healing Leaf</td></tr>
+      <tr><td><code>0x80034b10</code></td><td><code>sb $v0, 0x1818($s0)</code></td><td><code>inventory[0].id</code></td></tr>
+      <tr><td><code>0x80034b14</code></td><td><code>addiu $v0, $zero, 5</code></td><td>count = 5</td></tr>
+      <tr><td><code>0x80034b18</code></td><td><code>sb $v0, 0x1819($s0)</code></td><td><code>inventory[0].count</code></td></tr>
+    </tbody>
+  </table>
+  <p>The array is a single ordered owned-item list shared by every item category; the inventory menu only <em>filters</em> it into Items / Goods / Key tabs by item id. A real end-game save shows it: consumables, equipment and accessories all sit in this one list as plain <code>(id, count)</code> pairs, running past the first 72 slots to a <code>(0, 0)</code> terminator.</p>
+  <p>A seeded slot can therefore hold any item id regardless of category. The <a href="../tooling/randomizer.html">randomizer's starting-bag toggles</a> seed the Door of Wind / Incense consumables and the Speed Chain / Chicken Heart / Good Luck Bell accessories through this same array.</p>
+  <p><code>legaia_game_tables::new_game::StartingInventory</code> decodes the bag by replaying the routine's <code>$v0</code>-sourced byte / halfword stores into an <code>SC</code>-offset &rarr; byte map and reading <code>(id, count)</code> slots from <code>0x1818</code>. So it reads back either the retail <code>sb</code> pair or the randomizer's packed <code>sh</code> halfword store (slot = <code>id | (count &lt;&lt; 8)</code> in one instruction).</p>
+  <h3 id="flag-clear">The story-flag clear runs last</h3>
+  <p>After the bag write the routine clears <code>SC + 0x1618..0x1817</code>, walking downward with <code>sb $zero, 0x1618($v1)</code> and <code>$v1</code> starting at <code>$s0 + 0x1FF</code>.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A warp preset has to be applied after the clear</p>
+    <p>The Door-of-Wind warp bitmask at <code>SC + 0x161C</code> is inside the cleared range.</p>
+  </aside>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: widths come from the opcodes, not from Ghidra's naming</p>
+    <p>The decompiled body renders these cells as <code>DAT_</code> / <code>_DAT_</code> globals, and that prefix is a Ghidra heuristic with no width meaning. It also hides that the two starting-item stores are <code>$s0</code>-relative rather than absolute.</p>
+    <p><code>legaia_game_tables::new_game::new_game_seed_words</code> mirrors the table above, and the disc-gated <code>new_game_seed_disc::world_state_seed_matches_the_routines_stores</code> re-decodes the routine out of the user's own <code>SCUS_942.54</code> and fails on any offset, value or width the port gets wrong.</p>
+  </aside>
   <details class="disclosure">
     <summary>Details: the seed instruction shapes</summary>
     <div class="disclosure-body">
@@ -139,18 +168,25 @@
           <tr><td><code>sh $v0, off($s0)</code></td><td><code>0xA602</code></td><td>halfword store at <code>SC + off</code></td></tr>
         </tbody>
       </table>
-      <p>The bag write is four instructions at <code>0x80034B0C</code>. A six-instruction loop after it zeroes the 512 bytes below the bag, but both callers of the routine <code>memset</code> the whole <code>SC[0..0x1A18)</code> first, so that loop is redundant - the reclaimable region is 10 instructions (40 bytes) from <code>0x80034B04</code>.</p>
-      <p>Three further absolute stores (<code>0x80073EF4 = 0xE40</code>, <code>0x80073EF8 = 0x2DC0</code>, <code>0x80073EFC = 0</code>) are not save-context cells.</p>
+      <p>Those are the top 16 bits of the little-endian instruction word that <code>StartingInventory</code> matches.</p>
+      <p>The bag write is four instructions at <code>0x80034B0C</code>. A six-instruction loop around it (<code>0x80034b04..</code>, <code>0x80034b1c..0x80034b2b</code>) zeroes the 512 bytes below the bag. Both callers of <code>FUN_80034A6C</code> - <code>FUN_8001DCF8</code>'s new-game branch, guarded by the new-game flag at <code>0x8007b7ac</code>, and <code>FUN_8001FFA4</code> - <code>memset</code> the whole <code>SC[0..0x1a18)</code> region, which contains the entire 72-slot inventory, immediately before the call, so that inline zero-loop is redundant.</p>
+      <p>The reclaimable seed region is therefore the 10 instructions (40 bytes) at <code>STARTING_INV_SEED_VA</code>, <code>0x80034b04</code>.</p>
     </div>
   </details>
   <h3 id="entry-seat">The entry seat</h3>
-  <p>Three further stores in the same routine are absolute rather than save-context cells: <code>0x80073EF4 = 0xE40</code>, <code>0x80073EF8 = 0x2DC0</code>, <code>0x80073EFC = 0</code>. They are the field initialiser's <strong>destination-entry operand</strong> - the same words a door's scene change or the world-map arrival writes.</p>
-  <p>The first scene a New Game loads is the prologue <code>opdeene</code>, so the seed seats the player there at world <code>(0xE40, 0x2DC0)</code>, tile <code>(28, 91)</code>. <code>opdeene</code>'s entry script reads the seat once to pick its region (and view window) before the opening record moves the player on.</p>
+  <p>Three further stores in the same routine are absolute rather than save-context cells, each off a <code>lui $at, 0x8007</code>: <code>0x80073EF4 = 0xE40</code>, <code>0x80073EF8 = 0x2DC0</code>, <code>0x80073EFC = 0</code>. They are the field initialiser's <strong>destination-entry operand</strong> - the pair a door's <code>0x3F</code> or the world-map arrival kernel writes before a scene change.</p>
+  <p>The first scene a New Game loads is the prologue <code>opdeene</code>, so the seed seats the player there at world <code>(0xE40, 0x2DC0)</code>, tile <code>(28, 91)</code>. <code>opdeene</code>'s entry script reads the seat once:</p>
+  <ol class="bullets">
+    <li>The per-frame body's region selector (system flags <code>0x19B..0x1AA</code>, op <code>0x42</code> mode 0 over the region-type mask) runs in the pass before the one that spawns the opening record (<code>44 23</code>).</li>
+    <li>It lands on region type 7 and sets <code>0x1A2</code> - the bit the cold-boot <code>s1_newgame_field</code> capture holds - and re-applies that region's view window (op <code>0x46</code>).</li>
+    <li>The opening record then moves the player on.</li>
+  </ol>
+  <p>The port arms the seat in <code>World::begin_new_game</code> (<code>legaia_game_tables::new_game::NEW_GAME_ENTRY_SEAT</code>); the next field entry takes it and seats the player on it when that entry is <code>opdeene</code>. A host-armed operand (a resume or a capture seed) is the later write and wins. The disc-gated <code>new_game_seed_disc::new_game_entry_seat_matches_the_routines_absolute_stores</code> re-decodes the three stores.</p>
 </section>
 
 <section class="doc-section" id="progression">
   <h2>Starting level and experience</h2>
-  <p>The template expander also initialises each live record's progression cells.</p>
+  <p>The template expander <code>FUN_800560B4</code> also initialises each live record's progression cells (boot-confirmed via the starting-level randomizer).</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: the shown level is not derived from experience</p>
     <p>The shown level is read from <code>+0x130</code> directly, never re-derived from experience: a record with level-10 experience but <code>+0x130 == 1</code> shows LV 1.</p>
@@ -158,32 +194,48 @@
   <table class="layout">
     <thead><tr><th>Record offset</th><th>Field</th><th>Vanilla seed</th></tr></thead>
     <tbody>
-      <tr><td><code>+0x0</code> (u32)</td><td>cumulative experience</td><td>0</td></tr>
+      <tr><td><code>+0x0</code> (u32)</td><td>cumulative experience - the "Max Exp" cheat target and the "Experience" readout; the level-up applier compares it against the threshold</td><td>0</td></tr>
       <tr><td><code>+0x4</code> (u32)</td><td>next-level threshold (the status screen's &ldquo;next&rdquo;)</td><td>Vahn/Terra 121, Noa 102, Gala 140 - the per-slot <a href="../subsystems/level-up.html">level-up</a> correction, not a per-character curve</td></tr>
-      <tr><td><code>+0x130</code> (u8)</td><td><strong>displayed level</strong>; the applier adds 1 per level-up</td><td>1</td></tr>
+      <tr><td><code>+0x130</code> (u8)</td><td><strong>displayed level</strong> - what "LV" shows and the "Level 99" cheat targets; the applier adds 1 per level-up event</td><td>1</td></tr>
       <tr><td><code>+0x131</code> (u8)</td><td>second per-character byte - seeded, then read by nothing on the disc (see below)</td><td>1</td></tr>
     </tbody>
   </table>
-  <p><code>+0x131</code> is <strong>write-only</strong>. The seed's <code>li $v0, 0x1</code> at <code>0x800561C4</code> feeds two byte stores:</p>
+  <p><code>+0x100</code> is unrelated to the level: it is word 3 of the ability bitfield <code>+0xF4..+0x103</code> (<a href="save-record.html#level-byte">save record</a>).</p>
+  <h3 id="byte-131"><code>+0x131</code> is seeded and never read</h3>
+  <p>The seed's <code>li $v0, 0x1</code> at <code>0x800561C4</code> feeds two byte stores:</p>
   <ul class="bullets">
     <li><code>sb $v0, 0x6F9($s0)</code> (<code>+0x131</code>) at <code>0x800561C8</code>,</li>
     <li><code>sb $v0, 0x6F8($s0)</code> (<code>+0x130</code>) at <code>0x800561CC</code>.</li>
   </ul>
-  <p><code>0x800561C8</code> is the only instruction anywhere on the disc that touches the byte. Sweeping <code>SCUS_942.54</code> plus every based overlay image for a <code>lb</code>/<code>lbu</code>/<code>sb</code>
-  at displacement <code>0x131</code>, or at the four slots' <code>0x6F9</code>/<code>0xB0D</code>/<code>0xF21</code>/<code>0x1335</code> off the
-  <code>0x80084140</code> game-state block, returns that store alone, and no wider access covers it.</p>
-  <p>The "magic-rank candidate" reading is
-  therefore retired; record <code>+0x9C</code>, once read as a rank counter, is the Monsters Defeated word.</p>
+  <p>Both stores sit in the same four-record loop, so the two bytes are written from one register, in that order. <code>0x800561C8</code> is the only instruction anywhere on the disc that touches <code>+0x131</code>, so the record's displayed level is <code>+0x130</code> alone and <code>+0x131</code> carries no runtime meaning.</p>
+  <p>The byte is not a magic rank either: the record keeps a spell's rank in its spell-level array, and record <code>+0x9C</code>, once read as a rank counter, is the Monsters Defeated word (<a href="save-record.html#battle-records">save record</a>).</p>
+  <details class="disclosure">
+    <summary>The sweep that finds no reader</summary>
+    <div class="disclosure-body">
+      <p>An opcode-decoding sweep across <code>SCUS_942.54</code> plus all 80 based overlay images looks for a <code>lb</code> / <code>lbu</code> / <code>sb</code> whose displacement is <code>0x131</code> (record-relative) or <code>0x6F9</code> / <code>0xB0D</code> / <code>0xF21</code> / <code>0x1335</code> - the four slots' displacements off the <code>0x80084140</code> game-state block the menu overlay addresses records through. It finds that one store and nothing else.</p>
+      <p>No wider access covers the byte either: every level read in the corpus is a <code>lbu</code> at the <code>+0x130</code> / <code>0x6f8</code> form, never a halfword or word spanning <code>+0x130..+0x131</code>. Widening the sweep to the whole <code>+0x131..+0x13B</code> span leaves only false positives inside asset entries.</p>
+    </div>
+  </details>
   <details class="disclosure">
     <summary>Details: how the starting-level option retargets the seed</summary>
     <div class="disclosure-body">
       <p>The routine seeds <code>+0x4</code> by storing one register literal and reloading it twice for the per-character values. The patch controls that register and reclaims the reload sites, seeding Vahn, Noa and Gala at level <code>N</code> with same-size edits:</p>
       <ul class="bullets">
-        <li><strong>Level</strong> - a packed <code>addiu $v0, (1 &lt;&lt; 8) | N; sh $v0, 0x6F8($s0); nop</code> at <code>0x800561C4..CC</code> sets <code>+0x130 = N</code> and keeps <code>+0x131 = 1</code>.</li>
-        <li><strong>Experience</strong> - one <code>addiu $t0</code> preload at <code>0x800560FC</code> (midpoint of <code>reach(N)..reach(N+1)</code>) feeds three <code>sw $t0</code> stores at <code>0x80056100</code> / <code>08</code> / <code>18</code> (Vahn <code>0x5C8</code>, Noa <code>0x9DC</code>, Gala <code>0xDF0</code>).</li>
-        <li><strong>Next threshold</strong> - the literal at <code>0x800560F0</code> loads <code>reach(N+1)</code>; all three stores take it, and the applier re-applies the per-slot correction on the first level-up.</li>
+        <li><strong>Level</strong> - the loop's level literal and stores set <code>+0x130 = N</code> for <em>every</em> record: a packed <code>addiu $v0, (1 &lt;&lt; 8) | N; sh $v0, 0x6F8($s0); nop</code> at <code>0x800561C4</code> / <code>C8</code> / <code>CC</code>, keeping <code>+0x131</code> at 1.</li>
+        <li><strong>Experience</strong> - each growth slot's <code>+0x0</code> gets an in-band level-<code>N</code> value, the midpoint of <code>reach(N)..reach(N+1)</code>. A single <code>addiu $t0</code> preload at <code>0x800560FC</code> (the old slot-3 / Terra threshold store) feeds three <code>sw $t0, &lt;+0x0&gt;($s0)</code> stores (table below).</li>
+        <li><strong>Next threshold</strong> - each growth slot's <code>+0x4</code> gets <code>reach(N+1)</code>. The literal at <code>0x800560F0</code> loads it into <code>$v0</code>; dropping the two per-character reloads (now experience stores) leaves <code>$v0</code> intact through the existing <code>sw $v0, 0x5cc/0x9e0/0xdf4($s0)</code> stores, so all three take the same threshold.</li>
         <li><strong>Stats</strong> - each growth slot's template stats are recomputed to level <code>N</code>.</li>
       </ul>
+      <table>
+        <thead><tr><th>Experience store</th><th>Slot</th><th><code>$s0</code> offset</th><th>Instruction it replaces</th></tr></thead>
+        <tbody>
+          <tr><td><code>0x80056100</code></td><td>Vahn</td><td><code>0x5c8</code></td><td>the old Noa <code>0x66</code> literal</td></tr>
+          <tr><td><code>0x80056108</code></td><td>Noa</td><td><code>0x9dc</code></td><td>the old Gala <code>0x8c</code> literal</td></tr>
+          <tr><td><code>0x80056118</code></td><td>Gala</td><td><code>0xdf0</code></td><td>a redundant second <code>lui $at, 0x8008</code></td></tr>
+        </tbody>
+      </table>
+      <p>The first <code>lui</code> at <code>0x80056110</code> still serves both <code>sb $zero</code> global clears, which is why the second one is free.</p>
+      <p>The small per-slot <code>FUN_801E9504</code> correction (Noa &minus;, Gala +; &le;2 % near these levels) is re-applied by the level-up applier on each character's first post-seed level-up. The vanilla <code>+0x4</code> values (Vahn 121, Noa 102, Gala 140) differ <em>because</em> of that correction, not because the XP curve is per-character.</p>
       <p>Seeding only slot 0 would leave Noa at 0 experience and Gala with a stale threshold of 140 (a spurious early level-up); seeding all three keeps the roster coherent.</p>
     </div>
   </details>
@@ -200,12 +252,14 @@
   </ul>
   <p>CLI: <code>asset new-game &lt;SCUS&gt; [--json]</code>.</p>
   <p>Retail's seed loop fills all four live records, so a member who joins later (field op <code>0x3C</code>) already has a level-1 record.</p>
-  <p>The engine's New Game roster is Vahn alone and keeps the template beside it. When a party list names a slot the roster has no record for, <code>World::set_active_party</code> seeds that slot from the template, so a joining member fights with real HP rather than an empty record counted alive.</p>
+  <p>The engine's New Game roster is Vahn alone and keeps the template beside it (<code>DiscTables::starting_party</code>). <code>World::set_active_party</code> seeds every slot up to the highest one a party list names from the template when the roster lacks that record. Without that, a joined member fights at 0 / 0 HP while counted alive, and the battle never sees the party wiped.</p>
+  <p>The engine's record builder (<code>legaia_engine_menus::new_game::starting_record</code>) applies <code>seed_live_records</code>, the port of the seed routine's halfword stores, rather than restating the template-field &rarr; live-cell mapping, so the two cannot drift.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
   <p>The table base comes from a byte-search of the executable for Vahn's stat run and name, cross-checked field by field against the live record in an early <code>town01</code> save state; the bag, gold and seat literals are read off the seed routines' disassembly.</p>
+  <p>The search key is Vahn's stat run <code>18 00 10 00 0c 00 13 00 09 00</code> (ATK..INT) followed by the <code>"Vahn"</code> name. The disc-gated <code>new_game_real</code> test pins the four rows against the real executable, and the parser reads them at runtime, so the engine seeds a faithful New Game from the user's own disc without any Sony bytes being committed.</p>
   <details class="disclosure">
     <summary>Provenance: the routines involved</summary>
     <div class="disclosure-body">
