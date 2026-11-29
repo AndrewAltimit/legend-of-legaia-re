@@ -305,6 +305,12 @@ impl BattleRender {
         self.actors.get(i).map(|a| a.mesh.mesh.indices.as_slice())
     }
 
+    /// Bound actor mesh `i`'s world slot.
+    #[cfg(test)]
+    pub(crate) fn actor_slot(&self, i: usize) -> Option<usize> {
+        Some(self.actors.get(i)?.actor_idx)
+    }
+
     /// Bound actor mesh `i`'s world slot and the TMD its untextured half is
     /// built from ([`BattleActorRender::color_src`]).
     pub(crate) fn actor_color_src(&self, i: usize) -> Option<(usize, &TmdSrc)> {
