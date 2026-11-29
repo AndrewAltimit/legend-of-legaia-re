@@ -235,7 +235,7 @@
   </table></div>
   <p>The <code>etim.dat</code> header is <code>[u32 3][u32 word_offsets 0x4, 0x208C, 0x4114]</code>; times four, the offsets are <code>0x10</code>, <code>0x8230</code> and <code>0x10450</code>. The three TIMs target VRAM <code>(320,0)</code> / <code>(384,0)</code> / <code>(448,0)</code> with CLUTs at <code>(0,474)</code> / <code>(0,475)</code> / <code>(0,476)</code>.</p>
   <aside class="callout callout-warn"><p class="callout-title">The first effect TIM fails strict validation</p>
-    <p>The first TIM's flags word is <code>0x00010008</code>. Bit 16 is set, so strict TIM parsers reject it (<a href="tim.html">what counts as a TIM</a>).</p></aside>
+    <p>The first TIM's flags word is <code>0x00010008</code>. Bit 16 is set, so strict TIM parsers reject it (<a href="tim.html#strict-validation-what-counts-as-a-tim">what counts as a TIM</a>).</p></aside>
   <p>The CLI <code>asset befect-cluster PROT.DAT --cdname CDNAME.TXT [--out DIR]</code> slices each entry at its footprint (the sector gap to the next entry, <a href="prot.html">prot</a>) and classifies the parts. It converts the CDNAME <code>befect_data</code> symbol into the extraction frame (<code>cdname::block_range_for_name_extraction</code>), so its window is exactly 0870..0873.</p>
 </section>
 
