@@ -144,7 +144,7 @@
     </tbody>
   </table>
   <p>Every per-frame roll (the strike, the band, the line break) comes once a game frame, so a fight at step <code>3</code> rolls two thirds as often a second as one at the floor.</p>
-  <p>Where this page counts a timer in <strong>frame-steps</strong>, the timer moves by the frame step each game frame.</p>
+  <p>Where this page counts a timer or a rate in <strong>frame-steps</strong>, the unit is one unit of the frame step: the timer moves by the whole frame step each game frame. A count of frame-steps therefore tracks display time rather than game frames. At the venue&rsquo;s floor of 2, a 64-frame-step hold lasts 32 game frames, and a rate of <code>0x20</code> per frame-step moves <code>0x40</code> a game frame.</p>
   <p>The port prices each frame by its phase and the live rings and runs the same law, so a cast, a wait and a fight take as many vsyncs as on the retail films; the old fixed pace is one switch away (<code>LEGAIA_FISHING_FRAME_COST=0</code>).</p>
   <h3 id="hub">The hub menu</h3>
   <p>Triangle or Select at the idle shore opens a five-row picker: back to fishing, help (two pages), the rod / lure select, the prize counter, and leave. The tackle screen opens on the equipped lure; accept equips the highlighted lure or rod (rods are listed only when owned). The help pages are 14 and 15 lines of text read from the overlay.</p>

@@ -87,9 +87,9 @@
   <table class="data-table compact narrow">
     <thead><tr><th>Stretch</th><th class="num">Runs</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>READY</td><td class="num">38</td><td>the READY banner</td></tr>
+      <tr><td>READY</td><td class="num">38</td><td>the READY banner; as it ends, the song starts loading from the disc</td></tr>
       <tr><td><code>GO!</code> in</td><td class="num">11</td><td><code>GO!</code> fades in</td></tr>
-      <tr><td><code>GO!</code> out</td><td class="num">11</td><td><code>GO!</code> fades out, and the song opens as it does</td></tr>
+      <tr><td><code>GO!</code> out</td><td class="num">11</td><td><code>GO!</code> fades out; its last run opens the loaded song, which plays from the next run</td></tr>
       <tr><td>lead-in</td><td class="num">4</td><td>the beat clock waits; its first frame is the lead-in&rsquo;s last</td></tr>
     </tbody>
   </table>
@@ -431,7 +431,9 @@
   </div>
   <p>A closed chain fires no SFX-ring cue: its sting keys two SPU voices directly out of the dance&rsquo;s own sample bank, one of three random tone pairs. A groovy move plays its cue <em>and</em> a sting at a fixed variant (<code>r = 5</code>) that the random pick (<code>r = 0..2</code>) never reaches. The <code>Chicken!!</code> art on the HUD page has no widget record and no spawner.</p>
   <h3>The music</h3>
-  <p>Each mode streams its song once the READY counter reaches <code>0x6F</code>: extraction 1048 (<code>music_01</code> #60, &ldquo;Sol disco final 1&rdquo;) for the qualifier and the how-to, 1054 (#66, &ldquo;Sol disco final 2&rdquo;) for the finals, and a rotation over 1065 / 1048 / 1054 in free play. The songs are short loops of about one 32-beat chart cycle. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
+  <p>The song is loaded and started in two steps, which is why the count-in mentions it twice. READY&rsquo;s state streams the song off the disc into a buffer once the READY counter reaches <code>0x6F</code>, the run that ends READY. The song is opened later, on the last run of <code>GO!</code>&rsquo;s fade-out: the run that takes the fade below zero tests the stream load and, once it reads clear, opens the song that READY loaded. A retail film reads the sequencer slot opening on that frame and playing from the next state&rsquo;s run.</p>
+  <p class="provenance">Load: <code>FUN_801CF470</code> state 3, <code>slti v0,v0,0x6f</code> at <code>0x801CFAB4</code>, through <code>FUN_8001FC00(raw, 5, buf, 0)</code>. Open: state 5, <code>func_0x8003DE7C(1)</code> then <code>func_0x8001E54C(5, buf, 0)</code>, <code>0x801CFC68..0x801CFCA0</code>.</p>
+  <p>Each mode picks its own entry: extraction 1048 (<code>music_01</code> #60, &ldquo;Sol disco final 1&rdquo;) for the qualifier and the how-to, 1054 (#66, &ldquo;Sol disco final 2&rdquo;) for the finals, and a rotation over 1065 / 1048 / 1054 in free play. The songs are short loops of about one 32-beat chart cycle. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
   <p class="dg-note">HUD driver <code>FUN_801D231C</code> over a 34-record widget table at <code>0x801D46CC</code>; cues are direct stores into the SFX ring (<a href="../formats/sfx-table.html">SFX table</a>), descriptor block PROT 1228, samples PROT 1231; sting <code>FUN_801D3D78</code>.</p>
 </section>
 
