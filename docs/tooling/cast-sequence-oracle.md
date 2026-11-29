@@ -2286,6 +2286,13 @@ hits rolled `425` / `401` / `444` / `435` for retail's `409` / `376` / `419` / `
 costed by the drawn objects every one of the ten hits reads retail's juggle and rolls retail's
 numeral on the engine's own steps (`LEGAIA_DIAG_DAMAGE=1`), as it did on `--retail-steps` only.
 
+The weapon fold reads the input cursor the hit was admitted on. The kernel's head refuses a cursor
+`+0x1F4` of `4` or more (`sltiu v0,v1,0x4` at `0x801EC480`) and bumps the cursor only in its epilogue
+(`0x801EECDC..0x801EECE8`), after the body. The port bumped it ahead of the body, so a clip's fourth hit
+read cursor `4` and took no fold: `battle_jou_party_noa_dragon_fangs_super_open`'s ninth hit rolled ATK
+`477` for retail's `618`, `266` for `420`. Bumped after the body, every one of the nine hits reads
+retail's folded ATK and rolls retail's numeral on `--retail-steps`.
+
 The damage.csv `in` row is read at the attacker draw's delay slot, not at the `jal`: the LDF arm loads
 `s1` in the `jal`'s load-delay slot (`lhu s1,0x160(v0)` at `0x801ECE74`), and a breakpoint on
 `0x801ECE78` reads the register before the load lands.
