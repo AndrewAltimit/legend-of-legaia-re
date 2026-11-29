@@ -182,7 +182,7 @@ fn a_ledge_hops_where_retail_hops() {
                      retail {retail_hop} {retail_view:?}, port {port_hop} {port_arc:?}"
                 ));
             }
-            blocked += u32::from(b.is_some() && !retail_hop && sweeps.borrow().len() > 0);
+            blocked += u32::from(b.is_some() && !retail_hop && !sweeps.borrow().is_empty());
             if let Some(a) = retail_arc {
                 hops += 1;
                 ups += u32::from(a.3 == 0x18);
