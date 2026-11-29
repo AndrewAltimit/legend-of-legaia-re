@@ -62,3 +62,10 @@ image = "dcee2fae83bd04f6"
 range = "0x801D09A4..0x801D0B30"
 verdict = "unreachable"
 reason = "PROT 0977 Muscle Dome corner quad: the twelve round-toward-zero fix-ups of colour byte * fade >> 8; the fade a3 is clamped to 0..0xFF at 0x801D08FC..0x801D0918 and each colour is an lbu, so the product is never negative"
+
+[[arm]]
+entry = "0x801D7B50"
+image = "683f2c402cca0cf7"
+range = "0x801D7B8C..0x801D7B8C"
+verdict = "unreachable"
+reason = "PROT 0897 window rebuild: skips the sweep when bit 1 of _DAT_8007B868 is set; that word is the dev/retail discriminator the overlay loader and the frame stage branch on (crates/engine-scene/src/overlay_loader.rs), zero on the retail disc"
