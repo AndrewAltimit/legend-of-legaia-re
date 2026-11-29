@@ -126,12 +126,15 @@ if index &lt; 0x40:
 
 <section class="doc-section" id="magnitudes">
   <h2>Magnitudes and the Talisman arm</h2>
-  <p>The percent boosts (<code>0x00..=0x0C</code>) are applied <strong>inline</strong> by the aggregator - no
-  magnitude table exists. Per index: +10% = <code>base/10</code>, +25% = <code>base&gt;&gt;2</code>, +20% =
-  <code>base/5</code>, added to the copied base and capped (HP 9999, AGL 280, others 999). Every other index is a
-  point-of-use flag: each consumer tests the bit where the mechanic lives - MP cost at cast time, the
-  <a href="steal-table.html">steal table</a> for Steal Attack, the guards in the damage path, encounter rate in
-  the field step roll, loot in the battle-end reward resolver.</p>
+  <p>The percent boosts (<code>0x00..=0x0C</code>) are applied <strong>inline</strong> by the aggregator - no magnitude table exists. Per index: +10% = <code>base/10</code>, +25% = <code>base&gt;&gt;2</code>, +20% = <code>base/5</code>, added to the copied base and capped (HP 9999, AGL 280, others 999).</p>
+  <p>Every other index is a point-of-use flag: each consumer tests the bit where the mechanic lives.</p>
+  <ul class="bullets">
+    <li>MP cost at cast time,</li>
+    <li>the <a href="steal-table.html">steal table</a> for Steal Attack,</li>
+    <li>the guards in the damage path,</li>
+    <li>encounter rate in the field step roll,</li>
+    <li>loot in the battle-end reward resolver.</li>
+  </ul>
   <p>A separate arm of the same aggregator watches equip slots for specific <strong>item ids</strong> (not
   passive indices) and grants or revokes battle spells: the five Talismans grant summon spells, and the top-tier
   Ra-Seru weapons grant their own. A Talisman is therefore "guard passive by index + summon by id".</p>
