@@ -692,6 +692,20 @@ impl PlayWindowApp {
                 w.casting.sideband_read_left,
                 w.cast_drive_waiting()
             );
+            // `LEGAIA_SEAT_GATE_RAND`: the state's BIOS `rand()` seed word
+            // (`0x80009010`), the stream at the state's own instant, seated
+            // ahead of the next tick (`PlayWindowApp::seat_gate_rand`), so a
+            // draw the cast makes past its gate (an arts shout's clip pick)
+            // draws from retail's stream instead of the seed's replay.
+            if let Some(seed) = std::env::var("LEGAIA_SEAT_GATE_RAND")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+            {
+                GATE_RAND_SEAT.store(
+                    (1u64 << 32) | u64::from(seed),
+                    std::sync::atomic::Ordering::Relaxed,
+                );
+            }
             rec.start = Some(tick);
         }
         let want = ticks as f64 * legaia_parity::pcm_retail::RETAIL_VSYNC_SAMPLES + rec.carry;
@@ -1767,5 +1781,26 @@ fn retake_note(sc: &super::super::launch_options::ScreenshotConfig, want: u64) -
             legaia_engine_capture::camera_align::cam_pose_to_env(&t)
         ),
         None => want.to_string(),
+    }
+}
+
+/// The gate's `rand()` seat, pending for the next tick: bit 32 set and the
+/// seed word below it ([`PlayWindowApp::seat_gate_rand`]). The recorder runs
+/// on the present (`&self`), the tick on `&mut self`.
+#[cfg(feature = "oracles")]
+pub(super) static GATE_RAND_SEAT: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0);
+
+#[cfg(feature = "oracles")]
+impl PlayWindowApp {
+    /// Seat the world stream on the word the audio recorder's gate left
+    /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
+    /// gate. A play host never sets it.
+    pub(super) fn seat_gate_rand(&mut self) {
+        let pending = GATE_RAND_SEAT.swap(0, std::sync::atomic::Ordering::Relaxed);
+        if pending >> 32 != 0 {
+            self.session.host.world.rng_state = pending as u32;
+            eprintln!("audio wav: gate rand seated {:#010x}", pending as u32);
+        }
     }
 }

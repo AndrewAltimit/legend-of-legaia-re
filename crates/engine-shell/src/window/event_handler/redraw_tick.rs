@@ -986,6 +986,8 @@ impl PlayWindowApp {
                 &seed,
             );
         }
+        #[cfg(feature = "oracles")]
+        self.seat_gate_rand();
         self.seat_strike_deal();
         match self.session.tick() {
             // Door transition: the host loaded a new scene under

@@ -22,7 +22,9 @@ Two channels per state:
     cast   the track channel with the engine's own cues mixed in: the fight
            seeded into a battle state by the retail comparison corpus's child,
            its mix recorded from the seed's gate on with the music bus silent
-           (`LEGAIA_DIAG_AUDIO_WAV`), over the cast's own seconds. A state inside
+           (`LEGAIA_DIAG_AUDIO_WAV`), over the cast's own seconds, its world
+           stream seated on the state's `rand()` word past the gate
+           (`LEGAIA_SEAT_GATE_RAND`). A state inside
            the capture band's `0x6F` seek seats what the seek has left off the
            state's CD controller (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`)
     cast_core  the engine's cast against a recording of the state with its open
@@ -296,6 +298,20 @@ def capture_read_left(state: Path) -> int | None:
     return None
 
 
+RAND_SEED_WORD = 0x9010  # 0x80009010, the BIOS rand() seed word
+
+
+def state_rand_seed(state: Path) -> int:
+    """The state's BIOS `rand()` seed word (`0x80009010`): the world stream at
+    the state's own instant. A harness seat (`LEGAIA_SEAT_GATE_RAND`) at the
+    cast recording's gate, so a draw the cast makes past it (an arts shout's
+    clip pick) draws from retail's stream, not the seed's replay of the fight.
+    """
+    raw = state.read_bytes()
+    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    return struct.unpack_from("<I", b, main_ram_offset(b) + RAND_SEED_WORD)[0]
+
+
 def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
     """A copy of a state whose game code writes no more sequence voices.
 
@@ -520,6 +536,8 @@ def engine_cast_wav(exe: Path, label: str, eng: Path, library: Path, disc: Path,
         env["LEGAIA_DIAG_AUDIO_WAV_ARM"] = at
     if (st := state_file(label, library, manifest)) and (left := capture_read_left(st)):
         env["LEGAIA_SEAT_CAPTURE_SEEK_LEFT"] = str(int(left))
+    if st := state_file(label, library, manifest):
+        env["LEGAIA_SEAT_GATE_RAND"] = str(state_rand_seed(st))
     if fresh:
         env["LEGAIA_DIAG_AUDIO_WAV_FRESH"] = "1"
     env.update({

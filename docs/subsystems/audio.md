@@ -4443,9 +4443,9 @@ Three party actions stand beside the casts, so a strike's sound is scored as a c
 
 | State | `cast` corr | Level | Reading |
 |---|---|---|---|
-| `battle_melee_hit_spark` | `0.9993` | `+0.01` dB | a melee impact; `cast_core` `0.984` at `-0.04` dB ([held cues once](#the-held-cues-sound-once)) |
+| `battle_melee_hit_spark` | `0.9993` | `+0.01` dB | a melee impact; `cast_core` `0.997` at `-0.06` dB ([held cues once](#the-held-cues-sound-once)) |
 | `noa_levelup_fight_pre` | `0.9996` | `0.00` dB | Noa's last blow; the engine's recording ends `20` vsyncs past the Done band, before the level-up banner, and the retail cue tail is silent past `0.5` s: no cue sounds for the level-up |
-| `player_steal_skeleton_pre` | `0.71` | `+0.18` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. Quarter-second windows fit `0.65..0.99` at their best lag, and the lag walks from `+1` to `+4` vsyncs (the engine early) over the string: [the frame step](#the-casts-step-is-pcsx-reduxs) on a party strike. The last second, cue `0x0D` decaying, fits `0.99` |
+| `player_steal_skeleton_pre` | `0.71` | `+0.18` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. Quarter-second windows fit `0.65..0.99` at their best lag, and the lag walks from `+1` to `+4` vsyncs (the engine early) over the string: [the frame step](#the-casts-step-is-pcsx-reduxs) on a party strike. The last second, cue `0x0D` decaying, fits `0.99`. Its shouts are `rand()` picks past the gate ([the stream at the gate](#the-stream-at-the-gate-is-the-states)) |
 
 `rim_elm_gimard_seru_capture_before` is not a row: the state stands partway into its action, and the
 gate replays the action from its start, about thirty vsyncs before the recording opens.
@@ -4550,6 +4550,21 @@ a key-on that takes one puts it back on the cue bus, so a cue that steals a held
 tail as it does on retail. Over every cast row the fresh recording moves nothing else by more than
 `0.005`, so a row at or above `0.99` keeps the plain one and its second child is saved. The `cast`
 channel keeps the plain recording, since its score render holds no cue voices of the state's.
+
+<a id="the-stream-at-the-gate-is-the-states"></a>
+**The stream at the gate is the state's.** The seed replays the fight from its entry on a fixed stream,
+so every `rand()` the cast draws past the gate is the replay's draw, not retail's
+([the stream at the entry](../tooling/retail-compare.md#the-stream-at-the-entry)). On
+`player_steal_skeleton_pre` that draw is the arts shout's clip pick (`arts_voice_cue::select_arts_voice`) on
+strikes `3` and `6` of Vahn's string, and a battle-timing change that moves the replay's draw count by
+one re-deals it: the round prompt opening a pass later picked another pair of clips and moved `cast_core`
+from `0.587` to `0.165`. The state holds the stream at its own instant, the BIOS seed word
+`0x80009010`, so the child seats it on the tick after its recording's gate (`LEGAIA_SEAT_GATE_RAND`,
+read off the state by `audio-pcm.py`). On that stream the steal reads `cast_steps` `0.660` and
+`cast_core_steps` `0.703` at `-0.1` dB, where no replayed stream read past `0.59` or under `+0.14` dB;
+its engine-clock rows read `0.506` and `0.518`, the rest of that gap the
+[frame step](#the-casts-step-is-pcsx-reduxs). Every other cast row moves under `0.001` but Aluru's
+`cast_core` level (`-0.005` to `-0.08` dB) and Evil Medallion's `cast` (`+0.006`). Harness-only.
 
 | State | `cast` | `cast_core` | `cast_core` p10 |
 |---|---|---|---|
