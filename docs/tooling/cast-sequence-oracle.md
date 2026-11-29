@@ -191,7 +191,8 @@ position, then the draw kind `+0x56`, scale `+0x72`, `+0x52`, the count
 `+0x9C`, the UV words `+0xA8` / `+0xAC`, tpage `+0xB0`, CLUT `+0xB2`, the
 default-arm mesh's vertex count, the spawn record's address, the flag word
 `+0x10`, the angle trio `+0x24..+0x28`, `+0x7A`, a mode-3 cycler's H / S / V adds
-`+0x90..+0x94`, its gate `+0x9C`, the in-plane scales `+0xBC` / `+0xBE` and the draw-kind-4 phase `+0xC8` and rate `+0xCA` - the engine half of a
+`+0x90..+0x94`, its gate `+0x9C`, the in-plane scales `+0xBC` / `+0xBE`, the draw-kind-4 phase `+0xC8` and rate `+0xCA`, and the sprite
+arm's `V` words `+0xAA` / `+0xAE` - the engine half of a
 part-by-part comparison. It writes `fxpool.csv` beside it, the effect pool's live
 children (tick, slot, frame count, cursor, position, anim id). It is how Neo
 Star Slash's arm-6 excess was traced to one cylinder's back faces
