@@ -17,6 +17,7 @@ differential's `branch-coverage.py --record` writes.
     execution-census.py --write-summary          # fold the raw tables into the committed summary
     execution-census.py --worklist OUT.md        # the ranked lists with branch detail, as markdown
     execution-census.py --addr 8001822C          # one routine's census rows and branch directions
+    execution-census.py --merge OUT A B          # B's states replace A's (a longer pass over some phases)
 
 The lists:
 
@@ -148,6 +149,28 @@ def record(args) -> int:
     for f in data.glob("list.*.txt"):
         f.unlink()
     return rc
+
+
+def merge(out: Path, base: Path, over: Path) -> int:
+    """Write `out`'s two tables from `base`'s, with every state `over` ran
+    taken from `over` instead (a longer pass over some phases)."""
+    out.mkdir(parents=True, exist_ok=True)
+    labels = {ln.split("\t")[1] for ln in (over / "census.tsv").read_text().splitlines() if ln.startswith("S\t")}
+    for stem in ("census", "play-branches"):
+        with (out / f"{stem}.tsv").open("w") as o:
+            src = base / f"{stem}.tsv"
+            if src.exists():
+                with src.open() as f:
+                    for ln in f:
+                        parts = ln.split("\t", 2)
+                        if len(parts) > 1 and parts[1] in labels:
+                            continue
+                        o.write(ln)
+            add = over / f"{stem}.tsv"
+            if add.exists():
+                o.write(add.read_text())
+    print(f"execution-census --merge: {len(labels)} state(s) from {over} over {base} -> {out}")
+    return 0
 
 
 # --- reading -------------------------------------------------------------------
@@ -561,9 +584,13 @@ def main() -> int:
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--worklist", type=Path, help="write the lists as markdown here")
     ap.add_argument("--addr", help="one routine's rows")
+    ap.add_argument("--merge", nargs=3, type=Path, metavar=("OUT", "BASE", "OVER"),
+                    help="write OUT's tables from BASE's, every state OVER ran taken from OVER")
     args = ap.parse_args()
     if args.record:
         return record(args)
+    if args.merge:
+        return merge(*args.merge)
     data = Path(args.data)
     detail = None
     if args.write_summary or args.worklist or args.addr:

@@ -52,7 +52,7 @@ The interpreter is the only one that sees every call, counts it exactly and runs
 
 ## The corpus and its denominator
 
-`--record` takes every scenario in `scripts/scenarios.toml` whose PCSX-Redux state is on disk, less every state that is not retail ground truth: a `resident_patch` or `resident_disc` row, a `ram_poked` row (unless `--include-poked`), the `delilas_` and `shiny_refactor_` families and `cort_evolved_pre_battle`. The runs table (`scripts/ci/execution-census-runs.tsv`) states each run's state fingerprint, phase, pad script, vsyncs asked for and run, game frames and instructions, and how the run ended, so every figure the report prints has its denominator beside it.
+`--record` takes every scenario in `scripts/scenarios.toml` whose PCSX-Redux state is on disk, less every state that is not retail ground truth: a `resident_patch` or `resident_disc` row, a `ram_poked` row (unless `--include-poked`), the `delilas_` and `shiny_refactor_` families and `cort_evolved_pre_battle`. The runs table (`scripts/ci/execution-census-runs.tsv`) states each run's state fingerprint, phase, pad script, vsyncs asked for and run, game frames and instructions, and how the run ended, so every figure the report prints has its denominator beside it. A run tells the corpus's saturation too: tripling the field, menu and minigame runs adds few routines and few branch directions, so a hole in list (c) wants a new state, not a longer run.
 
 ## The three lists
 
@@ -70,9 +70,14 @@ The interpreter is the only one that sees every call, counts it exactly and runs
 # The corpus (disc and states; a few seconds a state, four at a time):
 python3 scripts/ci/execution-census.py --record --data captures/<dir> --vsyncs 300
 python3 scripts/ci/execution-census.py --record --limit 5          # the first five states
+# A longer pass over the phases where a scripted pad keeps finding new paths,
+# its states replacing the first pass's:
+python3 scripts/ci/execution-census.py --record --data captures/<dir>/long --vsyncs 900 \
+    --phase field,menu,minigame,title,boot
+python3 scripts/ci/execution-census.py --merge captures/<dir>/merged captures/<dir> captures/<dir>/long
 # Fold the raw tables into the committed summary (after branch-coverage.py --record,
 # so the differential's directions are current):
-python3 scripts/ci/execution-census.py --data captures/<dir> --write-summary
+python3 scripts/ci/execution-census.py --data captures/<dir>/merged --write-summary
 # The lists, from the committed summary (no disc needed):
 python3 scripts/ci/execution-census.py --top 40
 python3 scripts/ci/execution-census.py --data captures/<dir> --worklist out.md
