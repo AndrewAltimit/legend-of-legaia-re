@@ -72,7 +72,16 @@ impl BattleState {
             return;
         }
         let step = u16::from(self.pass_step());
+        let before = self.intro_names_frames;
         self.intro_names_frames = self.intro_names_frames.saturating_sub(step);
+        // The expiry pass's `FUN_800355F0` sweeps every text actor, the
+        // formation banner with the names.
+        if before > 0
+            && self.intro_names_frames == 0
+            && let Some(group) = self.open_banner_group.take()
+        {
+            self.tutorial_boxes.retain(|b| b.group != group);
+        }
     }
 
     /// Raise a launch in `inbound`'s direction.

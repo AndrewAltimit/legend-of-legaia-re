@@ -783,6 +783,11 @@ pub struct BattleState {
     /// pass (`FUN_801F6B70`, `0x801F720C`), so a press between passes is its
     /// next pass's.
     pub sparring_countdown_press: bool,
+    /// The tutorial-box group the battle-open formation banner rides
+    /// (`World::raise_battle_open_banner`): retail sweeps it with the enemy
+    /// names on the pass the intro timer expires (`jal 0x800355F0` at
+    /// `0x801D0E7C` / `0x801D0EB4`), not on a timer of its own.
+    pub open_banner_group: Option<u32>,
     /// A tracked glide was still in flight as the last battle pass ended,
     /// so the stepper's return on the next pass is non-zero
     /// ([`Self::step_pass_glide_gate`]).
@@ -1874,6 +1879,7 @@ impl BattleState {
             widget_glide_latch: 0,
             menu_gate_held: false,
             sparring_countdown_press: false,
+            open_banner_group: None,
             pass_glide_live: false,
             pass_glide_gated: false,
             command_pad_buffer: None,

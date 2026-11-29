@@ -133,3 +133,36 @@ fn the_first_prompt_opens_a_pass_after_the_expiry_unstepped() {
     tick(&mut world, 0);
     assert_eq!(world.battle.round_prompt_glide.expect("glide").elapsed, 2);
 }
+
+/// The formation banner has no timer of its own: `FUN_800355F0` sweeps it
+/// with the names on the pass the intro timer expires
+/// (`0x801D0E7C` / `0x801D0EB4`), whatever the frame step.
+#[test]
+fn the_banner_leaves_with_the_names_on_the_expiry_pass() {
+    let mut world = open_world();
+    world.battle_ctx.formation_advantage = 1;
+    world.battle.tutorial_boxes.clear();
+    world.open_battle_formation();
+    world.begin_battle_round();
+    let mut vsync = 0u32;
+    let mut seen_with_names = 0;
+    for _ in 0..400 {
+        world.battle.anim_pass_vsyncs = if vsync.is_multiple_of(3) { 3 } else { 0 };
+        vsync += 1;
+        world.set_pad(0);
+        world.live_battle_tick();
+        let banner = !world.battle.tutorial_boxes.is_empty();
+        if world.battle.intro_lead_ticks == 0 && world.battle.intro_names_frames > 0 {
+            assert!(
+                banner,
+                "the banner stands while the names do (vsync {vsync})"
+            );
+            seen_with_names += 1;
+        }
+        if world.battle.intro_lead_ticks == 0 && world.battle.intro_names_frames == 0 {
+            assert!(!banner, "swept on the expiry pass (vsync {vsync})");
+            break;
+        }
+    }
+    assert!(seen_with_names > 100, "{seen_with_names}");
+}

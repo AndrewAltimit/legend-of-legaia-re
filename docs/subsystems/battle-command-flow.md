@@ -791,6 +791,10 @@ the same string is re-raised from record 67 proper once the intro is over. The
 whole intro surface - the enemy-name labels this line sits above, their seats
 and their lifetime - is
 [the battle-intro enemy-name banner](battle-hud.md#the-battle-intro-enemy-name-banner).
+The line has no timer of its own: `0x0B`'s expiry pass sweeps it with the names
+(`jal 0x800355F0` at `0x801D0E7C` / `0x801D0EB4`), so it leaves on the pass the
+intro timer reaches zero, a frame step at a time. The port's box rides that
+sweep (`BattleState::open_banner_group`) rather than counting its own frames.
 
 ## Battle target picker
 
