@@ -4342,6 +4342,12 @@ also lock a voice the drive model misplaces onto a louder stretch (Zenoir's whol
 `+2.4` vsyncs and scores `0.45`), so both reaches are mixed and the one that scores better is kept:
 one alignment parameter, chosen on the score, and printed with the reach it came from.
 
+The fit tries every sample of the reach. A cue's waveform correlation has lobes a few samples apart,
+so a grid of every eighth sample with a fine pass of eight either side lands on whichever lobe the
+grid happens to sample: `battle_melee_hit_spark`'s `cast_core` read `0.984`, `0.935` or `0.947` as the
+engine's recording started a sample earlier or later, where the full search reads `0.997` on each and
+its offset follows the shift sample for sample. Harness-only.
+
 <a id="a-landings-reaction-cue-keys-a-frame-early"></a>
 **A landing's cue and its reaction's cue ring a frame apart.** Under a homing cast the landing pass rings the
 record's cue (`0x49..0x4B`) and lands the hit, and the victim's reaction clip sounds its own cue track
