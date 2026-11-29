@@ -18,19 +18,38 @@
 <section class="doc-section" id="layout">
   <h2>Byte layout</h2>
   <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:16"><span class="bm-off">+0x000</span><span class="bm-name">fill: 37 lines of "pochi" &times; 10 + CRLF, then an empty CRLF</span><span class="bm-size">1926 B</span></div>
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x786</span><span class="bm-name">0x1A</span><span class="bm-size">1</span></div>
-    <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+0x787</span><span class="bm-name">inherited</span><span class="bm-size">121 B</span></div>
+    <div class="bm-cell bm-accent" style="--w:14"><span class="bm-off">+0x000</span><span class="bm-name">37 lines of "pochi" &times; 10 + CRLF</span><span class="bm-size">0x784 (1924 B)</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+0x784</span><span class="bm-name">CRLF</span><span class="bm-size">2</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x786</span><span class="bm-name">0x1A</span><span class="bm-size">1</span></div>
+    <div class="bm-cell bm-pad" style="--w:4"><span class="bm-off">+0x787</span><span class="bm-name">inherited</span><span class="bm-size">121 B</span></div>
   </div>
-  <p>The fill is one 1927-byte text file, byte-identical in every slot; <code>0x1A</code> is the DOS end-of-file marker that closes it. The two bytes before it are the empty line, not a truncated <code>po</code> (both readings give <code>0x786 = 37 &times; 52 + 2</code>; the bytes say <code>\r\n</code>). <code>pochi</code> (ポチ) is a stock Japanese dog name, a common developer fill pattern.</p>
-  <p>The last 121 bytes are <strong>not fill</strong>. In all 266 slots they are byte-identical to what some other, non-filler entry holds at the same file offset - usually the previous entry in archive order. The mastering buffer is indexed by file offset and not cleared between writes, so a 1927-byte file in a 2048-byte sector leaves 121 bytes of the previous write showing through. They say nothing about this slot.</p>
-  <p>Detection is two checks: <code>buf.starts_with(b"pochi") &amp;&amp; buf[0x786] == 0x1A</code>.</p>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x000</code></td><td><code>0x784</code></td><td>37 lines of <code>pochi</code> &times; 10 (50 ASCII bytes), each closed by CRLF</td></tr>
+      <tr><td><code>0x784</code></td><td>2</td><td>One empty line (CRLF)</td></tr>
+      <tr><td><code>0x786</code></td><td>1</td><td><code>0x1A</code>, the DOS end-of-file marker; the fill file ends here at 1927 bytes</td></tr>
+      <tr><td><code>0x787</code></td><td>121</td><td>Another entry's bytes, showing through (<a href="#the-121-byte-tail">below</a>)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every row is Confirmed. <code>pochi</code> (ポチ) is a stock Japanese dog name, a common developer fill pattern: uninitialised memory shows up obviously in a debugger this way.</p>
+  <p>The two bytes before the end-of-file marker are the empty line, not a truncated <code>po</code>. Both readings give <code>0x786 = 37 &times; 52 + 2</code>; the bytes say <code>\r\n</code>.</p>
+  <p>Detection is two checks: <code>buf.starts_with(b"pochi") &amp;&amp; buf[0x786] == 0x1A</code>. The detector is <code>is_pochi_filler</code> in <code>crates/disc-audit/src/categorize.rs</code>, and the file length is the constant <code>POCHI_FILL_LEN</code>.</p>
+
+  <h3 id="the-fill-file-is-also-a-bundle-descriptor">The fill is one file, and it is also a bundle descriptor</h3>
+  <p>All 266 slots carry byte-identical bytes through <code>+0x786</code>: one 1927-byte text file, written 266 times.</p>
   <p>The same 1927-byte file appears again on the disc, LZS-compressed to 239 bytes, in two places:</p>
   <ul class="bullets">
-    <li>as the trailing type-<code>0x14</code> descriptor of 28 of the 105 count-prefixed <a href="scene-bundles.html">scene bundles</a> - not only the count-4/5 ones, but 9 of 10 count-4, 4 of 4 count-5, 3 of 8 count-6 and 12 of 80 count-7;</li>
-    <li>and as the leading type-<code>0x0A</code> descriptor of three more.</li>
+    <li>as the trailing type-<code>0x14</code> <code>FLAG</code> descriptor of 28 of the 105 count-prefixed <a href="scene-bundles.html#flag-slot-is-the-pochi-fill-file">scene bundles</a> - not only the count-4/5 ones, but 9 of 10 count-4, 4 of 4 count-5, 3 of 8 count-6 and 12 of 80 count-7;</li>
+    <li>and as the leading type-<code>0x0A</code> descriptor of three more (<code>town0c</code> / <code>town0d</code> / <code>town0e</code>).</li>
   </ul>
-  <p>The asset dispatcher answers those types without reading the payload, so those bytes are never decompressed at runtime. The authoring tool filled a reserved descriptor with the same file it fills a reserved archive slot with.</p>
+  <p>The <a href="asset-type.html">asset dispatcher</a> answers a <code>0x14</code> with <code>type &lt;&lt; 8</code> without reading the payload, so those bytes are never decompressed at runtime. The authoring tool filled a reserved descriptor, where it could have dropped it, with the same file it fills a reserved archive slot with. Pinned by <code>crates/disc-audit/tests/byte_account_entries.rs</code>.</p>
+
+  <h3 id="the-121-byte-tail">The 121-byte tail is another entry's bytes</h3>
+  <p>The run from <code>+0x787</code> to the end of the sector is <strong>not fill</strong>. In all 266 slots it is byte-identical to what some other, non-filler entry holds at the same file offset <code>0x787</code> - most often the immediately preceding entry in TOC order.</p>
+  <p>The mastering buffer is indexed by file offset and is not cleared between writes, so a file shorter than the buffer flushes its own bytes followed by whatever the previous, longer file left there. A 2048-byte sector holding a 1927-byte file leaves exactly 121 bytes of the previous write showing through. <a href="../tooling/disc-coverage.html">Disc coverage</a> measures the same mechanism on the overlay images.</p>
+  <p>Two consequences follow. The tail is not evidence of anything about the slot: it belongs to the donor. And the 109 distinct tails across 266 slots are a property of the packer's write order, not of the slots.</p>
+  <p><code>asset account</code> claims both regions as <code>pad</code> with separate details, so the whole sector accounts structurally and none of it ranks as work.</p>
 </section>
 
 <section class="doc-section" id="why-so-many">
@@ -54,9 +73,12 @@
 <section class="doc-section" id="scratch-tail">
   <h2>The ground-atlas hazard belongs to the next entry</h2>
   <p>A rendering bug is worth keeping on this page precisely because its symptom points at the wrong entry.</p>
+  <p>A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>. The hazard behind that reading is real, and it belongs to the entry after the slot.</p>
   <p>Two <code>64 x 256</code> texture pages land at framebuffer <code>(768, 0)</code> and <code>(832, 0)</code> - a scene block's battle-side character pages, CLUT rows 473 / 479. But fb <code>(768, 0)</code> is tpage <code>0x0C</code>, where most field scenes put their <strong>ground-tile atlas</strong> (the per-cell page in the <code>.MAP</code> object record's <code>+0x15</code>; see <a href="../subsystems/world-map.html">world-map</a> "Ground texturing").</p>
   <p>Uploaded last, they erase the atlas and the ground quads sample character / backdrop texels: Jeremi's floor becomes a grid of grey "tombstones", Mt. Dhini's a repeating vine/crack pattern.</p>
-  <p>Those pages are the <strong><code>scene_tmd_stream</code> entry that follows the pochi slot</strong> - its <code>FUN_8001FE70</code> type-<code>0x01</code> chunks. A "scan every entry in the CDNAME block for TIMs" sweep reached them by standing on the pochi slot and reading past its end. Rim Elm escapes because its sibling slots are all <code>scene_tmd_stream</code> entries, which the field build already excludes - which is the same statement about the neighbour, read as a statement about the slot.</p>
+  <p>Those pages are the <strong><code>scene_tmd_stream</code> entry that follows the pochi slot</strong> - its <code>FUN_8001FE70</code> type-<code>0x01</code> chunks. A "scan every entry in the CDNAME block for TIMs" sweep reached them by standing on the pochi slot and reading past its end, which the superseded entry-size expression allowed (<a href="prot.html#deep-dive">PROT TOC</a>).</p>
+  <p>Rim Elm escapes because its sibling slots are all <code>scene_tmd_stream</code> entries, which the field build already excludes - which is the same statement about the neighbour, read as a statement about the slot.</p>
+  <p>With an entry sized as the sector gap to its successor, a pochi slot has no reach. The engine's field VRAM pre-pass also skips <code>Class::PochiFiller</code> entries outright. The disc-gated regression <code>field_ground_texture_pages_disc</code> pins both halves: every pochi-filler entry is one sector carrying no TIM, and the built VRAM does not contain the neighbour's page.</p>
 </section>
 
 <section class="doc-section" id="see-also">
