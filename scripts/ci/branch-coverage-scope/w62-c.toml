@@ -203,3 +203,21 @@ image = "e90247d1125d39b5"
 range = "0x801D65FC..0x801D65FC"
 verdict = "unreachable"
 reason = "PROT 0976 cameo blit helper: skips the table and rect seats for a non-zero mode. Both callers pass mode 0 (move a0,a1 after a1 = 0 at 0x801D631C / 0x801D6358, and move a0,zero at 0x801D63AC), so the seats always run"
+
+[[arm]]
+entry = "0x80021DF4"
+range = "0x800220F4..0x800220F4"
+verdict = "unported"
+reason = "The part tick's mode-5 arm prints the emitter's volume line (FUN_8001A068, the 'vol %c5 w %d %d %d' dev text at 0x800106D0) when the dev display word 0x8007B6D0 equals the mode (5); the port draws no dev text, and the test stubs the printer"
+
+[[arm]]
+entry = "0x80021DF4"
+range = "0x80022810..0x80022810"
+verdict = "unported"
+reason = "The mode-3 cycler hands FUN_80019D50 the captured texels' address: the heap buffer +0xA8 op 0x2C allocates for a rect wider than 0x10, else the inline cells at +0xAC (move-vm.md, op 0x2C). The port keeps the capture in BattleState::cell_captures keyed by the rect and allocates no PSX heap, so no Rust chooses between the two"
+
+[[arm]]
+entry = "0x8003A55C"
+range = "0x8003A728..0x8003A728"
+verdict = "unported"
+reason = "The init sweep ORs the spawned actor's colour word +0x74 with 0x40000000 when the descriptor's cull radius +0x1E is non-zero; the prim dispatcher FUN_80043390 reads the high byte as a blend argument with IR0 cleared, an identity depth cue (field_regions::WindowSpawn::drawn), so the port's placed draw keeps no colour word and no Rust sets the bit"

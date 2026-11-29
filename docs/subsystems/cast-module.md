@@ -1894,7 +1894,11 @@ re-arms literals. Four arms do not fit one word:
   countdown would; the row runs the arm at the ramp's rate.
 - PROT 0937's arm 7 paces its four hits on a second word that arm 6 zeroes;
   the row carries that cadence on the main word, and the director names each
-  hit as it lands ([split casts](#split-casts)).
+  hit as it lands ([split casts](#split-casts)). Arm 6 also re-arms the main
+  word `scalar << 7` as it leaves (`0x801F7550..0x801F7564`), and arm 7 tests
+  the hit count as the pass opens (`0x801F7588`), ahead of the drain that lands
+  the pass's hit: at a frame step above 1 the cut onto the victim waits for the
+  pass after the first hit (`ModuleCamState::pass_latch`).
 - PROT 0936's arm 4 holds on its own tick counter reaching `6` while it
   drains the word untested; the row passes it at once and carries the six
   drains forward.
@@ -4382,7 +4386,10 @@ The caster winds up and swings a blade of light across the stage. Its body
 (`0x801F69F0`) is a chain body with a director, `cast_module_camera::v_windhash_camera`.
 Arm 0 hides every party seat and live monster and shows the caster alone; arm 2
 swaps the victim in and the caster out, so neither is ever on screen with the
-other. Arms 2 to 4 keep a moving point in `0x801F7B48` and seat the blade's
+other. The monster walks of arm 0's hide and arm 5's show run by the count
+(`3 .. 3 + ctx[+0x01]`, `0x801F6C2C`, `0x801F77D0`), so a fifth monster at seat 7
+hides and shows with the row; PROT 0948's two walks are the same
+(`0x801F6BE8`, `0x801F7140`). Grade `disassembly`. Arms 2 to 4 keep a moving point in `0x801F7B48` and seat the blade's
 two sides, `96` units across its heading, around it: once on arm 2 and on
 **every pass** of arms 3 and 4, held or not. The director only names those calls;
 the host seats them once a battle frame, the way PROT 0962's
