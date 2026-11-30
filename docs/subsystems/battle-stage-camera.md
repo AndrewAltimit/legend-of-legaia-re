@@ -2302,6 +2302,19 @@ frames), Theeder's Thunder Blast (`-.018`), Noa's Sonic Javelin (`-.018`) and Go
 Rolling Flare (`-.014`), so it stays opt-in. Grade `capture` (runner and recordings) for the
 terms and the leaf paths' cycles, `capture` for each film row.
 
+**What Cort's strike lost.** The census builds the stage's meshes from the objects the
+backdrop draws (`SceneHost::battle_stage_object_indices`), and the backdrop draw re-reads that
+set every frame. Built once a fight, the census kept the set the fight's first frame drew. On
+`jou_cort_181_strike` the census at the film's gate, the same camera and world state on both
+runs, linked `8` stage primitives when it was first built at the gate and `104` when it was
+built at the fight's entry, which is where it is built in play and whenever the derived pricing
+counts the lead-in; retail's dispatcher links `8` on the library state's first frames
+(`retail-exec battle-cost --mode parts`, linked triangles and quads `923` / `1148` against the
+census's `935` / `1150`). The opening passes priced `769..811` over retail's `692..698`. The
+census now rebuilds the stage whenever the drawn set changes (`BattleLinkGeometry::stage_objects`):
+Cort's strike reads `.9852` under the derived pricing as under the line, and the monster
+strikes `.9903` against the line's `.9901`, no other film moving. Grade `capture`.
+
 **The three opt-in terms under the derived pricing.** The `"ME"` decode and the walker's
 branches are the derived pricing's own terms (`derived_cost::me_decode_cycles`,
 `derived_cost::walker_cycles`) and run under `battle_derived_frame_cost` whatever the two

@@ -148,6 +148,11 @@ pub struct BattleLinkGeometry {
     /// The battle entry serial (`World::battle.entry_serial`) it was built for.
     pub serial: u32,
     pub stage: Option<StageLink>,
+    /// The backdrop's drawn objects [`Self::stage`] was built from
+    /// (`SceneHost::battle_stage_object_indices`): the draw re-reads them
+    /// every frame, so a fight whose backdrop drops or rebinds an object
+    /// (`World::battle.backdrop_rebound`) rebuilds the stage from them.
+    pub stage_objects: Option<Vec<usize>>,
     /// Per actor slot: the body's identity key and its mesh.
     pub bodies: Vec<Option<(u32, Arc<LinkMesh>)>>,
     /// The effect-model library's meshes the parts have drawn, by pool index,
@@ -966,8 +971,22 @@ impl crate::scene_host::SceneHost {
             return;
         }
         let serial = self.world.battle.entry_serial;
-        if self.battle_link.as_ref().is_none_or(|g| g.serial != serial) {
-            let stage = self.battle_stage_resources().map(|res| {
+        // The objects the backdrop draws this frame, which the stage's census
+        // counts: a stage built on the fight's first frame kept a rebound
+        // object set it no longer draws (`jou_cort_181_strike` linked `104`
+        // stage primitives at its gate where retail's dispatcher links `8`).
+        let res = self.battle_stage_resources();
+        let stage_objects = res
+            .as_ref()
+            .map(|r| self.battle_stage_object_indices(r.dome.0.objects.len()));
+        let fresh = self.battle_link.as_ref().is_none_or(|g| g.serial != serial);
+        let restage = fresh
+            || self
+                .battle_link
+                .as_ref()
+                .is_some_and(|g| g.stage_objects != stage_objects);
+        if restage {
+            let stage = res.map(|res| {
                 let (tmd, raw) = &res.dome;
                 let layers = self.battle_stage_layers(tmd.objects.len());
                 StageLink {
@@ -979,12 +998,21 @@ impl crate::scene_host::SceneHost {
                         .unwrap_or(legaia_scene_formats::battle_backdrop::SecondCopy::HalfTurn),
                 }
             });
-            self.battle_link = Some(BattleLinkGeometry {
-                serial,
-                stage,
-                bodies: Vec::new(),
-                parts: Default::default(),
-            });
+            match self.battle_link.as_mut().filter(|_| !fresh) {
+                Some(g) => {
+                    g.stage = stage;
+                    g.stage_objects = stage_objects;
+                }
+                None => {
+                    self.battle_link = Some(BattleLinkGeometry {
+                        serial,
+                        stage,
+                        stage_objects,
+                        bodies: Vec::new(),
+                        parts: Default::default(),
+                    });
+                }
+            }
         }
         // Each seat's body, built the first frame it is seated under its key.
         let n = self.world.actors.len();
