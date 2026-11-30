@@ -29,7 +29,9 @@
   <p>This page is the one to read first. The others hold the detail, and each section below links into them where it stops.</p>
   <ul class="bullets cols-2">
     <li><a href="script-vm-internals.html">Internals</a>: dispatch, per-frame scheduling, engagement, the context record, how a talk starts and ends, traps in the dump</li>
+    <li><a href="script-vm-dialogue.html">Dialogue</a>: how a talk runs without a dialogue opcode: the interaction pipeline and its cursor</li>
     <li><a href="script-vm-opcodes.html">Opcode reference</a>: every opcode and sub-op in full, and the branch encodings</li>
+    <li><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a>: the second half of the opcode reference, and the branch encodings</li>
     <li><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a>: the longest opcode, <code>MENU_CTRL</code>, has its own page</li>
     <li><a href="script-vm-flag-bank.html">The story-flag bank</a>: the <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> route, its census and the per-scene flag families</li>
     <li><a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a>: the command and sub-screen routines the opcodes call</li>
@@ -154,7 +156,7 @@
     <li><strong>The record <em>index</em> is flat.</strong> Walk-on triggers and script-table teleports number records across all three partitions concatenated. Op <code>0x44</code> takes the same flat number and re-bases it into partition 2 itself.</li>
     <li><strong>Text and pickers are strides of the stream.</strong> A walk that treats <code>0x1F</code> as an unknown opcode ends at the first line of every record, and everything behind it - picker jump tables, branch handlers, the shop - is never reached. The same boundary tells dialogue from coincidence: the bytes <code>1F 50 4B 00</code> inside an instruction's operands are not a text segment.</li>
   </ul>
-  <p>The run loop that leaves the cursor past the <code>0x21</code>, the pickup-spot and chest byte sequences, and the port's entry points are on <a href="script-vm-internals.html#the-interaction-cursor-one-record-two-consecutive-scripts">internals: the interaction cursor</a>. Record headers and the flat index are under <a href="script-vm-internals.html#record-headers-are-per-partition-the-record-index-space-is-flat">record headers</a>.</p>
+  <p>The run loop that leaves the cursor past the <code>0x21</code>, the pickup-spot and chest byte sequences, and the port's entry points are on <a href="script-vm-dialogue.html#the-interaction-cursor-one-record-two-consecutive-scripts">internals: the interaction cursor</a>. Record headers and the flat index are under <a href="script-vm-internals.html#record-headers-are-per-partition-the-record-index-space-is-flat">record headers</a>.</p>
 </section>
 
 <section class="doc-section" id="how-it-works">
@@ -306,19 +308,19 @@
       <tr><td><code>0x3F</code></td><td><code>SCENE_CHANGE</code></td><td><code>3F idx:i16 len name.. x z dir</code></td><td>Change scene by name, with entry tile and facing</td><td><a href="script-vm-opcodes.html#0x3f-scene_change-named-warp">0x3F</a></td></tr>
       <tr><td><code>0x40</code></td><td><code>DATA_BLOCK</code></td><td><code>40 len ..</code></td><td>Skip <code>len</code> inline data bytes</td><td><a href="script-vm-opcodes.html#0x37-0x42-yield-sound-rpg-state-dialog-jump">0x37-0x42</a></td></tr>
       <tr><td><code>0x42</code></td><td><code>COND_JMP</code></td><td><code>42 mode op1 lo hi</code></td><td>Jump on a flag bit or on a held pad direction / button</td><td><a href="script-vm-opcodes.html#0x37-0x42-yield-sound-rpg-state-dialog-jump">0x37-0x42</a></td></tr>
-      <tr><td><code>0x43</code></td><td><code>ACTOR_CTRL</code></td><td><code>43 sub ..</code></td><td>22 sub-ops: arc jump, camera-register ramps, face setup, eased move, shutter, screen widgets, VRAM copy</td><td><a href="script-vm-opcodes.html#0x43-actor_ctrl---sub-dispatcher">0x43</a></td></tr>
-      <tr><td><code>0x44</code></td><td><code>SPAWN_RECORD</code></td><td><code>44 index</code></td><td>Spawn a MAN partition-2 record as a new context</td><td><a href="script-vm-opcodes.html#0x44-spawn_record">0x44</a></td></tr>
-      <tr><td><code>0x45</code></td><td><code>CAMERA</code></td><td>2 / 4 / 20 / 5+</td><td>Configure, load, save or apply a staged camera shot</td><td><a href="script-vm-opcodes.html#0x45-camera-arm-widths">0x45</a></td></tr>
-      <tr><td><code>0x46</code></td><td><code>VIEW_WINDOW</code></td><td><code>46 a b</code> or <code>46 24 n0 n1 f0 f1</code></td><td>Set the camera's visible-tile window. Not fog</td><td><a href="script-vm-opcodes.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
+      <tr><td><code>0x43</code></td><td><code>ACTOR_CTRL</code></td><td><code>43 sub ..</code></td><td>22 sub-ops: arc jump, camera-register ramps, face setup, eased move, shutter, screen widgets, VRAM copy</td><td><a href="script-vm-opcodes-2.html#0x43-actor_ctrl---sub-dispatcher">0x43</a></td></tr>
+      <tr><td><code>0x44</code></td><td><code>SPAWN_RECORD</code></td><td><code>44 index</code></td><td>Spawn a MAN partition-2 record as a new context</td><td><a href="script-vm-opcodes-2.html#0x44-spawn_record">0x44</a></td></tr>
+      <tr><td><code>0x45</code></td><td><code>CAMERA</code></td><td>2 / 4 / 20 / 5+</td><td>Configure, load, save or apply a staged camera shot</td><td><a href="script-vm-opcodes-2.html#0x45-camera-arm-widths">0x45</a></td></tr>
+      <tr><td><code>0x46</code></td><td><code>VIEW_WINDOW</code></td><td><code>46 a b</code> or <code>46 24 n0 n1 f0 f1</code></td><td>Set the camera's visible-tile window. Not fog</td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
       <tr><td><code>0x47</code></td><td><code>YIELD</code> (walk to tile)</td><td><code>47 x z mode</code></td><td>Park the script; the walk kernel walks the actor to a tile</td><td><a href="script-vm-opcodes.html#0x37--0x41--0x47-yield-family-motion-ops">motion ops</a></td></tr>
       <tr><td><code>0x48</code></td><td>(no-op)</td><td>1</td><td>PC += 1</td><td><a href="script-vm-opcodes.html#shared-nop-cluster">markers</a></td></tr>
-      <tr><td><code>0x49</code></td><td><code>STATE_RESUME</code></td><td><code>49 sub ..</code></td><td>Open a sub-screen (shop, name entry, code lock, tile board, ...) and wait for it</td><td><a href="script-vm-opcodes.html#0x49-state_resume">0x49</a></td></tr>
-      <tr><td><code>0x4A</code></td><td><code>WAIT_FRAMES</code></td><td><code>4A lo hi</code></td><td>Wait that many display frames</td><td><a href="script-vm-opcodes.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
-      <tr><td><code>0x4B</code></td><td><code>ANIMATE</code></td><td><code>4B count base ..</code></td><td>Arm vertex-morph lanes</td><td><a href="script-vm-opcodes.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
+      <tr><td><code>0x49</code></td><td><code>STATE_RESUME</code></td><td><code>49 sub ..</code></td><td>Open a sub-screen (shop, name entry, code lock, tile board, ...) and wait for it</td><td><a href="script-vm-opcodes-2.html#0x49-state_resume">0x49</a></td></tr>
+      <tr><td><code>0x4A</code></td><td><code>WAIT_FRAMES</code></td><td><code>4A lo hi</code></td><td>Wait that many display frames</td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
+      <tr><td><code>0x4B</code></td><td><code>ANIMATE</code></td><td><code>4B count base ..</code></td><td>Arm vertex-morph lanes</td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
       <tr><td><code>0x4C</code></td><td><code>MENU_CTRL</code></td><td><code>4C op0 ..</code></td><td>16 sub-dispatchers selected by the high nibble of <code>op0</code></td><td><a href="script-vm-menuctrl.html">op <code>0x4C</code> page</a></td></tr>
-      <tr><td><code>0x4D</code></td><td><code>BBOX_TEST</code></td><td><code>4D x0 z0 x1 z1 lo hi</code></td><td>Skip ahead unless the context stands inside a tile box</td><td><a href="script-vm-opcodes.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
-      <tr><td><code>0x4E</code></td><td><code>INVENTORY_CMP</code></td><td><code>4E sub ..</code></td><td>Compare-and-skip on HP / MP / level / gold / coins / random / slot table</td><td><a href="script-vm-opcodes.html#0x4e-inventory_cmp">0x4E</a></td></tr>
-      <tr><td><code>0x4F</code></td><td><code>SCENE_REGISTER_WRITE</code></td><td><code>4F b0 b1 b2</code></td><td>Write three scene-struct halfwords</td><td><a href="script-vm-opcodes.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
+      <tr><td><code>0x4D</code></td><td><code>BBOX_TEST</code></td><td><code>4D x0 z0 x1 z1 lo hi</code></td><td>Skip ahead unless the context stands inside a tile box</td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
+      <tr><td><code>0x4E</code></td><td><code>INVENTORY_CMP</code></td><td><code>4E sub ..</code></td><td>Compare-and-skip on HP / MP / level / gold / coins / random / slot table</td><td><a href="script-vm-opcodes-2.html#0x4e-inventory_cmp">0x4E</a></td></tr>
+      <tr><td><code>0x4F</code></td><td><code>SCENE_REGISTER_WRITE</code></td><td><code>4F b0 b1 b2</code></td><td>Write three scene-struct halfwords</td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">0x44-0x4F</a></td></tr>
       <tr><td><code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code></td><td><code>SysFlag</code> SET / CLEAR / TEST</td><td><code>op idx</code> (+ <code>lo hi</code> on TEST)</td><td>Story-flag bank at <code>0x80085758</code>; TEST carries a jump</td><td><a href="script-vm-flag-bank.html">flag-bank page</a></td></tr>
     </tbody>
   </table>
@@ -326,7 +328,7 @@
   <p>Two stream elements are not opcodes but sit between them: a <code>0x1F</code> text segment and a <code>0x27..0x2A</code> picker (<a href="script-vm-internals.html#text-segments-and-pickers-are-strides-of-the-stream">text segments and pickers</a>).</p>
   <p>Where to go from the table:</p>
   <ul class="bullets">
-    <li>Every opcode in full, the sub-op tables for <code>0x34</code> / <code>0x35</code> / <code>0x36</code> / <code>0x43</code> / <code>0x45</code> / <code>0x49</code> / <code>0x4E</code>, and the <a href="script-vm-opcodes.html#branch-encodings">branch encodings</a>: the <a href="script-vm-opcodes.html">opcode reference</a>.</li>
+    <li>Every opcode in full, the sub-op tables for <code>0x34</code> / <code>0x35</code> / <code>0x36</code> / <code>0x43</code> / <code>0x45</code> / <code>0x49</code> / <code>0x4E</code>, and the <a href="script-vm-opcodes-2.html#branch-encodings">branch encodings</a>: the <a href="script-vm-opcodes.html">opcode reference</a>.</li>
     <li>All sixteen <code>0x4C</code> nibbles: <a href="script-vm-menuctrl.html">op <code>0x4C</code> dispatchers</a>.</li>
     <li>A one-screen summary with byte widths and one table per sub-dispatcher: <a href="script-vm-internals.html#opcode-table">internals</a>.</li>
   </ul>
@@ -356,7 +358,7 @@
     <li><b>Display</b><span>The runner stops at the text byte and parks the context on the one shared dialog box; the pager shows it a box at a time. When the box closes, the script runs on.</span></li>
   </ol>
   <p>The box has one owner at a time: a script that reaches text while another holds the box waits for it, while every script not on text keeps its slice. Op <code>0x3E</code> is often mistaken for "talk to NPC"; with <code>op0 &lt; 100</code> it installs a scripted battle.</p>
-  <p>What ends a talk is the byte after a finished box: a continuation marker runs on, and anything else (in practice a <code>0x26</code> jump) parks the cursor there for the next press. That rule, the halt that turns the player to face the speaker, and the port's runners are on <a href="script-vm-internals.html#field-dialogue-has-no-opcode">internals: field dialogue</a>.</p>
+  <p>What ends a talk is the byte after a finished box: a continuation marker runs on, and anything else (in practice a <code>0x26</code> jump) parks the cursor there for the next press. That rule, the halt that turns the player to face the speaker, and the port's runners are on <a href="script-vm-dialogue.html#field-dialogue-has-no-opcode">internals: field dialogue</a>.</p>
   <h3 id="silent-talkers">Talkers that say nothing</h3>
   <p>A talk that reaches the record's closing <code>0x21</code> before any text ends with nothing said, and a handful of records do exactly that. A disc sweep talks to every talkable placement of every field scene from every tile a player can stand on around it, under a cold flag bank and under the flags of each milestone of a playthrough, and nineteen records come out silent somewhere. Each is silent by its own bytes.</p>
   <table class="stack">
@@ -368,7 +370,7 @@
     </tbody>
   </table>
   <p>The cursor each talk starts from is the one the scene load left, and retail save states of those scenes hold the same word. One record on the disc has no such cursor: a Drake Castle placement whose script does not open on the marker the loader looks for, so retail never runs its spawn section. Read from the save state, its first talk ends on that section's own <code>0x21</code> with nothing said and the second speaks; the port speaks on the first press.</p>
-  <p>The records, their bytes and the sweep's test file are on <a href="script-vm-internals.html#which-talkers-say-nothing">internals: which talkers say nothing</a>.</p>
+  <p>The records, their bytes and the sweep's test file are on <a href="script-vm-dialogue.html#which-talkers-say-nothing">internals: which talkers say nothing</a>.</p>
 </section>
 
 <section class="doc-section" id="host-surface">

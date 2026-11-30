@@ -6,14 +6,16 @@
 
 <section class="doc-section" id="pages">
   <h2>Where this page sits</h2>
-  <p>The field VM is documented on six pages. The first is the tour and stands alone; the others are reference.</p>
+  <p>The field VM is documented on these pages. The first is the tour and stands alone; the others are reference.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td><a href="script-vm.html">Field / event script VM</a></td><td>The tour: what a script is, where scripts live on the disc, how a frame runs them, the instruction set at a glance.</td></tr>
       <tr><td><a href="script-vm-internals.html">Script VM: internals</a></td><td>Scheduling, dispatch, the context record and the traps in the dispatcher's disassembly.</td></tr>
+      <tr><td><a href="script-vm-dialogue.html">Dialogue</a></td><td>How a talk runs without a dialogue opcode: the interaction pipeline and its cursor.</td></tr>
       <tr><td><a href="script-vm-opcodes.html">Opcode reference</a></td><td>Every opcode <code>0x21..0x4F</code> entry by entry, and the branch encodings.</td></tr>
+      <tr><td><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a></td><td>The second half of the opcode reference, and the branch encodings.</td></tr>
       <tr><td><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a></td><td>The sixteen sub-dispatchers of the longest opcode.</td></tr>
       <tr><td><strong>The fourth flag bank</strong> (this page)</td><td>The <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> flag ops, the story-flag array, the flag census and its caveats, native writers, mechanism bands and worked scenes.</td></tr>
       <tr><td><a href="script-vm-overlay-0897.html">Overlay 0897 support functions</a></td><td>The field overlay's sub-screen and HUD routines that sit beside the dispatcher, and the address rows that are not functions.</td></tr>
@@ -146,7 +148,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   <h4 id="position-test-anchor">What the port has to keep live: the anchor the box test reads</h4>
   <p>Retail resolves the cross-context target <code>0xF8</code> to the live player object on every evaluation. The engine's system context (id <code>0xFB</code>) has no position of its own, so <code>World::sync_field_ctx_player_anchor</code> re-seats it from the player actor before each frame slice.</p>
   <p>Seeding it once at scene load is not equivalent. The script buffer's install resets the context to the origin, tile <code>(-1, -1)</code> is outside every authored box, and every <code>CD F8</code> gate in every scene's per-frame body (<code>0x6DE</code> here, the camera-parameter gates elsewhere) then answers &ldquo;outside&rdquo; for the whole visit.</p>
-  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes.html#op-0x4d"><code>0x4D</code></a> arm reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
+  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes-2.html#op-0x4d"><code>0x4D</code></a> arm reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
   <p>The case that shows why: <code>nilboa</code>'s <code>CD 31</code> (the leader <strong>or member <code>0x31</code></strong> in <code>(53..55, 62..64)</code> raises <code>0x4F2</code>, the boulders' push gate). Stepped on the player-seated system context it read the player, and the flag fell the moment the leader swapped away from the box. Pinned by engine-core's <code>system_bbox_target</code> integration test.</p>
 
   <h3 id="what-arriving-in-a-spoke-writes">What arriving in a spoke writes</h3>

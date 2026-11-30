@@ -6,14 +6,16 @@
 
 <section class="doc-section" id="pages">
   <h2>Where this page sits</h2>
-  <p>The field VM is documented on six pages. The first is the tour and stands alone; the others are reference.</p>
+  <p>The field VM is documented on these pages. The first is the tour and stands alone; the others are reference.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td><a href="script-vm.html">Field / event script VM</a></td><td>The tour: what a script is, where scripts live on the disc, how a frame runs them, the instruction set at a glance.</td></tr>
       <tr><td><a href="script-vm-internals.html">Script VM: internals</a></td><td>Scheduling, dispatch, the context record and the traps in the dispatcher's disassembly.</td></tr>
+      <tr><td><a href="script-vm-dialogue.html">Dialogue</a></td><td>How a talk runs without a dialogue opcode: the interaction pipeline and its cursor.</td></tr>
       <tr><td><a href="script-vm-opcodes.html">Opcode reference</a></td><td>Every opcode <code>0x21..0x4F</code> entry by entry, and the branch encodings.</td></tr>
+      <tr><td><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a></td><td>The second half of the opcode reference, and the branch encodings.</td></tr>
       <tr><td><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a></td><td>The sixteen sub-dispatchers of the longest opcode.</td></tr>
       <tr><td><a href="script-vm-flag-bank.html">The fourth flag bank</a></td><td>The <code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code> flag ops, the story-flag array, the flag census and its caveats.</td></tr>
       <tr><td><strong>Overlay 0897 support functions</strong> (this page)</td><td>The field overlay's sub-screen and HUD routines that sit beside the dispatcher, and the address rows that are not functions.</td></tr>
@@ -161,7 +163,7 @@
   <p>Ported as <code>legaia_engine_battle::target_picker::enemy_menu_rows</code> + <code>layout_enemy_menu_rows</code>.</p>
 
   <h3 id="the-op-0x49-subsystem-actor-fun_801f1278--fun_801f159c" data-doc-sub="the-op-0x49-party-cursor-submode-fun_801f1278--fun_801f159c">The op-<code>0x49</code> subsystem actor (<code>FUN_801F1278</code> / <code>FUN_801F159C</code>)</h3>
-  <p>Op <code>0x49</code> <code>STATE_RESUME</code> opens a sub-screen (a shop, the name-entry grid, a code lock) and holds its script until the screen is done: it spawns an actor, parks a pointer to its own operands, returns the same PC every frame, and advances once the screen writes its done mark (<a href="script-vm-opcodes.html#op-0x49">opcode reference</a>). The actor it spawns is the <strong>subsystem actor</strong>, and the field menu button spawns the same one.</p>
+  <p>Op <code>0x49</code> <code>STATE_RESUME</code> opens a sub-screen (a shop, the name-entry grid, a code lock) and holds its script until the screen is done: it spawns an actor, parks a pointer to its own operands, returns the same PC every frame, and advances once the screen writes its done mark (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>). The actor it spawns is the <strong>subsystem actor</strong>, and the field menu button spawns the same one.</p>
   <p><code>FUN_801F159C</code>, the writer of that done mark, is the subsystem actor's dispatcher. It is not a party picker. Its default handler is slot <code>7</code> of the table <code>PTR_FUN_801F33B4</code>, the state pick <code>FUN_801F1F4C</code>, which moves the actor on to the pause-menu session <code>0x30</code>. A sub-op whose <code>0x801F33A4</code> byte is not <code>-1</code> replaces that <code>7</code> with its own screen.</p>
   <p>Ported as <code>legaia_engine_field::field_subsystem_enter</code> (the installer) and <code>field_state_pick</code> (slot <code>7</code>).</p>
 
@@ -204,7 +206,7 @@
     <tbody>
       <tr><td class="hex">0, 1, 7, 0xD</td><td class="hex">-1</td><td>&nbsp;</td><td>no screen; <code>+0x50</code> stays at the spawn value (slot <code>0</code>)</td></tr>
       <tr><td class="hex">2</td><td class="hex">0x21</td><td><code>FUN_801EED58</code></td><td>the <strong>code lock</strong> (<a href="#sub-op-2-the-code-lock">below</a>)</td></tr>
-      <tr><td class="hex">3</td><td class="hex">0x22</td><td><code>FUN_801F03F0</code></td><td>the <strong>name-entry</strong> screen (<a href="script-vm-opcodes.html#op-0x49">opcode reference</a>)</td></tr>
+      <tr><td class="hex">3</td><td class="hex">0x22</td><td><code>FUN_801F03F0</code></td><td>the <strong>name-entry</strong> screen (<a href="script-vm-opcodes-2.html#op-0x49">opcode reference</a>)</td></tr>
       <tr><td class="hex">4</td><td class="hex">0x23</td><td><code>FUN_801EF014</code></td><td>&nbsp;</td></tr>
       <tr><td class="hex">5</td><td class="hex">0x24</td><td><code>FUN_801EF2B0</code></td><td>the <strong>tile-board</strong> walk state machine</td></tr>
       <tr><td class="hex">6</td><td class="hex">0x25</td><td><code>FUN_801F0ADC</code></td><td>the casino coin counter</td></tr>
@@ -325,7 +327,7 @@
     <li>But in a program based at <code>0x801C0000</code> that address lands at file <code>0x2A7AC</code>, past PROT 0897's own <code>0x25000</code> of content and therefore inside its over-read of PROT 0898.</li>
     <li>Everything the dump lists after the jump is <strong>0898's</strong> code at 0898's own <code>0x801D3FC0</code>.</li>
   </ol>
-  <p>In PROT 0897 itself <code>0x801EA7AC</code> is a shared continuation label a dozen arms of the enclosing routine branch to. The two fragments above do nothing but step a scratchpad byte before jumping to it: <code>0x1F8003E8</code> / <code>0x1F8003E9</code>, two cells of the camera's visible-tile window (op <a href="script-vm-opcodes.html#op-0x46"><code>0x46</code></a>), not a table pointer.</p>
+  <p>In PROT 0897 itself <code>0x801EA7AC</code> is a shared continuation label a dozen arms of the enclosing routine branch to. The two fragments above do nothing but step a scratchpad byte before jumping to it: <code>0x1F8003E8</code> / <code>0x1F8003E9</code>, two cells of the camera's visible-tile window (op <a href="script-vm-opcodes-2.html#op-0x46"><code>0x46</code></a>), not a table pointer.</p>
 
   <h4 id="the-seeding-loop-and-what-it-really-seeds">The seeding loop, and what it really seeds</h4>
   <p>The loop belongs to PROT 0898's <code>FUN_801D3894</code> (prologue <code>addiu sp,sp,-0x38</code>), which carries thirteen loops of this family, one per HUD layout it installs. <code>0x801D3FC0</code> is the one the dump picked up:</p>
