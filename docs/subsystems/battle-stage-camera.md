@@ -3966,7 +3966,13 @@ end into clip `14` in the stored poses, and the draw spreads that over the
 frame rather than removing it.
 
 The price is a battle frame of display delay on the 3D scene, two to four
-vsyncs; the HUD, the menus and the pad are not delayed. The near-camera ghost
+vsyncs; the menus, the cursors and the pad are not delayed. The action
+phase's plates (the actor and target plaques, the active-actor readout bar,
+and their closing glides) are position glides, not answers to the pad, so
+they draw on the same phase as the bodies they name
+(`LogLaunch::seat_dy_carried`, `ActionHudClose::offset_carried`: each
+record keeps the `elapsed` before its last step) and land a frame later
+than stored; carry `0` is the stored arithmetic. The near-camera ghost
 (a body drawn see-through as the camera closes on it) is decided on the live
 pose: the decision is a simulation state the frame census counts, so it can
 turn a body to a ghost up to a frame before the drawn camera reaches it.

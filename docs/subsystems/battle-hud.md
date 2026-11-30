@@ -1104,6 +1104,13 @@ the top edge (`FUN_801E6D84`). The port keeps the wipe
 (`BattleState::action_hud_wiped`) until that raise, and the plaque draws
 nothing under it once its closing glide has landed
 (`legaia_engine_battle_hud::battle_active_actor`), as the move label does.
+The readout bar (record 7) follows the same wipe
+(`battle_readout_bar_slot`). A retail recording across a turn handoff
+(map01's Gobu Gobu strike into Evil Fly's turn, every vsync) holds it so:
+the plaque slides out over twelve vsyncs, the band shows no plaque for
+twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque
+slides in from above; the bar slides out, is absent for four vsyncs, and
+rises again.
 
 Port: the stepper counts the closing launch in its return
 (`BattleState::step_action_plate_glides`), and
