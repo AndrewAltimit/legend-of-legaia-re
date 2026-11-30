@@ -553,14 +553,12 @@ of 800 to 2260). A monster can start in reach as well and skip the clear, which 
 
 ### What the port does
 
-The port reproduces the grant, the per-strike bump, the clear and the in-reach bypass on
-`BattleActionCtx::attack_x2_pass` (`attack_x2_refill`, `attack_x2_stage_bump`, the zeroing in
-`attack_short_step`, and `attack_face`'s range-0 shortcut into the strike loop). It does not
-reproduce the fourth store: the port's arts-entry gauge (`ArtsCommandInputSession`) keeps the chip
-costs in its own state and never writes the Low cost into `attack_x2_pass`, so manual command entry
-leaves the counter as it was. In the port a refusal needs a counter left non-zero by an earlier
-doubled attack with no step-up since; retail's commonest case, the 30 left by hand-typed commands,
-does not arise.
+The port reproduces all four stores on `BattleActionCtx::attack_x2_pass`: the grant, the
+per-strike bump, the clear and the in-reach bypass (`attack_x2_refill`, `attack_x2_stage_bump`,
+the zeroing in `attack_short_step`, and `attack_face`'s range-0 shortcut into the strike loop),
+and the arts-entry store, which `World::open_arts_command_input` makes from the Low command's
+cost as the entry opens. A hand-typed turn therefore refuses the second pass exactly where
+retail's does, and the Auto command, which opens no entry, leaves the counter alone.
 
 ### Addresses
 
