@@ -1036,7 +1036,7 @@ pub fn build_geometry_widened(
     } else {
         &[prims, &extended[..]].concat()
     };
-    let mut geo = build_geometry(prims, surf_w, surf_h);
+    let mut geo = build_geometry_ordered(prims, surf_w, surf_h);
     let span = surf_w as i32;
     for (k, &pi) in order_primitives(prims).iter().enumerate() {
         let edge = reaches_display_edge(&prims[pi], span);
@@ -1051,6 +1051,7 @@ pub fn build_geometry_widened(
             }
         }
     }
+    batch_runs(&mut geo);
     geo
 }
 
@@ -1182,7 +1183,25 @@ pub fn psx_texture_blend(t5: u8, c8: u8) -> u8 {
 /// emitter authors in the [`PSX_DISPLAY_W`] x [`PSX_DISPLAY_H`] display space
 /// and clamps against it, so a host passes that pair and the overlay stretches
 /// over the whole surface.
+///
+/// The runs are then merged where the picture allows ([`batch_runs`]): a quad
+/// drawn later joins an earlier run of its class when nothing it would move
+/// ahead of touches it, so a grid of separate quads (the battle-entry shatter)
+/// draws in a handful of runs and every pixel still sees its primitives in
+/// ordering-table order.
 pub fn build_geometry(prims: &[ScreenPrim], surf_w: u32, surf_h: u32) -> OverlayGeometry {
+    let mut geo = build_geometry_ordered(prims, surf_w, surf_h);
+    batch_runs(&mut geo);
+    geo
+}
+
+/// [`build_geometry`] before [`batch_runs`]: quad `k` of the vertex stream is
+/// the `k`-th primitive of [`order_primitives`].
+pub(crate) fn build_geometry_ordered(
+    prims: &[ScreenPrim],
+    surf_w: u32,
+    surf_h: u32,
+) -> OverlayGeometry {
     let sw = surf_w.max(1) as f32;
     let sh = surf_h.max(1) as f32;
     let order = order_primitives(prims);
@@ -1255,6 +1274,198 @@ pub fn build_geometry(prims: &[ScreenPrim], surf_w: u32, surf_h: u32) -> Overlay
         vertices: verts,
         indices: idx,
         runs,
+    }
+}
+
+/// Merge an ordered overlay's [`DrawRun`]s where the picture allows: a host
+/// binds a pipeline and issues a draw per run, so a list whose quads alternate
+/// between blend classes (each shatter tile is four blended faces and six
+/// opaque ones, sorted by depth among every other tile's) costs a draw per
+/// quad or two.
+///
+/// Each unit takes the first run of its class at or after the earliest run
+/// its overlaps allow: the run of every earlier quad it overlaps, or the run
+/// after it where the two may not share one (a different class, or two
+/// semi-transparent units). A unit is one quad of an opaque run and a whole
+/// original run of a semi-transparent one: a semi run draws in two passes (its
+/// STP-clear texels, then the blend), so the quads that shared one keep
+/// sharing it, and quads from different ones that cover the same pixel never
+/// come to share one. Overlap is read off each quad's corner box in the
+/// geometry's own NDC (so a widened edge corner counts where it lands), and two
+/// boxes that only touch do not overlap: the rasteriser's fill rule gives a
+/// pixel on a shared boundary to one side, and a vertex snap moves every corner
+/// the same way. Every pixel therefore sees its primitives in the same order
+/// and the same pass grouping as unmerged, so the frame is the same one; only
+/// the number of draws changes.
+///
+/// A list whose classes never repeat across runs has nothing to merge and is
+/// left as built, without allocating.
+pub fn batch_runs(geo: &mut OverlayGeometry) {
+    // Which classes appear in more than one run: no repeat, nothing to merge.
+    let mut seen = 0u8;
+    let mut repeats = false;
+    for r in &geo.runs {
+        let bit = 1u8 << r.class.code();
+        repeats |= seen & bit != 0;
+        seen |= bit;
+    }
+    if !repeats {
+        return;
+    }
+    let quads = geo.vertices.len() / 4;
+    let boxes: Vec<[f32; 4]> = geo
+        .vertices
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|q| {
+            q.iter().fold(
+                [
+                    f32::INFINITY,
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                    f32::NEG_INFINITY,
+                ],
+                |b, v| {
+                    [
+                        b[0].min(v.pos[0]),
+                        b[1].min(v.pos[1]),
+                        b[2].max(v.pos[0]),
+                        b[3].max(v.pos[1]),
+                    ]
+                },
+            )
+        })
+        .collect();
+    let meets =
+        |a: &[f32; 4], b: &[f32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    // A coarse grid over the quads' extent finds each unit's candidates.
+    const GRID: usize = 16;
+    let ext = boxes.iter().fold(
+        [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ],
+        |e, b| {
+            [
+                e[0].min(b[0]),
+                e[1].min(b[1]),
+                e[2].max(b[2]),
+                e[3].max(b[3]),
+            ]
+        },
+    );
+    let (sx, sy) = (
+        GRID as f32 / (ext[2] - ext[0]).max(1e-6),
+        GRID as f32 / (ext[3] - ext[1]).max(1e-6),
+    );
+    let cells = |b: &[f32; 4]| {
+        let c = |v: f32, lo: f32, s: f32| (((v - lo) * s) as usize).min(GRID - 1);
+        (
+            c(b[0], ext[0], sx)..=c(b[2], ext[0], sx),
+            c(b[1], ext[1], sy)..=c(b[3], ext[1], sy),
+        )
+    };
+    // Cell lists, compressed: `start[c]..start[c + 1]` of `items`, quads in order.
+    let mut start = vec![0u32; GRID * GRID + 1];
+    for b in &boxes {
+        let (xs, ys) = cells(b);
+        for y in ys {
+            for x in xs.clone() {
+                start[y * GRID + x + 1] += 1;
+            }
+        }
+    }
+    for c in 0..GRID * GRID {
+        start[c + 1] += start[c];
+    }
+    let mut items = vec![0u32; start[GRID * GRID] as usize];
+    let mut fill = start.clone();
+    for (q, b) in boxes.iter().enumerate() {
+        let (xs, ys) = cells(b);
+        for y in ys {
+            for x in xs.clone() {
+                items[fill[y * GRID + x] as usize] = q as u32;
+                fill[y * GRID + x] += 1;
+            }
+        }
+    }
+    // Per quad: its batch, and the unit that last read it as a candidate.
+    let mut level = vec![0u32; quads];
+    let mut stamp = vec![u32::MAX; quads];
+    let mut classes: Vec<BlendClass> = Vec::with_capacity(geo.runs.len());
+    let mut unit_id = 0u32;
+    for run in &geo.runs {
+        let first = run.index_start as usize / 6;
+        let count = run.index_count as usize / 6;
+        let semi = matches!(run.class, BlendClass::Semi(_));
+        let step = if semi { count.max(1) } else { 1 };
+        for at in (first..first + count).step_by(step) {
+            let unit = at..at + step;
+            let mut lowest = 0u32;
+            for u in unit.clone() {
+                let (xs, ys) = cells(&boxes[u]);
+                for y in ys {
+                    for x in xs.clone() {
+                        let c = y * GRID + x;
+                        for &q in &items[start[c] as usize..start[c + 1] as usize] {
+                            let qi = q as usize;
+                            if qi >= at {
+                                break;
+                            }
+                            if stamp[qi] == unit_id {
+                                continue;
+                            }
+                            stamp[qi] = unit_id;
+                            if meets(&boxes[u], &boxes[qi]) {
+                                let shares = !semi && classes[level[qi] as usize] == run.class;
+                                lowest = lowest.max(level[qi] + u32::from(!shares));
+                            }
+                        }
+                    }
+                }
+                // The next quad of the unit reads every candidate again.
+                unit_id += 1;
+            }
+            let k = (lowest as usize..classes.len())
+                .find(|&k| classes[k] == run.class)
+                .unwrap_or_else(|| {
+                    classes.push(run.class);
+                    classes.len() - 1
+                });
+            for u in unit {
+                level[u] = k as u32;
+            }
+        }
+    }
+    if classes.len() == geo.runs.len() {
+        return;
+    }
+    // Lay the quads out batch by batch, each in its original order. Every
+    // quad's six indices are the same pattern on its slot, so the index
+    // buffer stands as it is.
+    let mut slots = vec![0u32; classes.len() + 1];
+    for &l in &level {
+        slots[l as usize + 1] += 1;
+    }
+    for k in 0..classes.len() {
+        slots[k + 1] += slots[k];
+    }
+    geo.runs.clear();
+    for (k, &class) in classes.iter().enumerate() {
+        geo.runs.push(DrawRun {
+            class,
+            index_start: slots[k] * 6,
+            index_count: (slots[k + 1] - slots[k]) * 6,
+        });
+    }
+    let old = geo.vertices.clone();
+    for (q, &l) in level.iter().enumerate() {
+        let slot = slots[l as usize] as usize;
+        slots[l as usize] += 1;
+        geo.vertices[slot * 4..slot * 4 + 4].copy_from_slice(&old[q * 4..q * 4 + 4]);
     }
 }
 
@@ -1985,5 +2196,178 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Per pixel centre of a `w x h` grid, the draw events a host issues over
+    /// it: each run in order, a semi run as its STP pass over its quads then
+    /// its blend pass, each event naming the quad by its first vertex.
+    fn pixel_events(geo: &OverlayGeometry, w: usize, h: usize) -> Vec<Vec<(u8, [u32; 2])>> {
+        let id = |q: usize| {
+            let v = &geo.vertices[q * 4];
+            [v.pos[0].to_bits(), v.pos[1].to_bits()]
+        };
+        let covers = |q: usize, x: f32, y: f32| {
+            let p = |i: usize| geo.vertices[q * 4 + i].pos;
+            let tri = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
+                let e = |p0: [f32; 2], p1: [f32; 2]| {
+                    (p1[0] - p0[0]) * (y - p0[1]) - (p1[1] - p0[1]) * (x - p0[0])
+                };
+                let (d0, d1, d2) = (e(a, b), e(b, c), e(c, a));
+                (d0 >= 0.0 && d1 >= 0.0 && d2 >= 0.0) || (d0 <= 0.0 && d1 <= 0.0 && d2 <= 0.0)
+            };
+            tri(p(0), p(1), p(2)) || tri(p(1), p(2), p(3))
+        };
+        let mut out = vec![Vec::new(); w * h];
+        for (pix, ev) in out.iter_mut().enumerate() {
+            // Off the exact centre, so a centre on a shared boundary goes to
+            // one side as a rasteriser's fill rule gives it.
+            let x = ((pix % w) as f32 + 0.5013) / w as f32 * 2.0 - 1.0;
+            let y = 1.0 - ((pix / w) as f32 + 0.4987) / h as f32 * 2.0;
+            for r in &geo.runs {
+                let qs = r.index_start as usize / 6..(r.index_start + r.index_count) as usize / 6;
+                let passes: &[u8] = match r.class {
+                    BlendClass::Opaque => &[0],
+                    BlendClass::Semi(_) => &[1, 2],
+                };
+                for &pass in passes {
+                    for q in qs.clone().filter(|&q| covers(q, x, y)) {
+                        ev.push((pass, id(q)));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Random overlapping quads in random classes: the merged runs draw every
+    /// pixel's primitives in the same order and pass grouping as the
+    /// unmerged ones, and take fewer draws.
+    #[test]
+    fn merged_runs_draw_every_pixel_as_the_unmerged_runs_do() {
+        let mut seed = 0x1234_5678u32;
+        let mut rnd = |n: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) % n
+        };
+        let mut merged_any = false;
+        for trial in 0..60 {
+            let n = 4 + rnd(40) as usize;
+            let size = 8 + rnd(if trial % 2 == 0 { 30 } else { 120 }) as i16;
+            let prims: Vec<ScreenPrim> = (0..n)
+                .map(|i| {
+                    let (x, y) = (rnd(300) as i16, rnd(220) as i16);
+                    let semi = rnd(2) == 0;
+                    let abr = rnd(2) as u8;
+                    ScreenPrim::Flat(FlatQuad {
+                        xy: [(x, y), (x + size, y), (x, y + size), (x + size, y + size)],
+                        color: [i as u8, 0, 0, 255],
+                        gouraud: None,
+                        semi_transparent: semi,
+                        abr_mode: abr,
+                        ot_index: rnd(8),
+                        depth: None,
+                    })
+                })
+                .collect();
+            let plain = build_geometry_ordered(&prims, 320, 240);
+            let merged = build_geometry(&prims, 320, 240);
+            assert_eq!(plain.indices, merged.indices);
+            assert!(merged.runs.len() <= plain.runs.len());
+            merged_any |= merged.runs.len() < plain.runs.len();
+            assert_eq!(
+                pixel_events(&plain, 160, 120),
+                pixel_events(&merged, 160, 120),
+                "trial {trial}: a pixel's draw events moved"
+            );
+        }
+        assert!(merged_any, "the trials merge some runs");
+    }
+
+    /// The shatter's shape: tiles apart from each other, each a semi face
+    /// and an opaque face sorted together. Unmerged, the classes alternate
+    /// quad by quad; merged, the whole grid draws in one run of each.
+    #[test]
+    fn a_grid_of_separate_tiles_draws_in_one_run_per_class() {
+        let mut prims = Vec::new();
+        for row in 0..6i16 {
+            for col in 0..8i16 {
+                let (x, y) = (col * 40, row * 40);
+                let face = |semi: bool, ot: u32| {
+                    ScreenPrim::Flat(FlatQuad {
+                        xy: [(x, y), (x + 30, y), (x, y + 30), (x + 30, y + 30)],
+                        color: [255, 255, 255, 255],
+                        gouraud: None,
+                        semi_transparent: semi,
+                        abr_mode: 1,
+                        ot_index: ot,
+                        depth: None,
+                    })
+                };
+                let ot = (row * 8 + col) as u32 * 2;
+                prims.push(face(true, ot + 1));
+                prims.push(face(false, ot));
+            }
+        }
+        let plain = build_geometry_ordered(&prims, 320, 240);
+        let merged = build_geometry(&prims, 320, 240);
+        assert_eq!(plain.runs.len(), 96);
+        assert_eq!(merged.runs.len(), 2);
+        assert_eq!(
+            pixel_events(&plain, 160, 120),
+            pixel_events(&merged, 160, 120)
+        );
+    }
+
+    /// The battle-entry shatter's own frames, every sub-style: the merged
+    /// runs draw every pixel as the unmerged ones do, in a fraction of the
+    /// draws.
+    #[test]
+    fn the_shatter_merges_and_draws_every_pixel_as_unmerged() {
+        use crate::battle_intro::{BattleIntro, IntroQuadTable};
+        use crate::battle_intro_particles::IntroEnv;
+        use crate::battle_intro_styles::IntroStyle;
+        for sub in 0..3 {
+            let (mut env, mut trig) = (IntroEnv::new(1), IntroEnv::new(1));
+            let mut it = BattleIntro::new(
+                IntroStyle::TileShatter,
+                sub,
+                132,
+                IntroQuadTable::neutral(),
+                &mut env,
+                &mut trig,
+                [0, 1, 0x11, 0x12],
+            );
+            for e in 0..50i16 {
+                let prims = it.tick(e, 1).prims;
+                if e % 16 != 8 {
+                    continue;
+                }
+                let plain = build_geometry_ordered(&prims, 320, 240);
+                let merged = build_geometry(&prims, 320, 240);
+                assert!(
+                    merged.runs.len() * 3 < plain.runs.len(),
+                    "sub {sub} clock {e}: {} runs merge to {}",
+                    plain.runs.len(),
+                    merged.runs.len()
+                );
+                assert_eq!(
+                    pixel_events(&plain, 160, 120),
+                    pixel_events(&merged, 160, 120),
+                    "sub {sub} clock {e}"
+                );
+            }
+        }
+    }
+
+    /// A list whose classes never repeat is left exactly as built.
+    #[test]
+    fn a_list_with_no_repeated_class_is_left_as_built() {
+        let wash = display_rect_flat_quad([0, 0, 0, 128], true, 0, 0);
+        let opaque = display_rect_flat_quad([9, 9, 9, 255], false, 0, 1);
+        let prims = [wash, opaque];
+        assert_eq!(
+            build_geometry(&prims, 320, 240),
+            build_geometry_ordered(&prims, 320, 240)
+        );
     }
 }

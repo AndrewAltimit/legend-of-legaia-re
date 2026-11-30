@@ -1202,6 +1202,18 @@ visible: the fishing HUD draws an additive `m` glyph under its LINE plate,
 which retail's all-STP-clear palette hides and a whole-quad blend shows
 through the digits.
 
+`build_geometry` then merges runs where the picture allows (`batch_runs`): a
+quad takes the first run of its class at or after the run of every earlier
+quad it overlaps (the run after it, where the two may not share one), so
+quads that cover no common pixel stop costing a draw each. A
+semi-transparent run moves as a whole, since its two passes group its quads,
+and two semi runs that overlap never merge. Every pixel sees its primitives
+in the same order and pass grouping as unmerged; only the draw count falls.
+The battle-entry shatter is what it is for: each tile's four blended and six
+opaque faces sort among every other tile's, which drew a run or two per quad
+(1,242 GL draw calls in one frame at 4:3, 2,385 at 16:9 with the margin
+columns) and now draws in about a hundred runs.
+
 The corner projection itself is ported in [`billboard`](../../crates/render-kernels/src/billboard.rs)
 (`FUN_800195a8`): `project_billboard` transforms a center point to view
 space under the ambient camera (MVMVA, low-halfword wrap), fans out the
