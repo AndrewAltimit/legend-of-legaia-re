@@ -2796,7 +2796,11 @@ engine's window holds the line's vsyncs (`500` against Call Wave's `497` from `C
 Press `304` against `254`). And an arm that sits on the `0x2D1` edge splits by fight: Big Wave's
 arm 8 costs `670..693` on Zeto's recording, step `3`, and the clamp on Slippery's, step `4` for
 `39` frames; the census prices it near `900` on both, so neither a table step nor the census reads
-it. The battle frames do not carry the score's note-on bursts the field's do: on a
+it. No arm the recordings run off its table runs one step on every fight
+that casts it: Scythe Wind's arm 5 runs `3` on Dohaty's and Tunnel B's Nova (`25` of `28`, `29`
+of `32`) and `4` on Jou's (`20` of `34`), Cross Beam's arm 5 mostly `2` on Curry Devil's, `3` on
+Verial's and `3` / `4` on Lucifer's, and the single-fight arms (Element Change's arm 1, Megaton
+Press's arm 15, Void Accessories' arm 4) change step inside the arm. So no table entry moves. The battle frames do not carry the score's note-on bursts the field's do: on a
 `--calc-clock` recording of Caruban's Fire Breath, `38` of `379` vsyncs key notes, and the `10`
 frames whose work spans a vblank keying two to eight cost `-5` to `+20` hblanks against their
 neighbours, `+1` on the mean, where the field term would add `5` to `18`.

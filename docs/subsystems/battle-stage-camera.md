@@ -1749,6 +1749,24 @@ Megaton Press reads `.943` to `.933` and Plasma Strike, the same duel, `.923` to
 Lapis Wave reads `.987` to `.997`, Zeto's Big Wave `.972` to `.985` and Orb's Heal `.948` to
 `.959`. Grade `capture`.
 
+**A module line's frames run shorter than retail's.** Under a capture-band line the polls run at
+one rate whatever the arm (a `--cd-trace` recording of Megaton Press holds `102` `GetlocL` /
+`GetStat` pairs a vsync on every polled arm, `306` in a three-vsync frame and `922` in a nine), so
+a loaded frame's length is its own work at the share the polls leave, as above, and no sector or
+callback cadence sets it. Over the enemy films the engine's frames on the arms it loads run `.42`
+vsyncs shorter than retail's on the same arm (`138` arms shorter, `46` longer, of `284`), which is
+how a line-clamped arm fits more passes under its line's vsyncs. Paired by key ordinal, the
+census's work at `2.78` puts `.37` of the loaded arm-table frames on retail's span and runs them
+`.82` vsyncs short on the mean; at the arts shouts' census ratio `3.2` it puts `.54` on it. Priced
+that way the set still falls (image `.9730` to `.9715`, cues `.9996` to `.9982`, plain step
+agreement `.942` to `.941`): Megaton Press's arms 13 to 15 come to retail's lengths and its arms 9
+to 11 deal other picks (`.954` to `.808`), Death Game's arm 1 overruns where retail's frames fit
+their step (`.934` to `.896`), Call Wave `-.025`, Spore Gas `-.023`, against Lucifer's Cross Beam,
+Big Wave, Blazing Slash, Lapis Wave and Ogre's Power Charge `+.010` to `+.015`. The per-arm medians
+of the ratio retail's spans need read `2.9` to `4.0` (Water Crystals `6.4`, Mystic Circle's
+`0xB7` `6.9`), so what differs is the census's work per arm, not the polls' share. The line keeps
+`2.78`. Grade `capture`.
+
 Port: `frame_clock::polygon_frame_work` (`POLY_FRAME_BASE`, `POLY_WORK_MILLI`) and
 `xa_polled_work_cost` (`XA_POLL_WORK_RATIO_MILLI`), behind
 `WorldToggles::battle_poly_frame_cost` (`LEGAIA_BATTLE_POLY_COST=1`). The count is the
