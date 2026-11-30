@@ -512,8 +512,11 @@ fn the_mystic_shield_arm_poses_and_breaks_as_retail_does() {
     });
     let clean = cpu.mem.clone();
     let mut rng = Rng(0x5348_4C44);
-    let (mut drawn, mut hidden, mut broke) = (0, 0, 0);
-    for round in 0..4000 {
+    let (mut drawn, mut hidden, mut broke, mut down) = (0, 0, 0, 0);
+    for round in 0..5000 {
+        // One round in five has no shield up (`0x8007BD84 == 0`,
+        // `beqz v1` at `0x8004D550`): the arm does nothing.
+        let raised = rng.below(5) != 0;
         let max = [100u16, 1000, 50_000][rng.below(3) as usize];
         let hp = match rng.below(4) {
             0 => max / 2,
@@ -535,7 +538,7 @@ fn the_mystic_shield_arm_poses_and_breaks_as_retail_does() {
         m.wr8(CTX, 3);
         m.wr8(CTX + 0x13, 5);
         m.wr8(FORMATION, 0xB4);
-        m.wr32(SHIELD_WORD, SPHERE);
+        m.wr32(SHIELD_WORD, if raised { SPHERE } else { 0 });
         for o in (0..0x100).step_by(4) {
             m.wr32(SPHERE + o, 0);
         }
@@ -592,6 +595,24 @@ fn the_mystic_shield_arm_poses_and_breaks_as_retail_does() {
         c.battle.render_scale = scale;
         c.battle.seat = Some((x, z));
         c.move_state.world_y = y;
+        if !raised {
+            w.mystic_shield_tick();
+            let at = format!("round {round}: no shield, hp {hp}/{max} colour {colour:#x}");
+            assert!(w.mystic_shield_sphere().is_none(), "{at}");
+            assert!(!w.battle.mystic_shield_up(), "{at}");
+            assert_eq!(w.action_fx_count(), 0, "{at}");
+            assert!(
+                cues.borrow().is_empty() && spawns.borrow().is_empty(),
+                "{at}"
+            );
+            assert_eq!(retail_word, 0, "{at}");
+            assert_eq!(retail_sphere.0, 9, "the sphere record is not touched, {at}");
+            let mut before = clean.clone();
+            let kept: Vec<u8> = (0..4).map(|k| before.rd8(seat + 0x1EF + k)).collect();
+            assert_eq!(retail_params, kept, "the reaction run is kept, {at}");
+            down += 1;
+            continue;
+        }
         w.raise_mystic_shield();
         let seated = w.mystic_shield_sphere().expect("shield seated");
         w.mystic_shield_tick();
@@ -638,7 +659,7 @@ fn the_mystic_shield_arm_poses_and_breaks_as_retail_does() {
         hidden += i32::from(kind == 0);
     }
     assert!(
-        drawn > 1000 && hidden > 500 && broke > 500,
-        "{drawn} {hidden} {broke}"
+        drawn > 1000 && hidden > 500 && broke > 500 && down > 500,
+        "{drawn} {hidden} {broke} {down}"
     );
 }
