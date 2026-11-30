@@ -1444,7 +1444,9 @@ off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
 `wide219` draw the enhanced defaults widened: a scripted window and an automated
 page both hold 4:3 unless told, so the window takes `--aspect` and the page
 `?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
-of the view's shape whatever the window's own size.
+of the view's shape whatever the window's own size. `wide169_pillar` adds
+*Pillarbox cutscenes* on both sides, for a scene a script frames (`door_beat`, the
+endings).
 
 | Side | How it runs |
 |---|---|

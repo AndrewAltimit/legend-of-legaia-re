@@ -226,6 +226,8 @@ const MODES = {
    * both a 720-line target of the view's shape, whatever the native window's own size. */
   wide169: { native: ['--aspect', '16:9', '--render-scale', '3x'], query: 'aspect=16:9&render-scale=3x', boxes: [] },
   wide219: { native: ['--aspect', '21:9', '--render-scale', '3x'], query: 'aspect=21:9&render-scale=3x', boxes: [] },
+  /* 16:9 with *Pillarbox cutscenes* on, for a scene a script frames (`door_beat`, the endings). */
+  wide169_pillar: { native: ['--aspect', '16:9', '--render-scale', '3x', '--pillarbox-cutscenes'], query: 'aspect=16:9&render-scale=3x', boxes: ['play-pillarbox-cutscenes'] },
 };
 
 /* The `asset` CLI that bundles a pack's `.lxpack` for the page: beside the engine, else the
