@@ -142,6 +142,20 @@ impl<'a> HostView<'a> {
         cutscene: Option<FieldCameraView>,
         enhanced_lighting: bool,
     ) -> Vec<ScreenPrim> {
+        self.fog_prims_spanning(cutscene, enhanced_lighting, 0)
+    }
+
+    /// [`Self::fog_prims`] for a widescreen view `extra` stage pixels wider
+    /// than the display each side: the pool's margin sheets
+    /// (`FogPool::margin`, the sheets the 4:3 screen test freed, carried on
+    /// draw-only) join the pool's own, so a sheet drifting past the old edge
+    /// keeps drawing in the margin. `extra = 0` is [`Self::fog_prims`].
+    pub fn fog_prims_spanning(
+        &self,
+        cutscene: Option<FieldCameraView>,
+        enhanced_lighting: bool,
+        extra: i16,
+    ) -> Vec<ScreenPrim> {
         let world = self.world;
         let mut out: Vec<ScreenPrim> = Vec::new();
         if World::fog_mode(world.draw_mode()) && world.fog.gate {
@@ -152,11 +166,17 @@ impl<'a> HostView<'a> {
             let reproject = world.fog_reprojection(drawn.as_ref());
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
-            out.reserve(world.fog_quads().len());
+            let margin: &[legaia_engine_field::fog_particles::FogQuad] = if extra > 0 {
+                &world.fog.margin_quads
+            } else {
+                &[]
+            };
+            out.reserve(world.fog_quads().len() + margin.len());
             out.extend(
                 world
                     .fog_quads()
                     .iter()
+                    .chain(margin)
                     .filter_map(|q| match &reproject {
                         Some(v) => q.reproject(v),
                         None => Some(*q),

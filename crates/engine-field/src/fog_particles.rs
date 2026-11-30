@@ -577,7 +577,25 @@ pub struct FogPool {
     /// samples. `None` until a camera has published one; the emitter then
     /// keeps the span it was installed with.
     pub view_window: Option<[i8; 4]>,
+    /// Widescreen (draw-only, not retail): sheets the render step freed only
+    /// because both halves left the 4:3 screen, carried on by the same drift,
+    /// age and window rules until they leave [`FOG_MARGIN_EXTRA`] past it.
+    /// They hold no pool slot and never touch [`Self::live`], so the
+    /// spawner's cap test - and the `rand()` draws behind it - and the
+    /// frame-cost count of [`Self::quads`] keep their 4:3 result.
+    pub margin: Vec<FogParticle>,
+    /// The half-sheets [`Self::margin`] drew on the last render step; a
+    /// widened host draws them beside [`Self::quads`].
+    pub margin_quads: Vec<FogQuad>,
 }
+
+/// How far past each side of the 4:3 screen, in stage pixels, a margin
+/// sheet ([`FogPool::margin`]) keeps drawing: wider than any widened view
+/// up to three times the display's width.
+pub const FOG_MARGIN_EXTRA: i32 = 0x140;
+
+/// The most margin sheets kept at once - the pool's own size.
+pub const FOG_MARGIN_MAX: usize = FOG_POOL_SLOTS;
 
 impl Default for FogPool {
     fn default() -> Self {
@@ -608,6 +626,8 @@ impl FogPool {
             depth_view: None,
             quads_view: None,
             view_window: None,
+            margin: Vec::new(),
+            margin_quads: Vec::new(),
         };
         pool.reset();
         pool
@@ -634,6 +654,8 @@ impl FogPool {
         self.pending_dt = 0;
         self.last_dt = 0;
         self.quads.clear();
+        self.margin.clear();
+        self.margin_quads.clear();
     }
 
     /// Replace the pool's records with a captured snapshot - capture
@@ -871,6 +893,34 @@ impl FogPool {
                 self.quads.extend(l_quad);
                 self.quads.extend(r_quad);
                 alive = l_alive || r_alive;
+                // Freed by the 4:3 screen test alone: the sheet carries on
+                // as a draw-only margin sheet (widescreen).
+                if !alive
+                    && self.margin.len() < FOG_MARGIN_MAX
+                    && (emit_half_in_view(
+                        view,
+                        p,
+                        -2 * hw,
+                        0,
+                        FOG_LEFT_UV_ROW,
+                        rgb,
+                        ow,
+                        FOG_MARGIN_EXTRA,
+                    )
+                    .0 || emit_half_in_view(
+                        view,
+                        p,
+                        0,
+                        2 * hw,
+                        FOG_RIGHT_UV_ROW,
+                        rgb,
+                        ow,
+                        FOG_MARGIN_EXTRA,
+                    )
+                    .0)
+                {
+                    self.margin.push(rec);
+                }
             }
             rec.alive = alive;
             self.records[i] = rec;
@@ -881,7 +931,60 @@ impl FogPool {
             }
         }
         self.live = live;
+        self.step_margin(view, env);
         &self.quads
+    }
+
+    /// One render step of the margin sheets ([`Self::margin`]): the same
+    /// window test, brightness, drift, age and player-box ageing as a pool
+    /// record, the halves drawn against the screen widened by
+    /// [`FOG_MARGIN_EXTRA`], and a sheet dropped once neither half is on it.
+    /// Reads nothing the game reads and draws no `rand()`.
+    fn step_margin(&mut self, view: &FogView, env: &FogFrameEnv) {
+        self.margin_quads.clear();
+        let dt = i32::from(env.dt);
+        let [wx0, wz0, wx1, wz1] = env.window.map(|b| i32::from(b) << 7);
+        let ow = self.overworld.then_some(self.curve_bias);
+        let mut quads = std::mem::take(&mut self.margin_quads);
+        self.margin.retain_mut(|rec| {
+            let sx = rec.x >> 4;
+            let sz = rec.z >> 4;
+            let sy = i32::from(rec.y) - env.y_offset;
+            if !(sx >= wx0 && sx < wx1 && sz >= wz0 && sz < wz1) {
+                return false;
+            }
+            let Some(rgb) = rec.sheet_rgb(env.tint) else {
+                return false;
+            };
+            rec.x += i32::from(rec.vx) * dt;
+            rec.z += i32::from(rec.vz) * dt;
+            let step = i32::from(rec.rate) * dt;
+            let mut age = i32::from(rec.age) + step;
+            let [px, py, pz] = env.player;
+            let [bx, by, bz] = FOG_PLAYER_BOX;
+            if sx - bx < px
+                && px < sx + bx
+                && sz - bz < pz
+                && pz < sz + bz
+                && sy - by < py
+                && py < sy + by
+            {
+                age += step;
+                if env.dpad_held {
+                    age += step * 3;
+                }
+            }
+            rec.age = age as u16;
+            let hw = FogParticle::half_width(rec.age, rec.rate);
+            let p = [sx, sy, sz];
+            let extra = FOG_MARGIN_EXTRA;
+            let (l, lq) = emit_half_in_view(view, p, -2 * hw, 0, FOG_LEFT_UV_ROW, rgb, ow, extra);
+            let (r, rq) = emit_half_in_view(view, p, 0, 2 * hw, FOG_RIGHT_UV_ROW, rgb, ow, extra);
+            quads.extend(lq);
+            quads.extend(rq);
+            l || r
+        });
+        self.margin_quads = quads;
     }
 }
 
@@ -939,6 +1042,23 @@ pub fn emit_half(
     rgb: [u8; 3],
     curve_bias: Option<i16>,
 ) -> (bool, Option<FogQuad>) {
+    emit_half_in_view(view, p, dx0, dx1, row, rgb, curve_bias, 0)
+}
+
+/// [`emit_half`] against a screen `extra` stage pixels wider each side
+/// (widescreen's margin sheets, [`FogPool::margin`]): only the two column
+/// tests move. `extra = 0` is `FUN_8003F86C`.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_half_in_view(
+    view: &FogView,
+    p: [i32; 3],
+    dx0: i32,
+    dx1: i32,
+    row: usize,
+    rgb: [u8; 3],
+    curve_bias: Option<i16>,
+    extra: i32,
+) -> (bool, Option<FogQuad>) {
     let overworld = curve_bias.is_some();
     // The two corners before the overworld's curvature term, and `SZ`.
     let (x0, mut y0, x1, mut y1, sz) = match view.gte.as_ref() {
@@ -988,10 +1108,10 @@ pub fn emit_half(
         y1 = i32::from((y1 + nudge) as i16);
     }
     // 0x8003F91C..0x8003F954: both left of -8, or both at/right of 0x148.
-    if x0 + 8 <= 0 && x1 + 8 <= 0 {
+    if x0 + 8 + extra <= 0 && x1 + 8 + extra <= 0 {
         return (false, None);
     }
-    if x0 >= 0x148 && x1 >= 0x148 {
+    if x0 >= 0x148 + extra && x1 >= 0x148 + extra {
         return (false, None);
     }
     // 0x8003F9A4..0x8003F9D0: both above the top, or both below 0x190.
@@ -1472,5 +1592,42 @@ mod tests {
         let quads = pool.render_step(&plain_view(), &env()).to_vec();
         assert!(quads.is_empty());
         assert_eq!(pool.live, 1);
+    }
+
+    /// Widescreen: a sheet the 4:3 screen test frees carries on as a
+    /// draw-only margin sheet - its slot is freed and the live count drops
+    /// exactly as retail's, and the pool's own quads stay retail's.
+    #[test]
+    fn a_sheet_freed_past_the_4_3_edge_carries_on_in_the_margin() {
+        let trig = lut();
+        let mut pool = FogPool::new();
+        pool.regions = vec![region()];
+        let mut rand = || 0u32;
+        assert!(pool.spawn(10, 10, [0, 0, 0x7F, 0x7F], trig, &mut rand));
+        let slot = FOG_POOL_SLOTS - 1;
+        pool.records[slot].z = 2000 << 4;
+        pool.records[slot].vx = 0;
+        pool.records[slot].vz = 0;
+        // Walk the sheet right until the 4:3 test frees it.
+        let view = plain_view();
+        let hw = FogParticle::half_width(pool.records[slot].age, pool.records[slot].rate);
+        let mut x = 0;
+        while emit_half(&view, [x, 0, 2000], 0, 2 * hw, 0, [1; 3], None).0
+            || emit_half(&view, [x, 0, 2000], -2 * hw, 0, 1, [1; 3], None).0
+        {
+            x += 4;
+        }
+        pool.records[slot].x = x << 4;
+        let quads = pool.render_step(&view, &env()).to_vec();
+        assert!(quads.is_empty());
+        assert_eq!(pool.live, 0);
+        assert_eq!(pool.allocated(), 0);
+        assert_eq!(pool.margin.len(), 1);
+        assert!(!pool.margin_quads.is_empty());
+        // It keeps drawing on the next step, and a reset drops it.
+        pool.render_step(&view, &env());
+        assert!(!pool.margin_quads.is_empty());
+        pool.reset();
+        assert!(pool.margin.is_empty());
     }
 }

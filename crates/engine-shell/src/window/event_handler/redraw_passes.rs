@@ -1035,7 +1035,11 @@ impl PlayWindowApp {
             self.session.seat_field_fog(&fog, centre);
         }
         let view = self.host_view();
-        let mut prims = view.fog_prims(self.frame_cutscene_view, self.dynamic_lighting);
+        let mut prims = view.fog_prims_spanning(
+            self.frame_cutscene_view,
+            self.dynamic_lighting,
+            legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
+        );
         prims.extend(view.beam_prims(self.dynamic_lighting));
         prims
     }
