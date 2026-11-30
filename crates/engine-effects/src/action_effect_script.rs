@@ -548,6 +548,12 @@ pub struct EffectScriptStep {
     /// afterimage streak later projects
     /// ([`legaia_render_kernels::afterimage`]).
     pub launch: Option<(i32, i32, i32)>,
+    /// Whether the terminator runs the installed record's `+0x0E` launch
+    /// list: the table form `0x7F` does, the direct form `0xFF` seeds the
+    /// homing slots and stops (`lbu v0,0x1(s4)` / `andi v0,v0,0x80` /
+    /// `bnez` at `0x801DF3E0..0x801DF3EC`, past the seed loop). Nine shipped
+    /// monster clips end on `0xFF`.
+    pub launch_run: bool,
 }
 
 /// The battle-context block the terminator installs, and the consumer the
@@ -1137,6 +1143,7 @@ pub fn step_effect_script<L: RotationLut>(
         move_power_offset: None,
         homing_band: None,
         launch: None,
+        launch_run: false,
     };
     if actor.suppressed || actor.cursor >= MAX_CURSOR {
         return out;
@@ -1175,6 +1182,7 @@ pub fn step_effect_script<L: RotationLut>(
             out.move_power_offset = move_power_record_offset(move_power_map, actor.action);
             out.homing_band = Some(TargetBand::from_scope(actor.scope));
             out.launch = Some(at);
+            out.launch_run = !rec.is_direct();
         } else {
             let table_scale = if rec.is_direct() {
                 TABLE_SCALE_SEED

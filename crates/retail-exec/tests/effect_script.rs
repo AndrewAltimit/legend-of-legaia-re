@@ -501,3 +501,280 @@ fn the_effect_stepper_follow_handle_is_retails() {
         "{reseated} {dropped} {installed}"
     );
 }
+
+/// The terminator's homing seed and `+0x0E` launch run (`0x801DF248..
+/// 0x801DF508`) run from a seated `World`: party and monster seats, live and
+/// felled, the caster and the context's active actor apart now and then,
+/// every scope the action reaches (one seat, the party side `8`, the monster
+/// side `9`). Retail steps the script with the bearing `FUN_80019B28` live;
+/// the port steps it through `World::drive_step_actor_effect_script`.
+/// Compared whole per slot: the phase `+0x24E`, the launch quad `+0x1144`,
+/// the child byte `+0x252` (retail seat plus one, against the engine actor's
+/// seat) and, on a slot with a child, the bearing `+0x1166`; then the
+/// installed record `+0x1014` and its counter `+0x6C6`, and the launch run's
+/// spawns in order (form, code, position, heading).
+#[test]
+fn the_terminator_seeds_the_worlds_homing_slots() {
+    use legaia_engine_battle_vm::battle_slot::SeatMap;
+    use legaia_engine_core::world::World;
+    differential!(prot(898, STEP));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let lut = retail_rotation_lut();
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &overlay);
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.mem.wr32(SIN_PTR, SIN);
+    cpu.mem.wr32(COS_PTR, COS);
+    use legaia_engine_system::rotation_lut::RotationLut;
+    for a in 0..0x1000 {
+        cpu.mem.wr16(SIN + a as u32 * 2, lut.b(a) as u16);
+        cpu.mem.wr16(COS + a as u32 * 2, lut.a(a) as u16);
+    }
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + s * 4, ACTOR + s * 0x400);
+        cpu.mem.wr32(ACTOR + s * 0x400 + 0x22C, NODE + s * 0x100);
+    }
+    // (direct, code or prototype, position, heading)
+    type Spawn = (bool, u32, [i16; 3], i16);
+    let spawns: Rc<RefCell<Vec<Spawn>>> = Rc::default();
+    {
+        let s = spawns.clone();
+        cpu.hook(DIRECT, move |r, m| {
+            let a = r.r[A1];
+            let pos = [m.rd16(a) as i16, m.rd16(a + 2) as i16, m.rd16(a + 4) as i16];
+            s.borrow_mut()
+                .push((true, r.r[4] & 0xFF, pos, r.r[6] as i16));
+        });
+        let s = spawns.clone();
+        cpu.hook(TABLE, move |r, m| {
+            let a = r.r[A0];
+            let pos = [m.rd16(a) as i16, m.rd16(a + 2) as i16, m.rd16(a + 4) as i16];
+            // A table spawn is keyed by its prototype (`0x801F6324 + code * 4`).
+            s.borrow_mut().push((false, r.r[6], pos, 0));
+            r.r[2] = 0;
+        });
+    }
+    cpu.stub(MOVE_IMAGE, 0);
+    let protos: Vec<u32> = (0..0x80u32)
+        .map(|c| cpu.mem.rd32(0x801F_6324 + c * 4))
+        .collect();
+    let catalog = legaia_engine_battle::move_power::MovePowerCatalog::from_overlay_0898(&overlay);
+    let mut rng = Rng(0x484F_5345);
+    let mut failures: Vec<String> = Vec::new();
+    let (mut seeded, mut aimed, mut skipped_dead, mut skipped_active, mut runs) =
+        (0u32, 0u32, 0u32, 0u32, 0u32);
+    for round in 0..20_000 {
+        let party = 1 + rng.below(3) as u8;
+        let monsters = 1 + rng.below(4) as u8;
+        let seats = SeatMap::new(party);
+        let count = party + monsters;
+        let caster = rng.below(u32::from(count)) as u8;
+        let active = if rng.below(4) == 0 {
+            rng.below(u32::from(count)) as u8
+        } else {
+            caster
+        };
+        let retail_of = |e: u8| seats.retail(e).get();
+        // The scope: one seat (an engine actor; retail holds its seat), or a
+        // side.
+        let (scope_engine, scope_retail) = match rng.below(3) {
+            0 => {
+                let t = rng.below(u32::from(count)) as u8;
+                (t, retail_of(t))
+            }
+            1 => (8, 8),
+            _ => (9, 9),
+        };
+        let action = 1 + rng.below(0x60) as u8;
+        let terminator = [0x7Fu8, 0xFF][rng.below(2) as usize];
+        let mut block = vec![0u8; RECORD_BASE + 2 * RECORD_STRIDE];
+        let c = |rng: &mut Rng| (rng.below(0x401) as i32 - 0x200) as i16;
+        block[RECORD_BASE] = 1;
+        block[RECORD_BASE + 1] = terminator;
+        for k in 0..3 {
+            let v = c(&mut rng);
+            block[RECORD_BASE + 2 + 2 * k..RECORD_BASE + 4 + 2 * k]
+                .copy_from_slice(&v.to_le_bytes());
+        }
+        let facing = rng.below(0x1000) as u16;
+
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(party, monsters);
+        w.tables.move_power = catalog.clone();
+        w.battle_ctx.active_actor = active;
+        for s in 0..8u32 {
+            let a = ACTOR + s * 0x400;
+            for o in (0..0x400).step_by(4) {
+                cpu.mem.wr32(a + o, 0);
+            }
+            cpu.mem.wr32(a + 0x22C, NODE + s * 0x100);
+            cpu.mem.wr16(NODE + s * 0x100 + 0x72, 0x1000);
+            cpu.mem.wr16(NODE + s * 0x100 + 0x58, 0x80);
+        }
+        let mut pos = Vec::new();
+        for e in 0..count {
+            let p = (c(&mut rng) * 4, -(rng.below(0x100) as i16), c(&mut rng) * 4);
+            let hp = if rng.below(3) == 0 {
+                0
+            } else {
+                1 + rng.below(999) as u16
+            };
+            pos.push(p);
+            let a = ACTOR + u32::from(retail_of(e)) * 0x400;
+            cpu.mem.wr16(a + 0x34, p.0 as u16);
+            cpu.mem.wr16(a + 0x36, p.1 as u16);
+            cpu.mem.wr16(a + 0x38, p.2 as u16);
+            cpu.mem.wr16(a + 0x14C, hp);
+            let act = &mut w.actors[usize::from(e)];
+            act.move_state.world_x = p.0;
+            act.move_state.world_y = p.1;
+            act.move_state.world_z = p.2;
+            act.battle.hp = hp;
+        }
+        let r = u32::from(retail_of(caster));
+        let a = ACTOR + r * 0x400;
+        cpu.mem.wr8(a + 0x1D9, 1);
+        cpu.mem.wr16(a + 0x46, facing);
+        cpu.mem.wr8(a + 0x1DF, action);
+        cpu.mem.wr8(a + 0x1DD, scope_retail);
+        cpu.mem.wr8(CTX + 0x13, retail_of(active));
+        cpu.mem.wr32(CTX + 0x1028, 0);
+        for k in 0..4u32 {
+            cpu.mem.wr8(CTX + 0x24E + k, 0);
+            cpu.mem.wr8(CTX + 0x252 + k, 0);
+            cpu.mem.wr16(CTX + 0x1166 + k * 8, 0);
+        }
+        cpu.mem.load(SCRIPT, &block);
+        spawns.borrow_mut().clear();
+        assert_eq!(
+            cpu.call(STEP, &[r, SCRIPT, 2]),
+            Stop::Returned,
+            "round {round}"
+        );
+        {
+            let act = &mut w.actors[usize::from(caster)];
+            act.battle_effect_script = Some(block.clone());
+            act.battle_effect_cursor = 0;
+            act.battle.facing_angle = facing;
+            act.battle.render_scale = None;
+            act.battle.active_target = scope_engine;
+            act.battle.params[0] = action;
+        }
+        w.battle.effect_spawns.clear();
+        w.drive_step_actor_effect_script(usize::from(caster), 2);
+
+        let at = format!(
+            "round {round} party {party} monsters {monsters} caster {caster} active {active} \
+             scope {scope_engine}/{scope_retail} action {action:#x} term {terminator:#x}"
+        );
+        let mut check = |what: &str, retail: String, port: String| {
+            if retail != port && failures.len() < 14 {
+                failures.push(format!("{what}: retail {retail} port {port}, {at}"));
+            }
+        };
+        let homing = &w.casting.homing;
+        let phases: Vec<u8> = (0..4).map(|k| cpu.mem.rd8(CTX + 0x24E + k)).collect();
+        if phases.iter().all(|&p| p == 0) {
+            check(
+                "seeded",
+                "false".into(),
+                format!("{}", homing.record.is_some()),
+            );
+            continue;
+        }
+        seeded += 1;
+        for (k, &phase) in phases.iter().enumerate() {
+            let ku = k as u32;
+            let q = CTX + 0x1144 + ku * 8;
+            let r_pos = [
+                cpu.mem.rd16(q) as i16 as i32,
+                cpu.mem.rd16(q + 2) as i16 as i32,
+                cpu.mem.rd16(q + 4) as i16 as i32,
+            ];
+            let s = homing.slots[k];
+            let r_child = cpu.mem.rd8(CTX + 0x252 + ku);
+            let p_child = if s.child == 0 {
+                0
+            } else {
+                retail_of(s.child - 1) + 1
+            };
+            check(
+                &format!("slot {k} phase / launch / child"),
+                format!("{:?}", (phase, r_pos, r_child)),
+                format!("{:?}", (s.phase, s.pos, p_child)),
+            );
+            if r_child != 0 {
+                aimed += 1;
+                check(
+                    &format!("slot {k} bearing"),
+                    format!("{:#x}", cpu.mem.rd16(CTX + 0x1166 + ku * 8)),
+                    format!("{:#x}", s.heading),
+                );
+            }
+        }
+        // What the seed skipped, for the tallies.
+        let band: Vec<u8> = match scope_retail {
+            8 => (0..=2).collect(),
+            9 => (3..=6).collect(),
+            s => vec![s],
+        };
+        for &seat in &band {
+            let a = ACTOR + u32::from(seat) * 0x400;
+            if cpu.mem.rd16(a + 0x14C) == 0 && seats.engine(seat).is_some() {
+                skipped_dead += 1;
+            } else if seat == retail_of(active) && cpu.mem.rd16(a + 0x14C) != 0 {
+                skipped_active += 1;
+            }
+        }
+        let off = cpu.mem.rd32(CTX + 0x1014).wrapping_sub(POWER_TABLE) as usize;
+        check(
+            "record / counter",
+            format!("{:?}", (Some(off / 26), cpu.mem.rd16(CTX + 0x6C6))),
+            format!(
+                "{:?}",
+                (
+                    homing.record,
+                    homing
+                        .record
+                        .and_then(|i| w.tables.move_power.as_ref()?.record_at_index(i))
+                        .map_or(0, |r| r.counter_init())
+                )
+            ),
+        );
+        let retail_run: Vec<_> = spawns.borrow().clone();
+        let port_run: Vec<_> = w
+            .battle
+            .effect_spawns
+            .iter()
+            .filter(|s| s.homing_slot.is_some())
+            .map(|s| {
+                let key = if s.direct {
+                    u32::from(s.effect)
+                } else {
+                    protos.get(usize::from(s.effect)).copied().unwrap_or(0)
+                };
+                (
+                    s.direct,
+                    key,
+                    [s.at.0 as i16, s.at.1 as i16, s.at.2 as i16],
+                    if s.direct { s.facing as i16 } else { 0 },
+                )
+            })
+            .collect();
+        runs += u32::from(!retail_run.is_empty());
+        check(
+            "launch run",
+            format!("{retail_run:?}"),
+            format!("{port_run:?}"),
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        seeded > 5000 && aimed > 5000 && skipped_dead > 1000 && skipped_active > 300 && runs > 500,
+        "seeded {seeded} aimed {aimed} dead {skipped_dead} active {skipped_active} runs {runs}"
+    );
+}

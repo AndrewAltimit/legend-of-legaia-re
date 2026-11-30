@@ -166,7 +166,9 @@ impl World {
             self.casting.move_fx_streak.install(&step, counter);
             if let Some(launch) = step.launch {
                 self.seed_homing_slots(i, band, record, launch);
-                self.spawn_launch_run(i, record);
+                if step.launch_run {
+                    self.spawn_launch_run(i, record);
+                }
             }
         }
         if let Some(actor) = self.actors.get_mut(i) {
@@ -1666,5 +1668,15 @@ impl World {
                 .map_or(0, |d| i16::from(d.size_class) << 5),
             None => PARTY_BODY_RADIUS,
         }
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Step actor `i`'s committed effect script at clip frame `frame`, as the
+    /// battle frame's per-actor pass does (`FUN_801DEA50`,
+    /// [`Self::step_actor_effect_script`]).
+    pub fn drive_step_actor_effect_script(&mut self, i: usize, frame: i16) {
+        self.step_actor_effect_script(i, frame);
     }
 }

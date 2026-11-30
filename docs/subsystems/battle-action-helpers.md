@@ -664,6 +664,8 @@ For the acting actor (`param_1 == ctx[+0x13]`) it walks 8-byte effect-script rec
 
 On a terminator it installs the **move-power record** (`0x801F4F5C + map[actor+0x1DF]*0x1A`, map at `0x801F4E64`, `0x1A`-byte stride; [move-power.md](../formats/move-power.md)) at `ctx[+0x1014]` and seeds per-target homing state (`+0x1144` position, `+0x252` target, `+0x1166` bearing).
 
+The seed walks the scope band of `+0x1DD` (one seat, `8` the party side `0..=2`, `9` the monster side `3..=6`) and aims slot `k` at the band's `k`-th seat while that seat's HP `+0x14C` is non-zero and it is not the context's active actor `ctx[+0x13]` (`0x801DF368` / `0x801DF380`): the acting seat is left out, not the stepped one. A skipped slot keeps its child byte and bearing as they stood. Only the table-form terminator `0x7F` goes on to the record's `+0x0E` launch run; the direct form `0xFF` stops after the seed (`andi v0,v0,0x80` / `bnez` at `0x801DF3E8..0x801DF3EC`). Nine shipped monster clips end on `0xFF`.
+
 **`FUN_801E295C` does not call it.** A five-form reference scan (`scripts/ghidra-analysis/find-address-word-refs.py 801dea50`) finds exactly two references in the whole corpus, both `jal`s in `SCUS_942.54` at `0x800478B8` and `0x80047C08`, inside `FUN_80047430`, the per-frame anim-node tick. The effect-script walk is driven from the anim path.
 
 Port: kernels in `engine-effects::action_effect_script`; the spawns come back as requests. See `overlay_battle_action_801dea50.txt`.

@@ -14,11 +14,16 @@ use legaia_engine_effects::action_effect_script::TargetBand;
 impl World {
     /// The terminator's seed (`FUN_801DEA50`, `0x801DF298..0x801DF3DC`):
     /// every slot at the launch point, and slot `i` of the band aimed at the
-    /// band's `i`-th seat while that seat is alive and is not the caster.
+    /// band's `i`-th seat while that seat is alive and is not the context's
+    /// active actor `ctx[+0x13]` (`lbu v0,0x13(v0)` / `beq v0,a0` at
+    /// `0x801DF378..0x801DF380`) - the acting seat, not the stepped one, so
+    /// a script stepped on another seat aims at its own stepper too.
     ///
     /// The band's two whole-side codes are in retail numbering (party
     /// `0..=2`, monsters `3..=6`); a single-seat band is the caster's own
     /// `+0x1DD`, which the engine keeps as an engine actor index.
+    ///
+    /// PORT: FUN_801DEA50 (`0x801DF2E4..0x801DF3DC`, the homing seed)
     pub(in crate::world) fn seed_homing_slots(
         &mut self,
         caster: usize,
@@ -42,7 +47,11 @@ impl World {
             let Some(a) = self.actors.get(e) else {
                 continue;
             };
-            if i >= seats.len() || !a.active || a.battle.hp == 0 || e == caster {
+            if i >= seats.len()
+                || !a.active
+                || a.battle.hp == 0
+                || e == usize::from(self.battle_ctx.active_actor)
+            {
                 continue;
             }
             seats[i] = Some([
