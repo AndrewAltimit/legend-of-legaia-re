@@ -243,8 +243,9 @@ fn gen_file(rng: &mut Rng) -> Vec<Seat> {
 }
 
 /// [`gen_file`], with `stale` also seating voices of this slot keyed from
-/// another bank by an earlier sequence on it. The remix walk skips them on
-/// its VAB test (`0x8006876C`), as the port's sequencer does. The
+/// another bank by an earlier sequence on it. The note-off and the remix
+/// walks skip them on their VAB tests (`0x8006694C`, `0x8006876C`), as the
+/// port's sequencer does. The
 /// sequence-volume walk `FUN_80067E9C` has no VAB test: it re-volumes such
 /// a voice through its own bank (a closed one leaves it at `(0, 0)`), where
 /// the port's sequencer owns only its own voices, so those walks seat none.
@@ -390,7 +391,7 @@ fn the_note_off_walk_matches_retail() {
         let bank = seat_bank(&mut cpu, &mut rng);
         let mut seq = sequencer(&mut cpu, &bank, 0x7F);
         let mut spu = Spu::new();
-        let file = gen_file(&mut rng);
+        let file = gen_file_with(&mut rng, true);
         let chans = gen_chans(&mut rng);
         seat(&mut cpu, &spu, &mut seq, &file, &chans);
         let ch = rng.below(4) as u8;
