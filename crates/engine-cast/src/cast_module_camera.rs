@@ -1486,8 +1486,8 @@ pub use dark_typhoon::{DARK_TYPHOON_BODY, dark_typhoon_camera, dark_typhoon_ring
 pub use death_game::{
     CARD_BACK_RECORD, CARD_RECORDS, CARD_REVEAL_RECORDS, DEATH_GAME_BODY, DEATH_GAME_PROT,
     DeathGame, DeathGameLabel, DeathGameOutcome, DeathGamePad, DeathGameSprite,
-    LABEL_FIRST_CENTRE_X, LABEL_ROWS_Y, LABEL_STEP_X, PICK_RECORD, death_game_camera, head_string,
-    is_card_record, label_pair,
+    LABEL_FIRST_CENTRE_X, LABEL_ROWS_Y, LABEL_STEP_X, OPEN_CUE as DEATH_GAME_OPEN_CUE, PICK_RECORD,
+    death_game_camera, head_string, is_card_record, label_pair,
 };
 pub use doomsday::{
     DOOMSDAY_BODY, DOOMSDAY_LINE_UP_X, DOOMSDAY_RING_COUNT, DOOMSDAY_RING_RECORD, doomsday_camera,

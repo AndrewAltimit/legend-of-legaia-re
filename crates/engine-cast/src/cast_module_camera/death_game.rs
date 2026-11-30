@@ -14,6 +14,11 @@ pub const DEATH_GAME_PROT: u32 = 957;
 pub const DEATH_GAME_BODY: u32 = crate::cast_module_ticks::SUMMON_EFFECT_TICK_B;
 /// Arm 1's four records (`0x801F7D7C`).
 const BACKDROP_RECORD: u32 = 0x801F_9C20;
+/// Arm 0's voice line, the body's one `FUN_8004FCC8` call at or above `0x100`
+/// (`jal 0x8004FCC8` / `li a0,0x153` at `0x801F7ADC`): the module's head cue,
+/// which the host's head-cue path raises (`emit_cast_module_voice`), so the
+/// host does not dispatch it a second time off [`DeathGame::cues`].
+pub const OPEN_CUE: u16 = 0x153;
 /// Arm 2's card faces by the table's value `1..=4` (`0x801F7EC4..0x801F7F04`).
 pub const CARD_RECORDS: [u32; 4] = [0x801F_9C64, 0x801F_9CE0, 0x801F_9D5C, 0x801F_9DD8];
 /// The back each face turns into through the stager's arm 0 (`0x801F9A6C`), the
@@ -379,7 +384,7 @@ pub fn death_game_camera(
     let word = &mut st.countdown;
     match phase {
         0 => {
-            g.cue(0x153);
+            g.cue(OPEN_CUE);
             let h = super::heading(v, c).wrapping_add(0x800) & 0xFFF;
             arm.others_write = HIDDEN;
             arm.others_live_only = true;
