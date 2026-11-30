@@ -1714,11 +1714,11 @@ impl OptionRow {
             }
             Self::Aspect => {
                 "Widescreen: more of the world at the sides, menus and text kept 4:3. \
-                 Match window fills the window's shape; 4:3 is the original."
+                 Match window fills the window."
             }
             Self::RenderScale => {
-                "How many pixels the picture is drawn with: the window's own size, or the \
-                 PlayStation's 240 lines (Native) and whole steps of it, magnified to fit."
+                "Pixels the picture is drawn with: the window's size, or the \
+                 PlayStation's 240 lines (Native) and whole steps of it."
             }
             Self::PillarboxCutscenes => {
                 "Play scripted scenes at 4:3 with black bars while the rest of the game \
