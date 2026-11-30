@@ -148,6 +148,18 @@ pub struct BattleLinkGeometry {
     /// The battle entry serial (`World::battle.entry_serial`) it was built for.
     pub serial: u32,
     pub stage: Option<StageLink>,
+    /// The backdrop's drawn objects [`Self::stage`] was built from
+    /// (`SceneHost::battle_stage_object_indices`): the draw re-reads them
+    /// every frame, so a fight whose backdrop drops or rebinds an object
+    /// (`World::battle.backdrop_rebound`) rebuilds the stage from them.
+    pub stage_objects: Option<Vec<usize>>,
+    /// The two inputs besides the shell's object count that
+    /// [`Self::stage_objects`] is a function of: the object-1 keep bit
+    /// (`SceneHost::battle_stage_keeps_object_1`) and the slot-0 rebind
+    /// (`World::battle.backdrop_rebound`). A frame whose pair matches reuses
+    /// the held set without rebuilding the list or reading the stage
+    /// resources, so the per-frame check allocates nothing.
+    pub stage_gate: (bool, bool),
     /// Per actor slot: the body's identity key and its mesh.
     pub bodies: Vec<Option<(u32, Arc<LinkMesh>)>>,
     /// The effect-model library's meshes the parts have drawn, by pool index,
@@ -966,8 +978,40 @@ impl crate::scene_host::SceneHost {
             return;
         }
         let serial = self.world.battle.entry_serial;
-        if self.battle_link.as_ref().is_none_or(|g| g.serial != serial) {
-            let stage = self.battle_stage_resources().map(|res| {
+        // The objects the backdrop draws this frame, which the stage's census
+        // counts: a stage built on the fight's first frame kept a rebound
+        // object set it no longer draws (`jou_cort_181_strike` linked `104`
+        // stage primitives at its gate where retail's dispatcher links `8`).
+        // The set is a function of the shell's object count and `gate`, so a
+        // held stage whose gate is unchanged is current without listing it.
+        let gate = (
+            self.battle_stage_keeps_object_1(),
+            self.world.battle.backdrop_rebound,
+        );
+        let fresh = self.battle_link.as_ref().is_none_or(|g| g.serial != serial);
+        let held = !fresh
+            && self
+                .battle_link
+                .as_ref()
+                .is_some_and(|g| g.stage_objects.is_some() && g.stage_gate == gate);
+        let res = (!held).then(|| self.battle_stage_resources()).flatten();
+        let stage_objects = res
+            .as_ref()
+            .map(|r| self.battle_stage_object_indices(r.dome.0.objects.len()));
+        let restage = !held
+            && (fresh
+                || self
+                    .battle_link
+                    .as_ref()
+                    .is_some_and(|g| g.stage_objects != stage_objects));
+        if !held
+            && !restage
+            && let Some(g) = self.battle_link.as_mut()
+        {
+            g.stage_gate = gate;
+        }
+        if restage {
+            let stage = res.map(|res| {
                 let (tmd, raw) = &res.dome;
                 let layers = self.battle_stage_layers(tmd.objects.len());
                 StageLink {
@@ -979,12 +1023,23 @@ impl crate::scene_host::SceneHost {
                         .unwrap_or(legaia_scene_formats::battle_backdrop::SecondCopy::HalfTurn),
                 }
             });
-            self.battle_link = Some(BattleLinkGeometry {
-                serial,
-                stage,
-                bodies: Vec::new(),
-                parts: Default::default(),
-            });
+            match self.battle_link.as_mut().filter(|_| !fresh) {
+                Some(g) => {
+                    g.stage = stage;
+                    g.stage_objects = stage_objects;
+                    g.stage_gate = gate;
+                }
+                None => {
+                    self.battle_link = Some(BattleLinkGeometry {
+                        serial,
+                        stage,
+                        stage_objects,
+                        stage_gate: gate,
+                        bodies: Vec::new(),
+                        parts: Default::default(),
+                    });
+                }
+            }
         }
         // Each seat's body, built the first frame it is seated under its key.
         let n = self.world.actors.len();

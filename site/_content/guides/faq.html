@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; player FAQ</div>
   <h1>Player FAQ</h1>
-  <p class="lede">Short answers to what players ask most about the port: which disc image it needs, where saves go, how to play the original game with no enhancements, controllers, the scene selector, changing your party, expansion packs and other languages, how the port differs from the PlayStation game, what to try when something goes wrong, and what to put in a bug report. Each answer links to the page with the full detail. The same engine runs in two places, the <a href="desktop-apps.html">desktop download</a> and the <a href="../play.html">browser play page</a>, and the answers name both where they differ.</p>
+  <p class="lede">Short answers to what players ask most about the port: which disc image it needs, where saves go, how to play the original game with no enhancements, controllers, the scene selector, changing your party, expansion packs and other languages, how the port differs from the PlayStation game, what to try when something goes wrong, and what to put in a bug report. Each answer links to the page with the full detail. The same engine runs in two places, the <a href="desktop-apps.html">desktop download</a> and the <a href="../play.html">browser play page</a>, and the answers name both where they differ; "both hosts" below means those two.</p>
 </header>
 
 <section class="doc-section" id="disc">
@@ -43,7 +43,12 @@
   <p>In the browser, the card stays as long as the browser keeps the site's data: clearing site data, a private window, or another browser or computer starts with an empty card. Use the <em>Saves</em> panel's <em>Export</em> to keep a copy, or to carry a game to another machine.</p>
 
   <h3 id="emulator-saves">Can I use my saves from an emulator?</h3>
-  <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>). On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>: it becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>). On the play page, import it on the <em>Saves</em> panel or put it in a card slot. The other way works too: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and a card exported from the play page loads in an emulator.</p>
+  <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>).</p>
+  <ul class="bullets">
+    <li><strong>On the desktop,</strong> drop the card on the launcher or right-click <em>Saves folder</em>: it becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>).</li>
+    <li><strong>On the play page,</strong> import it on the <em>Saves</em> panel or put it in a card slot.</li>
+  </ul>
+  <p>The other way works too: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and a card exported from the play page loads in an emulator.</p>
 
   <h3 id="where-save">Where can I save?</h3>
   <p>Where the original lets you: save points and the world map, through the game's own Save screen. The <em>Save anywhere</em> tweak (off by default) lets the pause menu's Save row work in every scene.</p>
@@ -63,7 +68,13 @@
       <tr><td>Browser play page</td><td><em>Visual enhancements</em> panel: <em>Look and feel</em>, or the <em>Retail-faithful</em> box</td></tr>
     </tbody>
   </table>
-  <p>Original mode also brings back the original's short loading pauses: about a second on a held or black screen while the pause menu or a shop loads, and again on the way back to the map, and three to four seconds of black behind each door while the next scene loads (longer when the music changes), five to seven on the way back from a battle. The default mode skips them. It also plays the original's timing on the field and the world map: a button press acts two screen refreshes after it lands (a very short tap can go unread), your character moves a whole step once a game frame, and the <kbd>L1</kbd> map draws twelve frames a second. The default reads a press at once and moves both every refresh, at the original's speeds.</p>
+  <p>Original mode also brings back the original's short loading pauses, which the default mode skips:</p>
+  <ul class="bullets">
+    <li>about a second on a held or black screen while the pause menu or a shop loads, and again on the way back to the map;</li>
+    <li>three to four seconds of black behind each door while the next scene loads (longer when the music changes);</li>
+    <li>five to seven seconds on the way back from a battle.</li>
+  </ul>
+  <p>It also plays the original's timing on the field and the world map: a button press acts two screen refreshes after it lands (a very short tap can go unread), your character moves a whole step once a game frame, and the <kbd>L1</kbd> map draws twelve frames a second. The default reads a press at once and moves both every refresh, at the original's speeds.</p>
 
   <h3 id="enhancements">What does the port change by default, and how do I turn one thing off?</h3>
   <p>Each enhancement has its own key on both hosts, and its own row on the launcher and on the play page:</p>
@@ -79,7 +90,7 @@
       <tr><td><kbd>F9</kbd> / <kbd>F10</kbd></td><td>Ground fog / bloom</td><td>off</td></tr>
     </tbody>
   </table>
-  <p>The gameplay tweaks (Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers, EXP rate and the rest) are rows on the launcher and boxes on the play page; each says in its help whether the original has it. Full lists: <a href="playing-and-viewing.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
+  <p>The gameplay tweaks (Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers, EXP rate and the rest) are rows on the launcher and boxes on the play page; each says in its help whether the original has it. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
 
   <h3 id="psx-look">Can it look like a PlayStation picture?</h3>
   <p>Yes: <em>PlayStation pixel look</em> on the launcher and in the <kbd>F12</kbd> panel (<code>--psx-render</code>), or <em>PSX rasterisation</em> on the play page. It draws the console's own 320x240 picture, magnified, with its wobbling vertices and colour dithering.</p>
@@ -89,7 +100,18 @@
   <h2>Controls</h2>
 
   <h3 id="controller">Does a controller work?</h3>
-  <p>Yes, on the desktop game, the launcher, Legaia Explorer, the play page and the minigames page. It plays by button position: bottom / right / left / top face buttons are Cross / Circle / Square / Triangle, the bumpers L1 / R1, the triggers L2 / R2, back / start Select / Start, and both the D-pad and the left stick walk. Plug it in at any time; the notice line says <em>Controller connected</em>. A browser sees a controller only after its first button press. One the browser does not map in the standard way still plays, with its buttons guessed; Key Config with that pad fixes the rest. On a phone or tablet the play page draws a touch pad over the picture.</p>
+  <p>Yes, on the desktop game, the launcher, Legaia Explorer, the play page and the minigames page. It plays by button position:</p>
+  <table class="narrow">
+    <thead><tr><th>On your controller</th><th>PlayStation button</th></tr></thead>
+    <tbody>
+      <tr><td>Bottom / right / left / top face buttons</td><td>Cross / Circle / Square / Triangle</td></tr>
+      <tr><td>Bumpers</td><td>L1 / R1</td></tr>
+      <tr><td>Triggers</td><td>L2 / R2</td></tr>
+      <tr><td>Back / start</td><td>Select / Start</td></tr>
+      <tr><td>D-pad and left stick</td><td>Both walk</td></tr>
+    </tbody>
+  </table>
+  <p>Plug it in at any time; the notice line says <em>Controller connected</em>. A browser sees a controller only after its first button press. One the browser does not map in the standard way still plays, with its buttons guessed; Key Config with that pad fixes the rest. On a phone or tablet the play page draws a touch pad over the picture.</p>
 
   <h3 id="keys">Which key is which button?</h3>
   <table>
@@ -119,10 +141,16 @@
   <h2>The scene selector</h2>
 
   <h3 id="jump">Can I jump straight to a town or dungeon?</h3>
-  <p>Yes. On the play page, open <em>Scene picker</em> in the row above the picture and pick it (the box above the list filters it). In the desktop game, <kbd>F12</kbd> then <kbd>Tab</kbd> (or L1 / R1) to the <em>Scenes</em> page takes you there with your party and bag. From a terminal, <code>legaia-engine list-scenes --disc &lt;bin&gt;</code> lists the names and <code>play-window --scene &lt;name&gt;</code> starts in one. You arrive where the game's own doors put you. With no save loaded, a picked scene starts with Vahn, Noa and Gala at level 1, a convenience of the port; a real New Game starts with Vahn alone.</p>
+  <p>Yes, three ways:</p>
+  <ul class="bullets">
+    <li><strong>On the play page,</strong> open <em>Scene picker</em> in the row above the picture and pick it (the box above the list filters it).</li>
+    <li><strong>In the desktop game,</strong> <kbd>F12</kbd> then <kbd>Tab</kbd> (or L1 / R1) to the <em>Scenes</em> page takes you there with your party and bag.</li>
+    <li><strong>From a terminal,</strong> <code>legaia-engine list-scenes --disc &lt;bin&gt;</code> lists the names and <code>play-window --scene &lt;name&gt;</code> starts in one.</li>
+  </ul>
+  <p>You arrive where the game's own doors put you. With no save loaded, a picked scene starts with Vahn, Noa and Gala at level 1, a convenience of the port; a real New Game starts with Vahn alone.</p>
 
   <h3 id="scene-cutscene">Why did a cutscene start when I picked a scene?</h3>
-  <p>Because the story opens that scene on one: a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream among them. The selector seats the party where the beat plays and raises the story flags the door in would have raised, so it plays as it does when you walk in. With a save already past that point, nothing fires, as in the original. Some picks are cutscene-only scenes that the game only ever passes through (the second form of Zora's castle is one); they play that passage and move on. More in <a href="playing-and-viewing.html#scenes">Pick a scene</a>.</p>
+  <p>Because the story opens that scene on one: a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream among them. The selector puts the party where that story moment plays and raises the story flags the door in would have raised, so it plays as it does when you walk in. With a save already past that point, nothing fires, as in the original. Some picks are cutscene-only scenes that the game only ever passes through (the second form of Zora's castle is one); they play that passage and move on. More in <a href="playing-and-viewing.html#scenes">Pick a scene</a>.</p>
 
   <h3 id="scene-refused">The selector says no. Why?</h3>
   <p>It refuses on the title screen, in the pause menu, in a fight, a movie or a minigame, and says which. Go back to the map and pick again.</p>
@@ -132,7 +160,14 @@
   <h2>Your party</h2>
 
   <h3 id="pick-party">Can I change who is in my party mid-game?</h3>
-  <p>Yes, as a port tool the original does not have. In the desktop game, <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) to the <em>Tools</em> page: the <em>Party</em> row picks who fights and in which order (Vahn alone, Vahn and Noa, all three in any of a few orders, Noa or Gala alone), Left / Right to choose and Cross to seat it. On the play page, the <em>Battle tools</em> box takes the names in battle order (<code>noa,vahn,gala</code>) and <em>Apply party</em> seats them; from a terminal, <code>play-window --party noa,gala</code> starts with that party. Up to three fight. Terra is not on the desktop list: in the original she is never a party member on the field, only the computer-controlled companion who joins Noa's fights while the story calls for her, and the game seats her that way by itself. Naming her on the play page or with <code>--party</code> (<code>noa,terra</code>) seats her the same way: last, computer-controlled, in battle only, beside one or two others. That raises her companion flag, which stays up until the story lowers it. A character who has not joined yet in your game joins with the stats the game gives them when they first join; one who has keeps their level, equipment and arts. Only the party changes: story flags stay as they are, so the story does not know who joined early.</p>
+  <p>Yes, as a port tool the original does not have. Up to three fight.</p>
+  <ul class="bullets">
+    <li><strong>In the desktop game,</strong> <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) to the <em>Tools</em> page: the <em>Party</em> row picks who fights and in which order (Vahn alone, Vahn and Noa, all three in any of a few orders, Noa or Gala alone), Left / Right to choose and Cross to apply it.</li>
+    <li><strong>On the play page,</strong> the <em>Battle tools</em> box takes the names in battle order (<code>noa,vahn,gala</code>) and <em>Apply party</em> makes that the party.</li>
+    <li><strong>From a terminal,</strong> <code>play-window --party noa,gala</code> starts with that party.</li>
+  </ul>
+  <p>Terra is not on the desktop list: in the original she is never a party member on the field, only the computer-controlled companion who joins Noa's fights while the story calls for her, and the game adds her that way by itself. Naming her on the play page or with <code>--party</code> (<code>noa,terra</code>) adds her the same way: last, computer-controlled, in battle only, beside one or two others. That raises her companion flag, which stays up until the story lowers it.</p>
+  <p>A character who has not joined yet in your game joins with the stats the game gives them when they first join; one who has keeps their level, equipment and arts. Only the party changes: story flags stay as they are, so the story does not know who joined early.</p>
   <p>The scene selector is the other way the party changes: a picked scene keeps your party, and with no save loaded it starts Vahn, Noa and Gala at level 1 (<a href="#jump">above</a>). Levels, money and items are on the <a href="playing-and-viewing.html#cheats">cheats</a> pages.</p>
 </section>
 

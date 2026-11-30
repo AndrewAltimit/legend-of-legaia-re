@@ -584,6 +584,7 @@ mod tests {
             yaw: 0.0,
             tr: [0.0, 0.0, 8000.0],
             focus: [0.0, 0.0, 0.0],
+            roll: 0.0,
         });
         let seed = 0x0BAD_F00D;
         let (one, state) = streak_pass_dealt(&view, [0, 0, 0], 0x300, true, 4, seed);
@@ -620,6 +621,7 @@ mod tests {
             yaw: 0.0,
             tr: [0.0, 0.0, 8000.0],
             focus: [0.0, 0.0, 0.0],
+            roll: 0.0,
         };
         let view = crate::gte::FieldGteView::from_battle_pose(&pose);
         let seed = 0x1234_5678;

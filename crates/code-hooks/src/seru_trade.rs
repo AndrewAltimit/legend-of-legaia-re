@@ -16,14 +16,17 @@
 //! ## Where the blob lives
 //!
 //! The blob ([`legaia_game_tables::seru_trade::SeruTradeConfig::to_blob`], 24 bytes)
-//! is written into the preserved 1028-byte rodata zero gap at `0x8007AB38` in
+//! is written into the preserved 1 KB rodata zero gap at `0x8007AB38` in
 //! `SCUS_942.54` - the same loaded-and-preserved padding the
 //! [`crate::item_name`] string and the [`crate::bonus_drop`] / [`crate::flee_exp`]
 //! code hooks use, but at a higher, non-overlapping offset
 //! ([`legaia_game_tables::seru_trade::CONFIG_VA`] = `0x8007AF00`). It is plain data,
 //! not code: nothing in the retail executable reads it (retail has no trade UI),
 //! so on a real console the patch is inert; the engine is what gives
-//! it meaning.
+//! it meaning. The gap is libspu's reverb-clear zero buffer, which ends at the
+//! live libspu word `0x8007AF38`: no instruction addresses the blob's bytes and
+//! a retail read + write watch over them records no access
+//! ([`crate::arenas::ARENA1_VA`]).
 //!
 //! The write is a single same-size, in-place `SCUS_942.54` edit. The planner
 //! refuses to write unless the target region is all-zero dead space (or already

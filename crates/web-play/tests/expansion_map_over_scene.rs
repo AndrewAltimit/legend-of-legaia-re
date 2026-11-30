@@ -34,6 +34,8 @@ fn runtime(disc: &std::ffi::OsStr) -> LegaiaRuntime {
 /// warm run legitimately carries from Rim Elm: how long the runtime has run
 /// (frame counters, the seat-edge count), the story flags Rim Elm's scripts
 /// set, the audio director's command record (it stopped Rim Elm's BGM),
+/// the pad pump (its vsync count and repeat phase run on across every
+/// entry, as retail's pump runs every vsync whatever the mode),
 /// and the bindings digest, whose lead walk-clip cursor carries across every
 /// scene entry. The NPC clip cursors that digest also folds are compared
 /// directly below.
@@ -55,6 +57,7 @@ fn world_lines(trace: &str) -> Vec<&str> {
                 || t.starts_with("world_frame:")
                 || t.starts_with("seat_edges:")
                 || t.starts_with("flags:")
+                || t.starts_with("pad_pump:")
                 || t.starts_with("bindings:")
                 || t.starts_with("bindings_parts:")
                 || t.starts_with("audio_recent:"))

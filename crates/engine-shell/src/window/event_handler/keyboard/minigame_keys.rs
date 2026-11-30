@@ -163,7 +163,7 @@ impl PlayWindowApp {
                 self.session.host.world.close_minigame_round_trip();
             } else if self.start_fishing_minigame() {
                 log::info!(
-                    "fishing: started - Circle casts/locks, Cross reels(A), Square reels(B), L to quit, P = prize exchange (arrows, Enter, Backspace)"
+                    "fishing: started - Cross/Square casts/locks, Cross reels(A), Square reels(B), Circle/L2 back to shore, L to quit, P = prize exchange (arrows, Enter, Backspace)"
                 );
             }
             return true;

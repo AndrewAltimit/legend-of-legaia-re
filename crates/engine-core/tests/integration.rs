@@ -155,6 +155,7 @@ mod save_point_menu_press_disc;
 mod save_state;
 mod screen_fx_widgets;
 mod scripted_menu_press;
+mod seek_ahead_departure_disc;
 mod seru_capture_ladder;
 mod seru_cast_magic_xp_ladder;
 mod seru_ticks_0x81_0x86_ladder;

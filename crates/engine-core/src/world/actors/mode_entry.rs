@@ -326,6 +326,9 @@ impl World {
         // REF: FUN_80055B6C
         self.battle.victory = None;
         self.battle.loot_applied = false;
+        // The seek-ahead selector opens held on an idle drive, as a fresh
+        // world's: the round's first pick re-arms it.
+        self.reset_voice_seek();
         self.battle.result_windows_glide = None;
         // Effect pool is reused across scenes - reset to a fresh instance
         // (per-battle the head/free-list rebuilds from scratch). This is
@@ -369,6 +372,13 @@ impl World {
         self.battle.form_transition = Default::default();
         // Battle init registers a fresh backdrop pair; any rebind is gone.
         self.battle.backdrop_rebound = false;
+        // The seats are seated afresh, their words lit (`FUN_800513F0`).
+        self.battle.separation_tint_zero = [false; 7];
+        self.battle.separation_nudges.clear();
+        // The cast recorder's read-out of the last ring push: the new fight
+        // has pushed nothing yet, so its frames before the first push log no
+        // cost rather than the last fight's.
+        self.battle.push_diag = (0, 0);
         self.battle.vram_moves.clear();
         self.battle.vram_scrolls.clear();
         self.battle.cell_fx.clear();

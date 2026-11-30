@@ -1061,6 +1061,7 @@ fn a_done_arm_capture_walks_the_strike_exit_on_case_7() {
         yaw: 3496.0,
         tr: [-74.0, 1280.0, 6730.0],
         focus: [10.0, 0.0, -342.0],
+        roll: 0.0,
     };
     let p = done_arm_strike_walk_back(&ram, ctx, one_back, [3, 3]).expect("case 7");
     assert_eq!(p.yaw, 3595.0);

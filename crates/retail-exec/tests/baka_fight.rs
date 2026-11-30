@@ -36,6 +36,7 @@ const CABINET_STATE: u32 = 0x801D_BF44;
 /// The round SM's result-banner sub-state.
 const RESULT_LATCH: u32 = 0x801D_BF84;
 const ROUND_TIMER: u32 = 0x801D_BF88;
+const PAUSE_GATE: u32 = 0x801D_BEC4;
 /// Frames run on past a knockdown into the round's hold: the downed seat's
 /// clip, the standing seat's refused commits, the rumble running out.
 const TAIL: u32 = 40;
@@ -100,6 +101,11 @@ struct Row {
     answer: i32,
     rumble: [i32; 2],
     colour: [(u32, u16); 2],
+    /// The duel's pause gate `DAT_801DBEC4` the combat ticks leave
+    /// (`0x801D47FC..0x801D4848`).
+    pause: bool,
+    /// The held-type timers, block `+0x8C`.
+    hold: [i32; 2],
     rand: u32,
 }
 
@@ -123,6 +129,8 @@ fn retail_row(cpu: &mut Cpu, rand: u32) -> Row {
         answer: cpu.mem.rd32(PLAYER_COMMIT) as i32,
         rumble: RUMBLE.map(|a| cpu.mem.rd32(a) as i32),
         colour: ACTOR.map(|a| (cpu.mem.rd32(a + 0x74), cpu.mem.rd16(a + 0x78))),
+        pause: cpu.mem.rd32(PAUSE_GATE) != 0,
+        hold: i32s(pair(cpu, 0x8C)),
         rand,
     }
 }
@@ -151,6 +159,8 @@ fn port_row(f: &BakaFight, rand: u32) -> Row {
         answer: f.player_commit(),
         rumble: f.rumble(),
         colour: [f.fighter_colour(0), f.fighter_colour(1)],
+        pause: f.pause_ready(),
+        hold: [f.type_hold(0), f.type_hold(1)],
         rand,
     }
 }

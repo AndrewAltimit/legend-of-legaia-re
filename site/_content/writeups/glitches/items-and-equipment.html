@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; items, stats and equipment</div>
   <h1>Items, stats and equipment</h1>
-  <p class="lede">Five reported oversights in how Legend of Legaia handles items, stat boosts and equipment, each followed through the game's own code: stacked Speed Elixirs that lock characters out of their turns and hand turns to empty slots, story events that take equipment without telling the rest of the game, enemy items that can be turned on your own party - a Point Card that freezes the battle and a flute that kills an ally who stays standing, a Japanese coin vendor that sells a hundredth item, and a prize that can be announced and never handed over.</p>
+  <p class="lede">Five reported oversights in how Legend of Legaia handles items, stat boosts and equipment, each followed through the game's own code: stacked Speed Elixirs that lock characters out of their turns and hand turns to empty slots, story events that take equipment without telling the rest of the game, enemy items that can be turned on your own party - a Point Card that freezes the battle and a flute that kills an ally who stays standing, a Japanese coin vendor that sells a hundredth item, and a prize that can be announced and never handed over. Three more close the page, found by this project and not reported by players: a Throw Out window that draws its item count off the screen, an Equip preview that lowers current HP or MP, and a division by zero in the EXP split when only the companion Terra is left standing.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">How to read this page</div>
-  Everything here is read from the instructions and data on the disc - the USA disc throughout, plus the Japanese and French discs for the Elixir and coin-vendor sections. Two sections, the Speed Elixir one and the enemy-item one, were also <strong>observed in a running game, captured on a poked state</strong>: values were written by hand in an emulator, as each section spells out. The other three were not run. Where a section says something "should" happen, that is a prediction that follows from the code and is marked as untested. Each glitch has an address table so another reader with a debugger can check it.
+  Everything here is read from the instructions and data on the disc - the USA disc throughout, plus the Japanese and French discs for the Elixir and coin-vendor sections. Two sections, the Speed Elixir one and the enemy-item one, were also <strong>observed in a running game, captured on a <a href="../../reference/glossary.html#t-capture-provenance">poked state</a></strong>: values were written by hand in an emulator, as each section spells out. The other three of the five reported ones were not run. The three sections at the end are not community reports; each says how it was found and what its evidence is. Where a section says something "should" happen, that is a prediction that follows from the code and is marked as untested. Each glitch has an address table so another reader with a debugger can check it.
 </div>
 
 <section class="doc-section" id="stat-boost-overflow">
@@ -14,13 +14,13 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>"Stat boost overflow": stacking Speed Elixirs in battle makes the turn-order number go negative. The character stops getting turns and "void turns" appear, where the camera swings to a spot where nobody stands and nothing happens. A dead enemy can take a turn, and the game can freeze (community report)</dd>
     <dt>Cause</dt><dd>The turn-order number rolled from Speed is kept in 16 bits, and the routine that picks the next fighter reads its best-so-far as signed, so a number of 32,768 or more can never win</dd>
-    <dt>Where</dt><dd>Key seed <code>FUN_801DA780</code> and next-actor picker <code>FUN_801DABA4</code> in PROT 0898; Elixir arm <code>0x80041464</code> in <code>SCUS_942.54</code></dd>
+    <dt>Where</dt><dd>Key seed <a href="../../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_801DA780</code></a> and next-actor picker <code>FUN_801DABA4</code> in <a href="../../reference/glossary.html#t-prot-dat">PROT</a> 0898, the battle <a href="../../reference/glossary.html#t-overlay">overlay</a>; Elixir arm <code>0x80041464</code> in <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game executable</dd>
     <dt>Affects</dt><dd>The over-boosted character and every party member seated before them; all three builds read (USA, Japanese, French)</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the instructions and captured on a poked state; the freeze is not traced</dd>
   </dl>
 
   <p>This entry is about Elixirs used in battle, and about Speed in particular. A Speed Elixir or a Wonder Elixir multiplies a character's battle Speed by 1.2, and nothing stops the next one from doing it again. On the USA disc the Speed stat itself is safe - it stops at 65,535. The overflow is one step further on, in the number the game rolls from Speed every round to decide who acts next.</p>
-  <p>That turn-order number is kept in 16 bits. The routine that picks the next fighter walks the seats in order and remembers the best number so far, but it reads the remembered number as <em>signed</em> and each new candidate as <em>unsigned</em>. A number of 32,768 or more therefore beats everything when it is the candidate, and then reads as negative when it is the remembered best - so the very next seat takes the lead from it, even a seat whose number is zero.</p>
+  <p>That turn-order number is kept in 16 bits. Every fighter has a numbered seat in the battle: party members in seats 0 to 2, monsters from seat 3 up. The routine that picks the next fighter walks the seats in order and remembers the best number so far, but it reads the remembered number as <em>signed</em> and each new candidate as <em>unsigned</em>. A number of 32,768 or more therefore beats everything when it is the candidate, and then reads as negative when it is the remembered best - so the very next seat takes the lead from it, even a seat whose number is zero.</p>
 
   <figure class="diagram">
     <svg viewBox="0 0 640 300" role="img" aria-label="A 16-bit number line from 0 to 65535, drawn to scale, with the half from 32768 up marked as read negative and never picked. Five bars show the range the turn-order number can roll for a character who started at Speed 331: with no Elixir it is a sliver at the far left; after 24 Elixirs it straddles the boundary; after 26 it lies wholly in the negative half; after 28 it runs off the right end and wraps round to the left; pinned at 65535 after 30 it lies wholly in the left half. Two captured values are marked: 0x46A9 on the left and 0xA9E5 on the right" xmlns="http://www.w3.org/2000/svg">
@@ -172,7 +172,7 @@
 801dacb0  slt v0,v0,v1            ; (signed) max &lt; (unsigned) candidate?
 801dad60  sb v0,0x274(a1)         ; the chosen seat</pre>
       <p>A passing test makes the candidate the maximum and restarts the tie list; equality (<code>0x801DACD8</code>) adds the seat to the list; the result is a random member (<code>jal rand</code> at <code>0x801DAD0C</code>). A key of <code>0x8000</code> or more always passes as a candidate and always loses as the maximum, and the equality test never matches it. The loop has no HP test, no "is this slot populated" test and no "key is not zero" test.</p>
-      <p>The turn start (<code>0x801E2C50..0x801E2D54</code> in <code>FUN_801E295C</code>) takes the seat from <code>ctx[+0x274]</code> unchecked, loads the actor pointer from <code>0x801C9370[seat]</code>, zeroes its key and calls the camera framing routine (<code>jal 0x801d5854</code>). Unused enemy seats still have zero-filled actor records, so the camera frames an empty seat and the turn falls through to its end.</p>
+      <p>The turn start (<code>0x801E2C50..0x801E2D54</code> in <code>FUN_801E295C</code>) takes the seat from <a href="../../reference/glossary.html#t-battle-context-ctx"><code>ctx[+0x274]</code></a> (a field of the battle's context block) unchecked, loads the actor pointer from <code>0x801C9370[seat]</code>, zeroes its key and calls the camera framing routine (<code>jal 0x801d5854</code>). Unused enemy seats still have zero-filled actor records, so the camera frames an empty seat and the turn falls through to its end.</p>
       <p>From the seed formula: below Speed 21,845 the key is always under <code>0x8000</code>; from 21,845 to 32,766 it passes <code>0x8000</code> on some rolls; from 32,767 to 43,689 on every roll; from 43,690 to 65,534 the sum increasingly passes <code>0xFFFF</code> and wraps back; at 65,535 the key is <code>rand() % 0x8000</code>.</p>
       <p>The Japanese Elixir arm (<code>0x800425F0..0x8004295C</code> in <code>SCPS_100.59</code>) ends in a plain store with no compare: <code>lhu v0,0x164(a0)</code> at <code>0x80042608</code>, <code>addu v1,v1,v0</code> at <code>0x80042620</code>, <code>sh v1,0x164(a0)</code> at <code>0x80042624</code>.</p>
       <p>The permanent items are class 6, arm <code>0x8004112C</code>; the tier byte picks one of seven arms through the table at <code>0x800151B0</code>, all of this shape:</p>
@@ -230,14 +230,14 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>When the plot takes a piece of equipment, its bonus keeps working until something else re-checks equipment (community report)</dd>
     <dt>Cause</dt><dd>The script's take-item instruction empties the equipment slot but never calls the routine that turns slots into bonuses</dd>
-    <dt>Where</dt><dd>Field script instruction <code>4C 52</code> at <code>0x801E1ABC</code> (PROT 0897) and <code>FUN_800430AC</code> in <code>SCUS_942.54</code></dd>
+    <dt>Where</dt><dd><a href="../../reference/glossary.html#t-field-vm">Field script</a> instruction <code>4C 52</code> at <code>0x801E1ABC</code> (PROT 0897) and <code>FUN_800430AC</code> in <code>SCUS_942.54</code></dd>
     <dt>Affects</dt><dd>Nine story hand-overs of a wearable item, listed below, when the item is equipped at that moment</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - the mechanism and the nine sites; how long the stale bonus lasts is only partly traced</dd>
   </dl>
 
   <p>An accessory's effect is not looked up when it is needed. One routine "bakes" it into each character: it reads the eight equipment slots and writes out a set of ability bits and a block of live stats. Battle, the random-encounter roll and the menus all read the baked copy, never the slots.</p>
   <p>When the story takes an item, the script instruction first tries the bag. If the item is not there because it is being worn, it clears the equipment slot directly - and stops. It does not run the bake, so the baked copy still says the item is on.</p>
-  <p>The game does have a script instruction that writes an equipment slot <em>and</em> re-bakes; it is the one that grows the Ra-Seru. The take-item fallback simply does not use it.</p>
+  <p>The game does have a script instruction that writes an equipment slot <em>and</em> re-bakes; it is the one that grows the <a href="../../reference/glossary.html#t-seru">Ra-Seru</a>. The take-item fallback simply does not use it.</p>
 
   <figure class="diagram">
     <svg viewBox="0 0 640 250" role="img" aria-label="The story&#x27;s take-item instruction clears only the equipment slot byte. The rebuild routine, which copies the slot&#x27;s effect into the ability bit and the live stat, is not called, so those two keep the old value" xmlns="http://www.w3.org/2000/svg">
@@ -286,6 +286,7 @@
       <tr><td>Fire Droplet (<code>0xBC</code>)</td><td>Maximum AP</td><td>Usha Research Center (<code>doman</code>, variant script)</td><td>401 / P1[15] / <code>+0x1F82</code></td></tr>
     </tbody>
   </table></div>
+  <p>A script location reads PROT entry / record / byte offset inside the record. <code>P2[16]</code> is record 16 of partition 2 of the scene's <a href="../../reference/glossary.html#t-man">MAN</a> file, the file that holds its scripts; <code>P1[15]</code> is record 15 of partition 1.</p>
   <p>The list is computed, not picked: every take-item instruction on the disc was decoded, and these nine are the ones whose item carries a wearable effect. All the others take key items or consumables and leave nothing behind.</p>
 
   <h3>How long it lasts</h3>
@@ -333,7 +334,7 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>An enemy-targeted battle item can be aimed at one of your own characters. The Point Card then hangs the battle (the "Point Card softlock"); the Lippian Flute can kill an ally who stays on their feet ("Lippian Roulette"). Outcome matrix from a community report by ZetaPhoenix</dd>
     <dt>Cause</dt><dd>The target cursor can step onto an ally. The Point Card's damage skips the HP-counter bookkeeping the end of the action waits on; Lippian's kill runs a fade that stands a party member back up at 0 HP</dd>
-    <dt>Where</dt><dd>Item window at <code>0x801D18F8</code> and the action state machine in PROT 0898; discharge arm <code>0x8004209C</code> and fade arm <code>0x80050230</code> in <code>SCUS_942.54</code>; Lippian cast module <code>FUN_801F6A18</code> in PROT 0924</dd>
+    <dt>Where</dt><dd>Item window at <code>0x801D18F8</code> and the <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> in PROT 0898; discharge arm <code>0x8004209C</code> and fade arm <code>0x80050230</code> in <code>SCUS_942.54</code>; Lippian <a href="../../reference/glossary.html#t-cast-module">cast module</a> (the program loaded for that one summon) <code>FUN_801F6A18</code> in PROT 0924</dd>
     <dt>Affects</dt><dd>The Point Card and the Lippian Flute, aimed at any party member. Not the Spikefish Flute, which hits every enemy and never opens a cursor</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the instructions, matched against the community matrix and captured on a poked state</dd>
   </dl>
@@ -446,7 +447,7 @@
 801db1f0  li v0,0x98
 801db1f4  bne v1,v0,0x801db300    ; anything but the Lippian Flute: leave it
 801db1fc  sltiu v0,a1,0x3         ; is the dead target a party seat?</pre>
-      <p>That is the dead-target redirect <code>FUN_801DB124</code>. A dead party seat is replaced by a random living party seat (<code>0x801DB210..0x801DB274</code>). It is called from the turn picker only while the command-flow byte reads <code>0xFF</code> (<code>0x801DAF04</code>), and the round's first fighter is picked earlier than that, from the menu half of the battle (<code>0x801D0E8C</code>, <code>0x801D0ED8</code>). So the first fighter of a round is never re-aimed and every later one is.</p>
+      <p>That is the dead-target redirect <code>FUN_801DB124</code>. A dead party seat is replaced by a random living party seat (<code>0x801DB210..0x801DB274</code>). It is called from the turn picker only while the <a href="../../reference/glossary.html#t-command-flow">command-flow</a> byte reads <code>0xFF</code> (<code>0x801DAF04</code>), and the round's first fighter is picked earlier than that, from the menu half of the battle (<code>0x801D0E8C</code>, <code>0x801D0ED8</code>). So the first fighter of a round is never re-aimed and every later one is.</p>
     </div>
   </details>
 
@@ -481,7 +482,7 @@
   </table></div>
 
   <h3>What was captured</h3>
-  <p>The probe <code>scripts/pcsx-redux/autorun_enemy_item_ally_target.lua</code> runs on a catalogued save state with three members on the first command screen of a battle. The cursor path is the real one: it presses Begin, opens the Item window, picks the item, presses Left and confirms. <strong>Written by hand</strong> once beforehand: the item into the first bag slot, the Point Card's points, the user's stored target (the stale ally a healing item leaves), and 0 HP plus a staged knockdown on the two members who are not the user, so that they are lying dead when the walk starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.</p>
+  <p>The <a href="../../reference/glossary.html#t-probe">probe</a> (an emulator script) <code>scripts/pcsx-redux/autorun_enemy_item_ally_target.lua</code> runs on a catalogued <a href="../../reference/glossary.html#t-save-state">save state</a> with three members on the first command screen of a battle. The cursor path is the real one: it presses Begin, opens the Item window, picks the item, presses Left and confirms. <strong>Written by hand</strong> once beforehand: the item into the first bag slot, the Point Card's points, the user's stored target (the stale ally a healing item leaves), and 0 HP plus a staged knockdown on the two members who are not the user, so that they are lying dead when the walk starts. For the flute rows the kill flag is forced, since the roll is 1 in 128.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Run</th><th>Logged</th></tr></thead>
     <tbody>
@@ -566,7 +567,10 @@
     <figcaption>Both rows are read from the code of the build they name. The USA build put two checks in front of a purchase path that is otherwise the Japanese one.</figcaption>
   </figure>
 
-  <p>The ordinary gold shop has the same missing test past its list, for both kinds of item. The buy confirm tests only gold. Equipment goes to the "to the bag" row, which adds the item and debits gold with no held-count read between them. Stackable items go to a quantity screen whose bound is <code>min(gold / price, 99, 99 - held)</code>, but the bound only stops the number climbing: the list starts the number at 1 and the screen's confirm buys it whatever the bound, which the <a href="../../tooling/retail-kernel-differential.html">retail kernel differential</a> shows by running the screen off the disc at 99 held. On the USA build the gate sits one step earlier: the shop&rsquo;s list marks a row whose stack is at 99 when the list is built, and buzzes on a marked row before either path runs, which a capture confirms. So the gaps past the list are latent. Not yet read: whether a purchase that brings a stack to 99 inside one visit rebuilds that row (if not, the next confirm reaches the quantity screen at bound 0 and buys a hundredth copy), and whether the Japanese build&rsquo;s list carries the same gate. The port refuses the buy at the grant either way.</p>
+  <p>The ordinary gold shop has the same missing test past its list, for both kinds of item. The buy confirm tests only gold.</p>
+  <p>Equipment goes to the "to the bag" row, which adds the item and debits gold with no held-count read between them. Stackable items go to a quantity screen whose bound is <code>min(gold / price, 99, 99 - held)</code>, but the bound only stops the number climbing: the list starts the number at 1 and the screen's confirm buys it whatever the bound, which the <a href="../../tooling/retail-kernel-differential.html">retail kernel differential</a> shows by running the screen off the disc at 99 held.</p>
+  <p>On the USA build the gate sits one step earlier: the shop&rsquo;s list marks a row whose stack is at 99 when the list is built, and buzzes on a marked row before either path runs, which a capture confirms. So the gaps past the list are latent.</p>
+  <p>Not yet read: whether a purchase that brings a stack to 99 inside one visit rebuilds that row (if not, the next confirm reaches the quantity screen at bound 0 and buys a hundredth copy), and whether the Japanese build&rsquo;s list carries the same gate.</p>
 
   <details class="disclosure">
     <summary>The instructions</summary>
@@ -624,6 +628,9 @@
     </tbody>
   </table></div>
 
+  <h3>In the port</h3>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> (this project's Rust engine) refuses the shop buy at the step that grants the item, whichever way the two unread questions above turn out.</p>
+
   <h3>Verifying it</h3>
   <p>On a Japanese disc hold 99 of a prize item and buy another: a breakpoint at <code>0x801DEB70</code> shows the branch to the confirm window taken, and after Yes the coin word at <code>0x801CAC14</code> drops by the price while the item's count byte stays <code>0x63</code>. On the USA disc the same attempt buzzes and no box opens; forcing the branch at <code>0x801DC3F0</code> to be taken reproduces the Japanese behaviour. Still unrun on any release: holding 99 of one weapon and buying one more to the bag. Related reference: <a href="../../subsystems/shop.html">shops and the prize exchange</a>, <a href="../../subsystems/inventory.html">inventory</a>.</p>
 </section>
@@ -633,7 +640,7 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>The War God Icon is lost for good if the Muscle Dome Expert Course is beaten before defeating Jette (community report)</dd>
     <dt>Cause</dt><dd>The item and its "already awarded" flag are handed out by two different pieces of code that disagree about what clearing the course means</dd>
-    <dt>Where</dt><dd>Arena settlement <code>FUN_801D0F60</code> in PROT 0977; lobby victory scene, record P2[9] of scene <code>koin1</code> (PROT 543)</dd>
+    <dt>Where</dt><dd>Arena settlement <code>FUN_801D0F60</code> in PROT 0977; lobby victory scene, record P2[9] of <a href="../../reference/glossary.html#t-scene">scene</a> <code>koin1</code> (PROT 543)</dd>
     <dt>Affects</dt><dd>The <strong>Master</strong> course - not Expert as reported - won while it is still shortened</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the instructions and the scene script; not run</dd>
   </dl>
@@ -645,7 +652,7 @@
 
   <p>The prize is split in two. The <strong>item</strong> is added by the arena program, and only when the contest ended on its thirteenth fight and an "already awarded" flag is clear. The <strong>flag</strong> is set by the lobby's victory scene, which only asks: was this a Master contest, and was it won?</p>
   <p>Early in the story the Master course is cut short to 8, 11 or 12 fights. Winning the shortened course is still a win as far as the victory scene is concerned, so it sets the flag and plays the presentation - the announcer names the Icon. But the arena saw fewer than thirteen fights and added nothing. From then on the flag is set, and the arena skips the item every time, including after a full thirteen-fight win.</p>
-  <p>The last of the three story flags that lengthen the course is set inside Jette's Fortress. That is where "before defeating Jette" comes from.</p>
+  <p>The last of the three <a href="../../reference/glossary.html#t-story-flag">story flags</a> (bits of the save that scripts set and test) that lengthen the course is set inside Jette's Fortress. That is where "before defeating Jette" comes from.</p>
 
   <figure class="diagram">
     <svg viewBox="0 0 640 300" role="img" aria-label="A ruler of the thirteen Master-course fights. The arena gives the War God Icon only on fight 13. Three bars show the shortened courses of 8, 11 and 12 fights that apply while story flags 0x378, 0x382 and 0x471 are clear; winning any of them sets the awarded flag 0x6CB without giving the item. The full 13-fight bar gives the item" xmlns="http://www.w3.org/2000/svg">
@@ -747,22 +754,32 @@
 
 <section class="doc-section" id="throw-out-confirm-count">
   <h2>The Throw Out confirm loses its count</h2>
-  <p>Choosing an item under Items &gt; Throw Out opens a small Yes / No window. On the USA disc it shows the item's name and, under it, "Throw out?". The window was written to say more: the name, then how many are in the bag, then "You are about to", with "Throw out?" below. The count and that first line are drawn, but far off the right edge of the screen.</p>
+  <p>Choosing an item under Items &gt; Throw Out opens a small Yes / No window. On the USA disc it shows the item's name and, under it, "Throw out?".</p>
+  <p>The window was written to say more: the name, then how many are in the bag, then "You are about to", with "Throw out?" below. The count and that first line are drawn, but far off the right edge of the screen, because the code takes the first letter of the item's name for the name's length.</p>
+  <p>This is not a community report: it was found by running the window's painter against the port.</p>
   <h3>Mechanism</h3>
-  <p>The painter <code>FUN_801D1B20</code> draws the name and then places the count after it at <code>WX + 8 + n * 12</code>, where <code>n</code> is meant to be the name's glyph count. It reads <code>n</code> from the first byte of the name string (<code>0x801D1BB4</code>). The names on this disc carry no count byte and open on a letter, so <code>n</code> is that letter's code: <code>P</code> is 80, and the pen lands 968 pixels right of the window. "You are about to" follows the count there.</p>
+  <p>The painter <code>FUN_801D1B20</code> draws the name and then places the count after it at <code>WX + 8 + n * 12</code>, where <code>n</code> is meant to be the name's glyph count. It reads <code>n</code> from the first byte of the name string (<code>0x801D1BB4</code>).</p>
+  <p>The names on this disc carry no count byte and open on a letter, so <code>n</code> is that letter's code: <code>P</code> is 80, and the pen lands 968 pixels right of the window. "You are about to" follows the count there.</p>
   <h3>In the port</h3>
-  <p>The port draws the count and the line after the name. Retail's seat is kept as a kernel that the <a href="../../tooling/retail-kernel-differential.html">retail differential</a> compares with the routine.</p>
+  <p>The port draws the count and the line after the name. Retail's off-screen position is kept as a <a href="../../reference/glossary.html#t-kernel">kernel</a> (a pure Rust function that ports one retail rule), and that is what the <a href="../../tooling/retail-kernel-differential.html">retail differential</a> compares with the routine. The differential runs the game's own routine off the disc in an interpreter beside the Rust function that ports it.</p>
   <h3>Verifying it</h3>
   <p>Open Items &gt; Throw Out, pick any stack, and read the window: the name's row holds the name alone. In a debugger, break at <code>0x801D1C20</code> and read <code>a2</code>, the count's pen x.</p>
 </section>
 
 <section class="doc-section" id="equip-preview-clips-hp">
   <h2>Hovering an Equip candidate clips current HP or MP</h2>
-  <p>Not a community report: found by running the candidate step against the port in the <a href="../../tooling/retail-kernel-differential.html">retail differential</a>. On the Equip screen's candidate list, every hovered row is previewed by equipping it on the real character record for a moment. The preview runs the stat aggregator, which lowers a current HP or MP above the new maximum. When the preview ends the maximum comes back but the current value stays lowered: a character at full HP wearing an HP-boosting accessory loses the boost's worth of current HP by hovering Remove on that row and backing out.</p>
+  <p>A character at full HP wearing an HP-boosting accessory loses the boost's worth of current HP by opening Equip, hovering Remove on that accessory's row and backing out. Nothing was equipped or removed.</p>
+  <p>On the Equip screen's candidate list, every hovered row is previewed by equipping it on the real character record for a moment. The preview runs the stat aggregator, which lowers a current HP or MP above the new maximum. When the preview ends the maximum comes back but the current value stays lowered.</p>
+  <p>This is not a community report: it was found by running the candidate step against the port in the <a href="../../tooling/retail-kernel-differential.html">retail differential</a>.</p>
   <h3>Mechanism</h3>
-  <p>The candidate step <code>FUN_801D9C14</code> (menu overlay) writes the hovered candidate into the record (<code>0x801D9E94</code>) and calls the aggregator <code>FUN_80042558</code> (<code>0x801D9F68</code>), whose clamps lower current HP and MP to the new maxima (<code>0x80042CE4..0x80042D18</code>). It then restores the equip bytes and runs the aggregator again (<code>0x801DA080</code>), which restores the maxima but not the current values. Only a hover that lowers a maximum loses anything; the shop's party column runs the same dance but only over pieces with no HP or MP boost.</p>
+  <ol class="steps">
+    <li><b>Trial equip</b><span>The candidate step <code>FUN_801D9C14</code> (menu overlay) writes the hovered candidate into the record (<code>0x801D9E94</code>).</span></li>
+    <li><b>First aggregate</b><span>It calls the aggregator <code>FUN_80042558</code> (<code>0x801D9F68</code>), whose clamps lower current HP and MP to the new maxima (<code>0x80042CE4..0x80042D18</code>).</span></li>
+    <li><b>Restore</b><span>It then restores the equip bytes and runs the aggregator again (<code>0x801DA080</code>), which restores the maxima but not the current values.</span></li>
+  </ol>
+  <p>Only a hover that lowers a maximum loses anything; the shop's party column runs the same dance but only over pieces with no HP or MP boost.</p>
   <h3>Evidence</h3>
-  <p>The disassembly, and the retail routine run in the project's R3000 interpreter, where browsing frames with a lowering trial clipped the record. Not yet observed on hardware or in an emulator.</p>
+  <p>The disassembly, and the retail routine run in the project's R3000 interpreter (R3000 is the PlayStation's CPU), where browsing frames with a lowering trial clipped the record. Not yet observed on hardware or in an emulator.</p>
   <h3>In the port</h3>
   <p>The port previews on a copy of the record, so hovering never changes the character.</p>
   <h3>Verifying it</h3>
@@ -771,13 +788,17 @@
 
 <section class="doc-section" id="terra-only-win">
   <h2>A win with only Terra standing pays her all ones</h2>
-  <p>Not a community report: found while porting the EXP split. Terra fights beside Noa in Snowdrift Cave as an AI companion. The EXP split leaves her out of the count it divides by, so a win with only Terra standing divides by zero. The PlayStation's divide does not stop on that: it answers with all ones, and the game pays that to Terra. Her EXP drops by one, or, if she has never been paid, jumps to the 9,999,999 cap. The results window reads the same figure as a signed number and shows <code>0</code>. Terra never levels, so nothing else follows.</p>
+  <p>Terra fights beside Noa in Snowdrift Cave as an AI companion. If a battle is won with only Terra standing, her EXP drops by one, or, if she has never been paid, jumps to the 9,999,999 cap, while the results window shows <code>0</code>. Terra never levels, so nothing else follows.</p>
+  <p>The EXP split leaves her out of the count it divides by, so a win with only Terra standing divides by zero. The PlayStation's divide does not stop on that: it answers with all ones, and the game pays that to Terra. The results window reads the same figure as a signed number, which is why it shows <code>0</code>.</p>
+  <p>This is not a community report: it was found while porting the EXP split.</p>
   <h3>Mechanism</h3>
   <p>The divisor loop skips seat byte <code>4</code> (<code>0x8004F164</code>), the <code>divu</code> at <code>0x8004F198</code> has no guard, the credit loop pays every standing member (<code>0x8004F2B4</code>), and the cap at <code>0x8004F308..0x8004F33C</code> clamps a wrapped <code>0xFFFFFFFF</code>. The full trace is on the <a href="../../subsystems/level-up.html">level-up page</a>.</p>
-  <h3>Scope</h3>
+  <h3>When it can happen</h3>
   <p>The fight must end while Noa is down and before Terra's next turn, since that turn always revives seat 0, and with Noa below half HP it heals her instead. Damage over time never downs a member. So a monster has to take Noa from half HP or more to 0 after Terra's turn and then flee at the start of the next round, ahead of Terra, with every other monster already dead. Each party member's action setup sets Terra's live HP to 200 (<code>0x801EEE38</code>), the field the flee roll reads, and a downed Noa doubles the monster side of that roll.</p>
   <p>In Snowdrift Cave this cannot happen. The Mushroom, the only monster there whose roll can pass, needs Terra above about 240 HP, which only Noa healing Terra gives, and its swing does at most about 25 to Noa, short of half her HP; a second monster adding its hits must die in the same span, which uses the one action Noa would heal Terra with.</p>
-  <p>The one open path is Drake's overworld, which Noa crosses with Terra on her way to Mt. Rikuroa: a Hornet left alone of a Hornet triple at 1 to 3 HP, passing about one roll in 1,200, while Terra stands by on her turn. Whether that walk reaches the Hornets' region has not been settled. Evidence: disassembly, the scenes' formation and region tables and a capture of a Terra fight for reachability, and the R3000 interpreter for what the pass writes and what the window draws. The win itself has not been captured.</p>
+  <p>The one open path is Drake's overworld, which Noa crosses with Terra on her way to Mt. Rikuroa: a Hornet left alone of a Hornet triple at 1 to 3 HP, passing about one roll in 1,200, while Terra stands by on her turn. Whether that walk reaches the Hornets' region has not been settled.</p>
+  <h3>Evidence</h3>
+  <p>Disassembly, the scenes' formation and region tables and a capture of a Terra fight for reachability, and the R3000 interpreter for what the pass writes and what the window draws. The win itself has not been captured.</p>
   <h3>In the port</h3>
   <p>The port floors the divisor at one, so Terra is paid the whole share and the window shows it.</p>
   <h3>Verifying it</h3>

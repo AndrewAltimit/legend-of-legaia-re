@@ -653,6 +653,11 @@ impl World {
         let auto =
             matches!(action, PendingPartyAction::Attack { .. }) && self.battle.auto_combo.pending;
         self.battle.commit_auto_attack_flag(actor, auto);
+        let (to_ring, to_confirm) = match action {
+            PendingPartyAction::Spirit => (0x11, 0x23),
+            PendingPartyAction::Item { .. } | PendingPartyAction::Spell { .. } => (0x15, 0x22),
+            _ => (0x0E, 0x20),
+        };
         if let Some(slot) = self.battle.round_flow.pending.get_mut(usize::from(actor)) {
             *slot = Some(action);
         }
@@ -671,17 +676,22 @@ impl World {
             self.arm_round_execution();
             return;
         }
+        // The commit's sub-draw step glides its records whether or not the
+        // flow byte moved, and a Spirit walking on to the next member's ring
+        // does not move it. Which step is the commit arm's: Spirit's `0x11`
+        // (`0x23` into `0x6E`, `0x801D16C8..0x801D16D8`), the target
+        // cursor's `0x0E` (`0x20`), the item and magic targets' `0x15`
+        // (`0x22`).
+        // REF: FUN_801D0748 (the commit idiom), FUN_801D388C
         match self.next_member_owing_command(Some(actor)) {
-            // The commit's sub-draw step (Spirit's `0x11`, an attack's
-            // `0x0E`, ...) glides its records whether or not the flow byte
-            // moved, and a Spirit walking on to the next member's ring does
-            // not move it.
-            // REF: FUN_801D0748 (the commit idiom), FUN_801D388C
             Some(next) => {
-                self.battle.start_surface_hold();
-                self.open_battle_command(next);
+                self.battle.start_surface_glide(to_ring);
+                self.return_to_battle_command(next, false);
             }
-            None => self.open_commit_confirm(actor),
+            None => {
+                self.battle.start_surface_glide(to_confirm);
+                self.open_commit_confirm(actor);
+            }
         }
     }
 
@@ -807,7 +817,12 @@ impl World {
         }
         // A confused party member keeps whatever it committed: the seed's
         // re-target `FUN_801E7320` is reached only for a seat `>= 3`
-        // (`sltiu v0,a0,0x3` at `0x801E2C70`).
+        // (`sltiu v0,a0,0x3` at `0x801E2C70`). The execution band's pick has
+        // already re-aimed the command off a fallen target
+        // (`World::initiative_pick_in_execution_band`), so this finds its
+        // target standing and draws nothing; it is left as the engine's guard
+        // for a target that fell between the pick and the dispatch, which no
+        // retail path makes.
         let pending = self.battle.round_flow.pending[usize::from(next)]
             .take()
             .map(|action| self.redirect_pending_off_dead_target(action));
@@ -858,7 +873,7 @@ impl World {
     ///
     /// REF: FUN_801DABA4 (party arm, `0x801DAEC4..0x801DAF1C`)
     /// REF: FUN_801DB124 (`vm::battle_action::redirect_dead_target`)
-    pub(super) fn redirect_pending_off_dead_target(
+    pub(in crate::world) fn redirect_pending_off_dead_target(
         &mut self,
         action: legaia_engine_battle_loop::round_flow::PendingPartyAction,
     ) -> legaia_engine_battle_loop::round_flow::PendingPartyAction {
@@ -941,8 +956,13 @@ impl World {
     ) -> u8 {
         let party_count = self.party.party_count.max(1);
         let seats = self.battle_seat_map();
-        let seated = self.actors.len().min(BATTLE_SLOTS) as u8;
-        let monster_count = seated.saturating_sub(party_count);
+        // The monster roll is `rand() % ctx[+1] + 3` (`FUN_801DB124`), the
+        // formation's seated count: the actor table's preallocated rows past
+        // it are no seats, and counting them both moved which monster a
+        // re-aimed strike lands on and drew a re-roll for every empty row the
+        // roll landed in.
+        let monster_count = self.seated_monster_slots().count() as u8;
+        let seated = (party_count + monster_count).min(BATTLE_SLOTS as u8);
         let to_retail = |s: u8| seats.retail(s).get();
         let to_engine = |s: u8| seats.engine(s).unwrap_or(s);
         if target >= seated || monster_count == 0 {

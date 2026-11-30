@@ -1,12 +1,21 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; Incense, doors and the Door of Light</div>
   <h1>Incense, doors and the Door of Light</h1>
-  <p class="lede">Four ways Legend of Legaia lets a player go where the story is not ready for them: an Incense notice that swallows a cutscene trigger, an Incense effect that outlives its save file, a boss-room door that opens to one button press from beside its guards, and one patch of floor in Nivora Ravine where a Door of Light works. Each is traced to the code and scene data on the USA disc.</p>
+  <p class="lede">Five field sequence breaks. Four are ways Legend of Legaia lets a player go where the story is not ready for them: an Incense notice that swallows a cutscene trigger, an Incense effect that outlives its save file, a boss-room door that opens to one button press from beside its guards, and one patch of floor in Nivora Ravine where a Door of Light works. The fifth runs the other way: a spar with Tetsu that, fought too early, keeps the hunters from coming home and stops the story. Each is traced to the code and scene data on the USA disc.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">How to read this page</div>
-  Everything here is read from the disassembly of the game program and its field overlay (PROT entry 0897, load base <code>0x801CE818</code>) and from the scene files. The Juggernaut Room door is also captured on an emulator, and its section says how each capture was set up; so is one reading in the carry-over section. The rest is static: where those sections say what a debugger shows, that is a prediction from the code. The player's <strong>movement lock</strong> is bit <code>0x80000</code> of <code>player[+0x10]</code>, with the player actor at <code>*0x8007C364</code>; a tile is 128 units, and the player's tile is its position shifted right by 7.
+  <p>Everything here is read from the disassembly of the game program and its field <a href="../../reference/glossary.html#t-overlay">overlay</a> (the code loaded while the party walks a map; <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a> 0897 of the disc's main archive, load base <code>0x801CE818</code>) and from the scene files. The Juggernaut Room door is also captured on an emulator, and its section says how each capture was set up; so is one reading in the carry-over section, and the early spar in the Tetsu section. The rest is static: where those sections say what a debugger shows, that is a prediction from the code.</p>
+  <p>Terms the sections share:</p>
+  <ul>
+    <li>The player's <strong>movement lock</strong> is bit <code>0x80000</code> of <code>player[+0x10]</code>, with the player actor at <code>*0x8007C364</code>.</li>
+    <li>A <strong>tile</strong> is 128 units, and the player's tile is its position shifted right by 7.</li>
+    <li>A <strong>vsync</strong> is one refresh of the display.</li>
+    <li>A <a href="../../reference/glossary.html#t-scene">scene</a> is one loadable place, named by a short id such as <code>chitei2</code>. Its <a href="../../reference/glossary.html#t-man">MAN</a> file holds its actors and scripts in numbered partitions, and <code>P2[11]</code> means record 11 of partition 2. On this page partition 0 records are placed props, partition 1 records are scripted actors such as NPCs, and partition 2 records include the scripts a walk-on tile starts. The scene's <code>.PCH</code> and <code>.MAP</code> files bind records to tiles.</li>
+    <li>A flag number such as <code>0x470</code> is a <a href="../../reference/glossary.html#t-story-flag">story flag</a>, one bit of the flag bank at <code>0x80085758</code>. A record's header gates, C1 and C2, are lists of story flags tested before the record is spawned.</li>
+    <li>The <strong>transient flag word</strong> is a separate word at <code>0x1F800394</code>, in the <a href="../../reference/glossary.html#t-scratchpad">scratchpad</a>, that field scripts set and clear a bit at a time.</li>
+  </ul>
 </div>
 
 <section class="doc-section" id="incense-trigger-bypass">
@@ -47,7 +56,7 @@
 <tr><td>A strip more than one tile deep along the path</td><td>each further crossing is a new compare</td><td>first tile only</td></tr>
 <tr><td>Stand-here-and-press records armed by <code>2E 13</code></td><td>unchanged-tile arm</td><td>not applicable</td></tr>
 <tr><td>Landing-tile record after a teleport</td><td>timer half, <code>0x801D2030</code></td><td>no</td></tr>
-<tr><td>Scene-entry scripts and position polls</td><td>field VM, every tick</td><td>no</td></tr>
+<tr><td>Scene-entry scripts and position polls</td><td><a href="../../reference/glossary.html#t-field-vm">field VM</a> (the scene-script interpreter), every tick</td><td>no</td></tr>
 <tr><td>NPC talk, doors opened by body contact</td><td>mover touch dispatch</td><td>no</td></tr>
 </tbody>
 </table></div>
@@ -145,7 +154,7 @@
   <h3>Mechanism</h3>
 <ol class="steps steps-vertical">
   <li><b>0x8007B600</b><span>The window sits inside the program image, which ends at 0x8007B800; its value in the file is zero.</span></li>
-  <li><b>0x80084140</b><span>The save block is a 0x1A18-byte copy of the live window further up in memory.</span></li>
+  <li><b>0x80084140</b><span>The <a href="../../reference/glossary.html#t-save-block">save block</a> is a 0x1A18-byte copy of the live window further up in memory.</span></li>
   <li><b>0x80046870</b><span>Seven instructions on the disc touch the window: the top-up, the validator, the drain and the encounter test. None stores a constant.</span></li>
   <li><b>FUN_8001DCF8</b><span>The mode-entry reset writes a fixed list of globals; the Incense window is not on it.</span></li>
 </ol>
@@ -166,7 +175,7 @@
 </table></div>
   <h3>Scope</h3>
   <p>The most that can be carried is the cap, <code>0x100</code> ticks. Any other global kept outside <code>0x80084140..0x80085B58</code> and off the reset list behaves the same way.</p>
-  <p>The encounter step counter <code>0x8007B5FC</code> is another number outside the saved window. Its value in the program file is <code>0x3CE</code> (974), and that is what it holds after a power-on and a memory-card load; this one is a capture, on an unmodified played save loaded from a cold boot. The first battle after a cold load in a room with encounter rate 18 therefore comes on step 55, every time. Whether the counter is on the reset list is not checked here.</p>
+  <p>The encounter step counter <code>0x8007B5FC</code> is another number outside the saved window. Its value in the program file is <code>0x3CE</code> (974), and that is what it holds after a power-on and a memory-card load; this one is a capture, on an unmodified played save loaded from a <a href="../../reference/glossary.html#t-capture-provenance">cold boot</a> (power-on, then a memory-card load through the title screen). The first battle after a cold load in a room with encounter rate 18 therefore comes on step 55, every time. Whether the counter is on the reset list is not checked here.</p>
 <p>Related page: <a href="../../subsystems/save-screen.html">the save screen</a>.</p>
   <h3>Verifying it</h3>
   <p>Write <code>0x100</code> to <code>0x8007B600</code>, reach the title screen without resetting the console (a Game Over does it), start a New Game and read the address on the first frame of free walking. Prediction: <code>0x100</code> less the ticks walked. After a reset it reads zero.</p>
@@ -375,11 +384,36 @@
 
 <section class="doc-section" id="tetsu-spar-before-measuring" data-doc="sparring-with-tetsu-before-the-measuring">
   <h2>Sparring with Tetsu before the measuring</h2>
-  <p><strong>Status:</strong> explained</p>
-  <p>On the morning before the hunt, Rim Elm waits on three beats: Mei finds Vahn at the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters&rsquo; return starts only from Tetsu&rsquo;s talk, after a spar that counted, and a spar counts only if the measuring came first. A player who finds Tetsu and practises between the first two beats gets a spar that never counts, and nothing on the disc lets it count later: the hunters never come home.</p>
+<dl class="kv">
+  <dt>Reported as</dt><dd>After Mei measures Vahn for his hunting clothes, the hunters never come back and the story cannot go on (a player of the port; the order of events below is what produces it).</dd>
+  <dt>Cause</dt><dd>The spar counts towards the hunters&rsquo; return only if Mei has already measured Vahn, and nothing raises its flag later.</dd>
+  <dt>Where</dt><dd>Scene <code>town01</code> (Rim Elm), Tetsu&rsquo;s script <code>P1[10]</code>: the flag raise at <code>+0x7FB</code>, the test that spawns the return at <code>+0xA43</code></dd>
+  <dt>Affects</dt><dd>A game in which the player spars with Tetsu between Mei finding Vahn and Mei measuring him</dd>
+  <dt>Status</dt><dd><span class="tag tag-done">explained</span> - from the script bytes and a census of every scene&rsquo;s flag writes; the early spar captured from a played route, the measuring and the later talk not played on retail</dd>
+</dl>
+  <p>On the morning before the hunt, Rim Elm waits on three beats in order: Mei finds Vahn at the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters&rsquo; return starts only from Tetsu&rsquo;s talk, when the player answers "Nothing in particular" after a spar that counted, and a spar counts only if the measuring came first.</p>
+  <p>Nothing stops the player from finding Tetsu and asking to practise between the first beat and the second. A spar fought then never counts, and nothing on the disc lets it count later: the hunters never come home.</p>
+  <h3>Mechanism</h3>
+  <p>Two story flags carry it. Flag <code>0x20B</code> says the spar was fought; flag <code>0x20C</code> says it counted. The return of the hunters is the record <code>P2[6]</code>.</p>
   <ul class="bullets">
     <li>The spar&rsquo;s return raises flag <code>0x20C</code> only while the measuring flag <code>0x227</code> is up (<code>town01</code> <code>P1[10]</code> <code>+0x7FB</code>); the return is spawned on <code>0x20C</code> alone (<code>+0xA43</code>). <code>0x20C</code> has no other writer on the disc (<code>disassembly</code>, <code>disc data</code>).</li>
     <li>A retail state reached by a human&rsquo;s recorded route, <code>s5_tetsu_battle</code>, is in the spar before the measuring; run on to the field it leaves <code>0x20C</code> clear (<code>capture</code>, the tutorial closed by a poke that touches no story flag).</li>
   </ul>
-  <p>The port&rsquo;s <a href="../../subsystems/gameplay-tweaks.html">Tetsu spar order fix</a>, on by default, lets the early spar count once the measuring is done; retail-faithful mode keeps the original behaviour.</p>
+  <p>Tetsu&rsquo;s talk, step by step (<code>town01</code>, <code>P1[10]</code>):</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>Script bytes</th><th>Flag</th></tr></thead>
+<tbody>
+<tr><td>Third answer, "I want to practice with you"</td><td><code>52 0B</code> at <code>+0x76A</code>, then the fight <code>3E FF 04</code></td><td><code>0x20B</code> set</td></tr>
+<tr><td>Return from the spar</td><td><code>72 27 05 00</code> / <code>26 04 00</code> / <code>52 0C</code> at <code>+0x7FB</code>: raise <code>0x20C</code> only if <code>0x227</code> is up</td><td><code>0x20C</code> set only after the measuring</td></tr>
+<tr><td>Third answer again</td><td><code>72 0B 76 01</code> at <code>+0x766</code>: <code>0x20B</code> is up, so "nothing more you can learn"</td><td>none</td></tr>
+<tr><td>"Nothing in particular"</td><td><code>72 0C 1B 01</code> at <code>+0xA43</code>: spawn <code>P2[6]</code> (<code>44 5F</code>) only with <code>0x20C</code></td><td>none</td></tr>
+</tbody>
+</table></div>
+  <p><code>0x20C</code> has that one setter on the whole disc (the system-flag census of every scene MAN). The <a href="../../subsystems/move-vm-overlay-ext.html">move VM</a>&rsquo;s flag writer cannot reach it either: its operand is one byte, so it writes flags <code>0..0xFF</code> only (<code>2F 1C</code> / <code>2F 1D</code>). A spar fought before the measuring leaves <code>0x20B</code> up and <code>0x20C</code> down for good.</p>
+  <h3>Evidence</h3>
+  <p>The script bytes and the census are <code>disassembly</code> / <code>disc data</code>. The order is one a player takes: <code>s5_tetsu_battle</code> is in the spar with <code>0x226</code> set and <code>0x227</code> clear. Run on to the field from that state under PCSX-Redux (<code>scripts/pcsx-redux/autorun_tetsu_spar_order.lua</code>), the talk resumes with <code>0x20B</code> set and <code>0x20C</code> still clear. That is a <code>capture</code> on a poked state: the battle tutorial&rsquo;s lesson byte <code>ctx[+0x28A]</code> was set to 4 to close the fight, which touches no story flag. The measuring and the later talk were not played on retail; that leg rests on the census.</p>
+  <h3>What the port does</h3>
+  <p>The port (the project&rsquo;s own engine) plays the same script, so it reproduces the softlock in retail-faithful mode. The port&rsquo;s <a href="../../subsystems/gameplay-tweaks.html">Tetsu spar order fix</a>, on by default, lets the early spar count once the measuring is done: it answers the field VM&rsquo;s test of <code>0x20C</code> as set in <code>town01</code> once <code>0x20B</code> and <code>0x227</code> both are, so the next "Nothing in particular" starts the return. Retail-faithful mode keeps the original behaviour, and a game played in retail&rsquo;s order plays the same either way.</p>
+  <h3>Verifying it</h3>
+  <p>From <code>s5_tetsu_battle</code>, watch byte <code>0x80085799</code> (bit <code>0x10</code> is <code>0x20B</code>, bit <code>0x08</code> is <code>0x20C</code>) across the fight&rsquo;s end and the resumed talk; <code>0x20C</code> stays clear. The disc-gated test <code>rim_elm_opening_issues::tetsu_spar_before_the_measuring</code> plays the order headless both ways.</p>
 </section>

@@ -1377,6 +1377,7 @@ mod walk {
                                 yaw: f32::from(r.cpu.mem.rd16(ANGLES + 2) & 0xFFF),
                                 tr: [0, 4, 8].map(|o| r.cpu.mem.rd32(TR + o) as i32 as f32),
                                 focus: [0, 4, 8].map(|o| -rd(&mut r.cpu.mem, FOCUS + o)),
+                                roll: 0.0,
                             });
                         }
                         w.battle.stage_camera = ((entry, phase) == (920, 9)).then(|| {

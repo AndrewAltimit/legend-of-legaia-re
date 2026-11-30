@@ -847,6 +847,11 @@ pub struct RibbonDraw {
     /// The view depth under which the dispatcher skips the whole node
     /// ([`node_near_reject_depth`]), `None` for a draw it never skips.
     pub near_reject_depth: Option<f32>,
+    /// The mesh is the shatter renderer's ([`crate::part_shatter`]): the
+    /// model draw left the prim dispatcher for `FUN_80029DD8`, which runs no
+    /// `NCLIP` and links a shard only inside its depth window
+    /// ([`legaia_render_kernels::shatter::shard_in_depth_window`]).
+    pub shattered: bool,
 }
 
 /// The view depth `+0x34` under which the render dispatcher's draw-kind-4

@@ -6,23 +6,30 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>The field <a href="../reference/glossary.html#t-overlay">overlay</a> is the chunk of code, streamed into RAM on demand, that runs towns and dungeons; it is entry 0897 of PROT, the disc's main archive of numbered entries. The field VM is its script interpreter. This page calls one numbered case of a state machine an <em>arm</em> or a state, and one pass of the game's update a <em>tick</em>.</p>
   <dl class="kv">
     <dt>Installed by</dt><dd>Field-VM op <code>0x49</code> sub-op <code>0x05</code>, a fixed 14-byte inline header (<code>_DAT_8007B450</code>)</dd>
     <dt>Controller</dt><dd>Walk state machine <code>FUN_801EF2B0</code> in PROT 0897, fifteen states, jump table <code>0x801CF65C</code></dd>
-    <dt>Cells</dt><dd><code>width x height</code> bytes, heap-allocated and filled procedurally</dd>
+    <dt>Cells</dt><dd><code>width x height</code> bytes, heap-allocated and filled procedurally; <code>2</code> is a wall</dd>
     <dt>Drawing</dt><dd>One field actor per cell <em>value</em>, repositioned and drawn per cell; the board carries no geometry</dd>
     <dt>On the retail disc</dt><dd>A disc-wide census of every scene script finds no install site</dd>
-    <dt>Port</dt><dd><code>engine-minigames::tile_board</code> + <code>World::tick_tile_board</code>; <code>LEGAIA_TILE_BOARD_DEMO=1</code> synthesises an install</dd>
+    <dt>Port</dt><dd><code>engine-minigames::tile_board</code> + <code>World::tick_tile_board</code>; <code>LEGAIA_TILE_BOARD_DEMO=1</code> synthesises an install (<a href="#port">port notes</a>)</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="not-locomotion">
   <h2>This is not town movement</h2>
-  <p>Towns use free movement through a separate controller, covered on <a href="field-locomotion.html">field locomotion</a>. The board shares the overlay and reads the same pad, but its one-cell steps, per-cell tile actors and procedural fill are its own. It is a puzzle / board minigame surface that the shipped game leaves script-reachable and unused.</p>
+  <p>Towns use free movement through a separate controller (<code>FUN_801D01B0</code>), covered on <a href="field-locomotion.html">field locomotion</a>. The board shares the overlay and reads the same pad, but its one-cell steps, per-cell tile actors and procedural fill are its own. It is a puzzle / board minigame surface that the shipped game leaves script-reachable and unused (<a href="#open">what that leaves open</a>).</p>
 </section>
 
 <section class="doc-section" id="board">
   <h2>The board and its state machine</h2>
+  <p>A board is a byte per cell, and one controller runs it from install to teardown:</p>
+  <ul class="bullets">
+    <li><strong>In.</strong> Init allocates the cells, spawns the actors and fills the board; the tiles fade in; the player walks to the start cell.</li>
+    <li><strong>Loop.</strong> Each arrival cycles the animated cells, then the input state reads the pad, tests the destination and commits a step, which walks the player to the next cell.</li>
+    <li><strong>Out.</strong> An event tile, a trigger tile or the Triangle quit prompt leads to the fade-out, where the tile actors shrink away; teardown frees the board and the script resumes.</li>
+  </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A tile board. Left: an example eight by five grid of cells showing walls (value 2), terrain (3 to 6), a trigger tile (7), three event tiles (8 to 10), animated tiles (0xB to 0xE) and the player start at column 4, row 0. Right: the walk state machine from init through fade in, walk in, arrival, input, and out through event, trigger or quit to fade out and teardown.">
       <defs><marker id="tb-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -151,47 +158,330 @@
       <path class="dg-edge-dim" d="M860 160 L872 160 L872 322 L790 322 L790 338" marker-end="url(#tb-arrow)"/>
       <path class="dg-edge-dim" d="M860 220 L872 220"/>
     </svg>
-    <figcaption>Left, an illustrative board: the fill is procedural, so no two boards match and none of this layout is disc data. Right, the fifteen-state walk machine. State 0 seats the player at column 4, row 0 without moving the actor, so the walk-in walks them there from wherever they stood.</figcaption>
+    <figcaption>Left, an illustrative board: the fill is procedural, so no two boards match and none of this layout is disc data. Right, the fifteen-state walk machine. State 0 sets the player's cell to column 4, row 0 without moving the actor, so the walk-in walks them there from wherever they stood.</figcaption>
   </figure>
+  <h3 id="states">The fifteen states</h3>
+  <p>The controller is a state machine on the controller actor's <code>+0x54</code>: fifteen states, bounded by <code>sltiu 0xF</code> and dispatched through the jump table at <code>0x801CF65C</code> (PROT 0897 image). Every state ends by falling into the shared <a href="#render-tail">render tail</a> at <code>0x801EFEA0</code>. In the table, <code>d</code> is the frame delta <code>DAT_1F800393</code>, and <code>+0x9C</code> is the controller's fade level, which the fades copy into every tile actor's render scale at <code>+0x72</code>.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>State</th><th>Entry</th><th>Role</th><th>Next</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td><code>0x801EF310</code></td><td>init (<a href="#init">below</a>)</td><td><code>1</code></td></tr>
+      <tr><td><code>1</code></td><td><code>0x801EF680</code></td><td>fade-in: <code>+0x9C += (d * 3) &lt;&lt; 5</code>, clamped at <code>0x1000</code></td><td><code>2</code>, the walk-in</td></tr>
+      <tr><td><code>2</code></td><td><code>0x801EFA88</code></td><td>step the walker toward the target cell centre (<a href="#walk-legs">walk legs</a>)</td><td><code>3</code> on arrival</td></tr>
+      <tr><td><code>3</code></td><td><code>0x801EF6FC</code></td><td>arrival: read the cell under the player; on a plain cell, step every animated cell on the whole board</td><td><code>7</code>, <code>8</code> or <code>4</code></td></tr>
+      <tr><td><code>4</code></td><td><code>0x801EF824</code></td><td>read input, test the destination, commit (<a href="#input">one step</a>)</td><td><code>2</code> or <code>5</code></td></tr>
+      <tr><td><code>5</code></td><td><code>0x801EFBD0</code></td><td>quit prompt (<a href="#quit-prompt">below</a>)</td><td><code>6</code> or <code>4</code></td></tr>
+      <tr><td><code>6</code>, <code>7</code></td><td><code>0x801EFC2C</code></td><td>quit confirmed; trigger cell</td><td><code>9</code></td></tr>
+      <tr><td><code>8</code></td><td><code>0x801EFC38</code></td><td>event cell: the <a href="#flags">flag writes</a></td><td><code>0xB</code></td></tr>
+      <tr><td><code>9</code>, <code>0xB</code></td><td><code>0x801EFCD0</code></td><td><code>+0x54 += 1</code></td><td><code>0xA</code>, <code>0xC</code></td></tr>
+      <tr><td><code>0xA</code>, <code>0xC</code></td><td><code>0x801EFCE4</code></td><td>fade-out: <code>+0x9C -= d &lt;&lt; 8</code></td><td><code>0xD</code> below zero</td></tr>
+      <tr><td><code>0xD</code></td><td><code>0x801EFDA8</code></td><td>park every tile actor at <code>(0x3FC0, 0x3FC0)</code> (<code>FUN_8003D344</code>)</td><td><code>0xE</code></td></tr>
+      <tr><td><code>0xE</code></td><td><code>0x801EFE64</code></td><td>teardown (<a href="#hand-back">below</a>)</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three rows need more than a cell:</p>
+  <ul class="bullets">
+    <li><strong>Arrival (state 3)</strong> routes cell <code>7</code> to state <code>7</code> and cells <code>8..0xA</code> to state <code>8</code>. Otherwise every animated cell <strong>on the whole board</strong> steps <code>0xB &rarr; 0xC &rarr; 0xD &rarr; 0xE &rarr; 0xB</code>, and the machine goes to <code>4</code>.</li>
+    <li><strong>The fade-out and the park (states <code>0xA</code> / <code>0xC</code> and <code>0xD</code>)</strong> both spare one actor: when the player stands on an event tile (cell <code>8..0xA</code>), the slot of that value is skipped, so that tile neither shrinks nor is parked.</li>
+    <li><strong>The quit prompt (state 5)</strong> is entered on the menu edge <code>_DAT_8007B874 &amp; 0x10</code> (Triangle), which also sets <code>+0x9C = 0x1000</code> and the cursor <code>_DAT_8007BB88 = 1</code>.</li>
+  </ul>
+  <h4 id="quit-prompt">The quit prompt</h4>
+  <p>State 5 calls <code>FUN_80031D00</code> and then the two-choice picker <code>FUN_801E9DC8(0x8007BB88, 2, 1)</code>. Up / Down wrap (sound cue <code>0x21</code>); confirm plays cue <code>0x36</code> and cancel cue <code>0x37</code>. A confirm with <code>*0x8007BB88 == 0</code> goes to state <code>6</code>; a confirm on row <code>1</code>, or a cancel, goes back to <code>4</code>.</p>
+</section>
+
+<section class="doc-section" id="install">
+  <h2>Where a board comes from: a 14-byte header in the script</h2>
+  <p>Field-VM op <code>0x49</code>, <strong>sub-op <code>0x05</code></strong>, points the global <code>_DAT_8007B450</code> at a board header carried <strong>inline in the event script</strong>. The data is an operand of the op that installs it, the same pattern <a href="../formats/encounter.html">encounter records</a> use. The header is a <strong>fixed 14-byte structure</strong>: it names the board's size and ids, and never its cells.</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">[0]</span><span class="bm-name">49</span><span class="bm-size">op</span></div>
+    <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">[1] +0</span><span class="bm-name">05</span><span class="bm-size">sub-op</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">[2] +1</span><span class="bm-name">origin X, Z</span><span class="bm-size">2 B</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">[4] +3</span><span class="bm-name">width, height</span><span class="bm-size">2 B</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">[6] +5</span><span class="bm-name">radius, mode</span><span class="bm-size">2 B</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">[8] +7</span><span class="bm-name">flag base A</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">[10] +9</span><span class="bm-name">flag base B</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">[12] +0xB</span><span class="bm-name">player, tile ids</span><span class="bm-size">2 B</span></div>
+  </div>
+  <p class="dg-note">Each cell shows the opcode byte index and, after it, the offset from <code>_DAT_8007B450</code>. The global points at byte <code>[1]</code>, the sub-op, so offset <code>+N</code> is opcode byte <code>[N+1]</code>.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Opcode byte</th><th>Header offset</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>[0]</code></td><td>-</td><td>opcode <code>0x49</code></td></tr>
+      <tr><td><code>[1]</code></td><td><code>+0</code></td><td>sub-op <code>0x05</code></td></tr>
+      <tr><td><code>[2]</code></td><td><code>+1</code></td><td>world tile origin X (added to <code>col</code>)</td></tr>
+      <tr><td><code>[3]</code></td><td><code>+2</code></td><td>world tile origin Z (added to <code>row</code>)</td></tr>
+      <tr><td><code>[4]</code></td><td><code>+3</code></td><td>board width in columns, <code>u8</code></td></tr>
+      <tr><td><code>[5]</code></td><td><code>+4</code></td><td>board height in rows, <code>u8</code></td></tr>
+      <tr><td><code>[6]</code></td><td><code>+5</code></td><td>draw / scan radius around the player</td></tr>
+      <tr><td><code>[7]</code></td><td><code>+6</code></td><td>mode flag: <code>0</code> draws the full board, anything else a window around the player</td></tr>
+      <tr><td><code>[8]..[9]</code></td><td><code>+7..+8</code></td><td>event-flag <strong>base A</strong> (<code>u16</code>, little-endian): the base the event cells set from</td></tr>
+      <tr><td><code>[10]..[11]</code></td><td><code>+9..+0xA</code></td><td>event-flag <strong>base B</strong> (<code>u16</code>, little-endian): the base of the "already done" test</td></tr>
+      <tr><td><code>[12]</code></td><td><code>+0xB</code></td><td>player actor template id</td></tr>
+      <tr><td><code>[13]</code></td><td><code>+0xC</code></td><td>tile-actor template base id (one per drawable cell value)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>To scan a disc for boards, search the decompressed field scripts for the two-byte prefix <code>49 05</code>.</p>
+
+  <h3 id="always-procedural">The cells are always generated, never carried</h3>
+  <p>The op <code>0x49</code> case advances the script cursor by a constant <code>+0xE</code>, whatever <code>width * height</code> is, so the cell array can never be part of the operand stream. Every sub-op-5 board is therefore procedurally generated.</p>
+  <p class="provenance">At <code>0x801E093C..0x801E0948</code> the sub-op-5 arm is <code>beq v1,v0</code> (<code>v0 = 5</code>), then <code>j 0x801E3624</code> with the delay slot <code>addiu fp,fp,0xe</code>.</p>
+  <p>The cell buffer is allocated on the heap at install: <code>DAT_801F35C0 = FUN_80017888(0, width * height)</code> at <code>0x801EF3E8..0x801EF3F4</code>, with <code>width</code> and <code>height</code> read again from the header (<code>_DAT_8007B450[3]</code> / <code>[4]</code>). That is exactly one byte per cell, unpadded.</p>
+  <ul class="bullets">
+    <li><strong>The allocator.</strong> <code>FUN_80017888</code> is the logging wrapper over the game's allocator <code>FUN_8002B468</code>: a best-fit walk of a doubly-linked free list, <code>(size + 3) &amp; ~3</code> alignment, heap index in <code>a0</code>. Its failure arm prints <code>malloc err size %d</code> and bumps a byte counter at <code>gp+0x510</code>.</li>
+    <li><strong>One writer.</strong> The pointer has exactly <strong>one</strong> writer in the disc corpus (12 references across 84 images, one store), so this is the allocation.</li>
+  </ul>
+
+  <h3 id="fill">The fill runs three phases</h3>
+  <p>The fill at <strong><code>0x801EF334</code></strong> is an interior label of the walk state machine, not a function (<a href="#address-note">address note</a>). It runs three phases over the fresh buffer:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Phase</th><th>Addresses</th><th>Writes</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Base fill</td><td><code>0x801EF418..0x801EF450</code></td><td><code>rand() % 6 + 2</code></td><td>every one of the <code>width * height</code> cells</td></tr>
+      <tr><td>Animated tiles</td><td><code>0x801EF484..0x801EF500</code></td><td>four cells, values <code>0xB</code>, <code>0xC</code>, <code>0xD</code>, <code>0xE</code></td><td>each at <code>rand() % (width * height)</code>: anywhere on the <strong>whole</strong> board</td></tr>
+      <tr><td>Event tiles</td><td><code>0x801EF508..0x801EF5B0</code></td><td>three cells, values <code>8</code>, <code>9</code>, <code>0xA</code></td><td><code>col = rand() % width</code>, <code>row = rand() % ((height+1)&gt;&gt;1) + (height&gt;&gt;1)</code>: the <strong>bottom half</strong> only</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>The <code>% 6</code></strong> is a magic-multiplier divide (<code>lui s1,0x2aaa; ori s1,s1,0xaaab</code>), a multiply back by six, a <code>subu</code>, then <code>addiu v0,v0,2</code>.</li>
+    <li><strong>The four animated tiles are four distinct values</strong>, not four <code>0xB</code>s (<code>addiu a0,s3,0xb</code> with <code>s3</code> = 0..3), and only the event tiles use the half-height modulus.</li>
+    <li><strong>The start cell is not protected.</strong> A trigger tile dropped there ends the board on arrival.</li>
+  </ul>
+
+  <h3 id="init">What init does around the fill</h3>
+  <p>State 0 allocates the cell buffer and the tile-actor table, spawns the player and the tile actors from the header's ids, and runs the fill. Its tail then:</p>
+  <ul class="bullets">
+    <li>clears system flags <code>A..A+3</code> (<code>FUN_8003CE34</code>; <code>A</code> is header <code>+7</code>);</li>
+    <li>seats the player <em>cell</em> at column <code>4</code>, row <code>0</code> (<code>sw</code> at <code>0x801EF634</code> / <code>0x801EF640</code>) without moving the actor, with the walk-in target <code>(hdr[1] * 128 + 0x240, hdr[2] * 128 + 0x40)</code> (<code>0x801EF650</code> / <code>0x801EF67C</code>);</li>
+    <li>saves the octant <code>_DAT_8007B5F0</code> into <code>DAT_801F35C4</code>, and zeroes <code>+0x9C</code>.</li>
+  </ul>
+  <p>Because the cell is seated without moving the actor, the walk-in (state 2) walks the actor there from wherever it stood, and the arrival pass then runs on the start cell.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a board narrower than five columns</p>
+    <p>Column 4 is fixed, so a board narrower than five columns seats the player off its east edge. Every read of the cell under the player indexes the buffer flat as <code>row * width + col</code> with no column bound, so on such a board the read lands on a cell of a later row (<code>TileBoard::cell_under_player</code> in the port).</p>
+    <p>The reads are the arrival (<code>0x801EF700..0x801EF734</code>), the walker's octant (<code>0x801EF87C..0x801EF89C</code>), and the exit fade's and the park's event-tile tests (<code>0x801EFD18..0x801EFD58</code>, <code>0x801EFDA8..0x801EFDE8</code>).</p>
+  </aside>
+
+  <h3 id="runtime-state">Runtime state</h3>
+  <table class="data-table">
+    <thead><tr><th>Address</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td><code>DAT_801F35C0</code></td><td>the mutable <code>width x height</code> cell buffer (heap)</td></tr>
+      <tr><td><code>DAT_801F35C8</code> / <code>DAT_801F35CC</code></td><td>player cell column / row</td></tr>
+      <tr><td><code>DAT_801F35D0</code> / <code>DAT_801F35D4</code></td><td>walk target (world X / Z)</td></tr>
+      <tr><td><code>DAT_801F35BC</code></td><td>per-cell-value tile-actor table (<code>0x3C</code> bytes, about 15 entries; heap)</td></tr>
+      <tr><td><code>DAT_801F35C4</code></td><td>the saved camera octant <code>gp+0x2D8</code></td></tr>
+      <tr><td><code>DAT_801F35E0</code></td><td>2-byte-stride <code>(col, row)</code> of the three event tiles</td></tr>
+    </tbody>
+  </table>
+  <aside class="callout">
+    <p class="callout-title">The board lives in the field overlay only</p>
+    <p>Every install, walk, fill and render site lives in PROT 0897 and is reached from the field VM. The <code>_DAT_8007B450</code> references in the minigame overlays (dance, slot machine, Baka Fighter, fishing) all sit inside one shared library function, <code>FUN_801E5B4C</code>, the equipment / stat <strong>comparison-panel renderer</strong>. It is 2228 bytes, byte-identical across the dance, cutscene, world-map and slot-machine overlay dumps, and it reads <code>_DAT_8007B450</code> only as a boolean layout hint (<code>== 0</code> gives a row pitch of <code>0xE</code>, anything else <code>0xD</code>).</p>
+    <p>The dance-core functions (<code>FUN_801CF470</code> / <code>FUN_801D1AF4</code> / <code>FUN_801D231C</code>) do not touch it.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="cells">
   <h2>Cell values</h2>
+  <p>Cells are indexed <code>board[row * width + col]</code>. A cell's value decides whether it can be entered and what arriving on it does:</p>
   <div class="table-wrap">
-  <table>
+  <table class="data-table">
     <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>2</code></td><td><strong>wall</strong>: a destination cell of 2 rejects the move</td></tr>
-      <tr><td><code>3..6</code></td><td>walkable terrain; writes the facing octant <code>(v - 3) * 2</code></td></tr>
+      <tr><td><code>3..6</code></td><td>walkable terrain types; standing on one writes the camera octant <code>_DAT_8007B5F0 = (v - 3) * 2</code> (<a href="#octant">below</a>)</td></tr>
       <tr><td><code>7</code></td><td>trigger: routes the walk machine to its exit</td></tr>
-      <tr><td><code>8..0xA</code></td><td>event tile: consumes the header&rsquo;s two flag bases, and the walker stops half a step short of its centre</td></tr>
-      <tr><td><code>0xB..0xE</code></td><td>animated: every plain arrival steps each one <code>0xB &rarr; 0xC &rarr; 0xD &rarr; 0xE &rarr; 0xB</code> across the <em>whole</em> board</td></tr>
-      <tr><td>other</td><td>plain floor</td></tr>
+      <tr><td><code>8..0xA</code></td><td>event tile: consumes the header&rsquo;s two flag bases (<a href="#flags">below</a>), and the walker stops half a step short of its centre</td></tr>
+      <tr><td><code>0xB..0xE</code></td><td>animated: every plain arrival steps each one <code>0xB &rarr; 0xC &rarr; 0xD &rarr; 0xE &rarr; 0xB</code> across the <em>whole</em> board; standing on one writes the same octant formula as <code>3..6</code></td></tr>
+      <tr><td>other</td><td>plain walkable floor</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each tile is <code>0x80</code> world units and the walker sits on the centre: <code>world = (header_origin + cell) * 0x80 + 0x40</code> on each axis.</p>
+  <p>Each tile is <code>0x80</code> (128) world units and the walker sits on the tile centre:</p>
+  <pre class="formula">world_x = (header[+1] + col) * 0x80 + 0x40
+world_z = (header[+2] + row) * 0x80 + 0x40</pre>
+  <p class="provenance">Walk state machine, state 4, target-position setup.</p>
+
+  <h3 id="octant">Terrain turns the controls: the walker's octant store</h3>
+  <p>Standing on a cell sets the camera octant, and the octant is what the pad remap rotates by, so terrain types turn the controls. The store is a cluster of instructions at <code>0x801EF8A4..0x801EF8CC</code> in the walk machine:</p>
+  <pre><code>801ef89c  lbu   s3, (v0)          ; the cell byte
+801ef8a4  addiu v1, s3, -3        ; v1 = cell - 3, and it is NOT recomputed below
+801ef8a8  sltiu v0, v1, 4         ; band 1: cells 3..6
+801ef8ac  beqz  v0, 801ef8bc
+801ef8b0  sw    zero, -0x4a10(a0) ; DELAY SLOT - always runs, taken or not
+801ef8b4  sll   v0, v1, 1
+801ef8b8  sw    v0, -0x4a10(a0)   ; gp+0x2D8 = (cell - 3) * 2
+801ef8bc  addiu v0, s3, -0xb      ; band 2: cells 0x0B..0x0E
+801ef8c0  sltiu v0, v0, 4
+801ef8c4  beqz  v0, 801ef8d0
+801ef8c8  sll   v0, v1, 1         ; DELAY SLOT - still (cell - 3) * 2
+801ef8cc  sw    v0, -0x4a10(a0)</code></pre>
+  <p>Two things in it are easy to misread:</p>
+  <ul class="bullets">
+    <li><strong>Every walkable cell clears the octant first.</strong> The <code>sw zero</code> at <code>0x801EF8B0</code> sits in a branch <strong>delay slot</strong> (the instruction after a MIPS branch, which runs whether or not the branch is taken). A cell outside both bands therefore leaves the octant at 0.</li>
+    <li><strong>The animated band aliases onto the terrain band.</strong> The second band's shift, in the delay slot at <code>0x801EF8C8</code>, reuses <code>v1</code>, which is still <code>cell - 3</code> and not <code>cell - 0xB</code>. So the animated tiles <code>0x0B..0x0E</code> store <code>16</code>, <code>18</code>, <code>20</code>, <code>22</code>, which the pad remapper's <code>&amp; 7</code> folds onto octants <code>0</code>, <code>2</code>, <code>4</code>, <code>6</code>: the even half of the <code>3..6</code> band.</li>
+  </ul>
+  <p><code>0x801EF320</code> saves the incoming <code>gp+0x2D8</code> into <code>0x801F35C4</code> on entry and <code>0x801EFE7C</code> restores it on exit: a save / restore pair, not a third write. The octant is a plain scene-authored word, not a camera reading; its complete writer and reader census is on <a href="script-vm-menuctrl.html#map">menu control</a> (op <code>0x4C</code> nibble 2).</p>
 </section>
 
 <section class="doc-section" id="input">
-  <h2>One step</h2>
-  <ol>
-    <li>A Triangle edge opens the quit prompt.</li>
-    <li>The held pad is remapped through a quantised 45-degree rotation, so &ldquo;screen up&rdquo; follows the octant the scene authored.</li>
-    <li>One direction is decoded, the destination cell is bounds-checked and tested against <code>2</code>; a wall or the edge is a bonk and the state stays put.</li>
-    <li>An accepted step commits the new cell and walks the actor to its centre, each axis clamped to <code>0x20</code> a tick.</li>
+  <h2>One step: input, collision, commit</h2>
+  <p>The input state (state 4) handles one press in this order:</p>
+  <ol class="seq">
+    <li><strong>Quit.</strong> If the menu-button edge (<code>_DAT_8007B874 &amp; 0x10</code>, a new Triangle press) is set, go to state <code>5</code>, the quit prompt.</li>
+    <li><p><strong>Remap.</strong> Read the held pad <code>_DAT_8007B850</code> and remap it through <code>FUN_800467E8</code>, so that "screen up" maps to the world direction the current octant names.</p>
+      <p>The remap is a <strong>quantised 45-degree rotation</strong>. It isolates the direction bits (<code>mask &amp; 0xF000</code>), finds their index in the 8-entry compass ring <code>DAT_800766FC</code> (diagonals included), and re-emits <code>ring[(index + gp[0x2D8]) &amp; 7]</code>. <code>gp[0x2D8]</code> is the scene-authored <a href="#octant">octant</a>.</p></li>
+    <li><p><strong>Decode.</strong> Decode one direction from the remapped mask, in this priority order:</p>
+      <table class="data-table compact narrow">
+        <thead><tr><th>Mask bit</th><th>Delta</th></tr></thead>
+        <tbody>
+          <tr><td><code>0x1000</code></td><td><code>row + 1</code></td></tr>
+          <tr><td><code>0x4000</code></td><td><code>row - 1</code></td></tr>
+          <tr><td><code>0x2000</code></td><td><code>col + 1</code></td></tr>
+          <tr><td><code>0x8000</code></td><td><code>col - 1</code></td></tr>
+          <tr><td>none</td><td>no move</td></tr>
+        </tbody>
+      </table>
+      <p>Screen-up (<code>0x1000</code>) walks row <code>+1</code>, into the board from the row-0 start cell, as <code>0x1000</code> walks <code>Z+</code> on the field.</p></li>
+    <li><strong>Reject.</strong> When the candidate is out of bounds <strong>or</strong> <code>board[candidate] == 2</code>, play the bonk (<code>FUN_80035BD0(0x23)</code>) and stay put.</li>
+    <li><p><strong>Accept.</strong> Otherwise play the step cue (<code>FUN_80035B50(0x21)</code>), compute the target world position, commit <code>DAT_801F35C8/CC = candidate</code>, and go to state <code>2</code>.</p>
+      <p>The target is the candidate cell's centre, <code>((origin + idx) &lt;&lt; 7) + 0x40</code> per axis, <strong>except onto an event cell</strong> (<code>8..0xA</code>, the unsigned <code>cell - 8 &lt; 3</code> test at <code>0x801EFA0C</code>). There the target is pulled back by half the step:</p>
+      <pre class="formula">target = centre - (((origin + new) &lt;&lt; 7) - ((origin + old) &lt;&lt; 7)) * 4 &gt;&gt; 3</pre>
+      <p>So the walker stops on the edge it shares with the cell it came from (<code>0x801EFA1C..0x801EFA70</code>). The player cell is committed to the event cell all the same (<code>0x801EFA74..0x801EFA80</code>).</p></li>
   </ol>
+
+  <h3 id="walk-legs">The walk legs: clip, cue and facing</h3>
+  <p>State 4's accept and state 2 each drive the walker's animation clip, and state 2 turns the walker. Addresses are in the PROT 0897 image at base <code>0x801CE818</code>.</p>
+  <dl class="kv terms">
+    <dt>Accept</dt>
+    <dd>The step cue goes through the sound ring's push producer (<code>FUN_80035B50(0x21)</code>). Then the clip base <code>_DAT_8007BDD8 = 3</code> and the walker's clip id <code>+0x5C = leader * 7 + 3</code> (<code>sllv</code> by 3, minus the leader, plus 3) are set and bound at once through <code>FUN_800204F8</code>. The arm stores state <code>2</code> at <code>0x801EFA84</code> and falls straight into it, so the first step moves on the accepting tick. <code>0x801EF990..0x801EF9D0</code>.</dd>
+    <dt>Refuse</dt>
+    <dd>The bonk goes through the overwrite producer (<code>FUN_80035BD0(0x23)</code>). State 4 reads the held pad again every game tick, so a direction held into a wall repeats the bonk at that rate. <code>0x801EF980</code>.</dd>
+    <dt>Moving</dt>
+    <dd>The remaining delta on each axis is clamped to <code>&plusmn;0x20</code> and added to <code>+0x14</code> / <code>+0x18</code>, and the facing <code>+0x26 = octant &lt;&lt; 9</code> is set from the delta's signs (table below). <code>0x801EFAFC..0x801EFBCC</code>.</dd>
+    <dt>Arrived</dt>
+    <dd>With both deltas zero on entry: the clip base <code>2</code> and <code>+0x5C = leader * 7 + 2</code>, bound, then state <code>3</code>. No facing is written. <code>0x801EFAC0..0x801EFAF8</code>.</dd>
+  </dl>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Octant</th><th>Delta signs (X, Z)</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td><code>(0, -)</code></td></tr>
+      <tr><td><code>1</code></td><td><code>(-, -)</code></td></tr>
+      <tr><td><code>2</code></td><td><code>(-, 0)</code></td></tr>
+      <tr><td><code>3</code></td><td><code>(-, +)</code></td></tr>
+      <tr><td><code>4</code></td><td><code>(0, +)</code></td></tr>
+      <tr><td><code>5</code></td><td><code>(+, +)</code></td></tr>
+      <tr><td><code>6</code></td><td><code>(+, 0)</code></td></tr>
+      <tr><td><code>7</code></td><td><code>(+, -)</code></td></tr>
+    </tbody>
+  </table>
+  <p>The clip id is the party leader's stride plus the base, with neither the <code>4C CE</code> override nor the <code>99</code> sentinel that the field's own settle routine reads.</p>
 </section>
 
 <section class="doc-section" id="flags">
   <h2>What an event tile writes</h2>
-  <p>With <code>v = cell - 8</code> and the header&rsquo;s two bases <code>A</code> and <code>B</code>, state 8 <strong>sets</strong> system flag <code>A + v + 1</code>, <strong>tests</strong> flag <code>B + v</code>, and when that test is clear also sets flag <code>A</code>. Each of the three event cells owns one flag above the base, the base records &ldquo;an event cell was reached&rdquo;, and the <code>B</code> bank lets a script pre-mark cells whose reach should not raise it.</p>
-  <p>The board ends by zeroing a byte in the scene control block. The op-<code>0x49</code> subsystem actor polls it, retires, and the parked opcode reads that as done and advances past its operand block.</p>
+  <p>With <code>v = cell - 8</code> and the header&rsquo;s two bases read through the sign-extending halfword reader <code>FUN_8003CE9C</code> (<code>A</code> = <code>+7</code>, <code>B</code> = <code>+9</code>), state 8 does three things to the system-flag bank <code>DAT_80085758</code>:</p>
+  <ul class="bullets">
+    <li>it <strong>sets</strong> system flag <code>A + v + 1</code> (<code>FUN_8003CE08</code>);</li>
+    <li>it <strong>tests</strong> flag <code>B + v</code> (<code>FUN_8003CE64</code>);</li>
+    <li>when that test is clear it also <strong>sets</strong> flag <code>A</code>.</li>
+  </ul>
+  <p>Each of the three event cells owns one flag above the base, the base records &ldquo;an event cell was reached&rdquo;, and the <code>B</code> bank lets a script pre-mark cells whose reach should not raise it.</p>
+  <h3 id="hand-back">How the board hands control back</h3>
+  <p>Teardown (state <code>0xE</code>) frees the cell buffer and the tile-actor table <code>DAT_801F35BC</code> through <code>FUN_80017B94</code>, the wrapper that matches the allocator's (<code>0x801EFE78</code> / <code>0x801EFE88</code>; it decrements the live-allocation count at <code>gp+0x488</code> that <code>FUN_80017888</code> raises). It restores <code>_DAT_8007B5F0</code> from <code>DAT_801F35C4</code> and zeroes the scene control block's <code>+0x3E</code>. The per-scene control-block reset zeroes <code>_DAT_8007B450</code>, not the buffer pointer.</p>
+  <p>Zeroing <code>+0x3E</code> is how the board ends. The op-<code>0x49</code> subsystem actor (descriptor <code>0x8007065C</code>) polls it (<code>0x801F163C..0x801F16AC</code>), retires, and sets <code>_DAT_8007B450 = 1</code>. The parked op reads that as "done" and advances past its operand block.</p>
+</section>
+
+<section class="doc-section" id="rendering">
+  <h2>Drawing: actors standing on cells</h2>
+  <p>The board carries <strong>no geometry or texture data</strong>, only ids and dimensions. It draws real field <strong>actors</strong> keyed by cell value: <code>DAT_801F35BC[cell]</code> selects the actor for each cell.</p>
+  <ul class="bullets">
+    <li><strong>Slot <code>0</code></strong> is the player, spawned from the header's <code>+0xB</code> template id.</li>
+    <li><strong>Slots <code>2..14</code></strong> are the tile actors, spawned from the header's <code>+0xC</code> base id as <code>header[+0xC] + (slot - 2)</code>.</li>
+  </ul>
+  <p><code>DAT_801F35BC</code> is a <strong>runtime</strong> pointer array that the install fills, not a table of art on the disc. One actor backs each cell value, so the renderer moves it to each cell centre and draws it there, cell after cell.</p>
+
+  <h3 id="render-tail">The render tail is not a function</h3>
+  <p>The renderer at <code>0x801EFEA0</code> is the tail block of the walk state machine <code>FUN_801EF2B0</code>. Nineteen <code>j</code> / <code>beq</code> sites spread across the machine's cases enter it, and it runs to that routine's own epilogue at <code>0x801F03E8</code>. Every case ends by falling into one shared draw pass:</p>
+  <ol class="seq">
+    <li><strong>Read the state again</strong> at <code>actor[+0x54]</code>. States <code>0</code> and <code>0xE</code> draw nothing and return.</li>
+    <li><strong>State 5 draws its panel first:</strong> a box through <code>FUN_8002C69C(0x64, 0x5C, 0x78, 0x28)</code>, three strings through <code>FUN_80036888</code>, and a selection highlight through <code>FUN_8002B994</code> keyed on <code>_DAT_8007BB88</code>.</li>
+    <li><strong>The board pass.</strong> Every other state, and state 5 after its panel, falls into the board pass, which forks on the header's <code>+6</code> mode flag (table below).</li>
+  </ol>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Header <code>+6</code></th><th>Draw set</th><th>Cells skipped</th><th>Fixed-slot pass after</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code> (full board)</td><td>every cell of the board</td><td>value <code>&lt; 2</code></td><td>no: returns straight to the epilogue</td></tr>
+      <tr><td>non-zero (windowed)</td><td>the <code>+5</code>-radius square around the player cell, clamped to <code>[0, width)</code> / <code>[0, height)</code></td><td>value <code>&lt; 2</code> <strong>and</strong> values <code>8..0xA</code></td><td>yes</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Both arms walk rows in the outer loop and columns in the inner one. They step the world position by <code>0x80</code> per cell rather than recomputing it, look the cell value up in <code>DAT_801F35BC[value]</code>, store the position into the actor's <code>+0x14</code> / <code>+0x18</code>, commit it through <code>FUN_8003D344</code> and draw through <code>FUN_8001B964</code>.</p>
+  <h4>The fixed-slot pass (windowed mode only)</h4>
+  <p>After the window, the tail walks tile-actor slots <code>2..14</code> once more. Slots <code>8</code>, <code>9</code> and <code>0xA</code>, the three event tiles, take their <code>(col, row)</code> from the table at <code>DAT_801F35E0</code> and are positioned and drawn at board coordinates. Every other slot is moved to <code>(0x3FC0, 0x3FC0)</code> and <strong>not</strong> drawn, which stops the shared per-value actor from being left standing at the last cell the board pass moved it to.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the full-board arm advances its cursor only on a drawn cell</p>
+    <p>The windowed arm computes <code>row * width + col</code> on each iteration. The full-board arm instead keeps a running index that it increments inside the draw branch, so a skipped cell leaves it pointing at the same byte for the next <code>(row, col)</code>. No retail board can show this: the fill never writes a value below <code>2</code>, so the skip branch never runs.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="port">
+  <h2>In the port</h2>
+  <p>Three pieces carry the mode:</p>
+  <dl class="kv">
+    <dt>Rules</dt><dd><code>legaia_engine_minigames::tile_board</code> holds the board, the header parse, the procedural fill, the octant / step decode and the event-flag writes.</dd>
+    <dt>Drawing</dt><dd><code>legaia_engine_world_views::tile_board</code> holds the per-cell draw assembly, which reads the <code>World</code>.</dd>
+    <dt>Driver</dt><dd><code>World::tick_tile_board</code> runs the walk state machine off op <code>0x49</code> sub-5.</dd>
+  </dl>
+  <p>Since no scene provides a board, the native play window's <code>LEGAIA_TILE_BOARD_DEMO=1</code> synthesises a retail-shaped install near the player.</p>
+  <h3>Event tiles outside the window still draw</h3>
+  <p>The fill keeps the event tiles' scatter points (<code>TileBoard::event_tiles</code>, the table at <code>DAT_801F35E0</code>), and the windowed board's draw list ends with the fixed-slot pass: each event tile at its scatter point. So an exit outside the window still draws, and an event tile that a later scatter overwrote draws on the cell that overwrote it. The retail <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> holds the board pass draw for draw against the render tail's model draws on the fade-in frames.</p>
+  <h3>Timing: the board runs on the vsync</h3>
+  <ul class="bullets">
+    <li><strong>The walk</strong> moves <code>TILE / 8</code> a tick, which at the field's <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> of <code>2</code> is retail's <code>&plusmn;0x20</code> a game frame. The kernel differential holds state 2's position and facing to the walker frame by frame at that step.</li>
+    <li><strong>The arrival</strong> keeps retail's latency on the game-frame grid. State 2 finds the delta spent on the game frame <em>after</em> the one that closed on the centre, binds the idle clip and steps to <code>3</code> (<code>TileBoardState::walk_spent</code> carries the closing frame across the vsyncs between). The arrival pass runs on the game frame after that, falling into state 4.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="open">
+  <h2>What is open</h2>
+  <ul class="bullets">
+    <li><strong>No retail scene installs a board.</strong> A walk of every partition record of all scene MANs (the scripted-table and v12-embedded forms, with the field-VM disassembler), plus a raw byte-pair sweep, finds zero op-<code>0x49</code> sub-5 sites. The <a href="../tooling/field-op-census.html">field-op census</a> agrees: <code>asset field-op-census --only "49 05"</code> finds <strong>0</strong> clean occurrences, and its single non-clean decode (in <code>deene</code>'s event carrier) sits past a decode error.</li>
+    <li><strong>The tile art and the board's height have no retail reference.</strong> The intended per-cell tile <em>art</em> (the header's <code>+0xC</code> template base) and the board-plane Y cannot be read, because no <code>+0xC</code> value exists on the disc. Only a live capture of a debug-menu entry into the mode, recording the installed header's <code>+0xB</code> / <code>+0xC</code> and the board-plane Y, could pin them.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="evidence">
+  <h2>Evidence</h2>
+  <table class="data-table">
+    <thead><tr><th>What</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Install</td><td>field-VM op <code>0x49</code> in <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code> (<code>_DAT_8007b450 = pbVar47</code> arms the header pointer)</td></tr>
+      <tr><td>Walk state machine</td><td><code>overlay_0897_801ef2b0.txt</code>, jump table read from the PROT 0897 image; a denser duplicate of the state-4 logic appears inside <code>overlay_0897_801f7b88.txt</code></td></tr>
+      <tr><td>Render tail</td><td><code>overlay_0897_801efea0.txt</code></td></tr>
+      <tr><td>Pad remap</td><td><code>800467e8.txt</code></td></tr>
+      <tr><td>Minigame references</td><td><code>overlay_dance_801e5b4c.txt</code></td></tr>
+      <tr><td>Single writer of <code>DAT_801F35C0</code></td><td><code>find-gp-relative-refs.py --va 0x801f35c0</code></td></tr>
+    </tbody>
+  </table>
+  <h3 id="address-note">Address note: there is no <code>FUN_801E0B1C</code></h3>
+  <p>Two addresses that appear in dump filenames are not functions:</p>
+  <ul class="bullets">
+    <li><strong><code>0x801E0B1C</code> (the procedural fill).</strong> The dump filed under that name was produced with the field overlay loaded at base <code>0x801C0000</code> instead of its correct base <code>0x801CE818</code>, so every address in it is short by exactly <code>0xE818</code>: <code>0x801E0B1C + 0xE818 = 0x801EF334</code>. At <code>0x801E0B1C</code> the overlay actually holds <code>addiu v0,v0,-5</code>, part of an unrelated operand-nibble table lookup. <code>0x801EF334</code> is not a function entry either. It is an <strong>interior label of <code>FUN_801EF2B0</code></strong>, promoted to a fake <code>FUN_</code> entry by the label-call idiom (a jump target inside a function that the decompiler renders as a call).</li>
+    <li><strong><code>0x801E0F3C</code> (the board renderer).</strong> The same <code>+0xE818</code> print of the render tail <code>0x801EFEA0</code>; <code>overlay_0897_801e0f3c.txt</code> is a second print of its instructions.</li>
+  </ul>
+  <p>The walk machine's extent is <code>0x801EF2B0..0x801F03EC</code>: the epilogue at <code>0x801F03E8</code> (<code>jr ra</code> / <code>addiu sp,sp,0x48</code>, unwinding the <code>addiu sp,sp,-0x48</code> at the entry), 1104 instructions from the top. It is not <code>..0x801EFE9C</code>, which stops at the last instruction <em>before</em> the render tail and cuts the routine's whole draw half out of view.</p>
+  <p><code>func_0x800204f8</code>, also called on the install path, is the move-table consumer, not an allocator.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>The header layout, the procedural fill, the octant store, the walk legs and the render tail are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/tile-board.md" target="_blank" rel="noopener"><code>docs/subsystems/tile-board.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="script-vm.html">Field / event VM</a>

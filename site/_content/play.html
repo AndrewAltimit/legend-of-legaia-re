@@ -99,13 +99,24 @@
    and its first button row fit on screen at once - a wide-but-short window
    gets a smaller centred canvas instead of one taller than the window. */
 .play-viewport .play-canvas-wrap {
-  max-width: max(320px, calc((100vh - var(--topbar-h) - 9rem) * 4 / 3));
+  max-width: max(320px, calc((100vh - var(--topbar-h) - 9rem) * var(--play-aspect, 4 / 3)));
   /* what is on screen, where a phone's address bar makes `100vh` taller */
-  max-width: max(320px, calc((100dvh - var(--topbar-h) - 9rem) * 4 / 3));
+  max-width: max(320px, calc((100dvh - var(--topbar-h) - 9rem) * var(--play-aspect, 4 / 3)));
   margin-inline: auto;
 }
 @media (max-width: 980px) {
   .play-viewport .play-canvas-wrap { max-width: none; margin-inline: 0; }
+}
+/* A phone on its side is under 980px wide too, and a full-width picture
+   there is taller than the screen at any aspect (an 844 x 390 screen drew a
+   16:9 picture 449px tall). The picture keeps the screen's height under the
+   top bar instead, centred, with the touch pad over it as in fullscreen. */
+@media (max-width: 980px) and (orientation: landscape) {
+  .play-viewport .play-canvas-wrap {
+    max-width: calc((100vh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3));
+    max-width: calc((100dvh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3));
+    margin-inline: auto;
+  }
 }
 
 .play-canvas-wrap { position: relative; }
@@ -223,7 +234,7 @@ body.xw-preview .touch-pad { display: none; }
    one. A screen near 4:3 has no letterbox to give, and keeps the pad over it. */
 .play-screen:fullscreen {
   --fs-wrap-w: min(calc(100vw - 2 * var(--play-fs-pad)),
-                   calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+                   calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   --fs-side: calc((100vw - var(--fs-wrap-w)) / 2);
   --fs-col: min(170px, calc(var(--fs-side) - 16px));
 }
@@ -360,9 +371,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   flex: none; margin: 0;
   /* the viewport-height width cap must not shrink fullscreen */
   width: min(calc(100vw - 2 * var(--play-fs-pad)),
-             calc((100vh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+             calc((100vh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   width: min(calc(100vw - 2 * var(--play-fs-pad)),
-             calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+             calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   max-width: none;
 }
 /* PSX rasterisation sizes the wrap to a whole multiple of the 320 x 240 stage
@@ -433,6 +444,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   color: var(--text-dim); padding: 0.45rem 0.2rem 0.2rem; font-family: var(--font-mono);
 }
 .play-btn-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+/* With the readout bar hidden the buttons would sit against the picture:
+   keep the gap the bar gives when it shows. */
+.play-hud[style*="display: none"] + .play-btn-row { margin-top: 0.7rem; }
 .play-btn-row button {
   background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
   padding: 0.28rem 0.55rem; font-family: var(--font-mono); font-size: 0.74rem; cursor: pointer;
@@ -497,6 +511,15 @@ div.play-vis-head { cursor: default; }
 .play-vis-tag.is-enh { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .play-vis-tag.is-retail { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }
 .play-vis-desc { margin: 0.25rem 0 0; font-size: 0.74rem; color: var(--text-muted); line-height: 1.45; }
+/* The long form of a row's description. It used to be the row's `title`,
+   which a touch screen never shows; it is text one tap away instead. */
+.play-vis-more { margin-top: 0.3rem; font-size: 0.74rem; color: var(--text-muted); line-height: 1.5; }
+.play-vis-more > summary { cursor: pointer; color: var(--text-dim); font-family: var(--font-mono); font-size: 0.7rem; }
+.play-vis-more > summary:hover { color: var(--accent); }
+.play-vis-more > p { margin: 0.3rem 0 0; }
+.play-vis-more > ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.play-vis-more > ul > li { margin: 0.3rem 0; }
+.play-vis-more-actions { margin: -0.2rem 0 0.5rem; }
 
 /* Saves card (export / import / block chooser status line). */
 .play-save-import { display: block; margin-top: 0.45rem; font-size: 0.74rem; color: var(--text-muted); }
@@ -706,7 +729,8 @@ div.play-vis-head { cursor: default; }
                game's own chrome draws over the text layer. -->
           <div class="play-mg-caption" id="play-mg-caption" hidden></div>
         </div>
-        <div class="play-hud">
+        <!-- Off by default; the Diagnostics box and F1 show it. -->
+        <div class="play-hud" style="display: none">
           <span><b>Scene</b> <span id="hud-scene">-</span></span>
           <span><b>Mode</b> <span id="hud-mode">-</span></span>
           <span><b>FPS</b> <span id="hud-fps">0</span></span>
@@ -735,7 +759,7 @@ div.play-vis-head { cursor: default; }
           </label>
           <label class="play-dev-menu"
                  title="The readout bar under the picture (the native F1 and its diagnostic rows, on its Tools page).">
-            <input type="checkbox" id="play-diag-rows" checked> Diagnostics
+            <input type="checkbox" id="play-diag-rows"> Diagnostics
           </label>
           <label class="play-dev-menu"
                  title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Retail-faithful forces it off.">
@@ -744,6 +768,10 @@ div.play-vis-head { cursor: default; }
           <label class="play-dev-menu"
                  title="Photosensitivity guard: slew-limit the palette light animations so scenes like the koin3 dance floor cannot strobe (the native launcher's Reduce flashing row, persisted with the other options). Off restores retail's full-swing palette steps.">
             <input type="checkbox" id="play-reduce-flashing"> Reduce flashing
+          </label>
+          <label class="play-dev-menu"
+                 title="Pause when not focused: hold the game still while you are in another window or tab (the native launcher's row of the same name, persisted with the other options). Off, the default, keeps the game running, for streaming.">
+            <input type="checkbox" id="play-pause-on-blur"> Pause when not focused
           </label>
           <label class="play-volume" title="Music level, 0-10 (8 is the retail mix): the mixer's BGM bus, the native launcher's Music volume row. Persisted with the other options.">
             Music <input type="range" id="play-bgm-volume" min="0" max="10" step="1" value="8">
@@ -770,7 +798,7 @@ div.play-vis-head { cursor: default; }
             switch a piece of the PS1&rsquo;s own drawing. The key beside a row toggles it from the
             game window, here and in the desktop build.</p>
           <div class="play-vis-actions">
-            <label class="play-dev-menu" title="Look and feel - the desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Retail-faithful plus PSX rasterisation. Custom: any other mix; picking it from Original goes back to the mix you left.">
+            <label class="play-dev-menu">
               Look and feel
               <select id="play-look-and-feel">
                 <option value="Enhanced">Enhanced</option>
@@ -778,19 +806,26 @@ div.play-vis-head { cursor: default; }
                 <option value="Custom">Custom</option>
               </select>
             </label>
-            <label class="play-dev-menu" title="Retail-faithful (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.">
+            <label class="play-dev-menu">
               <input type="checkbox" id="play-retail-mode"> Retail-faithful (all enhancements off; your settings kept)
             </label>
-            <button id="play-visuals-reset" type="button"
-                    title="Put every setting in this panel back to the port's shipped defaults (stored like your other options).">Reset to defaults</button>
+            <button id="play-visuals-reset" type="button">Reset to defaults</button>
           </div>
+          <details class="play-vis-more play-vis-more-actions"><summary>What these three controls do</summary>
+            <ul>
+              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - Retail-faithful plus PSX rasterisation. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
+              <li><strong>Retail-faithful.</strong> Retail-faithful (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
+              <li><strong>Reset to defaults.</strong> Put every setting in this panel back to the port's shipped defaults (stored like your other options).</li>
+            </ul>
+          </details>
           <ul class="play-vis-list">
-            <li class="play-vis-row" title="Enhanced lighting: a time-of-day mood over the baked shading, real point lights at the scene's lamps and glowing props, emissive surfaces (the Genesis Tree) and soft halos (the native window's I toggle, persisted). Not retail - the game's own render has no light source; untick for the faithful shading. Presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-dyn-light"> <span class="play-vis-name">Enhanced lighting</span> <kbd>I</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A time-of-day mood, real lamp lights, glowing props and soft halos over the game&rsquo;s baked shading.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Enhanced lighting: a time-of-day mood over the baked shading, real point lights at the scene's lamps and glowing props, emissive surfaces (the Genesis Tree) and soft halos (the native window's I toggle, persisted). Not retail - the game's own render has no light source; untick for the faithful shading. Presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Time of day for enhanced lighting (the native window's F8): Auto follows the scene - daylight outdoors, dim caves and dungeons; Day, Dusk and Night force one mood everywhere. Persisted.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-time-of-day">
                 <option value="auto">Auto</option>
                 <option value="day">Day</option>
@@ -799,62 +834,104 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Time of day</span> <kbd>F8</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Which mood enhanced lighting uses: Auto follows the scene, or force day, dusk or night.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Time of day for enhanced lighting (the native window's F8): Auto follows the scene - daylight outdoors, dim caves and dungeons; Day, Dusk and Night force one mood everywhere. Persisted.</p></details>
             </li>
-            <li class="play-vis-row" title="Lamp shadows: each of enhanced lighting's point lights casts soft shadows from the geometry around it (the native window's Y toggle, persisted). Inert while enhanced lighting is off. Presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-dyn-shadows" checked> <span class="play-vis-name">Lamp shadows</span> <kbd>Y</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">The enhanced lamps cast soft shadows from the walls and props around them.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Lamp shadows: each of enhanced lighting's point lights casts soft shadows from the geometry around it (the native window's Y toggle, persisted). Inert while enhanced lighting is off. Presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Bloom: the bright parts of the 3D scene - lamp halos, glowing props, lit windows, sunlit sky - bleed a soft glow into their surroundings, stronger at night (the native window's F10, persisted). Not retail; the HUD never blooms. Presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-bloom"> <span class="play-vis-name">Bloom</span> <kbd>F10</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Bright lamps, lit windows and sunlit sky bleed a soft glow into their surroundings.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Bloom: the bright parts of the 3D scene - lamp halos, glowing props, lit windows, sunlit sky - bleed a soft glow into their surroundings, stronger at night (the native window's F10, persisted). Not retail; the HUD never blooms. Presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Ambient occlusion: soft contact shadows where walls meet floors, under tables and eaves and at characters' feet, plus - with enhanced lighting on - a short shadow each character and prop casts from the mood's sun or moon right where it meets the ground (the native window's Home, persisted). Not retail - the game has no light source to occlude. Presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ssao" checked> <span class="play-vis-name">Ambient occlusion</span> <kbd>Home</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Soft contact shadows where walls meet floors and under characters and props.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Ambient occlusion: soft contact shadows where walls meet floors, under tables and eaves and at characters' feet, plus - with enhanced lighting on - a short shadow each character and prop casts from the mood's sun or moon right where it meets the ground (the native window's Home, persisted). Not retail - the game has no light source to occlude. Presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Ground fog: a low drifting mist bank over the scenes that read as misty or night (Rim Elm under the Mist, Drake Castle, the Voz forests, the Ravine, and any scene whose own fog puffs are live), parted by every character walking through it; a battle inherits its scene's bank (the native window's F9, persisted like its other options). Not retail - the game draws only its fog puffs. Presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ground-fog"> <span class="play-vis-name">Ground fog</span> <kbd>F9</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A low drifting mist over misty and night scenes that parts as characters walk through it.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Ground fog: a low drifting mist bank over the scenes that read as misty or night (Rim Elm under the Mist, Drake Castle, the Voz forests, the Ravine, and any scene whose own fog puffs are live), parted by every character walking through it; a battle inherits its scene's bank (the native window's F9, persisted like its other options). Not retail - the game draws only its fog puffs. Presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Dissolve walls and roofs between the camera and your character to a see-through dither so you can always spot yourself (the native window's default-on occlusion-fade enhancement, F4 on both, persisted; retail relies on authored camera framing instead). Presentation only - the simulation never changes.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-see-through" checked> <span class="play-vis-name">See-through walls</span> <kbd>F4</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Walls and roofs between the camera and your character dissolve so you can always see yourself.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Dissolve walls and roofs between the camera and your character to a see-through dither so you can always spot yourself (the native window's default-on occlusion-fade enhancement, F4 on both, persisted; retail relies on authored camera framing instead). Presentation only - the simulation never changes.</p></details>
             </li>
-            <li class="play-vis-row" title="Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; Retail-faithful holds it off.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-entry-pulse" checked> <span class="play-vis-name">Entry pulse</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Keeps a few scenes&rsquo; living-flesh ground rolling, which retail leaves still. Applies at the next scene entry.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; Retail-faithful holds it off.</p></details>
             </li>
-            <li class="play-vis-row" title="Cycle the follow camera's distance preset (retail, far, farther) - the native window's T key, persisted with the other options. Framing only - the simulation never changes.">
+            <li class="play-vis-row">
               <div class="play-vis-head"><span class="play-vis-name">Camera distance</span> <kbd>T</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></div>
               <p class="play-vis-desc"><button id="play-camera-distance" type="button">Camera: far</button>
                 How far back the follow camera sits: retail, far or farther.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Cycle the follow camera's distance preset (retail, far, farther) - the native window's T key, persisted with the other options. Framing only - the simulation never changes.</p></details>
             </li>
-            <li class="play-vis-row" title="PSX rasterisation: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PSX rasterisation</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
               <p class="play-vis-desc">The PS1&rsquo;s own 320&times;240 picture: chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>PSX rasterisation: draw the whole frame at the PS1's own 320x240 and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
             </li>
-            <li class="play-vis-row" title="Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PSX rasterisation is whole-step either way; off, a clean picture stretches to the layout.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PSX rasterisation always does.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PSX rasterisation is whole-step either way; off, a clean picture stretches to the layout.</p></details>
             </li>
-            <li class="play-vis-row" title="Retail's visible-tile crop: draw only the terrain tiles the PS1's camera window covers, the window widened to match when the camera sits further back (far / farther); a dragged, tilted or zoomed camera draws the whole walk area the player stands in, never another area of the map (the retail_view_window option, persisted like the native config). Off draws the whole scene.">
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-view-aspect">
+                <option value="window">Match window</option>
+                <option value="4:3">4:3 (original)</option>
+                <option value="16:9">16:9</option>
+                <option value="16:10">16:10</option>
+                <option value="21:9">21:9</option>
+              </select> <span class="play-vis-name">Aspect</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; menus, the HUD and text keep their 4:3 shape in the middle. 4:3 is the original picture.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, while the HUD, menus and text stay in the centred 4:3 picture. Match window takes the browser window's own shape. Retail-faithful pins 4:3.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-render-scale">
+                <option value="window">Window</option>
+                <option value="native">Native 240p</option>
+                <option value="2x">2x (480p)</option>
+                <option value="3x">3x (720p)</option>
+                <option value="4x">4x (960p)</option>
+              </select> <span class="play-vis-name">Resolution</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The internal render resolution (OptionsState::render_scale, the native window's Resolution row): Window draws at the page's own size; Native is the PlayStation's 240 lines at the chosen aspect (426x240 at 16:9), and 2x / 3x / 4x whole steps of it. PSX rasterisation always draws its native 240 lines.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Pillarbox cutscenes (OptionsState::pillarbox_cutscenes, the native window's row of the same name): while a script owns the field shot, black bars ease in over the widened sides so the scene plays at 4:3, and ease out when it lets go. Off, the default, keeps cutscenes widened.</p></details>
+            </li>
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Retail tile crop</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Draws only the ground tiles the PS1 camera would see, so scenery behind the camera stays out of shot. Off draws the whole map.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Retail's visible-tile crop: draw only the terrain tiles the PS1's camera window covers, the window widened to match when the camera sits further back (far / farther); a dragged, tilted or zoomed camera draws the whole walk area the player stands in, never another area of the map (the retail_view_window option, persisted like the native config). Off draws the whole scene.</p></details>
             </li>
-            <li class="play-vis-row" title="Retail static-object windowing: placed objects outside the camera's tile window are not drawn (the retail_static_window option, persisted like the native config). Off draws every placement.">
+            <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-static-window" checked> <span class="play-vis-name">Retail object window</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Hides props outside the camera&rsquo;s area as the PS1 does. Off draws every prop in the map.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Retail static-object windowing: placed objects outside the camera's tile window are not drawn (the retail_static_window option, persisted like the native config). Off draws every placement.</p></details>
             </li>
           </ul>
         </details>
@@ -1199,18 +1276,25 @@ div.play-vis-head { cursor: default; }
     disc image of your own copy above; it is read locally in your browser, cached for the other
     pages here, and never uploaded.
   </p>
-  <p>
-    <strong>Three ways in.</strong> The title card and New Game start on their own once the disc is read
-    (the expansion panel's <em>Back to title</em> returns there).
-    <em>Scene picker</em>, in the row above the picture, opens the Scenes list and drops you straight into any town, field or dungeon. You arrive where the game's own doors land you: a town's gate from the world map, a
-    dungeon's door from the room before it; the few scenes no door leads into (Rim Elm, which the
-    game itself starts in Vahn's yard, and some cutscene-only maps) start at a standable spot
-    inside the map instead. Where the story opens a scene on a cutscene - a town's welcome, a
-    dungeon's first line, one of the Uru Mais dreams - the picker seats you where it plays, and it
-    plays. A pick past Rim Elm counts the village as left behind, so walking back in finds the
-    Genesis Tree revived, as the story has it by then. The <em>save bar</em> resumes a session you exported earlier, or a real memory-card
-    image from your emulator.
-  </p>
+  <p><strong>Three ways in.</strong></p>
+  <ul>
+    <li><strong>The title card and New Game</strong> start on their own once the disc is read
+      (the expansion panel's <em>Back to title</em> returns there).</li>
+    <li><strong><em>Scene picker</em></strong>, in the row above the picture, opens the Scenes list and
+      drops you straight into any town, field or dungeon.
+      <ul>
+        <li>You arrive where the game's own doors land you: a town's gate from the world map, a
+          dungeon's door from the room before it.</li>
+        <li>The few scenes no door leads into (Rim Elm, which the game itself starts in Vahn's
+          yard, and some cutscene-only maps) start at a standable spot inside the map instead.</li>
+        <li>Where the story opens a scene on a cutscene - a town's welcome, a dungeon's first
+          line, one of the Uru Mais dreams - the picker seats you where it plays, and it plays.</li>
+        <li>A pick past Rim Elm counts the village as left behind, so walking back in finds the
+          Genesis Tree revived, as the story has it by then.</li>
+      </ul></li>
+    <li><strong>The <em>save bar</em></strong> resumes a session you exported earlier, or a real
+      memory-card image from your emulator.</li>
+  </ul>
   <p>
     <strong>VR.</strong> Have a headset? The <strong>VR</strong> button under the canvas presents
     the running scene over WebXR - a diorama you look into, or first-person from Vahn's own eyes
@@ -1225,6 +1309,7 @@ div.play-vis-head { cursor: default; }
     The whole game runs on the port, New Game to the credits. This is what plays, and where the
     known gaps are.
   </p>
+  <h4>Walking around</h4>
   <ul>
     <li><strong>Towns, fields and dungeons.</strong> The map assembles from the same pieces the
       game uses - environment models, tile grid, floor heights, walkable ground - textured from the
@@ -1236,6 +1321,31 @@ div.play-vis-head { cursor: default; }
       walking its routes. Press <kbd>Z</kbd> at one and the script engine plays out their dialogue,
       branches and all.</li>
     <li><strong>Doors.</strong> Walk into one and the destination scene loads under you.</li>
+    <li><strong>The overworld.</strong> Picking a kingdom map walks it with the world-map
+      controller: step-driven encounters, ports and town doors
+      (<a href="subsystems/world-map.html">world map</a>).</li>
+    <li><strong>Shops.</strong> Walk into a shopkeeper and the retail gold shop opens, priced from
+      your disc's own item table (<a href="subsystems/shop.html">shop</a>).</li>
+    <li><strong>Inns.</strong> Each inn is the innkeeper's own script, run by the field VM: the
+      offer, the gold check, the rest fade and the restore are the retail record
+      (<a href="subsystems/inn.html">inn</a>).</li>
+  </ul>
+  <h4>Widescreen</h4>
+  <ul>
+    <li><strong>On by default.</strong> The <em>Aspect</em> option starts on <em>Match window</em>: the
+      3D view widens to the browser window's shape (or a fixed 16:9, 16:10 or 21:9), showing more of the
+      world at the sides, while menus, the HUD and text keep their 4:3 shape in the middle. Fades and
+      tints cover the whole picture; the title and movies sit in the middle with black beside them.
+      <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
+      plays scripted scenes at 4:3. Retail-faithful draws 4:3.</li>
+    <li><strong>Where it shows its 4:3 roots.</strong> The battle-entry shatter breaks up the whole
+      widened picture and fog sheets drift on past the old screen edge, but some rooms end just past
+      the 4:3 edge and show the darkness beyond them at the sides, and the battle entries a few fights
+      take instead of the shatter play in the middle with black beside them. A fixed shape wider than
+      the browser window is letterboxed.</li>
+  </ul>
+  <h4>Starting, menus and saving</h4>
+  <ul>
     <li><strong>The New Game flow.</strong> Title card, prologue, Rim Elm's opening sweep and the
       <em>"Select your name."</em> grid - the real screen, opened by the scene's own script. The
       name you commit is written into the party record, so the status panel and your saves carry
@@ -1244,50 +1354,53 @@ div.play-vis-head { cursor: default; }
       the original game's menu button) or <kbd>Enter</kbd> (Start) for the retail menu - chrome and glyphs off your disc, every window placed by the ported
       descriptor table (<a href="subsystems/field-menu.html">field menu</a>). Items, Magic,
       Equip, Status, Options, Load and Save each run their live engine session.</li>
-    <li><strong>Shops.</strong> Walk into a shopkeeper and the retail gold shop opens, priced from
-      your disc's own item table (<a href="subsystems/shop.html">shop</a>).</li>
     <li><strong>Saving to a real memory card.</strong> Insert a card image from your emulator and
       the in-game Load and Save screens read and write <em>that</em> card through retail's own
       save-select flow (<a href="subsystems/save-screen.html">save screen</a>). Saving edits the
       block in place, so <em>Export</em> hands back a card your emulator still loads.</li>
+  </ul>
+  <h4>Battles</h4>
+  <ul>
+    <li><strong>Encounters.</strong> Walking a wilderness scene rolls the disc's own
+      step-driven encounters. Towns have no encounter table and stay peaceful.</li>
+    <li><strong>The stage.</strong> The fight that opens is the ported
+      <a href="subsystems/battle.html">battle engine</a> on its own 3D stage: the monster meshes,
+      the party's dressed battle forms and the arena dome, posed by the same battle state machine
+      the native window runs (<a href="subsystems/battle-actor-rendering.html">battle rendering</a>).</li>
+    <li><strong>Your turn.</strong> Real formations, real
+      <a href="subsystems/battle-formulas.html">damage formulas</a>, player-driven turns: pick a
+      command, a target, an art, a spell or an item from the same menus the native window draws,
+      over the battle HUD with damage numerals.</li>
+    <li><strong>Winning.</strong> Win and you are back on the field with XP, gold and drops.</li>
+  </ul>
+  <h4>Sound and movies</h4>
+  <ul>
     <li><strong>Music and sound effects.</strong> The scene's BGM plays through the from-scratch
       <a href="subsystems/audio.html">sound chip and sequencer</a>, off your disc's own instrument
       bank and score. Browsers require a click first; picking a scene or clicking the canvas
       enables it.</li>
-    <li><strong>Battles.</strong> Walking a wilderness scene rolls the disc's own
-      step-driven encounters, and the fight that opens is the ported
-      <a href="subsystems/battle.html">battle engine</a> on its own 3D stage: the monster meshes,
-      the party's dressed battle forms and the arena dome, posed by the same battle state machine
-      the native window runs (<a href="subsystems/battle-actor-rendering.html">battle rendering</a>).
-      Real formations, real
-      <a href="subsystems/battle-formulas.html">damage formulas</a>, player-driven turns - pick a
-      command, a target, an art, a spell or an item from the same menus the native window draws,
-      over the battle HUD with damage numerals. Win and you are back on the field with XP,
-      gold and drops. Towns have no encounter table and stay peaceful.</li>
-    <li><strong>Fishing.</strong> The minigame starts where the game starts it - a fishing
-      spot's own script hands over to it, as on the console - and runs the same loop the
-      <a href="minigames.html">minigames page</a> runs, with your points, casts and lure carried
-      between sessions. <kbd>X</kbd> casts and locks the power meter, <kbd>Z</kbd> and
-      <kbd>V</kbd> reel (<a href="subsystems/minigame-fishing.html">fishing</a>).</li>
-    <li><strong>The port's custom game modes.</strong> Hold'em, Grid Duel, golf, racing and prop
-      hunt - the port's own, experimental and not part of the original game - open from the
-      <em>Custom game mode</em> control, from the loaded pack or the built-in practice set;
-      The sample pack lays some of them out on its maps (enable it on the Expansion pack card). The
-      <a href="modes.html">custom game modes page</a> plays the ones laid out in the world on their own, in 3D.</li>
-    <li><strong>The overworld.</strong> Picking a kingdom map walks it with the world-map
-      controller: step-driven encounters, ports and town doors
-      (<a href="subsystems/world-map.html">world map</a>).</li>
     <li><strong>Movies.</strong> The FMVs play in the tab off your disc, with their XA
       soundtrack on the engine's mixer, wherever the game's script arms one
       (<a href="subsystems/cutscene.html">cutscenes</a>).</li>
-    <li><strong>Inns.</strong> Each inn is the innkeeper's own script, run by the field VM: the
-      offer, the gold check, the rest fade and the restore are the retail record
-      (<a href="subsystems/inn.html">inn</a>).</li>
+  </ul>
+  <h4>Minigames and the port's own modes</h4>
+  <ul>
+    <li><strong>Fishing.</strong> The minigame starts where the game starts it - a fishing
+      spot's own script hands over to it, as on the console - and runs the same loop the
+      <a href="minigames.html">minigames page</a> runs, with your points, casts and lure carried
+      between sessions. <kbd>Z</kbd> or <kbd>V</kbd> (Cross or Square) casts and locks the power
+      meter, holding <kbd>Z</kbd> reels and holding <kbd>V</kbd> reels harder, and <kbd>X</kbd>
+      (Circle) goes back to the shore (<a href="subsystems/minigame-fishing.html">fishing</a>).</li>
     <li><strong>Minigames.</strong> The slot machine, Baka Fighter, the Muscle Dome and the dance
       floor open from their own doors and cabinets, run by the engine and drawn from your disc;
       each Muscle Dome round is an ordinary battle against the ladder's monster on the arena's
       own backdrop, with the theme starting when the fight does. Start leaves any minigame
       (a dome round is left the battle's way, by Run).</li>
+    <li><strong>The port's custom game modes.</strong> Hold'em, Grid Duel, golf, racing and prop
+      hunt - the port's own, experimental and not part of the original game - open from the
+      <em>Custom game mode</em> control, from the loaded pack or the built-in practice set;
+      The sample pack lays some of them out on its maps (enable it on the Expansion pack card). The
+      <a href="modes.html">custom game modes page</a> plays the ones laid out in the world on their own, in 3D.</li>
   </ul>
   <h3>Still rough</h3>
   <ul>
@@ -3029,6 +3142,44 @@ div.play-vis-head { cursor: default; }
     }
   }
 
+  const QUICK_SAVE_ID = 'lgsf-quick';
+  function quickNotice(text) {
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice(text);
+    saveMsg(text);
+  }
+
+  /* `Page Up`: the running game into the quick-save slot. */
+  function quickSave() {
+    if (!runtime || typeof runtime.play_quick_save !== 'function') return;
+    let bytes;
+    try { bytes = runtime.play_quick_save(); } catch (err) { quickNotice(String(err.message || err)); return; }
+    let party = [], money = null;
+    try {
+      const sum = JSON.parse(wasm.save_summary_json(bytes));
+      party = sum.party || [];
+      money = sum.money != null ? sum.money : null;
+    } catch (e) { /* the bytes are the save */ }
+    const id = LegaiaSaves.putSession({
+      id: QUICK_SAVE_ID, kind: 'lgsf', name: 'Quick save', scene: active || '', party, money,
+    }, bytes);
+    if (!id) { quickNotice('Quick save: browser storage is full'); return; }
+    let text = '';
+    try { text = runtime.play_quick_save_notice(); } catch (e) { text = 'Quick save: done'; }
+    quickNotice(text);
+  }
+
+  /* `Page Down`: land the quick-save slot's save. */
+  function quickLoad() {
+    if (!runtime || typeof runtime.play_quick_load !== 'function') return;
+    const stored = LegaiaSaves.getSession(QUICK_SAVE_ID);
+    const bytes = stored ? stored.bytes : new Uint8Array(0);
+    const age = stored && stored.meta.updated ? (Date.now() - stored.meta.updated) / 1000 : -1;
+    let text;
+    try { text = runtime.play_quick_load(bytes, age); } catch (err) { quickNotice(String(err.message || err)); return; }
+    resumeLoadedSave();
+    quickNotice(text);
+  }
+
   /* One import path for picked files, stored sessions and ?resume= links.
    * `opts`: { id, name, scene, block, format } - all optional. A card
    * container holding several saves parks a block chooser in the status
@@ -3716,6 +3867,26 @@ div.play-vis-head { cursor: default; }
   const bloomEl = document.getElementById('play-bloom');
   const ssaoEl = document.getElementById('play-ssao');
   const integerScaleEl = document.getElementById('play-integer-scale');
+  const viewAspectEl = document.getElementById('play-view-aspect');
+  const renderScaleEl = document.getElementById('play-render-scale');
+  const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
+  /* Widescreen's rows (the window's Aspect / Resolution / Pillarbox
+   * cutscenes): the runtime persists them, the view sizes its canvas from
+   * them, and the canvas column takes the view's shape. */
+  function applyViewShape() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_view_aspect === 'function') {
+      try {
+        rt.set_view_aspect(viewAspectEl.value);
+        rt.set_render_scale(renderScaleEl.value);
+        rt.set_pillarbox_cutscenes(!!pillarboxEl.checked);
+      } catch (e) {}
+    }
+    if (!view || !view.setViewAspect) return;
+    view.setViewAspect(viewAspectEl.value);
+    view.setRenderScale(renderScaleEl.value);
+  }
+  window.__playApplyViewShape = applyViewShape;
   function applyRenderToggles() {
     const rt = window.__playRuntime;
     if (rt && typeof rt.set_enhanced_lighting === 'function') {
@@ -3767,9 +3938,11 @@ div.play-vis-head { cursor: default; }
     if (!on) return;
     const dpr = window.devicePixelRatio || 1;
     const offered = stageWrap.getBoundingClientRect().width * dpr;
-    const scale = Math.floor(offered / PSX_STAGE_W + 1e-6);
+    /* A widened view's stage row is wider by the widening (`viewWiden`). */
+    const rowW = PSX_STAGE_W * ((view && view.viewWiden) || 1);
+    const scale = Math.floor(offered / rowW + 1e-6);
     /* Narrower than the stage itself: no whole step fits, keep the stretch. */
-    if (scale >= 1) stageWrap.style.width = `${(PSX_STAGE_W * scale) / dpr}px`;
+    if (scale >= 1) stageWrap.style.width = `${(rowW * scale) / dpr}px`;
   }
   /* Re-fit when the width on offer moves: the column or the screen resizing
    * (fullscreen included), and the device pixel ratio changing (browser zoom,
@@ -3784,6 +3957,14 @@ div.play-vis-head { cursor: default; }
     }).observe(stageWrap.parentElement);
   }
   window.addEventListener('resize', fitPixelExact);
+  /* *Match window* follows the browser window's shape (and the screen's in
+   * fullscreen): re-size the canvases when it changes. */
+  window.addEventListener('resize', () => {
+    if (view && view.viewAspectLabel === 'window' && view._applyNativeResolution) {
+      view._applyNativeResolution();
+      fitPixelExact();
+    }
+  });
   (function watchDpr() {
     if (typeof matchMedia !== 'function') return;
     const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -3826,12 +4007,24 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.ssao === 'function') ssaoEl.checked = !!rt.ssao();
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
+        if (typeof rt.view_aspect === 'function') {
+          viewAspectEl.value = rt.view_aspect();
+          renderScaleEl.value = rt.render_scale();
+          pillarboxEl.checked = !!rt.pillarbox_cutscenes();
+          if (view && view.setViewAspect) {
+            view.setViewAspect(viewAspectEl.value);
+            view.setRenderScale(renderScaleEl.value);
+          }
+        }
       } catch (e) {}
     }
     fitPixelExact();
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   integerScaleEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {
@@ -3875,6 +4068,7 @@ div.play-vis-head { cursor: default; }
   const bgmVolValEl = document.getElementById('play-bgm-volume-value');
   const sfxVolValEl = document.getElementById('play-sfx-volume-value');
   const downmixEl = document.getElementById('play-downmix-mono');
+  const pauseOnBlurEl = document.getElementById('play-pause-on-blur');
   function syncAudioOptions() {
     const rt = window.__playRuntime;
     if (!rt) return;
@@ -3883,6 +4077,7 @@ div.play-vis-head { cursor: default; }
       if (typeof rt.bgm_volume === 'function') bgmVolEl.value = String(rt.bgm_volume());
       if (typeof rt.sfx_volume === 'function') sfxVolEl.value = String(rt.sfx_volume());
       if (typeof rt.downmix_mono === 'function') downmixEl.checked = !!rt.downmix_mono();
+      if (typeof rt.pause_on_focus_loss === 'function') pauseOnBlurEl.checked = !!rt.pause_on_focus_loss();
       if (typeof rt.stick_dead_zone === 'function') deadZoneEl.value = String(rt.stick_dead_zone());
     } catch (e) {}
     deadZoneValEl.textContent = deadZoneEl.value + '%';
@@ -3892,6 +4087,25 @@ div.play-vis-head { cursor: default; }
   }
   flashEl.addEventListener('change', () => { rtCall('set_reduce_flashing', !!flashEl.checked); canvas.focus(); });
   downmixEl.addEventListener('change', () => { rtCall('set_downmix_mono', !!downmixEl.checked); canvas.focus(); });
+  pauseOnBlurEl.addEventListener('change', () => { rtCall('set_pause_on_focus_loss', !!pauseOnBlurEl.checked); canvas.focus(); });
+  /* *Pause when not focused* (`OptionsState::pause_on_focus_loss`, the
+   * native window's `Focused(false)`): the window losing the focus holds the
+   * view's ticks (`focusPaused`, play-view-frame.js) until it comes back. A
+   * multiplayer room never pauses: its peers wait on this page's ticks. */
+  window.addEventListener('blur', () => {
+    const rt = window.__playRuntime;
+    if (!view || !rt || typeof rt.play_focus_loss_pauses !== 'function') return;
+    let on = false;
+    try { on = rt.play_focus_loss_pauses(); } catch (e) { on = false; }
+    if (!on) return;
+    view.focusPaused = true;
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Paused: click the game to play', true);
+  });
+  window.addEventListener('focus', () => {
+    if (!view || !view.focusPaused) return;
+    view.focusPaused = false;
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Resumed');
+  });
   /* The stick dead zone (`OptionsState::stick_dead_zone`, the launcher's
    * row): the engine stores it and the controller fold reads it. */
   const deadZoneEl = document.getElementById('play-stick-dead-zone');
@@ -4629,12 +4843,15 @@ div.play-vis-head { cursor: default; }
   let noticeTimer = 0;
   /* Show `text` on the notice line for the native window's
    * `NOTICE_DURATION`-like span. */
-  window.__playShowNotice = (text) => {
+  /* `hold`: the notice stays up until the next one replaces it (the
+   * *Pause when not focused* line, which the native window re-shows every
+   * frame it holds the world). */
+  window.__playShowNotice = (text, hold) => {
     if (!noticeEl) return;
     noticeEl.textContent = text;
     noticeEl.classList.remove('is-hidden');
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => noticeEl.classList.add('is-hidden'), 2500);
+    if (!hold) noticeTimer = setTimeout(() => noticeEl.classList.add('is-hidden'), 2500);
   };
   /* List the host hotkeys in the Controls card from the engine's table, so
    * the page names every key the native window binds (F1 diagnostics, F2
@@ -4709,6 +4926,13 @@ div.play-vis-head { cursor: default; }
      * workbench's Play just updated - in place, the player kept where they
      * stand (the native window reloads its `--expansion` folder). */
     reload_pack: () => { if (packLibrary) packLibrary.reloadActive(expansionLive); },
+    /* `Page Up` / `Page Down`: the one quick-save slot, kept in the page's
+     * save store as the entry `lgsf-quick` (the native window's
+     * `quicksave.lgsf`). The engine decides when a key is refused (a fight,
+     * a movie, an open menu, a room, ironman, the original-game mode) and
+     * words every notice (`legaia_engine_session::quick_save`). */
+    quick_save: () => quickSave(),
+    quick_load: () => quickLoad(),
   };
 
   /* Fullscreen `.play-screen` - the canvas wrap plus the minigame status

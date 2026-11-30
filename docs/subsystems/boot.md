@@ -1694,9 +1694,15 @@ order.
 | 0, 1, 2 | - | two `0x11`-tick settles either side of one `FUN_80058068(0)` |
 | 3, 4, 5 | SCEA | level `+8`/frame to `0x80` (16), hold `0x83` frames, level `0x80 - t/2` as `t` runs `+8` to `0x100` (32) |
 | 6 | - | `0x11`-tick settle |
-| 7, 8 | Contrail | one counter `0` → `0x441` at `+8`/frame with the level clamped at `0x80` (16 up, 121 held), then back down from `0x80` at `-8` (16) |
-| 9, 10 | PROKION | counter `0` → `0x351` at `+8`/frame, clamped (16 up, 92 at full); state 10 holds the logo at full under an additive grey quad rising `4 × frame_delta` a tick to `0xFF` (65 frames) |
+| 7, 8 | Contrail | one counter `0` → `0x441` at `+8`/frame with the level clamped at `0x80` (16 up, 121 held), then back down from `0x80` at `-8` (17 ticks, the last two drawing level `0`) |
+| 9, 10 | PROKION | counter `0` → `0x351` at `+8`/frame, clamped (107 ticks, at full from the 16th); state 10 holds the logo at full under an additive grey quad rising `4 × frame_delta` a tick to `0xFF` (65 frames) |
 | 11, 12 | - | back to the 320-wide display env, both `DRAWENV` backgrounds to white (one more `0xFFFFFF` quad on state 11), and a 320×8 black strip cleared at `(0, 232)` |
+
+At one tick a frame the states run `35 + 16 + 131 + 32 + 17 + 137 + 17 + 107 + 65 + 1 + 17 = 575`
+ticks, from the first tick of state 0 to the state-12 tick that raises the done
+bit, with state 7's wait on the permit `0x801F3EA4` at zero length. No settle
+state precedes PROKION: the two black frames ahead of it are state 8's last two
+ticks.
 
 State 10's blend quad is `FUN_801D0460(ot_slot, abr, rgb)`, a semi-transparent
 flat quad (GP0 `0x2B`) spanning `x = 0 .. width`, `y = 0x18 .. height - 0x14` of

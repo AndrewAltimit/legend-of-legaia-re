@@ -446,6 +446,7 @@ impl World {
         run.capture_drift_rest = self.casting.module_tick_rest;
         run.capture_drift_after_shot = direction.is_some_and(|d| d.drift_after_shot);
         run.tr_z_store = direction.and_then(|d| d.tr_z_store);
+        run.roll_store = direction.and_then(|d| d.roll_store);
         let mut capture_held = false;
         let mut capture_arm = None;
         let mut capture_vram_move = None;
@@ -626,6 +627,7 @@ impl World {
                 self.deal_storm_ribbons(true);
                 self.casting.module_storm_dealt = true;
             }
+            self.casting.module_spawn_caster_y = arm.spawn_caster_y;
             // Gigaton Press seats its debris ring - sixteen `rand() % 4`
             // picks - ahead of its `FUN_801DD4B0` (`0x801F717C..0x801F72B4`),
             // so the ring draws first.
@@ -2239,7 +2241,11 @@ impl World {
             }
         }
         // The finishing arm's `ctx[+0x6DA] = 0x780`, which the Done band's
-        // case 6 frames from.
+        // case 6 frames from. The arm runs inside `0x70`'s switch arm, after
+        // the pass's yaw drift, so `0x71` reads the store undrifted
+        // (`cort_evolved_card_pre_doomsday`: `0x780` on `0x71`, `0x784` on
+        // the first Done pass; the engine stood a drift ahead, three units of
+        // camera yaw through `0x50` and `0x51`).
         if run.tick_ported
             && !run.busy
             && let Some(yaw) = legaia_engine_cast::cast_module_camera::capture_exit_yaw_base(
@@ -2252,7 +2258,7 @@ impl World {
             )
             && let Some(cam) = self.battle.camera.as_mut()
         {
-            cam.set_action_yaw_base(yaw);
+            cam.set_action_yaw_base_after_drift(yaw);
         }
 
         // Each view writes back only what the tick changed in it, folded onto
@@ -2601,6 +2607,31 @@ impl World {
                         ],
                         focus_z: arm.focus_z,
                     });
+            } else if let Some(moves) = self.casting.module_held_moves.as_mut()
+                && moves.phase == phase_in
+            {
+                // The passing pass moves the whole step ahead of the arm's
+                // gate and stores after it, so the rest of the pass
+                // (`World::repeat_module_seat_moves`) moves no axis this
+                // tick stored: PROT 0959's arm `0x0A` sinks the victim
+                // `3 s / 2` a vsync (`0x801F75BC..0x801F75C8`) and then
+                // stores its height `-0x780` (`0x801F7674`), which a sink
+                // repeated after the store left `24` units under.
+                for (slot, w) in [
+                    (caster_slot, &arm.caster_write),
+                    (victim_slot, &arm.victim_write),
+                ] {
+                    for (s, dz, dy) in moves.seats.iter_mut().flatten() {
+                        if *s == slot {
+                            if w.z.is_some() {
+                                *dz = 0;
+                            }
+                            if w.y.is_some() {
+                                *dy = 0;
+                            }
+                        }
+                    }
+                }
             }
             if !arm.party_write.is_empty() {
                 for slot in 0..self.party.party_count {
@@ -2647,11 +2678,10 @@ impl World {
                     let by = i32::from(units) * i32::from(shove_step);
                     let dx = ((i32::from(sin) * by) >> 12) as i16;
                     let dz = ((i32::from(cos) * by) >> 12) as i16;
+                    // The live pair only: the body pair follows on the
+                    // seat's next drawn frame.
                     a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
                     a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
-                    if let Some((bx, bz)) = a.battle.seat {
-                        a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-                    }
                 }
             }
             if let Some(level) = arm.parts_level
@@ -3054,6 +3084,9 @@ impl World {
         }
         if entry == 929 {
             self.mule_backdrop_follow(phase_in, ctx.phase != phase_in);
+        }
+        if entry == 928 {
+            self.palma_sky(phase_in, ctx.phase != phase_in);
         }
         Some(run)
     }

@@ -2972,7 +2972,8 @@ impl LauncherApp {
             Item::Play => {
                 if self.disc.is_some() {
                     "Start the game at the title screen. In game, F12 or Select+Start \
-                     opens these options. Values in green differ from the original game."
+                     opens these options. Values in green differ from the original game; \
+                     gold ones are the port's own settings."
                         .into()
                 } else if let Some(found) = self.found_disc.as_ref() {
                     format!(
@@ -3042,7 +3043,8 @@ impl LauncherApp {
             },
             Item::Panel => match self.panel {
                 Panel::Controls => "Back to the options. Right or Tab goes to the keys. In the \
-                                    game, F12 lists the toggle keys too."
+                                    game, F12 lists the toggle keys too; Page Up / Page Down \
+                                    quick save and quick load."
                     .into(),
                 _ => "See and change the keyboard keys. In the game, F12 or Select+Start opens \
                       settings, cheats, scenes, tools and the key list."

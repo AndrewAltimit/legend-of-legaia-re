@@ -134,14 +134,41 @@ impl BattleState {
 
     /// Start the glide a command surface's own sub-draw step costs: the
     /// records `FUN_801D388C` spawns take sixteen vsyncs to land and the menu
-    /// SM dispatches nothing until they have (`0x801D0B2C`). The port draws
-    /// these surfaces at rest, so what it keeps of the glide is the hold.
-    /// [`Self::set_battle_flow`] raises it on every edge into a surface.
+    /// SM dispatches nothing until they have (`0x801D0B2C`), without naming
+    /// the step - the hold alone, every record drawn at rest.
+    /// [`Self::set_battle_flow`] raises it on every edge into a surface and
+    /// names the step the edge runs ([`surface_step_for_edge`]).
     ///
     /// PORT: FUN_801D388C (the shared tail's spawn loop, the hold it leaves)
     pub fn start_surface_hold(&mut self) {
         use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
         self.surface_hold_glide = Some(LogLaunch::new(false));
+        if !self.surface_step_pinned {
+            self.surface_step = None;
+        }
+    }
+
+    /// Start the glide of sub-draw step `step`: the hold of
+    /// [`Self::start_surface_hold`], and the step whose records it moves, so
+    /// the HUD draws each of them on its way between its two seats. A step
+    /// named here is kept by the flow edge recorded after it while its
+    /// records still glide (a commit names its step, then the ring's next
+    /// tick records the flow byte's move).
+    ///
+    /// PORT: FUN_801D388C (the shared tail at `0x801D4BA0`: the step's pairs, each through `FUN_801D8DE8`)
+    pub fn start_surface_glide(&mut self, step: u8) {
+        use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+        self.surface_hold_glide = Some(LogLaunch::new(false));
+        self.surface_step = Some(step);
+        self.surface_step_pinned = true;
+    }
+
+    /// The sub-draw step whose glide is in flight this frame, with its
+    /// `(elapsed, total)`: `None` once the records have landed, or when the
+    /// hold names no step.
+    pub fn surface_glide(&self) -> Option<(u8, u8, u8)> {
+        let g = self.surface_hold_glide.as_ref().filter(|g| !g.settled())?;
+        Some((self.surface_step?, g.elapsed, g.total))
     }
 
     /// Land every HUD widget glide in flight on its rest seat, as
@@ -257,6 +284,22 @@ impl BattleState {
             }
         }
         self.widget_glide_return = ret;
+        // A step an arm named stands against the flow edge that follows it
+        // (the ring's next tick records it) for as long as its records
+        // glide; once they land the next edge names its own.
+        if self.surface_hold_glide.as_ref().is_none_or(|g| g.settled()) {
+            self.surface_step_pinned = false;
+        }
+        // An aborted entry's chips have left with the step's other records.
+        if matches!(self.surface_step, Some(0x0A | 0x2F)) && self.surface_glide().is_none() {
+            self.arts_input_closing = None;
+        }
+        // So have a cancelled window's.
+        if self.surface_glide().is_none() {
+            self.item_menu_closing = None;
+            self.spell_menu_closing = None;
+            self.target_step_pick = None;
+        }
         // The message line's record retires like the others; an unload's
         // takes the line with it.
         self.retire_landed_message_banner();
@@ -481,4 +524,76 @@ impl BattleState {
             .as_ref()
             .filter(|c| c.spirit.is_some() && c.in_flight().is_some())
     }
+}
+
+/// The sub-draw step the menu SM runs on the `ctx[+0x06]` edge `prev ->
+/// next`, read off each arm's `jal 0x801D388C` in `FUN_801D0748`; `None`
+/// for an edge whose step depends on more than the two states (the commit
+/// arms name theirs through [`BattleState::start_surface_glide`]) or that
+/// the port does not raise.
+///
+/// | Edge | Step | Site |
+/// |---|---|---|
+/// | `0x1E` -> `0x32` | `3` | `0x801D1128` |
+/// | `0x32` -> `0x1E` | `4` | `0x801D1128` (`a0 = 4` in the branch's slot) |
+/// | `0x28` -> `0x1E` | `2` | `0x801D11E0` |
+/// | `0x28` -> `0x3C` / `0x46` | `5` / `7` | `0x801D13F0` / `0x801D14C8` |
+/// | `0x3C` -> `0x28` / `0x46` -> `0x28` | `6` / `8` | `0x801D1278` / `0x801D1BE0` |
+/// | `0x28` -> `0x78` / `0x5A` / `0x50` | `0x2A` / `0x30` / `9` | `0x801D31D8` / `0x801D161C` / `0x801D1658` |
+/// | `0x78` -> `0x28` / `0x50` / `0x5A` | `0x2B` / `0x2C` / `0x2D` | `0x801D1718` / `0x801D1740` / `0x801D179C` |
+/// | `0x50` -> `0x5A` | `0xC` | `0x801D202C`, `0x801D20B4` |
+/// | `0x50` -> `0x28` / `0x78` | `0xA` / `0x2F` | `0x801D21AC` |
+/// | `0x5A` -> `0x28` / `0x50` / `0x78` (cancel) | `0x31` / `0xF` / `0x2E` | `0x801D2380` / `0x801D23D4` / `0x801D23B8` |
+/// | `0x3C` -> `0x5B` / `0x5D` / `0x64` / `0x66` | `0x12` / `0x12` / `0x16` / `0x1D` | `0x801D1958`, the shared `0x801D2D1C` |
+/// | `0x5B` / `0x5D` -> `0x3C` | `0x13` | `0x801D257C` |
+/// | `0x64` -> `0x3C` | `0x17` | the `0x64` cancel |
+/// | `0x46` -> `0x5C` / `0x5E` / `0x65` / `0x67` | `0x19` / `0x19` / `0x1B` / `0x1F` | `0x801D1CCC`, `0x801D1D74`, the shared `0x801D2D1C` |
+/// | `0x5C` / `0x5E` -> `0x46` | `0x1A` | `0x801D2710`, `0x801D28E4` |
+/// | `0x65` / `0x67` -> `0x46` | `0x1C` | `0x801D2B74`, `0x801D2F24` |
+/// | `0x66` -> `0x3C` | `0x1E` | `0x801D2DE4` |
+/// | `0x6E` -> `0x28` / `0x1E` | `0x21` / `0x28` | `0x801D3088` / `0x801D30DC` |
+/// | `0x1E` -> `0x6E` | `0x27` | `0x801D10AC` |
+///
+/// REF: FUN_801D0748
+pub fn surface_step_for_edge(
+    prev: legaia_engine_battle_menus::battle_flow::BattleFlowState,
+    next: legaia_engine_battle_menus::battle_flow::BattleFlowState,
+) -> Option<u8> {
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as F;
+    Some(match (prev, next) {
+        (F::TurnPrompt, F::EscapePrompt) => 3,
+        (F::EscapePrompt, F::TurnPrompt) => 4,
+        (F::CategoryMenu, F::TurnPrompt) => 2,
+        (F::CategoryMenu, F::ItemWindow) => 5,
+        (F::ItemWindow, F::CategoryMenu) => 6,
+        (F::CategoryMenu, F::MagicWindow) => 7,
+        (F::MagicWindow, F::CategoryMenu) => 8,
+        (F::CategoryMenu, F::AttackModePrompt) => 0x2A,
+        (F::CategoryMenu, F::TargetSelect) => 0x30,
+        (F::CategoryMenu, F::ArtsCommandEntry) => 9,
+        (F::AttackModePrompt, F::CategoryMenu) => 0x2B,
+        (F::AttackModePrompt, F::ArtsCommandEntry) => 0x2C,
+        (F::AttackModePrompt, F::TargetSelect) => 0x2D,
+        (F::ArtsCommandEntry, F::TargetSelect) => 0xC,
+        (F::ArtsCommandEntry, F::CategoryMenu) => 0xA,
+        (F::ArtsCommandEntry, F::AttackModePrompt) => 0x2F,
+        (F::TargetSelect, F::CategoryMenu) => 0x31,
+        (F::TargetSelect, F::ArtsCommandEntry) => 0xF,
+        (F::TargetSelect, F::AttackModePrompt) => 0x2E,
+        (F::ItemWindow, F::ItemEnemyTarget | F::ItemAllEnemies) => 0x12,
+        (F::ItemWindow, F::TargetConfirm) => 0x16,
+        (F::ItemWindow, F::ItemAllAllies) => 0x1D,
+        (F::ItemEnemyTarget | F::ItemAllEnemies, F::ItemWindow) => 0x13,
+        (F::TargetConfirm, F::ItemWindow) => 0x17,
+        (F::ItemAllAllies, F::ItemWindow) => 0x1E,
+        (F::MagicWindow, F::SpellEnemyTarget | F::SpellAllEnemies) => 0x19,
+        (F::MagicWindow, F::SpellAllyTarget) => 0x1B,
+        (F::MagicWindow, F::SpellAllAllies) => 0x1F,
+        (F::SpellEnemyTarget | F::SpellAllEnemies, F::MagicWindow) => 0x1A,
+        (F::SpellAllyTarget | F::SpellAllAllies, F::MagicWindow) => 0x1C,
+        (F::CommitBegin, F::CategoryMenu) => 0x21,
+        (F::CommitBegin, F::TurnPrompt) => 0x28,
+        (F::TurnPrompt, F::CommitBegin) => 0x27,
+        _ => return None,
+    })
 }

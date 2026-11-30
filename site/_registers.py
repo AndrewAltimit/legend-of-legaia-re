@@ -18,6 +18,14 @@ the published page cannot disagree with its source. Each expansion opens with a
 from; `scripts/ci/check-site-doc-mirrors.py` recomputes it to tell a stale
 local build from a fresh one, and runs its coverage checks over the expansion.
 
+A thread renders as one card, not as a row of narrow columns: the question
+and its status or grade on the first line, the short answer under it, and the
+long text (what would close it, or why) as a body block the full width of the
+card. It is still a `<tr>` - the mirror gate reads `data-row` off `<tr>` and
+the page filter hides `<tr>`s - laid out by the `.reg-table` rules in
+`site/css/styles.css`. A long cell is broken into paragraphs at sentence
+boundaries (`split_paras`); no word of the source is added, dropped or moved.
+
 Rendering is deliberately small: inline code, emphasis, links, paragraphs,
 lists, tables, fenced blocks and `###` / `####` headings - the subset the
 register docs use. A table row the renderer cannot place is an error, not a
@@ -96,7 +104,6 @@ HAND_SECTIONS = {
 # found in it, so they do not drift with the rows.
 BLURBS = {
     "open": {
-        "recently-corrected": "Claims that stood on these pages and were overturned. A claim that was wrong once is the cheapest place to look for one that is still wrong.",
         "field--locomotion": "Walking towns and dungeons, scripted events, scene boundaries: the field overlay (PROT 0897) and its script VM.",
         "battle--rendering": "The battle overlay, its screen chrome and the cast-module band; the overworld's rendering questions are filed here too.",
         "audio--bgm": "Music, sound effects and streamed voice: the SEQ sequencer, the VAB banks, and the field-VM opcodes that drive them.",
@@ -476,12 +483,77 @@ def grade_cell(evidence: str, ctx: Ctx) -> str:
     return re.sub(r"<code>(" + "|".join(re.escape(g) for g in GRADES) + r")</code>", tag, out)
 
 
-def reg_row(ident: str, q: str, short: str, why: str, grade: str | None,
-            summary: str, extra_attr: str = "") -> str:
-    tail = f'<td>{grade}</td>' if grade is not None else ""
-    return (f'<tr id="{ident}"{extra_attr}><td>{q}</td><td>{short}'
-            f'<details class="disclosure reg-why"><summary>{summary}</summary>'
-            f'<div class="disclosure-body">{why}</div></details></td>{tail}</tr>')
+# Words whose trailing full stop does not end a sentence.
+_ABBR_RE = re.compile(r"(?:\b(?:e\.g|i\.e|vs|cf|etc|approx|ca|no|fig|eq)|\b[A-Za-z])\.$")
+PARA_SOFT = 300     # a paragraph closes at the first sentence end past this many characters
+PARA_MIN_CELL = 420  # a cell shorter than this stays one paragraph
+PARA_MIN_TAIL = 90   # a shorter last paragraph joins the one before it
+
+
+def split_paras(md: str) -> list[str]:
+    """Break one long markdown cell into paragraphs at sentence boundaries.
+
+    A register cell is a single line by construction (a table row), so a long
+    answer arrives as one block of several hundred words. This cuts it where a
+    sentence ends, never inside a code span, a link, a bracket or an emphasis
+    run, and never after an abbreviation. The text is not changed: joining the
+    result with single spaces gives back the cell.
+    """
+    parts = [p.strip() for p in re.split(r"(?:<br>\s*){2,}", md) if p.strip()]
+    out: list[str] = []
+    for part in parts:
+        if len(part) < PARA_MIN_CELL:
+            out.append(part)
+            continue
+        masked = re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)", lambda m: "\x01" * len(m.group(0)), part)
+        cuts = []
+        for m in re.finditer(r"(?<=[.?!])\s+(?=[A-Z\x01\[\"'(*])", masked):
+            before = masked[:m.start()]
+            if _ABBR_RE.search(before):
+                continue
+            if before.count("(") != before.count(")") or before.count("[") != before.count("]"):
+                continue
+            if before.count("**") % 2 or before.replace("**", "").count("*") % 2:
+                continue
+            if before.count('"') % 2:
+                continue
+            cuts.append((m.start(), m.end()))
+        paras, start = [], 0
+        for a, b in cuts:
+            if a - start >= PARA_SOFT:
+                paras.append(part[start:a])
+                start = b
+        paras.append(part[start:])
+        if len(paras) > 1 and len(paras[-1]) < PARA_MIN_TAIL:
+            paras[-2:] = [paras[-2] + " " + paras[-1]]
+        out += paras
+    return out
+
+
+def body_paras(md: str, ctx: Ctx, lead: str = "") -> str:
+    """A long cell as `<p>` paragraphs; `lead` (already HTML) opens the first."""
+    paras = split_paras(md)
+    return "".join(f"<p>{lead if i == 0 else ''}{inline(p, ctx)}</p>" for i, p in enumerate(paras))
+
+
+def reg_label(text: str) -> str:
+    return f'<span class="reg-label">{text}</span>'
+
+
+def reg_row(ident: str, q: str, meta: str, short: str, body: str, extra_attr: str = "") -> str:
+    """One thread as a card: question, status / grade, short answer, long body.
+
+    Empty cells are still emitted (the stylesheet hides `td:empty`), so every
+    row has the same four cells in the same order.
+    """
+    return (f'<tr id="{ident}"{extra_attr} role="listitem">'
+            f'<td class="reg-q">{q}</td><td class="reg-meta">{meta}</td>'
+            f'<td class="reg-short">{short}</td><td class="reg-body">{body}</td></tr>')
+
+
+def reg_why(summary: str, body: str) -> str:
+    return (f'<details class="disclosure reg-why"><summary>{summary}</summary>'
+            f'<div class="disclosure-body">{body}</div></details>')
 
 
 # ---------------------------------------------------------------------------
@@ -593,44 +665,45 @@ def _thread_table_hook(kind: str, ctx: Ctx, ids: Ids, counter: Counter):
             if kind == "settled" and hl[:4] == ["thread", "status", "evidence", "answer"]:
                 short = paren_short(r[1], "resolved")
                 short_html = inline(short, ctx) if short else '<span class="reg-kw">resolved</span>'
-                why = f"<p>{inline(r[3], ctx)}</p>"
-                out.append(reg_row(ident, q, short_html, why, grade_cell(r[2], ctx), "Why"))
+                out.append(reg_row(ident, q, grade_cell(r[2], ctx),
+                                   reg_label("Answer") + short_html,
+                                   reg_why("Why", body_paras(r[3], ctx))))
             elif kind == "falsified" and hl[:3] == ["thread", "verdict", "why"]:
                 short = paren_short(r[1], "falsified")
                 short_html = inline(short, ctx) if short else '<span class="reg-kw">falsified</span>'
-                why = f"<p>{inline(r[2], ctx)}</p>"
-                out.append(reg_row(ident, q, short_html, why, None,
-                                   "Why it looked right, and what killed it"))
+                out.append(reg_row(ident, reg_label("The reading that looked right") + q, "",
+                                   reg_label("What is true") + short_html,
+                                   reg_why("Why it looked right, and what killed it",
+                                           body_paras(r[2], ctx))))
             elif h0 == "reading" and len(header) == 3:
-                why = (f"<p><strong>Why it looked right:</strong> {inline(r[1], ctx)}</p>"
-                       f"<p><strong>What is true:</strong> {inline(r[2], ctx)}</p>")
-                out.append(reg_row(ident, q, '<span class="reg-kw">falsified</span>', why, None,
-                                   "Why it looked right, and what killed it"))
+                why = (body_paras(r[1], ctx, "<strong>Why it looked right:</strong> ")
+                       + body_paras(r[2], ctx, "<strong>What is true:</strong> "))
+                out.append(reg_row(ident, reg_label("The reading that looked right") + q, "",
+                                   reg_label("What is true") + '<span class="reg-kw">falsified</span>',
+                                   reg_why("Why it looked right, and what killed it", why)))
             elif h0 == "reading" and len(header) == 2:
-                out.append(reg_row(ident, q, '<span class="reg-kw">falsified</span>',
-                                   f"<p>{inline(r[1], ctx)}</p>", None, "What is true"))
+                out.append(reg_row(ident, reg_label("The reading that looked right") + q, "", "",
+                                   reg_why("What is true", body_paras(r[1], ctx))))
             elif kind == "open" and h0 == "thread":
                 status = r[1]
                 word = re.match(r"^(open|partial|mostly resolved)", plain(status), re.I)
                 tagcls = {"open": "tag-open", "partial": "tag-partial"}.get(
                     (word.group(1).lower() if word else ""), "tag-mostly")
                 rest = inline(status[len(word.group(1)):].lstrip(" -") if word else status, ctx)
-                head = f'<span class="tag {tagcls}">{word.group(1) if word else ""}</span> ' if word else ""
+                head = f'<span class="tag {tagcls}">{word.group(1)}</span>' if word else ""
                 attr = f' data-row="{slug(r[0])}"' if word and LIVE_STATUS_RE.match(plain(status)) else ""
-                close = "".join(f"<p>{inline(c, ctx)}</p>" for c in r[2:])
-                out.append(f'<tr id="{ident}"{attr}><td>{q}</td><td>{head}{rest}</td><td>{close}</td></tr>')
+                close = "".join(body_paras(c, ctx) for c in r[2:] if c.strip())
+                if close:
+                    close = reg_label("What would close it") + close
+                note = f' <span class="reg-note">{rest}</span>' if rest else ""
+                out.append(reg_row(ident, q, head + note, "", close, attr))
             else:
                 return None
             counter.rendered += 1
-        if kind == "settled":
-            thead = "<th>Thread</th><th>Answer</th><th>Grade</th>"
-        elif kind == "open":
-            thead = "<th>Thread</th><th>Status</th><th>What would close it</th>"
-        else:
-            thead = "<th>The reading that looked right</th><th>What is true</th>"
-        cls = "" if kind == "open" else ' class="reg-table"'
-        return (f'<div class="table-wrap"><table{cls}>\n    <thead><tr>' + thead
-                + "</tr></thead>\n    <tbody>\n      " + "\n      ".join(out)
+        # No <thead>: a card carries its own labels, and a header row over a
+        # one-column list of cards would name columns that are not there.
+        return (f'<div class="table-wrap reg-wrap"><table class="reg-table reg-{kind}" role="presentation">'
+                '\n    <tbody role="list">\n      ' + "\n      ".join(out)
                 + "\n    </tbody>\n  </table></div>")
 
     return hook
@@ -693,6 +766,7 @@ def render(kind: str, site_pages: set[str]) -> tuple[str, str]:
             top = split_sections(amd, 2)
             # Intro: the area page's own description, past the register boilerplate.
             intro_paras = [b for b in parse_blocks(top[0][1]) if b[0] == "p"
+                           and not b[1].startswith("# ")
                            and not b[1].startswith("One area of")
                            and not b[1].startswith("The evidence grades")]
             intro = " ".join(inline(b[1], ctx) for b in intro_paras[:1])

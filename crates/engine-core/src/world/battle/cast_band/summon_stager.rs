@@ -267,6 +267,11 @@ impl World {
         {
             cam.store_module_tr_z(z);
         }
+        if let Some(r) = run.as_ref().and_then(|r| r.roll_store)
+            && let Some(cam) = self.battle.camera.as_mut()
+        {
+            cam.store_module_roll(r);
+        }
         if let Some(d) = run
             .as_ref()
             .filter(|r| r.capture_drift_after_shot)

@@ -108,7 +108,7 @@ export function renderDetail(ctx, mctx, side, map, tools) {
   if (old) old.remove();
   const box = h('div', { class: 'xw-box xw-detailbox' });
   const [w, hgt] = [Math.max(0, ...map.tiles.rows.map((r) => [...r].length)), map.tiles.rows.length];
-  box.append(h('div', { class: 'xw-box-head' }, 'Detail layer', helpLink('../formats/expansion-pack-maps.html#decorations', 'the detail layer'), h('span', { class: 'xw-sp' }),
+  box.append(h('div', { class: 'xw-box-head' }, 'Detail layer', helpLink('../formats/expansion-pack-map-dressing.html#decorations', 'the detail layer'), h('span', { class: 'xw-sp' }),
     h('button', {
       type: 'button', class: 'wb-mini', onclick: () => {
         (map.scatter = map.scatter || []).push({ id: `brush_${map.scatter.length + 1}`, rect: [0, 0, Math.max(0, w - 1), Math.max(0, hgt - 1)], density: 0.3, seed: Date.now() % 100000, jitter: 40, yaw: [0, 360], scale: [0.6, 1.0], tilt: 0, on: '', keep_clear: true, cluster: null, meshes: [{ mesh: { object: 0 }, weight: 1, scale: null, y: 0 }] });
@@ -146,7 +146,7 @@ const RECT = { k: 'rect', t: 'tuple', n: 4, names: ['col0', 'row0', 'col1', 'row
 function lightingEd(mctx, box, map) {
   const lt = map.lighting || (map.lighting = { mood: null, lamps: [] });
   const sec = h('details', { class: 'xw-box', 'data-path': 'lighting', open: (lt.lamps || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Lighting (${(lt.lamps || []).length} lamp(s))`, h('span', { class: 'xw-hint' }, ' enhanced lighting only; the faithful mode draws baked colours')), helpLink('../formats/expansion-pack-maps.html#lights', 'lights'));
+    h('summary', { class: 'xw-box-head' }, `Lighting (${(lt.lamps || []).length} lamp(s))`, h('span', { class: 'xw-hint' }, ' enhanced lighting only; the faithful mode draws baked colours')), helpLink('../formats/expansion-pack-map-dressing.html#lights', 'lights'));
   sec.append(grid(mctx, lt, [
     { k: 'mood', t: 'osel', opts: ['day', 'dusk', 'night', 'cave'], label: 'Mood', none: '(the base scene\'s)' },
   ], 'lighting'));
@@ -172,7 +172,7 @@ function lightingEd(mctx, box, map) {
 function fogEd(mctx, box, map) {
   const fg = map.fog || (map.fog = { regions: [] });
   const sec = h('details', { class: 'xw-box', 'data-path': 'fog', open: (fg.regions || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Fog (${(fg.regions || []).length} region(s))`, h('span', { class: 'xw-hint' }, ' drifting wisps, the retail fog pool')), helpLink('../formats/expansion-pack-maps.html#fog', 'fog'));
+    h('summary', { class: 'xw-box-head' }, `Fog (${(fg.regions || []).length} region(s))`, h('span', { class: 'xw-hint' }, ' drifting wisps, the retail fog pool')), helpLink('../formats/expansion-pack-map-dressing.html#fog', 'fog'));
   listEd(mctx, sec, fg, 'regions', 'fog', {
     add: 'Region',
     make: () => ({ rect: [0, 0, 3, 3], angle: 0, spread: 90, speed: 24 }),
@@ -190,7 +190,7 @@ function fogEd(mctx, box, map) {
 /** `[[emitters]]`: particle emitters; every field past the kind overrides its preset. */
 function emittersEd(mctx, box, map) {
   const sec = h('details', { class: 'xw-box', 'data-path': 'emitters', open: (map.emitters || []).length ? true : null },
-    h('summary', { class: 'xw-box-head' }, `Particle emitters (${(map.emitters || []).length})`, h('span', { class: 'xw-hint' }, ' a kind is a preset; a field left empty keeps it')), helpLink('../formats/expansion-pack-maps.html#particles', 'particles'));
+    h('summary', { class: 'xw-box-head' }, `Particle emitters (${(map.emitters || []).length})`, h('span', { class: 'xw-hint' }, ' a kind is a preset; a field left empty keeps it')), helpLink('../formats/expansion-pack-map-dressing.html#particles', 'particles'));
   listEd(mctx, sec, map, 'emitters', '', {
     add: 'Emitter',
     make: () => ({ id: '', kind: 'embers', rect: [0, 0, 1, 1], seed: Date.now() % 100000 }),

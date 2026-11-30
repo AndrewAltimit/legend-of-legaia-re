@@ -142,7 +142,22 @@ fn the_cast_camera_is_retails() {
                 m.battle.render_radius = Some(radius);
             }
         }
-        cpu.mem.wr8(0x8016_0021, 0);
+        // The monsters' record: its raw first magic slot `+0x21`, `0x3A`
+        // (case `7`'s hand-on arm, `0x801DC7C4`) or not, the live list the
+        // catalog filters beside it.
+        let slots: [u8; 3] = match rng.below(4) {
+            0 => [0x3A, 0, 0],
+            1 => [0, 0x3A, 0],
+            2 => [0x10, 0x3A, 0],
+            _ => [0, 0, 0],
+        };
+        for (k, &v) in slots.iter().enumerate() {
+            cpu.mem.wr8(0x8016_0021 + k as u32, v);
+        }
+        let mut def = legaia_engine_battle::monster_catalog::MonsterDef::new(0x20, "m", 10, 1);
+        def.ai_bytes[1..4].copy_from_slice(&slots);
+        def.magic_attacks = slots.iter().copied().filter(|&b| b > 1).collect();
+        w.tables.monster_catalog.insert(def);
 
         let caster = rng.below(u32::from(n)) as u8;
         let rc = u32::from(seats.retail(caster).get());

@@ -116,7 +116,7 @@ the compression for you, so the edit loop is dump → hex-edit → write:
 ./legaia-patcher monster-block --input "/path/to/disc.bin" --id 10 --dump m10.bin
 
 # 2. Edit m10.bin in any hex editor. The stat record starts at +0x00:
-#    HP +0x0C, AGL +0x0E, MP +0x10, ATK +0x12, DEF +0x14/+0x16, INT +0x18,
+#    HP +0x0C, AGL +0x0E, MP +0x10, ATK +0x12, UDF +0x14 (upper defence), LDF +0x16 (lower defence), INT +0x18,
 #    SPD +0x1A (u16 little-endian each), element +0x1D (u8), gold +0x44,
 #    exp +0x46, drop item/chance +0x48/+0x49. The name string is in the same
 #    block at the offset the u32 at +0x00 points to.

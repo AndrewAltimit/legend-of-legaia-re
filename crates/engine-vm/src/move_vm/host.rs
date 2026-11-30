@@ -169,9 +169,11 @@ pub trait MoveHost {
         0
     }
 
-    /// Extension sub-op 0x3B - read `_DAT_8007B898 + 0x22` triple via
-    /// `func_0x8003D064`. Returns the resolved actor index. Default returns
-    /// `None` (no party member).
+    /// Extension sub-op 0x3B - the position of the scene actor whose id is
+    /// the MAN's partition-0 count (`_DAT_8007B898 + 0x22`, read through
+    /// `FUN_8003D064`) plus `slot + 1`, resolved by `FUN_8003C83C` (`0xF8`
+    /// the player, else the placement whose `+0x50` holds the id). Default
+    /// returns `None` (no actor list).
     fn ext_party_member_lookup(&self, _slot: i16) -> Option<[i16; 3]> {
         None
     }

@@ -3,8 +3,9 @@
 //! `FUN_80067C1C`, the CC7 / CC10 re-volume `FUN_8006861C`, the
 //! sequence-volume walk `FUN_80067E9C`, the envelope read and silent history
 //! at the top of the flush `FUN_80065BAC`, the explicit cue key-on
-//! `FUN_80065034`, and the game's BGM pause `FUN_80026740`, whose zero level
-//! reaches the voices through `FUN_80067E9C`.
+//! `FUN_80065034`, the game's BGM pause `FUN_80026740`, whose zero level
+//! reaches the voices through `FUN_80067E9C`, and the game's source close
+//! `FUN_80026520`, whose `SsSeqClose` runs that walk at level zero.
 //!
 //! Retail keeps one driver record per voice (`0x801CDB50`, stride `0x36`):
 //! owner `+0x10`, VAB `+0x18`, program `+0x14` (and its tone page `+0x12`),
@@ -24,9 +25,10 @@
 //! where `FUN_80068B98` finds them for one open VAB id, and the same numbers in
 //! a `VabBank`. Two things the port does not model are held out of the seeds:
 //! a tone whose VAG index is `0xFF` (libsnd's noise arm, which no shipped VAB
-//! uses), and the mono fold `0x801CE330` (off; the port folds at the mix).
+//! uses), and, outside the two monaural runs, the mono fold `0x801CE330` (the port
+//! folds at the mix).
 
-use crate::common::{Rng, scus_cpu};
+use crate::common::{Rng, mono_sound, scus_cpu};
 use legaia_engine_audio::Spu;
 use legaia_engine_audio::sequencer::{Sequencer, VoiceRecord};
 use legaia_engine_audio::vab_bind::{UploadedVag, VabBank, VabProgram};
@@ -238,11 +240,31 @@ impl Seat {
 /// A random record file: most records the sequence's, programs and keys
 /// drawn narrow so the walks find several.
 fn gen_file(rng: &mut Rng) -> Vec<Seat> {
+    gen_file_with(rng, false)
+}
+
+/// [`gen_file`], with `stale` also seating voices of this slot keyed from
+/// another bank by an earlier sequence on it. The note-off and the remix
+/// walks skip them on their VAB tests (`0x8006694C`, `0x8006876C`), as the
+/// port's sequencer does. The
+/// sequence-volume walk `FUN_80067E9C` has no VAB test: it re-volumes such
+/// a voice through its own bank, or, when that bank is closed, through the
+/// bank last selected (it ignores `FUN_80068B98`'s `-1`, which leaves the
+/// selected tables standing), where the port's sequencer owns only its own
+/// voices, so those walks seat none. Play holds such voices only in the
+/// Muscle Dome (an earlier sequence of slot 1 on VAB 1, the slot now on VAB
+/// 5), every one with its envelope at zero: a re-volume there moves nothing
+/// audible.
+fn gen_file_with(rng: &mut Rng, stale: bool) -> Vec<Seat> {
     (0..VOICES)
         .map(|_| {
             let owner = [SLOT, SLOT, SLOT, SLOT, CUE_OWNER, 3, SLOT | 0x100][rng.below(7) as usize];
-            // A sequence plays one bank; another owner may hold another.
-            let vab = if owner != SLOT && owner != CUE_OWNER && rng.below(2) == 0 {
+            // A sequence plays one bank; another owner may hold another, and
+            // so may a voice of this slot an earlier sequence on it keyed
+            // from its own bank (the walks' VAB test, `0x8006876C`).
+            let vab = if owner != SLOT && owner != CUE_OWNER && rng.below(2) == 0
+                || stale && owner == SLOT && rng.below(10) == 0
+            {
                 5
             } else {
                 VAB
@@ -271,6 +293,10 @@ fn gen_file(rng: &mut Rng) -> Vec<Seat> {
 fn seat(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans: &[(u8, u8, u8)]) {
     cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
     cpu.mem.wr16(MONO, 0);
+    seat_tail(cpu, spu, seq, file, chans);
+}
+
+fn seat_tail(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans: &[(u8, u8, u8)]) {
     cpu.mem.wr32(SLOT_TABLE + u32::from(SLOT) * 4, SEQ_RECORD);
     for (ch, &(program, volume, pan)) in chans.iter().enumerate() {
         let ch8 = ch as u8;
@@ -371,7 +397,7 @@ fn the_note_off_walk_matches_retail() {
         let bank = seat_bank(&mut cpu, &mut rng);
         let mut seq = sequencer(&mut cpu, &bank, 0x7F);
         let mut spu = Spu::new();
-        let file = gen_file(&mut rng);
+        let file = gen_file_with(&mut rng, true);
         let chans = gen_chans(&mut rng);
         seat(&mut cpu, &spu, &mut seq, &file, &chans);
         let ch = rng.below(4) as u8;
@@ -475,20 +501,47 @@ fn the_bend_walk_matches_retail() {
 #[test]
 fn the_channel_remix_walk_matches_retail() {
     differential!(scus(REMIX));
+    remix_walk(false);
+}
+
+/// The remix under libsnd's monaural mode: retail folds each voice's pair to
+/// its larger side (`0x80068A94..0x80068AAC`, the same `sltu` / `move` as the
+/// key-on chain), the port folds at the mix; compared as sound.
+#[test]
+fn the_channel_remix_walk_folds_mono_as_retail_does() {
+    differential!(scus(REMIX));
+    remix_walk(true);
+}
+
+/// Whether retail's staged pair and the port's voice volumes sound alike: the
+/// same pair in stereo, or under `mono` retail's folded pair against the
+/// port's, the port folding at the mix.
+fn sounds_as_retail(retail: (i16, i16), port: (i16, i16), mono: bool) -> bool {
+    if mono {
+        retail.0 == retail.1 && mono_sound(retail, false) == mono_sound(port, true)
+    } else {
+        retail == port
+    }
+}
+
+fn remix_walk(mono: bool) {
     let Some(mut cpu) = scus_cpu() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    let mut rng = Rng(0x5245_4D58);
+    let mut rng = Rng(0x5245_4D58 ^ u64::from(mono));
     let (mut fails, mut moved, mut zero) = (Vec::new(), 0u32, 0u32);
-    for run in 0..20_000 {
+    let runs = if mono { 4_000 } else { 20_000 };
+    for run in 0..runs {
         let bank = seat_bank(&mut cpu, &mut rng);
         let seq_vol = [0x7F, 0x6B, rng.below(0x80) as u8][rng.below(3) as usize];
         let mut seq = sequencer(&mut cpu, &bank, seq_vol);
         let mut spu = Spu::new();
-        let file = gen_file(&mut rng);
+        let file = gen_file_with(&mut rng, true);
         let chans = gen_chans(&mut rng);
-        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
+        cpu.mem.wr16(MONO, u16::from(mono));
+        seat_tail(&mut cpu, &spu, &mut seq, &file, &chans);
         let ch = rng.below(4) as u8;
         let (program, vol, pan) = chans[usize::from(ch)];
         zero += u32::from(vol == 0 || pan == 0);
@@ -514,7 +567,7 @@ fn the_channel_remix_walk_matches_retail() {
                     (spu.voices[v].vol_left, spu.voices[v].vol_right),
                 )
             })
-            .filter(|(_, r, p)| r != p)
+            .filter(|&(_, r, p)| !sounds_as_retail(r, p, mono))
             .collect();
         if (retail_mask != port_mask || !diff.is_empty()) && fails.len() < 6 {
             fails.push(format!(
@@ -524,25 +577,42 @@ fn the_channel_remix_walk_matches_retail() {
         }
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
-    assert!(moved > 30_000 && zero > 2_000, "{moved} {zero}");
+    let (m, z) = if mono { (6_000, 400) } else { (30_000, 2_000) };
+    assert!(moved > m && zero > z, "{moved} {zero}");
 }
 
 #[test]
 fn the_sequence_volume_walk_matches_retail() {
     differential!(scus(SEQ_VOL));
+    sequence_volume_walk(false);
+}
+
+/// The sequence-volume walk under libsnd's monaural mode: retail folds each
+/// re-applied pair to its larger side (`0x800682C4..0x800682E4`), the port
+/// folds at the mix; compared as sound.
+#[test]
+fn the_sequence_volume_walk_folds_mono_as_retail_does() {
+    differential!(scus(SEQ_VOL));
+    sequence_volume_walk(true);
+}
+
+fn sequence_volume_walk(mono: bool) {
     let Some(mut cpu) = scus_cpu() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    let mut rng = Rng(0x5345_5156);
+    let mut rng = Rng(0x5345_5156 ^ u64::from(mono));
     let (mut fails, mut moved) = (Vec::new(), 0u32);
-    for run in 0..20_000 {
+    let runs = if mono { 4_000 } else { 20_000 };
+    for run in 0..runs {
         let bank = seat_bank(&mut cpu, &mut rng);
         let mut seq = sequencer(&mut cpu, &bank, 0x6B);
         let mut spu = Spu::new();
         let file = gen_file(&mut rng);
         let chans = gen_chans(&mut rng);
-        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
+        cpu.mem.wr16(MONO, u16::from(mono));
+        seat_tail(&mut cpu, &spu, &mut seq, &file, &chans);
         let to = [0, 0x7F, 0x80, 0xFF, 0x6B, rng.below(0x100)][rng.below(6) as usize];
         assert_eq!(
             cpu.call(SEQ_VOL, &[u32::from(SLOT), to, to]),
@@ -565,7 +635,7 @@ fn the_sequence_volume_walk_matches_retail() {
                     (spu.voices[v].vol_left, spu.voices[v].vol_right),
                 )
             })
-            .filter(|(_, r, p)| r != p)
+            .filter(|&(_, r, p)| !sounds_as_retail(r, p, mono))
             .collect();
         let port_stored = u16::from(seq.master_vol());
         if (retail_mask != port_mask || !diff.is_empty() || stored != (port_stored, port_stored))
@@ -578,7 +648,7 @@ fn the_sequence_volume_walk_matches_retail() {
         }
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
-    assert!(moved > 50_000, "{moved}");
+    assert!(moved > if mono { 10_000 } else { 50_000 }, "{moved}");
 }
 
 #[test]
@@ -818,4 +888,99 @@ fn the_bgm_pause_silences_the_voices_retail_does() {
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
     assert!(silenced > 20_000, "{silenced}");
+}
+
+/// The game's sound-source close `FUN_80026520` (a track change's teardown:
+/// the poller's stage 1, op `0x35` sub-op `0xA`'s commit) against
+/// `Sequencer::close`: the stop `FUN_80064370` keys the sequence's notes off,
+/// then `SsSeqClose` `FUN_80061D18` runs the sequence-volume walk at level
+/// `0` (`0x80061D38`), so every voice the sequence owns, a release tail
+/// included, goes to `(0, 0)`. A port that only keyed off let the outgoing
+/// score's tails ring under the next track.
+#[test]
+fn the_source_close_cuts_the_tails_retail_does() {
+    differential!(scus(0x8002_6520));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem.wr32(SPU_BASE_WORD, MIRROR);
+    cpu.mem.wr32(SPU_BUSY_WORD, 0);
+    cpu.mem.wr32(PAUSE_GATE, 0);
+    // `VSync(0)` at `0x8002654C`: the wait for the next vblank.
+    cpu.hook(0x8005_FB84, |r, _| r.r[2] = 0);
+    let mut rng = Rng(0x434C_4F53);
+    let (mut fails, mut silenced, mut tails, mut keyed) = (Vec::new(), 0u32, 0u32, 0u32);
+    let mut released = 0u32;
+    for run in 0..5_000 {
+        let bank = seat_bank(&mut cpu, &mut rng);
+        let mut seq = sequencer(&mut cpu, &bank, 0x6B);
+        let mut spu = Spu::new();
+        for v in &mut spu.voices {
+            (v.vol_left, v.vol_right) = (0x1234, 0x2345);
+        }
+        let file = gen_file(&mut rng);
+        let chans = gen_chans(&mut rng);
+        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        // An attached source on the slot, its sequence playing; or a source
+        // already released (`+8` clear, `0x80026544`), which closes nothing,
+        // as the director with no sequencer attached closes nothing.
+        let active = rng.below(5) != 0;
+        cpu.mem.load(SOURCE, &[0u8; 0x10]);
+        cpu.mem.wr16(SOURCE + 6, 0xD7);
+        cpu.mem.wr16(SOURCE + 8, u16::from(active));
+        cpu.mem.wr16(SOURCE + 10, SLOT);
+        cpu.mem.wr32(SEQ_RECORD + 0x98, 1);
+        assert_eq!(cpu.call(0x8002_6520, &[SOURCE]), Stop::Returned);
+        let retail_mask = dirty(&mut cpu, 3);
+        let zeroed: Vec<usize> = (0..VOICES)
+            .filter(|&v| retail_mask & 1 << v != 0)
+            .filter(|&v| retail_vol(&mut cpu, v) != (0, 0))
+            .collect();
+        // Retail keys off every record the sequence names, a tail already
+        // released again (a KOFF that moves nothing); the port the notes
+        // still sounding.
+        let koff = cpu.mem.rd32(KOFF_ACC) & 0xFF_FFFF;
+        let sounding = file.iter().enumerate().fold(0u32, |m, (v, s)| {
+            if active && s.ours() && s.rec.sounding && !s.rec.cue_owned {
+                m | 1 << v
+            } else {
+                m
+            }
+        });
+        if active {
+            seq.close(&mut spu);
+        } else {
+            released += 1;
+        }
+        let port_mask = spu.voices.iter().enumerate().fold(0u32, |m, (v, voice)| {
+            if (voice.vol_left, voice.vol_right) == (0, 0) {
+                m | 1 << v
+            } else {
+                m
+            }
+        });
+        let source_active = cpu.mem.rd16(SOURCE + 8);
+        silenced += retail_mask.count_ones();
+        tails += (retail_mask & !sounding).count_ones();
+        keyed += (koff & sounding).count_ones();
+        if (retail_mask != port_mask
+            || !zeroed.is_empty()
+            || koff & sounding != sounding
+            || !active && koff != 0
+            || source_active != 0
+            || seq.is_finished() != active)
+            && fails.len() < 6
+        {
+            fails.push(format!(
+                "run {run}: retail {retail_mask:#x} (not zero {zeroed:?}) koff {koff:#x} \
+                 sounding {sounding:#x}, port {port_mask:#x}"
+            ));
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+    assert!(
+        silenced > 15_000 && tails > 4_000 && keyed > 4_000 && released > 500,
+        "{silenced} {tails} {keyed} {released}"
+    );
 }

@@ -144,7 +144,13 @@ fn the_buy_stepper_buys_what_retail_buys() {
             _ => None,
         };
         let card = rng.below(3) == 0;
-        let points = rng.below(9_999_999);
+        // Now and then a card one buy from its cap, so the clamp at
+        // `0x801DBB40..0x801DBB4C` bites.
+        let points = if rng.below(4) == 0 {
+            9_999_999 - rng.below(400)
+        } else {
+            rng.below(9_999_999)
+        };
         let mut stacks = Vec::new();
         if let Some(n) = held {
             stacks.push((rng.below(40), id, n));
@@ -214,6 +220,16 @@ fn the_buy_stepper_buys_what_retail_buys() {
             // The Point Card note waits for a press; the port's toast takes
             // the next one too.
             if phase == 4 && !port_done {
+                // A frame or two with no press holds it (`beqz` at
+                // `0x801DBC24`), as the port's toast holds.
+                for _ in 0..rng.below(3) {
+                    frame(&mut cpu, BUY, 0);
+                    assert_eq!(
+                        (cpu.mem.rd32(PHASE), cpu.mem.rd32(SUBMENU)),
+                        (4, 0x1D),
+                        "round {round}: the note holds"
+                    );
+                }
                 frame(&mut cpu, BUY, 0x40);
                 s.tick(PadButton::Cross.mask());
                 break;

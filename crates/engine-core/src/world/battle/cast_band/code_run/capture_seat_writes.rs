@@ -65,19 +65,13 @@ impl World {
         }
     }
 
-    /// Stand an actor's live pair on `(x, z)` facing `facing`, carrying its
-    /// body pair by the same step (as [`Self::line_up_party_for_sweep`] does),
-    /// so a range read before the next drawn frame sees the move.
+    /// Stand an actor's live pair on `(x, z)` facing `facing`. PROT 0961
+    /// stores no body pair (no `+0x3C` / `+0x40` store in the body), so a
+    /// range read before the seat's next drawn frame reads the pair it last
+    /// drew with, as [`Self::line_up_party_for_sweep`]'s seats do.
     fn stand_battle_seat(a: &mut crate::world::Actor, x: i16, z: i16, facing: u16) {
-        let (dx, dz) = (
-            x.wrapping_sub(a.move_state.world_x),
-            z.wrapping_sub(a.move_state.world_z),
-        );
         a.move_state.world_x = x;
         a.move_state.world_z = z;
-        if let Some((bx, bz)) = a.battle.seat {
-            a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-        }
         a.battle.facing_angle = facing;
     }
 
@@ -189,6 +183,20 @@ impl World {
             CaptureVictimSettle::EitherRestClip => self.chain_seat_on_rest_clip(slot),
             CaptureVictimSettle::Rest => self.chain_seat_settled(slot, false),
             CaptureVictimSettle::RestOrFaded => self.chain_seat_settled(slot, true),
+            CaptureVictimSettle::PartyRestMonsterFaded => {
+                // A monster seat down: the word alone, under the hide or the
+                // defeat fade that walks it out (the engine's resting word `0`
+                // is the neutral one, so a zero under a lowered flag is lit).
+                // PORT: overlay_cast_white_shield_0955_801f767c (PROT 0955; Terror Scream arm 4's settle, 0x801F7EB0..0x801F7F18)
+                match self.actors.get(slot) {
+                    Some(a) if slot >= usize::from(self.party.party_count) && a.battle.hp == 0 => {
+                        !a.active
+                            || (a.battle.render_flag != 0
+                                && a.battle.render_color & 0x00FF_FFFF == 0)
+                    }
+                    _ => self.chain_seat_settled(slot, false),
+                }
+            }
         }
     }
 
@@ -440,9 +448,9 @@ impl World {
 
     /// Apply one capture arm's stores into battle seat `slot`
     /// ([`legaia_engine_cast::cast_module_camera::CaptureSeatWrite`]): the
-    /// live pair (and the body pair beside it, which the next anim pass
-    /// re-derives), the height, the heading, the colour word, the render
-    /// flag, the anim rate and the clip cursor.
+    /// live pair (the body pair stays for the seat's next drawn frame), the
+    /// height, the heading, the colour word, the render flag, the anim rate
+    /// and the clip cursor.
     pub(in crate::world::battle::cast_band) fn apply_capture_seat_writes(
         &mut self,
         slot: u8,
@@ -460,22 +468,16 @@ impl World {
         let Some(a) = self.actors.get_mut(usize::from(slot)) else {
             return;
         };
-        let (mut x, mut z) = (a.move_state.world_x, a.move_state.world_z);
+        // The live pair only. No capture module stores a seat's body pair
+        // `+0x3C` / `+0x40` beside its live-pair writes - across every cast
+        // module image (PROT 0935..0970) the only store into `+0x3C..+0x43`
+        // is PROT 0940's split clone (`swr t2,0x3c(v1)` at `0x801F7FF0`, its
+        // own path) - so the body pair follows on the seat's next drawn
+        // frame, as PROT 0965's line-up leaves it.
         if let Some(v) = w.x {
-            x = v;
+            a.move_state.world_x = v;
         }
-        z = w.z.unwrap_or(z).wrapping_add(w.dz);
-        if (x, z) != (a.move_state.world_x, a.move_state.world_z) {
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                z.wrapping_sub(a.move_state.world_z),
-            );
-            a.move_state.world_x = x;
-            a.move_state.world_z = z;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
-        }
+        a.move_state.world_z = w.z.unwrap_or(a.move_state.world_z).wrapping_add(w.dz);
         a.move_state.world_y = a.move_state.world_y.wrapping_add(w.dy);
         if let Some(y) = w.y {
             a.move_state.world_y = y;
@@ -568,6 +570,11 @@ impl World {
     /// PROT 0965 arm `0x0B`'s line-up: each party seat's pair and heading
     /// kept for the restore, then the seat stood at half the seat table's x
     /// for the party count (`DOOMSDAY_LINE_UP_X`), `z = 0`, heading `0x800`.
+    /// The arm stores the live pair and the heading only (`sh v1,0x34` /
+    /// `sh zero,0x38` / `sh v0,0x46` at `0x801F7778..0x801F7790`): the body
+    /// pair `+0x3C` / `+0x40` waits for the seat's next drawn frame, as the
+    /// restore's does.
+    // PORT: FUN_801F69D8 (PROT 0965; arm `0x0B` line-up `0x801F7700..0x801F7790`, `0xFF` restore `0x801F7A30..0x801F7A6C`)
     pub(in crate::world::battle::cast_band) fn line_up_party_for_sweep(&mut self) {
         let pc = usize::from(self.party.party_count).clamp(1, 3);
         for i in 0..pc {
@@ -580,21 +587,19 @@ impl World {
                 a.battle.facing_angle,
             ));
             let x = legaia_engine_cast::cast_module_camera::DOOMSDAY_LINE_UP_X[pc - 1][i];
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                0i16.wrapping_sub(a.move_state.world_z),
-            );
             a.move_state.world_x = x;
             a.move_state.world_z = 0;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
             a.battle.facing_angle = 0x800;
         }
     }
 
     /// PROT 0965's `0xFF` arm: the seats [`Self::line_up_party_for_sweep`]
-    /// moved, back where it found them.
+    /// moved, back where it found them. The arm copies the saved trio over
+    /// `+0x34..+0x3B` and the heading over `+0x46` (`0x801F7A4C..0x801F7A6C`)
+    /// and nothing else, so a seat the camera does not draw keeps the body
+    /// pair of the line-up spot: after the sweep Noa, behind the lens, holds
+    /// it, and the separation pass walks evolved Cort off it through the
+    /// Done band (`(+5, +5)` a step-3 pass, Noa `(-5, -5)`).
     pub(in crate::world::battle::cast_band) fn restore_lined_up_party(&mut self) {
         for i in 0..3 {
             let Some((x, z, facing)) = self.casting.module_cam.party_saved[i].take() else {
@@ -603,15 +608,8 @@ impl World {
             let Some(a) = self.actors.get_mut(i) else {
                 continue;
             };
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                z.wrapping_sub(a.move_state.world_z),
-            );
             a.move_state.world_x = x;
             a.move_state.world_z = z;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
             a.battle.facing_angle = facing;
         }
     }
@@ -635,16 +633,11 @@ impl World {
             ESM_ROW_Z, esm_get_up_slide, esm_half_end_step, esm_row_x,
         };
         let pc = usize::from(self.party.party_count).clamp(1, 3);
+        // The arms store the live pair only (no `+0x3C` / `+0x40` store in
+        // the body): the body pair follows on the seat's next drawn frame.
         let move_to = |a: &mut crate::world::types::Actor, x: i16, z: i16| {
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                z.wrapping_sub(a.move_state.world_z),
-            );
             a.move_state.world_x = x;
             a.move_state.world_z = z;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
         };
         match phase {
             0 if self.casting.module_cam.party_saved[0].is_none() => {

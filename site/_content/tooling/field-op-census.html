@@ -1,7 +1,8 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; field-op census</div>
   <h1>The field-VM opcode census: does any scene on the disc use op X?</h1>
-  <p class="lede"><code>asset field-op-census</code> walks every field-VM bytecode carrier on the disc, decodes it, and counts opcode occurrences, with the sub-dispatched opcodes (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) broken out by sub-arm. It answers one question for any opcode: does a shipped scene carry it at a decoded instruction boundary? Its zeros are the point - they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
+  <p class="lede">The census answers one question for any opcode of the <a href="../reference/glossary.html#t-field-vm">field VM</a>, the game's scene-script interpreter: does a shipped scene carry it at a decoded instruction boundary?</p>
+  <p class="lede"><code>asset field-op-census</code> walks every <em>carrier</em> (a file that holds field-VM bytecode) on the disc, decodes it, and counts opcode occurrences. The opcodes that dispatch again on a second byte (<code>0x4C</code>, <code>0x43</code>, <code>0x45</code>, <code>0x49</code>, <code>0x34</code>) are broken out by that second byte, their <em>sub-arm</em>. The zeros are the point: they separate "no test drives this handler yet" from "the disc has nothing to drive it".</p>
 </header>
 
 <section class="doc-section" id="running" data-doc="-">
@@ -10,12 +11,21 @@
     --csv target/field-op-census.csv
 asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
     --only '4C CF' --context</code></pre>
-  <p><code>--only &lt;op&gt;</code> lists the carriers of one op (<code>4C CF</code>, <code>4CCF</code> and <code>39</code> all parse); <code>--context</code> prints the decoded neighbourhood of each clean hit; <code>--csv</code> writes the whole carrier &times; op table. The output is regenerable from the disc and is never committed. Before it, three censuses each covered one family of ops (system flags, motion flags, the op-<code>0x49</code> windows); an op outside those had no instrument at all.</p>
+  <p>The first command counts everything and writes the full table; the second asks about one op. The options:</p>
+  <dl class="kv">
+    <dt><code>--only &lt;op&gt;</code></dt><dd>Lists the carriers of one op. <code>4C CF</code>, <code>4CCF</code> and <code>39</code> all parse.</dd>
+    <dt><code>--context</code></dt><dd>Prints the decoded neighbourhood of each clean hit.</dd>
+    <dt><code>--csv</code></dt><dd>Writes the whole carrier &times; op table.</dd>
+  </dl>
+  <p>The output is regenerable from the disc and is never committed.</p>
+  <p>Before it, three censuses each covered one family of ops (system flags, motion flags, the op-<code>0x49</code> windows), and an op outside those had no instrument at all.</p>
 </section>
 
 <section class="doc-section" id="why-decode" data-doc="why-a-byte-scan-is-not-the-instrument,the-three-carrier-kinds">
   <h2>Decode, don't scan</h2>
-  <p>A field-VM record embeds Shift-JIS message text, and every opcode byte value occurs in prose. Scanning <code>PROT.DAT</code> for the bytes <code>4C EA</code> finds the pair inside dialogue at whatever rate two bytes occur. The census instead walks each record from its first-opcode offset with the field-VM disassembler and counts only on an instruction boundary. It walks three kinds of carrier, and each holds scripts the others do not:</p>
+  <p>A field-VM record embeds Shift-JIS message text, and every opcode byte value occurs in prose. Scanning <code>PROT.DAT</code>, the game's archive, for the bytes <code>4C EA</code> finds the pair inside dialogue at whatever rate two bytes occur.</p>
+  <p>The census instead walks each record from its first-opcode offset with the field-VM disassembler and counts only on an instruction boundary.</p>
+  <p>It walks three kinds of carrier, and each holds scripts the others do not. A <a href="../reference/glossary.html#t-man">MAN</a> is a scene's script-and-placement file:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Carrier</th><th>What it is</th></tr></thead>
@@ -26,12 +36,13 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
     </tbody>
   </table>
   </div>
-  <p>Inside a MAN every record of all three partitions is walked, each from the first-opcode offset its own partition's header shape gives. The three shapes differ, and one formula applied to all of them starts a whole record class three bytes late - which is how an entire class of door records once went missing from a count.</p>
+  <p>Inside a MAN every record of all three partitions is walked, each from the first-opcode offset its own partition's header shape gives. The three shapes differ, and one formula applied to all of them starts a whole record class three bytes late. That is how an entire class of door records once went missing from a count.</p>
 </section>
 
 <section class="doc-section" id="clean-total" data-doc="clean-versus-total-and-what-a-zero-means,cross-validation">
   <h2><code>clean</code> versus <code>total</code>, and what a zero means</h2>
-  <figure class="diagram">
+  <p>Each op gets two counts. An occurrence is <code>clean</code> when the walk reached it without a decode error earlier in the same record, and <code>total</code> counts every occurrence, including those after an error, where the instruction boundaries are guesses:</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One record walked from its first opcode. Instructions decode cleanly up to the first decode error; every occurrence before it counts as clean and total. After the error the walk resumes one byte on, so later boundaries are guesses, and occurrences there count only toward total.">
       <rect class="dg-node-ok" x="20" y="40" width="70" height="36" rx="3"/><text class="dg-sub" x="55" y="62">op</text>
       <rect class="dg-node-ok" x="94" y="40" width="110" height="36" rx="3"/><text class="dg-sub" x="149" y="62">op + operands</text>
@@ -49,32 +60,52 @@ asset field-op-census extracted/PROT --cdname extracted/CDNAME.TXT \
     </svg>
     <figcaption><code>45 6C</code> has hundreds of <code>total</code> hits and no clean one, because <code>45 6C</code> is <code>"El"</code> in ASCII.</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>A clean zero</strong> means no shipped scene reaches that arm through the field VM's own bytecode, so a runtime-reach row is not waiting on a replay fixture. It does not mean the handler is dead: a cross-context dispatch can still reach it.</li>
-    <li><strong>A clean hit is a lead until its record is read.</strong> A linear walk can stay error-free through message text and re-sync on a byte that is no opcode, so a rare op's few hits get <code>--context</code> and a reading.</li>
-    <li><strong>It under-counts, never over-counts.</strong> An occurrence behind an earlier desync in its own record is invisible to <code>clean</code>.</li>
-    <li><strong>Cross-checked.</strong> The camera tests' own per-arm counter over the same corpus reports the census's <code>total</code> exactly for four <code>0x4C</code> arms, and the same scene counts for the two rare ones.</li>
-  </ul>
+  <div class="dg-alt-narrow">
+    <p>One record, walked from its first-opcode offset:</p>
+    <ul class="bullets">
+      <li><strong>Up to the first decode error</strong> the walk is on instruction boundaries: an op, an op with its operands, a text line, a <code>4C 52</code>. Every occurrence there counts in both <code>clean</code> and <code>total</code>.</li>
+      <li><strong>At the decode error</strong> the walk resumes one byte on.</li>
+      <li><strong>After it</strong> the boundaries are guesses, so an occurrence there (a <code>45 6C</code>, say) counts toward <code>total</code> only. It is a lead.</li>
+    </ul>
+    <p class="caption"><code>45 6C</code> has hundreds of <code>total</code> hits and no clean one, because <code>45 6C</code> is <code>"El"</code> in ASCII.</p>
+  </div>
+  <p>A clean zero means no shipped scene reaches that arm through the field VM's own bytecode, so a runtime-reach row is not waiting on a replay fixture.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a count cannot tell you</p>
+    <ul>
+      <li><strong>A clean zero does not mean the handler is dead.</strong> A cross-context dispatch can still reach it.</li>
+      <li><strong>A clean hit is a lead until its record is read.</strong> A linear walk can stay error-free through message text and re-sync on a byte that is no opcode, so a rare op's few hits get <code>--context</code> and a reading.</li>
+      <li><strong>It under-counts, never over-counts.</strong> An occurrence behind an earlier desync in its own record is invisible to <code>clean</code>.</li>
+    </ul>
+  </aside>
+  <p>The counts are cross-checked: the camera tests' own per-arm counter over the same corpus reports the census's <code>total</code> exactly for four <code>0x4C</code> arms, and the same scene counts for the two rare ones.</p>
 </section>
 
 <section class="doc-section" id="settled" data-doc="what-the-census-settled">
   <h2>What the census settled</h2>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Op</th><th>Finding</th></tr></thead>
-    <tbody>
-      <tr><td><code>4C EA</code> scripted game-over</td><td>Three clean occurrences, one in each kingdom world-map bundle: a named scene change, a self-looping jump, the game-over, a wait and another self-loop - a hand-off that never returns. Driving it is a story-state fixture, not a missing carrier.</td></tr>
-      <tr><td><code>4C 52</code> take item</td><td>Seventy clean occurrences across twenty-five scenes, all the same shape: a "Treasure Chest!" line, then the take, then the scene-fade pair - the chest and key-item scripts consuming the item just used. An earlier walk counted three because it stopped at each record's first text segment.</td></tr>
-      <tr><td><code>4C CF</code> script camera focus</td><td>Fifty clean occurrences, every one in <code>uru</code>, beside camera applies and camera-config writes (<a href="../subsystems/script-vm-menuctrl.html">MENU_CTRL</a>).</td></tr>
-      <tr><td><code>43 0C</code>, <code>43 09</code> wipe and tween</td><td>Zero clean occurrences and 31 incoherent ones, every one inside a record that had already desynced. The row that asked for a scene issuing them has no evidence behind it, but it stays open until those 31 are read.</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <p>Four questions it has answered, one per op:</p>
+  <dl class="kv terms stack">
+    <dt><code>4C EA</code>, the scripted game-over</dt>
+    <dd><p>Three clean occurrences, one in each kingdom world-map bundle. Each is the same hand-off that never returns: a named scene change, a self-looping jump, the game-over, a wait and another self-loop.</p>
+      <p>So driving it is a story-state fixture, not a missing carrier.</p></dd>
+    <dt><code>4C 52</code>, take item</dt>
+    <dd><p>Seventy clean occurrences across twenty-five scenes, all the same shape: a "Treasure Chest!" line, then the take, then the scene-fade pair. These are the chest and key-item scripts consuming the item just used.</p>
+      <p>An earlier walk counted three, because it stopped at each record's first text segment.</p></dd>
+    <dt><code>4C CF</code>, script camera focus</dt>
+    <dd><p>Fifty clean occurrences, every one in <code>uru</code>, beside camera applies and camera-config writes (<a href="../subsystems/script-vm-menuctrl.html">MENU_CTRL</a>).</p></dd>
+    <dt><code>43 0C</code> and <code>43 09</code>, wipe and tween</dt>
+    <dd><p>Zero clean occurrences and 31 incoherent ones, every one inside a record that had already desynced.</p>
+      <p>The row that asked for a scene issuing them has no evidence behind it, but it stays open until those 31 are read.</p></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="summary-table" data-doc="reading-the-summary-table">
   <h2>Reading the summary table</h2>
-  <p>The default run prints one row per key, <code>clean</code> first, with the number of distinct scenes each op's clean hits span. The scene column counts CDNAME blocks, in extraction-index space. The header line carries the walk's own health - carriers, MAN payloads, records, desynced records, decode errors, script bytes - because a per-op count is only as good as the walk that produced it, and roughly half of all records desync somewhere, most of them text-heavy.</p>
+  <ul class="bullets">
+    <li><strong>Rows.</strong> The default run prints one row per key, <code>clean</code> first, with the number of distinct scenes each op's clean hits span.</li>
+    <li><strong>The scene column</strong> counts <a href="../reference/glossary.html#t-cdname">CDNAME</a> blocks, in extraction-index space.</li>
+    <li><strong>The header line</strong> carries the walk's own health: carriers, MAN payloads, records, desynced records, decode errors, script bytes. A per-op count is only as good as the walk that produced it, and roughly half of all records desync somewhere, most of them text-heavy.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

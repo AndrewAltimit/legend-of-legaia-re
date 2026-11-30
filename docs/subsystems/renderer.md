@@ -524,6 +524,19 @@ So every triangle spins about its own centre and the triangles fly apart,
 `v / 128` of their distance from the burst centre per unit. At `v = 0x1000`
 a triangle sits 33 times as far out as it started.
 
+Each shard then passes a depth window before it links: `AVSZ3` over its three
+`SZ`, `OTZ` stored (`swc2 $7` at `0x8002A4D0`) and the packet skipped unless
+`OTZ - 0xA1 < 0x3F5F` unsigned (`0x8002A4DC..0x8002A4E4`). Nothing on this path
+stages `ZSF3`; the per-prim dispatcher sets `0x555 >> s` on entry and restores
+the saved word on exit (`0x80043554..0x8004357C`), and the word it restores reads
+`0x155` in the GTE control file of every catalogued battle and field state. So a
+shard links only while `0x155 * sum SZ >> 12` lies in `0xA1..0x4000`: a mean
+depth of about `645` in battle, ten times the plain near floor. Palma's
+(PROT 0928) arm 6 is the case: the four shell nodes it breaks on the zero row
+fly toward the lens, and from `v = 48` retail's frame holds none of the near
+ones, where a port without the window painted them as an orange sheet across
+half the screen (film pair `.571`, `.999` with it).
+
 A quad is two triangles, `(v0, v1, v2)` and `(v1, v2, v3)`, each with its own
 centroid (the quad's second centroid is summed at `0x80029E4C..0x80029EC4`
 and swapped in at `0x8002A550`). The routine runs `RTPT`, `AVSZ3` and the
@@ -580,6 +593,16 @@ reads `.577` to `.683`, the whole film `.770` to `.785` (`.838` to `.861` with t
 `default_arm_draws_with`, `sprite_arm_draws_with` and `ribbon_draws_with`,
 which `World` hands `World::shatter_row`. Grade `disassembly` + `capture`.
 
+Module code writes the table too. Palma's (PROT 0928) arm 0 writes row 1 -
+offset `(0, 0, -0x200)`, front `h3 = -0x600`, flags `0xC`, a sweep along view Y
+with the shrink (`0x801F6BBC..0x801F6BE0`) - and arm 4 points its crystal
+`0x801F9260` at it as it seats it (`sb v1,0x6d(v0)`, `v1 = 1`, in the delay slot
+at `0x801F74A4`). With the crystal on the zero row the port burst it whole,
+spinning shards spread over the screen the frame its `+0x7A` ramp began; on its
+row the front climbs the crystal from below and its first shards stay on the
+sphere's rim, as retail's table holds them (`summon_body_writes::apply_palma_writes`,
+`capture_spawn_pokes`). The film's arm 5 reads `.947` to `.993`.
+
 **Port.** `legaia_render_kernels::shatter` (`crates/render-kernels/src/shatter.rs`):
 `ShatterObject::new` is the prologue, `ShatterObject::triangle` the
 per-triangle half, integer like the GTE (q12 `RotMatrix`, the `* 0x555 >> 12`
@@ -597,10 +620,16 @@ path untouched while the word is zero.
 The battle hosts hand the kernel each object's sweep frame through
 `shatter::bone_sweep_frame`: the object's pose under the body-to-view map
 `engine-world-views::battle_draws::battle_shatter_view` (world scale, camera `Rx(pitch) * Ry(yaw)`, the
-body's facing), measured from the body root. Not modelled: the field's sweep
+body's facing), measured from the body root. A battle effect part's sweep is
+measured the same way (`effect_draws::part_shatter_sweep`: the camera, the
+node's `Rx * Ry * Rz` and its render scale, from the node's origin), and a
+shattered part or draw-kind-4 node keeps only the shards inside the depth
+window (`shatter::shard_in_depth_window`, through `part_seen_mesh` and the
+kind-4 list both hosts take), drawn both sides. Not modelled: the field's sweep
 view frame (the field hosts hand the kernel the object's own axes,
 `SweepFrame::MODEL`, so `jagaroom`'s `0xC` front crosses the body along model
-Y rather than view Y); the depth window per triangle; and the
+Y rather than view Y); a draw-kind-4 node's sweep frame (its own axes); the
+depth window on a battle body or field NPC; and the
 `DPCS` colour of the lit rows `0x10..0x17`, whose shards keep the mesh's own
 colours. `LEGAIA_DEBUG_SHATTER=<v>` (with `LEGAIA_DEBUG_SHATTER_FLAGS` for the
 field row) stamps a value onto every monster and placed NPC in the native
@@ -2762,7 +2791,13 @@ rule in place of the console's, beside its texel rule
 the WGSL). The sign tests read the packet's own screen frame, Y down; the
 vertex stage's offsets are Y up and are flipped first. Read in the Y-up
 frame, the floor quad's `y = 887` corner tested as negative and the wedge
-dropped. On the field the console rule keeps `rim_elm_queen_bee_battle`'s frame
+dropped. The same emulator fills a flat quad by walking its outline, so a quad
+the GTE's screen clamp twisted covers a different shape there than the
+console's triangles do: the backdrop panel of `balden_devil_pump_pre_multi_cutter`'s
+far shot is the case, and a raster of retail's own table by triangles matches
+the port's frame where the capture shows grass across the sky; a battle frame's
+capture child covers such a quad as the walk does
+([renderer-port](renderer-port.md#the-native-target)). On the field the console rule keeps `rim_elm_queen_bee_battle`'s frame
 clear: its camera stands beside a decoration rock whose near face projects
 past the span. The dance hall applies the same rule to its baked hall on the
 CPU ([`minigame-dance.md`](minigame-dance.md#the-camera-keyframe-track)).

@@ -251,6 +251,10 @@ pub struct Sequencer {
     external_staged: u32,
     /// How many voices the last flush wrote registers for.
     last_flush_staged: u32,
+    /// Note-ons (a key-on event, velocity above zero) the last vsync's pump
+    /// fired: each is one call of libsnd's note trigger `FUN_80066308` inside
+    /// the vblank's score calc ([`Self::vsync_note_ons`]).
+    vsync_note_ons: u32,
 
     channels: [ChannelState; CHANNELS],
     /// Active note → voice mappings. Linear search; bounded by SPU voice

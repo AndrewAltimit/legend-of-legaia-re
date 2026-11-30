@@ -18,6 +18,12 @@
       "cast_corr": 0.9919,
       "cast_level": -0.1044
     },
+    "battle_gimard_tail_fire_b": {
+      "cast_core_corr": 0.9763,
+      "cast_core_level": -0.105,
+      "cast_corr": 0.9989,
+      "cast_level": 0.0008
+    },
     "battle_melee_hit_spark": {
       "cast_core_corr": 0.9974,
       "cast_core_level": -0.0555,
@@ -25,6 +31,30 @@
       "cast_level": 0.0028,
       "xa_corr": 0.999,
       "xa_level": -0.1326
+    },
+    "che_delilas_megaton_press_mid_cast": {
+      "cast_core_corr": 0.9995,
+      "cast_core_level": -0.0051,
+      "cast_corr": 0.9615,
+      "cast_level": -0.0005
+    },
+    "cort_evil_seru_magic_mid_cast": {
+      "cast_core_corr": 0.9992,
+      "cast_core_level": -0.011,
+      "cast_corr": 0.9962,
+      "cast_level": -0.0011
+    },
+    "cort_evolved_final_crisis_mid_cast": {
+      "cast_core_corr": 0.9987,
+      "cast_core_level": -0.106,
+      "cast_corr": 0.9272,
+      "cast_level": -0.1211
+    },
+    "cort_evolved_ultra_charge_mid_cast": {
+      "cast_core_corr": 0.105,
+      "cast_core_level": -2.1333,
+      "cast_corr": 0.1451,
+      "cast_level": -1.9595
     },
     "cort_guilty_cross_mid_cast": {
       "cast_core_corr": 0.9921,
@@ -35,6 +65,12 @@
       "cast_level": 0.0062,
       "cast_steps_corr": 0.9813,
       "cast_steps_level": -0.0242
+    },
+    "cort_mystic_circle_mid_cast": {
+      "cast_core_corr": 0.977,
+      "cast_core_level": 0.0181,
+      "cast_corr": 0.9622,
+      "cast_level": -0.0273
     },
     "cort_mystic_shield_mid_cast": {
       "cast_core_corr": 0.9978,
@@ -59,16 +95,26 @@
       "track_level": -0.0008
     },
     "evil_medallion_rage_battle": {
-      "cast_core_corr": 0.0906,
-      "cast_core_level": 0.0373,
-      "cast_corr": 0.3938,
-      "cast_level": 0.0519
+      "cast_core_corr": 0.9061,
+      "cast_core_level": 0.0929,
+      "cast_core_steps_corr": 0.9933,
+      "cast_core_steps_level": 0.1046,
+      "cast_corr": 0.6581,
+      "cast_level": 0.0326,
+      "cast_steps_corr": 0.8608,
+      "cast_steps_level": 0.0258
     },
     "freed_summon_mid_cast": {
       "cast_core_corr": 0.9939,
       "cast_core_level": 0.1387,
       "cast_corr": 0.9867,
       "cast_level": 0.1451
+    },
+    "gi_delilas_blazing_slash_mid_cast": {
+      "cast_core_corr": 0.9983,
+      "cast_core_level": -0.0193,
+      "cast_corr": 0.8902,
+      "cast_level": -0.0598
     },
     "gilium_summon_mid_cast": {
       "cast_core_corr": 0.9959,
@@ -126,6 +172,12 @@
       "core_residual": -73.8405,
       "track_corr": 0.9987,
       "track_level": 0.0002
+    },
+    "lu_delilas_plasma_strike_mid_cast": {
+      "cast_core_corr": 0.9952,
+      "cast_core_level": -0.0254,
+      "cast_corr": 0.9957,
+      "cast_level": -0.018
     },
     "mei_house_inside": {
       "core_corr": 1.0,

@@ -159,8 +159,8 @@ fn actor_anim_state_frame_counter_extracts_index_and_subframe() {
 
 #[test]
 fn bone_frame_round_trips_for_in_range_components() {
-    // Components in [-2048, 2047] round-trip exactly through
-    // the 9-byte packed form.
+    // `vec_a` in [-2048, 2047] and the angles `vec_b` in 0..=0xFFF
+    // round-trip exactly through the 9-byte packed form.
     let cases = &[
         BoneFrame {
             vec_a: [0, 0, 0],
@@ -168,11 +168,11 @@ fn bone_frame_round_trips_for_in_range_components() {
         },
         BoneFrame {
             vec_a: [1, -1, 100],
-            vec_b: [-100, 2047, -2048],
+            vec_b: [0xF9C, 2047, 0x800],
         },
         BoneFrame {
             vec_a: [0x07FF, -0x0800, 0x055],
-            vec_b: [0x0123, -0x0456, 0x0789],
+            vec_b: [0x0123, 0x0FFF, 0x0789],
         },
     ];
     for original in cases {
@@ -195,6 +195,18 @@ fn bone_frame_sign_extends_high_nibble_bit() {
     let bytes2 = [0u8, 0, 0x07, 0, 0, 0, 0, 0, 0];
     let bf2 = BoneFrame::from_9_bytes(&bytes2);
     assert_eq!(bf2.vec_a, [0x700, 0, 0]);
+}
+
+/// The angle triple is read unsigned (`FUN_8004998C` ORs `0xF000` only into
+/// the first triple; the angles are blended on the short arc and masked
+/// `& 0xFFF` at `0x80049E34`): bit 11 set reads as an angle past the half
+/// turn, not a negative value.
+#[test]
+fn bone_frame_keeps_the_angles_unsigned() {
+    let bytes = [0u8, 0, 0, 0, 0x34, 0x90, 0xFF, 0x80, 0xF8];
+    let bf = BoneFrame::from_9_bytes(&bytes);
+    assert_eq!(bf.vec_b, [0x934, 0x8FF, 0xF80]);
+    assert_eq!(BoneFrame::from_9_bytes(&bf.to_9_bytes()), bf);
 }
 
 #[test]
@@ -234,7 +246,7 @@ fn nested_frame_data_round_trips_two_frames_three_bones() {
         for b in 0..bones {
             let bone = BoneFrame {
                 vec_a: [(f as i16) * 100 + b as i16, 0, 0],
-                vec_b: [0, 0, (b as i16) * -10],
+                vec_b: [0, 0, 0x1000 - (b as i16) * 10 - 1],
             };
             let off = NESTED_HEADER_SIZE + f * bones * NESTED_BONE_STRIDE + b * NESTED_BONE_STRIDE;
             buf[off..off + NESTED_BONE_STRIDE].copy_from_slice(&bone.to_9_bytes());
@@ -270,11 +282,11 @@ fn nested_frame_data_frame_view_iterates_in_storage_order() {
     buf[1] = frames;
     let bone_a = BoneFrame {
         vec_a: [10, 20, 30],
-        vec_b: [-1, -2, -3],
+        vec_b: [0xFFF, 0xFFE, 0xFFD],
     };
     let bone_b = BoneFrame {
         vec_a: [100, 200, 300],
-        vec_b: [-100, -200, -300],
+        vec_b: [0xF9C, 0xF38, 0xED4],
     };
     buf[2..11].copy_from_slice(&bone_a.to_9_bytes());
     buf[11..20].copy_from_slice(&bone_b.to_9_bytes());
@@ -528,12 +540,13 @@ fn tick_keyframe_finished_clears_slot_when_non_looping() {
     // Force the embedded player into non-looping mode + max delta.
     if let Some(AnimSlot::Keyframe { player, .. }) = rt.slots.get_mut(1) {
         player.looping = false;
-        player.frame_delta = 0xFF;
+        player.frame_delta = 0x800;
     } else {
         panic!("expected keyframe slot");
     }
     let mut host = NullHost;
-    // 0xFF + 0xFF wraps past 0xFF on the second tick → finished=true.
+    // 0x800 + 0x800 reaches the q12 cursor's 0x1000 on the second tick →
+    // finished=true.
     rt.tick(&mut host);
     rt.tick(&mut host);
     let evs = rt.take_events();

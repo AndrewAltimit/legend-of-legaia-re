@@ -7,35 +7,103 @@
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Files</dt><dd><code>arts.toml</code>, <code>spells.toml</code> at the pack root; both optional. Declare <code>art</code>, <code>art_chain</code> and <code>spell</code> ids.</dd>
+    <dt>Files</dt><dd><code>arts.toml</code>, <code>spells.toml</code> at the pack root; both optional.</dd>
+    <dt>Declares</dt><dd><code>art</code>, <code>art_chain</code> and <code>spell</code> ids.</dd>
+    <dt>References</dt><dd><code>battle.toml</code> monsters (<code>learn.capture</code>), bosses, quests and flags (<code>requires</code>), items (<code>learn.item</code>).</dd>
+    <dt>Animation</dt><dd>The hero's own retail art clips, by action constant or name. No animation data is carried.</dd>
+    <dt>Storage</dt><dd>The learned set, beside the character records; tail record <code>5</code> of the pack's <code>LXP1</code> <a href="expansion-pack-quests.html#saves">expansion block</a>.</dd>
+    <dt>Shown in</dt><dd>The battle arts list (Triangle), the battle label, the battle and field Magic lists, the Status page's arts screen (Triangle), the Journal's Arts page.</dd>
     <dt>Parser</dt><dd><code>legaia_expansion_format::{arts, spells}</code>.</dd>
     <dt>Runtime</dt><dd><code>legaia_engine_expansion::{arts, spells}</code>; <code>engine-core</code>'s <code>world::expansion_arts</code> wires them to the <code>World</code>.</dd>
-    <dt>Animation</dt><dd>The hero's own retail art clips, by action constant or name. No animation data is carried.</dd>
-    <dt>Shown in</dt><dd>The battle arts list (Triangle), the battle label, the battle and field Magic lists, the Journal's Arts page.</dd>
-    <dt>Save</dt><dd>Tail record <code>5</code> of the pack's <code>LXP1</code> expansion block.</dd>
+    <dt>Sample</dt><dd><code>packs/sample/arts.toml</code>, <code>packs/sample/spells.toml</code> (<a href="../guides/sample-pack.html">the sample pack</a>).</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="how-a-pack-art-runs" data-doc="how-a-pack-art-runs">
   <h2>How a pack art runs</h2>
-  <p>Retail's arts queue holds direction swings <code>0x0C..0x0F</code>, the starters <code>0x19</code> / <code>0x1A</code> and the character's art constants <code>0x1B..0x32</code>, and the anim commit turns any byte <code>&gt;= 0x10</code> into art-bank record <code>byte - 0x10</code>. Noa uses all 24 constants, so a pack art cannot take one. Each <strong>segment</strong> of a pack art takes a byte from <code>0x33</code> up instead (77 per character), and at battle entry the hero's art bank gains, at that record, a copy of the segment's retail clip with the pack's power bytes and beats over the clip's own entry head.</p>
-  <p>The commit latches the <strong>retail constant</strong> the segment borrows, so the per-art attack camera, the art record's side data and the slow-motion arms all treat the segment as the retail art whose clip it plays.</p>
-  <h3>Matching</h3>
-  <p>A known pack art is a <strong>normal</strong> record of a second bank walk (<code>FUN_801EED1C</code>'s walk, run again over the queue the retail walk left, with the retail rows blank), so only arrows no retail art took can match it and a retail art matches exactly as without the pack. A second pass and not one longer walk because every Super Art record carries a one-arrow stub combo, and a one-arrow match ends the walk at that start. Its further segments are inserted after the retail finish. Vahn's Ember Cascade, <code>R U R D U</code>:</p>
-<pre><code>swings      0D 0F 0D 0E 0F
-bank walk   0D 0F 0D 0E 19 33          starter over the last arrow, first byte
-segments    0D 0F 0D 0E 19 33 34 00    the second segment</code></pre>
-  <p>A pack combo equal to a retail one never fires, and one that contains a retail combo loses those arrows to it. The workbench's Arts tab checks both against the disc's arts table.</p>
-  <h3>Chains</h3>
-  <p>A chain is the pack's Super Art: when the arts a turn performs end with its links, the queue gets <code>0x1A</code> (carrying the Super starter mark, so the <code>SUPER</code> banner and freeze play) and the finisher's bytes. It runs after the retail Super tail-replace.</p>
+  <p>A pack art is a sequence of the hero's retail art clips, queued under action bytes that retail leaves unused. The arts queue is the list of action bytes a turn's arrow input becomes.</p>
+  <p>Retail's arts queue (<a href="../subsystems/battle-action-queue.html">battle action queue</a>) holds three kinds of byte:</p>
+  <table class="narrow">
+    <thead><tr><th>Queue byte</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x0C..=0x0F</code></td><td>direction swings</td></tr>
+      <tr><td><code>0x19</code> / <code>0x1A</code></td><td>the starters</td></tr>
+      <tr><td><code>0x1B..=0x32</code></td><td>the character's art constants</td></tr>
+      <tr><td><code>0x33..=0x7F</code></td><td>unused by retail; a pack art's segments</td></tr>
+    </tbody>
+  </table>
+  <p>The anim commit <code>FUN_8004AD80</code> turns any staged byte <code>&gt;= 0x10</code> into art-bank record <code>byte - 0x10</code> (<a href="art-data.html#action-constants">action constants</a>). Noa uses all 24 constants, so a pack art cannot take one.</p>
+  <p>A pack art therefore lives on the queue bytes above them:</p>
+  <ol class="bullets">
+    <li><strong>A byte per segment.</strong> Each <strong>segment</strong> of each pack art of a character takes one byte from <code>0x33</code> up, in key order, below the queue's mark bit (<code>0x7F</code> at most: 77 clips per character).</li>
+    <li><strong>A clip per byte.</strong> At battle entry the engine appends to the hero's art bank, at record <code>byte - 0x10</code>, a copy of the segment's retail clip - keyframes, effect script, cue track - with the pack's power bytes and beats over the clip's own entry head (<code>+0x00..+0x04</code>, <code>+0x10..+0x14</code>).</li>
+    <li><strong>The retail path plays it.</strong> The strike loop stages the byte like any other, the commit plays the copy, and the damage kernel's hit gate fires on its beats.</li>
+  </ol>
+  <p>The commit latches <code>+0x1DB</code> with the <strong>retail constant</strong> the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera (<a href="battle-attack-camera-table.html">attack camera table</a>), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays.</p>
+  <p>The pack art itself is remembered per actor (<code>ArtsRuntime::playing</code>) for the label and the hit seams below.</p>
+
+  <h3 id="matching">Matching: a second walk after retail's</h3>
+  <p>The queue builder <code>FUN_801EED1C</code> normalises the entered arrows with one walk over the character's bank (<code>legaia_art::tokenize_bank</code>):</p>
+  <ul class="bullets">
+    <li>for each start position from the tail, every record from <code>0x1B</code> up is tried;</li>
+    <li>a normal record's match writes the <code>0x19</code> starter over the run's last arrow and its constant after it;</li>
+    <li>a full match of a one-arrow record ends the walk at that start (<code>0x801EF420</code>).</li>
+  </ul>
+  <p>Every Super Art record on the disc carries a one-arrow stub combo (<code>Down</code> for all of Vahn's), so a record placed after them would be cut off by any input holding that arrow.</p>
+  <p>Known pack arts therefore walk <strong>second</strong> (<code>legaia_art::tokenize_bank_over</code>): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24.</p>
+  <ul class="bullets">
+    <li><strong>Retail is untouched.</strong> Only arrows the retail walk left can match, so a retail art matches exactly as without a pack, and with no pack art known the second pass does not run.</li>
+    <li><strong>Further segments.</strong> A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace).</li>
+  </ul>
+  <p><code>R U R D U</code> for the sample pack's Ember Cascade on Vahn:</p>
+<pre><code>entered     R  U  R  D  U
+swings      0D 0F 0D 0E 0F
+retail walk 0D 0F 0D 0E 0F             no retail art
+pack walk   0D 0F 0D 0E 19 33          starter over the last arrow, first byte
+segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)</code></pre>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: combos that collide with retail</p>
+    <p>Two rules follow from the order, which the validator cannot check without the disc's combos:</p>
+    <ul class="bullets">
+      <li>A pack art whose commands equal a retail art's never fires: the retail walk takes the arrows first.</li>
+      <li>A pack combo that <strong>contains</strong> a retail combo loses those arrows to the retail art. The sample pack's combos avoid every retail combo of their hero as a substring.</li>
+    </ul>
+    <p>The workbench's Arts tab checks a combo against the disc's arts table.</p>
+  </aside>
+  <p class="callout callout-provenance">The proof is <code>world::tests::expansion_arts</code>: every retail combo, alone and behind a leading arrow, builds the same queue, starter marks and art list with the pack active and its arts known as with no pack, over a bank shaped as the disc's (the Super stubs included). <code>expansion_arts_disc</code> runs the same build on the disc's own bank in a real battle.</p>
+
+  <h3 id="chains">Chains</h3>
+  <p><code>[chains.&lt;key&gt;]</code> is the pack's Super Art. When the arts a turn performs (retail constants and pack arts, in queue order) <strong>end with</strong> the chain's <code>arts</code>, the queue gets <code>0x1A</code> and the finisher's segment bytes appended.</p>
+  <ul class="bullets">
+    <li><strong>The banner.</strong> The <code>0x1A</code> carries the Super tail-replace's starter mark (<code>4</code>), so its commit raises the same <code>SUPER</code> banner and freeze a retail Super Art does.</li>
+    <li><strong>Order.</strong> The pass runs after the retail finish, so a retail Super Art resolves first and a chain reads what it left; the longest matching chain wins.</li>
+    <li><strong>Chain-only finishers.</strong> A finisher with no <code>commands</code> is reached only through its chain.</li>
+  </ul>
+  <p>The Knell Blaze chain on Vahn, <code>R U R D U</code> then <code>L R L</code> (Hyper Elbow), Hyper Elbow already known:</p>
 <pre><code>0D 0F 0D 0E 19 33 34 0C 0D 19 29 1A 35 00
-               Ember Cascade  Hyper Elbow  Knell Blaze</code></pre>
-  <h3>Cost and damage</h3>
-  <p>Retail computes an art's Spirit cost; a pack art states it (<code>ap</code>), halved under AP Used Down. Its hits use the retail power-byte encoding (<code>U12..U28</code> upper, <code>L12..L28</code> lower, <a href="art-data.html">art data</a>) through the retail damage kernel, then the pack's <code>damage_pct</code>, its element through the affinity matrix, and a status rider rolled per damaging hit.</p>
+               ^^^^^       ^^^^^ ^^^^^
+           Ember Cascade  Hyper  Knell Blaze</code></pre>
+
+  <h3 id="what-it-costs">What it costs</h3>
+  <p>Retail stores no per-art AP: the builder computes <code>multiplier x arrows</code> and charges the Spirit gauge <code>actor[+0x170]</code> (<a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>). A pack art states its cost (<code>ap</code>) instead.</p>
+  <p>The engine charges the sum of the pack arts a turn performs, a chain's finisher included, halved under AP Used Down (<code>+0xF8 &amp; 0x800</code>) as retail's are. The arrows themselves are paid from the entry pool as for any input.</p>
+
+  <h3 id="cost-and-damage">Damage</h3>
+  <p>A hit's power byte is the segment's (<code>power</code>), read by the damage kernel exactly as a retail art's: <code>U12..U28</code> strike the upper defence, <code>L12..L28</code> the lower, and the multiplier is one of <code>12, 18, 20, 22, 28</code> (<a href="art-data.html#power-encoding">power encoding</a>).</p>
+  <p>The hit count is the borrowed clip's beats (at most four), or the segment's <code>beats</code>. On top of the roll:</p>
+  <table>
+    <thead><tr><th>Seam</th><th>What the pack sets</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>Damage percent</td><td><code>damage_pct</code> (<code>1..=400</code>) of each landed hit, 9999 cap</td><td><code>World::expansion_scale_art_hit</code></td></tr>
+      <tr><td>Element</td><td><code>element</code> (<code>0..=6</code>): the hit scales by the affinity matrix <code>[element][target element]</code></td><td>same</td></tr>
+      <tr><td>Rider</td><td><code>rider = { status, chance }</code>: one <code>rand()</code> per damaging hit on a monster</td><td><code>World::expansion_art_hit_rider</code></td></tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="doc-section" id="artstoml" data-doc="artstoml">
   <h2><code>arts.toml</code></h2>
+  <p>The file holds one <code>[arts.&lt;key&gt;]</code> table per art and one <code>[chains.&lt;key&gt;]</code> table per chain.</p>
 <pre><code>[arts.ember_cascade]
 character = "vahn"
 name = "Ember Cascade"
@@ -52,89 +120,236 @@ learn = { level = 55, requires = { bosses = ["cinder_warden"] } }
 character = "vahn"
 arts = ["ember_cascade", 0x29]
 finisher = "knell_blaze"</code></pre>
-  <table class="data">
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <h3 id="arts-key"><code>[arts.&lt;key&gt;]</code>: one art</h3>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>character</code></td><td><code>vahn</code>, <code>noa</code> or <code>gala</code></td></tr>
-      <tr><td><code>name</code>, <code>description</code></td><td>Label and list name (20 characters); the Journal line</td></tr>
-      <tr><td><code>commands</code></td><td>2-9 arrows <code>L R U D</code>; empty for a chain-only finisher</td></tr>
-      <tr><td><code>ap</code></td><td>Spirit cost, 0-100</td></tr>
-      <tr><td><code>segments</code></td><td>1-8 retail clips: <code>{ art, power, beats }</code></td></tr>
-      <tr><td><code>damage_pct</code>, <code>element</code>, <code>rider</code></td><td>Hit percent (1-400), element 0-6, <code>{ status, chance }</code></td></tr>
-      <tr><td><code>learn</code></td><td>Level, pack gate, item held</td></tr>
+      <tr><td><code>character</code></td><td data-label="type">string</td><td data-label="default">required</td><td><code>vahn</code>, <code>noa</code> or <code>gala</code>.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The label and list name, at most 20 characters.</td></tr>
+      <tr><td><code>description</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The Journal line; <code>|</code> breaks it.</td></tr>
+      <tr><td><code>commands</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Arrows <code>L R U D</code> (spaces, commas and dashes ignored), <code>2..=9</code> of them; empty for a chain-only finisher.</td></tr>
+      <tr><td><code>ap</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Spirit cost, <code>0..=100</code>.</td></tr>
+      <tr><td><code>segments</code></td><td data-label="type">list of tables</td><td data-label="default">required</td><td><code>1..=8</code> retail clips, in order (below).</td></tr>
+      <tr><td><code>damage_pct</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>Percent of each hit, <code>1..=400</code>.</td></tr>
+      <tr><td><code>element</code></td><td data-label="type">integer</td><td data-label="default">none</td><td><code>0</code> earth, <code>1</code> water, <code>2</code> fire, <code>3</code> wind, <code>4</code> thunder, <code>5</code> light, <code>6</code> dark.</td></tr>
+      <tr><td><code>rider</code></td><td data-label="type">inline table</td><td data-label="default">none</td><td><code>{ status = "venom", chance = 40 }</code>; statuses as <a href="expansion-pack-items.html#effects">items</a> name them.</td></tr>
+      <tr><td><code>learn</code></td><td data-label="type">table</td><td data-label="default">known at once</td><td>When the hero knows it (<a href="#learning">learning</a>).</td></tr>
     </tbody>
   </table>
-  <p>A chain lists <code>character</code>, one to six <code>arts</code> (a retail constant or a pack art key) and a <code>finisher</code> pack art.</p>
+  <p>Which arrow swings which arm depends on the hero: Vahn and Gala swing the weapon on Left and the Ra-Seru arm on Right, Noa the other way round.</p>
+  <p>A segment is <code>{ art, power, beats }</code>:</p>
+  <table class="keys">
+    <thead><tr><th>Segment key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>art</code></td><td data-label="type">integer or string</td><td>The retail art whose clip plays, by action constant (<code>0x1B..=0x32</code>) or name (<code>"Somersault"</code>, matched against the character's art table, case-insensitive).</td></tr>
+      <tr><td><code>power</code></td><td data-label="type">list</td><td>Up to four power bytes, raw (<code>0x1F</code>) or labelled (<code>"L28"</code>), in place of the clip's own, index by index.</td></tr>
+      <tr><td><code>beats</code></td><td data-label="type">integer list</td><td>Up to four ascending clip frames the hits land on, in place of the clip's own.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="chains-key"><code>[chains.&lt;key&gt;]</code>: one chain</h3>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>character</code></td><td data-label="type">string</td><td>The hero the chain belongs to.</td></tr>
+      <tr><td><code>arts</code></td><td data-label="type">list</td><td>One to six links: a retail constant, or a pack art key of the same character.</td></tr>
+      <tr><td><code>finisher</code></td><td data-label="type">string</td><td>A pack art key of the same character.</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="doc-section" id="spellstoml" data-doc="spellstoml">
   <h2><code>spells.toml</code></h2>
+  <p>The file holds one <code>[spells.&lt;key&gt;]</code> table per pack Seru spell, each built on a retail one.</p>
 <pre><code>[spells.hearthfire]
 name = "Hearthfire"
+description = "Gola Gola, fed on|tower embers."
 base = 0x8C
 mp = 96
 power = 210
 growth = 8
 element = 2
 learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</code></pre>
-  <p>A pack spell is cast <strong>as its base</strong> retail Seru (<code>0x81..0xA0</code>): the Magic band, the summon module, its creature, camera and effects run unchanged. The pack's numbers enter where the cast takes a number: the MP debit, the magic level the roll scales by (the pack spell's own), the summon element, the magnitude (<code>power + growth x (level - 1)</code> percent of the roll), a status rider, the spell XP (the pack spell's level, on the base's thresholds) and the label.</p>
-  <p>The Magic lists list spells by id, so each pack spell has a menu id from <code>0xC0</code> up (above the spell table's last record), with a catalog entry cloned from its base. Capturing a pack monster a spell's <code>learn.capture</code> names teaches it to every present member who may learn it, and takes the capture out of the retail registry's list.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default">required</td><td>Menu name, at most 20 characters.</td></tr>
+      <tr><td><code>description</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The Magic window's line; <code>|</code> breaks it.</td></tr>
+      <tr><td><code>base</code></td><td data-label="type">integer</td><td data-label="default">required</td><td>The retail spell whose cast plays: a player Seru id <code>0x81..=0xA0</code> (<a href="spell-table.html">spell table</a>).</td></tr>
+      <tr><td><code>mp</code></td><td data-label="type">integer</td><td data-label="default">the base's</td><td>MP cost.</td></tr>
+      <tr><td><code>power</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>Percent of the base cast's rolled damage or restore.</td></tr>
+      <tr><td><code>growth</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Extra percent per magic level above 1.</td></tr>
+      <tr><td><code>element</code></td><td data-label="type">integer</td><td data-label="default">the creature's</td><td><code>0..=7</code>, the attacker row the affinity matrix reads.</td></tr>
+      <tr><td><code>target</code></td><td data-label="type">string</td><td data-label="default">the base's</td><td><code>one_enemy</code>, <code>all_enemies</code>, <code>one_ally</code>, <code>all_allies</code>.</td></tr>
+      <tr><td><code>status</code></td><td data-label="type">inline table</td><td data-label="default">none</td><td>A rider each struck monster may take: <code>{ status, chance }</code>.</td></tr>
+      <tr><td><code>characters</code></td><td data-label="type">string list</td><td data-label="default">everyone</td><td>Who may learn it.</td></tr>
+      <tr><td><code>learn</code></td><td data-label="type">table</td><td data-label="default">known at once</td><td><code>capture</code> (a <code>battle.toml</code> monster key) plus the <a href="#learning">learning</a> conditions.</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="how-a-pack-spell-casts">How a pack spell casts</h3>
+  <p>A pack spell is cast <strong>as its base</strong>. Choosing its row arms the battle action state machine's Magic band on the base spell id, so the band, the summon module (PROT <code>903..</code>, <a href="../subsystems/cast-module.html">cast modules</a>), the creature, its camera and its effects run unchanged.</p>
+  <p>The pack's numbers enter at the seams that take one, keyed on the cast in flight (<code>SpellRuntime::casting</code>, set at the dispatch, cleared by the next action and at the battle's end):</p>
+  <table>
+    <thead><tr><th>Seam</th><th>Retail source</th><th>Pack</th></tr></thead>
+    <tbody>
+      <tr><td>MP debit at state <code>0x28</code></td><td>spell table <code>+3</code></td><td><code>mp</code> (<code>BattleActionHost::spell_mp_cost</code>)</td></tr>
+      <tr><td>Magic level the roll scales by</td><td>record <code>+0x161</code> byte of the base id (<code>FUN_801DD864</code>)</td><td>the pack spell's own level</td></tr>
+      <tr><td>Summon element</td><td>the creature's record element</td><td><code>element</code> (<code>summon_attacker_element</code>, the summon branch of <code>FUN_801DD0AC</code>)</td></tr>
+      <tr><td>Magnitude</td><td>the summon roll / module restore</td><td>times <code>power + growth * (level - 1)</code> percent, 9999 cap</td></tr>
+      <tr><td>Status</td><td>the Seru side-effect stager</td><td>the rider, one <code>rand()</code> per struck monster</td></tr>
+      <tr><td>Spell XP</td><td>the base's record slot (<code>FUN_801E70BC</code>)</td><td>the pack spell's own level, on the base id's thresholds</td></tr>
+      <tr><td>Label</td><td>the spell table name</td><td>the pack name</td></tr>
+    </tbody>
+  </table>
+  <p>The shiny bonus of a base Seru the character holds does not apply to a pack cast.</p>
+
+  <h3 id="menu-ids">Menu ids</h3>
+  <p>The battle and field Magic lists are lists of spell ids, so a pack spell needs one while its pack is active.</p>
+  <ul class="bullets">
+    <li><strong>The id.</strong> Each pack spell has a fixed menu id from <code>0xC0</code> up (above the spell table's last record, <code>0xBD</code>), in key order. At most 63 pack spells fit the range.</li>
+    <li><strong>The catalog entry.</strong> The spell catalog holds an entry for it: the base's, with the pack's name, MP and target shape.</li>
+    <li><strong>The window.</strong> The battle Magic window draws the base's icon and the pack's description and level for that id.</li>
+    <li><strong>Deactivation.</strong> Deactivating the pack removes the entries.</li>
+  </ul>
+
+  <h3 id="seru-capture">Seru capture</h3>
+  <p>A pack monster is a retail monster with the pack's numbers (<a href="expansion-pack-battle.html#monsters">battle</a>), so a capture of it is a capture of its base id. The engine sorts that out at the battle's end:</p>
+  <ol class="bullets">
+    <li>It maps each captured id through the fight's formation (<code>CompiledFormation::variants</code>) to the pack monster it seated.</li>
+    <li>When some pack spell's <code>learn.capture</code> names that monster, every present member who may learn the spell and meets its conditions learns it, and a toast says so.</li>
+    <li>That capture is taken out of the retail registry's list, so the base Seru's own spell is not also banked.</li>
+    <li>A capture of anything else goes to the retail registry as before.</li>
+  </ol>
+  <p>The base must be a monster the engine's capture paths can take (a Seru-type monster).</p>
 </section>
 
 <section class="doc-section" id="learning" data-doc="learning">
   <h2>Learning</h2>
-  <p><code>learn</code> takes the hero's own <code>level</code>, the pack's <code>requires</code> gate and an <code>item</code> held; every set condition must hold, and an empty <code>learn</code> is known from the start. The engine re-checks after every quest step and battle and at activation and load, with a toast for each newly learned art or spell. A pack art matches the arts input only once known; the battle arts list shows the known ones after the hero's retail arts.</p>
+  <p>An art's or a spell's <code>learn</code> table says when a hero knows it. It is the same in both files:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Holds when</th></tr></thead>
+    <tbody>
+      <tr><td><code>level</code></td><td data-label="type">integer</td><td>The character's own level, <code>1..=99</code>.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">table</td><td>The quest <a href="expansion-pack-quests.html#prerequisites">prerequisite</a> shape: quests, pack and story flags, bosses, party level.</td></tr>
+      <tr><td><code>item</code></td><td data-label="type">item reference</td><td>An item held, not used up.</td></tr>
+      <tr><td><code>capture</code></td><td data-label="type">string</td><td><code>spells.toml</code> only: the <code>battle.toml</code> monster whose capture teaches the spell.</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>All of them.</strong> Every set condition must hold; an empty <code>learn</code> is known from the start.</li>
+    <li><strong>When it is checked.</strong> The engine re-checks after every quest step and battle and at activation and load (<code>World::expansion_refresh_learning</code>); a newly learned art or spell raises a toast.</li>
+    <li><strong>Capture spells.</strong> A spell with <code>learn.capture</code> is learned only by the capture, its other conditions gating it.</li>
+    <li><strong>Teaching directly.</strong> Scripts and tests teach with <code>World::expansion_teach_art</code> / <code>expansion_teach_spell</code>.</li>
+  </ul>
+  <p>A pack art matches the arts input only once known, and the battle arts list (Triangle) lists the known ones after the character's retail arts. With any known, the pages run on until every row has shown (<code>arts_list_pager_ext</code>, an engine extension); with none the pager is retail's three-page one.</p>
 </section>
 
 <section class="doc-section" id="saves" data-doc="saves">
   <h2>Saves</h2>
-<pre><code>5      tag
-u16    learned art count, then str key each
-u16    known spell count, then u8 roster slot + str key + u8 level + u32 XP each</code></pre>
-  <p>Written only once an art or spell is known. A New Game starts them over; a New Game+ carries them through <code>World::expansion_learned</code> and <code>World::expansion_carry_learned</code>.</p>
+  <p>What each hero has learned is tail record <code>5</code> of the pack's <code>LXP1</code> expansion block, written only once a pack art or spell is known:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">tag 05</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off">+1</span><span class="bm-name">art count</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">+3</span><span class="bm-name">learned arts</span><span class="bm-size">count x str</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off"></span><span class="bm-name">spell count</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off"></span><span class="bm-name">known spells</span><span class="bm-size">count x (u8 + str + u8 + u32)</span></div>
+  </div>
+  <table class="byte-layout">
+    <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>tag</td><td><code>u8</code></td><td><code>5</code></td></tr>
+      <tr><td>learned arts</td><td><code>u16</code> count, then <code>str</code> key each</td><td>The arts known, in key order</td></tr>
+      <tr><td>known spells</td><td><code>u16</code> count, then <code>u8</code> roster slot + <code>str</code> key + <code>u8</code> magic level (<code>1..=9</code>) + <code>u32</code> spell XP each</td><td>The spells known, per hero</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Part of the pack's progress.</strong> The arts and spells known save, park and adopt with it.</li>
+    <li><strong>New Game.</strong> A New Game starts them over.</li>
+    <li><strong>New Game+.</strong> A New Game+ keeps them through <code>World::expansion_learned</code> before the reset and <code>World::expansion_carry_learned</code> after it. An art or spell the pack no longer defines is dropped; a spell keeps the higher level.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
   <h2>Validation</h2>
-  <p>Errors: a bad name, commands outside <code>L R U D</code> or of the wrong length, two arts with one combo, AP over 100, a segment that is not the hero's retail art, a bad power byte or beat list, a damage percent out of range, a chain whose links or finisher are another hero's or undefined, a spell base outside the player Seru ids, power outside 1-500, a capture naming no pack monster. Warnings: an unreachable finisher, a spell known from the start.</p>
+  <p>The validator checks arts, chains, spells and the conditions they share:</p>
+  <table>
+    <thead><tr><th>Check</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td>Art name: empty or long</td><td>error</td></tr>
+      <tr><td>Art commands: outside <code>L R U D</code>, shorter than 2 or longer than 9; two arts with one combo</td><td>error</td></tr>
+      <tr><td>Art: AP over 100; <code>damage_pct</code> outside <code>1..=400</code>; element past 6</td><td>error</td></tr>
+      <tr><td>Art segments: none or more than 8; a segment art that is not the character's retail art</td><td>error</td></tr>
+      <tr><td>Segment hits: more than four power bytes or beats; a power byte outside <code>0x0C..=0x1F</code> / <code>U12..L28</code>; beats not ascending</td><td>error</td></tr>
+      <tr><td>A character's segments past its 77 clip slots</td><td>error</td></tr>
+      <tr><td>Chain: no links or more than six, a link or finisher of another character or not defined</td><td>error</td></tr>
+      <tr><td>An art with no commands that no chain names; beats and power of different lengths</td><td>warning</td></tr>
+      <tr><td>Spell: empty or long name, a base outside <code>0x81..=0xA0</code>, power outside <code>1..=500</code>, element past 7, more than 63 spells, a <code>capture</code> naming no pack monster</td><td>error</td></tr>
+      <tr><td>Spell power past 999% by level 9, two spells on one capture, an empty <code>learn</code></td><td>warning</td></tr>
+      <tr><td>Rider chance outside <code>1..=100</code>, a learn level outside <code>1..=99</code>, a bad <code>requires</code> or <code>item</code></td><td>error</td></tr>
+    </tbody>
+  </table>
 </section>
 
 <section class="doc-section" id="limits" data-doc="limits">
   <h2>Limits</h2>
   <ul class="bullets">
-    <li>A pack art plays retail clips only.</li>
-    <li>The validator cannot see retail combos; the disc-backed workbench can.</li>
-    <li>A pack spell keeps its base's presentation, its module's aim included.</li>
-    <li>The Status page's arts screen (Triangle) lists a hero's known pack arts under the saved chains; the Journal's Arts page lists arts and spells.</li>
+    <li><strong>Retail clips only.</strong> A pack art plays retail clips only; it cannot move a hero in a way no retail art of theirs does. A clip a hero's battle form lacks (a stripped equipment variant) is skipped with a warning and that segment plays nothing.</li>
+    <li><strong>Combos are the author's to keep.</strong> The validator cannot see retail combos; the two <a href="#matching">matching</a> rules are the author's to keep. The workbench's Arts tab checks a combo against the disc's arts table.</li>
+    <li><strong>A spell keeps its base's presentation</strong>, except where its <code>target</code> widens a one-enemy base to <code>all_enemies</code> (below).</li>
+    <li><strong>Where known arts are listed.</strong> The pause menu lists a hero's known pack arts (name, commands and AP) under the saved chains of the arts screen Triangle opens from the Status page (<code>World::expansion_known_arts_lines</code>); the Journal's Arts page lists the known arts and spells. The port draws no retail Moves page for either to join.</li>
+  </ul>
+  <h3 id="widened-spells">A one-enemy base widened to all enemies</h3>
+  <p>Where a pack spell's <code>target</code> widens a one-enemy base to <code>all_enemies</code>, the cast runs as a player Seru whose own shape is every enemy, so the creature and camera strike the row the damage folds on (<code>World::widened_presentation</code>; Gimard widens to Gola Gola).</p>
+  <ul class="bullets">
+    <li><strong>Which Seru.</strong> One of the base's element first, then an elementless one (the catalog files captured Seru as neutral), then any - nearest the base in MP.</li>
+    <li><strong>The roll.</strong> The roll the pack's <code>power</code> scales is that Seru's.</li>
+    <li><strong>With no such Seru</strong> the base's module plays, aimed at one.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="the-sample-packs-arts-and-seru" data-doc="the-sample-packs-arts-and-seru">
   <h2>The sample pack's arts and Seru</h2>
-  <table class="data">
-    <thead><tr><th>Hero</th><th>Art (level 55, after the Cinder Warden)</th><th>Finisher (level 80, after the Azure Seraph)</th></tr></thead>
+  <p><code>packs/sample/arts.toml</code> gives each hero one art learned on the climb (level 55, after the Cinder Warden) and one Knell finisher (level 80, after the Azure Seraph) reached by chaining that art into a retail one:</p>
+  <table>
+    <thead><tr><th>Hero</th><th>Art</th><th>Commands</th><th>Clips</th><th>Finisher</th><th>Chain</th></tr></thead>
     <tbody>
-      <tr><td>Vahn</td><td>Ember Cascade <code>R U R D U</code>: Pyro Pummel, Somersault</td><td>Knell Blaze, after Hyper Elbow</td></tr>
-      <tr><td>Noa</td><td>Gale Waltz <code>L U L D U</code>: Mirage Lancer, Swan Driver</td><td>Knell Tempest, after Sonic Javelin</td></tr>
-      <tr><td>Gala</td><td>Iron Avalanche <code>R U R D D</code>: Battering Ram, Super Ironhead</td><td>Knell Thunder, after Ironhead</td></tr>
+      <tr><td>Vahn</td><td>Ember Cascade, 30 AP, fire</td><td><code>R U R D U</code></td><td>Pyro Pummel U22 L22, Somersault L28</td><td>Knell Blaze: Tornado Flame (Miracle) U28 L28 U28 L28, Power Slash L28, 140%</td><td>Ember Cascade, Hyper Elbow</td></tr>
+      <tr><td>Noa</td><td>Gale Waltz, 30 AP, wind, Numb 20%</td><td><code>L U L D U</code></td><td>Mirage Lancer U22 U22, Swan Driver L28</td><td>Knell Tempest: Super Tempest, Dragon Fangs, 140%</td><td>Gale Waltz, Sonic Javelin</td></tr>
+      <tr><td>Gala</td><td>Iron Avalanche, 30 AP, thunder</td><td><code>R U R D D</code></td><td>Battering Ram L22, Super Ironhead U28 L28</td><td>Knell Thunder: Thunder Punch (Miracle), Heaven's Drop, 140%</td><td>Iron Avalanche, Ironhead</td></tr>
     </tbody>
   </table>
-  <table class="data">
-    <thead><tr><th>Seru</th><th>Base</th><th>MP, power</th><th>Capture</th></tr></thead>
+  <p>Against retail (<code>data/gamedata/arts.toml</code>, <a href="art-data.html">art data</a>): a four- or five-arrow regular art costs 24-30 AP for one or two beats at <code>x20</code>-<code>x28</code>, a Super Art 54-66 AP for four ascending beats.</p>
+  <p>The mid arts sit at the top of the regular tier with one beat more; the finishers cost 60 AP across the two arts and land five beats at <code>x28</code> and 140%, just above the Super tier, as the reward for chaining.</p>
+  <p><code>packs/sample/spells.toml</code> adds four tower Seru, each taught by capturing its pack monster once that floor's keeper is beaten:</p>
+  <table>
+    <thead><tr><th>Seru</th><th>Base (disc MP, target)</th><th>MP</th><th>Power, growth</th><th>Element, rider</th><th>Capture, gate</th></tr></thead>
     <tbody>
-      <tr><td>Hearthfire</td><td>Gola Gola (40 MP)</td><td>96, 210%</td><td>Hearth Gola, after the Cinder Warden</td></tr>
-      <tr><td>Verdant Bloom</td><td>Iota (90 MP)</td><td>140, 180%</td><td>Verdant Iota, after the Verdant Colossus</td></tr>
-      <tr><td>Grove Fang</td><td>Kemaro (72 MP)</td><td>100, 240%</td><td>Grove Kemaro, after the Verdant Colossus</td></tr>
-      <tr><td>Tempest Dive</td><td>Barra (85 MP)</td><td>125, 260%</td><td>Storm Barra, after the Iron Regent</td></tr>
+      <tr><td>Hearthfire</td><td>Gola Gola <code>0x8C</code> (40, all)</td><td>96</td><td>210%, +8</td><td>fire</td><td>Hearth Gola (2F), Cinder Warden</td></tr>
+      <tr><td>Verdant Bloom</td><td>Iota <code>0x93</code> (90, all)</td><td>140</td><td>180%, +6</td><td>earth, Numb 15%</td><td>Verdant Iota (4F), Verdant Colossus</td></tr>
+      <tr><td>Grove Fang</td><td>Kemaro <code>0x90</code> (72, one)</td><td>100</td><td>240%, +8</td><td>earth, Venom 35%</td><td>Grove Kemaro (4F), Verdant Colossus</td></tr>
+      <tr><td>Tempest Dive</td><td>Barra <code>0x8F</code> (85, one)</td><td>125</td><td>260%, +10</td><td>wind</td><td>Storm Barra (6F), Iron Regent</td></tr>
     </tbody>
   </table>
-  <p>Retail regular arts cost 24-30 AP and Super Arts 54-66; the finishers cost 60 across their two arts for five beats at <code>x28</code> and 140%. The strongest retail capturable Seru is Gilium (160 MP); the Ra-Seru evolutions cost 240. The tower Seru roll about twice their base for two to three times its MP.</p>
+  <p>The strongest retail capturable Seru is Gilium (<code>0x95</code>, 160 MP, all enemies); the Ra-Seru evolutions Meta, Terra and Ozma cost 240. The tower Seru roll about twice their base for two to three times its MP, between the two.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
   <h2>See also</h2>
-  <ul class="bullets">
-    <li><a href="expansion-pack.html">Expansion packs</a> &middot; <a href="expansion-pack-battle.html">battles</a> &middot; <a href="expansion-pack-quests.html">quests and saves</a></li>
-    <li><a href="art-data.html">Art data</a> &middot; <a href="spell-table.html">spell table</a> &middot; <a href="../subsystems/battle-action-queue.html">battle action queue</a> &middot; <a href="../subsystems/cast-module.html">cast modules</a></li>
-  </ul>
+  <div class="see-also">
+    <span class="see-also-label">Pack pages</span>
+    <a href="expansion-pack.html">Expansion packs</a>
+    <a href="expansion-pack-battle.html">Battles</a>
+    <a href="expansion-pack-quests.html">Quests and saves</a>
+    <a href="expansion-pack-items.html">Items</a>
+  </div>
+  <div class="see-also">
+    <span class="see-also-label">Retail</span>
+    <a href="art-data.html">Art data</a>
+    <a href="../subsystems/battle-action-queue.html">Battle action queue</a>
+    <a href="../subsystems/arts-command-gauge.html">Arts command gauge</a>
+    <a href="spell-table.html">Spell table</a>
+    <a href="../subsystems/cast-module.html">Cast modules</a>
+    <a href="../subsystems/battle-formulas.html">Battle formulas</a>
+  </div>
 </section>

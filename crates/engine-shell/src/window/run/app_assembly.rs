@@ -116,6 +116,7 @@ impl PlayWindowApp {
             // Headless capture harnesses can't press `F3`; let them start on the
             // wide debug vantage via the env switch.
             field_debug_camera: std::env::var_os("LEGAIA_FIELD_DEBUG_CAM").is_some(),
+            pillarbox_blend: 0.0,
             menu_from_title: false,
             world_map_slot4_lines: None,
             ocean_anim: None,
@@ -258,6 +259,7 @@ impl PlayWindowApp {
             notice: None,
             player_shot_pending: false,
             player_shot_key_down: false,
+            focus_paused: false,
             hotkey_help: false,
             panel_page: Default::default(),
             settings_cursor: 0,

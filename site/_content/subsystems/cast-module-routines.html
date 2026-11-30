@@ -1,0 +1,448 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; routine catalogue</div>
+  <h1>Cast modules: routine catalogue</h1>
+  <p class="lede">The reference depth behind the <a href="cast-module.html">cast modules</a> tour&rsquo;s account of what is data and what is code. A cast module is the code the game loads to direct one spell, summon or special attack; this page lists every routine those 64 module images hold, with the image that owns it, what it reads and writes, and whether the port treats it as data, as a hand port or as nothing at all. The stagers come first, then the tick bodies family by family, each with the notes its bodies need. Read the tour first; this page uses <a href="cast-module.html#terms">its terms</a> (module, image, arm, phase, pass, stager, tick, trampoline, seat, band, fold) without redefining them.</p>
+</header>
+
+<section class="doc-section" id="pages">
+  <h2>Where this page sits</h2>
+  <p>Cast modules are documented on these pages. The first is the tour and stands alone; the others are reference, in the order the tour introduces their subjects.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><a href="cast-module.html">Cast modules</a></td><td>The tour: what a cast module is, how an action reaches one, the image, the phase machine, the tick ABI, the cast voice, what is data and what is code, and an outline of every page below.</td></tr>
+      <tr><td><a href="cast-module-internals.html">Image, tick ABI, voice</a></td><td>The module image&rsquo;s layout, the tick ABI, the cast voice and the port&rsquo;s model in brief.</td></tr>
+      <tr><td><a href="cast-module-damage.html">Damage</a></td><td>How a module rolls and applies a hit: baked powers, the three clamp shapes, row sweeps, which part of the port owns each hit, the hit tint, clip commits, stat writers and cure tiers.</td></tr>
+      <tr><td><strong>Routine catalogue</strong> (this page)</td><td>Every routine in the band with its owner and verdict: the stagers, then the tick bodies by family, with the notes each family needs.</td></tr>
+      <tr><td><a href="cast-module-notes.html">Module notes</a></td><td>Module-by-module notes for the player Seru and summon images: PROT 0904 to 0927, body-paced directors, the shatter effect, instant kills and countdown holds.</td></tr>
+      <tr><td><a href="cast-module-notes-later.html">Later summons and the flute</a></td><td>The module notes for PROT 0916 to 0927: Aluru, the countdown holds, three directors, Slippery and the Spikefish flute.</td></tr>
+      <tr><td><a href="cast-module-summons.html">Summon directors</a></td><td>The summon-creature directors, one creature at a time.</td></tr>
+      <tr><td><a href="cast-module-enemy-casts.html">Enemy casts</a></td><td>The enemy cells, PROT 0935 to 0966, body by body.</td></tr>
+      <tr><td><a href="cast-module-camera.html">The camera</a></td><td>How a module frames its own cast: the summon-band camera, capture-band spawns, the Mystic Shield effect and the capture-band camera.</td></tr>
+      <tr><td><a href="cast-module-port.html">What the port runs</a></td><td>The engine side: directors, seating, stagers, the clocks the band waits on, and the measured arm timing they are checked against.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="routine-catalogue">
+  <h2>What the catalogue lists</h2>
+  <span id="the-band-as-a-port-worklist"></span>
+  <p>The band is the 64 module images, PROT <code>0903..=0966</code>. Every routine in it is one of three things:</p>
+  <ul class="bullets">
+    <li>one of the two routines per module that PROT 0898&rsquo;s tables name, the <strong>tick</strong> and the <strong>stager</strong>;</li>
+    <li>a body one of those reaches;</li>
+    <li>an artefact: a null stager, an unreferenced routine, or inherited residue.</li>
+  </ul>
+  <p>Every image loads at the same base, so an address names a routine only together with its owning image. "Owner" is the image whose 0898 table row or own trampoline names the VA, established from the bytes.</p>
+</section>
+
+<section class="doc-section" id="stagers">
+  <h2>Stagers</h2>
+  <p>A stager is the routine the move script calls through opcode <code>0x20</code> to spawn a cast&rsquo;s effect records; <code>a1</code> selects one of its arms. This table holds the rows of the stager table <code>0x801F6734</code>, plus the bodies the catalog once listed beside them. Each row carries one of four verdicts, which say what the port owes the routine:</p>
+  <ul class="bullets">
+    <li>
+      <p><strong>DATA</strong>: an arm switch on <code>a1</code> whose arms only call <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> / <code>FUN_801DFDF0</code> / <code>FUN_80024E80</code> with a module-resident record pointer and a scale literal.</p>
+      <p>The spawn pool produces its whole output, so the routine is not a port site: a scope row under <code>[slot_b_spawn_stagers]</code> in <code>scripts/ci/port-catalog-ignore.toml</code>.</p>
+    </li>
+    <li>
+      <p><strong>PORT (spawn-only)</strong>: the same shape, hand-ported.</p>
+      <p>The engine runs the arms one by one (<code>cast_module_ticks</code>' <code>*_stager_spawns</code> modules), seating each spawn call on the arm and pass that makes it instead of seating the module&rsquo;s whole record set at once.</p>
+      <p>The routine still writes no simulation state, but a hand port is a port site: each carries a <code>// PORT:</code> tag and none is on the ignore list.</p>
+    </li>
+    <li>
+      <p><strong>PORT</strong>: reads or writes simulation state (a damage roll with the HP clamp, the staged-clip bytes, <code>ctx+0x279</code>, <code>ctx+0x278</code>, the victim&rsquo;s fields).</p>
+      <p>Ported in <code>cast_module_ticks</code>.</p>
+    </li>
+    <li>
+      <p><strong>SCOPE-IGNORE</strong>: nothing there.</p>
+      <p>Scope rows under <code>[slot_b_cast_module]</code>: six null stagers and PROT 0909&rsquo;s three unreferenced routines (the table lists the stager-adjacent one).</p>
+    </li>
+  </ul>
+  <p class="provenance"><code>crates/overlay-images/tests/cast_module_data_rows_real.rs</code> re-derives the spawn-only shape off the disc for every DATA and PORT (spawn-only) row, and for PROT 0912&rsquo;s stager <code>0x801F835C</code>: the routine frame-matches in its owning image, its spawn count is the one below, and it calls no damage wrapper.</p>
+  <h4 id="stager-rows">The stager table, row by row</h4>
+  <p>"Residue in" names another image whose inherited tail still carries the routine&rsquo;s bytes.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>VA</th><th>Owner</th><th>Routine</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td><code>801F6A14</code></td><td>957 (<code>summon_effect_table</code>)</td><td>cast tick body via the trampoline; damage roll (resist); writes HP <code>+0x14C</code>, staged <code>+0x1DA</code>, restage <code>+0x1DC</code>, <code>ctx+0x278</code>, phase <code>ctx+0x279</code></td><td>PORT</td></tr>
+      <tr><td><code>801F74E4</code></td><td>960 (<code>cast_plasma_strike</code>)</td><td>cast tick body via the trampoline; damage roll (bypass); writes <code>+0x0C</code>, HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code>, <code>ctx+0x278</code>, <code>ctx+0x279</code></td><td>PORT</td></tr>
+      <tr><td><code>801F798C</code></td><td>957 (<code>summon_effect_table</code>)</td><td>cast tick body via the trampoline; writes HP <code>+0x14C</code>, <code>+0x10</code>, <code>+0x1DA</code>, <code>+0x1DC</code>, <code>+0x225</code>, <code>ctx+0x279</code></td><td>PORT</td></tr>
+      <tr><td><code>801F81DC</code></td><td>951 (<code>cast_chaos_flare</code>)</td><td>spawn stager, 4 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F81DC</code></td><td>910 (<code>summon_swordie</code>)</td><td>per-slash damage applier, three <code>jal</code>s from the tick; rolls <code>FUN_801DD0AC(0x12, 7)</code>, run-time cap, writes HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>PORT</td></tr>
+      <tr><td><code>801F8EAC</code></td><td>904 (<code>summon_theeder</code>)</td><td>spawn stager, 1 spawn call (residue in 908, 910)</td><td>DATA</td></tr>
+      <tr><td><code>801F6A0C</code></td><td>952 (<code>cast_bloody_horns</code>)</td><td>cast tick body (<code>0xB8</code>, Astral Slash), 5 phase arms; arms 2..4 arm the module camera and hold both pairs; writes <code>+0x1DA</code>, <code>+0x1DC</code>, anim rate <code>+0x21D</code>, <code>ctx+0x279</code>, strike cursor <code>ctx+0x15</code>; no damage site (<a href="cast-module-damage.html#astral-slash-rolls-no-wrapper">Astral Slash rolls no wrapper</a>)</td><td>PORT</td></tr>
+      <tr><td><code>801F6DD8</code></td><td>958 (<code>cast_blazing_slash</code>)</td><td>cast tick body via the trampoline; damage roll (bypass); writes HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code>, <code>ctx+0x278</code></td><td>PORT</td></tr>
+      <tr><td><code>801F6EDC</code></td><td>945 (<code>cast_water_column</code>)</td><td>cast tick body via the trampoline; damage roll (resist); writes HP <code>+0x14C</code>, status <code>+0x16E</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>PORT</td></tr>
+      <tr><td><code>801F7F2C</code></td><td>944 (<code>cast_guilty_cross</code>)</td><td>spawn stager, 3 spawn calls (residue in 945)</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8118</code></td><td>942 (<code>cast_power_up</code>)</td><td>spawn stager, 2 spawn calls (residue in 943)</td><td>DATA</td></tr>
+      <tr><td><code>801F8504</code></td><td>948 (<code>cast_cross_beam</code>)</td><td>spawn stager, 1 spawn call (residue in 949)</td><td>DATA</td></tr>
+      <tr><td><code>801F8578</code></td><td>919 (<code>summon_spoon</code>)</td><td>spawn stager, 4 spawn calls (residue in 920)</td><td>DATA</td></tr>
+      <tr><td><code>801F86B0</code></td><td>960 (<code>cast_plasma_strike</code>)</td><td>spawn stager, 2 spawn calls (residue in 961)</td><td>DATA</td></tr>
+      <tr><td><code>801F74B4</code></td><td>939 (<code>cast_spore_gas</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F75BC</code></td><td>949 (<code>cast_water_crystals</code>)</td><td>frameless stager, <code>sltiu a1, 8</code>, 0 spawn calls; writes the <strong>victim</strong>'s <code>+0x0C</code> and anim rate <code>+0x21D</code></td><td>PORT</td></tr>
+      <tr><td><code>801F769C</code></td><td>943 (<code>cast_curse</code>)</td><td>spawn stager, 3 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F76C4</code></td><td>946 (<code>cast_call_wave</code>)</td><td>spawn stager, 5 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7740</code></td><td>906 (<code>summon_gizam</code>)</td><td>spawn stager, <code>sltiu a1, 7</code>, 4 spawn arms; writes <code>+0x0C</code>, <code>ctx+0x279</code></td><td>PORT</td></tr>
+      <tr><td><code>801F776C</code></td><td>945 (<code>cast_water_column</code>)</td><td>spawn stager, 2 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F7820</code></td><td>924 (<code>stager_ultimate_rave</code>)</td><td>spawn stager, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7850</code></td><td>937 (<code>cast_hyper_lightning</code>)</td><td>spawn stager, 5 spawn calls; each ray&rsquo;s spin, roll and height on <code>rand()</code> draws</td><td>PORT</td></tr>
+      <tr><td><code>801F78A4</code></td><td>961 (<code>cast_dead_end_crisis</code>)</td><td>spawn stager, 6 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F78F8</code></td><td>947 (<code>cast_v_windhash</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F7948</code></td><td>909 (<code>summon_viguro</code>)</td><td>framed routine no table names and nothing references</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F7A80</code></td><td>914 (<code>summon_gola_gola</code>)</td><td>spawn stager, <code>sltiu a1, 6</code>, 2 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7AB8</code></td><td>938 (<code>cast_chaos_breath</code>)</td><td>spawn stager, 3 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7AE8</code></td><td>925 (<code>summon_spikefish</code>)</td><td>spawn stager, 3 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7AF4</code></td><td>909 (<code>summon_viguro</code>)</td><td>spawn stager, <code>sltiu a1, 7</code>, 2 spawn calls; writes <code>+0x0C</code>, <code>+0x1DA</code>, target <code>+0x1DD</code>, <code>ctx+0x279</code></td><td>PORT</td></tr>
+      <tr><td><code>801F7B74</code></td><td>965 (<code>cast_doomsday</code>)</td><td>spawn stager, 2 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7BA0</code></td><td>952 (<code>cast_bloody_horns</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F7BD0</code></td><td>936 (<code>cast_hyper_crush</code>)</td><td>spawn stager, 4 spawn calls; each ray&rsquo;s spin and roll on <code>rand()</code> draws</td><td>PORT</td></tr>
+      <tr><td><code>801F7DB0</code></td><td>941 (<code>cast_steal</code>)</td><td>spawn stager, <code>sltiu a1, 5</code>, 2 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F7EA4</code></td><td>930 (<code>summon_horn</code>)</td><td>spawn stager, <code>sltiu a1, 7</code>, 8 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7EC4</code></td><td>956 (<code>cast_water_hazard</code>)</td><td>spawn stager, 5 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F7FA8</code></td><td>907 (<code>summon_nighto</code>)</td><td>spawn stager, 2 spawn calls, called by its own parts; writes into the parts it seats and into a record&rsquo;s bytes</td><td>PORT</td></tr>
+      <tr><td><code>801F7FE8</code></td><td>911 (<code>summon_orb</code>)</td><td>spawn stager, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F800C</code></td><td>921 (<code>summon_iota</code>)</td><td>spawn stager, 2 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8078</code></td><td>905 (<code>summon_stager_x83</code>)</td><td>spawn stager, 2 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F813C</code></td><td>962 (<code>cast_blade_breath</code>)</td><td>spawn stager, 3 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F81A0</code></td><td>963 (<code>cast_genocidal_cannon</code>)</td><td>spawn stager, 4 spawn calls; arm 2 a fade</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F81E8</code></td><td>920 (<code>summon_slippery</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F8208</code></td><td>950 (<code>cast_rolling_flare</code>)</td><td>spawn stager, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8250</code></td><td>959 (<code>cast_megaton_press</code>)</td><td>spawn stager, <code>sltiu a1, 6</code>, 11 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F82CC</code></td><td>940 (<code>cast_glare_divide</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F82D8</code></td><td>917 (<code>summon_barra</code>)</td><td>spawn stager, <code>sltiu a1, 5</code>, 3 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8310</code></td><td>908 (<code>summon_zenoir</code>)</td><td>spawn stager, 5 spawn calls, called by its own parts; writes into the parts it seats</td><td>PORT</td></tr>
+      <tr><td><code>801F835C</code></td><td>912 (<code>summon_freed</code>)</td><td>spawn stager, 3 spawn arms and a fade, called by its own parts; writes into the parts it seats</td><td>PORT</td></tr>
+      <tr><td><code>801F84A4</code></td><td>932 (<code>summon_meta</code>)</td><td>spawn stager, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F85A8</code></td><td>927 (<code>summon_juggernaut</code>)</td><td>spawn stager, <code>sltiu a1, 9</code>, 7 spawn calls; damage roll (shared); writes HP <code>+0x14C</code></td><td>PORT</td></tr>
+      <tr><td><code>801F85D4</code></td><td>954 (<code>cast_fatal_decision</code>)</td><td>null stager</td><td>SCOPE-IGNORE</td></tr>
+      <tr><td><code>801F864C</code></td><td>913 (<code>summon_nova</code>)</td><td>spawn stager, <code>sltiu a1, 6</code>, 3 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8748</code></td><td>933 (<code>summon_terra</code>)</td><td>spawn stager, 2 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F88F8</code></td><td>916 (<code>summon_aluru</code>)</td><td>spawn stager, <code>sltiu a1, 8</code>, 7 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F89D4</code></td><td>910 (<code>summon_swordie</code>)</td><td>spawn stager, <code>sltiu a1, 5</code>, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8AB0</code></td><td>918 (<code>summon_kemaro</code>)</td><td>spawn stager, <code>a1</code> arms 0..2, 3 spawn calls (the last a 16-iteration loop); keeps arm 0&rsquo;s handle in <code>0x801F92C4</code></td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8ADC</code></td><td>931 (<code>summon_jedo</code>)</td><td>spawn stager, 1 spawn call</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8B90</code></td><td>923 (<code>summon_gilium</code>)</td><td>spawn stager, 3 spawn calls; writes <code>ctx+0x278</code></td><td>PORT</td></tr>
+      <tr><td><code>801F8BF8</code></td><td>964 (<code>cast_element_change</code>)</td><td>spawn stager, 2 spawn calls</td><td>DATA</td></tr>
+      <tr><td><code>801F8C30</code></td><td>929 (<code>summon_mule</code>)</td><td>spawn stager, <code>sltiu a1, 9</code>, 10 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8D30</code></td><td>958 (<code>cast_blazing_slash</code>)</td><td>spawn stager, 7 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F8D64</code></td><td>966 (<code>cast_evil_seru_magic</code>)</td><td>spawn stager, <code>sltiu a1, 9</code>, 7 spawn calls; damage roll (resist); writes HP <code>+0x14C</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>PORT</td></tr>
+      <tr><td><code>801F8E68</code></td><td>928 (<code>summon_palma</code>)</td><td>spawn stager, <code>sltiu a1, 7</code>, 12 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F90E4</code></td><td>922 (<code>summon_puera</code>)</td><td>spawn stager, 0 spawn calls; writes <code>ctx+0x278</code></td><td>PORT</td></tr>
+      <tr><td><code>801F92AC</code></td><td>934 (<code>summon_ozma</code>)</td><td>spawn stager, 11 spawn calls</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7F34</code></td><td>915 (<code>summon_mushura</code>)</td><td>spawn stager, two arms sharing one <code>jal</code> and two record pointers</td><td>PORT (spawn-only)</td></tr>
+      <tr><td><code>801F7FF0</code></td><td>935 (<code>cast_earthquake</code>)</td><td>spawn stager, arm 0 only, 1 spawn call</td><td>DATA</td></tr>
+      <tr><td><code>801F9370</code></td><td>955 (<code>cast_white_shield</code>)</td><td>spawn stager, 1 spawn call</td><td>DATA</td></tr>
+      <tr><td><code>801F99F4</code></td><td>957 (<code>summon_effect_table</code>)</td><td>spawn stager, <code>sltiu a1, 5</code>, 3 spawn calls</td><td>DATA</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A null stager is <code>jr ra</code> + <code>nop</code>, the whole routine.</p>
+  <p>Of the PORT rows, four have a byte-recovered arm map because their head is a word table: PROT 0906, 0909, 0949 (stagers) and 0952 (the Astral Slash tick).</p>
+</section>
+
+<section class="doc-section" id="tick-bodies">
+  <h2>Tick bodies</h2>
+  <p>A tick body is the routine the battle re-enters every frame for the length of a cast: a dispatcher over the module&rsquo;s phase byte whose arms stage clips, move the camera and roll damage. The bodies are grouped below by how they are reached and how the port carries them. Three conventions hold in every table:</p>
+  <ul class="bullets">
+    <li>sizes are the frame-matched extent in the <strong>owning</strong> image;</li>
+    <li>"wrapper" counts <code>jal</code> to the damage wrappers <code>FUN_801DD0AC</code> / <code>FUN_801DD4B0</code> / <code>FUN_801DD6B4</code>;</li>
+    <li>every body here is ported unless a row says otherwise, and <code>World::run_cast_module_code</code> drives them.</li>
+  </ul>
+  <h3 id="player-seru-magic-prot-09030913"><span id="the-player-seru-bands-tick-bodies-are-code-not-data"></span>Player Seru magic (PROT 0903..0913)</h3>
+  <p>A stager&rsquo;s DATA verdict answers for the stager only: the tick of the same module is code. Each of the eleven <code>0x801CF4EC</code> arms for ids <code>0x81..=0x8B</code> is a full tick body:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Id</th><th>PROT (spell)</th><th>Tick</th><th>Size</th><th>Wrapper calls</th><th>HP <code>+0x14C</code> stores</th><th>Stage <code>+0x1DA</code> stores</th><th>Phase stores (literal + register)</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x81</code></td><td>903 <code>summon_gimard</code> (Gimard)</td><td><code>0x801F69D8</code></td><td>3396 B</td><td>1</td><td>1</td><td>3</td><td>4 (2 + 2)</td></tr>
+      <tr><td><code>0x82</code></td><td>904 <code>summon_theeder</code> (Theeder)</td><td><code>0x801F69D8</code></td><td>6020 B</td><td>1</td><td>1</td><td>3</td><td>6 (4 + 2)</td></tr>
+      <tr><td><code>0x83</code></td><td>905 <code>summon_stager_x83</code> (Vera)</td><td><code>0x801F69D8</code></td><td>5792 B</td><td>0</td><td>1</td><td>3</td><td>4 (3 + 1)</td></tr>
+      <tr><td><code>0x84</code></td><td>906 <code>summon_gizam</code> (Gizam)</td><td><code>0x801F69F4</code></td><td>3404 B</td><td>1</td><td>1</td><td>4</td><td>8 (5 + 3)</td></tr>
+      <tr><td><code>0x85</code></td><td>907 <code>summon_nighto</code> (Nighto)</td><td><code>0x801F69E8</code></td><td>5568 B</td><td>0</td><td>1</td><td>2</td><td>10 (9 + 1)</td></tr>
+      <tr><td><code>0x86</code></td><td>908 <code>summon_zenoir</code> (Zenoir)</td><td><code>0x801F69D8</code></td><td>6456 B</td><td>3</td><td>3</td><td>10</td><td>6 (0 + 6)</td></tr>
+      <tr><td><code>0x87</code></td><td>909 <code>summon_viguro</code> (Viguro)</td><td><code>0x801F69F4</code></td><td>3924 B</td><td>1</td><td>1</td><td>4</td><td>6 (3 + 3)</td></tr>
+      <tr><td><code>0x88</code></td><td>910 <code>summon_swordie</code> (Swordie)</td><td><code>0x801F69EC</code></td><td>4652 B</td><td>0 (+1)</td><td>0 (+1)</td><td>3 (+2)</td><td>5 (3 + 2)</td></tr>
+      <tr><td><code>0x89</code></td><td>911 <code>summon_orb</code> (Orb)</td><td><code>0x801F69D8</code></td><td>5648 B</td><td>0</td><td>1</td><td>1</td><td>3 (3 + 0)</td></tr>
+      <tr><td><code>0x8A</code></td><td>912 <code>summon_freed</code> (Freed)</td><td><code>0x801F69D8</code></td><td>6532 B</td><td>1</td><td>1</td><td>3</td><td>6 (4 + 2)</td></tr>
+      <tr><td><code>0x8B</code></td><td>913 <code>summon_nova</code> (Nova)</td><td><code>0x801F69F0</code></td><td>7260 B</td><td>1</td><td>1</td><td>4</td><td>5 (1 + 4)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>(+n)</code> on 0910&rsquo;s row is what its callee <code>0x801F81DC</code> adds (<a href="cast-module-damage.html#the-three-clamp-shapes">the three clamp shapes</a>).</p>
+  <p>The image labels are the <code>static-overlays.toml</code> ones, kept for filename stability; <code>summon_stager_x83</code> is Vera (<a href="../formats/spell-table.html">the spell table page</a>), whose tick restores HP and cures status, hence zero wrapper calls.</p>
+  <p>The arm pairing and entry VAs are confirmed from live RAM: a probe decoding the <code>jal</code> in each 16-byte <code>0x801CF4EC</code> arm reads the same eleven targets, and PROT 0907 enters at <code>0x801F69E8</code> with <code>ra = 0x801F1F84</code> (stub 4 + 8), 0910 at <code>0x801F69EC</code> with <code>ra = 0x801F1FB4</code>, 0911 at <code>0x801F69D8</code> with <code>ra = 0x801F1FC4</code>.</p>
+  <p>Ports: <code>seru_magic_ticks</code> (<code>gimard_tick</code>, <code>theeder_tick</code>, <code>vera_tick</code>, <code>gizam_tick</code>, <code>nighto_tick</code>, <code>zenoir_tick</code>) and <code>seru_magic_ticks</code> (<code>viguro_tick</code>, <code>swordie_tick</code> with <code>swordie_slash</code>, <code>orb_tick</code>, <code>freed_tick</code>, <code>nova_tick</code>, plus PROT 0919&rsquo;s <code>spoon_cure_sweep</code>).</p>
+  <p>The module heal amounts <code>vera_heal_amount</code> / <code>orb_heal_amount</code> / <code>spoon_heal_amount</code> are <code>battle_formulas</code>'.</p>
+  <p>The damage folds once at <code>World::cast_spell_on_slots_prepaid</code> with the module&rsquo;s magnitudes routed in (Vera&rsquo;s <code>level * 0x20 + 0xE0</code>, Orb&rsquo;s <code>(level &lt;&lt; 6) + 0x1C0</code>), so no body applies HP twice.</p>
+  <h4 id="a-module-restore-raises-no-number">A module restore raises no number over its target</h4>
+  <p>Vera&rsquo;s arm 9 stores <code>+0x14C += heal</code> and <code>+0x10 = -heal</code> (<code>0x801F7CFC</code> / <code>0x801F7D0C</code>) and the readout rolls up on its own; none of the three healing images (PROT 0905, 0911, 0919) calls the popup push <code>FUN_801F44A0</code>, which every damaging module calls beside its HP write.</p>
+  <p>The <code>0x83</code> and <code>0x89</code> recordings show the readout roll and no number. The fold drops its heal popup for these casts.</p>
+  <h4 id="a-sweep-arm-throws-its-numbers-where-it-rolls">A sweep arm throws its numbers where it rolls</h4>
+  <p>Each of the three trampoline-arm sweeps calls the push per swept seat on the raw wrapper roll, between the roll and the clamp:</p>
+  <ul class="bullets">
+    <li>PROT 0941 <code>0xB9</code> (<code>jal 0x801dd4b0</code> / <code>jal 0x801f44a0</code> at <code>0x801F6FAC..0x801F6FC0</code>);</li>
+    <li>PROT 0950 <code>0xAB</code> (<code>0x801F770C..0x801F7720</code>);</li>
+    <li>PROT 0956 <code>0x71</code> (<code>0x801F78D0..0x801F78E4</code>, the other leg&rsquo;s at <code>0x801F7A40</code>).</li>
+  </ul>
+  <p>The tick lands the HP and the fold is waived, so the numerals are the tick&rsquo;s to raise as well (<code>World::push_sweep_popups</code>).</p>
+  <p>Water Hazard&rsquo;s three stand over the party through the whole of arm 3 on retail&rsquo;s recording, where the port&rsquo;s sweep landed the same HP on the same pass and showed nothing.</p>
+  <p>An audit of the arm in which each seat&rsquo;s HP column moves finds no other cast of the enemy set landing on another arm than retail&rsquo;s.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h3 id="other-directly-called-ticks">Other directly-called ticks</h3>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Tick</th><th>Owner</th><th>Reached from</th><th>Phase arms</th><th>Damage</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F6A00</code></td><td>925 (<code>summon_spikefish</code>)</td><td><code>0x801CF4EC</code> row 22</td><td><code>sltiu a0, 0x0A</code> -&gt; 10, table at file <code>+0</code></td><td>none</td></tr>
+      <tr><td><code>0x801F6A18</code></td><td>924 (<code>stager_ultimate_rave</code>)</td><td>row 21</td><td><code>sltiu a1, 0x0C</code> -&gt; 12, table at <code>0x801F69E8</code></td><td>none; the finale arm zeroes <code>+0x14C</code> outright</td></tr>
+      <tr><td><code>0x801F6A3C</code></td><td>922 (<code>summon_puera</code>)</td><td>row 19</td><td><code>sltiu a0, 0x19</code> -&gt; 25</td><td><code>FUN_801DD0AC(0x12, 7)</code> at <code>0x801F8E1C</code>, shape A</td></tr>
+      <tr><td><code>0x801F6A84</code></td><td>927 (<code>summon_juggernaut</code>)</td><td>row 24</td><td><code>sltiu a1, 0x1D</code> -&gt; 29</td><td><code>FUN_801DD0AC(0x12, 7)</code> at <code>0x801F7E0C</code>, shape A (<code>sltu a0, s1</code>)</td></tr>
+      <tr><td><code>0x801F6C70</code></td><td>918 (<code>summon_kemaro</code>)</td><td>row 15</td><td><code>beq</code> / <code>slti</code> chain, literals <code>1 ..= 0x14</code> + <code>0xFF</code></td><td><code>FUN_801DD0AC</code> at <code>0x801F87A4</code>, shape A</td></tr>
+      <tr><td><code>0x801F6A10</code></td><td>949 (<code>cast_water_crystals</code>)</td><td><code>0x801CF56C</code> row 14</td><td><code>sltiu v1, 6</code> -&gt; 6</td><td><code>FUN_801DD4B0(0xC0)</code> at <code>0x801F7318</code>, shape A</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The summon-branch wrapper <code>FUN_801DD0AC(0x12, 7)</code> is not itself a never-kill shape: 0922 and 0927&rsquo;s ticks pair it with shape A.</p>
+  <p>PROT 0918&rsquo;s damage arm also credits a kill: past the clamp it increments the word at <code>+0x664</code> of the caster&rsquo;s per-character record in the <code>0x80084140 + n * 0x414</code> block (<code>0x801F87D4..0x801F881C</code>).</p>
+  <p>The summon ticks of PROT 0914..0917, 0920, 0921, 0923, 0928..0934 are ported as directors, not as tick bodies: a director carries each one&rsquo;s whole phase chain (<a href="cast-module-summons.html#summon-creature-directors">summon-creature directors</a>), and the band folds the damage on the director&rsquo;s hit arm.</p>
+  <h3 id="twelve-capture-class-bodies-with-full-ports"><span id="the-twelve-bodies-the-trampoline-map-names"></span>Twelve capture-class bodies with full ports</h3>
+  <p>Each is a whole choreography behind a trampoline arm, ported in <code>cast_module_ticks</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Owner</th><th>Action id</th><th>Size</th><th>Phase bound</th><th>Damage</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F726C</code></td><td>938</td><td><code>0x4E</code> Chaos Breath</td><td>2004 B</td><td><code>beq</code> / <code>slti</code> chain</td><td><code>FUN_801DD4B0(0x274)</code> at <code>0x801F77C0</code>, shape A, party row</td></tr>
+      <tr><td><code>0x801F69EC</code></td><td>938</td><td><code>0xB7</code> Mystic Circle</td><td>2176 B</td><td><code>sltiu 5</code>, table <code>0x801F69D8</code></td><td><code>FUN_801DD4B0(0x309)</code> at <code>0x801F70EC</code>, shape A, party row</td></tr>
+      <tr><td><code>0x801F6A20</code></td><td>951</td><td><code>0x36</code> Chaos Flare</td><td>3528 B</td><td><code>sltiu 0x0C</code>, table <code>0x801F69D8</code></td><td><code>FUN_801DD4B0(0x3A0)</code> at <code>0x801F7414</code>, shape A</td></tr>
+      <tr><td><code>0x801F77E8</code></td><td>951</td><td><code>0x5B</code> Scythe Wind</td><td>2436 B</td><td><code>sltiu 6</code>, table <code>0x801F6A08</code></td><td><code>FUN_801DD4B0(0x80)</code> at <code>0x801F7F88</code>, shape A</td></tr>
+      <tr><td><code>0x801F7118</code></td><td>952</td><td><code>0x5C</code> Bloody Horns</td><td>2576 B</td><td><code>sltiu 7</code>, table <code>0x801F69F0</code></td><td><code>FUN_801DD6B4(0x1D0)</code> at <code>0x801F7948</code>, shape A</td></tr>
+      <tr><td><code>0x801F69D8</code></td><td>965</td><td><code>0xB6</code> Doomsday</td><td>4420 B</td><td><code>beq</code> / <code>slti</code> chain</td><td><code>FUN_801DD4B0(0x600)</code> at <code>0x801F77B4</code>, shape A, party row</td></tr>
+      <tr><td><code>0x801F8F0C</code></td><td>955</td><td><code>0x60</code> White Shield</td><td>920 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>none: a defence buff</td></tr>
+      <tr><td><code>0x801F86A4</code></td><td>955</td><td><code>0x6E</code> Kiss of Death</td><td>2152 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>no wrapper; a coin flip, a status mark and a literal <code>-1</code> HP</td></tr>
+      <tr><td><code>0x801F7FA4</code></td><td>955</td><td><code>0x6F</code> Melt Spray</td><td>1792 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>none: a five-stat debuff</td></tr>
+      <tr><td><code>0x801F767C</code></td><td>955</td><td><code>0x70</code> Terror Scream</td><td>2344 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>none: a turn thief</td></tr>
+      <tr><td><code>0x801F7158</code></td><td>955</td><td><code>0x72</code> Power Charge</td><td>1316 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>none: an ATK buff</td></tr>
+      <tr><td><code>0x801F6A28</code></td><td>955</td><td><code>0x73</code> Void Accessories</td><td>1840 B</td><td><code>beq</code> / <code>slti</code> chain</td><td>none: strips an equipped accessory</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>0x801F69EC</code> runs <code>0x880</code> bytes to where the <code>0x4E</code> body opens, and 0965&rsquo;s <code>0x801F69D8</code> runs <code>0x1144</code> bytes from the load base to where its trampoline begins.</p>
+  <p>The 0955 bodies&rsquo; writes are under <a href="cast-module-damage.html#the-four-prot-0955-bodies-that-write-no-damage">stat-block writers</a>.</p>
+  <h4 id="chaos-breath-spends-the-gauge">Chaos Breath spends the gauge that gated it</h4>
+  <p>Monster <code>0x8A</code>'s pick fires the breath once its own <code>+0x170</code> gauge passes <code>0x31</code> and clamps the gauge to <code>0x32</code> (<code>FUN_801E9FD4</code>, <code>0x801EB960..0x801EB984</code>).</p>
+  <p>The breath&rsquo;s arm 3 closes the gate: every seat the sweep hits re-arms the module timer <code>0x801F8040</code> to <code>0x32</code> (<code>0x801F7880</code>), and arm 3 spends that timer out of the caster&rsquo;s <code>+0x170</code> a frame step at a time (<code>0x801F793C..0x801F7978</code>).</p>
+  <p>A cast leaves the gauge at zero, and the breath returns only after the monster takes fresh damage.</p>
+  <p>The port folds the whole drain at the sweep. The timer stops on zero: a pass with less than its step left spends the rest and stores <code>0</code> (<code>0x801F7930..0x801F7944</code>), so the word the walk below tests never goes negative.</p>
+  <h4 id="chaos-breaths-shove-is-once-a-pass">Chaos Breath&rsquo;s shove is once a pass</h4>
+  <p>Arm 1 pushes each party seat along its bearing from the caster by <code>(table * 2 * step) &gt;&gt; 12</code> on each plane lane, once a pass (<code>0x801F74E8..0x801F7554</code>).</p>
+  <p>Pushed by <code>2</code> on each one-vsync tick of a pass, the shift truncated every tick&rsquo;s share, and a step-4 pass moved a seat about half of retail&rsquo;s distance; the capture-camera differential compares the pair at every step.</p>
+  <h4 id="chaos-breath-waits-for-the-party">Chaos Breath waits for the party to get up</h4>
+  <p>Once arm 3&rsquo;s timer reads <code>0</code>, the body walks every <code>ctx[+0]</code> party seat before it stores <code>0xFF</code> (<code>0x801F797C..0x801F79F4</code>): a live seat must be back on idle (<code>+0x1D9 == 0</code>), a downed one on the down clip <code>8</code>.</p>
+  <p>Doomsday&rsquo;s arm <code>0x0C</code> and Neo Star Slash&rsquo;s arm 6 (PROT 0960, <code>0x801F7404..0x801F7484</code>) make the same walk.</p>
+  <p>The port holds Chaos Breath&rsquo;s and Neo Star Slash&rsquo;s on the band (<code>gated_hit_arm</code>, the chain arm&rsquo;s <code>ChainSettle::PartyRow</code>) and Doomsday&rsquo;s in its director, all three on the same per-seat rule (<code>World::capture_party_settled</code>).</p>
+  <h3 id="fourteen-trampoline-arm-bodies"><span id="the-fourteen-trampoline-arms-that-are-unported-tick-bodies"></span><span id="the-fourteen-trampoline-arms-that-are-the-bands-other-tick-bodies"></span>Fourteen trampoline-arm bodies</h3>
+  <p>These are the band&rsquo;s other tick bodies behind a trampoline arm. They are ported as <code>cast_arm_ticks</code>, keyed on <code>(entry, body)</code>. Per-arm behaviour rows are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/battle.md#slot-b-summon--cast-modules-prot-09030966"><code>functions/battle.md</code></a>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Owner</th><th>Action id</th><th>Size</th><th>Damage wrapper</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F7240</code></td><td>940 <code>cast_glare_divide</code></td><td><code>0xAC</code></td><td>1656 B</td><td>none</td></tr>
+      <tr><td><code>0x801F78B8</code></td><td>940 <code>cast_glare_divide</code></td><td><code>0x50</code> / <code>0xAE</code></td><td>2416 B</td><td>none</td></tr>
+      <tr><td><code>0x801F730C</code></td><td>941 <code>cast_steal</code></td><td><code>0x51</code></td><td>2604 B</td><td>none</td></tr>
+      <tr><td><code>0x801F6A04</code></td><td>941 <code>cast_steal</code></td><td><code>0xB9</code></td><td>2312 B</td><td>one</td></tr>
+      <tr><td><code>0x801F6EF4</code></td><td>943 <code>cast_curse</code></td><td><code>0x40</code></td><td>1840 B</td><td>none</td></tr>
+      <tr><td><code>0x801F6A04</code></td><td>943 <code>cast_curse</code></td><td><code>0xB5</code></td><td>1264 B</td><td>none</td></tr>
+      <tr><td><code>0x801F6A04</code></td><td>944 <code>cast_guilty_cross</code></td><td><code>0x37</code></td><td>2668 B</td><td>one</td></tr>
+      <tr><td><code>0x801F7470</code></td><td>944 <code>cast_guilty_cross</code></td><td><code>0x53</code></td><td>2636 B</td><td>none</td></tr>
+      <tr><td><code>0x801F79F8</code></td><td>950 <code>cast_rolling_flare</code></td><td><code>0x5A</code></td><td>1944 B</td><td>one</td></tr>
+      <tr><td><code>0x801F6A24</code></td><td>950 <code>cast_rolling_flare</code></td><td><code>0xAB</code></td><td>4052 B</td><td>one</td></tr>
+      <tr><td><code>0x801F7298</code></td><td>956 <code>cast_water_hazard</code></td><td><code>0x71</code></td><td>2996 B</td><td>two</td></tr>
+      <tr><td><code>0x801F7AE4</code></td><td>962 <code>cast_blade_breath</code></td><td><code>0xA2</code></td><td>1436 B</td><td>one</td></tr>
+      <tr><td><code>0x801F74A0</code></td><td>962 <code>cast_blade_breath</code></td><td><code>0xA3</code></td><td>1604 B</td><td>one</td></tr>
+      <tr><td><code>0x801F6D54</code></td><td>962 <code>cast_blade_breath</code></td><td><code>0xA4</code></td><td>1868 B</td><td>one</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="trampoline-arm-notes">Notes on individual arms</h4>
+  <ul class="bullets">
+    <li>
+      <p><strong>PROT 0941 <code>0x51</code> (enemy Steal) seats no record.</strong> Its caster walks into reach on arm 1 (halving <code>ctx[+0x6D0]</code> from arm 0 until the steal), turns its back, and each of arms 1 and 2 rings a voice through <code>FUN_8004FE5C</code> by the caster&rsquo;s monster id.</p>
+      <p>Arm 0 is one pass: it stages the walk entry (<code>FUN_80050E2C(table, 1, count)</code> at <code>0x801F7564</code>) and bumps the phase (<code>0x801F7578..0x801F7584</code>), so the walk runs on phase <code>1</code>, where arm 1 turns the caster onto the victim and holds while <code>FUN_8004E2F0</code> reads non-zero (<code>0x801F75EC</code>).</p>
+      <p>The band runs no approach leg ahead of it (<code>capture_module_walks</code>): a leg held the module on phase <code>0</code> for the whole walk and left arm 1 a two-tick pass, which paired every walk frame against one engine tick and missed both voice cues by up to 51 ticks.</p>
+    </li>
+    <li>
+      <p><strong>The Steal&rsquo;s framing style.</strong> Arm 2 stores <code>ctx[+0xD] = 0</code> ahead of its case 6 on every pass (<code>0x801F7B44</code>) and the <code>1</code> back after it on its pass (<code>0x801F7BF8</code>), so the hold frames tight behind the thief on style <code>0</code>.</p>
+      <p>No arm clears the style at exit (the module&rsquo;s <code>0xB9</code> body does, <code>0x801F72CC</code>), so the Done band&rsquo;s case 6 frames on style <code>1</code>, half a turn round (<code>capture_exit_clears_style</code> keys on the action).</p>
+    </li>
+    <li><strong>The Steal&rsquo;s way out of reach.</strong> On arrival arm 1 turns the caster to <code>FUN_80019B28(victim, caster)</code>, its back to the victim, and steps it along that heading by its playing clip&rsquo;s stride (<code>*(+0x22C)+0x4C</code> entry <code>+0xC</code>, the entry the root-motion term <code>FUN_80047430</code> reads) x the frame step x <code>+0x21D</code>, <code>&gt;&gt; 15</code> per axis, until the range poll reads it out of reach - a step, then the poll, in one pass (<code>0x801F7620..0x801F76E4</code>; <code>World::steal_back_off</code>).</li>
+    <li>
+      <p><strong>PROT 0941 <code>0x51</code> (enemy Steal) reaches no damage wrapper.</strong> Its ten distinct <code>jal</code> targets are <code>0x80019B28</code>, <code>0x8003CA78</code>, <code>0x8003CAC4</code>, <code>0x80042310</code>, <code>0x8004E2F0</code>, <code>0x8004FE5C</code>, <code>0x80050E2C</code>, <code>0x80056798</code>, <code>0x801D5854</code> and <code>0x801D8DE8</code>.</p>
+      <p>The outcome is an inventory consume (<code>FUN_80042310</code>) or a roll against the static steal table (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/cast-modules.md"><code>functions/cast-modules.md</code></a>).</p>
+      <p>The module&rsquo;s wrapper belongs to its <code>0xB9</code> body.</p>
+    </li>
+    <li><strong>PROT 0943&rsquo;s <code>0xB5</code> body (Lapis Wave) zeroes every party seat&rsquo;s current and maximum MP and sits at <code>0x801F6A04</code>.</strong> <code>0x801F69D8</code> there is the head table: eleven words holding two stacked five-arm tables (the <code>0xB5</code> body&rsquo;s at <code>0x801F69D8</code>, the <code>0x40</code> body&rsquo;s at <code>0x801F69F0</code>, one zero word between), with the first prologue at file <code>+0x2C</code>.</li>
+    <li>
+      <p><strong>PROT 0940&rsquo;s <code>0x50</code> / <code>0xAE</code> body is the only routine in the band that allocates a battle seat</strong> (the Glare split&rsquo;s clone, seated at <code>3 + ctx[+1]</code>, bounded <code>ctx[+1] &lt; 5</code>).</p>
+      <p>The clone takes the caster&rsquo;s HP (<code>0x801F8090</code>) before <code>0xAE</code> throws its one <code>rand()</code> (<code>0x801F8134</code>; <code>0x50</code> draws none), so when the coin weakens the caster the clone stands at full HP.</p>
+    </li>
+    <li>
+      <p><strong>PROT 0956&rsquo;s Water Hazard draws seat by seat</strong>: the <code>0xD0</code> wrapper, then the 1-in-8 Venom <code>rand()</code> (<code>0x801F78D0</code>, <code>0x801F797C</code>), before the next seat.</p>
+      <p>A target code that names a single monster seat still sweeps the whole monster row (<code>0x801F79D0..0x801F7B6C</code>), the caster&rsquo;s seat skipped.</p>
+    </li>
+    <li><strong>PROT 0964&rsquo;s Element Change draws on demand</strong>: one <code>rand() % 3</code>, re-drawn only while it equals the last roll <code>0x801C8FE4</code> (<code>0x801F89F0</code>, <code>0x801F8A3C</code>).</li>
+    <li>
+      <p><strong>PROT 0940&rsquo;s <code>0xAC</code> is Cort&rsquo;s Mystic Shield.</strong></p>
+      <p>It blanks <code>actor_table[3]</code>'s reaction-clip run through a reassigned <code>s0</code>, and stores the handle of the effect it spawns into <code>_DAT_8007BD84</code> (<code>0x801F7678</code>), the word&rsquo;s only non-zero writer.</p>
+      <p>While the handle is non-null the damage finisher halves every hit on an enemy defender (<code>FUN_801DDB30</code>, <code>0x801DDB98..0x801DDBC8</code>), and the <code>0xB4</code> pick&rsquo;s Evil Seru Magic arm, which tests the word for null, stays shut.</p>
+      <p>The shield breaks in the per-frame actor pass <code>FUN_8004CE2C</code> (<code>0x8004D534..0x8004D668</code>): with the first formation id <code>0x8007BD0C</code> at <code>0xB4</code>, once the first monster seat&rsquo;s HP falls to half its maximum, the pass restores the reaction run (<code>+0x1EF..+0x1F2 = 3, 2, 4, 5</code>), retires the effect, fires cue <code>0x10D</code> and clears the word.</p>
+      <p>Engine: <code>MonsterAiState::flag_bd84</code>, <code>World::raise_mystic_shield</code>, <code>World::tick_mystic_shield</code>.</p>
+      <p>It is the one module effect retail keeps alive across actions (<a href="cast-module-camera.html#the-mystic-shield-effect">the Mystic Shield effect</a>).</p>
+      <p>The blanked reaction run has a second consequence: Mushura (PROT 0915, lockout load <code>0x801F7870</code>) and Theeder (PROT 0904, <code>0x801F7CF0</code>) use <code>+0x1D9 == 0</code> as their only re-hit lockout, a hit stages clip <code>0</code>, and the lockout never engages.</p>
+      <p>Captured on a forced <code>0xB4</code> fight with injected casts: Mushura&rsquo;s run-over hits on every contact tick (28 against 4 unshielded) and Theeder hits at both centre crossings (2 against 1); restoring the run to <code>3, 2, 4, 5</code> with the handle still set returns both counts to normal.</p>
+      <p>Mule (PROT 0929) tests the handle at <code>0x801F7E34</code> in front of its roll.</p>
+    </li>
+    <li>
+      <p><strong><code>0x40</code> (Curse) and <code>0x53</code> (Curse All) are cast by the AI switch, not by a record.</strong></p>
+      <p>No monster record&rsquo;s <code>+0x21..+0x23</code> magic slots name them; the AI picker&rsquo;s per-id switch queues Curse for Skull Knight (<code>0x0E</code>) and Curse All for Dead Bone (<code>0x0F</code>) (<a href="../formats/spell-table.html">the spell table page</a>; both halves are disc-gated assertions in <code>crates/engine-cast/tests/cast_arm_retail_gating.rs</code>).</p>
+      <p><code>battle_kor_dead_bone_curse_all_mid_cast</code> is a retail Curse All.</p>
+      <p>Arm 0 of both stages clip <code>0x0B</code> on the caster (<code>sb 0x0B, 0x1DA(s1)</code> at <code>0x801F6FBC</code>; Curse All&rsquo;s at <code>0x801F758C</code>), which only a monster record with twelve or more spell entries can resolve; both casters carry twelve (see <a href="cast-module-port.html#capture-class-walks">measured arm timing</a>).</p>
+    </li>
+  </ul>
+  <h3 id="fourteen-phase-chain-bodies"><span id="the-fourteen-phase-chain-bodies"></span>Fourteen phase-chain bodies</h3>
+  <p>A phase-chain body is a tick body that is nothing but a chain of phase arms, simple enough that the port describes it as data.</p>
+  <ul class="bullets">
+    <li>Seven sit behind a trampoline arm: PROT 0942 <code>0xAA</code>, 0956 <code>0x75</code>, 0959 <code>0x7A</code>, 0960 <code>0xA6</code> (Neo Star Slash), 0961 <code>0xA1</code> / <code>0xB4</code>, 0963 <code>0xB3</code> and 0964 <code>0xB0..=0xB2</code>.</li>
+    <li>Seven are called directly: PROT 0919 (Spoon), 0935, 0936, 0937, 0939, 0947 and 0948.</li>
+  </ul>
+  <p>Each is the band&rsquo;s skeleton and nothing more: a head over the phase, arms that stage clips and set <code>+0x21D</code> rates and <code>ctx[+0x278]</code>, one exit per arm, and at most one damage site per arm.</p>
+  <p>The port is therefore data. <code>cast_module_ticks::chain_bodies</code> holds one descriptor per body, with every arm&rsquo;s landing VA and every stage, rate and wrapper site; <code>run_chain_body</code> interprets them.</p>
+  <p>The disc-gated <code>crates/engine-cast/tests/cast_chain_bodies_real.rs</code> re-derives each descriptor from the owning image.</p>
+  <h4 id="bodies-beyond-a-descriptor">Four bodies need more than a descriptor</h4>
+  <ul class="bullets">
+    <li>
+      <p><strong>PROT 0964 forks three ways inside the body.</strong> Its three ids run the same code, and nothing in it reads <code>+0x1DF</code>.</p>
+      <p>Arm 1 picks one of three six-arm variants (phases <code>2..</code>, <code>0x32..</code>, <code>0x64..</code>) from <code>0x801C8FE4</code>, which holds the roll the module&rsquo;s own <code>0xAF</code> Element Change body last accepted.</p>
+    </li>
+    <li>
+      <p><strong>PROT 0956 <code>0x75</code> steals a turn.</strong> After its hit it sets <code>+0x16E |= 0x400</code> on a live victim and runs the turn-steal idiom (<code>0x801F6FC4..0x801F70A8</code>).</p>
+      <p>The record immunity bits (<code>+0x6BC &amp; 0x18000000</code>) that spare a victim are not visible to the port.</p>
+    </li>
+    <li>
+      <p><strong>PROT 0961&rsquo;s arm 2 draws a dead word.</strong> Every pass, ahead of its countdown test, it draws one <code>rand()</code> into the cut&rsquo;s roll (<code>0x801F6ED8</code>) and the passing cut stores <code>0</code> over it (<code>0x801F7074</code>); only the stream moves.</p>
+      <p>The port draws it once a battle frame (<code>capture_arm_pass_rands</code>). Final Crisis (<code>0xB4</code>) reads <code>.738</code> against <code>.704</code> with it.</p>
+    </li>
+    <li>
+      <p><strong>PROT 0961 is two casts.</strong></p>
+      <p>In formation <code>0xB5</code> (the evolved Cort) it rolls <code>FUN_801DD4B0(0x880)</code> per party seat.</p>
+      <p>In any other formation (the one other caster is Koru, whose round-4 finisher is <code>0xA1</code>) arm 3 keeps the <code>9999</code> it loaded in the <code>bne</code> delay slot (<code>0x801F739C</code>), calls no wrapper and draws no RNG, so every party seat goes to zero.</p>
+      <p>Arm 5 then finds no one standing and raises the party-wipe end itself (signal <code>0xFE</code>, cause <code>5</code>), the same end the action SM&rsquo;s <code>0x5A</code> gate raises.</p>
+      <p>The port lands both through the fold (<code>World::dead_end_crisis_wipes</code>), and the engine&rsquo;s own wipe scan ends the fight.</p>
+      <p>The <code>0xB5</code> fork also turns the evolved Cort&rsquo;s after-images off: arm 2&rsquo;s pass zeroes his ring ids (<code>0x801F7018..0x801F7028</code>) and the solo byte <code>+0x87</code> of clip <code>6</code> in his record (<code>0x801C9348[0]</code>, <code>lw v0,0x64(v0)</code>, <code>sb zero,0x87(v0)</code> at <code>0x801F7044</code>), and the <code>0xFF</code> arm stores <code>1</code> back (<code>0x801F786C</code>) (<code>CaptureCamArm::caster_clip_solo</code>).</p>
+    </li>
+    <li><strong>PROT 0919 heals.</strong> It writes <code>+0x14C</code> directly, with no wrapper.</li>
+  </ul>
+  <h4 id="chain-runner-rules">Two rules of the descriptor runner</h4>
+  <p>The hit on every chain body is the fold&rsquo;s; the descriptor records the site without applying it. Two runner rules:</p>
+  <ol class="seq">
+    <li><strong>Caster stages.</strong> A body with a <code>CAPTURE_CASTER_STAGES</code> row has its caster clips staged by the band - ahead of its arms, or on the pass of the arm the row places them in (PROT 0961&rsquo;s arm 1) - so the runner does not stage those literals again.</li>
+    <li>
+      <p><strong>Rates.</strong> A <code>+0x21D</code> store on the caster or the views&rsquo; victim is carried only when the body itself returns the actor to rate <code>8</code>.</p>
+      <p>PROT 0942&rsquo;s <code>0xAA</code>, 0960&rsquo;s <code>0xA6</code>, 0961 and 0963 leave their caster slowed or frozen and rely on a reset outside the module.</p>
+      <p>A rate on the seats a hit strikes (<code>ChainArm::hit_rate</code>) and an arm&rsquo;s per-pass party-row store (<code>party_rate_sweep</code>) are carried: they pace the reactions, and the Done tail&rsquo;s <code>FUN_801E93C8</code> puts them back.</p>
+      <p>A store past a sweep&rsquo;s skip label lands on every party seat (<code>ChainArm::row_rate</code>, PROT 0963&rsquo;s arm <code>0x0E</code>), and Earthquake&rsquo;s <code>0xFF</code> arm restores <code>8</code> on every living seat of the actor table&rsquo;s first seven rows, monsters included (<code>live_seat_rate_sweep</code>).</p>
+    </li>
+  </ol>
+  <h4 id="arm-gates">Arm gates</h4>
+  <p>Every capture-class chain body opens its arms on the countdown shape, and its table sits in <code>cast_module_camera::capture_countdown</code>, keyed <code>(entry, body)</code> behind a trampoline and the entry alone otherwise.</p>
+  <p>The drain is the product on every body but PROT 0963, which drains the bare step and re-arms literals.</p>
+  <p>Four arms do not fit one word:</p>
+  <ul class="bullets">
+    <li>PROT 0956&rsquo;s <code>0x75</code> arm 3 leaves on a ramp (<code>0x801F86A8 += (scalar * step) &lt;&lt; 2</code>) reaching <code>0x1000</code> long before its countdown would; the row runs the arm at the ramp&rsquo;s rate.</li>
+    <li>
+      <p>PROT 0937&rsquo;s arm 7 paces its four hits on a second word that arm 6 zeroes; the row carries that cadence on the main word, and the director names each hit as it lands (<a href="#split-casts">split casts</a>).</p>
+      <p>Arm 6 also re-arms the main word <code>scalar &lt;&lt; 7</code> as it leaves (<code>0x801F7550..0x801F7564</code>), and arm 7 tests the hit count as the pass opens (<code>0x801F7588</code>), ahead of the drain that lands the pass&rsquo;s hit: at a frame step above 1 the cut onto the victim waits for the pass after the first hit (<code>ModuleCamState::pass_latch</code>).</p>
+    </li>
+    <li>PROT 0936&rsquo;s arm 4 holds on its own tick counter reaching <code>6</code> while it drains the word untested; the row passes it at once and carries the six drains forward.</li>
+    <li>PROT 0935&rsquo;s arms 1 and 3 hold on the caster&rsquo;s <code>+0x21B</code> and on its model&rsquo;s <code>+0x68</code>, which no table carries; the rows keep only their seeds.</li>
+  </ul>
+  <h4 id="slime-divide">Slime Divide: camera, shake and split point</h4>
+  <p><strong>The camera</strong> (<code>slime_divide_camera</code>, PROT 0940 <code>0x801F78B8</code>): arm 0 cuts to the caster over <code>0xC</code> frames at <code>TR (0, 0x300, 0x600)</code> (<code>0xAE</code>: <code>(0, 0x400, 0x800)</code>), and arm 1, once its gate passes, lifts to pitch <code>0x100</code> at TR z <code>0x1000</code> over <code>0x100</code>. Arms 2 and 3 frame nothing.</p>
+  <p><strong>The shake and the split point</strong> (<code>slime_divide_shake</code>) ride the same countdown. Arm 0 saves the caster&rsquo;s ground pair into the module words <code>0x801F865C</code> / <code>0x801F8660</code>, and arm 1&rsquo;s exit zeroes the counter <code>0x801F8650</code>.</p>
+  <p>Each pass of arm 2 stands the caster off that point by <code>axis * (0x200 - word) &gt;&gt; 12</code> along its side axis (the cosine view at <code>0xFFF - facing</code>, the sine base at <code>0x1000 - facing</code>), on the side the counter&rsquo;s parity names, then bumps the counter.</p>
+  <p>The passing pass pushes the point by <code>axis / 8</code> and the body seats the clone there (the spawn-node builder at <code>0x801F7F44</code>).</p>
+  <p>The clone&rsquo;s node wears the caster&rsquo;s heading, and its colour word is stamped <code>0x3FCFF3FC</code>, full white, which eases back to neutral.</p>
+  <p>The caster stays where its last shake left it, so the two halves stand about a thousand units apart across the old seat.</p>
+  <p>The passing pass makes one shake step, on the counter as it stands, and pushes the point on the counter that step bumped, so the caster and the clone always land on opposite sides.</p>
+  <p>The port steps the shake on the tick that opens a battle frame; stepped again on the tick the word runs out, inside a frame already stepped, the caster crossed back and stood on its clone (<code>battle_map01_green_slime_divide_mid_cast</code> and <code>battle_deroa_jette_clone_mid_cast</code> both read the acting seat about <code>1025</code> units off through arm 3).</p>
+  <p>Which side each half takes is the parity of the passes the arm ran, and the word drains by twice the frame step a pass, so the side follows the frame steps: on <code>--retail-steps</code> both films land retail&rsquo;s way (<code>.962</code> to <code>.990</code> and <code>.962</code> to <code>.979</code>), and on the engine&rsquo;s own steps Divide does (<code>.955</code> to <code>.972</code>) while Clone runs one pass more than retail and lands mirrored (<code>.961</code> to <code>.949</code>), which is <a href="../reference/open-rev-eng-threads.html">the frame step&rsquo;s thread</a>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p><strong>Evidence:</strong> <code>battle_map01_green_slime_divide_mid_cast</code> played forward in PCSX-Redux.</p>
+  <p>The caster faces <code>0x800</code> on <code>(26, -178)</code> and rocks out to <code>-485</code> by the passing pass. The point moves to <code>537</code>, where the clone (pool slot 6) is seated, and the two separate a few units more on the next frame.</p>
+  <p>Arm 1&rsquo;s flag <code>10</code> eases the caster toward white from its neutral colour word.</p>
+  <p>In the port the engine&rsquo;s resting word is <code>0</code>, which reads as a blacked-out body under a raised flag, so the host seeds the neutral word when the flag goes up.</p>
+  <h4 id="spore-gas-camera">Spore Gas: camera and cloud</h4>
+  <p><strong>The camera</strong> (<code>spore_gas_camera</code>), arm by arm:</p>
+  <ul class="bullets">
+    <li>arm 0 eases in over <code>0x80</code> frames (pitch <code>-0x20</code>, <code>TR (0, 0x600, 0x800)</code>);</li>
+    <li>arm 1 lifts to pitch <code>0x200</code> over <code>0x50</code>;</li>
+    <li>arm 2 drops to <code>-0x40</code> over <code>0x40</code>;</li>
+    <li>arm 3 hides the caster, shows the victim turned on it, and cuts to it at <code>TR (0, 0x500, 0x400)</code>;</li>
+    <li>arm 4 adds <code>step * scalar</code> to the TR z global <code>0x800840C0</code> every pass ahead of its gate (<code>0x801F6FD0..0x801F7014</code>), so the shot pulls back through the hits;</li>
+    <li>the finishing arm shows the caster again.</li>
+  </ul>
+  <p><strong>The cloud</strong> is arm 1&rsquo;s: on the gate the arm hides the victim and seats nine records <code>0x190</code> ahead of the caster at height <code>-0x1C2</code> (<code>0x801F6C60..0x801F6E24</code>), stepping one stack yaw between calls.</p>
+  <p>Each of arm 4&rsquo;s hits adds a camera-locked burst (<code>0x801F74BC</code> at <code>(0, 0, 0x100)</code>, <code>0x801F70C8</code>).</p>
+  <h4 id="split-casts">Split casts</h4>
+  <p>Two enemy bodies cut one cast into four wrapper hits on one victim, each rolled for real and cut to a share, and the band lands each hit itself through one path (<code>SplitHits</code>, <code>World::land_split_hit</code>); the fold owes the cast nothing.</p>
+  <p>A hit rolls the body&rsquo;s site, pushes its share as the popup (<code>FUN_801F44A0</code> ahead of the clamp), clamps, writes HP and the bar, stages its reaction with <code>+0x1DC = 1</code> and turns the victim onto the caster; a victim already down or Stoned takes nothing.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Site</th><th>Share</th><th>Clamp</th><th>Reactions</th><th>Pacing</th></tr></thead>
+    <tbody>
+      <tr><td>0937 <code>0x4C</code> Hyper Lightning arm 7</td><td><code>FUN_801DD4B0(0x26A)</code>, <code>0x801F76AC</code></td><td>a quarter</td><td>hits 1..3 <code>HP - 1</code> (beside <code>sb zero,0x8007B64C</code>), hit 4 HP</td><td><code>+0x1EF</code> x3, <code>+0x1F1</code></td><td>the director&rsquo;s beat, <code>scalar &lt;&lt; 3</code> apart; the arm holds until the count reads 4 (<code>0x801F77AC</code>)</td></tr>
+      <tr><td>0939 <code>0x4F</code> Spore Gas arm 4</td><td><code>FUN_801DD4B0(0x60)</code>, <code>0x801F70E0</code></td><td>a third</td><td>HP</td><td><code>+0x1EF</code> x2, <code>+0x1F0</code>, <code>+0x1F1</code></td><td><code>SporeGasBeat</code>, plus each hit&rsquo;s Rot roll</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Folded as one, Hyper Lightning&rsquo;s cast landed one full roll on the arm&rsquo;s first pass, played one reaction (cue <code>0x62</code>, none of the first hit&rsquo;s <code>0x60</code>) and left arm 7 on it: <code>battle_retona_songi_hyper_lightning_mid_cast</code> read sound <code>.000</code>.</p>
+  <p>Landed in quarters it matches retail cue for cue and arm 7 runs <code>147</code> ticks to retail&rsquo;s <code>144</code> vsyncs.</p>
+  <p>The other multi-hit casts are not this shape: PROT 0959&rsquo;s three Megaton Press sites each bake their own power (<code>hit_site</code>), and Swordie&rsquo;s four slashes (PROT 0910) and the summons&rsquo; pre-hits are player-summon state machines of their own.</p>
+  <h4 id="spore-gas-four-hits">Spore Gas&rsquo;s four hits</h4>
+  <p>Spore Gas&rsquo;s four hits are not a fold. Arm 3&rsquo;s pass seeds a beat word at <code>scalar &lt;&lt; 5</code>; arm 4 counts a hit each time it runs out and re-arms it at <code>scalar &lt;&lt; 4</code>, so the hits land <code>33</code>, <code>49</code>, <code>65</code> and <code>81</code> passes in (<code>SporeGasBeat</code>).</p>
+  <p>Each rolls <code>FUN_801DD4B0(0x60)</code>, keeps a third, stages <code>+0x1EF</code>, <code>+0x1EF</code>, <code>+0x1F0</code>, <code>+0x1F1</code> in turn, and hits 1 to 3 roll Rot&rsquo;s left, right and low limb on <code>rand &amp; 1</code>, <code>rand % 3 != 0</code> and <code>rand &amp; 3 != 0</code> behind the record&rsquo;s two immunity bits (<code>+0x6BC &amp; 0x11000000</code>).</p>
+  <p>A limb newly rotted clears the head byte of both Auto command strings (record <code>+0x76F</code> / <code>+0x77F</code>, <code>0x801F7348..0x801F73A0</code>), as the melee arm&rsquo;s Rot does.</p>
+  <p>A victim already down or Stoned takes nothing, though the hit still counts. A victim that dies takes the knockdown and ends the count.</p>
+  <p>Its caster stage sits on arm 1 (<code>0x801F6C54</code>).</p>
+  <h4 id="countdown-gated-bodies">Bodies gated on the countdown with no chain descriptor</h4>
+  <p><strong>Water Column, Water Crystals and Rolling Flare&rsquo;s <code>0x5A</code></strong> gate on the same countdown shape with no chain descriptor (<code>capture_countdown::WATER_COLUMN</code>, <code>WATER_CRYSTALS</code>, <code>ROLLING_FLARE</code>).</p>
+  <p>One hit lands as an arm passes, arm 5, arm 3 and arm 3, and the terminal arm then waits for the victim to settle (<code>gated_hit_arm</code>).</p>
+  <p>Chaos Breath, Chaos Flare, Melt Spray, White Shield and Power Charge have the same shape: without their tables every arm took one pass, so Chaos Breath&rsquo;s sweep landed <code>384</code> game frames early and a body that stepped off the end of its arms walked on to <code>0xFF</code>.</p>
+  <p>Water Column runs its caster at half rate from arm 0 and halves the victim&rsquo;s beside the hit, so the knockdown&rsquo;s cues sit twice as far apart, and doubles both back in arm 7.</p>
+  <p>Water Crystals hides the monster row by its count, a fifth monster at seat 7 included (<code>0x801F6D98..0x801F6E04</code>), and its arm 5 lets a fallen victim through on clip <code>8</code> or once its prim word <code>+0x04</code> reads <code>0</code> (<code>0x801F7460..0x801F7478</code>, <code>CaptureVictimSettle::RestOrFaded</code>).</p>
+  <h4 id="summon-tick-details">Three summon-tick details</h4>
+  <p><strong>Kemaro grows in on a spin.</strong> Its seat leaves the creature at node scale <code>0</code>, and arm 6 adds <code>4 * scalar * step</code> a pass up to <code>0x1000</code>, the facing six times the scale.</p>
+  <p>Its arm <code>0x12</code> hit stages no clip, a kill&rsquo;s knockdown included, so the victim stays frozen on its flinch until arm <code>0x13</code>; in a scripted fight that arm lays a killed victim in front of the caster.</p>
+  <p><strong>Nighto&rsquo;s resisted instant death waits.</strong> Nighto&rsquo;s instant death, once resisted, waits out its own countdown before the cast ends; that wait runs at the pass&rsquo;s whole <code>scalar * step</code>, one tick&rsquo;s share a tick.</p>
+  <p><strong>Gimard&rsquo;s walk-in hit skips a Stoned victim.</strong> The hit (arm 11) skips it, as the hit loops in <code>STONE_SKIPPING_HITS</code> do (<code>0x801F7494..0x801F749C</code>): no roll, no reaction and no turn onto the creature.</p>
+  <p>Its arm 4 sinks the creature by the pass&rsquo;s whole <code>step * scalar</code> before the gate, so the arm&rsquo;s leaving tick owes the rest of its pass&rsquo;s sink.</p>
+  <h4 id="settle-waits">Settle waits</h4>
+  <p>Settle waits are carried (<code>ChainSettle</code>, held by the band&rsquo;s caller). Each tests a seat the same way: live (<code>+0x14C != 0</code>) once its playing clip <code>+0x1D9</code> is back at <code>0</code>, dead once it reads the down clip <code>8</code>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Arm</th><th>Seats</th><th>Dead monster settles on</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0935 Earthquake</td><td>6</td><td>the row the caster&rsquo;s <code>+0x1DD</code> names</td><td>prim word <code>+0x04</code> at <code>0</code></td></tr>
+      <tr><td>PROT 0936 Hyper Crush, 0960 <code>0xA6</code></td><td>8, 6</td><td>party seats <code>0 .. ctx[+0x00]</code></td><td>-</td></tr>
+      <tr><td>PROT 0937, 0939, 0956 <code>0x75</code></td><td>7, 5, 3</td><td>the victim</td><td>clip <code>8</code></td></tr>
+      <tr><td>PROT 0947, 0948</td><td>5, 5</td><td>the victim</td><td>clip <code>8</code> or prim word <code>0</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Retail&rsquo;s waits have no bound.</p>
+  <p>The port lets go after <code>SETTLE_TICK_LIMIT</code>, since an engine clip that never reports the id retail waits for would hold the band for good.</p>
+  <p>The engine&rsquo;s prim word is its colour word: a monster&rsquo;s defeat fade has run out when it reads <code>0</code>.</p>
+  <p>PROT 0919 (Spoon) stays ungated; it is a summon-band module and the stager decides that band&rsquo;s length.</p>
+</section>

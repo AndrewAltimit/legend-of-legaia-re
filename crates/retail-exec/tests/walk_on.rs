@@ -277,3 +277,174 @@ fn the_walk_on_dispatch_runs_what_retail_runs() {
         "{scenes} {spawns} {warps}"
     );
 }
+
+/// The dispatcher's timer half (`0x801D1EEC..0x801D2064`), from a running
+/// warp: each frame tags the pool actor running `0x801DA7F0` (`FUN_8003CF04`)
+/// for tear-down and counts `_DAT_8007B6B0` down by the frame step; the frame
+/// it runs out parks the post-warp hold, drops the player's movement lock,
+/// re-rolls the encounter step counter only when it is spent
+/// (`FUN_801DDF48`), stands the player on the stored destination, stamps its
+/// crossing tile, queries the walk-on record at the destination halved
+/// (`FUN_801D5630`) and dispatches what it finds (`FUN_8003BDE0`). Held
+/// against `tick_warp_timer` and its landing.
+#[test]
+fn a_running_warp_counts_down_and_lands_as_retail_does() {
+    use legaia_engine_field::field_warp_tile::{WarpStep, WarpTimer, tick_warp_timer};
+    use psx_retail_exec::V0;
+    differential!(prot(897, DISPATCH));
+    let (Some(mut cpu), Some(d)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem
+        .load(OVERLAY_BASE, &d.read_entry(897).expect("PROT 0897"));
+    const HOLD: u32 = 0x8007_B6B4;
+    const STEPS: u32 = 0x8007_B5FC;
+    // The pool list the lookup walks, read from `_DAT_8007C34C`.
+    const POOL_PTR: u32 = 0x8007_C34C;
+    const POOL_HEAD: u32 = 0x8015_0000;
+    const FRAME_STEP: u32 = 0x1F80_0393;
+    const BALLOON: u32 = 0x8014_0000;
+    const RECORD: u32 = 0x8014_1000;
+    type Log = Rc<RefCell<Vec<(u32, [u32; 4])>>>;
+    let log: Log = Rc::default();
+    let balloon = Rc::new(std::cell::Cell::new(0u32));
+    {
+        let (l, b) = (log.clone(), balloon.clone());
+        cpu.hook(0x8003_CF04, move |r, _| {
+            l.borrow_mut().push((0x8003_CF04, [r.r[A0], r.r[A1], 0, 0]));
+            r.r[V0] = b.get();
+        });
+    }
+    {
+        let l = log.clone();
+        cpu.hook(0x801D_DF48, move |r, _| {
+            l.borrow_mut().push((0x801D_DF48, [0; 4]));
+            r.r[V0] = 0x1234;
+        });
+    }
+    let record = Rc::new(std::cell::Cell::new(0u32));
+    {
+        let (l, rec) = (log.clone(), record.clone());
+        cpu.hook(0x801D_5630, move |r, _| {
+            l.borrow_mut()
+                .push((0x801D_5630, [r.r[A0], r.r[A1], r.r[A2], 0]));
+            r.r[V0] = rec.get();
+        });
+    }
+    {
+        let l = log.clone();
+        cpu.hook(0x8003_BDE0, move |r, _| {
+            l.borrow_mut()
+                .push((0x8003_BDE0, [r.r[A0], r.r[A1], r.r[A2], r.r[A3]]));
+        });
+    }
+    // The camera re-centre, the zone query, the floor height, the camera
+    // snap and clamp.
+    for va in [0x8001_7EC8u32, 0x801D_E3E0, 0x801D_B8EC, 0x801D_AA50] {
+        cpu.stub(va, 0);
+    }
+    cpu.stub(0x8001_9278, 0x0123);
+    cpu.mem.wr32(POOL_PTR, POOL_HEAD);
+    let mut rng = Rng(0x5741_5250);
+    let (mut frames, mut landings, mut rerolls, mut dispatched) = (0, 0, 0, 0);
+    for round in 0..3000 {
+        let dest = (rng.below(0x100) as u8, rng.below(0x100) as u8);
+        let mut port = WarpTimer {
+            timer: [1, 2, 3, 0x26, rng.below(0x30) as i32 + 1][rng.below(5) as usize],
+            hold: 0,
+            dest,
+        };
+        let steps = [-2i32, 0, 1, 7][rng.below(4) as usize];
+        cpu.mem.wr32(WARP_TIMER, port.timer as u32);
+        cpu.mem.wr32(HOLD, 0);
+        cpu.mem.wr32(STEPS, steps as u32);
+        cpu.mem.wr32(DEST_X, u32::from(dest.0));
+        cpu.mem.wr32(DEST_Z, u32::from(dest.1));
+        cpu.mem.wr32(LAST_X, 0xFFFF);
+        cpu.mem.wr32(LAST_Z, 0xFFFF);
+        let flags = rng.next() | MOVEMENT_LOCK;
+        cpu.mem.wr32(ACTOR + 0x10, flags);
+        cpu.mem.wr16(ACTOR + 0x14, 0x5555);
+        cpu.mem.wr16(ACTOR + 0x18, 0x6666);
+        for _ in 0..0x40 {
+            let step = 1 + rng.below(4) as u8;
+            cpu.mem.wr8(FRAME_STEP, step);
+            let up = rng.below(4) != 0;
+            balloon.set(if up { BALLOON } else { 0 });
+            cpu.mem.wr32(BALLOON + 0x10, 0);
+            let hit = rng.below(2) == 0;
+            record.set(if hit { RECORD } else { 0 });
+            let rec = [0u8, 0, rng.below(0x100) as u8, rng.below(0x100) as u8];
+            cpu.mem.load(RECORD, &rec);
+            log.borrow_mut().clear();
+            assert_eq!(cpu.call(DISPATCH, &[ACTOR]), Stop::Returned);
+            let at = format!("round {round} timer {} step {step}", port.timer);
+            let got = log.borrow().clone();
+            match tick_warp_timer(&mut port, step, steps) {
+                WarpStep::Idle => unreachable!("{at}"),
+                WarpStep::Running => {
+                    assert_eq!(cpu.mem.rd32(WARP_TIMER) as i32, port.timer, "{at}");
+                    assert_eq!(
+                        got,
+                        vec![(0x8003_CF04, [POOL_HEAD, 0x801D_A7F0, 0, 0])],
+                        "{at}"
+                    );
+                    assert_eq!(cpu.mem.rd32(BALLOON + 0x10), if up { 8 } else { 0 }, "{at}");
+                    assert_eq!(cpu.mem.rd32(ACTOR + 0x10), flags, "{at}");
+                    frames += 1;
+                }
+                WarpStep::Landed {
+                    world,
+                    query_tile,
+                    reroll,
+                } => {
+                    assert_eq!(cpu.mem.rd32(WARP_TIMER) as i32, port.timer, "{at}");
+                    assert_eq!(cpu.mem.rd32(HOLD) as i32, port.hold, "{at}");
+                    assert_eq!(cpu.mem.rd32(BALLOON + 0x10), if up { 8 } else { 0 }, "{at}");
+                    assert_eq!(cpu.mem.rd32(ACTOR + 0x10), flags & !MOVEMENT_LOCK, "{at}");
+                    assert_eq!(
+                        (
+                            cpu.mem.rd16(ACTOR + 0x14) as i16,
+                            cpu.mem.rd16(ACTOR + 0x18) as i16
+                        ),
+                        world,
+                        "{at}: the landing"
+                    );
+                    assert_eq!(cpu.mem.rd16(ACTOR + 0x16), 0x0123, "{at}: the floor");
+                    assert_eq!(
+                        (cpu.mem.rd32(LAST_X), cpu.mem.rd32(LAST_Z)),
+                        (
+                            (i32::from(world.0) >> 7) as u32,
+                            (i32::from(world.1) >> 7) as u32
+                        ),
+                        "{at}: the crossing tile"
+                    );
+                    let mut want = vec![(0x8003_CF04, [POOL_HEAD, 0x801D_A7F0, 0, 0])];
+                    if reroll {
+                        want.push((0x801D_DF48, [0; 4]));
+                    }
+                    let (qx, qz) = (u32::from(query_tile.0), u32::from(query_tile.1));
+                    want.push((0x801D_5630, [1, qx, qz, 0]));
+                    if hit {
+                        want.push((0x8003_BDE0, [qx, qz, u32::from(rec[2]), u32::from(rec[3])]));
+                    }
+                    assert_eq!(got, want, "{at}: the calls");
+                    assert_eq!(
+                        cpu.mem.rd32(STEPS) as i32,
+                        if reroll { 0x1234 } else { steps },
+                        "{at}: the step counter"
+                    );
+                    landings += 1;
+                    rerolls += usize::from(reroll);
+                    dispatched += usize::from(hit);
+                    break;
+                }
+            }
+        }
+    }
+    assert!(
+        frames > 3000 && landings == 3000 && rerolls > 1000 && dispatched > 1000,
+        "{frames} {landings} {rerolls} {dispatched}"
+    );
+}

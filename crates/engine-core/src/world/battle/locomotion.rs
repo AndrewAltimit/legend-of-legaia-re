@@ -1326,6 +1326,11 @@ impl World {
     ///
     /// Public as the seam the retail-kernel differential drives.
     ///
+    /// A seat whose word the last pass's tint tween left at `0`
+    /// ([`Self::latch_battle_tint_words`]) stays out though its hide has
+    /// been released since: retail's gate reads the word, which the tween
+    /// raises only after this pass.
+    ///
     /// REF: FUN_80051078, FUN_80050BB8, FUN_80046A20
     pub fn tick_battle_separation(&mut self) {
         use legaia_engine_battle_vm::battle_separation::{
@@ -1344,7 +1349,7 @@ impl World {
                 continue;
             };
             slot_of[r] = Some(e);
-            alive[r] = self.battle_body_drawn(e);
+            alive[r] = self.battle_body_drawn(e) && !self.battle.separation_tint_zero[r];
             let radius = self.battle_separation_radius(e);
             let seat = self.battle_seat_of(e);
             seps[r] = SepActor {
@@ -1372,12 +1377,69 @@ impl World {
             };
             push_apart(ai, aj, sin, cos);
         });
+        self.battle.separation_nudges.clear();
         for (r, sep) in seps.iter().enumerate() {
             if let Some(e) = slot_of[r] {
                 let ms = &mut self.actors[e].move_state;
-                ms.world_x = sep.acc_x as i16;
-                ms.world_z = sep.acc_z as i16;
+                let (x, z) = (sep.acc_x as i16, sep.acc_z as i16);
+                if (x, z) != (ms.world_x, ms.world_z) {
+                    self.battle.separation_nudges.push((
+                        e,
+                        x.wrapping_sub(ms.world_x),
+                        z.wrapping_sub(ms.world_z),
+                    ));
+                }
+                ms.world_x = x;
+                ms.world_z = z;
             }
+        }
+    }
+
+    /// `slot`'s live pair as the action SM's pass left it, ahead of the
+    /// separation pass that followed it this frame. The camera arms of
+    /// `FUN_801D5854` run inside the SM (`jal 0x801E295C` at `0x80047048`)
+    /// and read the pairs there, one `jal` ahead of the separation
+    /// (`jal 0x80051078` at `0x80047050`): the Done band's case 8 walks to
+    /// where a body stood before the pass's nudge (after Doomsday the
+    /// evolved Cort's focus trails his walk by a pass).
+    // PORT: FUN_80046A20 (`0x80047048..0x80047050`, the camera's pairs ahead of the separation)
+    pub(crate) fn battle_pre_separation_live(&self, slot: usize) -> Option<(i16, i16)> {
+        let m = &self.actors.get(slot)?.move_state;
+        let (mut x, mut z) = (m.world_x, m.world_z);
+        if self.battle.separation_frame == Some(self.battle_frame_id()) {
+            for &(e, dx, dz) in &self.battle.separation_nudges {
+                if e == slot {
+                    x = x.wrapping_sub(dx);
+                    z = z.wrapping_sub(dz);
+                }
+            }
+        }
+        Some((x, z))
+    }
+
+    /// The colour words as the pass's tint tween leaves them, for the next
+    /// pass's separation gate. `FUN_80046A20` runs the action SM
+    /// (`jal 0x801E295C` at `0x80047048`), the separation (`jal 0x80051078`
+    /// at `0x80047050`) and only then the tint tween (`jal 0x80050120` at
+    /// `0x8004712C`), which walks a released word up from `0` toward
+    /// neutral (`0x8005059C`) and holds it while `+0x21C >= 0x0B`. A body a
+    /// module hid with a zero word and an action state released (PROT 0965's
+    /// evolved Cort, whose `0x71` pass clears `+0x21C` at `0x801E526C`)
+    /// therefore reads `0` to the separation of the release's own pass and
+    /// is pushed from the next. The engine reads a zero word as neutral once
+    /// the flag is down, so the latch carries the word the tween left.
+    // PORT: FUN_80050120 (`0x8005017C..0x8005059C`, the word the separation gate reads next pass)
+    pub(in crate::world) fn latch_battle_tint_words(&mut self) {
+        let seats = legaia_engine_battle_vm::battle_slot::SeatMap::new(self.party.party_count);
+        for r in 0..self.battle.separation_tint_zero.len() {
+            self.battle.separation_tint_zero[r] = seats
+                .engine(r as u8)
+                .map(usize::from)
+                .filter(|&e| e < self.actors.len())
+                .is_some_and(|e| {
+                    let b = &self.actors[e].battle;
+                    b.render_color == 0 && b.render_flag != 0
+                });
         }
     }
 }
@@ -1433,6 +1495,11 @@ impl World {
     /// [`Self::battle_separation_radius`], for the seat stager's differential.
     pub fn drive_battle_separation_radius(&self, slot: usize) -> i16 {
         self.battle_separation_radius(slot)
+    }
+
+    /// [`Self::battle_range_metric`], for the range metric's differential.
+    pub fn drive_battle_range_metric(&self, attacker: u8, target: u8) -> u16 {
+        self.battle_range_metric(attacker, target)
     }
 }
 

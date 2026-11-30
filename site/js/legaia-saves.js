@@ -172,7 +172,11 @@
     var idx = listSessions().filter(function (s) { return s.id !== id; });
     idx.unshift(entry);
     while (idx.length > MAX_SESSIONS) {
-      var evicted = idx.pop();
+      /* The quick-save slot (`lgsf-quick`, the play page's Page Up) is never
+       * the one evicted: twelve exports must not eat the player's quick save. */
+      var at = idx.length - 1;
+      if (idx[at].id === 'lgsf-quick' && at > 0) at -= 1;
+      var evicted = idx.splice(at, 1)[0];
       removeRaw(SLOT_PREFIX + evicted.id);
     }
     if (writeRaw(INDEX_KEY, JSON.stringify(idx)) === null) {

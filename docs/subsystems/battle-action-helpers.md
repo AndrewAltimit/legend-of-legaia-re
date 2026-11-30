@@ -664,6 +664,8 @@ For the acting actor (`param_1 == ctx[+0x13]`) it walks 8-byte effect-script rec
 
 On a terminator it installs the **move-power record** (`0x801F4F5C + map[actor+0x1DF]*0x1A`, map at `0x801F4E64`, `0x1A`-byte stride; [move-power.md](../formats/move-power.md)) at `ctx[+0x1014]` and seeds per-target homing state (`+0x1144` position, `+0x252` target, `+0x1166` bearing).
 
+The seed walks the scope band of `+0x1DD` (one seat, `8` the party side `0..=2`, `9` the monster side `3..=6`) and aims slot `k` at the band's `k`-th seat while that seat's HP `+0x14C` is non-zero and it is not the context's active actor `ctx[+0x13]` (`0x801DF368` / `0x801DF380`): the acting seat is left out, not the stepped one. A skipped slot keeps its child byte and bearing as they stood. Only the table-form terminator `0x7F` goes on to the record's `+0x0E` launch run; the direct form `0xFF` stops after the seed (`andi v0,v0,0x80` / `bnez` at `0x801DF3E8..0x801DF3EC`). Nine shipped monster clips end on `0xFF`.
+
 **`FUN_801E295C` does not call it.** A five-form reference scan (`scripts/ghidra-analysis/find-address-word-refs.py 801dea50`) finds exactly two references in the whole corpus, both `jal`s in `SCUS_942.54` at `0x800478B8` and `0x80047C08`, inside `FUN_80047430`, the per-frame anim-node tick. The effect-script walk is driven from the anim path.
 
 Port: kernels in `engine-effects::action_effect_script`; the spawns come back as requests. See `overlay_battle_action_801dea50.txt`.
@@ -940,7 +942,9 @@ Every reader of the cell is a volume setter. Across the dumped corpus it has 26 
 
 The **screen fade is a different scalar**: `_DAT_8007B440`, drawn each frame by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`). It is ramped by the function at VA `0x801ED308` in the menu / cutscene overlay family (see `ghidra/scripts/funcs/801ed308.txt`: own prologue, `jal 0x8003479c` at `0x801ED3F0` / `0x801ED4BC` / `0x801ED510`). Name the overlay when citing that VA: in the **battle** image `0x801ED308` is interior to `FUN_801EC3E4` (the underdog-rewrite arm's power-scalar read), which touches `_DAT_8007B440` nowhere. The two scalars ramp together, because a summon dims the screen and ducks the music.
 
-Port: `BattleActionHost::duck_audio_level` -> `BattleEvent::DuckAudioLevel` (`75` from the summon / capture arms, `100` once on the `0x50 -> 0x51` transition). `engine-session`'s `AudioDirector` mirrors the cell (`duck_level`, seeded `0xD7`), ramps it one unit per frame toward the target (`tick_duck`) and re-applies it through `AudioOut::set_sequencer_master_vol`. Both play hosts hand the event to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
+Port: `BattleActionHost::duck_audio_level` -> `BattleEvent::DuckAudioLevel` (`75` from the summon / capture arms, `100` once on the `0x50 -> 0x51` transition). `engine-session`'s `AudioDirector` mirrors the cell (`duck_level`, seeded `0xD7`), ramps it toward the target once a vsync (`tick_duck`: down one unit, as the summon and capture arms subtract the frame step, and up two, as the `0x51` arm adds twice the frame step at `0x801E5F98..0x801E5FA8` and clamps at the configured level) and re-applies it through `AudioOut::set_sequencer_master_vol`.
+
+The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E6124`, `BattleEvent::RestAudioLevel`), so the ramp back never outlasts the band. Both play hosts hand the event to the director through `BootSession::route_battle_audio`, their shared battle-audio step.
 
 <a id="battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout"></a>
 ### Battle voice cues
@@ -1273,7 +1277,11 @@ The table is `trunc(atan(i / 2048) * 4096 / 2pi)`, and the port builds it by tha
 - **Party call site**: `FUN_801DABA4`'s party arm, `0x801DAF14`, gated on `ctx[+0x06] == 0xFF`. It stops a member whose target died earlier in the round from walking at the corpse: the short step `0x19` has no timeout, and the range law never brings a dead target into reach. A committed **cast** goes through the same call under the Magic row: a summon left on a corpse walks its creature onto a seat with no defeat fade left to run, and the cast module's settle arm, which waits that fade out (PROT 0903 arm 12), holds the summon band's `0x36` for good.
 - **Monster call site**: unconditional, straight after the AI picker (`jal 0x801E9FD4` then `jal 0x801DB124` at `0x801DAF48..0x801DAF50`). That arm has no category gate, so it also reaches a monster's single-target **cast** (category `2`, spell id in `+0x1DF`).
 
-The engine runs it at each party dispatch - a strike, an arts string and a single-target cast alike (`World::redirect_pending_off_dead_target`) - and on a monster's strike and single-target cast (`World::redirect_dead_battle_target`, called from `take_monster_turn`). A party cast needs it as much as a strike does: a Seru summon's module walks its creature onto the victim and holds on the range poll (PROT 0903's arm 11), which a dead victim never satisfies, so a cast left on a corpse holds state `0x36`.
+The engine runs it where retail does. The execution band's pick re-aims a picked member's committed command - a strike, an arts string and a single-target cast alike (`World::initiative_pick_in_execution_band`, over `World::redirect_pending_off_dead_target`) - whatever the member's status word, so a member who has since fallen asleep or to stone still draws the re-roll.
+
+That pick runs at state `0x50`, a whole Done band before the dispatch at `0x5A`, so its draws come ahead of every draw those frames make; the round start's pick re-aims nothing.
+
+A monster's strike and single-target cast are re-aimed at its pick (`World::decide_monster_turn`). The monster roll's modulus is the formation's seated count `ctx[+1]` (`World::seated_monster_slots`), not the actor table's preallocated rows: counting those moved which monster a re-aimed strike landed on and drew a re-roll for each empty row the roll hit. A party cast needs it as much as a strike does: a Seru summon's module walks its creature onto the victim and holds on the range poll (PROT 0903's arm 11), which a dead victim never satisfies, so a cast left on a corpse holds state `0x36`.
 
 ### The per-action target banner (`FUN_801E6D84`)
 

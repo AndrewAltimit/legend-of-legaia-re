@@ -292,25 +292,31 @@ fn vs_main(
     @location(10) prim_c3: vec3<f32>,
 ) -> VsOut {
     var out: VsOut;
-    // The overworld's per-vertex screen-Y bend (see OVERWORLD_CURVE_WGSL),
-    // ahead of the pixel snap - retail bends SY before the packet is written.
-    var clip = overworld_curve_clip(u.mvp * vec4<f32>(position, 1.0), u.flags.w);
-    clip = overworld_flat_depth(clip, flat_a, flat_b, u.flags.w);
-    clip = field_far_bucket_depth(clip, flat_a, flat_b, u.flags.w, position.y);
-    clip = field_sorted_cell_depth(clip, flat_a, flat_b, u.flags.w, position.y);
-    // A ground cell carries its own bucket (the two above); only a mesh
-    // primitive links at its corners.
-    if (all(flat_a == vec4<f32>(0.0))) {
-        clip = prim_mean_depth(clip, prim_c0, prim_c1, prim_c2, prim_c3);
-    }
-    // PSX mode: the GTE's register limits (a corner past `IR = 0x7FFF` or
-    // `SZ = 0xFFFF` lands where retail's packet put it), then the snap.
-    if u.psx_params.z >= 0.5 {
-        clip = gte_saturate_prim(clip, prim_c0, prim_c1, prim_c2, prim_c3);
-        clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
-    }
-    if u.psx_params.z >= 1.5 {
-        clip = psx_native_centre(clip, PSX_STAGE_W, PSX_STAGE_H);
+    var clip = mesh_vertex_clip(position, flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+    // PCSX-Redux's quad walk covers its chains' outline, which a folded quad's
+    // console triangles do not (`quad_walk_outline_corner`): the vertex stands
+    // at the corner whose slot it takes. The fragment's UV is the walk's.
+    // Battle frames only (`sz_per_w` 1): on the field's culled passes the
+    // stand-in opened holes the capture does not show (`concend` and `vozz`
+    // door / card states), a law not yet read.
+    if u.psx_params.z > 2.5 && prim_c0.w > 3.5 && normal_in.x >= 0.0
+        && gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5 {
+        let k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c3);
+        let a = quad_corner_stage(prim_c0.xyz);
+        let b = quad_corner_stage(prim_c1);
+        let c = quad_corner_stage(prim_c2);
+        let d = quad_corner_stage(prim_c3);
+        if k >= 0 && min(min(a.z, b.z), min(c.z, d.z)) >= 0.0 {
+            let j = quad_walk_outline_corner(
+                k,
+                vec4<f32>(a.x, b.x, c.x, d.x),
+                vec4<f32>(a.y, b.y, c.y, d.y),
+            );
+            if j != k {
+                let corners = array<vec3<f32>, 4>(prim_c0.xyz, prim_c1, prim_c2, prim_c3);
+                clip = mesh_vertex_clip(corners[j], flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+            }
+        }
     }
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         clip = PRIM_REJECTED_CLIP;
@@ -339,6 +345,56 @@ fn vs_main(
     let p4 = vec4<f32>(position, 1.0);
     out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));
     return out;
+}
+
+// A mesh vertex's clip position ahead of the near reject.
+fn mesh_vertex_clip(
+    position: vec3<f32>,
+    flat_a: vec4<f32>,
+    flat_b: vec4<f32>,
+    prim_c0: vec4<f32>,
+    prim_c1: vec3<f32>,
+    prim_c2: vec3<f32>,
+    prim_c3: vec3<f32>,
+) -> vec4<f32> {
+    // The overworld's per-vertex screen-Y bend (see OVERWORLD_CURVE_WGSL),
+    // ahead of the pixel snap - retail bends SY before the packet is written.
+    var clip = overworld_curve_clip(u.mvp * vec4<f32>(position, 1.0), u.flags.w);
+    clip = overworld_flat_depth(clip, flat_a, flat_b, u.flags.w);
+    clip = field_far_bucket_depth(clip, flat_a, flat_b, u.flags.w, position.y);
+    clip = field_sorted_cell_depth(clip, flat_a, flat_b, u.flags.w, position.y);
+    // A ground cell carries its own bucket (the two above); only a mesh
+    // primitive links at its corners.
+    if (all(flat_a == vec4<f32>(0.0))) {
+        clip = prim_mean_depth(clip, prim_c0, prim_c1, prim_c2, prim_c3);
+    }
+    // PSX mode: the GTE's register limits (a corner past `IR = 0x7FFF` or
+    // `SZ = 0xFFFF` lands where retail's packet put it), then the snap.
+    if u.psx_params.z >= 0.5 {
+        clip = gte_saturate_prim(clip, prim_c0, prim_c1, prim_c2, prim_c3);
+        clip = psx_snap_clip(clip, PSX_STAGE_W, PSX_STAGE_H);
+    }
+    if u.psx_params.z >= 1.5 {
+        clip = psx_native_centre(clip, PSX_STAGE_W, PSX_STAGE_H);
+    }
+    return clip;
+}
+
+// Which of its quad's four corners a vertex is; `-1` for none.
+fn quad_corner_slot(p: vec3<f32>, c0: vec3<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>) -> i32 {
+    if all(p == c0) {
+        return 0;
+    }
+    if all(p == c1) {
+        return 1;
+    }
+    if all(p == c2) {
+        return 2;
+    }
+    if all(p == c3) {
+        return 3;
+    }
+    return -1;
 }
 
 // One corner of a quad on the snapped stage, as `vs_main` places a vertex
@@ -635,7 +691,17 @@ fn quad_chain_at(chain: array<vec3<f32>, 4>, uvs: array<vec2<f32>, 4>, n: i32, y
 // V linearly along each row between them, so a quad whose corners do not lie on
 // one UV plane maps its texture differently. An instrument, so the score
 // measures the engine and not that emulator's rasteriser.
-fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: vec4<f32>) -> vec2<f32> {
+//
+// The chains, top corner first, each corner's `z` its index in the packet
+// (`0..=3`); `nl` / `nr` corners on each.
+struct QuadChains {
+    left: array<vec3<f32>, 4>,
+    right: array<vec3<f32>, 4>,
+    nl: i32,
+    nr: i32,
+};
+
+fn quad_walk_chains(qx: vec4<f32>, qy: vec4<f32>) -> QuadChains {
     // The call's corner order (`v0, v1, v3, v2`) and its exchange sort by row.
     var v = array<vec3<f32>, 4>(
         vec3<f32>(qx.x, qy.x, 0.0),
@@ -696,6 +762,92 @@ fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: v
         left = array<vec3<f32>, 4>(v1, v2, v3, v4);
         nl = 4;
     }
+    return QuadChains(left, right, nl, nr);
+}
+
+// The packet corner a quad's corner `k` stands in for, so the two triangles
+// cover what the walk fills. The console's triangles `[0,1,2]` / `[1,3,2]` cover
+// the outline `0 -> 1 -> 3 -> 2`; the walk fills the polygon its chains bound
+// (top corner, down the right chain, bottom corner, up the left). The two are
+// one shape unless the outline twists: a quad whose corners the GTE's `SX` /
+// `SY` clamp folded (the far backdrop panel of
+// `balden_devil_pump_pre_multi_cutter`, two corners at `(-1024, -146)` and
+// `(1023, 147)`), where the walk fills the corners' hull and the console's
+// triangles overlap. There the triangles take the walk's outline, wound as the
+// packet's first triangle is. `k` itself when nothing changes, and for any
+// outline that does not cross itself: the walk of a simple but bent quad is
+// not two triangles of its corners, and the split stands nearer it.
+fn quad_walk_outline_corner(k: i32, qx: vec4<f32>, qy: vec4<f32>) -> i32 {
+    let q = array<vec2<f32>, 4>(
+        vec2<f32>(qx.x, qy.x),
+        vec2<f32>(qx.y, qy.y),
+        vec2<f32>(qx.z, qy.z),
+        vec2<f32>(qx.w, qy.w),
+    );
+    // The outline `0 -> 1 -> 3 -> 2` crosses itself when edge `0-1` meets
+    // edge `3-2`, or edge `1-3` meets edge `2-0`.
+    if !quad_edges_cross(q[0], q[1], q[3], q[2]) && !quad_edges_cross(q[1], q[3], q[2], q[0]) {
+        return k;
+    }
+    let ch = quad_walk_chains(qx, qy);
+    var o = array<i32, 4>(0, 0, 0, 0);
+    var n = 0;
+    for (var i = 0; i < ch.nr - 1; i = i + 1) {
+        o[n] = i32(ch.right[i].z);
+        n = n + 1;
+    }
+    for (var i = ch.nl - 1; i > 0; i = i - 1) {
+        o[n] = i32(ch.left[i].z);
+        n = n + 1;
+    }
+    // Rotate corner 0 to the front; the console's outline, either way round,
+    // is `0 1 3 2` or `0 2 3 1`.
+    var r = 0;
+    for (var i = 0; i < 4; i = i + 1) {
+        if o[i] == 0 {
+            r = i;
+        }
+    }
+    let a = o[r];
+    let b = o[(r + 1) % 4];
+    let c = o[(r + 2) % 4];
+    let d = o[(r + 3) % 4];
+    if c == 3 && ((b == 1 && d == 2) || (b == 2 && d == 1)) {
+        return k;
+    }
+    // Slots `0 1 3 2` take the outline in order; reversed when the first
+    // triangle would turn the other way from the packet's `[0,1,2]`.
+    var s = array<i32, 4>(a, b, d, c);
+    let p = array<vec2<f32>, 4>(
+        vec2<f32>(qx.x, qy.x),
+        vec2<f32>(qx.y, qy.y),
+        vec2<f32>(qx.z, qy.z),
+        vec2<f32>(qx.w, qy.w),
+    );
+    let want = quad_turn(p[0], p[1], p[2]);
+    if quad_turn(p[s[0]], p[s[1]], p[s[2]]) * want < 0.0 {
+        s = array<i32, 4>(a, d, b, c);
+    }
+    return s[k];
+}
+
+// Twice the signed area of the screen triangle `a, b, c`.
+fn quad_turn(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> f32 {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+// Whether segments `a-b` and `c-d` cross at a point inside both.
+fn quad_edges_cross(a: vec2<f32>, b: vec2<f32>, c: vec2<f32>, d: vec2<f32>) -> bool {
+    return quad_turn(a, b, c) * quad_turn(a, b, d) < 0.0
+        && quad_turn(c, d, a) * quad_turn(c, d, b) < 0.0;
+}
+
+fn quad_walk_uv(p: vec2<f32>, qx: vec4<f32>, qy: vec4<f32>, qu: vec4<f32>, qv: vec4<f32>) -> vec2<f32> {
+    let ch = quad_walk_chains(qx, qy);
+    let left = ch.left;
+    let right = ch.right;
+    let nl = ch.nl;
+    let nr = ch.nr;
     var left_uv: array<vec2<f32>, 4>;
     var right_uv: array<vec2<f32>, 4>;
     for (var i = 0; i < 4; i = i + 1) {

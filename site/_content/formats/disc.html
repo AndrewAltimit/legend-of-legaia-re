@@ -7,9 +7,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd>the whole <code>.bin</code> image; the Primary Volume Descriptor sits at LBA 16</dd>
     <dt>Magic</dt><dd>none - a 12-byte sync pattern opens every sector; files are found through ISO9660</dd>
-    <dt>Where on disc</dt><dd>the whole <code>.bin</code> image; the Primary Volume Descriptor sits at LBA 16</dd>
-    <dt>Stride</dt><dd>2352 bytes per sector, 2048 of them file content at byte 24</dd>
+    <dt>Size / stride</dt><dd>2352 bytes per sector, 2048 of them file content at byte 24</dd>
     <dt>Parser</dt><dd><code>crates/iso</code> (<code>raw.rs</code> sector reader, <code>iso9660.rs</code> walker, <code>write.rs</code> EDC/ECC re-encode, <code>relayout.rs</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - textbook CD-ROM XA / ECMA-130 geometry; every disc read in the workspace goes through it</dd>
     <dt>Used by</dt><dd><a href="../tooling/extraction.html">extraction pipeline</a>, <a href="../tooling/randomizer.html">disc patcher</a>, <a href="../tooling/rom-patcher.html">in-browser ROM patcher</a></dd>
@@ -17,7 +17,7 @@
 </section>
 
 <section class="doc-section" id="overview">
-  <h2>Overview</h2>
+  <h2>What a disc image is made of</h2>
   <p>A CD image (<code>.bin</code>) is a flat run of sectors addressed by LBA - the logical block address, a sector number counting from the start of the disc. "Mode2/2352" names the sector flavour PlayStation discs use: mode 2 of the CD-ROM XA standard, stored as full 2352-byte raw sectors rather than pre-stripped 2048-byte ones. Reading a file means knowing its start LBA and peeling the 2048 user-data bytes out of each sector.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="disc-fig-title">
@@ -73,41 +73,60 @@
 
 <section class="doc-section" id="sector-layout">
   <h2>Sector layout</h2>
-  <p>Each sector is 2352 bytes. Only the 2048-byte slice in the middle is file content; the rest is the sync mark and address the drive uses to find the sector, a subheader (meaningful for streamed XA audio and video), and the error-detection and error-correction codes that let a scratched disc still read.</p>
+  <p>Each sector is 2352 bytes, and a sector's LBA is its index in the image: sector <code>lba</code> starts at image byte <code>lba * 2352</code>.</p>
+  <p>Sectors come in two forms. Game files (the executable, <code>PROT.DAT</code>, <code>CDNAME.TXT</code>) sit in <strong>Form 1</strong> sectors, where only the 2048-byte slice in the middle is file content. The rest is the sync mark and address the drive uses to find the sector, a subheader (meaningful for streamed XA audio and video), and the error-detection (EDC) and error-correction (ECC) codes that let a scratched disc still read.</p>
+  <p>Streamed audio and video (<code>XA/</code>, <code>MOV/</code>) use <strong>Form 2</strong> sectors, which trade the error-correction bytes for a larger payload. A Form 1 sector:</p>
   <div class="byte-map" role="img" aria-label="One 2352-byte Mode 2 Form 1 sector: sync, header, subheader, 2048 bytes of user data, then EDC and ECC">
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">0</span><span class="bm-name">sync</span><span class="bm-size">12 B</span></div>
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">12</span><span class="bm-name">header</span><span class="bm-size">4 B</span></div>
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">16</span><span class="bm-name">subheader</span><span class="bm-size">8 B</span></div>
     <div class="bm-cell bm-accent" style="--w:14"><span class="bm-off">24</span><span class="bm-name">user data (file content)</span><span class="bm-size">2048 B</span></div>
     <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">2072</span><span class="bm-name">EDC</span><span class="bm-size">4 B</span></div>
-    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">2076</span><span class="bm-name">ECC</span><span class="bm-size">276 B</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">2076</span><span class="bm-name">ECC (P + Q)</span><span class="bm-size">276 B</span></div>
   </div>
-  <p>Widths not to scale - the user-data slice is 87% of the sector. <code>RawDisc::read_sector(lba)</code> returns only that slice.</p>
+  <p>A Form 2 sector (XA audio, STR video):</p>
+  <div class="byte-map" role="img" aria-label="One 2352-byte Mode 2 Form 2 sector: sync, header, subheader, 2324 bytes of payload, then EDC">
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">0</span><span class="bm-name">sync</span><span class="bm-size">12 B</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">12</span><span class="bm-name">header</span><span class="bm-size">4 B</span></div>
+    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">16</span><span class="bm-name">subheader</span><span class="bm-size">8 B</span></div>
+    <div class="bm-cell bm-accent" style="--w:17"><span class="bm-off">24</span><span class="bm-name">payload (sound groups or video)</span><span class="bm-size">2324 B</span></div>
+    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">2348</span><span class="bm-name">EDC</span><span class="bm-size">4 B</span></div>
+  </div>
+  <p>Widths not to scale - the Form 1 user-data slice is 87% of the sector.</p>
   <table class="layout">
-    <thead><tr><th>Bytes</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>0..12</code></td><td>12</td><td>sync</td><td>Sync pattern <code>00 FF FF FF FF FF FF FF FF FF FF 00</code></td></tr>
-      <tr><td><code>12..16</code></td><td>4</td><td>header</td><td>M:S:F address (BCD minutes:seconds:frames, <code>lba + 150</code>) + mode byte</td></tr>
-      <tr><td><code>16..24</code></td><td>8</td><td>subheader</td><td>file / channel / submode / coding (the XA streaming fields)</td></tr>
-      <tr><td><code>24..2072</code></td><td>2048</td><td><strong>user data</strong></td><td>the file content ISO9660 and every game format see</td></tr>
-      <tr><td><code>2072..2352</code></td><td>280</td><td>EDC + ECC</td><td>error detection + correction (Form 1 only; Form 2 XA audio sectors carry no ECC)</td></tr>
+      <tr><td><code>0x000</code> (<code>0..12</code>)</td><td>12</td><td>sync</td><td>Sync pattern <code>00 FF FF FF FF FF FF FF FF FF FF 00</code></td></tr>
+      <tr><td><code>0x00C</code> (<code>12..16</code>)</td><td>4</td><td>header</td><td>M:S:F address (BCD minutes:seconds:frames, <code>lba + 150</code> frames), then the mode byte (<code>2</code>)</td></tr>
+      <tr><td><code>0x010</code> (<code>16..24</code>)</td><td>8</td><td>subheader</td><td><code>file, channel, submode, coding</code> (the XA streaming fields), stored twice. Submode bit <code>0x20</code> marks Form 2</td></tr>
+      <tr><td><code>0x018</code> (<code>24..2072</code>)</td><td>2048</td><td><strong>user data</strong> (Form 1)</td><td>The file content ISO9660 and every game format see</td></tr>
+      <tr><td><code>0x818</code></td><td>4</td><td>EDC (Form 1)</td><td>Checksum over <code>0x010..0x818</code></td></tr>
+      <tr><td><code>0x81C</code></td><td>276</td><td>ECC (Form 1)</td><td>P parity at <code>0x81C</code>, Q parity at <code>0x8C8</code>; computed with the header treated as zero</td></tr>
+      <tr><td><code>0x018</code></td><td>2324</td><td>payload (Form 2)</td><td>XA sound groups or STR video; no ECC</td></tr>
+      <tr><td><code>0x92C</code></td><td>4</td><td>EDC (Form 2)</td><td>Checksum over <code>0x010..0x92C</code></td></tr>
     </tbody>
   </table>
-  <p><code>read_user_data(lba, count, buf)</code> reads a contiguous run of sectors the same way.</p>
+  <p>Every row is Confirmed. In a Form 1 sector the EDC and ECC together fill bytes <code>2072..2352</code>, 280 bytes of error detection and correction.</p>
+  <p>The sector reader offers three views:</p>
+  <ul class="bullets">
+    <li><code>RawDisc::read_sector(lba)</code> returns only the 2048-byte user-data slice.</li>
+    <li><code>read_user_data(lba, count, buf)</code> reads a contiguous run of sectors the same way.</li>
+    <li><code>read_raw_sector(lba)</code> returns all 2352 bytes, which is what the XA demuxer needs.</li>
+  </ul>
 <pre><code>const SECTOR_SIZE: usize = 2352;
 const USER_DATA_OFFSET: usize = 24;
 const USER_DATA_SIZE: usize = 2048;</code></pre>
 </section>
 
 <section class="doc-section" id="iso9660-walk">
-  <h2>ISO9660 walk</h2>
+  <h2>Finding files: the ISO9660 walk</h2>
   <p>On top of the sector layer sits ISO9660, the standard CD filesystem - it turns "sector 16" into named files and directories. The layout is textbook:</p>
   <ul class="bullets">
-    <li>Primary Volume Descriptor at LBA 16.</li>
+    <li>Primary Volume Descriptor (PVD) at LBA 16.</li>
     <li>Root directory record at PVD offset 156.</li>
-    <li>Each directory record begins with a length byte; records pad to even lengths.</li>
+    <li>Each directory record begins with a length byte; records pad to even lengths. The extent LBA is at record offset <code>+2</code> and the byte size at <code>+10</code>.</li>
   </ul>
-  <p>The walker (<code>crates/iso/src/iso9660.rs</code>) is iterative and yields stable-sorted file paths. The Legend of Legaia (USA) disc produces 45 files: five at the root (<code>CDNAME.TXT</code>, <code>DMY.DAT</code>, <code>PROT.DAT</code>, <code>SCUS_942.54</code>, <code>SYSTEM.CNF</code>), six movies <code>MOV/MV1..MV6.STR</code> and 34 audio streams <code>XA/XA1..XA34.XA</code>.</p>
+  <p>The walker (<code>crates/iso/src/iso9660.rs</code>) is iterative (not recursive) and yields stable-sorted file paths. The Legend of Legaia (USA) disc produces 45 files: five at the root (<code>CDNAME.TXT</code>, <code>DMY.DAT</code>, <code>PROT.DAT</code>, <code>SCUS_942.54</code>, <code>SYSTEM.CNF</code>), six movies <code>MOV/MV1..MV6.STR</code> and 34 audio streams <code>XA/XA1..XA34.XA</code>.</p>
   <table>
     <thead><tr><th>File</th><th>What it is</th><th>Page</th></tr></thead>
     <tbody>
@@ -119,17 +138,18 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
       <tr><td><code>XA/XA*.XA</code></td><td>streamed voice and audio in standard CD-XA Mode 2 Form 2; <code>crates/xa</code> demuxes per <code>(file_no, ch_no)</code> straight off the raw sectors</td><td><a href="xa.html">XA audio</a></td></tr>
     </tbody>
   </table>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: the XA files need the raw 2352-byte sectors</p><p>An extraction that keeps only the 2048-byte Form 1 slice truncates every sound sector, because a Form 2 payload is 2324 bytes (<a href="xa.html#form-1-truncation">XA audio</a>).</p></aside>
 </section>
 
 <section class="doc-section" id="full-iso-relayout">
-  <h2>Full-ISO relayout</h2>
+  <h2>Growing a file: the full-ISO relayout</h2>
   <p>Growing a file by whole sectors - <code>PROT.DAT</code>, which the official PAL discs grew at mastering to fit longer localized dialogue - moves every file after it, so every on-disc reference to those files has to be rewritten. Legaia's disc makes this a small, well-bounded edit. Implementation: <code>psx_iso::relayout</code> (generic ISO9660 + ECMA-130; embeds no game bytes).</p>
 
   <h3 id="the-lba-reference-graph">The LBA reference graph</h3>
-  <p>Two facts make the relayout safe (<a href="#how-we-know">how we know</a>):</p>
+  <p>Two facts make the relayout safe (<a href="#how-we-know">how we know</a>). Both are proven by diffing the USA disc against all three PAL discs, which are themselves a per-entry +1-sector relayout of the same structure:</p>
   <ol>
     <li><strong><code>PROT.DAT</code>'s internal TOC is PROT.DAT-relative, not absolute disc LBAs.</strong> Entry 0's TOC start LBA is identical on every region's disc even though <code>PROT.DAT</code> sits at a different disc LBA per region. Growing an interior entry needs only an internal-TOC shift (<a href="prot.html">PROT.DAT TOC</a>), not a disc-wide cascade.</li>
-    <li><strong>No file is located by a hardcoded absolute LBA in the executable.</strong> Every file is found by ISO9660 name lookup; no post-<code>PROT.DAT</code> file's disc LBA appears as a literal in any USA or PAL executable.</li>
+    <li><strong>No file is located by a hardcoded absolute LBA in the executable.</strong> Every file is found by ISO9660 name / directory lookup (<code>PROT.DAT</code> through <code>FUN_8003E4E8</code>, STR / XA through the path opener); no post-<code>PROT.DAT</code> file's disc LBA appears as a little-endian literal in any USA or PAL executable.</li>
   </ol>
   <p>When <code>PROT.DAT</code> grows by <code>G</code> sectors the cascade reduces to one rule: <strong>every ISO9660 LBA value <code>&gt; prot_lba</code> gains <code>+G</code>; <code>PROT.DAT</code>'s directory-record size gains <code>+G*2048</code>; the PVD volume-space size gains <code>+G</code>.</strong></p>
   <table class="layout">
@@ -149,10 +169,10 @@ const USER_DATA_SIZE: usize = 2048;</code></pre>
       <ul class="bullets">
         <li>Every sector after <code>PROT.DAT</code> moves <code>+G</code>: its 12-byte sync + 4-byte header are rewritten so the stored MSF address is <code>BCD(lba+150)</code> for the new position.</li>
         <li>Form 1 EDC/ECC are computed with the header treated as zero (<code>crates/iso/src/write.rs</code>), so a <strong>pure relocation needs no EDC/ECC recompute</strong> - only the MSF header changes. Form 2 (XA) sectors carry no ECC.</li>
-        <li>EDC/ECC are recomputed only for sectors whose user data changes: the rebuilt <code>PROT.DAT</code> payload, the PVD, path tables and the directory extents.</li>
+        <li>EDC/ECC are recomputed only for sectors whose 2048-byte user data changes: the rebuilt <code>PROT.DAT</code> payload, the PVD, path tables and the directory extents.</li>
         <li>The PROT entry index space is preserved (no entries added or removed), so index-keyed same-size edits still resolve after a relayout.</li>
       </ul>
-      <p>Consumers: <code>DiscPatcher::grow_prot_entries</code> and the <code>translate import --allow-relayout</code> localization path (<a href="../tooling/translation.html">translation tooling</a>).</p>
+      <p>Consumers: <code>DiscPatcher::grow_prot_entries</code> and the <code>translate import --allow-relayout</code> localization path (<a href="../tooling/translation.html">translation tooling</a>, <a href="../tooling/pal-localizations.html">PAL localizations</a>).</p>
     </div>
   </details>
 </section>

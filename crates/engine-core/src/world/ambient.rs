@@ -1222,6 +1222,7 @@ impl World {
                     // The row the part's `+0x6D` names: move-VM op `0x21`
                     // writes it into the shared table (`MoveVmHostImpl`).
                     shatter_row: self.shatter_row(s.face_rotation),
+                    shatter_sweep: None,
                 })
             })
             .collect()

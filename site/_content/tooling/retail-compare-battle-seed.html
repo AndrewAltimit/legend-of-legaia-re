@@ -1,0 +1,928 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="retail-compare.html">retail comparison corpus</a> &middot; what a battle capture holds</div>
+  <h1>Retail comparison corpus: what a battle capture holds</h1>
+  <p class="lede">A battle save state holds a fight part-way through: combatants standing where earlier rounds left them, HUD plates already risen, effects in flight, hits already landed. The <a href="retail-compare.html">retail comparison corpus</a> replays the fight in the engine from its entry, so each piece of that history has to be copied from the capture or taken back, or a channel moves for a reason that is not a port defect. This page is the catalogue of those pieces, one section each: what is read out of the capture and what the harness does with it. The <a href="retail-compare.html#battle">battle states section of the corpus page</a> has the outline and the table of steps; read it first. How the replay is then brought to the captured instant is on <a href="retail-compare-battle-drive.html">Driving a battle to its phase</a>.</p>
+</header>
+
+<section class="doc-section" id="pages">
+  <h2>Where this page sits</h2>
+  <p>The retail comparison corpus is documented on six pages. The first is the tour and stands alone; the other five are reference, in the order the tour introduces their subjects.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><a href="retail-compare.html">Retail comparison corpus</a></td><td>The tour: what the corpus answers, running it, reading the report, the ratchet, the corpus, the channels, and an outline of everything below.</td></tr>
+      <tr><td><a href="retail-compare-seeding.html">Seeding and state kinds</a></td><td>How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</td></tr>
+      <tr><td><strong>What a battle capture holds</strong> (this page)</td><td>The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits, rewards.</td></tr>
+      <tr><td><a href="retail-compare-battle-drive.html">Driving a battle to its phase</a></td><td>How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</td></tr>
+      <tr><td><a href="retail-compare-image.html">Image channel instruments</a></td><td>The smoke tier, the tools for reading one frame closely, and how a battle drive&rsquo;s frame is taken from the instant the display showed.</td></tr>
+      <tr><td><a href="retail-compare-divergence.html">Divergence shapes, worked through</a></td><td>Each recurring kind of low score with the states that show it, what was measured, and what the harness or the engine does about it.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="seeding-the-fight">
+  <h2>Seeding the fight</h2>
+  <p>The scene is entered through the card-load path and the field settles the same window a field state does. The fight is entered from a running field, as retail&rsquo;s was, so the scene&rsquo;s track has started. Three things are read from the capture before the entry: the formation, the party and the stage.</p>
+  <h3 id="ba-formation">Formation</h3>
+  <p>The formation cell is matched against the scene&rsquo;s registered MAN rows. A cell no row carries (a fight installed from another table) is registered as a formation of its own, carrying the scripted bit, with the monster archive&rsquo;s stats for its ids.</p>
+  <p>The bit is read from the byte battle setup latched, <code>ctx[+0x287]</code>, not from <code>0x8007BD60 &amp; 0x80</code> it was latched from. The action state machine&rsquo;s <code>0x5A</code> wipe scans clear that bit at the end of an action, so a state saved past the first action reads it clear on a scripted fight (115 of 460 library battle states).</p>
+  <p>Read from the bit, a Muscle Dome leg entered as an ordinary fight, and its Hyper Art film&rsquo;s camera stood <code>78</code> px off retail&rsquo;s through the return (<code>.748</code>; <code>.868</code> on the latched byte). The reader is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-capture/src/formation_cell.rs" target="_blank" rel="noopener"><code>FormationCell</code></a>.</p>
+  <p>The bosses and duels are such cells (Cort, Zeto, the Delilas duels at <code>jou</code>, Zora at <code>town01</code>), and so is every showcase fight staged on a scene whose rows never held it (the summon captures on <code>map03</code>). The image child registers the same cell through <code>play-window --battle cell:[s:]ids</code>, so both sides arm the same formation id with the same monsters.</p>
+  <h3 id="ba-party">Party</h3>
+  <p>Retail&rsquo;s present list <code>0x8007BD10</code> becomes the engine&rsquo;s active party. A guest seat, or a battle-id fight whose init re-seeds the trio, is not the save window&rsquo;s field party.</p>
+  <h3 id="ba-stage">Stage</h3>
+  <p>The stage variant <code>0x8007BD60 &amp; 0x1F</code> and battle init&rsquo;s keep-object-1 byte <code>0x8007B64B</code> are stamped (<code>World::seed_battle_stage_variant</code> / <code>seed_battle_backdrop_keep_object_1</code>; <code>play-window</code> reads both as <code>LEGAIA_BATTLE_STAGE=variant,keep</code>). A battle capture&rsquo;s player actor is no longer the field walker whose tile names them, so both come from the region reader. The second matters: nilboa&rsquo;s Thunder Ravine region keeps the backdrop shell&rsquo;s object 1, the horizon mist ribbon.</p>
+  <p>The map id <code>0x80084540</code> the variant is added to is stamped too (<code>World::seed_battle_map_define</code>, the third <code>LEGAIA_BATTLE_STAGE</code> field). A fight start can point it away from the scene the state stands in, and a Muscle Dome leg does: the captures stand in <code>koin1</code> with the word at <code>0x4C6</code>, the arena data file, so the stage is the arena backdrop (extraction 1225) and not a <code>koin1</code> stream.</p>
+  <h3 id="ba-arming">Arming the row</h3>
+  <p><code>World::force_encounter</code> then arms the row through the ordinary transition - the path <code>play-window --battle</code> takes, including the scripted carrier&rsquo;s replayed tutorial arm and the carrier&rsquo;s replayed BGM words (<a href="retail-compare-battle-drive.html#the-track-word-in-battle">the track word in battle</a>). When the mode flips, the retail combatants&rsquo; live HP / MP are written over the engine&rsquo;s, and the session is placed at the capture&rsquo;s phase.</p>
+
+</section>
+
+<section class="doc-section" id="the-seat-order-is-the-captures">
+  <h2>The seat order is the capture&rsquo;s</h2>
+  <p>Battle init makes two random choices that a capture has already lived through. It reorders a two-species formation on an odd <code>rand()</code>, rewriting the formation cells in place so the other species opens in front (<code>FUN_80055B6C</code>, <code>0x80055C7C..0x80055D2C</code>), and battle setup draws each seated body&rsquo;s opening clip phase (<code>FUN_800513F0</code>).</p>
+  <p>A capture stands after both: its cells hold the order as rolled and its anim nodes the phases as they ran on. An entry that rolled again would seat the other order half the time and score the roll, not the port (<code>enemies</code> <code>0.000</code>, <code>enemy_hp</code> <code>0.500</code> on a two-seat fight). So the entry takes the order from the capture:</p>
+  <ul class="bullets">
+    <li>Both sides hand the entry the capture&rsquo;s ids in seat order (<code>legaia_engine_capture::seat_pin</code>: <code>EncounterState::seat_pin</code> on the headless seed, <code>LEGAIA_BATTLE_SEATS=&lt;hex,hex..&gt;</code> to the image child). <code>World::enter_battle_from_formation</code> takes the pin: each id is seated on the first authored seat of its species, and neither the roll nor the opening phases draw. A played fight never sets it.</li>
+    <li>The bodies&rsquo; phases come from the capture instead (<code>LEGAIA_SEAT_BATTLE_CLIPS</code>, each anim node&rsquo;s cursor).</li>
+    <li>The scene&rsquo;s MAN row is matched on the capture&rsquo;s ids as authored, and failing that as the rebuild would leave them (<code>seat_pin::rebuilt_order</code>), so a capture that holds the rolled order still enters through its row.</li>
+  </ul>
+
+</section>
+
+<section class="doc-section" id="the-stream-at-the-entry">
+  <h2>The stream at the entry</h2>
+  <p>Retail&rsquo;s RNG state at the instant its fight began is not in the capture. Its state at the capture is - the BIOS seed word <code>0x80009010</code> (<a href="../subsystems/battle-formulas.html#rng">battle formulas</a>) - and the recurrence steps back exactly, so an entry seed <code>k</code> steps before it would replay retail&rsquo;s own draws if the drive took exactly <code>k</code> draws to the phase.</p>
+  <p>No such seed closes. The engine&rsquo;s draw count from the entry to the phase moves with the stream it is dealt (<code>noa_levelup_fight_pre</code>: <code>545</code> to <code>579</code> over the first seeds, <code>447</code> where the swing lands early), and stepping the capture&rsquo;s word back by every <code>k</code> from <code>530</code> to <code>580</code> gave no run that drew exactly <code>k</code>. The engine does not draw what retail drew between the two (the intro hold alone parts them), so the capture&rsquo;s word names no entry.</p>
+  <p>Left alone, the engine&rsquo;s stream would be whatever the field settle happened to draw. Every channel that rides a draw (a monster&rsquo;s pick and target, the battle camera, the frame) would then move whenever a field-side port changed how many draws it takes. The stream is therefore pinned, and which seed pins it is searched.</p>
+  <h3 id="ba-stream-pin">What is pinned, and where</h3>
+  <ul class="bullets">
+    <li>The pinned stream is the stream <strong>as battle init left it</strong>. Init&rsquo;s own draws - the species-order roll and each seat&rsquo;s opening clip phase - are behind every capture, so the entry takes neither (<a href="#the-seat-order-is-the-captures">the seat order</a>) and the fight&rsquo;s first draw is the stream&rsquo;s first.</li>
+    <li>The world stream is set to a fixed seed just before <code>World::force_encounter</code>, on the headless seed and in the image child alike (<code>LEGAIA_BATTLE_RNG_SEED</code>).</li>
+    <li>It is held there at the head of every tick of the field-side intro transition (<code>EncounterState::rng_hold</code>): the field&rsquo;s NPC programs keep drawing until the fight is in battle mode. The hold is applied at the head of a tick, so the draws of the tick that opens the fight still reach the fight&rsquo;s stream.</li>
+  </ul>
+  <h3 id="ba-stream-search">The search over seeds</h3>
+  <p>A capture of something a draw decides is still one realisation of the stream. The seeds in <code>BATTLE_RNG_SEEDS</code> are tried in order, and the first under which the fight is still on, its opening reached a prompt, and the drive or replayed cast reached the capture&rsquo;s phase is the one scored. A state no seed satisfies keeps the first seed&rsquo;s run, <code>never reached</code>.</p>
+  <p>A stream whose replay seats a monster the capture does not hold is another fight. The gate reads the acting seat alone, so a round ahead of the phase that cast Divide or Clone still reaches it, with the twin on the field. Two rules keep such runs out:</p>
+  <ul class="bullets">
+    <li>The search keeps such a run as a fallback while the remaining streams are tried (<code>EngineBattle::seated_monsters</code> against the capture&rsquo;s seat count).</li>
+    <li>An <a href="#a-push-the-capture-already-holds">undrift</a> re-run that seats more than the first run did is refused. <code>battle_map01_green_slime_strike</code>, a lone Green Slime, reached its phase with one slime, and its re-run, seeded on other ground, had the slime divide two rounds earlier (plaque "Green Slime A").</li>
+  </ul>
+  <p><code>LEGAIA_RC_SEED_TRACE=1</code> prints the count as <code>seated=</code>.</p>
+  <h3 id="ba-stream-pins">Per-state pins</h3>
+  <p>Which stream a state is scored on is a search result, and so is a state&rsquo;s pin (<code>BATTLE_RNG_PINS</code>, tried ahead of the list; <code>LEGAIA_RC_PIN_SEED</code> stands in for it in a sweep, and the report&rsquo;s <code>stream</code> detail names the one used).</p>
+  <p>A state is pinned only when its first reaching stream frames the phase worse than the baseline holds, or its image child never reaches the phase and writes no frame. The pin is then the first stream in list order that reaches the phase headlessly, gets a frame from the child, and scores the camera, then the frame, no worse. A pin whose state scores the same unpinned is dropped.</p>
+  <p>The pins are re-searched whenever the draws a seed takes before its phase change (a world-stream move, a toggle the seed and the child now share). Three switches run the search:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Switch</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>LEGAIA_RC_NO_PINS=1</code></td><td>Runs the corpus with the pin table dropped, which names the states that need a pin.</td></tr>
+      <tr><td><code>LEGAIA_RC_SEED_SCAN=1</code> (with <code>LEGAIA_RC_SEED_TRACE=1</code>)</td><td>Runs a state&rsquo;s whole seed list headlessly instead of stopping at the first reaching stream, so one run lists every stream that reaches and on which tick.</td></tr>
+      <tr><td><code>LEGAIA_RC_PIN_SEED</code></td><td>Runs one candidate with its frame; candidates are run in list order.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A headless reach implies the child&rsquo;s only while the two halves replay the fight tick for tick (<a href="#the-image-child-plays-the-same-fight">below</a>). When they parted, the <code>korb3</code> Gaza park states reached the phase headlessly on stream after stream whose child ended the fight elsewhere (<code>phase gate not met</code>), and their pins were the frame-checked streams that happened to survive it. With the halves in step, each reaches on its first stream and needs none.</p>
+  <h3 id="ba-stream-win-pose">The win pose of a finished fight</h3>
+  <p>A capture past the end signal also wants retail&rsquo;s win pose. The results sequencer draws it from the stream (<code>victory_pose_id</code>), and the results camera is that pose&rsquo;s own script (<code>battle_over_script</code>).</p>
+  <p>The pose actor&rsquo;s latched <code>+0x1DB</code> is read (<code>RetailBattle::win_pose</code>). A seed that reaches the phase on another pose is kept only as the fallback, and the remaining seeds are tried for one that draws retail&rsquo;s (<code>noa_levelup_banner</code>).</p>
+  <p>When none does, the fallback&rsquo;s stream runs again with retail&rsquo;s pose seated over the pick (<code>RetailBattle::pose_seat</code>, <code>BattleState::forced_victory_pose</code>), as retail&rsquo;s held-button select stands over it after the pick&rsquo;s two draws. A change of frame pacing that finishes the replayed fight on other streams then no longer turns the shot: <code>battle_jou_gala_finisher_hold_retail</code>, whose reaching streams all drew <code>0x11</code> or <code>0x12</code> for Gala&rsquo;s <code>0x14</code>, reads <code>.994</code> seated and <code>.600</code> without.</p>
+  <p>The pose also stands on the capture&rsquo;s seat. The results sequencer poses the acting slot <code>ctx[+0x13]</code> the victory arm left (the member who finished the fight), and a drive that seats the capture&rsquo;s beaten monster at the HP it reads lets whichever member acts first close the fight. In <code>noa_levelup_banner</code> that was Gala, whose pose framed another shot (<code>camera</code> <code>.995</code>, <code>image</code> <code>.942</code>) where retail&rsquo;s Vahn poses.</p>
+  <p>The drive seeds the capture&rsquo;s seat as the pose seat (<code>BattleState::forced_victory_seat</code>, primed by <code>BattleDrive::prime</code>), and the state reads <code>1.000</code> on both. This is a harness seat: the engine&rsquo;s own pose pick is unchanged.</p>
+
+</section>
+
+<section class="doc-section" id="the-image-child-plays-the-same-fight">
+  <h2>The image child plays the same fight</h2>
+  <p>The frame is only evidence about the state the channels scored if the <code>play-window</code> child replays that fight tick for tick. Seven couplings make that true. Each row names what must match and the mechanism; the reason follows the table.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Coupling</th><th>Mechanism</th></tr></thead>
+    <tbody>
+      <tr><td>Settle before arming</td><td>The child settles <code>SETTLE_TICKS</code> first (<code>LEGAIA_BATTLE_SETTLE</code>) and installs the fight&rsquo;s roster after the settle.</td></tr>
+      <tr><td>Fog render step</td><td>The headless seed runs <code>BootSession::fog_render_tick</code> after every tick; the child is tick-locked (one tick per redraw).</td></tr>
+      <tr><td>Field VRAM effects</td><td>The headless seed runs <code>BootSession::field_vram_tick</code> after every field tick, and the child&rsquo;s settle loop does the same.</td></tr>
+      <tr><td>Mid-fight bars</td><td>The seeded HP / MP reach the child on the same first battle tick (<code>LEGAIA_BATTLE_BARS</code>).</td></tr>
+      <tr><td>The drive&rsquo;s clock</td><td>The child starts its drive where the headless seed does and counts presses from there.</td></tr>
+      <tr><td>The compass</td><td>The headless seed gives its field camera the hosts&rsquo; bias (<code>retail_compare::seat_host_camera</code>).</td></tr>
+      <tr><td>Capture-frame aligns</td><td>The idle orbit&rsquo;s yaw (<code>LEGAIA_BATTLE_ORBIT_YAW</code>) is aligned on the captured frame alone.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Settle before arming.</strong> An encounter armed at boot owns the first tick, so the scene&rsquo;s entry scripts never run. On an overworld that leaves the ambient-particle gate clear, and the emitter that draws the stream once a frame never draws. The roster is installed after the settle because a scripted duel&rsquo;s entry can re-seat the party.</li>
+    <li><strong>Fog render step.</strong> It is not presentation-only: it writes the live count and depth view the next tick&rsquo;s spawns read, and a spawn draws the stream.</li>
+    <li><strong>Field VRAM effects.</strong> A cross-context CLUT-cell fade (<code>CC &lt;id&gt; 61 ..</code> with a frame count) halts the context that issued it until its last row is written, and the fades are stepped from the hosts&rsquo; VRAM pass.</li>
+    <li><strong>Mid-fight bars.</strong> A child on full bars has its monster AI pick from a different table.</li>
+    <li><strong>The drive&rsquo;s clock.</strong> A drive presses on every other tick of its own count. Counted on the window&rsquo;s tick, a prompt that opened on an odd window tick put every press one tick late, and the fight dealt its draws onto other ticks. The child therefore starts its drive past the entry sweep, on the first tick the command flow leaves <code>Idle</code>, arms the drive&rsquo;s world seed there, counts presses from it, and reads each press before the steer, in the seed&rsquo;s order.</li>
+    <li><strong>The compass.</strong> The battle camera opens on the field&rsquo;s compass azimuth (<code>battle_entry_yaw</code>). A seed whose field camera lacked the play hosts&rsquo; render bias opened the idle orbit hundreds of units round from the child&rsquo;s, and a menu drive&rsquo;s glide-landed hold parted on it.</li>
+    <li><strong>Capture-frame aligns.</strong> An align the child applies between ticks is world state the seed never had. The orbit yaw is aligned on the captured frame alone, gated or fixed-tick, as the seed aligns it where it samples.</li>
+  </ul>
+  <h3 id="ba-tick-digest">Measuring whether the halves agree</h3>
+  <p>Whether the halves agree is measured, not assumed. With <code>LEGAIA_DIAG_TICK_DIGEST=&lt;path&gt;</code> set, every session tick appends one line: process, session frame, mode, pad word, stream, action-state-machine context, field compass, battle camera, and each combatant&rsquo;s ground, HP and clip cursor. The parent and its child, which inherits the variable, write into the same file.</p>
+  <p>Split on the process and on the frame counter&rsquo;s restarts (<code>scripts/ci/tick-digest-diff.py</code>), a child&rsquo;s lines equal one headless run&rsquo;s up to the capture, or the first unequal line names the tick and the channel where they parted. A child that differs on purpose (a menu capture driven to the displayed surface, <code>displayed_menu_flow</code>, rather than the RAM&rsquo;s) parts where that choice takes effect and nowhere earlier.</p>
+  <h3 id="ba-strike-aim">A monster strike whose child misses its gate</h3>
+  <p>A monster strike&rsquo;s child can miss its gate outright. The replay reaches the striker&rsquo;s turns on its own <code>rand()</code> count, so one unit of an earlier walk or separation nudge can aim each of them at another member than the capture&rsquo;s <code>+0x1DD</code>.</p>
+  <p>A child that exits with "phase gate not met" is run again as a rescue with <code>LEGAIA_BATTLE_STRIKE_AIM=1</code>: from the seed pass to the Attack arm, the striker&rsquo;s physical turns aim at the capture&rsquo;s target while that member stands (<code>BattleDrive::steer</code>, harness only).</p>
+  <p>Only a missed gate takes it. Aiming every turn from the start lets an earlier turn than the one retail stands on meet the gate, which cost <code>battle_jou_gola_gola_v3_strike</code>&rsquo;s camera <code>1.000</code> to <code>.873</code>. If the rescue misses too, the child drops to the default step, unaimed and then aimed.</p>
+  <p>The headless search takes the same aim once no stream reached the phase on the targets the replay picked itself (<code>RetailBattle::strike_aim_steer</code>, carried on the drive as <code>ActionSteer::strike_aim</code>), so a strike the replay only ever aims at another member is scored at all. <code>battle_balden_verial_strike</code>&rsquo;s replay aimed at Gala where retail&rsquo;s Verial walked to Noa, and <code>battle_ropeway_curry_devil_strike</code>&rsquo;s at Noa for Vahn.</p>
+  <h3 id="ba-idle-bystanders">A later turn than retail&rsquo;s: idle bystanders</h3>
+  <p>A later turn than retail&rsquo;s can open the phase as well. The replay runs rounds the capture&rsquo;s history may not hold, and a party swing in one of them can leave another monster on its knockdown when the striker&rsquo;s turn comes up again. <code>battle_dohaty_nova_v2_strike</code>&rsquo;s replay met the gate some <code>2400</code> ticks in with the second Nova off its ground on clip <code>8</code>, where the capture&rsquo;s stands idle on its pair and draws as the near-camera ghost above the striker.</p>
+  <p>So a monster strike&rsquo;s drive also names the other monster slots the capture holds on clip <code>0</code> (<code>ActionSteer::idle_bystanders</code>, the drive&rsquo;s <code>B&lt;mask&gt;</code> token, <code>RetailBattle::idle_bystanders</code>), and the gate waits for a turn that finds each of them idle or down. Both halves read it, so the headless search and the child miss the same turns and take the same rescue.</p>
+  <p>The party&rsquo;s seats are not named: a film&rsquo;s party stands on its guard clip from the first prompt (<code>LEGAIA_BATTLE_GUARD</code>), which is never clip <code>0</code>.</p>
+  <h3 id="ba-round">The capture&rsquo;s round</h3>
+  <p>A monster strike&rsquo;s drive also carries the capture&rsquo;s round, <code>ctx[+0x28A]</code> (<code>ActionSteer::round</code>, the drive&rsquo;s <code>R&lt;round&gt;</code> token). The gate reads it two ways:</p>
+  <ul class="bullets">
+    <li><strong>Past the first round</strong> the phase is met only on a round at least that late, since a replay whose first round already put the swing on the capture&rsquo;s seat framed the opening formation (<code>battle_deene_lapis_strike</code>).</li>
+    <li><strong>In the first round</strong> it is met only there: a swing in a later round stands on rounds the capture never played. <code>battle_garmel_zenoir_strike</code> is a round-<code>0</code> capture whose first reaching stream met it some <code>2500</code> ticks in (<code>image</code> <code>.988</code>, <code>camera</code> <code>.997</code>), where a stream reaching it in the first round reads <code>1.000</code> on both.</li>
+  </ul>
+  <p>The search tries every stream with the round held, then again without it when none reaches (<code>RetailBattle::round_pin</code>). <code>battle_rugi_puera_v2_strike</code>&rsquo;s Puera strikes Gala in the first round on no listed stream (on most it casts there) and keeps a later round&rsquo;s swing.</p>
+  <h3 id="ba-prompt-tick">A prompt capture&rsquo;s child samples later than the seed</h3>
+  <p>A prompt capture&rsquo;s child runs past the seed&rsquo;s sample on purpose. The seed samples sixty ticks after the first prompt (<code>BATTLE_SETTLE_TICKS</code>), while the intro&rsquo;s enemy-name banner is still up. Retail&rsquo;s prompt frame is a surface the player sat on, banner gone, which the child&rsquo;s later fixed tick (<code>BATTLE_CAPTURE_TICK</code> past the prompt) shows. Taken at the seed&rsquo;s own tick, the prompt frames read <code>0.92</code>-<code>0.97</code> on that banner, against <code>1.000</code> at the later tick.</p>
+
+</section>
+
+<section class="doc-section" id="where-the-combatants-stand">
+  <h2>Where the combatants stand</h2>
+  <p>Retail walks nobody home after an action (<a href="../subsystems/battle-action.html">the action state machine</a>), so a capture of a running fight stands its combatants wherever earlier rounds left them. <code>zora_glare_petrify_pre</code>&rsquo;s Zora casts from <code>(649, -47)</code>, beside the party, and the Delilas duels&rsquo; monsters stand at the party&rsquo;s row.</p>
+  <p>Every framing case aims at those positions - case 6 on a caster, case 0 on a member, case 9&rsquo;s formation box - so the seed has to stand the engine&rsquo;s combatants on them. The parts below take one piece of a combatant&rsquo;s standing each: its ground, the ground the displayed frame drew, its after-images, its heading and its defeat tint.</p>
+  <h3 id="ba-ground">Ground</h3>
+  <p>The first battle tick places every combatant on its captured live pair <code>+0x34</code> / <code>+0x38</code> (<code>RetailBattle::seeded_ground</code>, carried as the <code>:x:z</code> tail of each <code>LEGAIA_BATTLE_BARS</code> entry). This happens on every plan but an opening capture, which is sampled before any round ran.</p>
+  <p>The acting seat is placed too, even on a captured Attack whose pair is a point on the walk the drive replays: the walk ends at its target whatever it starts from.</p>
+  <h3 id="ba-approach-start">A party strike before its first swing</h3>
+  <p>Seated on its captured pair, a party attacker stands where its walk and the strike loop&rsquo;s first commit step left it, inside its reach, so state <code>0x14</code>&rsquo;s range poll skips the walk and the loop opens frames early.</p>
+  <p>While the first swing has not committed (<code>+0x1D9</code> still <code>0</code>) and the position ring still holds the walk (ring id <code>1</code>), the seat is instead the ring&rsquo;s pair on the slot just older than the walk: the seed pass <code>0x0C</code>, after its recentre (<code>RetailBattle::approach_start</code>).</p>
+  <p>The walk&rsquo;s arrival then depends on the target&rsquo;s body pair, which its idle sway moves by tens of units. So the drive lands the target&rsquo;s idle loop on the cursor the ring holds for the pass that entered the seed, once, on the first tick the driven seat sits in <code>0x0C</code> (<code>ActionSteer::approach_idle</code>, token <code>i&lt;seat&gt;/&lt;cursor&gt;</code>).</p>
+  <p><code>battle_rikuroa_party_vahn_chain_open</code> then replays retail&rsquo;s ring to the unit: two walk steps <code>(-206, -384)</code> to <code>(-167, -310)</code> to <code>(-128, -237)</code>, and the first commit&rsquo;s step back to <code>(-128, -258)</code> (<code>camera</code> <code>.855</code> to <code>.994</code>, <code>image</code> <code>.520</code> to <code>.840</code>).</p>
+  <p>Past the first swing the captured pair stays: the whole walk replayed under a later capture puts <code>battle_ropeway_party_vahn_slash_kick_mid</code> at <code>.375</code>, against <code>.676</code> with the pair kept.</p>
+  <h3 id="ba-displayed-ground">Ground on the displayed frame</h3>
+  <p>The anim tick keeps a per-actor position ring (<code>+0x4C</code>, slot 0 the live pair, one slot a battle frame), so the pairs the frame on screen drew are in RAM two slots down. Which pair the image child stands a body on depends on the case:</p>
+  <ul class="bullets">
+    <li><strong>On the action seed&rsquo;s own pass</strong> (<code>0x14</code> with the yaw counter still on <code>0x200</code>) the seed&rsquo;s formation recentre (<code>jal 0x801EFE44</code> at <code>0x801E2D44</code>) has moved every combatant since that frame was built, and the image child stands them on the ring&rsquo;s slot instead (<code>RetailBattle::engine_image_ground_snaps</code>; <code>super_queue_replace_*</code> <code>.938</code> to <code>.996</code>).</li>
+    <li><strong>Elsewhere the RAM&rsquo;s pair stands</strong> for a body carried by its own clip&rsquo;s root motion, which the replay poses at the displayed tick: <code>battle_melee_hit_spark</code>&rsquo;s Vahn reads better on it.</li>
+    <li><strong>A struck monster</strong> stood on its body pair (reaction clip <code>2..=5</code> / <code>0x0B</code>, not the acting seat) is the exception. The hit&rsquo;s push carries it and its pose centroid holds across the two frames, so it stands on the RAM&rsquo;s body pair moved by the ring&rsquo;s delta. That capture&rsquo;s Gimard is pushed <code>+11</code> a frame, and his body pair <code>(-2, 492)</code> stands at <code>(-2, 470)</code> on the frame on screen (<code>image</code> <code>.814</code> to <code>.847</code>; <code>rim_elm_gimard_victory</code> <code>.916</code> to <code>.931</code>).</li>
+  </ul>
+  <h3 id="ba-recommit">A swing committed between the two frames</h3>
+  <p>In the strike loop (<code>0x1E..=0x20</code>) each clip commit polls the range law and steps the acting seat&rsquo;s live pair along the bearing to its target in one pass (<code>FUN_8004AD80</code>, <code>0x8004BF7C..0x8004C118</code>). When the ring ids <code>+0x1FB</code> or the cursor ring <code>+0x17A</code> show a commit inside the display lag (<code>RetailBattle::displayed_recommit</code>), the frame on screen still shows the previous swing on the pair before the step.</p>
+  <p>The image child moves the acting party seat onto the ring&rsquo;s pair <strong>after</strong> the camera is aligned on the RAM&rsquo;s ground (<code>RetailBattle::engine_image_displayed_seats</code>, <code>LEGAIA_BATTLE_DISPLAYED_SEAT</code>), so the framing keeps what the RAM&rsquo;s ground arms.</p>
+  <p><code>rim_elm_gimard_victory</code>&rsquo;s Vahn shows the <code>0x0F</code> swing at cursor <code>144</code> on <code>(12, -217)</code>, while the RAM holds the <code>0x0E</code> commit on <code>(3, -154)</code> (<code>image</code> <code>.922</code> to <code>.953</code>). Stood there before the alignment, the body moved the framing too (<code>.870</code>).</p>
+  <h3 id="ba-monster-strike-seat">A monster strike that moved inside the lag on the clip it showed</h3>
+  <p>A monster in the strike loop whose displayed clip is the RAM&rsquo;s (no commit in the window, not a walk on the clock) but whose live pair the ring shows elsewhere stands on the ring&rsquo;s pair the same way (<code>RetailBattle::displayed_monster_strike_seat</code>).</p>
+  <p><code>battle_jou_cort_181_strike</code>&rsquo;s idle committed on the displayed pass and the loop&rsquo;s passes since backed Cort off his target: <code>(-201, 530)</code> displayed against <code>(-206, 546)</code> live (<code>image</code> <code>.870</code> to <code>.957</code>). The <code>10</code>-unit yaw its child peaked on past the walk back was that body.</p>
+  <h3 id="ba-ghosts">After-image ghosts on the displayed frame</h3>
+  <p>The ghost walk (<a href="../subsystems/battle-actor-rendering.html#trails"><code>FUN_80049348</code></a>) re-poses each ghost from the history ring&rsquo;s cursor <code>+0x17A</code> and live pair <code>+0x4C</code> at <code>step</code> and <code>2 * step</code> slots back. A replay&rsquo;s ring is its own clock: it runs the engine&rsquo;s frame step where the capture&rsquo;s passes ran another, so the walk&rsquo;s depths reach other keyframes of the swing.</p>
+  <p>The image child seats each party seat&rsquo;s two ghosts from the capture&rsquo;s ring, two slots down for the display lag, on the capture frame (<code>RetailBattle::ghost_ring</code>, <code>LEGAIA_SEAT_GHOST_RING</code>, <code>World::seat_battle_ghost_ring</code>), when the ring holds the clip the body plays. <code>battle_melee_hit_spark</code>&rsquo;s Vahn ran step-<code>3</code> passes, so his displayed ghosts stand at cursors <code>80</code> / <code>56</code> where the step-<code>2</code> replay&rsquo;s read <code>84</code> / <code>68</code> (<code>image</code> <code>.765</code> to <code>.783</code>).</p>
+  <p>A depth whose ring id fails the walk&rsquo;s gate is seeded undrawn and closed on the replay&rsquo;s ring (<code>World::close_battle_ghost_ring</code>). <code>battle_vahn_tri_somersault_super</code>&rsquo;s art begins one slot past the walk&rsquo;s first depth, so retail draws one ghost where the replay, its art committed earlier on its own clock, drew two (<code>.930</code> to <code>.946</code>).</p>
+  <p>A monster&rsquo;s ring id is <code>record[+0x77] + 0x10</code>, not a clip. A monster seat&rsquo;s depths are therefore seated where the clip-record ring <code>+0x234</code> holds the entry the displayed frame shows, resolved through the record&rsquo;s entry array as the displayed clip is.</p>
+  <p><code>battle_nilboa_gi_delilas_strike</code>&rsquo;s walker had cut its live pair back at a loop end inside the walk&rsquo;s depths, so retail&rsquo;s two ghosts trail the body by pairs the replay&rsquo;s ring, begun on the seat, never held (<code>.885</code> to <code>.929</code>). Over the battle states seventeen others rise, Jewel Beam&rsquo;s Orb <code>.951</code> to <code>.996</code> and the Tail Fire Gimards <code>.984</code> / <code>.978</code> to <code>.990</code> / <code>.987</code>, and none falls.</p>
+  <h3 id="ba-heading">Heading</h3>
+  <p>On a capture past the end signal each placed combatant takes its heading <code>+0x46</code> (a <code>:facing</code> field after <code>:x:z</code>). The attack band&rsquo;s recompute stores it every frame of a swing and nothing turns the actor back, so the member who struck last stands facing its target, and case 6&rsquo;s battle-over yaw is <code>0x800 - actor[+0x46]</code>.</p>
+  <p>A capture of a running fight keeps the engine&rsquo;s own headings, which its replayed rounds set, with two exceptions:</p>
+  <ul class="bullets">
+    <li><strong>A combatant whose turn the capture holds spent</strong> (<a href="#combatants-that-had-already-acted">below</a>). It sits the replayed round out, so nothing restores the heading its earlier turn left, and it takes the captured one.</li>
+    <li><strong>The action&rsquo;s target</strong>, only until the first strike lands, since the hit turns it onto the attacker (<code>0x801EEC34..0x801EECBC</code>) and the replay makes that turn itself.</li>
+  </ul>
+  <p>The turn rides the melee kernel <code>FUN_801EC3E4</code>, which the anim tick&rsquo;s hit event calls partway into the swing (SCUS <code>0x800478A0</code>), not the swing&rsquo;s commit. A capture on the action&rsquo;s first swing whose target still idles in the RAM has therefore not been turned (<code>battle_ropeway_party_gala_flying_knee_mid</code>: Gala on <code>0x0E</code> at cursor <code>2</code>, the Killer Bee on the <code>2592</code> its own last turn left; <code>image</code> <code>.539</code> to <code>.598</code>).</p>
+  <p><strong>The heading moves the approach.</strong> The range law <code>FUN_8004E2F0</code> measures the attacker&rsquo;s live pair against the target&rsquo;s body pair, which is the live pair plus the facing-rotated pose centroid. <code>player_steal_skeleton_pre</code>&rsquo;s target skeleton stands at <code>0x900</code>, turned by its own swing at Vahn a turn earlier. Faced at the default <code>0x800</code>, its centroid sat a few units nearer and Vahn walked one root-motion step past retail&rsquo;s stop.</p>
+  <p>The strike framing (case 7) then aimed at a pair <code>30</code> units off, and the near-camera ghost pass, which measures from the framing&rsquo;s point, left the skeleton solid where retail ghosts it: <code>camera</code> <code>.852</code> to <code>.976</code>, <code>image</code> <code>.603</code> to <code>.786</code>.</p>
+  <p>Seeding every combatant&rsquo;s heading, the target included after the strike, moves the corpus both ways: <code>rim_elm_gimard_victory</code>&rsquo;s Gimard, struck twice, reads <code>.792</code> seeded so, <code>.909</code> without.</p>
+  <p><strong>A replayed cast runs no earlier round at all.</strong> A <a href="retail-compare-battle-drive.html#replayed-casts">replayed cast</a> is dispatched at the fight&rsquo;s first prompt. Every heading the cast itself does not write is then one nothing restores, so each placed combatant takes its captured heading except the caster (the cast&rsquo;s <code>0x28</code> recomputes it from the target bearing) and the cast&rsquo;s targets (the target byte&rsquo;s seat, or its whole side for <code>8</code> / <code>9</code>).</p>
+  <p>With the rule <code>theeder_summon_mid_cast</code> reads <code>.867</code> (<code>.857</code> without) and <code>orb_summon_mid_cast</code> <code>1.0</code> (<code>.995</code>). It takes <code>shiny_refactor_gimard_levelup</code>&rsquo;s <code>camera</code> down a step while it also seats the cast&rsquo;s target, which the cast has turned.</p>
+  <h3 id="ba-defeat-tint">Defeat tint</h3>
+  <p>A body whose tint state <code>+0x21C</code> is the defeat fade takes its colour lanes <code>+0x04</code> (a <code>:d&lt;hex&gt;</code> field). A monster killed earlier has stepped them to black and is no longer drawn; without the field a <code>0</code>-HP body with resting lanes stands in the frame (<code>noa_levelup_banner</code>&rsquo;s results camera sits inside the dead Gobu Gobu).</p>
+
+</section>
+
+<section class="doc-section" id="hud-glides-the-capture-had-landed">
+  <h2>HUD glides the capture had landed</h2>
+  <p>The battle HUD&rsquo;s plates rise over sixteen vsyncs from the action seed (<code>FUN_801D9BBC</code>&rsquo;s records at <code>ctx[+0x11B4]</code>; a landed record reads <code>total == 0</code>). A seat placed on its captured ground skips the approach retail spent that time on, so a drive can reach an attack capture&rsquo;s phase with the engine&rsquo;s plates still mid-rise while retail&rsquo;s had long since landed (<code>battle_gaza2_park_0x19_summon_melee</code>, <code>player_steal_skeleton_pre</code>).</p>
+  <p>The image child therefore seats the glides, in one of three ways according to what the capture&rsquo;s records show:</p>
+  <ul class="bullets">
+    <li><strong>All landed.</strong> When every retail record has landed, the image child lands the engine&rsquo;s at the capture (<code>LEGAIA_SEAT_HUD_GLIDES_LANDED</code>, <code>BattleState::land_battle_hud_glides</code>).</li>
+    <li><strong>Still in flight.</strong> A record in flight seats its widget instead (<code>LEGAIA_SEAT_HUD_GLIDES</code>, <code>World::seat_battle_hud_glide</code>, the cluster&rsquo;s age on the host&rsquo;s HUD). Its target seat (<code>+0x04</code> / <code>+0x06</code>) names the widget, as the table below lists. Its <code>elapsed</code> byte, less the display lag, is how far the displayed frame shows it (<code>FUN_801D9BBC</code> adds the frame step a pass, so the byte counts vsyncs).</li>
+    <li><strong>Closing.</strong> The Done band&rsquo;s closing glides land off screen (<a href="../subsystems/battle-hud.html#chrome">battle HUD</a>). They belong to the action before the capture&rsquo;s, which the replay reached on its own history, so the child also names what they carry (<code>LEGAIA_SEAT_HUD_CLOSE</code>, <code>World::seat_battle_hud_close</code>): the finished actor <code>ctx[+0x13]</code>, still set through the next actor&rsquo;s <code>0x0A</code>, and the bar&rsquo;s member <code>ctx[+0x20]</code>. This is a harness seat.</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Glide</th><th>Target seat</th><th>Widget</th></tr></thead>
+    <tbody>
+      <tr><td>in flight</td><td><code>(16, 12)</code></td><td>the actor plaque</td></tr>
+      <tr><td>in flight</td><td><code>(16, 192)</code></td><td>the readout bar</td></tr>
+      <tr><td>in flight</td><td>another seat on the bar&rsquo;s row</td><td>the target plaque</td></tr>
+      <tr><td>in flight</td><td><code>x = 168</code></td><td>the combo cluster&rsquo;s anchor</td></tr>
+      <tr><td>closing</td><td><code>(16, -26)</code></td><td>the actor plaque</td></tr>
+      <tr><td>closing</td><td><code>(16, 234)</code></td><td>the bar (or the AP bar beside an AP plate on <code>(328, 172)</code>)</td></tr>
+      <tr><td>closing</td><td>another <code>x</code> on row <code>234</code></td><td>the roster panels</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The three <code>*_pre_*</code> monster-cast states the closing seat moves read their bottom rows off it (<code>noaru_barra_v2_pre_multi_cutter</code> <code>.884</code> to <code>1.0</code>). The two Slippery states, whose replay ends on the same Spirit turn retail&rsquo;s did, gain theirs from the game-side close alone.</p>
+  <h3 id="ba-hud-frozen-pass">Landed on the frozen pass</h3>
+  <p>A table that reads every record landed is not proof the frame on screen shows them landed: the displayed frame is two frame steps older than the RAM.</p>
+  <p>The stepper retires a record by clearing <code>total</code> alone and never writes the snap&rsquo;s <code>elapsed</code> (<a href="../subsystems/battle-hud.html">battle HUD</a>), so a retired record still names its target, its start and the <code>elapsed</code> of its last in-flight pass. The two ordering tables decide whether that pass is the older table&rsquo;s: the table being built draws the widget at rest, the older one draws its sprites displaced by exactly the glide&rsquo;s offset at that <code>elapsed</code> (<code>total</code> bounded by the snap rule to <code>elapsed + 1 ..= elapsed + step</code>).</p>
+  <p>A record two or more sprites confirm is seated at that <code>elapsed</code> less one frame step (<code>landed_glide_pool_seats</code>), on top of the landed seat. Two captures show it:</p>
+  <ul class="bullets">
+    <li><code>delilas_gi_spirit_artifact</code> reads plaque, AP bar and AP plate retired at <code>13</code>; the older table draws the plaque eight pixels above its seat, the bar eight below and the plate twenty-three right - thirteen of sixteen - and the frame on screen shows ten (<code>0.763</code> to <code>0.893</code>).</li>
+    <li><code>battle_noa_miracle_art_combo</code>&rsquo;s plaque and bar are the same case (<code>0.892</code> to <code>0.964</code>).</li>
+  </ul>
+  <p>A record both tables draw at rest landed before the older table was built and stays landed. The one capture the tables cannot place is one saved on the pass right after the landing pass, where the displayed frame still shows the last in-flight <code>elapsed</code> and both tables draw the rest seat.</p>
+  <h3 id="ba-hud-attack-arm">The yaw counter places the Attack arm&rsquo;s pair</h3>
+  <p>The yaw counter places that capture for the two widgets the action seed raises on the Attack arm&rsquo;s pass (<code>attack_arm_glide_seats</code>). The seed stores state <code>0x14</code> and the counter&rsquo;s <code>0x200</code> rung and raises the readout bar for a party target on the same pass (<code>0x801E2F14..0x801E2F44</code>), the actor plaque opening beside it. Every later pass adds its step to each <code>elapsed</code> and drifts the counter by <code>(step * 4) / 3</code> (<code>0x801E29E4..0x801E2A24</code>).</p>
+  <p>So in the approach and strike states (<code>0x14</code>, <code>0x19</code>, <code>0x1E</code>) the counter&rsquo;s distance from the rung counts the passes since the raise, walked back over the history&rsquo;s steps, and the frame on screen drew both at the elapsed those passes less the newest two had built.</p>
+  <p><code>battle_nilboa_aluru_v2_strike</code> reads the counter at <code>0x212</code> (nine step-<code>2</code> passes), bar and plaque retired at <code>14</code> with both tables at rest, and the screen shows them six and five pixels short of their seats (<code>0.865</code> to <code>0.988</code>).</p>
+  <h3 id="ba-hud-cast-seed">A cast&rsquo;s seed raises the same pair off its own rung</h3>
+  <p>Every seed clears the glide table and stores the counter&rsquo;s <code>0x800</code> rung in that call&rsquo;s delay slot (<code>0x801E2CEC..0x801E2CF8</code>), and only the Attack arm overwrites it with <code>0x200</code>.</p>
+  <p>A <code>--watch</code> film of Gomboo&rsquo;s Steal reads records <code>0</code> / <code>1</code> cleared and spawned on the seed pass and retired eighteen vsyncs on in <code>0x6E</code>, so <code>battle_map01_gomboo_steal_mid_cast</code>&rsquo;s counter <code>0x81C</code> (seven step-<code>3</code> passes) places the three-pixel shortfall the screen shows on the last in-flight pass. The engine&rsquo;s replay raises them on its own seed and its frame already draws them on retail&rsquo;s rows.</p>
+  <h3 id="ba-hud-spirit-band">A Spirit / Item band times its plaques off the backdrop weight</h3>
+  <p>A Spirit / Item band and the capture-class band time their plaques off the backdrop weight instead (<code>spirit_band_glide_seats</code>). The band&rsquo;s pre-arm (or the capture route&rsquo;s cast begin) raises the action latch <code>ctx[+0x243]</code>, and from that pass the depth-cue pass <code>FUN_80050120</code> adds <code>step &lt;&lt; 6</code> to the backdrop pair&rsquo;s <code>+0x78</code> while the plaques rise over the same vsyncs.</p>
+  <ul class="bullets">
+    <li><code>battle_jou_vera_v3_heal_mid_cast</code> holds both plaques in flight at <code>15</code> beside weight <code>960</code>, fifteen vsyncs.</li>
+    <li><code>battle_deene_garnet_heal_mid_cast</code> is the case the tables cannot place: both plaques retired at <code>13</code>, both tables drawing them at rest, weight <code>0x500</code> (twenty vsyncs: the <code>13</code>, its step-<code>3</code> landing pass and the step-<code>4</code> pass the capture froze in).</li>
+  </ul>
+  <p>The weight less the display lag is the rise&rsquo;s age on screen, and a weight on a ceiling seats nothing. The captures it moves:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>State</th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>battle_deene_garnet_heal_mid_cast</code></td><td><code>.941</code> to <code>.990</code></td></tr>
+      <tr><td><code>battle_jou_spoon_v3_hyper_heal_mid_cast</code></td><td><code>.948</code> to <code>.988</code></td></tr>
+      <tr><td><code>battle_bubu2_wailing_bird_power_up_mid_cast</code></td><td><code>.940</code> to <code>.997</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>It is a harness seat: the replay&rsquo;s own <code>0x3D</code> waits out a longer idle than retail&rsquo;s, so its plaques have landed.</p>
+  <h3 id="ba-hud-roster-panels">Roster panels</h3>
+  <p>The roster panels a monster&rsquo;s party-wide seed raises (records 6 / <code>0x4E</code> / <code>0x4F</code>, seat B row <code>168</code> from <code>234</code>) open on the actor plaque&rsquo;s pass, so the same seat times them. Inside an action the image child lands a <code>(x, 168)</code> seat on the action&rsquo;s panels glide rather than the round prompt&rsquo;s.</p>
+  <p>The game-code half is the glide itself (<a href="../subsystems/battle-hud.html">battle HUD</a>): <code>battle_nilboa_koru_dead_end_crisis_mid_cast</code> reads <code>.933</code> to <code>.998</code>, the panel nine rows short of its seat on both sides.</p>
+  <h3 id="ba-hud-spirit-gauge">A Spirit turn&rsquo;s AP bar and plate are seated by value</h3>
+  <p>A Spirit turn&rsquo;s AP bar and AP plate are seated by value as well as by glide (<code>LEGAIA_SEAT_SPIRIT_GAUGE</code>, <code>spirit_gauge::retail_spirit_gauge</code>): the bar&rsquo;s width off its widget&rsquo;s <code>+0x0E</code> (taken back across the display lag while the band grows it past the AGL seed) and the plate&rsquo;s value off its <code>+0x10</code>. A replay reaches the band with its own sizing (<code>delilas_gi_spirit_distortion_v3</code>: the engine&rsquo;s bar drew some sixty pixels short of retail&rsquo;s <code>199</code>).</p>
+  <p>The seat holds past the band too. The teardown&rsquo;s mode-<code>1</code> close keeps both records (seats swapped) on the widgets into the next action&rsquo;s <code>0x0A</code>, and which member&rsquo;s Spirit turn closed last is the replay&rsquo;s turn order, not retail&rsquo;s.</p>
+  <p>The pre-cast stills <code>chitei2_cort_pre_mystic_circle</code>, <code>nilboa_rock_lizard_pre_earthquake</code> and <code>rugi_rogue_pre_rogue_wind</code> drew another member&rsquo;s bar (<code>283</code> / <code>263</code> / <code>260</code> against retail&rsquo;s <code>262</code> / <code>282</code> / <code>227</code>) until the closing widgets were read as well.</p>
+  <h3 id="ba-hud-young-menu">A menu capture younger than the display lag</h3>
+  <p>A menu capture can be younger than the display lag outright. <code>arts_input_start_gala_nail</code> was saved on the pass that pressed <code>Command</code>: the RAM holds the arts entry <code>0x50</code> with every glide record at <code>elapsed 0</code> (the <code>Auto</code> / <code>Command</code> chips leaving from their rest seats, the directional chips arriving), while the frame on screen is still the <code>Auto | Command</code> prompt at rest.</p>
+  <p>When the table holds records and each one&rsquo;s <code>elapsed</code> is under the display lag, every glide was spawned after the displayed frame was built. The image child then drives to the surface before it - the prompt <code>0x78</code> under Select Attack <code>0</code> (<code>RetailBattle::displayed_menu_flow</code>, <code>image_drive</code>) - and lands its glides. The <code>phase</code> channel still scores the RAM&rsquo;s <code>0x50</code>.</p>
+  <div class="callout callout-limit"><p class="callout-title">A replayed action reaches its phase on its own clock</p><p>The second limit: a replayed cast or strike reaches its phase on its own clock, which the raise does not share. <code>nivora_duel_mid_blazing_slash</code> holds plaque and bar ten vsyncs into the raise (six on screen), and <code>battle_melee_hit_spark</code>&rsquo;s cluster is twelve vsyncs into its slide (eight on screen), which leaves it off the right edge.</p></div>
+
+</section>
+
+<section class="doc-section" id="an-open-arts-list">
+  <h2>An open arts list</h2>
+  <p>An arts-entry capture with the Triangle list open (menu flow <code>0x50</code>, list bits <code>0x801F4E09 &amp; 0x81 == 0x81</code>) seats the engine&rsquo;s entry on retail&rsquo;s page (<code>_DAT_8007B458 / 5</code>) and slide counter (<code>0x801F4E0A</code>): <code>LEGAIA_SEAT_ARTS_LIST=&lt;page&gt;,&lt;slide&gt;</code>, <code>BattleState::seat_arts_list</code>. The drive reaches the entry but presses no Triangle, so without the seat the frame shows the list closed.</p>
+  <p>The <code>arts_list_*</code> states were played forward from the <code>arts_bar_*</code> ones on the retail disc by <code>scripts/pcsx-redux/autorun_arts_list_capture.lua</code>, pad only.</p>
+
+</section>
+
+<section class="doc-section" id="a-push-the-capture-already-holds">
+  <h2>A push the capture already holds</h2>
+  <p>A capture inside an action stands its combatants where that action had already moved them - a target shoved back by its hits, a member knocked down by a spell. The drive replays the action from that ground, so every push lands twice. <code>battle_gimard_tail_fire_a</code>&rsquo;s Vahn ends <code>129</code> units behind his captured pair, and the framing that follows him loses Gimard off the frame&rsquo;s edge.</p>
+  <p>No word in the capture holds the ground the action started from, but the engine&rsquo;s own replay measures the push. The search that takes it back is called the <em>undrift</em>:</p>
+  <ol class="seq">
+    <li>
+      <p><strong>Run once more from the captured ground less the drift.</strong> A driven action that reaches its phase is run once more on the same stream from <code>captured - drift</code> (<code>RetailBattle::undrift</code>, any axis moved by at least <code>UNDRIFT_MIN</code>).</p>
+    </li>
+    <li>
+      <p><strong>Keep the second run only on a real gain.</strong> The second run is kept when it stands the placed combatants at least <code>UNDRIFT_MIN</code> nearer their captured pairs than the first (<code>ground_residual</code>). A few units either way is two replays of one push, and a separation push makes that common: <code>FUN_80050BB8</code> pushes a pair until it stands outside <code>(r_a + r_b) / 6</code> wherever it started, so seeding the pair back only walks it further off and the residual wanders round after round.</p>
+      <p><code>battle_bylon_theeder_v2_thunderbolt_mid_cast</code>&rsquo;s Theeder and Gala read <code>60</code>, <code>58</code>, <code>62</code> and <code>50</code> over the rounds, and the last moved Gala <code>35</code> units, which shifted the prompt framing&rsquo;s box the displayed walk starts from (<code>image</code> <code>.948</code> to <code>.999</code>, harness-only).</p>
+    </li>
+    <li>
+      <p><strong>Try the acting seat under two rules.</strong> The acting seat&rsquo;s own drift is its approach, whose direction is the heading every framing case subtracts, so it is tried under two rules (<code>UndriftActing</code>). Under the first a seat that walked moves with its <strong>target&rsquo;s</strong> drift (the pair keeps the first run&rsquo;s geometry) and a caster that stood stays put. Under the second it moves back by its <strong>own</strong> drift like everyone else.</p>
+    </li>
+    <li>
+      <p><strong>Iterate the own-drift rule.</strong> A replayed push depends on where it starts, so one step back can still stand a combatant short. The own-drift rule is re-run on each run&rsquo;s own drift (<code>captured - drift</code> again) for four rounds and keeps its nearest run.</p>
+      <p>A round that lands further off does not end the iteration: the push is not monotone in where it starts, and with the attacker&rsquo;s in-range back-off <code>noa_levelup_fight_pre</code>&rsquo;s second round lands <code>396</code> units further off than its first while a later one lands nearest. The own-drift run, like the target&rsquo;s-drift one, replaces what stands only when it stands the fight at least <code>UNDRIFT_MIN</code> nearer.</p>
+    </li>
+    <li>
+      <p><strong>Leave a finished fight alone.</strong> A capture past the end signal is not re-run: the win pose&rsquo;s own travel is not a push the capture holds twice.</p>
+    </li>
+  </ol>
+  <p>The second rule is what <code>rim_elm_gimard_seru_capture_before</code> / <code>_after</code> need: Vahn ends his swing <code>108</code> units off the pair his target&rsquo;s drift names, and the yaw his heading feeds read <code>82</code> off with it.</p>
+
+</section>
+
+<section class="doc-section" id="a-recentre-the-capture-already-holds">
+  <h2>A recentre the capture already holds</h2>
+  <p>Every action&rsquo;s seed recentres the formation (<a href="../subsystems/battle-action-helpers.html#spacing"><code>FUN_801EFE44</code></a>) on the ground it stood on <strong>before</strong> the action moved anyone. A capture holds only the ground after, and the recentre&rsquo;s result depends on the formation&rsquo;s shape, not on where it starts. Replaying it over the captured shape therefore places the fight where retail never stood, and the undrift passes cannot take it back (<code>horn_summon_mid_cast</code>: the stager had walked the party to <code>z = 400</code>, and the replayed recentre threw the whole fight back about <code>600</code> units).</p>
+  <p>A seed that places ground therefore holds the seed recentre for the fight (<code>BattleState::seed_recentre_held</code>, raised by <code>apply_bar_seeds</code>, so the image child holds it too). The make-way step is a push like any other and stays with the undrift.</p>
+  <p>The same holds for the round start&rsquo;s squash and recentre (<code>FUN_801D388C</code>, <code>World::normalize_battle_formation</code>): the capture&rsquo;s round began on it before the actions that left the captured ground, and replayed over that ground it boxes a formation the round&rsquo;s strikes have already pulled out of shape. <code>cort_evolved_card_pre_doomsday</code> (Gala&rsquo;s strike on Cort, Cort <code>425</code> units up the field) stood every combatant about <code>(-100, +360)</code> off its captured pair, which no undrift pass can take back since the shift depends on the shape alone. The held recentre covers both.</p>
+  <h3 id="ba-reseat">Standing the others back each time the capture&rsquo;s seat seeds</h3>
+  <p>A driven capture of a strike also replays rounds its history did not, and every walk and push in them carries the formation further off (<code>battle_chitei2_gilium_strike</code>&rsquo;s drive ran four rounds and stood the party up to <code>2000</code> units from its pairs).</p>
+  <p>Retail&rsquo;s own action seeded on the ground the capture holds: state <code>0x0C</code> recentres the formation so an Attack&rsquo;s target sits on the origin, and the capture&rsquo;s target reads <code>(0, 0)</code>. So each time the capture&rsquo;s acting seat seeds an action, the engine stands every other combatant back on its captured pair (<code>BattleState::capture_reseat</code>, armed by <code>legaia_engine_capture::bar_seeds::arm_capture_reseat</code> on both sides; <code>LEGAIA_BATTLE_RESEAT</code> for the image child), and the action plays from there.</p>
+  <p><strong>The bystanders&rsquo; make-way step lands twice, and is left to.</strong> A melee capture&rsquo;s bystanders already hold state <code>0x14</code>&rsquo;s <a href="../subsystems/battle-action-helpers.html#spacing">make-way step</a>, so the replayed step moves them that far again. <code>battle_map03_moldy_worm_strike</code>&rsquo;s three bystanders end a whole step, <code>(-48, -192)</code>, past their pairs (the capture&rsquo;s headings <code>ctx[+0x6E6 + i*2]</code> all read <code>0x8A8</code>, the engine&rsquo;s own, and its countdown <code>ctx[+0x6D6]</code> reads <code>0</code>).</p>
+  <p>The ground snap stands them back at the phase, so no frame shows it. Standing them back by the step at the re-seat instead moved no image score, and it changes the drive the image child replays: <code>battle_noaru_gilium_lv2_strike</code>, <code>battle_jou_kemaro_v3_strike</code> and <code>battle_korb2_ghost_knight_strike</code> lost their gates until the child stood them back too, and then a moldy-worm child drew the Acid Slime twice.</p>
+  <p><strong>The attacker is not stood on its captured pair.</strong> That is where its walk ended, and the walk is what the action&rsquo;s yaw counter <code>ctx[+0x6DA]</code> clocks (<code>battle_korb2_medusa_strike</code> holds <code>664</code>, about <code>75</code> step-<code>2</code> passes past the Attack arm&rsquo;s <code>0x200</code> rung, <code>0x801E2F20</code>). Two wrong places are possible:</p>
+  <ul class="bullets">
+    <li>Stood on its captured pair it arrives at once, the counter short by the whole walk.</li>
+    <li>Left on the replay&rsquo;s ground it walks from wherever earlier rounds put it. <code>battle_korb2_medusa_strike</code> came in from behind the party, and the case-7 yaw, <code>counter - heading</code>, framed the strike from the far side.</li>
+  </ul>
+  <p>The case-7 camera read <code>0.875</code> on nine monster-strike states for that reason.</p>
+  <h3 id="ba-walk-start">Placing where a monster&rsquo;s walk began</h3>
+  <p>So a monster-melee capture also places the walk&rsquo;s start (<code>BattleState::capture_approach_yaw</code>, <code>RetailBattle::capture_approach_yaw</code>; <code>LEGAIA_BATTLE_APPROACH_YAW</code> for the image child). Two facts make the start recoverable:</p>
+  <ul class="bullets">
+    <li><strong>The counter has one rung.</strong> A monster&rsquo;s counter after the Attack arm has one rung, since the swing-clip re-seed is a party seat&rsquo;s (<code>FUN_8004E13C</code>, gated on <code>ctx[+0x13] &lt; 3</code>), and it climbs <code>max(1, 4 * step / 3)</code> an SM pass.</li>
+    <li><strong>The walk is a straight line.</strong> Every approach pass re-faces the attacker onto the target&rsquo;s live pair (<code>0x801E32EC..0x801E3318</code>), and its root motion runs along that heading.</li>
+  </ul>
+  <p>So retail&rsquo;s start lies on the ray from the target&rsquo;s captured pair through the attacker&rsquo;s, as far back of the strike pair as the walk covers in the counter units from <code>0x202</code> to the arrival. The placement runs in four steps:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Step</th><th>Where</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>arrival reading</td><td>harness</td><td>The capture&rsquo;s counter less the passes since the walk ended.</td></tr>
+      <tr><td>seed <code>0x0C</code></td><td><code>World::stand_capture_attacker_off_reach</code></td><td>Stands the attacker on the ray, back by the walk&rsquo;s speed times the counter units to arrival.</td></tr>
+      <tr><td>first walk step</td><td><code>World::seat_capture_approach_start</code></td><td>Re-seats it on the ray from the counter it walks off, now that the playing clip&rsquo;s speed is known.</td></tr>
+      <tr><td>walk phase</td><td><code>World::seat_capture_walk_phase</code></td><td>On a capture still on its walk, stands the walk&rsquo;s cursor where it reaches the RAM&rsquo;s on the capture&rsquo;s counter (<a href="#the-walk-phase">the walk phase</a>).</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Arrival reading.</strong> The passes since the walk ended come off the accumulator, which dates the strike clip the capture sits in (<code>8 * step</code> a framing call), plus the arrival pass and the loop&rsquo;s first.</li>
+    <li><strong>Seed <code>0x0C</code>.</strong> The speed is the tag-<code>1</code> walk entry&rsquo;s (<code>FUN_80050E2C</code>&rsquo;s fallback at <code>0x801E32B0</code>; <code>speed * scale / 8</code> a vsync). Standing the attacker back there lets the bystanders&rsquo; make-way at <code>0x14</code> read its path, and <code>0x14</code>&rsquo;s in-reach shortcut (<code>0x801E320C</code>) cannot skip the walk.</li>
+  </ul>
+  <p>Only a walk onto the capture&rsquo;s own target is placed, so the replay&rsquo;s earlier attacks by the same seat walk from where they stood.</p>
+  <h3 id="the-walk-phase">The walk phase</h3>
+  <p>A capture still on its walk in <code>0x1E</code> holds its swing staged behind the walk (<code>+0x1DC = 3</code>): the arrival staged idle under bit 0 (<code>0x801E35BC..0x801E35C8</code>), the loop its swing under bit 1 (<code>0x801E3758</code>), and a walk entry carrying the <code>+0x76</code> lock refuses both cuts (<code>0x80047940..0x80047948</code>), so the walk&rsquo;s natural end commits whatever is staged (<code>0x80047B54</code>).</p>
+  <p>Where the walk&rsquo;s cycle stands at the arrival therefore decides the swing&rsquo;s pass, and the counter alone does not place it: the replay&rsquo;s walk runs from its own commit. <code>battle_map02_mad_ogre_strike</code>&rsquo;s replay arrived on its walk&rsquo;s last pass, committed idle with the arrival and its swing a pass later, before the gate, where retail&rsquo;s Ogre walks ten more passes with the swing staged.</p>
+  <p>So the first walk step also stands the walk&rsquo;s cursor where, a pass at a time, it reaches the RAM&rsquo;s node cursor (<code>RetailBattle::caster_cursor</code>) on the pass the counter reaches the capture&rsquo;s (<code>CaptureApproach::walk_phase</code>, the <code>:yaw:cursor</code> tail of <code>LEGAIA_BATTLE_APPROACH_YAW</code>).</p>
+  <p>A cycle is whole passes: the re-commit zeroes the cursor (<code>sh zero,0x68</code> at <code>0x8004B068</code>), so Mad Ogre&rsquo;s <code>320</code>-sixteenth walk at <code>24</code> a pass cycles on <code>336</code>. A harness seat.</p>
+  <h3 id="ba-swing-gates">Three gates that keep the drive on the captured swing</h3>
+  <p>Three gates keep the drive on the captured swing once the walk is right.</p>
+  <ol class="seq">
+    <li>
+      <p><strong>A capture still on the walk clip.</strong> A capture still on the walk clip in <code>0x1E</code> (<code>king_frog</code>, <code>twin_tomb</code>, <code>warhalf</code>, <code>warman</code>) is placed by the counter, not the accumulator (<code>ActionSteer::walk_clock</code>).</p>
+    </li>
+    <li>
+      <p><strong>A walk-clip capture saved on the arrival itself.</strong> With the cursor <code>ctx[+0x15]</code> still <code>0</code>, this is the exception (<code>ActionSteer::arrival</code>): the poll <code>0x19</code> has just stored <code>0x1E</code> with idle staged, and a one-swing stream&rsquo;s first loop pass stages its byte and leaves for <code>0x1F</code> together (<code>0x801E3734</code>, <code>0x801E3998</code>), so the state lasts one pass.</p>
+      <p>A replay whose walk was shorter arrives with its counter short of retail&rsquo;s and is past the state before the clock is due, so the gate is that pass and the counter is pinned to retail&rsquo;s word there.</p>
+    </li>
+    <li>
+      <p><strong>A capture on the arrival pass whose staged idle has already committed.</strong> Such a capture (cursor <code>0</code>, accumulator <code>0</code>, clip <code>0</code>) is not a walk-clock capture, but its counter is the walk&rsquo;s last reading too, where the accumulator rule adds the arrival pass and the loop&rsquo;s first (<code>RetailBattle::arrival_pass</code>).</p>
+    </li>
+  </ol>
+  <p><strong>The arrival capture&rsquo;s walk start takes the RAM&rsquo;s counter as the arrival reading.</strong> The table on that pass is the approach&rsquo;s case 6, which <code>0x19</code> armed on its way out, not case 7&rsquo;s ladder, so <code>strike_passes_off_table</code> reads no pass count off it.</p>
+  <p>Read off the ladder, <code>battle_nilboa_lucifer_strike</code>&rsquo;s arrival came out <code>530</code>, the replay walked four passes from <code>z = 600</code> and reached the gate mid-glide from the earlier actor&rsquo;s framing (<code>camera</code> <code>.845</code>). Retail&rsquo;s position ring <code>+0x4C</code> shows a 27-pass walk at <code>48</code> units a pass from <code>z = 1600</code>, the ring jumping <code>800</code> units back from its seat at the clip boundary before it (the cursor ring falls from <code>112</code> to <code>0</code> on that slot). Seated on the counter <code>568</code>, the replay&rsquo;s walk runs to retail&rsquo;s arrival reading and its camera lands on retail&rsquo;s (<code>camera</code> <code>.845</code> to <code>1.000</code>).</p>
+  <h3 id="ba-arrival-arm">On the arrival pass the table was armed before the body moved</h3>
+  <p>On the arrival pass the poll&rsquo;s case 6 runs ahead of the pass&rsquo;s anim tick, which cuts the walk clip and steps the attacker back off the arrival, and ahead of the pass&rsquo;s re-face. So the endpoint frames the attacker&rsquo;s position-ring slot <code>1</code>, not the RAM&rsquo;s live pair, on the heading the pass before left, which the table names (<code>counter - yaw</code>, plus the half turn on style bit 0). <code>battle_geremi_spikefish_strike</code>&rsquo;s table ends on <code>(-188, 321)</code>, its ring slot <code>1</code>, where the RAM holds <code>(-219, 417)</code>.</p>
+  <p>The headless framing endpoint is read with the attacker seated there (<code>RetailBattle::arrival_arm_snaps</code>), then the bodies stand on the RAM&rsquo;s ground.</p>
+  <p>Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (<code>battle_tunnela_mad_bird_strike</code> <code>.996</code> to <code>.981</code>, <code>battle_geremi_spikefish_strike</code> <code>.999</code> to <code>.989</code>). With the arm seat every arrival-pass strike in the corpus reads <code>camera</code> <code>1.000</code> (<code>battle_garmel_zeto_strike</code> <code>.988</code> to <code>1.000</code>).</p>
+  <p>Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay&rsquo;s pose centroid put Gimard&rsquo;s endpoint <code>43</code> units off retail&rsquo;s.</p>
+  <h3 id="ba-arrival-end-shift">The displayed frame of an arrival capture stands two passes back on the walk</h3>
+  <p>Each of those two passes re-armed case 6 on the walker&rsquo;s live pair a ring stride further back: the arm of pass <code>k</code> back read ring slot <code>k + 1</code> (<code>arrival_end_shift</code>).</p>
+  <p>Walked back against the RAM&rsquo;s endpoint alone, the frame stands short of a camera that was chasing the walk (<code>battle_map02_lip_kid_strike</code> draws focus <code>(255, 687)</code>, ring slot <code>1</code> its endpoint <code>(83, 224)</code>). Walked back against the walker&rsquo;s slots it draws <code>(243, 657)</code>, and the near body that seemed a few pixels off sits on retail&rsquo;s.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>State</th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>battle_map02_lip_kid_strike</code></td><td><code>.890</code> to <code>.980</code></td></tr>
+      <tr><td><code>battle_retona_lip_king_strike</code></td><td><code>.904</code> to <code>1.000</code></td></tr>
+      <tr><td><code>battle_map02_death_wings_strike</code></td><td><code>.888</code> to <code>.993</code></td></tr>
+      <tr><td><code>battle_deene_lapis_strike</code></td><td><code>.897</code> to <code>.961</code></td></tr>
+      <tr><td><code>battle_garmel_zeto_strike</code></td><td><code>.932</code> to <code>.990</code></td></tr>
+      <tr><td><code>battle_town01_queen_bee_strike</code></td><td><code>.998</code> to <code>.997</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Of the arrival-pass strikes only <code>battle_town01_queen_bee_strike</code> moves the other way, one block.</p>
+  <p>The walk back steps those passes on the frame history&rsquo;s step, so it takes the shift only where the older ordering table&rsquo;s floor confirms that step (<code>arrival_end_shift_confirmed</code>): <code>battle_noaru_songi_strike</code> (history <code>3</code>, floor <code>4</code>) reads <code>.966</code> on the RAM&rsquo;s endpoint and <code>.945</code> on the walker&rsquo;s, and keeps the former.</p>
+  <p><strong>The arrival pass can come with the walk clip still running.</strong> The staged idle has not committed (all three clip-record slots on the walk, <code>+0x1D9</code> the walk), the cursor ring still steps along the walk, and the table is still case 6&rsquo;s on ring slot <code>1</code>, so the passes back chased the walker the same way.</p>
+  <p><code>battle_ropeway_curry_devil_strike</code> frames <code>(51, 276)</code>, slot <code>1</code>, with slot <code>2</code> at <code>(64, 347)</code>. Walked back against the RAM&rsquo;s endpoint alone its whole floor and backdrop stand two to five pixels off retail&rsquo;s, the 3D scene shifted against an exact HUD (<code>image</code> <code>.933</code>), and against the walker&rsquo;s slots it reads <code>.999</code>. <code>battle_balden_verial_strike</code> rises <code>.930</code> to <code>1.000</code> and <code>battle_nilboa_gi_delilas_strike</code> <code>.829</code> to <code>.885</code>; no other state moves.</p>
+  <h3 id="ba-ring-steps">A walk that ran on retail&rsquo;s own frame steps</h3>
+  <p>What <code>battle_nilboa_gi_delilas_strike</code> parted on next was the stage&rsquo;s nearest stalagmite at the top right, which retail draws about a quarter brighter than the replay did and a few pixels left.</p>
+  <p>It is stage geometry, not an effect part: the state&rsquo;s actor lists hold no live move-VM part (tick <code>0x80021DF4</code>), and the pillar&rsquo;s packets in RAM are opaque <code>GT4</code>s on tpage <code>0x0D</code>, CLUT <code>0x77C2</code>. Their vertex colours differ between the state&rsquo;s packet buffers (<code>0x3C3C3C</code> / <code>0x525252</code> in one, <code>0x444444</code> / <code>0x5D5D5D</code> in the next), so the shade is the depth cue of the pass the camera sweep stands on.</p>
+  <p>The whole backdrop, not the pillar alone, read about a fifth darker in the engine (the far wall and the mist too, the floor and bodies equal), and the backdrop pair&rsquo;s <code>+0x78</code> weight said why: the state&rsquo;s RAM holds <code>1472</code> on both records (latch <code>ctx[+0x243] = 1</code>, step <code>3</code>), the replay held <code>1792</code> at its gate.</p>
+  <p>The latch is not raised early. The walk clip&rsquo;s commit raises it (<code>FUN_8004E13C</code>, <code>0x8004E2C0</code>) on the pass that zeroes the close-up accumulator, and both clocks run <code>step</code> a pass from there (<a href="../subsystems/battle-stage-camera.html#near-colour-and-depth-cue">the latch</a>), so retail&rsquo;s <code>1472</code> and its accumulator <code>184</code> both say <code>23</code> vsyncs of walk, and its walk cursor <code>184</code> agrees.</p>
+  <p>The replay walked <code>28</code>. The counter climbed <code>28</code> units over the walk on both sides, but retail&rsquo;s frame history reads four step-<code>2</code> passes and then five step-<code>3</code> passes (the walk toward the camera costs <code>541..563</code> hsyncs a frame against <code>360..460</code> before it), and a step-<code>3</code> pass climbs <code>4</code> units in three vsyncs. The replay ran every pass on the default step, so the walk-start seat turned the units into <code>28</code> vsyncs of distance and the walk took fourteen passes.</p>
+  <p>The walk-start seat (<code>World::seat_capture_approach_start</code>) now takes the ring&rsquo;s own steps for a walk still on its clip at the capture (<code>CaptureApproach::ring_steps</code>): the newest passes whose increments add up to the units left are the walk&rsquo;s, the attacker stands back by their vsyncs, the cursor by their advances, and the passes run on those steps.</p>
+  <p>The replay then reaches its gate on retail&rsquo;s weight, accumulator, counter and cursor together (<code>image</code> <code>.929</code> to <code>.999</code>, <code>camera</code> <code>1.000</code> held). A harness seat: the default step pin is the drive&rsquo;s, and what the engine&rsquo;s own frame pricing makes of that walk is the frame-cost model&rsquo;s question.</p>
+  <h3 id="ba-table-ladder">The counter&rsquo;s reading comes off the tween table</h3>
+  <p>The accumulator counts from the walk&rsquo;s last loop re-commit and says nothing of the arrival, so the counter&rsquo;s reading comes off the tween table. Case 7 aims <code>0x700</code> under the approach&rsquo;s case 6 and re-arms <code>ceil(gap / 0xC)</code> every pass, so the increments fall on one ladder (<code>150</code>, then by the step) and the table&rsquo;s increment names how many passes have run (<code>strike_passes_off_table</code>): <code>battle_nilboa_warfish_strike</code> sits on the first at accumulator <code>288</code>, <code>battle_map02_poisonous_worm_strike</code> on the second at <code>384</code>.</p>
+  <p>The arrival&rsquo;s idle stage rides the <code>+0x1DC</code> bit-0 cut, a walk entry carrying the <code>+0x76</code> lock refuses it (<code>0x80047940..0x80047948</code>), and the walk plays on until its natural end, restarting the accumulator at each loop re-commit (the <a href="../subsystems/battle-action.html">commit</a>); the engine&rsquo;s clip age leaves those re-commits out.</p>
+  <h3 id="ba-walker-camera">A walker on the displayed frame, and the camera that chased it</h3>
+  <p>The image child stands such a walker on the displayed frame&rsquo;s ring pair and seats its walk cursor at the displayed frame, as it does a struck body: the walk carries it <code>speed * scale / 8</code> a vsync, two game frames of which separate the screen from the RAM (<code>battle_korb2_warhalf_strike</code> <code>image</code> <code>.812</code> to <code>.824</code>, <code>battle_tunnelb_warman_strike</code> <code>.759</code> to <code>.801</code>).</p>
+  <p>Its camera is walked back against the endpoint each earlier pass chased. Two framings re-aim this way:</p>
+  <ul class="bullets">
+    <li><strong>Case 7</strong> focuses the midpoint of the two body pairs, and the pass before the RAM&rsquo;s framed the walker&rsquo;s pair one ring slot further back (<code>walker_end_shift</code>, the position ring&rsquo;s slot <code>2</code> with the pose at the cursor ring&rsquo;s slot <code>2</code>, against slot <code>1</code>), so its focus endpoint stood half the walk&rsquo;s step from the RAM&rsquo;s.</li>
+    <li><strong>The return state <code>0x20</code></strong> re-arms the same way on each held pass, and when it arms case 8 (a knocked-down or dying target) the focus is the target&rsquo;s pair alone, so the pass before stood the target&rsquo;s whole step back (<code>return_target_end_shift</code>; a film of Gala&rsquo;s Flying Knee holds the endpoint on the target&rsquo;s pair at every return pass).</li>
+  </ul>
+  <p>The child, standing the walker on that slot, tests its framing against that endpoint rather than the RAM&rsquo;s (<code>RetailBattle::displayed_cam_end</code>), and every focus component takes the walked-back pose (<code>battle_retona_king_frog_strike</code> <code>.928</code> to <code>.984</code>, <code>battle_tunnelb_warman_strike</code> <code>.813</code> to <code>.848</code>, <code>battle_korb2_warhalf_strike</code> <code>.824</code> to <code>.846</code>).</p>
+  <h3 id="ba-walk-heading">The strike loop&rsquo;s first arm chased another yaw</h3>
+  <p>Case 7 subtracts the heading the pass before wrote, the loop re-faces onto the target&rsquo;s <strong>body</strong> pair and the walk states onto its <strong>live</strong> pair (<code>0x801E3568..0x801E3588</code> against <code>0x801E36F0..0x801E371C</code>). So where the frame on screen stood one arm into the loop (<code>walk_heading</code>), the walk back runs against that endpoint rather than the RAM&rsquo;s, and the body draws on the walk&rsquo;s heading. Which ring slot the walker stands nearest decides the case:</p>
+  <ul class="bullets">
+    <li><strong>Nearest on slot <code>2</code>: the shift applies.</strong> Warhalf&rsquo;s yaw is <code>795</code>, where the RAM&rsquo;s endpoint gives <code>759</code>, on heading <code>1836</code> for the RAM&rsquo;s <code>1730</code> (<code>battle_korb2_warhalf_strike</code> <code>image</code> <code>.845</code> to <code>.971</code>, <code>battle_tunnelb_warman_strike</code> <code>.848</code> to <code>.982</code>, <code>battle_map02_mad_ogre_strike</code> <code>.984</code> to <code>.994</code>; a yaw sweep of the Warhalf child reads <code>.729</code>, <code>.845</code>, <code>.938</code>, <code>.785</code> at <code>700</code>, <code>759</code>, <code>800</code>, <code>850</code>).</li>
+    <li><strong>Nearest on slot <code>3</code>: a pass later, no shift.</strong> <code>12</code> units of it read <code>battle_noaru_gilium_lv2_strike</code> <code>.904</code> to <code>.585</code>.</li>
+    <li><strong>A walker the <code>+0x76</code> lock keeps on the walk clip is the exception.</strong> Its loop passes back it off the target a ring step at a time (<code>battle_geremi_ogre_strike</code> stands <code>304</code>, <code>317</code>, <code>330</code> off on slots <code>3</code>, <code>2</code>, <code>1</code>), so nearest on slot <code>3</code> its displayed frame is still the walk&rsquo;s last pass and takes the shift. A yaw sweep of the Ogre child peaks at <code>190</code> where the RAM&rsquo;s endpoint gives <code>168</code>; the walk back on the shift lands on <code>189</code> (<code>image</code> <code>.878</code> to <code>.999</code>, <code>battle_vozz_twin_tomb_strike</code> <code>.957</code> to <code>.997</code>, <code>battle_map03_dark_ogre_strike</code> <code>.988</code> to <code>.999</code>, <code>battle_tunnelb_gel_frog_strike</code> <code>.991</code> to <code>.998</code>).</li>
+    <li><strong>A walker whose RAM pass has just committed its swing</strong> while the clip-record ring (<code>+0x234</code>) still holds the walk&rsquo;s record on slots <code>1..=3</code> takes it too: the displayed frame&rsquo;s pass ran the walk (<code>battle_map03_moldy_worm_strike</code>, swing clip <code>5</code> on the RAM&rsquo;s pass alone, yaw <code>1429</code> to <code>1438</code>, <code>image</code> <code>.941</code> to <code>.999</code>).</li>
+    <li><strong>An arrival off the walk clip</strong>, its record changed by slot <code>2</code>, keeps the RAM&rsquo;s endpoint: Gilium&rsquo;s and <code>battle_korb2_medusa_strike</code>&rsquo;s children peak on it.</li>
+  </ul>
+  <h3 id="ba-strike-cursor">The strike cursor and unreached states</h3>
+  <p>A monster strike-clip gate also takes the strike cursor <code>ctx[+0x15]</code>: a stream whose AI rolled a longer queue plays the captured clip as a later swing (<code>battle_noaru_gilium_lv2_strike</code>, retail&rsquo;s first swing <code>0x08</code> against the engine&rsquo;s <code>0x07</code> then <code>0x08</code>).</p>
+  <p>A state the engine left past retail&rsquo;s age unreached is not re-run on its last tick: it missed another gate, a different swing.</p>
+  <h3 id="ba-heading-lag">Endpoints a pass apart from the capture&rsquo;s words</h3>
+  <p><strong>Case 7 reads the previous pass&rsquo;s heading.</strong> Case 7 arms (<code>0x801E36E8</code>) before the pass re-faces the attacker (<code>sh v0,0x46(s3)</code> at <code>0x801E371C</code>), so retail&rsquo;s endpoint subtracts the previous pass&rsquo;s heading while the capture holds this pass&rsquo;s. Within <code>8</code> units the snapped probe&rsquo;s yaw endpoint is taken as retail&rsquo;s (<code>ground_snap::strike_heading_target</code>): <code>battle_map01_gobu_gobu_strike</code> probes <code>2944</code> against retail&rsquo;s <code>2941</code> on the captured words.</p>
+  <p><strong>A magic band shot lags the other way.</strong> <code>0x2B</code> arms it once, so its table holds that pass&rsquo;s counter where the probe reads the RAM&rsquo;s, which has drifted since: within the same <code>8</code> units its yaw endpoint is taken as retail&rsquo;s too (<code>battle_garmel_songi_hyper_wave_mid_cast</code>, endpoint <code>3121</code>, probe <code>3124</code>, three passes in).</p>
+  <p><strong>Which steps those passes ran on is the close-up accumulator&rsquo;s to say.</strong> Each <code>0x2B</code> pass adds <code>8 * step</code> of its own step, so the passes since the clip commit sum to <code>ctx[+0x87C]</code>. Where they sum to it only on the history entries past the newest, the newest names the pass to come, and the displayed frame is walked back on the older two (<code>frame_step::magic_band_older_steps</code>).</p>
+  <p>Songi&rsquo;s capture reads <code>48</code> over <code>3, 2, 2, 2</code>: walked back two step-<code>2</code> passes on the shot&rsquo;s own divisor it stands at yaw <code>3971</code>, TR z <code>5066</code> (<code>image</code> <code>.779</code> to <code>.990</code>), where two step-<code>3</code> passes overshot onto the shot&rsquo;s origin.</p>
+  <h3 id="ba-one-pass-younger">A capture one pass into case 7 shows a frame that predates it</h3>
+  <p>A capture one pass younger holds no framing of case 7&rsquo;s at all on its screen. The walk&rsquo;s next pass commits the arrival&rsquo;s idle stage at cursor <code>0</code>, its walker step still runs on case 6&rsquo;s table, and only then does its SM pass arm case 7. So a capture on the commit&rsquo;s next cursor (clip-record ring <code>+0x234</code> slots <code>0</code> and <code>1</code> alike, slot <code>2</code> the walk) has walked one pass on case 7&rsquo;s table, and the frame two passes back predates it.</p>
+  <p>Case 7&rsquo;s <code>0x700</code> unwrap makes that table&rsquo;s increment large, so walking both passes back along it lands hundreds of units away: <code>battle_map01_gomboo_strike</code> stood on yaw <code>896</code> where the frame shows about <code>290</code>.</p>
+  <p>The walk back takes the case-7 pass and then steps away from case 6&rsquo;s aim on that walk&rsquo;s last pass (<code>walk_arm_prior_end</code>: <code>counter - heading</code> with the style&rsquo;s half turn, on the heading stored the pass before; the focus on the walker&rsquo;s live pair, ring slot <code>2</code>). It is a reading of the frame on screen, not a capture fault: these states are as faithful as those a pass older.</p>
+  <p>A walk the <code>+0x76</code> lock keeps running makes no such commit, so there the arrival is the walker&rsquo;s nearest ring slot, and it counts only while one pass back along case 7&rsquo;s table still stands within a table step of case 6&rsquo;s aim (<code>battle_nilboa_warfish_strike</code> <code>2</code> units off, <code>.628</code> to <code>.992</code>; <code>battle_korb2_warhalf_strike</code>, a pass older, about <code>566</code> off, and it keeps the <a href="#ba-walker-camera">walk-back above</a>).</p>
+
+</section>
+
+<section class="doc-section" id="the-ground-at-the-phase">
+  <h2>The ground at the phase</h2>
+  <p>The undrift search gets each combatant within some units of its captured pair, not onto it, and the framings that look at the combatants read what is left: case 6 the acting seat&rsquo;s live pair, cases 7 and 8 the body pairs, every case the heading.</p>
+  <p>The capture holds each combatant&rsquo;s live pair and heading exactly, so once the drive holds the phase, both the headless channel and the image child stand them there before the camera is aligned (<code>legaia_engine_capture::ground_snap</code>, <code>LEGAIA_BATTLE_GROUND_SNAP</code>; the ground drift the undrift search reads is measured first).</p>
+  <p>That holds for menu drives as well as action drives: a menu capture&rsquo;s close-up (case 0) is yawed <code>0x8F0 - actor[+0x46]</code>, and the member&rsquo;s heading is the one an earlier round&rsquo;s turn left, which the replay never runs. Che in <code>delilas_che_hammer_gaps_v3</code> stands at heading <code>113</code>, so his ring framing reads yaw <code>2175</code>, against the <code>2288</code> of an unturned member.</p>
+  <p>Five refinements go with the snap.</p>
+  <h3 id="ba-snap-gauge">A gauge that sizes a body is seeded with its bars</h3>
+  <p>Dohati&rsquo;s size class, scale and radius follow his Spirit gauge (<a href="../subsystems/battle.html#per-frame">battle</a>), so the bar seed and the re-seat carry the capture&rsquo;s <code>+0x170</code> (<code>:g&lt;gauge&gt;</code>, <code>RetailBattle::dohati_gauge</code>) and re-derive them before the action seeds.</p>
+  <p>The re-seat lands the gauges at the seed&rsquo;s entry (<code>BattleActionHost::seed_entry</code>, <code>World::seed_capture_gauges</code>), ahead of the framing depth <code>FUN_801F0348</code> reads off the size byte, not with the bars at the formation recentre that follows it. The replay&rsquo;s round raised the gauge to <code>16</code>, so <code>battle_dohaty_dohati_strike</code>&rsquo;s seed framed on size <code>26</code> (TR z <code>5324</code>) where retail&rsquo;s gauge <code>8</code> gave <code>25</code> (<code>5120</code>; camera <code>.977</code> to <code>1.000</code>).</p>
+  <h3 id="ba-snap-body-pair">A reacting monster stands on its body pair</h3>
+  <p>A body on a reaction clip (<code>2</code>..<code>5</code>, <code>0x0B</code>) the replay strikes at another keyframe than retail&rsquo;s puts its centroid elsewhere for the same live pair (<code>rim_elm_gimard_seru_capture_before</code>&rsquo;s Gimard on its get-up: engine body <code>(244, 1110)</code> against retail&rsquo;s <code>(230, 1053)</code>), so it is moved until its body pair is the captured one. So is the acting seat in the strike band <code>0x1E..=0x20</code>, whose framing (case 7) reads body pairs.</p>
+  <p>A party member&rsquo;s reaction is seated on its displayed keyframe (<a href="#the-keyframe-each-body-stands-on">below</a>), which the RAM&rsquo;s body pair does not describe, and an actor with no pose has no centroid to move.</p>
+  <h3 id="ba-snap-framing">The framing is the law&rsquo;s on that ground</h3>
+  <p>The glide in flight was armed on the replay&rsquo;s ground. A probe step of a copy of the camera (<code>World::battle_camera_framing_now</code>) before and after the move says where the law arms on each. A component whose glide already heads where the pre-move probe does keeps its endpoint, moved by the probe&rsquo;s difference (which cancels the probe step&rsquo;s own counter advance), and any other takes the post-move probe&rsquo;s.</p>
+  <p>The glide is then aligned onto retail&rsquo;s live pose only on the components whose endpoint that framing agrees with (<code>BattleCamera::align_glide_origin_to</code>), as before, so a framing the law gets wrong still reads as one.</p>
+  <h3 id="ba-snap-live-pairs">An aligned frame draws the live pairs</h3>
+  <p>The body-pair moves serve the framing law. Once the image child&rsquo;s alignment has taken retail&rsquo;s live pose on every component, the camera no longer reads the engine&rsquo;s bodies, so the child stands every combatant back on its captured live pair before drawing: retail&rsquo;s draw <code>FUN_80048A08</code> poses a body from its live pair, and a body moved by the gap between the two poses&rsquo; centroids draws that far off.</p>
+  <p><code>battle_vahn_tri_somersault_super</code> (a counter in the strike band) had Vahn <code>62</code> units and the reacting monster <code>76</code> units off retail&rsquo;s pairs (<code>image</code> <code>.843</code> to <code>.932</code>); <code>rim_elm_gimard_victory</code> <code>.840</code> to <code>.891</code>, <code>battle_noa_miracle_art_combo</code> <code>.861</code> to <code>.892</code>. A partly aligned camera keeps the body-pair ground, which its own framing still reads.</p>
+  <h3 id="ba-snap-end-signal">Past the end signal</h3>
+  <p>Past the end signal the same holds. The seed stands the bars on the capture&rsquo;s closing ground and the replay then runs its one action from there, so <code>battle_results_gimard_retail</code>&rsquo;s Vahn walks <code>875</code> units past his captured <code>(-33, 126)</code>. The results framing is <code>0x800 - actor[+0x46]</code> on his body pair, so the replayed heading and ground were the whole of its camera residual.</p>
+
+</section>
+
+<section class="doc-section" id="combatants-that-had-already-acted">
+  <h2>Combatants that had already acted</h2>
+  <p>A capture of a party member&rsquo;s action sits somewhere inside a round, and the drive replays that round from its prompt. The round&rsquo;s seeder <code>FUN_801DA780</code> gives every living combatant a non-zero initiative key <code>+0x16C</code>, and the action state machine&rsquo;s <code>0x0C</code> dispatch zeroes the one it takes (<code>sh zero,0x16c(s3)</code> at <code>0x801E2CDC</code>), so a living combatant whose key reads <code>0</code> has already had its turn.</p>
+  <p>Replayed with a key, it acts a second time before the capture&rsquo;s seat does, and two things go wrong:</p>
+  <ul class="bullets">
+    <li>It walks off the ground the seed stood it on, and the framing follows a geometry the capture never held.</li>
+    <li>It swings at a party the capture holds already hurt by its first swing. <code>player_steal_skeleton_banner</code>&rsquo;s lone Vahn stands on <code>17</code> of <code>219</code> HP behind two skeletons whose keys are both spent. Replayed, they kill him on every stream but one, and on that one the second skeleton walks <code>740</code> units before he moves.</li>
+  </ul>
+  <p>So on a pad-driven capture of a <strong>party</strong> seat, every other living combatant whose key the capture holds spent has its engine key zeroed on the first battle tick (<code>RetailBattle::engine_init_keys</code> over <code>RetailBattle::engine_spent_keys</code>; the <code>:k</code> tail of a <code>LEGAIA_BATTLE_BARS</code> entry carries it to the image child, and <code>apply_bar_seeds</code> sets <code>init_key</code>).</p>
+  <p>The setup seeder has drawn by then, so the stream is unchanged; the capture&rsquo;s seat keeps the key it rolled and the round is its own. Six captures move, none down:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th><code>camera</code></th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>player_steal_skeleton_banner</code></td><td><code>.836</code> to <code>.999</code></td><td><code>.238</code> to <code>.673</code></td></tr>
+      <tr><td><code>rim_elm_gimard_victory</code></td><td><code>.874</code> to <code>.985</code></td><td><code>.657</code> to <code>.791</code></td></tr>
+      <tr><td><code>super_queue_replace_*</code> (three)</td><td><code>.850</code> to <code>.968</code></td><td><code>.550</code> to <code>.654</code></td></tr>
+      <tr><td><code>battle_vahn_tri_somersault_super</code></td><td><code>.848</code> to <code>1.0</code></td><td><code>.577</code> to <code>.711</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="ba-keys-limits">Where the rule stops</h3>
+  <p>The limits of the rule are measured rather than argued.</p>
+  <p><strong>A monster&rsquo;s action replays the round&rsquo;s remainder.</strong> The turn pick <code>FUN_801DABA4</code> only takes the running maximum, so the acting monster held the round&rsquo;s highest key when it was picked, and the capture&rsquo;s keys are the rest of that round: <code>0</code> for each combatant that already dispatched, live for each still to act. The seed stands every combatant on its captured key (a downed one on <code>0</code>) and the actor on one above them all (<code>RetailBattle::engine_init_keys</code>; <code>:k&lt;key&gt;</code> in the child env).</p>
+  <p>Left to the engine&rsquo;s own roll, <code>battle_retona_viguro_lv2_thunder_break_mid_cast</code>&rsquo;s seat <code>4</code>, whose swing the captured HP already holds, struck a second time ahead of the caster, and <code>battle_map01_lippian_kiss_of_death_mid_cast</code>&rsquo;s other two monsters, whose live keys the engine had rolled above the caster&rsquo;s, acted first.</p>
+  <p>Under a monster&rsquo;s <strong>cast</strong> a spent party member is the exception: the drive commits it Spirit, which moves no bar, and it replays its turn ahead of the caster. Sat out, the lone Vahn of the three <code>koru_*_mid_cast</code> captures left the yaw counter some <code>1650</code> units off retail&rsquo;s (<code>camera</code> <code>1.0</code> to <code>.875</code> on each). Under a strike it commits Attack, so it sits out with the spent monsters.</p>
+  <p>The HUD&rsquo;s HP readout is the measured win (Viguro&rsquo;s Gala on <code>875</code> where the extra swing left <code>846</code>, <code>battle_korb2_aluru_strike</code>&rsquo;s on <code>1287</code>, not <code>1129</code>). The frame scores barely move and not one way:</p>
+  <ul class="bullets">
+    <li><code>image</code> <code>.637</code> to <code>.611</code> on Viguro, whose difference is the cast&rsquo;s particle placement;</li>
+    <li><code>.946</code> to <code>.922</code> on Aluru, whose stream and swing frame changed;</li>
+    <li><code>.982</code> to <code>.996</code> on <code>battle_rugi_slippery_poisonous_breath_mid_cast</code>.</li>
+  </ul>
+  <p><strong>A live key keeps its key.</strong> A combatant whose key the capture holds live ranks behind the acting seat - the turn pick took the seat over it - so retail had not run it yet. <code>battle_melee_hit_spark</code>&rsquo;s Gimard holds <code>26</code> beside Vahn&rsquo;s spent key, yet on every stream the replay&rsquo;s round runs Gimard&rsquo;s swing first, whose knockback moves Vahn <code>159</code> units before his own turn.</p>
+  <p>Sat out, the round runs in retail&rsquo;s order and lands Vahn within <code>19</code> units of his pair (<code>50</code> otherwise), but the frame frames him on another heading (<code>image</code> <code>.720</code> to <code>.628</code>) and <code>nivora_duel_pre_plasma_strike</code> falls <code>.921</code> to <code>.712</code>, so live keys stay.</p>
+  <p><strong>A revived victim keeps its key.</strong> A victim seeded at <code>1</code> HP for the replayed kill reads a spent key as well. Sat out, the two <code>rim_elm_gimard_seru_capture_*</code> drives frame Vahn&rsquo;s last swing some fifty yaw units further off (<code>camera</code> <code>.962</code> to <code>.932</code>, <code>.953</code> to <code>.918</code>).</p>
+  <h3 id="ba-spirit-round">A monster&rsquo;s Attack is replayed with the party on Spirit</h3>
+  <p>A monster&rsquo;s Attack is replayed with the party on Spirit when the capture&rsquo;s round shows the whole party on Spirit (<code>+0x1DE == 4</code> on every seat, <code>RetailBattle::party_spirit_round</code>, the drive&rsquo;s <code>spare</code>).</p>
+  <p>A seat that could not command counts as sat out: a Numb or Stone member reads category <code>0</code> (Numb zeroes <code>+0x1DE</code> at <code>0x801EC09C</code>), as does a fallen one. <code>battle_deroa_iota_v2_strike</code>&rsquo;s Spirit pair beside a Numb Noa is such a round; read as a swing, it struck Iota A down and its additive defeat fade drew a white body over the cave&rsquo;s mist.</p>
+  <p>Every monster-strike capture in the library holds such a round with each monster on its full HP: the party sat the fight out. A drive whose party swings instead strikes down a monster the capture holds standing - <code>battle_tunnelb_warman_strike</code>&rsquo;s Warman A and <code>battle_retona_king_frog_strike</code>&rsquo;s second monster sank through the floor in the replay&rsquo;s fade while retail&rsquo;s idle behind the fight.</p>
+  <p><strong>Ailments and bars the replayed rounds left are taken back.</strong> The replay&rsquo;s rounds still hand the monsters theirs, and those can land an ailment the capture&rsquo;s fight never took. <code>battle_korb2_medusa_strike</code>&rsquo;s replayed Medusa petrified Vahn in an earlier round, so the frame drew him an opaque grey Stone body where retail&rsquo;s status word reads <code>0</code> and its near-camera ghost is a faint trace.</p>
+  <p>So when the capture&rsquo;s seat seeds its action, the re-seat (<code>BattleState::capture_reseat_bars</code>) does two more things:</p>
+  <ul class="bullets">
+    <li>It strips every ailment the captured word does not carry from both halves of the engine&rsquo;s word - the tracker and the raw bits a cast module wrote, since the HUD gauge and status element read the whole word (<code>battle_korb2_ghost_knight_strike</code>&rsquo;s replayed Curse tinted Vahn&rsquo;s readout where retail&rsquo;s reads <code>0</code>).</li>
+    <li>It takes back the HP and MP the replay&rsquo;s rounds dealt off a combatant standing on both sides, whose bar the HUD draws (<code>battle_tower_guardian_strike</code>&rsquo;s Vahn read <code>258</code> where retail&rsquo;s reads <code>498</code>).</li>
+  </ul>
+  <p>Medusa&rsquo;s frame reads <code>.885</code> to <code>.978</code> with both.</p>
+  <p><strong>What the Spirit rounds leave apart.</strong> The camera&rsquo;s own history the Spirit rounds leave apart is the focus of a strike framing whose endpoint moves with a walker. Tested against the RAM&rsquo;s endpoint, the child&rsquo;s framing on the displayed ground missed it by the walker&rsquo;s half step and kept its own glide&rsquo;s focus (<code>battle_retona_king_frog_strike</code>, focus z <code>541</code> against retail&rsquo;s displayed <code>512</code>, <code>image</code> <code>.928</code>). Tested against the displayed pass&rsquo;s own endpoint (<a href="#ba-walker-camera">the walker&rsquo;s camera</a>), it reads <code>.984</code>.</p>
+
+</section>
+
+<section class="doc-section" id="the-mystic-shield-a-capture-already-holds">
+  <h2>The Mystic Shield a capture already holds</h2>
+  <p>Cort raises his Mystic Shield on an earlier turn (PROT 0940&rsquo;s arm 4), and the sphere it seats stays on him for the rest of the fight (<a href="../subsystems/cast-module-internals.html#waits">cast module</a>). A capture whose shield word <code>_DAT_8007BD84</code> is non-null holds it; the replayed fight casts no shield before the captured phase.</p>
+  <p><code>RetailBattle::mystic_shield</code> reads the word and the seed raises the shield on the first battle tick, beside the bars - the headless seed directly, the image child through <code>LEGAIA_BATTLE_MYSTIC_SHIELD=1</code>. <code>cort_guilty_cross_mid_cast</code> and <code>cort_mystic_circle_mid_cast</code> are the two.</p>
+  <h3 id="ba-shield-scroller">The sphere&rsquo;s texture page is a clock</h3>
+  <p>The sphere&rsquo;s texture is a page its second part, the render-mode-4 scroller <code>0x80078720</code>, rolls one row at a time, so where the page stands is time since the shield went up - the earlier turn the replay never runs.</p>
+  <p>Raised on the first battle tick, the engine&rsquo;s page stood a pure rotation of <code>212</code> rows off retail&rsquo;s on <code>cort_guilty_cross_mid_cast</code>, with the CLUT at <code>(0, 485)</code> byte-identical, and the sphere&rsquo;s bands fell where retail&rsquo;s had none.</p>
+  <p>The image child therefore takes every live battle scroller&rsquo;s rect as the displayed frame held it, through the same <code>LEGAIA_SEAT_VRAM_RECTS</code> file the field child uses (<a href="retail-compare.html#seeding">the seeding model</a>), written after the battle VRAM pass&rsquo;s own rotations (<code>World::apply_battle_vram_moves</code>).</p>
+  <p>The two shield frames read <code>.772</code> and <code>.986</code> seated so, <code>.387</code> and <code>.630</code> without; <code>gimard_burning_attack</code>&rsquo;s fire tunnel, a scroller of PROT 0903&rsquo;s, reads <code>.786</code> on the same seed, <code>.569</code> without.</p>
+</section>
+
+<section class="doc-section" id="parts-a-module-seats-on-every-pass">
+  <h2>Parts a module seats on every pass</h2>
+  <p>Some cast-module arms seat a record on every pass they run, held or not (<code>cast_module_camera::per_pass_spawn_records</code>: PROT 0962&rsquo;s rays, and the every-pass spawns of 0915, 0931 and 0934). How many of those parts are live, and how old each one is, follows the frame driver&rsquo;s cadence. PROT 0962&rsquo;s arm 1 also rolls each ray <code>rand() % 0x1000</code> about Z. The replay reproduces neither.</p>
+  <p><code>cort_evolved_ultra_charge_mid_cast</code> shows the gap:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Side</th><th>Live rays</th><th>Age apart</th><th>Cadence</th></tr></thead>
+    <tbody>
+      <tr><td>The capture</td><td class="num">33</td><td class="num"><code>128</code> units</td><td>four vsyncs a pass, an overrun of its step-<code>3</code> history</td></tr>
+      <tr><td>The engine&rsquo;s replay</td><td class="num">47</td><td class="num"><code>64</code> units</td><td>step <code>2</code>, every ray at another angle</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The image child therefore takes the state&rsquo;s live parts of those records as <code>LEGAIA_SEAT_CAST_PARTS</code> and seats each over the replay&rsquo;s part of the same record on the capture frame (<code>SummonScene::install_part_snapshot</code>). The seat carries four things: the position, the rotation banks, the wait <code>+0x54</code> and the <code>+0x9C..+0xCC</code> channel block.</p>
+  <p>A record&rsquo;s surplus parts are retired and a shortfall clones a live one; no record is invented. The frame reads <code>.809</code> seated and <code>.580</code> without.</p>
+  <p class="provenance">The live parts are read by <code>RetailBattle::cast_parts</code>: <code>FUN_80021DF4</code> nodes with the kill bit <code>+0x10 &amp; 8</code> clear, whose record <code>+0x48</code> is one of the per-pass records.</p>
+  <div class="callout callout-limit">
+    <p class="callout-title">Once seated, the frame no longer scores the per-pass spawn pattern</p>
+    <p>That difference is retail&rsquo;s own history injected into the engine&rsquo;s frame, not engine parity. The seat hands the engine retail&rsquo;s <code>rand()</code> rolls and pass cadence for these parts, so the score then measures everything <strong>except</strong> the per-pass spawn pattern: how many rays the engine keeps alive, how far apart in age, at which angles.</p>
+    <p>The engine&rsquo;s own pattern (47 rays, <code>64</code> apart, its own stream&rsquo;s angles) is what the unseated <code>.580</code> scores, and it is a difference this channel does not see once seated. The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> without the seat is the instrument for it.</p>
+  </div>
+  <p>PROT 0930&rsquo;s sparkles are the same kind of part. Its stager seats a volley of them on every op-<code>0x20</code> call its looping record <code>0x801F857C</code> makes, each at a <code>rand()</code> spoke, and how many volleys are live is the side-band wait&rsquo;s length. They are in the seat too (<code>per_pass_spawn_records</code>), which holds <code>horn_summon_mid_cast</code> at <code>1.000</code>.</p>
+
+  <h3 id="bb-parts-displayed">Each seeded word is taken back to the displayed frame</h3>
+  <p>The RAM runs ahead of the screen, so each seeded word is taken back to the frame on screen (<code>displayed_part_halfword</code>). The part tick does two things every vsync:</p>
+  <ul class="bullets">
+    <li>It integrates the render banks, the position (velocity and heading speed) and, in render modes <code>2</code> / <code>6</code>, the channel block, at the rate <code>&gt;&gt; 3</code> a vsync.</li>
+    <li>It drains the wait by <code>8</code>.</li>
+  </ul>
+  <p>The frame on screen therefore holds each word less <a href="retail-compare-battle-drive.html#replayed-casts">the display lag</a>&rsquo;s worth. Seated from the RAM, the sparkles stood a volley&rsquo;s drift further in (<code>.967</code>), and <code>cort_evolved_ultra_charge_mid_cast</code>&rsquo;s rays read <code>.822</code> against <code>.886</code> taken back.</p>
+  <p><strong>The lag is the two passes&rsquo; own steps.</strong> The part seeds are taken back over the two passes&rsquo; <strong>own</strong> steps (<code>pass_steps</code>), not twice the history&rsquo;s step. Ultra Charge&rsquo;s capture holds sixteen clamped <code>0x2BC</code> entries: the largest entry names step <code>3</code>, but every pass whose entry is the clamp ran step <code>4</code> (<a href="retail-compare-image.html#a-drives-frame-is-the-one-the-display-showed">a drive&rsquo;s frame is the one the display showed</a>), and its consecutive rays stand four vsyncs apart. Taken back six vsyncs the rays read <code>.894</code>, eight <code>.901</code>.</p>
+  <p><strong>An after-flip capture with an empty current table goes back one pass.</strong> A capture saved after the flip with the current table still empty, the fade linked under the other record (<code>fade_passes_back</code> <code>Some(1)</code>), takes the parts back <strong>one</strong> pass, the RAM pass&rsquo;s own step (<code>cast_part_lag_vsyncs</code>). The parts tick with the fade actor, and the newest table drew them at the RAM&rsquo;s words.</p>
+  <p><code>horn_summon_mid_cast</code>&rsquo;s newest table draws each sparkle at its RAM depth-cue level: the middle volley&rsquo;s <code>0x100</code> as <code>0xEFEFEF</code>, the youngest&rsquo;s <code>0xD00</code> as <code>0x2F2F2F</code> (<code>scripts/mednafen/ot-raster.py</code>). Taken back two step-<code>3</code> passes, each spark stood a pass further out on its converging path and a pass dimmer in its fade-in, and the frame read <code>.988</code>; one pass back it reads <code>1.000</code>.</p>
+  <p><strong>A depth-cue level under a ramp is seeded too.</strong> A part under a depth-cue ramp (rate <code>+0x90</code>, <code>(+0x90 * 8) &gt;&gt; 6</code> a vsync) is seeded with its level <code>+0x78</code> as well, taken back the same way. Horn&rsquo;s sparkles open black (op <code>0x0C</code>, level <code>0x1000</code>) and fade in at <code>-0x100</code> a vsync. A volley born inside the lag reads black on screen, where the seat&rsquo;s shortfall clone of an older, lit part drew it at full brightness.</p>
+  <p>A level on the clamp its rate runs toward (<code>0</code> fading in, <code>0x1000</code> fading out) names no age and stays the replay&rsquo;s: the post-VM clamp <code>0x80022BC0..0x80022C1C</code> zeroes a level that wrapped below <code>0</code> and saturates one past <code>0x1000</code>.</p>
+
+  <h3 id="bb-parts-other-records">Which other records are in the snapshot</h3>
+  <p>The snapshot is otherwise kept to those records. A part seated once runs on a clock the replay already aligns, and the RAM is one frame-pair ahead of the displayed frame. Four more groups are in the seat, each for its own reason.</p>
+  <p><strong>Ultra Charge&rsquo;s camera-locked discs</strong> (<code>ULTRA_CHARGE_SHOT_DISCS</code>: <code>0x801F87F4</code> / <code>0x801F884C</code> / <code>0x801F88A4</code>). Seated raw from the RAM, where their growth channel reads <code>992</code> against the engine&rsquo;s <code>972</code>, the discs drew larger than retail&rsquo;s frame and took the score down to <code>.736</code>. Taken back over the passes&rsquo; steps they land on the frame on screen (<code>.901</code> to <code>.918</code>), so they are in the seat. The module&rsquo;s rings, seated the same way, measured no better and stay the replay&rsquo;s.</p>
+  <p><strong>Void Accessories&rsquo; records</strong> (<code>VOID_RECORDS</code>). Their star turns <code>+0x84 = -256</code> a step from arm 0, so its roll is a clock of the passes since, and the replay&rsquo;s passes do not fall on the capture&rsquo;s steps.</p>
+  <p><strong>Parts a capture-cell stager seats with <code>rand()</code> rolls stored over the seat</strong> (<code>ROLLED_STAGER_RECORDS</code>):</p>
+  <ul class="bullets">
+    <li>Call Wave&rsquo;s rays (<code>0x801F7970</code>), whose wait, lean rate <code>+0x84</code>, spread, length and roll are each a draw;</li>
+    <li>Final Crisis&rsquo;s shards (<code>0x801F7E80</code>);</li>
+    <li>the Rogue strikes&rsquo; rays (<code>0x801F9008</code>).</li>
+  </ul>
+  <p>Their lean rate rides the seed beside the usual words. A volley the module has spent reads its length channel <code>+0xC8</code> at <code>0</code> with the rate still set; taken back past zero it would draw backwards, so a growing length channel that rewinds below zero is seated at <code>0</code> (it was restarted inside the lag).</p>
+  <p><code>zeto_call_wave_mid_cast</code> holds two volleys of eight. Seeded, the whole fan lands on retail&rsquo;s rays, the lower half over the floor that both retail and the port paint first (<a href="../subsystems/battle-stage-camera.html#where-the-grid-sorts">battle stage and camera</a>).</p>
+  <p id="big-waves-waves"><strong>Big Wave&rsquo;s waves</strong> (<code>0x801F7BF8</code>, <code>CALL_WAVE_WAVE_RECORD</code>). PROT 0946&rsquo;s arm 1 seats one every five frames. Each closes its radii <code>+0xB4</code> / <code>+0xB6</code> on the caster at <code>-16</code> a vsync and fades its level in at <code>-64</code>, so radii and level are its age.</p>
+  <p>A <code>--retail-parts</code> film of the cast from <code>noaru_slippery_v2_pre_big_wave</code> passes through <code>battle_noaru_slippery_v2_big_wave_mid_cast</code>&rsquo;s instant (frames identical to the state&rsquo;s screen), and its screen is two passes behind the RAM: the youngest wave is not yet seated, and the oldest is still at radii <code>256 / 384</code>, out past the screen&rsquo;s corners.</p>
+  <p>The replay&rsquo;s waves stood on its own passes and drew rays into the top corners where retail&rsquo;s frame has none. Seated off the RAM a lag back, the top <code>60</code> rows read mae <code>.13</code> (<code>.53</code>), <code>image</code> <code>.937</code> to <code>.938</code>.</p>
+  <p>What was left of that still, a cream body near the camera at <code>x &gt;= 256</code> in rows <code>112..140</code>, was the camera&rsquo;s walk back, not the body: the dolly the cast walks moves the eye alone, and the walk back reads it as the table it is (<a href="retail-compare-battle-drive.html#a-shot-that-moves-the-eye-alone">a shot that moves the eye alone</a>), <code>.988</code>.</p>
+
+  <h3 id="bb-parts-rate-switch">A rate the program switched inside the lag</h3>
+  <p>A channel is taken back on its current rate only while the lag stays inside the part&rsquo;s current wait (<code>part_rate_history</code>). The reasoning runs in four steps:</p>
+  <ol class="seq">
+    <li>The program runs to a <code>WAIT_SET</code> (op <code>0x09</code>) and parks its PC <code>+0x70</code> past it.</li>
+    <li>The tick drains the wait <code>+0x54</code> by <code>8</code> a vsync, so <code>(set - +0x54) / 8</code> is how many vsyncs the current rates have run.</li>
+    <li>A longer lag reaches into the previous wait, on the rates the ops before it set: <code>0x1C</code> the length rate <code>+0xCA</code>, <code>0x0D</code> / <code>0x2B</code> / <code>0x37</code> the level rate <code>+0x90</code>, <code>0x14</code> the radius and height rates.</li>
+    <li>The vsync a wait runs out on still integrates on the old rates, so a wait of <code>n</code> spans <code>n / 8 + 1</code> vsyncs.</li>
+  </ol>
+  <p>The Rogue strikes&rsquo; rays show it. They widen at <code>+96</code> for one wait of <code>248</code>, then narrow at <code>-96</code>. (The ray&rsquo;s width is its length channel: the default arm&rsquo;s shape <code>1</code> fans its three pairs <code>C8 &gt;&gt; 3</code> apart.)</p>
+  <p>Four of the twenty rays in <code>battle_rugi_rogue_rogue_thunder_mid_cast</code> stand on the switch pass at <code>384</code>. Taken back on <code>-96</code> they drew at <code>480</code>, two and a half times retail&rsquo;s beam, where the frame on screen drew <code>288</code>. Taken back across the switch, the three Rogue strikes read:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Strike</th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td>Thunder</td><td><code>0.871</code> to <code>0.976</code></td></tr>
+      <tr><td>Flame</td><td><code>0.918</code> to <code>0.981</code></td></tr>
+      <tr><td>Wind</td><td><code>0.921</code> to <code>0.971</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A program the walk cannot follow (a loop, a variable-size op, a PC not past a wait) keeps the single-rate rewind.</p>
+
+</section>
+
+<section class="doc-section" id="a-turning-effect-parts-banks-are-a-clock">
+  <h2>A turning effect part&rsquo;s banks are a clock</h2>
+  <p>The exception to &ldquo;a part seated once is left to the replay&rdquo; is a part seated once that <strong>turns</strong>.</p>
+  <p>The effect-script walk&rsquo;s table arm (<code>FUN_801DEA50</code>) seats its prototypes from the resident battle overlay (records below the slot-B image) with the caster&rsquo;s facing turned half a circle. A prototype with a rate in <code>+0x80..+0x84</code> turns by that rate times the frame step every pass from its seat.</p>
+  <p>Retail seats it on a whole pass, and its first part tick already turns it a whole step; the replay&rsquo;s per-vsync seat turns it one vsync. The summon invoke clip&rsquo;s ray fan (record <code>0x801F5A04</code>, <code>-56</code> a vsync about Y) shows it. With the flash aligned to the capture&rsquo;s age, the replay&rsquo;s fan stood a vsync further round than the displayed frame&rsquo;s, every ray a few degrees off: <code>freed_summon_mid_cast</code>&rsquo;s <code>+0x26</code> read <code>812</code> against retail&rsquo;s <code>644</code> in RAM and <code>868</code> displayed.</p>
+  <p>The image child takes those parts&rsquo; rotation trio as the displayed frame held it, as <code>LEGAIA_SEAT_ACTION_FX_PARTS</code>, and seats each over the replay&rsquo;s part of the same record (<code>World::install_action_fx_part_snapshot</code>; a table-form part is tagged with its record&rsquo;s address).</p>
+  <p class="provenance">The parts are read by <code>RetailBattle::action_fx_parts</code>: <code>FUN_80021DF4</code> nodes, kill bit clear, record in the battle overlay below <code>0x801F69D8</code>, a non-zero bank rate.</p>
+  <p>Only the banks are seated. The part&rsquo;s program words may have been rewritten inside the display lag (Swordie&rsquo;s fan reloads its wait for the fade-out on the captured pass), so the wait, the PC and the level ramp stay the replay&rsquo;s.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>State</th><th>Seated</th><th>Without</th></tr></thead>
+    <tbody>
+      <tr><td><code>freed_summon_mid_cast</code></td><td class="num"><code>.954</code></td><td class="num"><code>.906</code></td></tr>
+      <tr><td><code>swordie_summon_mid_cast</code></td><td class="num"><code>.992</code></td><td class="num"><code>.939</code></td></tr>
+      <tr><td><code>shiny_refactor_gimard_precast</code> (the same fan)</td><td class="num"><code>.928</code></td><td class="num"><code>.902</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The fan&rsquo;s angles are this clock, not a <code>rand()</code> draw.</p>
+
+  <h3 id="bb-fx-fan-fade">The fan&rsquo;s fade-out level is a clock too</h3>
+  <p>At the end of the invoke clip the fan fades out under a depth-cue ramp (<code>+0x90 = 0xCC8</code>, <code>0x199</code> a vsync toward its black far colour), and the level <code>+0x78</code> is then a clock too. A fan off zero under the ramp is seated with it, taken back the display lag (<code>fan_level_ramping</code>).</p>
+  <p>A fan its program killed on the RAM&rsquo;s pass (<code>+0x10 &amp; 8</code>) is still seated while the displayed frame drew it short of black (<code>fan_fading_through_lag</code>): the kill test at <code>0x80022BB4..0x80022BB8</code> jumps past the post-VM clamp, so the level reads past <code>0x1000</code>.</p>
+  <p><code>meta_summon_mid_cast</code>&rsquo;s fan holds <code>0x132C</code>. Its newest table drew the rays black at <code>0xFFA</code> and the displayed frame at <code>0xCC8</code>, where the replay&rsquo;s own fan stood at <code>0xFFA</code> and drew none (<code>image</code> <code>.998</code> to <code>1.000</code>). <code>freed_summon_mid_cast</code>&rsquo;s fan, mid-fade at <code>0x996</code>, moves <code>.988</code> to <code>.989</code>.</p>
+
+  <h3 id="bb-fx-growing-node">A growing default-arm node</h3>
+  <p>A growing default-arm node is the same clock on another block. A draw-kind-4 node on the default emitter (<code>+0x56 == 4</code>, <code>+0x9E &amp; 0x6000 == 0</code>) in render mode <code>2</code> or <code>6</code> grows its radii <code>+0xB4 / +0xB6</code>, heights <code>+0xB8 / +0xBA</code> and length <code>+0xC8</code> off their rates every pass. Those words are seated with the banks, taken back the display lag, whether or not the node turns (<code>is_growing_default_arm</code>).</p>
+  <p>Tail Fire&rsquo;s floor ring is one. Its record <code>0x801F5EB0</code> is seated by <code>FUN_80050ED4</code> on the struck body&rsquo;s pair through <code>World::spawn_battle_record_posed</code>, which tags its parts like the table arm. On <code>battle_gimard_tail_fire_a</code> it holds radii <code>224 / 320</code> at rates <code>224 / 320</code>. The displayed frame drew it at half that, almost wholly behind Vahn&rsquo;s boots, where the replay&rsquo;s ring, on its own clock, stood a white band around them.</p>
+
+  <h3 id="bb-fx-floor-ring">Where a stomp&rsquo;s floor ring stands</h3>
+  <p>The ring also stands where a stomp seated it, on a walk the replay runs on its own clock, and its depth cue ramps with its age. So <code>0x801F5EB0</code> seats its position <code>+0x14..+0x18</code> and its level <code>+0x78</code>, taken back the lag (<code>is_floor_ring</code>). <code>battle_jou_cort_181_strike</code>&rsquo;s Cort walks three rings down his approach. A third ring on its way out (<code>+0x10</code> bit 3) is not seated.</p>
+  <p><strong>A walk&rsquo;s phase at its arrival decides its last stomp.</strong> Cort&rsquo;s walk is one cycle of his 12-keyframe clip in retail: five stomps, with the last (gate <code>13</code>, read on the crossing&rsquo;s frame <code>12</code>) on the pass he arrives. The arrival&rsquo;s idle, staged under <code>+0x1DC</code> bit 0, is cut in ahead of the natural-end test, so the walk is not re-committed and the new cycle&rsquo;s gate <code>1</code> does not fire (settled; see the <a href="../reference/re-settled-threads.html#w-a-walk-that-arrives-on-its-crossing-stomps-once">settled threads</a>, &ldquo;a walk that arrives on its crossing stomps once&rdquo;).</p>
+  <p>The replay starts its walk where the yaw counter places it, on its own step, so seated on distance alone its cycle crossed a pass short of the arrival and stomped gates <code>13</code> and <code>1</code> together.</p>
+  <p>A capture past its arrival therefore carries the walk&rsquo;s cursor on the arrival pass, read off the history rings (<code>ram_read::arrival_walk_cursor</code>: Cort&rsquo;s <code>.., 176, 188</code>, then the idle at <code>0</code>, so <code>200</code>). The replay&rsquo;s walk is stood on the phase that crosses on its own arrival pass (<code>CaptureApproach::arrival_walk</code>, <code>World::seat_capture_arrival_phase</code>). Cort&rsquo;s replay then holds the capture&rsquo;s two live rings.</p>
+  <p><strong>A ring the replay stomped past the capture&rsquo;s count is still retired</strong>, as a guard for walks no seat reaches. The snapshot seats the capture&rsquo;s rings over the replay&rsquo;s first and marks the rest finished (<code>World::install_action_fx_part_snapshot</code>), only for a capture that holds a ring at all.</p>
+  <p><strong>A ring the replay never stomped is seated outright.</strong> The seed carries the ring&rsquo;s scale <code>+0x72</code> beside its ground point. The snapshot seats each ring past the replay&rsquo;s own count through <code>World::spawn_battle_record_posed</code>, runs the seater&rsquo;s program on it and then pokes the seed&rsquo;s words over it.</p>
+  <p>That is the walk-in a replay skips. PROT 0962&rsquo;s charge bodies walk Koru in on his run clip, whose effect script stomps code <code>0x83</code> at frames <code>1</code>, <code>5</code>, <code>9</code> and <code>13</code>, and a <code>0x70</code> capture stands him on the walked ground, so the replay&rsquo;s walk takes no steps.</p>
+  <p>The three <code>koru_*_mid_cast</code> states hold three of those rings under him, the flat gold ellipse of nested bands (radii <code>224</code>, <code>448</code>, <code>672</code>, scale <code>3072</code>). The replay drew none of them, and seated they read <code>image</code> <code>.974</code> to <code>.997</code> each. The engine&rsquo;s own walk stomps the same rings (a cast-sequence film of <code>koru_pre_gigaton_press</code> shows them from arm 2 on), so the gap was the seat&rsquo;s, not the game&rsquo;s.</p>
+
+  <h3 id="bb-fx-heal-pillars">The HP-restore cue&rsquo;s pillars</h3>
+  <p>The HP-restore cue&rsquo;s pillars are seated outright the same way. <code>FUN_801E22C8</code> seats prototypes <code>12</code> / <code>13</code> of <code>0x801F6324</code> (records <code>0x801F598C</code> / <code>0x801F59C8</code>) on each healed seat: a counter-turning pair on library mesh <code>3</code>. Its program (<code>asset move-disasm file</code>) does this:</p>
+  <ul class="bullets">
+    <li>turns the pair <code>+-1872</code> about Y;</li>
+    <li>sets the colour word and two morph lanes;</li>
+    <li>ramps the level to <code>0</code> (<code>+0x90 = -2048</code>);</li>
+    <li>waits <code>472</code> before fading out.</li>
+  </ul>
+  <p>A capture at the prompt after a heal holds the pillars on that wait while the replay, which opens on the prompt, spawns none. So the seed carries them whole: position, banks, wait and channel block, with the program counter <code>+0x70</code>, scale, colour word <code>+0x74</code>, level, turn and ramp rates and counters (<code>HEAL_CUE_RECORDS</code>, <code>HEAL_CUE_PROGRAM_OFFSETS</code>). The snapshot seats each past the replay&rsquo;s count through <code>World::spawn_battle_record_posed</code> and pokes the words over it.</p>
+  <p><code>battle_menu_rugi_barra_retail</code> holds four (<code>pc 25</code>, wait <code>192</code>) on Vahn and Gala. Seated, the engine frame shows them where the HUD&rsquo;s <code>1595</code> is still rolling to <code>1614</code>.</p>
+  <p><strong>The ring&rsquo;s width is taken back the display lag.</strong> The width is the first morph lane <code>+0xA0</code>, which grows its up rate <code>+0xB8</code> (<code>91</code>) a vsync through the whole wait. A <code>--retail-parts</code> film of the cue (<code>battle_rugi_barra_strike</code> played on to the round-end regen) steps it <code>0x111</code> a step-<code>3</code> pass, so the RAM&rsquo;s <code>0xC71</code> stands two passes ahead of the rings on screen.</p>
+  <p>Seated at the RAM&rsquo;s lane the rings drew wide (<code>image</code> <code>.954</code>). The lane now goes in taken back the display lag (<code>HEAL_CUE_LANE</code> through <code>displayed_morph_halfword</code>), the rings stand at retail&rsquo;s width and the still reads <code>.978</code> (settled; see the <a href="../reference/re-settled-threads.html">settled threads</a>).</p>
+
+  <h3 id="bb-fx-burst-child">A battle-burst child&rsquo;s words are draws</h3>
+  <p>A battle-burst child is the other case, and its words <strong>are</strong> draws. The move VM&rsquo;s op <code>0x17</code> (<code>FUN_801F30C4</code>) seats twelve children on one of two records (<code>0x801F5DA4</code> wide, <code>0x801F5D0C</code> narrow), each with a heading, a spread <code>+0x3E</code> and a tail <code>+0x98</code> rolled off <code>rand()</code> (<a href="../subsystems/battle-action-helpers.html">battle action helpers</a>).</p>
+  <p>Every such child is seeded whole, turning or not: position, banks, wait, the channel block, and the spread, scale <code>+0x72</code>, heading <code>+0x96</code> and tail, taken back the display lag like the rest (<code>is_burst_child</code>). The engine&rsquo;s children carry their record as their tag for it.</p>
+  <p><code>battle_melee_hit_spark</code>&rsquo;s Somersault holds twelve narrow-arm rays. Seeded, they move only a few pixels, since the displayed frame catches them a vsync after their seat.</p>
+
+</section>
+
+<section class="doc-section" id="the-effect-pools-billboards-are-stream-history">
+  <h2>The effect pool&rsquo;s billboards are stream history</h2>
+  <p>The 2D effect pool (<code>_DAT_8007BD30</code>, <a href="../subsystems/effect-vm.html">effect VM</a>) draws its children where <code>rand()</code> put them:</p>
+  <ul class="bullets">
+    <li>a master with the randomized-legs flag scatters its records;</li>
+    <li>every child rolls its UV mirror bits;</li>
+    <li>the burning-body emitter at the tail of <code>FUN_8004998C</code> picks a random pose object and jitters it before it spawns a fire master (<a href="../subsystems/battle-action-helpers.html">battle action helpers</a>).</li>
+  </ul>
+  <p>No replay re-deals that, so the image child stands the state&rsquo;s own children in its pool on the capture frame (<code>RetailBattle::effect_children</code>, <code>LEGAIA_SEAT_EFFECT_CHILDREN</code>, <code>World::install_effect_child_snapshot</code>). Each child&rsquo;s batch is its anim cursor <code>+0x1C</code> less <code>2 + 6 * frame_cursor</code>, looked up in the pack0 pointer table at the pool head&rsquo;s <code>+0x08</code>.</p>
+  <p>The children are the displayed frame&rsquo;s, taken back one walker sweep at a time (<code>rewind_effect_child</code>; the walker sweeps once a vsync):</p>
+  <ul class="bullets">
+    <li>A child whose wait still holds its frame&rsquo;s whole delay entered that frame on the sweep, and steps back onto the previous one at wait <code>0</code>.</li>
+    <li>Any other child gains <code>8</code>.</li>
+    <li>Each takes back one motion step.</li>
+    <li>A child on its first frame within <code>8</code> of its first delay was seeded inside the window and is dropped.</li>
+  </ul>
+  <p>The masters stay the replay&rsquo;s; a frame draws only children (<code>effect_children.rs</code>).</p>
+
+  <h3 id="bb-pool-phase">How far back is the double buffer&rsquo;s phase</h3>
+  <p>Retail keeps two records at <code>0x8007BF30</code> (<code>0x74</code> bytes each, <code>FUN_8001DAF8</code>): a display environment, a draw environment and the ordering table at <code>+0x70</code>. The frame-end flip (<code>0x800171E4..0x80017288</code> in <code>FUN_80016E4C</code>) puts the current record (<code>gp+0x434</code>), flips the index and hands the GPU the table just built. The screen shows the buffer the GPU drew the pass before.</p>
+  <p>Where the state was saved relative to that flip decides how old the screen is:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Saved</th><th>Newest table sits under</th><th>The screen is</th></tr></thead>
+    <tbody>
+      <tr><td>while the CPU still builds its pass</td><td>the current record</td><td>two passes back</td></tr>
+      <tr><td>after the flip</td><td>the other record</td><td>the pass just before the newest table</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The newest table is the one that draws the live children on their current frames rather than on the frames they drew a pass before. The lag is the displayed passes&rsquo; own steps (<code>pass_steps</code>), not <code>display_lag_vsyncs</code>, whose <code>frame_step</code> reads the clamped history entry <code>0x2BC</code> as step <code>3</code> on a battle state where the frame driver stepped <code>4</code>.</p>
+  <p><strong><code>gimard_burning_attack</code> is an after-flip state with a clamped history.</strong> A PCSX-Redux film of the same cast from <code>gimard_summon_visible</code> (<code>autorun_effect_pool_film.lua</code>, <code>effect_pool_film_match.py</code>) reproduces the capture&rsquo;s pool exactly at vsync <code>325</code> and its displayed frame to an MAE of <code>0.2</code> at <code>329</code>. The walker runs four sweeps a pass, and the frame on screen drew the previous pass&rsquo;s ten children, not those of the pass two back that six sweeps of rewind had approximated.</p>
+  <p>Seated at the film&rsquo;s own pools, the candidates score:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Pool seated</th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td>the previous pass</td><td class="num"><code>.873</code></td></tr>
+      <tr><td>the RAM&rsquo;s pass</td><td class="num"><code>.805</code></td></tr>
+      <tr><td>two passes back</td><td class="num"><code>.806</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The reader lands the previous pass (<code>.872</code>, against <code>.838</code> on the rewound pass).</p>
+  <p>Two of that pass&rsquo;s children (slots 8 and 9) retire before the RAM&rsquo;s pass and are not recovered: an after-flip state&rsquo;s older table is already cleared for the next pass, so nothing in RAM says when a dead slot retired. They are worth <code>.001</code>.</p>
+  <p>What remains on the frame is the creature and camera, which the image gate still places two passes back - correctly, since its logic words are a pass further on (<a href="#the-double-buffers-phase-is-a-draw-tick-phase">the double buffer&rsquo;s phase is a draw-tick phase</a>).</p>
+
+  <h3 id="bb-pool-retired">A child the walker retired inside the window</h3>
+  <p>A child the walker retired inside the window is the other edge, and it is still on screen. Retirement zeroes only the slot&rsquo;s frame count. The mirror, the position and the batch survive, and the anim cursor has run past the batch end by the retirement overrun (the frame loop keeps striding while the delay byte it lands on is zero).</p>
+  <p>The slot does not say when it retired; the older ordering table does, while it still holds its pass. Take a dead slot whose frame <code>k</code> quad (atlas rect, CLUT, page, brightness, mirror order) that table holds beyond what the live children account for there. That slot is taken as on frame <code>k</code> that pass, at the longest wait that still retires it within the newest pass, then taken back to the displayed pass (<code>retired_children</code>).</p>
+  <p><code>battle_gimard_tail_fire_a</code>&rsquo;s slot 6 is one: a flame puff the older table draws at <code>x 148..238</code> with brightness <code>18</code> and the newer one not at all. It is the faint haze left of the flame on the displayed frame (image <code>.941</code> to <code>.962</code>).</p>
+
+  <h3 id="bb-pool-checks">What the seat is checked against, and what it is worth</h3>
+  <p>Every billboard the image child draws lands where retail&rsquo;s packet does. <code>LEGAIA_DIAG_FX_ALL</code> prints each quad&rsquo;s screen bounds, and on <code>battle_gimard_tail_fire_a</code> the near puff spans <code>x 138..241, y 101..203</code> against the older table&rsquo;s <code>138..240, 101..203</code>.</p>
+  <p><strong>An empty pool is seated too.</strong> A readable pool with no live child is seated as an empty set (<code>RetailBattle::effect_children</code> is <code>None</code> only when the state holds no pool). A replay that reaches the capture behind retail&rsquo;s clock still carries children retail&rsquo;s walker has retired. In <code>rim_elm_gimard_seru_capture_before</code> the replayed Gimard is still on its approach clip. That clip&rsquo;s eight dust puffs drew a glow at its feet, while retail&rsquo;s pool held only the spent master.</p>
+  <p>The fire clouds are the largest single term on the enemy-attack states:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>State</th><th>With the children</th><th>Without</th></tr></thead>
+    <tbody>
+      <tr><td><code>battle_gimard_tail_fire_a</code></td><td class="num"><code>.925</code></td><td class="num"><code>.822</code></td></tr>
+      <tr><td><code>battle_gimard_tail_fire_b</code> (<code>_b</code>)</td><td class="num"><code>.897</code></td><td class="num"><code>.807</code></td></tr>
+      <tr><td><code>gimard_burning_attack</code></td><td class="num"><code>.817</code></td><td class="num"><code>.786</code></td></tr>
+      <tr><td><code>rim_elm_gimard_victory</code></td><td class="num"><code>.891</code></td><td class="num"><code>.888</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+</section>
+
+<section class="doc-section" id="the-double-buffers-phase-is-a-draw-tick-phase">
+  <h2>The double buffer&rsquo;s phase is a draw-tick phase</h2>
+  <p>The phase reader lives in one place, <code>retail_compare_battle::display_lag</code> (<code>display_phase</code>). It sets the newest ordering table, found from the effect pool&rsquo;s live children or from the battle floor under the live camera, against the record the frame-end flip has moved to.</p>
+  <p>Only the effect children read it, because only state the draw tick writes is one pass behind the screen on an after-flip capture. The render dispatcher runs the tick pass (the actors&rsquo; anim ticks, the camera walker, the module ticks, the HUD glides) before the draw tick, and an after-flip state is saved inside the next pass&rsquo;s draw: <code>gimard_burning_attack</code>&rsquo;s current table holds 242 packets of the next pass while its pool still holds the pass the screen follows.</p>
+  <p>So the logic words of such a capture already belong to the next pass, and they stand two passes past the displayed frame, as on a capture saved mid-pass.</p>
+  <h3 id="bb-phase-routing">Routing every consumer through the phase was measured and reverted</h3>
+  <p>Routing every consumer through the phase measured that way moved six images over 86 retail battle states and six field states, one up and five down:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th><code>image</code></th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>cort_evolved_ultra_charge_mid_cast</code></td><td><code>.988</code> to <code>.990</code></td><td></td></tr>
+      <tr><td><code>gimard_burning_attack</code></td><td><code>.872</code> to <code>.712</code></td><td>its module walk yaw taken back one pass instead of two</td></tr>
+      <tr><td><code>battle_vahn_tri_somersault_super</code></td><td><code>.948</code> to <code>.912</code></td><td></td></tr>
+      <tr><td><code>cort_evolved_final_crisis_mid_cast</code></td><td><code>.997</code> to <code>.970</code></td><td></td></tr>
+      <tr><td><code>cort_mystic_circle_mid_cast</code></td><td><code>.991</code> to <code>.970</code></td><td>moved on the step alone</td></tr>
+      <tr><td><code>s5_tetsu_battle</code></td><td><code>.996</code> to <code>.995</code></td><td></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>cort_mystic_circle_mid_cast</code> moved on the step alone: reading a clamped history entry as a step-<code>4</code> pass for every consumer (the frame driver&rsquo;s own rule for that pass) lengthened a lag the consumers were measured on at the history-max step <code>3</code>.</p>
+  <p>The routing is reverted; the two-pass law and <code>frame_step</code> stand for every logic consumer.</p>
+  <h3 id="bb-phase-fades">The screen fades read their own table</h3>
+  <p>The fade actor links its <code>POLY_F4</code> (<code>0x2B</code>, OT bucket <code>1</code>) into the table of the pass it steps for, so the table holding that quad places the fade whatever the logic words did (<code>fade_passes_back</code>).</p>
+  <p><code>palma_summon_mid_cast</code> and <code>horn_summon_mid_cast</code> are saved with the current table still empty and the other one carrying the flash-out at the RAM actor&rsquo;s own value (<code>199</code>, <code>197</code>). Their screens are one 5-bit step brighter than that table&rsquo;s raster (<code>scripts/mednafen/ot-raster.py</code>): one pass of a fade draining <code>2.125</code> a vsync, where the two-pass law stood the replay&rsquo;s flash a pass too young.</p>
+  <p>Gating those frames a pass later on the fade moved their sparks off retail&rsquo;s (<code>horn</code> <code>image</code> <code>.985</code> to <code>.979</code>). So the gate keeps the law, and the image child steps only the fades on, by <code>display_lag - display_fade_lag</code> vsyncs, after the gate&rsquo;s own flash alignment (<code>LEGAIA_SEAT_FADE_LEAD</code>, <code>World::lead_screen_fades</code>).</p>
+
+</section>
+
+<section class="doc-section" id="the-keyframe-each-body-stands-on">
+  <h2>The keyframe each body stands on</h2>
+  <p>A looping clip - every idle stance - is a clock of its own, and the replay reaches a capture&rsquo;s phase on the pad path&rsquo;s clock, not retail&rsquo;s. A seat that lands the right phase still draws each body mid-sway at whatever keyframe the replay left it on. A drive that commits a member&rsquo;s Spirit instead of an Attack reaches the same surface four ticks sooner and moves every idle by a quarter of a keyframe (<code>arts_bar_ideal_noa_fangs</code>).</p>
+  <h3 id="bb-clip-cursor-read">Reading the cursor the screen showed</h3>
+  <p><code>RetailBattle::clip_cursors</code> reads each pool slot&rsquo;s playing clip <code>+0x1D9</code> and its anim node&rsquo;s cursor <code>*(+0x22C) + 0x68</code> (12.4 sixteenths of a keyframe), and takes the cursor back to the frame on the screen. The display shows the frame built two game frames before the RAM&rsquo;s (<code>display_lag_vsyncs</code>), and each frame advances the cursor by <code>(frame step * +0x21D * entry +0x78) &gt;&gt; 1</code>, or <code>&gt;&gt; 2</code> for a Slowed member&rsquo;s idle.</p>
+  <p class="provenance"><code>FUN_80047430</code>, <code>0x800476D8..0x80047764</code>.</p>
+  <p>Where the record ring <code>+0x234</code> holds the node&rsquo;s own record back to the displayed slot, the cursor ring <code>+0x17A</code> names that frame&rsquo;s cursor outright (<code>ram_read::displayed_clip_cursor</code>; the anim tick stamps both, <code>0x80047E58..0x80048060</code>). The walk back cannot see two things the ring does:</p>
+  <ul class="bullets">
+    <li>a natural-end re-commit inside the lag, which zeroes the node cursor and drops the overshoot (<code>0x8004B068</code>);</li>
+    <li>a state saved inside the draw tick, whose node word holds a ghost&rsquo;s older ring cursor (<code>0x8004950C</code>, restored at <code>0x80049568</code>).</li>
+  </ul>
+  <p>A RAM cursor is never below zero: the tick only adds, and the commit, the set-up&rsquo;s random idle phase (<code>rand() % frames &lt;&lt; 4</code> at <code>0x80051574</code>) and the loop window store none. So a walked-back cursor below zero is the arithmetic crossing a commit, never a state of the clip player.</p>
+  <p><code>battle_jou_gala_finisher_results_retail</code>&rsquo;s Gala holds node <code>0</code> (the ring&rsquo;s slot 3) over ring <code>36, 24, 12</code>. Walked back to <code>-24</code> and wrapped onto the idle&rsquo;s tail, the still read <code>image</code> <code>.977</code>; on the ring&rsquo;s <code>12</code>, <code>.988</code>.</p>
+  <h3 id="bb-clip-which-seats">Which bodies are seated</h3>
+  <p>The image child lands each slot on that cursor on the capture frame (<code>LEGAIA_SEAT_BATTLE_CLIPS</code>, <code>World::seat_battle_clip_cursor</code>) when it plays the same clip and the clip loops. Two kinds of clip are left on the replay&rsquo;s clock:</p>
+  <ul class="bullets">
+    <li>a one-shot, which started with its action;</li>
+    <li>while an action is in flight, ahead of the Done band <code>0x50..=0x5A</code>, the acting seat and its target, whose clips run with the action the seed has already placed.</li>
+  </ul>
+  <p>The second rule has exceptions, each a span in which the action stages no clip on the body, so the loop&rsquo;s cursor is still time since the loop began:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Span</th><th>Who is seated</th><th>Why the loop is still its own clock</th></tr></thead>
+    <tbody>
+      <tr><td>the capture-class band <code>0x6F..=0x71</code></td><td>both, while they idle (clip <code>0</code>)</td><td>its slot-B module paces itself on its own countdown and stages no clip on either seat</td></tr>
+      <tr><td>the setup passes <code>0x0A</code> / <code>0x0B</code> ahead of the seed</td><td>both</td><td>they have staged nothing yet and count as out of flight</td></tr>
+      <tr><td>the summon band&rsquo;s invoke and freeze <code>0x32..=0x34</code></td><td>the victim</td><td>they stage no clip on the victim before the module&rsquo;s hit</td></tr>
+      <tr><td>the seed <code>0x0C</code>, and an Attack arm <code>0x14</code> whose body has not run</td><td>both</td><td>the action&rsquo;s own clips start with the approach <code>0x14</code> stages</td></tr>
+      <tr><td>a monster melee, approach <code>0x14</code> through the strike loop <code>0x1E</code></td><td>the target, while it idles</td><td>the hit that stages its reaction has not landed</td></tr>
+      <tr><td>a party strike ahead of the first swing&rsquo;s commit</td><td>the monster target</td><td>the commit that steps the attacker to its body pair has not run</td></tr>
+      <tr><td>a monster cast&rsquo;s cast band <code>0x28..=0x2F</code></td><td>the party target, idling</td><td>the band stages nothing on the victim before the hit</td></tr>
+      <tr><td>the strike loop <code>0x1E</code> with the first swing staged</td><td>the acting monster, idling</td><td>the idle runs from the end of its walk or close-in</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The measured cases behind those rows:</p>
+  <ul class="bullets">
+    <li><strong>Setup passes.</strong> <code>rikuroa_caruban_pre_fire_breath</code>&rsquo;s Caruban fills the frame: <code>.675</code> to <code>.938</code>.</li>
+    <li><strong>Summon invoke and freeze.</strong> <code>gimard_summon_start</code>&rsquo;s idling Gobu Gobu reads its loop&rsquo;s own clock (<code>.955</code> to <code>.979</code> on the battle-frame cadence, where the replay&rsquo;s loop phase had drifted two keyframes).</li>
+    <li><strong>Capture-class band.</strong> <code>zeto_big_wave_mid_cast</code>&rsquo;s caster idles through PROT 0946&rsquo;s band in a close-up the sway fills, and seated on retail&rsquo;s cursor the frame reads <code>.959</code> against <code>.520</code>.</li>
+    <li><strong>The seed&rsquo;s own passes.</strong> On the seed <code>0x0C</code>, and on an Attack arm <code>0x14</code> whose body has not run (the yaw counter still on the seed&rsquo;s <code>0x200</code> rung), both bodies still sway on their idle loops: <code>super_queue_replace_*</code> <code>image</code> <code>.926</code> to <code>.938</code>.</li>
+    <li><strong>A monster melee&rsquo;s target.</strong> Nothing else in the action touches its loop: <code>battle_korb2_warhalf_strike</code>&rsquo;s Vahn is walked onto at idle cursor <code>0</code> on the displayed frame.</li>
+    <li><strong>A party strike&rsquo;s monster target.</strong> <code>battle_ropeway_party_noa_sonic_javelin_open</code>&rsquo;s Orb, whose idle bob stood it a sphere&rsquo;s height off retail&rsquo;s: <code>.794</code> to <code>.854</code>.</li>
+    <li><strong>A monster cast&rsquo;s party target.</strong> <code>battle_nilboa_aluru_v2_aluru_cannon_mid_cast</code>&rsquo;s Vahn, a close-up, <code>.874</code> to <code>.964</code>; <code>battle_deene_ironman_jagged_earth_mid_cast</code> <code>.871</code> to <code>.961</code>; <code>battle_tower_guardian_windhash_mid_cast</code> <code>.930</code> to <code>.997</code>.</li>
+  </ul>
+  <p>Two boundaries were measured the other way, and are why the rule is no wider:</p>
+  <ul class="bullets">
+    <li><strong>An idle seat in flight outside the capture-class band</strong> may have just come off the action&rsquo;s own clip. Seating it cost a block each on <code>nivora_duel_mid_blazing_slash</code>, <code>player_steal_skeleton_banner</code> and <code>vera_summon_mid_cast</code>.</li>
+    <li><strong>A party strike&rsquo;s monster target after the first swing&rsquo;s commit.</strong> That commit steps the attacker along the range law to the target&rsquo;s body pair (<code>0x8004BF7C..0x8004C118</code>), which the replay&rsquo;s own idle phase decided, and a loop re-seated after it stands the body where the step never measured (<code>minigame_muscle_dome_retail_red_piura_vahn_strike</code> <code>.987</code> to <code>.967</code>).</li>
+  </ul>
+  <h3 id="bb-clip-reactions">Reactions</h3>
+  <p><strong>A party target already on its reaction</strong> (<code>2</code>, <code>3</code>, <code>4</code>, <code>5</code> or <code>0x0B</code>) is seated too, on the reaction channel it plays. The reaction starts on the hit, which the replay lands on its own clock, and a knockdown carries the whole body in the two game frames the display lags the RAM by.</p>
+  <p><code>battle_gimard_tail_fire_b</code>&rsquo;s Vahn reads knockdown cursor <code>72</code> in the RAM and <code>56</code> on the displayed frame. Retail&rsquo;s own RAM-frame ordering table already draws him sprawled (his packets at screen rows <code>126..174</code>) where the frame on screen shows him upright mid-fall. Seated on <code>56</code> the frame reads <code>.809</code> against <code>.782</code>. A displayed cursor below zero predates the hit and is left alone.</p>
+  <p><strong>A monster target is seated on one reaction:</strong> the get-up a killed monster rises on for the absorb, with a Seru staged in <code>ctx[+0x269]</code> (the commit&rsquo;s death arm, <code>0x8004B688..0x8004B6A0</code>). Its knockdown started on the replay&rsquo;s hit too, and the replay&rsquo;s can still be falling where retail&rsquo;s has ended.</p>
+  <p><code>rim_elm_gimard_seru_capture_before</code> holds Gimard sixteen keyframes into its get-up (<code>+0x1D9 = +0x1DA = 4</code>, <code>+0x1DC = 4</code>, the history ring at <code>+0x17A</code> showing the knockdown&rsquo;s last keyframe seventeen frames back) where the replay&rsquo;s knockdown had two keyframes left. The seat runs the knockdown&rsquo;s natural end first - the death arm, the fade&rsquo;s arm <code>2</code>, the get-up commit - and then lands the get-up&rsquo;s cursor (<code>.971</code> to <code>.981</code>, with the fade&rsquo;s additive draw <a href="../subsystems/battle-actor-rendering.html#tint">restored</a>).</p>
+  <p>A monster&rsquo;s other reactions stay on the replay&rsquo;s clock: seated on its knockdown, <code>rim_elm_gimard_victory</code> read <code>.888</code> to <code>.883</code>.</p>
+  <h3 id="bb-clip-downed">A downed party member kneels</h3>
+  <p>A downed party member holds entry <code>8</code>, the kneel that re-commits itself at every natural end (<a href="../subsystems/battle-actor-rendering.html#ladder">the commit&rsquo;s clip-tag ladder</a>), with <code>+0x1D9 = 8</code>. The bar seed lands its HP at zero without the fall that leads there, so the body stood on its idle and the cursor seed, which lands only on the clip a body plays, never applied: <code>zora_glare_petrify_pre</code>&rsquo;s Noa stood behind Vahn where retail&rsquo;s kneels.</p>
+  <p>The bar seed now puts a party member it lands at zero HP on the kneel (<code>World::seat_downed_kneel</code>), on the headless side as in the child, and a clip seed of <code>8</code> lands its cursor. The kneel&rsquo;s pose centroid moves the body pair the framings read: Noa&rsquo;s stands at <code>(920, -461)</code>, retail&rsquo;s <code>(920, -463)</code>, where her idle stood at <code>(803, -313)</code>.</p>
+  <p>The member also sits out every replayed round, so the heading its fall left it on is seeded with its ground pair, as a spent combatant&rsquo;s is (<code>RetailBattle::seeded_facing</code>): Noa&rsquo;s kneel faces <code>3723</code>, and drawn along the engine&rsquo;s <code>0</code> it spread across the frame.</p>
+
+</section>
+
+<section class="doc-section" id="hits-already-landed">
+  <h2>Hits already landed</h2>
+  <p>A capture inside an action after its hits holds the victims&rsquo; HP with those hits taken. The drive (and a replayed cast) plays the action from its prompt and deals them again, so a bar seeded with the capture&rsquo;s HP reads every landed hit twice: <code>battle_gimard_tail_fire_a</code> showed Vahn&rsquo;s <code>154</code> less a second Tail Fire.</p>
+  <h3 id="bb-hits-ring">The damage-number ring says which hits are the action&rsquo;s own</h3>
+  <p>The action seed <code>0x0C</code> zeroes its push count <code>ctx[+0x273]</code> and cursor <code>ctx[+0x262]</code> (<code>0x801E2C3C</code> / <code>0x801E2C40</code>). Every push (<code>FUN_801F44A0</code>, inlined in the monster cast tick and the melee kernel) stores the amount at <code>ctx[+0x83C + i*4]</code> and the pool slot at <code>ctx[+0x318 + i*2]</code>. So past the seed, entries <code>0..count</code> are this action&rsquo;s hits, and the seed adds each back onto its slot&rsquo;s bar (<code>RetailBattle::action_hits</code>, <code>pre_action_hp</code>).</p>
+  <p>Four cases are left alone or handled apart:</p>
+  <ul class="bullets">
+    <li><strong>A push not yet on the bar.</strong> The monster cast tick stores the HP beside its push (<code>0x801E1960</code>), but the melee kernel banks each swing in the victim&rsquo;s word <code>+0x00</code> (<code>0x801EDB40</code>) and takes the whole bank off <code>+0x14C</code> later (<code>0x801EEA3C</code>, zeroed at <code>0x801EEA74</code>). What the bank still holds is not added back (<code>battle_vahn_tri_somersault_super</code>: <code>242</code> pushed, <code>442</code> banked, the monster at full HP).</li>
+    <li><strong>A capture ahead of the seed</strong> (the round states and <code>0x0C</code> itself). The ring is the previous action&rsquo;s.</li>
+    <li><strong>A count past the ring&rsquo;s eight entries.</strong> The ring has lost its first hits.</li>
+    <li><strong>A slot the action left at <code>0</code></strong> keeps its HP: reviving a kill is <a href="retail-compare-battle-drive.html#driving-to-the-phase"><code>action_victims</code></a>&rsquo; job.</li>
+  </ul>
+  <p>The HP channels still score the seed against the capture, so the snapshot they read is taken with the hits landed.</p>
+  <h3 id="bb-hits-melee-seed">A party melee capture seeds the replay with its hits</h3>
+  <p>The replay deals those hits again on its own stream, and its damage rolls are not retail&rsquo;s. The amounts move more than the bars: a combo&rsquo;s closing hit commits the defender&rsquo;s knockdown <code>+0x1F1</code> when the string&rsquo;s total passes a quarter of a survivor&rsquo;s maximum (<a href="../subsystems/battle-action-helpers.html">battle action helpers</a>), and the knockdown&rsquo;s get-up ends on a root step of hundreds of units.</p>
+  <p><code>noa_levelup_fight_pre</code>&rsquo;s Noa totals <code>19</code> on Gobu Gobu&rsquo;s <code>76</code> - no more than the quarter, so he flinches and stands - where the replay rolled <code>21</code>, knocked him down and stood the fight 300 units and 74 yaw units off.</p>
+  <p>So a party melee capture seeds the replay with its hits (<code>legaia_engine_capture::melee_hits</code>, <code>LEGAIA_BATTLE_MELEE_HITS</code> for the image child). The seed carries two things:</p>
+  <ul class="bullets">
+    <li>the ring&rsquo;s pushes in order, each landing its amount where the ring still holds it (an amount reads <code>0</code> once its number has left the screen);</li>
+    <li>the string&rsquo;s total <code>DAT_8007BD14</code> - the <code>TOTAL</code> the combo cluster draws, which the melee kernel&rsquo;s HP write stores - which the hit that lands the total completes (<code>BattleState::forced_melee_total</code>).</li>
+  </ul>
+  <p>The rolls still draw, so the stream advances as retail&rsquo;s did. <code>noa_levelup_fight_pre</code> reads <code>camera</code> <code>.970</code> to <code>1.000</code> and <code>image</code> <code>.790</code> to <code>.996</code>.</p>
+  <p><strong>Unknown amounts.</strong> An unknown amount ahead of a known one leaves the known tail its room, and the last unknown hit ahead of a tail the ring still holds whole takes what the total leaves after it, so that tail lands its own captured amounts.</p>
+  <p><strong>A string longer than the ring has wrapped it.</strong> Push <code>i</code> sits in entry <code>i mod 8</code>, the cursor <code>ctx[+0x262]</code> folding from the seed&rsquo;s zero, so the newest eight are read there and each older push is an unknown amount on the slot its overwriter struck. The count still names the string and the total still lands.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th>Pushes</th><th>Replayed unseeded</th><th>Retail</th></tr></thead>
+    <tbody>
+      <tr><td><code>gaza2_card_pre_neo_star_slash</code> (Noa&rsquo;s Hyper Art)</td><td class="num">nine</td><td><code>5 HIT</code> / <code>TOTAL 507</code></td><td><code>9 HIT</code> / <code>TOTAL 766</code></td></tr>
+      <tr><td><code>cort_evolved_card_pre_doomsday</code></td><td class="num">ten</td><td><code>TOTAL 1897</code></td><td><code>1978</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="bb-hits-row-aimed">A party row-aimed cast puts its amounts in the value window</h3>
+  <p>A party <strong>row-aimed</strong> cast (Theeder&rsquo;s <code>0x82</code>, and <code>0x86</code> / <code>0x8D</code> / any every-enemy cast) pushes each struck seat on the ring with a <code>0</code> amount and adds the hit to its row&rsquo;s halfword in the value window <code>0x801F6980</code> instead (rows listed at <code>0x801F6978</code>, <a href="../subsystems/battle-hud.html#value-rows">battle HUD</a>).</p>
+  <p>Where every push of the action reads <code>0</code>, <code>action_hit_sequence</code> and <code>action_hits</code> take each listed seat&rsquo;s amount off the window, so the bars are seeded ahead of the hits and the replay&rsquo;s cast lands retail&rsquo;s amounts. The seed rides an in-flight cast too (<code>SeedPlan::Cast</code>, seeded with <code>LEGAIA_BATTLE_INFLIGHT</code> on both sides). The module&rsquo;s own roll (<code>World::summon_module_roll</code>) or the fold takes the struck seat&rsquo;s push wherever it sits, the module&rsquo;s push order (<code>3 / 5 / 4</code>) not being the fold&rsquo;s.</p>
+  <p><code>theeder_summon_value_rows_rising</code> read rows <code>279 / 274 / 280</code> against retail&rsquo;s <code>270 / 270 / 283</code> and <code>enemy_hp</code> <code>.75</code>; seeded, the rows match and <code>enemy_hp</code> is <code>1.0</code>. This is a harness seat: the rolls still draw.</p>
+  <h3 id="bb-hits-blocked">The ring also counts the string: blocked swings</h3>
+  <p>A blocked swing skips the melee kernel&rsquo;s damage body (<code>bne s7,zero,0x801EE6D4</code> at <code>0x801ECB60</code>) and with it the push, so the ring holds one entry per hit that connected, and the block itself is a <code>rand()</code> roll (<a href="../subsystems/battle-formulas.html#block-roll">block roll</a>).</p>
+  <p><code>battle_melee_hit_spark</code>&rsquo;s Vahn queues three swings and Somersault against a Gimard that can block, and the ring holds three pushes - two expired, then the art&rsquo;s <code>15</code> of <code>29</code>: one swing was blocked. A replay that connected all four handed the third swing the <code>15</code> and the art the <code>2</code> left of the total, drew <code>2</code> on screen and knocked Gimard <code>28</code> units further.</p>
+  <p>A party melee capture therefore wants a stream whose drive pushes as many party hits as the ring holds (<code>EngineBattle::action_pushes</code>, the engine&rsquo;s <code>BattleState::party_melee_pushes</code> across the drive). A stream that reaches the phase on another count is kept as the fallback while the rest are tried, and the first such run is kept when none matches. On the matching stream the frame draws <code>15</code> and Gimard stands on his captured <code>(-6, 405)</code>.</p>
+  <h3 id="bb-hits-own-clip">Which pushes the capture&rsquo;s own clip landed</h3>
+  <p>The ring&rsquo;s timers also say which pushes the capture&rsquo;s own clip landed. An entry&rsquo;s timer gains <code>0x10</code> a vsync, and the close-up accumulator <code>ctx[+0x87C]</code> gains <code>8</code> since the acting clip&rsquo;s commit, so a push under twice the accumulator is the clip&rsquo;s. On <code>battle_melee_hit_spark</code> the accumulator reads <code>256</code>, the <code>15</code> stands at <code>288</code> and the two expired pushes at <code>608</code>.</p>
+  <p>The seed carries that count with the clip id (<code>MeleeHitSeed::own_clip</code>, <code>@clip:pushes</code> on the env form), and a hit from another clip that reaches those entries takes an unknown amount instead (<code>BattleState::forced_melee_own_clip</code>). So where the image child&rsquo;s stream connects a swing retail&rsquo;s Gimard blocked, the Somersault still lands its <code>15</code>.</p>
+  <h3 id="bb-hits-monster-cast">A monster&rsquo;s cast pushes on the same ring</h3>
+  <p>A monster&rsquo;s cast (<code>+0x1DE == 2</code> on a monster seat) pushes its hits on the same ring, and its replay seeds them the same way: the cast&rsquo;s hit on the ring&rsquo;s front slot takes the pushed amount (<code>World::cast_spell_on_slots</code>). <code>battle_gimard_tail_fire_*</code> push <code>16</code> on Vahn, which the replay rolled as <code>14</code> per vsync and <code>17</code> on retail&rsquo;s cadence, and the <code>DAMAGE</code> readout and the HP bar in the frame now read retail&rsquo;s.</p>
+
+</section>
+
+<section class="doc-section" id="the-shot-an-earlier-actor-left">
+  <h2>The shot an earlier actor left</h2>
+  <p>A pre-cast capture parks in <code>0x0A</code> behind whoever acted before the caster, and the camera still <a href="../subsystems/battle-stage-camera.html#between-actors">frames that actor</a>, landed. The drive runs a spent party member&rsquo;s Spirit ahead of the caster in its own key order and sits a spent monster out, so its last actor is often not retail&rsquo;s and sometimes cannot be.</p>
+  <p>When the seat <code>ctx[+0x13]</code> reads a spent key (<code>camera_align::prior_framing</code>; a live key means the prompt&rsquo;s case 9 has framed since), the steer token <code>e</code> stands the camera on the framing law over the capture&rsquo;s inputs: category, target, style and depth, on the captured ground. The score still tests the engine&rsquo;s case 6 and case 8: no pose is read from retail but the orbit&rsquo;s yaw clock.</p>
+  <p>Nothing else writes a heading ahead of the seed, so every placed combatant takes its captured one (<code>seeded_facing</code>).</p>
+  <p><strong>The child&rsquo;s frame takes one more step.</strong> The bits read clear in RAM (the <code>0x5A</code> sweep, and no ghost below state <code>0x0B</code>), yet the displayed frame is two passes older, from the last actor&rsquo;s Done tail, so a monster near the camera draws as a <a href="../subsystems/battle-actor-rendering.html#the-near-camera-ghost-pass-fun_8004dc68">near-camera ghost</a> (<code>World::refresh_prior_action_ghost</code>). <code>ropeway_curry_devil_pre_cross_beam</code> read <code>.540</code> with the Curry Devil solid across the frame and <code>.883</code> with it ghosted.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th><code>camera</code></th><th><code>image</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>kor_ghost_knight_pre_v_windhash</code></td><td><code>.593</code> to <code>1.0</code></td><td><code>.254</code> to <code>.925</code></td></tr>
+      <tr><td><code>chitei2_kemaro_v2_pre_lava_breath</code></td><td><code>.638</code> to <code>1.0</code></td><td><code>.256</code> to <code>.887</code></td></tr>
+      <tr><td><code>ropeway_curry_devil_pre_cross_beam</code></td><td><code>.655</code> to <code>1.0</code></td><td><code>.266</code> to <code>.883</code></td></tr>
+      <tr><td><code>deene_garnet_pre_heal</code></td><td><code>.590</code> to <code>1.0</code></td><td><code>.363</code> to <code>.932</code></td></tr>
+      <tr><td><code>rugi_rogue_pre_rogue_wind</code></td><td><code>.564</code> to <code>1.0</code></td><td><code>.507</code> to <code>.959</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+</section>
+
+<section class="doc-section" id="rewards-already-granted">
+  <h2>Rewards already granted</h2>
+  <p>A capture on the results frame or after it (<code>SpanGate::Results</code> / <code>Exit</code>) holds the party past the EXP grant and the level-up applier <code>FUN_801E9504</code>. The seed replays the fight, which grants again, so <code>RetailObs</code> takes the grant back first. Two grants are taken back.</p>
+  <dl class="kv">
+    <dt>EXP + level-up</dt>
+    <dd>
+      <p><strong>How the capture shows it.</strong> Every living member holds the share <code>gp+0xA04</code>. A levelled member carries its level-up byte <code>ctx[+0xE + k]</code> (the level-up window&rsquo;s mask) and a record stat window <code>+0x11C..+0x12D</code> apart from the live window it is mirrored into one phase later.</p>
+      <p><strong>Take-back.</strong> <code>retail_compare_battle::ungrant_results_rewards</code>: remove the share; on a member with its byte raised, restore the live values and lower the level byte by one (<code>noa_levelup_banner</code>).</p>
+    </dd>
+    <dt>Magic level-up</dt>
+    <dd>
+      <p><strong>How the capture shows it.</strong> The summon return&rsquo;s level check <code>FUN_801E70BC</code> bumps the cast spell&rsquo;s level byte and stores the banner element <code>0x65</code> on <code>ctx[+0x26]</code> (<code>0x801E723C</code>), which the next action seed clears.</p>
+      <p><strong>Take-back.</strong> <code>retail_compare_battle::ungrant_magic_level_up</code>: lower that spell&rsquo;s level on the acting member&rsquo;s record by one, and leave its XP so the replayed cast levels it again (<code>shiny_refactor_gimard_levelup</code>).</p>
+    </dd>
+  </dl>
+  <p>Without the take-back the replay grants nothing the second time, and the engine frame shows no &ldquo;level increased&rdquo; line or banner.</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">The stat windows alone are no witness of a level-up</p>
+    <p>The two windows part for good on a member the applier never touched, whose live window carries what the record&rsquo;s never sees. <code>battle_jou_noa_finisher_hold_retail</code>&rsquo;s Noa, level 99, holds <code>+0x124 = 398</code> against the live <code>+0x112 = 477</code> from the fight&rsquo;s opening on. Read off the windows she went back to 98 for the replay to level again, under a &ldquo;Noa&rsquo;s level increased!&rdquo; line retail&rsquo;s frame never showed. The level-up byte is the gate.</p>
+  </div>
+  <p><strong>The drop is the report&rsquo;s own.</strong> The drop roll draws <code>rand()</code> behind the members&rsquo; level-ups (<code>0x8004F3D8..0x8004F5A0</code>), on a stream the replay does not share. A won capture on the results frame or past it reads the report buffer <code>ctx + 0xA9</code> for the drop row&rsquo;s item escape <code>0xC2 &lt;item&gt;</code>, or the <code>G.</code> it ends on without one (<code>RetailBattle::results_drop</code>). The drive seeds that outcome (<code>ActionSteer::loot</code>, <code>BattleState::forced_drop</code>): the roll still draws.</p>
+  <p>Rolled on the replay&rsquo;s own stream, <code>battle_jou_gala_finisher_hold_retail</code> showed a Healing Flower row retail&rsquo;s report does not have. With the level-up gate the two finisher holds read <code>image</code> <code>.841</code> to <code>.991</code> (Gala) and <code>.861</code> to <code>.994</code> (Noa), harness only.</p>
+
+</section>
+
+<section class="doc-section" id="field-script-state-and-surprise-openings">
+  <h2>Field script state and surprise openings</h2>
+  <p>Four things the fight inherits from outside its own rounds are handled here: a dialogue the field left parked, clip ends that depend on the renderer, an opening the entry rolled as a surprise, and HP a capture probe restored.</p>
+  <h3 id="bb-field-parked-dialogue">A parked dialogue</h3>
+  <p>A settled field carries its script state into the fight: in <code>nilboa</code> the settle leaves the Nivora duel&rsquo;s dialogue parked on a text page when the encounter is forced. Retail cannot show that box over a fight - its pager <code>FUN_801D84D0</code> lives in the field overlay (PROT 0897, slot A), which the battle overlay replaces. The engine matches: <code>World::script_dialog_panel</code>, which both hosts draw the box from, answers <code>None</code> in battle mode.</p>
+  <h3 id="bb-field-clip-ends">Render-coupled clip ends</h3>
+  <p>A battle clip&rsquo;s end is read off the window&rsquo;s pose sampling, so an effect-script spawn can land a few ticks apart between the headless seed and the child (the Delilas Spirit band <code>0x47</code>). Compare a per-tick trace of <code>World::rng_state</code> and the action SM from both sides to find such a split.</p>
+  <h3 id="bb-field-surprise">Surprise openings</h3>
+  <p>A seed whose entry rolled a formation advantage (<code>ctx+0x290</code> / its latch <code>+0x291</code>: a back attack or a pre-emptive strike) is passed over, except on an opening capture (<code>EngineBattle::surprise_opening</code>). A capture of a running fight is not its opening round, and a surprise opening hands one side a round of swings between the HP / MP the seed wrote and the replayed action, which reads as an HP miss.</p>
+  <p><strong>A scripted back attack is not a draw.</strong> A scripted back attack (<code>formation_ambush_scripted</code>, <code>FUN_80051D84</code>&rsquo;s two override arms: monster <code>0xA7</code> Lapis anywhere, <code>0x3D..=0x3F</code> on maps <code>0x0C</code> / <code>0x15</code>) is not a draw. Retail&rsquo;s fight opened on the same round, every stream takes it, and passing them all over scored the first stream at the ambush&rsquo;s prompt. It does not count as a surprise.</p>
+  <p>The party instead stands back on its seeded HP and MP at the first prompt (<code>battle_deene_lapis_strike</code>: Vahn <code>5420</code> against the capture&rsquo;s <code>9999</code>).</p>
+  <p>The capture&rsquo;s initiative keys are a later round&rsquo;s remainder, so they stay off the party for that round. The side lockout (<code>FUN_801DA780</code>, <code>0x801DAA40</code>) zeroes the party&rsquo;s keys, and the capture&rsquo;s live ones seeded over it gave each member a no-input swing retail&rsquo;s ambush never runs (Vahn&rsquo;s took Lapis <code>144</code> below the capture&rsquo;s <code>64800</code>, <code>enemy_hp</code> <code>.750</code>). Unless the capture stands inside the ambush round, the party&rsquo;s keys are seeded <code>0</code>.</p>
+  <p><strong>A capture inside the ambush round.</strong> A capture can also stand inside the ambush round the entry rolled: a monster on its action with <code>ctx[+0x291]</code> latched and every party key the zero the round&rsquo;s seeder left (<code>RetailBattle::in_formation_round</code>, <code>battle_deene_lapis_lapis_wave_mid_cast</code>, whose monster <code>0xA7</code> always ambushes). No prompt comes ahead of that action, so the seed samples the combatant channels at the sweep&rsquo;s end instead of at a prompt the cast has already passed.</p>
+  <h3 id="bb-field-harvest-restores">The harvest probe&rsquo;s restores</h3>
+  <p>A capture whose party maximum the probe raised (<code>LEGAIA_TOUGH=2</code>, <code>RetailBattle::party_seat_pool_raised</code>) carries the probe&rsquo;s HP, restored at every round prompt. A drive that runs rounds ahead of the capture&rsquo;s own makes the same writes at its round prompts (<code>ActionSteer::tough</code>, <code>tough_round_restore</code>), or the monsters&rsquo; swings in those rounds stand on the capture&rsquo;s party.</p>
+
+</section>
+

@@ -13,8 +13,9 @@
 //! `scripts/replays/full_game_spine.toml` lists the main-story milestones in
 //! order. Each names the scene it happens in and a **retail anchor** - a save
 //! on one of the library's memory cards, or a catalogued save state - whose
-//! SC save window (RAM `0x80084140..0x80086140`, the block a memory card
-//! stores) records the party, bag, gold, story flags and position a real
+//! SC save window (the `0x1A18` live bytes at RAM `0x80084140..0x80085B58`
+//! that a memory card's `0x2000` save block holds) records the party, bag,
+//! gold, story flags and position a real
 //! playthrough had there. Part A reads every anchor, checks its own scene
 //! label against the spine, re-runs the ordering test the file's header
 //! describes, and prints the disc route between consecutive milestones over
@@ -107,6 +108,7 @@ mod crossings;
 mod disc_graph;
 mod errands;
 mod fight_choices;
+mod fight_race;
 mod fight_reads;
 pub(crate) mod fight_turn;
 mod interactions;
@@ -132,6 +134,7 @@ use crossings::*;
 use disc_graph::*;
 use errands::*;
 use fight_choices::*;
+use fight_race::*;
 use fight_reads::*;
 use fight_turn::*;
 use interactions::*;

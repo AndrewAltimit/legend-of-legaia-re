@@ -70,6 +70,11 @@ thread_local! {
     /// foes this battle - what the member can count on its next one dealing
     /// ([`finishing_damage`]). The kind is a spell id, or [`ART_KIND`].
     pub(super) static DEALT: std::cell::RefCell<HashMap<(u8, u16), u32>> = Default::default();
+    /// Per (member, typed entry), the least that Arts entry took off the foes
+    /// this battle. Which entry a member types is the gauge's call, so the
+    /// finishing blow counts only the entries the gauge pays for now
+    /// ([`finishing_damage`]).
+    pub(super) static ART_DEALT: std::cell::RefCell<BTreeMap<(u8, Vec<u8>), u32>> = Default::default();
     /// Finished rounds in a row in which two or more members lost HP: a foe
     /// whose party-wide hit has become its every turn ([`spell_heal`]'s
     /// cover).
@@ -142,18 +147,42 @@ pub(super) fn finishing_damage(
     actor: u8,
 ) -> Option<(u32, bool)> {
     let mp = u32::from(w.actors.get(usize::from(actor))?.battle.mp);
+    let gauge = w.actors.get(usize::from(actor))?.battle.spirit_gauge;
+    // An Arts entry counts only while the gauge pays for it: the entry a
+    // member types is the longest the gauge pays for, and one it cannot is
+    // typed as a shorter string. Gala's eight-press entry took 1000..2000 off
+    // Che Delilas at a full gauge; at 58 she typed a five-press string that
+    // took 135, so a kill read off the eight-press measure swung into Che's
+    // special unguarded at 362 HP with the foe at 409, and fell.
+    let art = ART_DEALT.with(|d| {
+        d.borrow()
+            .iter()
+            .filter(|((a, _), _)| *a == actor)
+            .filter(|((_, seq), _)| {
+                let cmds: Vec<legaia_art::Command> = seq
+                    .iter()
+                    .filter_map(|&b| legaia_art::Command::from_byte(b))
+                    .collect();
+                cmds.len() == seq.len() && spirit_pays(w, actor, &cmds, gauge)
+            })
+            .map(|(_, &dmg)| dmg)
+            .max()
+    });
     DEALT.with(|d| {
         d.borrow()
             .iter()
             .filter(|((a, _), _)| *a == actor)
-            .filter(|((_, kind), _)| {
-                *kind == ART_KIND
-                    || w.tables
+            .filter_map(|((_, kind), &dmg)| {
+                if *kind == ART_KIND {
+                    art.map(|a| (a, false))
+                } else {
+                    w.tables
                         .spell_catalog
                         .get(*kind as u8)
                         .is_some_and(|s| mp >= u32::from(s.mp_cost))
+                        .then_some((dmg, true))
+                }
             })
-            .map(|((_, kind), &dmg)| (dmg, *kind != ART_KIND))
             .max()
     })
 }
@@ -184,19 +213,34 @@ pub(super) fn going_for_the_kill(w: &legaia_engine_core::world::World, actor: u8
 /// on a longer cycle (a lone Vahn's `nilboa` fight hits hard every third
 /// round) is not this pattern, and guarding its quiet rounds only costs the
 /// party its attacks.
+///
+/// A cycle of three is read the same way, over six rounds: heavy, quiet,
+/// quiet, heavy, quiet, quiet. Dohati (`dohaty` P2[10]) breathes on the whole
+/// party every third round, about 780 a member, and an unguarded party met
+/// its second breath at a fifth of its HP.
 pub(super) fn big_round_due() -> bool {
-    ROUND_HISTORY.with(|h| {
-        let h = h.borrow();
-        let peak = h.iter().copied().max().unwrap_or(0);
-        if peak == 0 || h.len() < 4 {
-            return false;
-        }
-        // A third of the peak, not half: a heavy round the party guarded
-        // through lands halved and still has to read as heavy.
-        let big = |x: u32| x * 3 >= peak;
-        let back_to_back = h.windows(2).any(|w| big(w[0]) && big(w[1]));
-        let last: Vec<bool> = h[h.len() - 4..].iter().map(|&x| big(x)).collect();
-        !back_to_back && last == [true, false, true, false]
+    ROUND_HISTORY.with(|h| cycle_heavy_due(&h.borrow()))
+}
+
+/// [`big_round_due`] on a round history: the coming round is the heavy one
+/// of a two- or three-round cycle.
+pub(super) fn cycle_heavy_due(h: &[u32]) -> bool {
+    let peak = h.iter().copied().max().unwrap_or(0);
+    if peak == 0 {
+        return false;
+    }
+    // A third of the peak, not half: a heavy round the party guarded
+    // through lands halved and still has to read as heavy.
+    let big = |x: u32| x * 3 >= peak;
+    if h.windows(2).any(|w| big(w[0]) && big(w[1])) {
+        return false;
+    }
+    [2usize, 3].into_iter().any(|period| {
+        h.len() >= 2 * period
+            && h[h.len() - 2 * period..]
+                .iter()
+                .enumerate()
+                .all(|(k, &x)| big(x) == (k % period == 0))
     })
 }
 
@@ -473,10 +517,14 @@ pub(super) fn cort_charged(w: &legaia_engine_core::world::World) -> bool {
 }
 
 /// [`cort_charged`] for one member: it guards when the stance lets it live
-/// through the cast and the cast would drop it, or leave it within one more
-/// hit of dropping, unguarded. Before the party has seen the cast land
-/// ([`AOE_HIT`] still empty), every member above a quarter of its bar
-/// guards.
+/// through the cast and the cast, unguarded, would leave it under the boss
+/// heal line ([`BOSS_HEAL_BELOW_PCT`]) with an eighth's margin. A member left
+/// under the line spends its next turn on a heal, so the stance costs the
+/// party no turn it would have swung, and the cast's share swings by a fifth
+/// between members and casts: a full 3168-HP Noa, read against the 2508 the
+/// last cast took, swung into a cast of 3123 and stood at 45. Before the party
+/// has seen the cast land ([`AOE_HIT`] still empty), every member above a
+/// quarter of its bar guards.
 pub(super) fn wants_cort_guard(w: &legaia_engine_core::world::World, actor: u8) -> bool {
     if !cort_charged(w) {
         return false;
@@ -493,7 +541,7 @@ pub(super) fn wants_cort_guard(w: &legaia_engine_core::world::World, actor: u8) 
     if aoe == 0 {
         return hp > 0 && hp * 4 >= max;
     }
-    hp > aoe * 5 / 8 && hp <= aoe + aoe / 8
+    hp > aoe * 5 / 8 && hp <= aoe + aoe / 8 + max * BOSS_HEAL_BELOW_PCT / 100
 }
 
 /// [`evil_magic_due`] for one member: it guards when the stance lets it
@@ -847,17 +895,11 @@ pub(super) fn spell_heal(w: &legaia_engine_core::world::World, actor: u8) -> Opt
         // heavy hitter heals (`nilboa` P2[20]: Vahn's Spoon in place of a
         // ~2500 Art let the foe reach the party-wide blow it opens its fifth
         // round with, where Gala's ~1200 spell was the cheaper turn to give).
+        // A member's swing is what it took this battle, or what its Miracle
+        // or presses would take where it has measured nothing
+        // ([`expected_turn`]).
         if queued == 0 {
-            let best = |i: usize| {
-                DEALT.with(|d| {
-                    d.borrow()
-                        .iter()
-                        .filter(|((m, _), _)| usize::from(*m) == i)
-                        .map(|(_, &v)| v)
-                        .max()
-                        .unwrap_or(0)
-                })
-            };
+            let best = |i: usize| expected_turn(w, i as u8);
             let mine = best(usize::from(actor));
             let weaker_healer = (0..n).any(|j| {
                 // A member that cannot take its turn casts nothing: Gala
@@ -979,4 +1021,18 @@ fn a_cast_that_lands_nothing_is_a_measured_zero() {
         unlanded_cast(spell, false, false, false, 500, (40, 60)),
         None
     );
+}
+
+#[test]
+fn a_cycle_of_two_or_three_reads_its_heavy_round_next() {
+    // Rogue: heavy every other round.
+    assert!(cycle_heavy_due(&[0, 1800, 200, 1700, 150]));
+    // Dohati: heavy every third round, the last two quiet.
+    assert!(cycle_heavy_due(&[
+        0, 242, 362, 2122, 640, 352, 2158, 320, 275
+    ]));
+    // Mid-cycle: one quiet round since the breath.
+    assert!(!cycle_heavy_due(&[0, 242, 362, 2122, 640, 352, 2158, 320]));
+    // Two heavy rounds back to back is no cycle.
+    assert!(!cycle_heavy_due(&[0, 2000, 1900, 200, 2100, 100, 150]));
 }

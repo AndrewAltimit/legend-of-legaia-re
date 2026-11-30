@@ -168,15 +168,35 @@ fn gp0_rgb(word: u32) -> u32 {
 /// caller derives from the transition clock - see the tile arm's
 /// stale-view-matrix note.
 ///
-/// PORT: FUN_801CFDA0
-/// PORT: FUN_801D0370
-/// REF: FUN_8005BAC8 (RotTransPers4; returns `SZ3 >> 2`)
+/// The live path is [`emit_particle_field_in_view`], which carries the port
+/// (this is it at `extra = 0`, the form the differential drives).
 pub fn emit_particle_field(
     grid: &mut [crate::battle_intro_particles::IntroParticle],
     style: &ParticleTickStyle,
     elapsed: &mut i16,
     frame_step: u8,
     emit: bool,
+    prims: &mut Vec<ScreenPrim>,
+) -> bool {
+    emit_particle_field_in_view(grid, style, elapsed, frame_step, emit, 0, prims)
+}
+
+/// [`emit_particle_field`] in a view `extra` stage pixels wider than the
+/// display on each side (widescreen): the screen-window accept's column
+/// bounds widen by `extra`, so a patch flying out of the 4:3 column keeps
+/// drawing in the margin. A draw-side cull only - the integration runs for
+/// every particle either way. `extra = 0` is retail's.
+///
+/// PORT: FUN_801CFDA0
+/// PORT: FUN_801D0370
+/// REF: FUN_8005BAC8 (RotTransPers4; returns `SZ3 >> 2`)
+pub fn emit_particle_field_in_view(
+    grid: &mut [crate::battle_intro_particles::IntroParticle],
+    style: &ParticleTickStyle,
+    elapsed: &mut i16,
+    frame_step: u8,
+    emit: bool,
+    extra: i16,
     prims: &mut Vec<ScreenPrim>,
 ) -> bool {
     let scaled = i32::from(*elapsed) * style.delay_scale;
@@ -210,7 +230,8 @@ pub fn emit_particle_field(
         });
         // FUN_8005BAC8 returns the fourth corner's SZ quartered.
         let depth = pc[3].sz >> 2;
-        if !styles::particle_quad_accepted(style, depth, (pc[0].xy.x as i16, pc[0].xy.y as i16)) {
+        let corner0 = (pc[0].xy.x as i16, pc[0].xy.y as i16);
+        if !styles::particle_quad_accepted_in_view(style, depth, corner0, extra) {
             continue;
         }
         let ot = if moved && style.moved_links_nearer {

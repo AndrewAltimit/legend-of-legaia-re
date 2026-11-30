@@ -1,24 +1,31 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; steal table</div>
   <h1>Steal-item table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">What can you steal from each enemy, and how often does it work? With the <strong>Evil God Icon</strong> accessory equipped, the answer is a static two-byte-per-monster lookup baked into <code>SCUS_942.54</code>, the game's main executable on the disc: steal chance (percent) and stolen item id. The surprise is <em>where</em> it lives - in the executable, <strong>not</strong> in the monster archive alongside the rest of a monster's battle data. The monster record's reward block carries only gold / exp / drop, so every attempt to find the steal item by scanning monster records was structurally doomed. Second trap: the two bytes are stored chance-first, the <em>reverse</em> of the drop pair in the monster record.</p>
+  <p class="lede">What can you steal from each enemy, and how often does it work? With the <strong>Evil God Icon</strong> accessory equipped, the answer is a static two-byte-per-monster lookup baked into <code>SCUS_942.54</code>, the game's main executable on the disc: steal chance (percent) and stolen item id. The surprise is <em>where</em> it lives - in the executable, <strong>not</strong> in the monster archive alongside the rest of a monster's battle data.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd><code>DAT_80077828</code> (file offset <code>0x68028</code>); <strong>not</strong> in the PROT 867 monster record</dd>
+    <dt>Reached by</dt><dd>1-based monster id</dd>
     <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code></dd>
-    <dt>Where</dt><dd><code>DAT_80077828</code> (file offset <code>0x68028</code>), 2-byte stride, 1-based monster id; <strong>not</strong> in the PROT 867 monster record</dd>
+    <dt>Size / stride</dt><dd>2-byte stride</dd>
+    <dt>Retail readers</dt><dd>the battle anim commit <code>FUN_8004AD80</code> (the steal attack) and PROT 0941's enemy Steal; nothing else</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::steal_table::StealTable</code>; randomizer <code>legaia_patcher::steal</code></dd>
     <dt>Confidence</dt><dd>Confirmed - pinned from a live steal capture and byte-exact against the complete published steal table</dd>
     <dt>Used by</dt><dd><a href="../monsters.html">Enemy table</a> (steal column), <a href="../tooling/randomizer.html">Randomizer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
   </dl>
-  <p class="hint"><strong>Field order is <code>[chance, item]</code></strong> - the reverse of the drop pair in the monster record. Read it item-first and every chance shifts by one monster.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Two traps</p>
+    <p><strong>The table is not in the monster record.</strong> The monster record's reward block carries only gold / exp / drop, so every attempt to find the steal item by scanning monster records was structurally doomed.</p>
+    <p><strong>Field order is <code>[chance, item]</code>.</strong> The two bytes are stored chance-first, the <em>reverse</em> of the drop pair in the monster record. Read it item-first and every chance shifts by one monster.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="table-layout">
   <h2>Table base + record layout</h2>
-  <p>(<code>DAT_80077828</code> is a Ghidra label - the disassembler's name for the fixed RAM address the table occupies. Static data: the address maps directly to a file offset in <code>SCUS_942.54</code> on the disc.)</p>
+  <p>The table is one two-byte entry per monster at a fixed address. <code>DAT_80077828</code> is a Ghidra label - the disassembler's name for the fixed RAM address the table occupies. Static data: the address maps directly to a file offset in <code>SCUS_942.54</code> on the disc.</p>
   <dl class="kv">
     <dt>Base</dt><dd><code>DAT_80077828</code> (file offset <code>0x68028</code> in <code>SCUS_942.54</code>)</dd>
     <dt>Index</dt><dd><code>DAT_80077828 + monster_id*2</code> - 1-based monster id, the monster archive's id space; entry <code>0</code> is a reserved sentinel</dd>
@@ -46,36 +53,133 @@
     </svg>
     <figcaption>Two bytes per monster, chance first - the reverse of the drop pair (<code>+0x48</code> item / <code>+0x49</code> chance) in the monster record.</figcaption>
   </figure>
-  <p><strong>Field order is chance-then-item</strong> - the reverse of the drop fields in the monster record (<code>+0x48</code> item / <code>+0x49</code> chance). Reading the table with the record's item-first order shifts every chance by one monster. A chance of <code>0</code> (or item <code>0</code>) means the enemy can't be stolen from; a raw steal id resolves to a name the same way a drop id does (<code>0x8A</code> &rarr; Incense).</p>
-</section>
-
-<section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
-  <p>Pinned from a live player-steal RAM capture (Evil God Icon equipped): the Skeleton (monster id <code>13</code>) entry at <code>0x80077842</code> is <code>1e 8a</code> = <strong>30% Incense</strong>, exactly the steal the in-battle banner shows. Base, stride, and the <code>[chance, item]</code> order are confirmed byte-exact against the complete published steal table - item <em>and</em> chance columns - across every resolvable monster id, zero mismatches. The table is static rodata, resident in RAM identical to the file bytes.</p>
-  <details class="disclosure"><summary>Why the monster record has no steal field</summary>
-    <p>An exhaustive offset scan of the decoded monster record (extraction entry 0867 / raw TOC index <code>0x365</code> - a numbered entry of PROT.DAT, the disc's single big archive - the <code>battle_data</code> monster archive), correlated against ground-truth steal data, finds no steal field there: the reward block at <code>+0x44..+0x49</code> holds only gold / exp / drop. Every record-only search for the steal item was structurally doomed - the data was never in the archive.</p>
-  </details>
+  <p><strong>Field order is chance-then-item</strong> - the reverse of the drop fields in the monster record (<code>+0x48</code> item / <code>+0x49</code> chance). Reading the table with the record's item-first order shifts every chance by one monster.</p>
+  <p>A chance of <code>0</code> (or item <code>0</code>) means the enemy can't be stolen from. A raw steal id resolves to a name the same way a drop id does (<code>0x8A</code> &rarr; Incense).</p>
 </section>
 
 <section class="doc-section" id="when-a-steal-happens">
   <h2>When a steal happens</h2>
-  <p>The steal is not a command and does not happen on the hit. The battle animation commit <code>FUN_8004AD80</code> rolls it as a slain monster finishes its knockdown fall, and only for the <strong>first</strong> monster each attacking action fells: a one-shot latch is set before the killer is even looked at, so a kill by someone without the Evil God Icon spends that action's attempt. The battle state machine re-arms the latch at the end of every attack chain. The killer must have used Attack and wear the icon; the roll is <code>rand() % 100 &lt; chance</code>, doubled when any living party member has the Bronze Book's <em>Items Up</em>; and a stack already at 99 drops the steal silently. The caption goes up in the full-width bottom bar, composed from a template in the executable plus the item name.</p>
-  <p>The same arm also returns loot. An enemy's Steal (PROT 0941) parks what it took in a per-seat band at <code>0x801C8FE0</code>; when that thief dies, the arm hands the item back to the bag instead of rolling a steal, with its own "recovered" caption.</p>
+  <p>Two routines on the disc read the table, and nothing else does. The <code>lui</code> / <code>addiu</code> pair forming <code>0x80077828</code> occurs exactly twice across <code>SCUS_942.54</code> and every PROT entry (<code>find-gp-relative-refs.py --va 0x80077828 --prot</code>): at <code>0x8004B53C</code> in <code>SCUS_942.54</code> and at <code>0x801F79F0</code> in PROT 0941.</p>
+  <h3 id="the-steal-attack">The steal attack</h3>
+  <p>The steal is not a command and does not happen on the hit. The battle animation commit <code>FUN_8004AD80</code> rolls it as a slain monster finishes its knockdown fall, under these rules:</p>
+  <ul class="bullets">
+    <li><strong>One attempt per attacking action.</strong> Only the <strong>first</strong> monster each attacking action fells gets a roll: a one-shot latch is set before the killer is even looked at, so a kill by someone without the Evil God Icon spends that action's attempt. The battle state machine re-arms the latch at the end of every attack chain.</li>
+    <li><strong>Who can steal.</strong> The killer must have used Attack and wear the icon.</li>
+    <li><strong>The roll.</strong> <code>rand() % 100 &lt; chance</code>, with the chance doubled when any living party member has the Bronze Book's <em>Items Up</em>.</li>
+    <li><strong>A full stack.</strong> A stack already at 99 drops the steal silently.</li>
+  </ul>
+  <p>The steal lives in one arm of <code>FUN_8004AD80</code> (<code>0x8004B29C..0x8004B65C</code>, see <code>ghidra/scripts/funcs/8004ad80.txt</code>; the routine's whole row is in the <a href="../reference/functions.html">function directory</a>). The arm runs when a monster seat (<code>&gt;= 3</code>) commits the end of its <strong>knockdown</strong> clip - the installed entry's tag byte is <code>4</code> (<code>0x8004B0A4</code>) - with live HP <code>+0x14C == 0</code>. So the table is read only for a monster that died.</p>
+  <p>The arm first checks the monster's cell of the stolen band <code>0x801C8FE0</code> (<a href="#stolen-band">below</a>). With the cell empty it runs the steal attack, as eight tests in this order:</p>
+  <table>
+    <thead><tr><th>Order</th><th>Test</th><th>Site</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>acting seat <code>ctx[+0x13] &lt; 3</code> (a party member holds the action)</td><td><code>0x8004B3C8</code></td></tr>
+      <tr><td>2</td><td>latch <code>ctx[+0x27] == 0</code>, then <strong>set it to 1</strong></td><td><code>0x8004B3D4..0x8004B3E4</code></td></tr>
+      <tr><td>3</td><td><code>mult = 2</code> if any member whose <code>+0x14C != 0</code> carries record <code>+0xF8</code> bit <code>0x20000</code> (passive <code>0x31</code>, Items Up), else <code>1</code></td><td><code>0x8004B3E8..0x8004B484</code></td></tr>
+      <tr><td>4</td><td>special-battle word <code>_DAT_8007BAC0 == 0</code></td><td><code>0x8004B488</code></td></tr>
+      <tr><td>5</td><td>acting seat's action category <code>+0x1DE == 3</code> (Attack)</td><td><code>0x8004B4BC</code></td></tr>
+      <tr><td>6</td><td>acting member's record <code>+0xF4</code> bit <code>0x10000</code> (passive <code>0x10</code>, Steal Attack - the Evil God Icon)</td><td><code>0x8004B500</code></td></tr>
+      <tr><td>7</td><td><code>rand() % 100 &lt; chance * mult</code> (unsigned <code>sltu</code>)</td><td><code>0x8004B514..0x8004B584</code></td></tr>
+      <tr><td>8</td><td>the bag holds fewer than <code>99</code> of the item (<code>FUN_80042F4C</code>)</td><td><code>0x8004B5BC..0x8004B5D0</code></td></tr>
+    </tbody>
+  </table>
+  <p>Four consequences follow from the order:</p>
+  <ul class="bullets">
+    <li>The latch is set at step 2, <strong>before</strong> the killer is checked at all, so a kill by a member without the passive spends it.</li>
+    <li>It is not a once-per-battle latch. The battle-action state machine clears it (<code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code>, <code>s5 = ctx + 0x11</code>) at the end of every strike chain (<a href="#retail-steal-capture">the retail capture</a>), so each attacking action gets one attempt, on the first monster it fells.</li>
+    <li>Items Up doubles the chance for the whole party, not only for its wearer.</li>
+    <li>A stack already at <code>99</code> drops the steal silently: no caption, no item.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a byte scan for a store to <code>+0x27</code> finds only the set</p>
+    <p>The clear's displacement is <code>0x16</code>, off a base register that already carries <code>+0x11</code>, so a search for the latch's own offset misses the writer that re-arms it.</p>
+  </aside>
+  <h4 id="steal-caption">The caption</h4>
+  <p>On success the caption is composed into <code>0x80077A08</code>:</p>
+  <ol class="bullets">
+    <li>template <code>0x80077A64</code> copied by <code>FUN_8003CA78</code>;</li>
+    <li>the item-name token <code>{0xC2, id}</code> appended by <code>FUN_8003CB54</code>;</li>
+    <li>the two-byte tail <code>0x8007B698</code> appended by <code>FUN_8003CAC4</code>.</li>
+  </ol>
+  <p>The arm stores the buffer into <code>0x800774AC</code> - the <code>+0x14</code> payload pointer of screen-element record 91 (<code>0x80077498</code>) - raises HUD element <code>0x5B</code> (<code>FUN_801D8DE8(0x5B, 0)</code>), writes <code>ctx[+0x18] = 0x5B</code>, and adds the item with <code>FUN_800421D4(id, 1)</code>.</p>
+  <p>Record 91 is the full-width bar that slides from <code>(16, 236)</code> up to the active-actor bar's seat <code>(16, 194)</code>, width 288 - the bottom bar the <code>player_steal_skeleton_banner</code> capture shows the line in.</p>
+  <h3 id="stolen-band">The stolen band: PROT 0941 and the thief's return</h3>
+  <p>The same arm also returns loot. PROT 0941's enemy Steal (<code>0x51</code>, <code>FUN_801F730C</code>) is the band's writer: the item a thief took lands at <code>0x801C8FE0 + (seat - 3) * 4</code>.</p>
+  <table>
+    <thead><tr><th>What the thief stole from</th><th>Store site</th><th>Return caption</th></tr></thead>
+    <tbody>
+      <tr><td>the party's bag</td><td><code>0x801F7960</code></td><td>template <code>0x80077A4C</code> + tail <code>0x8007B694</code></td></tr>
+      <tr><td>a monster seat</td><td><code>0x801F7A84</code>; also bumps <code>0x801C8FE0 + (seat + 5) * 4</code> at <code>0x801F7AF0</code></td><td>template <code>0x80077A38</code> + tail <code>0x8007B690</code></td></tr>
+    </tbody>
+  </table>
+  <p>When that thief dies, the <code>FUN_8004AD80</code> arm hands the item over instead of rolling a steal attack: <code>FUN_800421D4(item, 1)</code>, the cell cleared, and a caption built the same way from the templates above. When <code>ctx[+0x18]</code> already reads <code>0x5B</code>, the pointer is swapped for the whole-line <code>0x80077A70</code> caption instead (<code>0x8004B35C..0x8004B378</code>).</p>
 </section>
 
-<section class="doc-section" id="parser">
-  <h2>In the port</h2>
-  <p><code>legaia_game_tables::steal_table::StealTable::from_scus</code> resolves the table from a <code>SCUS_942.54</code> image (PSX-EXE <code>t_addr</code> &rarr; file-offset map, identical to the <a href="item-table.html">item-name table</a> resolver). <code>entry(monster_id)</code> returns the <code>[chance, item]</code> pair; <code>steal_item(monster_id)</code> returns the item only when the entry is stealable. CLI: <code>asset steal-table &lt;SCUS&gt; [--all] [--json]</code>, with the item id joined to its name.</p>
-  <p>The randomizer (<code>legaia_patcher::steal</code>) edits this table on a user-supplied disc to reassign steal items. The steal roll and the thief's return run in <code>legaia_engine_battle::battle_steal</code>.</p>
+<section class="doc-section" id="how-we-know">
+  <h2>How we know</h2>
+  <p>Two independent checks pin the table:</p>
+  <ul class="bullets">
+    <li><strong>A live capture.</strong> Pinned from a live player-steal RAM capture (Evil God Icon equipped; the <code>player_steal_skeleton_pre</code> / <code>_banner</code> save pair): the Skeleton (monster id <code>13</code>) entry at <code>0x80077842</code> is <code>1e 8a</code> = <strong>30% Incense</strong>, exactly the steal the in-battle banner shows.</li>
+    <li><strong>The published table.</strong> Base, stride, and the <code>[chance, item]</code> order are confirmed byte-exact against the complete published steal table - item <em>and</em> chance columns - across every resolvable monster id, zero mismatches.</li>
+  </ul>
+  <p>The table is static rodata, resident in RAM identical to the file bytes.</p>
+  <details class="disclosure"><summary>Why the monster record has no steal field</summary><div class="disclosure-body">
+    <p>An exhaustive offset scan of the decoded monster record (extraction entry 0867 / raw TOC index <code>0x365</code> - a numbered entry of PROT.DAT, the disc's single big archive - the <code>battle_data</code> monster archive), correlated against ground-truth steal data, finds no steal field there: the reward block at <code>+0x44..+0x49</code> holds only gold / exp / drop. Every record-only search for the steal item was structurally doomed - the data was never in the archive.</p>
+  </div></details>
 </section>
 
 <section class="doc-section" id="retail-steal-capture">
   <h2>Watching it in the retail game</h2>
-  <p>An emulator probe confirms the roll, the doubling and the latch exactly as read from the disassembly.</p>
-  <details class="disclosure"><summary>What the capture showed</summary>
+  <p>An emulator probe confirms the roll and the doubling as read from the disassembly, and adds the latch's clear, which the disassembly-only reading of the arm had missed.</p>
+  <p>The PCSX-Redux probe (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_w7c_steal_oracle.lua" target="_blank" rel="noopener"><code>autorun_w7c_steal_oracle.lua</code></a>) exec-breaks every step of the branch in the retail <code>party_basic_attack_vs_gobu_gobu</code> battle - Vahn alone against one Gobu Gobu, monster id <code>4</code>, steal row <code>[30, 0x78]</code> - with read-watches on the table and write-watches on the bag and on the latch.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Every run writes two synthetic gates</p>
+    <p>The enemy's HP is set to <code>1</code> so Vahn's queued Attack kills it, and Vahn's record word <code>+0xF4</code> gets bit <code>0x10000</code> (passive <code>0x10</code>, Steal Attack - the bit an equipped Evil God Icon provides) because the state's party carries no steal accessory. Every result rests on them.</p>
+    <p>Where a row says <em>forced</em>, the probe overwrites the <code>rand() % 100</code> value in <code>v0</code> at the compare (<code>0x8004B580</code>) to probe the boundary. <em>Natural</em> rows leave the BIOS <code>rand()</code> alone and vary only the vsync the Begin press lands on.</p>
+  </aside>
+  <table>
+    <thead><tr><th>Capture (<code>captures/w7c-0921/</code>)</th><th>Gates</th><th><code>rand()</code></th><th><code>% 100</code></th><th>Threshold</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td><code>steal_a</code></td><td>steal bit</td><td>7694</td><td>94</td><td>30</td><td>no steal, no caption, bag untouched</td></tr>
+      <tr><td><code>steal_nat25</code></td><td>steal bit, Begin 15 vsyncs later</td><td>22937</td><td>37</td><td>30</td><td>no steal</td></tr>
+      <tr><td><code>steal_nat40</code></td><td>steal bit, Begin 30 vsyncs later</td><td>23717</td><td>17</td><td>30</td><td><strong>stole <code>0x78</code></strong>: caption, bag slot 1 := <code>[0x78, 1]</code></td></tr>
+      <tr><td><code>steal_nat55</code></td><td>steal bit, Begin 45 vsyncs later</td><td>7244</td><td>44</td><td>30</td><td>no steal</td></tr>
+      <tr><td><code>steal_b</code></td><td>steal bit, forced</td><td>7694</td><td>29</td><td>30</td><td>stole (caption + grant)</td></tr>
+      <tr><td><code>steal_c</code></td><td>steal bit, forced</td><td>7694</td><td>30</td><td>30</td><td>no steal</td></tr>
+      <tr><td><code>steal_d</code></td><td>steal + Items Up bits, forced</td><td>7694</td><td>59</td><td>60</td><td>stole</td></tr>
+      <tr><td><code>steal_e</code></td><td>steal + Items Up bits, forced</td><td>7694</td><td>60</td><td>60</td><td>no steal</td></tr>
+      <tr><td><code>steal_nobit</code></td><td>none</td><td>-</td><td>-</td><td>-</td><td>branch exits at the <code>+0xF4</code> test; <code>rand()</code> is never called</td></tr>
+    </tbody>
+  </table>
+  <details class="disclosure"><summary>What the rows pin, field by field</summary><div class="disclosure-body">
+    <ul class="bullets">
+      <li><strong>Where.</strong> The branch is entered at <code>0x8004B2AC</code> on the vsync the enemy's HP reads <code>0</code>, first from <code>ra 0x8004AE70</code> and then from <code>ra 0x80047B5C</code> every other vsync for the rest of the death fall (33 entries in <code>steal_a</code>). Only the first entry rolls; the others stop at the latch.</li>
+      <li><strong>Who.</strong> The acting seat <code>ctx[+0x13]</code> is <code>0</code> (Vahn), <code>ctx</code> being <code>*(gp + 0xA0C)</code> = <code>*(0x8007BD24)</code>; the killer's <code>+0x1DE</code> reads <code>3</code>.</li>
+      <li><strong>The roll.</strong> One BIOS <code>rand()</code> (<code>A0:2F</code>), reduced <code>% 100</code> through the <code>0x51EB851F</code> reciprocal, compared <strong>strictly</strong> (<code>sltu</code>) against <code>chance * mult</code>: <code>29 &lt; 30</code> steals, <code>30 &lt; 30</code> does not. <code>mult</code> is <code>2</code> with record <code>+0xF8</code> bit <code>0x20000</code> on a living member, and the threshold doubles to <code>60</code> exactly (<code>steal_d</code> / <code>steal_e</code>).</li>
+      <li><strong>Table reads.</strong> The table is read twice per roll - chance at <code>0x8004B54C</code>, item at <code>0x8004B5B8</code> - and a third time at <code>0x8004B608</code> for the caption's item token; nothing else reads it during the battle.</li>
+      <li><strong>The bag.</strong> <code>FUN_80042F4C</code> receives the item id and answers <code>0</code> for an item the bag does not hold (not <code>99</code>, so the steal proceeds). <code>FUN_800421D4(0x78, 1)</code> then writes the first empty slot's id byte and count byte (<code>0x800422BC</code>, <code>0x80042300</code>) - slot 1 here, since slot 0 was the only occupied one. The battle's ordinary drop lands in the next slot later, from <code>ra 0x8004F610</code>.</li>
+      <li><strong>The caption.</strong> HUD element <code>0x5B</code> is raised (<code>FUN_801D8DE8(0x5B, 0)</code>) with its payload pointer <code>0x800774AC</code> aimed at the composed buffer <code>0x80077A08</code>.</li>
+      <li><strong>The latch is set first.</strong> <code>ctx[+0x27]</code> is set to <code>1</code> at <code>0x8004B3E4</code> before any other gate, so a kill by a killer without the passive also spends it (<code>steal_nobit</code>).</li>
+      <li><strong>The latch is cleared per strike chain.</strong> A write-watch on the byte catches <code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code> in the battle-action state machine <code>FUN_801E295C</code> (PROT 0898, <code>s5 = ctx + 0x11</code> from <code>0x801E2994</code>). It is the delay slot of the arm at <code>0x801E3A70</code> that moves an actor's strike loop (<code>0x1E</code>) on to its recovery wait (<code>0x1F</code>), and it fires at the end of <strong>every</strong> strike chain, the monster's included (twice in each run above before Vahn's kill).</li>
+      <li><strong>A second state shows the re-arm.</strong> In <code>arts_input_start_gala_nail</code> (two Gobu Gobus at HP <code>1</code>, capture <code>steal_multi</code>) Gala's kill sets the latch at vsync 1037 and the same store clears it - old value <code>1</code>, new <code>0</code> - at vsync 2363, when the next strike chain ends.</li>
+    </ul>
+  </div></details>
+  <details class="disclosure"><summary>The capture in brief</summary><div class="disclosure-body">
   <p>An emulator probe that breaks on every step of that branch, in a real battle with the Evil God Icon's passive bit written in, shows the roll is one BIOS <code>rand()</code> taken <code>% 100</code> and compared <em>strictly</em> against the table's chance: a 29 steals at 30%, a 30 does not. The Bronze Book's Items Up passive doubles the threshold to 60, exactly.</p>
-  <p>The one-roll latch that stops the death animation from rolling again every frame is <strong>re-armed at the end of every attack chain</strong> (the battle state machine clears it when a strike loop hands over to its recovery wait), so each attacking action gets a roll on the first monster it fells - not one roll per battle. A plain byte search for writes to that latch misses the clear, because the instruction reaches it through a base register that already carries part of the offset.</p>
-  </details>
+  <p>The one-roll latch that stops the death animation from rolling again every frame is <strong>re-armed at the end of every attack chain</strong> (the battle state machine clears it when a strike loop hands over to its recovery wait), so each attacking action gets a roll on the first monster it fells - not one roll per battle.</p>
+  <p>A plain byte search for writes to that latch misses the clear, because the instruction reaches it through a base register that already carries part of the offset.</p>
+  </div></details>
+</section>
+
+<section class="doc-section" id="parser">
+  <h2>In the port</h2>
+  <ul class="bullets">
+    <li><strong>Parser.</strong> <code>legaia_game_tables::steal_table::StealTable::from_scus</code> resolves the table from a <code>SCUS_942.54</code> image (PSX-EXE <code>t_addr</code> &rarr; file-offset map, identical to the <a href="item-table.html">item-name table</a> resolver). <code>entry(monster_id)</code> returns the <code>[chance, item]</code> pair; <code>steal_item(monster_id)</code> returns the item only when the entry is stealable.</li>
+    <li><strong>CLI.</strong> <code>asset steal-table &lt;SCUS&gt; [--all] [--json]</code>, with the item id joined to its name.</li>
+    <li><strong>Randomizer.</strong> <code>legaia_patcher::steal</code> edits this table on a user-supplied disc to reassign steal items.</li>
+    <li><strong>Engine.</strong> The steal roll and the thief's return both run in <code>legaia_engine_battle::battle_steal</code>, reached from the knockdown-end commit both hosts tick; the caption templates are read off the user's executable through <code>legaia_ui_formats::battle_ui_strings</code>.</li>
+    <li><strong>Tests.</strong> The disc-gated <code>steal_table_real</code> pins the Skeleton &rarr; Incense anchor plus a span of ids against the real executable. The disc-gated <code>steal_attack_round_disc</code> drives a real Skeleton fight through the live round and asserts the item lands and the caption is raised, with a contrast pass that spends the attempt without the passive and grants nothing.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also">

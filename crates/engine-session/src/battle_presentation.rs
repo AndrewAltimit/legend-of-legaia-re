@@ -154,6 +154,7 @@ impl<S: AudioSink> BootSession<S> {
         // (`BattleHud::defer_combo_total`).
         let frame = world.battle_frame_id();
         hud.release_combo_total(frame);
+        hud.release_cast_open(frame);
         for e in hit_events.iter().filter(|e| e.applied) {
             hud.defer_combo_total(e.attacker_slot, frame);
         }

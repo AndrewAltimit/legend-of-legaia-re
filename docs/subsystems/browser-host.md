@@ -725,8 +725,8 @@ retail availability gating.
 
 Nothing here is an input path, and that is the design: the driver is
 `World::tick_fishing`, which reads the pad word the page already routes each
-frame. Circle casts and locks the power meter, Cross reels, Square reels
-harder - and because the ported reel decoder classifies the two held bits,
+frame. Cross or Square casts and locks the power meter, Cross reels, Square
+reels harder, Circle or L2 goes back to the shore - and because the ported reel decoder classifies the two held bits,
 holding both resolves the way retail does rather than the way a host `if` chain
 would. The banner one-shots seed off `World::minigames.fishing_events`, the
 same list the native window reads.
@@ -874,6 +874,7 @@ gate:
 | Dance / Baka / Muscle / slots | Closed in-world. Both hosts enter them from the scene's own door warps; this host draws them through `play_minigames` (below) with the standalone page's renderers, and the standalone page stays as the free-play surface. |
 | PSX mode's 15-bit readout | Closed. The PSX target's copy to the canvas reads the frame out as the 15-bit framebuffer on the window's gate (SSAO and bloom off, no fog drawn), the window's `fs_scanout15`; the pair is evaluated byte for byte in `engine-render`'s tests and pinned by two tier-17 rows ([renderer-port](renderer-port.md#semi-transparency)). |
 | Pixel-exact presentation | Closed. The window presents its `320 x 240` target at the largest whole scale it holds; the page takes the largest whole multiple of `320` device pixels its layout offers (`fitPixelExact`, re-fitted on a resize, fullscreen or a `devicePixelRatio` change) and leaves the rest as letterbox, under PSX rasterisation always and in the clean mode under *Pixel-exact scaling* (`OptionsState::integer_scale`, the window's launcher row). At a fractional ratio the overlay canvas can sit one device row off the 3D picture ([`host-drift.md`](../tooling/host-drift.md#open-differences)). |
+| Widescreen | Closed. Both hosts size the view through `widescreen::page_canvas` and draw every 2D layer in the centred 4:3 stage column; the host pair's `wide169` / `wide219` modes pair the two at a fixed shape ([`host-drift.md`](../tooling/host-drift.md#the-host-pair-run)). The one framing they do not share: a fixed shape wider than the window is cut at the window's edges natively and letterboxed on the page. |
 | PCSX-Redux instrument | Open, by design. The window's `PsxTexelRule::PcsxRedux` (texel rule, flat-quad walk, that emulator's dither table and blend terms) is set only by a retail-compare image child scoring a PCSX-Redux capture; the page scores no capture, draws the console's rules only, and carries no half of the instrument. |
 | Field BGM / SFX / XA | Closed. `play_bgm` carries the native director's guard and volume policy, `play_sfx` the full u16 cue space with the duck and the reward bank, `play_xa` the shout and clip banks. The cast-cue band's voice (the item-use shout) resolves in the world onto the XA channel and plays through `play_xa` on both hosts. |
 | Memory-card containers | Closed. The page's import pickers and its format sniff take every container the window mounts by extension (`CARD_EXTENSIONS`: `.mcr`, `.mcd`, `.srm`, `.gme`, `.mcs`); a RetroArch `.srm` had no way onto the page. Pinned by `launcher::tests::the_pages_import_every_card_the_window_mounts`. |
@@ -882,7 +883,7 @@ gate:
 | A pass the driver cannot build | Closed on the page's side. Ambient occlusion, bloom or ground fog that fails to build turns off for the visit, the notice line says so and the control's label is struck through; the quality step-down does not spend its ambient-occlusion rung on a pass that is not running. The window builds its pipelines against the adapter it requires. |
 | Movie sound without the engine output | Closed. The fallback movie output (no engine audio up yet) follows the volume slider, the site sound switch, the master mute (`F2`, read through `audio_muted` as the movie starts) and the Mono output row (`downmix_mono`, both channels averaged as the engine output's downmix does). The retail Monaural row leaves the CD input stereo on the engine output too, so the movie ignores it on both paths. |
 | Camera gestures over a front-end screen | Equivalent. The window drops a drag, wheel or double-click under `boot_ui.is_active()`; the page's gestures reach `Camera::orbit_by` / `tilt_by` / `zoom_by`, whose `follow_knobs_live` gate refuses off the field, so a drag over the pause menu turns nothing on either host. |
-| Focus loss and a hidden tab | Equivalent. Neither host pauses; both drop held input on focus loss. A hidden tab stops the page's `requestAnimationFrame`, so the game halts while the audio worklet keeps the music playing. |
+| Focus loss and a hidden tab | Equivalent. Both drop held input on focus loss. Under *Pause when not focused* (`OptionsState::pause_on_focus_loss`, default off, never in a room) both hold the world until the focus is back and keep the paused notice up while they do. A hidden tab stops the page's `requestAnimationFrame`, so the game halts while the audio worklet keeps the music playing. |
 
 The Options row deserves the sharpest statement, because it is the shape that
 recurs: the screen was *drawn* on both hosts and the gate was green, while one
@@ -1881,6 +1882,7 @@ reference TIMs sitting in other PROT entries.
 | [`play_frame_step`](../../crates/web-play/src/play_frame_step.rs) | The shared wall-clock to sim-tick rule (`engine-field::frame_step::SimStepper`). |
 | [`host_slot`](../../crates/web-play/src/host_slot.rs) | The page's slot for its `BootSession` over `play_sfx::PageSink`; every page module reaches the scene host through it. |
 | [`play_hotkeys`](../../crates/web-play/src/play_hotkeys.rs) | `play_host_hotkey`: the native window's option / cheat / camera keys, resolved through the shared `engine-session::hotkeys` table; `play_host_hotkey_notice` / `play_host_hotkey_refusal` word the notice line; `host_hotkeys_json` lists the table. The page half is `window.__playHotkeyActions` in `play.html`. |
+| [`play_quick_save`](../../crates/web-play/src/play_quick_save.rs) | `play_quick_save` / `play_quick_load`: the native `Page Up` / `Page Down`, refused by the shared `engine-session::quick_save` rule; the page keeps the slot as the save-store entry `lgsf-quick`, which the store never evicts. |
 | [`play_lighting`](../../crates/web-play/src/play_lighting.rs) / [`play_fog_volume`](../../crates/web-play/src/play_fog_volume.rs) | The enhanced-lighting and volumetric-fog enhancements (twins of the native `I` / `F8` and `F9`), from the shared engine-side sources. |
 | [`play_ssao`](../../crates/web-play/src/play_ssao.rs) | The ambient-occlusion and contact-shadow enhancement's per-frame packet for `site/js/webgl-ssao.js` (twin of the native `Home`), from `legaia_render_kernels::ssao`. |
 | [`play_cheats`](../../crates/web-play/src/play_cheats.rs) | The play page's Cheats panel, thin bindings over `engine-cheats::cheats`. |

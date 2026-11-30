@@ -417,7 +417,7 @@
   window.legaiaPadButton = (name) => (PAD_BTN && PAD_BTN[name]) || PAD_BITS[name] || 0;
   window.legaiaPadSwallows = (code) => SWALLOW.has(code);
   /* The button a `KeyboardEvent.code` is bound to, or `''`. The shape a page
-   * whose controls are named buttons ("Circle casts") wants: it asks for the
+   * whose controls are named buttons ("Cross casts") wants: it asks for the
    * button, never for the key. */
   window.legaiaPadButtonOf = (code) => {
     const bit = (PAD && PAD[code]) || 0;

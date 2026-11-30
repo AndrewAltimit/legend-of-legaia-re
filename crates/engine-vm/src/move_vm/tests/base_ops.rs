@@ -638,3 +638,35 @@ fn the_keyframe_cursor_steps_and_the_mode_6_tail_packs_the_pose() {
         ((-762i32) as u32 & 0xFF) as u8
     );
 }
+
+/// `legaia_anm::BoneKeyframe::pose_entry`, the offline player's statement of
+/// the mode-6 pack, packs what [`keyframe_pose_entries`] packs: the same
+/// twelve halfwords read off the record's keyframe block, at any cursor.
+#[test]
+fn the_anm_crates_pose_entry_is_the_mode_6_pack() {
+    let mut s = ActorState::new();
+    s.move_submode = 6;
+    let mut x: u32 = 0x4B45_5946;
+    let mut next = || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    for _ in 0..2000 {
+        let kf: [i16; 12] = std::array::from_fn(|_| next() as i16);
+        s.keyframe_pose = vec![kf];
+        s.y_rot = (next() & 0x1FFF) as i16;
+        let mut bytes = [0u8; 24];
+        for (k, v) in kf.iter().enumerate() {
+            bytes[2 * k..2 * k + 2].copy_from_slice(&v.to_le_bytes());
+        }
+        let anm = legaia_anm::BoneKeyframe::from_bytes(&bytes).expect("24 bytes");
+        assert_eq!(
+            vec![anm.pose_entry(s.y_rot)],
+            keyframe_pose_entries(&s),
+            "{kf:?} cursor {}",
+            s.y_rot
+        );
+    }
+}

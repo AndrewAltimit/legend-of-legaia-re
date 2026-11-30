@@ -1344,6 +1344,79 @@ impl World {
         }
     }
 
+    /// The entry's solo / freeze byte `+0x87` handed to `FUN_8004E13C`
+    /// (`0x8004BE18..0x8004BE2C`): every commit reaches it once the entry is
+    /// installed at `0x8004BDD8` - an install, a re-commit of the playing
+    /// entry and the idle commit alike - so a clip that carries the byte
+    /// dims the bystanders, sets `ctx[+0x243]` and draws the track coin
+    /// (`rand()`) each time it commits, its re-commits at a natural end
+    /// included. `0` hands nothing over.
+    // PORT: FUN_8004AD80 (`0x8004BE18..0x8004BE2C`, the solo byte's hand-off on every commit path)
+    pub(in crate::world) fn commit_solo_handoff(&mut self, v: u8) {
+        if v == 0 {
+            return;
+        }
+        self.sweep_solo_bystanders();
+        if v == 2
+            && self.battle_ctx.gauge_rearm_latch != 2
+            && self.battle_ctx.active_actor < self.party.party_count
+        {
+            let drawn = (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
+            // A capture's strike deal hands out retail's coin for the
+            // draw (`BattleState::capture_yaw_coin`); the word is drawn
+            // either way.
+            let coin = self.battle.capture_yaw_coin.pop_front().unwrap_or(drawn);
+            self.battle_ctx.swing_yaw_seeds = self.battle_ctx.swing_yaw_seeds.wrapping_add(1);
+            self.battle_ctx.swing_yaw_coin = coin;
+            self.battle_ctx.camera_variant = 0;
+        }
+        self.battle_ctx.gauge_rearm_latch = v;
+        // The routine's tail: `ctx[+0x26D] = rand() % 2`
+        // (`0x8004E2BC..0x8004E2DC`), on every such commit, after the
+        // re-seed's own draw.
+        self.battle_ctx.track_coin =
+            (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
+        if let Some(coin) = self.dealt_track_coin() {
+            self.battle_ctx.track_coin = coin;
+        }
+    }
+
+    /// The commit's idle re-raise of the defeat fade
+    /// (`0x8004B6A4..0x8004B6DC`): a commit whose staged id is the idle `0`
+    /// (`lbu 0x1da` / `bne`), on a seat at HP `0` (`lhu 0x14c` / `bne`), while
+    /// a Seru absorb is staged (`ctx[+0x269]`), stores `+0x21C = 2`. Every
+    /// commit reaches it - past the monster death arm and around it, party
+    /// seats and monsters alike - so a body that rose for the absorb and
+    /// returns to idle at zero HP is put back into the fade, whatever any
+    /// pass wrote over `+0x21C` while it stood. Retail stores the byte
+    /// alone; the engine's resting colour word `0` stands for neutral, so a
+    /// body entering the fade here starts it from neutral, as the death arm's
+    /// entry does ([`Self::enter_defeat_fade`]).
+    // PORT: FUN_8004AD80 (`0x8004B6A4..0x8004B6DC`, the idle commit's fade re-raise)
+    pub(in crate::world) fn raise_absorb_idle_fade(&mut self, i: usize, staged: u8) {
+        let seru = self.battle_ctx.absorbed_seru != 0;
+        if let Some(a) = self.actors.get_mut(i)
+            && staged == 0
+            && a.battle.hp == 0
+            && seru
+        {
+            Self::enter_defeat_fade(a);
+        }
+    }
+
+    /// `+0x21C = 2`, the defeat fade, in the engine's colour convention: the
+    /// resting colour word `0` stands for neutral, so a body entering the
+    /// fade starts it from the neutral word - on **entry** only. A body
+    /// already fading keeps its word, which may have walked to black
+    /// (`0`): re-stamping it there would restart the fade.
+    pub(in crate::world) fn enter_defeat_fade(a: &mut Actor) {
+        use legaia_engine_battle_vm::battle_formulas::{STATE_DEFEAT_FADE, TINT_NEUTRAL};
+        if a.battle.render_flag != STATE_DEFEAT_FADE && a.battle.render_color == 0 {
+            a.battle.render_color = TINT_NEUTRAL;
+        }
+        a.battle.render_flag = STATE_DEFEAT_FADE;
+    }
+
     // PORT: FUN_8004AD80 (the commit body; boundary selection is the tick's)
     pub(in crate::world) fn commit_staged_battle_anim_at_boundary(&mut self, i: usize) {
         use legaia_engine_battle_vm::battle_action::ActorFlags;
@@ -1421,6 +1494,9 @@ impl World {
                 self.battle.monster_move_label = Some(incoming);
             }
         }
+        // The idle commit's fade re-raise (`0x8004B6A4..0x8004B6DC`), on the
+        // re-commit as on the install.
+        self.raise_absorb_idle_fade(i, q);
         let mirrors_loop = self.mirrors_loop_counter(i);
         let actor = &mut self.actors[i];
         if q == actor.battle.current_anim {
@@ -1445,6 +1521,14 @@ impl World {
                 .battle
                 .flag_bits
                 .clear(ActorFlags::ADVANCE_DONE | ActorFlags::WINDUP_DONE);
+            // `+0x1DB = +0x1DA` (`0x8004AEB0..0x8004AEB8`) sits ahead of the
+            // re-commit as of the install: an art re-committing on its
+            // dynamic slot latches the slot number, not the art id.
+            let solo = actor.battle_animation.as_ref().map_or(0, |p| p.solo_flag());
+            let latch = self.expansion_art_latch(i, q);
+            self.actors[i].battle.latched_anim = latch;
+            // The re-installed entry's solo byte (`0x8004BE18`).
+            self.commit_solo_handoff(solo);
             // The re-commit runs the same tail as an install, the camera
             // reset included (`0x8004BF50..0x8004BF78`).
             self.note_active_clip_commit(i);
@@ -1568,6 +1652,15 @@ impl World {
                     .as_ref()
                     .map_or(0, |p| p.entry_loop_count());
             }
+            // The idle entry's solo byte (`0x8004BE18`).
+            let solo = self.actors[i]
+                .battle_action_clips
+                .as_ref()
+                .and_then(|cl| cl.first())
+                .and_then(|c| c.as_ref())
+                .and_then(|c| c.entry_solo_flag())
+                .unwrap_or(0);
+            self.commit_solo_handoff(solo);
             return;
         }
         // The art-constant arm (`staged >= 0x1B`, `0x8004BB5C..0x8004BC40`)
@@ -1675,35 +1768,8 @@ impl World {
             let latch = self.battle_ctx.gauge_rearm_latch;
             self.emit_commit_arts_shout(i, latch);
         }
-        if let Some(v) = clip
-            .as_ref()
-            .and_then(|c| c.entry_solo_flag())
-            .filter(|&v| v != 0)
-        {
-            self.sweep_solo_bystanders();
-            if v == 2
-                && self.battle_ctx.gauge_rearm_latch != 2
-                && self.battle_ctx.active_actor < self.party.party_count
-            {
-                let drawn = (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
-                // A capture's strike deal hands out retail's coin for the
-                // draw (`BattleState::capture_yaw_coin`); the word is drawn
-                // either way.
-                let coin = self.battle.capture_yaw_coin.pop_front().unwrap_or(drawn);
-                self.battle_ctx.swing_yaw_seeds = self.battle_ctx.swing_yaw_seeds.wrapping_add(1);
-                self.battle_ctx.swing_yaw_coin = coin;
-                self.battle_ctx.camera_variant = 0;
-            }
-            self.battle_ctx.gauge_rearm_latch = v;
-            // The routine's tail: `ctx[+0x26D] = rand() % 2`
-            // (`0x8004E2BC..0x8004E2DC`), on every such commit, after the
-            // re-seed's own draw.
-            self.battle_ctx.track_coin =
-                (legaia_engine_system::rand::world_rand(&mut self.rng_state) & 1) as u8;
-            if let Some(coin) = self.dealt_track_coin() {
-                self.battle_ctx.track_coin = coin;
-            }
-        }
+        let solo = clip.as_ref().and_then(|c| c.entry_solo_flag()).unwrap_or(0);
+        self.commit_solo_handoff(solo);
         let a = &mut self.actors[i];
         // The FUN_8004AD80 rewrite: both id fields hold the committed slot
         // number, so the SM's equality checks compare post-rewrite values.
@@ -2440,4 +2506,19 @@ pub struct NodeWalkGates {
     pub hits_and_effects: bool,
     /// The cue walk runs.
     pub cues: bool,
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Commit seat `i`'s staged action clip as a clip boundary does
+    /// (`FUN_8004AD80`, [`Self::commit_staged_battle_anim_at_boundary`]).
+    pub fn drive_commit_staged_battle_anim(&mut self, i: usize) {
+        self.commit_staged_battle_anim_at_boundary(i);
+    }
+
+    /// Hand a committed entry's `+0x87` solo byte `v` to the bystander sweep
+    /// (`FUN_8004E13C`, [`Self::commit_solo_handoff`]).
+    pub fn drive_commit_solo_handoff(&mut self, v: u8) {
+        self.commit_solo_handoff(v);
+    }
 }

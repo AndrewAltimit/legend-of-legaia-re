@@ -6,19 +6,27 @@
 
 <section class="doc-section" id="jump">
   <h2>Jump to</h2>
-  <p><a href="#disc">On the disc</a> &middot; <a href="#code">In the code</a> &middot; <a href="#screen">On screen</a> &middot; <a href="#game">In the game</a> &middot; <a href="#project">In the project</a></p>
+  <p><a href="#disc">On the disc</a> &middot; <a href="#code">In the code</a> &middot; <a href="#screen">On screen</a> &middot; <a href="#game">In the game</a> &middot; <a href="#project">In the project</a> &middot; <a href="#shorthand">Project shorthand</a></p>
 </section>
 
 <section class="doc-section" id="disc">
   <h2>On the disc</h2>
-  <dl class="kv">
+  <dl class="kv terms">
+    <dt id="t-disc-image">Disc image, Mode 2/2352</dt><dd>A copy of the game disc as a file. A Mode 2/2352 <code>.bin</code> keeps every 2352-byte sector whole, including the movie and voice sectors, whose larger payload a 2048-byte-per-sector <code>.iso</code> cannot hold. A <code>.cue</code> sheet is the small text file that names the <code>.bin</code> it belongs to. <a href="../guides/desktop-apps.html#disc-image">More</a></dd>
+    <dt id="t-sector-edc-ecc">Sector, EDC / ECC</dt><dd>A sector is the disc's 2352-byte unit. A data sector (Form 1) carries 2048 bytes of file data wrapped in sync, header, an error-detection checksum (EDC) and error-correction parity (ECC); an edit to its data has to re-encode both, or the disc reads as damaged. Streamed audio and video sit in Form 2 sectors, which trade the parity for a larger payload. <a href="../formats/disc.html">More</a></dd>
     <dt id="t-prot-dat">PROT.DAT</dt><dd>The game's main archive: 1233 numbered entries holding nearly every asset and every code overlay. Pages cite an entry as <em>PROT 0898</em>. <a href="../formats/prot.html">More</a></dd>
     <dt id="t-cdname">CDNAME</dt><dd><code>CDNAME.TXT</code>, the developers' name map for PROT entries. Its numbers are in-RAM table indices, so the named content sits two entries earlier in an extraction; a CDNAME label is a hint, not a verdict. <a href="../formats/cdname.html">More</a></dd>
+    <dt id="t-extraction-index">Extraction index, TOC</dt><dd>The TOC is PROT.DAT's table of contents: one start sector per entry, with an entry's size being the gap to the next. An entry's extraction index is its position as the extractor numbers it (the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>), two lower than the number <code>CDNAME.TXT</code> gives the same content. <a href="../formats/cdname.html#numbering-space">More</a></dd>
     <dt id="t-lzs">LZS</dt><dd>Legaia's compression, a 4 KB ring-buffer scheme. Almost any bytes decompress without error, so decoded output is always checked for a known signature. <a href="../formats/lzs.html">More</a></dd>
     <dt id="t-data-field">DATA_FIELD</dt><dd>The streaming container most entries use: a run of chunks, each led by a one-word header of type and length. <a href="../formats/data-field.html">More</a></dd>
     <dt id="t-pack">Pack</dt><dd>The one pack format: a count, then a table of word offsets. Texture packs and model packs are this format behind a DATA_FIELD chunk header. <a href="../formats/pack.html">More</a></dd>
     <dt id="t-scene">Scene</dt><dd>One loadable place (a town, a dungeon floor, a stretch of world map) and the block of PROT entries that makes it up, named by a short id such as <code>town01</code>. <a href="../reference/scene-names.html">More</a></dd>
     <dt id="t-man">MAN</dt><dd>A scene's script-and-placement file: actors, walk-on triggers, the field scripts and the scene's banner name. <a href="../formats/scene-bundles.html">More</a></dd>
+    <dt id="t-bundle-man">Bundle MAN, variant MAN</dt><dd>The two places a scene's <a href="#t-man">MAN</a> ships.
+      <ul>
+        <li>The <strong>bundle MAN</strong> is the one inside the scene's asset bundle, LZS-compressed beside its meshes and textures. <a href="../formats/scene-bundles.html">More</a></li>
+        <li id="t-variant-man">A <strong>variant MAN</strong>, also written <em>streaming variant</em> or <em>streamed MAN</em>, is a second, uncompressed MAN shipped as the type-3 chunk of a standalone <a href="#t-data-field">DATA_FIELD</a> entry. Thirteen retail scene blocks carry one. It holds cutscene records and script bytes the bundle MAN does not, so a search of the bundles alone misses them. <a href="../tooling/field-op-census.html">More</a></li>
+      </ul></dd>
     <dt id="t-tim">TIM</dt><dd>The PlayStation's texture file: pixel indices plus, optionally, a palette, with the VRAM position each is uploaded to. <a href="../formats/tim.html">More</a></dd>
     <dt id="t-clut">CLUT</dt><dd>Colour look-up table: a 16- or 256-entry palette. At draw time it is read from VRAM, not from the texture's file, which is why one texture can wear many palettes. <a href="../subsystems/shading.html">More</a></dd>
     <dt id="t-tmd">TMD</dt><dd>The model format. Legaia's is a custom variant with its own primitive grouping. <a href="../formats/tmd.html">More</a></dd>
@@ -32,11 +40,21 @@
 
 <section class="doc-section" id="code">
   <h2>In the code</h2>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt id="t-scus-942-54">SCUS_942.54</dt><dd>The game's executable on the USA disc. It holds the engine core and the static tables; most game logic is elsewhere, in overlays. <a href="../subsystems/boot.html">More</a></dd>
     <dt id="t-overlay">Overlay</dt><dd>A block of code streamed from PROT.DAT into RAM when a mode needs it (the field, a battle, the menu) and replaced when it does not. A routine with no caller in the executable is usually called from one. <a href="../tooling/overlay-capture.html">More</a></dd>
+    <dt id="t-slot-a-slot-b">Slot A, slot B</dt><dd>The two RAM windows overlays load into. Slot A, based at <code>0x801CE818</code>, holds one game-mode overlay at a time (field, battle, menu, title, a minigame). Slot B, at <code>0x801F69D8</code>, holds one small paged module: a cast or summon module, the world-map renderer, or a boss-stage module. Every image for a slot is linked at that slot's base, so an address in either window means different code in different modes. <a href="memory-map.html#overlays">More</a></dd>
     <dt id="t-cast-module">Cast module</dt><dd>One of 64 small overlays, each the program for a summon or special attack, paged in for the length of the cast. <a href="../subsystems/cast-module.html">More</a></dd>
     <dt id="t-fun-80xxxxxx"><code>FUN_80xxxxxx</code></dt><dd>Ghidra's name for a routine: the address of its first instruction. Addresses from <code>0x801C0000</code> up are in an overlay, so the same address can mean different routines in different modes. <a href="../reference/functions.html">More</a></dd>
+    <dt id="t-mips-ghidra">MIPS, Ghidra</dt><dd>MIPS is the instruction set of the PlayStation's CPU; <code>jal</code> is its call instruction, and a <code>lui</code> / <code>addiu</code> pair is how it builds a 32-bit address. The instruction after a branch or jump, its <em>delay slot</em>, runs before the branch takes effect. Ghidra is the open-source disassembler and decompiler the project reads the game's code with. <a href="../tooling/ghidra.html">More</a></dd>
+    <dt id="t-gp"><code>gp</code></dt><dd>The MIPS global-pointer register, set once at startup to <code>0x8007B318</code>. Most of the executable's globals are reached as an offset from it (<code>gp+0xNNN</code>), which a search for the absolute address never finds. <a href="memory-map.html#scus-data">More</a></dd>
+    <dt id="t-code-image">Code image</dt><dd>One block of the game's machine code as the disc holds it: the executable <code>SCUS_942.54</code> or one <a href="#t-overlay">overlay</a>. Not a <a href="#t-disc-image">disc image</a>, which is the whole disc as a file. <a href="../tooling/disc-coverage.html">More</a></dd>
+    <dt id="t-load-base">Load base</dt><dd>The RAM address an overlay's first byte is loaded at, so that an instruction at address <code>A</code> sits at file offset <code>A - base</code>. The project recovers it from the overlay's own internal calls, each of which has to land on a function's <a href="#t-prologue">prologue</a>, and confirms it against a capture of RAM where one exists. Code read at the wrong base shows every address shifted by a constant. <a href="../tooling/static-overlay-pipeline.html">More</a></dd>
+    <dt id="t-prologue">Prologue</dt><dd>The first instructions of a function. On MIPS a function that keeps a stack frame opens by reserving it (<code>addiu sp, sp, -N</code>), and tools use that instruction to find where functions start. <a href="../tooling/static-overlay-pipeline.html">More</a>
+      <p id="t-prologue-read">A different use: the <em>prologue read</em> of a player's battle file is the fixed 16 sectors the loader reads from the start of the entry, before it seeks to the records it wants. <a href="../formats/battle-data-pack.html#load-chain">More</a></p></dd>
+    <dt id="t-scratchpad">Scratchpad</dt><dd>1 KB of separate on-chip RAM at <code>0x1F800000</code>, outside the 2 MB of main RAM. The game keeps the field VM's transient flag word and several per-frame cells there. <a href="memory-map.html#scratchpad">More</a></dd>
+    <dt id="t-save-block">Save block</dt><dd>The <code>0x1A18</code> bytes of live game state from <code>0x80084140</code> to <code>0x80085B57</code>: character records, flags, the item bag. A save copies them to the front of a <code>0x2000</code>-byte memory-card block and a load copies them back, so a save-block offset is the address minus <code>0x80084140</code>. <a href="memory-map.html#static-globals">More</a></dd>
+    <dt id="t-gameshark">GameShark code</dt><dd>A line from a cheat cartridge's code list: a RAM address and a value to write there. The project reads the community's published lists as labelled RAM addresses: a code named "Infinite HP (Vahn)" names the cell that holds Vahn's HP. <a href="cheats.html">More</a></dd>
     <dt id="t-field-vm">Field VM</dt><dd>The interpreter for scene scripts: dialogue, doors, cutscenes, story flags. <a href="../subsystems/script-vm.html">More</a></dd>
     <dt id="t-move-vm">Move VM</dt><dd>The interpreter for effect and ambient-animation programs, shared by the field and battle. <a href="../subsystems/move-vm.html">More</a></dd>
     <dt id="t-story-flag">Story flag</dt><dd>One bit of the save's flag bank. Scripts set and test them; they are what the game remembers of the story. <a href="../subsystems/script-vm.html">More</a></dd>
@@ -48,30 +66,118 @@
 
 <section class="doc-section" id="screen">
   <h2>On screen</h2>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt id="t-vram">VRAM</dt><dd>The PlayStation's video memory, one 1024x512 sheet holding the framebuffer, every texture page and every palette. <a href="../subsystems/renderer.html">More</a></dd>
     <dt id="t-gte">GTE</dt><dd>The PlayStation's geometry coprocessor: rotates, projects and depth-averages vertices in fixed point. <a href="../subsystems/renderer.html">More</a></dd>
     <dt id="t-ordering-table">Ordering table</dt><dd>The array of depth buckets every drawn packet is linked into; the GPU walks it far to near. It is the console's substitute for a depth buffer. <a href="../subsystems/battle-frame.html#ordering-table">More</a></dd>
     <dt id="t-depth-cue">Depth cue</dt><dd>The blend of a primitive's colour toward a far colour with distance; the game's fog. <a href="../subsystems/shading.html">More</a></dd>
     <dt id="t-dither">Dither</dt><dd>The 4x4 pattern added before colours are cut to 15 bits; the fine cross-hatch on a retail gradient. <a href="../subsystems/shading.html">More</a></dd>
-    <dt id="t-vsync-pass-frame-step">Vsync, pass, frame step</dt><dd>A vsync is one screen refresh. A pass is one run of the game's per-frame logic. The frame step is how many vsyncs the game decided a pass should span, from one to four, according to how costly recent frames were. <a href="../subsystems/battle-internals.html#frame-step">More</a></dd>
+    <dt id="t-hblank-frame-cost">Hblank, frame cost, ring, pacer</dt><dd>An hblank is one scanline of time, and a frame's cost is how many hblanks it took. The game keeps the last sixteen costs in a ring at <code>0x80084098</code>. The pacer is the block at the end of the frame-end routine <code>FUN_80016B6C</code> that bins the ring's maximum into the next <a href="#t-vsync-pass-frame-step">frame step</a>, raises it to the mode's floor, and waits the frame out. <a href="../subsystems/battle-internals.html#frame-step">More</a></dd>
+    <dt id="t-vsync-pass-frame-step">Vsync, pass, tick, frame step</dt><dd>Four units of time the battle and field pages count in. They are not interchangeable.
+      <ul>
+        <li>A <strong>vsync</strong> is one screen refresh, 60 a second.</li>
+        <li id="t-pass">A <strong>pass</strong> is one run of the game's per-frame logic by the master frame driver <code>FUN_80016444</code>; the field pages also call it a game tick. A <em>battle pass</em> is a pass in battle, in which the battle frame driver <code>FUN_80046A20</code> calls the action state machine <code>FUN_801E295C</code> once.</li>
+        <li>The <strong>frame step</strong>, the byte at <code>0x1F800393</code>, is how many vsyncs a pass spans: 1 to 4, picked from recent frame costs and raised to a floor of 1 in battle, 2 in a field scene and 3 on the overworld. Timers and movement inside a pass are scaled by it, so one battle pass drains a timer by the whole step.</li>
+        <li id="t-tick">A <strong>tick</strong> in the port is one <code>World::tick</code>, which advances the simulation by exactly one vsync; the port's cast-module ticks are one vsync each, and a pass runs a frame step of them. On retail pages a tick is also the handler the game runs for one <a href="#t-actor-tick-clip">actor</a> each pass, and the routine of a <a href="#t-stager">cast module</a> that the battle re-enters each pass.</li>
+      </ul>
+      <a href="../subsystems/field-locomotion.html#frame-denomination">More</a></dd>
     <dt id="t-psx-mode">PSX mode</dt><dd>The port's opt-in retail rasterisation: vertices snapped to the 320x240 grid, the console's sort order and its dither. Off, the port draws clean at the window's resolution. <a href="../subsystems/renderer-internals.html">More</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="game">
   <h2>In the game</h2>
-  <dl class="kv">
+  <dl class="kv terms">
+    <dt id="t-actor-tick-clip">Actor, tick, clip</dt><dd>An actor is the runtime record of one thing on stage: a party member, a monster, an NPC, a prop, an effect. Its tick is the handler the game runs for it on every <a href="#t-vsync-pass-frame-step">pass</a>. A clip is one animation it can play. <a href="../architecture.html#vms">More</a></dd>
+    <dt id="t-formation">Formation</dt><dd>The set of monsters one battle starts with: a row of the formation table in a scene's MAN, holding a count and up to four monster ids. A random encounter rolls a row; a scripted fight names one. <a href="../formats/encounter.html">More</a></dd>
+    <dt id="t-scripted-fight">Scripted fight</dt><dd>A battle whose <a href="#t-formation">formation</a> row is flagged in its first byte, as opposed to a random encounter. Battle init derives the flag from that byte and keeps it in the battle context at <code>ctx[+0x287]</code>, and a flagged fight cannot be run from. Retail's boss rows carry the flag, with a few exceptions: Lapis's row and four early scripted rows read zero. <a href="../formats/encounter.html">More</a></dd>
+    <dt id="t-partition">Partition, <code>P0[n]</code> / <code>P1[n]</code> / <code>P2[n]</code></dt><dd>A scene's script records live in three partitions of its MAN, and <code>P1[20]</code> names record 20 of partition 1. Partition 0 holds placed props and doors, partition 1 the NPC and entry records (the actor placements), and partition 2 the named records that walk-on triggers and cutscenes start. <a href="../subsystems/script-vm.html">More</a></dd>
+    <dt id="t-placement">Placement</dt><dd>A record in a scene's MAN that puts one actor in the scene: a model, an animation and a tile, followed by the actor's script. The word is also used for a prop positioned by the scene's map file, and for the fixed screen position of a HUD element ("placement record 67"). <a href="../formats/scene-bundles.html">More</a></dd>
+    <dt id="t-udf-ldf">UDF, LDF</dt><dd>Upper-body and lower-body defence, the two defence stats. The melee damage code reads one of them per hit: UDF against a high strike, LDF against a low one. They are not physical and magical defence: the roll that resists a spell or a special attack is led by INT, with a small share of both. <a href="../subsystems/battle-formulas.html">More</a></dd>
     <dt id="t-seru">Seru</dt><dd>The creatures the party absorbs to learn magic. A <em>Ra-Seru</em> is one of the three bonded to Vahn, Noa and Gala. <a href="../magic.html">More</a></dd>
     <dt id="t-tactical-arts">Tactical Arts</dt><dd>Combo attacks entered as a string of directions. A <em>Miracle Art</em> or <em>Super Art</em> is a longer string that triggers a special finisher. <a href="../arts.html">More</a></dd>
     <dt id="t-ap-gauge">AP gauge</dt><dd>The per-turn pool of action points the Arts command spends: each direction pressed costs some, so the pool sets how many fit in one turn. <a href="../subsystems/arts-command-gauge.html">More</a></dd>
+    <dt id="t-initiative-key">Initiative key</dt><dd>The number that decides who acts next in a battle round. Each living actor gets one at the start of the round, seeded from its SPD plus a random spread; the highest key acts, and acting spends the key. <a href="../subsystems/battle.html">More</a></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="shorthand">
+  <h2>Project shorthand</h2>
+  <p>Short everyday words the pages use in a fixed, narrower sense. Several have more than one sense; each sense is listed with where it turns up.</p>
+  <dl class="kv terms">
+    <dt id="t-arm">Arm</dt><dd>One of the ways control can go at a branch. Three uses:
+      <ul>
+        <li><strong>A case of a dispatcher</strong>: one slot of a jump table or one branch of a compare chain, named by its case value or its address ("the Attack arm", "arm <code>0x0A</code>"). <a href="../subsystems/battle-action.html">More</a></li>
+        <li><strong>A phase of a cast module</strong>: each module is a state machine over a phase byte, and its pages number the cases, so "Gimard's arm 11" is phase 11 of that summon's module. <a href="../subsystems/cast-module.html#phase">More</a></li>
+        <li><strong>One side of a conditional branch</strong>, taken or not taken. The kernel differential's branch coverage counts these: an arm counts once retail's routine takes it, and it is a <em>checked arm</em> once a test fails when that branch is flipped. <a href="../tooling/retail-kernel-differential.html#branch-coverage">More</a></li>
+      </ul></dd>
+    <dt id="t-band">Band</dt><dd>A contiguous range of values, entries or tiles that belong together.
+      <ul>
+        <li><strong>Action-state bands.</strong> The battle action state machine keeps one state byte, and each kind of action owns a run of its values: Attack <code>0x14..0x20</code> (its last three states, <code>0x1E..0x20</code>, are the <em>strike band</em>), Magic / Item <code>0x28..0x2E</code>, Summon <code>0x32..0x38</code>, Spirit <code>0x3C..0x40</code> and <code>0x46..0x48</code>, Done <code>0x50..0x52</code> and then the end gate <code>0x5A</code>, Run <code>0x64..0x6B</code>, and Capture <code>0x6E..0x71</code>, which drives a paged cast module. <a href="../subsystems/battle-action.html#how-it-works">More</a></li>
+        <li><strong>The module band</strong> (also the slot-B band) is PROT 0903 to 0966, the 64 cast modules. "Cast band" means the Magic / Item states when the subject is the state machine and the module band when the subject is the disc. <a href="../formats/slot-b-module-layout.html">More</a></li>
+        <li><strong>A walk-on band</strong> is a run of tiles in a scene that starts a script record when stepped on.</li>
+      </ul></dd>
+    <dt id="t-seat">Seat, to seat</dt><dd>A fixed position something occupies, and the act of putting it there.
+      <ul>
+        <li><strong>A battle seat</strong> is one of the eight slots of the battle actor table: the party in 0 to 2, monsters from 3 (a formation fills up to four, 3 to 6), and seat 7 for a summoned creature. <a href="../subsystems/battle.html#actor-table">More</a></li>
+        <li><strong>A seat in a multiplayer game</strong> or room is one player's position, held by a person or an AI. <a href="../guides/playing-online.html">More</a></li>
+        <li><strong>Seated</strong>, in the full-game ladder, means placed on a tile directly by the test instead of walked there; the <em>seated tier</em> crosses a segment that way. <a href="../tooling/full-game-ladder.html#terms">More</a></li>
+        <li><strong>To seat a value</strong>, in the measurement tooling, is to write a value read from retail's save state or recording into the engine, once at the start of a comparison or on every pass, instead of letting the engine arrive at it. Each such write is a <em>harness seat</em>: part of the test's set-up, not a change to the engine. <a href="../tooling/cast-sequence-oracle.html">More</a></li>
+      </ul>
+      More loosely, a routine seats a record when it installs it in its slot.</dd>
+    <dt id="t-stager">Stager, tick</dt><dd>A stager is a routine that sets something up to be played. Each cast module has two callable routines: a <em>tick</em>, which the battle state machine re-enters every pass until it returns zero, and a <em>stager</em>, which move-VM opcode <code>0x20</code> calls. By extension a whole module is called a stager: a summon stager, or a <em>boss stager</em>, one of the modules behind a boss's special attacks (Cort's six are PROT 0938, 0940, 0944, 0961, 0962 and 0966). The <em>seat stager</em> <code>FUN_800513F0</code> is unrelated to modules: it is the battle-init routine in the executable that sets up the party's seats. <a href="../subsystems/cast-module.html#reaching">More</a></dd>
+    <dt id="t-gate">Gate</dt><dd>Something that lets a thing through or stops it.
+      <ul>
+        <li><strong>In game code</strong>, a condition a routine tests before going on ("the door gate", a state's exit gate).</li>
+        <li><strong>A CI gate</strong> is a committed check that fails the build.</li>
+        <li><strong>In gate replay</strong>, a gate is a change of game state (a scene change, a battle starting, a dialogue page closing) at which the replay cuts and re-synchronises the two sides. <a href="../tooling/gate-replay.html#beats-and-gates">More</a></li>
+        <li><strong>A capture's gate</strong>, in the retail comparison, is the game state a replay has to reach before the comparison starts.</li>
+      </ul></dd>
+    <dt id="t-beat-leg-segment">Beat, leg, segment</dt><dd>Three words for a piece of something longer.
+      <ul>
+        <li>A <strong>beat</strong> is one step of a scripted scene ("a door beat", "the opening beats"). In the full-game ladder it is one story event a scene must play: a talk, a boss, a touched prop. In gate replay it is the span from one gate to the next.</li>
+        <li>A <strong>leg</strong> is one part of a route or sequence: a single walk or glide a script hands an actor, one call in the fixed order a routine makes ("the player tick's legs"), and in the Muscle Dome one battle of a contest.</li>
+        <li>A <strong>segment</strong> of the full-game ladder is the stretch from one story milestone to the next, started from the retail save taken at the first. <a href="../tooling/full-game-ladder.html#terms">More</a></li>
+      </ul></dd>
+    <dt id="t-ladder-rung">Ladder, rung</dt><dd>A ladder is an ordered series of steps, and a rung is one of them.
+      <ul>
+        <li>The <strong>verification ladder</strong> is the stack of checks, each of which assumes the ones below it. <a href="../tooling/verification-ladder.html">More</a></li>
+        <li>The <strong>full-game ladder</strong> is the automated playthrough (<a href="#t-full-game-ladder">below</a>).</li>
+        <li>The <strong>technique ladder</strong> is the series of disc-patching techniques, tier A to tier G, from same-size byte edits to carrying a RAM patch on disc. <a href="../writeups/disc-patching/index.html#ladder">More</a></li>
+        <li><strong>In disassembly</strong>, a ladder is a chain of compares tried in order, and a rung is one of its thresholds or cases ("the <code>0x2D0</code> rung").</li>
+        <li>A test named <code>..._ladder</code> walks a sequence of steps, each needing the one before.</li>
+      </ul></dd>
+    <dt id="t-the-hand">The hand</dt><dd>The part of the full-game ladder test that chooses the button presses: the walker that follows a planned path and the fighter that plays battles. The <em>pad hand</em> plays a segment's pad tier; the <em>continuous hand</em> plays the continuous run, and also equips, shops and heals between fights as a player would. A different word from "another hand of the stream", which is another deal of the run's random numbers. <a href="../tooling/full-game-ladder.html#terms">More</a></dd>
+    <dt id="t-lane">Lane</dt><dd>One of several parallel tracks. A <em>morph lane</em> is a set of per-vertex offsets blended onto a monster's mesh at a changing weight while a clip plays; a <em>colour lane</em> is one channel of a packed colour word; the dance minigame's <em>difficulty lane</em> is the chart row a dancer reads. <a href="../formats/monster-animation.html">More</a></dd>
+    <dt id="t-census">Census</dt><dd>A count of every occurrence of something. The field-op census counts each script opcode across every scene on the disc. In the battle frame-cost model, the census is the count of what one frame would draw, which the port prices the frame from. <a href="../tooling/field-op-census.html">More</a></dd>
+    <dt id="t-kernel">Kernel</dt><dd>A Rust function that ports one retail rule as a pure function of its inputs, with none of the engine's <code>World</code> (its whole game state) behind it: the damage kernel, the battle kernels. The crates that hold them are <a href="#t-world-kernel">kernel crates</a>. <a href="../tooling/retail-kernel-differential.html">More</a></dd>
+    <dt id="t-cue">Cue</dt><dd>A request to play one sound. A cue is an id: a row of the sound-effect table in the executable, or of a bank loaded at runtime. Producers push ids into a four-slot <em>cue ring</em>, which the frame-end routine drains into voices; the battle's cue router sends some ids to the player for voice clips streamed from the disc instead. A <em>cue track</em> is the list of up to eight (frame, cue) pairs a battle animation carries, which is what times a swing's or a footstep's sound to the clip. <a href="../formats/sfx-table.html">More</a>
+      <p>Two unrelated uses of the word: the <a href="#t-depth-cue">depth cue</a> is the renderer's fog blend, and a <a href="#t-disc-image"><code>.cue</code> sheet</a> is the text file beside a disc image.</p></dd>
+    <dt id="t-probe">Probe</dt><dd>A Lua script run inside the PCSX-Redux emulator: it loads a save state, arms breakpoints, records what retail does for a number of vsyncs and writes the result to a file. <a href="../tooling/pcsx-redux-automation.html">More</a></dd>
+    <dt id="t-breakpoint">Breakpoint, watchpoint</dt><dd>The three ways a <a href="#t-probe">probe</a> catches the emulated game doing something. PCSX-Redux names the kinds <code>Exec</code>, <code>Read</code> and <code>Write</code>.
+      <ul>
+        <li>A <strong>breakpoint</strong> (execution breakpoint) fires when the CPU reaches an address. It shows that a routine runs and, from the return address, who called it.</li>
+        <li id="t-read-watchpoint">A <strong>read-watchpoint</strong>, or read watch, fires when an instruction reads a memory address. It finds what consumes a value, and it is how spare bytes are shown to be unread before the patcher uses them.</li>
+        <li id="t-write-watchpoint">A <strong>write-watchpoint</strong> fires when an instruction writes the address. It finds what sets a value.</li>
+      </ul>
+      <a href="../tooling/pcsx-redux-automation.html">More</a></dd>
+    <dt id="t-dump">Dump</dt><dd>Code or memory written out to a file for reading.
+      <ul>
+        <li>A <strong>function dump</strong> is the text file a Ghidra script writes for one retail function: its size, its disassembly and Ghidra's decompiled C. Dumps land in <code>ghidra/scripts/funcs/</code>, named <code>&lt;addr&gt;.txt</code> for the executable and <code>overlay_&lt;label&gt;_&lt;addr&gt;.txt</code> for an overlay. They derive from the game's code, so they are never committed, and pages cite them by path. <a href="../tooling/ghidra.html">More</a></li>
+        <li id="t-ram-dump">A <strong>RAM dump</strong> is the emulated console's memory saved to a file, which is how an overlay is captured as it sits loaded. <a href="../tooling/overlay-capture.html">More</a></li>
+      </ul></dd>
+    <dt id="t-corpus">Corpus</dt><dd>A whole collection measured against. The retail-compare corpus is every catalogued scenario whose save state is in the library, each one a state the engine is scored on; the dump corpus is the set of Ghidra function dumps under <code>ghidra/scripts/funcs/</code>. <a href="../tooling/retail-compare.html#corpus">More</a></dd>
+    <dt id="t-sidecar">Sidecar</dt><dd>A per-scene file the field loader stages beside the scene's main bundle: the map (<code>.MAP</code>), the walk-on trigger table (<code>.PCH</code>) and <code>efect.dat</code>. <a href="../subsystems/asset-loader.html">More</a></dd>
+    <dt id="t-capture-provenance">Cold boot, poked state</dt><dd>How a capture of the running game was set up. A cold boot is power-on and a memory-card load through the title screen, as opposed to an emulator save state, which replays the RAM of whatever disc booted it. A poked state has RAM values written by hand. <a href="../writeups/glitches/lapis-and-cort.html#captures">More</a></dd>
+    <dt id="t-forced-formation">Forced formation, injected cast</dt><dd>Two more capture set-ups. A forced formation overwrites a scripted battle's formation row in memory, as the game reads it, to start a different fight; an injected cast rewrites a character's queued action to a spell that character does not own. <a href="../writeups/glitches/lapis-and-cort.html#captures">More</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="project">
   <h2>In the project</h2>
-  <dl class="kv">
+  <dl class="kv terms">
     <dt id="t-retail">Retail</dt><dd>The original game as shipped, and its measured behaviour. The reference every claim is held to. <a href="../tooling/measuring-parity.html">More</a></dd>
+    <dt id="t-static-recomp">Static recomp</dt><dd>Static recompilation: the game's own machine code translated ahead of time into a native program, over a runtime that stands in for the console's hardware. One of three routes to a port, beside decompilation and the engine reimplementation this project is. A separate project built one for this game, and the port is compared against it as a continuous run of retail's logic. <a href="../tooling/recomp-differential.html">More</a></dd>
     <dt id="t-port">Port</dt><dd>The from-scratch Rust engine that plays the game from a disc image the user supplies. It contains none of the original code. <a href="../subsystems/engine.html">More</a></dd>
     <dt id="t-host">Host</dt><dd>A program the engine runs inside: the native window, the browser play page, the minigames page. <a href="../tooling/host-drift.html">More</a></dd>
     <dt id="t-faithful-mode-enhancement">Faithful mode, enhancement</dt><dd>Faithful mode reproduces retail and is what the checks measure. An enhancement (lighting, see-through walls) is a toggle layered on top that changes nothing when off. <a href="../subsystems/engine.html#fidelity">More</a></dd>
@@ -80,10 +186,30 @@
     <dt id="t-still-film">Still, film</dt><dd>A still compares one instant against a save state. A film compares a stretch of time, frame by frame, against an emulator recording. <a href="../tooling/verification-ladder.html">More</a></dd>
     <dt id="t-kernel-differential">Kernel differential</dt><dd>Running one of retail's own routines off the disc in an interpreter beside the Rust function that claims to port it, on the same inputs. <a href="../tooling/retail-kernel-differential.html">More</a></dd>
     <dt id="t-ratchet-baseline">Ratchet, baseline</dt><dd>A check that fails when a measured number gets worse than the committed one (the baseline). <a href="../tooling/ratchet-integrity.html">More</a></dd>
-    <dt id="t-full-game-ladder">Full-game ladder</dt><dd>The automated run from New Game to the credits, cut into segments anchored on retail saves. <a href="../tooling/full-game-ladder.html">More</a></dd>
+    <dt id="t-full-game-ladder">Full-game ladder</dt><dd>The test that asks how far the port gets from New Game to the credits with nobody holding the controller. It measures two ways.
+      <ul>
+        <li><strong>Segmented.</strong> The story is cut into segments between milestones. Each segment starts from the retail save taken at its milestone and is scored on a five-step tier, from <code>none</code> to <code>pad</code> (crossed on controller input alone).</li>
+        <li><strong>Continuous.</strong> One session starts from a cold New Game and plays toward each milestone in turn on pad input only. It is never re-seeded from a retail save: it keeps the levels, gold and items it earned, reloads only its own saves after a party wipe, and stops at the first milestone it cannot reach.</li>
+      </ul>
+      The gap between the two scores is how much of each segment's pass rests on arriving with a retail player's party. <a href="../tooling/full-game-ladder.html">More</a></dd>
     <dt id="t-evidence-grade">Evidence grade</dt><dd>What a claim rests on: <code>disassembly</code> (the strongest), <code>capture</code>, <code>decompiled-C</code> or <code>inference</code>. <a href="../reference/open-rev-eng-threads.html">More</a></dd>
     <dt id="t-disc-gated-test">Disc-gated test</dt><dd>A test that needs the user's disc image and skips without it, so the public build runs with no game data. <a href="../tooling/ratchet-integrity.html#skips">More</a></dd>
-    <dt id="t-patcher-ppf">Patcher, PPF</dt><dd>The tool that edits a user's own disc image (randomizer, mods, translations), and the small patch file it can emit in place of a whole image. <a href="../tooling/randomizer.html">More</a></dd>
-    <dt id="t-expansion-pack">Expansion pack</dt><dd>New content for the port (maps, quests, fights) as a folder of text files that point at the user's disc and carry none of it. <a href="../formats/expansion-pack.html">More</a></dd>
+    <dt id="t-patcher-ppf">Patcher, PPF</dt><dd>The tool that edits a user's own disc image (randomizer, mods, translations), and the small patch file it can emit in place of a whole image. A PPF holds only the changed bytes, so it can be shared where a patched image cannot. <a href="../tooling/randomizer.html">More</a></dd>
+    <dt id="t-hook">Hook, detour, cave</dt><dd>How the patcher adds behaviour to the retail game.
+      <ul>
+        <li>A <strong>hook site</strong> is a place in the game's code where a feature takes control.</li>
+        <li id="t-detour">A <strong>detour</strong> is how it does so: two instructions at the site are replaced with a jump to a new routine, which replays the displaced instructions, does its work and jumps back.</li>
+        <li id="t-cave">A <strong>cave</strong> is that new routine's code, hosted in bytes nothing references.</li>
+      </ul>
+      <a href="../tooling/randomizer-internals.html#hooks">More</a></dd>
+    <dt id="t-arena">Arena, rodata gap, annex</dt><dd>The spare space the patcher hosts new code and data in. None of it is read by the retail game.
+      <ul>
+        <li id="t-rodata-gap">The <strong>rodata gap</strong> is 1028 bytes of preserved padding in the executable's read-only data, at <code>0x8007AB38</code>.</li>
+        <li>The <strong>arena</strong> is four small regions of the executable, 652 bytes together. Each is zero on the disc, stays zero across battle states, lies outside every known table, and was never read under a <a href="#t-read-watchpoint">read-watchpoint</a> on a live battle, which is what <em>verified-dead</em> means. There is little of it, so the larger features that need it exclude each other. <a href="../tooling/randomizer-internals.html#arena">More</a></li>
+        <li id="t-annex">The <strong>annex</strong> is <code>DMY.DAT</code>, an 18,000-sector file at the end of the disc that no retail code path loads. The patcher parks data there that does not fit where it belongs. <a href="../formats/battle-data-pack.html#parking-the-records-in-dmydat">More</a></li>
+      </ul>
+      <p>An unrelated use: the Muscle Dome's fighting ring is also called the arena.</p></dd>
+    <dt id="t-expansion-pack">Expansion pack, <code>DiscRef</code></dt><dd>New content for the port (maps, quests, fights) as a folder of text files that point at the user's disc and carry none of it. An <code>.lxpack</code> is the same folder as one archive file. A <code>DiscRef</code> is a pack's coordinate into the disc, such as <code>{ kind = "monster", id = 109 }</code>, which the engine resolves against the player's own image. <a href="../formats/expansion-pack.html#disc-references">More</a></dd>
+    <dt id="t-world-kernel"><code>World</code>, kernel crate</dt><dd><code>World</code> is the engine's live game state. A kernel crate holds rules and state that never touch it, so it can be tested alone; the battle, field and menu rules are kernels. <a href="../crates.html">More</a></dd>
   </dl>
 </section>

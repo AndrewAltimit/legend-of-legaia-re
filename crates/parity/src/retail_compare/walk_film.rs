@@ -270,6 +270,17 @@ impl WalkFilm {
         if !retail.bgm_swap_in_flight {
             session.host.world.forgo_bgm_install_price();
         }
+        // The walk-region box as the state latched it: the decoration pass,
+        // the ground clamp and the actor cull all read the latch, not the
+        // player's tile, and a state can hold a box no tile of its player's
+        // would latch (`kor5_post_43a_checkpoint`: latched in the temple,
+        // the player poked outside after). A harness seat;
+        // `LEGAIA_RC_NO_REGION_BOX_SEAT=1` keeps the box the entry latched.
+        if let Some(b) = retail.region_box
+            && std::env::var_os("LEGAIA_RC_NO_REGION_BOX_SEAT").is_none()
+        {
+            session.host.world.terrain.region_attributes.box_bytes = b;
+        }
         let mut anchor_cost = None;
         if std::env::var_os("LEGAIA_RC_NO_FRAME_RING").is_none()
             && let Some((history, cursor, step, cost)) = retail.frame_cost_seat()
@@ -358,6 +369,16 @@ impl WalkFilm {
         // them, and only the count is kept. Anchored on an empty sheet list,
         // `retona_field_card_boot`'s `45` sheets had read as a cost rise the
         // moment the first walk drew them.
+        // The HUD panel the state's frame builds is part of the measured
+        // cost the anchor takes the level of: its countdown run out with the
+        // player where the countdown last cached him (`FUN_801D0D38`'s
+        // position compare). Seated before the anchor so the model carries
+        // the panel as part of the level, not as a change past it.
+        let hud_seated = std::env::var_os("LEGAIA_RC_NO_HUD_SEAT").is_none()
+            && retail.hud_countdown == Some(0)
+            && retail.hud_cached.is_some()
+            && retail.hud_cached == retail.player.map(|[x, _, z]| (x, z));
+        session.host.world.note_field_hud_drawn(hud_seated);
         if let Some(cost) = anchor_cost {
             let saved = session.host.world.fog.clone();
             session.host.world.fog.pending_dt = 1;
@@ -454,7 +475,7 @@ impl WalkFilm {
                 let mut w = std::io::BufWriter::new(std::fs::File::create(&p)?);
                 writeln!(
                     w,
-                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles"
+                    "tick,fired,step,dec_draws,dec_prims,dec_verts,ground,placed_draws,placed_prims,placed_verts,npcs,fog,parts,actors,scene,dec_quads,dec_lit,placed_quads,placed_lit,cost,npc_prims,loop_cells,fog_quads,placed_near_draws,placed_near_prims,placed_unlisted_draws,placed_unlisted_prims,placed_parked_draws,fitted,derived,box_cells,dec_groups,ground_window,npc_objects,npc_groups,placed_objects,placed_groups,list_actors,player_prims,d_dec,d_ground,d_actor,d_fog,d_tick,morph_vertices,placed_offtest_prims,ground_far,ground_sorted,npc_models,npc_clip_objects,npc_clip_prims,sprite_parts,default_arm_parts,default_arm_packets,default_arm_textured_packets,mesh_parts,event_cycles,score_notes"
                 )?;
                 Some(w)
             }
@@ -506,7 +527,51 @@ impl WalkFilm {
                 .seat_field_xa_drive(retail.xa_drive_left.unwrap_or(0), retail.xa_seek_parked);
         }
         session.host.world.open_sfx_ring_tap();
+        // The field party HUD a play host ticks, seated on the state's own
+        // countdown so its panel goes up on retail's vsync: the frame-cost
+        // model prices the panel into the frame that builds it
+        // (`World::note_field_hud_drawn`). A harness seat;
+        // `LEGAIA_RC_NO_HUD_SEAT=1` starts the kernel unseated.
+        let mut hud = legaia_engine_field::world_map_panel_host::FieldPartyHud::new();
+        let mut hud_scene = session.host.scene.as_ref().map(|s| s.name.clone());
+        if std::env::var_os("LEGAIA_RC_NO_HUD_SEAT").is_none()
+            && let (Some(n), Some(at)) = (retail.hud_countdown, retail.hud_cached)
+        {
+            hud.seat(n, at);
+        }
+        // The score's note-ons a vblank, from the state's own position on:
+        // the frame-cost model charges each to the frame whose time spans
+        // its vblank (`World::charge_score_vblank`), as a play host's
+        // sequencer hands them over. A harness seat of the score's position
+        // (`score_seat`); `LEGAIA_RC_NO_SCORE_SEAT=1` plays none.
+        let score = (std::env::var_os("LEGAIA_RC_NO_SCORE_SEAT").is_none()
+            && session.host.world.toggles.field_cost_score_notes)
+            .then(|| {
+                let ram = retail.score_ram.as_deref()?;
+                super::score_seat::score_timeline(&session.host, ram, self.ticks as usize + 8)
+            })
+            .flatten();
+        // Tick `t` opens on the `t`-th vblank past the state's: the first
+        // count is the calc that runs once the film's first vsync ends.
+        // `korout_field_door_hop`'s nine-note vblank lands in the frame
+        // retail measures `535` across, and `doman_field_card_boot`'s bursts
+        // in the frames it measures `10..22` over their neighbours.
+        // `LEGAIA_RC_SCORE_SHIFT` moves it, a probe.
+        let score_shift: i64 = std::env::var("LEGAIA_RC_SCORE_SHIFT")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(-1);
         for t in 0..self.ticks {
+            let score_fed = score.as_ref().map_or(0, |tl| {
+                usize::try_from(t as i64 + score_shift)
+                    .ok()
+                    .and_then(|i| tl.after.get(i))
+                    .copied()
+                    .unwrap_or(0)
+            });
+            if score.is_some() {
+                session.host.world.note_score_vsync(u32::from(score_fed));
+            }
             if t < 8
                 && let Some(cd) = depart_seat
                 && let Some(hold) = session.host.world.scene_transition_hold.as_mut()
@@ -589,6 +654,7 @@ impl WalkFilm {
                     overlay_cue = cue.or(overlay_cue);
                 }
             }
+            tick_film_party_hud(session, &mut hud, &mut hud_scene);
             // A scene change binds the new scene's actors, as a play host
             // does on entry.
             if !no_cue_drain && session.host.world.active_scene_label != bound_scene {
@@ -676,7 +742,7 @@ impl WalkFilm {
                 // model's finer counts (`field_frame_units`).
                 writeln!(
                     w,
-                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    ",{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                     legaia_engine_core::world::field_frame_cost::field_frame_cost(&f),
                     legaia_engine_core::world::field_frame_units::derived_field_frame_cost(&f),
                     f.decoration_box_cells,
@@ -707,6 +773,7 @@ impl WalkFilm {
                     f.default_arm_textured_packets,
                     f.mesh_parts,
                     f.event_cycles,
+                    score_fed,
                 )?;
             }
             if session.host.world.active_scene_label != n0_scene {
@@ -879,6 +946,34 @@ impl WalkFilm {
 /// vsync early or late. A phase of `step` was saved on the vblank the wait
 /// returns on, its pass opening on the film's first vsync (`conc_field_card_boot`, `dolk2_market_noa`,
 /// `koin1_field_route_walk`). A harness seat.
+/// The field party HUD's step a play host runs once a frame
+/// (`legaia_engine_screens::field_screens`): its rearm terms, its decision,
+/// and what it hands the frame-cost model. The film has no dialog box or
+/// menu layer of its own beyond the session's pause menu, so that is the
+/// host's suppress term; the projected row only picks where the panel draws.
+fn tick_film_party_hud(
+    session: &mut NativeSession,
+    hud: &mut legaia_engine_field::world_map_panel_host::FieldPartyHud,
+    scene: &mut Option<String>,
+) {
+    legaia_engine_screens::field_screens::field_party_hud_rearm(hud, scene, &session.host);
+    let suppressed = legaia_engine_world_views::world_map_panel_host::field_hud_suppressed(
+        &session.host.world,
+        session.field_menu_is_open(),
+    );
+    legaia_engine_screens::field_screens::field_party_hud_tick(
+        hud,
+        &session.host.world,
+        suppressed,
+        Some(legaia_engine_ui::field_party_hud::NO_PROJECTION_STAND_IN),
+    );
+    legaia_engine_screens::field_screens::field_party_hud_note_cost(
+        hud,
+        &mut session.host.world,
+        suppressed,
+    );
+}
+
 fn seat_frame_phase(world: &mut legaia_engine_core::world::World, phase: u32) -> bool {
     let step = u32::from(world.clock.game_frame_wait());
     if phase > step {

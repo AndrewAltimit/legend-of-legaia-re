@@ -503,15 +503,23 @@ impl LegaiaRuntime {
     /// draws them with its screen-primitive pass, the rasteriser the
     /// window's screen layers share, not a canvas of their own. Read the
     /// buffers with the `play_mg_muscle_hub_prim_*` accessors.
+    ///
+    /// Widescreen: the hub keeps the centred 4:3 stage column on a widened
+    /// canvas (`build_geometry_widened`), where the native window draws it
+    /// as a sprite overlay in its stage rect; the stage-sized build
+    /// stretched the course and ROUND cards across the whole canvas.
     pub fn play_mg_muscle_hub_prims_stage(&mut self) -> u32 {
-        use legaia_render_kernels::screen_prim::{PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry};
+        use legaia_render_kernels::screen_prim::{
+            PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry_widened,
+        };
         let prims =
             legaia_engine_screens::minigame_hud::hub_sprite_prims(&self.muscle_hub_sprites());
         let n = prims.len() as u32;
+        let widen = self.page_toggles.view_widen;
         self.minigame_ui.muscle.hub_geom = (n > 0).then(|| {
             (
                 n,
-                build_geometry(&prims, PSX_DISPLAY_W as u32, PSX_DISPLAY_H as u32),
+                build_geometry_widened(&prims, PSX_DISPLAY_W as u32, PSX_DISPLAY_H as u32, widen),
             )
         });
         n
@@ -854,6 +862,9 @@ impl LegaiaRuntime {
         let read =
             |i: usize| host.and_then(|h| h.index.entry_bytes(i as u32).ok().map(|b| b.to_vec()));
         let surface = &mut self.minigame_ui.baka_surface;
+        surface.set_view_extra(legaia_engine_camera::widescreen::stage_extra(
+            self.page_toggles.view_widen,
+        ));
         match surface.frame(read, fight) {
             Some(_) => surface.generation() as i32,
             None => -1,

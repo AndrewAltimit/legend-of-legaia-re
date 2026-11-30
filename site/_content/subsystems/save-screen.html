@@ -7,9 +7,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Lives in</dt><dd>The <strong>menu overlay</strong> (PROT <code>0899</code>) - the same code chunk as the shop, inn and status screens. There is no save overlay of its own.</dd>
+    <dt>Lives in</dt><dd>The <strong>menu overlay</strong> (PROT <code>0899</code>) - the same code chunk as the shop, inn and status screens. There is no save <a href="../reference/glossary.html#t-overlay">overlay</a> of its own.</dd>
     <dt>Driver</dt><dd><code>FUN_801DC6B4</code>: a 9-state outer machine that fades in, dispatches one sub-screen from a 33-entry function table, and fades out.</dd>
-    <dt>Card I/O</dt><dd>A 5-state machine over Sony's libcd (<code>FUN_801E3294</code>), sequenced by a per-frame ticker; BIOS <code>bu</code> device calls underneath.</dd>
+    <dt>Card I/O</dt><dd>A 5-state machine over the BIOS memory-card calls that Sony's libcard wraps (<code>FUN_801E3294</code>), sequenced by a per-frame ticker; BIOS <code>bu</code> device calls underneath (<a href="#card-io">talking to the card</a>).</dd>
     <dt>Block</dt><dd>One card block, <code>0x2000</code> bytes: <code>SC</code> header + icon, then <code>0x1A18</code> bytes copied verbatim from RAM <code>0x80084140</code>; checksum word at <code>+0x1FFC</code>.</dd>
     <dt>In the port</dt><dd><code>engine-menus::save_select</code> (session + card machine), <code>save_subscreen</code> (the screen graph), <code>legaia_save</code> (block layout, round-trip).</dd>
     <dt>Confidence</dt><dd>Confirmed - overlay captures, disassembly, GP0 draw-list pins (<a href="#how-we-know">how we know</a>).</dd>
@@ -18,6 +18,7 @@
 
 <section class="doc-section" id="flow">
   <h2>The flow, screen by screen</h2>
+  <p>Saving and loading walk the same screens and differ only in the last step. There are four ways in, and all of them arrive at the same port pick.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Save and load flow. Four entries - the pause menu's Save row (overworld only), a field save point, the pause menu's Load row and the title's Continue - all lead to the memory-card port pick, the Now checking card read and the fifteen-block grid. Saving then asks to confirm (save to a free block, or overwrite), composes the block from live RAM with a checksum and writes it. Loading reads the block and re-sums the checksum: a mismatch shows Damaged data, a match copies the block back over live RAM and resumes the saved scene.">
       <defs><marker id="ss-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -65,8 +66,8 @@
   <table class="data-table">
     <thead><tr><th>Stage</th><th>What the player picks</th><th>Count</th><th>Retail anchor</th></tr></thead>
     <tbody>
-      <tr><td>Pill row</td><td>a memory-card <strong>port</strong></td><td>2</td><td>the libcd channel's port (<code>chan = port &times; 16 + sub_op</code>)</td></tr>
-      <tr><td>Preview grid</td><td>a <strong>save block</strong> on that card</td><td>15 (+ a Return cell)</td><td>the directory walk; per-slot preview buffer <code>0x801EF1B8 + N &times; 0x100</code></td></tr>
+      <tr><td>Pill row</td><td>a memory-card <strong>port</strong></td><td>2</td><td>the card channel's port (<code>chan = port &times; 16 + sub_op</code>)</td></tr>
+      <tr><td>Preview grid</td><td>a <strong>save block</strong> on that card</td><td>15</td><td>the directory walk; per-slot preview buffer <code>0x801EF1B8 + N &times; 0x100</code></td></tr>
     </tbody>
   </table>
   <p>A third id lives in the filename: retail files a save as <code>BASCUS-94254PRO-nn</code> where <code>nn</code> is the list position it was standing on, and lets the BIOS put the file in any free block. The grid index, the port and that number are three different spaces.</p>
@@ -74,12 +75,13 @@
 
 <section class="doc-section" id="how-it-works">
   <h2>Three layers of code</h2>
+  <p>Inside the menu overlay the save UI is three nested state machines: an outer dispatcher that fades and routes, a table of sub-screens, and the card I/O machine underneath.</p>
   <table class="data-table">
     <thead><tr><th>Layer</th><th>Routine</th><th>Job</th></tr></thead>
     <tbody>
       <tr><td>Outer dispatcher</td><td><code>FUN_801DC6B4</code></td><td>State 0 decodes the entry context into a sub-screen id and starts the fade; state 2 calls the sub-screen through the table at <code>0x801E4F40</code>; states 3..5 fade out; 6+ returns.</td></tr>
       <tr><td>Sub-screens</td><td>table <code>0x801E4F40</code></td><td>33 small step machines sharing one shape: run a display script, wait for it to go idle, take input, write the next screen id. The save flow uses about a third of them; the rest are the pause menu, shop and casino exchange.</td></tr>
-      <tr><td>Card I/O</td><td><code>FUN_801E3294</code></td><td>Five states over libcd with a 5-try retry budget; result codes <code>1</code> ok, <code>-1</code> no card, <code>-2</code> stray event, <code>-3</code> abort / timeout.</td></tr>
+      <tr><td>Card I/O</td><td><code>FUN_801E3294</code></td><td>Five states over the BIOS card calls (<code>_card_info</code>, <code>_card_load</code>, then <code>_new_card</code> + <code>_card_write</code>) with a 5-try retry budget; result codes <code>1</code> ok, <code>-1</code> no card, <code>-2</code> stray event, <code>-3</code> abort / timeout.</td></tr>
     </tbody>
   </table>
   <p>The entry context (<code>_DAT_8007B450</code>) is what a field script parks when it opens the menu; its first byte decides where the save UI opens.</p>
@@ -94,48 +96,289 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Save-flow sub-screens</summary>
+    <summary id="sub-screen-function-pointer-table">Save-flow sub-screens</summary>
     <div class="disclosure-body">
       <table class="data-table">
         <thead><tr><th>Id</th><th>Function</th><th>Role</th></tr></thead>
         <tbody>
           <tr><td><code>0x00</code></td><td><code>FUN_801DD12C</code></td><td>Final exit: terminal display script, then arms the fade-out delta and outer state 3.</td></tr>
-          <tr><td><code>0x01</code></td><td><code>FUN_801D6B20</code></td><td>Root command picker - the pause menu's own top level, 7 rows. Row 5 <em>Load</em> opens <code>0x18</code> unless the entry context is kind <code>0x0D</code>; row 6 <em>Save</em> opens <code>0x19</code> unless the scene's save-allow byte <code>_DAT_8007B6A8</code> is zero. Blocked rows buzz (cue <code>0x23</code>).</td></tr>
+          <tr id="root-command-picker-fun_801d6b20"><td><code>0x01</code></td><td><code>FUN_801D6B20</code></td><td>Root command picker - the pause menu's own top level, 7 rows. Row 5 <em>Load</em> opens <code>0x18</code> unless the entry context is kind <code>0x0D</code>; row 6 <em>Save</em> opens <code>0x19</code> unless the scene's save-allow byte <code>_DAT_8007B6A8</code> is zero. Blocked rows buzz (cue <code>0x23</code>).</td></tr>
           <tr><td><code>0x03</code></td><td><code>FUN_801D6D38</code></td><td>Yes / No confirm, default cursor on No; Yes advances to <code>0x00</code>.</td></tr>
           <tr><td><code>0x04</code></td><td><code>FUN_801DD1B8</code></td><td>Post-save "press any button": waits for a held confirm-or-cancel button, returns to <code>0x01</code>.</td></tr>
           <tr><td><code>0x18</code></td><td><code>FUN_801DAE24</code></td><td>Load-card driver: install the card handle, run the display script, call <code>FUN_801DD35C(1, 2)</code> until done, return to <code>0x01</code>.</td></tr>
           <tr><td><code>0x19</code></td><td><code>FUN_801DAEF4</code></td><td>Save-card driver: same four steps with <code>FUN_801DD35C(1, 1)</code>. Returns to <code>0x01</code>, or exits to <code>0x00</code> when a field script parked the context.</td></tr>
         </tbody>
       </table>
-      <p>Op <code>1</code> is save and op <code>2</code> is load: the row labels (<code>@Load</code> row 5, <code>@Save</code> row 6), the op flag (op 1 erases the file before writing), and the op-2 arm's "Unable to load data." message all agree. Both directions share <code>FUN_801DD35C</code>, whose load branch copies the <code>0x2000</code>-byte read buffer at <code>0x801E5120</code> back over the live window; the save branch composes into <code>0x801E7120</code>.</p>
+      <p id="loadsave-dispatch-fun_801dd35c">Op <code>1</code> is save and op <code>2</code> is load: the row labels (<code>@Load</code> row 5, <code>@Save</code> row 6), the op flag (op 1 erases the file before writing), and the op-2 arm's "Unable to load data." message all agree. Both directions share <code>FUN_801DD35C</code>, whose load branch copies the <code>0x2000</code>-byte read buffer at <code>0x801E5120</code> back over the live window; the save branch composes into <code>0x801E7120</code>.</p>
     </div>
   </details>
 </section>
 
+<section class="doc-section" id="card-io">
+  <h2>Talking to the card: two BIOS operations, a poll and a retry budget</h2>
+  <p>The PlayStation BIOS does memory-card work asynchronously: a call starts an operation and returns at once, and the result arrives later as an <em>event</em> that the game tests for. Sony's card library, libcard, wraps those BIOS calls. So the game cannot read a card in one step. It runs a small state machine once a frame that starts an operation, polls for its event, starts the next, and polls again.</p>
+  <p>That machine is <code>FUN_801E3294</code>, five states on <code>DAT_801EF188</code>. Each pass through it is one <strong>cycle</strong> of two operations, libcard's <code>_card_info</code> and then its <code>_card_load</code>. Both take a channel argument, <code>chan = port * 16 + sub_op</code>.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 860 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The card I/O state machine FUN_801E3294. State 0 calls _card_info and goes to state 1. State 1 polls the card events: status 1 goes to state 2; status 4 runs the clear pair _new_card and _card_write with arguments chan, 0x3F, 0, then goes to state 2 or to state 4. State 2 drains the events, calls _card_load and goes to state 3. State 3 polls: status 1 sets the acknowledged latch and goes to state 4. Any failing status in state 1 or 3 goes to state 4 through the retry budget: under five tries the result is 0 and the cycle runs again; at five the result is minus 1, minus 2 or minus 3. State 4 publishes the result and resets to state 0.">
+      <defs><marker id="ss-cio-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="10" y="30" width="150" height="54" rx="4"/>
+      <text class="dg-label" x="85" y="52">state 0</text><text class="dg-sub" x="85" y="70">_card_info(chan)</text>
+      <rect class="dg-node" x="190" y="30" width="150" height="54" rx="4"/>
+      <text class="dg-label" x="265" y="52">state 1</text><text class="dg-sub" x="265" y="70">poll the events</text>
+      <rect class="dg-node-accent" x="370" y="30" width="150" height="54" rx="4"/>
+      <text class="dg-label" x="445" y="52">state 2</text><text class="dg-sub" x="445" y="70">_card_load(chan)</text>
+      <rect class="dg-node" x="550" y="30" width="150" height="54" rx="4"/>
+      <text class="dg-label" x="625" y="52">state 3</text><text class="dg-sub" x="625" y="70">poll the events</text>
+      <rect class="dg-node-ok" x="730" y="30" width="120" height="54" rx="4"/>
+      <text class="dg-label" x="790" y="52">state 4</text><text class="dg-sub" x="790" y="70">publish result</text>
+      <path class="dg-edge" d="M160,57 L188,57" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge" d="M340,57 L368,57" marker-end="url(#ss-cio-arrow)"/>
+      <text class="dg-edge-label" x="354" y="22" text-anchor="middle">status 1</text>
+      <path class="dg-edge" d="M520,57 L548,57" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge" d="M700,57 L728,57" marker-end="url(#ss-cio-arrow)"/>
+      <text class="dg-edge-label" x="714" y="22" text-anchor="middle">status 1</text>
+
+      <rect class="dg-node" x="190" y="134" width="330" height="54" rx="4"/>
+      <text class="dg-label" x="355" y="156">status 4 in state 1: clear the card</text><text class="dg-sub" x="355" y="174">_new_card, then _card_write(chan, 0x3F, 0)</text>
+      <path class="dg-edge" d="M265,84 L265,132" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge" d="M445,134 L445,86" marker-end="url(#ss-cio-arrow)"/>
+
+      <rect class="dg-node-warn" x="190" y="224" width="510" height="54" rx="4"/>
+      <text class="dg-label" x="445" y="246">a failing status: the retry budget</text><text class="dg-sub" x="445" y="264">under 5 tries: result 0, run the cycle again | at 5: result -1, -2 or -3</text>
+      <path class="dg-edge-dim" d="M210,84 L210,222" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge-dim" d="M625,84 L625,222" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge-dim" d="M700,251 L790,251 L790,86" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge-dim" d="M520,161 L770,161 L770,86" marker-end="url(#ss-cio-arrow)"/>
+      <path class="dg-edge-dim" d="M835,84 L835,304 L85,304 L85,86" marker-end="url(#ss-cio-arrow)"/>
+      <text class="dg-edge-label" x="445" y="298" text-anchor="middle">state 4 resets to state 0; the next call starts a new cycle</text>
+    </svg>
+    <figcaption>One cycle of the card machine. Solid arrows are the path a healthy card takes; dashed arrows are the failure, clear and reset paths. The clear pair goes on to state 2 or straight to state 4, depending on what its blocking wait returns.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>State 0</strong> calls <code>_card_info(chan)</code> and goes to state 1.</li>
+      <li><strong>State 1</strong> polls the events. Status 1 goes to state 2. Status 4 runs the clear pair (<code>_new_card</code>, then <code>_card_write(chan, 0x3F, 0)</code>) and goes to state 2 or state 4.</li>
+      <li><strong>State 2</strong> drains the events, calls <code>_card_load(chan)</code> and goes to state 3.</li>
+      <li><strong>State 3</strong> polls the events. Status 1 goes to state 4.</li>
+      <li><strong>State 4</strong> publishes the result and resets to state 0.</li>
+    </ol>
+    <p class="dg-note">A failing status in state 1 or 3 goes to state 4 through the retry budget: under five tries the result is 0 and the cycle runs again; at five it is -1, -2 or -3.</p>
+  </div>
+
+  <h3 id="card-io-states">The five states</h3>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>State</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>Init: the BIOS <code>A(0xAB)</code> thunk <code>FUN_8006EE14(chan)</code>, libcard's <code>_card_info</code>; clear the frame counter <code>DAT_801EF17C</code>; go to <code>1</code>.</td></tr>
+      <tr><td><code>1</code></td><td>Poll <code>FUN_801E3900()</code> and act on its status (table below).</td></tr>
+      <tr><td><code>2</code></td><td>Drain the events (<code>FUN_801E39A8</code>), then the BIOS <code>A(0xAC)</code> thunk <code>FUN_8006EE24(chan)</code>, libcard's <code>_card_load</code>; go to <code>3</code>.</td></tr>
+      <tr><td><code>3</code></td><td>Poll again; the same dispatch shape as state 1.</td></tr>
+      <tr><td><code>4</code></td><td>Cleanup: publish the pending result (<code>DAT_801EF184</code> into <code>DAT_801EF180</code>) and reset to <code>0</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>What each poll status does in the two waiting states:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Status</th><th>In state 1, after <code>_card_info</code></th><th>In state 3, after <code>_card_load</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>keep waiting</td><td>keep waiting</td></tr>
+      <tr><td><code>1</code></td><td>pending result <code>1</code>; go to state <code>2</code>, or straight to <code>4</code> when the latch is set</td><td>set the latch <code>DAT_801EED20</code>; go to <code>4</code></td></tr>
+      <tr><td><code>2</code></td><td>failing: retry, or <code>-3</code></td><td>failing: retry, or <code>-3</code></td></tr>
+      <tr><td><code>3</code></td><td>failing: retry, or <code>-1</code> (prints <code>"NOT_CARD"</code>)</td><td>failing: retry, or <code>-1</code></td></tr>
+      <tr><td><code>4</code></td><td>the clear pair (below)</td><td>failing: retry, or <code>-2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <dl class="kv terms">
+    <dt>The retry budget</dt>
+    <dd>A shared counter, <code>DAT_801E4FC4</code>. A failing phase adds one to it, sets the pending result to <code>0</code> and goes to state 4, so the whole two-operation cycle runs again. When the counter has reached 5 the machine commits a negative result instead and zeroes the counter.</dd>
+    <dt>The result codes</dt>
+    <dd><code>1</code> ok; <code>-1</code> no card; <code>-2</code> a stray complete event in phase two; <code>-3</code> abort or timeout. A <code>0</code> means "not finished: call again".</dd>
+    <dt>The latch</dt>
+    <dd><code>DAT_801EED20</code> records that phase two acknowledged. It lets the <em>next</em> cycle return success <code>1</code> off the first acknowledgement alone, without a second <code>_card_load</code>.</dd>
+    <dt>The clear pair</dt>
+    <dd>
+      <p>Status 4 in state 1 drains the second event array (<code>FUN_801E3A98</code>), calls <code>FUN_8006EE34(chan)</code> and blocks in <code>FUN_801E3A00</code> until it answers. <code>FUN_8006EE34</code> calls BIOS <code>B(0x50)</code> through <code>FUN_8006EE7C</code> (libcard's <code>_new_card</code>), then BIOS <code>B(0x4E)</code> through <code>FUN_8006EE6C</code> with <code>(chan, 0x3F, 0)</code> (libcard's <code>_card_write</code>).</p>
+      <p>When the blocking wait reports <code>-1</code> (<code>_DAT_801F3808</code>), the machine clears the latch, sets the pending result to <code>2</code> and goes on to state 2. Otherwise it sets the pending result to <code>0</code>, zeroes the live pad words <code>_DAT_8007B850</code> / <code>_DAT_8007B874</code> (a real swallow of that frame's input) and goes to state 4.</p>
+    </dd>
+  </dl>
+  <p>The loop prints <code>"NOT_CARD"</code>, <code>"card_sts:%d old:%d"</code> and <code>"not card count:%d"</code> as it runs.</p>
+  <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e3294.txt</code>. Port: <code>save_select::CardIoMachine</code> (states, retry law, latch, result codes); the BIOS thunk calls surface as <code>CardIoEffect</code> values.</p>
+
+  <h3 id="status-poll">The per-frame status poll: last handle wins, 120-frame backstop</h3>
+  <p><code>FUN_801E3900</code> calls the <code>TestEvent</code> thunk <code>FUN_80056658</code> on four card event handles in turn (<code>0x8007B9F0</code>, <code>..F4</code>, <code>..F8</code>, <code>..FC</code>) and overwrites its status with <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> whenever a handle reports <code>1</code>. The overwrites are unconditional, so the <strong>last handle to fire wins</strong>. It then applies a backstop on the frame counter <code>DAT_801EF17C</code>:</p>
+  <pre><code>lw   v1, counter        ; v1 = value on ENTRY
+addiu v1, v1, 1
+slti a0, &lt;entry&gt;, 0x78  ; entry &lt; 120 ?
+bne  a0, zero, skip
+ sw  v1, counter        ; delay slot - the store happens either way
+li   s0, 0x2            ; else force status 2</code></pre>
+  <ul class="bullets">
+    <li><strong>The first forced timeout is the 121st poll.</strong> The compare is against the value on entry, and the counter advances on both paths.</li>
+    <li><strong>Status <code>2</code> has two origins</strong>, the second handle or the timeout, and they are treated identically: result <code>-3</code>.</li>
+    <li><strong>Status <code>3</code></strong> is "NOT CARD" (<code>-1</code>); status <code>4</code> completes the read.</li>
+  </ul>
+  <p><code>FUN_801E39A8</code> is the sibling drain: the same four <code>TestEvent</code> calls with the results discarded. That clears all four flags, because <code>TestEvent</code> consumes a pending event.</p>
+  <p class="provenance">Ports: <code>save_select::card_status_poll</code> (run every frame of the "Now checking" beat) and <code>card_events_drain</code>.</p>
+
+  <h3 id="card-sequencer">Above the machine: the operation sequencer</h3>
+  <p>The card machine only establishes that a readable card is present. Reading or writing a save file is sequenced one level up. The per-frame ticker <code>FUN_801E1114</code> makes three calls:</p>
+  <ul class="bullets">
+    <li><strong><code>FUN_801E380C</code></strong> is the completion step of a transfer in flight: it polls the first event array, closes the file descriptor and latches the read / write failure flag.</li>
+    <li><strong><code>FUN_801E16E0</code></strong> picks the status message from the last card result and runs the retry counters.</li>
+    <li><strong><code>FUN_801E13B8</code></strong> is the operation sequencer, a state machine over <code>_DAT_801F329C</code>:</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th><code>_DAT_801F329C</code></th><th>Stage</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><code>1</code></td><td>Save armed</td><td>Waits on the last card result <code>_DAT_801F3804</code>. A fatal <code>-2</code> raises the write-error flag <code>DAT_801EF13C</code> and status-string id <code>_DAT_801F0204 = 0x17</code>. A positive result arms the delay <code>DAT_801EF128 = 0x18</code> and goes to <code>3</code>.</td></tr>
+      <tr><td><code>2</code></td><td>Load armed</td><td>The same shape: a fatal <code>-2</code> raises <code>DAT_801EF140</code> and string <code>0x13</code>; a positive result goes to <code>5</code>.</td></tr>
+      <tr><td><code>3</code></td><td>Write</td><td>Counts the <code>0x18</code>-frame delay down by the frame-rate byte <code>DAT_1F800393</code>, resolves the filename (<code>FUN_801E3AF0</code> / <code>3BA0</code> / <code>3BEC</code>), then issues <code>FUN_801E3D68(handle, 0, name, buf, 0x2000, ...)</code>. Success prints <code>"open ok"</code> and goes to <code>4</code>. Failure closes the file (<code>FUN_800566D8</code>), prints <code>"write error"</code>, raises <code>DAT_801EF13C</code> and resets to <code>0</code>.</td></tr>
+      <tr><td><code>5</code></td><td>Read</td><td><code>FUN_801E3C90(handle, 0, name, buf, blocks)</code>. Success goes to <code>6</code>; failure prints <code>"write error"</code> and resets to <code>0</code>.</td></tr>
+      <tr><td><code>7</code></td><td>Format</td><td>Retries <code>FUN_801E3E7C</code> up to five times: <code>-1</code> prints <code>"Format No Card"</code>, <code>1</code> prints <code>"Format End"</code> (and sets <code>_DAT_801F0220 = 3</code>), anything else <code>"Format Error"</code>; resets to <code>0</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The message strings sit contiguously from <code>0x801CF3B4</code>. The ticker has two more duties:</p>
+  <ul class="bullets">
+    <li>It calls the card machine, <code>FUN_801E3294(DAT_801EF18C, 0)</code>, every frame while <code>_DAT_801F329C &lt; 3</code>, latching any non-zero result into <code>0x801F3800</code> / <code>0x801F3804</code>. That is the "next call" which restarts a cycle in the figure above.</li>
+    <li>When <code>_DAT_801F021C == 3</code> (save commit) with the rebuild request <code>_DAT_801F0224</code> up, it runs <code>FUN_801E3AF0</code> &rarr; <code>FUN_801E3BA0</code> &rarr; <code>FUN_801E1208</code> (the directory walk, below) and clears the request.</li>
+  </ul>
+  <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e13b8.txt</code>.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt>
+    <dd>The BIOS card calls are asynchronous, so a write or a read spans many frames and needs the sequencer and its completion step.</dd>
+    <dt class="rpe-port">Port</dt>
+    <dd>
+      <p>The sequencer is ported state for state as <code>engine-menus::card_flow::CardWriteMachine</code>, and the completion step as <code>card_bu_io::CardIoState::step</code>. Both are tagged <code>REPLACED-BY:</code> <code>legaia_save</code>'s synchronous card layer, and no host drives them, by design. Both card backends are synchronous - the browser's card rack patches the container bytes, and the native window mounts a real <code>.mcr</code> with <code>play-window --card</code> and writes the image file back - so there is no asynchronous BIOS beat to sequence.</p>
+      <p>Both writes go through one routine, <code>engine-menu-runtime::card_write::write_save_into_card</code>. The ticker <code>FUN_801E1114</code> is ported as <code>save_select::card_frame_tick</code>, which <code>SaveScreenFlow</code> runs every frame. Its rebuild arm is never taken, because the port commits a save in one call and raises no commit phase.</p>
+    </dd>
+  </dl>
+
+  <h3 id="bu-layer">Under the sequencer: the <code>bu</code> file calls</h3>
+  <p>The BIOS exposes a memory card as a file device named <code>bu</code>. Each wrapper below formats its target the same way - two single-digit fields (controller port, card unit), a colon, the filename - and makes one BIOS call.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Routine</th><th>BIOS call</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_801E3C90</code></td><td><code>open</code> <code>0x8001</code> + <code>read</code></td><td>Clears <code>DAT_801EF140</code>; seeks one <code>0x200</code> frame in when <code>DAT_801F01B8 == 0x80</code>.</td></tr>
+      <tr><td><code>FUN_801E3D68</code></td><td><code>open</code> <code>0x8002</code> + <code>write</code></td><td>Clears <code>DAT_801EF13C</code>; a new file first opens <code>0x10200</code> (create, one block) and closes that handle.</td></tr>
+      <tr><td><code>FUN_801E37CC</code></td><td><code>erase</code></td><td>The only routine here that waits on no completion.</td></tr>
+      <tr><td><code>FUN_801E3E7C</code></td><td><code>format</code></td><td>Device-only path; drains array B, then blocks in <code>FUN_801E3A00</code>.</td></tr>
+      <tr><td><code>FUN_801E3BEC</code></td><td><code>strcmp</code> walk</td><td>Searches the caller's count of <code>0x28</code>-stride name records at <code>0x801F32A8</code>.</td></tr>
+      <tr><td><code>FUN_801E0598</code></td><td>-</td><td>Session reset; empties the name cache only when its argument is zero.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>FUN_801E0598</code>'s clear loop steps <code>0x28</code> down from <code>0x801F32A8 + 0x4D8</code>, so it empties <strong>32</strong> records where the enumerator walks 15; the extra records are never filled.</p>
+  <h4>Two event arrays, two probes, two result mappings</h4>
+  <p>Retail keeps <strong>two</strong> four-handle <code>TestEvent</code> arrays:</p>
+  <table class="data-table">
+    <thead><tr><th>Array</th><th>Handles</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td><code>0x8007B9F0..0x8007B9FC</code></td><td>asynchronous: drained before each read / write, then polled per frame</td></tr>
+      <tr><td>B</td><td><code>0x8007BA04..0x8007BA10</code></td><td>synchronous: only <code>format</code> uses it, through the drain <code>FUN_801E3A98</code> and the blocking spin <code>FUN_801E3A00</code></td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>Two probes over array A.</strong> <code>FUN_801E3900</code> lets the last handle win and has the 120-frame backstop. <code>FUN_801E435C</code> returns on the <strong>first</strong> handle and has no timeout.</li>
+    <li><strong>The result mappings differ.</strong> <code>FUN_801E3E7C</code> treats handle <code>1</code> as success, <code>3</code> as "no card" (<code>-1</code>), and both <code>2</code> and <code>4</code> as the generic error (<code>-3</code>). Handle 4 is therefore completion in the asynchronous poll and failure in the format path.</li>
+  </ul>
+
+  <h3 id="directory-walk">Reading the directory: which of the fifteen blocks hold a Legaia save</h3>
+  <p>The grid's fifteen cells are filled from the card's directory in three routines, run in this order:</p>
+  <ol class="seq">
+    <li><p><strong>Fill the table (<code>FUN_801E3AF0</code>).</strong> This is a directory enumeration, not a channel open. It formats <code>"bu%1d%1d:*"</code> (the wildcard selects a device, so every file matches), zeroes all fifteen slots (name bytes <code>0x13..=0x0</code> and the size word at <code>+0x18</code>), and walks the BIOS-B <code>firstfile</code> / <code>nextfile</code> thunks (<code>FUN_800566F8</code> / <code>FUN_80056708</code>). It returns the file count.</p>
+      <p>Its count loop increments in the <code>beq</code>'s delay slot and subtracts one before returning; the net result is a plain count.</p></li>
+    <li><p><strong>Cost it (<code>FUN_801E3BA0</code>).</strong> Arithmetic over that table: it sums each entry's <code>size</code> word over the first <code>count</code> entries, applies the signed-division bias (<code>if (sum &lt; 0) sum += 0x1fff</code>), shifts <code>&gt;&gt; 13</code> and returns <code>0xf - blocks</code> into <code>_DAT_801F01F0</code>, the free-block count.</p>
+      <p>The result is <strong>not clamped</strong> (an over-full card returns a negative count), and the routine's first argument is dead.</p></li>
+    <li><p><strong>Classify (<code>FUN_801E1208</code>).</strong> It walks the 15-entry directory table at <code>0x801F32A8</code> (stride <code>0x28</code>), matching each filename against the two regional prefixes with BIOS-A <code>strncmp</code> (<code>FUN_80056748</code>), length 16. For each match it writes a per-slot record at <code>slot_idx * 0x40 + 0x801F2A88</code> and the class byte at <code>0x801F2A48 + slot_idx</code>.</p></li>
+  </ol>
+  <table class="data-table">
+    <thead><tr><th>Prefix</th><th>Region</th><th>Literal</th></tr></thead>
+    <tbody>
+      <tr><td><code>BASCUS-94254PRO-</code></td><td>USA (SCUS-94254)</td><td><code>0x801EF03C</code> (PROT 0899 file <code>0x20824</code>)</td></tr>
+      <tr><td><code>BISCPS-10059PRO-</code></td><td>Japan (SCPS-10059)</td><td><code>0x801EF054</code> (file <code>0x2083C</code>)</td></tr>
+    </tbody>
+  </table>
+  <p>The sixteenth character is a <strong>hyphen</strong> (not <code>PRO_</code>), and the two save-number digits follow it.</p>
+  <h4>The classification order is what keeps a foreign save from reading as free</h4>
+  <ol class="seq">
+    <li><strong>Clear both per-slot arrays.</strong> Class <code>0</code> means "occupied by something unreadable".</li>
+    <li><strong>Walk the directory.</strong> Every filename matching a regional prefix stamps class <code>1</code> on the slot its two digits name.</li>
+    <li><strong>Only then spend the free-block count</strong> marking still-unclassified slots class <code>2</code>. This is a budget (a decrementing counter), not a sweep, so a slot that the walk neither matched nor could afford keeps class <code>0</code>.</li>
+  </ol>
+  <p>The port holds to the same rule from both of its scanners: <strong>only positive evidence of absence yields <code>SlotContent::Free</code></strong>. That evidence is either a directory frame no save claims that the free count can pay for (the card path, <code>web-play::cards</code>), or a <code>NotFound</code> on the slot file (the disk path, <code>scan_save_dir</code>). Every other failure to read builds <code>SlotSnapshot::foreign</code>.</p>
+  <p class="provenance">Ports: <code>card_directory_scan</code>, <code>card_free_blocks</code>, <code>classify_card_directory</code> (returning per-slot <code>SlotContent</code>); <code>SaveSelectSession::from_card_directory</code> chains them, and <code>card_directory_slots</code> builds a session's slot list from a directory.</p>
+
+  <h3 id="checksum-buffers" data-doc-sub="save-block-checksum-fun_801e38d8">The checksum, and the two buffers it runs over</h3>
+  <p>A save block is one card block: <code>0x2000</code> bytes, which is <code>0x800</code> 32-bit words. <code>FUN_801E38D8</code> sums the first <code>0x7FF</code> little-endian words with a wrapping (<code>addu</code>) accumulator. The write path stores the sum in the final word at <code>0x1FFC</code>; the load direction reloads it (<code>0x801DF888</code>: <code>lw v1,0x1ffc(s1); beq v1,v0</code>) and routes the slot to valid or corrupt. Every retail-written card satisfies it.</p>
+  <p id="which-buffer-the-sum-runs-over">The sum never runs over the live game state. It runs over one of two block buffers:</p>
+  <table class="data-table">
+    <thead><tr><th>Buffer</th><th>Role</th><th>Installed by</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801E5120</code></td><td>card <strong>read</strong> destination, <code>0x2000</code> bytes</td><td><code>FUN_801DD35C</code> writes it to <code>DAT_801EF174</code>, with the length <code>DAT_801F01B8 = 0x2000</code></td></tr>
+      <tr><td><code>0x801E7120</code></td><td>save <strong>compose</strong> buffer, <code>0x2000</code> bytes</td><td><code>FUN_801E1934</code> writes it to <code>DAT_801EF178</code> on entry</td></tr>
+    </tbody>
+  </table>
+  <ol class="steps">
+    <li><b>Live window</b><span><code>0x80084140</code>, <code>0x1A18</code> bytes</span></li>
+    <li><b>Compose buffer</b><span><code>0x801E7120</code>: clear, copy, sum to <code>+0x1FFC</code></span></li>
+    <li><b>Card block</b><span>written by <code>FUN_801E3D68</code>, read by <code>FUN_801E3C90</code></span></li>
+    <li><b>Read buffer</b><span><code>0x801E5120</code>: sum must equal <code>+0x1FFC</code></span></li>
+    <li><b>Live window</b><span>copied back on a match</span></li>
+  </ol>
+  <ul class="bullets">
+    <li><strong>Compose</strong> (<code>0x801E1BC0..0x801E1BF0</code>): clear the whole buffer, copy <code>0x1A18</code> bytes from <code>0x80084140</code> over the front, sum, store at <code>+0x1FFC</code>. All <code>0x2000</code> bytes go to <code>FUN_801E3D68</code>.</li>
+    <li><strong>Read:</strong> fill <code>0x801E5120</code> from byte 0 of the block, sum that buffer in sub-mode <code>0x05</code>, compare, then <code>FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)</code> at <code>0x801DFA98</code>. So the sum covers the block as stored on the card, from the <code>SC</code> magic.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: neither buffer is memory of its own</p>
+    <p>Both reuse the save-menu atlas TIM that the overlay carries at <code>0x801E5120</code> (header, palette, then 256x256 4-bit pixels to <code>0x801ED340</code>). <code>FUN_801DD35C</code> uploads that image to VRAM <code>(960, 0)</code> with <code>FUN_800198E0(0x801E5120)</code> at <code>0x801DD4BC</code> before the first card read, so by the time the card overwrites it the pixels are already on the GPU. The save-slot icon sheet at <code>0x801EE120</code> follows, landing on <code>(960, 224)</code>. Only atlas rows 0..160 are drawn from (rows 162 and up are blank in the file); the card buffers end at <code>0x801E9120</code>, near row 124.</p>
+    <p>The buffers are live from the pause menu too: the Save and Load rows run the same drivers and return to the root picker with the overlay resident. Anything else placed in <code>0x801E5120..0x801E9120</code> is therefore save data by the menu's next screen. The patcher's space ledger lists both spans as off limits.</p>
+  </aside>
+  <p class="provenance">Ports: <code>save_select::save_block_checksum</code> / <code>save_block_checksum_valid</code>, and <code>legaia_save::card::sc_block_checksum_valid</code>. <code>legaia-save</code>'s <code>write_retail_*</code> writers restamp the word, which keeps an in-place field edit loadable instead of "Damaged data."</p>
+</section>
+
 <section class="doc-section" id="save-rules">
   <h2>Rules a player runs into</h2>
-  <ul>
-    <li><strong>Save is overworld-only.</strong> The Save row is gated by a per-scene byte seeded from the scene MAN's header bit; across the disc that bit is set only on the three kingdom world maps. A field save comes through a script's save point instead, which opens the card driver directly.</li>
+  <p>The rules below are the ones visible from the controller, grouped by the stage of the flow they belong to. Each is retail behaviour; where the port is mentioned, &ldquo;<a href="../reference/glossary.html#t-host">both play hosts</a>&rdquo; means the native window and the browser page.</p>
+  <h3 id="rules-entry">Getting to the card screen</h3>
+  <ul class="bullets">
+    <li id="where-the-save-rows-pad-route-is"><strong>Save is overworld-only.</strong> The Save row is gated by a per-scene byte seeded from the scene MAN's header bit; across the disc that bit is set only on the three kingdom world maps. A field save comes through a script's save point instead, which opens the card driver directly.</li>
+    <li><strong>The card screen waits for the pause menu to leave.</strong> The Load and Save drivers open with the close-all display script, so the card screen starts only after the pause menu's windows have slid off - twelve frames of the window-slide lock, which the port's Load and Save rows wait out too.</li>
+    <li><strong>From the pause menu, the pills open black for one frame.</strong> The pause rows jump straight to the card screen, whose first frame draws the port pills before anything has set their fade, and the menu overlay was just loaded with it at zero: one frame of black pills with no hand, then full. A second Save or Load in the same menu opens full. The title's Continue fades them in instead. Both play hosts draw the black frame.</li>
+    <li><strong>Continue belongs to the title, not the pause menu.</strong> The title's own front-end state machine runs it: confirming its second row fades into the card manager, which walks the port pick, the read and the grid and ends in a launch fade that writes the game mode on its load route. No field runs underneath, so nothing that blocks the pause menu - a conversation, a lock, a script's save point holding the Load row - can stand in its way. Both play hosts run it as one shared Continue screen, <code>ContinueScreen</code>, over the same Load screen; backing out returns to the title card.</li>
+    <li><strong>The pause menu reaches the screen through a curtain wipe.</strong> The field darkens before any window exists and comes back after the menu closes. The wipe is a curtain rather than an even fade - two soft-edged bands close from the top and bottom of the screen toward the middle, one step every game frame (<code>FUN_8003479C</code>, driven by the session <code>FUN_801ED308</code>).</li>
+  </ul>
+  <h3 id="rules-card">Reading the card</h3>
+  <ul class="bullets">
     <li><strong>"Now checking" ends when the card answers - or after 120 frames.</strong> The per-frame poll tests four card event handles in order (last one wins) and forces a timeout status on the 121st poll; timeout and a stray complete event both tear the read down.</li>
     <li><strong>A foreign save is never offered as free.</strong> The directory walk clears every slot to "unreadable", stamps "Legaia save" on each filename matching <code>BASCUS-94254PRO-</code> (JP: <code>BISCPS-10059PRO-</code>), and only then spends the card's reported free-block count marking the rest free. A slot the walk cannot afford to call free stays unreadable.</li>
+    <li><strong>A blank card takes the first save.</strong> A formatted card with nothing on it answers the directory read like any other card.</li>
     <li><strong>The block is checksummed.</strong> The compose path zeroes a <code>0x2000</code> buffer, copies <code>0x1A18</code> bytes of live state over the front, sums the first <code>0x7FF</code> words and stores the sum at <code>+0x1FFC</code>; the load path re-sums and routes a mismatch to "Damaged data."</li>
     <li><strong>A damaged save is refused after the read, not on the grid.</strong> The grid classifies a block by its directory filename, so a save with a bad sum still shows its cell and preview; only the checksum verify behind a Load turns it away, with a box that waits for a button.</li>
+  </ul>
+  <h3 id="rules-confirm">Confirming, and what is drawn while the card works</h3>
+  <ul class="bullets">
     <li><strong>Both directions ask first.</strong> Confirming a block raises a Yes / No box opening on No: a Load asks to load, a Save asks to save on a free block and to overwrite on anything else. A Yes then holds the screen through the write or read under its own panel - a sliding box with the block number and a progress tube - and a result line, and the panel parks on black. A load holds its panel for at least 128 sixtieth-second units even when the card answers sooner; a save waits on the card alone.</li>
-    <li><strong>The confirm's lines are centred with their padding.</strong> The question opens with four spaces (room for the block badge on the bar's left end) and the <code>No</code> row carries two trailing blanks, and the drawer centres each line on its whole measured width. So the question sits two space widths right of a bare centre and <code>No</code> one left; both play hosts centre the padded lines.</li>
-    <li><strong>From the pause menu, the pills open black for one frame.</strong> The pause rows jump straight to the card screen, whose first frame draws the port pills before anything has set their fade, and the menu overlay was just loaded with it at zero: one frame of black pills with no hand, then full. A second Save or Load in the same menu opens full. The title's Continue fades them in instead. Both play hosts draw the black frame.</li>
-    <li><strong>A box covers the text under it.</strong> Each box&rsquo;s strings are linked with the box, so the Yes / No box hides the info panel&rsquo;s lines under it: a parked overwrite prompt cuts the location line at the box&rsquo;s left edge. Both play hosts draw text after every sprite, so the screen cuts the glyphs under each box (the confirm&rsquo;s two, the write / read panel, Now checking, the menu root&rsquo;s refusal notice) before the box&rsquo;s own text goes on.</li>
     <li><strong>A cell that takes no confirm still answers.</strong> Only a readable Legaia save (on a Load) or a Legaia save or free block (on a Save) raises the Yes / No; any other cell takes the press without a prompt but sounds the confirm cue <code>0x20</code>. The card screen has no buzz at all.</li>
-    <li><strong>The card screen waits for the pause menu to leave.</strong> The Load and Save drivers open with the close-all display script, so the card screen starts only after the pause menu's windows have slid off - twelve frames of the window-slide lock, which the port's Load and Save rows wait out too.</li>
-    <li><strong>Continue belongs to the title, not the pause menu.</strong> The title's own front-end state machine runs it: confirming its second row fades into the card manager, which walks the port pick, the read and the grid and ends in a launch fade that writes the game mode on its load route. No field runs underneath, so nothing that blocks the pause menu - a conversation, a lock, a script's save point holding the Load row - can stand in its way. Both play hosts run it as one shared Continue screen, <code>ContinueScreen</code>, over the same Load screen; backing out returns to the title card.</li>
+    <li><strong>The confirm's lines are centred with their padding.</strong> The question opens with four spaces (room for the block badge on the bar's left end) and the <code>No</code> row carries two trailing blanks, and the drawer centres each line on its whole measured width. So the question sits two space widths right of a bare centre and <code>No</code> one left; both play hosts centre the padded lines.</li>
+    <li><strong>A box covers the text under it.</strong> Each box&rsquo;s strings are linked with the box, so the Yes / No box hides the info panel&rsquo;s lines under it: a parked overwrite prompt cuts the location line at the box&rsquo;s left edge. Both play hosts draw text after every sprite, so the screen cuts the glyphs under each box (the confirm&rsquo;s two, the write / read panel, Now checking, the menu root&rsquo;s refusal notice) before the box&rsquo;s own text goes on.</li>
+  </ul>
+  <h3 id="rules-carried">What a save carries besides the party</h3>
+  <ul class="bullets">
     <li><strong>The options come back with the save.</strong> Field Move, Select Attack, Battle Command, Battle Camera, Field HP Display, Sound and the vibration rows sit in the live-state window the block copies, so loading a save made with Run on resumes running. In the port both play hosts adopt them on load, except a row the session overrides (a command-line or capture pin), whose override stands.</li>
     <li><strong>The records count every battle and every escape.</strong> Two words of the live-state window, so of the save, hold the records screen's "No. of Battles" and "No. of Escapes": the battle-scene setup adds one to the first each fight, and the Run roll adds one to the second on a successful flee - but not when the special-battle word's <code>0x100</code> bit is up, so a forced flee is no escape on the records. New Game zeroes both. The port counts them in the same two places and carries them in its own save files too.</li>
-    <li><strong>A blank card takes the first save.</strong> A formatted card with nothing on it answers the directory read like any other card. The pause menu reaches the screen through a short wipe: the field darkens before any window exists and comes back after the menu closes. The wipe is a curtain rather than an even fade - two soft-edged bands close from the top and bottom of the screen toward the middle, one step every game frame (<code>FUN_8003479C</code>, driven by the session <code>FUN_801ED308</code>).</li>
   </ul>
 </section>
 
 <section class="doc-section" id="block-layout">
   <h2>What the block holds</h2>
-  <p>The game-data region is a linear copy of RAM from <code>0x80084340</code>: any live field lands at <code>block + 0x200 + (addr &minus; 0x80084340)</code>.</p>
+  <p>A save is one memory-card block of <code>0x2000</code> bytes. The game-data region is a linear copy of RAM from <code>0x80084340</code>: any live field lands at <code>block + 0x200 + (addr &minus; 0x80084340)</code>.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
     <tbody>
@@ -148,17 +391,18 @@
       <tr><td><code>0x1FFC</code></td><td>4</td><td>Additive checksum of words <code>0..0x7FE</code></td></tr>
     </tbody>
   </table>
-  <p>Two stores share the name "story flags" and never sync: the bitmap above persists; the field VM's 32-bit scratchpad word at <code>0x1F800394</code> (opcodes <code>0x2E</code>/<code>0x2F</code>/<code>0x30</code>) does not, and is re-seeded from the mode table on mode init.</p>
-  <p>The second label is not the previous scene. Every name-based scene change copies the label buffer into it only after the resolver has already overwritten that buffer with the destination, so every retail block holds the active scene twice. The port seats it on scene entry the same way. The live-state copy also carries the minigame purses - fishing points, the dance hall best and the dance free play's song counter among them - which the port lifts from a retail block and writes back.</p>
+  <p>Two stores share the name "story flags" and never sync: the bitmap above persists; the field VM's 32-bit <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> word at <code>0x1F800394</code> (opcodes <code>0x2E</code>/<code>0x2F</code>/<code>0x30</code>) does not, and is re-seeded from the mode table on mode init.</p>
+  <p><strong>The second label is not the previous scene.</strong> Every name-based scene change copies the label buffer into it only after the resolver has already overwritten that buffer with the destination, so every retail block holds the active scene twice. The port seats it on scene entry the same way.</p>
+  <p><strong>The minigame purses ride along.</strong> The live-state copy also carries the minigame purses - fishing points, the dance hall best and the dance free play's song counter among them - which the port lifts from a retail block and writes back.</p>
 </section>
 
-<section class="doc-section" id="sprite-sources">
+<section class="doc-section" id="sprite-sources" data-doc-sub="sprite-asset-sources-continue--load-screen">
   <h2>What the screen is drawn from</h2>
   <p>Every sprite on the Continue / Load screen is pinned to a source texture and palette row by reading the GPU's own draw list out of a capture.</p>
   <table class="data-table">
     <thead><tr><th>Element</th><th>Source</th><th>Note</th></tr></thead>
     <tbody>
-      <tr><td>Title art behind</td><td>PROT 0890 title TIM</td><td>Drawn dimmed at <code>(33, 6)</code>.</td></tr>
+      <tr id="the-title-strips-behind-the-load-window"><td>Title art behind</td><td>PROT 0890 title TIM</td><td>Drawn dimmed at <code>(33, 6)</code>.</td></tr>
       <tr><td>"Load" panel chrome</td><td>System-UI sheet at <code>PROT.DAT[0x018E0]</code>, CLUT row 2</td><td>9-slice: 14 textured sprites compose the 81x29 panel at <code>(6, 4)</code>; 3 gouraud quads tile the marbled interior.</td></tr>
       <tr><td>"Load" glyphs</td><td>The <a href="../formats/dialog-font.html">dialog font</a>, VRAM page <code>(896, 0)</code></td><td>Four 14x15 sprites; bright colour is CLUT entry 15.</td></tr>
       <tr><td>Pointing-finger cursor</td><td>Same sheet, CLUT row 7, <code>(152, 64, 16, 16)</code></td><td>At <code>(114, 100)</code>; 17 px lower for SLOT 2.</td></tr>
@@ -181,7 +425,15 @@
       </table>
       <p><strong>The committed pill rides SLOT 1's track.</strong> Mode 2 draws one quad at the slid point whichever card was picked, so the SLOT 2 pill leaves from the SLOT 1 row and parks under the Load panel in the same place. While browsing, each pill is drawn twice: an additive pass, then a subtractive one on a second palette.</p>
       <p><strong>The slot grid slides in from the right</strong> and lands as 32x32 cells, row 0 at <code>(98, 28)</code>, pitch <code>(40, 20)</code>. Each cell's slide start is formed from the <em>previous</em> cell's slot, because the renderer reassigns its slot register only after forming the base - so the parked cells 0 and 1 start one column apart and the last cell's right edge lands where the capture puts it.</p>
-      <p><strong>Bottom info panel <code>FUN_801E08D8</code>.</strong> Slides vertically from 394 to 138 on the card-text fade <code>0x801EF1A0</code>, which starts when the card answers &mdash; under the "Now checking" dialog, beside the grid fanning in from the right with every cell lettered <code>USED</code> until the block scan stamps it (a first check holds a <code>0x10E</code>-frame grace from card-op staging, then scans one save about every eight frames); draws the slot's location, play time and up to three party columns 96 px apart (face, name, LV, HP, MP as 8x12 numeral cells; a stat pair goes gold at half and orange at a quarter, with no K.O. tint). The view mode per cell comes from <code>FUN_801E3F74</code>: readable save, foreign block, or free block. Its fourth arm, a &quot;Return&quot; caption for cell <code>0xF</code>, is dead code &mdash; the grid cursor is clamped to <code>col 0..4</code> / <code>row 0..2</code>, so the cell index tops out at 14 and nothing ever asks for 15. Slot data is read from <code>0x801EF1B8 + N &times; 0x100</code>, a verbatim copy of the block's <code>0x200..0x300</code> save summary (location <code>+0</code>, play clock in 60 Hz frames <code>+0x24</code>, party count <code>+0x28</code>, names <code>+0x54 + i &times; 0xC</code>), never the character records. A grid cell is the save number the filename carries, not the card block, and each cell shows that number's own save-icon face.</p>
+      <p><strong>Bottom info panel <code>FUN_801E08D8</code>.</strong> The panel under the grid describes the block the cursor is on.</p>
+      <ul class="bullets">
+        <li><strong>Slide.</strong> It slides vertically from 394 to 138 on the card-text fade <code>0x801EF1A0</code>, which starts when the card answers &mdash; under the "Now checking" dialog, beside the grid fanning in from the right.</li>
+        <li id="the-card-check-under-now-checking"><strong>Block scan.</strong> Every cell is lettered <code>USED</code> until the block scan stamps it. A first check holds a <code>0x10E</code>-frame grace from card-op staging, then scans one save about every eight frames.</li>
+        <li><strong>Contents.</strong> It draws the slot's location, play time and up to three party columns 96 px apart: face, name, LV, HP, MP as 8x12 numeral cells. A stat pair goes gold at half and orange at a quarter, with no K.O. tint.</li>
+        <li><strong>View mode.</strong> The view mode per cell comes from <code>FUN_801E3F74</code>: readable save, foreign block, or free block. Its fourth arm, a &quot;Return&quot; caption for cell <code>0xF</code>, is dead code &mdash; the grid cursor is clamped to <code>col 0..4</code> / <code>row 0..2</code>, so the cell index tops out at 14 and nothing ever asks for 15.</li>
+        <li><strong>Data source.</strong> Slot data is read from <code>0x801EF1B8 + N &times; 0x100</code>, a verbatim copy of the block's <code>0x200..0x300</code> save summary, never the character records. The summary holds the location at <code>+0</code>, the play clock in 60 Hz frames at <code>+0x24</code>, the party count at <code>+0x28</code> and the names at <code>+0x54 + i &times; 0xC</code>.</li>
+        <li><strong>Cell identity.</strong> A grid cell is the save number the filename carries, not the card block, and each cell shows that number's own save-icon face.</li>
+      </ul>
       <p><strong>Text slots, two live and four dead.</strong> Six <code>0x80</code>-byte text slots sit at <code>0x801EED24</code>. Slot 0 is the play-time line, its digits poked in place by <code>FUN_801DD35C</code>, and slot 3 a two-digit counter <code>FUN_801DE234</code> pokes the same way. The other four - a load-failure line, a wrong-game line, a not-available line and a not-used line - are named by nothing on the disc, in any address form, so they are dead text: the failure messages the screen really shows come from the overlay's message pool.</p>
     </div>
   </details>
@@ -189,7 +441,26 @@
 
 <section class="doc-section" id="engine-port">
   <h2>In the port</h2>
-  <p><code>engine-menus::save_select</code> models the screen and the card machine; the host decides what a &ldquo;port&rdquo; is - the browser mounts the player's own card images, and the native window mounts its own card, a raw 128 KiB <code>memcard1.mcr</code> in the save directory, read and written through the same kernels (port 2 is a card image given on the command line). A directory with no card yet gets a freshly formatted one, seeded once from any engine-format slot files an older build left there; the first save creates the save folder itself, writes the card beside the old one and renames it over, and a card file that no longer reads is kept aside as <code>memcard1.unreadable.mcr</code> rather than left in the way. On the browser page the saves on its own card show in the save bar, so a save made at a save point is there to resume after a reload. Every save on both play hosts goes through this screen - a gate checks that no host writes save bytes around it - and the load confirm (opening on No, with retail's pointing hand on the row), the overwrite question, the write and read panels and the damaged-block refusal all follow retail. The directory walk, the status poll and the checksum are line-for-line ports of the routines above, and <code>legaia_save</code> patches a real retail block in place and restamps its checksum, so an edited card save still loads on a PlayStation. The options screen's nine words travel the same way: the lift reads them, a load applies them to the world and then to the host's own options (a session-pinned row keeps its override), and every save writes the live ones back. The play clock travels both ways: a retail block lifts as whole seconds and an engine-written block stores <code>seconds &times; 60</code> back, so its time prints on retail's own screen. The clock itself counts the way retail&rsquo;s does: retail adds the vsyncs each game frame took, so the port counts one per game tick on both play hosts, under the pause menu and the title as well as on the field, and a paused or backgrounded game counts nothing. A disc-gated test runs every save on the library memory cards through Load, play, Save and Load again on the shared kernels and requires the two readings to agree field for field and land in the same scene and track. The engine's own richer save container (LGSF) is described on the <a href="engine.html">engine page</a>.</p>
+  <p><code>engine-menus::save_select</code> models the screen and the card machine. Every save on both play hosts goes through this screen, and a gate checks that no host writes save bytes around it.</p>
+  <h3 id="port-cards">Where the card lives</h3>
+  <p>The host decides what a &ldquo;port&rdquo; is.</p>
+  <ul class="bullets">
+    <li><strong>Browser.</strong> The page mounts the player's own card images. The saves on its own card show in the save bar, so a save made at a save point is there to resume after a reload.</li>
+    <li><strong>Native window.</strong> The window mounts its own card, a raw 128 KiB <code>memcard1.mcr</code> in the save directory, read and written through the same kernels. Port 2 is a card image given on the command line.</li>
+  </ul>
+  <p>A directory with no card yet gets a freshly formatted one, seeded once from any engine-format slot files an older build left there. The first save creates the save folder itself, writes the card beside the old one and renames it over. A card file that no longer reads is kept aside as <code>memcard1.unreadable.mcr</code> rather than left in the way.</p>
+  <h3 id="port-fidelity">What follows retail</h3>
+  <p>The load confirm (opening on No, with retail's pointing hand on the row), the overwrite question, the write and read panels and the damaged-block refusal all follow retail. The directory walk, the status poll and the checksum are line-for-line ports of the routines above.</p>
+  <p><code>legaia_save</code> patches a real retail block in place and restamps its checksum, so an edited card save still loads on a PlayStation.</p>
+  <h3 id="port-carried">What travels with a save</h3>
+  <ul class="bullets">
+    <li><strong>The options.</strong> The options screen's nine words travel the same way: the lift reads them, a load applies them to the world and then to the host's own options (a session-pinned row keeps its override), and every save writes the live ones back.</li>
+    <li><strong>The play clock, both ways.</strong> A retail block lifts as whole seconds, and an engine-written block stores <code>seconds &times; 60</code> back, so its time prints on retail's own screen.</li>
+    <li><strong>How the clock counts.</strong> The clock itself counts the way retail&rsquo;s does. Retail adds the <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> each game frame took, so the port counts one per game tick on both play hosts, under the pause menu and the title as well as on the field, and a paused or backgrounded game counts nothing.</li>
+  </ul>
+  <h3 id="port-test">How it is tested</h3>
+  <p>A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test runs every save on the library memory cards through Load, play, Save and Load again on the shared kernels. It requires the two readings to agree field for field and to land in the same scene and track.</p>
+  <p>The engine's own richer save container (LGSF) is described on the <a href="engine.html">engine page</a>.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -201,7 +472,7 @@
       <tr><td>Root picker</td><td><code>FUN_801D6B20</code></td><td>Row 5 Load / row 6 Save gates; the <code>@Load</code> / <code>@Save</code> string pointers at <code>0x801CEA00</code> / <code>0x801CEA08</code>.</td><td>menu overlay dump</td></tr>
       <tr><td>Card drivers</td><td><code>FUN_801DAE24</code> / <code>FUN_801DAEF4</code></td><td>Identical four-step machines; op 2 = load, op 1 = save.</td><td><code>overlay_menu_801daef4.txt</code></td></tr>
       <tr><td>Load / save main</td><td><code>FUN_801DD35C</code></td><td>Op flag <code>0x801F0200</code>; erase-before-write on op 1; checksum compare at <code>0x801DF888</code>.</td><td>menu overlay dump</td></tr>
-      <tr><td>libcd machine</td><td><code>FUN_801E3294</code></td><td>Five states, retry budget <code>DAT_801E4FC4</code>, result codes; status strings <code>NOT_CARD</code> / <code>card_sts</code>.</td><td>menu overlay dump</td></tr>
+      <tr><td>Card I/O machine</td><td><code>FUN_801E3294</code></td><td>Five states, retry budget <code>DAT_801E4FC4</code>, result codes; status strings <code>NOT_CARD</code> / <code>card_sts</code>.</td><td>menu overlay dump</td></tr>
       <tr><td>Status poll</td><td><code>FUN_801E3900</code></td><td>Four <code>TestEvent</code> handles, last wins; 120-frame backstop with the increment in the delay slot.</td><td>menu overlay dump</td></tr>
       <tr><td>Directory walk</td><td><code>FUN_801E1208</code></td><td>15-entry table at <code>0x801F32A8</code>, 16-byte <code>strncmp</code> against the regional prefix; class-then-budget order.</td><td>menu overlay dump</td></tr>
       <tr><td>Checksum</td><td><code>FUN_801E38D8</code></td><td>Sums <code>0x7FF</code> words; compose buffer <code>0x801E7120</code>, read buffer <code>0x801E5120</code>.</td><td>menu overlay dump</td></tr>
@@ -214,7 +485,7 @@
     <summary>History: readings this page replaced</summary>
     <div class="disclosure-body"><p>The card-driver pair reads naturally the other way round (<code>0x18</code> before <code>0x19</code>, save before load); three independent signs put load on <code>0x18</code>. Several table slots once carried save labels - "slot confirm", "card-full screen", "auto-save" - and are the shop's mode picker, the shop's buy list and the casino prize exchange. The card filename separator is a hyphen, not an underscore. The "menu-glyph atlas" pin for the Load text was wrong; the glyphs are the dialog font. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p></div>
   </details>
-  <p class="hint">Full write-up, including the debug character editor and sub-screen <code>0x15</code>: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/save-screen.md" target="_blank" rel="noopener"><code>docs/subsystems/save-screen.md</code></a>.</p>
+  <p class="hint">The source write-up also covers the load / save dispatcher's sub-modes, the screen's draw geometry routine by routine, the debug character editor and sub-screen <code>0x15</code>: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/save-screen.md" target="_blank" rel="noopener"><code>docs/subsystems/save-screen.md</code></a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

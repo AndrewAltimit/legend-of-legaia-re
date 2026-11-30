@@ -130,6 +130,9 @@ pub struct BattleHud {
     /// A landed melee total waiting for the next battle frame to open the
     /// cluster ([`Self::defer_combo_total`]): `(attacker, frame it landed on)`.
     pending_land: Option<(u8, u64)>,
+    /// A cast hit's cluster waiting to open ([`Self::release_cast_open`]):
+    /// `Some(None)` until the battle frame it landed on is stamped.
+    pending_cast_open: Option<Option<u64>>,
     /// The target-select plaque's slide ([`TargetSelectSlide`]), seated by
     /// [`Self::sync_target_select`] and stepped by [`Self::tick`].
     pub target_select: Option<TargetSelectSlide>,
@@ -283,6 +286,7 @@ impl BattleHud {
             multi_readout: None,
             combo_melee: false,
             pending_land: None,
+            pending_cast_open: None,
             target_select: None,
         }
     }
@@ -292,6 +296,17 @@ impl BattleHud {
     /// plaque it replaces going out; the same one leaves the glide running;
     /// `None` (no cursor) drops both, as the next step's handle-list reset
     /// does.
+    /// [`Self::sync_target_select`] on a step that sends the plaque off
+    /// (`29/1`: a target step's cancel back to its surface, the cursor's
+    /// cancel to the ring or the prompt): with no cursor left to point at,
+    /// the plaque the cursor last stood on stays while its record leaves.
+    pub fn sync_target_select_leaving(&mut self, plate: Option<TargetSelectPlate>, leaving: bool) {
+        if plate.is_none() && leaving && self.target_select.is_some() {
+            return;
+        }
+        self.sync_target_select(plate);
+    }
+
     pub fn sync_target_select(&mut self, plate: Option<TargetSelectPlate>) {
         let Some(plate) = plate else {
             self.target_select = None;
@@ -462,9 +477,10 @@ impl BattleHud {
         // flight: one more `HIT`, its amount into `TOTAL` / `DAMAGE`. Heals
         // and status tags carry no numeral on the cluster.
         //
-        // A cast's hit opens (and re-opens) the cluster as it lands: the
-        // finisher `FUN_801DDB30` raises the readout flag `DAT_8007B64C`
-        // per hit (`0x801DE39C` / `0x801DE428`). A melee hit does not
+        // A cast's hit opens (and re-opens) the cluster two battle frames
+        // after it lands: the finisher `FUN_801DDB30` raises the readout
+        // flag `DAT_8007B64C` per hit (`0x801DE39C` / `0x801DE428`), which
+        // the next pass answers ([`Self::release_cast_open`]). A melee hit does not
         // ([`Self::land_combo_total`]): it is counted here and the cluster
         // stays off the screen until the hit that lands the total.
         if !popup.is_heal
@@ -486,13 +502,16 @@ impl BattleHud {
             && let Some(style) = self.combo_style
         {
             let held = self.combo_held || self.combo_melee;
+            // Every cluster opens off the readout flag a pass or two on, so
+            // it is seated hidden ([`Self::release_cast_open`],
+            // [`Self::land_combo_total`], [`Self::hold_combo`]).
             let c = self.combo.get_or_insert(ComboReadout {
                 style,
                 hits: 0,
                 total: 0,
                 age: 0,
                 closing: false,
-                hidden: held,
+                hidden: true,
             });
             c.hits = c.hits.saturating_add(1);
             // The cluster's word is the hit count's, not the action's: the
@@ -511,6 +530,35 @@ impl BattleHud {
             };
             c.total = c.total.saturating_add(u32::from(popup.amount));
             if !held {
+                // The flag is answered a pass on and the record glides a
+                // pass after that ([`Self::release_cast_open`]); a cluster
+                // already up stays where it stands until then.
+                self.pending_cast_open = Some(None);
+            }
+        }
+    }
+
+    /// Open (or restart) the cluster a cast's hit raised its flag for, two
+    /// battle frames after the frame it landed on.
+    ///
+    /// The finisher `FUN_801DDB30` raises `DAT_8007B64C = 0x78` on the hit's
+    /// pass (`0x801DE39C` / `0x801DE428`); the readout pass `FUN_801E805C`
+    /// answers it in the **next** pass's prologue (`lbu v0,-0x49B4(s0)` at
+    /// `0x801E8068`, from the action SM's head) with `FUN_801D8DE8(0x50, 0)`,
+    /// which seats record 80 at seat A, and the record takes its first glide
+    /// step on the pass after - the delay [`Self::hold_combo_at`] gives a
+    /// released module cluster. Opened on the hit's own frame, the `DAMAGE`
+    /// word of every monster cast slid in two passes ahead of retail's on the
+    /// recordings' own steps (Tail Fire, Fire Claw, Eye Beam, Jewel Beam,
+    /// Poisonous Bubbles, Aluru Cannon).
+    pub fn release_cast_open(&mut self, frame: u64) {
+        let Some(stamp) = self.pending_cast_open.as_mut() else {
+            return;
+        };
+        let landed = *stamp.get_or_insert(frame);
+        if frame > landed + 1 {
+            self.pending_cast_open = None;
+            if let Some(c) = self.combo.as_mut().filter(|_| !self.combo_held) {
                 c.hidden = false;
                 c.age = 0;
             }
@@ -680,9 +728,19 @@ impl BattleHud {
     /// (`BattleActionCtx::done_ui_torn_down`); the continuation band `0x52`
     /// lies past it, so the cluster is closed there whatever the latch reads.
     /// `rim_elm_gimard_seru_capture_after` (`0x52`) shows no cluster.
+    ///
+    /// The teardown can run on the pass that leaves the band: a level-up
+    /// banner's pad skip snaps the countdown to `-1` from above `0xC`
+    /// (`0x801E6078..0x801E60B4`), so one pass both stores `0x5A` and falls
+    /// into the teardown at `0x801E6158`. The state the pass leaves is then
+    /// `0x5A` with the latch up, and the cluster leaves on its glide all the
+    /// same; the latch stays up until the next action's `0x50` re-arms it
+    /// (`0x801E5F60`), so `0x5A` is the only later state it is read in.
     pub fn close_combo_on_fade_down(&mut self, action_state: u8, torn_down: bool) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
-        let closed = (action_state == S::DoneFadeDown.as_byte() && torn_down)
+        let closed = ((action_state == S::DoneFadeDown.as_byte()
+            || action_state == S::EndOfAction.as_byte())
+            && torn_down)
             || action_state == S::DoneSeruAbsorb.as_byte();
         if closed && let Some(c) = self.combo.as_mut().filter(|c| !c.closing) {
             c.closing = true;
@@ -742,6 +800,11 @@ impl BattleHud {
         self.popup_ring = DamagePopupRing::default();
         self.combo = None;
         self.combo_actor = None;
+        // The openings the dropped cluster was waiting on are the fight's
+        // too: a stale cast flag would stamp the next fight's first frame
+        // and open whatever cluster stood two frames on.
+        self.pending_cast_open = None;
+        self.pending_land = None;
     }
 
     /// Drop every log line.

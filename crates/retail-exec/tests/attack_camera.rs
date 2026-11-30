@@ -172,3 +172,104 @@ fn the_attack_camera_is_retails() {
         failures[..failures.len().min(30)].join("\n")
     );
 }
+
+/// The routine's gates (`0x801D71E8..0x801D72D0`) from a seated `World`, against
+/// `battle_attack_channels`, the World's read of the acting seat that hands
+/// the camera its channels or none: the target's live HP `+0x14C`, the
+/// Attack category `+0x1DE == 3`, the acting seat a party one
+/// (`ctx[+0x13] < 3`, else the dead `ctx[+0x6D0]` read at `0x801D8280`) and
+/// the participant id `DAT_8007BD10[seat]` naming one of the three arms.
+/// Party and monster seats act; targets are any seat, live or felled; the
+/// roster puts any character on a seat. The flow byte `ctx[+6] == 0xFF`
+/// (`0x801D7228`) is the port's camera phase gate (`Action` / `Recover` /
+/// `ActionEnd`), not the channels': it is held at `0xFF` here.
+#[test]
+fn the_attack_camera_gates_are_the_worlds() {
+    use legaia_engine_battle_vm::battle_slot::SeatMap;
+    use legaia_engine_core::battle_cam_inputs::battle_attack_channels;
+    use legaia_engine_core::world::World;
+    differential!(prot(898, FRAMING));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let image = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &image);
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.stub(TWEEN, 0);
+    let armed = Rc::new(std::cell::Cell::new(false));
+    for va in [0x801D_72D4, 0x801D_76B8, 0x801D_7B14] {
+        let a = armed.clone();
+        cpu.probe(va, move |_, _, _| a.set(true));
+    }
+    let seat_actor = |r: u32| ACTOR + r * 0x400;
+    let mut rng = Rng(0x4741_5445);
+    let (mut failures, mut armed_n, mut dead, mut not_attack, mut monster, mut terra) =
+        (Vec::new(), 0, 0, 0, 0, 0);
+    for round in 0..20_000 {
+        let party = 1 + rng.below(3) as u8;
+        let monsters = 1 + rng.below(4) as u8;
+        let seats = SeatMap::new(party);
+        let count = party + monsters;
+        let acting = rng.below(u32::from(count)) as u8;
+        let target = rng.below(u32::from(count)) as u8;
+        let category = [3u8, 3, 3, 1, 2, 4][rng.below(6) as usize];
+        let roster: Vec<u8> = (0..3).map(|_| rng.below(4) as u8).collect();
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(party, monsters);
+        w.party.active_party = roster.clone();
+        for s in 0..8u32 {
+            cpu.mem.wr32(ACTORS + 4 * s, seat_actor(s));
+            for o in (0..0x400).step_by(4) {
+                cpu.mem.wr32(seat_actor(s) + o, 0);
+            }
+            cpu.mem.wr32(seat_actor(s) + 0x22C, NODE + s * 0x100);
+        }
+        for e in 0..count {
+            let hp = if rng.below(4) == 0 {
+                0
+            } else {
+                1 + rng.below(999) as u16
+            };
+            let r = u32::from(seats.retail(e).get());
+            cpu.mem.wr16(seat_actor(r) + 0x14C, hp);
+            w.actors[usize::from(e)].battle.hp = hp;
+        }
+        for (s, &c) in roster.iter().enumerate() {
+            cpu.mem.wr8(CHAR_IDS + s as u32, c + 1);
+        }
+        let r = u32::from(seats.retail(acting).get());
+        cpu.mem.wr8(CTX + 0x13, r as u8);
+        cpu.mem.wr8(CTX + 6, 0xFF);
+        cpu.mem
+            .wr8(seat_actor(r) + 0x1DD, seats.retail(target).get());
+        cpu.mem.wr8(seat_actor(r) + 0x1DE, category);
+        {
+            let b = &mut w.actors[usize::from(acting)].battle;
+            b.active_target = target;
+            b.action_category = category;
+        }
+        armed.set(false);
+        assert_eq!(cpu.call(FRAMING, &[]), Stop::Returned, "round {round}");
+        let port = battle_attack_channels(&w, acting);
+        if armed.get() != port.is_some() && failures.len() < 12 {
+            failures.push(format!(
+                "round {round} party {party} monsters {monsters} acting {acting} target {target} \
+                 category {category} roster {roster:?} hp {}: retail armed {} port {port:?}",
+                w.actors[usize::from(target)].battle.hp,
+                armed.get()
+            ));
+        }
+        armed_n += u32::from(armed.get());
+        dead += u32::from(w.actors[usize::from(target)].battle.hp == 0);
+        not_attack += u32::from(category != 3);
+        monster += u32::from(acting >= party);
+        terra += u32::from(acting < party && roster[usize::from(acting)] == 3);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        armed_n > 2000 && dead > 3000 && not_attack > 3000 && monster > 3000 && terra > 500,
+        "{armed_n} {dead} {not_attack} {monster} {terra}"
+    );
+}

@@ -29,6 +29,9 @@ pub struct PcsxState {
     pub pc: u32,
     /// Whether it stood inside the exception handler.
     pub in_isr: bool,
+    /// The CD-ROM drive as the state holds it (the `CDRom` message, and
+    /// the two drive events of the registers message's `interrupt` mask).
+    pub cdrom: crate::cdrom::Saved,
 }
 
 fn varint(b: &[u8], mut o: usize) -> Option<(u64, usize)> {
@@ -130,7 +133,35 @@ impl PcsxState {
             .and_then(|(s, l)| fields(&p, s, s + l))
             .and_then(|g| bytes_of(&g, 3))
             .map_or_else(Vec::new, |(s, l)| p[s..s + l].to_vec());
+        let cdrom = bytes_of(&top, 8)
+            .and_then(|(s, l)| fields(&p, s, s + l))
+            .map(|c| {
+                let u8_of = |n| varint_of(&c, n).unwrap_or(0) as u8;
+                let header = bytes_of(&c, 8)
+                    .filter(|&(_, l)| l >= 3)
+                    .map_or([0; 3], |(s, _)| [p[s], p[s + 1], p[s + 2]]);
+                let result = bytes_of(&c, 12).map_or_else(Vec::new, |(s, l)| {
+                    let (from, to) = (u8_of(16) as usize, (u8_of(15) as usize).min(l));
+                    p[s + from.min(to)..s + to].to_vec()
+                });
+                let int = varint_of(&regs, 8).unwrap_or(0);
+                crate::cdrom::Saved {
+                    mode: u8_of(31),
+                    file: u8_of(32),
+                    channel: u8_of(33),
+                    status: u8_of(7),
+                    irq_enable: u8_of(3),
+                    irq_pending: u8_of(6),
+                    command: u8_of(18),
+                    reading: varint_of(&c, 21).unwrap_or(0) != 0,
+                    header,
+                    result,
+                    cdr_event: int & 0x4 != 0,
+                }
+            })
+            .unwrap_or_default();
         Ok(Self {
+            cdrom,
             ram: p[rs..rs + RAM_SIZE].to_vec(),
             hardware: p[hs..hs + hl].to_vec(),
             bios: p[bs..bs + bl].to_vec(),

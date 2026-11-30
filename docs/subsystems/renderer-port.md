@@ -377,6 +377,29 @@ common, and it splits. `noaru_field_card_walk`'s ice floor shows it largest: a
 raster of the state's own table reads `.921` against its frame by triangles and
 `.996` by the walk, and the port's frame reads `.998` by the walk (`.913` by triangles).
 
+The walk also decides which pixels the quad covers. Its chains bound the
+polygon from the top corner down the right chain to the bottom corner and back
+up the left; the console's triangles cover the outline `0 -> 1 -> 3 -> 2`. The
+two agree until the GTE's `SX` / `SY` clamp folds a quad: two corners pinned at
+the screen limits can twist the outline into a bow-tie, whose triangles overlap
+where the walk fills the corners' hull. `balden_devil_pump_pre_multi_cutter`'s
+far shot (state `0x2E`, the camera's `TR.z` `13715`) holds the stage's grass
+panel as a `POLY_FT4` with corners `(-1024, -146)`, `(1023, 147)`, `(291, 66)`
+and `(636, 46)` in both buffers' tables. Raster by triangles, the table draws
+the panel's top edge from the first corner to the second with sky above it,
+which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
+2` and the grass covers the top tenth of the screen. Under the rule each corner
+of a flat quad stands in for the one whose slot it takes in the walk's outline,
+wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
+two triangles cover the walk's polygon and the fragment reads the walk's UV.
+The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk. The
+console draws neither: its first triangle spans `2047` columns and the
+polygon-size limit skips it. The stand-in runs in battle frames only. On the
+field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
+in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
+show, on passes that test the per-face winding; how the walk meets the field's
+winding test is not read yet.
+
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands
 a hair either side of it, and truncated, the outside value reads the texel row
@@ -1016,6 +1039,138 @@ full-screen passes over the AO target (the AO pass reading twelve samples
 plus eight march steps per texel); the frame profiler banks their encoding
 as `ssao`. Nothing reaches the simulation.
 
+## Widescreen (enhancement, NOT retail)
+
+The PlayStation projects onto a 320x240 display. The port keeps that display
+as the **stage** - the integer-scaled, centred 4:3 rect every 2D surface is
+laid out in (`engine-ui::pause_menu::stage_transform`) - and widens only the
+3D view around it (`legaia_engine_camera::widescreen`).
+
+**Horizontal-plus.** `widened_scene_rect` grows the stage rect about its
+centre at the stage's own height, to the chosen ratio or (*Match window*) to
+the surface's whole width. The projection is the one retail-shaped
+`psx_camera::psx_projection` at the rect's aspect: it scales clip X by
+`(4/3) / aspect`, so the pixel scale is the stage's and a world point lands on
+the same surface pixel at every aspect. That is what keeps every
+stage-anchored overlay - a damage number, a name plate, the HUD's projected
+row - on what it points at, and why a 4:3 view is the original matrix
+element for element (`the_widened_projection_keeps_every_points_pixel`).
+
+**The 2D layer stays 4:3.** Text and sprite overlays are already in surface
+pixels on the stage. The screen-primitive pass draws in the widened viewport
+through `screen_prim::build_geometry_widened`: every primitive keeps its 4:3
+place (NDC `x` divided by the widening) except where an untextured primitive
+is drawn to the display's edge (`screen_prim::reaches_display_edge`), which
+reaches the widened frame's edge instead - a quad spanning the display
+(`0..=319` or `0..=320`: a fade, a wash, a flash, a tint, the cast wash's
+gradient bands) and a fill that runs out to column `0` or `320` (the lantern
+darkness mask's side fills, `FUN_801E3894`, in `jiji` and `cave01`). A
+projected shape's corner lands on those columns only by chance, so moving
+geometry keeps its place. A textured quad stays in the column, except the
+cast wash's scanline backdrop, a 256-texel row repeated across each line,
+which continues its pattern into the margins
+(`cast_colour_wash::scanline_margin_strips`). The scene viewport's
+clear-colour fill covers the widened rect. A frame grab into VRAM reads the
+4:3 column, which under horizontal-plus is the display.
+
+**The battle-entry shatter.** The intro captures the widened view
+(`Renderer::capture_view_rgba`, the page's canvas readback) and
+`BattleIntro::land_capture_rgba_widened` lands its centred 4:3 column where
+retail's capture lands, so every style samples the texels it samples at
+4:3. The tile shatter (the ordinary encounter's style) seeds up to twelve
+margin columns each side (`battle_intro_tiles::seed_margin_tiles`) by the
+retail grid's rules - column step, pivots, jitter, spin and delay per
+sub-style - from a stream of its own, so the retail grid and the
+transition's draw count are untouched; they sample two pages of the
+transition's private VRAM clone the shatter never reads
+(`margin_tpage`: `(704, 256)` and `(704, 0)`) and draw only in a widened
+view. The depth-cue off-screen reject and the particle styles' corner bound
+take the view's edges. The two particle fields (the scatter of a fight whose
+first monster is `0x4C`, `0x88` or `0xB3`, and the spin-up of a flags-`0x80`
+fight) seed up to thirty margin columns each side the same way
+(`battle_intro_particles::seed_margin_particles`: each cell's heading,
+velocity, delay and `v` by the retail grid's rules, its `texel_page` word
+pointing into the same two margin pages), integrate them on the retail
+grid's clock and draw them only in a widened view; they stay out of the
+display model the trails draw from, which is the 320-pixel page. The curtain
+and the swirl draw over the 4:3 column only.
+
+**The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
+`16:10`, `21:9`, *Match window*) and the internal resolution (*Window*,
+*Native* 240 lines, `2x`, `3x`, `4x`) are separate settings. A fixed scale
+draws a `240 n`-line frame at the view's ratio (`widescreen::frame_target`:
+`426 x 240` at 16:9) and magnifies it to the window; *Window* draws at the
+window's size. PSX mode draws its native 240 lines at the view's ratio
+(`psx_target`): the vertex snap, the fill rule and the dither are retail's
+at stage scale 1, and the GTE register limits clamp at `-1024..1023`, wider
+than any widened display, so PSX mode and widescreen compose rather than one
+forcing the other off.
+
+**Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
+only decides what is drawn widens with the view; one that feeds game state,
+rand order or the frame-cost model keeps its 4:3 answer. The draw culls take
+the widening quantised to a 1/64 step (`widescreen::cull_widen`), so the
+window's integer-stage rect and the page's even-width canvas crop alike:
+
+- **Widened (draw only):** the visible-tile window's draw copy
+  (`field_view_window::crop_framing_at`: terrain, decorations, the ground
+  crop, placed objects, NPC draws, occluders, lamp glows), the battle
+  move-FX whole-quad reject (`QuadView::rejects`, the draw copy of
+  `FUN_80044798`), the PSX-mode ground-grid mask (`cell_mask_spanning`),
+  the overworld sky band (`sky_band_sprites_spanning`, which continues the
+  band's 256-pixel tile period past both display edges), the battle
+  intro's tile and particle rejects, the expansion maps' particle and beam
+  screen boxes, and the Baka duel floor mask (`floor_cell_mask_spanning`).
+- **Kept at 4:3:** the published visible-tile window the NPC cull, the
+  collision candidates and the height hold read (`World::field_npc_culled`),
+  `quad_off_screen` itself, the battle link census and `visible_cell_count`
+  the frame-cost model prices, the field frame-cost culls, and the fog
+  pool's retire rule (its live count gates `rand()` in the spawner).
+- **Fog sheets past the old edge.** The pool still frees a sheet whose
+  halves both leave the 4:3 screen; a sheet freed for that reason alone
+  joins `FogPool::margin`, a draw-only list that drifts, ages and leaves by
+  the pool's own rules against a screen 320 stage pixels wider each side.
+  It holds no slot, draws no `rand()` and never reaches the quad count the
+  frame-cost model prices; a widened host draws its sheets beside the
+  pool's (`HostView::fog_prims_spanning`).
+
+**Rooms that end past the old edge.** Some interiors (`balden2`, `bylon`,
+`dolk2`, `nilboa2`, `rayman`, `retock`, `rugi`, `koin4`, `kor4`) are
+authored geometry that stops just past the 4:3 edge, so the margins show
+the clear colour beyond it. A fit computed from the scene box does not
+help: every one of those rooms ends inside its own box, so the projected
+box always reaches the view's edges. The margins stay as authored.
+
+**Pillarbox cutscenes** (off by default): while a script owns the field shot
+(`engine-screens::view_frame::cutscene_pillarboxed`, the occlusion fade's
+script terms) the 3D rect eases to the stage over ten frames
+(`widescreen::pillarbox_rect`) and back after. The play page eases black
+bars over the canvas's side margins instead; under horizontal-plus the
+column between them is the same 4:3 view.
+
+**The two hosts.** The page sizes its canvas through
+`widescreen::page_canvas` (the runtime's `view_canvas_size`), the rule the
+window's frame target follows; the host-parity test
+(`window::geometry::widescreen_host_parity`) pins the projection aspect, the
+cull widening, the screen-reject margin and the tile framing equal for every
+aspect. One framing differs by design: a fixed shape wider than the window
+stops at the window's edges natively and is letterboxed on the page.
+*Match window* stops at 32:9 on both.
+
+**Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
+Retail-faithful box) pins 4:3, and a scripted run (`--screenshot`, every
+retail-compare, film and capture child) draws 4:3 unless `--aspect` names
+one; an automated browser holds the page at 4:3 unless its URL names
+`?aspect=`. The simulation never reads the view: the same pad script yields
+the same world traces at 4:3 and 21:9.
+
+**Cost.** One wider viewport: more fragments, and the widened culls draw the
+geometry that falls in the margins. Per frame on the host, the rect and the
+widening are a few float operations; the screen-primitive pass divides each
+vertex's `x` once. The battle intro ticks up to 384 margin tiles beside the
+retail grid's 256 and lands the two margin pages once; the fog pool steps
+its margin sheets (at most 80) after its own walk.
+
 ## Screen-space overlay pass
 
 **One stage for every window size.** Every 2D draw and the 3D pass's
@@ -1053,6 +1208,18 @@ page's screen-prim pass (`u_stp_pass`) and the CPU twin
 visible: the fishing HUD draws an additive `m` glyph under its LINE plate,
 which retail's all-STP-clear palette hides and a whole-quad blend shows
 through the digits.
+
+`build_geometry` then merges runs where the picture allows (`batch_runs`): a
+quad takes the first run of its class at or after the run of every earlier
+quad it overlaps (the run after it, where the two may not share one), so
+quads that cover no common pixel stop costing a draw each. A
+semi-transparent run moves as a whole, since its two passes group its quads,
+and two semi runs that overlap never merge. Every pixel sees its primitives
+in the same order and pass grouping as unmerged; only the draw count falls.
+The battle-entry shatter is what it is for: each tile's four blended and six
+opaque faces sort among every other tile's, which drew a run or two per quad
+(1,242 GL draw calls in one frame at 4:3, 2,385 at 16:9 with the margin
+columns) and now draws in about a hundred runs.
 
 The corner projection itself is ported in [`billboard`](../../crates/render-kernels/src/billboard.rs)
 (`FUN_800195a8`): `project_billboard` transforms a center point to view

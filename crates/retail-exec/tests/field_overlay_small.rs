@@ -584,6 +584,138 @@ fn the_contact_sweep_matches_retail_on_moving_actors() {
     assert!(hits > 3000 && misses > 3000, "{hits} {misses}");
 }
 
+/// The contact sweep `FUN_801CFC40` on **static-class** actors (`+0x10 &
+/// 0x01020000` clear, `0x801CFCEC` falling through), which play's field
+/// states take wherever a placed object blocks the walk and no other test
+/// seats: the box centres on the live position plus the `.MAP` record's
+/// footprint offset (`actor[+0x60]` into the `0x1F8003EC` table: bytes `+6`
+/// / `+0xE` and `+7` / `+0xF`, `<< 7` and `<< 4`), corrected by `(-x_off,
+/// +z_off)` when the actor's `+0x52 & 8` is set (`0x801CFD34`, the spawn's
+/// copy of the record's flag `0x8`), at `+-(0x40 + 0x10)`. A hit returns
+/// bit `1` for the `0x40020000` class and bit `4` otherwise (`0x801CFDE8`).
+/// Also an empty candidate table (`0x801CFCC8` taken: nothing to touch).
+/// Held to `World::field_actor_point_blocked` with each actor as the prop
+/// collider the field scene builds (`collision_footprint_offset` of the
+/// record, `interact` from the class bit), and the class bits to the hit
+/// colliders' `interact`.
+#[test]
+fn the_contact_sweep_matches_retail_on_static_actors() {
+    use legaia_engine_core::world::{FieldPropCollider, World};
+    use legaia_scene_formats::field_objects::{ObjectRecord, collision_footprint_offset};
+    const SWEEP: u32 = 0x801C_FC40;
+    const COUNT: u32 = 0x8007_B6B8;
+    const TABLE: u32 = 0x801C_93C8;
+    const PROBER: u32 = 0x8013_0000;
+    const MAP_PTR: u32 = 0x1F80_03EC;
+    const MAP: u32 = 0x8014_0000;
+    let actor = |i: u32| 0x8013_1000 + i * 0x100;
+    differential!(prot(897, SWEEP));
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let mut cpu = scus_cpu().expect("disc present");
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
+    cpu.stub(0x8003_D038, 0);
+    cpu.mem.wr32(MAP_PTR, MAP);
+    let mut rng = crate::common::Rng(0x5354_4154);
+    let (mut gated, mut plain, mut misses, mut corrected, mut empty) = (0, 0, 0, 0, 0);
+    for case in 0..20_000 {
+        let n = rng.below(7);
+        let (x, z) = (
+            0x400 + rng.below(0x800) as i16,
+            0x400 + rng.below(0x800) as i16,
+        );
+        let mut w = World::new();
+        cpu.mem.load(PROBER, &[0; 0x100]);
+        cpu.mem.wr16(PROBER + 0x14, x as u16);
+        cpu.mem.wr16(PROBER + 0x18, z as u16);
+        let mut table = vec![0u8; 8 * 0x20];
+        for b in table.iter_mut() {
+            *b = rng.next() as u8;
+        }
+        // Small footprint deltas, so a fair share of probes land in a box.
+        for r in 0..8 {
+            let at = r * 0x20;
+            table[at + 6] = (rng.below(3) as i8 - 1) as u8;
+            table[at + 7] = (rng.below(3) as i8 - 1) as u8;
+            table[at + 0xE] = (rng.below(9) as i8 - 4) as u8;
+            table[at + 0xF] = (rng.below(9) as i8 - 4) as u8;
+            let (xo, zo) = (rng.below(0x80) as i16 - 0x40, rng.below(0x80) as i16 - 0x40);
+            table[at..at + 2].copy_from_slice(&xo.to_le_bytes());
+            table[at + 4..at + 6].copy_from_slice(&zo.to_le_bytes());
+        }
+        cpu.mem.load(MAP, &table);
+        let mut colliders = Vec::new();
+        for i in 0..n {
+            let a = actor(i);
+            cpu.mem.load(a, &[0; 0x100]);
+            let ax = x.wrapping_add(rng.below(0x140) as i16 - 0xA0);
+            let az = z.wrapping_add(rng.below(0x140) as i16 - 0xA0);
+            let class = if rng.below(2) == 0 { 0x4000_0000 } else { 0 };
+            let flags = class | (rng.next() & 0x0800_0884);
+            let idx = rng.below(8);
+            let rec = ObjectRecord::parse(&table, idx as usize).expect("record");
+            // The spawn mirrors the record's flag word into `+0x52`.
+            let flag52 = rec.flags;
+            if flag52 & 8 != 0 {
+                corrected += 1;
+            }
+            cpu.mem.wr32(a + 0x10, flags);
+            cpu.mem.wr16(a + 0x14, ax as u16);
+            cpu.mem.wr16(a + 0x18, az as u16);
+            cpu.mem.wr16(a + 0x52, flag52);
+            cpu.mem.wr16(a + 0x60, idx as u16);
+            cpu.mem.wr32(TABLE + 4 * i, a);
+            let (ox, oz) = collision_footprint_offset(&rec);
+            colliders.push(FieldPropCollider {
+                anchor: None,
+                center: (i32::from(ax) + ox, i32::from(az) + oz),
+                live: (i32::from(ax), i32::from(az)),
+                moving_box: flags & 0x0102_0000 != 0,
+                interact: flags & 0x4002_0000 != 0,
+                solid: true,
+            });
+        }
+        w.props.colliders = colliders.clone();
+        cpu.mem.wr32(COUNT, n);
+        let (dx, dz) = (rng.below(0x80) as i32 - 0x40, rng.below(0x80) as i32 - 0x40);
+        cpu.mem.wr32(crate::common::STACK_TOP + 0x10, 0);
+        cpu.mem.wr32(crate::common::STACK_TOP + 0x14, 0);
+        let args = [PROBER, 0, dx as u32, dz as u32];
+        assert_eq!(cpu.call(SWEEP, &args), Stop::Returned, "case {case}");
+        let bits = cpu.regs.r[V0];
+        let (px, pz) = (i32::from(x) + dx, i32::from(z) - dz);
+        let port = w.field_actor_point_blocked(px, pz);
+        assert_eq!(bits != 0, port, "case {case}: bits {bits:#x}");
+        let hit = |c: &FieldPropCollider| {
+            (px - c.center.0).abs() < 0x50 && (pz - c.center.1).abs() < 0x50
+        };
+        let want = colliders
+            .iter()
+            .filter(|c| hit(c))
+            .fold(0, |b, c| b | if c.interact { 1 } else { 4 });
+        assert_eq!(bits, want, "case {case}: class bits");
+        match (n, bits) {
+            (0, _) => empty += 1,
+            (_, 0) => misses += 1,
+            (_, b) => {
+                if b & 1 != 0 {
+                    gated += 1;
+                }
+                if b & 4 != 0 {
+                    plain += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        gated > 1000 && plain > 1000 && misses > 1000 && corrected > 1000 && empty > 500,
+        "gated {gated} plain {plain} misses {misses} corrected {corrected} empty {empty}"
+    );
+}
+
 /// The `4C DB` CLUT blend spawn `FUN_801E57F0` over generated records, the
 /// allocator answering an actor: the descriptor and list it asks for
 /// (`0x801F2930`, `_DAT_8007C34C`), the record pointer `+0x90` and the state

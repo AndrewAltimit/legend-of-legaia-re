@@ -2993,6 +2993,7 @@ dependencies = [
  "legaia-engine-save-state",
  "legaia-engine-scene",
  "legaia-engine-scene-host",
+ "legaia-engine-screens",
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-engine-ui",

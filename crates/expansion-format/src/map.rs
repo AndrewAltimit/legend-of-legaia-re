@@ -395,8 +395,10 @@ pub struct PropDef {
     /// Uniform scale; `1` when left out. It folds into the prop's model
     /// matrix after its rotation.
     pub scale: Option<f32>,
-    /// Whether the prop's tile is wall. A prop has no collision box of its
-    /// own; a solid one closes its tile.
+    /// Whether the prop blocks the walk: a solid prop with no standable
+    /// [`Self::top`] closes its own tile and every collision cell its mesh's
+    /// footprint covers at its pose (the build's collision grid). It has no
+    /// live collision box beside that grid.
     pub solid: bool,
     /// Make the prop **standable**: a flat floor at `top` world units (up
     /// positive, the [`MapDef::floor_heights`] convention) over its
@@ -443,10 +445,11 @@ pub struct NpcDef {
     /// Workbench label. Carried, not read.
     pub label: String,
     /// The retail placement whose model and clip the NPC uses
-    /// ([`DiscRef::Npc`]). Its scene must be the map's base scene - the mesh
-    /// indexes that scene's model pool and samples its VRAM - unless the
-    /// placement is a party member (a special model), which every scene
-    /// carries.
+    /// ([`DiscRef::Npc`]); `None` fails the build. The placement is the map's
+    /// base scene's, a party member's (a special model every scene carries),
+    /// or one other scene's townsperson, whose model and clips the build
+    /// carries beside the base scene's pool (the engine's NPC bank) - a map
+    /// borrows from one such scene at most.
     pub model: Option<DiscRef>,
     /// Map-local tile the NPC stands on.
     pub tile: [u16; 2],

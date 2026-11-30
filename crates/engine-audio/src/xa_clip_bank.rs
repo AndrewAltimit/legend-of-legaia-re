@@ -78,6 +78,42 @@ pub fn read_span_sectors(duration_sectors: u32) -> u32 {
     ((u64::from(duration_sectors) * 150 + 149) / 60) as u32
 }
 
+/// Physical sectors past the file's start where the clip starter opens its
+/// read. One request is moved: clip `0x13` (`XA20.XA`) on channel `2` starts
+/// `0x10` sectors in (`FUN_8003D53C` `0x8003D670..0x8003D690`: `li v0,0x13`,
+/// `bne s3,v0` / `bne s4,s1` with `s1 = 2`, then `addiu a0,a0,0x10` on the
+/// `CdPosToInt` result and `CdIntToPos` back into the `CdlSetloc` position),
+/// and the stop point `0x8003D6D8` is taken from the moved start, so the span
+/// moves with it. That request is Lu Delilas's Plasma Strike voice; every
+/// other clip reads from the file's first sector.
+// REF: FUN_8003D53C
+pub fn read_start_sectors(clip_slot: u8, channel: u8) -> u32 {
+    if clip_slot == 0x13 && channel == 2 {
+        0x10
+    } else {
+        0
+    }
+}
+
+/// Physical sectors from the file's start to the clip starter's stop point:
+/// [`read_start_sectors`] plus [`read_span_sectors`], the run a decode of one
+/// request has to cover.
+pub fn read_end_sectors(clip_slot: u8, channel: u8, duration_sectors: u32) -> u32 {
+    read_start_sectors(clip_slot, channel) + read_span_sectors(duration_sectors)
+}
+
+/// How many of `channel`'s own sectors lie in the first `sectors` physical
+/// sectors of a file interleaved `width` channels wide, channel `n` owning
+/// sectors `n`, `n + width`, ...
+fn own_sectors_before(sectors: u32, channel: u8, width: u8) -> u32 {
+    let (c, w) = (u32::from(channel), u32::from(width.max(1)));
+    if sectors > c {
+        (sectors - c - 1) / w + 1
+    } else {
+        0
+    }
+}
+
 /// One raw Mode 2 sector as a disc image or a page's disc bytes carry it.
 pub const RAW_SECTOR_BYTES: usize = 2352;
 
@@ -233,8 +269,9 @@ impl XaClipBank {
     }
 
     /// The staged `(slot, channel)` clip cut at the retail read span
-    /// ([`Self::cut_frames`], at least one frame) - what a
-    /// `FUN_8003D53C(clip, channel, dur)` request plays. `None` when the clip
+    /// ([`Self::cut_frames`], at least one frame) from the starter's start
+    /// ([`read_start_sectors`]) - what a `FUN_8003D53C(clip, channel, dur)`
+    /// request plays. `None` when the clip
     /// is not staged or cuts to nothing.
     pub fn cut(&self, slot: u8, channel: u8, duration_sectors: u32) -> Option<XaClip> {
         let clip = self.clip(slot, channel)?;
@@ -242,8 +279,20 @@ impl XaClipBank {
             .cut_frames(slot, channel, duration_sectors)
             .unwrap_or(0)
             .max(1);
-        let take = if clip.stereo { frames * 2 } else { frames };
-        let pcm = clip.pcm[..take.min(clip.pcm.len())].to_vec();
+        let per_sector = if clip.stereo {
+            STEREO_FRAMES_PER_SECTOR
+        } else {
+            MONO_FRAMES_PER_SECTOR
+        };
+        let skip = own_sectors_before(
+            read_start_sectors(slot, channel),
+            channel,
+            self.channel_count(slot),
+        ) as usize
+            * per_sector;
+        let k = if clip.stereo { 2 } else { 1 };
+        let from = (skip * k).min(clip.pcm.len());
+        let pcm = clip.pcm[from..(from + frames * k).min(clip.pcm.len())].to_vec();
         (!pcm.is_empty()).then_some(XaClip {
             pcm,
             sample_rate: clip.sample_rate,
@@ -304,6 +353,44 @@ mod tests {
             Some(70 * STEREO_FRAMES_PER_SECTOR)
         );
         assert_eq!(b.cut_frames(26, 5, 224), None);
+    }
+
+    #[test]
+    fn the_plasma_strike_voice_reads_sixteen_sectors_into_its_file() {
+        assert_eq!(read_start_sectors(0x13, 2), 0x10);
+        assert_eq!(read_start_sectors(0x13, 1), 0);
+        assert_eq!(read_start_sectors(0x12, 2), 0);
+        assert_eq!(read_end_sectors(0x13, 2, 60), 0x10 + 152);
+        // XA20 is an 8-channel stereo interleave: the first sixteen sectors
+        // hold two of channel 2's (sectors 2 and 10), so the cut opens on its
+        // third, and the span keeps its length.
+        let mut b = XaClipBank::new();
+        let pcm: Vec<i16> = (0..10 * STEREO_FRAMES_PER_SECTOR * 2)
+            .map(|i| (i / (STEREO_FRAMES_PER_SECTOR * 2)) as i16)
+            .collect();
+        for ch in [1u8, 2] {
+            b.insert(
+                0x13,
+                ch,
+                XaClip {
+                    pcm: pcm.clone(),
+                    sample_rate: 37_800,
+                    stereo: true,
+                },
+            );
+        }
+        b.set_channel_count(0x13, 8);
+        let dur = 11; // 29 physical sectors, three of the channel's own
+        let moved = b.cut(0x13, 2, dur).unwrap();
+        assert_eq!(moved.pcm[0], 2, "opens on the channel's third sector");
+        assert_eq!(moved.frames(), 3 * STEREO_FRAMES_PER_SECTOR);
+        let plain = b.cut(0x13, 1, dur).unwrap();
+        assert_eq!(plain.pcm[0], 0);
+        assert_eq!(plain.frames(), 3 * STEREO_FRAMES_PER_SECTOR);
+        assert_eq!(own_sectors_before(16, 2, 8), 2);
+        assert_eq!(own_sectors_before(16, 0, 8), 2);
+        assert_eq!(own_sectors_before(2, 2, 8), 0);
+        assert_eq!(own_sectors_before(3, 2, 8), 1);
     }
 
     #[test]

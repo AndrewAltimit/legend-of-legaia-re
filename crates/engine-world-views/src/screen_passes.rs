@@ -142,6 +142,20 @@ impl<'a> HostView<'a> {
         cutscene: Option<FieldCameraView>,
         enhanced_lighting: bool,
     ) -> Vec<ScreenPrim> {
+        self.fog_prims_spanning(cutscene, enhanced_lighting, 0)
+    }
+
+    /// [`Self::fog_prims`] for a widescreen view `extra` stage pixels wider
+    /// than the display each side: the pool's margin sheets
+    /// (`FogPool::margin`, the sheets the 4:3 screen test freed, carried on
+    /// draw-only) join the pool's own, so a sheet drifting past the old edge
+    /// keeps drawing in the margin. `extra = 0` is [`Self::fog_prims`].
+    pub fn fog_prims_spanning(
+        &self,
+        cutscene: Option<FieldCameraView>,
+        enhanced_lighting: bool,
+        extra: i16,
+    ) -> Vec<ScreenPrim> {
         let world = self.world;
         let mut out: Vec<ScreenPrim> = Vec::new();
         if World::fog_mode(world.draw_mode()) && world.fog.gate {
@@ -152,11 +166,17 @@ impl<'a> HostView<'a> {
             let reproject = world.fog_reprojection(drawn.as_ref());
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
-            out.reserve(world.fog_quads().len());
+            let margin: &[legaia_engine_field::fog_particles::FogQuad] = if extra > 0 {
+                &world.fog.margin_quads
+            } else {
+                &[]
+            };
+            out.reserve(world.fog_quads().len() + margin.len());
             out.extend(
                 world
                     .fog_quads()
                     .iter()
+                    .chain(margin)
                     .filter_map(|q| match &reproject {
                         Some(v) => q.reproject(v),
                         None => Some(*q),
@@ -172,7 +192,7 @@ impl<'a> HostView<'a> {
             let fx = world.field_fx_view(&view);
             out.extend(
                 world
-                    .expansion_particle_quads(&fx, enhanced_lighting)
+                    .expansion_particle_quads(&fx, enhanced_lighting, extra)
                     .iter()
                     .map(|q| {
                         fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth)
@@ -188,6 +208,12 @@ impl<'a> HostView<'a> {
     /// is empty and the frame stays retail-faithful. Both hosts append it to
     /// the field screen-effect pass beside [`Self::fog_prims`].
     pub fn beam_prims(&self, enhanced_lighting: bool) -> Vec<ScreenPrim> {
+        self.beam_prims_spanning(enhanced_lighting, 0)
+    }
+
+    /// [`Self::beam_prims`] for a widescreen view `extra` stage pixels wider
+    /// than the display each side.
+    pub fn beam_prims_spanning(&self, enhanced_lighting: bool, extra: i16) -> Vec<ScreenPrim> {
         let world = self.world;
         if !enhanced_lighting || world.expansion.map.is_none() {
             return Vec::new();
@@ -195,7 +221,7 @@ impl<'a> HostView<'a> {
         let Some(view) = self.follow_frame().field_view() else {
             return Vec::new();
         };
-        world.expansion_beam_prims(&world.field_fx_view(&view))
+        world.expansion_beam_prims(&world.field_fx_view(&view), extra)
     }
 
     /// This frame's actor drop shadows (`legaia_render_kernels::drop_shadow`,
@@ -309,13 +335,21 @@ impl<'a> HostView<'a> {
     /// depth-tested at the far plane, so it fills only what the terrain left
     /// clear - retail's farthest-bucket draw order.
     pub fn world_map_sky_prims(&self) -> Vec<ScreenPrim> {
+        self.world_map_sky_prims_spanning(0)
+    }
+
+    /// [`Self::world_map_sky_prims`] for a widescreen view `extra` stage
+    /// pixels wider than the display on each side: the band continues past
+    /// both edges so the widened sky has no bare strip.
+    pub fn world_map_sky_prims_spanning(&self, extra: i16) -> Vec<ScreenPrim> {
         if !self.world.shows_overworld() {
             return Vec::new();
         }
-        sky_band_prims(&crate::world_map_sky::sky_band(
+        sky_band_prims(&crate::world_map_sky::sky_band_spanning(
             self.world,
             self.camera,
             &self.follow_frame(),
+            extra,
         ))
     }
 }

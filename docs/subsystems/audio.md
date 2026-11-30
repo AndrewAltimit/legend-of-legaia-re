@@ -445,8 +445,8 @@ sequenceDiagram
     S->>F: sub-op 0xA sees bit 3
     S->>S: detach and close the old track
     S->>F: set bit 4, clear bit 1
-    P->>P: install SEQ, re-attach slot
-    P->>F: clear bits 0, 3, 4 and latch the loaded index
+    P->>F: clear bits 0, 3, 4
+    P->>P: install SEQ, re-attach slot, latch the loaded index
 ```
 
 The sound flag word `_DAT_8007B750` coordinates it with the script. The full
@@ -470,8 +470,8 @@ the close is what the poller's own teardown also does; `FUN_80026520`
 additionally clears the source's active flag and `SsSeqClose`s the handle
 where `FUN_800266E0` only rewinds and detaches), then sets bit 4 and clears
 bit 1. So a cutscene picks the exact beat the outgoing score dies on, and a
-port that honours the sub-op 2 pause but drops the `0xA` commit leaves the
-music paused after the cutscene. The arm's early-return when
+port that honours the sub-op 2 stop (which raises bit 1) but drops the `0xA`
+commit leaves the music detached after the cutscene. The arm's early-return when
 `_DAT_8007B868 != 0` mirrors the whole actor-sound family (`FUN_800266E0` /
 `FUN_80026520` / `FUN_80026478` all no-op behind the same gate): that word
 has **no setter in SCUS or any based overlay** - its only store is a bit-1
@@ -890,7 +890,7 @@ the op-`0x35` pause arms read and write one bit.
 
 A scene's entry script can start its track and immediately pause it for a
 story moment: town01's `P1[0]` starts global id 2016 then, while system flag
-`0x225` is clear, issues a sub-op 2 pause (`+0x5D..+0x91` of the record) -
+`0x225` is clear, issues a sub-op 2 stop (`+0x5D..+0x91` of the record) -
 the opening's silent dawn, repaired by the opening cutscene records' own
 sub-op 9 restarts (`35 E7 07 09`, `35 E0 07 09` + sub-`0xA` commits in the
 same MAN). The retail s3 free-roam capture confirms both halves: flag `0x225`
@@ -1106,9 +1106,15 @@ the record's own sound set: `-1` for the Lu duel, `4` for the Gi duel.
 
 **Track changes are hard cuts.** Retail BGM changes cut (or run a short
 `SsSeqSetVol` ramp), so `start_inner` calls `AudioOut::swap_bgm` when a track
-is already playing: it keys off the outgoing sequencer - its notes release
-through their own ADSR envelopes, so nothing cuts to a discontinuity - and
-installs the new sequencer to tick from its first event that same instant.
+is already playing: it closes the outgoing sequencer and installs the new one
+to tick from its first event that same instant. The close is retail's source
+close `FUN_80026520`: the stop `FUN_80064370` keys the notes off, then
+`SsSeqClose` `FUN_80061D18` opens with the sequence-volume walk at level `0`
+(`FUN_80067E9C(slot, 0, 0)`, `0x80061D38`), so every voice the sequence owns,
+a release tail included, is at `(0, 0)` by the next flush. The outgoing score's
+tails do not ring under the next track (`Sequencer::close`; a detach and every
+other track replacement close the same way, where a bare stop, `FUN_800266E0`,
+only keys off).
 Only a click-guard fade-in on the SPU master (a couple of frames) softens the
 onset. `AudioOut::crossfade_to`, a symmetric fade-out-then-swap, remains for
 callers that want one; BGM transitions do not use it, because it holds the
@@ -1633,7 +1639,8 @@ seats one random record file on both sides (notes of the sequence sounding or re
 took, records another sequence or bank owns; `Sequencer::seat_voice_record`) over a synthetic bank,
 runs the note-off `FUN_8006688C`, the bend `FUN_80067C1C`, the re-volume `FUN_8006861C`, the
 sequence-volume walk `FUN_80067E9C`, the flush's envelope read and silent history `FUN_80065BAC`,
-the explicit cue key-on `FUN_80065034` and the BGM pause `FUN_80026740` off the disc, and compares
+the explicit cue key-on `FUN_80065034`, the BGM pause `FUN_80026740` and the source close
+`FUN_80026520` off the disc, and compares
 the shadow registers and dirty bits each writes with the port's voices. They agree. Two differences
 are folded and inaudible: retail's note-off keys off again a released voice whose record still
 matches (a KOFF on a voice already in release), and the pause keys the notes off at once where retail's
@@ -3135,7 +3142,11 @@ descriptor word copied into the CD-read staging window):
 - `FUN_8003D53C(clip_id, chan, dur)` - one-shot clip player. `clip_id` is the
   descriptor slot, `chan` the CD-XA channel inside that clip's interleave, `dur`
   the physical read span (clamped `<= 0x2A30`). Issues CD command `2`
-  (see `ghidra/scripts/funcs/8003d53c.txt`).
+  (see `ghidra/scripts/funcs/8003d53c.txt`). One request reads from inside
+  its file: clip `0x13` on channel `2` moves the `CdlSetloc` position `0x10`
+  sectors past the file's start (`0x8003D670..0x8003D690`), and the stop point
+  is taken from the moved start. That request is Plasma Strike's voice
+  ([the moved start](#plasma-strikes-voice-starts-inside-its-file)).
 - `FUN_8003EAE4(_, clip_id)` - **seek-ahead** to one descriptor slot: it
   issues `CdlSetloc` (`a0 = 2`, the slot's MSF) and then `CdlSeekL` (`li
   a0,0x15` at `0x8003EB68`), sets the drive-state word `gp+0x908` to `1` and
@@ -4429,6 +4440,11 @@ level tracks a frame-stepped retail one within `8` units across the ramp.
 | `zora_glare_petrify_pre` | `0.947` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](#the-capture-bands-seek)); the voice `XA23` channel `7` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `-0.03` dB | | not split window by window |
+| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `-0.06` dB | | Blazing Slash from inside the capture band's seek; the voice `XA20` channel `0` |
+| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.00` dB | | Megaton Press, the same; channel `1` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](#plasma-strikes-voice-starts-inside-its-file) |
+| `cort_evolved_final_crisis_mid_cast` | `0.927` | `-0.12` dB | | Final Crisis from inside its voice, `XA25` |
+| `cort_evolved_ultra_charge_mid_cast` | `0.145` | `-1.96` dB | | two windows: the gate stands `37` vsyncs earlier in the voice than the state, and the engine's arm `1` closes the cast first ([below](#ultra-charges-gate-is-inside-a-long-arm)) |
 
 The channel also scores the rest of the Seru the library holds mid-cast, and Evil Medallion's Rage.
 Five of them first read `0.14..0.33` with their level envelopes matching retail only `0.62..1.35` s
@@ -4581,6 +4597,10 @@ its engine-clock rows read `0.506` and `0.518`, the rest of that gap the
 | `zora_glare_petrify_pre` | `0.947` | `0.996` | `0.79` |
 | `cort_evil_seru_magic_mid_cast` | `0.996` | `0.999` | `0.60` |
 | `cort_mystic_circle_mid_cast` | `0.962` | `0.977` | `0.24` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.890` | `0.998` | `0.61` |
+| `che_delilas_megaton_press_mid_cast` | `0.962` | `0.9995` | `0.97` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
+| `cort_evolved_final_crisis_mid_cast` | `0.927` | `0.999` | `0.40` |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `0.984`, `0.971` | two windows each |
 
 Taken out of the score, every summon and boss cast reads `0.99` or better at the median but Mystic Circle
@@ -4661,6 +4681,55 @@ The cast channel seats what the seek has left off the state's own CD controller 
 while `DriveStatus` is `2`, plus the logical seek; `LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, a harness seat), and the
 rows read `0.947` and `0.996`. The summon rows that read as whole-cast shifts were not seeks
 ([below](#a-head-cue-behind-a-gate-the-detector-missed)).
+
+<a id="the-pre-action-wait-polls-the-selectors-seek"></a>
+**The pre-action wait polls the selector's seek.** State `0x0A` makes the same poll,
+`FUN_8003F2B8(1)`, and the command it waits on is the battle seek-ahead selector's: `FUN_8004DA00`
+seeks the acting seat's voice file once per action behind its latch `0x8007BDB0` (party Attack and
+Spirit `(slot - 1) * 2`, `0x8004DAFC`; an Item `slot + 0x19`; a Magic `slot + 0x19` or `7`; a monster its
+`0x800787AF` byte). `evil_medallion_rage_battle` stands in `0x0A` with mednafen's `CdlSeekL` in
+flight (`2.87M` cycles left) and leaves for `0x0C` nine vsyncs on, where the seed's idle drive left
+on its third: every sound of Rage's five-strike string ran six vsyncs early. The cast channel
+seats the seek there too (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`, harness-only), and Rage's rows read
+`cast` `0.658` and `cast_core` `0.906` for `0.394` and `0.091`; on the recording's own frame steps
+(`evil_medallion_rage_battle.steps`) they read `0.861` and `0.993`.
+
+The port runs the selector on every battle frame (`World::tick_voice_seek_selector`, over
+`legaia_engine_battle_vm::battle_voice`) and its `0x0A` waits on the seek. The seek leaves from where
+the head stands: `summon.dat` after each initiative pick's side-band read, since the selector declines
+while that stage is up, or the file of the last battle CD-XA clip. Which drive times it is
+`WorldToggles::battle_cd_timing`: a console's and Mednafen's take the drive law; on PCSX-Redux each retail
+`0x0A` of `battle_item_target_gaza2_retail`'s round leaves on its first pass, so its seek holds nothing
+(`PCSX_REDUX_SEEK_VSYNCS`); a film's drive seat replaces either. Play runs a
+console's, so a player's actions wait as a console's do; every PCSX-Redux film and comparison child
+keeps PCSX-Redux's. A party seat's category is the one its commit stamps (the round flow's pending
+command, a Rage seat's Attack); the last monster seat, `7`, reads its formation cell at `0x8007BD10`,
+the party order's first byte, as retail does.
+
+<a id="ultra-charges-gate-is-inside-a-long-arm"></a>
+**Ultra Charge's gate is inside a long arm.** `cort_evolved_ultra_charge_mid_cast` stands in `0x70`
+arm `1` with the voice (`XA25` channel `0`) `344` vsyncs into its clip: mednafen's head is `865`
+sectors past the read's start, `150` a second. The gate places a state by its action and arm,
+and this arm runs `387` vsyncs in the engine, so the child's recording opens `311` vsyncs in,
+`306` into the clip. Retail's arm `1` then runs another `95` vsyncs, the engine's `76`: the arm is
+about `57` vsyncs longer on mednafen, at step `4`. The row's two windows score a voice `37` vsyncs
+apart and an engine cast that ends early. Neither is a sound defect: the first is the gate
+(harness), the second the arm's frame step.
+
+<a id="plasma-strikes-voice-starts-inside-its-file"></a>
+**Plasma Strike's voice starts inside its file.** The Delilas trio's finishers all play from
+`XA20.XA`, clip `0x13`: Blazing Slash on channel `0`, Megaton Press on `1`, Plasma Strike on `2`.
+The clip starter moves that last request alone: it converts the slot's position to a sector, and
+when the clip is `0x13` and the channel `2` it adds `0x10` and converts back before the `CdlSetloc`
+(`li v0,0x13` / `bne s3,v0` / `bne s4,s1` / `addiu a0,a0,0x10` at `0x8003D670..0x8003D690`), then
+takes the stop point from the moved start. Frame-stepped from `lu_delilas_plasma_strike_mid_cast`,
+the arm's `CdlSetloc` targets `104521` with the file at `104505`. In an eight-channel interleave
+the first sixteen sectors hold two of channel `2`'s, `0.107` s of the voice. The port read every
+clip from its file's first sector, so Plasma Strike's line sounded that much late and opened on
+audio retail never plays. The module's phases agree within two vsyncs, and the voice ran `7.8` vsyncs
+behind the recording. The `cast` row read `0.447`; with the moved start it reads `0.996`, and
+`cast_core` reads `0.995`. Port: `xa_clip_bank::read_start_sectors`, which both lazy readers and
+the clip cut take.
 
 <a id="the-cast-channels-seek-window"></a>
 **The cast channel's seek window.** The drive's seek time is not one number: it varies across drives and

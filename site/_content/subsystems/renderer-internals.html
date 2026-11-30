@@ -36,7 +36,7 @@
     </svg>
     <figcaption>Dashed arms are the ones no sampled mode takes. A census over a battle, a world map, an in-engine cutscene and the slot machine counted thousands of actor draws, every one with <code>+0x42 == 0</code> and <code>+0x7A == 0</code>, and thousands of dispatcher entries against zero renderer entries.</figcaption>
   </figure>
-  <p>The gate is a property of the actor, not of the mode: the disc ships writers of <code>+0x42</code> (the actor allocator behind a dev counter, and move-VM op <code>0x10</code> from script data), so a state that raised it would enter the table-driven renderer in any mode. The third bracket, <code>FUN_80048A08</code>, is what the arts after-image renderer draws each motion-trail ghost through.</p>
+  <p id="the-disc-does-ship-writers-of-0x42">The gate is a property of the actor, not of the mode: the disc ships writers of <code>+0x42</code> (the actor allocator behind a dev counter, and move-VM op <code>0x10</code> from script data), so a state that raised it would enter the table-driven renderer in any mode. The third bracket, <code>FUN_80048A08</code>, is what the arts after-image renderer draws each motion-trail ghost through.</p>
 </section>
 
 <section class="doc-section" id="light-rows">
@@ -58,12 +58,12 @@
     </tbody>
   </table>
   </div>
-  <p>Exec breakpoints on <code>cave01</code> count hundreds of kind-8 and kind-9 entries per second, every one returning into the decoration pass; the port's frame of that state, shaded this way, matches retail to within image noise. On a kingdom overworld the same breakpoints catch nothing - with a control group of the overworld's own overlay leaves firing on the same frames - and no TMD in the kingdom bundles or the party pack carries a light-source group. Both hosts shade lit meshes through one kernel, <code>engine-field::field_lit_mesh</code>, with one shaded copy per mesh and rotation.</p>
+  <p>Exec breakpoints on <code>cave01</code> count hundreds of kind-8 and kind-9 entries per second, every one returning into the decoration pass; the port's frame of that state, shaded this way, matches retail to within image noise. On a kingdom overworld the same breakpoints catch nothing - with a control group of the overworld's own <a href="../reference/glossary.html#t-overlay">overlay</a> leaves firing on the same frames - and no TMD in the kingdom bundles or the party pack carries a light-source group. Both hosts shade lit meshes through one kernel, <code>engine-field::field_lit_mesh</code>, with one shaded copy per mesh and rotation.</p>
 </section>
 
 <section class="doc-section" id="prim-dispatch">
   <h2>Per-primitive dispatch table</h2>
-  <p><code>FUN_80043390</code> decodes a kind (<code>0..19</code>) and tail-calls a 20-slot &times; 4-bank jump table: <code>0x8007657C</code> on the SCUS path, <code>0x801F8968</code> when the world-map overlay is paged in. Each handler runs <code>RTPT</code>/<code>RTPS</code> &rarr; <code>NCLIP</code> &rarr; <code>AVSZ3</code>/<code>AVSZ4</code> &rarr; packet into the ordering table. Even kinds are triangles, odd kinds quads.</p>
+  <p><code>FUN_80043390</code> decodes a kind (<code>0..19</code>) and tail-calls a 20-slot &times; 4-bank jump table: <code>0x8007657C</code> on the SCUS path, <code>0x801F8968</code> when the world-map overlay is paged in. Each handler runs <code>RTPT</code>/<code>RTPS</code> &rarr; <code>NCLIP</code> &rarr; <code>AVSZ3</code>/<code>AVSZ4</code> &rarr; packet into the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. Even kinds are triangles, odd kinds quads.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Kinds</th><th>Banks</th><th>Colour op</th><th>Reached by</th></tr></thead>
@@ -77,7 +77,7 @@
   <p>The bank is an offset the dispatcher itself writes (<code>0x00</code>, <code>0x50</code>, <code>0xA0</code>, <code>0xF0</code>) from its blend argument and tint bits; it is not the blend equation, which is stored separately. The overworld swaps in eight overlay-resident replacements for kinds 12..19 (PROT 0901), so a sweep bounded to the SCUS span misses them. The body at <code>0x80044798</code>, between the lit set and the fog banks, is a read-back helper, not a table entry.</p>
 </section>
 
-<section class="doc-section" id="vram-upload">
+<section class="doc-section" id="vram-upload" data-doc-sub="engine-side-targeted-upload--shared-blocks">
   <h2>The port's VRAM upload passes</h2>
   <div class="table-wrap">
   <table class="data-table">
@@ -111,7 +111,7 @@
     </tbody>
   </table>
   </div>
-  <p>Placement rotation is three angles on every surface (<code>Rx &middot; Ry &middot; Rz</code>); a yaw-only builder loses maps like <code>juui1</code>, which tilts all nine placements a quarter turn about X. The battle backdrop is one TMD retail draws twice, the second copy under a per-stage transform; both hosts append the copy at build time.</p>
+  <p>Placement rotation is three angles on every surface (<code>Rx &middot; Ry &middot; Rz</code>); a yaw-only builder loses maps like <code>juui1</code>, which tilts all nine placements a quarter turn about X. The battle backdrop is one TMD retail draws twice, the second copy under a per-stage transform; <a href="../reference/glossary.html#t-host">both hosts</a> append the copy at build time.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -129,7 +129,7 @@
       <tr><td>Screen constants</td><td>GTE control file, GPU registers</td><td><code>OFX/OFY</code>, clip, offsets, display window constant across a save-state corpus</td><td><code>gte_projection_real.rs</code></td></tr>
       <tr><td>Depth cue identity</td><td>town0c capture</td><td>A GT3 primitive's corner colours leave <code>DPCS</code> byte-unchanged at <code>IR0 = 0</code></td><td>mednafen state</td></tr>
       <tr><td>Dither bit</td><td><code>0x8002004C</code>, <code>0x80017208</code>, <code>0x8001D520</code>, <code>0x801E350C</code></td><td>Init stamps 0; frame driver re-stamps from <code>_DAT_8007BA66</code> (boots 1); a field op writes it</td><td><code>funcs/80016b6c.txt</code></td></tr>
-      <tr><td>Overworld curvature</td><td><code>FUN_800271A8</code></td><td>Two <code>0x8000</code> buffers: a quadratic drop ramp and the <code>0x2000</code>-entry screen-Y curvature table the overworld leaves add to <code>SY</code></td><td><code>funcs/800271a8.txt</code></td></tr>
+      <tr id="the-overworld-curvature-table-fun_800271a8"><td>Overworld curvature</td><td><code>FUN_800271A8</code></td><td>Two <code>0x8000</code> buffers: a quadratic drop ramp and the <code>0x2000</code>-entry screen-Y curvature table the overworld leaves add to <code>SY</code></td><td><code>funcs/800271a8.txt</code></td></tr>
       <tr><td>Field drop shadow</td><td><code>FUN_8001C394</code></td><td>A 3&times;3 grid around the actor's feet, four <code>POLY_FT4</code> cells of a 16&times;16 blob on page <code>0x001F</code>, CLUT <code>0x7F86</code></td><td><code>funcs/8001c394.txt</code></td></tr>
       <tr><td>TMD pointer table</td><td><code>FUN_80026B4C</code> &rarr; <code>0x8007C018</code></td><td>Registered meshes by index; party in slots 0..4</td><td><code>funcs/80026b4c.txt</code></td></tr>
     </tbody>
@@ -150,7 +150,7 @@
           <tr><td><code>FUN_80021B04</code></td><td>Actor-spawn helper; builds the per-actor OBJECT table</td></tr>
           <tr><td><code>FUN_80024D78</code></td><td>Per-actor OBJECT-table rebuild</td></tr>
           <tr><td><code>FUN_8001EBEC</code></td><td>Per-frame OBJECT[10/11] swap - pose select for the party</td></tr>
-          <tr><td><code>FUN_8001E890</code></td><td>Targets PROT 876 (<code>player_data</code>: VAB + TIM list + SEQ); it does <strong>not</strong> load the character meshes, which come from PROT 0874 section 0 (<a href="../formats/character-mesh.html">character mesh</a>)</td></tr>
+          <tr><td><code>FUN_8001E890</code></td><td>Targets PROT 876 (<code>player_data</code>: VAB + TIM list + SEQ); it does <strong>not</strong> load the character meshes, which come from PROT 0874 section 0 (<a href="../formats/character-mesh.html#textures">character mesh</a>)</td></tr>
         </tbody>
       </table>
       </div>
@@ -161,7 +161,12 @@
   <details class="disclosure">
     <summary>Colour grade, fades and the depth-cue ramp</summary>
     <div class="disclosure-body">
-      <p>The prologue's sepia is a <strong>palette collapse</strong>: four CLUT-cell cyclers in the prologue's effect scripts grey and re-tint the CLUT rects <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> to <code>L = max(r,g,b) &rarr; (L, (L&middot;247) &gt;&gt; 8, L &gt;&gt; 1)</code>, and the scripts' two <code>4C E6</code> ops rewrite every resident TMD colour word to <code>(V, V&middot;246 &gt;&gt; 8, V&middot;112 &gt;&gt; 8)</code>, <code>V = min(max(rgb), 0xF8) &minus; 30</code>; the port's shaders apply the same laws per texel and packet colour (<a href="cutscene.html#sepia-grade">cutscene</a>). The scripted screen fade (<code>4C 12</code>) multiplies its tint into the grade and the depth-cue far colour. <code>set_depth_cue_ramp</code> stages retail's far-field blue crush as a view-depth <code>IR0</code> ramp on the prologue only. UI is never graded.</p>
+  <p>The prologue's sepia is a <strong>palette collapse</strong>, in two parts:</p>
+  <ul class="bullets">
+    <li>four CLUT-cell cyclers in the prologue's effect scripts grey and re-tint the CLUT rects <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> to <code>L = max(r,g,b) &rarr; (L, (L&middot;247) &gt;&gt; 8, L &gt;&gt; 1)</code>;</li>
+    <li>the scripts' two <code>4C E6</code> ops rewrite every resident TMD colour word to <code>(V, V&middot;246 &gt;&gt; 8, V&middot;112 &gt;&gt; 8)</code>, <code>V = min(max(rgb), 0xF8) &minus; 30</code>.</li>
+  </ul>
+  <p>The port's shaders apply the same laws per texel and packet colour (<a href="cutscene.html#sepia-grade">cutscene</a>). The scripted screen fade (<code>4C 12</code>) multiplies its tint into the grade and the depth-cue far colour. <code>set_depth_cue_ramp</code> stages retail's far-field blue crush as a view-depth <code>IR0</code> ramp on the prologue only. UI is never graded.</p>
     </div>
   </details>
 
@@ -180,14 +185,29 @@
   <details class="disclosure">
     <summary id="gte">GTE emulator and trace harness</summary>
     <div class="disclosure-body">
-      <p><code>crates/render-kernels/src/gte.rs</code> is a bit-exact software model of the geometry coprocessor - not on the render path (that is f32 wgpu math) but the oracle it is measured against: q3.12 matrices, q19.12 translations, i64 multiply-add, <code>RTPT</code> with PSX saturation, and a full cop2 register file (vectors, MACs, IRs, the SXY/SZ/RGB FIFOs, FLAG at hardware bit positions). It covers the transform family (<code>RTPS/RTPT</code>, <code>NCLIP</code>, <code>AVSZ3/4</code>, <code>MVMVA</code>), the normal-colour family (<code>NCDS</code>.. <code>NCCT</code>, <code>CDP</code>, <code>CC</code>), the depth-cue family (<code>DCPL</code>, <code>DPCS/DPCT</code>, <code>INTPL</code>) and register transfers. <code>legaia-engine gte-replay --trace FILE</code> replays a captured retail trace against it.</p>
+  <p><code>crates/render-kernels/src/gte.rs</code> is a bit-exact software model of the geometry coprocessor. It is not on the render path (that is f32 wgpu math); it is the oracle the render path is measured against.</p>
+  <ul class="bullets">
+    <li><strong>Number formats:</strong> q3.12 matrices, q19.12 translations, i64 multiply-add, <code>RTPT</code> with PSX saturation.</li>
+    <li><strong>Registers:</strong> a full cop2 register file (vectors, MACs, IRs, the SXY/SZ/RGB FIFOs, FLAG at hardware bit positions), plus register transfers.</li>
+    <li><strong>Transform family:</strong> <code>RTPS/RTPT</code>, <code>NCLIP</code>, <code>AVSZ3/4</code>, <code>MVMVA</code>.</li>
+    <li><strong>Normal-colour family:</strong> <code>NCDS</code>.. <code>NCCT</code>, <code>CDP</code>, <code>CC</code>.</li>
+    <li><strong>Depth-cue family:</strong> <code>DCPL</code>, <code>DPCS/DPCT</code>, <code>INTPL</code>.</li>
+  </ul>
+  <p><code>legaia-engine gte-replay --trace FILE</code> replays a captured retail trace against it.</p>
     </div>
   </details>
 
   <details class="disclosure">
     <summary>Readings this page replaced</summary>
     <div class="disclosure-body">
-      <p>The field was once read as entirely unlit: a cold-boot <code>town01</code> sweep saw no lit handler, but <code>town01</code> sets a white back colour so its lit rows are indistinguishable from baked ones; <code>cave01</code>'s dark walls settle it. The world-map slot-4 data was once presumed the lit handlers' consumer; it is an animation bank, and breakpoints confirm no overworld execution. The player texture atlas was once placed in PROT 876 (it is PROT 0874 section 2). <code>FUN_8003DAA8</code> was read as a present driver (it is the CD load-kick driver). The draw-environment initialiser's <code>dtd = 0</code> misled a first reading that retail does not dither. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
+    <ul class="bullets">
+      <li>The field was once read as entirely unlit: a cold-boot <code>town01</code> sweep saw no lit handler, but <code>town01</code> sets a white back colour so its lit rows are indistinguishable from baked ones; <code>cave01</code>'s dark walls settle it.</li>
+      <li>The world-map slot-4 data was once presumed the lit handlers' consumer; it is an animation bank, and breakpoints confirm no overworld execution.</li>
+      <li>The player texture atlas was once placed in PROT 876 (it is PROT 0874 section 2).</li>
+      <li><code>FUN_8003DAA8</code> was read as a present driver (it is the CD load-kick driver).</li>
+      <li>The draw-environment initialiser's <code>dtd = 0</code> misled a first reading that retail does not dither.</li>
+    </ul>
+    <p>See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </div>
   </details>
 </section>
@@ -199,7 +219,7 @@
     <a href="renderer.html">Renderer tour</a>
     <a href="shading.html">Shading and palettes</a>
     <a href="../formats/tmd.html">Legaia TMD</a>
-    <a href="../formats/world-map-overlay.html">World-map overlay</a>
+    <a href="../formats/world-map-overlay.html#disc-side-source-of-04">World-map overlay</a>
     <a href="../tooling/mednafen-automation.html">Mednafen save-state oracles</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/renderer.md" target="_blank" rel="noopener">renderer.md</a>
   </div>

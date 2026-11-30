@@ -190,10 +190,6 @@ Dialogue lines in the translation markup, as rows and pages, with two- to four-o
 
 Scripted scenes: step lists (walks, turns, clips, camera moves, fades, lines with branches on the option picked, flags, items, a closing fight) on a main track and named tracks beside it, run by the engine's own sequencer. A map trigger, a map's arrival list, a pack NPC or a quest's start or completion plays one; Start skips one already seen. Declares `cutscene` ids; references `line`, `formation`, `boss`, `quest` and `map`. Reference: [`expansion-pack-cutscenes.md`](expansion-pack-cutscenes.md).
 
-### cutscenes.toml
-
-Scripted scenes: step lists (walks, turns, clips, camera moves, fades, lines with branches on the option picked, flags, items, a closing fight) on a main track and named tracks beside it, run by the engine's own sequencer. A map trigger, a map's arrival list, a pack NPC or a quest's start or completion plays one; Start skips one already seen. Declares `cutscene` ids; references `line`, `formation`, `boss`, `quest` and `map`. Reference: [`expansion-pack-cutscenes.md`](expansion-pack-cutscenes.md).
-
 ### cards.toml
 
 Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out. Card, booster and dealer ids are the section's own (cards keep hyphenated ids such as `mist-wisp`, which save files key on), so the section checks them itself rather than declaring pack-wide ids; it references `formation` and `boss`, and records each card's art and each monster reward source as a disc coordinate.
@@ -400,7 +396,9 @@ A section implements `validate::SectionRules`, whose two methods default to doin
 | `error` / `warning(field, msg)` | Report against the current file. |
 | `pack()`, `qualified(id)` | Read the whole pack; form `pack:id`. |
 
-Every section type sits in the section list in `validate.rs`. The battle, progression, quest, dialogue and card sections implement the trait in their own modules, and maps in `map_rules`; `modes.toml` alone keeps the empty `impl` in `validate.rs`, since its instances are checked when they are built.
+Every section type sits in the section list in `validate.rs`, and every one implements the trait in its own module: `battle`, `progression`, `quest`, `dialog`, `cards`, `cutscene`, `modes`, `items`, `audio`, `arts` and `spells`, with a map's rules in `map_rules`.
+
+Three sections override `check` alone, because they declare no pack-wide ids: progression has no ids, and the card and mode sections keep ids of their own, which they check themselves. The mode section's `check` covers the party nights, the duel tables and the races; the rest of an instance is checked when it is built.
 
 ## The no-disc-bytes rule
 

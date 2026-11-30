@@ -21,6 +21,8 @@ use std::collections::HashMap;
 pub mod battle_cost;
 pub mod branch_cov;
 pub mod branch_flip;
+pub mod cdrom;
+pub mod census;
 pub mod field_units;
 pub mod frame_runner;
 pub mod ledger;
@@ -200,6 +202,29 @@ pub struct Memory {
     /// Root counter 1's count when the clock read zero; with the window
     /// mapped the counter (`0x1F80_1110`) counts scanlines off the clock.
     pub rcnt1_seed: u32,
+    /// A CD-ROM drive behind `0x1F80_1800..0x1F80_1804` and DMA channel 3,
+    /// when a run has one ([`cdrom::Drive`]); without it those registers
+    /// read as the state saved them, as the rest of the window does.
+    pub cd: Option<Box<cdrom::Drive>>,
+    /// Device stand-ins for a run that resumes a whole game rather than
+    /// one routine (the execution census):
+    ///
+    /// - The SPU's registers (`0x1F80_1C00..0x1F80_1E00`) hold what is
+    ///   written and `SPUSTAT` (`0x1F80_1DAE`) reads `SPUCNT`'s mode bits
+    ///   back with nothing busy, so libspu's transfer handshake completes.
+    /// - The SPU channel's DMA (channel 4) raises the DMA interrupt as it
+    ///   completes, through `DICR` (`0x1F80_10F4`: its enables hold what is
+    ///   written, a flag written 1 is acknowledged) and `I_STAT` bit 3:
+    ///   libspu's transfer wait polls the event that interrupt delivers.
+    /// - `GPUSTAT` bit 31, the interlaced field, flips each vblank, which
+    ///   is what an interlaced `VSync` waits on.
+    /// - Main RAM repeats through the 8 MiB window the memory controller
+    ///   maps, as on the console, so a read just past its end does not stop
+    ///   the run.
+    ///
+    /// Without them those registers read as the state saved them.
+    pub stand_ins: bool,
+    pub dicr: u32,
 }
 
 impl Default for Memory {
@@ -214,6 +239,9 @@ impl Default for Memory {
             i_stat: 0,
             i_mask: 0,
             rcnt1_seed: 0,
+            cd: None,
+            stand_ins: false,
+            dicr: 0,
         }
     }
 }
@@ -234,6 +262,7 @@ impl Memory {
         self.i_stat = word(0x70);
         self.i_mask = word(0x74);
         self.rcnt1_seed = word(0x110) & 0xFFFF;
+        self.dicr = word(0xF4);
         self.io = Some(io);
     }
 
@@ -265,6 +294,49 @@ impl Memory {
         }
     }
 
+    /// `DICR` as read: bit 31 is the force bit or any enabled channel's
+    /// flag under the master enable.
+    fn dicr_read(&self) -> u32 {
+        let d = self.dicr & 0x7FFF_FFFF;
+        let any = (d >> 24) & (d >> 16) & 0x7F != 0 && d & (1 << 23) != 0;
+        d | (u32::from(any || d & (1 << 15) != 0) << 31)
+    }
+
+    /// A transfer on channel `ch` has completed: its `DICR` flag rises
+    /// when the channel's interrupt is enabled, and the DMA interrupt with
+    /// it when that raises bit 31.
+    fn dma_done(&mut self, ch: u32) {
+        if !self.stand_ins || ch != 4 || self.dicr & (1 << (16 + ch)) == 0 {
+            return;
+        }
+        let before = self.dicr_read() >> 31;
+        self.dicr |= 1 << (24 + ch);
+        if before == 0 && self.dicr_read() >> 31 != 0 {
+            self.i_stat |= 8;
+        }
+    }
+
+    /// DMA channel 3 (CD-ROM), started by its CHCR's top byte: `BCR`
+    /// words from the drive's data FIFO to `MADR`.
+    fn cd_dma(&mut self) {
+        let word = |m: &Self, a: u32| {
+            let io = m.io.as_ref().expect("mapped");
+            let o = (a - IO_BASE) as usize;
+            u32::from_le_bytes([io[o], io[o + 1], io[o + 2], io[o + 3]])
+        };
+        let madr = word(self, 0x1F80_10B0) & 0x00FF_FFFC;
+        let bcr = word(self, 0x1F80_10B4);
+        let words = match bcr & 0xFFFF {
+            0 => 0x1_0000,
+            n => n as usize,
+        } * ((bcr >> 16).max(1) as usize);
+        let bytes = self.cd.as_mut().map(|cd| cd.dma(words)).unwrap_or_default();
+        for (i, b) in bytes.into_iter().enumerate() {
+            let a = (madr as usize + i) & (RAM_SIZE - 1);
+            self.ram[a] = b;
+        }
+    }
+
     /// A byte of a live I/O register, for the registers the window models.
     fn live_io(&self, phys: u32) -> Option<u8> {
         let sh = (phys & 3) * 8;
@@ -275,9 +347,24 @@ impl Memory {
             // once, as PCSX-Redux's free GPU always does.
             0x1F80_1814 => {
                 let io = self.io.as_ref()?;
-                u32::from_le_bytes([io[0x814], io[0x815], io[0x816], io[0x817]]) | 0x1C00_0000
+                let field = if self.stand_ins {
+                    ((self.clock / PCSX_CYCLES_PER_VBLANK) as u32 & 1) << 31
+                } else {
+                    0
+                };
+                (u32::from_le_bytes([io[0x814], io[0x815], io[0x816], io[0x817]]) | 0x1C00_0000)
+                    ^ field
             }
             0x1F80_1110 => (self.rcnt1_seed + (self.clock / CYCLES_PER_SCANLINE) as u32) & 0xFFFF,
+            0x1F80_10F4 if self.stand_ins => self.dicr_read(),
+            0x1F80_1DAC if self.stand_ins => {
+                // SPUSTAT is the upper half of this word: the mode bits of
+                // SPUCNT (`0x1F80_1DAA`), the lower half's neighbour.
+                let io = self.io.as_ref()?;
+                let cnt = u32::from(u16::from_le_bytes([io[0xDAA], io[0xDAB]]));
+                let lo = u32::from(u16::from_le_bytes([io[0xDAC], io[0xDAD]]));
+                lo | ((cnt & 0x3F) << 16)
+            }
             _ => return None,
         };
         Some((word >> sh) as u8)
@@ -298,6 +385,10 @@ impl Memory {
         if (phys as usize) < RAM_SIZE {
             return self.ram.get_mut(phys as usize);
         }
+        // The 2 MiB repeat through the 8 MiB the memory controller maps.
+        if self.stand_ins && phys < 0x80_0000 {
+            return self.ram.get_mut(phys as usize & (RAM_SIZE - 1));
+        }
         if (SCRATCH_BASE..SCRATCH_BASE + SCRATCH_SIZE as u32).contains(&phys) {
             return self.scratch.get_mut((phys - SCRATCH_BASE) as usize);
         }
@@ -316,6 +407,11 @@ impl Memory {
     }
 
     pub fn rd8(&mut self, a: u32) -> u8 {
+        if let Some(cd) = self.cd.as_mut()
+            && (0x1F80_1800..0x1F80_1804).contains(&(a & 0x1FFF_FFFF))
+        {
+            return cd.read(a & 3);
+        }
         if self.io.is_some()
             && let Some(b) = self.live_io(a & 0x1FFF_FFFF)
         {
@@ -346,6 +442,26 @@ impl Memory {
                     0x1F80_1074 => {
                         self.i_mask = (self.i_mask & !(0xFF << sh)) | (u32::from(v) << sh)
                     }
+                    0x1F80_10F4 if self.stand_ins => {
+                        let w = u32::from(v) << sh;
+                        let m = 0xFFu32 << sh;
+                        // Flags (24..30) clear where a 1 is written; the
+                        // rest holds what is written.
+                        let keep = self.dicr & !m;
+                        let flags = self.dicr & m & 0x7F00_0000 & !w;
+                        self.dicr = keep | (w & m & 0x00FF_FFFF) | flags;
+                    }
+                    0x1F80_1C00..=0x1F80_1DFF if self.stand_ins => {
+                        if let Some(io) = self.io.as_mut() {
+                            io[(phys - IO_BASE) as usize] = v;
+                        }
+                    }
+                    0x1F80_1800 if self.cd.is_some() => {
+                        let now = self.clock;
+                        if let Some(cd) = self.cd.as_mut() {
+                            cd.write(phys & 3, v, now);
+                        }
+                    }
                     // The DMA channels' registers hold what is written; a
                     // transfer completes at once (CHCR's busy bit reads clear).
                     0x1F80_1080..=0x1F80_10EF => {
@@ -357,6 +473,12 @@ impl Memory {
                         }
                         if phys == 0x1F80_10EB && v & 0x01 != 0 {
                             self.clear_ot();
+                        }
+                        if phys == 0x1F80_10BB && v & 0x01 != 0 && self.cd.is_some() {
+                            self.cd_dma();
+                        }
+                        if chcr_top && v & 0x01 != 0 && phys & 0xF0 != 0xF0 {
+                            self.dma_done((phys - 0x1F80_1080) >> 4);
                         }
                     }
                     _ => {}
@@ -410,6 +532,12 @@ pub struct Cpu {
     pub accesses: Accesses,
     /// The addresses reached by a `jal` / `jalr` with no hook, in order.
     pub calls: Vec<u32>,
+    /// When `Some`, every `jr` through a register other than `ra` (a
+    /// jump-table dispatch, a tail call through a pointer) as `(site,
+    /// target)`, and every `jalr` the same way: what the execution census
+    /// keys dispatch leaves and pointer callers by.
+    pub jumps: Option<Vec<(u32, u32)>>,
+    pub pointer_calls: Option<Vec<(u32, u32)>>,
     /// Run a `div` / `divu` by zero as the R3000 does (`hi` = the dividend, `lo`
     /// = all ones, or `1` for a negative signed dividend) instead of stopping.
     /// For a routine with no `break` guard, where that result is what ships.
@@ -478,6 +606,9 @@ pub struct Cpu {
     /// the kernel the state holds. [`Cpu::irqs`] counts them.
     pub vblank_irq: bool,
     pub irqs: u64,
+    /// Vblanks raised under [`Cpu::vblank_irq`] (the interrupts
+    /// [`Cpu::irqs`] counts include the CD-ROM's and the DMA's too).
+    pub vblanks: u64,
     /// The word the vblank interrupt handler counts vblanks in (libetc's
     /// `VSync` counter). No interrupt is taken: each time [`Memory::clock`]
     /// passes [`Cpu::next_vblank`] one is added there at no cost, so a
@@ -724,6 +855,14 @@ impl Cpu {
                 while self.mem.clock >= self.next_vblank {
                     self.mem.i_stat |= 1;
                     self.next_vblank += PCSX_CYCLES_PER_VBLANK;
+                    self.vblanks += 1;
+                }
+                let now = self.mem.clock;
+                if let Some(cd) = self.mem.cd.as_mut()
+                    && now >= cd.due
+                    && cd.tick(now)
+                {
+                    self.mem.i_stat |= 4;
                 }
                 if after_delay
                     && self.mem.i_stat & self.mem.i_mask != 0
@@ -899,10 +1038,20 @@ impl Cpu {
                 0x04 => r.r[rd] = vt << (vs & 31),
                 0x06 => r.r[rd] = vt >> (vs & 31),
                 0x07 => r.r[rd] = ((vt as i32) >> (vs & 31)) as u32,
-                0x08 => out = Some(vs),
+                0x08 => {
+                    if rs != RA
+                        && let Some(j) = self.jumps.as_mut()
+                    {
+                        j.push((pc, vs));
+                    }
+                    out = Some(vs);
+                }
                 0x09 => {
                     r.r[rd] = next.wrapping_add(4);
                     self.calls.push(vs);
+                    if let Some(c) = self.pointer_calls.as_mut() {
+                        c.push((pc, vs));
+                    }
                     out = Some(vs);
                 }
                 0x10 => r.r[rd] = r.hi,

@@ -85,8 +85,15 @@ impl LegaiaRuntime {
         let cutscene = self.drawn_cutscene_view();
         self.host_view_at(self.field_pass_box())
             .map(|v| {
-                let mut prims = v.fog_prims(cutscene, lit);
-                prims.extend(v.beam_prims(lit));
+                let mut prims = v.fog_prims_spanning(
+                    cutscene,
+                    lit,
+                    legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
+                );
+                prims.extend(v.beam_prims_spanning(
+                    lit,
+                    legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
+                ));
                 prims
             })
             .unwrap_or_default()

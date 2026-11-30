@@ -169,11 +169,11 @@ pub fn shadow_quads(
             if near {
                 slot = slot.saturating_sub(SHADOW_NEAR_SLOTS);
             }
+            // Every corner's depth, or none: four lanes, no list.
             let depth = corners
                 .iter()
-                .map(|v| v.depth)
-                .collect::<Option<Vec<f32>>>()
-                .map(|d| [d[0], d[1], d[2], d[3]]);
+                .all(|v| v.depth.is_some())
+                .then(|| corners.map(|v| v.depth.unwrap_or_default()));
             out[r * 2 + c] = DropShadowQuad {
                 xy: corners.map(|v| (v.sx, v.sy.wrapping_add(bend))),
                 uv: [(u0, v0), (u0 + 7, v0), (u0, v0 + 7), (u0 + 7, v0 + 7)],

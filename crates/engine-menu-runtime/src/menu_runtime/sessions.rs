@@ -35,6 +35,16 @@ impl MenuRuntime {
             self.open_prize_exchange(exchange);
             opened = true;
         }
+        // The screen's list opens on a clean repeat count, whatever was held
+        // coming in (`FUN_80030628` zeroes the chord, `sw zero,0x854(gp)`).
+        // This is the one reset: a closed runtime's per-tick step resets
+        // nothing, so a list another owner drives (a battle item or spell
+        // window, a field picker) keeps its auto-repeat, and a host that
+        // steps the closed runtime every tick (the window) counts the same
+        // vsyncs as one that skips it (the page).
+        if opened {
+            world.input.reset_menu_repeat();
+        }
         opened
     }
 
@@ -93,8 +103,6 @@ impl MenuRuntime {
             let edge = if open { edge } else { 0 };
             self.tick(world, menu_input_from_pad_edges(edge));
             cue = self.take_ui_cue();
-        } else {
-            world.input.reset_menu_repeat();
         }
         // A field-VM-armed shop the player has now closed: the suspended
         // op-`0x49` resumes (Armed -> Done) and the field VM advances past

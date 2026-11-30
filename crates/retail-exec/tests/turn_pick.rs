@@ -1,7 +1,10 @@
 //! The whole turn picker `FUN_801DABA4` - the dead-seat sweep, the initiative
 //! tie pick, the side scans, the picked monster's AI `FUN_801E9FD4`, the
 //! dead-target redirect `FUN_801DB124` and the Counterattack roll - against
-//! `World::initiative_pick_and_decide`, on one `rand()` stream.
+//! `World::initiative_pick_and_decide`, on one `rand()` stream. A round in the
+//! execution band (command-flow byte `0xFF`) also re-aims a picked party
+//! member's committed strike off a fallen target (`0x801DAF14`), against
+//! `World::initiative_pick_in_execution_band`.
 
 use crate::common::{Rng, disc, scus, scus_cpu, seat_status};
 use legaia_engine_battle::monster_catalog::MonsterDef;
@@ -66,6 +69,11 @@ struct Turn {
     party: Vec<Seat>,
     monsters: Vec<Monster>,
     seed: u32,
+    /// The command-flow byte is `0xFF`: the execution band's pick.
+    execute: bool,
+    /// Per party seat, the engine seat a committed strike aims at (a seat
+    /// with no item).
+    strikes: Vec<Option<u8>>,
 }
 
 fn key(rng: &mut Rng) -> u16 {
@@ -126,12 +134,27 @@ fn gen_monster(rng: &mut Rng) -> Monster {
 }
 
 fn gen_turn(rng: &mut Rng) -> Turn {
-    let party = (0..1 + rng.below(3)).map(|_| seat(rng)).collect();
-    let monsters = (0..1 + rng.below(4)).map(|_| gen_monster(rng)).collect();
+    let party: Vec<Seat> = (0..1 + rng.below(3)).map(|_| seat(rng)).collect();
+    let monsters: Vec<Monster> = (0..1 + rng.below(4)).map(|_| gen_monster(rng)).collect();
+    let (p, n) = (party.len() as u32, monsters.len() as u32);
+    let strikes = party
+        .iter()
+        .map(|s| {
+            (s.item.is_none() && rng.below(3) != 0).then(|| {
+                if rng.below(4) == 0 {
+                    rng.below(p) as u8
+                } else {
+                    (p + rng.below(n)) as u8
+                }
+            })
+        })
+        .collect();
     Turn {
         party,
         monsters,
         seed: rng.next(),
+        execute: rng.below(2) == 0,
+        strikes,
     }
 }
 
@@ -148,9 +171,9 @@ fn seed_retail(cpu: &mut Cpu, t: &Turn) {
     }
     cpu.mem.wr8(CTX, t.party.len() as u8);
     cpu.mem.wr8(CTX + 1, t.monsters.len() as u8);
-    // The command-flow byte of the round start's pick: not `0xFF`, so a party
-    // pick is not redirected here.
-    cpu.mem.wr8(CTX + 6, 0x14);
+    // The command-flow byte: the round start's pick (`0x14`) re-aims no party
+    // pick, the execution band's (`0xFF`) does.
+    cpu.mem.wr8(CTX + 6, if t.execute { 0xFF } else { 0x14 });
     cpu.mem.wr32(SPECIAL_WORD, 0);
     cpu.mem.wr32(COUNTER, 0xDEAD);
     for b in 0..0x60 {
@@ -191,6 +214,10 @@ fn seed_retail(cpu: &mut Cpu, t: &Turn) {
         cpu.mem.wr16(a + 0x14E, 999);
         let r = CHAR_RECORDS + m * CHAR_STRIDE;
         cpu.mem.wr32(r + 0xF4, if s.counter { 0x8000 } else { 0 });
+        if let Some(e) = t.strikes[m as usize] {
+            cpu.mem.wr8(a + 0x1DE, 3);
+            cpu.mem.wr8(a + 0x1DD, pool(t, e));
+        }
     }
     let mut entry = ENTRY;
     for (i, m) in t.monsters.iter().enumerate() {
@@ -287,6 +314,11 @@ fn seed_port(w: &mut World, t: &Turn) {
                 used_slots: vec![m as u8],
             });
         }
+        if let Some(target) = t.strikes[m] {
+            w.battle.round_flow.pending[m] = Some(PendingPartyAction::Attack { target });
+            w.actors[m].battle.action_category = 3;
+            w.actors[m].battle.active_target = target;
+        }
     }
     for (i, m) in t.monsters.iter().enumerate() {
         let id = 0x100 + u16::from(m.id) + 0x100 * i as u16;
@@ -337,6 +369,8 @@ struct After {
     monster: Option<(u8, u8)>,
     counter: u8,
     rand: u32,
+    /// Each committed strike's target pool slot, after the pick.
+    strikes: Vec<Option<u8>>,
 }
 
 #[test]
@@ -364,6 +398,7 @@ fn the_turn_picker_picks_what_retail_picks() {
     let mut rng = Rng(0x5455_524E);
     let mut failures = Vec::new();
     let (mut monster_turns, mut counters, mut refunds, mut ends) = (0, 0, 0, 0);
+    let mut reaimed = 0u32;
     for round in 0..20000 {
         let t = gen_turn(&mut rng);
         seed_retail(&mut cpu, &t);
@@ -411,10 +446,17 @@ fn the_turn_picker_picks_what_retail_picks() {
                 monster,
                 counter: cpu.mem.rd32(COUNTER) as u8,
                 rand: state.get(),
+                strikes: (0..p)
+                    .map(|m| t.strikes[usize::from(m)].map(|_| cpu.mem.rd8(actor(m) + 0x1DD)))
+                    .collect(),
             }
         };
         seed_port(&mut w, &t);
-        let picked = w.initiative_pick_and_decide();
+        let picked = if t.execute {
+            w.initiative_pick_in_execution_band()
+        } else {
+            w.initiative_pick_and_decide()
+        };
         let port = {
             let monster = w.parked_monster_action().map(|(s, a)| {
                 let target = |e: u8| pool(&t, e);
@@ -461,8 +503,24 @@ fn the_turn_picker_picks_what_retail_picks() {
                     c => pool(&t, c - 1) + 1,
                 },
                 rand: w.rng_state,
+                strikes: (0..usize::from(p))
+                    .map(|m| match &w.battle.round_flow.pending[m] {
+                        Some(PendingPartyAction::Attack { target }) => Some(pool(&t, *target)),
+                        _ => None,
+                    })
+                    .collect(),
             }
         };
+        let picked_party = retail.pick.is_some_and(|s| s < 3);
+        reaimed += u32::from(
+            t.execute
+                && picked_party
+                && retail.strikes
+                    != t.strikes
+                        .iter()
+                        .map(|s| s.map(|e| pool(&t, e)))
+                        .collect::<Vec<_>>(),
+        );
         monster_turns += u32::from(retail.monster.is_some());
         counters += u32::from(retail.counter != 0);
         refunds += u32::from(!retail.refunded.is_empty());
@@ -476,7 +534,8 @@ fn the_turn_picker_picks_what_retail_picks() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(
-        monster_turns > 2000 && counters > 100 && refunds > 500 && ends > 500,
-        "monster turns {monster_turns} counters {counters} refunds {refunds} ends {ends}"
+        monster_turns > 2000 && counters > 100 && refunds > 500 && ends > 500 && reaimed > 100,
+        "monster turns {monster_turns} counters {counters} refunds {refunds} ends {ends} \
+         re-aimed {reaimed}"
     );
 }

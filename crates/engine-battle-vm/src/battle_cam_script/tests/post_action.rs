@@ -179,6 +179,7 @@ fn the_death_reframe_ramp_drops_levels_and_pushes_in() {
         yaw: 100.0,
         tr: [0.0, POST_TR_Y, prescale_tr_z(0xC00)],
         focus: [1.0, 2.0, 3.0],
+        roll: 0.0,
     };
 
     // Body on the stage floor: the flat pose, and the caller is told to

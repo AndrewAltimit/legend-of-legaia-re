@@ -21,6 +21,11 @@
 # Tile fields: `file` under site/img/tiles/, `size` [w, h] (kept as the file's
 # own), `clip` + `tick` to take a montage clip's frame, or a run of its own
 # with the clip fields above and `tick` naming its frame.
+#
+# Compare fields: the clip fields above, `aspects` (one run each, `--aspect`),
+# `labels` (one per aspect), `scale` (`--render-scale`, default 2x), `tick`
+# (the frame), `height` (each picture's height in the image), and `file`
+# under site/img/. The README and the home page show these.
 
 [defaults]
 fps = 20
@@ -209,3 +214,19 @@ file = "mg-side2.jpg"
 size = [640, 480]
 clip = "fishing"
 tick = 205
+
+# The widescreen comparison: Rim Elm's square at 4:3 beside 16:9, the same
+# tick of the same walk - the 16:9 view is the 4:3 one with more world at
+# the sides (horizontal-plus).
+[[compare]]
+name = "widescreen"
+file = "widescreen-compare.jpg"
+caption = "Rim Elm at 4:3 and at 16:9"
+scene = "town01"
+pad = "40-140:Up"
+to = 250
+tick = 250
+aspects = ["4:3", "16:9"]
+labels = ["4:3 (original)", "16:9 (horizontal-plus)"]
+scale = "2x"
+height = 480

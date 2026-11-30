@@ -101,7 +101,7 @@ pub const REGIONS: &[Region] = &[
     Region {
         image: Image::Scus,
         start_va: 0x8007_AB38,
-        end_va: 0x8007_AF40,
+        end_va: 0x8007_AF38,
         owner: Owner::Mods(&[
             "--equipment-drops",
             "--enemy-ally",
@@ -111,14 +111,18 @@ pub const REGIONS: &[Region] = &[
             "--shiny-seru",
             "--show-super-arts",
         ]),
-        why: "the rodata gap (ARENA1 at 0x8007AE00 inside it); ends where the SsAPI I/O table begins",
+        why: "libspu's 1 KB zero buffer, DMA'd to SPU RAM only by a reverb mode set with the \
+              clear flag, which retail never makes (ARENA1 at 0x8007AE00 inside it); no \
+              instruction addresses inside it, a read+write watch on retail records no access, \
+              and it ends at the libspu runtime word 0x8007AF38",
     },
     Region {
         image: Image::Scus,
         start_va: 0x8007_AFF8,
         end_va: 0x8007_B040,
         owner: Owner::Mods(&["--shiny-seru"]),
-        why: "ARENA2",
+        why: "ARENA2: reverb preset 0 (off) and preset 1's first word, read only by a mode-0 or \
+              mode-1 reverb set, which retail never makes; a read watch on retail records no access",
     },
     Region {
         image: Image::Prot(MENU_OVERLAY),

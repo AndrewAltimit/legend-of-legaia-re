@@ -155,6 +155,8 @@ impl PlayWindowApp {
             None
         };
         let generation_before = self.baka_surface.generation();
+        let extra = legaia_engine_camera::widescreen::stage_extra(self.view_widen());
+        self.baka_surface.set_view_extra(extra);
         if self.baka_surface.frame(read, fight).is_none() {
             self.baka_gpu = None;
             return;
@@ -164,7 +166,7 @@ impl PlayWindowApp {
         };
         let generation = self.baka_surface.generation();
         let (sw, sh) = r.surface_size();
-        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh);
+        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh, self.view_aspect());
         let mvp = Mat4::from_cols_array(
             &fight
                 .map(|f| f.duel_camera().vp_raw(aspect))

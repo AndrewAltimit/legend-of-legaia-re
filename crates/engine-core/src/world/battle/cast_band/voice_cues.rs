@@ -409,6 +409,12 @@ impl World {
             // `.837`. Without this store the ramp read off whichever clip
             // cued last.
             self.audio.battle_xa_cue_frame = None;
+            // The line's polls are its own: an arts shout's seek offset
+            // (`World::time_arts_voice_seek`) times the shout's read alone,
+            // and the stop watch `FUN_8003D764` opens this clip's polls on its
+            // own `CdlReadS`. Left standing, the shout's spent offset priced
+            // every later band line on the shout's ratio and spans.
+            self.audio.battle_xa_poll_wait = None;
             self.audio
                 .battle_xa_cues
                 .push(legaia_engine_system::sound_state::XaVoiceClip {

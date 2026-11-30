@@ -21,3 +21,4 @@ pub mod camera_rel_glide;
 pub mod projection;
 pub mod psx_camera;
 pub mod retail_cam;
+pub mod widescreen;

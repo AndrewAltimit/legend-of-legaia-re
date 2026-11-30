@@ -261,9 +261,9 @@ The in-battle actor is a runtime struct distinct from the character record. `DAT
 | `+0x156` | AGL base | char live AGL (`+0x110`) | monster AGL (`+0x0E`) |
 | `+0x158` | ATK working | copy of `+0x15A` | copy of `+0x15A` |
 | `+0x15A` | ATK base | char live ATK (`+0x112`) | monster ATK (`+0x12`) |
-| `+0x15C` | UDF working (physical def) | copy of `+0x15E` | copy of `+0x15E` |
+| `+0x15C` | UDF working (upper-body def) | copy of `+0x15E` | copy of `+0x15E` |
 | `+0x15E` | UDF base | char live UDF (`+0x114`) + equip-def bonus | monster record |
-| `+0x160` | LDF working (magical def) | copy of `+0x162` | copy of `+0x162` |
+| `+0x160` | LDF working (lower-body def) | copy of `+0x162` | copy of `+0x162` |
 | `+0x162` | LDF base | char live LDF (`+0x116`) + equip bonus | monster record |
 | `+0x164` | SPD working | copy of `+0x166` | copy of `+0x166` |
 | `+0x166` | SPD base | char live SPD (`+0x118`) + equip bonus | monster record |

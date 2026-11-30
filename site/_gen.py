@@ -6,7 +6,8 @@ just <head> + <main> with the page-specific content. The sidebar nav, TOC
 rail, and prev/next footer are injected at runtime by layout.js.
 
 Also writes:
-  - site/search-index.json: one entry per (page, h2/h3 heading) plus one
+  - site/search-index.json: one entry per (page, h2/h3 heading, and each h4
+    that carries an id) plus one
     root entry per page. Drives the in-page search overlay.
   - site/scenes.json: curated CDNAME -> category map for the asset viewer's
     Scene filter (Towns / Field areas / Battle / Cutscenes / Audio / Other).
@@ -27,6 +28,7 @@ import base64
 import hashlib
 import html
 import json
+import posixpath
 import re
 import sys
 import tomllib
@@ -407,6 +409,265 @@ def autolink_md_refs(body: str, paths: set[str], by_basename: dict[str, str]) ->
     return _MD_CODE_RE.sub(repl, body)
 
 
+# ---------------------------------------------------------------------------
+# Inline code that must not break
+# ---------------------------------------------------------------------------
+# A browser may break a line after any hyphen, so `--equipment-drops` and
+# `engine-core` split mid-name in running prose and in narrow table cells. An
+# inline <code> that is ONE short hyphenated token gets `class="nb"`
+# (`white-space: nowrap` in styles.css). The length cap is what keeps it safe
+# on a phone: 32 monospace characters fit a 360px screen's text column, and a
+# longer span keeps its break opportunities. Spans with attributes are left
+# alone, so a hand-written class always wins.
+_NB_CODE_RE = re.compile(r"<code>([^<>\s]{2,32})</code>")
+
+
+def mark_unbreakable_code(body: str) -> str:
+    def repl(m: re.Match) -> str:
+        token = html.unescape(m.group(1))
+        if "-" not in token.strip("-") and not token.startswith("-"):
+            return m.group(0)
+        if len(token) > 32:
+            return m.group(0)
+        return f'<code class="nb">{m.group(1)}</code>'
+
+    return _NB_CODE_RE.sub(repl, body)
+
+
+# ---------------------------------------------------------------------------
+# Glossary auto-linking
+# ---------------------------------------------------------------------------
+# On a docs page, the FIRST prose occurrence of a glossary term becomes a
+# link to its entry on reference/glossary.html (`<a class="gl">`, styled as a
+# dotted underline in the text colour so it does not read as navigation).
+#
+# The list is an allowlist on purpose. Much of the glossary is project
+# shorthand whose word has a second, ordinary sense on the same pages (arm,
+# seat, pass, gate, cue, band, lane, host, port, overlay, kernel, probe,
+# scene, pack, sector, actor, film, still, formation, "the hand"); a matcher
+# cannot tell the senses apart, and a wrong-sense link is worse than none.
+# Only terms with one sense across the site are here. Those others stay
+# hand-linked, where an author has read the sentence.
+#
+# Rules, all of which keep the pass deterministic and conservative:
+#   - docs sections only (GLOSSARY_SECTIONS), never the glossary itself, and
+#     never a term on the page its own glossary entry points at;
+#   - text inside `section.doc-section` and inside a <p>, <li> or <dd>;
+#   - never inside a link, code, a heading, a table, a figure, an SVG, a
+#     <pre>, a <summary>, a <dt>, a `.lede`, a page's own vocabulary box
+#     (`dl.kv.terms`), a provenance line, or any element (or descendant of
+#     one) that carries `data-no-glossary` - the opt-out, on a paragraph, a
+#     section or a whole list;
+#   - a term the page already links by hand (any href ending in its
+#     `glossary.html#t-...`) is not linked again;
+#   - acronyms match case-sensitively and whole (an optional plural `s`),
+#     phrases case-insensitively; neither matches inside a longer identifier
+#     (`CDNAME.TXT`, `engine-seru-x`);
+#   - a slug missing from the glossary fragment is skipped with a warning,
+#     so a glossary edit cannot produce a dead link.
+GLOSSARY_SECTIONS = ("subsystems/", "formats/", "reference/", "tooling/", "guides/", "writeups/")
+GLOSSARY_PAGE = "reference/glossary.html"
+# (term, glossary slug, case-sensitive)
+GLOSSARY_AUTOLINK: list[tuple[str, str, bool]] = [
+    ("PROT.DAT", "t-prot-dat", True),
+    ("CDNAME", "t-cdname", True),
+    ("LZS", "t-lzs", True),
+    ("DATA_FIELD", "t-data-field", True),
+    ("CLUT", "t-clut", True),
+    ("TMD", "t-tmd", True),
+    ("TIM", "t-tim", True),
+    ("ANM", "t-anm", True),
+    ("VAB", "t-vab-seq", True),
+    ("XA", "t-xa", True),
+    ("MDEC", "t-str-mdec", True),
+    ("GTE", "t-gte", True),
+    ("EDC", "t-sector-edc-ecc", True),
+    ("PPF", "t-patcher-ppf", True),
+    ("Ghidra", "t-mips-ghidra", True),
+    ("GameShark", "t-gameshark", True),
+    ("Seru", "t-seru", True),
+    ("Tactical Arts", "t-tactical-arts", True),
+    ("AP gauge", "t-ap-gauge", False),
+    ("ordering table", "t-ordering-table", False),
+    ("depth cue", "t-depth-cue", False),
+    ("PSX mode", "t-psx-mode", False),
+    ("hblank", "t-hblank-frame-cost", False),
+    ("vsync", "t-vsync-pass-frame-step", False),
+    ("story flag", "t-story-flag", False),
+    ("save block", "t-save-block", False),
+    ("battle context", "t-battle-context-ctx", False),
+    ("action state machine", "t-action-state-machine", False),
+    ("cast module", "t-cast-module", False),
+    ("field VM", "t-field-vm", False),
+    ("move VM", "t-move-vm", False),
+    ("save state", "t-save-state", False),
+    ("cold boot", "t-capture-provenance", False),
+    ("kernel differential", "t-kernel-differential", False),
+    ("full-game ladder", "t-full-game-ladder", False),
+    ("evidence grade", "t-evidence-grade", False),
+    ("disc-gated test", "t-disc-gated-test", False),
+    ("forced formation", "t-forced-formation", False),
+    ("faithful mode", "t-faithful-mode-enhancement", False),
+    ("sidecar", "t-sidecar", False),
+    ("stager", "t-stager", False),
+]
+
+_GL_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+            "source", "track", "wbr"}
+# Elements whose text is never linked.
+_GL_SKIP = {"a", "code", "pre", "kbd", "samp", "h1", "h2", "h3", "h4", "h5", "h6", "table",
+            "figure", "svg", "summary", "dt", "button", "label", "select", "textarea",
+            "script", "style", "template", "nav"}
+# Raw-text or foreign content: skipped wholesale, without tokenising inside.
+_GL_OPAQUE = ("script", "style", "svg", "pre", "textarea", "template")
+_GL_PROSE = {"p", "li", "dd"}
+# Classes that opt an element out: the lede, a page's own vocabulary box (it
+# defines the term right there), and the secondary lines under a block.
+_GL_OFF_CLASSES = {"lede", "terms", "callout-title", "provenance", "dg-note", "see-also",
+                   "card-grid", "status-list"}
+# An open <p> ends at the next block-level start tag.
+_GL_BLOCK = {"p", "ul", "ol", "dl", "div", "section", "table", "pre", "figure", "aside",
+             "details", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "header", "footer"}
+_GL_TAG_RE = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9-]*)((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)>")
+_GL_CLASS_RE = re.compile(r"""\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+_glossary_cache: dict[str, str] | None = None
+
+
+def _glossary_entries() -> dict[str, str]:
+    """slug -> the site path its "More" link points at ('' when it has none)."""
+    global _glossary_cache
+    if _glossary_cache is None:
+        _glossary_cache = {}
+        src = CONTENT / GLOSSARY_PAGE
+        text = src.read_text(encoding="utf-8") if src.exists() else ""
+        for m in re.finditer(r'<dt id="(t-[a-z0-9-]+)"[^>]*>.*?</dt>\s*<dd>(.*?)</dd>', text, re.S):
+            more = re.findall(r'<a href="([^"#]+)(?:#[^"]*)?">More</a>', m.group(2))
+            target = ""
+            if more:
+                target = posixpath.normpath(posixpath.join("reference", more[-1]))
+            _glossary_cache[m.group(1)] = target
+    return _glossary_cache
+
+
+def _glossary_pattern(term: str, case_sensitive: bool) -> re.Pattern:
+    # Whole term, optional plural, and not a piece of a longer identifier or
+    # file name (`CDNAME.TXT`, `TMD-like` is fine, `engine-seru` is not).
+    pat = r"(?<![\w./\\-])(" + re.escape(term).replace(r"\ ", r"\s+") + r")(?=s?(?![\w-])(?!\.\w))"
+    return re.compile(pat, 0 if case_sensitive else re.I)
+
+
+def autolink_glossary(body: str, out_path: str) -> str:
+    if not out_path.startswith(GLOSSARY_SECTIONS) or out_path == GLOSSARY_PAGE:
+        return body
+    if out_path.endswith("/index.html"):
+        return body  # section indexes are navigation, not prose
+    entries = _glossary_entries()
+    prefix = "../" * out_path.count("/")
+    pending: list[tuple[re.Pattern, str]] = []
+    for term, slug, cs in GLOSSARY_AUTOLINK:
+        if slug not in entries:
+            print(f"  glossary autolink: no entry #{slug} for {term!r}; skipped", file=sys.stderr)
+            continue
+        if entries[slug] == out_path:
+            continue  # the page that owns the term
+        if f"glossary.html#{slug}\"" in body:
+            continue  # linked by hand already
+        pending.append((_glossary_pattern(term, cs), slug))
+    if not pending:
+        return body
+
+    out: list[str] = []
+    # (tag, opts_out, is_doc_section) per open element; opts_out covers
+    # data-no-glossary and .lede.
+    stack: list[tuple[str, bool, bool]] = []
+    pos = 0
+    n = len(body)
+
+    def linkable() -> bool:
+        in_section = prose = False
+        for tag, off, doc in stack:
+            if off or tag in _GL_SKIP:
+                return False
+            if doc:
+                in_section = True
+            elif tag in _GL_PROSE:
+                prose = True
+        return in_section and prose
+
+    def emit_text(text: str) -> None:
+        nonlocal pending
+        if not text.strip() or not pending or not linkable():
+            out.append(text)
+            return
+        # Earliest match in this run wins; one link per term per page.
+        while pending:
+            best = None
+            for i, (pat, slug) in enumerate(pending):
+                m = pat.search(text)
+                if m and (best is None or m.start() < best[1].start()):
+                    best = (i, m, slug)
+            if best is None:
+                break
+            i, m, slug = best
+            out.append(text[: m.start()])
+            out.append(f'<a class="gl" href="{prefix}{GLOSSARY_PAGE}#{slug}">{m.group(1)}</a>')
+            text = text[m.end(1):]
+            del pending[i]
+        out.append(text)
+
+    while pos < n:
+        lt = body.find("<", pos)
+        if lt < 0:
+            emit_text(body[pos:])
+            break
+        if lt > pos:
+            emit_text(body[pos:lt])
+        if body.startswith("<!--", lt):
+            end = body.find("-->", lt)
+            end = n if end < 0 else end + 3
+            out.append(body[lt:end])
+            pos = end
+            continue
+        m = _GL_TAG_RE.match(body, lt)
+        if not m:
+            out.append("<")
+            pos = lt + 1
+            continue
+        closing, tag, attrs = m.group(1), m.group(2).lower(), m.group(3)
+        out.append(m.group(0))
+        pos = m.end()
+        if closing:
+            for k in range(len(stack) - 1, -1, -1):
+                if stack[k][0] == tag:
+                    del stack[k:]
+                    break
+            continue
+        if tag in _GL_VOID or attrs.rstrip().endswith("/"):
+            continue
+        if tag in _GL_OPAQUE:
+            end = body.lower().find(f"</{tag}", pos)
+            if end < 0:
+                out.append(body[pos:])
+                pos = n
+                continue
+            close_end = body.find(">", end)
+            close_end = n if close_end < 0 else close_end + 1
+            out.append(body[pos:close_end])
+            pos = close_end
+            continue
+        if tag in _GL_BLOCK and stack and stack[-1][0] == "p":
+            stack.pop()
+        if tag == "li" and stack and stack[-1][0] == "li":
+            stack.pop()
+        if tag in ("dd", "dt") and stack and stack[-1][0] in ("dd", "dt"):
+            stack.pop()
+        cls = _GL_CLASS_RE.search(attrs)
+        classes = (cls.group(1) or cls.group(2) or "").split() if cls else []
+        off = "data-no-glossary" in attrs or not _GL_OFF_CLASSES.isdisjoint(classes)
+        stack.append((tag, off, tag == "section" and "doc-section" in classes))
+    return "".join(out)
+
+
 # Pages that benefit from breaking out of the prose reading-width cap.
 # Multi-pane interactive surfaces; everything else (format / subsystem /
 # tooling / reference) stays narrow for readability.
@@ -629,6 +890,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/getting-started.html", "Getting started (release tools)", "guides/getting-started",     "guides/getting-started.html"),
     ("guides/extracting-assets.html","Extracting assets",             "guides/extracting-assets",   "guides/extracting-assets.html"),
     ("guides/playing-and-viewing.html","Playing and viewing",         "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
+    ("guides/playing-and-viewing-options.html","Playing and viewing: options and the in-game panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
     ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),
     ("guides/modding-and-translation.html","Modding and translation", "guides/modding-and-translation","guides/modding-and-translation.html"),
@@ -666,8 +928,14 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/asset-loader.html","Asset loader",                 "subsystems/asset-loader",    "subsystems/asset-loader.html"),
     ("subsystems/script-vm.html",  "Field / event script VM",       "subsystems/script-vm",       "subsystems/script-vm.html"),
     ("subsystems/script-vm-internals.html","Script VM: internals",  "subsystems/script-vm-internals","subsystems/script-vm-internals.html"),
+    ("subsystems/script-vm-dialogue.html", "Field VM: dialogue", "subsystems/script-vm-dialogue", "subsystems/script-vm-dialogue.html"),
     ("subsystems/script-vm-menuctrl.html", "Field VM op 0x4C dispatchers", "subsystems/script-vm-menuctrl", "subsystems/script-vm-menuctrl.html"),
+    ("subsystems/script-vm-opcodes.html", "Field VM: opcode reference", "subsystems/script-vm-opcodes", "subsystems/script-vm-opcodes.html"),
+    ("subsystems/script-vm-opcodes-2.html", "Field VM: opcodes 0x43 to 0x4F", "subsystems/script-vm-opcodes-2", "subsystems/script-vm-opcodes-2.html"),
+    ("subsystems/script-vm-flag-bank.html", "Field VM: the fourth flag bank", "subsystems/script-vm-flag-bank", "subsystems/script-vm-flag-bank.html"),
+    ("subsystems/script-vm-overlay-0897.html", "Field VM: overlay 0897 support functions", "subsystems/script-vm-overlay-0897", "subsystems/script-vm-overlay-0897.html"),
     ("subsystems/field-locomotion.html","Field locomotion",          "subsystems/field-locomotion","subsystems/field-locomotion.html"),
+    ("subsystems/field-locomotion-internals.html","Field locomotion: internals","subsystems/field-locomotion-internals","subsystems/field-locomotion-internals.html"),
     ("subsystems/actor-vm.html",   "Actor / sprite VM",             "subsystems/actor-vm",        "subsystems/actor-vm.html"),
     ("subsystems/move-vm.html",    "Move-table VM",                 "subsystems/move-vm",         "subsystems/move-vm.html"),
     ("subsystems/motion-vm.html",  "Motion VM (camera / NPC)",      "subsystems/motion-vm",       "subsystems/motion-vm.html"),
@@ -682,7 +950,18 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/battle-action-exit-gates.html", "Battle exit gates and softlocks", "subsystems/battle-action-exit-gates", "subsystems/battle-action-exit-gates.html"),
     ("subsystems/battle-stage-camera.html", "Battle stage and camera", "subsystems/battle-stage-camera", "subsystems/battle-stage-camera.html"),
     ("subsystems/battle-hud.html", "Battle HUD", "subsystems/battle-hud", "subsystems/battle-hud.html"),
+    ("subsystems/battle-hud-chrome.html", "Battle HUD: screen chrome", "subsystems/battle-hud-chrome", "subsystems/battle-hud-chrome.html"),
+    ("subsystems/battle-hud-tables.html", "Battle HUD: tables, banners and windows", "subsystems/battle-hud-tables", "subsystems/battle-hud-tables.html"),
     ("subsystems/cast-module.html", "Cast modules", "subsystems/cast-module", "subsystems/cast-module.html"),
+    ("subsystems/cast-module-internals.html", "Cast modules: image, tick ABI, voice", "subsystems/cast-module-internals", "subsystems/cast-module-internals.html"),
+    ("subsystems/cast-module-damage.html", "Cast modules: damage", "subsystems/cast-module-damage", "subsystems/cast-module-damage.html"),
+    ("subsystems/cast-module-routines.html", "Cast modules: routine catalogue", "subsystems/cast-module-routines", "subsystems/cast-module-routines.html"),
+    ("subsystems/cast-module-notes.html", "Cast modules: module notes", "subsystems/cast-module-notes", "subsystems/cast-module-notes.html"),
+    ("subsystems/cast-module-notes-later.html", "Cast modules: later summons and the flute", "subsystems/cast-module-notes-later", "subsystems/cast-module-notes-later.html"),
+    ("subsystems/cast-module-summons.html", "Cast modules: summon directors", "subsystems/cast-module-summons", "subsystems/cast-module-summons.html"),
+    ("subsystems/cast-module-enemy-casts.html", "Cast modules: enemy casts", "subsystems/cast-module-enemy-casts", "subsystems/cast-module-enemy-casts.html"),
+    ("subsystems/cast-module-camera.html", "Cast modules: the camera", "subsystems/cast-module-camera", "subsystems/cast-module-camera.html"),
+    ("subsystems/cast-module-port.html", "Cast modules: what the port runs", "subsystems/cast-module-port", "subsystems/cast-module-port.html"),
     ("subsystems/cast-pipeline.html", "A cast, end to end", "subsystems/cast-pipeline", "subsystems/cast-pipeline.html"),
     ("subsystems/battle-frame.html", "A battle frame, end to end", "subsystems/battle-frame", "subsystems/battle-frame.html"),
     ("subsystems/battle-action-helpers.html", "Battle action helpers", "subsystems/battle-action-helpers", "subsystems/battle-action-helpers.html"),
@@ -719,6 +998,9 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cutscene.html",   "Cutscene (STR mode)",           "subsystems/cutscene",        "subsystems/cutscene.html"),
     ("subsystems/cutscene-internals.html","Cutscene: internals",     "subsystems/cutscene-internals","subsystems/cutscene-internals.html"),
     ("subsystems/engine.html",     "Engine reimplementation",       "subsystems/engine",          "subsystems/engine.html"),
+    ("subsystems/engine-knobs.html", "Engine: every knob in full", "subsystems/engine-knobs", "subsystems/engine-knobs.html"),
+    ("subsystems/engine-internals.html", "Engine: crates and layering", "subsystems/engine-internals", "subsystems/engine-internals.html"),
+    ("subsystems/engine-runtime.html", "Engine: runtime architecture", "subsystems/engine-runtime", "subsystems/engine-runtime.html"),
     ("subsystems/gameplay-tweaks.html","Gameplay tweaks",           "subsystems/gameplay-tweaks", "subsystems/gameplay-tweaks.html"),
     ("subsystems/expansion-modes.html","Expansion game modes",      "subsystems/expansion-modes", "subsystems/expansion-modes.html"),
     ("subsystems/run-rules.html",  "Run rules",                     "subsystems/run-rules",       "subsystems/run-rules.html"),
@@ -737,6 +1019,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/tim-pack.html",      "Standalone TIM-pack",           "formats/tim-pack",           "formats/tim-pack.html"),
     ("formats/field-pack.html",    "Field-pack format",             "formats/field-pack",         "formats/field-pack.html"),
     ("formats/battle-data-pack.html","Battle-data pack",             "formats/battle-data-pack",   "formats/battle-data-pack.html"),
+    ("formats/battle-data-pack-animations.html","Player battle files: battle animations", "formats/battle-data-pack-animations", "formats/battle-data-pack-animations.html"),
     ("formats/npc-palette.html",   "Row-479 NPC CLUTs",             "formats/npc-palette",        "formats/npc-palette.html"),
     ("formats/effect.html",        "Effect bundles",                "formats/effect",             "formats/effect.html"),
     ("formats/scene-bundles.html", "Scene bundles",                 "formats/scene-bundles",      "formats/scene-bundles.html"),
@@ -788,6 +1071,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("formats/expansion-pack-quests.html", "Expansion packs: quests", "formats/expansion-pack-quests", "formats/expansion-pack-quests.html"),
     ("formats/expansion-pack-cutscenes.html", "Expansion packs: cutscenes", "formats/expansion-pack-cutscenes", "formats/expansion-pack-cutscenes.html"),
     ("formats/expansion-pack-maps.html", "Expansion packs: maps",   "formats/expansion-pack-maps", "formats/expansion-pack-maps.html"),
+    ("formats/expansion-pack-map-dressing.html", "Expansion packs: map dressing", "formats/expansion-pack-map-dressing", "formats/expansion-pack-map-dressing.html"),
+    ("formats/expansion-pack-map-terrain.html", "Expansion packs: map terrain and surroundings", "formats/expansion-pack-map-terrain", "formats/expansion-pack-map-terrain.html"),
     ("formats/expansion-pack-items.html", "Expansion packs: items", "formats/expansion-pack-items", "formats/expansion-pack-items.html"),
     ("formats/expansion-pack-audio.html", "Expansion packs: audio", "formats/expansion-pack-audio", "formats/expansion-pack-audio.html"),
     ("formats/expansion-pack-arts.html", "Expansion packs: arts and Seru", "formats/expansion-pack-arts", "formats/expansion-pack-arts.html"),
@@ -801,11 +1086,19 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/pcsx-redux-automation.html","PCSX-Redux automation",  "tooling/pcsx-redux-automation","tooling/pcsx-redux-automation.html"),
     ("tooling/recomp-differential.html","Recomp differential oracle","tooling/recomp-differential","tooling/recomp-differential.html"),
     ("tooling/retail-kernel-differential.html", "Retail kernel differential", "tooling/retail-kernel-differential", "tooling/retail-kernel-differential.html"),
+    ("tooling/retail-kernel-differential-findings.html", "Kernel differential: findings by routine", "tooling/retail-kernel-differential-findings", "tooling/retail-kernel-differential-findings.html"),
+    ("tooling/retail-kernel-differential-cast-walks.html", "Kernel differential: the cast walks", "tooling/retail-kernel-differential-cast-walks", "tooling/retail-kernel-differential-cast-walks.html"),
+    ("tooling/retail-kernel-differential-frame-steps.html", "Kernel differential: tick bodies and frame steps", "tooling/retail-kernel-differential-frame-steps", "tooling/retail-kernel-differential-frame-steps.html"),
     ("tooling/spine-flag-writers-capture.html","Spine flag-writers capture","tooling/spine-flag-writers-capture","tooling/spine-flag-writers-capture.html"),
     ("tooling/determinism-replay.html","Determinism + replay",      "tooling/determinism-replay", "tooling/determinism-replay.html"),
     ("tooling/measuring-parity.html", "Measuring against retail", "tooling/measuring-parity", "tooling/measuring-parity.html"),
     ("tooling/verification-ladder.html", "The verification ladder", "tooling/verification-ladder", "tooling/verification-ladder.html"),
     ("tooling/retail-compare.html", "Retail comparison corpus", "tooling/retail-compare", "tooling/retail-compare.html"),
+    ("tooling/retail-compare-seeding.html", "Retail compare: seeding and state kinds", "tooling/retail-compare-seeding", "tooling/retail-compare-seeding.html"),
+    ("tooling/retail-compare-battle-seed.html", "Retail compare: what a battle capture holds", "tooling/retail-compare-battle-seed", "tooling/retail-compare-battle-seed.html"),
+    ("tooling/retail-compare-battle-drive.html", "Retail compare: driving a battle to its phase", "tooling/retail-compare-battle-drive", "tooling/retail-compare-battle-drive.html"),
+    ("tooling/retail-compare-image.html", "Retail compare: image channel instruments", "tooling/retail-compare-image", "tooling/retail-compare-image.html"),
+    ("tooling/retail-compare-divergence.html", "Retail compare: divergence shapes", "tooling/retail-compare-divergence", "tooling/retail-compare-divergence.html"),
     ("tooling/cast-sequence-oracle.html", "Cast-sequence oracle", "tooling/cast-sequence-oracle", "tooling/cast-sequence-oracle.html"),
     ("tooling/walk-film.html", "Field walk film", "tooling/walk-film", "tooling/walk-film.html"),
     ("tooling/minigame-film.html", "Minigame film", "tooling/minigame-film", "tooling/minigame-film.html"),
@@ -814,6 +1107,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/capture-coverage.html", "Capture coverage", "tooling/capture-coverage", "tooling/capture-coverage.html"),
     ("tooling/host-drift.html", "Host drift", "tooling/host-drift", "tooling/host-drift.html"),
     ("tooling/field-op-census.html", "Field-op census", "tooling/field-op-census", "tooling/field-op-census.html"),
+    ("tooling/execution-census.html", "Execution census", "tooling/execution-census", "tooling/execution-census.html"),
     ("tooling/vrchat-world-export.html", "World export reference", "tooling/vrchat-world-export", "tooling/vrchat-world-export.html"),
     ("tooling/full-game-ladder.html", "Full-game ladder", "tooling/full-game-ladder", "tooling/full-game-ladder.html"),
     ("tooling/soak-harness.html", "Soak harness", "tooling/soak-harness", "tooling/soak-harness.html"),
@@ -827,6 +1121,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("tooling/randomizer.html",    "Randomizer / disc patcher",     "tooling/randomizer",         "tooling/randomizer.html"),
     ("tooling/randomizer-internals.html","Randomizer: internals",   "tooling/randomizer-internals","tooling/randomizer-internals.html"),
     ("tooling/randomizer-delilas.html", "Delilas Challenge and party swap", "tooling/randomizer-delilas", "tooling/randomizer-delilas.html"),
+    ("tooling/rom-patcher-options.html", "ROM patcher: every option", "tooling/rom-patcher-options", "tooling/rom-patcher-options.html"),
     ("tooling/translation.html",   "Translation / language packs",  "tooling/translation",        "tooling/translation.html"),
     ("tooling/pal-localizations.html", "Official PAL localizations", "tooling/pal-localizations", "tooling/pal-localizations.html"),
     ("tooling/port-catalog.html",  "Port catalog",                  "tooling/port-catalog",       "tooling/port-catalog.html"),
@@ -2146,7 +2441,12 @@ def build_arts_json() -> dict:
 # ---------------------------------------------------------------------------
 
 class _IndexParser(HTMLParser):
-    """Extract: lede paragraph, h2/h3 headings, and surrounding text snippets."""
+    """Extract: lede paragraph, h2/h3 headings, and surrounding text snippets.
+
+    An h4 is indexed only when it carries an `id`: pages use h4 for
+    third-level structure, and the ones worth landing on are the ones an
+    author gave an anchor. An id-less h4 stays part of its h3's snippet.
+    The TOC rail (layout.js `buildTocRail`) lists h2 and h3 only."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -2167,14 +2467,14 @@ class _IndexParser(HTMLParser):
         if tag == "p" and self._lede_open is False and "lede" in (attrs_d.get("class") or ""):
             self._lede_open = True
             self._capture_into = self.lede
-        elif tag in ("h2", "h3"):
+        elif tag in ("h2", "h3") or (tag == "h4" and attrs_d.get("id")):
             # close any prior heading: store accumulated snippet
             if self._current_heading is not None:
                 self._current_heading["snippet"] = " ".join(self._snippet_buf).strip()[:200]
                 self.headings.append(self._current_heading)
                 self._current_heading = None
             self._h_open = True
-            self._h_level = 2 if tag == "h2" else 3
+            self._h_level = int(tag[1])
             self._h_attrs = attrs_d
             self._capture_into = []
             self._snippet_buf = []
@@ -2185,7 +2485,7 @@ class _IndexParser(HTMLParser):
         if tag == "p" and self._lede_open:
             self._lede_open = False
             self._capture_into = None
-        elif tag in ("h2", "h3") and self._h_open:
+        elif tag in ("h2", "h3", "h4") and self._h_open and tag == f"h{self._h_level}":
             text = "".join(self._capture_into or []).strip()
             self._h_open = False
             heading_id = self._h_attrs.get("id") or self._section_id or _slugify(text)
@@ -2359,6 +2659,9 @@ def main() -> int:
             body = body.replace("<!--IMAGE_PORT_STATUS-->", image_port_status)
         if "<!--SAMPLE_PACK_CONTENTS-->" in body:
             body = body.replace("<!--SAMPLE_PACK_CONTENTS-->", build_sample_pack_contents())
+
+        body = mark_unbreakable_code(body)
+        body = autolink_glossary(body, out_path)
 
         # Build search index entries from body fragment (first entry carries
         # the page's lede paragraph, which doubles as the meta description).

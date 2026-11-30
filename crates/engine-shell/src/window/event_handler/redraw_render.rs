@@ -396,6 +396,12 @@ impl PlayWindowApp {
             &self.session,
             &self.menu_runtime,
         );
+        redraw_present::write_sweep_hud_glide(
+            self.screenshot.as_ref(),
+            self.tick_no,
+            self.sweep_next_tick,
+            &self.session,
+        );
         self.record_capture_audio();
         redraw_present::capture_sweep_frame(
             r,

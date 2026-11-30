@@ -80,11 +80,15 @@ pub const SCUS_TABLE_RANGES: &[(u32, u32)] = &[
     (0x8007_8C4C, 0x8007_8CC0), // new-game starting-party template
     // SsAPI sound/effect tables (read-watch-pinned: FUN_8005c0c8/8005d0b8 index
     // 0x800794f0 etc; FUN_8005a210/8005a358 read 0x80078d54/0x80078e48; SPU DMA
-    // + FUN_8006xxxx read the 0x80079800.. buffer and the 0x8007af00 I/O table).
+    // + FUN_8006xxxx read the 0x80079800.. buffer). libspu's own words begin at
+    // 0x8007AF38: two runtime words (0x8007AF38, written at 0x800694B8 and read
+    // by FUN_8006A7C8 / FUN_8006B854 on every SPU call; 0x8007AF3C) and the SPU
+    // register pointer table from 0x8007AF40 (`0x1F801C00`, ...), then the
+    // reverb tables (start addresses 0x8007AFA8, presets 0x8007AFF8 + 0x44 * mode).
     (0x8007_8D00, 0x8007_9800), // sound tables incl. 0x800794f0 (old arena4/arena5)
     (0x8007_97D0, 0x8007_A900), // SsAPI value/DMA buffer cluster
-    (0x8007_AF00, 0x8007_AFF8), // SsAPI I/O register table (between arena1 and arena2)
-    (0x8007_B040, 0x8007_B800), // trailing SsAPI value tables + SPU-transfer scratch
+    (0x8007_AF38, 0x8007_AFF8), // libspu runtime words, SPU register pointers, reverb start table
+    (0x8007_B040, 0x8007_B800), // reverb presets 1..9 (past preset 1's first word) + trailing SsAPI tables
 ];
 /// Known live tables in the battle-action overlay (0898), same VA space. The
 /// move-id index map + the move-power table window (which absorbed the old cave).
@@ -110,18 +114,44 @@ pub const SCUS_GAP_END_VA: u32 = 0x8007_7828;
 //
 /// Verified-dead arena 1: the high tail of the shared `0x8007AB38` rodata gap
 /// (the same gap the bonus-drop / charm / flee-EXP code hooks use), above all of
-/// them (flee-EXP ends `0x8007AE00`). The SsAPI sound I/O table begins exactly at
-/// `0x8007AF00` (read every frame by `FUN_8006a7d0`/`8006b880`); read-watching
-/// confirms `0x8007AE00..0x8007AF00` is unread, so the whole 256 bytes are
-/// usable. Hosts the damage (D), grant (C2), grant-shift (K2), in-battle-menu
-/// flag (H) and field-menu colour (F) routines.
+/// them (flee-EXP ends `0x8007AE00`). Hosts the damage (D), grant (C2),
+/// grant-shift (K2), in-battle-menu flag (H) and field-menu colour (F) routines.
+///
+/// What the gap is: libspu's 1 KB zero buffer `0x8007AB38..0x8007AF38`, the
+/// source `SpuClearReverbWorkArea` (`FUN_8006B6A8`, `addiu a1,a1,-0x54c8` at
+/// `0x8006B7C4`) DMAs into SPU RAM to clear the reverb work area. No
+/// instruction loads or stores inside it (the lui-pair, `$gp` and
+/// base-displacement scans find none in any image the disc loads), and the
+/// DMA runs only when a reverb mode is set with the clear flag
+/// (`SpuSetReverbModeParam`'s `mode | 0x100`, `0x8006AD24`), which a negative
+/// type to `FUN_800654D8` asks for. Retail's one SCUS caller passes `4` at
+/// sound init (`0x800266A8`); the other is the dev module OTHER3 (PROT 0974).
+/// The first live libspu word is `0x8007AF38`, not `0x8007AF00`: the per-frame
+/// SPU readers `FUN_8006A7C8` / `FUN_8006B854` load `0x8007AF38` and
+/// `0x8007AF40`. A PCSX-Redux read + write watch over the whole buffer on
+/// retail (a summon cast, an item, Spirit and attack round, a victory into
+/// the field, the pause menu, a field walk) records no access
+/// (`docs/tooling/randomizer-internals.md`, "The rodata gap is libspu's zero
+/// buffer").
 pub const ARENA1_VA: u32 = 0x8007_AE00;
+/// One past libspu's zero buffer, the shared `0x8007AB38` gap: `0x8007AF38` and
+/// `0x8007AF3C` are libspu runtime words (see [`ARENA1_VA`]).
+pub const RODATA_GAP_END_VA: u32 = 0x8007_AF38;
 pub const ARENA1_END_VA: u32 = 0x8007_AF00;
-/// Verified-dead arena 2: a dead pocket between two SsAPI tables (`0x8007AF40`
-/// I/O table .. `0x8007B040` value table), read-watch-verified unread. Hosts the
-/// +35% cast-banner routine (J). **4-byte aligned**: a `j` detour drops the
-/// target's low 2 bits, so an unaligned entry would jump into garbage (the
-/// earlier alignment freeze). Raw zero-run `0x8007AFF6` -> rounded to `0x8007AFF8`.
+/// Verified-dead arena 2: reverb preset `0` (`SPU_REV_MODE_OFF`, all zero) of
+/// libspu's preset table, `0x8007AFF8 + 0x44 * mode`, which
+/// `SpuSetReverbModeParam` (`FUN_8006ACBC`, `addiu v1,v1,-0x5008` at
+/// `0x8006ADA8`) copies `0x44` bytes from when it is handed a mode. Retail sets
+/// a mode once, type `4` at sound init (`FUN_800654D8(4)` at `0x800266A8`,
+/// preset `0x8007B108`), and never mode `0`; the other caller is the dev module
+/// OTHER3 (PROT 0974). An Exec watch on `FUN_8006ACBC` and a read watch over the
+/// arena record nothing through the same retail runs as arena 1. Its last word
+/// `0x8007B03C` is preset `1`'s first, read only by a mode-`1` set, which
+/// retail never makes either; the `--delilas-challenge` stage cores fill it.
+/// Hosts the +35% cast-banner routine (J).
+/// **4-byte aligned**: a `j` detour drops the target's low 2 bits, so an
+/// unaligned entry would jump into garbage (the earlier alignment freeze). Raw
+/// zero-run `0x8007AFF6` -> rounded to `0x8007AFF8`.
 pub const ARENA2_VA: u32 = 0x8007_AFF8;
 pub const ARENA2_END_VA: u32 = 0x8007_B040;
 /// Verified-dead slot 6: a 69-byte padding gap between two `0x80078xxx` tables
@@ -160,3 +190,58 @@ pub const MENU_RUN_C_END_VA: u32 = MENU_RUN_C_VA + MENU_RUN_C_LEN;
 // whole run must sit inside one `%hi` page.
 const _: () =
     assert!(crate::mips::hi(MENU_RUN_C_VA) == crate::mips::hi(MENU_RUN_C_VA + MENU_RUN_C_LEN - 1));
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn overlaps_table(lo: u32, hi: u32) -> Option<(u32, u32)> {
+        SCUS_TABLE_RANGES
+            .iter()
+            .copied()
+            .find(|&(a, b)| lo < b && a < hi)
+    }
+
+    /// Every fixed SCUS placement a mod writes stays out of the live tables,
+    /// and every one inside the `0x8007AB38` gap ends below libspu's first
+    /// runtime word `0x8007AF38` - the word a comment once put at `0x8007AF00`,
+    /// where the seru-trade blob sits.
+    #[test]
+    fn fixed_scus_placements_miss_every_live_table() {
+        use legaia_game_tables::seru_trade::{CONFIG_LEN, CONFIG_VA};
+        let gap = [
+            ("bonus-drop routine", crate::bonus_drop::ROUTINE_VA, 4),
+            ("flee-EXP routine", crate::flee_exp::ROUTINE_VA, 4),
+            ("arena 1", ARENA1_VA, ARENA1_END_VA - ARENA1_VA),
+            ("seru-trade blob", CONFIG_VA, CONFIG_LEN as u32),
+            ("seru-trade sentinel", crate::seru_overlay::SENTINEL_ADDR, 4),
+            (
+                "seru-trade origin mode",
+                crate::seru_overlay::ORIGIN_MODE_VA,
+                4,
+            ),
+            (
+                "seru-trade warp flag",
+                crate::seru_overlay::WARP_FIRED_VA,
+                2,
+            ),
+        ];
+        for (what, va, len) in gap {
+            assert!(
+                (0x8007_AB38..RODATA_GAP_END_VA).contains(&va) && va + len <= RODATA_GAP_END_VA,
+                "{what} {va:#x}+{len} leaves the zero buffer"
+            );
+            assert_eq!(overlaps_table(va, va + len), None, "{what}");
+        }
+        assert_eq!(RODATA_GAP_END_VA, 0x8007_AF38);
+        for (what, lo, hi) in [
+            ("scus gap", SCUS_GAP_VA, SCUS_GAP_END_VA),
+            ("arena 2", ARENA2_VA, ARENA2_END_VA),
+            ("slot 6", SLOT6_VA, SLOT6_END_VA),
+        ] {
+            assert_eq!(overlaps_table(lo, hi), None, "{what}");
+        }
+        // Arena 2 is reverb preset 0 and the first word of preset 1.
+        assert_eq!(ARENA2_END_VA, ARENA2_VA + 0x44 + 4);
+    }
+}

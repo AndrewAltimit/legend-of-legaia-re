@@ -342,6 +342,7 @@ fn a_drift_under_a_moving_shot_is_spent_and_kept_on_a_still_one() {
         yaw: 0.0,
         tr: [0.0, 1536.0, 5000.0],
         focus: [0.0, 0.0, 0.0],
+        roll: 0.0,
     };
     let shot = ModuleShot {
         angles: [0, 0, 0],

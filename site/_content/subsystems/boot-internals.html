@@ -50,7 +50,7 @@
   <ul class="bullets">
     <li><strong>12 of 14 per-frame handlers are one shared tick</strong> (<code>0x80025EEC</code>), parameterised by the entry&rsquo;s <code>+0x14</code> word. Only world map (13) and menu (23) carry their own.</li>
     <li><strong>Mode 23 runs no frame driver.</strong> Its per-frame handler (<code>FUN_80025F74</code> &rarr; <code>FUN_80017978</code>) calls an 18-instruction stub instead of the master frame driver <code>FUN_80016444</code>, so no actor, effect, move VM or animation advances while the pause menu is up.</li>
-    <li><strong>World map is a head swap.</strong> Mode 12&rsquo;s INIT saves the first <code>0x4000</code> bytes of the field overlay, loads PROT 0981 over them and restores them on exit; the world-map controller proper stays in 0897 (<a href="world-map.html">world map</a>).</li>
+    <li><strong>World map is a head swap.</strong> Mode 12&rsquo;s INIT saves the first <code>0x4000</code> bytes of the field <a href="../reference/glossary.html#t-overlay">overlay</a>, loads PROT 0981 over them and restores them on exit; the world-map controller proper stays in 0897 (<a href="world-map-internals.html#frame-dispatch">world map</a>).</li>
     <li><strong>The mode word does not name the minigame.</strong> Modes 24/25 host all five warp minigames; the discriminator is the signed halfword <code>_DAT_8007BA34</code>, written by the field VM&rsquo;s door-warp arm as <code>op0 &minus; 100</code> and left standing while the minigame runs. Key on the pair, never on <code>0x19</code> alone - and <code>0x18</code> is the one-frame INIT half. Full chain: <a href="asset-loader.html#warp-flow">asset loader</a>.</li>
     <li><strong>Overlay index arithmetic.</strong> Both overlay loaders resolve <code>param + 0x381</code> in the raw TOC, which is extraction entry <code>param + 0x37F</code> (<a href="../formats/cdname.html#numbering-space">the +2 shift</a>). Param 0 has one producer, <code>main()</code> itself, which loads the boot <code>init.pak</code> (extraction 0895) before the mode loop. Param 1 has none, so extraction entry 0896 is unreachable from any static loader call.</li>
   </ul>
@@ -79,7 +79,7 @@
   </table>
   </div>
   <p>Every load ends as &ldquo;seek to a sector, DMA bytes into RAM&rdquo; through Legaia&rsquo;s own layered CD driver - hardware registers and callbacks, not the PsyQ <code>libcd</code> path. Every loader is dual-mode, keyed on the dev/retail flag: the retail branch takes the TOC-index path, the dev branch opens a host path through a <code>break</code> trap real hardware cannot service. The port reads a disc image directly, so the register / interrupt tier is documented rather than ported; the async loaders and the streaming queue above it are ported.</p>
-  <h3 id="cd-read-stack">The CD-read API stack, bottom-up</h3>
+  <h3 id="cd-read-stack" data-doc-sub="cd-read-api-stack">The CD-read API stack, bottom-up</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
@@ -104,7 +104,7 @@
   <p>The BIOS-trampoline stubs in this cluster (<code>FUN_8005BD30</code> = B(<code>0x07</code>), <code>FUN_8005DB9C</code> = B(<code>0x3F</code>), the <code>FUN_80056648</code> family) are syscall shims with no game logic.</p>
 </section>
 
-<section class="doc-section" id="title-tick">
+<section class="doc-section" id="title-tick" data-doc-sub="tick-function">
   <h2>The title tick</h2>
   <div class="table-wrap">
   <table class="data-table">
@@ -113,13 +113,13 @@
       <tr><td>tick function</td><td><code>FUN_801DD35C</code>, in the overlay</td><td>3,026 instructions; the first ~250 fan out through a 25-entry sub-mode jump table at <code>0x801CF244</code></td></tr>
       <tr><td>state struct</td><td><code>0x801F0000</code> (+ a sibling block at <code>0x801EF014..0x801EF200</code>)</td><td>sub-mode selector at <code>+0x204</code>; cursor grid at <code>+0x1F4</code> / <code>+0x1F8</code>; linear cursor at <code>+0x1FC</code></td></tr>
       <tr><td>attract countdown</td><td><code>0x801EF16C</code></td><td>starts at <code>0x8000</code> (a disc byte, not computed), minus the per-frame scalar each tick; underflow writes mode <code>0x1A</code> and FMV id 0 &rarr; <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>)</td></tr>
-      <tr><td>menu sub-mode</td><td><code>0x10</code></td><td>the Press-Start wait; confirm fades through <code>0x18</code> into the two-row cursor state <code>0x14</code> (cursor <code>_DAT_8007B820</code>). A cold boot always arrives here: <code>init.pak</code> raises the entry word <code>_DAT_8007BB00</code> at <code>0x801CEB84</code>, which routes <code>Init</code> to <code>0x11</code> and then <code>0x10</code></td></tr>
+      <tr id="a-cold-boot-always-shows-sub-mode-0x10-never-0x02"><td>menu sub-mode</td><td><code>0x10</code></td><td>the Press-Start wait; confirm fades through <code>0x18</code> into the two-row cursor state <code>0x14</code> (cursor <code>_DAT_8007B820</code>). A cold boot always arrives here: <code>init.pak</code> raises the entry word <code>_DAT_8007BB00</code> at <code>0x801CEB84</code>, which routes <code>Init</code> to <code>0x11</code> and then <code>0x10</code></td></tr>
       <tr><td>launch</td><td>sub-modes <code>0x16</code> fade &rarr; <code>0x06</code> init_game</td><td>writes mode word <code>2</code> at <code>0x801DFC00</code> and scene id <code>opdeene</code> into <code>0x8007050C</code>; CONTINUE detours through the card-load path, and its <code>0x16</code> writes mode 2 at <code>0x801DFAFC</code></td></tr>
     </tbody>
   </table>
   </div>
   <p>The countdown store is <code>sw v0, -0xe94(a0)</code> at <code>0x801DDCCC</code>, in the delay slot of a <code>bgez</code> that keeps the attract loop running while the counter is non-negative; the per-frame scalar it subtracts is the byte at <code>_DAT_1F800393</code>. That store is where a write watchpoint on the countdown fires.</p>
-  <p>The launch is black from the confirm to the opening. <code>LaunchFade</code> waits <code>0x5A</code> frames (a face button or L1 / L2 skips the wait), ramps for 18 more, hands to <code>LaunchGame</code>, and master mode 2 then streams the field overlay and <code>opdeene</code>: a retail film presses on vsync 20, reads mode 2 from 132 and the field from 512. The engine runs the launch after its New Game rules screen in every mode, and the mode-2 load hold only with loading pauses on.</p>
+  <p>The launch is black from the confirm to the opening. <code>LaunchFade</code> waits <code>0x5A</code> frames (a face button or L1 / L2 skips the wait), ramps for 18 more, hands to <code>LaunchGame</code>, and master mode 2 then streams the field overlay and <code>opdeene</code>: a retail film presses on <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> 20, reads mode 2 from 132 and the field from 512. The engine runs the launch after its New Game rules screen in every mode, and the mode-2 load hold only with loading pauses on.</p>
   <h3 id="title-state">The extended state block</h3>
   <div class="table-wrap">
   <table class="data-table">
@@ -155,7 +155,7 @@
   <p>Masks the title tick tests: <code>0x44</code> = L1|Cross (confirm), <code>0x21</code> = L2|Circle (cancel), <code>0x844</code> = Start|L1|Cross (press start), <code>0xF5</code> = any face button + L1 + L2.</p>
 </section>
 
-<section class="doc-section" id="title-source-detail">
+<section class="doc-section" id="title-source-detail" data-doc-sub="title-overlay-source-on-disc">
   <h2>The title overlay on disc</h2>
   <p>PROT 0899 is streamed raw and uncompressed from its LBA (47227) across its 74 sectors, in five DMA bursts that all land inside the entry.</p>
   <div class="table-wrap">
@@ -180,7 +180,7 @@
     </tbody>
   </table>
   </div>
-  <p>The tick body sits at entry offset <code>+0xEB44</code>, byte-identical to the captured title overlay. Two TIMs are embedded in the data segment: <code>0x801E5120</code> (entry <code>+0x16908</code>, the save-menu UI atlas) and <code>0x801EE120</code> (<code>+0x1F908</code>, the memory-card icon strip - <a href="save-screen.html">save screen</a>).</p>
+  <p>The tick body sits at entry offset <code>+0xEB44</code>, byte-identical to the captured title overlay. Two TIMs are embedded in the data segment: <code>0x801E5120</code> (entry <code>+0x16908</code>, the save-menu UI atlas) and <code>0x801EE120</code> (<code>+0x1F908</code>, the memory-card icon strip - <a href="save-screen.html#the-title-strips-behind-the-load-window">save screen</a>).</p>
   <details class="disclosure">
     <summary>History: the &ldquo;unindexed 60-sector gap&rdquo;</summary>
     <div class="disclosure-body">
@@ -192,7 +192,20 @@
 <section class="doc-section" id="new-game-detail">
   <h2>The opening chain in detail</h2>
   <h3 id="intro-skip">The intro skip</h3>
-  <p>The skip lives in <code>FUN_801D1344</code>. Each frame it tests three things: the dev word is clear (<code>_DAT_8007B868 == 0</code>, always so in retail), scratchpad flag bit 26 is set (<code>_DAT_1F800394 &amp; 0x4000000</code>), and Select is held (<code>_DAT_8007B850 &amp; 0x100</code>: the held word in the packed layout, where the dpad / system byte sits in bits 8..15 and Select + Start reads <code>0x900</code>). Cross, the button a player presses to hurry the narration, does not skip. When all three hold it starts a 60-frame fade-out, writes the <code>town01</code> entry coordinates (<code>0xEC0</code>, <code>0x2DC0</code>) into <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>, clears bit 26 so the skip fires once, and calls the name-based scene change <code>FUN_8001FD44</code> with the overlay literal <code>town01</code> at <code>0x801CE82C</code>.</p>
+  <p>The intro skip lets a player jump past the opening narration to the first town. It lives in <code>FUN_801D1344</code>, which tests three things each frame:</p>
+  <ul class="bullets">
+    <li>the dev word is clear (<code>_DAT_8007B868 == 0</code>, always so in retail);</li>
+    <li><a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag bit 26 is set (<code>_DAT_1F800394 &amp; 0x4000000</code>);</li>
+    <li>Select is held (<code>_DAT_8007B850 &amp; 0x100</code>: the held word in the packed layout, where the dpad / system byte sits in bits 8..15 and Select + Start reads <code>0x900</code>).</li>
+  </ul>
+  <p>Cross, the button a player presses to hurry the narration, does not skip.</p>
+  <p>When all three hold, the routine does four things:</p>
+  <ol class="bullets">
+    <li>starts a 60-frame fade-out;</li>
+    <li>writes the <code>town01</code> entry coordinates (<code>0xEC0</code>, <code>0x2DC0</code>) into <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code>;</li>
+    <li>clears bit 26, so the skip fires once;</li>
+    <li>calls the name-based scene change <code>FUN_8001FD44</code> with the overlay literal <code>town01</code> at <code>0x801CE82C</code>.</li>
+  </ol>
   <ul class="bullets">
     <li>The scene-change packet copies the target name into <code>0x8007050C</code>, syncs it to the active buffer <code>0x80084548</code> and stages the load; <code>s_ERR_CHANGE_PACKET</code> guards re-entry. It is not the map-id door warp (op <code>0x3E</code>), which backs up the active scene name into <code>0x8007BAE8</code> - empty in the <code>town01</code> opening saves.</li>
     <li>The arm is the last record of <code>opdeene</code>&rsquo;s third partition (MAN offset <code>0xA47</code>, the <code>2E 1A</code> at <code>0xA5E</code>); <code>town01</code> carries no such arm.</li>
@@ -205,7 +218,13 @@
     </div>
   </details>
   <h3 id="name-entry">Name entry</h3>
-  <p>Opened in <code>town01</code> by field-VM op <code>0x49</code> sub-op 3 in the opening timeline record (P2[3], body offset <code>0x02C6</code>). The grid is 6&times;17 ASCII cells in three column groups (upper / lower / digits); the cursor walks a 7&times;17 space whose last row is Backspace / Default / End (Default copies the template name back), and End on a non-empty name opens a Yes/No commit. The typed name is written straight into the record at <code>+0x2A7</code>. A glyph is kept only while the name before it has fewer than nine glyphs and the name with it measures under 57 px, so the narrowest letters reach nine and the widest stop at five; a nine-glyph name stores its terminator at <code>+0x2B0</code>. The port applies both limits.</p>
+  <p>The name-entry screen is opened in <code>town01</code> by field-VM op <code>0x49</code> sub-op 3 in the opening timeline record (P2[3], body offset <code>0x02C6</code>).</p>
+  <ul class="bullets">
+    <li><strong>Grid.</strong> 6&times;17 ASCII cells in three column groups (upper / lower / digits).</li>
+    <li><strong>Cursor.</strong> It walks a 7&times;17 space whose last row is Backspace / Default / End. Default copies the template name back, and End on a non-empty name opens a Yes/No commit.</li>
+    <li><strong>Storage.</strong> The typed name is written straight into the record at <code>+0x2A7</code>; a nine-glyph name stores its terminator at <code>+0x2B0</code>.</li>
+    <li><strong>Length limits.</strong> A glyph is kept only while the name before it has fewer than nine glyphs and the name with it measures under 57 px, so the narrowest letters reach nine and the widest stop at five. The port applies both limits.</li>
+  </ul>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Piece</th><th>Where</th></tr></thead>
@@ -224,7 +243,7 @@
 
 <section class="doc-section" id="boot-art">
   <h2>Boot-screen textures</h2>
-  <h3 id="logo-table">Publisher logos - PROT 0895 <code>init.pak</code></h3>
+  <h3 id="logo-table" data-doc-sub="boot-initpak-prot-0895">Publisher logos - PROT 0895 <code>init.pak</code></h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Offset</th><th>Logo</th><th>Mode</th><th>Stored</th><th>Drawn as</th></tr></thead>
@@ -236,7 +255,47 @@
     </tbody>
   </table>
   </div>
-  <p>Each logo&rsquo;s quads come from a six-record sprite-descriptor table that follows the fourth TIM, so PROKION and SCEA are vertically packed: the top half and the bottom half draw side by side, meeting on the 640&times;480 stage&rsquo;s centre. Pacing: SCEA 16 / 131 / 32 frames (fade in / hold / fade out), Contrail 16 / 121 / 16, PROKION 16 / 92 then a 65-frame ramp to a white screen: the logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white. Settles sit between them: black for 35 frames ahead of SCEA, 17 between SCEA and Contrail and two before PROKION, and white for the 18 after it (the sequencer sets both draw backgrounds to white), so the pass runs 575 frames from its first state to the frame its done bit rises. The port keeps every one, and the retail kernel differential holds it to the sequencer frame by frame. The warning&rsquo;s descriptor (record 1, <code>tpage 0x000B</code> / <code>clut 0x7E80</code>) is the one id none of the five emit calls passes; a cold-boot capture through the logos, the title, the attract movie and back logs 857 quad emits and none for it, and the menu overlay later parks the memory-card kanji page on top of its VRAM rect.</p>
+  <p>Each logo&rsquo;s quads come from a six-record sprite-descriptor table that follows the fourth TIM, so PROKION and SCEA are vertically packed: the top half and the bottom half draw side by side, meeting on the 640&times;480 stage&rsquo;s centre.</p>
+  <h4 id="logo-timeline">The logo timeline: 575 ticks, state by state</h4>
+  <p>The logos are paced by the sequencer <code>FUN_801CEFD4</code>, a 13-state machine that runs once a frame. Each state draws one thing and counts its own ticks, so the whole pass is a sum. A logo's brightness is a <em>level</em>, where <code>0</code> is black and <code>0x80</code> leaves the texture unmodified.</p>
+  <div class="table-wrap">
+  <table class="data-table compact">
+    <thead><tr><th>State</th><th>On screen</th><th>Ticks</th><th>Ends at tick</th></tr></thead>
+    <tbody>
+      <tr><td>0, 1, 2</td><td>black: a 17-tick settle, one tick, a 17-tick settle</td><td>35</td><td>35</td></tr>
+      <tr><td>3</td><td>SCEA fades in, level <code>+8</code> a tick to <code>0x80</code></td><td>16</td><td>51</td></tr>
+      <tr><td>4</td><td>SCEA holds at <code>0x80</code></td><td>131</td><td>182</td></tr>
+      <tr><td>5</td><td>SCEA fades out; the last tick draws level <code>0</code></td><td>32</td><td>214</td></tr>
+      <tr><td>6</td><td>black: a 17-tick settle</td><td>17</td><td>231</td></tr>
+      <tr><td>7</td><td>Contrail fades in over 16 ticks, then holds for 121</td><td>137</td><td>368</td></tr>
+      <tr><td>8</td><td>Contrail fades out, level <code>-8</code> a tick; the last two ticks draw level <code>0</code></td><td>17</td><td>385</td></tr>
+      <tr><td>9</td><td>PROKION fades in, reaching <code>0x80</code> on its 16th tick, then stays there for 91 more</td><td>107</td><td>492</td></tr>
+      <tr><td>10</td><td>PROKION at full under a ramp to white</td><td>65</td><td>557</td></tr>
+      <tr><td>11</td><td>white: one tick</td><td>1</td><td>558</td></tr>
+      <tr><td>12</td><td>white: a 17-tick settle; its last tick raises the done bit</td><td>17</td><td>575</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three details of the table:</p>
+  <ul class="bullets">
+    <li><strong>The ramp to white (state 10).</strong> The logo stays at full while an additive grey quad over rows 24..459 of the stage rises four levels a frame to white.</li>
+    <li><strong>The white settles (states 11 and 12).</strong> They are white rather than black because the sequencer sets both draw backgrounds to white. Together they are the 18 ticks after PROKION.</li>
+    <li><strong>No settle state precedes PROKION.</strong> The two black frames ahead of it are the last two ticks of Contrail's fade-out in state 8, so they are already inside the Contrail rows.</li>
+  </ul>
+  <p>The 575 counts sequencer ticks, from the first tick of state 0 to the tick in state 12 that raises the done bit (<code>0x801F3EB0</code> bit 1), both ends included. It assumes one tick a frame, and that state 7 starts counting at once: state 7 first waits for the loader actor&rsquo;s upload arm (<code>FUN_801CECD0</code> arm 3) to clear the upload permit <code>0x801F3EA4</code> that state 5 raised. That arm clears the permit on the first tick it runs with the permit up, so the wait is empty whenever the loader is already parked there by the end of state 6.</p>
+  <p class="provenance">Tick counts read from the state arms of <code>FUN_801CEFD4</code> (<code>overlay_boot_init_pak_0895_801cefd4.txt</code>): a settle advances when its counter passes <code>0x10</code>, state 4 when it passes <code>0x82</code>, state 7 when its <code>+8</code> counter passes <code>0x440</code>, state 9 when it passes <code>0x350</code>, state 10 when its <code>+4</code> counter passes <code>0x100</code>.</p>
+  <p>The port keeps every one of the 575 frames, and the retail <a href="../reference/glossary.html#t-kernel-differential">kernel differential</a> holds it to the sequencer frame by frame. It books them per logo rather than per state (<code>RETAIL_SEQUENCE</code> and <code>TAIL_FRAMES</code> in <code>engine-title::publisher_logos</code>):</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Logo</th><th>Black before</th><th>Fade in</th><th>Hold</th><th>Out</th><th>Sum</th></tr></thead>
+    <tbody>
+      <tr><td>SCEA</td><td>35</td><td>16</td><td>131</td><td>32 (fade out)</td><td>214</td></tr>
+      <tr><td>Contrail</td><td>17</td><td>16</td><td>121</td><td>16 (fade out)</td><td>170</td></tr>
+      <tr><td>PROKION</td><td>1</td><td>16</td><td>92</td><td>65-frame ramp to a white screen</td><td>174</td></tr>
+      <tr><td>White tail</td><td>-</td><td>-</td><td>-</td><td>-</td><td>17</td></tr>
+    </tbody>
+  </table>
+  <p>The two tables cut the same 575 frames at different places. The port's session draws a frame and then ticks, so it shows one black frame before the sequencer's first tick, and from then on its frame <em>n</em> shows what tick <em>n</em> drew. Every boundary therefore sits one frame later than in the state table: a fade-in's first frame is the black one before it, PROKION's 92 held frames are state 9's ticks 16 to 107, and the tail shows 17 white frames because the 18th is the tick that raises the done bit and ends the session.</p>
+  <p>The warning&rsquo;s descriptor (record 1, <code>tpage 0x000B</code> / <code>clut 0x7E80</code>) is the one id none of the five emit calls passes. A cold-boot capture through the logos, the title, the attract movie and back logs 857 quad emits and none for it, and the menu overlay later parks the memory-card kanji page on top of its VRAM rect.</p>
   <h3 id="title-tim">Title wordmark - PROT 0890</h3>
   <p>One 256&times;256 8-bpp sheet at file offset <code>0x14228</code> (66,080 bytes with its CLUT; byte-matches RAM <code>0x80170DF8</code>) carries the orb, wordmark, prompt and copyright lines. Retail samples it in bands rather than blitting the quad.</p>
   <div class="table-wrap">
@@ -264,13 +323,13 @@
   <table class="data-table">
     <thead><tr><th>Raw index</th><th>CDNAME</th><th>Dev-tree file</th><th>Loaded by</th></tr></thead>
     <tbody>
-      <tr><td>0 (sectors 3..55)</td><td><code>init_data</code></td><td><code>init\init.pak</code></td><td>the boot image (PROT 0895), state machine <code>FUN_801CECD0</code> arm 2; arm 3 uploads every TIM</td></tr>
+      <tr id="the-loader-fun_801cecd0"><td>0 (sectors 3..55)</td><td><code>init_data</code></td><td><code>init\init.pak</code></td><td>the boot image (PROT 0895), state machine <code>FUN_801CECD0</code> arm 2; arm 3 uploads every TIM</td></tr>
       <tr><td>1 (sectors 55..121)</td><td><code>gameover_data</code></td><td><code>gameover\gameover.pak</code></td><td>the GAME OVER overlay (PROT 0902) only</td></tr>
       <tr><td>2 (extraction <code>0000</code>)</td><td>-</td><td><code>title\title.pak</code></td><td>the boot image, arm 6</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each dev-tree name is the operand of the developer-build branch of a load whose retail branch reads the raw index beside it, so the pairing is read straight off the instructions. Raw entry 0 holds the small-caps menu font, the boot cursor and a few sprite strips - 4-bpp TIMs targeting the bottom-right corner of VRAM. Raw entry 1's one page (<code>0x1B80C</code>) is the GAME OVER screen's, and no retail field, battle or menu save state holds its palette; the port's scene upload leaves it out.</p>
+  <p>Each dev-tree name is the operand of the developer-build branch of a load whose retail branch reads the raw index beside it, so the pairing is read straight off the instructions. Raw entry 0 holds the small-caps menu font, the boot cursor and a few sprite strips - 4-bpp TIMs targeting the bottom-right corner of VRAM. Raw entry 1's one page (<code>0x1B80C</code>) is the GAME OVER screen's, and no retail field, battle or menu <a href="../reference/glossary.html#t-save-state">save state</a> holds its palette; the port's scene upload leaves it out.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>PROT.DAT offset</th><th>Dims</th><th>VRAM target</th><th>Purpose</th></tr></thead>

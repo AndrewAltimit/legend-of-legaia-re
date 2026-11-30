@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the endless orbit</div>
   <h1>The endless camera orbit</h1>
-  <p class="lede">Some Legend of Legaia battles simply stop: mid-fight, almost always in the Gaza rematch, the next action never comes and the camera circles the party forever. It is a fault in the game's own code, not in an emulator - it reproduces from pad input on the retail disc under both PCSX-Redux CPU cores, frame for frame. This page shows what stalls, why, and the nine-word patch that lets the game repair itself, shipped in the <a href="../tooling/rom-patcher.html">browser ROM patcher</a>.</p>
+  <p class="lede">Some Legend of Legaia battles stop dead: mid-fight, almost always in the Gaza rematch, the next action never comes and the camera circles the party forever. It is a fault in the game's own code, not in an emulator - it reproduces from pad input on the retail disc under both CPU cores of the PCSX-Redux emulator, frame for frame. This page shows what stalls, why, and the nine-word patch that lets the game repair itself, shipped in the <a href="../tooling/rom-patcher.html">browser ROM patcher</a>.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">In short</div>
   <ul class="bullets">
     <li><strong>What you see.</strong> Gaza starts a melee from across the arena, takes a step or two, stops short and never strikes. The camera keeps orbiting because it never asks the battle whether anything is happening.</li>
-    <li><strong>Why.</strong> A monster with no walk animation - 180 of the 186 - is moved to its target only by its looping &ldquo;Move&rdquo; clip, and the state that waits for it to arrive has <strong>no movement code and no timeout</strong>. Kemaro, the Seru spell that carries its target off the stage, leaves an &ldquo;exit to idle at the next clip end&rdquo; flag on Gaza when it puts him back. If his very next action is a melee from out of reach, that flag ends the Move clip after one loop, about 12 frames in, and the wait never ends.</li>
+    <li><strong>Why.</strong> A monster with no walk animation - 180 of the 186 - is moved to its target only by its looping &ldquo;Move&rdquo; clip, and the state that waits for it to arrive has <strong>no movement code and no timeout</strong>. Kemaro, the <a href="../reference/glossary.html#t-seru">Seru</a> spell that carries its target off the stage, leaves an &ldquo;exit to idle at the next clip end&rdquo; flag on Gaza when it puts him back. If his very next action is a melee from out of reach, that flag ends the Move clip after one loop, about 12 frames in, and the wait never ends.</li>
     <li><strong>Why Gaza 2.</strong> He has the longest idle loop (the flag's lifetime) and the shortest Move loop of the walk-less roster, and enough HP to survive Kemaro again and again.</li>
     <li><strong>The fix.</strong> Nine redundant words inside the wait are rewritten so a dead clip sends the state machine back to its own staging state, and the attacker resumes walking. Enable the <em>Approach-softlock fix</em> toggle.</li>
   </ul>
@@ -17,8 +17,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>What stalls</dt><dd>The per-action battle state machine, parked in state <code>0x19</code> (attack approach)</dd>
-    <dt>Where</dt><dd>Battle-action overlay, PROT entry 0898, load base <code>0x801CE818</code></dd>
+    <dt>What stalls</dt><dd>The per-action battle state machine (the <a href="../reference/glossary.html#t-action-state-machine">action state machine</a>, which plays one chosen action out from walk-in to walk-back), parked in state <code>0x19</code> (attack approach)</dd>
+    <dt>Where</dt><dd>Battle-action <a href="../reference/glossary.html#t-overlay">overlay</a> (code the game streams into RAM for the duration of a battle), <a href="../reference/glossary.html#t-prot-dat">PROT</a> entry 0898, load base <code>0x801CE818</code></dd>
     <dt>Trigger</dt><dd>Kemaro, then - inside one idle loop - a melee by its target, a monster with no walk animation, against an out-of-reach target</dd>
     <dt>Affected</dt><dd>180 of 186 monsters take the affected path, but the clip lengths make Gaza 2 the one fight where the chain lines up in ordinary play</dd>
     <dt>Fix</dt><dd>Nine same-size words at overlay offset <code>+0x14D50</code>; <code>--approach-softlock-fix</code></dd>
@@ -29,7 +29,7 @@
 <section class="doc-section" id="symptom">
   <h2>What the orbit means</h2>
   <p>The orbiting camera carries no information of its own. The battle round driver sweeps the camera's idle azimuth every frame without consulting the action state machine, so an orbiting camera is what <em>any</em> stalled Legaia battle looks like. The component that stops advancing is the per-action state machine in the battle overlay.</p>
-  <p>Two independent live captures localise it. A poll-only emulator probe flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
+  <p>Two independent live captures localise it. A poll-only emulator <a href="../reference/glossary.html#t-probe">probe</a> (a script that reads the running game's memory each frame without changing it) flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
 </section>
 
 <section class="doc-section" id="state-machine">
@@ -153,7 +153,7 @@
 
 <section class="doc-section" id="trigger">
   <h2>The trigger: Kemaro, then the melee</h2>
-  <p>The second capture logs the actor's animation pair - staged clip versus playing clip - every frame, which pins what kills the clip. Kemaro carries its target ~2,500 units off-arena and stages his hit reaction there, which sets the &ldquo;exit to idle at clip end&rdquo; flag. Its put-back starts his idle pose through the mid-clip commit, which keeps that flag, so the flag waits for the end of his idle loop - 360 vsyncs. When his next action inside that window is the melee, the Move clip carries the flag and is swapped for idle at its first loop end, about 12 frames in.</p>
+  <p>The second capture logs the actor's animation pair - staged clip versus playing clip - every frame, which pins what kills the clip. Kemaro carries its target ~2,500 units off-arena and stages his hit reaction there, which sets the &ldquo;exit to idle at clip end&rdquo; flag. Its put-back starts his idle pose through the mid-clip commit - the path that swaps a clip in before the playing one reaches its end, and the one commit path that keeps that flag - so the flag waits for the end of his idle loop, 360 <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (screen refreshes, 60 a second). When his next action inside that window is the melee, the Move clip carries the flag and is swapped for idle at its first loop end, about 12 frames in.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of one parked approach, in vsyncs, from a pad-driven retail run. At v2932 Kemaro stages Gaza's hit reaction off-arena, pinned on frame 3, and raises bit 2 of his anim event flags. At about v3169 the put-back starts his idle pose through the commit that keeps bit 2; the bit would expire at the end of his first idle loop, 360 vsyncs later. At v3269 his melee starts out of reach and enters the wait state 0x19 with the Move clip staged and the bit still set. At v3281 the Move clip reaches its first loop end, the bit swaps it for idle, and Gaza stands frozen out of reach while state 0x19 polls forever.">
       <path class="dg-edge-dim" d="M150 236 L850 236"/>

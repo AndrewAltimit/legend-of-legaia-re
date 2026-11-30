@@ -236,6 +236,13 @@ without it a row applies to every image at its entry. The rows are split by
 area across the directory's files so that branches adding rows in parallel
 touch different files; `--check-scope` flags a range two rows both claim.
 
+Not every direction a test misses matters equally. The
+[execution census](execution-census.md) resumes the save-state corpus in the
+interpreter and records which way play takes each branch, so its list (b) names
+the directions play takes that no test takes: the ones where a port defect is
+on screen. A coverage round works that list first and rereads the census
+afterwards to see it shrink.
+
 Driving the retail side down an arm is half of it. A branch counts once the
 retail routine takes it; the test still has to compare that arm's output with
 the Rust that ports it, or the arm is exercised and not checked. The table holds addresses and hashes, no
@@ -299,6 +306,26 @@ land in `target/checked-arms/results.tsv`, addresses and hashes only, and a
 rerun skips the rows already there. A mutant costs about one run of its tests,
 so a sample of a thousand or so directions runs inside an hour, and `--all`
 over the whole population takes most of a day.
+
+**Paired samples.** The default `--sample` draws by index
+(`random.Random(seed).sample`), so a population that gains or loses one
+direction reshuffles about half the sample, and two trees' seed-N samples
+share few directions: a wave-to-wave move under about three points (one
+sample's standard deviation near 87% is about 1.7) is noise. `--paired`
+draws instead the `--sample` directions of lowest
+`sha256("seed:entry:image:pc:dir")`, a rank that does not depend on the
+population's size or order: two trees' samples share every direction both
+populations hold, and a scope row added removes only its own. A paired run
+writes `target/checked-arms/paired-<seed>.tsv` (or `--results`), whose first
+line stamps the tree (`git rev-parse HEAD`, with `+dirty` and a diff hash for
+a dirty tree) and the flags that shape a verdict (`--tests`, `--more`,
+`--timeout`, `--sample`, `--seed`); it refuses to add rows to a file stamped
+for another tree or other flags unless `--mix-trees` is given. Compare two
+trees' paired files direction by direction, not their two percentages.
+
+```bash
+python3 scripts/ci/checked-arms.py --sample 400 --seed 63 --paired
+```
 
 An unchecked direction falls in one of these, read from the disassembly:
 
@@ -636,6 +663,8 @@ Baka Fighter's chrome timelines, each called as its caller calls it with the wid
 
 With the clip starter's hook raising the CD-XA word `_DAT_8007BC20` as the real starter does, the announcer found the port starting both of its opening lines on one frame, so the second replaced the first and channel `0x0A` never sounded; the cabinet's own run (`baka_cabinet`) found the beat `0xFB` moving on with a line still playing, where retail holds at full black.
 
+With the duel's pause gate `DAT_801DBEC4` held each frame, the combat tick found the port deriving it from the live motion, where only a tick that runs its logic half writes it (the player's raises or drops it on the idle clip, `0x801D47FC..0x801D4824`; either drops it on a knockdown latch, `0x801D4828..0x801D4848`). A tick on the draw-only exit, with the cabinet off the duel state, leaves it as it stood. The cabinet zeroes it on the way into the duel state (`0x801D05E4`), so no pause press reads a stale gate.
+
 The slot machine's payline pass `FUN_801D3380` and the Muscle Dome's contest-start restore `FUN_801D0ED8` and leg staging `FUN_801D1510` match.
 
 Baka Fighter's round score `FUN_801D2A28` matches, and tracing what feeds it found the channel unwired: no host installed the two bonus tables, the match bonus row was never seeded, and the running total never reached the cabinet, so neither secret opponent could ever appear. Retail also scores only the player's round win, off the player's HP.
@@ -850,6 +879,9 @@ skipped the `cell & 0x600` filter in its place, which only held while those cell
 stamps in, the filter stops no table tile on the disc. The kind-1 arm spawns on any non-zero gate (`0x8003BDF0`), where the port
 spawned on gate `1` only, and resets the clip base on every hit, gate `0` included. The crossing and re-poll
 arms now run as `walk_on_crossing` / `walk_on_repoll` and match over every trigger tile in both lock states.
+The timer half (`0x801D1EEC..0x801D2064`), from a running warp to its landing, matches `tick_warp_timer` and
+the landing the World applies: the balloon tag every frame, the post-warp hold, the lock drop, the step counter
+re-rolled only when spent, the seat, the crossing tile and the landing tile's record.
 
 The scene-init object sweep `FUN_8003A55C` (`object_spawn`), over the same scenes with the kind-1 lookup live
 beneath it, matches `parse_map_objects` joined with the lookup on all 2291 binds: which objects spawn, the seat,
@@ -2377,3 +2409,47 @@ arrow; the port counted the spells regardless. The dialog pager's drawn
 rows, the Baka round SM's result banners and round clock, the launch
 tails' clone loops on an empty log, and the logo sequencer's hand-off on
 both entry-word routes agree with the port.
+
+The dialog pager's frames between two boxes, compared call by call rather
+than only at the states a box rests in, showed a box that a press ends on a
+new box drawing at the default three rows on the press frame, where retail
+still draws it at the row count op `4C E0` set (state `9` puts the count back
+on the next call), and no box at all on the call that clears the rows, where
+retail draws the empty box at full height before the collapse ramp. The
+battle HUD's plate runs, the blue and gold skins `FUN_8002C69C` tiles every
+chip, plaque and commit-log element in, match the port's tiles sprite for
+sprite.
+
+The arts entry's end into the target cursor, step `0xC` run with the HUD
+element spawner live and the text-actor register and glide leaf logged,
+sends the four direction chips from where they rest to their seat A and the
+AP plate off the right edge over sixteen frames; the port dropped the chips
+on the confirm frame and kept the plate up under the target cursor.
+
+The effect-script stepper `FUN_801DEA50`, run from a seated `World` through its terminator
+(party and monster seats live and felled, every scope band, the caster and the context's active actor
+apart), found the direct-form terminator `0xFF` running the move record's `+0x0E` launch run, which
+retail runs for the table form `0x7F` alone; nine shipped monster clips end on `0xFF`, so their moves
+drew a burst of launch-list effects retail never spawns. It also showed the homing seed leaving out
+the caster where retail leaves out the active actor `ctx[+0x13]`. The Done band's audio-duck arm,
+compared with the director's ramp, found the battle theme coming back from a summon or capture duck at
+one unit a vsync where retail adds two and then stores the configured level at the band's exit. The
+cast camera's case `7` asked the first live magic slot where retail reads the record's raw `+0x21`
+(no shipped record tells the two apart). The monaural fold of libsnd's three volume paths, compared as
+sound, the floor part's pad jolt, the bystander sweep's swing re-seed and track coin, the per-art
+camera's gates and the Mystic Shield arm with no shield up all agree with the port.
+
+The game's sound-source close `FUN_80026520`, run over random voice files against the sequencer's
+close, found that a track change silences the outgoing score: after the stop keys the notes off,
+`SsSeqClose` `FUN_80061D18` opens with the sequence-volume walk at level `0` (`0x80061D38`), so every
+voice the score owns, a release tail included, is at `(0, 0)` by the next flush, where the port only
+keyed off and let the tails ring under the next track. The whole turn picker `FUN_801DABA4`, seated
+in the execution band (flow byte `0xFF`) with committed strikes on the party seats, found the party
+arm's re-aim run at the dispatch, a Done band of frames after retail's pick and only for a member able
+to act, and the monster roll's modulus taken over the actor table's preallocated rows rather than the
+formation's seated count `ctx[+1]`; both moved the battle's random stream and the second moved which
+monster a re-aimed strike lands on. The Done band, seated with the string total `_DAT_8007BD14`, found
+the combo cluster's re-spawn (`0x801E6360`) on the pass a level-up banner's pad skip leaves the band,
+which the HUD did not close. The sequence-volume walk's closed-bank case re-volumes through the bank
+last selected (`FUN_80068B98`'s `-1` is ignored); every such voice the save-state corpus holds sits
+in the Muscle Dome with its envelope at zero.

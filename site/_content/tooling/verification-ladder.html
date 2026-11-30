@@ -1,12 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; verification ladder</div>
   <h1>The verification ladder</h1>
-  <p class="lede">Nothing of the original game runs inside the port, so every claim that it plays like retail rests on a check someone can re-run. No single check covers the whole claim. The project stacks six, each answering one question and each blind to something the next one sees. This page puts them in order, says what each holds retail to and what gates it, and names where each one stops.</p>
+  <p class="lede">The port is a new engine: nothing of the original game runs inside it. So every claim that it plays like retail (the game as it shipped on the disc) rests on a check someone can re-run. No single check covers the whole claim. The project stacks six, each answering one question and each blind to something the next one sees. This page puts them in order, says what each holds retail to and what gates it, and names where each one stops.</p>
 </header>
 
 <section class="doc-section" id="the-ladder" data-doc="contents">
-  <h2>The ladder</h2>
-  <figure class="diagram">
+  <h2>The ladder: six checks, each standing on the one below</h2>
+  <p>Read the stack from the bottom. Each row is one check, called a <em>rung</em>, and states three things: the question it answers, the piece of retail the port is compared against, and what stops a regression from landing. Every rung assumes the rungs below it are sound.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 548" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Six rungs, from the bottom up. One: format docs, is the data read right, held to the disc's bytes traced to their reader, gated by disc coverage and byte accounting. Two: port provenance, does a PORT tag name the right routine, held to the bytes at the tagged address, gated by the provenance ratchet. Three, highlighted: the retail kernel differential, does the Rust compute what the bytes compute, held to the routine itself run off the disc in an R3000 and GTE interpreter, gated by the differential coverage ratchet; a run also settles the provenance of the tags it covers. Four: retail-compare stills, does the engine stand where retail stood at one instant, held to a save state's RAM and VRAM, gated by a per-state per-channel ratchet. Five: films, does it unfold the same over time, held to an emulator recording, reported before and after, with its sound cues ratcheted. Six: the full-game ladder, can the game be finished on pad input, seeded from retail saves at each milestone, gated by a tier ratchet.">
       <defs>
         <marker id="vl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -92,68 +93,158 @@
     </svg>
     <figcaption>Green gates fail a commit on their own and keep a committed baseline that may only improve; the films report, because their recordings carry retail pixels and stay off the repository. The highlighted rung is the first that runs retail's own code, and the only one that reaches inputs no capture holds.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <dl class="kv terms">
+      <dt>6 &middot; Full-game ladder</dt><dd>Can the whole game be finished? Held to retail saves at each milestone, on pad input, and one unbroken run too. Gate: a tier ratchet per segment, over a seed set.</dd>
+      <dt>5 &middot; Films</dt><dd>Does it unfold the same over time? Held to an emulator recording, a row a vsync, on the game's clock. Reported, not gated; its sound cues are ratcheted.</dd>
+      <dt>4 &middot; Retail-compare stills</dt><dd>The same situation at one instant? Held to a save state's RAM and VRAM, read offline, with the engine seeded from it. Gate: a score ratchet per state and channel.</dd>
+      <dt>3 &middot; Retail kernel differential</dt><dd>The same arithmetic as the bytes? Held to the routine itself, off the disc, in an R3000 + GTE interpreter. Gate: a coverage ratchet (declared, proven, counted). A run settles the tags it covers on rung 2.</dd>
+      <dt>2 &middot; Port provenance</dt><dd>Does a tag name the right routine? Held to the bytes at the tagged address: disassembly, docs, the disc's images. Gate: a finding ratchet, no new unwaived finding.</dd>
+      <dt>1 &middot; Format docs</dt><dd>Is the data read right? Held to the disc's bytes, each layout traced to its reader. Gate: the disc denominators, disc coverage and byte accounting.</dd>
+    </dl>
+    <p class="caption">Each rung stands on the ones below it. Every gate fails a commit on its own and keeps a committed baseline that may only improve; the films report, because their recordings carry retail pixels and stay off the repository. Rung 3 is the first that runs retail's own code, and the only one that reaches inputs no capture holds.</p>
+  </div>
   <!--DIFFERENTIAL_COVERAGE-->
+  <h3 id="blind-spots">What each rung cannot see, and which rung sees it</h3>
+  <p>No rung is the whole proof, because each has a blind spot. The stack works because the blind spot of one rung is the question of another.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Rung</th><th>Blind to</th><th>Seen by</th></tr></thead>
     <tbody>
-      <tr><td><a href="#rung-1">Format docs</a></td><td>What the code does with the data</td><td>Provenance names the routine; the differential runs it</td></tr>
-      <tr><td><a href="#rung-2">Port provenance</a></td><td>The arithmetic under a correctly named tag</td><td>The differential</td></tr>
-      <tr><td><a href="#rung-3">Kernel differential</a></td><td>When, and with what, the engine calls the kernel; any routine no test runs</td><td>Stills and films; the <code>--no-differential</code> worklist</td></tr>
-      <tr><td><a href="#rung-4">Retail-compare stills</a></td><td>Time: order, length and timing around the instant</td><td>Films</td></tr>
-      <tr><td><a href="#rung-5">Films</a></td><td>Everything outside the recorded stretch</td><td>The full-game ladder</td></tr>
-      <tr><td><a href="#rung-6">Full-game ladder</a></td><td>Fidelity: it compares nothing with retail</td><td>Every rung below it</td></tr>
+      <tr><td><a href="#rung-1">1 &middot; Format docs</a></td><td>What the code does with the data</td><td>Provenance names the routine; the differential runs it</td></tr>
+      <tr><td><a href="#rung-2">2 &middot; Port provenance</a></td><td>The arithmetic under a correctly named tag</td><td>The differential</td></tr>
+      <tr><td><a href="#rung-3">3 &middot; Kernel differential</a></td><td>When, and with what, the engine calls the kernel; any routine no test runs</td><td>Stills and films; the <code>--no-differential</code> worklist</td></tr>
+      <tr><td><a href="#rung-4">4 &middot; Retail-compare stills</a></td><td>Time: order, length and timing around the instant</td><td>Films</td></tr>
+      <tr><td><a href="#rung-5">5 &middot; Films</a></td><td>Everything outside the recorded stretch</td><td>The full-game ladder</td></tr>
+      <tr><td><a href="#rung-6">6 &middot; Full-game ladder</a></td><td>Fidelity: it compares nothing with retail</td><td>Every rung below it</td></tr>
     </tbody>
   </table>
   </div>
 </section>
 
+<section class="doc-section" id="terms" data-doc="-">
+  <h2>Words this page uses</h2>
+  <p>The rungs share a small vocabulary. Each term keeps one meaning for the whole page, and the <a href="../reference/glossary.html">glossary</a> covers the rest of the site's terms.</p>
+  <dl class="kv terms">
+    <dt>Retail</dt><dd>The original game as it shipped: the executable <code>SCUS_942.54</code> and the code overlays it loads from the disc, running on a PlayStation or in an emulator.</dd>
+    <dt>Port, kernel</dt><dd>A <em>port</em> is a Rust function that reimplements one retail routine and says so with a <code>// PORT: FUN_&lt;addr&gt;</code> comment, where the address is the routine's address in retail. A <em>kernel</em> is a Rust function that holds one of the game's rules on its own, without the engine's <code>World</code> state around it, so a test can call it directly beside the retail routine it ports.</dd>
+    <dt>Save state</dt><dd>An emulator's snapshot of the running retail game. It holds the machine's RAM and its video memory (VRAM), so it can be read offline without running anything.</dd>
+    <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse. The baseline may only improve. <a href="ratchet-integrity.html">Ratchet integrity</a> covers what keeps the baseline itself honest.</dd>
+    <dt>Gate, report</dt><dd>A <em>gate</em> fails a commit on its own. A <em>report</em> prints numbers for a person to read and fails nothing.</dd>
+    <dt>Disc-gated</dt><dd>A test that needs the user's own disc image, because the project commits no game data. Without the disc it skips.</dd>
+    <dt>R3000, GTE</dt><dd>The PlayStation's CPU, and the coprocessor the game uses for its 3D arithmetic.</dd>
+    <dt><code>rand()</code></dt><dd>The game's random number generator. Two runs that draw from it in a different order diverge even when every routine is right.</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="rung-1" data-doc="rung-1-format-docs">
-  <h2>1 &middot; Format docs</h2>
-  <p>Every format the engine reads has a byte-level page whose layout is traced to the routine that reads it, with a confidence level, and a parser the extraction pipeline and the patcher share (<a href="../formats/index.html">formats</a>). The denominators come from the disc: <a href="disc-coverage.html">disc coverage</a> counts code bytes inside dumped functions and entries with a known format class, and <a href="byte-accounting.html">byte accounting</a> counts the bytes a parser actually consumes. The patcher's disc-gated oracles re-decode a patched copy, so a writer is held to its reader.</p>
-  <p class="hint">Blind to what the code does with the data: a correctly parsed table can still be indexed, clamped or summed differently.</p>
+  <h2>Rung 1 &middot; Format docs: is the data read right?</h2>
+  <p>Every format the engine reads has a byte-level page (<a href="../formats/index.html">formats</a>). Each page's layout is traced to the retail routine that reads it and carries a confidence level, and each format has one parser that the extraction pipeline and the patcher share.</p>
+  <p>What keeps this rung measurable is that its denominators come from the disc, not from what the project happens to have looked at:</p>
+  <ul class="bullets">
+    <li><a href="disc-coverage.html">Disc coverage</a> counts the code bytes that sit inside dumped functions, and the archive entries with a known format class.</li>
+    <li><a href="byte-accounting.html">Byte accounting</a> counts the bytes a parser actually consumes.</li>
+    <li>The patcher's disc-gated oracles re-decode a patched copy of the disc, so a writer is held to its reader.</li>
+  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What the code does with the data. A correctly parsed table can still be indexed, clamped or summed differently.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-2" data-doc="rung-2-port-provenance">
-  <h2>2 &middot; Port provenance</h2>
-  <p>A port is a Rust function tagged <code>// PORT: FUN_&lt;addr&gt;</code>. The <a href="port-catalog.html">port catalog</a> derives what is ported and what is reachable from those tags; <a href="port-provenance.html">port provenance</a> asks whether the address names the routine the code implements. It ranks suspicious pairings by signals read from the disassembly, the docs and the disc images: a routine that shares nothing with the rest of its module, one given a defining description on two unrelated pages, a tag citing evidence its routine's dump does not carry, a tag on an address the repository elsewhere says starts no routine. <code>check-port-provenance.py --check</code> fails a commit that adds an unwaived finding, and each waiver says what the bytes showed.</p>
-  <p class="hint">Blind to the arithmetic: a tag can name exactly the right routine while the Rust under it computes something else.</p>
+  <h2>Rung 2 &middot; Port provenance: does a tag name the right routine?</h2>
+  <p>A port is a Rust function tagged <code>// PORT: FUN_&lt;addr&gt;</code>. The <a href="port-catalog.html">port catalog</a> derives what is ported and what is reachable from those tags. <a href="port-provenance.html">Port provenance</a> asks whether the address names the routine the code implements.</p>
+  <p>It ranks suspicious pairings by signals read from the disassembly, the docs and the disc images:</p>
+  <ul class="bullets">
+    <li>a routine that shares nothing with the rest of its module;</li>
+    <li>a routine given a defining description on two unrelated pages;</li>
+    <li>a tag citing evidence its routine's dump does not carry;</li>
+    <li>a tag on an address the repository elsewhere says starts no routine.</li>
+  </ul>
+  <p><code>check-port-provenance.py --check</code> fails a commit that adds an unwaived finding, and each waiver says what the bytes showed.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>The arithmetic. A tag can name exactly the right routine while the Rust under it computes something else.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-3" data-doc="rung-3-the-retail-kernel-differential">
-  <h2>3 &middot; The retail kernel differential</h2>
-  <p>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs the retail routine off your disc in <code>crates/retail-exec</code>, a user-mode R3000 interpreter with a GTE written from the hardware documentation, beside the Rust kernel that ports it. Both sides take the same generated inputs, caps and empty cases included, and one scripted <code>rand()</code> stream; the whole regions they write are compared, not chosen fields.</p>
+  <h2>Rung 3 &middot; The retail kernel differential: does the Rust compute what the bytes compute?</h2>
+  <p>The <a href="retail-kernel-differential.html">retail kernel differential</a> runs a retail routine and the Rust kernel that ports it side by side and compares what they wrote. The retail side is the routine itself, loaded off your disc and executed in <code>crates/retail-exec</code>, a user-mode R3000 interpreter with a GTE written from the hardware documentation.</p>
+  <p>Both sides take the same generated inputs, caps and empty cases included, and one scripted <code>rand()</code> stream. The comparison covers the whole regions they write, not chosen fields.</p>
+  <p>A test counts toward this rung only when three things hold:</p>
   <ol class="steps steps-vertical">
     <li><b>Declared.</b><span>Each test opens with <code>differential!(scus(VA))</code> or <code>differential!(prot(ENTRY, VA))</code>, naming every routine it compares.</span></li>
     <li><b>Proven.</b><span>The interpreter logs every entry it runs with the bytes there; the test fails unless each declared routine was entered and its bytes are the named image's. The wrong address, or the right one in the wrong overlay, fails.</span></li>
     <li><b>Counted.</b><span><code>differential-coverage.py --check</code> reads the declarations with no disc, fails a test with none, and ratchets the covered count, the routine count and the test count. The share is on the <a href="../index.html">landing page</a>.</span></li>
   </ol>
-  <p>How much of each routine the tests drive is <a href="retail-kernel-differential.html#branch-coverage">branch coverage</a>, a report over the ported arms in which every arm left out carries a scope row and its reason. Whether a test then compares what a taken arm did is <a href="retail-kernel-differential.html#checked-arms">checked arms</a>, a mutation measurement (not a gate) that flips one branch on retail's side and asks whether a test fails. One form of the rung reaches further up: the shadow walks (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-tick-body-walk" target="_blank" rel="noopener">the summon and tick-body walks</a>) run a whole cast module beside the engine's own <code>World</code> and compare every pass, which sees the engine's call order inside that module.</p>
-  <p class="hint">Outside the modules a shadow walks, blind to when and with what the engine calls the kernel: a routine that matches here can still be wired a frame late, fed the wrong record, or never called. A routine no test runs is not checked at all; <code>port-catalog.py --no-differential --live</code> lists the live ones.</p>
+  <h3 id="rung-3-depth">How deep a test goes into its routine</h3>
+  <p>Entering a routine is not the same as exercising it. Two further measurements say how much of each routine the tests reach, counted in <em>arms</em>: an arm is one direction of one conditional branch in the routine's code.</p>
+  <ul class="bullets">
+    <li><a href="retail-kernel-differential.html#branch-coverage">Branch coverage</a> says how much of each routine the tests drive. It is a report over the ported arms, in which every arm left out carries a scope row and its reason.</li>
+    <li><a href="retail-kernel-differential.html#checked-arms">Checked arms</a> says whether a test then compares what a taken arm did. It is a mutation measurement (not a gate) that flips one branch on retail's side and asks whether a test fails.</li>
+  </ul>
+  <p>One form of the rung reaches further up. The shadow walks (<a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the summon and tick-body walks</a>) run a whole cast module beside the engine's own <code>World</code> and compare every pass, which sees the engine's call order inside that module.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Outside the modules a shadow walks, when and with what the engine calls the kernel. A routine that matches here can still be wired a frame late, fed the wrong record, or never called.</p>
+    <p>A routine no test runs is not checked at all; <code>port-catalog.py --no-differential --live</code> lists the live ones.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-4" data-doc="rung-4-retail-compare-stills">
-  <h2>4 &middot; Retail-compare stills</h2>
-  <p>The <a href="retail-compare.html">retail comparison corpus</a> seats the engine where each retail save state stood, through the engine's own load path, and scores the frame and the observables the state's RAM holds: scene, camera, player, placements, music, flags, party, enemies. Per-state, per-channel scores may only rise, and a fall needs a ledger entry. <a href="capture-coverage.html">Capture coverage</a> takes its denominator from the disc, so the corpus widens where no state yet looks.</p>
-  <p class="hint">Blind to time: a state is one instant, and a cast's order, length and timing, or a walk's path between two states, are invisible to it.</p>
+  <h2>Rung 4 &middot; Retail-compare stills: does the engine stand where retail stood?</h2>
+  <p>The <a href="retail-compare.html">retail comparison corpus</a> is a library of retail save states, each one an instant of the real game. For each state the engine is placed in the same situation through its own load path, and two things are scored: the frame it draws, and the observables the state's RAM holds, which are the scene, camera, player, placements, music, flags, party and enemies.</p>
+  <p>The scores are kept per state and per channel. Each may only rise, and a fall needs a ledger entry.</p>
+  <p>A corpus only measures where it has a state. <a href="capture-coverage.html">Capture coverage</a> takes its denominator from the disc, so the corpus widens where no state yet looks.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Time. A state is one instant, and a cast's order, length and timing, or a walk's path between two states, are invisible to it.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-5" data-doc="rung-5-films">
-  <h2>5 &middot; Films</h2>
-  <p>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records one cast on both sides and pairs frames on the game's own clock, the action state and then the cast module's phase; the <a href="walk-film.html">walk film</a> does the same for a field walk under a fixed pad schedule. Recordings carry retail pixels and stay off the repository. A film's image score moves a little with every engine change, so it is reported and not gated: a fresh run is read against a committed per-film table (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
-  <p>Two channels of a film are ratcheted, because each is discrete. A cast plays the cue retail plays, on the same clock, or it does not, so <code>film-cues.py --check</code> holds the sound cues of the committed film sets to a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>), and the end-of-work gate films a fixed dozen of them on every run. A cue that stops playing fails there while the picture's score barely moves. A walk film's <code>rand()</code> word agrees with retail's draw for draw or parts from it, so <code>walk-film-rand.py --check</code> holds how far each field state's idle film agrees (<a href="walk-film.html#the-rand-ratchet">the rand ratchet</a>). A film also separates a wrong routine from a different deal: it logs retail's <code>rand()</code> seed word on every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</p>
-  <p>Two report-only tables read a film's pace rather than its picture. <code>film-step-agreement.py</code> says, band by band, on how many frames the engine ran retail's frame step (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>), and a walk film records retail's frame time beside the counts and price of the engine's field frame-cost model, which is what that model is fitted and held out on (<a href="walk-film.html#the-game-frames-phase">the game frame's phase</a>). A <a href="minigame-film.html">minigame film</a> does for a minigame what the walk film does for a field: the dance, the Muscle Dome hub, the fishing pond and the Baka Fighter cabinet, each paired on its own game frames.</p>
-  <p class="hint">Blind to everything outside the recorded stretch, and to residuals smaller than two retail recordings of one cast differ from each other.</p>
+  <h2>Rung 5 &middot; Films: does it unfold the same over time?</h2>
+  <p>A film is the same stretch of play recorded on both sides, retail in an emulator and the port, and paired frame by frame. There are three kinds:</p>
+  <ul class="bullets">
+    <li>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> records one cast (a spell, a summon or a monster's attack) and pairs frames on the game's own clock: the action state, and then the cast module's phase.</li>
+    <li>The <a href="walk-film.html">walk film</a> does the same for a field walk under a fixed pad schedule.</li>
+    <li>A <a href="minigame-film.html">minigame film</a> does for a minigame what the walk film does for a field: the dance, the Muscle Dome hub, the fishing pond and the Baka Fighter cabinet, each paired on its own game frames.</li>
+  </ul>
+  <p>Recordings carry retail pixels and stay off the repository.</p>
+  <h3 id="rung-5-reported">The picture is reported, not gated</h3>
+  <p>A film's image score moves a little with every engine change, so it cannot be a ratchet. A fresh run is read against a committed per-film table instead (<a href="cast-sequence-oracle.html#image-table">the image table</a>).</p>
+  <h3 id="rung-5-ratcheted">Two discrete channels are ratcheted</h3>
+  <p>Two channels of a film have yes-or-no answers, so each can hold a baseline.</p>
+  <ul class="bullets">
+    <li><strong>Sound cues.</strong> A cast plays the cue retail plays, on the same clock, or it does not. <code>film-cues.py --check</code> holds the sound cues of the committed film sets to a baseline (<a href="cast-sequence-oracle.html#cue-ratchet">the cue ratchet</a>), and the end-of-work gate films a fixed dozen of them on every run. A cue that stops playing fails there while the picture's score barely moves.</li>
+    <li><strong>Random draws.</strong> A walk film's <code>rand()</code> word agrees with retail's draw for draw or parts from it. <code>walk-film-rand.py --check</code> holds how far each field state's idle film agrees (<a href="walk-film.html#the-rand-ratchet">the rand ratchet</a>).</li>
+  </ul>
+  <p>A film also separates a wrong routine from a different deal of random numbers: it logs retail's <code>rand()</code> seed word on every vsync and can seat the engine's stream on it at a named phase (<a href="cast-sequence-oracle.html#rand">the rand stream</a>).</p>
+  <h3 id="rung-5-pace">Two report-only tables read pace rather than picture</h3>
+  <ul class="bullets">
+    <li><code>film-step-agreement.py</code> says, band by band, on how many frames the engine ran retail's frame step (<a href="cast-sequence-oracle.html#step-agreement">the step agreement table</a>).</li>
+    <li>A walk film records retail's frame time beside the counts and price of the engine's field frame-cost model, which is what that model is fitted and held out on (<a href="walk-film.html#the-game-frames-phase">the game frame's phase</a>).</li>
+  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Everything outside the recorded stretch, and residuals smaller than two retail recordings of one cast differ from each other.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="rung-6" data-doc="rung-6-the-full-game-ladder">
-  <h2>6 &middot; The full-game ladder</h2>
-  <p>The <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits with no human on pad input, segment by segment from retail saves at each story milestone and as one continuous run. Its tiers are ratcheted, and a seed set repeats the run on other random streams.</p>
-  <p class="hint">Blind to fidelity: it proves the game can be finished in the port and compares nothing with retail, which is what the rungs below it do.</p>
+  <h2>Rung 6 &middot; The full-game ladder: can the whole game be finished?</h2>
+  <p>The <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits with no human, on pad input alone. It runs two ways: segment by segment, each segment starting from a retail save at a story milestone, and as one continuous run.</p>
+  <p>Its tiers are ratcheted, and a seed set repeats the run on other random streams.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Fidelity. It proves the game can be finished in the port and compares nothing with retail, which is what the rungs below it do.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="beside" data-doc="beside-the-ladder">
-  <h2>Beside the ladder</h2>
+  <h2>Beside the ladder: checks that answer their own question</h2>
   <p>The six rungs are the checks that stand on one another. Others sit beside them, each on its own question, and none is a rung because none rests on the rung below it.</p>
   <div class="table-wrap">
   <table>
@@ -175,13 +266,35 @@
 
 <section class="doc-section" id="hinge" data-doc="why-the-differential-is-the-hinge">
   <h2>Why the differential is the hinge</h2>
-  <p>The lower two rungs are about naming: what the bytes are, and which routine a Rust function claims to be. The upper three are about behaviour as a player sees it, sampled where a capture happened to stand. The differential is the first rung that runs retail's own code, and the only one that reaches inputs no capture holds. It also settles the rung below it: the provenance checker reports a differential-run address as verified, because the declaration's run proves which bytes executed.</p>
-  <p>Its findings show the gap it closes. Ports that read right against their dumps, carried a correct tag and passed their own unit tests still computed something else: a level-up applier that drew none of retail's <code>rand()</code> calls, an arctan table rounded where retail's truncates, a stat aggregator whose grant scan had no port behind its heading, a status tick that read the tracker where retail reads the word. <a href="retail-kernel-differential.html#what-it-has-found">What it has found</a> lists them routine by routine.</p>
+  <p>The rungs fall into two groups with one rung between them.</p>
+  <ul class="bullets">
+    <li>The lower two rungs are about naming: what the bytes are, and which routine a Rust function claims to be.</li>
+    <li>The upper three are about behaviour as a player sees it, sampled where a capture happened to stand.</li>
+  </ul>
+  <p>The differential is the first rung that runs retail's own code, and the only one that reaches inputs no capture holds. It also settles the rung below it: the provenance checker reports a differential-run address as verified, because the declaration's run proves which bytes executed.</p>
+  <p>Its findings show the gap it closes. Each of these ports read right against its dump, carried a correct tag and passed its own unit tests, and still computed something else:</p>
+  <ul class="bullets">
+    <li>a level-up applier that drew none of retail's <code>rand()</code> calls;</li>
+    <li>an arctan table rounded where retail's truncates;</li>
+    <li>a stat aggregator whose grant scan had no port behind its heading;</li>
+    <li>a status tick that read the tracker where retail reads the word.</li>
+  </ul>
+  <p><a href="retail-kernel-differential.html#what-it-has-found">What it has found</a> lists them routine by routine.</p>
 </section>
 
 <section class="doc-section" id="gates" data-doc="what-a-gate-does-and-does-not-mean">
   <h2>What a gate does and does not mean</h2>
-  <p>Each gate fails on its own and is committed as a ratchet that may only improve, and a green gate means only what that gate measures. A disc-gated test that skips for want of its data is not a pass, and an oracle whose retail side is the engine's own model cannot disagree with it. The method written engine-neutral for another project is <a href="retail-oracle-method.html">the retail-oracle method</a>; the seven porting steps these gates sit under are <a href="porting-by-reimplementation.html">porting by reimplementation</a>; the four instruments side by side are <a href="measuring-parity.html">measuring against retail</a>.</p>
+  <p>Each gate fails on its own and is committed as a ratchet that may only improve. A green gate means only what that gate measures, and two cases look green without measuring anything:</p>
+  <ul class="bullets">
+    <li>A disc-gated test that skips for want of its data is not a pass.</li>
+    <li>An oracle whose retail side is the engine's own model cannot disagree with it.</li>
+  </ul>
+  <p>Three pages carry the same material from other angles:</p>
+  <ul class="bullets">
+    <li><a href="retail-oracle-method.html">The retail-oracle method</a> is the method written engine-neutral, for another project.</li>
+    <li><a href="porting-by-reimplementation.html">Porting by reimplementation</a> is the seven porting steps these gates sit under.</li>
+    <li><a href="measuring-parity.html">Measuring against retail</a> puts the four instruments side by side.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

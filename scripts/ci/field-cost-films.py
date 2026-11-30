@@ -223,7 +223,11 @@ def score_state(label, out):
     if not ring or not fired or fired[-1]["scene"].startswith("map0"):
         return None
     price, med = int(fired[-1]["cost"]), statistics.median(ring)
-    ok = law(price, [price]) == max(2, step_of(min(med, 0x2BC)))
+    # A ring whose median is the clamp holds frames past the `0x2D0` rung:
+    # each stepped `4` (the clamp itself reads on the `3` rung), so a state
+    # saved at step `4` on such a ring runs its frames at `4`.
+    want = 4 if med >= 0x2BC and sb == 4 else max(2, step_of(min(med, 0x2BC)))
+    ok = law(price, [price]) == want
     return ok, price, med, sb
 
 

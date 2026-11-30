@@ -8,25 +8,11 @@
 /* Register pages: a filterable, scannable thread list. */
 .reg-tools { position: sticky; top: var(--topbar-h, 0); z-index: 2; background: var(--bg); padding: 0.6rem 0 0.7rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
 .reg-nav { margin: 0 0 1.25rem; }
-table td .tag { white-space: nowrap; }
 .reg-filter { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .reg-filter input { flex: 1 1 16rem; min-width: 0; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-hi); border-radius: 4px; padding: 0.4rem 0.6rem; font: inherit; }
 .reg-filter .reg-count { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
-.reg-table td:first-child { color: var(--text); width: 38%; }
-.reg-table td:nth-child(3) { white-space: nowrap; }
-.reg-table details.reg-why { margin: 0.4rem 0 0; background: transparent; }
-.reg-table details.reg-why > summary { padding: 0.2rem 0.5rem; font-size: 0.72rem; }
-.reg-table details.reg-why .disclosure-body { padding: 0.5rem 0.6rem; font-size: 0.85rem; }
-@media (pointer: coarse) { .reg-table details.reg-why > summary { padding-block: 0.7rem; } }
 .reg-kw { color: var(--text-dim); font-family: var(--font-mono); font-size: 0.8rem; }
 .reg-area.reg-empty, .reg-table tr.reg-hide { display: none; }
-@media (max-width: 640px) {
-  .reg-table thead { display: none; }
-  .reg-table, .reg-table tbody, .reg-table tr, .reg-table td { display: block; width: auto !important; }
-  .reg-table tr { border-bottom: 1px solid var(--border); padding: 0.4rem 0; }
-  .reg-table td { border: 0; padding: 0.15rem 0.6rem; }
-  .reg-table td:nth-child(3) { white-space: normal; }
-}
 details.reg-writeup { margin: 0.35rem 0; }
 details.reg-writeup > summary { font-size: 0.9rem; }
 .reg-src { color: var(--text-dim); font-size: 0.8rem; }
@@ -36,7 +22,9 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <section class="doc-section" id="overview" data-doc="-">
   <h2>What a falsified reading is, and why it is kept</h2>
-  <p>A reverse engineer looks at a routine or a table and forms a story about what it does. Most stories survive the disassembly or a runtime capture. The ones here did not - but each was <em>plausible</em>, usually backed by real evidence read the wrong way, and the shape of the trap recurs in other subsystems. Rows are terminal: new evidence moves a row back to <a href="open-rev-eng-threads.html">open RE threads</a>, never edits it in place. The answered questions are on <a href="re-settled-threads.html">settled threads</a>. Each row opens to its full reasoning - why it convinced, what killed it - and the longer cases sit under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-do-not-re-walk.md</code> when the site is built.</p>
+  <p>A reverse engineer looks at a routine or a table and forms a story about what it does. Most stories survive the disassembly or a runtime capture. The ones here did not - but each was <em>plausible</em>, usually backed by real evidence read the wrong way, and the shape of the trap recurs in other subsystems.</p>
+  <p>Rows are terminal: new evidence moves a row back to <a href="open-rev-eng-threads.html">open RE threads</a>, never edits it in place. The answered questions are on <a href="re-settled-threads.html">settled threads</a>.</p>
+  <p>Each row opens to its full reasoning - why it convinced, what killed it - and the longer cases sit under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-do-not-re-walk.md</code> when the site is built.</p>
   <h3>Three traps behind most rows</h3>
   <ul class="bullets">
     <li><strong>VA aliasing.</strong> A bare virtual address is not an identity. The game swaps different overlays into the same RAM window (<code>0x801CE818</code> for slot A, <code>0x801F69D8</code> for slot B), so a dump labelled by address can be a different function entirely. See <a href="#overlay-band">the overlay band</a>.</li>
@@ -59,7 +47,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
     <a href="open-rev-eng-threads.html">Open RE threads</a>
     <a href="re-settled-threads.html">Settled threads</a>
     <a href="functions.html">Key functions</a>
-    <a href="../tooling/ghidra.html">Ghidra workflow (decompiler artifacts)</a>
+    <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow (decompiler artifacts)</a>
     <a href="../tooling/disc-coverage.html">Disc coverage</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/call-target-integrity.md" target="_blank" rel="noopener">Call-target integrity</a>
   </div>

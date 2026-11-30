@@ -146,8 +146,14 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
     fn pad_held_32(&self) -> u16 {
         self.world.input.retail_pad().held_32 as u16
     }
+    /// `FUN_8003F2B8(1)`: in state `0x0A` the drive's last command is the
+    /// seek-ahead selector's `CdlSeekL` (`World::voice_seek_busy`).
     fn previous_action_cleared(&self, _: u8) -> bool {
-        self.world.battle.prev_action_cleared && !self.world.capture_read_pending()
+        use legaia_engine_battle_vm::battle_action::ActionState as S;
+        let pre_action = self.world.battle_ctx.action_state == S::PreActionWait.as_byte();
+        self.world.battle.prev_action_cleared
+            && !self.world.capture_read_pending()
+            && !(pre_action && self.world.voice_seek_busy())
     }
     fn sound_bank_ready(&self, _: u8) -> bool {
         self.world.audio.sound_bank_ready && !self.world.capture_read_pending()
@@ -966,6 +972,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         self.world
             .pending_battle_events
             .push(BattleEvent::DuckAudioLevel { target_pct });
+    }
+
+    fn rest_audio_level(&mut self) {
+        self.world
+            .pending_battle_events
+            .push(BattleEvent::RestAudioLevel);
     }
 }
 

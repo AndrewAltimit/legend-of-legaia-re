@@ -158,6 +158,9 @@ impl SummonPartRuntime {
             0x3E => s.anim_3e = value as i16,
             0x40 => s.anim_40 = value as i16,
             0x42 => s.field_42 = value,
+            // The one byte store a seater makes: the deformation-table row
+            // `+0x6D` names (`sb`), its low byte.
+            0x6D => s.face_rotation = value as u8,
             0x54 => s.wait_timer = value as i16,
             0x72 => s.field_72 = value,
             0x78 => s.field_78 = value,
@@ -238,6 +241,11 @@ pub struct SummonPartDraw {
     /// the burst offset and the flag half of the shatter word. Zero for a
     /// part whose row nothing wrote.
     pub shatter_row: legaia_render_kernels::shatter::ShatterRow,
+    /// The frame a sweep row measures its front in: the part's GTE matrix
+    /// under the frame's camera, which a host that draws from retail's
+    /// vantage stands in. `None` measures along the part's own axes
+    /// ([`legaia_render_kernels::shatter::SweepFrame::MODEL`]).
+    pub shatter_sweep: Option<legaia_render_kernels::shatter::SweepFrame>,
 }
 
 impl SummonPartDraw {
@@ -262,7 +270,15 @@ impl SummonPartDraw {
     pub fn apply_render_state(&self, mesh: &mut legaia_tmd::mesh::VramMesh) {
         // The shatter works on the object-local vertices, ahead of the
         // object matrix that carries the scale.
-        crate::part_shatter::apply_part_shatter_row(mesh, self.shatter, self.shatter_row);
+        if let Some(m) = crate::part_shatter::shatter_part_mesh_swept(
+            mesh,
+            self.shatter,
+            self.shatter_row,
+            self.shatter_sweep
+                .unwrap_or(legaia_render_kernels::shatter::SweepFrame::MODEL),
+        ) {
+            *mesh = m;
+        }
         if self.scale != SPAWN_RENDER_SCALE {
             let k = f32::from(self.scale) / 4096.0;
             for p in &mut mesh.positions {

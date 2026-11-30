@@ -173,6 +173,18 @@ fn clear_popups_resets_the_ring_cursor_with_the_display_list() {
     assert_eq!(h.popup_ring.cursor, 1, "a fresh encounter starts at slot 0");
 }
 
+/// A fight that ends with a cluster's opening still owed hands the next
+/// fight none: both waits go with the cluster.
+#[test]
+fn clear_popups_drops_the_owed_cluster_openings() {
+    let mut h = BattleHud::new();
+    h.pending_cast_open = Some(Some(40));
+    h.pending_land = Some((3, 40));
+    h.clear_popups();
+    assert_eq!(h.pending_cast_open, None);
+    assert_eq!(h.pending_land, None);
+}
+
 /// A numeral's life is a count of battle frames, not of vsyncs: retail's
 /// renderer steps the timer `0x10 * step` a frame and retires the entry after
 /// the draw that passed `0x240` - thirteen draws at step `3`, thirty-seven at
@@ -647,6 +659,12 @@ fn the_combo_cluster_counts_landed_damage_of_one_action_and_drops_with_it() {
     let mut past = h.clone();
     past.close_combo_on_fade_down(0x52, false);
     assert!(past.combo.unwrap().closing);
+    // A banner skip tears down on the pass that stores `0x5A`.
+    let mut skipped = h.clone();
+    skipped.close_combo_on_fade_down(0x5A, false);
+    assert!(!skipped.combo.unwrap().closing, "no teardown, no close");
+    skipped.close_combo_on_fade_down(0x5A, true);
+    assert!(skipped.combo.unwrap().closing);
     // Same actor, same style: the cluster keeps counting.
     h.arm_combo(Some(ComboStyle::HitTotal), 0);
     assert!(h.combo.is_some());
@@ -846,6 +864,34 @@ fn a_let_go_cluster_opens_two_battle_frames_after_the_release() {
     );
     h.hold_combo_at(false, 13);
     assert!(!h.combo.unwrap().hidden);
+}
+
+#[test]
+fn a_cast_hit_opens_the_cluster_two_battle_frames_after_it_lands() {
+    let mut h = BattleHud::default();
+    h.arm_combo(Some(ComboStyle::Damage), 3);
+    h.push_damage(4, 35);
+    h.release_cast_open(20);
+    assert!(h.combo.unwrap().hidden, "the hit's own frame");
+    h.release_cast_open(21);
+    assert!(
+        h.combo.unwrap().hidden,
+        "the readout pass answers next pass"
+    );
+    h.release_cast_open(22);
+    let c = h.combo.unwrap();
+    assert!(!c.hidden, "the record glides from the pass after");
+    assert_eq!((c.age, c.total), (0, 35));
+    // A second hit leaves the cluster up where it stands until its own open
+    // restarts the slide.
+    h.combo.as_mut().unwrap().age = 5;
+    h.push_damage(4, 20);
+    h.release_cast_open(23);
+    let c = h.combo.unwrap();
+    assert!(!c.hidden);
+    assert_eq!((c.age, c.total), (5, 55));
+    h.release_cast_open(25);
+    assert_eq!(h.combo.unwrap().age, 0);
 }
 
 #[test]

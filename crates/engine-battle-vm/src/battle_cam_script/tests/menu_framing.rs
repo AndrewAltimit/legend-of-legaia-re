@@ -12,6 +12,7 @@ fn view_depth_reproduces_a_captured_battle_frame() {
         yaw: 2828.0,
         tr: [0.0, 1280.0, 7800.0],
         focus: [0.0; 3],
+        roll: 0.0,
     };
     for (pos, z) in [
         ([0.0, 0.0, -812.0], 8986.0),
@@ -463,6 +464,7 @@ fn a_far_framing_arm_stands_its_frames_left_short() {
         yaw: 4078.0,
         tr: [0.0, 1536.0, 2867.0],
         focus: [0.0; 3],
+        roll: 0.0,
     };
     cam.hand_back_from(close);
     let end = cam.menu_pose();
@@ -490,6 +492,7 @@ fn a_far_framing_arm_stands_its_frames_left_short() {
         yaw: 7.0,
         tr: [0.0, 1441.0, 4632.0],
         focus: [0.0; 3],
+        roll: 0.0,
     };
     assert!(cam.align_menu_glide_pose(shown, 9.0));
     let p = cam.framing_pose();

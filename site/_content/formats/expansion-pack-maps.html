@@ -8,43 +8,134 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>File</dt><dd><code>maps/&lt;id&gt;.toml</code> in a pack (<a href="expansion-pack.html#layout">layout</a>); <code>maps/</code> is flat</dd>
-    <dt>Schema</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::map</code></a> (<code>MapDef</code>)</dd>
+    <dt>Schema</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::map</code></a> (<code>MapDef</code>); the detail layer is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_detail.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::map_detail</code></a></dd>
     <dt>Validation</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_rules.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::map_rules</code></a></dd>
     <dt>Field image</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map.rs" target="_blank" rel="noopener"><code>legaia_engine_scene::expansion_map</code></a> bakes the tiles into a <a href="field-map.html"><code>.MAP</code></a>-shaped image</dd>
-    <dt>Entry</dt><dd><code>SceneHost::enter_expansion_map</code> (<code>engine-scene-host</code>, <code>scene_host/expansion_map.rs</code>)</dd>
-    <dt>Runtime</dt><dd>Zones and NPCs <code>legaia_engine_expansion::map</code>; entrances <code>legaia_engine_expansion::entrance</code></dd>
+    <dt>Entry</dt><dd><code>SceneHost::enter_expansion_map</code> and the per-tick step (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene-host/src/scene_host/expansion_map.rs" target="_blank" rel="noopener"><code>engine-scene-host</code>, <code>scene_host/expansion_map.rs</code></a>)</dd>
+    <dt>Runtime</dt><dd>Zones and NPCs <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/map.rs" target="_blank" rel="noopener"><code>legaia_engine_expansion::map</code></a>; entrances <code>legaia_engine_expansion::entrance</code></dd>
     <dt>Editor</dt><dd>The <a href="../tooling/expansion-workbench.html">expansion workbench</a>'s tile painter edits the file 1:1</dd>
     <dt>Sample</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/packs/sample/maps/genesis_1f.toml" target="_blank" rel="noopener"><code>packs/sample/maps/genesis_1f.toml</code></a></dd>
   </dl>
 </section>
 
-<section class="doc-section" id="file-layout" data-doc="file-layout">
-  <h2>File layout</h2>
+<section class="doc-section" id="page-map" data-doc="-">
+  <h2>How the map pages are laid out</h2>
+  <p>The map format is documented on three pages, in the order a map is built: the file and its floor plan first, then the ways in and out, then what stands on the floor, then atmosphere, then what lies past the floor, and last how to check and run the result. This page holds everything a first map needs. Every key of the file has a row in the <a href="#file-layout">file layout</a> table that links to its section, on whichever page holds it.</p>
   <table>
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+    <thead><tr><th>Part</th><th>What it covers</th><th>Sections</th><th>Page</th></tr></thead>
     <tbody>
-      <tr><td><code>name</code></td><td>Display name; shows as the place-name banner on entry.</td></tr>
-      <tr><td><code>size</code></td><td>Optional <code>[width, height]</code> in tiles; must match <code>tiles.rows</code>.</td></tr>
-      <tr><td><code>base</code></td><td><code>scene</code> (a scene <code>DiscRef</code>) and <code>geometry</code> (<code>"none"</code> or <code>"keep"</code>).</td></tr>
-      <tr><td><code>floor_heights</code></td><td>Up to 16 tier heights in world units, up positive. Empty takes the base scene's ladder.</td></tr>
-      <tr><td><code>tiles</code></td><td><code>origin</code>, <code>rows</code>, <code>legend</code>: the painter's grid.</td></tr>
-      <tr><td><code>props</code></td><td>Placed meshes from the base scene's geometry pack; a prop with a <code>top</code> is standable.</td></tr>
-      <tr><td><code>npcs</code></td><td>Field NPCs wearing a retail placement's model, saying pack lines.</td></tr>
-      <tr><td><code>spawns</code></td><td>Named arrival points; the first is the default.</td></tr>
-      <tr><td><code>exits</code></td><td>Tile rectangles leading to a retail scene or another pack map.</td></tr>
-      <tr><td><code>triggers</code></td><td>Tile rectangles that raise a pack event (battle, dialogue, quest).</td></tr>
-      <tr><td><code>encounters</code></td><td>Tile rectangles naming a pack encounter table.</td></tr>
-      <tr><td><code>entrances</code></td><td>Tile rectangles in retail field scenes that lead into the map.</td></tr>
-      <tr><td><code>bgm</code></td><td>A music <code>DiscRef</code> (sound-test id).</td></tr>
-      <tr><td><code>camera</code></td><td><code>"default"</code>, <code>"retail"</code>, <code>"far"</code> or <code>"farther"</code>: the follow camera's distance presets.</td></tr>
+      <tr><td><a href="#part-file">1. The file and its floor</a></td><td>The keys of a map file, the retail scene it borrows, the tile grid and its walls</td><td><a href="#file-layout">File layout</a>, <a href="#the-base-scene">base scene</a>, <a href="#the-tile-layer">tile layer</a>, <a href="#visible-walls">visible walls</a></td><td>This page</td></tr>
+      <tr><td><a href="#part-zones">2. Ways in, ways out and zones</a></td><td>Spawns, exits, triggers, gates, encounters, and the doors from the retail game</td><td><a href="#exits-triggers-and-encounter-zones">Exits, triggers and encounter zones</a>, <a href="#entrances">entrances</a></td><td>This page</td></tr>
+      <tr><td rowspan="2"><a href="#part-objects">3. People and objects</a></td><td>NPCs and props</td><td><a href="#npcs">NPCs</a>, <a href="#props">props</a></td><td>This page</td></tr>
+      <tr><td>Where their meshes come from, and decoration brushes</td><td><a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">Meshes from other scenes</a>, <a href="expansion-pack-map-dressing.html#model-assets">model assets</a>, <a href="expansion-pack-map-dressing.html#decorations">decorations</a>, <a href="expansion-pack-map-dressing.html#animated-props">animated props</a></td><td><a href="expansion-pack-map-dressing.html">Map dressing</a></td></tr>
+      <tr><td><a href="#part-atmosphere">4. Light, motion and atmosphere</a></td><td>Lamps, animated textures, moving floors, fog, particles and light shafts</td><td><a href="expansion-pack-map-dressing.html#lights">Lights</a>, <a href="expansion-pack-map-dressing.html#animated-materials">animated materials</a>, <a href="expansion-pack-map-dressing.html#living-ground">living ground</a>, <a href="expansion-pack-map-dressing.html#fog">fog</a>, <a href="expansion-pack-map-dressing.html#particles">particles</a>, <a href="expansion-pack-map-dressing.html#light-beams">light beams</a></td><td><a href="expansion-pack-map-dressing.html">Map dressing</a></td></tr>
+      <tr><td><a href="#part-surroundings">5. Around, under and over the floor</a></td><td>The drop past the floor's edge, pits, water, a ceiling, and a sculpted terrain in place of the tile floor</td><td><a href="expansion-pack-map-terrain.html#surround">Surround</a>, <a href="expansion-pack-map-terrain.html#pits-and-water">pits and water</a>, <a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>, <a href="expansion-pack-map-terrain.html#terrain">terrain</a></td><td><a href="expansion-pack-map-terrain.html">Map terrain and surroundings</a></td></tr>
+      <tr><td><a href="#part-run">6. Checking, running and limits</a></td><td>What the validator reports, how large a map can be, how to run one, how it saves, known gaps</td><td><a href="#validation">Validation</a>, <a href="#how-large-a-map-can-be">size</a>, <a href="#running-a-map">running</a>, <a href="#saving-on-a-map">saving</a>, <a href="#gaps">gaps</a></td><td>This page</td></tr>
+      <tr><td><a href="#part-engine">7. What the engine builds</a></td><td>Engine reference, not needed to write a map: the field image the tile layer is baked into</td><td><a href="#the-synthetic-field-image">The synthetic field image</a></td><td>This page</td></tr>
     </tbody>
   </table>
-  <p>Every coordinate a map carries is a <strong>map-local tile</strong> <code>[column, row]</code>, counted from the first character of the first row: the column grows with world <code>+X</code>, the row with world <code>+Z</code>. A rectangle is inclusive, <code>[col0, row0, col1, row1]</code>. The one exception is an entrance, whose rectangle is in the retail scene's own field grid (<a href="#entrances">below</a>).</p>
+  <p>A first map needs only parts 1 and 2 and the <a href="#running-a-map">run command</a>. Parts 3 to 5 are optional tables that dress it.</p>
 </section>
 
-<section class="doc-section" id="the-tile-layer" data-doc="the-tile-layer">
-  <h2>The tile layer</h2>
-  <p><code>rows</code> is a list of strings, one character per tile, and <code>legend</code> maps each character to a style. A space is void - no floor, every quarter wall - unless the legend names it, and a row shorter than the widest is padded with void. That pair is the whole tile format, so a 2D painter reads and writes it 1:1: the palette is the legend and the canvas is the rows.</p>
+<section class="doc-section" id="part-file" data-doc="-">
+  <h2>Part 1: the file and its floor</h2>
+  <p>A map file names a retail scene to borrow from and paints a grid of tiles over it. This part covers the file's keys, what the base scene supplies, and how the tile grid becomes walls and floor heights.</p>
+
+<section class="doc-section" data-doc="file-layout">
+  <h3 id="file-layout">File layout</h3>
+  <p>A map file is a set of top-level keys. The parser fills in the default shown for any key left out; the <a href="#validation">validator</a> then requires a base scene and at least one spawn.</p>
+  <h4 id="core-keys">Keys that make a map a place</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Display name; shows as the place-name banner on entry.</td></tr>
+      <tr><td><code>size</code></td><td data-label="type">[int, int]</td><td data-label="default">unset</td><td>Optional <code>[width, height]</code> in tiles; must match <code>tiles.rows</code>.</td></tr>
+      <tr><td><code>base</code></td><td data-label="type">table</td><td data-label="default">see below</td><td><code>scene</code>, <code>geometry</code> and <code>scenery</code> (<a href="#the-base-scene">the base scene</a>).</td></tr>
+      <tr><td><code>floor_heights</code></td><td data-label="type">list of int</td><td data-label="default">empty</td><td>Up to 16 tier heights in world units, up positive (a tile one storey up is <code>128</code>); unlisted tiers are <code>0</code>. Empty takes the base scene's ladder.</td></tr>
+      <tr><td><code>tiles</code></td><td data-label="type">table</td><td data-label="default">see below</td><td><code>origin</code>, <code>rows</code>, <code>legend</code>: the painter's grid (<a href="#the-tile-layer">the tile layer</a>).</td></tr>
+      <tr><td><code>spawns</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Named arrival points; the first is the default (<a href="#spawns">spawns</a>).</td></tr>
+      <tr><td><code>exits</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Tile rectangles leading to a retail scene or another pack map (<a href="#exits">exits</a>).</td></tr>
+      <tr><td><code>triggers</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Tile rectangles that raise a pack event: battle, dialog, quest (<a href="#triggers">triggers</a>).</td></tr>
+      <tr><td><code>encounters</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Tile rectangles naming a pack encounter table (<a href="#encounter-zones">encounter zones</a>).</td></tr>
+      <tr><td><code>entrances</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Tile rectangles in retail field scenes that lead into the map (<a href="#entrances">entrances</a>).</td></tr>
+      <tr><td><code>enter_cutscenes</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Cutscenes the map plays on arrival (<a href="#enter-cutscenes">arrival cutscenes</a>).</td></tr>
+      <tr><td><code>npcs</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Field NPCs wearing a retail placement's model, saying pack lines (<a href="#npcs">NPCs</a>).</td></tr>
+      <tr><td><code>props</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Placed meshes from the base scene's geometry pack; a prop with a <code>top</code> is standable (<a href="#props">props</a>).</td></tr>
+      <tr><td><code>bgm</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>A <code>DiscRef::Bgm</code> (sound-test id). Unset keeps silence; <code>[audio] music</code> wins over it.</td></tr>
+      <tr><td><code>audio</code></td><td data-label="type">table</td><td data-label="default">empty</td><td>Music, music zones and ambient sources (<a href="expansion-pack-audio.html#a-maps-audio">a map's <code>[audio]</code></a>).</td></tr>
+      <tr><td><code>camera</code></td><td data-label="type">string</td><td data-label="default"><code>"default"</code></td><td>The follow camera's distance preset: <code>"default"</code> (the player's own setting), <code>"retail"</code>, <code>"far"</code> or <code>"farther"</code>.</td></tr>
+    </tbody>
+  </table>
+  <h4 id="dressing-keys">Keys that dress it</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>decor</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Decorations placed one by one; any number of meshes a tile (<a href="expansion-pack-map-dressing.html#decorations">decorations</a>).</td></tr>
+      <tr><td><code>scatter</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Decorations placed by seeded brush (<a href="expansion-pack-map-dressing.html#decorations">decorations</a>).</td></tr>
+      <tr><td><code>edges</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Decorations placed along wall edges (<a href="expansion-pack-map-dressing.html#decorations">decorations</a>).</td></tr>
+      <tr><td><code>decals</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Flat textured floor polygons, one by one or by brush (<a href="expansion-pack-map-dressing.html#decals">decals</a>).</td></tr>
+      <tr><td><code>lighting</code></td><td data-label="type">table</td><td data-label="default">empty</td><td>Enhanced-lighting mood and placed lamps (<a href="expansion-pack-map-dressing.html#lights">lights</a>).</td></tr>
+      <tr><td><code>materials</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Animated texture words: palette cycling, hue cycling, texel scrolling (<a href="expansion-pack-map-dressing.html#animated-materials">animated materials</a>).</td></tr>
+      <tr><td><code>ground_motion</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Living ground: tiles whose floor geometry swells, breathes or ripples on ladder rungs of their own (<a href="expansion-pack-map-dressing.html#living-ground">living ground</a>).</td></tr>
+      <tr><td><code>fog</code></td><td data-label="type">table</td><td data-label="default">empty</td><td>The retail field fog pool over tile regions (<a href="expansion-pack-map-dressing.html#fog">fog</a>).</td></tr>
+      <tr><td><code>emitters</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Particle emitters (<a href="expansion-pack-map-dressing.html#particles">particles</a>).</td></tr>
+      <tr><td><code>beams</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Soft shafts of light with dust in them, drawn with enhanced lighting on (<a href="expansion-pack-map-dressing.html#light-beams">light beams</a>).</td></tr>
+      <tr><td><code>surround</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>The ground past the floor's edge: a drop below it and the edge faces down to it, with regions of their own for pits and water (<a href="expansion-pack-map-terrain.html#surround">surround</a>, <a href="expansion-pack-map-terrain.html#pits-and-water">pits and water</a>).</td></tr>
+      <tr><td><code>ceiling</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>A ceiling over the floor and the chains hung items hang from (<a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>).</td></tr>
+      <tr><td><code>terrain</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>A sculpted floor in place of the tier grid: heights, ground materials, water, horizon (<a href="expansion-pack-map-terrain.html#terrain">terrain</a>).</td></tr>
+    </tbody>
+  </table>
+  <h4 id="coordinates">Coordinates</h4>
+  <p>Every coordinate a map carries is a <strong>map-local tile</strong> <code>[column, row]</code>, counted from the first character of the first row: the column grows with world <code>+X</code>, the row with world <code>+Z</code>. A rectangle is inclusive, <code>[col0, row0, col1, row1]</code>.</p>
+  <p>The one exception is an entrance, whose rectangle is in the retail scene's own field grid (<a href="#entrances">entrances</a>).</p>
+</section>
+
+<section class="doc-section" data-doc="the-base-scene">
+  <h3 id="the-base-scene">The base scene</h3>
+  <p>The base scene is the retail scene whose textures and meshes draw the map. The map is entered as an ordinary field entry of the base scene with a synthetic field layer laid over it (<a href="#the-synthetic-field-image">the synthetic field image</a>).</p>
+  <p>The base scene's VRAM, its geometry pack and its sound load as they would for the retail scene, which is what draws the map.</p>
+  <p>Its MAN - the scene's script bundle - does not run: no entry script, NPCs, object binds, shops or encounter table of the base scene take part.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>base.scene</code></td><td data-label="type">scene ref</td><td data-label="default">required</td><td>The base scene, <code>{ kind = "scene", name = "..." }</code> (a <code>DiscRef::Scene</code>). Its geometry pack is what <code>{ object = N }</code> meshes and <code>mesh</code> grounds index.</td></tr>
+      <tr><td><code>base.geometry</code></td><td data-label="type">string</td><td data-label="default"><code>"none"</code></td><td><code>"none"</code> or <code>"keep"</code>: whether the base scene's own environment draws under the map.</td></tr>
+      <tr><td><code>base.scenery</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Seat the base scene's animated props (<a href="expansion-pack-map-dressing.html#disc-animation-clips">disc animation clips</a>).</td></tr>
+    </tbody>
+  </table>
+  <p><code>base.geometry</code> chooses how much of the retail room stays visible:</p>
+  <table>
+    <thead><tr><th><code>geometry</code></th><th>What draws</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td><code>"keep"</code></td><td>The base scene's own placed objects, decoration cells and ground, under the map</td><td>A retail room re-purposed with new walls and zones</td></tr>
+      <tr><td><code>"none"</code></td><td>Only the map's own ground and props</td><td>A new layout in the base scene's materials</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="a-kept-rooms-floor">A kept room's floor</h4>
+  <p>Many retail rooms raise no floor through the tier grid at all: the tower floors' bases <code>teien</code>, <code>taiku2</code>, <code>korb3</code> and <code>chitei2</code> hold tier <code>0</code> on every tile. Their stairs, daises and terraces stand on cells flagged <code>0x800</code> whose kind-2 trigger records give the step (<a href="../subsystems/field-locomotion.html#floor-two-models">field locomotion: two floor models</a>).</p>
+  <p>The step is built into the room's own meshes, so a kept room (<code>geometry = "keep"</code>) walks right only with the records. The image keeps them:</p>
+  <ul class="bullets">
+    <li>The base map's kind-2 records whose tile lies on the pack map go into the image's trigger block.</li>
+    <li>The copied cells keep their <code>0x800</code> bit, and a pack record written over one keeps it too.</li>
+    <li>The floor sampler steps the player up the retail stair as it does in the retail room.</li>
+  </ul>
+  <p>The same step lifts what stands on the tile. A prop, a decoration, a scattered mesh and a decal on a flagged tile stand on its tier height plus the record's step at their own position (<code>legaia_engine_scene::expansion_map::KeptFloor</code>). So <code>offset[1] = 0</code> is the floor the player walks everywhere, on a kept room as on a map of its own.</p>
+  <p>The workbench's map preview reads the result back: its <code>floor</code> array is each tile's walk height at its centre and <code>kept_steps</code> the records the room carries.</p>
+</section>
+
+<section class="doc-section" data-doc="the-tile-layer">
+  <h3 id="the-tile-layer">The tile layer</h3>
+  <p>The tile layer is the map's floor plan: <code>rows</code> is a list of strings, one character per tile, and <code>legend</code> maps each character to a style. A space is void - no floor, every quarter wall - unless the legend names it, and a row shorter than the widest is padded with void.</p>
+  <p>That pair is the whole tile format, so a 2D painter reads and writes it 1:1: the painter's palette is the legend and its canvas is the rows.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>tiles.origin</code></td><td data-label="type">[int, int]</td><td data-label="default"><code>[16, 16]</code></td><td>Where map tile <code>[0, 0]</code> sits on the engine's <code>128 x 128</code> field grid, <code>[column, row]</code>. With <code>geometry = "keep"</code> it aligns the map with the base scene's own layout.</td></tr>
+      <tr><td><code>tiles.rows</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>One string per row, one character per tile.</td></tr>
+      <tr><td><code>tiles.legend</code></td><td data-label="type">table</td><td data-label="default">empty</td><td>What each character means: one style per character.</td></tr>
+    </tbody>
+  </table>
   <p>A worked example: a small walled room with a raised step, a half-walled tile and an opening in the east wall.</p>
 <pre><code>[tiles]
 origin = [16, 16]
@@ -128,22 +219,48 @@ table = "room_1"</code></pre>
     </svg>
     <figcaption>The rows above as the painter shows them. Each tile is four <code>64 x 64</code> quarters, so <code>h</code> walls only its top-left and bottom-right quarters; the opening at column 6 of row 3 is floor, which is where the exit sits.</figcaption>
   </figure>
-  <p>A legend style takes these keys:</p>
+  <h4 id="legend-styles">Legend styles</h4>
+  <p>A style says what a tile character stands for: its walls, its floor tier, and what draws on and over it.</p>
 <pre><code>"#" = { label = "wall", walls = "all" }
-"h" = { walls = ["tl", "br"] }
+"h" = { walls = ["tl", "br"] }          # two of the four quarters
 "^" = { height = 1, ground = { kind = "texture", tpage = 28, clut = 32576, tile = 0 } }
 "." = { ground = { kind = "base_cell", cell = [8, 11] } }
 "d" = { ground = { kind = "mesh", index = 4 } }
 "W" = { walls = "all", wall = { kind = "box", height = 160, tpage = 28, clut = 32576, tile = 2 } }</code></pre>
-  <ul class="bullets">
-    <li><strong><code>walls</code></strong> is <code>"none"</code>, <code>"all"</code>, or a list of quarters. A tile is four <code>64 x 64</code> sub-cells: <code>tl</code> low X / low Z, <code>tr</code> high X / low Z, <code>bl</code> low X / high Z, <code>br</code> high X / high Z - top-left to bottom-right in the painter's view.</li>
-    <li><strong><code>height</code></strong> is a tier, an index into <code>floor_heights</code>.</li>
-    <li><strong><code>ground</code></strong> is what draws on the floor: a <code>texture</code> (one <code>32 x 32</code> cell of the <code>8 x 8</code> atlas on texture page <code>tpage</code> through palette <code>clut</code>, all in the base scene's VRAM), a <code>base_cell</code> (the ground texture of one of the base scene's own cells, in its field-grid coordinates), or a <code>mesh</code> (a base-pack mesh stamped on the tile as a decoration cell). No <code>ground</code> draws nothing.</li>
-    <li><strong><code>wall</code></strong> is what stands on the tile so it can be seen (<a href="#visible-walls">visible walls</a>). It draws only: collision stays <code>walls</code>.</li>
-  </ul>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>label</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Painter label (<code>"stone floor"</code>). Carried, not read.</td></tr>
+      <tr><td><code>walls</code></td><td data-label="type">string or list</td><td data-label="default"><code>"none"</code></td><td><code>"none"</code>, <code>"all"</code>, or a list of the quarters that are wall.</td></tr>
+      <tr><td><code>height</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>The floor tier, an index into <code>floor_heights</code> (<code>0..16</code>).</td></tr>
+      <tr><td><code>ground</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>What draws on the floor. Unset draws nothing of the map's own; a kept base scene's geometry still draws.</td></tr>
+      <tr><td><code>wall</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>What stands on the tile so it can be seen (<a href="#visible-walls">visible walls</a>). It draws only: collision stays <code>walls</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>A tile is four <code>64 x 64</code> sub-cells, the quarters <code>walls</code> lists. They read top-left to bottom-right in the painter's view:</p>
+  <table class="narrow">
+    <thead><tr><th>Quarter</th><th>X</th><th>Z</th></tr></thead>
+    <tbody>
+      <tr><td><code>tl</code></td><td>low</td><td>low</td></tr>
+      <tr><td><code>tr</code></td><td>high</td><td>low</td></tr>
+      <tr><td><code>bl</code></td><td>low</td><td>high</td></tr>
+      <tr><td><code>br</code></td><td>high</td><td>high</td></tr>
+    </tbody>
+  </table>
+  <p><code>ground</code> takes one of three kinds:</p>
+  <table>
+    <thead><tr><th><code>ground</code></th><th>What draws</th></tr></thead>
+    <tbody>
+      <tr><td><code>{ kind = "texture", tpage, clut, tile }</code></td><td>One <code>32 x 32</code> cell of the <code>8 x 8</code> atlas on texture page <code>tpage</code> through palette <code>clut</code>, all in the base scene's VRAM.</td></tr>
+      <tr><td><code>{ kind = "base_cell", cell = [x, z] }</code></td><td>The ground texture of one of the base scene's own cells, in its field-grid coordinates.</td></tr>
+      <tr><td><code>{ kind = "mesh", index }</code></td><td>A base-pack mesh stamped on the tile as a decoration cell.</td></tr>
+    </tbody>
+  </table>
 
-  <h3 id="tiers-are-corner-heights">Tiers are corner heights</h3>
-  <p>The retail floor is a vertex grid, not a set of flat tiles. The sampler <code>FUN_80019278</code> reads a tile's tier as the height at its <strong>low-X / low-Z corner</strong> and interpolates across the cell from the four corner tiles' tiers (<a href="../subsystems/field-locomotion.html">field locomotion</a>); the ground mesh is built the same way. A cell is flat only where its four corners agree, so a raised block of <code>N x N</code> tiles is flat over its first <code>(N-1) x (N-1)</code> cells and slopes along its edges. The player walks the same surface the ground draws. Void tiles take the tier of a floor neighbour above or to the left, so the map's own edges stay level.</p>
+  <h4 id="tiers-are-corner-heights">Tiers are corner heights</h4>
+  <p>The retail floor is a vertex grid, not a set of flat tiles. The sampler <code>FUN_80019278</code> reads a tile's tier as the height at its <strong>low-X / low-Z corner</strong> and interpolates across the cell from the four corner tiles' tiers (<a href="../subsystems/field-locomotion.html#floor-two-models">field locomotion: two floor models</a>); the ground mesh is built the same way.</p>
+  <p>A cell is flat only where its four corners agree, so a raised block of <code>N x N</code> tiles is flat over its first <code>(N-1) x (N-1)</code> cells and slopes down along its high-X and high-Z edges. The player walks the same surface the ground draws.</p>
+  <p>Void tiles take the tier of a floor neighbour above or to the left, so the map's own edges stay level.</p>
   <figure class="diagram">
     <svg viewBox="0 0 560 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A six by six grid of tile corners with a three by three block of tier-1 tiles. Each corner dot carries the tier of the tile whose low corner it is. The four cells inside the block whose corners are all 1 are flat and raised; the twelve cells around them, including the block's own last row and column and the ring just above and left of it, are hatched as slopes; the rest are flat at tier 0">
       <defs>
@@ -196,387 +313,88 @@ table = "room_1"</code></pre>
   </figure>
 </section>
 
-<section class="doc-section" id="the-base-scene" data-doc="the-base-scene">
-  <h2>The base scene</h2>
-  <p>The map is entered as an ordinary field entry of the base scene with a synthetic field layer laid over it. The base scene's VRAM, its geometry pack and its sound load as they would for the retail scene, which is what draws the map. Its MAN does not run: no entry script, NPCs, object binds, shops or encounter table of the base scene take part.</p>
+<section class="doc-section" data-doc="visible-walls">
+  <h3 id="visible-walls">Visible walls</h3>
+  <p>Collision walls are invisible by themselves. A legend style's <code>wall</code> is what stands on the tile so it can be seen; it draws on every tile of that style, in one of two kinds:</p>
   <table>
-    <thead><tr><th><code>geometry</code></th><th>What draws</th><th>Use</th></tr></thead>
+    <thead><tr><th><code>wall</code></th><th>What draws</th></tr></thead>
     <tbody>
-      <tr><td><code>"keep"</code></td><td>The base scene's own placed objects, decoration cells and ground, under the map</td><td>A retail room re-purposed with new walls and zones</td></tr>
-      <tr><td><code>"none"</code></td><td>Only the map's own ground and props</td><td>A new layout in the base scene's materials</td></tr>
+      <tr><td><code>{ kind = "box", height, tpage, clut, tile }</code></td><td>A box the tile's size, <code>height</code> world units tall (<code>1..=512</code>), each side and the top textured with one <code>32 x 32</code> atlas cell of the base scene's VRAM (the three words of a <code>texture</code> ground). Faces taller than <code>128</code> units stack.</td></tr>
+      <tr><td><code>{ kind = "mesh", index }</code></td><td>The base scene's geometry-pack mesh <code>index</code>.</td></tr>
     </tbody>
   </table>
-</section>
-
-<section class="doc-section" id="the-synthetic-field-image" data-doc="the-synthetic-field-image">
-  <h2>The synthetic field image</h2>
-  <p>The engine bakes the tile layer into a <code>.MAP</code>-shaped image in the layout of the <a href="field-map.html">per-scene field map</a> and seats it on the scene; every <code>.MAP</code> reader - collision grid, floor sampler, placements, decoration cells, ground - parses it unchanged. The image is the modder's layout run through the documented format: <code>0x12000</code> bytes of map plus the <code>0x800</code>-byte fallback window after it.</p>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">+0x00000</span><span class="bm-name">object records</span><span class="bm-size">0x4000</span></div>
-    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">+0x04000</span><span class="bm-name">collision grid</span><span class="bm-size">0x4000</span></div>
-    <div class="bm-cell" style="--w:16"><span class="bm-off">+0x08000</span><span class="bm-name">object cells</span><span class="bm-size">0x8000</span></div>
-    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x10000</span><span class="bm-name">trigger block</span><span class="bm-size">0x2000</span></div>
-    <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x12000</span><span class="bm-name">window</span><span class="bm-size">0x800</span></div>
-  </div>
-  <p class="dg-note">To scale. The window is where a retail scene's <code>.PCH</code> walk-on triggers land.</p>
-  <table>
-    <thead><tr><th>Region</th><th>What the map writes</th></tr></thead>
-    <tbody>
-      <tr><td><code>+0x04000</code> collision grid</td><td>Tile <code>(c, r)</code>'s tier in byte <code>(c, r)</code>'s low nibble; its wall quarters in byte <code>(c, r + 1)</code>'s high nibble. Everything off the map is wall.</td></tr>
-      <tr><td><code>+0x00000</code> object records</td><td>One record per distinct ground texture, decoration mesh and prop.</td></tr>
-      <tr><td><code>+0x08000</code> object cells</td><td>Each tile's record index; the draw gates are derived by the grid-mark refresh.</td></tr>
-      <tr><td><code>+0x10000</code> trigger block</td><td>The empty four-table header chain.</td></tr>
-      <tr><td><code>+0x12000</code> fallback window</td><td>Zeros: no <code>.PCH</code> triggers. Exits and zones run in the pack runtime instead.</td></tr>
-    </tbody>
-  </table>
-  <h3 id="wall-nibble-shift">One grid byte, two tiles</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">bits 7..4</span><span class="bm-name">wall quarters of tile (c, r - 1)</span><span class="bm-size">br bl tr tl</span></div>
-    <div class="bm-cell" style="--w:1"><span class="bm-off">bits 3..0</span><span class="bm-name">tier of tile (c, r)</span><span class="bm-size">0..15</span></div>
-  </div>
-  <p>The one-row shift of the wall nibble is the wall probe's <code>+2</code> Z bias (<a href="../subsystems/field-locomotion.html">field locomotion</a>): the probe reads a point's wall bits from the grid row below the one its floor nibble sits in, so a wall painted on tile row <code>r</code> is stored in byte row <code>r + 1</code>. That is why a map keeps one free grid row below it: the <code>origin</code> row plus the map's height must stay under 127.</p>
-  <p>The draw gates come out of the record flags the way they do on a retail map. <code>FUN_80017BEC</code> mirrors flag bit <code>0x1</code> into cell bit <code>0x1000</code> (the ground heightfield's gate) and bit <code>0x2</code> into <code>0x2000</code> (the decoration / placed-object gate), and clears flag bit <code>0x1</code> when the record's <code>+0x16</code> countdown is zero. On a ground record <code>+0x16</code> is the palette word, which is never zero for a real palette, so a textured tile keeps its gate.</p>
-  <table>
-    <thead><tr><th>Record</th><th>Flags</th><th>Fields</th></tr></thead>
-    <tbody>
-      <tr><td>Ground texture</td><td><code>0x0001</code></td><td><code>+0x14</code> atlas cell, <code>+0x15</code> tpage, <code>+0x16</code> clut</td></tr>
-      <tr><td>Decoration mesh</td><td><code>0x0012</code></td><td><code>+0x10</code> pack mesh</td></tr>
-      <tr><td>Wall</td><td><code>0x0012</code> (<code>0x0013</code> on a textured tile)</td><td><code>+0x10</code> wall mesh, the tile's ground texture</td></tr>
-      <tr><td>Prop</td><td><code>0x0016</code> (<code>0x0017</code> on a textured tile)</td><td><code>+0x00..+0x0C</code> offset and rotation, <code>+0x10</code> pack mesh, the tile's ground texture</td></tr>
-    </tbody>
-  </table>
-  <p>A cell names one record, so a prop's record also carries the ground texture of the tile it stands on, and a tile holds at most one prop.</p>
-</section>
-
-<section class="doc-section" id="props" data-doc="props">
-  <h2>Props</h2>
-<pre><code>[[props]]
-mesh = { object = 7 }                       # base geometry pack mesh 7
-tile = [2, 2]
-offset = [0, 0, 0]                          # world units from the tile centre, y up
-rotation = [0.0, 45.0, 0.0]                 # degrees; y is the yaw
-scale = 0.75                                # uniform; 1 when left out
-solid = true                                # close the prop's tile
-top = 64                                    # standable: a floor 64 units up
-footprint = [128, 128]                      # the top's extent, world units</code></pre>
-  <p><code>mesh</code> takes four forms:</p>
-  <table>
-    <thead><tr><th>Form</th><th>Mesh</th></tr></thead>
-    <tbody>
-      <tr><td><code>{ object = N }</code></td><td>Mesh <code>N</code> of the base scene's geometry pack.</td></tr>
-      <tr><td><code>{ scene = "town01", object = N }</code></td><td>Mesh <code>N</code> of any field scene's pack (<a href="#meshes-from-other-scenes">meshes from other scenes</a>).</td></tr>
-      <tr><td><code>{ tmd = { kind = "tmd", prot = P, index = N } }</code></td><td>Mesh <code>N</code> of the pack held in PROT entry <code>P</code>, whichever scene's block holds it.</td></tr>
-      <tr><td><code>{ asset = "models/x.glb", colors = 256 }</code></td><td>A glTF model the pack carries (<a href="#model-assets">model assets</a>).</td></tr>
-    </tbody>
-  </table>
-  <p><code>scale</code> folds into the prop's model matrix after its rotation, where a retail placed object's render scale lands. Props carry no collision box of their own: <code>solid</code> closes the tile. <code>animate</code> and <code>light</code> are the prop's <a href="#animated-props">animators</a> and <a href="#lights">light</a>. A cell names one record, so a prop whose tile's cell already draws a mesh (a kept retail cell, a wall, a mesh ground) anchors its record on the nearest free tile within three, its offset carrying the draw back; only with none in reach does it replace the mesh, and the entry logs it.</p>
-  <p>The prop's record carries its anchor tile's ground texture (the style's, or on a kept map the texture the retail record drew), so a prop on a kept floor leaves no hole. Records <code>1..=3</code> stay unwritten, so the record layout stays where every built map already has it; retail draws a placed record on those ids like any other. A prop's height offset is from the floor the player walks on its tile: <code>0</code> stands it on the floor.</p>
-  <h3 id="a-kept-rooms-floor">A kept room's floor</h3>
-  <p>Many retail rooms raise no floor through the tier grid: their stairs, daises and terraces stand on cells flagged <code>0x800</code> whose kind-2 trigger records give the step. A kept room (<code>geometry = "keep"</code>) carries those records into its image, so the player walks the retail floor, and props, decorations and decals on a flagged tile stand on the same step (<code>KeptFloor</code>). The workbench's map preview shows each tile's walk height (<code>floor</code>).</p>
-  <h3 id="standable-props">Standable props</h3>
-  <p>A prop with a <code>top</code> is a floor box: a flat surface <code>top</code> world units up (the <code>floor_heights</code> convention) over its <code>footprint</code>, centred on the tile centre plus <code>offset</code>, the whole tile when the footprint is left out. It does not close its tile, so <code>solid</code> is unread.</p>
-  <p>The floor sampler (<code>World::sample_field_floor_height</code>, the <code>FUN_80019278</code> port, and its camera-ladder sibling) answers the higher of the grid floor and the top inside the box. The tier grid is untouched: a top is not a corner height, so it neither slopes into its neighbours nor bends the ground mesh around it, which is why it is a separate surface rather than a raised tier. The prop's mesh draws on the tile's floor as before; matching <code>top</code> to the mesh's visible height is the modder's call.</p>
-  <p><b>Resting placement.</b> <code>on = "&lt;id&gt;"</code> sets an item's lowest point on another prop's or decoration's top (a standable <code>top</code>, else its mesh's highest point), <code>offset[1]</code> lifting it from there; the engine resolves it from the meshes' vertices at map load (<code>map_rest::rest_on</code>). The resting check (<code>map_rest::rest_issues</code>) reports an item more than <code>10</code> units over the highest ground under its footprint that is not on the top of the support its footprint is most over: floating, hovering over or sunk into a top, or overhanging it. A flat card (a flame, a sprite tree) is read from its origin, not its lowest vertex. Every <code>[[scatter]]</code> mesh and <code>[[edges]]</code> run is judged over its placements and reported once at its worst. <code>hangs = true</code> on an item, a brush or a run passes it over: a lantern on a chain, sconces on a wall.</p>
-  <table>
-    <thead><tr><th>Mover</th><th>On a standable prop</th></tr></thead>
-    <tbody>
-      <tr><td>Action movement</td><td>Stands, walks across, climbs a rise up to its step height, jumps onto a taller top and lands on it, falls off its edge.</td></tr>
-      <tr><td>The retail walk</td><td>Refused at the edge of any top higher than the one it stands on: the walk climbs nothing. Walking off a top is not refused.</td></tr>
-      <tr><td>NPC patrols</td><td>Walk the sampled floor; route them around a top.</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<section class="doc-section" id="npcs" data-doc="npcs">
-  <h2>NPCs</h2>
-<pre><code>[[npcs]]
-id = "tower_guide"                              # the quest talk key
-model = { kind = "npc", scene = "tower", index = 3 }
-tile = [7, 8]
-facing = 0                                      # compass sector, 0..8
-clip = 2                                        # optional idle clip id
-patrol = [[9, 8], [9, 6]]                       # optional loop of tiles
-walk_clip = 4                                   # optional clip a patrol leg plays
-line = "tower_guide_hello"                      # a dialog.toml line
-shop = "tower_dealer"                           # optional: a cards.toml dealer</code></pre>
-  <p>An NPC is not an asset. A retail NPC is one record of its scene's MAN actor placement list, whose model byte indexes the scene's model pool and whose clip byte names a record of the scene's ANM bundle (<a href="anm.html">ANM</a>, <a href="../subsystems/script-vm.html">script VM</a>). A pack NPC borrows one by coordinate, <code>{ kind = "npc", scene, index }</code>, the placement's partition-1 index - the slot the site's <a href="../npcs.html">NPC page</a> lists; <code>0</code> is the scene controller. Its model and idle clip come from that record; <code>clip</code> overrides the clip with another record of the same bundle (id = record + 1). The model scene must be the base scene - the mesh indexes the base scene's pool and samples its VRAM - unless the placement is a party member or save point (model byte <code>0xF0</code> and up), whose mesh is the resident global pool.</p>
-  <p>At entry the engine reads each NPC's placement off the disc (<code>expansion_map::resolve_map_npcs</code>) and seats it as an actor placement of its own, slot <code>1 + n</code> for the map's <code>n</code>th NPC (<code>map::npc_slot</code>): the pack map runs no MAN, so nothing else holds those slots. From there the NPC is a field NPC on every path a retail one takes:</p>
-  <table>
-    <thead><tr><th>Path</th><th>What reads the pack NPC</th></tr></thead>
-    <tbody>
-      <tr><td>Draw</td><td>The live-scene placement list (<code>npc_catalog::live_scene_placements</code>, <code>catalog_live_scene_npcs</code>) both hosts build their NPC meshes and clips from, posed by the base scene's ANM bundle.</td></tr>
-      <tr><td>Collision</td><td>Its anchor in <code>World::npcs.positions</code>: the moving-actor box (<code>FUN_801CFC40</code>'s moving arm, &plusmn;40 units) blocks the player as a village NPC does.</td></tr>
-      <tr><td>Talk</td><td>The facing probe (<code>FUN_801CF9F4</code>'s port) picks it on Cross; <code>World::trigger_field_interact</code> turns it to the player and hands the talk to the map.</td></tr>
-      <tr><td>Patrol</td><td>A loop of scripted walk legs through the motion VM (<code>World::start_field_npc_motion</code>): tile, each waypoint, back, each leg cueing <code>walk_clip</code> the way a <code>4C 51</code> walk cues its move clip. A leg starts only while no dialogue holds the field.</td></tr>
-    </tbody>
-  </table>
-  <p>Talking to an NPC raises the quest event <code>Talked(id)</code> (<code>World::expansion_talked</code>), so a quest naming the NPC as <code>giver</code> or in a <code>talk</code> objective advances (<a href="expansion-pack-quests.html">quests</a>), and runs its <code>line</code> through the pack dialogue runner (<code>World::expansion_say</code>). When the talk starts, completes or reminds a quest that has a line of its own, that line is the answer and the NPC's <code>line</code> is not said before it: one box per talk. An NPC with a <code>shop</code> opens that counter instead: an <code>items.toml</code> shop id the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>), a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>); an id that is both opens the item shop. It says its <code>line</code> only when the counter cannot open. An NPC with a <code>cutscene</code> plays it in place of its line, and one whose <code>present</code> gate is shut stays off the map for the visit (parked on retail's off-map hide box) until a cutscene's <code>show</code> step brings it on.</p>
-</section>
-
-<section class="doc-section" id="visible-walls" data-doc="visible-walls">
-  <h2>Visible walls</h2>
-  <p>A legend style's <code>wall</code> draws on every tile of that style:</p>
+  <p>Two cases are refused:</p>
   <ul class="bullets">
-    <li><code>{ kind = "box", height, tpage, clut, tile }</code> - a box the tile's size, <code>height</code> world units tall, each side and the top textured with one <code>32 x 32</code> atlas cell of the base scene's VRAM (the three words of a <code>texture</code> ground). Faces taller than <code>128</code> units stack.</li>
-    <li><code>{ kind = "mesh", index }</code> - the base scene's geometry-pack mesh <code>index</code>.</li>
+    <li>A scene whose geometry the field load's descriptor walk cannot enumerate has no pack length to append a box to, and a box on it is refused at entry.</li>
+    <li>A tile holds one cell mesh, so a style cannot carry both a <code>mesh</code> ground and a <code>wall</code>.</li>
   </ul>
-  <p>The box is built when the map loads (<code>expansion_map::wall_box_tmd</code>): the pack carries the five numbers, and the engine runs them through the Legaia TMD encoder. The scene's resource build appends each distinct box to the base scene's geometry pack after the pack's own meshes, so box <code>k</code> is pack mesh <code>geometry_len + k</code>, where <code>geometry_len</code> is the pack's length as the field load's descriptor walk registers it (<code>scene_resources::field_geometry_pack</code>). Each wall tile is a decoration cell naming that mesh, which both hosts draw through the ordinary decoration-cell path.</p>
-  <p>A scene whose geometry the descriptor walk cannot enumerate has no length to append to, and a box on it is refused at entry. A tile holds one cell mesh, so a style cannot carry both a <code>mesh</code> ground and a <code>wall</code>.</p>
+  <h4 id="walls-between-floors">A wall between two floor heights</h4>
+  <p>A wall cell draws at the mean of its four corner tiles' floor heights, as every decoration cell does, so a box on the edge between two floors would stand clear of the lower one. The box therefore reaches on down to its cell's lowest corner (<code>wall_box_tmd_from</code>).</p>
+  <p>That is what lets a wall take the tier of the floor on its north or west side. Tiers are corner heights (<a href="#tiers-are-corner-heights">above</a>), so a wall on another tier than that floor would tilt the floor's last row up or down into it, while the wall's own cell can slope unseen under its box.</p>
+  <p>A wall between a terrace and the lower hall south of it stands on the terrace's tier and meets the hall's floor.</p>
+  <details class="disclosure">
+    <summary>How the engine builds a wall box</summary>
+    <div class="disclosure-body">
+      <p>The box is built when the map loads (<code>legaia_engine_scene::expansion_map::wall_box_tmd</code>): the pack carries the five numbers, and the engine runs them through the Legaia TMD encoder.</p>
+      <p>The scene's resource build appends each distinct box to the base scene's geometry pack after the pack's own meshes. Box <code>k</code> is pack mesh <code>geometry_len + k</code>, where <code>geometry_len</code> is the pack's length as the field load's descriptor walk registers it (<code>scene_resources::field_geometry_pack</code>).</p>
+      <p>Each wall tile is a decoration cell naming that mesh, which both hosts draw through the ordinary decoration-cell path.</p>
+    </div>
+  </details>
+</section>
 </section>
 
-<section class="doc-section" id="meshes-from-other-scenes" data-doc="meshes-from-other-scenes">
-  <h2>Meshes from other scenes</h2>
-  <p>A mesh from another scene's pack samples that scene's VRAM, which the map does not load. At entry the engine builds the source scene's field resources, takes the mesh and relocates what it samples (<code>expansion_map::detail</code>):</p>
-  <ol class="bullets">
-    <li>For every texture page its primitives read, the bounding rectangle of their UVs; for every palette, its 16 or 256 entries.</li>
-    <li>Each the map's VRAM already holds word for word stays put - the boot-resident system UI, a page two scenes share.</li>
-    <li>The rest are copied into free VRAM (<code>VramAlloc</code>) and the primitives' CLUT, page and UV words are rewritten to the copies.</li>
-  </ol>
-  <p>Free VRAM is what the base scene's build leaves unwritten (its TIMs, the system UI, the effect-texture pool and the field character atlas count as written), minus the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page. A texture rectangle stays inside one page and a palette starts on a 16-halfword boundary. The copies are written by the scene's resource build after its own uploads, so both hosts and every rebuild - a battle's return included - carry them, and the base scene's own words are never written.</p>
-</section>
+<section class="doc-section" id="part-zones" data-doc="-">
+  <h2>Part 2: ways in, ways out and zones</h2>
+  <p>A map is reached and left through tile rectangles. This part covers where the player arrives, the rectangles on the map that lead out or raise events, the gates that open and shut them, and the rectangles in retail scenes that lead in.</p>
 
-<section class="doc-section" id="model-assets" data-doc="model-assets">
-  <h2>Model assets</h2>
-  <p><code>{ asset = "path" }</code> names a glTF 2.0 file under the pack's <code>assets/</code>, converted at entry (<code>expansion_map::gltf</code>): the default scene's node tree is baked into the vertices, triangle primitives (<code>POSITION</code>, <code>TEXCOORD_0</code>, <code>indices</code>) become <code>Ft3</code> primitives, and a material's PNG <code>baseColorTexture</code> is box-filtered to at most <code>256 x 256</code>, median-cut to <code>colors</code> (16 or 256) and written into free VRAM as a 4bpp or 8bpp page. One glTF unit is <code>100</code> world units, <code>+Y</code> up; at most <code>16384</code> triangles. Skins, morph targets and animations are not read.</p>
-  <p>A model is always palettised: there is no full-colour path, which keeps it inside the scene's one shading law - PSX mode snaps and dithers it like the disc's meshes, clean mode draws the same texels without the snap. <code>scripts/models/generate_ember_crystal.py</code> writes the sample pack's crystal as a worked example.</p>
-</section>
+<section class="doc-section" data-doc="exits-triggers-and-encounter-zones">
+  <h3 id="exits-triggers-and-encounter-zones">Exits, triggers and encounter zones</h3>
+  <p>Exits, triggers and encounter zones are all tile rectangles on the map. Zones fire on <strong>entry</strong> - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
 
-<section class="doc-section" id="decorations" data-doc="decorations">
-  <h2>Decorations</h2>
-  <p>A tile holds one prop but any number of decorations. They draw only. When the map loads, every decoration of a tile is baked with the tile's own cell mesh into one mesh (<code>tmd_ops::bake</code>, each part's primitives byte for byte, only its vertices moved), drawn through the ordinary decoration-cell path on both hosts. Three sections paint them, expanding deterministically into one list:</p>
-<pre><code>[[decor]]                                   # one at a time
-mesh = { scene = "town01", object = 34 }
-tile = [1, 9]
-offset = [-30, 0, -36]
-
-[[scatter]]                                 # a seeded brush
-rect = [1, 1, 13, 11]
-on = ".,"
-density = 0.45                              # expected meshes a tile
-seed = 1101
-jitter = 44
-scale = [0.5, 0.9]
-meshes = [{ mesh = { scene = "rugi", object = 18 }, weight = 2 }, { mesh = { object = 27 } }]
-
-[[edges]]                                   # along wall edges
-mesh = { scene = "rugi", object = 15 }
-walls = "#"
-every = 3
-inset = 6
-y = 120</code></pre>
-  <p>A brush paints floor tiles, and a walled tile only when its <code>on</code> names that tile's character (a forest's trees on the thicket that walls a path in). A brush's draw for a tile is a pure function of its seed, its index and the tile; an edge copy is pushed against the walled side and turned to face the room. Limits: 8192 decorations a map, 32 a tile. A map decorated on more tiles than it has free records (of 508) bakes cells of <code>c x c</code> tiles onto one anchor tile each. Decorations on the tile a placed prop's record anchors on are left out, with a validator warning.</p>
-  <h3 id="organic-placement">Organic placement</h3>
-  <p>Scatter brushes jitter, turn, scale and tilt each mesh, and a <code>cluster = { centre, radius, falloff }</code> thins a brush from a dense centre to a sparse rim, and a <code>clearance = { radius, front, keep }</code> thins it round the walkable floor (below). Edge runs take <code>jitter</code>, <code>yaw_jitter</code>, <code>scale_range</code> and a <code>seed</code>; decal brushes jitter position, yaw and size.</p>
-  <h3 id="clearance">Clearance</h3>
-  <p>The follow camera stands on a map's <code>-Z</code> side (the top of the painter's grid) looking toward <code>+Z</code>, so a forest scattered on the thicket that walls a path in stands trunks and canopies between the camera and the path. A brush's <code>clearance</code> keeps them off: a band <code>radius</code> tiles wide to the sides and behind every walkable tile and <code>front</code> tiles deep toward the camera keeps <code>keep</code> of the brush's density, ramping back to full at half the band again past it. The West Voz Forest is laid out the same way. The camera-occlusion fade covers decorations like any field geometry, but it arms only when the player is completely hidden - a canopy that half covers them is what the clearance is for.</p>
-  <h3 id="decals">Decals</h3>
-<pre><code>[[decals]]
-cell = { tpage = 28, clut = 32577, tile = 4 }
-rect = [1, 1, 6, 5]      # a brush; or tile = [c, r]
-density = 0.9
-size = [90, 90]
-sides = 9                # 4 = rectangle, 3..=16 a polygon
-span = 1                 # atlas cells a side</code></pre>
-  <p>A decal is a flat textured polygon in the floor plane - crack, moss, stain, rune - built at load and baked into its tile's cell like any decoration. It also caps a mesh: the Sky Gardens Tower's pillar tops are authored as untextured black <code>G4</code> faces (the tower's ceiling hides them from the retail camera), so the Atrium's pillars wear octagonal stone decals at their tops.</p>
-</section>
-
-<section class="doc-section" id="animated-props" data-doc="animated-props">
-  <h2>Animated props</h2>
-<pre><code>animate = [{ kind = "spin", period = 300 }, { kind = "bob", amplitude = 10, period = 150, phase = 0.25 }]
-# also: sway (axis, degrees), orbit (radius), pulse (amount)</code></pre>
-  <p>Each animator is a pure function of <code>World::frame</code>; <code>phase</code> is a fraction of the period, and a prop's animators compose in list order. The pose reaches both hosts through the placed-draw tables they already fold in each frame - <code>World::object_draw_turn_matrices</code> and <code>object_draw_displacements</code> - under a record key of the prop's own (<code>PROP_RECORD_BASE + n</code>). Animation is draw only: collision and standable tops stay where the prop rests. </p>
-  <h3 id="disc-animation-clips">Disc animation clips</h3>
-  <p>A disc-animated object is a scene actor in retail, a MAN placement with a clip. A pack map gets one as an <code>[[npcs]]</code> entry with <code>scenery = true</code> - drawn and clip-played by both hosts' NPC draw, with no anchor (nothing collides with it, nothing talks to it) - or by <code>base = { ..., scenery = true }</code>, which seats every animated, non-talking, non-door placement of the base scene's MAN where its header places it. A kept retail room otherwise stands still, since a pack map runs no MAN.</p>
-</section>
-
-<section class="doc-section" id="lights" data-doc="lights">
-  <h2>Lights</h2>
-<pre><code>[lighting]
-mood = "cave"                               # day, dusk, night, cave
-lamps = [{ tile = [7, 6], offset = [0, 140, 0], color = [110, 160, 255], radius = 760, flicker = 0.1, period = 40 }]
-
-[[props]]
-light = { color = [255, 150, 70], radius = 560, flicker = 0.25, period = 18 }
-
-# a slow, even breath instead of a flame's waver (a rootlight shrub)
-lamps = [{ tile = [12, 9], offset = [0, 40, 0], color = [120, 255, 150], radius = 360, breathe = 0.6, breathe_period = 260 }]</code></pre>
-  <p>Enhanced lighting lights a pack map as it lights a retail scene - from the emitter primitives of the meshes it draws, so a torch carried in from another scene lights its wall - plus the map's lamps and prop lights. <code>mood</code> stands in for the base scene's under the time of day <code>Auto</code>. <code>flicker</code> wavers a light like a flame; <code>breathe</code> swells and fades it evenly every <code>breathe_period</code> frames (default 240), each light at its own place in the breath, and its halo breathes with it. Both hosts read mood and lights through one kernel (<code>engine-screens::field_frame</code>). With enhanced lighting off the map renders retail-faithful: baked colours, no lamps, and no emitter marked <code>with_lighting</code>.</p>
-</section>
-
-<section class="doc-section" id="animated-materials" data-doc="animated-materials">
-  <h2>Animated materials</h2>
-<pre><code>[[materials]]
-kind = "cycle"        # palette cycling: clut, start, count, period, reverse
-[[materials]]
-kind = "hsv"          # hue / brightness: clut, start, count, period, hue, value
-[[materials]]
-kind = "tint"         # standing recolour: clut, start, count, hue, value, color = [r, g, b]
-[[materials]]
-kind = "scroll"       # texel scrolling: cell = { tpage, clut, tile }, dx, dy, period</code></pre>
-  <p>A material rewrites words of the scene's VRAM each frame (<code>World::step_expansion_materials</code>, inside the field VRAM step both hosts run and re-upload after), from a capture of the words it first found, so every primitive sampling them animates. <code>hsv</code> runs the retail mode-3 HSV cell kernel; <code>tint</code> recolours entries once and holds them (a static hue turn and brightness shift through that kernel, then a per-channel multiply, <code>128</code> unchanged), so a kept room's art takes the map's mood; <code>scroll</code> rotates an atlas cell by whole texels - texture flowing over still geometry; a floor that moves is a <a href="#living-ground">ground motion</a>. A material with <code>from = "scene"</code> names a palette or cell in that scene's VRAM, resolved at load to the copy made for a mesh carried in from it (<code>detail::resolve_materials</code>) - so a scrolling water or cycling lava texture can come from another scene.</p>
-</section>
-
-<section class="doc-section" id="living-ground" data-doc="living-ground">
-  <h2>Living ground</h2>
-<pre><code>[[ground_motion]]
-kind = "swell"        # breathe, swell or ripple
-chars = "LlQ"         # legend characters whose tiles move
-amplitude = 10        # world units either side of rest
-period = 150          # frames a cycle
-phases = 4            # phase steps: ladder rungs per tier
-wavelength = 4.0      # tiles crest to crest
-angle = 0.0           # swell direction, 0 = +Z; a ripple takes centre = [x, z]</code></pre>
-  <p>A living floor moves its <strong>geometry</strong>, not its texture - the way retail animates its own. <code>jou</code>'s organic floor, <code>jouina</code>'s pulsing path and <code>concnow</code>'s flesh pits ride the scene's floor-height ladder, which field-VM op <code>4C 90</code> sets oscillating one rung at a time; the ground pass takes every ground vertex's corner tile through the live ladder each frame, the decoration sweep lifts decoration cells by it, and the floor sampler reads it, so what moves is drawn and walked as one shape (<a href="../subsystems/script-vm-menuctrl.html">menu-control nibble 9</a>).</p>
-  <p>A ground motion takes free rungs of the sixteen - one per phase step for every tier its characters stand on, each resting at that tier's height - writes its tiles' collision nibbles as those rungs, and every tick the world sets them to rest plus the wave (<code>ActiveMap::ground_motion_ladder</code>). Both hosts already redraw the ground and decoration cells from the live ladder, so neither draws anything new. <code>breathe</code> moves every tile together, <code>swell</code> rolls crests along <code>angle</code>, <code>ripple</code> spreads rings from <code>centre</code>; a step lags the one before by <code>period / phases</code> frames. The wave is the closed form of retail's rung oscillator <code>FUN_801DA930</code> (constant acceleration toward rest, no damping: parabolic arcs), integer arithmetic on <code>World::frame</code>.</p>
-  <p>As in retail, the party rides a walkable moving floor (the validator warns past 24 units), a still tile beside a moving one leans toward it, and placed props stand still. A terrain map, or one without its own <code>floor_heights</code>, takes none. The sample pack's Atrium dais ripples out from the Warden's Stone and the Ember Stair's lava heaves; <code>scroll</code> stays for texture flowing over still geometry - the terrain's water - as retail's own water is a VRAM animation.</p>
-</section>
-
-<section class="doc-section" id="fog" data-doc="fog">
-  <h2>Fog</h2>
-<pre><code>[fog]
-regions = [{ rect = [1, 1, 13, 3], angle = 90.0, spread = 40.0, speed = 18 }]</code></pre>
-  <p>Arms the retail field fog pool over the map: each region becomes a MAN-section-4 region record and the ambient particle gate goes up (<code>World::arm_expansion_fog</code>). The wisps are the pool's own, drawn by both hosts through <code>World::fog_render_step</code>; the pool draws from the world's random stream as retail's does.</p>
-</section>
-
-<section class="doc-section" id="surround" data-doc="surround">
-  <h2>Surround</h2>
-<pre><code>[surround]
-ground = { tpage = 5, clut = 30720, tile = 0 }      # the drop's floor, one cell a tile
-side = { tpage = 11, clut = 32523, tile = 38 }      # the floor edge's face down to it
-depth = 448                                         # world units below tier 0
-reach = 8                                           # tiles past the map's edges
-shade = 72                                          # vertex colour, 128 = the texel as is
-backdrop = { tpage = 11, clut = 32523, tile = 38, height = 1152, distance = 2, sides = "esw", shade = 96, fade = 0 }</code></pre>
-  <p>A map with no base geometry draws nothing past its floor, which a follow camera at its edge frames as a black void. The surround lays a flat ground <code>depth</code> below tier <code>0</code> on every void tile and up to <code>reach</code> tiles past the map, with <code>side</code> a face from the floor's edge down to it, so the floor reads as a ledge. <code>backdrop</code> stands a wall <code>distance</code> tiles past the map along its <code>sides</code>, rising to <code>height</code> and darkening over its top two fifths to <code>fade</code>: the far side of a hall the camera looks over. The default <code>"esw"</code> leaves the camera's <code>-Z</code> side open. Both are drawn, never walked, through the decoration-cell path (<code>expansion_map::surround</code>).</p>
-</section>
-
-<section class="doc-section" id="ceiling" data-doc="ceiling">
-  <h2>Ceiling</h2>
-<pre><code>[ceiling]
-height = 2048                                    # world units above tier 0
-cell = { tpage = 11, clut = 32517, tile = 27 }   # the underside, one cell a tile
-shade = 48
-chain = { tpage = 11, clut = 32517, tile = 27, width = 6, shade = 64, items = ["lantern_hall"] }</code></pre>
-  <p>A room built from scratch has no ceiling, so a lantern marked <code>hangs</code> hangs from nothing. <code>chain</code> gives every hung prop and decoration named in <code>items</code> (every one when <code>items</code> is empty) a square shaft <code>width</code> units across from the item's top up to <code>height</code>; <code>items</code> keeps chains off wall-mounted items such as banners. The chain does not follow a prop's <code>sway</code>.</p>
-  <p><code>cell</code> draws a flat underside over the map's rectangle at <code>height</code>, wound to face down, so only a camera below it sees it. The follow camera looks down from above the walls, so it never sees the underside, and the camera-occlusion gate leaves out faces seen only from beneath. Both go in through the decoration bake and draw on both hosts. The validator holds <code>height</code> to <code>1..=4096</code>, the atlas cells to <code>0..64</code> and <code>width</code> to <code>1..=64</code>, and errors on an <code>items</code> id that names no hung prop or decoration.</p>
-</section>
-
-<section class="doc-section" id="particles" data-doc="particles">
-  <h2>Particles</h2>
-<pre><code>[[emitters]]
-kind = "embers"          # embers, sparkles, dust, leaves, drips, smoke
-rect = [3, 4, 3, 4]
-height = [40, 90]
-count = 14
-seed = 11
-# optional over the kind's preset: life, velocity, spread, gravity, sway,
-# size, color, color_end, additive
-with_lighting = false    # true: part of the enhanced-lighting layer, drawn only with it on</code></pre>
-  <p>Each particle is a camera-facing sprite drawn through the field screen-effect pass the retail fog sheets use (<code>HostView::fog_prims</code>, both hosts), projected by the same view. Its whole life is a pure function of the seed, its index and <code>World::frame</code> - no state, no random stream - so it is the same on both hosts and in every run. The sprites are the engine's own (a soft dot, a spark, a leaf, a drop, drawn at load into free VRAM), additive for the glowing kinds, opaque for leaves.</p>
-</section>
-
-<section class="doc-section" id="light-beams" data-doc="light-beams">
-  <h2>Light beams</h2>
-<pre><code>[[beams]]
-tile = [30, 22]            # the tile the shaft lands on
-offset = [0, 0, 0]         # from the tile centre on its floor, y up
-height = 900               # length from the foot up
-tilt = 12.0                # degrees from vertical
-angle = 200.0              # heading the top leans toward, 0 = +Z
-width = [80, 150]          # at the top, at the foot
-color = [255, 236, 190]
-intensity = 80             # peak additive brightness
-profile = "fall"           # fall (from above) or rise (a glow from below)
-pool = true
-breathe = 0.15
-sway = 1.5
-period = 480
-motes = 10</code></pre>
-  <p>A soft shaft of light falling through a gap, with dust drifting in it. It is an enhancement: both hosts draw it only with enhanced lighting on (<code>HostView::beam_prims</code>), and with it off nothing of it draws, so the faithful frame is untouched. The shaft is a camera-facing ribbon of additive Gouraud quads through the field screen-effect pass - dark at both edges, shaped along its length by <code>profile</code> - each corner carrying its axis point's scene depth, so the scene in front hides it. A falling beam can pool light on the floor at its foot; the motes are the particle sheet's soft dot.</p>
-  <p>The lean, the breath and every mote are pure functions of the frame, the same on both hosts and invisible to a replay. A negative <code>offset[1]</code> sinks the foot into a pit: with <code>profile = "rise"</code> it is a glow far below. A beam costs a few dozen screen quads and no VRAM of its own.</p>
-</section>
-
-<section class="doc-section" id="pits-and-water" data-doc="pits-and-water">
-  <h2>Pits and water</h2>
-<pre><code>[surround]
-ground = { tpage = 5, clut = 30720, tile = 0 }
-side = { tpage = 11, clut = 32523, tile = 38 }
-depth = 448
-fade = 20                  # the faces darken to this at the drop
-
-[[surround.regions]]       # void tiles inside rect take this drop instead
-rect = [10, 6, 18, 14]
-depth = 1600
-fade = 4</code></pre>
-  <p>A void tile inside the map is a wall for every mover and draws the surround's drop, so a walkway over a pit is walkway tiles with void tiles beside them: collision stops the player at the edge and the walk height is the walkway's own tier. <code>fade</code> shades the edge faces from <code>shade</code> at their top down to <code>fade</code> at the drop, so a pit's walls go down into the dark; a region gives the void tiles of a rectangle a drop of their own (its <code>ground</code>, <code>side</code> and <code>shade</code> optional over the surround's), the first region holding a tile winning.</p>
-  <p>Water round a jetty or a stilt platform is a shallow region with an animated water cell for its ground. On a terrain map, a standable prop's top over the water keeps it from walling the deck's footprint, and <code>abyss</code> darkens a sculpted pit with depth.</p>
-</section>
-
-<section class="doc-section" id="terrain" data-doc="terrain">
-  <h2>Terrain</h2>
-<pre><code>[terrain]
-resolution = 4          # vertices a tile side: 1, 2 or 4
-smooth = 2              # blur passes over the tier base
-max_step = 40           # height a 64 x 64 sub-cell may span and stay walkable
-skirt = 8               # tiles drawn past each edge
-shapes = [
-  { kind = "ridge", from = [14.0, 9.0], to = [27.0, 6.5], radius = 2.6, height = 30 },
-  { kind = "plateau", rect = [40, 18, 41, 33], height = 22, edge = 0.18 },
-  { kind = "flatten", at = [9.5, 9.5], radius = 2.6 },
-]
-materials = [{ name = "sand", chars = ".", tint = [134, 130, 122], cells = [{ tpage = 12, clut = 32005, tile = 3 }] }]
-cliff = { slope = 0.95, cells = [{ tpage = 12, clut = 32006, tile = 6 }] }
-water = { level = -10, cells = [{ tpage = 9, clut = 31880, tile = 56 }], foam = 16, wade = 5, surf = 150 }
-sky = { tpage = 10, clut = 31104, radius = 6 }</code></pre>
-  <p>A map with <code>[terrain]</code> floors on a <strong>heightfield</strong> instead of the tier grid: <code>resolution</code> vertices a tile side. The tiers are its base (smoothed into slopes), and the <code>shapes</code> sculpt it in order - <code>raise</code>, <code>ridge</code>, <code>plateau</code>, <code>ramp</code>, <code>flatten</code> (to a height, or the mean under the brush), <code>smooth</code>, <code>noise</code>, <code>stroke</code> (a brush dragged along a path - what the workbench's 3D sculpt brush writes) and <code>heightmap</code> (a grayscale PNG under <code>assets/</code>, black to white over a height range). It is a pure function of the pack.</p>
-  <h3 id="walking-the-terrain">Walking the terrain</h3>
-  <p>The floor sampler answers the terrain's surface, interpolated over the very triangle the mesh draws, so the player stands on the drawn ground to the unit. Tiers are written <code>0</code>; props, decorations, NPCs, lamps and emitters stand on the surface. A sub-cell steeper than <code>max_step</code>, or deeper than <code>wade</code> under the water, is a wall quarter: slopes walk, cliffs and deep water block.</p>
-  <h3 id="drawing-the-terrain">Drawing the terrain</h3>
-  <p>Each tile's quads bake into its decoration cell, so both hosts draw it on the path they already run. Ground quads take the material with the highest weight at their centre after a dithering noise (<code>blend</code>), so material boundaries are organic, not the tile grid; each tile turns its cell one of eight ways against repeats; steep quads take the <code>cliff</code> material. <strong>Soft boundaries:</strong> where the runner-up material's weight comes within <code>soften</code> (default <code>0.3</code>) of the winner's, the triangle also carries the runner-up's cell half-blended over it, through a semi-transparent copy of its palette. The overlay lies on the ground's own vertices, so it is emitted ahead of the ground: two coplanar primitives resolve as retail's ordering table resolves them, the earlier one on top, and the hosts' depth-tested coplanar pass follows the same rule. A tile's cell is picked from its full 64-bit hash on every target, so the browser and the desktop window paint one map alike. Vertex colours carry the material tints across boundaries, a macro brightness variation and a baked sun, under the retail field's own <code>texel * colour / 128</code> law. Water is a flat textured surface coloured by depth, meeting the slope in the depth buffer; an additive foam band rolls in every <code>surf</code> frames; <code>sky</code> rings the map with a retail sky page.</p>
-  <p><strong>Detail.</strong> With <code>detail = 2</code> or <code>4</code> a quad on a material boundary is cut into finer sub-quads lying on its own two triangles, so a boundary steps every 16 or 8 units instead of 32 while the surface the player walks stays the same. <code>detail_reach</code> keeps that detail, and the soft blends, to the tiles within that many of the walkable floor: ground a forest or a cliff band walls off is seen only through what stands on it, where the finer boundary is triangles nobody sees (<code>0</code> draws every boundary in full). <strong>Borrowed textures:</strong> a material, the cliff or the water with <code>from = "&lt;scene&gt;"</code> names that retail scene's VRAM; the map copies each cell and its palette into free VRAM at entry, so a cave can paint with another scene's rock. <strong>Decals</strong> drape over the slope under them.</p>
-</section>
-
-<section class="doc-section" id="how-large-a-map-can-be" data-doc="how-large-a-map-can-be">
-  <h2>How large a map can be</h2>
-  <p>One map is one field grid: at most <code>120 x 120</code> tiles of <code>128</code> world units, about 15,000 units a side - larger than any retail room. Two budgets bound what it holds: 508 object records (ground textures, walls, props and decorated cells share them) and the VRAM the base scene leaves free for foreign meshes and model textures. A larger world is several maps joined by map exits, which enter at once with no streaming.</p>
-</section>
-
-<section class="doc-section" id="validation" data-doc="validation">
-  <h2>Validation</h2>
-  <p>The validator (<a href="expansion-pack.html#validation">expansion-pack validation</a>) checks each map against the sections it names, with or without a disc:</p>
-  <table>
-    <thead><tr><th>Check</th><th>Severity</th></tr></thead>
+  <h4 id="spawns">Spawns</h4>
+  <p>A spawn is a named arrival point. The first in the file is the default; exits, entrances and the <code>--spawn</code> flag name the others by id.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>tiles</code> resolve (legend, sizes, tiers); at most 16 floor tiers</td><td>error</td></tr>
-      <tr><td>Every spawn, exit, zone, prop, NPC tile and patrol waypoint lies on the grid</td><td>error</td></tr>
-      <tr><td>The map has a spawn; spawn, exit, trigger, encounter and prop ids are unique in the map</td><td>error</td></tr>
-      <tr><td>NPC ids are unique across the pack</td><td>error</td></tr>
-      <tr><td>A trigger's <code>battle</code> / <code>boss</code> / <code>dialog</code> / <code>start_quest</code> / <code>card_dealer</code> names a defined formation, boss, line, quest or dealer</td><td>error</td></tr>
-      <tr><td>An NPC's <code>line</code> and <code>shop</code> name a defined line and dealer</td><td>error</td></tr>
-      <tr><td>An encounter zone's <code>table</code> is a <code>battle.toml</code> <code>[[encounters]]</code> <code>scene</code></td><td>error</td></tr>
-      <tr><td>... whose table has no <code>steps</code> (it can never roll on a map)</td><td>warning</td></tr>
-      <tr><td>A <code>talk</code> trigger's NPC id that no quest gives from or talks to</td><td>warning</td></tr>
-      <tr><td>An exit to another map names a map of the pack and a spawn it has</td><td>error</td></tr>
-      <tr><td>Facings are sectors <code>0..8</code>; a retail exit's tile is on the <code>128 x 128</code> grid</td><td>error</td></tr>
-      <tr><td>Disc refs: the base scene, retail exit scenes, NPC models, BGM, prop TMDs (range rules, then the disc when one is loaded)</td><td>error</td></tr>
-      <tr><td>One prop and one NPC a tile; a style with both a <code>mesh</code> ground and a <code>wall</code></td><td>error</td></tr>
-      <tr><td>Wall box height <code>1..=512</code>; standable footprint <code>1..=1024</code> a side</td><td>error</td></tr>
-      <tr><td>An NPC model from a scene other than the base scene</td><td>warning</td></tr>
-      <tr><td>A spawn, NPC or waypoint on a void or fully walled tile; an NPC on a prop's tile</td><td>warning</td></tr>
-      <tr><td>With a disc: a geometry-pack index (<code>{ object = N }</code> props, <code>mesh</code> grounds and walls) past the base scene's pack</td><td>error</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The name an exit, an entrance or <code>--spawn</code> uses.</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile; the player stands at its centre.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code>, the retail arrival-facing table: <code>n * 45</code> degrees.</td></tr>
     </tbody>
   </table>
-</section>
 
-<section class="doc-section" id="exits-triggers-and-encounter-zones" data-doc="exits-triggers-and-encounter-zones">
-  <h2>Exits, triggers and encounter zones</h2>
-  <p>Zones fire on <strong>entry</strong> - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
-  <h3 id="exits">Exits</h3>
+  <h4 id="exits">Exits</h4>
+  <p>An exit is a rectangle that takes the player off the map when stepped onto.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Name; unique in the map.</td></tr>
+      <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default">required</td><td>The tiles that take the exit.</td></tr>
+      <tr><td><code>to</code></td><td data-label="type">table</td><td data-label="default">required</td><td>Where it leads: a retail scene or another map of the pack.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>What must hold for the exit to lead anywhere (<a href="#gates">gates</a>). A shut exit is a floor tile.</td></tr>
+      <tr><td><code>locked_line</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The <code>dialog.toml</code> line said on each step onto the exit while it is shut.</td></tr>
+      <tr><td><code>locked_toast</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Show <code>locked_line</code> as a toast instead of a dialog box.</td></tr>
+    </tbody>
+  </table>
+  <p><code>to</code> takes one of two kinds:</p>
   <ul class="bullets">
     <li><code>to = { kind = "retail", scene = { kind = "scene", name = "town01" }, tile = [20, 44], facing = 4 }</code> raises the named scene change a door's op <code>0x3F</code> raises, so it parks behind the streaming hold and arrives on that field-grid tile facing that compass sector. With no <code>tile</code> the player lands where the scene's own doors land them.</li>
-    <li><code>to = { kind = "map", map = "...", spawn = "..." }</code> enters another map of the same pack at once.</li>
+    <li><code>to = { kind = "map", map = "...", spawn = "..." }</code> enters another map of the same pack at once, at the named spawn (the first when <code>spawn</code> is empty).</li>
   </ul>
-  <h3 id="triggers">Triggers</h3>
+  <p>An exit with a <code>requires</code> gate leads nowhere while the gate is shut, and says its optional <code>locked_line</code> on each step onto it instead. With <code>locked_toast = true</code> the line shows as a toast and not a dialog box, so the player learns why without being stopped on every step.</p>
+
+  <h4 id="triggers">Triggers</h4>
+  <p>A trigger is a rectangle that raises a pack event.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Name; unique in the map. It names the trigger's <code>once</code> flag.</td></tr>
+      <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default">required</td><td>The tiles that fire it.</td></tr>
+      <tr><td><code>event</code></td><td data-label="type">table</td><td data-label="default">required</td><td>What it raises (table below).</td></tr>
+      <tr><td><code>once</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Fire only once, ever.</td></tr>
+      <tr><td><code>press</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Fire on the action button, not on entry.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>What must hold for it to fire (<a href="#gates">gates</a>).</td></tr>
+    </tbody>
+  </table>
   <p>A trigger's <code>event</code> names content of another pack section, and the scene host hands it to that section's runtime the tick it fires:</p>
   <table>
     <thead><tr><th><code>event</code></th><th>Runs</th></tr></thead>
@@ -584,32 +402,86 @@ sky = { tpage = 10, clut = 31104, radius = 6 }</code></pre>
       <tr><td><code>{ kind = "battle", formation = F }</code></td><td><code>World::start_expansion_battle(F)</code> - a <code>battle.toml</code> formation (<a href="expansion-pack-battle.html">battles</a>)</td></tr>
       <tr><td><code>{ kind = "boss", boss = B }</code></td><td><code>World::start_expansion_boss(B)</code> - a <code>battle.toml</code> boss</td></tr>
       <tr><td><code>{ kind = "dialog", line = L }</code></td><td><code>World::expansion_say(L)</code> - a <code>dialog.toml</code> line</td></tr>
-      <tr><td><code>{ kind = "toast", line = L }</code></td><td>Shows line <code>L</code>'s first page as one toast row - a cue that takes no input and stops nothing</td></tr>
+      <tr><td><code>{ kind = "toast", line = L }</code></td><td><code>World::expansion_toast_line(L)</code> - line <code>L</code>'s first page as one toast row (<code>boss_script::banner_text</code>); takes no input, stops nothing</td></tr>
       <tr><td><code>{ kind = "talk", npc = N }</code></td><td><code>World::expansion_talked(N)</code> - a quest's talk objective</td></tr>
       <tr><td><code>{ kind = "start_quest", quest = Q }</code></td><td><code>World::expansion_start_quest(Q)</code></td></tr>
       <tr><td><code>{ kind = "set_flag", flag = X }</code></td><td>Raises pack flag <code>X</code></td></tr>
       <tr><td><code>{ kind = "counter", counter = C, add = 1 }</code></td><td>Adds to pack counter <code>C</code></td></tr>
       <tr><td><code>{ kind = "card_dealer", dealer = D }</code></td><td>Opens the <code>cards.toml</code> dealer <code>D</code>'s counter (<code>World::open_card_dealer</code>; empty = the first dealer)</td></tr>
       <tr><td><code>{ kind = "shop", shop = S }</code></td><td>Opens the <code>items.toml</code> shop <code>S</code>'s counter (<code>World::open_item_shop</code>; empty = the first shop)</td></tr>
-      <tr><td><code>{ kind = "cutscene", cutscene = C }</code></td><td>Plays the <code>cutscenes.toml</code> cutscene <code>C</code> (<a href="expansion-pack-cutscenes.html">cutscenes</a>)</td></tr>
-      <tr><td><code>{ kind = "sound", sound = S }</code></td><td>Plays a retail cue or a pack sound (<a href="expansion-pack-audio.html">audio</a>)</td></tr>
+      <tr><td><code>{ kind = "challenge", challenge = C, start = false }</code></td><td>Arms the <code>quests.toml</code> challenge <code>C</code> (<code>World::expansion_take_challenge</code>); <code>start = true</code> also starts the fight against its formation. A refusal (a party rule already broken) shows as a toast</td></tr>
+      <tr><td><code>{ kind = "mode", mode = M }</code></td><td>Enters the <code>modes.toml</code> instance <code>M</code> (<code>World::enter_pack_mode</code>)</td></tr>
+      <tr><td><code>{ kind = "rest", cost = 0, save = false }</code></td><td>A <a href="#rest-points">rest point</a></td></tr>
+      <tr><td><code>{ kind = "cutscene", cutscene = C }</code></td><td>Plays the <code>cutscenes.toml</code> cutscene <code>C</code> (<code>World::expansion_play_cutscene</code>; <a href="expansion-pack-cutscenes.html">cutscenes</a>)</td></tr>
+      <tr><td><code>{ kind = "sound", sound = S }</code></td><td>Plays a retail cue or a pack sound (<code>World::expansion_play_sound</code>; <a href="expansion-pack-audio.html#a-maps-audio">audio</a>)</td></tr>
     </tbody>
   </table>
-  <p>A map's <code>[[enter_cutscenes]]</code> (<code>cutscene</code>, <code>requires</code>, <code>repeat</code>) plays on arrival: the first entry whose gate holds and whose cutscene is unseen, or any with <code>repeat = true</code>. While a cutscene runs, the map's zones and exits fire nothing.</p>
-  <p><code>once = true</code> fires a trigger once <strong>ever</strong>: firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</p>
-  <p><code>press = true</code> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. Use it for objects (a brazier, a bell, a notice board) and quest givers that are not NPCs, and keep walk-on triggers for what must happen as the player arrives. A line the player did not ask for is best a <code>toast</code>.</p>
-  <h3 id="encounter-zones">Encounter zones</h3>
-  <p>A zone's <code>table</code> names a <code>battle.toml</code> <code>[[encounters]]</code> entry by its <code>scene</code> key - a free string, so a pack map's tables sit beside the retail scenes' overrides:</p>
+  <p>Three keys change when a trigger fires:</p>
+  <ul class="bullets">
+    <li><strong><code>once = true</code></strong> fires a trigger once <strong>ever</strong>. Firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</li>
+    <li><strong><code>press = true</code></strong> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe asks it once no NPC or prop answers the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
+    <li><strong><code>requires</code></strong> lets it fire only while the gate holds. A shut trigger fires nothing and spends no <code>once</code>, so it fires on the first entry after it opens.</li>
+  </ul>
+  <div class="callout callout-tip">
+    <p class="callout-title">Walk-on or press</p>
+    <p>Objects (a brazier, a bell, a notice board) and quest givers that are not NPCs want <code>press</code>. Walk-on triggers are for what has to happen as the player arrives, and a line the player did not ask for reads best as a <code>toast</code>.</p>
+  </div>
+
+  <h4 id="enter-cutscenes">Arrival cutscenes</h4>
+  <p>A map's <code>[[enter_cutscenes]]</code> plays on arrival: the first entry whose gate holds and whose cutscene is unseen, or any with <code>repeat = true</code>. A save resumed on the map plays none. While a cutscene runs, the map's zones and exits fire nothing (<code>ActiveMap::observe</code>).</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>cutscene</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The <code>cutscenes.toml</code> id.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>What must hold for it to play (<a href="#gates">gates</a>).</td></tr>
+      <tr><td><code>repeat</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Play on every arrival, not only until it has been seen once.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="rest-points">Rest points</h4>
+  <p>A trigger with <code>kind = "rest"</code> restores every roster member's HP and MP to full (<code>World::revive_party_full</code>, the game-over Retry's restore) for <code>cost</code> gold. A purse short of <code>cost</code> refuses with a toast and changes nothing.</p>
+  <p>With <code>save = true</code> the save screen follows. The rest arms the menu press a retail save point's op <code>0x49</code> sub-op <code>1</code> arms (<code>World::record_op49_park</code>), which each host answers by opening the pause menu on the card screen, as it does for a save point in a retail scene. <code>World::expansion_rest</code> holds the rule.</p>
+
+  <h4 id="gates">Gates</h4>
+  <p>Exits, triggers and NPCs take a <code>requires</code> table of the quest prerequisite shape (<a href="expansion-pack-quests.html#prerequisites">quest prerequisites</a>). An empty table is always open.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>quests</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>Quests done.</td></tr>
+      <tr><td><code>flags</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>Pack flags set.</td></tr>
+      <tr><td><code>flags_clear</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>Pack flags clear.</td></tr>
+      <tr><td><code>bosses</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>Once-only bosses beaten.</td></tr>
+      <tr><td><code>bosses_unbeaten</code></td><td data-label="type">list of strings</td><td data-label="default">empty</td><td>Once-only bosses still standing.</td></tr>
+      <tr><td><code>story_flags</code></td><td data-label="type">list of int</td><td data-label="default">empty</td><td>Retail story flags set.</td></tr>
+      <tr><td><code>story_flags_clear</code></td><td data-label="type">list of int</td><td data-label="default">empty</td><td>Retail story flags clear.</td></tr>
+      <tr><td><code>min_level</code></td><td data-label="type">int</td><td data-label="default">unset</td><td>A party level, <code>1..=99</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>A boss's challenge line that a won fight should not repeat is the usual use: gate the offer on <code>bosses_unbeaten</code>, and say a second line from a trigger on the same tiles gated on <code>bosses</code>.</p>
+  <p>The scene host answers each gate through <code>World::expansion_prerequisites_hold</code> as the player steps (<code>ActiveMap::step_gated</code>).</p>
+
+  <h4 id="encounter-zones">Encounter zones</h4>
+  <p>An encounter zone is a rectangle the player meets random battles in.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Name; unique in the map.</td></tr>
+      <tr><td><code>rect</code></td><td data-label="type">[c0, r0, c1, r1]</td><td data-label="default">required</td><td>The tiles of the zone.</td></tr>
+      <tr><td><code>table</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The <code>scene</code> key of a <code>battle.toml</code> <code>[[encounters]]</code> entry.</td></tr>
+    </tbody>
+  </table>
+  <p>The <code>scene</code> key is a free string, so a pack map's tables sit beside the retail scenes' overrides:</p>
 <pre><code># battle.toml
 [[encounters]]
 scene = "tower_1f"
 steps = [12, 24]
 formations = [{ formation = "ogre_pack", weight = 2 }, { formation = "forge_guard", weight = 1 }]</code></pre>
-  <p>On a map, the pack's encounter lookup keys on the table of the zone under the player instead of the scene label, so the pack's own step counter and formation pick - the same roll a retail scene override uses - run while the player walks inside a zone. Outside every zone the map rolls nothing; it never rolls the base scene's retail encounters. A table needs <code>steps</code> to roll on a map: with no retail rate to borrow, a rate-less entry has nothing to fight on.</p>
+  <p>On a map, the pack's encounter lookup keys on the table of the zone under the player instead of the scene label, so the pack's own step counter and formation pick - the same roll a retail scene override uses - run while the player walks inside a zone.</p>
+  <p>Outside every zone the map rolls nothing; it never rolls the base scene's retail encounters. A table needs <code>steps</code> to roll on a map: with no retail rate to borrow, a rate-less entry has nothing to fight on.</p>
 </section>
 
-<section class="doc-section" id="entrances" data-doc="entrances">
-  <h2>Entrances</h2>
+<section class="doc-section" data-doc="entrances">
+  <h3 id="entrances">Entrances</h3>
   <p>An entrance is the way into a map from the retail game: a rectangle of field-grid tiles in a retail scene that enters the map when the player steps onto it. It lives on the map it leads into.</p>
 <pre><code>[[entrances]]
 id = "rim_elm_mist_stair"
@@ -617,17 +489,20 @@ scene = { kind = "scene", name = "town01" }
 rect = [17, 43, 18, 43]
 spawn = "entrance"
 requires = { min_level = 30 }</code></pre>
-  <table>
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td>Name, for logs.</td></tr>
-      <tr><td><code>scene</code></td><td>The retail scene (a scene <code>DiscRef</code>).</td></tr>
-      <tr><td><code>rect</code></td><td>Inclusive <code>[x0, z0, x1, z1]</code> in the scene's <code>128 x 128</code> field grid, <code>0..=127</code> per axis.</td></tr>
-      <tr><td><code>spawn</code></td><td>The spawn of this map the player arrives at; the first when empty.</td></tr>
-      <tr><td><code>requires</code></td><td>The quest prerequisite shape: <code>story_flags</code>, <code>story_flags_clear</code>, <code>flags</code>, <code>quests</code>, <code>min_level</code>. Empty is always open.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Name, for logs.</td></tr>
+      <tr><td><code>scene</code></td><td data-label="type">scene ref</td><td data-label="default">required</td><td>The retail scene (a <code>DiscRef::Scene</code>).</td></tr>
+      <tr><td><code>rect</code></td><td data-label="type">[x0, z0, x1, z1]</td><td data-label="default">required</td><td>Inclusive rectangle in the scene's <code>128 x 128</code> field grid, <code>0..=127</code> per axis.</td></tr>
+      <tr><td><code>spawn</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The spawn of this map the player arrives at; the first when empty.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>The quest prerequisite shape (<a href="#gates">gates</a>).</td></tr>
     </tbody>
   </table>
-  <p>Coordinates here are <strong>retail field-grid tiles</strong>, not map-local ones: tile <code>x</code> covers world <code>x * 128 .. x * 128 + 127</code>, the <code>world &gt;&gt; 7</code> quantisation the retail walk-on trigger dispatcher uses (<a href="../subsystems/field-locomotion.html">field locomotion</a>). An exit's arrival <code>tile</code> is in the same space, so a map's exit can land beside its own entrance.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a different coordinate space</p>
+    <p>Coordinates here are <strong>retail field-grid tiles</strong>, not map-local ones: tile <code>x</code> covers world <code>x * 128 .. x * 128 + 127</code>, the <code>world &gt;&gt; 7</code> quantisation the retail walk-on trigger dispatcher uses (<a href="../subsystems/field-locomotion.html">field locomotion</a>). An exit's arrival <code>tile</code> is in the same space, so a map's exit can land beside its own entrance.</p>
+  </aside>
   <figure class="diagram">
     <svg viewBox="0 0 730 310" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How a pack map is reached: a step onto an entrance rectangle in a retail field scene passes the EntranceWatch gate into SceneHost enter_expansion_map, as do the Journal's Travel page, the --map flag or the play page's scene list, and a Load of a save made on a map; the map's exits lead back to a retail scene or into another map of the pack">
       <defs><marker id="em-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -662,30 +537,503 @@ requires = { min_level = 30 }</code></pre>
     </svg>
     <figcaption>Every way in ends in the same <code>SceneHost::enter_expansion_map</code>. Any scene change out of the map drops its layer; a battle fought on the map returns to it.</figcaption>
   </figure>
-  <p>An entrance fires the way a zone does: on a step onto its rectangle from outside it, while the gate holds, in a plain field tick the player walks freely - no pack map, no scene change parked, no dialogue or cutscene holding the player. Any other tick forgets the last tile, so arriving on an entrance (a door, a battle return, a Load) does not fire it. A shut entrance stays shut until the player steps off and back on after it opens. <code>World::step_expansion_entrance</code> holds the rule and <code>SceneHost</code> enters the map it names (<code>scene_host/expansion_entrance.rs</code>); the kernel is <code>legaia_engine_expansion::entrance::EntranceWatch</code>.</p>
+  <p>An entrance fires the way a zone does: on a step onto its rectangle from outside it, while the gate holds, in a plain field tick the player walks freely - no pack map, no scene change parked, no dialogue or cutscene holding the player.</p>
+  <p>Any other tick forgets the last tile, so arriving on an entrance (a door, a battle return, a Load) does not fire it. A shut entrance stays shut until the player steps off and back on after it opens.</p>
+  <p><code>World::step_expansion_entrance</code> holds the rule and <code>SceneHost</code> enters the map it names (<code>scene_host/expansion_entrance.rs</code>); the kernel is <code>legaia_engine_expansion::entrance::EntranceWatch</code>.</p>
   <div class="callout callout-tip">
     <p class="callout-title">Picking a rectangle</p>
     <p>Pick tiles the scene's walk reaches and that no retail trigger shares: a retail door's walk-on tile fires its own record on the same step. The validator checks the scene coordinate, the tile range, the spawn and the quests <code>requires</code> names; it cannot see the scene's walls without the disc.</p>
   </div>
-  <p>The pause menu's <strong>Travel</strong> page (the Journal, Select on the root list) enters a pack map the party has been to on this save directly, and lists a map whose entrance gate holds now before its first visit; the <em>Unlock all Travel maps</em> cheat (<code>--cheat-travel</code>, the play page's Cheats panel) lists every map, which is the way in for testing a map whose entrance is out of reach (<a href="../subsystems/field-menu.html">field menu</a>).</p>
+  <h4 id="travel-page">The Travel page</h4>
+  <p>The pause menu's <strong>Travel</strong> page (the Journal, Select on the root list) enters a pack map the party has been to on this save directly, and lists a map whose entrance gate holds now before its first visit (<a href="../subsystems/field-menu.html">field menu: the expansion-pack Journal</a>).</p>
+  <p>The <em>Unlock all Travel maps</em> cheat (<code>--cheat-travel</code>, the play page's Cheats panel) lists every map, which is the way in for testing a map whose entrance is out of reach.</p>
+</section>
 </section>
 
-<section class="doc-section" id="saving-on-a-map" data-doc="saving-on-a-map">
-  <h2>Saving on a map</h2>
-  <p>A save made on a map writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-quests.html#saves">saves</a>); a save made off every map writes no such record, so its block is the one it was before. The save's resume scene is the base scene, so a Load lands there first; <code>BootSession::resume_save</code> - the native window's resume and the browser page's <code>play_resume_save</code> alike - then re-enters the map with the player seated where the save was made. Without the pack active the save lands in the base scene.</p>
-</section>
+<section class="doc-section" id="part-objects" data-doc="-">
+  <h2>Part 3: people and objects</h2>
+  <p>What stands on the floor is borrowed by coordinate or carried in the pack. This part covers NPCs, props, the meshes both can name, and the decoration brushes that fill a map with detail.</p>
 
-<section class="doc-section" id="running-a-map" data-doc="running-a-map">
-  <h2>Running a map</h2>
-  <div class="cli"><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --expansion packs/sample --map genesis_1f [--spawn dais]</code></div>
-  <p><code>--expansion</code> takes a pack directory or an <code>.lxpack</code> bundle and activates it through <code>World::activate_expansion</code>; with <code>--resume-save</code> the save's own map (if any) is the landing instead of <code>--map</code>. Without <code>--map</code> the pack is simply active, for the title's New Game and Continue.</p>
-  <p>The browser play page loads an <code>.lxpack</code> through <code>LegaiaRuntime::load_expansion</code> and enters a map through <code>enter_expansion_map</code>, the same <code>SceneHost::enter_expansion_map</code> entry; its scene build reads the map's ground, walls and props off the same <code>Scene</code> (<a href="../subsystems/browser-host.html">browser host</a>). Any scene change - an exit, a scene picker - leaves the map and drops its layer; a battle fought on the map returns to it. The map's <code>name</code> shows as the place-name banner on entry. Step-by-step: <a href="../guides/expansion-packs.html">expansion packs guide</a>.</p>
-</section>
+<section class="doc-section" data-doc="npcs">
+  <h3 id="npcs">NPCs</h3>
+  <p>A pack NPC is a field NPC that wears a retail placement's model and says a pack line.</p>
+<pre><code>[[npcs]]
+id = "tower_guide"                              # the quest talk key
+model = { kind = "npc", scene = "tower", index = 3 }
+tile = [7, 8]
+facing = 0                                      # compass sector, 0..8
+clip = 2                                        # optional idle clip id
+patrol = [[9, 8], [9, 6]]                       # optional loop of tiles
+walk_clip = 4                                   # optional clip a patrol leg plays
+pause = 90                                      # optional ticks it stands at each stop
+line = "tower_guide_hello"                      # a dialog.toml line
+shop = "tower_dealer"                           # optional: an items.toml shop or a cards.toml dealer
+requires = { quests = ["tower_rumour"] }        # optional: silent until it holds
+line_after = "tower_guide_thanks"               # optional: said once after holds
+after = { bosses = ["cinder_warden"] }
+cutscene = "guide_story"                        # optional: played in place of the line
+present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it holds</code></pre>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Pack-unique id. Talking raises the quest event <code>Talked(id)</code>, so a quest's <code>giver</code> and talk objectives name it.</td></tr>
+      <tr><td><code>label</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Workbench label. Carried, not read.</td></tr>
+      <tr><td><code>model</code></td><td data-label="type">NPC ref</td><td data-label="default">unset</td><td>The retail placement whose model and clips the NPC uses: <code>{ kind = "npc", scene, index }</code> (a <code>DiscRef::Npc</code>).</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile the NPC stands on.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code>, as a spawn's.</td></tr>
+      <tr><td><code>clip</code></td><td data-label="type">int</td><td data-label="default">the placement's</td><td>Idle clip id (scene ANM record + 1).</td></tr>
+      <tr><td><code>patrol</code></td><td data-label="type">list of [col, row]</td><td data-label="default">empty</td><td>Waypoints: the NPC walks from its tile to each in turn and back, looping. Empty stands still.</td></tr>
+      <tr><td><code>walk_clip</code></td><td data-label="type">int</td><td data-label="default">the placement's</td><td>The clip id a patrol leg plays.</td></tr>
+      <tr><td><code>pause</code></td><td data-label="type">int</td><td data-label="default"><code>0</code></td><td>Ticks a patrolling NPC stands at each stop in its idle clip. <code>0</code> walks the loop without stopping.</td></tr>
+      <tr><td><code>line</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The <code>dialog.toml</code> line said when talked to. Empty says nothing (a quest giver whose quest lines do the talking).</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">gate</td><td data-label="default">empty (open)</td><td>What must hold for the NPC to say anything or open its shop (<a href="#gates">gates</a>).</td></tr>
+      <tr><td><code>line_after</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>The line said in place of <code>line</code> once <code>after</code> holds.</td></tr>
+      <tr><td><code>after</code></td><td data-label="type">gate</td><td data-label="default">empty (never)</td><td>When <code>line_after</code> replaces <code>line</code>.</td></tr>
+      <tr><td><code>shop</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>An <code>items.toml</code> <code>[[shops]]</code> id or a <code>cards.toml</code> <code>[[dealers]]</code> id the NPC runs.</td></tr>
+      <tr><td><code>cutscene</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A <code>cutscenes.toml</code> cutscene played in place of the line.</td></tr>
+      <tr><td><code>present</code></td><td data-label="type">gate</td><td data-label="default">empty (present)</td><td>What must hold for the NPC to stand on the map at all.</td></tr>
+      <tr><td><code>scenery</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Draw and play the clip only: nothing collides with it or talks to it (<a href="expansion-pack-map-dressing.html#disc-animation-clips">disc animation clips</a>).</td></tr>
+    </tbody>
+  </table>
 
-<section class="doc-section" id="gaps" data-doc="gaps">
-  <h2>Gaps</h2>
+  <h4 id="borrowing-a-placement">Borrowing a placement</h4>
+  <p>An NPC is not an asset. A retail NPC is one record of its scene's MAN actor placement list, whose model byte indexes the scene's model pool and whose clip byte names a record of the scene's ANM bundle (<a href="anm.html">ANM</a>, <a href="../subsystems/script-vm.html">script VM</a>).</p>
+  <p>A pack NPC borrows one by coordinate, <code>DiscRef::Npc { scene, index }</code>, the placement's partition-1 index - the slot the site's <a href="../npcs.html">NPC page</a> lists; <code>0</code> is the scene controller. Its model comes from that record; <code>clip</code> names its idle clip, another record of the same bundle (id = record + 1).</p>
+  <p>Left out, the clips come from the placement's own motion stream where it installs a default-move record (op <code>0x17</code> <code>[move, anim]</code>, <code>legaia_scene_formats::man_motion::placement_default_move</code>). The actor rests in <code>move</code> and walks in <code>anim</code>, so <code>clip</code> takes the first and a patrolling NPC's <code>walk_clip</code> the second (<code>expansion_map::fill_borrowed_npc_clips</code>, at entry).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the placement's clip byte is not always its rest clip</p>
+    <p>Rim Elm's old man (<code>town01</code> placement 37) is placed on his walk cycle, which his stream replaces on its first tick. A pack map runs no stream, so a borrowed NPC without the default-move fill marks time in place and a patrol glides in its idle pose. A placement whose stream installs nothing keeps its clip byte.</p>
+  </aside>
+  <h4 id="npcs-from-another-scene">NPCs from another scene</h4>
+  <p>A placement's mesh is its model byte's entry of its scene's model pool and its clips are records of that scene's ANM bundle. Where the model comes from decides what the map has to carry:</p>
   <ul class="bullets">
-    <li><strong>Camera preset on an in-world entry.</strong> A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
-    <li><strong>NPC clips.</strong> A patrolling NPC keeps <code>walk_clip</code> (or its idle clip) at the ends of its legs; nothing cues the idle clip back between legs.</li>
+    <li><strong>The base scene.</strong> The mesh is already in the map's model pool.</li>
+    <li><strong>A party member or save point</strong> (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
+    <li><strong>Townsfolk of another scene</strong> are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
   </ul>
+  <p>For carried-in townsfolk the borrowed scene's ANM bundle stands in for the base scene's (<code>npc_catalog::scene_anm_bundle</code>), so the clip ids a pack writes for them are that scene's own.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">One scene's townsfolk per map</p>
+    <p>One bundle poses a map's townsfolk, so they come from one scene - the base, or one other. A map borrowing from another scene cannot also keep the base scene's animated props (<code>base.scenery</code>); entry refuses either mix. The sample pack's Thornwood hermit is Rim Elm's old man over the West Voz Forest, which has no townsfolk of its own.</p>
+  </aside>
+
+  <h4 id="talking-to-an-npc">What a talk does</h4>
+  <p>Talking to an NPC raises the quest event <code>Talked(id)</code> (<code>World::expansion_talked</code>), so a quest naming the NPC as <code>giver</code> or in a <code>talk</code> objective advances (<a href="expansion-pack-quests.html">quests</a>), and runs its <code>line</code> through the pack dialogue runner (<code>World::expansion_say</code>).</p>
+  <p>When the talk starts, completes or reminds a quest that has a line of its own, that line is the answer and the NPC's <code>line</code> is not said before it: one box per talk.</p>
+  <p>Five keys change what the NPC does:</p>
+  <ul class="bullets">
+    <li><strong><code>shop</code></strong> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
+    <li><strong><code>requires</code></strong> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
+    <li><strong><code>line_after</code></strong> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
+    <li><strong><code>cutscene</code></strong> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
+    <li><strong><code>present</code></strong> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
+  </ul>
+
+  <h4 id="how-an-npc-runs">How the engine runs a pack NPC</h4>
+  <p>At entry the engine reads each NPC's placement off the disc (<code>legaia_engine_scene::expansion_map::resolve_map_npcs</code>) and seats it as an actor placement of its own, slot <code>1 + n</code> for the map's <code>n</code>th NPC (<code>map::npc_slot</code>): the pack map runs no MAN, so nothing else holds those slots.</p>
+  <p>From there the NPC is a field NPC on every path a retail one takes:</p>
+  <table>
+    <thead><tr><th>Path</th><th>What reads the pack NPC</th></tr></thead>
+    <tbody>
+      <tr><td>Draw</td><td>The live-scene placement list (<code>npc_catalog::live_scene_placements</code>, <code>catalog_live_scene_npcs</code>) both hosts build their NPC meshes and clips from, posed by the base scene's ANM bundle.</td></tr>
+      <tr><td>Collision</td><td>Its anchor in <code>World::npcs.positions</code>: the moving-actor box (<code>FUN_801CFC40</code>'s moving arm, &plusmn;40 units) blocks the player as a village NPC does.</td></tr>
+      <tr><td>Talk</td><td>The facing probe (<code>FUN_801CF9F4</code>'s port) picks it on Cross; <code>World::trigger_field_interact</code> turns it to the player and hands the talk to the map.</td></tr>
+      <tr><td>Patrol</td><td>A loop of scripted walk legs through the motion VM (<code>World::start_field_npc_motion</code>); details below.</td></tr>
+    </tbody>
+  </table>
+  <p>A patrol runs tile, each waypoint, back, each leg cueing <code>walk_clip</code> the way a <code>4C 51</code> walk cues its move clip:</p>
+  <ul class="bullets">
+    <li>A leg strolls at base step 4 (<code>PACK_PATROL_SPEED</code>), the pace most of <code>town01</code>'s wandering townsfolk walk at by their own walk-kernel operands. A pack map runs no MAN to give the leg one.</li>
+    <li>At each stop the NPC turns back to <code>clip</code> and stands <code>pause</code> ticks (<code>ActiveMap::patrol_tick</code>).</li>
+    <li>A leg starts only while no dialogue holds the field.</li>
+  </ul>
+
+  <h4 id="npc-clip-postures">NPC clip postures</h4>
+  <p>A clip id says nothing about the pose it plays. A borrowed placement's ANM bundle holds standing idles, gestures, walk cycles and seated poses side by side, and a seated clip on a bare tile draws an NPC sitting on air (the <code>koin1</code> slot players' own clip is one).</p>
+  <p>The posture table (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/npc_postures.rs" target="_blank" rel="noopener"><code>legaia_expansion_format::npc_postures</code></a>, <code>crates/expansion-format/data/npc_postures.toml</code>) lists, for each placement of the scenes it covers, every clip the model can play (bone count equal to the model's object count) under the pose it measures as. It holds disc coordinates and clip ids only.</p>
+  <table>
+    <thead><tr><th>Pose</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td><code>seated</code></td><td>Lowest point at least 20 units above the model's standing floor, height at most 0.85 of the standing height.</td></tr>
+      <tr><td><code>crouched</code></td><td>Height at most 0.8 of the standing height, not lifted.</td></tr>
+      <tr><td><code>walking</code></td><td>Lower body travels at least 25 units.</td></tr>
+      <tr><td><code>standing</code></td><td>Everything else: idles and upper-body gestures.</td></tr>
+    </tbody>
+  </table>
+  <p>The validator reads the table (<a href="#validation">validation</a>), and the workbench's NPC form lists the borrowed placement's clips by pose, measured live off the loaded disc.</p>
+  <p>A pose the table names is the vertices' shape, not the animator's intent: a placement that is not a figure (<code>town01</code>'s windmill sails) is classed all the same, which is why the validator skips <code>scenery</code> NPCs. A screenshot of the NPC is the final word.</p>
+  <details class="disclosure">
+    <summary>How the postures are measured, and which clips are left out</summary>
+    <div class="disclosure-body">
+      <p>The measurement (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-expansion/src/npc_posture.rs" target="_blank" rel="noopener"><code>legaia_web_expansion::npc_posture</code></a>) poses each clip frame by frame through the placement's mesh the way both hosts draw it and reads three numbers off the posed vertices:</p>
+      <ul class="bullets">
+        <li>the clip's mean height;</li>
+        <li>how far its lowest point rises above the model's standing floor;</li>
+        <li>how far the lower body travels from frame 0.</li>
+      </ul>
+      <p>The model's standing height and floor are the upper quartile over its clips. A bundle mixes clips authored for other rigs of the same bone count, whose origins sit at other heights, so the reference is the model's own clips and not the actor origin.</p>
+      <p>A clip authored for another rig of the same bone count poses this model's parts at that rig's joints. On a taller rig the head sinks into the chest, and the shorter outline passes the <code>seated</code> test, so a height test alone lists the clip as a sit.</p>
+      <p>Each clip is therefore also checked against the placement's own clip, the one retail plays on it. The head (the object highest in that pose) and its nearest object are rigid parts meeting at a joint, so their centroids keep their distance in every clip made for the rig: a nod or a bow moves them by about a quarter of it at most.</p>
+      <p>A clip that moves them closer or apart by more than 0.3 of that distance is left out of the table. Clips made for other rigs measure 0.45 and up.</p>
+      <p>The check looks at the head only, so a clip that keeps the head but flings the limbs, or lays the body flat through the floor, still passes. Clips seen broken so in a front render of the posed model are listed in <code>npc_posture::EXCLUDED</code> and left out of the table: <code>koin1</code> clip 56 on every placement (it lays the townsmen flat), and the limb-flinging clips of <code>koin1</code> placements 4 and 14.</p>
+      <p>The example <code>cargo run -p legaia-web-expansion --example npc_postures -- extracted &lt;scene&gt;...</code> regenerates the table, and a disc-gated test checks the committed one against the disc.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" data-doc="props">
+  <h3 id="props">Props</h3>
+  <p>A prop is a mesh placed on one tile. It can close the ground it stands on, carry a <code>top</code> the player stands on, or rest on another prop.</p>
+<pre><code>[[props]]
+mesh = { object = 7 }                       # base geometry pack mesh 7
+tile = [2, 2]
+offset = [0, 0, 0]                          # world units from the tile centre, y up
+rotation = [0.0, 45.0, 0.0]                 # degrees; y is the yaw
+scale = 0.75                                # uniform; 1 when left out
+solid = true                                # close the ground under the mesh
+top = 64                                    # standable: a floor 64 units up
+footprint = [128, 128]                      # the top's extent, world units
+on = "table"                                # rest on that prop's or decoration's top
+hangs = false                               # hung or wall-mounted: not on anything</code></pre>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Optional id, unique in the map; what <code>on</code> and a chain's <code>items</code> name.</td></tr>
+      <tr><td><code>mesh</code></td><td data-label="type">table</td><td data-label="default"><code>{ object = 0 }</code></td><td>The prop's mesh, in one of four forms (below).</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type">[col, row]</td><td data-label="default"><code>[0, 0]</code></td><td>Map-local tile the prop stands on. A tile holds at most one prop.</td></tr>
+      <tr><td><code>offset</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, <code>y</code> up. <code>offset[1]</code> is from the floor the player walks on its tile; <code>0</code> stands the mesh's origin on the floor.</td></tr>
+      <tr><td><code>rotation</code></td><td data-label="type">[x, y, z]</td><td data-label="default"><code>[0, 0, 0]</code></td><td>Degrees; <code>y</code> is the yaw.</td></tr>
+      <tr><td><code>scale</code></td><td data-label="type">float</td><td data-label="default"><code>1</code></td><td>Uniform scale. It folds into the prop's model matrix after its rotation, where a retail placed object's render scale lands.</td></tr>
+      <tr><td><code>solid</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Close the ground under the mesh (<a href="#solid-props">solid props</a>).</td></tr>
+      <tr><td><code>top</code></td><td data-label="type">int</td><td data-label="default">unset</td><td>Make the prop standable: a floor <code>top</code> world units up (<a href="#standable-props">standable props</a>).</td></tr>
+      <tr><td><code>footprint</code></td><td data-label="type">[x, z]</td><td data-label="default">the whole tile</td><td>The standable top's extent in world units, <code>1..=1024</code> a side.</td></tr>
+      <tr><td><code>animate</code></td><td data-label="type">list of tables</td><td data-label="default">empty</td><td>Procedural animators (<a href="expansion-pack-map-dressing.html#animated-props">animated props</a>).</td></tr>
+      <tr><td><code>light</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>A light the prop carries (<a href="expansion-pack-map-dressing.html#lights">lights</a>).</td></tr>
+      <tr><td><code>on</code></td><td data-label="type">string</td><td data-label="default">empty</td><td>Rest on that prop's or decoration's top (<a href="#resting-placement">resting placement</a>).</td></tr>
+      <tr><td><code>hangs</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Hung or wall-mounted: the resting check passes it over.</td></tr>
+    </tbody>
+  </table>
+  <p><code>mesh</code> takes four forms (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map.rs" target="_blank" rel="noopener"><code>PropMesh</code></a>):</p>
+  <table>
+    <thead><tr><th>Form</th><th>Mesh</th></tr></thead>
+    <tbody>
+      <tr><td><code>{ object = N }</code></td><td>Mesh <code>N</code> of the base scene's geometry pack.</td></tr>
+      <tr><td><code>{ scene = "town01", object = N }</code></td><td>Mesh <code>N</code> of any field scene's geometry pack (<a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">meshes from other scenes</a>).</td></tr>
+      <tr><td><code>{ tmd = { kind = "tmd", prot = P, index = N } }</code></td><td>Mesh <code>N</code> of the geometry pack held in PROT entry <code>P</code>, whichever scene's block holds it.</td></tr>
+      <tr><td><code>{ asset = "models/x.glb", colors = 256 }</code></td><td>A glTF model the pack carries (<a href="expansion-pack-map-dressing.html#model-assets">model assets</a>).</td></tr>
+    </tbody>
+  </table>
+  <p>A prop's <code>offset[1]</code> is measured from the floor the player walks on its tile: its tier, plus in a kept room the retail floor step there (<a href="#a-kept-rooms-floor">a kept room's floor</a>).</p>
+
+  <h4 id="solid-props">Solid props</h4>
+  <p><code>solid</code> closes the ground the mesh stands on. The footprint is the convex hull, in the floor plane, of the mesh's vertices in the lower half of its height once rotated and scaled (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/footprint.rs" target="_blank" rel="noopener"><code>footprint</code></a>): a cottage's walls and not its overhanging eaves, a tree's trunk and lower boughs and not its whole canopy.</p>
+  <p>Every <code>64 x 64</code> wall sub-cell whose centre lies inside the hull is closed, and so is the prop's own tile, so a house turned to any angle blocks where it draws without the tile layer having to trace it. The player's wall probe leads it by 47 units, so it stops just short of the walls.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A large prop nobody closed is logged</p>
+    <p>A prop that stands in the player's way - more than a tile and a half across on an axis, taller than a step, and reaching down to body height - but is neither <code>solid</code> nor standable is logged at entry (<code>FieldImage::open_large_props</code>): drawn buildings nobody closed. The disc-gated <code>expansion_solid_props_disc</code> test holds the sample pack to it, and walks the player at each solid prop from every side.</p>
+  </aside>
+
+  <h4 id="standable-props">Standable props</h4>
+  <p>A prop with a <code>top</code> is a floor box: a flat surface <code>top</code> world units up (the <code>floor_heights</code> convention) over its <code>footprint</code>, centred on the tile centre plus <code>offset</code>, the whole tile when the footprint is left out. It does not close its tile, so <code>solid</code> is unread.</p>
+  <p>The floor sampler (<code>World::sample_field_floor_height</code>, the <code>FUN_80019278</code> port, and its camera-ladder sibling) answers the higher of the grid floor and the top inside the box.</p>
+  <p>The tier grid is untouched: a top is not a corner height, so it neither slopes into its neighbours nor bends the ground mesh around it, which is why it is a separate surface and not a raised tier (<a href="#tiers-are-corner-heights">tiers are corner heights</a>). The prop's mesh draws on the tile's floor as before; matching <code>top</code> to the mesh's visible height is the modder's call.</p>
+  <p>Each kind of mover treats a top differently:</p>
+  <table>
+    <thead><tr><th>Mover</th><th>On a standable prop</th></tr></thead>
+    <tbody>
+      <tr><td>Action movement</td><td>Stands, walks across, climbs a rise up to its step height, jumps onto a taller top and lands on it, falls off its edge.</td></tr>
+      <tr><td>The retail walk</td><td>Refused at the edge of any top higher than the one it stands on: the walk climbs nothing. Walking off a top is not refused.</td></tr>
+      <tr><td>NPC patrols</td><td>Walk the sampled floor; route them around a top.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="resting-placement">Resting placement</h4>
+  <p>A prop or a <code>[[decor]]</code> that stands on something names it: <code>on = "&lt;id&gt;"</code>, the id of a prop or a decoration of the same map. Its lowest point is set on the support's top - a standable prop's <code>top</code>, else the highest point of the support's mesh - and <code>offset[1]</code> lifts it from there, so a cup is placed on a table without knowing how tall the table's mesh is.</p>
+  <p>A support may itself rest on another. The engine resolves it when the map loads, from the meshes' vertices (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/src/map_rest.rs" target="_blank" rel="noopener"><code>map_rest::rest_on</code></a>), and builds and runs the map from the resolved offsets. An <code>on</code> naming no item, or resting an item on itself, is a validation error.</p>
+  <p>The placement is also checked (<code>map_rest::rest_issues</code>). An item whose base is more than <code>10</code> units over the highest ground under its footprint must be on the top of a support its footprint is over. A support is one of:</p>
+  <ul class="bullets">
+    <li>a prop or decoration: the floor-plane hull of its mesh, or a standable top's footprint;</li>
+    <li>a tile whose whole area is a wall box (a counter, a ledge).</li>
+  </ul>
+  <p>The support is the one holding the most of the item's footprint (of those holding as much, the one whose top is nearest its base), not the one under its origin, so a mesh built off its origin is judged where it draws. Otherwise the item is reported:</p>
+  <table>
+    <thead><tr><th>Report</th><th>Means</th></tr></thead>
+    <tbody>
+      <tr><td>floats N units over the ground</td><td>Nothing is under it. Rest it with <code>on</code>, or mark it <code>hangs</code> (a lantern on a chain, a banner on a wall).</td></tr>
+      <tr><td>hovers N units over / sinks N units into the top of X</td><td>It stands over X but not on its top. Sunk, it is reported only when X holds at least half its footprint: a rock leaning into the next one of a pile is not a mug sunk into a table.</td></tr>
+      <tr><td>reaches N units past the edge of X</td><td>It rests on X and is wider than X's top by more than <code>12</code> units.</td></tr>
+    </tbody>
+  </table>
+  <p>Three rules decide what is measured:</p>
+  <ul class="bullets">
+    <li><strong>The base is the mesh's lowest point</strong>, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
+    <li><strong>A flat card is read from its origin.</strong> A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
+    <li><strong>Brush placements are judged, never supports.</strong> Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
+  </ul>
+  <p>The check needs the meshes, so it runs where they are:</p>
+  <ul class="bullets">
+    <li>The engine logs each report when it prepares the map (<code>expansion: map '&lt;id&gt;': rest: ...</code>).</li>
+    <li>The disc-gated <code>expansion_rest_sample_disc</code> test lists the sample pack's.</li>
+    <li>The validator warns with a resolver that measures meshes (<code>DiscResolver::mesh_shape</code>, which the workbench's disc catalog implements off each scene's geometry pack); without one it judges nothing.</li>
+    <li>An item or support whose mesh is not measured (a model asset in the workbench) is not judged either.</li>
+  </ul>
+  <p><code>map_rest::rest_report</code> is the editor's side of the same reading: each prop's and decoration's resolved height, base and top, and the surfaces under its footprint, most held first, with the <code>offset[1]</code> that rests it on each.</p>
+
+  <h4 id="where-a-props-record-goes">Where a prop's record goes</h4>
+  <p>A map cell names one object record, which is why a tile holds at most one prop. A prop whose tile's cell already draws a mesh - a kept retail cell, a wall, a mesh ground - anchors its record on the nearest tile within three whose cell draws none, its offset carrying the draw back to where it was placed (<code>FieldImage::prop_anchors</code>); the mesh keeps drawing.</p>
+  <p>Only with no free tile in reach does the prop replace the mesh, and the entry logs the tiles that happened to. The prop's solid tile is always its own.</p>
+  <p>The prop's record carries its anchor tile's ground texture: the tile style's, or, on a kept map whose style names none, the texture the cell's retail record already drew, so a prop on a kept floor leaves no hole.</p>
+  <p>The builder never writes records <code>1..=3</code>, so its record layout stays where every built map already has it; retail draws a placed record on those ids like any other.</p>
+</section>
+
+<section class="doc-section" data-doc="meshes-from-other-scenes,model-assets,decorations,animated-props">
+  <h3 id="more-objects">Meshes from elsewhere, decorations and animated props</h3>
+  <p>The rest of this part is optional dressing, and it is on <a href="expansion-pack-map-dressing.html">Expansion packs: map dressing</a>:</p>
+  <ul class="bullets">
+    <li><a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">Meshes from other scenes</a>: a prop or decoration can name a mesh of any field scene, not only the base scene, and the engine relocates what the mesh samples at entry.</li>
+    <li><a href="expansion-pack-map-dressing.html#model-assets">Model assets</a>: a pack can carry its own models as glTF 2.0 files under <code>assets/</code>.</li>
+    <li><a href="expansion-pack-map-dressing.html#decorations">Decorations</a>: any number to a tile, drawn only unless marked solid, and painted one mesh at a time (<code>[[decor]]</code>), by a seeded brush (<code>[[scatter]]</code>) or along wall edges (<code>[[edges]]</code>).</li>
+    <li><a href="expansion-pack-map-dressing.html#animated-props">Animated props</a>: a prop&rsquo;s <code>animate</code> list moves its drawing each frame, and a prop can play a disc animation clip.</li>
+  </ul>
+</section>
+</section>
+
+<section class="doc-section" id="part-atmosphere" data-doc="lights,animated-materials,living-ground,fog,particles,light-beams">
+  <h2>Part 4: light, motion and atmosphere</h2>
+  <p>These tables change how a finished layout looks and moves: lamps, animated textures, floors that heave, fog, particles and shafts of light. Each says whether it is part of the retail-faithful frame or of the enhanced-lighting layer, which a player can switch off.</p>
+  <p>None of them is needed for a first map. All six are on <a href="expansion-pack-map-dressing.html">Expansion packs: map dressing</a>:</p>
+  <ul class="bullets">
+    <li><a href="expansion-pack-map-dressing.html#lights">Lights</a>: enhanced lighting lights a pack map as it lights a retail scene, and <code>[lighting]</code> adds the map&rsquo;s own mood and lamps.</li>
+    <li><a href="expansion-pack-map-dressing.html#animated-materials">Animated materials</a>: a <code>[[materials]]</code> entry animates or recolours texture by rewriting words of the scene&rsquo;s VRAM, so every primitive that samples them changes with it.</li>
+    <li><a href="expansion-pack-map-dressing.html#living-ground">Living ground</a>: <code>[[ground_motion]]</code> moves the floor&rsquo;s geometry - tiles swell, breathe or ripple - and the party rides them.</li>
+    <li><a href="expansion-pack-map-dressing.html#fog">Fog</a>: <code>[fog]</code> arms the retail field fog pool over regions of the map.</li>
+    <li><a href="expansion-pack-map-dressing.html#particles">Particles</a>: an <code>[[emitters]]</code> entry fills a rectangle with particles of one kind.</li>
+    <li><a href="expansion-pack-map-dressing.html#light-beams">Light beams</a>: a soft shaft of light falling through a gap, with dust drifting in it, drawn only with enhanced lighting on.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="part-surroundings" data-doc="surround,pits-and-water,ceiling,terrain">
+  <h2>Part 5: around, under and over the floor</h2>
+  <p>A map built from scratch ends at its last tile. This part covers what fills the space past it: the drop round the floor, pits and water inside it, a ceiling over it, and a sculpted terrain that replaces the flat tier floor altogether.</p>
+  <p>All four are optional, and they are on <a href="expansion-pack-map-terrain.html">Expansion packs: map terrain and surroundings</a>:</p>
+  <ul class="bullets">
+    <li><a href="expansion-pack-map-terrain.html#surround">Surround</a>: <code>[surround]</code> fills the space past the floor with a drop, so a camera standing near the map&rsquo;s edge does not frame a black void.</li>
+    <li><a href="expansion-pack-map-terrain.html#pits-and-water">Pits and water</a>: a void tile inside the map is a wall for every mover and draws the surround&rsquo;s drop; the surround&rsquo;s fade and <code>[[surround.regions]]</code> make the drop read as what it is.</li>
+    <li><a href="expansion-pack-map-terrain.html#ceiling">Ceiling</a>: <code>[ceiling]</code> gives a room built from scratch an underside, and chains for a hanging lantern to hang from.</li>
+    <li><a href="expansion-pack-map-terrain.html#terrain">Terrain</a>: a <code>[terrain]</code> table floors the map on a heightfield instead of the tier grid.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="part-run" data-doc="-">
+  <h2>Part 6: checking, running and limits</h2>
+  <p>With the file written, this part covers what the validator reports about it, how large it can grow, how to enter it, what entering costs, how a save on it works, and the behaviours the format does not cover yet.</p>
+
+<section class="doc-section" data-doc="validation">
+  <h3 id="validation">Validation</h3>
+  <p>The validator (<code>legaia_expansion_format::validate</code>; <a href="expansion-pack.html#validation">expansion-pack validation</a>) checks each map against the pack sections it names, with or without a disc. An <strong>error</strong> is a map that cannot load or run as written; a <strong>warning</strong> is one that loads but probably does not do what was meant.</p>
+  <p>Rules that need the disc run only when one is loaded, and the resting checks only with a resolver that measures meshes. Each section, on this page and its two companions, states its own ranges; the full list is collected here.</p>
+  <details class="disclosure">
+    <summary>Every validation rule and its severity</summary>
+    <div class="disclosure-body">
+  <table>
+    <thead><tr><th>Check</th><th>Severity</th></tr></thead>
+    <tbody>
+      <tr><td><code>tiles</code> resolve (legend, sizes, tiers); at most 16 floor tiers</td><td>error</td></tr>
+      <tr><td>Every spawn, exit, zone, prop, NPC tile and patrol waypoint lies on the grid</td><td>error</td></tr>
+      <tr><td>The map has a spawn; spawn, exit, trigger, encounter and prop ids are unique in the map</td><td>error</td></tr>
+      <tr><td>NPC ids are unique across the pack</td><td>error</td></tr>
+      <tr><td>A trigger's <code>battle</code> / <code>boss</code> / <code>dialog</code> / <code>toast</code> / <code>start_quest</code> / <code>card_dealer</code> / <code>shop</code> names a defined formation, boss, line, quest, dealer, shop</td><td>error</td></tr>
+      <tr><td>A trigger's <code>challenge</code> / <code>mode</code> names a defined challenge and mode instance; <code>start = true</code> on a challenge with no formation</td><td>error</td></tr>
+      <tr><td>An NPC's <code>line</code>, <code>line_after</code> and <code>shop</code>, and an exit's <code>locked_line</code>, name a defined line and an item shop or dealer</td><td>error</td></tr>
+      <tr><td>A gate's quests and bosses are defined; no empty pack flag id; <code>min_level</code> in <code>1..=99</code></td><td>error</td></tr>
+      <tr><td>A <code>line_after</code> with no <code>after</code> gate; a <code>locked_line</code> on an exit with no <code>requires</code></td><td>warning</td></tr>
+      <tr><td>An encounter zone's <code>table</code> is a <code>battle.toml</code> <code>[[encounters]]</code> <code>scene</code></td><td>error</td></tr>
+      <tr><td>... whose table has no <code>steps</code> (it can never roll on a map)</td><td>warning</td></tr>
+      <tr><td>A <code>talk</code> trigger's NPC id that no quest gives from or talks to</td><td>warning</td></tr>
+      <tr><td>A <code>toast</code> line whose first page runs past 40 characters (one toast row)</td><td>warning</td></tr>
+      <tr><td>An exit to another map names a map of the pack and a spawn it has</td><td>error</td></tr>
+      <tr><td>Facings are sectors <code>0..8</code>; a retail exit's tile is on the <code>128 x 128</code> grid</td><td>error</td></tr>
+      <tr><td>Disc refs: the base scene, retail exit scenes, NPC models, BGM, prop TMDs (range rules, then the disc when one is loaded)</td><td>error</td></tr>
+      <tr><td>One prop and one NPC a tile; a style with both a <code>mesh</code> ground and a <code>wall</code></td><td>error</td></tr>
+      <tr><td>Wall box height <code>1..=512</code>; standable footprint <code>1..=1024</code> a side</td><td>error</td></tr>
+      <tr><td>NPC models from two different scenes (the townsfolk pose from one clip bank; party-member placements excepted)</td><td>warning</td></tr>
+      <tr><td>A seated clip with no decoration or standable prop on the NPC's tile; a patrol <code>walk_clip</code> that does not walk; a <code>clip</code> the model cannot play (<a href="#npc-clip-postures">NPC clip postures</a>)</td><td>warning</td></tr>
+      <tr><td>A spawn, NPC or waypoint on a void or fully walled tile; an NPC on a prop's tile</td><td>warning</td></tr>
+      <tr><td>With a disc: a geometry-pack index (<code>{ object = N }</code> props, <code>mesh</code> grounds and walls) past the base scene's pack</td><td>error</td></tr>
+      <tr><td>Decorations: brushes have meshes and a weight; the map expands within 8192 decorations and 32 a tile; rectangles on the map; scales positive</td><td>error</td></tr>
+      <tr><td>Decorations on a placed prop's tile (left out at load)</td><td>warning</td></tr>
+      <tr><td>An <code>on</code> naming no prop or decoration of the map, or resting an item on itself</td><td>error</td></tr>
+      <tr><td>With a resolver that measures meshes: an item floating, off its support's top, or overhanging it (<a href="#resting-placement">resting placement</a>)</td><td>warning</td></tr>
+      <tr><td>A model asset is in the pack, a glTF 2.0 binary or JSON, <code>colors</code> 16 or 256</td><td>error</td></tr>
+      <tr><td>Animator periods at least 1 (a spin may be negative); pulse amount <code>0..1</code>; light radius, flicker <code>0..=1</code></td><td>error</td></tr>
+      <tr><td>Materials: periods at least 1, palette ranges inside 256 entries</td><td>error</td></tr>
+      <tr><td>Ground motion: on a tier-floored map with its own <code>floor_heights</code>, characters the legend names, amplitude at most 64, period at least 2, phases <code>1..=8</code>, a positive wavelength, rungs enough on the ladder</td><td>error</td></tr>
+      <tr><td>Ground motion: a character an earlier motion moves; amplitude 0; a walkable floor swinging more than 24 units</td><td>warning</td></tr>
+      <tr><td>A <code>{ scene, object = N }</code> mesh, with a disc: <code>N</code> past that scene's pack</td><td>error</td></tr>
+      <tr><td>Decals: <code>tile</code> / <code>rect</code> on the map, <code>sides</code> <code>3..=16</code>, size <code>1..=1024</code>, density <code>0..=8</code>; a decal placing nothing</td><td>error / warning</td></tr>
+      <tr><td>Emitters: rectangle on the map, at most 512 particles, life at least 1 frame</td><td>error</td></tr>
+      <tr><td>Terrain: resolution <code>1</code>, <code>2</code> or <code>4</code>; skirt at most 12; knobs in range; shapes' radii positive and rectangles on the map; a material, cliff or water with no cells; a character two materials paint</td><td>error</td></tr>
+      <tr><td>Terrain: a spawn or NPC tile too steep or too deep to stand on; an exit with no open tile</td><td>warning</td></tr>
+    </tbody>
+  </table>
+    </div>
+  </details>
+  <p>The <a href="expansion-pack-map-terrain.html#surround">surround</a>, <a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>, <a href="expansion-pack-map-dressing.html#light-beams">light beam</a> and <a href="#entrances">entrance</a> rules are stated in their own sections.</p>
+</section>
+
+<section class="doc-section" data-doc="how-large-a-map-can-be">
+  <h3 id="how-large-a-map-can-be">How large a map can be</h3>
+  <p>One map is one field grid: at most <code>120 x 120</code> tiles of <code>128</code> world units (<code>MAX_MAP_TILES</code>; the grid is <code>128</code> a side and the map keeps a margin row below it), about 15,000 units a side - larger than any retail room.</p>
+  <p>Two budgets bound how much it can hold:</p>
+  <ul class="bullets">
+    <li><strong><code>508</code> object records</strong> (<code>4..=511</code>). Ground textures, walls, props and decorated cells share them; decorations fall back to baked cells when they run out.</li>
+    <li><strong>Free VRAM:</strong> what the base scene leaves free for foreign meshes and model textures.</li>
+  </ul>
+  <p>A world larger than one grid is several maps joined by <code>exits</code> with <code>to = { kind = "map" }</code>; a map exit enters at once, with no streaming.</p>
+</section>
+
+<section class="doc-section" data-doc="running-a-map">
+  <h3 id="running-a-map">Running a map</h3>
+  <p>The native window enters a map straight from the command line:</p>
+  <div class="cli"><code>legaia-engine play-window --disc "Legend of Legaia (USA).bin" --expansion packs/sample --map genesis_1f [--spawn dais]</code></div>
+  <ul class="bullets">
+    <li><code>--expansion</code> takes a pack directory or an <code>.lxpack</code> bundle and activates it through <code>World::activate_expansion</code>.</li>
+    <li>With <code>--resume-save</code> the save's own map (if any) is the landing instead of <code>--map</code>.</li>
+    <li>Without <code>--map</code> the pack is active for the title's New Game and Continue.</li>
+  </ul>
+  <p>The browser play page loads an <code>.lxpack</code> through <code>LegaiaRuntime::load_expansion</code> and enters a map through <code>enter_expansion_map</code>, the same <code>SceneHost::enter_expansion_map</code> entry; its scene build reads the map's ground, walls and props off the same <code>Scene</code> (<a href="../subsystems/browser-host.html">browser host</a>).</p>
+  <p>Any scene change - an exit, a scene picker - leaves the map and drops its layer; a battle fought on the map returns to it. The map's <code>name</code> shows as the place-name banner on entry.</p>
+  <p>Step-by-step: <a href="../guides/expansion-packs.html">expansion packs guide</a>.</p>
+
+  <h4 id="entry-cost-and-preparing-ahead">Entry cost and preparing ahead</h4>
+  <p>Entering a map costs time, and the engine prepares maps ahead so walking between them does not stall. Most of a map's entry depends only on the disc and the pack:</p>
+  <ul class="bullets">
+    <li>the mesh library;</li>
+    <li>the synthetic field image (terrain tile meshes and baked decoration cells are the bulk of it);</li>
+    <li>the NPC and scenery placements;</li>
+    <li>the base scene's resource build with the map's layer seated.</li>
+  </ul>
+  <p>A terrain-heavy island map spends several hundred milliseconds there on a native release build; a tower floor over a kept room, tens. <code>legaia_engine_scene_host::expansion_preload</code> splits that half off as a <code>PreparedMap</code>, which the entry then seats on the running world.</p>
+  <p><code>SceneHost</code> keeps prepared maps in a small least-recently-used cache, bounded by count and by footprint (a terrain map prepares to tens of MiB, a tower floor to one or two). Every entry fills it, so walking back to a map just left swaps it in.</p>
+  <p>With preloading on (<code>SceneHost::set_expansion_preload</code>, which both play hosts set), entering a map also starts preparing every map its exits lead to:</p>
+  <table>
+    <thead><tr><th>Host</th><th>How it prepares ahead</th></tr></thead>
+    <tbody>
+      <tr><td>Native</td><td>On a worker thread. The requests start on the frame after the entry, once the window's own rebuild of the entered map is done.</td></tr>
+      <tr><td>Browser</td><td>A phase per tick once the player has stood idle on the field for half a second (the wasm build has no threads).</td></tr>
+    </tbody>
+  </table>
+  <p>An exit taken while its map is still preparing waits for that preparation and does not start another.</p>
+  <p>A modder editing a pack sees one consequence: a hot reload re-prepares the edited map and nothing else.</p>
+  <details class="disclosure">
+    <summary>Why a cached entry plays the same, and what else is kept</summary>
+    <div class="disclosure-body">
+      <p>The preparation reads only the <code>ProtIndex</code> and the pack - no <code>World</code> state, no RNG - and its product is what the entry would build itself, so an entry from the cache plays bit-identically to a cold one (<code>crates/engine-scene-host/tests/expansion_map_preload_disc.rs</code>).</p>
+      <p>Since a prepared map is a function of the disc, the map's definition and the pack's assets alone, a new version of the pack - a hot reload - keeps every prepared map whose definition it leaves equal, when its assets are equal too. The rest of the cache goes, as does every preparation under way. Retail scene entry is untouched.</p>
+      <p>The native window also starts its own render build of the map from the entry's, and does not build the same scene a second time. Its scene upload (any scene's, retail included) builds the CPU half of each environment mesh, and the coplanar offsets, occluder set and fog ground source, in parallel - the same products in the same order as a serial build.</p>
+      <p>Several products of a map's preparation and of every scene build are derived again for an equal input on the next entry, and are kept by content instead:</p>
+      <ul class="bullets">
+        <li>a terrain's heights (<code>MapDef::terrain_field</code>, which the validator, the rest checks and the surface read);</li>
+        <li>a terrain's resolved surface (<code>MapDef::terrain_surface</code>, which the mesh library and the field image ask for);</li>
+        <li>each decoration mesh a bake places (<code>tmd_ops::BakeCache</code>);</li>
+        <li>per mesh, the occluder triangles, fog surfaces and coplanar planes, and the coplanar lifts of the whole draw list (<code>legaia_engine_scene::mesh_memo</code>, kept for the last two builds within a byte budget).</li>
+      </ul>
+      <p>The browser page keeps each static environment mesh it uploaded under the mesh's content key (<code>LegaiaRuntime::field_mesh_key</code>: the TMD's bytes and the VRAM it samples) and takes it back on the next scene build instead of building it again.</p>
+      <p>Every one of these hands back what a fresh derivation makes. The play page's <code>isles_map_entry_cost</code> measurement (<code>crates/web-play</code>) hashes everything an Isles map's build makes, before and after a hot reload, and asserts the two equal.</p>
+    </div>
+  </details>
+</section>
+
+<section class="doc-section" data-doc="saving-on-a-map">
+  <h3 id="saving-on-a-map">Saving on a map</h3>
+  <p>A save made on a map remembers the map and where the player stood. It writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-quests.html#saves">saves</a>); a save made off every map writes no such record, so its block is the one it was before.</p>
+  <p>The save's resume scene is the base scene, so a Load lands there first; <code>BootSession::resume_save</code> - the native window's resume and the browser page's <code>play_resume_save</code> alike - then re-enters the map with the player seated where the save was made.</p>
+  <p>Without the pack active the save lands in the base scene.</p>
+</section>
+
+<section class="doc-section" data-doc="gaps">
+  <h3 id="gaps">Gaps</h3>
+  <p>Three behaviours a map author can run into that the format does not yet cover:</p>
+  <ul class="bullets">
+    <li><strong>Terrain.</strong> The water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
+    <li><strong>Camera preset on an in-world entry.</strong> A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
+    <li><strong>NPC clips.</strong> A patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
+  </ul>
+</section>
+</section>
+
+<section class="doc-section" id="part-engine" data-doc="-">
+  <h2>Part 7: what the engine builds</h2>
+  <p>Nothing in this part is written by the modder. It records what the engine makes of the file at entry, for a reader who wants to know why a map behaves like a retail scene.</p>
+
+<section class="doc-section" data-doc="the-synthetic-field-image">
+  <h3 id="the-synthetic-field-image">The synthetic field image</h3>
+  <p>The engine bakes the tile layer into a <code>.MAP</code>-shaped image in the layout of the <a href="field-map.html">per-scene field map</a> and seats it on the scene; every <code>.MAP</code> reader - collision grid, floor sampler, placements, decoration cells, ground - parses it unchanged. The image is the modder's layout run through the documented format.</p>
+  <p>Two facts from it reach the modder: a tile holds at most one prop, and a map keeps one free grid row below it (the <code>origin</code> row plus the map's height must stay under 127).</p>
+  <details class="disclosure">
+    <summary>Layout of the image, the wall-nibble shift, and the object records</summary>
+    <div class="disclosure-body">
+  <p>The image is <code>0x12000</code> bytes of map plus the <code>0x800</code>-byte fallback window after it:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">+0x00000</span><span class="bm-name">object records</span><span class="bm-size">0x4000</span></div>
+    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">+0x04000</span><span class="bm-name">collision grid</span><span class="bm-size">0x4000</span></div>
+    <div class="bm-cell" style="--w:16"><span class="bm-off">+0x08000</span><span class="bm-name">object cells</span><span class="bm-size">0x8000</span></div>
+    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x10000</span><span class="bm-name">trigger block</span><span class="bm-size">0x2000</span></div>
+    <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x12000</span><span class="bm-name">window</span><span class="bm-size">0x800</span></div>
+  </div>
+  <p class="dg-note">To scale: every region has a fixed size. The window is where a retail scene's <code>.PCH</code> walk-on triggers land.</p>
+  <table>
+    <thead><tr><th>Region</th><th>What the map writes</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x04000</code> collision grid</td><td>Tile <code>(c, r)</code>'s tier in byte <code>(c, r)</code>'s low nibble; its wall quarters in byte <code>(c, r + 1)</code>'s high nibble. Everything off the map is wall.</td></tr>
+      <tr><td><code>+0x00000</code> object records</td><td>One record per distinct ground texture, decoration mesh and prop.</td></tr>
+      <tr><td><code>+0x08000</code> object cells</td><td>Each tile's record index; the draw gates are derived by the grid-mark refresh.</td></tr>
+      <tr><td><code>+0x10000</code> trigger block</td><td>The four-table header chain: empty, except that a kept room carries its base map's kind-2 elevation records (<a href="#a-kept-rooms-floor">a kept room's floor</a>).</td></tr>
+      <tr><td><code>+0x12000</code> fallback window</td><td>Zeros: no <code>.PCH</code> triggers. Exits and zones run in the pack runtime instead.</td></tr>
+    </tbody>
+  </table>
+  <h4 id="wall-nibble-shift">One grid byte, two tiles</h4>
+  <p>A collision-grid byte holds the tier of one tile and the wall quarters of the tile one row above it:</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">bits 7..4</span><span class="bm-name">wall quarters of tile (c, r - 1)</span><span class="bm-size">br bl tr tl</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">bits 3..0</span><span class="bm-name">tier of tile (c, r)</span><span class="bm-size">0..15</span></div>
+  </div>
+  <p>The one-row shift of the wall nibble is the wall probe's <code>+2</code> Z bias (<a href="../subsystems/field-locomotion.html">field locomotion: wall probes</a>): the probe reads a point's wall bits from the grid row below the one its floor nibble sits in, so a wall painted on tile row <code>r</code> is stored in byte row <code>r + 1</code>.</p>
+  <p>That is why a map keeps one free grid row below it: the <code>origin</code> row plus the map's height must stay under 127.</p>
+  <h4 id="draw-gates-and-records">Draw gates and object records</h4>
+  <p>The draw gates come out of the record flags the way they do on a retail map. <code>FUN_80017BEC</code> mirrors flag bit <code>0x1</code> into cell bit <code>0x1000</code> (the ground heightfield's gate) and bit <code>0x2</code> into <code>0x2000</code> (the decoration / placed-object draw gate), and clears flag bit <code>0x1</code> when the record's <code>+0x16</code> countdown is zero.</p>
+  <p>On a ground record <code>+0x16</code> is the palette word, which is never zero for a real palette, so a textured tile keeps its gate.</p>
+  <p>The map writes four kinds of object record:</p>
+  <table>
+    <thead><tr><th>Record</th><th>Flags</th><th>Fields</th></tr></thead>
+    <tbody>
+      <tr><td>Ground texture</td><td><code>0x0001</code></td><td><code>+0x14</code> atlas cell, <code>+0x15</code> tpage, <code>+0x16</code> clut</td></tr>
+      <tr><td>Decoration mesh</td><td><code>0x0012</code></td><td><code>+0x10</code> pack mesh</td></tr>
+      <tr><td>Wall</td><td><code>0x0012</code> (<code>0x0013</code> on a textured tile)</td><td><code>+0x10</code> wall mesh, the tile's ground texture</td></tr>
+      <tr><td>Prop</td><td><code>0x0016</code> (<code>0x0017</code> on a textured tile)</td><td><code>+0x00..+0x0C</code> offset and rotation, <code>+0x10</code> pack mesh, the tile's ground texture</td></tr>
+    </tbody>
+  </table>
+  <p>A cell names one record, so a prop's record also carries the ground texture of the tile it stands on, and a tile holds at most one prop.</p>
+    </div>
+  </details>
+</section>
+</section>
+
+<section class="doc-section" id="see-also" data-doc="-">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="expansion-pack.html">Pack format</a>
+    <a href="expansion-pack-map-dressing.html">Map dressing</a>
+    <a href="expansion-pack-map-terrain.html">Map terrain and surroundings</a>
+    <a href="expansion-pack-battle.html">Battles</a>
+    <a href="expansion-pack-quests.html">Quests, dialogue and saves</a>
+    <a href="expansion-pack-cutscenes.html">Cutscenes</a>
+    <a href="expansion-pack-items.html">Items and shops</a>
+    <a href="expansion-pack-audio.html">Audio</a>
+    <a href="field-map.html">Per-scene field map</a>
+    <a href="../subsystems/field-locomotion.html">Field locomotion</a>
+    <a href="../tooling/expansion-workbench.html">Expansion workbench</a>
+    <a href="../guides/expansion-packs.html">Expansion packs guide</a>
+  </div>
 </section>

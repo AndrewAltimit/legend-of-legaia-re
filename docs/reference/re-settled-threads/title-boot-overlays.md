@@ -922,7 +922,7 @@ link residue, since the render paths issue COP2 inline. All ignore-listed; table
 | `0x80017A04` family | interior of `FUN_800179C0` |
 | `0x8001A078` | interior of the dev printf `FUN_8001A068` |
 | `0x8001A814` | interior of `FUN_8001A78C` (RGB→HSV) |
-| `0x8001AA14..0x8001AA60` | the six hue-sextant jump-table arms inside `FUN_8001A8DC` (HSV→RGB) |
+| `0x8001AA04..0x8001AA60` | the six hue-sextant jump-table arms inside `FUN_8001A8DC` (HSV→RGB) |
 | `0x80019BC0..0x80019D48` | interior of the atan2 bearing resolver `FUN_80019B28` |
 | `0x8005B2A4` / `0x8005B340` | interior of PushMatrix `0x8005B268` / PopMatrix `0x8005B308` |
 

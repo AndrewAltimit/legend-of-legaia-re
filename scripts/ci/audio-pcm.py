@@ -162,6 +162,12 @@ CAST_STATES = [
     "cort_evil_seru_magic_mid_cast",
     "cort_mystic_circle_mid_cast",
     "evil_medallion_rage_battle",
+    # The Delilas trio's duel finishers and the evolved Cort's two casts.
+    "gi_delilas_blazing_slash_mid_cast",
+    "che_delilas_megaton_press_mid_cast",
+    "lu_delilas_plasma_strike_mid_cast",
+    "cort_evolved_ultra_charge_mid_cast",
+    "cort_evolved_final_crisis_mid_cast",
     # The rest of the Seru the library holds mid-cast.
     "vera_summon_mid_cast",
     "gizam_summon_mid_cast",
@@ -201,6 +207,7 @@ CAST_STEP_STATES = {
     "cort_guilty_cross_mid_cast": 1350,
     "zenoir_summon_mid_cast": 1650,
     "theeder_summon_mid_cast": 1900,
+    "evil_medallion_rage_battle": 800,
 }
 CAST_DONE_TAIL = 20
 CAST_RECORD_SECONDS = 40
@@ -256,7 +263,10 @@ def band_instant(state: Path) -> str | None:
     return f"{ram[ctx + 0x07]},{ram[ctx + 0x279]},{word}" if word >= 0 else None
 
 
-CAPTURE_POLLS = (0x6E, 0x6F)  # the capture band's two CD polls
+# The action states that poll the drive (`FUN_8003F2B8(1)`): the capture band's
+# two, and the pre-action wait `0x0A`, which waits out the battle seek-ahead
+# selector's `CdlSeekL` (`FUN_8004DA00`).
+CAPTURE_POLLS = (0x0A, 0x6E, 0x6F)
 CPU_HZ = 33_868_800
 VSYNC_HZ = 59.826
 LOGICAL_SEEK_VSYNCS = 2  # battle_cd_drive::LOGICAL_SEEK_VSYNCS
@@ -275,11 +285,12 @@ def mednafen_var(b: bytes, name: str, after: int = 0) -> int | None:
 
 
 def capture_read_left(state: Path) -> int | None:
-    """Vsyncs of the capture band's seek a state inside `0x6E` / `0x6F` has left.
+    """Vsyncs of the seek a state inside a drive poll (`CAPTURE_POLLS`) has left.
 
     The seed stands the engine on the state's action with an idle drive, so its
     band leaves `0x6F` on its first pass where retail's waits out the `CdlSeekL`
-    `0x6E` issued. Mednafen's CD controller holds what is left of it: the
+    `0x6E` issued, and its `0x0A` leaves where retail's waits out the battle
+    seek-ahead selector's. Mednafen's CD controller holds what is left of it: the
     physical seek's cycles (`PSRCounter` while `DriveStatus` is `2`) and the
     logical seek after it, the engine's `LOGICAL_SEEK_VSYNCS`. A harness seat
     (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`); `None` outside those states or with no seek

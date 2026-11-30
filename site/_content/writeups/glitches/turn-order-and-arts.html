@@ -6,7 +6,7 @@
 
 <div class="notice">
   <div class="notice-title">How to read this page</div>
-  Everything here is read from the USA release's executable, its overlays and the data on the disc. Three of the four cases were also <strong>watched in a running game</strong>, and each section says exactly how: the dance lock with scripted button presses and nothing written to memory; the War God Icon refusal and the flute's early round end on <em>poked states</em>, meaning some memory values were written by hand to set the situation up, and the section lists which. Side Kick is read from the code and data only. Addresses are for the USA build (<code>SCUS_942.54</code>) unless a table says otherwise; <code>ctx</code> means the battle context block, found through the pointer at <code>0x8007BD24</code>.
+  Everything here is read from the USA release's executable, its <a href="../../reference/glossary.html#t-overlay">overlays</a> (code loaded from a numbered entry of the disc's main archive, a <a href="../../reference/glossary.html#t-prot-dat">PROT entry</a>, while a mode needs it) and the data on the disc. Three of the four cases were also <strong>watched in a running game</strong>, and each section says exactly how: the dance lock with scripted button presses and nothing written to memory; the War God Icon refusal and the flute's early round end on <em>poked states</em>, meaning some memory values were written by hand to set the situation up, and the section lists which. Side Kick is read from the code and data only. Addresses are for the USA build (<code>SCUS_942.54</code>) unless a table says otherwise; <code>ctx</code> means the <a href="../../reference/glossary.html#t-battle-context-ctx">battle context</a> block, found through the pointer at <code>0x8007BD24</code>. A <a href="../../reference/glossary.html#t-seat">seat</a> is one slot of the battle's actor table: the party in seats 0 to 2, monsters from seat 3.
 </div>
 
 <section class="doc-section" id="spikefish-flute-koru">
@@ -14,12 +14,12 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>In a boss fight the flute skips the party's remaining turns, and for every party member who already acted it also cancels an enemy turn, slowest enemy first. Against Koru it can stop Dead End Crisis for good (community report).</dd>
     <dt>Cause</dt><dd>The flute's turn-skip adds one to the round's turn count per <em>living</em> party member instead of per member still waiting, so the round ends early</dd>
-    <dt>Where</dt><dd>Spikefish cast module, PROT entry 0925, tail at <code>0x801F79B8</code>; round-over test in the battle overlay, PROT entry 0898, at <code>0x801E67C8</code></dd>
+    <dt>Where</dt><dd>Spikefish <a href="../../reference/glossary.html#t-cast-module">cast module</a> (a small overlay holding the program for one summon, special attack or, here, item), PROT entry 0925, tail at <code>0x801F79B8</code>; round-over test in the battle overlay, PROT entry 0898, at <code>0x801E67C8</code></dd>
     <dt>Affects</dt><dd>Every fight flagged as scripted (boss fights), on the USA, Japanese and French discs; only Koru's script can be pushed off its end</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data; the early round end and a boss's thrown-away decision were captured on a poked state in the evolved Cort fight; Koru's own fight was not run</dd>
   </dl>
 
-  <p>A battle round is a <strong>count</strong>, not a list of turns. One byte counts how many turns have been taken this round, and the round ends when that count reaches the number of fighters. Who goes next is decided fresh after every action: the fighter holding the highest unspent initiative key.</p>
+  <p>A battle round is a <strong>count</strong>, not a list of turns. One byte, the turn cursor, counts how many turns have been taken this round, and the round ends when that count reaches the number of fighters. Who goes next is decided fresh after every action: the fighter holding the highest unspent initiative key. A key is a number rolled for each fighter at the start of the round, and it is set to zero once that fighter's turn is spent.</p>
   <p>The flute is an escape item. In a fight flagged as scripted it cannot flee, so only the tail of its code runs, and that tail is meant to throw away the party's remaining turns. It does it by adding one to the turn count for <strong>every living party member</strong>, subtracting one, and zeroing the party's keys. With <em>p</em> party members already done, the count runs <em>p</em> too far and the round ends <em>p</em> turns early. Only monsters still hold keys, and the highest key always goes first, so the turns that fall off the end belong to the slowest enemies.</p>
 
   <figure class="diagram">
@@ -50,6 +50,7 @@
   <p>In an ordinary, non-scripted fight the same item ends the battle: the party walks off and the escape teardown runs.</p>
 
   <h3>The boss still decides on a turn it never gets</h3>
+  <p>After the flute's action ends, the battle's <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> (the routine that plays a chosen action out, <code>FUN_801E295C</code>) picks the next fighter in its state <code>0x50</code> and only then, in state <code>0x5A</code>, tests whether the round is over:</p>
   <ol class="steps">
     <li><b>Flute ends</b><span>party keys are zero, the count is already too high</span></li>
     <li><b>Pick</b><span>the boss holds the highest key, so it is picked and its script chooses a move &middot; <code>0x801E5D58</code>, <code>0x801DAF48</code></span></li>
@@ -198,13 +199,13 @@
   <dl class="kv">
     <dt>Reported as</dt><dd>The accessory should make the wearer attack twice in a row, but it randomly fails to; players describe it in solo Muscle Dome Master Course fights (<a href="https://gamefaqs.gamespot.com/boards/197766-legend-of-legaia/75401453">community report</a>).</dd>
     <dt>Cause</dt><dd>The "second pass used" byte doubles as the Low command's AP cost, so typing commands sets it; only an attacker stepping up to a target clears it</dd>
-    <dt>Where</dt><dd>Battle action state machine <code>FUN_801E295C</code> and the arts gauge build <code>FUN_801D388C</code>, PROT entry 0898; byte at <code>ctx+0x16</code></dd>
+    <dt>Where</dt><dd>Battle action state machine <code>FUN_801E295C</code> and the <a href="../../reference/glossary.html#t-ap-gauge">arts gauge</a> build <code>FUN_801D388C</code>, PROT entry 0898; byte at <code>ctx+0x16</code></dd>
     <dt>Affects</dt><dd>Every wearer, plain attacks, Arts and counterattacks; in practice one-on-one fights with hand-typed commands</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - read from the code, and the refusal captured on a poked state (the wearer was nudged into reach); a refusal with nothing nudged, and how often Noa or Gala hit it, are not measured</dd>
   </dl>
 
   <p>There is no dice roll. At the end of the first attack string the game grants the replay only if a one-byte pass counter reads zero.</p>
-  <p>That byte is shared with something unrelated: the AP cost of the <strong>Low</strong> command on the arts-entry screen. Every time a fighter's command gauge is built for typing commands by hand, the byte is set to that cost, 30. A doubled attack also leaves it at 2 or more. The game clears it in exactly one place: at the end of the short "step up to the target" phase of an attack.</p>
+  <p>That byte is shared with something unrelated: the AP cost of the <strong>Low</strong> command on the arts-entry screen, where the player types a string of direction commands and each one spends action points (AP) from the turn's gauge. Every time a fighter's command gauge is built for typing commands by hand, the byte is set to that cost, 30. A doubled attack also leaves it at 2 or more. The game clears it in exactly one place: at the end of the short "step up to the target" phase of an attack.</p>
   <p>So the marker reads "second pass already used" at the start of every round whose commands were typed, and stays that way until some attacker, party or monster, has to close the distance to a target. If the wearer swings before anyone has done that and is <strong>already within reach</strong>, the step-up phase is skipped, nothing has cleared the byte, and the replay is refused. The single pass that does run deals its damage normally.</p>
 
   <figure class="diagram">
@@ -212,7 +213,9 @@
     <figcaption>Only the step-up state clears the byte, and typing commands sets it to 30. A wearer who swings first while already in reach meets a non-zero byte at the end of the string; once anyone has stepped up, the same attack doubles.</figcaption>
   </figure>
 
-  <p>Fighters are not walked back after an action. A monster that has just hit the wearer is left standing at the very edge of the wearer's reach, and which side of the edge depends on the knock-back of the move it used and on who the wearer is: Vahn's reach is 43 units shorter than Noa's and 96 shorter than Gala's. The failing round is: the wearer is the first to attack, types commands by hand, and targets the monster that hit them last round while it is still within reach. In a crowded fight the other attackers shove the target away and clear the byte, so it almost never lines up. In a one-on-one fight, which is where players report it, it can.</p>
+  <p>Fighters are not walked back after an action. A monster that has just hit the wearer is left standing at the very edge of the wearer's reach, and which side of the edge depends on the knock-back of the move it used and on who the wearer is: Vahn's reach is 43 units shorter than Noa's and 96 shorter than Gala's.</p>
+  <p>The failing round is: the wearer is the first to attack, types commands by hand, and targets the monster that hit them last round while it is still within reach.</p>
+  <p>In a crowded fight the other attackers shove the target away and clear the byte, so it almost never lines up. In a one-on-one fight, which is where players report it, it can.</p>
   <p><strong>Avoiding it:</strong> choose Auto instead of typing commands, attack a different monster, or let anyone else attack first.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Sets the byte non-zero</th><th>Clears it</th><th>Leaves it as it is</th></tr></thead>
@@ -229,7 +232,7 @@
   <div class="table-wrap"><table>
     <thead><tr><th>What</th><th>How it was set up</th><th>What was seen</th></tr></thead>
     <tbody>
-      <tr><td>A normal double</td><td>Ability bit poked, nothing else</td><td>Out of reach, state 0x19, clear at <code>0x801E35B4</code>, strikes with the byte at 0, the check at <code>0x801E3A18</code> reads 0, grant, the second pass bumps the byte to 6. No HP is written until the second pass ends</td></tr>
+      <tr><td>A normal double</td><td>Ability bit poked, nothing else</td><td>Out of reach, state 0x19 (the step-up state), clear at <code>0x801E35B4</code>, strikes with the byte at 0, the check at <code>0x801E3A18</code> reads 0, grant, the second pass bumps the byte to 6. No HP is written until the second pass ends</td></tr>
       <tr><td>In reach with a clean byte</td><td>Ability bit poked; Vahn's position not touched</td><td>The monster steps up to hit Vahn, which clears the byte, and stays beside him. Vahn takes the in-reach bypass and the check still reads 0: granted</td></tr>
       <tr><td>The refusal</td><td><b>Captured on a poked state</b>: ability bit; HP 9000 on both sides; Vahn's maximum HP raised each round so that he acts first; Vahn moved 49 to 78 units toward the target at the range test</td><td>Bypass taken, two strikes bump the byte from 30 to 32, the check reads 32, recovery, no second pass. One string, damage 84 to 88 committed normally. Three rounds running</td></tr>
       <tr><td>The control</td><td>The same run, with the byte also poked to 0 at <code>0x801E3A10</code></td><td>Second pass runs, 178 committed instead of 88. The next round, with no such poke, is refused again</td></tr>
@@ -404,6 +407,7 @@
       <tr><td><b>level-3 Triangle</b></td><td>48</td><td><b>64</b></td><td>192</td><td><b>6.83</b></td></tr>
     </tbody>
   </table></div>
+  <p class="dg-note">The two frame columns differ by the hall's frame delta of 3: the <a href="../../reference/glossary.html#t-vsync-pass-frame-step">frame step</a>, the number of display frames one pass of the game logic (a game frame) covers. A lock of 64 game frames is 192 delta units, and one beat is 28.1 delta units or 9.37 game frames.</p>
   <p>Triangle pays its real reward only on a combo slot (every fourth beat) inside the timing window. A press made up to 0.75 beat into one slot can be followed on the next slot no later than 4.75 beats afterwards:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>First move</th><th>Lock, beats</th><th>What it costs afterwards</th></tr></thead>
@@ -432,7 +436,10 @@
       <tr><td>693</td><td>67</td><td>loop to 17</td><td>yes</td><td>1 to 0</td><td>330 to 405</td></tr>
     </tbody>
   </table></div>
-  <p>The gate stayed shut for exactly 64 game frames after each judged level-3 Triangle. Other runs: from the start of a song, the level-1 Triangle reopens the gate after 24 frames and the next press is judged, the level-2 Triangle holds it for 46 and the press on the next slot is neither judged nor spent. With the next combo played normally after a level-3 Triangle, its first note is not judged, the other two score as plain hits and the combo does not close. With Triangle pressed on that combo's last note instead, it is judged and pays in full. A dropped Triangle held down for 80 frames, through the end of the lock, shows in the pad word on one frame only and never fires.</p>
+  <p>The gate stayed shut for exactly 64 game frames after each judged level-3 Triangle.</p>
+  <p>Other runs: from the start of a song, the level-1 Triangle reopens the gate after 24 frames and the next press is judged, the level-2 Triangle holds it for 46 and the press on the next slot is neither judged nor spent.</p>
+  <p>With the next combo played normally after a level-3 Triangle, its first note is not judged, the other two score as plain hits and the combo does not close. With Triangle pressed on that combo's last note instead, it is judged and pays in full.</p>
+  <p>A dropped Triangle held down for 80 frames, through the end of the lock, shows in the pad word on one frame only and never fires.</p>
 
   <details class="disclosure">
     <summary>The instructions</summary>

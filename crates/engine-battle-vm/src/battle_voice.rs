@@ -3,15 +3,16 @@
 //!
 //! PORT: FUN_8004DA00
 //!
-//! REPLACED-BY: the engine has no CD drive. What this pass arms is a seek, not
-//! playback - its only device call, `FUN_8003EAE4(0, clip)`, issues `CdlSetloc`
-//! and `CdlSeekL` (`li a0,0x15` at `0x8003EB68`) and never a read, and the pass
-//! then zeroes the drive-state word `_DAT_8007BC20` itself (`sw zero` right
-//! after each `jal`). It pre-positions the head on the file the action's
-//! voice one-shot will read, to hide seek latency. The port decodes every clip
-//! ahead of time or lazily at its start (`crate::XaClipBank`,
-//! `XaClipBank::decode_channel_span`), so there is no latency to hide and
-//! nothing audible to reproduce.
+//! What this pass arms is a seek, not playback - its only device call,
+//! `FUN_8003EAE4(0, clip)`, issues `CdlSetloc` and `CdlSeekL` (`li a0,0x15` at
+//! `0x8003EB68`) and never a read, and the pass then zeroes the drive-state
+//! word `_DAT_8007BC20` itself (`sw zero` right after each `jal`). It
+//! pre-positions the head on the file the action's voice one-shot will read,
+//! to hide seek latency. The port's clips are decoded ahead of time, so the
+//! seek moves no audio; what it moves is time: state `0x0A` polls the seek
+//! (`FUN_8003F2B8(1)`) and the action does not start until the drive has
+//! finished it. The world runs this decision every battle frame and times the
+//! seek on [`crate::battle_cd_drive`] (`World::tick_voice_seek_selector`).
 //!
 //! Retail reaches this pass through a **static actor template**
 //! (`docs/reference/functions/runtime-libs.md`), not a call: the battle

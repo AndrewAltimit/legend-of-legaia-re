@@ -164,6 +164,11 @@ pub(super) fn minigame_talks(session: &NativeSession) -> HashSet<u8> {
         .collect()
 }
 
+/// Lattice cells (Manhattan) between where a ride leaves the walker and the
+/// landing cell its plan named, within which the ride counts as taken
+/// ([`committed_leg`]).
+const LANDED_SLACK: i16 = 8;
+
 /// The continuous hand's way through a teleport maze: once a plan crosses
 /// two or more jumps, a walk that leaves the route re-plans only to the
 /// route's next jump, then rides the rest of the route as planned. A fresh
@@ -175,12 +180,22 @@ pub(super) fn minigame_talks(session: &NativeSession) -> HashSet<u8> {
 /// tiles on each crossing - and spent the clock going back and forth. A
 /// jump aimed at three times without landing on the route drops the
 /// commitment, and the walk plans afresh.
+///
+/// A door ride the walker has just taken counts as taken when it stands
+/// near the ride's landing, though not on the planned cell: a ride's
+/// walk-off leaves the player a cell or two from the pocket exit the plan
+/// named.
+/// Aimed at again, the jump's entry is behind the walker, and the cheapest
+/// way back to it is another ride: `tower`'s lift at (32, 41) landed the
+/// walk on (32, 14), and the leg back to (32, 41) took the rapid lift down
+/// to (14, 70) and the circuit of lifts round to (32, 41) again, every lap,
+/// until the stretch's budget ran out.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn committed_leg(
     session: &NativeSession,
     from: Cell,
     committed: &[Cell],
-    pos: usize,
+    pos: &mut usize,
     tries: &mut HashMap<usize, u32>,
     avoid: &HashSet<(i32, i32)>,
     doors: &HashSet<(i32, i32)>,
@@ -188,6 +203,19 @@ pub(super) fn committed_leg(
     if committed.is_empty() {
         return None;
     }
+    // Rides through object doors only: their walk-off is what leaves the
+    // walker off the planned cell. A band teleport lands where its record
+    // puts the player, and one that lands elsewhere refused the route.
+    let contacts: Vec<(i16, i16)> = object_doors(session).into_iter().map(|(c, _)| c).collect();
+    let door_ride = |c: Cell| {
+        let (x, z) = cell_center(c);
+        contacts.iter().any(|&(cx, cz)| {
+            (i32::from(cx) - i32::from(x)).abs() <= 192
+                && (i32::from(cz) - i32::from(z)).abs() <= 192
+        })
+    };
+    *pos = past_ridden_jumps(committed, *pos, from, door_ride);
+    let pos = *pos;
     if let Some(k) = committed.iter().skip(pos).position(|&c| c == from) {
         return Some(committed[pos + k + 1..].to_vec());
     }
@@ -209,6 +237,49 @@ pub(super) fn committed_leg(
     let mut out = sub;
     out.extend_from_slice(&committed[entry..]);
     Some(out)
+}
+
+/// Where a committed route resumes for a walker at `from`: past each jump
+/// from `pos` that is a door ride (`door_ride` of its entry) on whose
+/// landing the walker stands near, while its entry is not near
+/// ([`committed_leg`]).
+fn past_ridden_jumps(
+    committed: &[Cell],
+    mut pos: usize,
+    from: Cell,
+    door_ride: impl Fn(Cell) -> bool,
+) -> usize {
+    let near = |a: Cell, b: Cell| (a.0 - b.0).abs() + (a.1 - b.1).abs() <= LANDED_SLACK;
+    while let Some(j) = (pos..committed.len().saturating_sub(1))
+        .find(|&i| !adjacent(committed[i], committed[i + 1]))
+    {
+        if door_ride(committed[j]) && near(committed[j + 1], from) && !near(committed[j], from) {
+            pos = j + 1;
+        } else {
+            break;
+        }
+    }
+    pos
+}
+
+/// `tower`'s lift at (32, 41) lands the walker on (32, 14) a cell off the
+/// pocket exit its plan named: the route resumes past that jump, not at it,
+/// and a walker still short of the lift keeps aiming at it.
+#[test]
+fn a_ridden_jump_is_behind_the_walker() {
+    // Lattice cells: the walk to the lift at tile (32, 41), the jump, then
+    // the floor above toward (32, 10).
+    let mut route: Vec<Cell> = (160..=166).rev().map(|z| (130, z)).collect();
+    route.extend((40..=57).rev().map(|z| (129, z)));
+    let jump = 6;
+    assert!(!adjacent(route[jump], route[jump + 1]));
+    // Landed two cells off the planned landing.
+    assert_eq!(past_ridden_jumps(&route, 2, (131, 58), |_| true), jump + 1);
+    // Still walking to the lift.
+    assert_eq!(past_ridden_jumps(&route, 2, (130, 163), |_| true), 2);
+    // A band teleport that set the walker down off its landing is not
+    // counted ridden.
+    assert_eq!(past_ridden_jumps(&route, 2, (131, 58), |_| false), 2);
 }
 
 /// [`plan_path`] around `avoid`; when that cannot reach `goal`, around the
@@ -745,11 +816,27 @@ pub(super) fn pad_walk(
                 session,
                 cell,
                 &committed,
-                committed_pos,
+                &mut committed_pos,
                 &mut committed_tries,
                 avoid,
                 &doors,
             ) {
+                if std::env::var_os("LEGAIA_FGL_ROUTE_DEBUG").is_some() {
+                    let tiles: Vec<String> = leg
+                        .iter()
+                        .map(|&c| {
+                            let (x, z) = cell_center(c);
+                            format!("{:?}", dispatch_tile(x, z))
+                        })
+                        .collect();
+                    eprintln!(
+                        "      [route] {} {:?} committed leg (pos {committed_pos} of {}): {}",
+                        scene_name(session),
+                        here(session),
+                        committed.len(),
+                        tiles.join(" ")
+                    );
+                }
                 path = leg;
             } else {
                 path = plan_around(session, cell, goal, avoid, &doors);

@@ -825,10 +825,14 @@ pub const CAPTURE_DIRECTOR_RECORDS: &[(u32, &[u32])] = &[
 /// Halfword stores a capture arm makes into a part it has just seated, as
 /// `(actor offset, value)`, applied after the part's seat run: PROT 0944's
 /// arm 2 parks the handle of `0x801F81E8` at `0x801F836C` and stores
-/// `+0x16 = -0x1200`, `+0x42 = 1` (`0x801F6FBC..0x801F6FD0`).
+/// `+0x16 = -0x1200`, `+0x42 = 1` (`0x801F6FBC..0x801F6FD0`). PROT 0928's
+/// arm 4 points its crystal `0x801F9260` at deformation row 1
+/// (`sb v1,0x6d(v0)`, `v1 = 1`, in the delay slot of the next seat call at
+/// `0x801F74A4`), the row arm 0 wrote: one byte store, `+0x6D`.
 pub fn capture_spawn_pokes(prot_entry: u32, record: u32) -> &'static [(u16, u16)] {
     match (prot_entry, record) {
         (944, 0x801F_81E8) => &[(0x16, 0xEE00), (0x42, 1)],
+        (928, 0x801F_9260) => &[(0x6D, 1)],
         _ => &[],
     }
 }

@@ -221,7 +221,7 @@ pub fn field_name_for_offset(off: u32) -> &'static str {
         0x19C => "accessory_2_id(+0x19C)",
         0x19D => "accessory_3_id(+0x19D)",
         0x19E..=0x2AF => "post_equipment_unmapped",
-        0x2B0..=0x37F => "active_spell_slots[14]",
+        0x2B0..=0x313 => "summon_stash_slots[5]",
         _ => "tail_unmapped",
     }
 }

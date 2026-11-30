@@ -645,6 +645,7 @@ fn stage_camera_pose(c: &StageCamera) -> legaia_engine_camera::projection::Battl
         yaw: c.yaw as f32,
         tr: c.tr.map(|v| v as f32),
         focus: c.focus.map(|v| v as f32),
+        roll: 0.0,
     }
 }
 

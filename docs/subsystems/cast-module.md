@@ -3796,9 +3796,22 @@ director (`World::mushura_chase_ahead`). Ozma's arm `0x15` aims its exit cut
 at its spray's last point: the loop leaves the third record's `rand()` pair at
 `sp+0x30` / `sp+0x32`, the exit stores `z = 0x400` over the third word
 (`0x801F8534`) and hands `sp+0x30` to `FUN_801D829C` as the focus, which arms
-`0x16..0x19` keep (`ModuleCamState::ozma_spray_point`). One part stays out:
-Palma's sweep rolls the camera (by up to `0x80`), which the battle camera has
-no channel for.
+`0x16..0x19` keep (`ModuleCamState::ozma_spray_point`).
+
+Palma's sweep also rolls the camera. Arms 3 and 4 store the roll global
+`0x8007B794` beside the others: `sin(2 t) / 64` in arm 3 below `t = 160 S`
+(`0x801F7208`), `sin(2 t) / 32` above it (`0x801F70B4`) and in arm 4
+(`0x801F73B4`), each rounded toward zero, up to `0x80` either way. The camera
+matrix build `FUN_800172C0` reads it as the third angle (`FUN_80026988`,
+`Rx * Ry * Rz`), so the roll turns the lifted row about the world's Z axis rather
+than the screen. Left out, the lifted Gobu Gobu drew `10..25` pixels off retail's
+with the camera and its seat matching. The tween builder `FUN_801D829C` walks the
+roll as a third angle lane, but every battle shot hands it `0` and both arms end on
+`sin(0x1000) = 0`, so the port holds the global beside the pose and lands only the
+module's stores (`ArmDirection::roll_store`, `BattleCamera::store_module_roll`,
+`BattleCamPose::roll`). Each exit pass clamps its word onto the arm's end before
+its stores (`0x801F6EE8`, `0x801F72DC`). The `0x9A` film reads arms 3 and 4 `.949`
+and `.863` to `1.000` on retail's steps. Grade `disassembly` + `capture`.
 
 Palma's arm 3 lifts the monster row and frames on the first seat's height. Below
 `T = scalar * 160` each pass raises every monster with HP by `2 p` (`+0x36 -= 2 p`
@@ -4325,7 +4338,15 @@ set the word `0x801F9A84`: `ctx[+0x285] = -((yaw & 0xFFF) / 8 + TR x / 24)`
 and `ctx[+0x286] = pitch / 16 - (TR y - 0x400) / 48`, clamped to
 `0..=0x20`, so the underwater backdrop pans as the shots turn
 (`cast_module_camera::mule_backdrop_origin`; four retail RAM reads in arms
-15 and 16 hold exactly those values). Arm 14 seats its last four parts on
+15 and 16 hold exactly those values). Palma's tick epilogue
+(`0x801F8C78..0x801F8E30`, every pass) does the same off three words of its
+own: a turn `0x801FA0D4` stepping `p / 4` a pass, and `u` `0x801FA0D8` and
+`v` `0x801FA0DC`, which arm 0 zeroes and arms 3..6, `0x10` and `0x11` slide
+by their own shares of `p`. It stores `(u & 0xFF) + sin(yaw) / 16 +
+sin(turn) / 64` into `ctx[+0x285]`, `(v & 0xFF) + sin(pitch) / 16 +
+cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns arm 2's
+planet record (handle `0x801FA0E0`) by a roll `+0x28` built off the same
+angles (`cast_module_camera::PalmaSky`). Mule's arm 14 seats its last four parts on
 the creature's display trio `+0x3C` (`SpawnAnchor::CreatureBody`), and arms
 15 and 16 copy that trio over two of them on every pass
 (`MULE_CREATURE_RIDERS`), so the two camera-facing domes ride with the
@@ -5120,6 +5141,18 @@ tail; Medusa `0x83` and Nurga `0x84` never cast it either. The
 `capture_cameras` differential holds the census
 (`terror_scream_casters_all_sit_in_a_framed_band`). Grade `disassembly` + disc data.
 
+Arm 4 drains its word and then waits on the victim, and the wait forks on the victim's
+seat before its HP (`sltiu v0,s1,0x3` at `0x801F7EB0`): a standing victim settles on
+idle clip `0`, a fallen party seat on the down clip `8`, and a fallen monster seat only
+once its prim word `+0x04` reads `0`, with no clip read at all (`0x801F7EE4..0x801F7F18`).
+Melt Spray (`0x801F85F8..0x801F8660`) and Kiss of Death (`0x801F8E14..0x801F8E7C`)
+carry the same fork, so every PROT 0955 body takes
+`CaptureVictimSettle::PartyRestMonsterFaded`: a monster the cast felled holds the arm
+through its defeat fade. A pass the wait holds is still one drain of the word
+(`ModuleCountdown::drain_above_or_unsettled`); the port drained the rest of the pass
+again on each held tick. The `capture_cameras` differential aims every third Terror Scream
+round at a monster seat and fells some of them. Grade `disassembly`.
+
 ### PROT 0955 (White Shield, Power Charge, Melt Spray)
 
 <a id="prot-0955-white-shield-power-charge-melt-spray"></a>
@@ -5738,7 +5771,13 @@ that returns zero (`0x801E50C8..0x801E50E8`). The camera holds the pose
 `0x6F`'s last case-6 pass left and moves only where the module moves it. Port:
 `cast_module_camera::capture_camera_director`, keyed on `(entry, body)`. The
 finishing arm's yaw store `ctx[+0x6DA] = 0x780` is applied as the module finishes
-(`capture_exit_yaw_base`, which lists the bodies and their store sites). So is the
+(`capture_exit_yaw_base`, which lists the bodies and their store sites). The action SM
+advances the counter once a pass ahead of its state switch (`0x801E29E4..0x801E2A24`),
+so the store from inside `0x70`'s arm stands that pass undrifted: `0x71` reads `0x780`
+and the first Done pass `0x784` (`cort_evolved_card_pre_doomsday`). Stored ahead of the
+pass's drift, the port stood one step on, and Doomsday's `0x50` / `0x51` camera ran three
+to six units of yaw off retail's (`0x51` `.809` to `.943`;
+`BattleCamera::set_action_yaw_base_after_drift`). So is the
 style clear beside it: `0x70` stores style `1` each pass and the finishing arm's
 `sb zero,0xd` undoes it, so the Done band's case 6 frames from the default side, not
 half a turn round (`rugi_rogue__rogue_flame`'s `0x71` and `0x51` track retail's yaw to
@@ -6062,6 +6101,17 @@ dive (focus z `+2s`, TR z `+28s`, the caster walked `-s/4` in z), arm
 landing. Arm `0x11` stands the pair at `z = 0x200` / `-0x200`. The anim-rate
 stores ride the same seat writes; the director's table carries each one.
 
+Arm `0x0A`'s passing pass sinks the victim by its whole step ahead of the gate
+(`0x801F75BC..0x801F75C8`) and only then stores its height `-0x780`
+(`0x801F7674`). The port's pass hands over on its first tick and repeats the
+held arm's seat moves for the ticks it owes (`World::repeat_module_seat_moves`),
+so it sank the victim again after the store: Gala stood `24` units under Che
+through arms `0x0B`..`0x0E`, a body the frame holds beside Che's, which read as
+Che drawn `8` pixels off. A passing tick's store now takes that axis out of
+the repeat. On retail's steps the film's arms `0x0B` and `0x0C` read `.950` and
+`.899` to `.999`, the cast `.966` to `.978`. Grade `disassembly` + `capture`
+(a `LEGAIA_RAM_AT` image of the victim's `+0x36`).
+
 The body's `+0x1DA` stores are arm 4 (`0x0A`, `0x801F6F40`), arm 7's victim knockdown (`0x801F7278`), arm `0x0A` (one up, `0x801F768C`), arm `0x0F` (`0`, `0x801F7FDC`) and arm `0x11` (the victim, `0x801F81AC`). Arms 5 and 6 bump `+0x1DC` with the byte unchanged (`0x801F7038`, `0x801F7120`): bit 0 commits the staged byte, so clip `0x0A` restarts on each and is still playing through arm 10. Only arm 7 stages a reaction, so the hits at `0x801F7A90` and `0x801F7EBC` land on the victim still parked in its get-up clip and sound nothing. `nivora_duel_pre_megaton_press` reads `.647` to `.730` with cues `.46` to `1.00`; `--rand-track` `.671` to `.772`. Grade `disassembly` + `capture`.
 
 Arm `0xF` lands a hit (`FUN_801DD6B4(0x30)`) on every pass the threshold word
@@ -6350,15 +6400,32 @@ two; TR `(0, 0x400, 0x800)` for all three. From there:
   `0x3FF00000`), arm 4 for cursor `0x1C0`, then bumps the caster's `+0x1DC`.
   It calls no case 8. Arm 4 also draws sixteen streaks (`FUN_801E1D98`,
   trail `0xC`) on every pass, ahead of its gate, while its word `0x801F89B0`
-  (zeroed on arm 2, stepped by the frame step) is under `0x41`: streak `i`
+  (zeroed on arm 2, stepped by the frame step once a pass ahead of the ring,
+  `0x801F796C..0x801F7978`) is under `0x41`: streak `i`
   stands on the ground at angle `(i << 8) + (w & 0xFF)` and radius `w`
   about the caster's live pair (each lane `table * w >> 7` off the sine and
   cosine views), a ring of lightning that widens and turns for 64 vsyncs
   (`thunder_needle_ring`; the hosts draw it beside the clip-tag ribbon).
+  The host deals the ring on a pass's first tick, so the word steps there by
+  the whole frame step: stepped one a tick, each ring stood `step - 1` short
+  of retail's, its streaks drew fewer `rand()` words, and every later bolt's
+  zigzag drew on a shifted stream (Koru's Thunder Needle film, arm 4 `.876`
+  to `.949`).
 - **`0xA4` Gigaton Press** (`0x801F6D54`): arm 3 drifts TR z `+2s` and lifts
   the caster on `-sin(16 w) / 8` off a word stepped by the frame step, waiting
-  for cursor `0x100`; its pass grounds the caster, seats five records on it and
-  lands the hit. Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
+  for cursor `0x100`; its pass seats five records on the caster at the pass's
+  jump height (`sh v0,0x36(s2)` at `0x801F70E0`, the records off `caster +
+  0x34` at `0x801F70FC..0x801F7178`), only then grounds it (`sh zero` at
+  `0x801F72AC`) and lands the hit. The strike comes late in the jump, where
+  the height is below the floor, so the pillar and its disc stand that deep:
+  stood on the floor instead, the disc lay edge-on under arm 4's low camera
+  (`CaptureCamArm::spawn_caster_y`; Koru's Gigaton Press film, arm 4 `.875`
+  to `.887`). The height is the passing pass's: the word steps by the whole
+  frame step ahead of the cursor gate, so on a step-`4` pass the records stand
+  on `w = 128 + 4` (`50` deep, a `--retail-parts` recording's pillar at
+  `y = 50`), where the port's pass, handing over on its first tick, read
+  `w = 129` (`12`) and stood the pillar's base `38` units high, which read as
+  the floor covering it. Arm 4 shakes TR y by a word seeded `0x100`, its sign flipping
   a pass and the word falling `s d / 2`, until the victim settles: its playing
   clip `+0x1D9` on idle `0` or the down clip `8`, whatever its HP
   (`0x801F7440..0x801F7454`, and Blade Breath's arm 4 the same). The host
@@ -6438,6 +6505,23 @@ retail state 120 vsyncs into arm 8 holds eight of them, `+0xB4`
 stepped `0x300` apart). The tick stores `0xFF` on arm
 `0x0C`'s pass (`DOOMSDAY_LAST_ARM`), so the phase does not walk past the
 body's last arm.
+
+**What outlives the body.** Arm `0x0B`'s flush halts every module part, and the cast scene
+ends on the pass after (the port drops it once every part is halted). What a `--retail-parts`
+recording (`cort_evolved_card_pre_doomsday__B6`) still lists past arm `0x0C` is the battle
+overlay's, not the module's: the party's hit flashes (`0x801F5484`, colour `0xC9000000`, level
+`1024`, one on each lined-up member at `(296, -402, 195)`, `(-291, -324, 50)`, `(6, -359, 177)`)
+seated on the pass arm `0x0B` rolls the damage, and three widening rings (`0x801F5EB0`, colour
+`0xD9000000`) `21` vsyncs on. The port seats both in its effect-script scene on the same pass,
+at the same points, and their programs ramp and halt where retail's do (the rings at level
+`4608`, `33` vsyncs in). Retail's list keeps two of them linked after their halt to the end of
+the recording: each sits on a node the flush freed (the flash at `0x800821A4` keeps the
+flushed ring's `+0xB4` / `+0xB6`, `7872` / `5904`) and the probe's walk lists it twice a vsync,
+so the halt's unlink frees one link and the walk still reaches it, halted at level `4608`
+(its tick goes to the halt handler at `0x80023040`; whether that links anything is not traced).
+Grade `capture`; the double link is inference from the doubled listing. Doomsday's Done band
+costs `531..538` on nine `0x51` frames where the engine prices `484..493`, and those nodes
+outlive that stretch, so they are not its cause.
 
 Three arms spawn their fade through one call site, `0x801F7624`, laid out
 in arm `0x0A`. Arm `0x0A` falls into it with its own words (kind `1`, a

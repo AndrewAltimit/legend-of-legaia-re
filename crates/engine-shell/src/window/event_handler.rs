@@ -85,7 +85,6 @@ impl ApplicationHandler for PlayWindowApp {
             && let Some(r) = self.win.renderer.as_mut()
         {
             r.set_psx_mode(true);
-            r.set_native_resolution(Some(legaia_engine_render::PSX_DISPLAY_SIZE));
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {
@@ -201,7 +200,22 @@ impl ApplicationHandler for PlayWindowApp {
             // The controller is forgotten too (`StandardGamepad::reset`, the
             // page's `legaiaResetGamepad`): a button still held re-enters on
             // the next poll as a fresh press, not a stuck one.
+            WindowEvent::Focused(true) => {
+                if std::mem::take(&mut self.focus_paused) {
+                    self.show_notice("Resumed".to_string());
+                }
+            }
             WindowEvent::Focused(false) => {
+                // *Pause when not focused*: hold the world until the player
+                // is back. Never under a scripted run (it counts ticks to its
+                // frame) or in a room (the peers wait on this machine).
+                if focus_loss_pauses(
+                    self.options_state.pause_on_focus_loss,
+                    self.scripted_run(),
+                    self.netplay.is_some(),
+                ) {
+                    self.focus_paused = true;
+                }
                 let prev = self.pad | self.gamepad_held;
                 self.pad = 0;
                 self.gamepad_held = 0;
@@ -349,5 +363,25 @@ impl ApplicationHandler for PlayWindowApp {
             }
             _ => {}
         }
+    }
+}
+
+/// Whether losing the focus holds the game: the *Pause when not focused*
+/// option, never under a scripted run (it counts ticks to its frame) or in
+/// a multiplayer room (the peers wait on this machine's ticks).
+fn focus_loss_pauses(option: bool, scripted: bool, in_room: bool) -> bool {
+    option && !scripted && !in_room
+}
+
+#[cfg(test)]
+mod focus_pause_tests {
+    use super::focus_loss_pauses;
+
+    #[test]
+    fn only_the_option_pauses_and_never_a_capture_or_a_room() {
+        assert!(focus_loss_pauses(true, false, false));
+        assert!(!focus_loss_pauses(false, false, false), "off by default");
+        assert!(!focus_loss_pauses(true, true, false));
+        assert!(!focus_loss_pauses(true, false, true));
     }
 }

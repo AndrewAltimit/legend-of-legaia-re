@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; modding + translation</div>
   <h1>Modding and translation</h1>
-  <p class="lede">A retail disc is a sealed box, but it can still be rewritten in place: shuffle what monsters drop, re-key doors, change a boss's stats, swap a texture, or put the whole script into another language. <code>legaia-patcher</code> does all of that against a disc image you supply and hands you a small, shareable patch file. Everything is built on same-size in-place sector edits with the EDC/ECC re-encoded, so patched images stay valid discs. Commands use the bare <code>./tool</code> form (source builds live at <code>target/release/</code>).</p>
+  <p class="lede">A retail disc is a sealed box, but it can still be rewritten in place: shuffle what monsters drop, re-key doors, change a boss's stats, swap a texture, or put the whole script into another language. <code>legaia-patcher</code> does all of that against a disc image you supply and hands you a small, shareable patch file: a PPF, the PlayStation patch format, which lists only the bytes that change. Every edit overwrites bytes in place without changing a sector's size, and each touched sector gets its error-detection and error-correction fields (EDC/ECC) re-encoded, so patched images stay valid discs. Commands use the bare <code>./tool</code> form (source builds live at <code>target/release/</code>).</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -92,8 +92,8 @@
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x12</span><span class="bm-name">ATK</span><span class="bm-size">u16</span></div>
   </div>
   <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x14</span><span class="bm-name">DEF A</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x16</span><span class="bm-name">DEF B</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x14</span><span class="bm-name">UDF (upper defence)</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x16</span><span class="bm-name">LDF (lower defence)</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x18</span><span class="bm-name">INT</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x1A</span><span class="bm-name">SPD</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+0x1C</span><span class="bm-name">&nbsp;</span><span class="bm-size">u8</span></div>
@@ -131,8 +131,8 @@
   <p>The replacement must keep the original's dimensions and fit its palette (the error names the offending pixels; <code>--quantize</code> folds extras to the nearest color), alpha becomes PSX transparency, and compressed (<code>lzs</code>-tier) textures apply only when the edit recompresses into the retail footprint. The same flow runs entirely in the browser on the <a href="../tooling/rom-patcher.html">ROM patcher</a> page (scan / thumbnails / preview).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="../formats/tim.html">TIM (PNG &rarr; TIM encoder rules)</a>
-    <a href="../tooling/randomizer.html">Randomizer (texture replacement)</a>
+    <a href="../formats/tim.html#encoding">TIM (PNG &rarr; TIM encoder rules)</a>
+    <a href="../tooling/randomizer.html#texture-replacement">Randomizer (texture replacement)</a>
   </div>
 </section>
 

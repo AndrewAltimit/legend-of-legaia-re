@@ -28,11 +28,18 @@ pub const ABILITY_BITS_LEN: usize = 16;
 /// displayed level. See [`CharacterRecord::level`].
 pub const LEVEL_OFFSET: usize = 0x130;
 
-/// Stride between active-spell-slot entries at `+0x2B0..0x380`.
-const ACTIVE_SPELL_SLOT_STRIDE: usize = 0x14;
+/// Record offset of the summon stash, the table an equipment-granted
+/// summon's counter and level wait in while its item is off.
+pub const SUMMON_STASH_OFFSET: usize = 0x2B0;
 
-/// Maximum number of active-spell slots that fit in `+0x2B0..0x380`.
-const MAX_ACTIVE_SPELL_SLOTS: usize = (0x380 - 0x2B0) / ACTIVE_SPELL_SLOT_STRIDE;
+/// Stride between summon-stash slots (`record + 0x2B0 + slot * 0x14`).
+pub const SUMMON_STASH_STRIDE: usize = 0x14;
+
+/// Summon-stash slots retail uses: the stat aggregator's grant and revoke
+/// scans (`FUN_80042558`) pass only the constants `0..=4` to the stash
+/// writer `FUN_80042DBC` and reader `FUN_800432BC`, so the table is
+/// `+0x2B0..+0x313`.
+pub const SUMMON_STASH_SLOTS: usize = 5;
 
 /// What wearing an item teaches: `(item, spell, stash slot)`, the literal arms
 /// of the aggregator's grant scan (`0x80042718..0x8004287C`). The five Talismans
@@ -77,7 +84,7 @@ pub const MAX_DISPLAYED_SKILLS: usize = 16;
 /// The NUL-padded ASCII name (`Vahn` / `Noa` / `Gala` / `Terra`, or the
 /// player-entered lead name) sits here - pinned across six in-game RAM
 /// captures at live RAM `0x80084708 + n*0x414 + 0x2A7` for all four roster
-/// slots. The field is bounded by the active-spell-slot table at `+0x2B0`,
+/// slots. The field is bounded by the summon-stash table at `+0x2B0`,
 /// so it holds at most [`NAME_LEN`] bytes. In the retail SC save block this
 /// lands at `game_data + 0x66F + n*0x414` (SC `+0x86F` for slot 0), which is
 /// where the names are visible - see [`crate::card::RETAIL_CHAR_RECORD_HEADER_SIZE`].
@@ -591,31 +598,28 @@ impl CharacterRecord {
         self.raw[base..base + AUTO_COMMAND_STRING_LEN].copy_from_slice(&bytes);
     }
 
-    /// Read one active-spell slot at `+0x2B0 + slot * 0x14`. Returns the
-    /// raw 0x14 bytes; semantic interpretation (which byte is spell ID,
-    /// which is duration, etc.) is engine-defined.
-    pub fn active_spell_slot(&self, slot: usize) -> Option<[u8; ACTIVE_SPELL_SLOT_STRIDE]> {
-        if slot >= MAX_ACTIVE_SPELL_SLOTS {
+    /// Read one summon-stash slot at `+0x2B0 + slot * 0x14` as its raw
+    /// `0x14` bytes, `None` past [`SUMMON_STASH_SLOTS`]. Retail touches only
+    /// `+1..+4` (the parked summon's `u32` counter, unaligned) and `+5` (its
+    /// level) of each slot.
+    pub fn summon_stash_slot(&self, slot: usize) -> Option<[u8; SUMMON_STASH_STRIDE]> {
+        if slot >= SUMMON_STASH_SLOTS {
             return None;
         }
-        let base = 0x2B0 + slot * ACTIVE_SPELL_SLOT_STRIDE;
-        let mut out = [0u8; ACTIVE_SPELL_SLOT_STRIDE];
-        out.copy_from_slice(&self.raw[base..base + ACTIVE_SPELL_SLOT_STRIDE]);
+        let base = SUMMON_STASH_OFFSET + slot * SUMMON_STASH_STRIDE;
+        let mut out = [0u8; SUMMON_STASH_STRIDE];
+        out.copy_from_slice(&self.raw[base..base + SUMMON_STASH_STRIDE]);
         Some(out)
     }
 
-    /// Write one active-spell slot. Returns `false` if `slot` is out of
-    /// range.
-    pub fn set_active_spell_slot(
-        &mut self,
-        slot: usize,
-        bytes: [u8; ACTIVE_SPELL_SLOT_STRIDE],
-    ) -> bool {
-        if slot >= MAX_ACTIVE_SPELL_SLOTS {
+    /// Write one summon-stash slot. Returns `false` past
+    /// [`SUMMON_STASH_SLOTS`].
+    pub fn set_summon_stash_slot(&mut self, slot: usize, bytes: [u8; SUMMON_STASH_STRIDE]) -> bool {
+        if slot >= SUMMON_STASH_SLOTS {
             return false;
         }
-        let base = 0x2B0 + slot * ACTIVE_SPELL_SLOT_STRIDE;
-        self.raw[base..base + ACTIVE_SPELL_SLOT_STRIDE].copy_from_slice(&bytes);
+        let base = SUMMON_STASH_OFFSET + slot * SUMMON_STASH_STRIDE;
+        self.raw[base..base + SUMMON_STASH_STRIDE].copy_from_slice(&bytes);
         true
     }
 
@@ -851,7 +855,7 @@ impl CharacterRecord {
     ///
     /// PORT: FUN_800432BC
     pub fn insert_spell_from_stash(&mut self, spell: u8, stash: usize) {
-        let base = 0x2B0 + stash * ACTIVE_SPELL_SLOT_STRIDE;
+        let base = SUMMON_STASH_OFFSET + stash * SUMMON_STASH_STRIDE;
         let level = self.raw[base + 5].max(1);
         let counter = [
             self.raw[base + 1],
@@ -880,7 +884,7 @@ impl CharacterRecord {
         let Some(at) = self.raw[0x13D..0x13D + n].iter().position(|s| *s == spell) else {
             return;
         };
-        let base = 0x2B0 + stash * ACTIVE_SPELL_SLOT_STRIDE;
+        let base = SUMMON_STASH_OFFSET + stash * SUMMON_STASH_STRIDE;
         self.raw.copy_within(8 + at * 4..8 + at * 4 + 4, base + 1);
         self.raw[base + 5] = self.raw[0x161 + at];
         // Retail's loop runs while the moved-to index is below the count, so it

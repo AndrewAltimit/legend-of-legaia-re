@@ -38,6 +38,8 @@ psx-retail-exec.workspace = true
 legaia-container-formats.workspace = true
 psx-xa.workspace = true
 legaia-engine-session.workspace = true
+legaia-engine-screens.workspace = true
+legaia-engine-world-views.workspace = true
 psx-mednafen.workspace = true
 psx-pcsx-redux.workspace = true
 legaia-prot.workspace = true
@@ -67,7 +69,6 @@ serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
-legaia-engine-world-views.workspace = true
 legaia-render-kernels.workspace = true
 legaia-tmd.workspace = true
 flate2.workspace = true

@@ -88,6 +88,51 @@ enum Cmd {
         #[arg(long, value_delimiter = ',')]
         poke: Vec<String>,
     },
+    /// Execution census: resume each named state for `--vsyncs` vsyncs
+    /// (vblank interrupt taken, pad scripted) and append every routine entry
+    /// it executed, `(entry, image hash) -> calls`, to `--out` (see
+    /// `census` and `docs/tooling/execution-census.md`).
+    /// The vblanks from a state to each of the first frame-handler entries
+    /// (`0x80025EEC`), interrupts taken and the CD-ROM answered from the disc:
+    /// where retail's first game frames open after the save.
+    FirstPasses {
+        #[command(flatten)]
+        state: StateArg,
+        #[arg(long, default_value_t = 6)]
+        count: usize,
+        /// Answer the game's CD-ROM from this raw disc image
+        /// (`LEGAIA_DISC_BIN` by default).
+        #[arg(long)]
+        disc: Option<PathBuf>,
+    },
+    Census {
+        /// Labels in `scripts/scenarios.toml` with a PCSX-Redux state.
+        #[arg(long, value_delimiter = ',')]
+        scenario: Vec<String>,
+        /// Read the labels, one per line (`label` or `label<TAB>pad`), from
+        /// this file.
+        #[arg(long)]
+        list: Option<PathBuf>,
+        #[arg(long, default_value = "scripts/scenarios.toml")]
+        manifest: PathBuf,
+        #[arg(long, default_value_t = 300)]
+        vsyncs: u64,
+        /// `auto` (by the scenario's phase), `none`, `field`, `battle`,
+        /// `menu` or `advance`.
+        #[arg(long, default_value = "auto")]
+        pad: String,
+        /// The census table, appended to.
+        #[arg(long)]
+        out: PathBuf,
+        /// Answer the game's CD-ROM from this raw disc image
+        /// (`LEGAIA_DISC_BIN` by default); without one a load stalls the
+        /// run.
+        #[arg(long)]
+        disc: Option<PathBuf>,
+        /// Run with no CD-ROM drive even when a disc is given.
+        #[arg(long)]
+        no_cd: bool,
+    },
     /// Price a battle frame by unit (see `battle_cost`).
     BattleCost {
         #[command(flatten)]
@@ -108,6 +153,10 @@ enum Cmd {
 struct UnitsArgs {
     #[command(flatten)]
     state: StateArg,
+    /// Whole frames to run first (`actor-draws`, `actor-ticks`): the rows
+    /// are the frame after them.
+    #[arg(long, default_value_t = 0)]
+    skip: u32,
 }
 
 #[derive(clap::Args)]
@@ -156,10 +205,46 @@ impl StateArg {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
+        Cmd::Census {
+            scenario,
+            list,
+            manifest,
+            vsyncs,
+            pad,
+            out,
+            disc,
+            no_cd,
+        } => census(
+            scenario,
+            list,
+            &manifest,
+            vsyncs,
+            &pad,
+            &out,
+            disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from))
+                .filter(|_| !no_cd),
+        )?,
+        Cmd::FirstPasses { state, count, disc } => {
+            let s = state.load()?;
+            let disc = disc.or_else(|| std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from));
+            let v = psx_retail_exec::census::first_passes(&s, count, disc.as_deref());
+            let ram = |va: u32| s.ram[(va & 0x1F_FFFF) as usize];
+            let rd32 =
+                |va: u32| u32::from_le_bytes([ram(va), ram(va + 1), ram(va + 2), ram(va + 3)]);
+            println!(
+                "phase {} step {} first passes {}",
+                rd32(0x8007_A894).wrapping_sub(rd32(0x8007_97D4)),
+                s.hardware.get(0x393).copied().unwrap_or(0),
+                v.iter()
+                    .map(|x| x.map_or("stall".into(), |n| n.to_string()))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
         Cmd::ActorTicks(a) => {
             let s = a.state.load()?;
             println!("actor,handler,kind,submode,flags,cycles");
-            for t in psx_retail_exec::field_units::actor_ticks(&s)? {
+            for t in psx_retail_exec::field_units::actor_ticks_after(&s, a.skip)? {
                 println!(
                     "{:08X},{:08X},{},{},{:08X},{}",
                     t.actor, t.handler, t.kind, t.submode, t.flags, t.cycles
@@ -171,7 +256,7 @@ fn main() -> Result<()> {
             println!(
                 "actor,kind,flags,flags52,x,y,z,depth,draws,groups,prims,cycles,view_x,view_y,morph_vertices,colour"
             );
-            for d in psx_retail_exec::field_units::actor_draws(&s)? {
+            for d in psx_retail_exec::field_units::actor_draws_after(&s, a.skip)? {
                 println!(
                     "{:08X},{},{:08X},{:04X},{},{},{},{},{},{},{},{},{},{},{},{:08X}",
                     d.actor,
@@ -788,4 +873,125 @@ fn watch_line(mem: &mut psx_retail_exec::Memory, watch: &[Watch]) -> String {
         out.push_str(&format!(" {}={v:#x}", w.name));
     }
     out
+}
+
+/// Run the census over each label in its own thread (named for the label,
+/// so a `branch-cov` build writes each state's branch table under its name),
+/// one after another, appending `S` (run) and `F` (routine) rows to `out`.
+fn census(
+    mut labels: Vec<String>,
+    list: Option<PathBuf>,
+    manifest: &std::path::Path,
+    vsyncs: u64,
+    pad: &str,
+    out: &std::path::Path,
+    disc: Option<PathBuf>,
+) -> Result<()> {
+    use psx_retail_exec::census::{self, PadScript};
+    use std::io::Write;
+    let mut pads: std::collections::HashMap<String, String> = Default::default();
+    if let Some(l) = list {
+        for line in std::fs::read_to_string(&l)?.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut f = line.split('\t');
+            let label = f.next().unwrap_or_default().to_string();
+            if let Some(p) = f.next() {
+                pads.insert(label.clone(), p.to_string());
+            }
+            labels.push(label);
+        }
+    }
+    let m = psx_ram_image::ScenarioManifest::from_path(manifest)?;
+    for label in labels {
+        let Some(s) = m.scenarios.iter().find(|s| s.label == label) else {
+            eprintln!("census: no scenario {label}");
+            continue;
+        };
+        let arg = StateArg {
+            state: None,
+            scenario: Some(label.clone()),
+            manifest: manifest.to_path_buf(),
+        };
+        let path = match arg.path() {
+            Ok(p) if p.exists() => p,
+            _ => {
+                eprintln!("census: {label} has no PCSX-Redux state on disk");
+                continue;
+            }
+        };
+        let fp = s.backup_fingerprint.clone().unwrap_or_else(|| "-".into());
+        let phase = s.phase.clone().unwrap_or_else(|| "-".into());
+        let want = pads.get(&label).map_or(pad, String::as_str);
+        let script = if want == "auto" {
+            PadScript::for_phase(&phase)
+        } else {
+            PadScript::parse(want).with_context(|| format!("unknown pad script {want}"))?
+        };
+        let t0 = std::time::Instant::now();
+        let thread_label = label.clone();
+        let disc = disc.clone();
+        let res = std::thread::Builder::new()
+            .name(thread_label)
+            .stack_size(64 << 20)
+            .spawn(move || -> Result<census::Census> {
+                let st = PcsxState::from_path(&path)?;
+                Ok(census::run(&st, vsyncs, script, disc.as_deref()))
+            })?
+            .join()
+            .map_err(|_| anyhow::anyhow!("census thread for {label} panicked"))?;
+        let c = match res {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("census: {label}: {e:#}");
+                continue;
+            }
+        };
+        let ms = t0.elapsed().as_millis();
+        let mut f = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(out)?;
+        let mut text = format!(
+            "S\t{label}\t{fp}\t{phase}\t{}\t{vsyncs}\t{}\t{}\t{}\t{}\t{ms}\t{}\t{}\n",
+            script.name(),
+            c.vsyncs,
+            c.frames,
+            c.instructions,
+            c.end.label(),
+            c.cd_sectors,
+            c.cd_commands,
+        );
+        let mut rows: Vec<_> = c.hits.iter().collect();
+        rows.sort();
+        for ((entry, hash), n) in rows {
+            text.push_str(&format!("F\t{label}\t{entry:08x}\t{hash:016x}\t{n}\n"));
+        }
+        // `J`: a jump through a register (a jump-table arm), `site target
+        // hash count`; `C`: a `jalr` call site, `site target count`.
+        let mut jumps: Vec<_> = c.jumps.iter().collect();
+        jumps.sort();
+        for ((site, t, hash), n) in jumps {
+            text.push_str(&format!(
+                "J\t{label}\t{site:08x}\t{t:08x}\t{hash:016x}\t{n}\n"
+            ));
+        }
+        let mut calls: Vec<_> = c.pointer_calls.iter().collect();
+        calls.sort();
+        for ((site, t), n) in calls {
+            text.push_str(&format!("C\t{label}\t{site:08x}\t{t:08x}\t{n}\n"));
+        }
+        f.write_all(text.as_bytes())?;
+        eprintln!(
+            "census: {label}: {} vsyncs, {} frames, {} routines, {} sectors, {} ({ms} ms)",
+            c.vsyncs,
+            c.frames,
+            c.hits.len(),
+            c.cd_sectors,
+            c.end.label()
+        );
+    }
+    Ok(())
 }

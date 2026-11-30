@@ -586,6 +586,21 @@ impl ModuleCountdown {
         self.holds_after_drain(MODULE_DRAIN_PER_TICK, threshold)
     }
 
+    /// [`Self::drain_above`], then also hold on an unsettled seat: the arm
+    /// that drains its word and then polls a seat (`subu; bgtz` and the poll
+    /// behind it). A pass the poll holds is still one drain of the pass
+    /// (retail's one `subu`), so the rest of the pass drains only on the tick
+    /// the arm leaves.
+    pub fn drain_above_or_unsettled(&mut self, threshold: i32, settled: bool) -> bool {
+        self.0 -= MODULE_DRAIN_PER_TICK;
+        if self.0 > threshold || !settled {
+            true
+        } else {
+            self.drain_rest(MODULE_DRAIN_PER_TICK);
+            false
+        }
+    }
+
     /// Drain, then report whether the word is still non-negative - the
     /// `subu; bgez` form of the gate (PROT 0905), which holds one pass longer
     /// than [`Self::drain_above`]`(0)` on a word that lands on zero.
@@ -654,6 +669,10 @@ pub struct ArmDirection {
     /// builder holds its endpoints in halfwords, so a stored word past
     /// `0x7FFF` cannot ride a cut (Barra's `0xFFFF` in arms 3 and 4).
     pub tr_z_store: Option<i32>,
+    /// A straight store of the roll global `0x8007B794` this pass, landed
+    /// after [`Self::shot`]: no shot moves the roll, so it holds until the
+    /// next store (PROT 0928's arms 3 and 4).
+    pub roll_store: Option<i32>,
     /// `Some` when [`Self::drift`] lands a global on a stored value (a drift
     /// worked out of the live pose, `ModuleCamState::live_pitch_tr`): the
     /// rest of a pass that hands over on this tick repeats only this rate
@@ -1282,6 +1301,7 @@ impl ArmDirection {
         drift_after_shot: false,
         ribbons: None,
         tr_z_store: None,
+        roll_store: None,
         rest_drift: None,
     };
     pub(super) const PASS: Self = Self {
@@ -1302,6 +1322,7 @@ impl ArmDirection {
         drift_after_shot: false,
         ribbons: None,
         tr_z_store: None,
+        roll_store: None,
         rest_drift: None,
     };
     pub(super) fn shot(shot: ModuleShot) -> Self {
@@ -1465,8 +1486,8 @@ pub use dark_typhoon::{DARK_TYPHOON_BODY, dark_typhoon_camera, dark_typhoon_ring
 pub use death_game::{
     CARD_BACK_RECORD, CARD_RECORDS, CARD_REVEAL_RECORDS, DEATH_GAME_BODY, DEATH_GAME_PROT,
     DeathGame, DeathGameLabel, DeathGameOutcome, DeathGamePad, DeathGameSprite,
-    LABEL_FIRST_CENTRE_X, LABEL_ROWS_Y, LABEL_STEP_X, PICK_RECORD, death_game_camera, head_string,
-    is_card_record, label_pair,
+    LABEL_FIRST_CENTRE_X, LABEL_ROWS_Y, LABEL_STEP_X, OPEN_CUE as DEATH_GAME_OPEN_CUE, PICK_RECORD,
+    death_game_camera, head_string, is_card_record, label_pair,
 };
 pub use doomsday::{
     DOOMSDAY_BODY, DOOMSDAY_LINE_UP_X, DOOMSDAY_RING_COUNT, DOOMSDAY_RING_RECORD, doomsday_camera,

@@ -112,20 +112,29 @@ fn gen_monster(rng: &mut Rng) -> Monster {
     }
     let max_hp = 1 + rng.below(9999) as u16;
     Monster {
-        id: match rng.below(3) {
+        id: match rng.below(4) {
+            // The heal pick's three clip-stepping monsters, often enough
+            // that a weak one is healed (`0x801EA6B4`).
+            1 => 0x53 + rng.below(3) as u8,
             0 => [
                 0x4C, 0x4F, 0x53, 0x54, 0x55, 0x88, 0x89, 0x8A, 0xA2, 0xA3, 0xA4, 0xA6, 0xA8, 0xA9,
                 0xB3, 0xB4, 0xB5, 0xB6, 0x0E, 0x0F, 0x09, 0x25, 0x59, 0xA7, 0x4D, 0x8B,
             ][rng.below(26) as usize],
             _ => 1 + rng.below(0xC0) as u8,
         },
-        hp: match rng.below(3) {
+        // The half-HP tests (`max_hp >> 1` against the live HP) at both
+        // sides of their edge, and the MP tests' thresholds (`> 99`,
+        // `sltiu 0xFF`) the same.
+        hp: match rng.below(5) {
             0 => max_hp,
             1 => 1 + (u32::from(max_hp) / 3) as u16,
+            2 => (max_hp >> 1).max(1),
+            3 => (max_hp >> 1) + 1,
             _ => 1 + rng.below(u32::from(max_hp)) as u16,
-        },
+        }
+        .min(max_hp),
         max_hp,
-        mp: [0, 5, 40, 0x62, 0x63, 0x81, 0x82, 999][rng.below(8) as usize],
+        mp: [0, 5, 40, 0x62, 0x63, 0x64, 0x81, 0x82, 0xFE, 0xFF, 999][rng.below(11) as usize],
         atk: rng.below(500) as u16,
         int: rng.below(500) as u16,
         gauge: [0, 1, 8, 50, 288][rng.below(5) as usize],
@@ -163,11 +172,16 @@ fn gen_pick(rng: &mut Rng) -> Pick {
             rng.below(999) as u16,
             rng.below(999) as u16,
         ],
-        party_mp: [
-            rng.below(200) as u16,
-            rng.below(200) as u16,
-            rng.below(200) as u16,
-        ],
+        // Members out of MP, so a party whose first member is dry and a
+        // later one is not tells the MP scan's count from its first look
+        // (`0x801EBC60..0x801EBC88`).
+        party_mp: std::array::from_fn(|_| {
+            if rng.below(3) == 0 {
+                0
+            } else {
+                rng.below(200) as u16
+            }
+        }),
         party_keys: [
             rng.below(2) as u16 * 40,
             rng.below(2) as u16 * 40,
@@ -361,6 +375,12 @@ fn a_monster_picks_what_retail_picks() {
         r.r[V0] = (next >> 16) & 0x7FFF;
     });
     cpu.stub(0x8003_EAE4, 0);
+    // The heal pick's step back a clip for monsters `0x53..=0x55`.
+    let stepped_back = Rc::new(Cell::new(0u32));
+    {
+        let n = stepped_back.clone();
+        cpu.probe(0x801E_A6C4, move |_, _, _| n.set(n.get() + 1));
+    }
     let mut w = World::new();
     w.menu.text = Some(MenuTextTables::from_scus(&scus));
     // `PICK_SEED` (hex) and `PICK_ROUNDS` sweep other generator streams; the
@@ -374,6 +394,7 @@ fn a_monster_picks_what_retail_picks() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(50_000);
     let (mut failures, mut casts, mut swings) = (Vec::new(), 0, 0);
+    let mut clipped = 0u32;
     for round in 0..rounds {
         let p = gen_pick(&mut rng);
         seed_retail(&mut cpu, &p);
@@ -399,6 +420,12 @@ fn a_monster_picks_what_retail_picks() {
             other => panic!("round {round}: {other:?}: {p:?}"),
         }
         let retail_cat = cpu.mem.rd8(a + 0x1DE);
+        // The cast's Spirit clip `+0x1E7`: the entry the walk matched, or
+        // the one before it when the healed monster is one of `0x53..=0x55`
+        // (`0x801EA6B4..0x801EA6C8`). Its twin `+0x1E0` is the command
+        // stream's second byte, which a later arm can rewrite
+        // (`0x801EBE5C..0x801EBE80`).
+        let retail_clips = cpu.mem.rd8(a + 0x1E7);
         let retail_spell = if retail_cat == 2 {
             cpu.mem.rd8(a + 0x1DF)
         } else {
@@ -411,9 +438,16 @@ fn a_monster_picks_what_retail_picks() {
             std::array::from_fn(|b| engine_slot(p.party, cpu.mem.rd8(RING + b as u32)));
         let latches: [i32; 16] =
             std::array::from_fn(|i| cpu.mem.rd32(LATCHES + 4 * i as u32) as i32);
-        let retail = (
+        // Monster `0xB3`'s queue-armed byte as the turn leaves it: re-armed
+        // `0x16` above half HP or below the MP floor (`0x801EBBC4..0x801EBC34`).
+        let b3 = p.caster == 0 && p.monsters[0].id == 0xB3;
+        let record0 = cpu.mem.rd32(MONSTER_RECORDS);
+        let retail_armed = b3.then(|| cpu.mem.rd8(record0 + 0x1C));
+        let mut retail = (
             retail_cat,
             retail_spell,
+            retail_armed,
+            None,
             state.get(),
             ring,
             latches,
@@ -435,9 +469,22 @@ fn a_monster_picks_what_retail_picks() {
         };
         casts += u32::from(cat == 2);
         swings += u32::from(cat == 3);
+        // Compared where the generic core parked a cast's clips; the forced
+        // and special arms store theirs elsewhere.
+        let port_clips = w
+            .battle
+            .monster_core_clip
+            .filter(|c| c.0 == seat && cat == 2)
+            .map(|c| c.3);
+        if port_clips.is_some() {
+            retail.3 = Some(retail_clips);
+            clipped += 1;
+        }
         let port = (
             cat,
             spell,
+            b3.then(|| w.battle.monster_ai_state.b3_armed[usize::from(p.party)]),
+            port_clips,
             w.rng_state,
             w.battle.monster_ai_state.recent_targets,
             w.battle.monster_ai_state.dat,
@@ -456,6 +503,11 @@ fn a_monster_picks_what_retail_picks() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(casts > 50 && swings > 50, "{casts} casts, {swings} swings");
+    assert!(
+        clipped > 50 && stepped_back.get() > 8,
+        "{clipped} core casts, {} stepped back",
+        stepped_back.get()
+    );
 }
 
 /// The generator's spell ids stop at the table's end because no shipped record

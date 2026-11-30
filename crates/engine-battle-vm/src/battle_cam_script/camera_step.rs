@@ -104,6 +104,7 @@ impl BattleCamera {
             last_swing_seeds: None,
             option: CAMERA_OPTION_CLOSE,
             shake: ShakeState::default(),
+            roll: 0,
             attack: AttackChannel::default(),
             rand_state: STANDALONE_RAND_SEED,
             module_glide: None,
@@ -367,6 +368,15 @@ impl BattleCamera {
         self.action_yaw = yaw & 0xFFFF;
         self.action_yaw_drift = 0;
         self.pending_yaw_seed = None;
+    }
+
+    /// Store `ctx[+0x6DA]` from a module arm the action SM reaches after this
+    /// pass's drift: the counter advances once a pass outside the state switch
+    /// (`0x801E29E4..0x801E2A24`) and ahead of it, so a store from inside the
+    /// switch stands the pass undrifted. The store lands after the next drift
+    /// this camera takes ([`Self::set_action_yaw_base`] lands before it).
+    pub fn set_action_yaw_base_after_drift(&mut self, yaw: i32) {
+        self.pending_yaw_seed = Some(yaw & 0xFFFF);
     }
 
     /// How far the prologue drift has carried the yaw counter since it was
@@ -792,6 +802,7 @@ impl BattleCamera {
             yaw: self.pose.yaw,
             tr: std::array::from_fn(|k| pick(self.pose.tr[k], shown.tr[k])),
             focus: std::array::from_fn(|k| pick(self.pose.focus[k], shown.focus[k])),
+            roll: 0.0,
         };
         let steps = self.frames_to_steps(left.max(0.0).ceil() as u32);
         let g = Glide::linear(&mut from, target, menu_raw_z(self.formation), steps, false);
@@ -1213,13 +1224,14 @@ impl BattleCamera {
     /// whatever the framing law armed here.
     pub fn stand_on_pose(&mut self, pose: BattleCamPose) {
         self.pose = pose;
+        self.roll = pose.roll as i16;
     }
 
     /// Current camera pose (12-bit angle units + eye-space TR), **with** the
     /// live screen-shake offset folded into the translation pair - which is
     /// where retail's `FUN_801D9D30` puts it.
     pub fn pose(&self) -> BattleCamPose {
-        let mut p = self.pose;
+        let mut p = self.framing_pose();
         p.tr[0] += self.shake.accum[0] as f32;
         p.tr[1] += self.shake.accum[1] as f32;
         p
@@ -1227,8 +1239,12 @@ impl BattleCamera {
 
     /// The framing pose without the shake - the value the phase script's
     /// glides converge on, and the one a test asserts a framing against.
+    /// The roll is the held global's ([`Self::roll`]).
     pub fn framing_pose(&self) -> BattleCamPose {
-        self.pose
+        BattleCamPose {
+            roll: f32::from(self.roll),
+            ..self.pose
+        }
     }
 
     /// The live shake offset (retail `DAT_801C6EA4 + 0x18/+0x1C`).
@@ -1700,6 +1716,7 @@ impl BattleCamera {
                 -f32::from(f.pose.look_at[1]),
                 -f32::from(f.pose.look_at[2]),
             ],
+            roll: 0.0,
         };
         let mut from = self.pose;
         let g = Glide::chase(
@@ -2160,6 +2177,7 @@ mod retake_target_tests {
             yaw,
             tr: [0.0, 1280.0, z],
             focus: [649.0, 0.0, fz],
+            roll: 0.0,
         }
     }
 

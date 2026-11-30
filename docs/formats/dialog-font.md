@@ -132,11 +132,11 @@ The full table is dumped to `extracted/font/dialog_font_widths.csv` and `extract
 ## CLUT
 
 ```
-VRAM (96, 510)   // CLUT 0 - dialog grayscale (white-on-transparent text)
-VRAM (96 + 16*i, 510)   // CLUT i - colored variants for status text, system prompts
+VRAM (96, 510)          // CLUT 0 - ink 0
+VRAM (96 + 16*i, 510)   // CLUT i - ink i (dialogue and menu text draw in ink 7)
 ```
 
-Sixteen 16-color CLUTs are placed end-to-end across VRAM Y=510, one every 16 horizontal pixels. CLUT 0 is the canonical dialog palette: index 2 = transparent black, index 3 = white, indices 0/1/4..7 = mid-tone grays for anti-aliasing.
+Sixteen 16-color CLUTs are placed end-to-end across VRAM Y=510, one every 16 horizontal pixels. The font page reads three entries of each: `0` (transparent), `14` (the drop shadow) and `15` (the glyph fill); the per-ink colours are in the table under [On-disc carrier](#on-disc-carrier).
 
 The runtime selects which CLUT to use via `DAT_8007B454`, modifiable inline by the `0xCF` color-change escape (see below). The CLUT word written into the GP0 packet is `DAT_8007B454 + 0x7F86`; the constant `0x7F86` decodes as VRAM CLUT-coords `(96, 510)`, so `DAT_8007B454` is just an additive index 0..15.
 

@@ -455,8 +455,11 @@ pub(super) fn done_fade_down<H: BattleActionHost + ?Sized>(
     } else {
         // `sb zero,0x288(v1)` at `0x801E6114` - the lone-monster defeat
         // latch is cleared on the way out (the fade arm re-raises it every
-        // frame the body still draws).
+        // frame the body still draws) - and the live audio level is stored
+        // at the configured one (`0x801E6118..0x801E6124`), ending the ramp
+        // back from a summon duck wherever it stands.
         ctx.lone_defeat_latch = 0;
+        host.rest_audio_level();
         if ctx.absorbed_seru == 0 {
             transition(ctx, ActionState::EndOfAction)
         } else {

@@ -5,6 +5,8 @@
 //! port-1 card imports the first time it is created.
 
 use super::*;
+use legaia_engine_save_state::WorldSaveState;
+use legaia_engine_scene_host::scene_host::BgmDirector;
 
 /// The mounted-card type, shared with the browser rack.
 ///
@@ -163,10 +165,202 @@ impl PlayWindowApp {
     /// Port 1 stays the window's own `memcard1.mcr`. The save screen reads
     /// its rack from the ports each time it opens, and the title rescans
     /// both on its next open, as the page does after its insert.
+    ///
+    /// A dropped LGSF save file (the `.lgsf` the `F12` Tools page and the
+    /// browser page export) is not a card: it loads in place, as the
+    /// page's *Import save* does ([`Self::load_dropped_save`]).
     pub(super) fn insert_dropped_card(&mut self, path: &Path) {
+        if dropped_is_lgsf(path) {
+            self.load_dropped_save(path);
+            return;
+        }
         match self.mount_port_two(path) {
             Ok(name) => self.show_notice(format!("Memory card 2: {name}")),
-            Err(name) => self.show_notice(format!("Not a memory card: {name}")),
+            Err(name) => self.show_notice(format!("Not a memory card or save: {name}")),
+        }
+    }
+
+    /// What the quick keys and a dropped save read off the window
+    /// ([`legaia_engine_session::quick_save::QuickSaveSituation`]): the
+    /// screen owning the frame, a room, a movie, the run's mode.
+    pub(in crate::window) fn quick_save_situation(
+        &self,
+    ) -> legaia_engine_session::quick_save::QuickSaveSituation {
+        use legaia_engine_session::quick_save::{HostScreen, QuickSaveSituation};
+        let world = &self.session.host.world;
+        QuickSaveSituation {
+            multiplayer: self.netplay.is_some(),
+            movie: self.cutscene.is_some(),
+            screen: match &self.boot_ui {
+                BootUiState::Inactive => HostScreen::Playing,
+                BootUiState::FrontEnd(_) | BootUiState::Continue(_) => HostScreen::Title,
+                BootUiState::FieldMenu { .. } => HostScreen::PauseMenu,
+                _ => HostScreen::Other,
+            },
+            mode: world.mode,
+            save_allowed: world.host_save_allowed(),
+            mid_script: world.host_save_mid_script(),
+            ironman: world.run_rules.rules.ironman.is_some(),
+            retail: self.retail_session(),
+        }
+    }
+
+    /// Load a dropped LGSF save, unless the shared rule refuses it now
+    /// ([`legaia_engine_session::quick_save::dropped_save_refusal`]: a
+    /// fight, a movie, an open menu or a room; the title and its Continue
+    /// screen are the natural place to pick a save).
+    pub(super) fn load_dropped_save(&mut self, path: &Path) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let situation = self.quick_save_situation();
+        if let Some(why) = legaia_engine_session::quick_save::dropped_save_refusal(&situation) {
+            self.show_notice(format!("{}: {name} not loaded", capitalised(why)));
+            return;
+        }
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) => {
+                log::warn!(
+                    "play-window: dropped save {} not read: {e:#}",
+                    path.display()
+                );
+                self.show_notice(format!("Save file not readable: {name}"));
+                return;
+            }
+        };
+        match self.land_save_bytes(&bytes, &name) {
+            Ok(place) => self.show_notice(format!("Save loaded: {place}")),
+            Err(notice) => self.show_notice(notice),
+        }
+    }
+
+    /// Land an LGSF save's bytes: the save's own scene, entered the way the
+    /// title's Continue lands a card save (`NativeSession::resume_save`,
+    /// then the title's score handed to the scene's). The place it landed
+    /// (the save's banner name, else `name`), or the notice saying why not.
+    fn land_save_bytes(&mut self, bytes: &[u8], name: &str) -> Result<String, String> {
+        let (sf, resume) = match legaia_save::SaveFile::parse_with_resume(bytes) {
+            Ok(p) => p,
+            Err(e) => {
+                log::warn!("play-window: save {name} not read: {e:#}");
+                return Err(format!("Save file not readable: {name}"));
+            }
+        };
+        // A file with no resume point lands where the player is; under the
+        // title (whose backdrop scene is nobody's position), in Rim Elm.
+        let here = (!self.boot_ui.is_active())
+            .then(|| self.session.host.scene.as_ref().map(|s| s.name.clone()))
+            .flatten();
+        let scene = if resume.scene.is_empty() {
+            here.unwrap_or_else(|| "town01".to_string())
+        } else {
+            resume.scene.clone()
+        };
+        let landing = self.session.resume_save(sf, &scene, &self.field_live_opts);
+        log::info!(
+            "play-window: save {name} landed {} ({:?})",
+            landing.kind(),
+            landing.scene()
+        );
+        if !landing.entered_scene() {
+            return Err(format!("{name} did not load"));
+        }
+        self.rebuild_scene_render_state();
+        if let Some(bgm) = self.session.bgm.as_mut() {
+            bgm.stop();
+            bgm.rest_audio_level();
+        }
+        self.session.restore_field_bgm();
+        self.boot_ui = BootUiState::Inactive;
+        self.hotkey_help = false;
+        Ok(if resume.location.is_empty() {
+            name.to_string()
+        } else {
+            resume.location
+        })
+    }
+
+    /// The quick-save slot's file: [`legaia_engine_session::quick_save::QUICK_SAVE_FILE`]
+    /// in the saves folder.
+    pub(in crate::window) fn quick_save_path(&self) -> std::path::PathBuf {
+        self.menu_runtime
+            .save_dir
+            .join(legaia_engine_session::quick_save::QUICK_SAVE_FILE)
+    }
+
+    /// `Page Up`: write the running game to the quick-save slot, with the
+    /// resume trailer the Tools page's export carries. Refused with a
+    /// notice where the shared rule says so. The slot's path, or the notice.
+    pub(in crate::window) fn quick_save(&mut self) -> Result<std::path::PathBuf, String> {
+        use legaia_engine_session::quick_save::{
+            QuickOp, quick_refusal, refused_notice, saved_notice,
+        };
+        if let Some(why) = quick_refusal(QuickOp::Save, &self.quick_save_situation()) {
+            return Err(refused_notice(QuickOp::Save, why));
+        }
+        let resume = self.session.current_resume();
+        let bytes = self
+            .session
+            .host
+            .world
+            .save_full()
+            .write_with_resume(&resume);
+        let path = self.quick_save_path();
+        // Written beside the slot, then renamed over it: a crash mid-write
+        // keeps the last good quick save.
+        let tmp = path.with_extension("lgsf.tmp");
+        let wrote = std::fs::create_dir_all(&self.menu_runtime.save_dir)
+            .and_then(|_| std::fs::write(&tmp, &bytes))
+            .and_then(|_| std::fs::rename(&tmp, &path));
+        if let Err(e) = wrote {
+            log::warn!("play-window: quick save to {} failed: {e}", path.display());
+            return Err(refused_notice(QuickOp::Save, "the saves folder refused it"));
+        }
+        let place = if resume.location.is_empty() {
+            resume.scene.clone()
+        } else {
+            resume.location.clone()
+        };
+        log::info!("play-window: quick save {} ({place})", path.display());
+        self.show_notice(saved_notice(&place));
+        Ok(path)
+    }
+
+    /// `Page Down`: land the quick-save slot's save. Refused with a notice
+    /// where the shared rule says so, or when the slot is empty.
+    pub(in crate::window) fn quick_load(&mut self) -> Result<(), String> {
+        use legaia_engine_session::quick_save::{
+            QuickOp, empty_slot_notice, loaded_notice, quick_refusal, refused_notice,
+        };
+        if let Some(why) = quick_refusal(QuickOp::Load, &self.quick_save_situation()) {
+            return Err(refused_notice(QuickOp::Load, why));
+        }
+        let path = self.quick_save_path();
+        let Ok(bytes) = std::fs::read(&path) else {
+            return Err(empty_slot_notice());
+        };
+        let age = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .map(|d| d.as_secs());
+        let place =
+            self.land_save_bytes(&bytes, legaia_engine_session::quick_save::QUICK_SAVE_FILE)?;
+        self.show_notice(loaded_notice(&place, age));
+        Ok(())
+    }
+
+    /// A quick key's press: the action, its notice either way.
+    pub(in crate::window) fn quick_key(&mut self, op: legaia_engine_session::quick_save::QuickOp) {
+        use legaia_engine_session::quick_save::QuickOp;
+        let r = match op {
+            QuickOp::Save => self.quick_save().map(|_| ()),
+            QuickOp::Load => self.quick_load(),
+        };
+        if let Err(notice) = r {
+            self.show_notice(notice);
         }
     }
 
@@ -191,6 +385,24 @@ impl PlayWindowApp {
             }
         }
     }
+}
+
+/// `why` with its first letter upper-cased, for a notice that leads with it.
+fn capitalised(why: &str) -> String {
+    let mut c = why.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
+}
+
+/// Whether `path` holds an LGSF save file (its magic, whatever its name).
+pub(crate) fn dropped_is_lgsf(path: &Path) -> bool {
+    use std::io::Read;
+    let mut magic = [0u8; 4];
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && &magic == b"LGSF"
 }
 
 /// The window's save rack, the block read behind a port and the

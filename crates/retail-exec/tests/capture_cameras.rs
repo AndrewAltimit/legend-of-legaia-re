@@ -24,6 +24,49 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 const BASE: u32 = 0x801F_69D8;
+
+/// The capture bodies the band folds whose damage-wrapper roll is cut to
+/// the struck seat's HP (`lhu +0x14C` / `sltu` / `beq`, the clamp's site the
+/// third field) before `+0x10 += roll` and `+0x14C -= roll`:
+/// `(entry, body, clamp, sweep)`. A sweep walks the party seats through the
+/// actor table, each with HP (and, but for PROT 0938's, no Stone), one
+/// wrapper call a seat; the others strike the victim once.
+const FOLD_CLAMP_BODIES: [(u32, u32, u32, Sweep); 10] = [
+    (
+        938,
+        0x801F_69EC,
+        0x801F_711C,
+        Sweep::Party { skips_stone: false },
+    ),
+    (944, 0x801F_6A04, 0x801F_71AC, Sweep::Victim),
+    (
+        950,
+        0x801F_6A24,
+        0x801F_773C,
+        Sweep::Party { skips_stone: true },
+    ),
+    (950, 0x801F_79F8, 0x801F_7FA8, Sweep::Victim),
+    (951, 0x801F_6A20, 0x801F_743C, Sweep::Victim),
+    (951, 0x801F_77E8, 0x801F_7FB0, Sweep::Victim),
+    (962, 0x801F_6D54, 0x801F_72DC, Sweep::Victim),
+    (962, 0x801F_74A0, 0x801F_78B4, Sweep::Victim),
+    (962, 0x801F_7AE4, 0x801F_7F40, Sweep::Victim),
+    (
+        966,
+        0x801F_6A74,
+        0x801F_8640,
+        Sweep::Party { skips_stone: true },
+    ),
+];
+
+/// Which seats a [`FOLD_CLAMP_BODIES`] hit strikes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sweep {
+    /// The victim, once.
+    Victim,
+    /// Each party seat with HP (`0x801F70D0`, `0x801F76D8`, `0x801F85DC`).
+    Party { skips_stone: bool },
+}
 const OVERLAY_BASE: u32 = 0x801C_E818;
 const CTX_PTR: u32 = 0x8007_BD24;
 const ACTORS: u32 = 0x801C_9370;
@@ -424,6 +467,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     let mut kiss_halts = 0usize;
     let mut spray_clears = 0usize;
     let (mut horn_hits, mut horn_clamps) = (0usize, 0usize);
+    let (mut fold_hits, mut fold_clamps) = (0usize, 0usize);
     let (mut doom_hits, mut doom_clamps, mut doom_holds) = (0usize, 0usize, 0usize);
     let mut status_draws = 0usize;
     let mut steal_voices = 0usize;
@@ -439,6 +483,12 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     let spawn_log = Rc::new(RefCell::new(Vec::<(u32, [i16; 3], [i16; 3], u16)>::new()));
     let (mut spawns_matched, mut spawn_failures) = (0usize, Vec::<String>::new());
     let all = bodies();
+    for &(e, va, _, _) in &FOLD_CLAMP_BODIES {
+        assert!(
+            all.iter().any(|b| (b.entry, b.va) == (e, va)),
+            "no capture body {e} {va:#x}"
+        );
+    }
     for body in &all {
         let module = disc.read_entry(body.entry as usize).expect("module");
         let mut cpu = fresh();
@@ -492,12 +542,39 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 r.r[2] = roll.get();
             });
         }
+        // The single-hit bodies the band folds (`CaptureCamArm::folds_hit`):
+        // each cuts its wrapper's roll to the victim's HP (`sltu` against
+        // `+0x14C`, [`FOLD_CLAMP_BODIES`]), so the wrapper returns the round's
+        // roll here and the shadow's fold lands the same amount.
+        // A party sweep's roll is keyed on the seat, as Doomsday's is.
+        let fold_sweep = FOLD_CLAMP_BODIES
+            .iter()
+            .find(|&&(e, va, _, _)| (e, va) == (body.entry, body.va))
+            .map(|&(_, _, _, sweep)| sweep);
+        let fold_clamp = fold_sweep.is_some();
+        let doom_round = Rc::new(std::cell::Cell::new(0usize));
+        if let Some(sweep) = fold_sweep {
+            for wrapper in [0x801D_D4B0, 0x801D_D6B4] {
+                let roll = horn_roll.clone();
+                let calls = horn_calls.clone();
+                let round = doom_round.clone();
+                cpu.hook(wrapper, move |r, m| {
+                    calls.set(calls.get() + 1);
+                    r.r[2] = if sweep == Sweep::Victim {
+                        roll.get()
+                    } else {
+                        let seat = r.r[A2];
+                        let hp = u32::from(m.rd16(ACTOR + seat * STRIDE + 0x14C));
+                        doomsday_roll(round.get(), seat, hp)
+                    };
+                });
+            }
+        }
         // Doomsday's arm 0x0B and Chaos Breath's arm 2 roll each hittable
         // party seat through `FUN_801DD4B0(power, caster, seat)`
         // (`0x801F77B4`, `0x801F77C8`), which returns a roll keyed on the
         // round and the seat here, so the clamp to the seat's HP
         // (`0x801F77E0`, `0x801F77EC`) runs both ways.
-        let doom_round = Rc::new(std::cell::Cell::new(0usize));
         let sweeps = party_sweep_arm(body).is_some();
         if sweeps {
             let round = doom_round.clone();
@@ -651,6 +728,13 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
             // `sb v0,0x1dd`).
             if body.action == 0xA5 {
                 victim = if round % 2 == 1 { caster } else { 3 };
+                cpu.mem.wr8(ACTOR + caster * STRIDE + 0x1DD, victim as u8);
+            }
+            // PROT 0955's settles fork on the victim's seat (`sltiu v0,s1,0x3`):
+            // every third round aims Terror Scream at a monster seat beside
+            // the caster, which its arm 4 waits on by the prim word once down.
+            if body.entry == 955 && body.action == 0x70 && round % 3 == 2 {
+                victim = 3 + (caster - 3 + 1 + round as u32 % 4) % 5;
                 cpu.mem.wr8(ACTOR + caster * STRIDE + 0x1DD, victim as u8);
             }
             // A spell whose target shape has `& 0x60 == 0` aims at the
@@ -853,7 +937,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 let hp = u32::from(cpu.mem.rd16(va_ + 0x14C));
                 cpu.mem.wr32(va_, [0, hp / 2, hp + 7][round % 3]);
             }
-            if matches!(body.entry, 952 | 958 | 960) || water_column || crystals {
+            if matches!(body.entry, 952 | 958 | 960) || water_column || crystals || fold_clamp {
                 let hp = u32::from(cpu.mem.rd16(hit_at + 0x14C));
                 horn_roll.set([0, hp - 1, hp, hp + 1, hp * 3][round % 5]);
             }
@@ -1273,10 +1357,16 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                 let victim_settle = match body.action {
                     0x6E => Some(5),
                     0x6F => Some(4),
+                    // Terror Scream's arm 4 (`0x801F7EB0..0x801F7F18`): a
+                    // fallen party victim's clip `8`, a fallen monster's word.
+                    0x70 => Some(4),
                     // Scythe Wind's arm 5 (`0x801F80E8..0x801F8128`), and
                     // Gigaton Press's arm 4 (`0x801F7440..0x801F7454`, a clip of
                     // `0` or `8` whatever the HP).
                     0x5B if body.va == SCYTHE_WIND => Some(5),
+                    // Rolling Flare's arm 4 (`0x801F80E8..0x801F8118`), the
+                    // same poll once its word runs out.
+                    _ if (body.entry, body.va) == (950, ROLLING_FLARE) => Some(4),
                     _ if (body.entry, body.va) == (962, GIGATON_PRESS) => Some(4),
                     // Blade Breath's arm 4, the same poll (`0x801F7AE4` body).
                     _ if (body.entry, body.va) == (962, BLADE_BREATH) => Some(4),
@@ -1333,6 +1423,17 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                             (false, true) => 8,
                         };
                         cpu.mem.wr8(va_ + 0x1D9, clip);
+                        // A fallen monster under PROT 0955 fades: lit while
+                        // busy, out after (its defeat fade, `+0x21C = 2`), on
+                        // odd rounds with its clip on idle and on even ones
+                        // on the down clip, which retail never reads for it.
+                        let fade_monster = body.entry == 955 && dead && victim >= 3;
+                        if fade_monster {
+                            let word = if busy { 0x1004_0100 } else { 0 };
+                            cpu.mem.wr32(va_ + 4, word);
+                            cpu.mem.wr8(va_ + 0x21C, 2);
+                            cpu.mem.wr8(va_ + 0x1D9, [8, 0][round % 2]);
+                        }
                         // Water Crystals' fallen victim stands lit while
                         // busy, then on odd rounds fades out off its clip.
                         if body.entry == 949 && dead {
@@ -1348,9 +1449,11 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                         while settle_world.actors.len() <= victim as usize {
                             settle_world.actors.push(Default::default());
                         }
+                        settle_world.party.party_count = 3;
                         let sa = &mut settle_world.actors[victim as usize];
                         sa.active = true;
                         sa.battle.render_color = cpu.mem.rd32(va_ + 4);
+                        sa.battle.render_flag = cpu.mem.rd8(va_ + 0x21C);
                         // The host's own flag (`World::capture_victim_settled`)
                         // off the same bytes.
                         st.victim_settled = settle_world.drive_capture_victim_settled(
@@ -1512,7 +1615,48 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                     storm_before = (0..3)
                         .map(|s| (w.actors[s].battle.hp, w.raw_status_word(s as u8)))
                         .collect();
+                    // The round's roll for a folding body's hit, on the
+                    // victim, as the wrapper returns it retail
+                    // (`BattleState::forced_melee_hits`; a `0` roll takes
+                    // the fold's own and is not compared).
+                    w.battle.forced_melee_hits.clear();
+                    match fold_sweep {
+                        Some(Sweep::Victim) if horn_roll.get() != 0 => {
+                            w.battle
+                                .forced_melee_hits
+                                .push_back((victim as u8, horn_roll.get().min(0xFFFF) as u16));
+                        }
+                        // Each seat the sweep strikes, in the fold's order;
+                        // a `0` roll pops the fold's own and is not compared.
+                        Some(Sweep::Party { skips_stone }) => {
+                            for s in 0..3u32 {
+                                let a = ACTOR + s * STRIDE;
+                                let hp = u32::from(cpu.mem.rd16(a + 0x14C));
+                                let stoned = cpu.mem.rd16(a + 0x16E) & 4 != 0;
+                                if hp != 0 && !(skips_stone && stoned) {
+                                    let r = doomsday_roll(round, s, hp).min(0xFFFF) as u16;
+                                    w.battle.forced_melee_hits.push_back((s as u8, r));
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                    // A sweep's rolls are the module's own
+                    // (`World::capture_module_roll`): the same per-seat roll
+                    // retail's wrapper returns.
+                    if let Some(Sweep::Party { .. }) = fold_sweep {
+                        let hp: Vec<u32> = (0..8u32)
+                            .map(|s| u32::from(cpu.mem.rd16(ACTOR + s * STRIDE + 0x14C)))
+                            .collect();
+                        legaia_engine_core::world::summon_roll_override::set(Some(Box::new(
+                            move |seat| {
+                                doomsday_roll(round, u32::from(seat), hp[usize::from(seat)])
+                            },
+                        )));
+                    }
                     w.drive_capture_module_pass(body.action, step);
+                    legaia_engine_core::world::summon_roll_override::set(None);
+                    w.battle.forced_melee_hits.clear();
                     if storm {
                         storm_port = Some(
                             (0..3)
@@ -1887,6 +2031,38 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                         }
                         horn_hits += 1;
                         horn_clamps += usize::from(horn_roll.get() > u32::from(hp));
+                    }
+                }
+                // A folding body's hit against the band's fold on the same
+                // roll: retail's clamp to the struck seat's HP and the fold's.
+                if let Some(sweep) = fold_sweep
+                    && horn_calls.get() != horn_calls_before
+                    && shadow_live
+                    && let Some(w) = shadow.as_ref()
+                {
+                    let struck: Vec<(u32, u16, u32)> = match sweep {
+                        Sweep::Victim => vec![(victim, horn_before.0, horn_roll.get())],
+                        Sweep::Party { .. } => (0..3u32)
+                            .map(|s| {
+                                let hp = before_party[s as usize].hp;
+                                (s, hp, doomsday_roll(round, s, u32::from(hp)))
+                            })
+                            .filter(|&(_, hp, _)| hp != 0)
+                            .collect(),
+                    };
+                    for (s, hp, roll) in struck {
+                        if roll == 0 {
+                            continue;
+                        }
+                        let got = cpu.mem.rd16(ACTOR + s * STRIDE + 0x14C);
+                        let port = w.actors[s as usize].battle.hp;
+                        if got != port {
+                            shadow_failures.push(format!(
+                                "{c}: folded hit of {roll} on seat {s} hp {hp}: retail hp {got} port {port}"
+                            ));
+                        }
+                        fold_hits += 1;
+                        fold_clamps += usize::from(roll > u32::from(hp));
                     }
                 }
                 // Plasma Strike's combo landing on the pass that leaves arm
@@ -2348,6 +2524,7 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     eprintln!(
         "Bloody Horns and Blazing Slash: {horn_hits} hits compared, {horn_clamps} clamped to the victim's HP"
     );
+    eprintln!("folded single hits: {fold_hits} compared, {fold_clamps} clamped to the victim's HP");
     eprintln!(
         "Doomsday and Chaos Breath: {doom_hits} sweep hits compared, {doom_clamps} clamped, \
          {status_draws} status draws landed, {doom_holds} party-settle holds"
@@ -2371,6 +2548,10 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
     assert!(
         horn_clamps >= 6 && horn_hits > horn_clamps,
         "horn hits {horn_hits} clamps {horn_clamps}"
+    );
+    assert!(
+        fold_clamps >= FOLD_CLAMP_BODIES.len() && fold_hits > fold_clamps,
+        "folded hits {fold_hits} clamps {fold_clamps}"
     );
     assert!(status_marks >= 1000, "status marks compared {status_marks}");
     // Half the rounds run at a step of 2 to 4, whose casts take fewer passes.

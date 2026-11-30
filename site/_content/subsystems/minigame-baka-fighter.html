@@ -15,7 +15,7 @@
     <li><strong>The pot</strong> pays into the casino coin bank when you choose PAY OUT. Losing a match forfeits all of it.</li>
   </ul>
   <dl class="kv">
-    <dt>Overlay</dt><dd>PROT 0976, <code>0xE000</code> bytes at base <code>0x801CE818</code>; init <code>FUN_801CF00C</code></dd>
+    <dt>Overlay</dt><dd>PROT 0976, <code>0xE000</code> bytes at base <code>0x801CE818</code>; init <code>FUN_801CF00C</code>. An <a href="../reference/glossary.html#t-overlay">overlay</a> is a chunk of code the game streams into RAM on demand.</dd>
     <dt>Cabinet state machine</dt><dd><code>FUN_801CF388</code>, state word <code>DAT_801DBF44</code>, 37 states</dd>
     <dt>Round state machine</dt><dd><code>FUN_801D3468</code>, phase <code>DAT_801DBF78</code></dd>
     <dt>Exchange / damage / critical</dt><dd><code>FUN_801D3A14</code> / <code>FUN_801D3B18</code> / <code>FUN_801D6660</code></dd>
@@ -25,15 +25,15 @@
     <dt>Pot</dt><dd>Prize accumulator <code>_DAT_80084440</code>, banked into the coin bank <code>0x800845A4</code></dd>
     <dt>Port</dt><dd><code>engine-minigames</code> (<code>baka_fighter</code>, <code>baka_cabinet</code>, <code>baka_fighter_chrome</code>, <code>baka_impact_fx</code>, <code>baka_duel</code>); 3D duel <code>engine-minigame-scenes::baka_duel_scene</code></dd>
   </dl>
-  <p class="dg-note">Every rule on this page is read off the overlay&rsquo;s disassembly; provenance is <code>ghidra/scripts/funcs/overlay_baka_fighter_&lt;addr&gt;.txt</code>. The two dispatchers are read from the disassembly, not the decompiled C, which renders most of the cabinet&rsquo;s exits as fake label-calls.</p>
+  <p class="dg-note">Every rule on this page is read off the overlay&rsquo;s disassembly; provenance is <code>ghidra/scripts/funcs/overlay_baka_fighter_&lt;addr&gt;.txt</code>. The two dispatchers are read from the disassembly, not the decompiled C, which renders most of the cabinet&rsquo;s exits as fake label-calls (jumps inside the function that the decompiler shows as calls to other functions).</p>
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
   <h2>Getting there</h2>
-  <p>The three Baka Fighter cabinets in the Sol casino (<code>koin1</code>) are interchangeable doors. Each sits behind an entry gate: an inventory compare and a <strong>one-coin fee</strong> before the fade and the warp. Failing the gate skips the warp. The door is the <strong>mode-24 minigame warp</strong>, field-VM op <code>0x3E</code> with <code>op0 = 104</code> (sub-id 4), which sets game mode <code>0x18</code> and loads the overlay. It is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game comes back to the exact field state it left (mechanism on the <a href="script-vm.html">field / event VM</a> page).</p>
+  <p>The three Baka Fighter cabinets in the Sol casino (<code>koin1</code>) are interchangeable doors. Each sits behind an entry gate: an inventory compare and a <strong>one-coin fee</strong> before the fade and the warp. Failing the gate skips the warp. The door is the <strong>mode-24 minigame warp</strong>, field-VM op <code>0x3E</code> with <code>op0 = 104</code> (sub-id 4), which sets game mode <code>0x18</code> and loads the overlay. It is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game comes back to the exact field state it left (mechanism on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page).</p>
   <p>A disc-wide walk of every scene finds a fourth site, on an overworld map. It is dev residue: a bare record with nothing but the warp, in a slot no reachable script spawns.</p>
-  <h3>The seat</h3>
-  <p>All six casino cabinet records (three Baka Fighter, three <a href="minigame-slot-machine.html">slot machine</a>) share one choreography, written into the cabinet&rsquo;s own script:</p>
+  <h3 id="the-seat-and-the-return-pass">The seat</h3>
+  <p>Each cabinet is a script record in the casino scene. All six casino cabinet records (three Baka Fighter, three <a href="minigame-slot-machine.html#entry">slot machine</a>) share one choreography for sitting the player down, written into the cabinet&rsquo;s own script:</p>
   <ol class="steps">
     <li><b>Seat flag</b><span>one per cabinet: <code>0x433..0x435</code> for Baka Fighter</span></li>
     <li><b>Walk</b><span>the player walks onto the stool tile and the record waits until they land</span></li>
@@ -42,14 +42,13 @@
     <li><b>Wash</b><span>a subtractive white held at full: the screen goes black</span></li>
     <li><b>Warp</b><span>the door warp into mode 24</span></li>
   </ol>
-  <p>A second pass after the warp walks the wash out, clears it, stands the player up and glides them off the stool. Nothing in the record reaches it on its own: the scene&rsquo;s system script loops on the six seat flags, clears the one it finds and re-engages that cabinet once the field is back.</p>
-  <p>The port runs both passes on both play hosts through the field-VM talk runner, and emits no field colour push in a minigame mode, so the wash never draws over the duel.</p>
+  <p>A second pass (a second run of the same record, after the game is back from the cabinet) walks the wash out, clears it, stands the player up and glides them off the stool. Nothing in the record reaches it on its own: the scene&rsquo;s system script loops on the six seat flags, clears the one it finds and re-engages that cabinet once the field is back.</p>
+  <p>The port runs both passes on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page) through the field-VM talk runner, and emits no field colour push in a minigame mode, so the wash never draws over the duel.</p>
 </section>
 
 <section class="doc-section" id="cabinet" data-doc="cabinet-state-machine-fun_801cf388">
   <h2>A visit, start to finish</h2>
   <p>Above the fight sits the <strong>cabinet</strong>: one state word with 37 branch targets covering the whole run - attract, player select, per-rung setup, the round bracket, the duel, the win / lose / all-clear sequences, the NEXT GAME / PAY OUT menu, the pause menu and an unreachable developer menu. Only state <code>0x64</code> is &ldquo;a round is live&rdquo;.</p>
-  <p>The player select draws one random number for a lineup highlight that never shows. The draw still matters: every exchange after it reads the random stream one step on. With it, a retail duel filmed from the title card matches the port exchange for exchange through both rounds, every damage roll included.</p>
   <figure class="diagram">
     <svg viewBox="0 0 930 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The cabinet's flow. Attract, player select, install opponent, round setup and READY / FIGHT lead into the duel. The duel loops back to round setup for the next round and can open the pause menu. A won match goes to the flourish and tally, then the NEXT GAME / PAY OUT menu: NEXT GAME reloads and installs the next opponent, PAY OUT exits and banks the pot. A lost match goes to GAME OVER, which zeroes the pot before exiting. The all-clear sequence also exits.">
       <defs><marker id="bkf-a1" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -127,9 +126,14 @@
     <li><strong>Player select.</strong> Vahn, Noa and Gala stand in the walled arena; left / right moves the cursor (wrapping both ways) and the two fighters not under it dim halfway toward black. The Left / Right test reads the press <em>or</em> the pad pump&rsquo;s 32-vsync held window (<code>_DAT_8007B938</code>), so a direction held that long steps the cursor every frame, with a cue each step. Confirm is Cross or L1, and reads the press alone.</li>
     <li><strong>The pick is a roster record, not a skin.</strong> The chosen party member brings their own stats, action table, strike clips and special camera into the duel.</li>
   </ul>
+  <p>The player select draws one random number for a lineup highlight that never shows. The draw still matters: every exchange after it reads the random stream one step on. With it, a retail duel filmed from the title card matches the port exchange for exchange through both rounds, every damage roll included.</p>
+  <h3>Before each round</h3>
+  <p>Before every round, state <code>0x38</code> flashes the &ldquo;FIGHT!&rdquo; card at the screen centre with its announcer line, fading in over 32 steps and out over the next 16. The ROUND banner and the round-result banners are under <a href="#duel-hud">the duel HUD and the banners</a>.</p>
   <h3>NEXT GAME / PAY OUT</h3>
   <p>After a won match and its tally, a two-way menu offers NEXT GAME (fight the next rung, keeping the pot on the line) or PAY OUT (bank the pot and leave). The pot shows under it as a GET COIN readout. The menu&rsquo;s cursor wraps both ways, and the sheet vanishes the frame after NEXT GAME is taken.</p>
-  <p>Before every round, state <code>0x38</code> flashes the &ldquo;FIGHT!&rdquo; card at the screen centre with its announcer line, fading in over 32 steps and out over the next 16.</p>
+  <h3>The pause menu</h3>
+  <p>Select or Triangle in the duel opens a three-row menu (Continue, Quit, How to Play), with a help panel behind its last row. The fight stands still under it because the round machine's body tests the duel state: clips keep playing, nothing commits or books, and the duel HUD is gone.</p>
+  <p>All three hosts (the two play hosts and the site&rsquo;s minigames page) draw one model of the menu, gated on the disc's text.</p>
   <details class="disclosure">
     <summary>Pad masks, cursor folds and draw gates</summary>
     <div class="disclosure-body">
@@ -149,7 +153,7 @@
       </table>
       </div>
       <p>The player-select and NEXT GAME / PAY OUT cursors wrap both ways. The three-row pause menu and the developer menu fold with an unsigned modulo, so they wrap at the bottom and <strong>stick</strong> at the top: <code>-1</code> as a <code>u32</code> is divisible by both 3 and 5.</p>
-      <p>The epilogue carries two draw flags: the arena pass is off on the attract, the tally, the last all-clear beats and the exit; the duel HUD draws only in <code>0x36</code>..<code>0x38</code>, <code>0x64</code>, <code>0x65</code>, <code>0x6E</code>, <code>0x96</code> and <code>0x97</code>. So the tally and the NEXT GAME / PAY OUT menu show no duel HUD.</p>
+      <p>The cabinet&rsquo;s epilogue (the shared tail every state falls through to at the end of a frame) carries two draw flags: the arena pass is off on the attract, the tally, the last all-clear beats and the exit; the duel HUD draws only in <code>0x36</code>..<code>0x38</code>, <code>0x64</code>, <code>0x65</code>, <code>0x6E</code>, <code>0x96</code> and <code>0x97</code>. So the tally and the NEXT GAME / PAY OUT menu show no duel HUD.</p>
     </div>
   </details>
 </section>
@@ -222,9 +226,12 @@
     </tbody>
   </table>
   </div>
-  <p>The resolver tests in a fixed order: a special on either side wins outright (P1 checked first); both idle, or either side still mid-commit, is undecided; equal types draw; otherwise the beats relation. A draw books damage to <strong>both</strong> fighters. An attack never lands on a fighter who has not thrown. The resolver also has a settle timer, but it is vestigial: nothing in the overlay ever stores a positive value to it, so exchange pacing comes from the clips.</p>
+  <p>The resolver tests in a fixed order: a special on either side wins outright (P1 checked first); both idle, or either side still mid-commit, is undecided; equal types draw; otherwise the beats relation.</p>
+  <p>A draw books damage to <strong>both</strong> fighters. An attack never lands on a fighter who has not thrown.</p>
+  <p>The resolver also has a settle timer, but it is vestigial: nothing in the overlay ever stores a positive value to it, so exchange pacing comes from the clips.</p>
 
   <h3>Damage</h3>
+  <p>The winner&rsquo;s attack is scaled up by the winner&rsquo;s ATK, cut down by the loser&rsquo;s DEF and damage modifier, and topped with a streak term:</p>
 <pre><code>hit = power + power * ATK / 100
 dmg = (hit * (200 - (mod + mod * DEF / 100)) * 0x20) / 100  +  (combo - 1) * 0x40
 
@@ -278,6 +285,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
 
 <section class="doc-section" id="combat-tick" data-doc="combat-tick-fun_801d3f44">
   <h2>Throwing, timing and the CPU</h2>
+  <p>Three buttons throw the three attacks; the fourth type, the special, is never thrown by hand.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Button</th><th>Type</th><th>Beats</th><th>Loses to</th></tr></thead>
@@ -297,10 +305,22 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
     <li><strong>What a fighter shows</strong> is a separate display clip. An attack plays out to its last frame even after its exchange is booked, then drops to the idle; a hit reaction plays out, holds one tick and idles; a knockdown holds until the next round setup.</li>
   </ul>
   <h3>How fast a frame runs</h3>
-  <p>The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync. What slows it is the announcer: every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux, so the round&rsquo;s intro and the first second of the duel run a frame every three vsyncs, the finishing special&rsquo;s KO line every four or five, and the special&rsquo;s afterimages every two. The game advances by the step each frame, so a round lasts about as long either way; what moves is where the frames fall, which decides whether a press lands in time to chain the next attack.</p>
+  <p>The game does not run one game frame per display refresh. The <strong>frame step</strong> is how many <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (display refreshes, a sixtieth of a second each) one game frame lasts.</p>
+  <p>The cabinet runs on the same measured frame step as the field and the battle: the frame driver times each frame and steps the game by the slowest of its last sixteen. A duel frame&rsquo;s own work fits in one vsync, so a quiet duel runs a game frame every vsync.</p>
+  <p>What slows it is the announcer. Every line plays through the CD clip player, whose drive polls take about two thirds of the CPU on PCSX-Redux, so:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>While this plays</th><th>One game frame every</th></tr></thead>
+    <tbody>
+      <tr><td>the round&rsquo;s intro and the first second of the duel</td><td>three vsyncs</td></tr>
+      <tr><td>the finishing special&rsquo;s KO line</td><td>four or five vsyncs</td></tr>
+      <tr><td>the special&rsquo;s afterimages</td><td>two vsyncs</td></tr>
+    </tbody>
+  </table>
+  <p>The game advances by the step each frame, so a round lasts about as long either way. What moves is where the frames fall, which decides whether a press lands in time to chain the next attack.</p>
   <p>The port runs the same law over a priced cost of each frame (the frame runner&rsquo;s count of the duel&rsquo;s instructions, and the announcer&rsquo;s windows), following the battle&rsquo;s CD timing setting: a console&rsquo;s in play (where the polls cost a sixteenth of the CPU and the cabinet stays at one vsync a frame), PCSX-Redux&rsquo;s in the films. Against a PCSX-Redux film of two rounds, every exchange of the first round lands on retail&rsquo;s vsync.</p>
   <h3>When the CPU throws</h3>
-  <p>The opponent never leads. It throws only in answer to your throw, on the same frame and blind to what you picked, so the duel stands still until you press, and a player who holds back is never attacked. Its answer pulls it out of its own hit reaction; yours does not. A struck player&rsquo;s pad stays masked until the reaction clip ends, and a throw lands from the idle or straight after a booked hit, which is how a winning attack chains. The two attacks stand after a booking, so an attack with a second strike frame can hit twice on one exchange.</p>
+  <p>The opponent never leads. It throws only in answer to your throw, on the same frame and blind to what you picked, so the duel stands still until you press, and a player who holds back is never attacked.</p>
+  <p>Its answer pulls it out of its own hit reaction; yours does not. A struck player&rsquo;s pad stays masked until the reaction clip ends, and a throw lands from the idle or straight after a booked hit, which is how a winning attack chains. The two attacks stand after a booking, so an attack with a second strike frame can hit twice on one exchange.</p>
   <h3>How the CPU picks</h3>
   <p>Each opponent mixes random throws with a canned pattern: a NUL-terminated byte list in its roster record at <code>+0x4C</code>. Every pick:</p>
   <ol class="steps steps-vertical">
@@ -315,6 +335,7 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
 
 <section class="doc-section" id="ladder" data-doc="-">
   <h2>The ladder, the secret rungs and the pot</h2>
+  <p>The ladder is the order the cabinet serves opponents in, and a rung is one opponent on it. Each won rung adds its prize to the pot.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The ladder. Stages 2 to 13 serve roster ids 5 to 16, prize gold rising. Clearing stage 5 with a running score above 250,000 inserts roster 3; clearing stage 13 above 700,000 inserts roster 4. After stage 13 the counter sets the all-clear flag and wraps to 0, so a second lap serves roster 3 and 4.">
       <defs><marker id="bkf-a3" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -353,11 +374,10 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   </figure>
   <ul class="bullets">
     <li><strong>Every visit starts at roster 5.</strong> The stage counter is seeded to 2, steps once per cleared stage, and on reaching <code>0xE</code> raises the all-clear flag and wraps to 0.</li>
-    <li><strong>The duel pauses.</strong> Select or Triangle in the duel opens a three-row menu (Continue, Quit, How to Play), with a help panel behind its last row. The fight stands still under it because the round machine's body tests the duel state: clips keep playing, nothing commits or books, and the duel HUD is gone. All three hosts draw one model of the menu, gated on the disc's text.</li>
     <li><strong>The all-clear ends on a teaser.</strong> Beats <code>0xFA</code>..<code>0xFE</code> retire both duel actors and stand roster 4 on the player's mark on its idle (tick <code>FUN_801D6F18</code>), seen only darkened through a full-screen subtractive quad behind "IT'S NOT OVER YET." A run that met both secret opponents ends on the bare arena instead. A retail capture times it: the announcer's two opening lines play one after the other, the screen holds black until the second ends, and loading the teaser fighter stalls the cabinet about half a second before the closing line.</li>
     <li><strong>The secret opponents are score-gated, not lap-gated.</strong> After a won match the cabinet tests the stage just cleared against the running high score: stage 5 above 250,000 arms roster 3, stage 13 above 700,000 arms roster 4. Both comparisons are strict, so a score exactly on the threshold does not qualify. An armed override suppresses the stage advance and inserts the secret rung instead of replacing a rung; it is consumed when the rung installs.</li>
     <li><strong>The secret rungs fight under a screen wash.</strong> The cabinet ends every frame by arming a subtractive full-screen quad behind everything it draws while a gate is set. A secret rung's install raises it for the whole fight, its colour the rung's own; the challenger's announcement raises a grey one for the stretch before the intro. The port models the wash; no host draws it yet.</li>
-    <li><strong>Only the tally adds to the pot.</strong> A won match hands the rung&rsquo;s coin prize (roster record <code>+0x20</code>) to the tally, which drains it into the pot. The match-won arm itself never touches the pot.</li>
+    <li><strong>Only the tally adds to the pot.</strong> A won match hands the rung&rsquo;s coin prize (roster record <code>+0x20</code>) to the tally, which drains it into the pot. The match-won arm (the cabinet state that handles a won match) itself never touches the pot.</li>
     <li><strong>A mid-run loss forfeits the pot.</strong> GAME OVER zeroes the accumulator on its first frame, before its banner spawns.</li>
     <li><strong>The pot is coins, not gold.</strong> The exit pays the accumulator into the casino coin bank. There is no save point inside the minigame, so the coin bank is the only result that outlives a visit.</li>
   </ul>
@@ -384,8 +404,8 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
 </section>
 
 <section class="doc-section" id="tips" data-doc="-">
-  <h2>Playing it well</h2>
-  <p>Each of these follows from a rule above.</p>
+  <h2>Tips that follow from the rules</h2>
+  <p>Each of these follows from a rule in the sections before it.</p>
   <ul class="bullets">
     <li><strong>Learn the counters.</strong> Circle answers Square, Cross answers Circle, Square answers Cross. A draw hurts both of you.</li>
     <li><strong>Read the pattern.</strong> Half the time an idle CPU starts its pattern, and once started it plays the whole list back to front whatever it rolls. A repeated sequence from an opponent is its pattern; counter it in order until it runs out.</li>
@@ -405,13 +425,13 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
   <ul class="bullets">
     <li><strong>The camera.</strong> Every round opens on an oblique shot that swings a full turn while backing off, then settles side-on. Nothing moves it during the round except a special commit, which glides it to that fighter&rsquo;s special framing - a per-party-member table for the player, one fixed record for any opponent.</li>
     <li><strong>The player is on the left of the screen.</strong> The settled camera rotation is the identity and the projection is unmirrored; the player stands at <code>X = -(stand_off + 200)</code>, the opponent at <code>+(stand_off + 200)</code>, where <code>stand_off</code> is the roster record&rsquo;s <code>+0x44</code> (<code>0</code> for the first three ladder rungs, up to <code>140</code>).</li>
-    <li><strong>The room.</strong> One wall model is drawn four times as a closed room; a wall draws only when it lies past depth <code>0x2710</code>, which drops the one between the camera and the fighters. The floor is the battle ground-grid emitter relocated into this overlay. Its depth cue fades toward black, not toward the far colour the epilogue sets: the warm pool of light is drawn first, and its draw routine leaves its own colour word (black) in the GTE&rsquo;s far-colour registers.</li>
+    <li><strong>The room.</strong> One wall model is drawn four times as a closed room; a wall draws only when it lies past depth <code>0x2710</code>, which drops the one between the camera and the fighters. The floor is the battle ground-grid emitter relocated into this overlay. Its <a href="../reference/glossary.html#t-depth-cue">depth cue</a> fades toward black, not toward the far colour the cabinet&rsquo;s epilogue (the shared tail of its per-frame tick) sets: the warm pool of light is drawn first, and its draw routine leaves its own colour word (black) in the GTE&rsquo;s far-colour registers.</li>
   </ul>
   <p>In the port, one 3D surface (<code>engine-minigame-scenes::baka_duel_scene</code>) draws the duel on all three hosts: fighters, ghosts, walls, floor, impact parts and the round-start cameo, plus the cabinet&rsquo;s front-end lineup. The floor carries the epilogue&rsquo;s warm pool of light and, in the duel alone, each fighter&rsquo;s subtractive drop shadow: the combat tick is the only caller that draws one, so the title card and the lineup show none.</p>
 </section>
 
 <section class="doc-section" id="effects" data-doc="effects">
-  <h2>Effects</h2>
+  <h2>Effects: impacts, afterimages and a cameo</h2>
   <h3>The impact pair</h3>
   <p>When an exchange books, two effects spawn at the winner&rsquo;s strike offset - the fist, on the frame the strike lands: an additive flip-book flash (eight cells along one row, seven along the next) and a stage-pack mesh that fades in and out, yawed to mirror the flash across the arena. A draw spawns both fighters&rsquo; pairs.</p>
   <h3>The finishing special&rsquo;s afterimage</h3>
@@ -447,13 +467,19 @@ critical pending on the winner:  dmg = power &lt;&lt; 7</code></pre>
     </tbody>
   </table>
   </div>
-  <p>Each banner comes with an announcer line. The round banner flies two halves together, holds and flies them out; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced. The cabinet's banner states <code>0x33..0x36</code> drive the banner on their own clock. The title card and the round banner are pure frame-counter timelines. A third timeline long read as a per-round READY / FIGHT countdown is the all-clear announcer: only the five all-clear beats <code>0xFA..0xFE</code> call it, and run beside the round banner its <code>XA33</code> line cut the round number off. Its lines play one after another: the clip starter raises the drive's in-flight word as it cues a line, and the announcer, like the all-clear beat that waits at full black, does not move on until that word drops.</p>
+  <p>Each banner comes with an announcer line. The round banner flies two halves together, holds and flies them out; its line is <code>XA32.XA</code> on the channel of the 0-based index of the round about to start, which the round setup has already advanced.</p>
+  <p>The cabinet's banner states <code>0x33..0x36</code> drive the banner on their own clock. The title card and the round banner are pure frame-counter timelines.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Not a READY / FIGHT countdown</p>
+    <p>A third timeline long read as a per-round READY / FIGHT countdown is the all-clear announcer: only the five all-clear beats <code>0xFA..0xFE</code> call it, and run beside the round banner its <code>XA33</code> line cut the round number off.</p>
+  </aside>
+  <p>The all-clear announcer's lines play one after another: the clip starter raises the drive's in-flight word as it cues a line, and the announcer, like the all-clear beat that waits at full black, does not move on until that word drops.</p>
   <p>Both play hosts draw the duel HUD through one shared builder, whether the duel opened from a casino cabinet seat or from the launcher. Before that builder existed, a seated duel showed a lone round digit: the HUD model was ported and built every frame, but neither host drew it.</p>
   <p class="dg-note">HUD renderer <code>FUN_801D2AFC</code> over the 51-record widget table <code>DAT_801D7160</code>; banner draw hook <code>FUN_801D67F0</code>; title card <code>FUN_801D59D4</code>, round banner <code>FUN_801D5C7C</code>, all-clear announcer <code>FUN_801D21FC</code>.</p>
 </section>
 
 <section class="doc-section" id="sound" data-doc="sound">
-  <h2>Sound</h2>
+  <h2>Sound: four cues and an announcer</h2>
   <p>The cabinet uses four sound-effect cues, all static descriptors written straight to the cue ring:</p>
   <div class="table-wrap">
   <table class="compact">

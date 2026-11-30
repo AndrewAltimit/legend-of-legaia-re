@@ -186,3 +186,47 @@ fn the_horizon_emitter_matches_retail_at_packet_level() {
         }
     }
 }
+
+/// The gate that opens the emitter (`0x801D7EA4` / `0x801D7ED0`): with
+/// `_DAT_801F351C` clear - every frame no scene armed the horizon - the
+/// routine returns before it reads or writes anything. Held to
+/// `WorldMapController::run_horizon_emitter` with its `EmitterGate` unarmed:
+/// no batch, the angle where it was. Then armed, the controller takes the
+/// staged triple and runs the body the packet test compares.
+#[test]
+fn the_horizon_gate_is_the_controllers() {
+    use legaia_engine_field::world_map::WorldMapController;
+    differential!(prot(897, HORIZON));
+    let Some(disc) = disc() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let mut cpu = scus_cpu().expect("disc present");
+    cpu.mem
+        .load(OVERLAY_BASE, &disc.read_entry(897).expect("PROT 0897"));
+    let mut rng = Rng(0x4741_5445);
+    for round in 0..200 {
+        let angle = rng.next();
+        cpu.mem.wr32(GATE, 0);
+        cpu.mem.wr32(ANGLE, angle);
+        cpu.mem.wr32(CURSOR, PACKETS);
+        cpu.mem.wr32(OT_BASE, OT);
+        cpu.mem.wr32(PACKETS, u32::from_le_bytes([FILL; 4]));
+        assert_eq!(cpu.call(HORIZON, &[]), Stop::Returned, "round {round}");
+        let mut c = WorldMapController::new();
+        c.horizon_angle = angle;
+        let emitted = c.run_horizon_emitter(1, &|_| 0);
+        assert!(
+            !emitted && c.horizon.is_none(),
+            "round {round}: port emitted"
+        );
+        assert_eq!(cpu.mem.rd32(ANGLE), c.horizon_angle, "round {round}: angle");
+        assert_eq!(cpu.mem.rd32(CURSOR), PACKETS, "round {round}: no packet");
+        assert_eq!(cpu.mem.rd32(GATE), 0, "round {round}");
+        // Armed: the controller's gate opens once and closes behind it.
+        c.emitter_gate
+            .arm(rng.below(0x800), rng.next() >> 20, rng.below(OT_LEN));
+        assert!(c.run_horizon_emitter(1, &|_| 0) && c.horizon.is_some());
+        assert!(!c.run_horizon_emitter(1, &|_| 0), "round {round}: one-shot");
+    }
+}

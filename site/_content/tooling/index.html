@@ -17,6 +17,17 @@
     <li><a href="#beyond"><strong>Beyond Legaia</strong></a> - how reimplementation compares with decomp and recomp, how its fidelity is measured, and what carries to other PS1 games.</li>
     <li><a href="#more"><strong>More tooling docs</strong></a> - CI gates and triage ledgers, on GitHub only.</li>
   </ul>
+  <h3 id="terms">Words these pages share</h3>
+  <p>The tooling pages lean on a handful of terms. These are the ones worth knowing before you pick a card; the <a href="../reference/glossary.html">glossary</a> has the rest.</p>
+  <dl class="kv terms">
+    <dt>Disc image</dt><dd>The <code>.bin</code> file read off your own Legend of Legaia disc. Every tool starts from it, and none of its contents are in this repository.</dd>
+    <dt>Retail</dt><dd>The original game as it shipped, run on a PlayStation or in an emulator. It is what the port is measured against.</dd>
+    <dt><code>PROT.DAT</code></dt><dd>The one archive that holds almost everything on the disc. Its numbered entries are what "PROT entry N" means on any page.</dd>
+    <dt>Overlay</dt><dd>Code the game pages into RAM on demand instead of keeping it in the executable. Most of the game's logic lives in overlays.</dd>
+    <dt>Save state</dt><dd>An emulator's snapshot of the running game, memory included. The capture and measurement tools read retail's behaviour out of save states.</dd>
+    <dt>Ratchet</dt><dd>A check that compares a measurement against a baseline committed in the repository and fails when the measurement gets worse.</dd>
+    <dt>Oracle</dt><dd>A check that compares the port with something retail produced, as opposed to with the port's own earlier output.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="extract">
@@ -55,6 +66,11 @@
       <div class="card-title">ROM patcher (in browser)</div>
       <div class="card-body">Run the randomizer client-side: supply your own disc image, toggle the settings, download a patched image. The patch runs in WASM in your tab.</div>
     </a>
+    <a class="card" href="rom-patcher-options.html">
+      <span class="card-kicker">Companion to ROM patcher</span>
+      <div class="card-title">ROM patcher: every option</div>
+      <div class="card-body">Each option of the in-browser patcher with its description and its choices, group by group, as text to read, search and link.</div>
+    </a>
     <a class="card" href="randomizer.html">
       <div class="card-title">Randomizer and disc patcher</div>
       <div class="card-body">The full CLI reference: loot, encounters, monster stats, shops, doors, arts, the starting party, tuning sliders, and the code-hook features retail has no table for.</div>
@@ -91,7 +107,8 @@
 
 <section class="doc-section" id="ghidra">
   <h2>Dig in Ghidra</h2>
-  <p>The static path. Ghidra runs headlessly in Docker, driven by scripts; every <code>FUN_80xxxxxx</code> on this site is a function it labelled. One fact shapes all four pages: most of Legaia's game logic lives in <em>overlays</em> - code the game pages into RAM on demand - not in the executable, so "no static caller" is a question, not an answer.</p>
+  <p>This is the static path: reading the game's code without running it. Ghidra, a disassembler and decompiler, runs headlessly in Docker, driven by scripts; every <code>FUN_80xxxxxx</code> on this site is a function it labelled.</p>
+  <p>One fact shapes all four pages. Most of Legaia's game logic lives in <em>overlays</em> - code the game pages into RAM on demand - not in the executable, so "no static caller" is a question, not an answer.</p>
   <div class="card-grid">
     <a class="card" href="ghidra.html">
       <div class="card-title">Ghidra in Docker</div>
@@ -114,7 +131,8 @@
 
 <section class="doc-section" id="capture">
   <h2>Capture the emulator</h2>
-  <p>The dynamic path: load a save state, arm a watch or breakpoint, run a few frames, read back what happened. PCSX-Redux brings a scriptable breakpoint debugger; mednafen brings cheap save states whose RAM can be diffed.</p>
+  <p>This is the dynamic path: watching the retail game run in an emulator. The loop is the same every time: load a save state, arm a watch or breakpoint, run a few frames, read back what happened.</p>
+  <p>Two emulators share the work. PCSX-Redux brings a scriptable breakpoint debugger; mednafen brings cheap save states whose RAM can be diffed.</p>
   <div class="card-grid">
     <a class="card" href="overlay-capture.html">
       <div class="card-title">Overlay capture</div>
@@ -145,7 +163,17 @@
 
 <section class="doc-section" id="measure">
   <h2>Measure the port</h2>
-  <p>How much of the game is understood and reimplemented (port catalog, disc coverage), how much of one entry's bytes a parser really consumes (byte accounting), whether the port matches retail (the retail comparison corpus against save states, the differential oracle frame by frame), whether it matches <em>itself</em> run twice (determinism), whether it plays from New Game to the credits (the full-game ladder), and what breaks when nobody plays it sensibly (the soak harness).</p>
+  <p>The port runs none of the original's code, so whether it matches the original is something that has to be measured. The instruments below each answer one question:</p>
+  <ul class="bullets">
+    <li>how much of the game is understood and reimplemented (port catalog, disc coverage);</li>
+    <li>how much of one entry's bytes a parser really consumes (byte accounting);</li>
+    <li>whether the port matches retail (the retail comparison corpus against save states, the differential oracle frame by frame);</li>
+    <li>whether it matches <em>itself</em> run twice (determinism);</li>
+    <li>whether it plays from New Game to the credits (the full-game ladder);</li>
+    <li>what breaks when nobody plays it sensibly (the soak harness).</li>
+  </ul>
+  <h3 id="measure-map">Start with the map</h3>
+  <p>Two pages lay the instruments out before you open any one of them. Read either first.</p>
   <div class="card-grid">
     <a class="card" href="measuring-parity.html">
       <div class="card-title">Measuring against retail</div>
@@ -155,10 +183,10 @@
       <div class="card-title">The verification ladder</div>
       <div class="card-body">Every check in one stack - format docs, port provenance, the kernel differential, stills, films, the full-game ladder - with the question each answers and what it cannot see.</div>
     </a>
-    <a class="card" href="ratchet-integrity.html">
-      <div class="card-title">Ratchet integrity</div>
-      <div class="card-body">What keeps a ratchet honest: a committed baseline that moved the wrong way needs a ledger entry with a reason, and a disc-gated test that skipped is counted, not passed.</div>
-    </a>
+  </div>
+  <h3 id="measure-count">Count what is understood and ported</h3>
+  <p>These take their denominator from the disc or from the code, so "how much is done" is a count and not an impression.</p>
+  <div class="card-grid">
     <a class="card" href="port-catalog.html">
       <div class="card-title">Port catalog</div>
       <div class="card-body">Per-function status - dumped &times; documented &times; ported &times; ignored - from <code>// PORT:</code> tags in the crates, with feature views and a regenerable open-work dashboard.</div>
@@ -167,9 +195,9 @@
       <div class="card-title">Port provenance</div>
       <div class="card-body">A <code>// PORT:</code> address can name the wrong routine while every other gate passes. Ranked signals, a ratchet on unwaived findings, and a differential as the proof.</div>
     </a>
-    <a class="card" href="field-op-census.html">
-      <div class="card-title">Field-op census</div>
-      <div class="card-body">Disc-wide field-VM opcode census: does any shipped scene issue op X, and where. Its zeros separate "no fixture drives this" from "the disc has nothing to drive it".</div>
+    <a class="card" href="execution-census.html">
+      <div class="card-title">Execution census</div>
+      <div class="card-body">What retail actually runs: every save state resumed in the interpreter with a CD-ROM stand-in so loads complete, each routine entry and jump-table arm counted with its branch directions, ranked against what is cited, ported and compared.</div>
     </a>
     <a class="card" href="disc-coverage.html">
       <div class="card-title">Disc coverage</div>
@@ -179,21 +207,65 @@
       <div class="card-title">Byte accounting</div>
       <div class="card-body">One entry at a time, and then all 1233: which bytes any parser here actually consumes, and what shape the rest has - so an unwalked format is a run at the top of a list.</div>
     </a>
-    <a class="card" href="recomp-differential.html">
-      <div class="card-title">Recomp differential oracle</div>
-      <div class="card-body">Frame-tagged parity between the from-scratch engine and a static recomp of retail: both emit the same state trace and <code>trace_diff.py</code> reports the first frame each channel diverges.</div>
+    <a class="card" href="field-op-census.html">
+      <div class="card-title">Field-op census</div>
+      <div class="card-body">Disc-wide field-VM opcode census: does any shipped scene issue op X, and where. Its zeros separate "no fixture drives this" from "the disc has nothing to drive it".</div>
     </a>
+    <a class="card" href="capture-coverage.html">
+      <div class="card-title">Capture coverage</div>
+      <div class="card-body">The corpus's denominator from the disc: per scene, monster, enemy attack, player cast, cast module and screen, does some retail state show it - and a ranked worklist of what to capture next.</div>
+    </a>
+  </div>
+  <h3 id="measure-retail">Compare the port with retail</h3>
+  <p>Each of these puts the port and the original side by side at a different grain: one routine, one instant, a stretch of time, or a whole run.</p>
+  <div class="card-grid">
     <a class="card" href="retail-kernel-differential.html">
       <div class="card-title">Retail kernel differential</div>
       <div class="card-body">Run a retail routine off the disc in an R3000 interpreter beside the Rust kernel that claims to port it, over generated inputs, and compare whole regions of what each wrote.</div>
     </a>
-    <a class="card" href="determinism-replay.html">
-      <div class="card-title">Determinism + replay</div>
-      <div class="card-body"><code>legaia-engine record</code> / <code>replay</code>: capture your inputs to a small text file and play them back frame-perfectly. Same input twice &rarr; bit-identical state trace.</div>
+    <a class="card" href="retail-kernel-differential-findings.html">
+      <span class="card-kicker">Companion to Retail kernel differential</span>
+      <div class="card-title">Differential: findings by routine</div>
+      <div class="card-body">What each routine showed when it first ran beside its port: the stat aggregator, the item applier, the round opening, the bag, the minigame kernels, the motion VMs and the sound cue ring.</div>
+    </a>
+    <a class="card" href="retail-kernel-differential-cast-walks.html">
+      <span class="card-kicker">Companion to Retail kernel differential</span>
+      <div class="card-title">Differential: the cast walks</div>
+      <div class="card-body">Whole casts walked arm by arm off their module images: the cue router, the stagers, the capture and summon walks, and the engine shadow that runs beside each.</div>
+    </a>
+    <a class="card" href="retail-kernel-differential-frame-steps.html">
+      <span class="card-kicker">Companion to Retail kernel differential</span>
+      <div class="card-title">Differential: tick bodies and frame steps</div>
+      <div class="card-body">The walks repeated on the module tick bodies and at frame steps above 1, with the records each cast spawns.</div>
     </a>
     <a class="card" href="retail-compare.html">
       <div class="card-title">Retail comparison corpus</div>
       <div class="card-body">Seed the engine from every catalogued retail save state and score scene, camera, BGM, party, flags, battle state and the frame against the state's own RAM and VRAM, worst first.</div>
+    </a>
+    <a class="card" href="retail-compare-seeding.html">
+      <span class="card-kicker">Companion to Retail comparison corpus</span>
+      <div class="card-title">Retail compare: seeding and state kinds</div>
+      <div class="card-body">How a save state becomes an engine session: the seed stage by stage, what it cannot carry, the histories copied from the capture, and the mid-script, menu and minigame gates.</div>
+    </a>
+    <a class="card" href="retail-compare-battle-seed.html">
+      <span class="card-kicker">Companion to Retail comparison corpus</span>
+      <div class="card-title">Retail compare: what a battle capture holds</div>
+      <div class="card-body">The history a fight in progress carries, entry by entry: seat order, random stream, ground, HUD glides, effect parts, keyframes, landed hits and rewards.</div>
+    </a>
+    <a class="card" href="retail-compare-battle-drive.html">
+      <span class="card-kicker">Companion to Retail comparison corpus</span>
+      <div class="card-title">Retail compare: driving a battle to its phase</div>
+      <div class="card-body">How the replayed fight reaches the captured instant: the phase plans, the press drive, replayed casts, the battle channels and the track word.</div>
+    </a>
+    <a class="card" href="retail-compare-image.html">
+      <span class="card-kicker">Companion to Retail comparison corpus</span>
+      <div class="card-title">Retail compare: image channel instruments</div>
+      <div class="card-body">The smoke tier, the tools for reading one frame closely, and how a battle drive's frame is taken from the instant the display showed.</div>
+    </a>
+    <a class="card" href="retail-compare-divergence.html">
+      <span class="card-kicker">Companion to Retail comparison corpus</span>
+      <div class="card-title">Retail compare: divergence shapes</div>
+      <div class="card-body">Each recurring kind of low score worked through: the states that show it, what was measured, and what the harness or the engine does about it.</div>
     </a>
     <a class="card" href="cast-sequence-oracle.html">
       <div class="card-title">Cast-sequence oracle</div>
@@ -211,9 +283,21 @@
       <div class="card-title">Gate replay</div>
       <div class="card-body">The port's own pad played on retail beat by beat, lined back up at every state gate: per-beat frame gaps, positions and random draws, with every input the log did not supply counted. Reports only.</div>
     </a>
-    <a class="card" href="capture-coverage.html">
-      <div class="card-title">Capture coverage</div>
-      <div class="card-body">The corpus's denominator from the disc: per scene, monster, enemy attack, player cast, cast module and screen, does some retail state show it - and a ranked worklist of what to capture next.</div>
+    <a class="card" href="recomp-differential.html">
+      <div class="card-title">Recomp differential oracle</div>
+      <div class="card-body">Frame-tagged parity between the from-scratch engine and a static recomp of retail: both emit the same state trace and <code>trace_diff.py</code> reports the first frame each channel diverges.</div>
+    </a>
+  </div>
+  <h3 id="measure-self">Hold the port to itself</h3>
+  <p>These compare nothing with retail. They ask whether the port agrees with itself run twice, agrees across the hosts it ships on, plays from New Game to the credits, and survives input nobody would sensibly press.</p>
+  <div class="card-grid">
+    <a class="card" href="determinism-replay.html">
+      <div class="card-title">Determinism + replay</div>
+      <div class="card-body"><code>legaia-engine record</code> / <code>replay</code>: capture your inputs to a small text file and play them back frame-perfectly. Same input twice &rarr; bit-identical state trace.</div>
+    </a>
+    <a class="card" href="frame-hash.html">
+      <div class="card-title">Browser frame hash</div>
+      <div class="card-body">Did this bundle draw what that bundle drew? The play page stepped tick by tick on a scripted pad, every frame hashed, two bundles compared line for line in retail and enhanced modes.</div>
     </a>
     <a class="card" href="host-drift.html">
       <div class="card-title">Host drift</div>
@@ -227,13 +311,17 @@
       <div class="card-title">Soak harness</div>
       <div class="card-body">Seeded, game-shaped random pad input over every playable scene and minigame - optionally seeded from a library memory-card save, and with a save / load round trip - with panic / softlock / stall detectors and reduced replay repros.</div>
     </a>
+  </div>
+  <h3 id="measure-upkeep">Keep the measuring honest and fast</h3>
+  <p>What stops a baseline from quietly loosening, what a frame costs, and how long the checks take to run.</p>
+  <div class="card-grid">
+    <a class="card" href="ratchet-integrity.html">
+      <div class="card-title">Ratchet integrity</div>
+      <div class="card-body">What keeps a ratchet honest: a committed baseline that moved the wrong way needs a ledger entry with a reason, and a disc-gated test that skipped is counted, not passed.</div>
+    </a>
     <a class="card" href="frame-bench.html">
       <div class="card-title">Frame benchmark</div>
       <div class="card-body">What the engine costs a player on a fixed scene set and on the way into it, native and in the browser: frame time, allocations, per-export cost, scene entry. Prints tables, asserts nothing.</div>
-    </a>
-    <a class="card" href="frame-hash.html">
-      <div class="card-title">Browser frame hash</div>
-      <div class="card-body">Did this bundle draw what that bundle drew? The play page stepped tick by tick on a scripted pad, every frame hashed, two bundles compared line for line in retail and enhanced modes.</div>
     </a>
     <a class="card" href="build-and-test-speed.html">
       <div class="card-title">Build and test speed</div>
@@ -255,7 +343,8 @@
 
 <section class="doc-section" id="beyond">
   <h2>Beyond Legaia</h2>
-  <p>Legend of Legaia has been ported twice over the same months: a static recompilation, which translates the executable and models the hardware, and this project, a new engine in Rust written from the format docs and the traced disassembly. <a href="decomp-recomp-reimplementation.html"><strong>The case study</strong></a> puts them side by side, with decompilation as the third route: what each gets up front, what it has to earn, and why reimplementation is more practical than it used to be. A recomp gets you the game. A reimplementation, plus the oracles that measure it, gets you an engine for the game.</p>
+  <p>Legend of Legaia has been ported twice over the same months. One port is a static recompilation, which translates the executable and models the hardware. The other is this project, a new engine in Rust written from the format docs and the traced disassembly.</p>
+  <p><a href="decomp-recomp-reimplementation.html"><strong>The case study</strong></a> puts them side by side, with decompilation as the third route: what each gets up front, what it has to earn, and why reimplementation is more practical than it used to be. A recomp gets you the game. A reimplementation, plus the oracles that measure it, gets you an engine for the game.</p>
   <figure class="diagram">
       <svg viewBox="0 0 1000 466" xmlns="http://www.w3.org/2000/svg" style="font-family:var(--font-body)" role="img" aria-label="Decompilation starts from the executable rewritten as source and produces source that rebuilds the game, with fidelity proved by the byte match. Static recompilation translates the machine code and produces the original game running over a hardware model, with fidelity inherited. Reimplementation, this repository&#x27;s route, starts from format docs and traced behaviour and produces a new engine that loads the game data, with fidelity measured against retail states. A recomp gets you the game. A reimplementation, plus the oracles that measure it, gets you an engine for the game.">
         <defs><marker id="bt-routes-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -316,13 +405,35 @@
       </svg>
     <figcaption>Three routes to a port: what each starts from, what it produces, and where its fidelity comes from.</figcaption>
   </figure>
-  <dl class="kv">
-    <dt>What it gets you</dt><dd>No PS1 machine model underneath, so the game draws through a <a href="../subsystems/renderer-port.html">wgpu renderer</a>, builds to WebAssembly for <a href="../subsystems/browser-host.html">the browser</a>, runs in <a href="../subsystems/vr-mode.html">VR</a>, and takes enhancements such as lighting, fog and SSAO with the retail-faithful mode one toggle away (<a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a>). Modding works by game concept: an <a href="../formats/expansion-pack.html">expansion pack</a> is TOML naming monsters, maps and quests, and patcher features proved against retail graduate into <a href="../subsystems/gameplay-tweaks.html">engine toggles</a>. And the rules are readable: each one is a named Rust kernel carrying the retail address it was read from.</dd>
-    <dt>How fidelity is kept</dt><dd>Measured, not inherited, since nothing of the original runs at play time. The <a href="retail-compare.html">retail comparison corpus</a> scores the engine against every catalogued retail save state; the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> and the <a href="walk-film.html">walk film</a> record a cast or a walk on both sides frame by frame; the audio sweep, real retail PCM and the films' cue ratchet score the sound; the <a href="retail-kernel-differential.html">retail kernel differential</a> runs a retail routine off your disc in an R3000 interpreter beside its Rust port; the <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits on pad input. Beside those, the port is held to itself: the browser page against the native window on one pad script, the same input twice, and counted frame costs. A committed score is a ratchet that may only rise, and a fall needs its reason on record. <a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every instrument by the gap it closes and what it cannot see.</dd>
-    <dt>Evidence to check</dt><dd><a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> takes the bearing <code>FUN_80019B28</code> from its instructions to its Rust port and the test that runs the retail routine off your disc beside it, with the defect that test found. <a href="decomp-recomp-reimplementation.html#quiet-defects">Three quiet defects</a> are recent cases where the port ran and was wrong, with the retail addresses, what the port did, and what found each one (a film, a player, an audit), including the one no oracle could have seen.</dd>
-    <dt>What it costs</dt><dd>Fidelity is a long tail, paid continuously: each divergence has to be found, read and fixed, and what the corpus has not seen is unmeasured. Every routine the port depends on has to be read accurately from the disassembly, but nothing has to be decompiled: no matching source, no reproduced compiler, no byte match. And the measuring instruments are a project of their own.</dd>
-  </dl>
-  <p>The pages below make the case at length and hand over what carries. The disc reader, the Sony-format parsers, the GTE and SPU models and the emulator save-state readers describe the PlayStation, not this game, and the measurement method serves any route: a decompilation or a recomp can use the same oracles as a regression check.</p>
+  <h3 id="beyond-gets">What reimplementation gets you</h3>
+  <ul class="bullets">
+    <li><strong>New hosts and new rendering.</strong> There is no PS1 machine model underneath, so the game draws through a <a href="../subsystems/renderer-port.html">wgpu renderer</a>, builds to WebAssembly for <a href="../subsystems/browser-host.html">the browser</a>, runs in <a href="../subsystems/vr-mode.html">VR</a>, and takes enhancements such as lighting, fog and SSAO with the retail-faithful mode one toggle away (<a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a>).</li>
+    <li><strong>Modding by game concept.</strong> An <a href="../formats/expansion-pack.html">expansion pack</a> is TOML naming monsters, maps and quests, and patcher features proved against retail graduate into <a href="../subsystems/gameplay-tweaks.html">engine toggles</a>.</li>
+    <li><strong>Readable rules.</strong> Each rule is a named Rust kernel carrying the retail address it was read from.</li>
+  </ul>
+  <h3 id="beyond-fidelity">How fidelity is kept</h3>
+  <p>Fidelity is measured, not inherited, since nothing of the original runs at play time. Each instrument holds the port to retail at a different grain:</p>
+  <ul class="bullets">
+    <li>the <a href="retail-compare.html">retail comparison corpus</a> scores the engine against every catalogued retail save state;</li>
+    <li>the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> and the <a href="walk-film.html">walk film</a> record a cast or a walk on both sides frame by frame;</li>
+    <li>the audio sweep, real retail PCM and the films' cue ratchet score the sound;</li>
+    <li>the <a href="retail-kernel-differential.html">retail kernel differential</a> runs a retail routine off your disc in an R3000 interpreter beside its Rust port;</li>
+    <li>the <a href="full-game-ladder.html">full-game ladder</a> plays New Game to credits on pad input.</li>
+  </ul>
+  <p>Beside those, the port is held to itself: the browser page against the native window on one pad script, the same input twice, and counted frame costs. A committed score is a ratchet that may only rise, and a fall needs its reason on record. <a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every instrument by the gap it closes and what it cannot see.</p>
+  <h3 id="beyond-evidence">Evidence to check</h3>
+  <ul class="bullets">
+    <li><a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> takes the bearing <code>FUN_80019B28</code> from its instructions to its Rust port and the test that runs the retail routine off your disc beside it, with the defect that test found.</li>
+    <li><a href="decomp-recomp-reimplementation.html#quiet-defects">Three quiet defects</a> are recent cases where the port ran and was wrong, with the retail addresses, what the port did, and what found each one (a film, a player, an audit), including the one no oracle could have seen.</li>
+  </ul>
+  <h3 id="beyond-cost">What it costs</h3>
+  <ul class="bullets">
+    <li>Fidelity is a long tail, paid continuously: each divergence has to be found, read and fixed, and what the corpus has not seen is unmeasured.</li>
+    <li>Every routine the port depends on has to be read accurately from the disassembly, but nothing has to be decompiled: no matching source, no reproduced compiler, no byte match.</li>
+    <li>The measuring instruments are a project of their own.</li>
+  </ul>
+  <h3 id="beyond-pages">The pages that make the case</h3>
+  <p>The pages below make the case at length and hand over what carries. The disc reader, the Sony-format parsers, the GTE and SPU models (the PlayStation's 3D-math coprocessor and its sound chip) and the emulator save-state readers describe the PlayStation, not this game. The measurement method serves any route: a decompilation or a recomp can use the same oracles as a regression check.</p>
   <div class="card-grid">
     <a class="card" href="porting-by-reimplementation.html">
       <div class="card-title">Porting by reimplementation</div>

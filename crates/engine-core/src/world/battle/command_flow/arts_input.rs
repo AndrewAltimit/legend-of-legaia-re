@@ -73,7 +73,56 @@ impl World {
             return self.minigames.muscle_dome.as_ref()?.arts_input_view();
         }
         let s = self.battle.arts_input.as_ref()?;
-        Some(legaia_engine_battle::arts_command_input::ArtsInputView {
+        Some(self.arts_session_view(s))
+    }
+
+    /// The entry an abort closed while its chips and AP bar leave, as the
+    /// same view the open entry draws from: the chips on their exit
+    /// (`chip_exit`, on the step's own clock), the AP plate not drawn (step
+    /// `0xA` and `0x2F` snap it, `52/3`, and the surface coming in carries
+    /// its own), the D-pad and the Rot stamps gone with the entry. `None`
+    /// once the step's records have landed.
+    ///
+    /// REF: FUN_801D388C (steps `0xA` / `0x2F`)
+    pub fn arts_input_closing_view(
+        &self,
+    ) -> Option<legaia_engine_battle::arts_command_input::ArtsInputView<'_>> {
+        use legaia_engine_battle::arts_command_input::{
+            AP_PLATE_SEAT_A_X, AP_PLATE_SEAT_B_X, ArtsInputScreen,
+        };
+        if self.mode != legaia_engine_mode::mode::SceneMode::Battle
+            || self.battle.arts_input.is_some()
+        {
+            return None;
+        }
+        let s = self.battle.arts_input_closing.as_ref()?;
+        let elapsed = match self.battle.surface_glide() {
+            Some((0x0A | 0x2F, elapsed, _)) => elapsed,
+            Some(_) => return None,
+            // The abort's own frame, ahead of the surface that records the
+            // flow edge: the records stand where they rose.
+            None if self.battle.flow
+                == legaia_engine_battle_menus::battle_flow::BattleFlowState::ArtsCommandEntry =>
+            {
+                0
+            }
+            None => return None,
+        };
+        let mut view = self.arts_session_view(s);
+        view.phase = ArtsInputScreen::Review;
+        view.chip_slide = None;
+        view.chip_exit = Some(elapsed);
+        view.plate_dx = AP_PLATE_SEAT_A_X - AP_PLATE_SEAT_B_X;
+        view.pennant_glides = &[];
+        view.pennant_retreat = None;
+        Some(view)
+    }
+
+    fn arts_session_view<'a>(
+        &'a self,
+        s: &'a legaia_engine_battle::arts_command_input::ArtsCommandInputSession,
+    ) -> legaia_engine_battle::arts_command_input::ArtsInputView<'a> {
+        legaia_engine_battle::arts_command_input::ArtsInputView {
             buffer: &s.buffer,
             spent: &s.spent,
             pennants: s.bar_commands(),
@@ -101,7 +150,9 @@ impl World {
             pennant_glides: &s.pennant_glides,
             pennant_retreat: s.pennant_retreat.as_ref(),
             chip_slide: s.chip_slide,
-        })
+            chip_exit: s.chip_exit,
+            plate_dx: s.plate_dx(),
+        }
     }
 
     /// The **Spirit turn's** AP bar + AP plate, as the same view the
@@ -178,6 +229,8 @@ impl World {
             pennant_glides: &[],
             pennant_retreat: None,
             chip_slide: None,
+            chip_exit: None,
+            plate_dx: 0,
         })
     }
 
@@ -585,7 +638,14 @@ impl World {
             Some(ArtsInputResolution::Aborted) => {
                 let actor = self.battle_ctx.active_actor;
                 self.battle.arts_list_window = left;
-                self.open_battle_command(actor);
+                // The abort's step sends the chips and the bar off as the
+                // next surface opens (`arts_input_closing_view`): the
+                // attack-mode prompt under the `Select` option word (step
+                // `0x2F`), the ring otherwise (`0xA`).
+                self.battle.arts_input_closing = Some(session);
+                let prompt = self.toggles.select_attack
+                    == legaia_engine_system::option_values::SelectAttackOpt::Select;
+                self.return_to_battle_command(actor, prompt);
             }
             None => {
                 self.battle.arts_input = Some(session);

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle stage and camera</div>
   <h1>Battle stage and camera</h1>
-  <p class="lede">A battle has no arena file of its own. It is fought on a <strong>stage</strong> built from three things: a procedural flat ground grid, a half-bowl backdrop shell drawn twice, and the combatants. Over that stage runs a <strong>phase-scripted camera</strong>: one dispatcher picks one of ten framings per frame, and a tween builder eases the live pose toward it. This page covers both, plus the field-to-battle transition that precedes them.</p>
+  <p class="lede">A battle has no arena file of its own. It is fought on a <strong>stage</strong> built from three things: a procedural flat ground grid, a half-bowl backdrop shell drawn twice, and the combatants. Over that stage runs a <strong>phase-scripted camera</strong>: one dispatcher picks one of ten framings per frame, and a tween builder eases the live pose toward it. This page covers both, plus the field-to-battle transition that precedes them and the frame clock that decides how often the camera moves.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -16,19 +16,77 @@
     <dt>Intro</dt><dd>Transition overlay PROT 0979, tick <code>FUN_801CF5BC</code>, five visual styles</dd>
     <dt>Port</dt><dd><code>scene-formats::battle_backdrop</code>, <code>engine-battle-vm::battle_cam_script</code> / <code>battle_camera</code> / <code>battle_attack_camera</code>; both hosts only read the pose</dd>
   </dl>
+  <p>The page runs in the order a fight does: <a href="#intro">the transition</a> out of the field, <a href="#stage">the stage</a> it reveals, <a href="#camera">the camera</a> over that stage, and then the two things that set the camera's rhythm - <a href="#smooth-battle-camera">the smooth-camera enhancement</a> and <a href="#frame-pacing">the frame clock</a>.</p>
+  <aside class="callout">
+    <p class="callout-title">Words this page uses</p>
+    <ul class="bullets">
+      <li>A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the battle code - one <em>battle frame</em>. It lasts one to four vertical blanks (<em>vsyncs</em>), so a pass is not a sixtieth of a second.</li>
+      <li>A <strong>case</strong> is one of the ten framings the camera dispatcher can pick; an <strong>arm</strong> is one branch of a routine's jump table or switch - a state's arm in the action state machine, or one numbered arm of a <a href="../reference/glossary.html#t-cast-module">cast module</a>.</li>
+      <li>A <strong>seat</strong> is one of two things, and each use below says which: a combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters), or the authored stage position that slot stands on (<a href="battle.html#battle-background">battle</a>).</li>
+      <li>A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame recording of one action on the retail game (under the PCSX-Redux emulator) paired with the port playing the same action (<a href="../tooling/cast-sequence-oracle.html#physical">cast-sequence oracle</a>). Fractions such as <code>.93</code> beside a film or a set of films are agreement scores against retail, from 0 to 1: of the image, of the cues the action fires, or of the frame step.</li>
+      <li><a href="../reference/glossary.html#t-retail"><strong>Retail</strong></a> is the shipped game; <a href="../reference/glossary.html#t-port"><strong>the port</strong></a> is this project's Rust engine, and the two <a href="../reference/glossary.html#t-host"><strong>hosts</strong></a> this page means are the native window and the browser play page.</li>
+    </ul>
+  </aside>
 </section>
 
-<section class="doc-section" id="stage">
-  <h2>The stage</h2>
+<section class="doc-section" id="intro">
+  <h2>The field-to-battle transition</h2>
+  <p>The transition between leaving the field and the battle coming up is its own overlay. It sequences the handoff and drives one of five visual styles over a one-shot capture of the field frame:</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Style</th><th>Retail tick</th></tr></thead>
+    <tbody>
+      <tr><td>Scatter particles</td><td><code>FUN_801CFDA0</code></td></tr>
+      <tr><td>Scatter with spin-up (boss entry)</td><td><code>FUN_801D0370</code></td></tr>
+      <tr><td>Tile shatter</td><td><code>FUN_801D0D24</code></td></tr>
+      <tr><td>Swirl fan</td><td><code>FUN_801D1888</code> / <code>FUN_801D1A20</code></td></tr>
+      <tr><td>Screen-strip curtain</td><td><code>FUN_801D11D0</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The transition runs 132 display frames, 252 for the swirl. Every battle entry rides it: the field step roll, a scripted fight, and a world-map contact. The scripted-fight bit of the per-battle flags selects the spin-up style. The curtain is a render-to-texture whose row pass is the only part that reaches the screen.</p>
+
+  <h3>Nothing clears the screen, so the styles paint over their own frames</h3>
+  <p>Nothing clears the screen while the transition runs, so the particle styles draw over the frames before them.</p>
+  <ul class="bullets">
+    <li><strong>Spin-up.</strong> It keeps the field up behind its confetti.</li>
+    <li><strong>Scatter</strong>, which three formations open with, washes the screen a little darker every frame. The field that has not peeled off yet is redrawn at rest and holds. Where a patch has flown away the field fades out over about half a second, with a fading trail behind each flying patch; a frame-by-frame recording of one of those fights shows the fade's rate.</li>
+    <li><strong>Why the trails are squares.</strong> The effect redraws only every third frame, and the patches that fly off cover their cells completely rather than adding light to them, which is why retail's trails read as separate squares rather than smears.</li>
+  </ul>
+  <p>Both hosts keep a model of that screen for the two particle styles and the curtain, so the port shows the same fade instead of a black hole wherever a patch leaves.</p>
+
+  <h3>The styles draw from the game's one random stream</h3>
+  <p>The styles&rsquo; randomness is the game&rsquo;s one <code>rand()</code> stream. The transition&rsquo;s setup seeds the tile shatter&rsquo;s spawn delays and corner jitter, and the spin-up&rsquo;s particle delays, from the same seed every other random roll in the game steps. A walked encounter on the console takes 706 draws there and none for the rest of the transition.</p>
+  <p>The port takes the same draws from the same place in its one stream. The intro therefore looks as it would on the console from the same seed, and the rolls after it (the fight&rsquo;s own) are dealt from where the console&rsquo;s are.</p>
+
+  <h3>What the captured frame holds</h3>
+  <p>The capture is the frame the player was looking at, as retail&rsquo;s copy of the displayed framebuffer is. Both hosts read back their finished frame on the tick the transition arms:</p>
+  <ul class="bullets">
+    <li>the 3D pass with every enhancement on it (the lighting and its time of day, the ground fog, the see-through walls, the glow);</li>
+    <li>the screen layers over it (retail&rsquo;s fog-pool particles, the drop shadows, the light pools, the fades).</li>
+  </ul>
+  <p>Only the transition&rsquo;s own layer is left out, since it is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
+
+  <h3>Where the captured frame lands in video memory</h3>
+  <p>The frame lands where the console puts it. Retail draws a 224-row area from VRAM row 4 and copies the display from row 0, so every style&rsquo;s texture coordinates expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: landing the frame at row 0</p>
+    <p>Landing the port&rsquo;s frame at <code>v = 0</code> starts the shatter four rows high and leaves a band of garbage across the bottom rows, where the tile grid&rsquo;s wrapped last row shows through below retail&rsquo;s 224 rows.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="stage" data-doc-sub="battle-background">
+  <h2>The stage: a grid, a half bowl, and no light</h2>
+  <p>The stage is what the transition reveals: a floor the game generates each frame, and the field scene's backdrop mesh placed around it twice.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top-down view of the battle stage: a square ground grid of 28 by 28 cells centred on the origin, the party seated on one side and the monsters on the other, surrounded by a circular backdrop shell made of an authored half bowl and a second mirrored copy of the same mesh. The camera sits outside the combatants looking at the formation centre and orbits it while idle.">
       <defs><marker id="bsc-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <path class="dg-node" d="M300 210 A180 180 0 0 1 660 210" />
       <path class="dg-node-accent" d="M660 210 A180 180 0 0 1 300 210" />
       <text class="dg-label" x="480" y="52">authored half</text><text class="dg-sub" x="480" y="68">backdrop mesh, copy A</text>
-      <text class="dg-label" x="480" y="372">second copy</text><text class="dg-sub" x="480" y="388">same mesh, mirrored or rotated, copy B</text>
+      <text class="dg-label" x="480" y="372">second copy</text><text class="dg-sub" x="480" y="408">same mesh, mirrored or rotated, copy B</text>
       <rect class="dg-group" x="380" y="110" width="200" height="200"/>
-      <path class="dg-edge-dim" d="M380 160 L580 160 M380 210 L580 210 M380 260 L580 260 M430 110 L430 310 M480 110 L480 310 M530 110 L530 310"/>
+      <path class="dg-edge-dim" d="M380 160 L580 160 M380 210 L580 210 M380 260 L580 260 M430 110 L430 310 M480 110 L480 136 M480 154 L480 270 M480 288 L480 310 M530 110 L530 310"/>
       <text class="dg-sub" x="480" y="104">ground grid: 28 &#215; 28 cells, pitch 0x200</text>
       <circle class="dg-node-ok" cx="440" cy="235" r="9"/><circle class="dg-node-ok" cx="480" cy="250" r="9"/><circle class="dg-node-ok" cx="520" cy="235" r="9"/>
       <text class="dg-sub" x="480" y="282">party seats</text>
@@ -38,41 +96,130 @@
       <text class="dg-label" x="135" y="204">Camera</text><text class="dg-sub" x="135" y="222">TR (0, 1280, 7680)</text>
       <path class="dg-edge" d="M210 210 L374 210" marker-end="url(#bsc-arrow)"/>
       <path class="dg-edge-dim" d="M135 180 A345 345 0 0 1 300 60" marker-end="url(#bsc-arrow)"/>
-      <text class="dg-edge-label" x="120" y="110">idle orbit: yaw is a clock</text>
+      <text class="dg-edge-label" x="20" y="96">idle orbit: yaw is a clock</text>
       <rect class="dg-node" x="700" y="180" width="160" height="60" rx="4"/>
       <text class="dg-label" x="780" y="204">Field scenery</text><text class="dg-sub" x="780" y="222">stays resident behind</text>
     </svg>
     <figcaption>Not to scale. The grid is a full plane centred on the actors, so it fills the ground at every orbit angle; the shell is half a bowl whose second draw closes the circle.</figcaption>
   </figure>
-  <h3>Ground grid</h3>
-  <p>The floor is not geometry from a file. A GTE rasteriser emits a flat tiled grid each frame in two passes: the first transforms each grid point and writes a per-cell visibility byte, the second emits four gouraud-textured quads per visible cell. One 64&times;64 texel window is stretched over each cell. The routine contains no RNG and mirrors no corner - the tiling is deterministic. The grid has one extra cell of bias on the depth axis, so it is not quite centred.</p>
-  <p>Every grid quad is linked into one ordering-table entry at the far end of the table, so the floor is painted before anything else and hides nothing drawn after it - not even geometry reaching below the floor plane. The port depth-tests the grid like any other mesh, which is why Zeto's Call Wave rays only fan upward in the port where retail's fan all the way round him over the floor.</p>
-  <h3>Which backdrop a fight uses</h3>
-  <p>A scene bundle carries one backdrop mesh stream per sub-area, and the battle uses whichever one the chunk walker last recorded. The choice is scene data, not a code table, and it is not uniformly the block's first stream: Rim Elm carries four sub-area backdrops and the sparring match is fought in the second. The block is the one the map id word names, which a fight start can point elsewhere: a Muscle Dome leg is fought on the arena data file&rsquo;s backdrop (extraction 1225) while the field under it stays <code>koin1</code>.</p>
-  <h3>Two copies of one mesh</h3>
-  <p>The shell is authored as <strong>half</strong> a bowl - across every stage entry the mesh barely crosses its own centre plane, and that is the real shape, not a truncated parse. The mesh is registered once and drawn by two actors; a per-stage mirror table and an outdoor table decide how the second copy is placed. One orbit-angle capture separates the models: with one copy, 90 screen columns are empty where the retail framebuffer has a mountain band in all 90.</p>
-  <p><strong>Which side of the ribbon draws.</strong> The backdrop arm hands the primitive dispatcher the node&rsquo;s colour word with a flag that, for the mirrored copy only, lowers the winding mask so the quad leaf&rsquo;s back-face test (<code>NCLIP</code>) can no longer fail. The mirrored copy therefore draws both sides of every face and the unmirrored copy only its front faces. The ribbon faces the arena&rsquo;s centre and the camera stands outside its ring, so the near quads of the unmirrored copy - the ones between the camera and the fighters - face away and drop out. Both play hosts pass the same per-draw <code>NCLIP</code> word.</p>
-  <h3>How the floor is lit</h3>
-  <p>The grid has no light source. Each lattice vertex is depth-cued by the GTE from a colour register the emitter never writes itself: a once-a-frame pass rewrites it from the stage&rsquo;s ambient word, which is the stage base colour plus <code>0x404040</code>. Settled, the base is <code>0x808080</code>, so the floor&rsquo;s near colour is <code>0xC0</code> per channel and the texel is lifted by half before the cue blends it toward the far colour.</p>
+
+  <h3>The ground is a generated grid</h3>
+  <p>The floor is not geometry from a file. A rasteriser built on the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) emits a flat tiled grid each frame in two passes:</p>
+  <ol class="seq">
+    <li><strong>Transform.</strong> Each grid point is transformed and a per-cell visibility byte written.</li>
+    <li><strong>Emit.</strong> Four gouraud-textured quads are emitted per visible cell.</li>
+  </ol>
+  <p>One 64&times;64 texel window is stretched over each cell. The routine contains no RNG and mirrors no corner - the tiling is deterministic. The grid has one extra cell of bias on the depth axis, so it is not quite centred.</p>
+  <p id="where-the-grid-sorts">Every grid quad is linked into one entry at the far end of the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the depth-sorted list the GPU draws from, far to near). The floor is therefore painted before anything else and hides nothing drawn after it - not even geometry reaching below the floor plane.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Port difference</p>
+    <p>The port depth-tests the grid like any other mesh, which is why Zeto's Call Wave rays only fan upward in the port where retail's fan all the way round him over the floor.</p>
+  </aside>
+
+  <h3 id="stage-stream-selection">Which backdrop a fight uses</h3>
+  <p>A scene bundle carries one backdrop mesh stream per sub-area, and the battle uses whichever one the chunk walker last recorded. The choice is scene data, not a code table, and it is not uniformly the block's first stream: Rim Elm carries four sub-area backdrops and the sparring match is fought in the second.</p>
+  <p>The block is the one the map id word names, which a fight start can point elsewhere: a Muscle Dome leg is fought on the arena data file&rsquo;s backdrop (extraction 1225) while the field under it stays <code>koin1</code>.</p>
+
+  <h3>The backdrop is half a bowl, drawn twice</h3>
+  <p>The shell is authored as <strong>half</strong> a bowl - across every stage entry the mesh barely crosses its own centre plane, and that is the real shape, not a truncated parse. The mesh is registered once and drawn by two actors; a per-stage mirror table and an outdoor table decide how the second copy is placed.</p>
+  <p>One orbit-angle capture separates the one-copy and two-copy models: with one copy, 90 screen columns are empty where the retail framebuffer has a mountain band in all 90.</p>
+  <p><strong>Which side of the ribbon draws.</strong> The two copies are not culled alike:</p>
   <ul class="bullets">
-    <li><strong>Every fight&rsquo;s floor fades in.</strong> The stage loader <code>FUN_800513F0</code> seeds the base low, and the backdrop pass <code>FUN_80050120</code> ramps it up every frame. The loader runs a few units into the <a href="#camera">entry sweep</a>, and the ramp&rsquo;s first step lands in that same pass; the port holds the floor until its own sweep counter reaches the same point. The sweep&rsquo;s first passes run on a short step of their own (the mode change has just cleared the frame-time history), so its counter reads <code>0x80</code>, <code>0x82</code>, <code>0x83</code>, <code>0x84</code>, <code>0x85</code> before it climbs by the fight&rsquo;s step, and the port&rsquo;s does the same.</li>
+    <li>The backdrop arm hands the primitive dispatcher the node&rsquo;s colour word with a flag that, for the mirrored copy only, lowers the winding mask so the quad leaf&rsquo;s back-face test (<code>NCLIP</code>) can no longer fail.</li>
+    <li>The mirrored copy therefore draws both sides of every face, and the unmirrored copy only its front faces.</li>
+    <li>The ribbon faces the arena&rsquo;s centre and the camera stands outside its ring, so the near quads of the unmirrored copy - the ones between the camera and the fighters - face away and drop out.</li>
+  </ul>
+  <p>Both play hosts pass the same per-draw <code>NCLIP</code> word.</p>
+
+  <h3 id="near-colour-and-depth-cue">The floor is coloured by the depth cue, not by a light</h3>
+  <p>The grid has no light source. Each lattice vertex is depth-cued by the GTE from a colour register the emitter never writes itself: a once-a-frame pass rewrites it from the stage&rsquo;s ambient word, which is the stage base colour plus <code>0x404040</code>.</p>
+  <p>Settled, the base is <code>0x808080</code>, so the floor&rsquo;s near colour is <code>0xC0</code> per channel and the texel is lifted by half before the cue blends it toward the far colour.</p>
+  <p>The base colour does not stay settled through a fight:</p>
+  <ul class="bullets">
+    <li><strong>Every fight&rsquo;s floor fades in.</strong> The stage loader <code>FUN_800513F0</code> seeds the base low, and the backdrop pass <code>FUN_80050120</code> ramps it up every frame. The loader runs a few units into the <a href="#camera">entry sweep</a>, and the ramp&rsquo;s first step lands in that same pass; the port holds the floor until its own sweep counter reaches the same point.</li>
+    <li><strong>The sweep's counter starts on short steps.</strong> The sweep&rsquo;s first passes run on a short step of their own (the mode change has just cleared the frame-time history), so its counter reads <code>0x80</code>, <code>0x82</code>, <code>0x83</code>, <code>0x84</code>, <code>0x85</code> before it climbs by the fight&rsquo;s step, and the port&rsquo;s does the same.</li>
     <li><strong>A cast dims the stage.</strong> A latch in the battle context reverses the ramp toward a dark floor. The summon close-up raises it every pass, and the capture-class cast route and the Spirit / Item pre-arm raise it once on the way into their bands.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="camera">
-  <h2>The camera</h2>
-  <p>The view is a plain Euler pose: <code>screen = H &times; (R&middot;v + TR) / depth</code> with <code>R = Rx(pitch) &times; Ry(yaw)</code>. The projection distance and base matrix hold through every phase; only the pose moves. The reference pose is the far framing of the round prompt - pitch 32 (about 2.8&deg; of down-tilt), no roll, <code>TR = (0, 1280, 7680)</code>, looking at the world origin, with yaw the free orbit azimuth.</p>
-  <h3>Who owns the camera this frame</h3>
+  <h2>The camera: one pose, ten framings</h2>
+  <p>The view is a plain Euler pose:</p>
+  <figure class="formula">
+    <pre>screen = H &times; (R&middot;v + TR) / depth
+R = Rx(pitch) &times; Ry(yaw)</pre>
+    <figcaption><code>H</code> is the projection distance and <code>TR</code> the translation trio.</figcaption>
+  </figure>
+  <p>The projection distance and base matrix hold through every phase; only the pose moves.</p>
+  <p>The reference pose is the far framing of the round prompt - pitch 32 (about 2.8&deg; of down-tilt), no roll, <code>TR = (0, 1280, 7680)</code>, looking at the world origin, with yaw the free orbit azimuth.</p>
+
+  <h3 id="how-a-frames-camera-is-chosen">Who owns the camera this frame</h3>
   <p>Three owners hand it on in order, each calling the same dispatcher:</p>
-  <ol class="steps">
-    <li><b>Entry sweep</b><span>the SCUS frame driver: the camera rises and pulls in from battle init's pose, then closes with case 2</span></li>
-    <li><b>Menu driver</b><span>the <a href="battle-command-flow.html">command flow</a>: far framing on the prompt, a member close-up in the ring, a target shot on the cursor</span></li>
-    <li><b>Action SM</b><span>the <a href="battle-action.html">action state machine</a>: per-action framing, a post-strike two-shot, then the target</span></li>
+  <ol class="seq">
+    <li id="the-battle-entry-sweep"><strong>The entry sweep</strong>, run by the SCUS frame driver: the camera rises and pulls in from battle init's pose, then closes with case 2.</li>
+    <li><strong>The menu driver</strong>, the <a href="battle-command-flow.html">command flow</a>: far framing on the prompt, a member close-up in the ring, a target shot on the cursor.</li>
+    <li><strong>The action SM</strong>, the <a href="battle-action.html">action state machine</a>: per-action framing, a post-strike two-shot, then the target.</li>
   </ol>
-  <h3>The entry fade</h3>
-  <p>Every fight comes up through a full-screen fade of its own. Battle init holds the screen on one colour until the stage loads, four counter units into the entry sweep; the stage loader then fades the fight in over <code>0x14</code> frames. The colour is the one the <a href="#intro">transition</a> left: the spin-up and swirl styles (and the scatter style's third form) white the screen out, and their fights fade in from white; every other fight fades in from black. The same loader pass hides the evolved Cort until his arrival module drops him in, and that module itself waits for the sweep to end.</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Who owns the battle camera. Three owners hand it on in order: the entry sweep, run by the SCUS frame driver, which closes with case 2; the menu driver, which arms case 9 on the round prompt, case 0 in the command ring and cases 1 and 3 on a target cursor; and the action state machine, which arms case 6 at an actor's seed state 0x0C, case 7 after the strike and case 8 at the end of the action, and whose gate state 0x5A re-arms the last shot before the next actor's seed or the next round's prompt. Every owner calls the one dispatcher FUN_801D5854, which hands a target to the tween builder FUN_801D829C; the walker FUN_8002149C then steps the live pose toward it each pass. The per-art attack camera FUN_801D71B8 is called from the dispatcher's shared tail.">
+      <defs><marker id="bsc-own-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="16" y="44" width="256" height="132" rx="5"/>
+      <text class="dg-label" x="144" y="66">1. Entry sweep</text>
+      <text class="dg-sub" x="144" y="85">SCUS frame driver</text>
+      <text class="dg-sub" x="144" y="102">rises and pulls in from</text>
+      <text class="dg-sub" x="144" y="119">battle init&rsquo;s pose</text>
+      <text class="dg-sub" x="144" y="136">closes with case 2</text>
+      <rect class="dg-node" x="312" y="44" width="256" height="132" rx="5"/>
+      <text class="dg-label" x="440" y="66">2. Menu driver</text>
+      <text class="dg-sub" x="440" y="85">prompt: case 9, far framing</text>
+      <text class="dg-sub" x="440" y="102">ring: case 0, member close-up</text>
+      <text class="dg-sub" x="440" y="119">cursor: case 1 enemy, case 3 ally</text>
+      <text class="dg-sub" x="440" y="136">whole side: 4 / 5, framing stands</text>
+      <rect class="dg-node" x="608" y="44" width="256" height="132" rx="5"/>
+      <text class="dg-label" x="736" y="66">3. Action state machine</text>
+      <text class="dg-sub" x="736" y="85">seed 0x0C: case 6</text>
+      <text class="dg-sub" x="736" y="102">post-strike: case 7, two-shot</text>
+      <text class="dg-sub" x="736" y="119">end of action: case 8</text>
+      <text class="dg-sub" x="736" y="136">gate 0x5A re-arms the last shot</text>
+      <text class="dg-sub" x="736" y="153">next actor: seed 0x0C again</text>
+      <path class="dg-edge" d="M272 110 L310 110" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge" d="M568 110 L606 110" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge-dim" d="M736 44 C 736 18, 440 18, 440 42" marker-end="url(#bsc-own-arrow)"/>
+      <text class="dg-edge-label" x="588" y="12" text-anchor="middle">round over: the prompt again</text>
+      <path class="dg-edge" d="M144 176 L300 232" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge" d="M440 176 L440 232" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge" d="M736 176 L580 232" marker-end="url(#bsc-own-arrow)"/>
+      <text class="dg-edge-label" x="452" y="210">same dispatcher</text>
+      <rect class="dg-node-accent" x="250" y="234" width="380" height="50" rx="5"/>
+      <text class="dg-label" x="440" y="255">FUN_801D5854(actor, case)</text>
+      <text class="dg-sub" x="440" y="272">dispatcher: ten-entry jump table at 0x801CEA00</text>
+      <rect class="dg-node" x="660" y="234" width="204" height="50" rx="5"/>
+      <text class="dg-label" x="762" y="255">per-art attack camera</text>
+      <text class="dg-sub" x="762" y="272">FUN_801D71B8, shared tail</text>
+      <path class="dg-edge-dim" d="M630 259 L658 259" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge" d="M440 284 L440 304 L131 304 L131 322" marker-end="url(#bsc-own-arrow)"/>
+      <rect class="dg-node" x="16" y="324" width="230" height="48" rx="5"/>
+      <text class="dg-label" x="131" y="344">tween builder</text>
+      <text class="dg-sub" x="131" y="361">FUN_801D829C, re-armed each pass</text>
+      <rect class="dg-node" x="300" y="324" width="230" height="48" rx="5"/>
+      <text class="dg-label" x="415" y="344">walker</text>
+      <text class="dg-sub" x="415" y="361">FUN_8002149C steps the pose</text>
+      <rect class="dg-node-ok" x="584" y="324" width="280" height="48" rx="5"/>
+      <text class="dg-label" x="724" y="344">live camera pose</text>
+      <text class="dg-sub" x="724" y="361">trios 0x8007B790 and 0x800840B8</text>
+      <path class="dg-edge" d="M246 348 L298 348" marker-end="url(#bsc-own-arrow)"/>
+      <path class="dg-edge" d="M530 348 L582 348" marker-end="url(#bsc-own-arrow)"/>
+    </svg>
+    <figcaption>The owners differ only in which case they ask for and when. The dispatcher builds the target, the tween builder turns it into steps, and the walker applies them to the pose both hosts read. The per-art attack camera runs from the dispatcher&rsquo;s shared tail and can re-arm a shorter tween of its own, as a later heading in this section describes.</figcaption>
+  </figure>
+
+  <h3 id="the-battle-entry-fade">Every fight fades in from the transition's colour</h3>
+  <p>Every fight comes up through a full-screen fade of its own. Battle init holds the screen on one colour until the stage loads, four counter units into the entry sweep; the stage loader then fades the fight in over <code>0x14</code> frames.</p>
+  <p>The colour is the one the <a href="#intro">transition</a> left: the spin-up and swirl styles (and the scatter style's third form) white the screen out, and their fights fade in from white; every other fight fades in from black.</p>
+  <p>The same loader pass hides the evolved Cort until his arrival module drops him in, and that module itself waits for the sweep to end.</p>
+
   <h3>The ten framings</h3>
+  <p>The dispatcher takes an actor and a case number. Each case sets a pitch, a translation and a point to look at; the tween then eases the live pose toward them.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Case</th><th>Shot</th><th>Pitch</th><th>Translation</th><th>Looks at</th></tr></thead>
@@ -89,68 +236,285 @@
     </tbody>
   </table>
   </div>
-  <h3 id="between-actors">Between two actors the camera stays on the last shot</h3>
-  <p>The end-of-action gate <code>0x5A</code> arms the finished actor&rsquo;s framing once more: case 8 for an Attack, nothing for a Run, case 6 otherwise. The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> arm nothing, so the tween walks on and the yaw orbits, and the next actor&rsquo;s seed <code>0x0C</code> tweens from that shot to its own case 6. A round&rsquo;s first actor is the only one that stands on the far framing in those states, the one the prompt&rsquo;s case 9 left. Over the library&rsquo;s states parked in <code>0x0A</code> behind an earlier actor, every tween table holds that actor&rsquo;s endpoints with the walker landed.</p>
+
+  <h3>The tween is an ease-out that never quite arrives</h3>
+  <p>Every framing is <strong>re-armed each pass</strong>: the target vectors are rebuilt from the live actor record every display frame and the step table re-emitted. The target is never frozen at the state change.</p>
+  <p>Each rebuild divides the remaining gap by the duration again, so a pass covers about a sixth of what remains, and the camera is still closing in long after its nominal twelve frames. Captured step tables match that law exactly. The routine that applies those steps to the live pose each pass is the <em>walker</em> (<code>FUN_8002149C</code>).</p>
+  <p>The cast driver&rsquo;s shots follow the same law. A six-frame shot covers two thirds of its gap on a slow four-vsync pass, not all of it.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>When Caruban&rsquo;s Fire Breath on a full party hands its caster shot on to the group shot at the first hit, the camera walks in over four passes.</dd>
+    <dt class="rpe-port">Port</dt><dd>It chases those shots by the same law. Stepped instead as a glide over the duration&rsquo;s passes - which on a four-vsync pass is a single step - the camera cuts straight to the group framing.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>The film of the cast tracks retail&rsquo;s camera to a unit.</dd>
+  </dl>
+
+  <h3>While nobody acts, the yaw is a clock</h3>
+  <p>Battle init zeroes the yaw; from there it is a clock. Two writers decrement it by twice the frame step - the battle tick while the flow byte sits on a prompt, and the action SM in its setup states. This sweep never consults the state machines, which is why a <a href="battle-action-exit-gates.html">parked battle</a> shows as an endless orbit.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Port difference: where the prompt's orbit starts</p>
+    <p>At yaw 0 the camera looks straight down the axis the two rows of seat positions face each other along, and the two rows overlap on screen, so the port's round prompt orbits from the field camera's azimuth instead, moved out of that window.</p>
+    <p>The opening itself keeps retail's zero: the entry sweep and the enemy-name hold look down that seat axis, which is what frames the whole enemy party under the intro banner, and the camera swings out to the set-aside azimuth as the prompt's far framing takes over.</p>
+    <p>That is a port judgement and a toggle: the retail-faithful mode keeps retail's zero throughout.</p>
+  </aside>
+
+  <h3>The prompt and the target cursor frame by cursor scope</h3>
+  <p>The menu driver re-arms the dispatcher on every cursor step, against the cursor&rsquo;s scope:</p>
+  <ul class="bullets">
+    <li><strong>The Attack command&rsquo;s cursor</strong> (the prompt&rsquo;s Auto, and the ring&rsquo;s Attack arm under the Automatic option) takes case 1 on the commanding member.</li>
+    <li><strong>The <em>Auto | Command</em> prompt</strong> itself is case 0: opening it leaves the ring&rsquo;s close-up standing, and cancelling the cursor back to it re-arms case 0 on the member.</li>
+    <li><strong>Item and magic cursors</strong> switch on scope - one enemy is case 1, one ally case 3, a whole side cases 4 / 5, which leave the framing as it stands.</li>
+  </ul>
+  <p>None of these framings reads the action state machine: between rounds its state byte reads <code>0xFF</code>, so the round prompt, the cursor and the commit confirm frame from the menu driver alone. The port takes an action state into the framing only while the round executes.</p>
+
+  <h3>An art can override the framing with a tighter shot</h3>
+  <p><code>FUN_801D71B8</code>, the per-art attack camera, is an override, called from the dispatcher's shared tail after whichever case has armed its tween. It therefore overrides cases 7 and 8 as well as 6 - which matters, because the strike loop where most art swings are filmed is case 7.</p>
+  <ol class="seq">
+    <li><strong>Test the target:</strong> its first test is the target's live HP, so a death re-frame is never overridden.</li>
+    <li><strong>Seed:</strong> a fresh, tighter pose from the actor.</li>
+    <li><strong>Run the arm:</strong> a per-character, per-art arm; an art with no arm returns without arming anything and the case's framing stands.</li>
+    <li><strong>Re-arm:</strong> a much shorter tween.</li>
+  </ol>
+  <p>The arm offsets come from the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
+
+  <h3>The Battle Camera option is not a distance</h3>
+  <p>The options row (Close / Normal / Far) is read in four places, each making the action shots calmer as it rises:</p>
+  <ul class="bullets">
+    <li><strong>Far</strong> skips the yaw drift, the setup-band orbit and the per-art override.</li>
+    <li><strong>Normal and Far</strong> skip case 8's dead-target and live-target arms.</li>
+  </ul>
+
+  <h3>The 4&times; world scale</h3>
+  <p>Battle meshes are small - a party member stands a couple of hundred units tall - yet they read at full size on screen. The reason is the battle mode&rsquo;s base matrix, <code>DAT_8007BF10</code>, which holds a uniform 4.0 scale in every catalogued battle state.</p>
+  <p>Every actor, the backdrop included (it is registered as an ordinary background actor), draws under that matrix, so the camera&rsquo;s translations are authored in the scaled space: the far framing&rsquo;s eye distance of 7680 is measured to a formation whose seat positions sit &plusmn;800 before the scale.</p>
+  <p>The scale belongs to the <strong>mode</strong>, not to the stage, so a fight whose stage stream does not resolve still draws its actors and effects at 4&times;. Both play hosts take it from one decision (<code>legaia_engine_session::battle_fx::battle_world_scale</code>).</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: one draw class left at 1&times;</p>
+    <p>A draw class left at 1&times; would orbit at four times the intended radius - a fault invisible on a centred formation at the far framing. That is why a guard projects every retail seat position through both the ground and the actors at every framing and requires the same pixel.</p>
+    <p>The floor&rsquo;s depth-cue window is not scaled: it is keyed on view depth, under a camera already in view units.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="between-actors">
+  <h2>Between two actors the camera stays on the last shot</h2>
+  <p>When one combatant's action ends and the next one's begins, nothing resets the camera. The end-of-action gate, state <code>0x5A</code> of the action state machine, arms the finished actor&rsquo;s framing once more: case 8 for an Attack, nothing for a Run, case 6 otherwise.</p>
+  <p>The setup states <code>0x00</code>, <code>0x0A</code> and <code>0x0B</code> arm nothing, so the tween walks on and the yaw orbits, and the next actor&rsquo;s seed <code>0x0C</code> tweens from that shot to its own case 6. A round&rsquo;s first actor is the only one that stands on the far framing in those states, the one the prompt&rsquo;s case 9 left.</p>
+  <p>The project's library of <a href="../reference/glossary.html#t-save-state">save states</a> shows it. In each state parked in <code>0x0A</code> behind an earlier actor, every tween table holds that actor&rsquo;s endpoints with the walker landed:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>State</th><th>Last actor</th><th>Shot</th></tr></thead>
     <tbody>
-      <tr><td><code>kor_ghost_knight_pre_v_windhash</code></td><td>Noa, Spirit</td><td>case 6: pitch 128, <code>TR (0, 1024, 3276)</code>, focus her seat</td></tr>
-      <tr><td><code>noaru_barra_v2_pre_multi_cutter</code></td><td>a monster&rsquo;s spell</td><td>case 6: pitch 0, <code>TR (0, 1280, 4915)</code>, focus its seat</td></tr>
+      <tr><td><code>kor_ghost_knight_pre_v_windhash</code></td><td>Noa, Spirit</td><td>case 6: pitch 128, <code>TR (0, 1024, 3276)</code>, focus her seat position</td></tr>
+      <tr><td><code>noaru_barra_v2_pre_multi_cutter</code></td><td>a monster&rsquo;s spell</td><td>case 6: pitch 0, <code>TR (0, 1280, 4915)</code>, focus its seat position</td></tr>
       <tr><td><code>chitei2_kemaro_v2_pre_lava_breath</code></td><td>a monster&rsquo;s strike on Noa</td><td>case 8: pitch 128, <code>TR (0, 768, 2457)</code>, focus her body pair</td></tr>
       <tr><td><code>taiku_topaz_pre_hyper_heal</code></td><td>none this round</td><td>case 9: pitch 32, <code>TR (0, 1280, 8712)</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p><strong>The gate frames the seat it ran on.</strong> The port&rsquo;s battle loop can arm the next actor in the same tick the Done or gate pass ran, before the camera steps on that pass, so the camera keeps the seat of the pass it is framing rather than reading the incoming one. Framed on the incoming seat, the Done band&rsquo;s case 6 tweened onto the next actor three passes early, and Bloody Horns&rsquo; walk-in turned the camera down through yaw <code>0</code> where retail&rsquo;s turns up onto the same endpoint. Retail films of an injected Bloody Horns and of a Spirit member&rsquo;s turn read the same hold: through <code>0x5A</code>, <code>0x0A</code> and <code>0x0C</code>&rsquo;s first vsyncs the tween table is the finished actor&rsquo;s, and the next endpoint appears with state <code>0x28</code>.</p>
-  <p>An Attack&rsquo;s Done band also opens with one step nobody re-arms: the pass on which state <code>0x20</code> lets go stores <code>0x50</code> and leaves before its framing fork, so the walker steps the increments the last held pass armed, and case 8 is armed by the Done arm a pass later.</p>
-  <p><strong>The fork reads the clip before the pass ticks it.</strong> Retail tests the target&rsquo;s clip inside the state arm, ahead of the pass&rsquo;s anim tick, so the last held pass still sees the get-up playing and arms case 8 even when that pass&rsquo;s tick ends it. The port records the two clip tests as the action pass leaves the target and the Done band reads those, so over the arts films its camera reads retail&rsquo;s to the unit; read after the tick, the last held pass armed case 7 and the Done band held a camera height retail never reaches.</p>
-  <p>That is also the pass on which whatever ended the return happened: the target&rsquo;s get-up finished, or its defeat fade reached black. The port&rsquo;s camera reads the target after the pass&rsquo;s anim and tint ticks, so a re-arm there would frame the new state a pass early; it holds the framing for the exit pass instead (<code>BattleCamInputs::return_exit_pass</code>). On Gala&rsquo;s Flying Knee that kills the Killer Bee, retail&rsquo;s film holds pitch <code>84</code> through the exit pass and moves on the Done arm&rsquo;s; the port now does the same, and the film&rsquo;s first Done-band pair rises from <code>.668</code> to <code>.980</code>.</p>
-  <p><strong>The two-shot lets go of its pull-in a pass late.</strong> A monster&rsquo;s two-shot (case 7) pulls in close while a byte in the battle context says its strike clip is a solo one. The strike band&rsquo;s tail clears that byte once the monster leaves the clip, but the framing call earlier in the same pass has already read it, so the release starts on the pass after. The port&rsquo;s camera runs after the whole pass, so the state machine keeps the value its framing read. Read live, every monster strike film that pulls in let go a pass early: on Kemaro&rsquo;s strike the return&rsquo;s first pass stood at depth <code>3440</code> where retail&rsquo;s holds <code>2948</code>.</p>
-  <p class="dg-note">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
-  <h3>The tween is an ease-out</h3>
-  <p>Every framing is <strong>re-armed each pass</strong>: the target vectors are rebuilt from the live actor record every display frame and the step table re-emitted. The target is never frozen at the state change. Each rebuild divides the remaining gap by the duration again, so a pass covers about a sixth of what remains, and the camera is still closing in long after its nominal twelve frames. Captured step tables match that law exactly.</p>
-  <p>The cast driver&rsquo;s shots follow the same law. A six-frame shot covers two thirds of its gap on a slow four-vsync pass, not all of it: when Caruban&rsquo;s Fire Breath on a full party hands its caster shot on to the group shot at the first hit, retail&rsquo;s camera walks in over four passes. The port once stepped those shots as a glide over the duration&rsquo;s passes, which on a four-vsync pass is a single step, and cut straight to the group framing; it now chases them, and the film of the cast tracks retail&rsquo;s camera to a unit.</p>
-  <h3>Idle orbit</h3>
-  <p>Battle init zeroes the yaw; from there it is a clock. Two writers decrement it by twice the frame step - the battle tick while the flow byte sits on a prompt, and the action SM in its setup states. This sweep never consults the state machines, which is why a <a href="battle-action-exit-gates.html">parked battle</a> shows as an endless orbit.</p>
-  <p>At yaw 0 the camera looks straight down the seat axis and the two rows overlap on screen, so the port's round prompt orbits from the field camera's azimuth instead, moved out of that window. The opening itself keeps retail's zero: the entry sweep and the enemy-name hold look down the seat axis, which is what frames the whole enemy party under the intro banner, and the camera swings out to the set-aside azimuth as the prompt's far framing takes over. That is a port judgement and a toggle: the retail-faithful mode keeps retail's zero throughout.</p>
-  <h3>The per-art attack camera</h3>
-  <p><code>FUN_801D71B8</code> is an override, called from the dispatcher's shared tail after whichever case has armed its tween. It therefore overrides cases 7 and 8 as well as 6 - which matters, because the strike loop where most art swings are filmed is case 7. It seeds a fresh, tighter pose from the actor, runs a per-character, per-art arm, and re-arms a much shorter tween. An art with no arm returns without arming anything and the case's framing stands. Its first test is the target's live HP, so a death re-frame is never overridden. The arm offsets come from the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a>.</p>
-  <h3>The Battle Camera option is not a distance</h3>
-  <p>The options row (Close / Normal / Far) is read in four places, each making the action shots calmer as it rises: Far skips the yaw drift, the setup-band orbit and the per-art override; Normal and Far skip case 8's dead-target and live-target arms.</p>
-  <h3>The prompt and the target cursor</h3>
-  <p>The menu driver re-arms the dispatcher on every cursor step, against the cursor&rsquo;s scope. The Attack command&rsquo;s cursor (the prompt&rsquo;s Auto, and the ring&rsquo;s Attack arm under the Automatic option) takes case 1 on the commanding member. The <em>Auto | Command</em> prompt itself is case 0: opening it leaves the ring&rsquo;s close-up standing, and cancelling the cursor back to it re-arms case 0 on the member. Item and magic cursors switch on scope - one enemy is case 1, one ally case 3, a whole side cases 4 / 5, which leave the framing as it stands.</p>
-  <p>None of these framings reads the action state machine: between rounds its state byte reads <code>0xFF</code>, so the round prompt, the cursor and the commit confirm frame from the menu driver alone. The port takes an action state into the framing only while the round executes.</p>
-  <h3 id="smooth-battle-camera">The smooth battle camera (enhancement)</h3>
-  <p>The battle pass runs once a battle frame and the frame then waits out its step, so the camera and every body move two to four vsyncs at a time: an entry sweep or a summon&rsquo;s fly-round draws 15 to 30 poses a second. The port&rsquo;s default draws every vsync (the <em>smooth camera</em>, the same switch as the cutscenes&rsquo;; off under <code>--retail</code>). A battle camera re-aims at the live bodies on every pass, so there is no next pose to draw toward: the draw runs <strong>one battle frame behind</strong>, stepping from the frame before to the live one by the share of the frame already shown. The camera, each body&rsquo;s position and facing, each body&rsquo;s parts and every effect (the summon and move effects&rsquo; parts, the particle sprites) move on that one phase, so a body the camera follows holds still on screen as it does in the original and an effect riding a body stays on it; shadows, weapon trails, the streak ribbons and damage numbers ride with it, and the screen shake stays live. A looping particle that drops back to its start lands there at once rather than sweeping back across its path.</p>
-  <p>A cut lands at once: a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame); a body placed rather than moved lands too, and so does a body with a limb that jumps, whole, so no limb lands ahead of the rest. A limb&rsquo;s turn is measured from the nearer of its two equivalent angle triples: the game&rsquo;s keyframes switch between them, and read naively that switch looked like a half turn, so a limb of Vahnso Vahn&rsquo;s head snapped ahead of his bodyrsquo;s snapped ahead of his body for a vsync when he was hit. Nothing the fight reads takes the drawn values - the rules, the frame cost and the <code>rand()</code> stream run on the stored state - and off, the frame is the original&rsquo;s, bit for bit. An effect born this frame draws where it spawned, and one that has ended is gone at once. The cost is a battle frame of delay on the 3D picture; the HUD, the menus and the controller are not delayed. The see-through ghost a body turns into as the camera closes on it is decided on the live camera, so it can come a frame early.</p>
-  <h3>The 4&times; world scale</h3>
-  <p>Battle meshes are small - a party member stands a couple of hundred units tall - yet they read at full size on screen. The reason is the battle mode&rsquo;s base matrix, <code>DAT_8007BF10</code>, which holds a uniform 4.0 scale in every catalogued battle state. Every actor, the backdrop included (it is registered as an ordinary background actor), draws under that matrix, so the camera&rsquo;s translations are authored in the scaled space: the far framing&rsquo;s eye distance of 7680 is measured to a formation whose seats sit &plusmn;800 before the scale.</p>
-  <p>The scale belongs to the <strong>mode</strong>, not to the stage, so a fight whose stage stream does not resolve still draws its actors and effects at 4&times;. Both play hosts take it from one decision (<code>legaia_engine_session::battle_fx::battle_world_scale</code>). A draw class left at 1&times; would orbit at four times the intended radius - a fault invisible on a centred formation at the far framing, which is why a guard projects every retail seat through both the ground and the actors at every framing and requires the same pixel. The floor&rsquo;s depth-cue window is not scaled: it is keyed on view depth, under a camera already in view units.</p>
-  <h3>The frame step</h3>
-  <p>Retail&rsquo;s battle runs once per <em>battle frame</em>, not once per vsync. The frame driver measures what each frame cost and turns it into a step of one to four vsyncs (usually two, three or four in heavy summon close-ups); the action state machine, the camera walker, effect waits and root motion all scale by it.</p>
-  <p>The port runs retail&rsquo;s own cadence by default: the whole battle pass once a frame of the default step two, with every counter tested once per pass and drained by the step. The <em>Retail battle cadence</em> toggle (<code>WorldToggles::battle_sm_frame_cadence</code>, see <a href="engine.html#fidelity">engine</a>) turns it off, and the battle then steps every vsync with its timers draining by one. Measured against retail&rsquo;s battle captures, the cadence matches retail&rsquo;s frame on as many states or more than the per-vsync pass does, the summon close-ups most of all.</p>
-  <p>A pass runs on the step the frames <em>before</em> it left. The frame driver waits a frame out on the step that frame ran at and hands the step its cost raised to the next pass, so the first frame of an expensive draw still runs on the cheaper step. Caruban&rsquo;s Fire Breath on a full party shows it: its first breath frame runs at step two, costs about 550 hblanks where the frames before cost 450, and the frames after it run at three.</p>
+  <p>Four details of that hand-over depend on <em>when inside a pass</em> retail reads a value. The port's camera runs after the whole pass, so in each one it has to keep the value retail read rather than the one left at the end of the pass. Each is given as what retail does, what the port does about it, and the recording that tells the two readings apart.</p>
+
+  <h3>The gate frames the seat it ran on</h3>
+  <p>Here a seat is an actor-table slot: the combatant whose action the pass ran.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Through <code>0x5A</code>, <code>0x0A</code> and <code>0x0C</code>&rsquo;s first vsyncs the tween table is the finished actor&rsquo;s, and the next endpoint appears with state <code>0x28</code>. Retail films of an injected Bloody Horns and of a Spirit member&rsquo;s turn read that hold.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s battle loop can arm the next actor in the same tick the Done or gate pass ran, before the camera steps on that pass. The camera therefore keeps the seat of the pass it is framing rather than reading the incoming one.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Framed on the incoming seat, the Done band&rsquo;s case 6 tweens onto the next actor three passes early, and Bloody Horns&rsquo; walk-in turns the camera down through yaw <code>0</code> where retail&rsquo;s turns up onto the same endpoint.</dd>
+  </dl>
+  <p>The <em>Done band</em> is states <code>0x50</code> to <code>0x52</code> of the action state machine, which hold the per-action framing past the strike until the gate <code>0x5A</code>. An Attack&rsquo;s Done band also opens with one step nobody re-arms: the pass on which state <code>0x20</code> lets go stores <code>0x50</code> and leaves before its framing fork, so the walker steps the increments the last held pass armed, and case 8 is armed by the Done arm a pass later.</p>
+
+  <h3>The fork reads the clip before the pass ticks it</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Retail tests the target&rsquo;s clip (its current animation) inside the state arm, ahead of the pass&rsquo;s anim tick. The last held pass therefore still sees the get-up playing and arms case 8, even when that pass&rsquo;s tick ends it.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port records the two clip tests as the action pass leaves the target, and the Done band reads those.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Over the arts films the port's camera reads retail&rsquo;s to the unit. Read after the tick, the last held pass arms case 7 and the Done band holds a camera height retail never reaches.</dd>
+  </dl>
+
+  <h3>The exit pass holds its framing</h3>
+  <p>That last held pass is also the pass on which whatever ended the return happened: the target&rsquo;s get-up finished, or its defeat fade reached black.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>On Gala&rsquo;s Flying Knee that kills the Killer Bee, retail&rsquo;s film holds pitch <code>84</code> through the exit pass and moves on the Done arm&rsquo;s.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s camera reads the target after the pass&rsquo;s anim and tint ticks, so a re-arm there would frame the new state a pass early. It holds the framing for the exit pass instead (<code>BattleCamInputs::return_exit_pass</code>) and moves on the Done arm's, as retail does.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>With the hold, that film&rsquo;s first Done-band pair rises from <code>.668</code> to <code>.980</code>.</dd>
+  </dl>
+
+  <h3>The two-shot lets go of its pull-in a pass late</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>A monster&rsquo;s two-shot (case 7) pulls in close while a byte in the battle context says its strike clip is a solo one. The strike band&rsquo;s tail clears that byte once the monster leaves the clip, but the framing call earlier in the same pass has already read it, so the release starts on the pass after.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port&rsquo;s camera runs after the whole pass, so the state machine keeps the value its framing read.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Read live, every monster strike film that pulls in lets go a pass early: on Kemaro&rsquo;s strike the return&rsquo;s first pass stands at depth <code>3440</code> where retail&rsquo;s holds <code>2948</code>.</dd>
+  </dl>
+  <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>; orbit stores <code>0x801E2A3C..0x801E2A6C</code> and <code>0x801E5BE4..0x801E5C04</code>; seed tween <code>0x801E2D50</code>. Port: <code>battle_cam_script::end_of_action_phase</code>, <code>BattleCamera::set_phase_on_state</code>.</p>
+</section>
+
+<section class="doc-section" id="clip-clock">
+  <h2>The cast driver's clip clock</h2>
+  <p>During a spell the camera's yaw follows the caster's animation rather than the idle clock. The cast driver's case <code>0xA</code> aims its yaw at <code>node[+0x68] * 2 + 0x700 - facing</code> on every pass of the magic band, so the endpoint climbs with the clip: 24 units a pass at the usual cursor step of 12.</p>
+  <p>It reads the animation cursor in retail's own sixteenths, sub-keyframe bits included. Rounding the cursor down to a keyframe aims up to 30 units short.</p>
+  <p>A capture cast's finishing arm also clears the style byte <code>ctx+0xD</code>, so the Done band frames from the default side; the bodies without that store keep the half turn.</p>
+</section>
+
+<section class="doc-section" id="smooth-battle-camera">
+  <h2>The smooth battle camera (enhancement)</h2>
+  <p>The battle pass runs once a battle frame and the frame then waits out its step, so the camera and every body move two to four vsyncs at a time: an entry sweep or a summon&rsquo;s fly-round draws 15 to 30 poses a second. The port&rsquo;s default draws every vsync (the <em>smooth camera</em>, the same switch as the cutscenes&rsquo;; off under <code>--retail</code>).</p>
+
+  <h3>The draw runs one battle frame behind</h3>
+  <p>A battle camera re-aims at the live bodies on every pass, so there is no next pose to draw toward. The draw therefore runs <strong>one battle frame behind</strong>, stepping from the frame before to the live one by the share of the frame already shown.</p>
+  <p>Everything in the 3D picture moves on that one phase:</p>
+  <ul class="bullets">
+    <li>the camera;</li>
+    <li>each body&rsquo;s position and facing, and each body&rsquo;s parts;</li>
+    <li>every effect (the summon and move effects&rsquo; parts, the particle sprites);</li>
+    <li>shadows, weapon trails, the streak ribbons and damage numbers, which ride with it.</li>
+  </ul>
+  <p>Because of that, a body the camera follows holds still on screen as it does in the original, and an effect riding a body stays on it. The screen shake stays live. A looping particle that drops back to its start lands there at once rather than sweeping back across its path.</p>
+
+  <h3>What lands at once instead of gliding</h3>
+  <ul class="bullets">
+    <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame).</li>
+    <li><strong>A body placed rather than moved.</strong></li>
+    <li><strong>A body with a limb that jumps</strong> lands whole, so no limb lands ahead of the rest.</li>
+    <li><strong>An effect born this frame</strong> draws where it spawned, and one that has ended is gone at once.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: one turn has two angle triples</p>
+    <p>A limb&rsquo;s turn is measured from the nearer of its two equivalent angle triples. The game&rsquo;s keyframes switch between them, and read naively that switch looks like a half turn - so a limb of Vahn&rsquo;s snapped ahead of his body for a vsync when he was hit.</p>
+  </aside>
+
+  <h3>What it costs and what it cannot change</h3>
+  <p>Nothing the fight reads takes the drawn values - the rules, the frame cost and the <code>rand()</code> stream run on the stored state - and off, the frame is the original&rsquo;s, bit for bit.</p>
+  <p>The cost is a battle frame of delay on the 3D picture; the HUD, the menus and the controller are not delayed. The see-through ghost a body turns into as the camera closes on it is decided on the live camera, so it can come a frame early.</p>
+</section>
+
+<section class="doc-section" id="frame-pacing">
+  <h2>The frame clock: how long a battle frame lasts</h2>
+  <p>Everything above moves once per pass, so how long a pass lasts sets the camera's speed on the wall clock. Retail does not fix that length; it measures what its frames cost and stretches them to fit. The port has no PlayStation CPU to measure, so it <em>prices</em> each frame from what the frame contains. This section gives retail's rule first and then the port's pricing, with what each pricing term is checked against.</p>
+  <p>Costs are counted in <strong>hblanks</strong> (horizontal blanks); the span law below takes 263 of them to a vsync.</p>
+
+  <h3 id="the-frame-step">The frame step</h3>
+  <p>Retail&rsquo;s battle runs once per <em>battle frame</em>, not once per vsync. The frame driver measures what each frame cost and turns it into a <strong>step</strong> of one to four vsyncs (usually two, three or four in heavy summon close-ups); the action state machine, the camera walker, effect waits and root motion all scale by it.</p>
+  <p>The driver keeps the last sixteen frames' costs in a ring and takes the step from the dearest of them, which is why this page speaks of costs "leaving the ring".</p>
+  <p><strong>A pass runs on the step the frames <em>before</em> it left.</strong> The frame driver waits a frame out on the step that frame ran at and hands the step its cost raised to the next pass, so the first frame of an expensive draw still runs on the cheaper step. Caruban&rsquo;s Fire Breath on a full party shows it: its first breath frame runs at step two, costs about 550 hblanks where the frames before cost 450, and the frames after it run at three.</p>
+  <p><strong>The port runs retail&rsquo;s own cadence by default:</strong> the whole battle pass once a frame of the default step two, with every counter tested once per pass and drained by the step. The <em>Retail battle cadence</em> toggle (<code>WorldToggles::battle_sm_frame_cadence</code>, see <a href="engine.html#fidelity">engine</a>) turns it off, and the battle then steps every vsync with its timers draining by one. Measured against retail&rsquo;s battle captures, the cadence matches retail&rsquo;s frame on as many states or more than the per-vsync pass does, the summon close-ups most of all.</p>
+
+  <h3>Inside a summon, each module arm has its own step</h3>
   <p>Inside a summon band each module arm runs on the step a retail recording of the cast reads for it (<code>legaia_engine_cast::cast_module_frame_step</code>): a band opens at <code>1</code> and its whole-screen arms read <code>4</code>, on every summon module. The reading is a property of the arm because the arm draws the same screen each time.</p>
-  <p>The table names what an arm&rsquo;s frames cost, and the cost goes through the same sixteen-frame ring as any other frame. A cheaper arm after a whole-screen one therefore keeps the dearer step until the dear frames have left the ring: Kiss of Death&rsquo;s last arm, the victim alone, runs step three for fifteen passes before it settles on two, as retail&rsquo;s recording does, and Gimard&rsquo;s arm 6 gains the same step-three band. A cost that falls inside one arm is what a step per arm cannot say. Kiss of Death&rsquo;s fourth arm is the case: its frames drop from step four to three once its voice line&rsquo;s CD read stops loading them, a few passes before the arm&rsquo;s hit-or-miss coin, so the table carries that drop as a pass count inside the arm, and the cast then rolls retail&rsquo;s hit on both recorded fights.</p>
-  <p>The summon close-up and its white flash, just ahead of the band, are cheap frames too: on every recording of a lone caster the step falls from two to one a few frames into the close-up, and the flash-in then rises a vsync at a time. Left on the ordinary step, the port's flash rose two vsyncs at a time and read a step ahead of retail's through the whole rise.</p>
-  <p>Held out against retail&rsquo;s monster strike films, which log the step every vsync, the ring over the measured table reads retail&rsquo;s step on about nine vsyncs in ten, close to the best a single step per fight could do. What is left moves inside one action state: a full party&rsquo;s strike that drops to step two as the HP bars settle, and the heaviest formations&rsquo; frames that run past step three one at a time. Weighting the cost by the monsters&rsquo; polygon count does not survive a held-out test, so the table carries no such term.</p>
-  <p>What the port under-prices there is the <em>fight</em>, not a per-frame load. Across the full-party strike recordings each film's strike frames sit a steady offset over the table, differing from film to film, and that offset follows neither the live effect parts nor the alive monsters' triangle count. Within a film the cost follows what the frame links: on a Fire Breath recording the frame whose linked polygons jump is the one that crosses into the next step. A per-fight term would need the stage and framing's linked polygons, which only the hosts hold.</p>
-  <h3 id="a-frames-span">A frame's span</h3>
-  <p>The step says how many vsyncs a frame is <em>meant</em> to take; a frame whose work runs past its step's last vertical blank runs on to the first blank after its work. <code>VSync(n)</code> waits for the count to reach its target, then for the next blank, and only then stores the frame's base, so a frame's span is <code>max(step, (cost + 20) / 263 + 1)</code> vsyncs. The <code>20</code> hblanks are the work past the cost word (the vblank handler, <code>VSync</code>'s return, the ring update); the law comes from the disassembly, the constant from emulator recordings.</p>
-  <p>Nothing in a battle waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, so a frame that runs past its step does so on its cost. The longest are work under a voice clip&rsquo;s CD polls (Tri-Somersault&rsquo;s lines, Element Strike&rsquo;s burning arms) and the after-image ghosts of a Super Art&rsquo;s slow motion, each of which re-runs the body&rsquo;s draw. The port prices a party member&rsquo;s ghost by the triangles its seat draws, so those passes run retail&rsquo;s step 4 and the juggle counter the last hits read comes out as retail&rsquo;s (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</p>
-  <p>While an XA clip loads, the CD polls take a share of the CPU, so the same work costs about three and a half times as much, and the clip's read window runs some vsyncs past its nominal span.</p>
-  <p>The port carries the law (<code>frame_clock::frame_span</code> with a loaded-frame cost and read tail), on by default, <code>WorldToggles::battle_frame_span_law</code> (<code>LEGAIA_BATTLE_FRAME_SPAN=0</code> turns it off on a native session). Off, an ordinary frame runs its step and a loaded one a single vsync past it. On, the recorded casts' wall clock comes to retail's (Tri-Somersault's strike loop runs <code>736</code> vsyncs for retail's <code>734</code>, <code>589</code> off) and their game clock holds. A film's cue is matched on the engine's game clock, so a cue on the next pass of an eight-vsync frame is not read a pass late.</p>
+  <p>The table names what an arm&rsquo;s frames cost, and the cost goes through the same sixteen-frame ring as any other frame. Two consequences follow:</p>
+  <ul class="bullets">
+    <li><strong>A cheaper arm keeps the dearer step for a while.</strong> A cheaper arm after a whole-screen one keeps the dearer step until the dear frames have left the ring. Kiss of Death&rsquo;s last arm, the victim alone, runs step three for fifteen passes before it settles on two, as retail&rsquo;s recording does, and Gimard&rsquo;s arm 6 gains the same step-three band.</li>
+    <li><strong>A cost that falls inside one arm is what a step per arm cannot say.</strong> Kiss of Death&rsquo;s fourth arm is the case: its frames drop from step four to three once its voice line&rsquo;s CD read stops loading them, a few passes before the arm&rsquo;s hit-or-miss coin. The table carries that drop as a pass count inside the arm, and the cast then rolls retail&rsquo;s hit on both recorded fights.</li>
+  </ul>
+  <p>The summon close-up and its white flash, just ahead of the band, are cheap frames too. On every recording of a lone caster the step falls from two to one a few frames into the close-up, and the flash-in then rises a vsync at a time. Left on the ordinary step, the port's flash rises two vsyncs at a time and reads a step ahead of retail's through the whole rise.</p>
+  <p>An enemy cast&rsquo;s module arms run on a second table read the same way, fitted on the enemy cast films: one row per recorded cast. Over the enemy cast films that reads retail&rsquo;s step right about three times in four.</p>
+  <p>A cast no film has recorded keeps the ordinary step: most of its arms likely run at four, but a still captured on a counted pass lands on another pass there, so each waits for its own recording. Death Game stays on the ordinary step until its port bodies count by the vsync as retail&rsquo;s do.</p>
+
+  <h3>How well a step table can do</h3>
+  <p>Held out against retail&rsquo;s monster strike films, which log the step every vsync, the ring over the measured table reads retail&rsquo;s step on about nine vsyncs in ten, close to the best a single step per fight could do.</p>
+  <p>What is left moves inside one action state: a full party&rsquo;s strike that drops to step two as the HP bars settle, and the heaviest formations&rsquo; frames that run past step three one at a time. Weighting the cost by the monsters&rsquo; polygon count does not survive a held-out test, so the table carries no such term.</p>
+  <p>What the port under-prices there is the <em>fight</em>, not a per-frame load:</p>
+  <ul class="bullets">
+    <li>Across the full-party strike recordings each film's strike frames sit a steady offset over the table, differing from film to film, and that offset follows neither the live effect parts nor the alive monsters' triangle count.</li>
+    <li>Within a film the cost follows what the frame links: on a Fire Breath recording the frame whose linked polygons jump is the one that crosses into the next step.</li>
+  </ul>
+  <p>A per-fight term would need the stage and framing's linked polygons, which only the hosts hold.</p>
+
+  <h3 id="a-frames-span">A frame's span: the step is a minimum</h3>
+  <p>The step says how many vsyncs a frame is <em>meant</em> to take; a frame whose work runs past its step's last vertical blank runs on to the first blank after its work. <code>VSync(n)</code> waits for the count to reach its target, then for the next blank, and only then stores the frame's base, so a frame's span is</p>
+  <figure class="formula">
+    <pre>span = max(step, (cost + 20) / 263 + 1)</pre>
+    <figcaption>In vsyncs; <code>cost</code> is the frame's cost in hblanks.</figcaption>
+  </figure>
+  <p>The <code>20</code> hblanks are the work past the cost word (the vblank handler, <code>VSync</code>'s return, the ring update); the law comes from the disassembly, the constant from emulator recordings.</p>
+  <p>Nothing in a battle waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, so a frame that runs past its step does so on its cost. The longest are:</p>
+  <ul class="bullets">
+    <li>work under a voice clip&rsquo;s CD polls (Tri-Somersault&rsquo;s lines, Element Strike&rsquo;s burning arms);</li>
+    <li>the after-image ghosts of a Super Art&rsquo;s slow motion, each of which re-runs the body&rsquo;s draw.</li>
+  </ul>
+  <p>The port prices a party member&rsquo;s ghost by the triangles its actor-table seat draws, so those passes run retail&rsquo;s step 4 and the juggle counter the last hits read comes out as retail&rsquo;s (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</p>
+  <p>While an XA clip (audio streamed off the CD, such as a voice line) loads, the CD polls take a share of the CPU, so the same frame costs more. On PCSX-Redux recordings a loaded frame costs <code>3.1</code> to <code>3.6</code> times what the same art's frames cost unloaded, and up to <code>4.5</code> times on a lone caster's heal; the port prices <code>3.1</code>, the low end those recordings share (<code>frame_clock::XA_POLL_COST_RATIO_MILLI</code>). The clip's read window also runs some vsyncs past its nominal span.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt><dd>The port carries the law (<code>frame_clock::frame_span</code> with a loaded-frame cost and read tail), on by default: <code>WorldToggles::battle_frame_span_law</code> (<code>LEGAIA_BATTLE_FRAME_SPAN=0</code> turns it off on a native session). Off, an ordinary frame runs its step and a loaded one a single vsync past it.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>On, the recorded casts' wall clock comes to retail's (Tri-Somersault's strike loop runs <code>736</code> vsyncs for retail's <code>734</code>, <code>589</code> off) and their game clock holds. A film's cue is matched on the engine's game clock, so a cue on the next pass of an eight-vsync frame is not read a pass late.</dd>
+  </dl>
+
   <h3 id="a-frames-work-is-what-it-links">A frame's work is what it links</h3>
-  <p>Every polygon of a battle object runs through one per-primitive dispatcher (<code>FUN_80043390</code>), so a frame's CPU work follows what it links, not its action state. Read off the enemy casts' CD-traced recordings against the polygons the engine's window links for the same state, a frame's work is about <code>43 + .184</code> hblanks a polygon: rms <code>89</code> hblanks across 171 states and arms, where the action-state table reads <code>206</code>. Under a clip's polls the same frames cost <code>2.78</code> times that. The port prices its frames this way by default (<code>LEGAIA_BATTLE_POLY_COST=0</code> turns it off on a native session).</p>
-  <p>A party member's arts shout is the exception. The port's census counts a frame's own work, and under the polls retail's frames carry more than that: the interrupt exits ride the polls. Held against the engine's census on the paired frames of four CD-traced arts recordings (Flying Knee, Tri-Somersault, Gala's Chain, Sonic Javelin), an arts shout's polled frames cost about <code>3.2</code> times the census, which puts the frame's length on retail's vsync count about half again as often as <code>2.78</code> (<code>frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI</code>, PCSX-Redux's timing only).</p>
-  <h3 id="the-census">The census</h3>
-  <p>The count the port prices is a census of world state, not the window's draw lists: the engine counts what retail's dispatcher would link - the backdrop pair with its off-screen reject, four <code>POLY_GT4</code> a visible grid cell, each posed body through the near floor and the two-half winding test, the ghosts, <code>24</code> packets a ground shadow, the summon creature, the effect parts - in the scene host's tick, so the native window, a headless session and the play page count the same number. Against <code>62</code> retail ordering tables it reads <code>1.04</code> times retail's polygon count (the window's count read <code>1.45</code>). Fitted on half the films at <code>117 + .200</code> hblanks a primitive, it reads retail's step on <code>.80</code> of unloaded frames held out, against <code>.75</code> for the action-state table. Priced from it, with every arm table and the whole summon band keeping their table and a monster's strike frame carrying <code>25</code> hblanks of its own, step agreement over the four film sets goes from <code>.909</code> to <code>.926</code>, the arts' strike states from about <code>.8</code> to <code>.92</code>, the enemy cues rise and Gimard's Tail Flare plays all its cues. Three things kept it off by default and are closed: PROT 0898's scanline wash, which builds every screen line on the CPU (<code>FUN_801F2410</code>, about <code>60</code> hblanks a frame the census does not count; Genocidal Cannon's two films <code>.936</code> to <code>.991</code>), a spent voice line cut at the Done band under the span law too, and the film's and the still's lead-in held on the table and the default overrun until the gate. With the span law, one build: arts <code>.9320</code> to <code>.9357</code>, strikes <code>.9825</code> to <code>.9839</code>, Seru <code>.9639</code> level, enemy casts <code>.9386</code> to <code>.9401</code>, no cue falls and the <code>386</code> battle stills unchanged.</p>
-  <p>The census's terms are fits; the retail interpreter also counts what each unit of a battle frame costs retail on PCSX-Redux's clock, off library states played on, and that derived table reproduces their frames to <code>7</code> hblanks rms. Its slope agrees with the fit: a linked primitive, its share of the culled and off-screen primitives beside it and of the groups and calls cost <code>.202</code> hblanks against the fitted <code>.200</code>. Its intercept does not: a body costs about <code>11</code> hblanks whatever it links and the grid <code>68</code> fixed, so the derived base runs from about <code>61</code> on two bodies to <code>107</code> on five, where the census holds one constant. A pool child costs the walker a <code>.31</code> draw, <code>.07</code> a sweep and <code>1.8</code> each time it retires, about <code>.6</code> to <code>.7</code> a frame for Koru's dust and Caruban's flames alike; the term nothing prices in Rock Lizard's Earthquake is the kind-4 mesh build (<code>FUN_80028158</code>, about <code>3.7</code> hblanks each).</p>
-  <p>An opt-in switch (<code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code>) prices battle frames from that table over the census's own counts. Against the four film sets it brings the Seru frames in (<code>35</code> to <code>15</code> hblanks rms) and fixes Fire Claw's step, but reads the strikes and the enemy casts' Done band low: the census drops some <code>500</code> primitives a full-party frame at the winding or near test that retail transforms whole. Under it the census now decides each primitive as the dispatcher's leaves do, on the GTE's integer corners, and its linked, off-screen and culled counts land within a few percent of retail's on twelve strike states; on those counts the derived pricing takes the enemy casts (image, every cue, camera) and the Seru frames, but not yet the monster strikes, so it stays off.</p>
+  <p>Every polygon of a battle object runs through one per-primitive dispatcher (<code>FUN_80043390</code>), so a frame's CPU work follows what it <em>links</em> - the polygons it adds to the ordering table - not its action state.</p>
+  <p>Read off the enemy casts' CD-traced recordings against the polygons the engine's window links for the same state, a frame's work is about <code>43 + .184</code> hblanks a polygon: rms <code>89</code> hblanks across 171 states and arms, where the action-state table reads <code>206</code>. Under a clip's polls the same frames cost <code>2.78</code> times that work. This is a different ratio from the <code>3.1</code> under <a href="#a-frames-span">a frame's span</a>: that one is taken over the action-state table's cost, this one over the frame's own polygon work (<code>frame_clock::XA_POLL_WORK_RATIO_MILLI</code>).</p>
+  <p>The port prices its frames this way by default (<code>LEGAIA_BATTLE_POLY_COST=0</code> turns it off on a native session).</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Exception: a party member's arts shout</p>
+    <p>The port's census counts a frame's own work, and under the polls retail's frames carry more than that: the interrupt exits ride the polls.</p>
+    <p>Held against the engine's census on the paired frames of four CD-traced arts recordings (Flying Knee, Tri-Somersault, Gala's Chain, Sonic Javelin), an arts shout's polled frames cost about <code>3.2</code> times the census, which puts the frame's length on retail's vsync count about half again as often as <code>2.78</code> (<code>frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI</code>, PCSX-Redux's timing only).</p>
+  </aside>
+
+  <h3 id="the-census">The census: counting what retail would link</h3>
+  <p>The count the port prices is a <strong>census</strong> of world state, not the window's draw lists. The engine counts what retail's dispatcher would link, in the scene host's tick, so the native window, a headless session and the play page count the same number. It counts:</p>
+  <ul class="bullets">
+    <li>the backdrop pair with its off-screen reject;</li>
+    <li>four <code>POLY_GT4</code> a visible grid cell;</li>
+    <li>each posed body through the near floor and the two-half winding test;</li>
+    <li>the ghosts;</li>
+    <li><code>24</code> packets a ground shadow;</li>
+    <li>the summon creature;</li>
+    <li>the effect parts.</li>
+  </ul>
+  <p>Against <code>62</code> retail ordering tables it reads <code>1.04</code> times retail's polygon count (the window's count read <code>1.45</code>). Fitted on half the films at <code>117 + .200</code> hblanks a primitive, it reads retail's step on <code>.80</code> of unloaded frames held out, against <code>.75</code> for the action-state table.</p>
+  <p><strong>What pricing from the census changes.</strong> Priced from it, with every arm table and the whole summon band keeping their table and a monster's strike frame carrying <code>25</code> hblanks of its own:</p>
+  <ul class="bullets">
+    <li>step agreement over the four film sets goes from <code>.909</code> to <code>.926</code>;</li>
+    <li>the arts' strike states go from about <code>.8</code> to <code>.92</code>;</li>
+    <li>the enemy cues rise and Gimard's Tail Flare plays all its cues.</li>
+  </ul>
+  <p><strong>What kept it off by default, and is closed.</strong> Three things:</p>
+  <ul class="bullets">
+    <li>PROT 0898's scanline wash, which builds every screen line on the CPU (<code>FUN_801F2410</code>, about <code>60</code> hblanks a frame the census does not count; Genocidal Cannon's two films <code>.936</code> to <code>.991</code>);</li>
+    <li>a spent voice line cut at the Done band under the span law too;</li>
+    <li>the film's and the still's lead-in held on the table and the default overrun until the gate.</li>
+  </ul>
+  <p>With the span law, on one build:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Film set</th><th>Image mean, before</th><th>After</th></tr></thead>
+    <tbody>
+      <tr><td>Arts</td><td><code>.9320</code></td><td><code>.9357</code></td></tr>
+      <tr><td>Strikes</td><td><code>.9825</code></td><td><code>.9839</code></td></tr>
+      <tr><td>Seru</td><td><code>.9639</code></td><td>level</td></tr>
+      <tr><td>Enemy casts</td><td><code>.9386</code></td><td><code>.9401</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>No cue falls and the <code>386</code> battle stills are unchanged.</p>
+
+  <h4>A second, derived price table</h4>
+  <p>The census's terms are fits. The retail interpreter also counts what each unit of a battle frame costs retail on PCSX-Redux's clock, off library states played on, and that derived table reproduces their frames to <code>7</code> hblanks rms.</p>
+  <ul class="bullets">
+    <li><strong>Its slope agrees with the fit:</strong> a linked primitive, its share of the culled and off-screen primitives beside it and of the groups and calls cost <code>.202</code> hblanks against the fitted <code>.200</code>.</li>
+    <li><strong>Its intercept does not:</strong> a body costs about <code>11</code> hblanks whatever it links and the grid <code>68</code> fixed, so the derived base runs from about <code>61</code> on two bodies to <code>107</code> on five, where the census holds one constant.</li>
+    <li><strong>Pool children:</strong> a pool child costs the walker a <code>.31</code> draw, <code>.07</code> a sweep and <code>1.8</code> each time it retires, about <code>.6</code> to <code>.7</code> a frame for Koru's dust and Caruban's flames alike.</li>
+    <li><strong>The unpriced term:</strong> the term nothing prices in Rock Lizard's Earthquake is the kind-4 mesh build (<code>FUN_80028158</code>, about <code>3.7</code> hblanks each).</li>
+  </ul>
+  <p>An opt-in switch (<code>LEGAIA_BATTLE_DERIVED_FRAME_COST=1</code>) prices battle frames from that table over the census's own counts. Against the four film sets it brings the Seru frames in (<code>35</code> to <code>15</code> hblanks rms) and fixes Fire Claw's step, but reads the strikes and the enemy casts' Done band low: the census drops some <code>500</code> primitives a full-party frame at the winding or near test that retail transforms whole.</p>
+  <p>Under it the census decides each primitive as the dispatcher's leaves do, on the GTE's integer corners, and its linked, off-screen and culled counts land within a few percent of retail's on twelve strike states. On those counts the derived pricing takes the enemy casts (image, every cue, camera) and the Seru frames, but not yet the monster strikes, so it stays off.</p>
+  <p>What it lost on Cort's strike was the census, not the price: the census built the stage once a fight from the objects the backdrop drew on its first frame, while the draw re-reads them every frame, and on that fight it linked <code>104</code> stage primitives at the gate where retail links <code>8</code>. Rebuilt whenever the drawn set changes, the strike reads the same under both pricings, and the derived pricing reads at or over the census line on every film set's image mean. It still reads retail's step on fewer arts and strike frames (<code>.968</code> against <code>.971</code>, <code>.990</code> against <code>.991</code>, with each retail frame keyed on the state its own pass left), so it stays off. On retail&rsquo;s own trajectory the two read the same passes; the loss is three Super Art films and two strikes whose step parts from retail&rsquo;s at the same pass under both pricings and stays apart longer under the derived one.</p>
+
   <h3 id="leaves-rules">The census counts what retail&rsquo;s leaves keep</h3>
-  <p>The census now decides every primitive as the dispatcher&rsquo;s leaves do, on the GTE&rsquo;s integer corners: the winding test with its zero kept, the near floor on <code>OTZ</code>, and the off-screen test wherever a leaf runs it, the bodies included. The float rules it used before sent no body primitive to the off-screen test, so as a Super Art&rsquo;s camera closed in they kept hundreds of primitives retail had already dropped: over Tri-Somersault&rsquo;s recording retail stops drawing some <code>440</code> body primitives off screen while the float rules kept all but <code>110</code>. On the leaves&rsquo; rules the count lands within <code>20</code> of the GPU table&rsquo;s on every recorded frame.</p>
-  <p>A count that is retail&rsquo;s needs a price that is not one number a link. The port prices each unit on its own (<code>frame_clock::leaf_frame_work</code>): about <code>.13</code> hblanks a linked or off-screen primitive and <code>.03</code> to <code>.05</code> a culled one, <code>.6</code> a dispatcher object, <code>.7</code> a ghost draw, <code>.29</code> a visible grid cell, over a base of <code>34</code>. The prices are a least-squares fit on the arts, strike and enemy film recordings, not instruction counts, and they hold out of sample:</p>
+  <p>The dispatcher's <em>leaves</em> are its per-primitive-type routines, each of which decides whether its primitive is kept. The census decides every primitive as those leaves do, on the GTE&rsquo;s integer corners: the winding test with its zero kept, the near floor on <code>OTZ</code>, and the off-screen test wherever a leaf runs it, the bodies included.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: float rules keep what retail drops</p>
+    <p>Float rules send no body primitive to the off-screen test, so as a Super Art&rsquo;s camera closes in they keep hundreds of primitives retail has already dropped: over Tri-Somersault&rsquo;s recording retail stops drawing some <code>440</code> body primitives off screen while the float rules keep all but <code>110</code>. On the leaves&rsquo; rules the count lands within <code>20</code> of the GPU table&rsquo;s on every recorded frame.</p>
+  </aside>
+  <p>A count that is retail&rsquo;s needs a price that is not one number a link. The port prices each unit on its own (<code>frame_clock::leaf_frame_work</code>):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Unit</th><th>Price (hblanks)</th></tr></thead>
+    <tbody>
+      <tr><td>Base, per frame</td><td><code>34</code></td></tr>
+      <tr><td>Linked or off-screen primitive</td><td>about <code>.13</code></td></tr>
+      <tr><td>Culled primitive</td><td><code>.03</code> to <code>.05</code></td></tr>
+      <tr><td>Dispatcher object</td><td><code>.6</code></td></tr>
+      <tr><td>Ghost draw</td><td><code>.7</code></td></tr>
+      <tr><td>Visible grid cell</td><td><code>.29</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The prices are a least-squares fit on the arts, strike and enemy film recordings, not instruction counts, and they hold out of sample:</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Held-out frame-cost error in hblanks, rms, for three battle film sets, the one-price census line against pricing unit by unit: party arts 30 against 24, monster strikes 27 against 14, enemy casts 39 against 30.">
       <rect x="170" y="8" width="12" height="12" rx="2" fill="var(--dg-ink-dim)" opacity="0.55"/><text class="dg-sub dg-start" x="188" y="18">one price a link (the old line)</text>
@@ -179,70 +543,63 @@
     </svg>
     <figcaption>Each set's frames priced with that set left out of the fit, against its PCSX-Redux recordings. Hover a bar for the share of frames that land on retail&rsquo;s step.</figcaption>
   </figure>
-  <p>That is what puts a Super Art&rsquo;s edge frames on retail&rsquo;s step. Tri-Somersault&rsquo;s one-ghost frame prices <code>707</code> hblanks (retail <code>692</code>, the line <code>721</code>) and Gala&rsquo;s Chain&rsquo;s commit pass <code>719</code> (retail <code>717</code>, the line <code>723</code>). The arts films go from <code>.9517</code> to <code>.9656</code> (Tri-Somersault <code>.817</code> to <code>.939</code>), the strikes from <code>.9849</code> to <code>.9882</code> with none down, the enemy casts from <code>.9620</code> to <code>.9634</code>. It is on by default in both hosts (<code>WorldToggles::battle_census_retail_culls</code>; <code>LEGAIA_CENSUS_RETAIL_CULLS=0</code> restores the float rules and the line on a native session), and like every frame-cost term it changes when a frame runs, never what it draws.</p>
+  <p>That is what puts a Super Art&rsquo;s edge frames on retail&rsquo;s step:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Frame</th><th>Leaf price</th><th>Retail</th><th>The one-number line</th></tr></thead>
+    <tbody>
+      <tr><td>Tri-Somersault&rsquo;s one-ghost frame</td><td><code>707</code></td><td><code>692</code></td><td><code>721</code></td></tr>
+      <tr><td>Gala&rsquo;s Chain&rsquo;s commit pass</td><td><code>719</code></td><td><code>717</code></td><td><code>723</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Each film set's mean score moves with it: the arts films go from <code>.9517</code> to <code>.9656</code> (Tri-Somersault <code>.817</code> to <code>.939</code>), the strikes from <code>.9849</code> to <code>.9882</code> with none down, the enemy casts from <code>.9620</code> to <code>.9634</code>.</p>
+  <p>It is on by default in both hosts (<code>WorldToggles::battle_census_retail_culls</code>; <code>LEGAIA_CENSUS_RETAIL_CULLS=0</code> restores the float rules and the line on a native session), and like every frame-cost term it changes when a frame runs, never what it draws.</p>
+
   <h3 id="the-frame-it-drew">A pass is priced on the frame it drew</h3>
-  <p>The census counts the frame a pass draws, and that frame is not finished when the world&rsquo;s tick returns. Retail&rsquo;s effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) hands its spawns to the effect pool ahead of the battle draw tick <code>FUN_800480D8</code>, so the frame that strikes links its own spark burst. The port routes those spawns, runs the hit bursts and seats the parts the tick placed in the frame tail, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). Counted at the end of the tick, the spawn pass was priced on the pass before&rsquo;s effects and its parts reached the ring a pass late, so a strike&rsquo;s spark pass, which in retail runs past <code>0x2D0</code> hblanks and puts the next pass on step 4, priced under it. The scene host therefore closes a pass at the head of its next tick, on the census of the frame it drew (<code>SceneHost::tick</code>), on both hosts.</p>
+  <p>The census counts the frame a pass draws, and that frame is not finished when the world&rsquo;s tick returns.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The effect-script walk (<code>FUN_801DEA50</code>, from the anim tick) hands its spawns to the effect pool ahead of the battle draw tick <code>FUN_800480D8</code>, so the frame that strikes links its own spark burst.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port routes those spawns, runs the hit bursts and places the parts the tick placed in the frame tail, after the scene host&rsquo;s tick (<code>World::route_battle_effect_spawns</code>). The scene host therefore closes a pass at the head of its next tick, on the census of the frame it drew (<code>SceneHost::tick</code>), on both hosts.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>Counted at the end of the tick, the spawn pass is priced on the pass before&rsquo;s effects and its parts reach the ring a pass late. A strike&rsquo;s spark pass, which in retail runs past <code>0x2D0</code> hblanks and puts the next pass on step 4, then prices under it.</dd>
+  </dl>
   <figure class="diagram">
     <svg viewBox="0 0 860 214" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One battle pass in retail and in the port. Retail: the anim tick, then the effect-script walk spawns the hit's sparks, then the draw tick links them, and the frame is priced on what it linked. Port: the world tick, then the frame tail routes the spawns and seats the parts, then the host draws, and the next tick's head closes the pass on the census of that drawn frame.">
       <defs><marker id="bsc-fd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <text class="dg-label dg-start" x="16" y="54">retail</text>
-      <rect class="dg-node" x="90" y="30" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="170" y="50">anim tick</text><text class="dg-sub" x="170" y="66">the hit lands</text>
-      <rect class="dg-node" x="280" y="30" width="170" height="44" rx="5"/>
-      <text class="dg-label" x="365" y="50">effect-script walk</text><text class="dg-sub" x="365" y="66">FUN_801DEA50 spawns</text>
-      <rect class="dg-node" x="480" y="30" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="560" y="50">draw tick</text><text class="dg-sub" x="560" y="66">FUN_800480D8 links</text>
+      <rect class="dg-node" x="90" y="30" width="140" height="44" rx="5"/>
+      <text class="dg-label" x="160" y="50">anim tick</text><text class="dg-sub" x="160" y="66">the hit lands</text>
+      <rect class="dg-node" x="256" y="30" width="204" height="44" rx="5"/>
+      <text class="dg-label" x="358" y="50">effect-script walk</text><text class="dg-sub" x="358" y="66">FUN_801DEA50 spawns</text>
+      <rect class="dg-node" x="490" y="30" width="154" height="44" rx="5"/>
+      <text class="dg-label" x="567" y="50">draw tick</text><text class="dg-sub" x="567" y="66">FUN_800480D8 links</text>
       <rect class="dg-node-accent" x="670" y="30" width="174" height="44" rx="5"/>
       <text class="dg-label" x="757" y="50">priced</text><text class="dg-sub" x="757" y="66">on what it linked</text>
-      <path class="dg-edge" d="M250 52 L278 52" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M450 52 L478 52" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M640 52 L668 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M230 52 L254 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M460 52 L488 52" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M644 52 L668 52" marker-end="url(#bsc-fd-arrow)"/>
       <text class="dg-label dg-start" x="16" y="134">port</text>
-      <rect class="dg-node" x="90" y="110" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="170" y="130">world tick</text><text class="dg-sub" x="170" y="146">SceneHost::tick</text>
-      <rect class="dg-node" x="280" y="110" width="170" height="44" rx="5"/>
-      <text class="dg-label" x="365" y="130">frame tail</text><text class="dg-sub" x="365" y="146">spawns routed, parts seated</text>
-      <rect class="dg-node" x="480" y="110" width="160" height="44" rx="5"/>
-      <text class="dg-label" x="560" y="130">host draw</text><text class="dg-sub" x="560" y="146">either host</text>
+      <rect class="dg-node" x="90" y="110" width="140" height="44" rx="5"/>
+      <text class="dg-label" x="160" y="130">world tick</text><text class="dg-sub" x="160" y="146">SceneHost::tick</text>
+      <rect class="dg-node" x="256" y="110" width="204" height="44" rx="5"/>
+      <text class="dg-label" x="358" y="130">frame tail</text><text class="dg-sub" x="358" y="146">spawns routed, parts seated</text>
+      <rect class="dg-node" x="490" y="110" width="154" height="44" rx="5"/>
+      <text class="dg-label" x="567" y="130">host draw</text><text class="dg-sub" x="567" y="146">either host</text>
       <rect class="dg-node-accent" x="670" y="110" width="174" height="44" rx="5"/>
       <text class="dg-label" x="757" y="130">next tick's head</text><text class="dg-sub" x="757" y="146">closes the pass</text>
-      <path class="dg-edge" d="M250 132 L278 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M450 132 L478 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge" d="M640 132 L668 132" marker-end="url(#bsc-fd-arrow)"/>
-      <path class="dg-edge-dim" d="M250 162 C 300 196, 620 196, 668 156" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M230 132 L254 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M460 132 L488 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge" d="M644 132 L668 132" marker-end="url(#bsc-fd-arrow)"/>
+      <path class="dg-edge-dim" d="M230 162 C 290 196, 620 196, 668 156" marker-end="url(#bsc-fd-arrow)"/>
       <text class="dg-edge-label" x="460" y="204" text-anchor="middle">counted at the tick&rsquo;s end, the census missed the frame tail&rsquo;s spawns</text>
     </svg>
     <figcaption>One pass, left to right. The census the port prices is the drawn frame&rsquo;s, the frame retail&rsquo;s draw tick links.</figcaption>
   </figure>
-  <p>What the census cannot see is some of a frame's CPU work. Megaton Press&rsquo;s arms land within a few percent of the polygons in the GPU table a PCSX-Redux recording holds on all but two of them, yet arm 15 costs about twice its census work. It is not a <code>DrawSync</code> wait, though a console&rsquo;s GPU would take some <code>690</code> hblanks over its <code>2331</code> polygons: RAM images through arm 15 hold <code>gp+0x3A8</code> (the CPU&rsquo;s finish) and <code>gp+0x3AC</code> (after <code>DrawSync(0)</code>) within <code>0</code> to <code>2</code> hblanks of each other, so on that machine the stretch is CPU work the census does not count. The polled arms stretch past their census by the polls&rsquo; share. Both run on the arm table&rsquo;s step, so neither moves the cast&rsquo;s timing, only how long its frames take on the wall clock.</p>
-  <p>An enemy cast&rsquo;s module arms run on a second table read the same way, fitted on the enemy cast films: one row per recorded cast. Over the enemy cast films that reads retail&rsquo;s step right about three times in four. A cast no film has recorded keeps the ordinary step: most of its arms likely run at four, but a still captured on a counted pass lands on another pass there, so each waits for its own recording. Death Game stays on the ordinary step until its port bodies count by the vsync as retail&rsquo;s do.</p>
-</section>
 
-<section class="doc-section" id="clip-clock">
-  <h2>The cast driver's clip clock</h2>
-  <p>The cast driver's case <code>0xA</code> aims its yaw at <code>node[+0x68] * 2 + 0x700 - facing</code> on every pass of the magic band, so the endpoint climbs with the clip: 24 units a pass at the usual cursor step of 12. It reads the animation cursor in retail's own sixteenths, sub-keyframe bits included. Rounding the cursor down to a keyframe aims up to 30 units short. A capture cast's finishing arm also clears the style byte <code>ctx+0xD</code>, so the Done band frames from the default side; the bodies without that store keep the half turn.</p>
-</section>
-
-<section class="doc-section" id="intro">
-  <h2>The field-to-battle transition</h2>
-  <p>The transition between leaving the field and the battle coming up is its own overlay. It sequences the handoff and drives one of five visual styles over a one-shot capture of the field frame:</p>
-  <div class="table-wrap">
-  <table>
-    <thead><tr><th>Style</th><th>Retail tick</th></tr></thead>
-    <tbody>
-      <tr><td>Scatter particles</td><td><code>FUN_801CFDA0</code></td></tr>
-      <tr><td>Scatter with spin-up (boss entry)</td><td><code>FUN_801D0370</code></td></tr>
-      <tr><td>Tile shatter</td><td><code>FUN_801D0D24</code></td></tr>
-      <tr><td>Swirl fan</td><td><code>FUN_801D1888</code> / <code>FUN_801D1A20</code></td></tr>
-      <tr><td>Screen-strip curtain</td><td><code>FUN_801D11D0</code></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The transition runs 132 display frames, 252 for the swirl. Every battle entry rides it: the field step roll, a scripted fight, and a world-map contact. The scripted-fight bit of the per-battle flags selects the spin-up style. The curtain is a render-to-texture whose row pass is the only part that reaches the screen.</p>
-  <p>Nothing clears the screen while the transition runs, so the particle styles draw over the frames before them. The spin-up keeps the field up behind its confetti. The scatter style, which three formations open with, washes the screen a little darker every frame: the field that has not peeled off yet is redrawn at rest and holds, and where a patch has flown away the field fades out over about half a second, with a fading trail behind each flying patch; a frame-by-frame recording of one of those fights shows the fade's rate. The effect redraws only every third frame, and the patches that fly off cover their cells completely rather than adding light to them, which is why retail's trails read as separate squares rather than smears. Both hosts keep a model of that screen for the two particle styles and the curtain, so the port shows the same fade instead of a black hole wherever a patch leaves.</p>
-  <p>The styles&rsquo; randomness is the game&rsquo;s one <code>rand()</code> stream. The transition&rsquo;s setup seeds the tile shatter&rsquo;s spawn delays and corner jitter, and the spin-up&rsquo;s particle delays, from the same seed every other random roll in the game steps; a walked encounter on the console takes 706 draws there and none for the rest of the transition. The port takes the same draws from the same place in its one stream, so the intro looks as it would on the console from the same seed, and the rolls after it (the fight&rsquo;s own) are dealt from where the console&rsquo;s are.</p>
-  <p>The capture is the frame the player was looking at, as retail&rsquo;s copy of the displayed framebuffer is. Both hosts read back their finished frame on the tick the transition arms: the 3D pass with every enhancement on it (the lighting and its time of day, the ground fog, the see-through walls, the glow) plus the screen layers over it (retail&rsquo;s fog-pool particles, the drop shadows, the light pools, the fades). Only the transition&rsquo;s own layer is left out, since it is drawn from the capture. With the enhancements off, the capture is the faithful frame.</p>
-  <p>The frame lands where the console puts it: retail draws a 224-row area from VRAM row 4 and copies the display from row 0, so every style&rsquo;s texture coordinates expect drawn row <em>d</em> at <code>v = d + 4</code>, with the rows around the frame cleared to transparent. Landing the port&rsquo;s frame at <code>v = 0</code> started the shatter four rows high and left a band of garbage across the bottom rows, where the tile grid&rsquo;s wrapped last row showed through below retail&rsquo;s 224 rows.</p>
+  <h3>What the census cannot see</h3>
+  <p>What the census cannot see is some of a frame's CPU work. Megaton Press&rsquo;s arms land within a few percent of the polygons in the GPU table a PCSX-Redux recording holds on all but two of them, yet arm 15 costs about twice its census work.</p>
+  <p>It is not a <code>DrawSync</code> wait, though a console&rsquo;s GPU would take some <code>690</code> hblanks over its <code>2331</code> polygons: RAM images through arm 15 hold <code>gp+0x3A8</code> (the CPU&rsquo;s finish) and <code>gp+0x3AC</code> (after <code>DrawSync(0)</code>) within <code>0</code> to <code>2</code> hblanks of each other, so on that machine the stretch is CPU work the census does not count.</p>
+  <p>The polled arms stretch past their census by the polls&rsquo; share. Both run on the arm table&rsquo;s step, so neither moves the cast&rsquo;s timing, only how long its frames take on the wall clock.</p>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -251,7 +608,7 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle.html">Battle</a>
-    <a href="battle-action.html">Action state machine</a>
+    <a href="battle-action.html#how-it-works">Action state machine</a>
     <a href="battle-command-flow.html">Command flow</a>
     <a href="battle-hud.html">Battle HUD</a>
     <a href="cutscene.html">Cutscene and transitions</a>

@@ -82,6 +82,10 @@ pub(super) fn retail_cam_tween(
         yaw: f32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF),
         tr: [word(0x8008_40B8), word(0x8008_40BC), word(0x8008_40C0)],
         focus: [-word(0x8008_9118), -word(0x8008_911C), -word(0x8008_9120)],
+        // The roll global `0x8007B794` the camera build reads as its third
+        // angle (`FUN_800172C0`); only PROT 0928's sweep stores it, and the
+        // tween table carries no roll record, so both ends stand on it.
+        roll: f32::from(game_anchors::u16_at(ram, 0x8007_B794) as i16),
     };
     let end_at = |k: u32| game_anchors::u16_at(ram, ctx + TWEEN_TABLE + k * 4 + 2) as i16;
     let end = BattleCamPose {
@@ -89,6 +93,7 @@ pub(super) fn retail_cam_tween(
         yaw: f32::from(end_at(1) as u16 & 0xFFF),
         tr: [3, 4, 5].map(|k| f32::from(end_at(k))),
         focus: [6, 7, 8].map(|k| -f32::from(end_at(k))),
+        roll: live.roll,
     };
     (live, end)
 }
@@ -367,6 +372,7 @@ pub(super) fn done_arm_strike_walk_back(
             back(one_back.focus[1], mid(1) - one_back.focus[1]),
             back(one_back.focus[2], mid(2) - one_back.focus[2]),
         ],
+        roll: 0.0,
     })
 }
 
@@ -765,6 +771,7 @@ pub(super) fn displayed_cam_live_steps(
             live.focus[1] + back[7] as f32,
             live.focus[2] + back[8] as f32,
         ],
+        roll: 0.0,
     }
 }
 
@@ -871,6 +878,7 @@ pub(super) fn displayed_menu_glide_pose(
             let i = (k - 6) as usize;
             back(live.focus[i], end.focus[i], k)
         }),
+        roll: 0.0,
     })
 }
 
@@ -1241,6 +1249,7 @@ pub(super) fn displayed_module_cam_live(
             live.focus[1] + back[7] as f32,
             live.focus[2] + back[8] as f32,
         ],
+        roll: 0.0,
     }
 }
 
@@ -1325,6 +1334,7 @@ pub(super) fn displayed_module_drift_live(
             live.tr[2] - f32::from(d.tr_z) * vsyncs,
         ],
         focus: live.focus,
+        roll: 0.0,
     })
 }
 

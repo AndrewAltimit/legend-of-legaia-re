@@ -91,6 +91,7 @@ fn every_item_description_fits_the_battle_description_box() {
         }
         // The builder's own draws stay inside the window.
         let frame = BattleItemMenuFrame {
+            slide: Default::default(),
             description: Some(desc),
             ..Default::default()
         };

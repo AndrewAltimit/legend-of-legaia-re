@@ -1,16 +1,83 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; tagged releases</div>
   <h1>Tagged releases</h1>
-  <p class="lede">Pushing a <code>v*</code> tag builds the workspace's programs for four platforms and attaches one archive per platform, plus a <code>SHA256SUMS</code> manifest, to that tag's GitHub release. GitHub releases are the only distribution channel. The archives carry compiled programs and the project's own text files only: no game data is packaged, and no step of the pipeline reads a disc image.</p>
+  <p class="lede">A release is a set of downloads on the project's GitHub page: one archive per platform, holding the game, the asset explorer and every command-line tool, ready to run. Pushing a <code>v*</code> tag builds the workspace's programs for four platforms and attaches one archive per platform, plus a <code>SHA256SUMS</code> manifest, to that tag's GitHub release. GitHub releases are the only distribution channel. The archives carry compiled programs and the project's own text files only: no game data is packaged, and no step of the pipeline reads a disc image.</p>
+  <p>The first three sections are for someone downloading a release. The rest is for whoever builds one.</p>
 </header>
 
+<section class="doc-section" id="download" data-doc="-">
+  <h2>Downloading a release</h2>
+  <p>You need the archive for your computer and your own Legend of Legaia disc image; the download contains no game data.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Pick the archive for your computer.</b><span>On the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases" target="_blank" rel="noopener">releases page</a>, take the file whose name ends as the table below says.</span></li>
+    <li><b>Extract it.</b><span>Each archive extracts to one folder. The programs to open are at the top of it; the command-line tools are one level down.</span></li>
+    <li><b>Open <code>Legend of Legaia</code> or <code>Legaia Explorer</code>.</b><span>The first is the game; the second browses and exports the disc's assets. Both ask for your disc image. <code>README-PLAY.txt</code> in the same folder covers controls and where settings and saves live, and <a href="../guides/desktop-apps.html">desktop apps</a> walks through both programs.</span></li>
+  </ol>
+  <div class="table-wrap"><table class="stack">
+    <thead><tr><th>Your computer</th><th>Archive name ends in</th></tr></thead>
+    <tbody>
+      <tr><td>Windows on a 64-bit Intel or AMD processor</td><td><code>x86_64-pc-windows-gnu.zip</code></td></tr>
+      <tr><td>macOS 11 or newer, Intel or Apple silicon (one archive serves both)</td><td><code>universal-apple-darwin.tar.gz</code></td></tr>
+      <tr><td>Linux on a 64-bit Intel or AMD processor (glibc 2.28 or newer)</td><td><code>x86_64-unknown-linux-gnu.tar.gz</code></td></tr>
+      <tr><td>Linux on a 64-bit ARM processor</td><td><code>aarch64-unknown-linux-gnu.tar.gz</code></td></tr>
+    </tbody>
+  </table></div>
+  <aside class="callout">
+    <p class="callout-title">First launch on macOS</p>
+    <p>The macOS programs carry an ad-hoc signature and are not notarised by Apple, so Gatekeeper asks you to confirm the first launch. <code>README-PLAY.txt</code> gives the steps.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="artifacts" data-doc="artifacts">
+  <h2>The files a release carries</h2>
+  <p>Every release has the same five files: four archives and a checksum list.</p>
+<pre><code>legaia-tools-&lt;version&gt;-aarch64-unknown-linux-gnu.tar.gz
+legaia-tools-&lt;version&gt;-x86_64-pc-windows-gnu.zip
+legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu.tar.gz
+legaia-tools-&lt;version&gt;-universal-apple-darwin.tar.gz
+SHA256SUMS</code></pre>
+  <p><code>&lt;version&gt;</code> is the tag without its leading <code>v</code>. Each archive extracts to one top-level folder. Besides the programs and the license files (the project is <code>MIT OR Unlicense</code>) it carries three generated text files:</p>
+  <ul class="bullets">
+    <li><code>README-PLAY.txt</code> - what to open, bring your own disc image, controls, where settings and saves live;</li>
+    <li><code>command-line-tools/README.txt</code> - one line per tool;</li>
+    <li><code>THIRD-PARTY-LICENSES.txt</code>.</li>
+  </ul>
+  <p>Where the build host can run the result (the native Linux row and macOS), the build starts the staged engine, game entry and Explorer with <code>--version</code>, so a program that cannot start fails the release rather than a player.</p>
+  <h3 id="third-party">Third-party notices</h3>
+  <p>The notices are written at staging time by <code>scripts/ci/third-party-licenses.py</code> from the crates the programs actually link (<code>cargo tree</code> per target, so features resolve as in the build), with each distinct license text once. The release fails when a linked crate declares no license or a license has no text anywhere.</p>
+  <h3 id="checking">Checking a download</h3>
+  <p><code>SHA256SUMS</code> lists the SHA-256 of every archive. With it and an archive in the same folder, this confirms the archive arrived intact:</p>
+  <div class="cli"><code>sha256sum -c SHA256SUMS --ignore-missing</code></div>
+</section>
+
+<section class="doc-section" id="layout" data-doc="archive-layout">
+  <h2>What is inside an archive</h2>
+  <p>The top folder holds only what a player should open; every command-line program sits one level down.</p>
+<pre><code>legaia-tools-&lt;version&gt;-&lt;target&gt;/
+    Legend of Legaia            (.exe on Windows, .app on macOS)
+    Legaia Explorer             (.exe on Windows, .app on macOS)
+    README-PLAY.txt
+    LICENSE  LICENSE-MIT  THIRD-PARTY-LICENSES.txt
+    packs/
+        sample.lxpack           the Sample Expansion Pack
+    command-line-tools/
+        README.txt              every tool, one line each
+        legaia-engine           the engine: launcher, play-window, every subcommand
+        asset-viewer  legaia-extract  legaia-patcher  asset  tim  tmd  vab  ...</code></pre>
+  <h3 id="launcher">One engine, two ways in</h3>
+  <p><code>Legend of Legaia</code> on Linux and Windows is a small launcher stub that starts <code>command-line-tools/legaia-engine</code> with the same arguments; a lone file argument (from "Open with", or a drop on the icon) becomes <code>--open &lt;file&gt;</code>. One copy of the engine serves both the game and the command line.</p>
+  <p>The stub and Explorer's <em>Play</em> button find the engine by walking up to four folders above the running program, which also covers a plain <code>cargo build</code> and a macOS bundle.</p>
+  <h3 id="bundled-pack" data-doc-sub="the-bundled-expansion-pack">The bundled pack</h3>
+  <p><code>packs/sample.lxpack</code> is <a href="../guides/sample-pack.html">the Sample Expansion Pack</a>, bundled at staging time by the format's one deterministic writer, which refuses a pack that fails validation - the <a href="../formats/expansion-pack.html#the-no-disc-bytes-rule">no-disc-bytes rule</a> among the checks. What ships is disc coordinates plus the pack's own art and audio.</p>
+</section>
+
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Building a release: at a glance</h2>
+  <p>From here on the page is for maintainers. Three files hold the whole pipeline.</p>
   <dl class="kv">
     <dt>Workflow</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/.github/workflows/release.yml" target="_blank" rel="noopener"><code>.github/workflows/release.yml</code></a>: tag trigger, test gate, two build jobs, publish</dd>
     <dt>Toolchains</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/setup-cross-toolchain.sh" target="_blank" rel="noopener"><code>scripts/ci/setup-cross-toolchain.sh</code></a>: the cross toolchain per target, idempotent</dd>
     <dt>Build and package</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/release-build.sh" target="_blank" rel="noopener"><code>scripts/ci/release-build.sh</code></a>: build, stage, archive, checksum</dd>
-    <dt>For players</dt><dd>Which archive to download and what to open: <a href="../guides/desktop-apps.html">desktop apps</a></dd>
   </dl>
 </section>
 
@@ -18,8 +85,8 @@
   <h2>Cutting a release</h2>
 <pre><code>git tag v0.2.0
 git push origin v0.2.0</code></pre>
-  <p>That is the whole procedure. The workflow runs the test gate, builds every target, and creates the release for the tag if it does not exist yet.</p>
-  <figure class="diagram">
+  <p>That is the whole procedure. The workflow runs the test gate, builds every target, and creates the release for the tag if it does not exist yet. The figure shows its four jobs.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The release workflow. A v-star tag starts three jobs in parallel: verify runs fmt, clippy and the test suite on the self-hosted runner; build-cross builds the two Linux targets and Windows on the arm64 self-hosted runner; build-macos builds the universal macOS archive on a GitHub-hosted macOS runner. Each build job uploads its archives as workflow artifacts and never touches the release. The publish job waits for all three, checks that all four archives are present, writes SHA256SUMS and makes the one edit to the GitHub release.">
       <defs>
         <marker id="rel-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
@@ -51,6 +118,21 @@ git push origin v0.2.0</code></pre>
     </svg>
     <figcaption>Only <code>publish</code> edits the release, after the test gate and both build jobs, so a release never appears with a platform missing and <code>SHA256SUMS</code> always covers every archive. The macOS build runs beside the test gate rather than after it; nothing it builds is published until the gate is green.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>A <code>v*</code> tag</strong>, pushed with <code>git push</code>, starts three jobs in parallel:
+        <ul>
+          <li><code>verify</code>: fmt, clippy and the tests, on the self-hosted runner;</li>
+          <li><code>build-cross</code>: the two Linux targets and Windows, on the arm64 host;</li>
+          <li><code>build-macos</code>: the universal macOS archive, on a GitHub-hosted runner.</li>
+        </ul>
+      </li>
+      <li><strong>The build jobs upload their archives as workflow artifacts.</strong> Neither touches the release.</li>
+      <li><strong><code>publish</code></strong> needs all three jobs. It checks for 4 archives, or fails.</li>
+      <li><strong>The GitHub release</strong> gets the 4 archives and <code>SHA256SUMS</code> in one edit.</li>
+    </ol>
+    <p class="caption">Only <code>publish</code> edits the release, after the test gate and both build jobs, so a release never appears with a platform missing and <code>SHA256SUMS</code> always covers every archive. The macOS build runs beside the test gate rather than after it; nothing it builds is published until the gate is green.</p>
+  </div>
   <ul class="bullets">
     <li>A tag containing <code>-</code> (say <code>v0.2.0-rc1</code>) is marked as a prerelease.</li>
     <li><strong>A dry run publishes nothing.</strong> The <code>workflow_dispatch</code> trigger (<code>gh workflow run release.yml -f tag=&lt;ref&gt;</code>) runs every job and leaves the archives as workflow artifacts unless its <code>publish</code> input is checked. A dry run takes any ref, a branch included; publishing takes only an existing tag, since the release action would otherwise mint a new one.</li>
@@ -60,7 +142,7 @@ git push origin v0.2.0</code></pre>
 <section class="doc-section" id="targets" data-doc="target-matrix">
   <h2>Target matrix</h2>
   <p>The self-hosted runner is <strong>arm64 Linux</strong>, so every other target is a cross-compile - including x86_64 Linux.</p>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack">
     <thead><tr><th>Target</th><th>Toolchain</th><th>Top-level programs</th></tr></thead>
     <tbody>
       <tr><td><code>aarch64-unknown-linux-gnu</code></td><td>Native</td><td><code>Legend of Legaia</code>, <code>Legaia Explorer</code></td></tr>
@@ -72,27 +154,16 @@ git push origin v0.2.0</code></pre>
   <p>Every target also carries every command-line program. The per-target list is declared in <code>release-build.sh</code>, which fails when an expected program is missing from the build, so a target cannot quietly drop one.</p>
 </section>
 
-<section class="doc-section" id="layout" data-doc="archive-layout">
-  <h2>Archive layout</h2>
-  <p>The top folder holds only what a player should open; every command-line program sits one level down.</p>
-<pre><code>legaia-tools-&lt;version&gt;-&lt;target&gt;/
-    Legend of Legaia            (.exe on Windows, .app on macOS)
-    Legaia Explorer             (.exe on Windows, .app on macOS)
-    README-PLAY.txt
-    LICENSE  LICENSE-MIT  THIRD-PARTY-LICENSES.txt
-    packs/
-        sample.lxpack           the Sample Expansion Pack
-    command-line-tools/
-        README.txt              every tool, one line each
-        legaia-engine           the engine: launcher, play-window, every subcommand
-        asset-viewer  legaia-extract  legaia-patcher  asset  tim  tmd  vab  ...</code></pre>
-  <p><code>Legend of Legaia</code> on Linux and Windows is a small launcher stub that starts <code>command-line-tools/legaia-engine</code> with the same arguments; a lone file argument (from "Open with", or a drop on the icon) becomes <code>--open &lt;file&gt;</code>. One copy of the engine serves both the game and the command line. The stub and Explorer's <em>Play</em> button find the engine by walking up to four folders above the running program, which also covers a plain <code>cargo build</code> and a macOS bundle.</p>
-  <p><strong>The bundled pack.</strong> <code>packs/sample.lxpack</code> is <a href="../guides/sample-pack.html">the Sample Expansion Pack</a>, bundled at staging time by the format's one deterministic writer, which refuses a pack that fails validation - the <a href="../formats/expansion-pack.html">no-disc-bytes rule</a> among the checks. What ships is disc coordinates plus the pack's own art and audio.</p>
-</section>
-
 <section class="doc-section" id="icons" data-doc="icons">
   <h2>Icons and the per-platform details</h2>
-  <p>The game and Explorer carry original icons drawn by a script in <code>crates/app-theme/icons/</code>; no game asset is drawn from, and the outputs are committed so a release never runs the script. Windows executables embed the icon through <code>windres</code>; the macOS bundles name it in <code>Info.plist</code>; the engine and Explorer also set a window icon at runtime. <code>release-build.sh</code> fails unless all three Windows executables carry an icon group.</p>
+  <p>The game and Explorer carry original icons drawn by a script in <code>crates/app-theme/icons/</code>; no game asset is drawn from, and the outputs are committed so a release never runs the script. Each platform attaches the icon its own way:</p>
+  <ul class="bullets">
+    <li>Windows executables embed the icon through <code>windres</code>;</li>
+    <li>the macOS bundles name it in <code>Info.plist</code>;</li>
+    <li>the engine and Explorer also set a window icon at runtime.</li>
+  </ul>
+  <p><code>release-build.sh</code> fails unless all three Windows executables carry an icon group.</p>
+  <h3 id="platform-details">Why each platform is built the way it is</h3>
   <dl class="kv">
     <dt>macOS</dt><dd>Built on a GitHub-hosted runner, since Apple's SDK cannot be redistributed onto a Linux one. Both slices are fused into one file per program, deployment target macOS 11. The bundles are <strong>ad-hoc signed</strong> - arm64 macOS refuses to run unsigned code - but not notarised, so Gatekeeper asks the player to confirm the first launch; <code>README-PLAY.txt</code> gives the steps.</dd>
     <dt>Windows console</dt><dd><code>legaia-engine.exe</code> is a console program and keeps the terminal contract every subcommand relies on. The top-level <code>Legend of Legaia.exe</code> is a GUI-subsystem stub that starts it with no console window and reports a failure in a message box. The build reads the PE headers and fails unless the stub is GUI and the engine console.</dd>
@@ -100,19 +171,6 @@ git push origin v0.2.0</code></pre>
     <dt>Why <code>-gnu</code> on Windows</dt><dd>mingw-w64 is an apt package that emits x86_64 PE objects on an arm64 host, and the whole workspace crosses with it, GUI included. The MSVC ABI would need a downloaded Microsoft SDK.</dd>
     <dt>Why an ALSA sysroot</dt><dd>The engine's audio and controller crates bind <code>libasound</code> and <code>libudev</code> through <code>pkg-config</code>, which needs x86_64 copies to cross-link. Arm64 Ubuntu's package mirror publishes no amd64 packages, so the setup script fetches the four <code>.deb</code>s from the main archive and unpacks them into a cache - no root, no apt sources touched. The glibc 2.28 pin survives, and the build checks it in the symbol table.</dd>
   </dl>
-</section>
-
-<section class="doc-section" id="artifacts" data-doc="artifacts">
-  <h2>Artifacts</h2>
-<pre><code>legaia-tools-&lt;version&gt;-aarch64-unknown-linux-gnu.tar.gz
-legaia-tools-&lt;version&gt;-x86_64-pc-windows-gnu.zip
-legaia-tools-&lt;version&gt;-x86_64-unknown-linux-gnu.tar.gz
-legaia-tools-&lt;version&gt;-universal-apple-darwin.tar.gz
-SHA256SUMS</code></pre>
-  <p><code>&lt;version&gt;</code> is the tag without its leading <code>v</code>. Each archive extracts to one top-level folder. Besides the programs and the license files (the project is <code>MIT OR Unlicense</code>) it carries three generated text files: <code>README-PLAY.txt</code> (what to open, bring your own disc image, controls, where settings and saves live), <code>command-line-tools/README.txt</code> (one line per tool), and <code>THIRD-PARTY-LICENSES.txt</code>.</p>
-  <p><strong>Third-party notices</strong> are written at staging time by <code>scripts/ci/third-party-licenses.py</code> from the crates the programs actually link (<code>cargo tree</code> per target, so features resolve as in the build), with each distinct license text once. The release fails when a linked crate declares no license or a license has no text anywhere.</p>
-  <p>Where the build host can run the result (the native Linux row and macOS), the build starts the staged engine, game entry and Explorer with <code>--version</code>, so a program that cannot start fails the release rather than a player. To check a download:</p>
-  <div class="cli"><code>sha256sum -c SHA256SUMS --ignore-missing</code></div>
 </section>
 
 <section class="doc-section" id="provisioning" data-doc="runner-provisioning">

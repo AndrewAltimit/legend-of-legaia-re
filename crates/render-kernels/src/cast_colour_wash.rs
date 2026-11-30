@@ -299,6 +299,90 @@ pub fn scanline_prims(w: &CastColourWash) -> Vec<ScreenPrim> {
     out
 }
 
+/// Widescreen (draw-only, not retail): the strips that continue each
+/// scanline row of [`scanline_prims`] past the display, `extra` stage
+/// pixels each side of a `span`-pixel display. The row's texels repeat
+/// every 256 pixels, so the leftmost strip's mapping runs on leftwards and
+/// the rightmost one's rightwards, wrapping as retail's own strips wrap.
+/// Empty when `prims` carries no scanline strip or `extra <= 0`.
+pub fn scanline_margin_strips(prims: &[ScreenPrim], extra: i16, span: i16) -> Vec<ScreenPrim> {
+    let mut out = Vec::new();
+    if extra <= 0 {
+        return out;
+    }
+    let is_strip = |q: &ScreenQuad| {
+        q.tpage == SCANLINE_TPAGE
+            && q.clut == SCANLINE_CLUT
+            && q.ot_index == WASH_OT
+            && q.xy[2].1 == q.xy[0].1 + 1
+    };
+    let mut rows: std::collections::BTreeMap<i16, (ScreenQuad, ScreenQuad)> = Default::default();
+    for p in prims {
+        let ScreenPrim::Textured(q) = p else { continue };
+        if !is_strip(q) {
+            continue;
+        }
+        let e = rows.entry(q.xy[0].1).or_insert((*q, *q));
+        if q.xy[0].0 < e.0.xy[0].0 {
+            e.0 = *q;
+        }
+        if q.xy[1].0 > e.1.xy[1].0 {
+            e.1 = *q;
+        }
+    }
+    let piece = |q: &ScreenQuad, x0: i16, x1: i16, u0: u8, u1: u8| {
+        let mut n = *q;
+        let y = q.xy[0].1;
+        n.xy = [(x0, y), (x1, y), (x0, y + 1), (x1, y + 1)];
+        let v = q.uv[0].1;
+        n.uv = [(u0, v), (u1, v), (u0, v), (u1, v)];
+        ScreenPrim::Textured(n)
+    };
+    // Walk `len` pixels from `x` in x-direction `sx`, from texel `t` moving
+    // `d` per pixel, one strip per run that does not wrap (a wrap shares
+    // its pixel, as retail's own strips do).
+    let mut walk = |q: &ScreenQuad, x: i32, sx: i32, total: i32, t: i32, d: i32| {
+        let (mut x, mut t, mut left) = (x, t.rem_euclid(256), total);
+        while left > 0 {
+            let room = if d > 0 { 255 - t } else { t };
+            let len = room.min(left);
+            if len > 0 {
+                let (xe, te) = (x + sx * len, t + d * len);
+                out.push(if sx > 0 {
+                    piece(q, x as i16, xe as i16, t as u8, te as u8)
+                } else {
+                    piece(q, xe as i16, x as i16, te as u8, t as u8)
+                });
+            }
+            x += sx * len;
+            left -= len;
+            t = if d > 0 { 0 } else { 255 };
+        }
+    };
+    let dir = |q: &ScreenQuad| {
+        let dx = i32::from(q.xy[1].0) - i32::from(q.xy[0].0);
+        let du = i32::from(q.uv[1].0) - i32::from(q.uv[0].0);
+        if (dx >= 0) == (du >= 0) { 1 } else { -1 }
+    };
+    let extra = i32::from(extra);
+    for (left, right) in rows.values() {
+        // Leftwards from the leftmost strip's first texel, its mapping run
+        // backwards.
+        let (lx, lu) = (i32::from(left.xy[0].0), i32::from(left.uv[0].0));
+        walk(left, lx, -1, lx + extra, lu, -dir(left));
+        let (rx, ru) = (i32::from(right.xy[1].0), i32::from(right.uv[1].0));
+        walk(
+            right,
+            rx,
+            1,
+            i32::from(span).max(rx) + extra - rx,
+            ru,
+            dir(right),
+        );
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -434,5 +518,47 @@ mod tests {
         assert_eq!(q.xy[0].1, -1, "the first band starts at -scroll");
         // Bands until y reaches 0xE0: -1, 39, ... 199 -> 6 bands.
         assert_eq!(p.len(), 12);
+    }
+
+    /// Widescreen: each scanline row continues past both display edges with
+    /// no gap, its texel running on from the edge strip's own mapping.
+    #[test]
+    fn the_scanline_rows_continue_into_the_margins() {
+        for mode in [1u8, 2] {
+            let mut w = mule();
+            w.mode = mode;
+            let prims = scanline_prims(&w);
+            let more = scanline_margin_strips(&prims, 40, 320);
+            assert!(scanline_margin_strips(&prims, 0, 320).is_empty());
+            for y in [0i16, 57, 0xDF] {
+                let row = |list: &[ScreenPrim]| -> Vec<ScreenQuad> {
+                    let mut v: Vec<_> = list
+                        .iter()
+                        .filter_map(|p| match p {
+                            ScreenPrim::Textured(q) if q.xy[0].1 == y => Some(*q),
+                            _ => None,
+                        })
+                        .collect();
+                    v.sort_by_key(|q| q.xy[0].0);
+                    v
+                };
+                let mut all = row(&more);
+                all.extend(row(&prims));
+                all.sort_by_key(|q| q.xy[0].0);
+                assert_eq!(all.first().unwrap().xy[0].0, -40, "mode {mode} row {y}");
+                assert!(all.last().unwrap().xy[1].0 >= 360, "mode {mode} row {y}");
+                for pair in all.windows(2) {
+                    assert!(pair[1].xy[0].0 <= pair[0].xy[1].0, "a gap in row {y}");
+                }
+                // The left run ends on the leftmost retail strip's first texel.
+                let first = row(&prims)[0];
+                let last_left = row(&more)
+                    .into_iter()
+                    .filter(|q| q.xy[1].0 <= first.xy[0].0)
+                    .max_by_key(|q| q.xy[1].0)
+                    .unwrap();
+                assert_eq!(last_left.uv[1].0, first.uv[0].0);
+            }
+        }
     }
 }

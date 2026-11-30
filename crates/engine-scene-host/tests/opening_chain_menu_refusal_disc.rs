@@ -17,6 +17,10 @@
 //! page refused it, through a page-side copy of the gate the native window
 //! did not have.
 //!
+//! The quick save's mid-script rule
+//! ([`World::host_save_mid_script`](legaia_engine_core::world::World::host_save_mid_script))
+//! holds on every chain tick as well.
+//!
 //! Disc-gated: skips without `LEGAIA_DISC_BIN` or `extracted/`.
 
 use std::path::PathBuf;
@@ -59,6 +63,7 @@ fn the_opening_chain_never_admits_the_pause_menu() {
 
     let mut chain_ticks = 0usize;
     let mut admitted = Vec::new();
+    let mut saveable = Vec::new();
     let mut scenes = Vec::<String>::new();
     for tick in 0..40_000usize {
         host.world.set_pad(0);
@@ -76,7 +81,12 @@ fn the_opening_chain_never_admits_the_pause_menu() {
         }
         chain_ticks += 1;
         if host.world.field_menu_open_allowed() {
-            admitted.push((tick, scene));
+            admitted.push((tick, scene.clone()));
+        }
+        // A quick save taken here would load back at the opening's first
+        // line: the session holds no script's place.
+        if !host.world.host_save_mid_script() {
+            saveable.push((tick, scene));
         }
     }
     eprintln!(
@@ -93,5 +103,11 @@ fn the_opening_chain_never_admits_the_pause_menu() {
         "the menu-open predicate admitted {} chain tick(s), first {:?}",
         admitted.len(),
         admitted.first()
+    );
+    assert!(
+        saveable.is_empty(),
+        "a quick save was open on {} chain tick(s), first {:?}",
+        saveable.len(),
+        saveable.first()
     );
 }

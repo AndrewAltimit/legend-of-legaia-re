@@ -42,6 +42,8 @@ const RECT_COPY: u32 = 0x8004_68A4;
 const KEY_ON: u32 = 0x8006_5034;
 const SET_VOLUME: u32 = 0x8006_57D0;
 const RELEASE: u32 = 0x8002_50D4;
+/// The field overlay's actor cull, entered from the motion block.
+const CULL: u32 = 0x801D_79E8;
 /// `DAT_1F800393` (frame step) and `DAT_1F80037D` (speed) off this base.
 const SCRATCH: u32 = 0x1F80_0314;
 /// The ordering-table shift byte the grab's slot reads.
@@ -138,7 +140,9 @@ fn random_record(rng: &mut Rng, mode: i16) -> Vec<u8> {
     let mut r: Vec<u8> = (0..RECORD).map(|_| rng.next() as u8).collect();
     put16(&mut r, 0x5A, mode as u16);
     put16(&mut r, 0x56, 0);
-    let f86 = h(&r, 0x86) & !0x2000;
+    // Bit `0x2000` (move-VM op `0x43`) on half the parts: the motion
+    // block's field actor cull (`0x800228E4..0x80022914`).
+    let f86 = h(&r, 0x86) & !0x2000 | if rng.below(2) == 0 { 0x2000 } else { 0 };
     put16(&mut r, 0x86, f86);
     put32(&mut r, 0x44, POSE_COUNT);
     put32(&mut r, 0x4C, 0);
@@ -233,7 +237,7 @@ fn the_part_tick_steps_the_part_the_port_steps() {
         m.wr16(a[1] + 2, SY as u16);
         IR3
     });
-    for va in [MOVE_VM, CLUT_CELL, BASE_MATRIX, RECT_COPY] {
+    for va in [MOVE_VM, CLUT_CELL, BASE_MATRIX, RECT_COPY, CULL] {
         log_calls(&mut cpu, va, &calls, |_, _| 0);
     }
     let mut rng = Rng(0x5041_5254);
@@ -301,6 +305,13 @@ fn the_part_tick_steps_the_part_the_port_steps() {
         } else {
             None
         };
+        // `World::step_ambient_fx`'s cull ahead of the motion block: flag
+        // bit `2` drops and the cull (stubbed here, so it raises nothing)
+        // runs on the part.
+        let culls = runs_motion_block(&st) && st.field_86 & 0x2000 != 0;
+        if culls {
+            st.flags &= !2;
+        }
         if runs_motion_block(&st) {
             motion_block(&mut st, delta);
         }
@@ -317,6 +328,10 @@ fn the_part_tick_steps_the_part_the_port_steps() {
                     fx.v_add as u32,
                 ],
             ));
+        }
+        if culls {
+            want.push((CULL, vec![ACTOR]));
+            *seen.entry("cull").or_default() += 1;
         }
         if ran {
             want.push((MOVE_VM, vec![ACTOR]));
@@ -357,7 +372,7 @@ fn the_part_tick_steps_the_part_the_port_steps() {
                         a[3] as i16 as u32,
                         a[4] as i16 as u32,
                     ],
-                    MOVE_VM | BASE_MATRIX | RTPS => vec![a[0]],
+                    MOVE_VM | BASE_MATRIX | RTPS | CULL => vec![a[0]],
                     RECT_COPY => vec![
                         a[0],
                         a[1] as i16 as u32,
@@ -429,6 +444,7 @@ fn the_part_tick_steps_the_part_the_port_steps() {
         ("waiting", 1_000),
         ("halted", 300),
         ("grab", 300),
+        ("cull", 500),
     ] {
         assert!(seen.get(what).copied().unwrap_or(0) >= at_least, "{seen:?}");
     }

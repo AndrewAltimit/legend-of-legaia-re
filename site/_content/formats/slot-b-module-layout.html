@@ -10,16 +10,20 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd><a href="prot.html">PROT.DAT</a> entries <code>0903..0966</code>, one per spell slot</dd>
-    <dt>Load base</dt><dd><code>0x801F69D8</code> - the shared slot-B overlay window; only one image is resident at a time</dd>
+    <dt>Where</dt><dd><a href="prot.html">PROT.DAT</a> entries <code>0903..=0966</code>, 64 images, one per spell slot</dd>
+    <dt>Magic</dt><dd>None: regions are recovered from the code's own instructions</dd>
+    <dt>Size / stride</dt><dd>head table of 0..256 words; records are word-aligned, <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code></dd>
+    <dt>In RAM</dt><dd>link base <code>0x801F69D8</code> - the shared slot-B overlay window; only one image is resident at a time</dd>
     <dt>Regions</dt><dd>head jump table, frame-matched code, spawn-record band, inherited mastering tail</dd>
-    <dt>In the port</dt><dd><code>legaia_overlay_images::slot_b_module</code>; the same records are what the engine's cast effect pool stages</dd>
-    <dt>Behaviour</dt><dd>the phase machine, entry tables and damage shape are on <a href="../subsystems/battle-internals.html#cast-modules">cast modules</a></dd>
+    <dt>Retail reader</dt><dd>the module's own code passes each record in <code>$a2</code> to <code>FUN_80021B04</code> or <code>FUN_80050ED4</code></dd>
+    <dt>Parser</dt><dd><code>legaia_overlay_images::slot_b_module</code> (crate <code>overlay-images</code>); the same records are what the engine's <code>cast_effect_pool</code> stages, at a granularity the pool does not carry</dd>
+    <dt>Confidence</dt><dd>Confirmed for the record shape, starts and chain stop; the topmost record's end is Inferred; the meaning of <code>reserved</code> is Unknown (nothing reads it)</dd>
+    <dt>Behaviour</dt><dd>the entry tables in PROT 0898, the <code>ctx+0x279</code> phase machine and the damage shape are on <a href="../subsystems/cast-module.html">cast module</a> (<a href="../subsystems/battle-internals.html#cast-modules">battle internals: cast modules</a>)</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="regions">
-  <h2>The regions</h2>
+  <h2>The four regions of an image</h2>
   <p>An image reads, from its first byte, as up to four regions. Each is recovered from the image's own bytes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 640 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A slot-B image from file start: head jump table, framed code, spawn-record band, then an inherited tail copied from another image; each region with how it is recovered">
@@ -41,42 +45,70 @@
     </svg>
     <figcaption>The idealised order, from file start down; on the right, how each region is found. Real images can break the order (below).</figcaption>
   </figure>
-  <table>
+  <div class="byte-map" role="img" aria-label="A slot-B image in file order: head table, code, spawn-record band, inherited tail">
+    <div class="bm-cell bm-accent bm-var" style="--w:4"><span class="bm-off">+0 = 0x801F69D8</span><span class="bm-name">head table</span><span class="bm-size">0..256 words</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">after table</span><span class="bm-name">code</span><span class="bm-size">framed bodies + frameless leaves</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">record pointers</span><span class="bm-name">spawn-record band</span><span class="bm-size">to the chain stop</span></div>
+    <div class="bm-cell bm-pad bm-var" style="--w:5"><span class="bm-off">own-content cut</span><span class="bm-name">inherited tail</span><span class="bm-size">to end of entry</span></div>
+  </div>
+  <div class="table-wrap"><table>
     <thead><tr><th>Region</th><th>Contents</th><th>Recovered by</th></tr></thead>
     <tbody>
-      <tr><td>head table</td><td>0 to 256 words of in-image addresses: the jump table of <em>one</em> of the module's two switches. The <code>sltiu</code> bound at the dispatcher says which.</td><td>the leading run of in-image words, stopping at the first framed function</td></tr>
-      <tr><td>code</td><td>the tick's phase machine, the spawn stager <code>0x801F6734</code>, the capture-class trampolines</td><td>frame matching</td></tr>
-      <tr><td>spawn-record band</td><td>particle / part records the spell spawns</td><td>the consumer's own pointer-forming instruction</td></tr>
-      <tr><td>inherited tail</td><td>a byte-identical copy of an earlier image's bytes at the same file offset - mastering residue</td><td>see <a href="../subsystems/battle-internals.html#cast-modules">cast modules</a></td></tr>
+      <tr><td>head table</td><td>0 to 256 words of in-image VAs - the jump table of <strong>one</strong> of the module's two switches</td><td>leading run of words inside <code>[base, base + len)</code>, stopping at the first framed function</td></tr>
+      <tr><td>code</td><td>the tick's phase machine, the <code>0x801F6734</code> spawn stager, the capture-class trampolines</td><td>frame matching (below)</td></tr>
+      <tr><td>spawn-record band</td><td><code>[i16 model_sel][u16 reserved][move-VM bytecode]</code> records</td><td>the consumer's own pointer-forming instruction (below)</td></tr>
+      <tr><td>inherited tail</td><td>a byte-identical, same-file-offset copy of another extracted image's bytes</td><td>out of scope here - see <a href="../subsystems/cast-module.html#anatomy">cast-module</a></td></tr>
     </tbody>
-  </table>
+  </table></div>
+  <p>Which switch owns the head table varies across the band, and the arm count settles it: read the <code>sltiu</code> immediate, per <a href="../subsystems/cast-module.html#anatomy">cast-module</a>. The parser bounds the table without deciding its owner - the two questions are independent, and only the extent is a byte-accounting claim.</p>
+
+  <h3 id="not-head-to-tail">The regions are not laid out head-to-tail</h3>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: "everything above the last function is data"</p>
+  <p>"Head table, then code, then everything above the last function is data" does not hold for at least two images. PROT 0943 (<code>cast_curse</code>) and PROT 0961 (<code>cast_dead_end_crisis</code>) both carry <strong>framed code above their record band</strong>: 0943's frame-matched partition is four bodies ending at file <code>+0xD98</code>, then records, then three more bodies at <code>+0x135C..+0x17E0</code>; 0961's is three bodies to <code>+0x10DC</code>, records, then two more at <code>+0x1C60..+0x1D90</code>.</p>
+  <p>A rule that reads the band as "past the last function" swallows those five bodies.</p></aside>
+  <p>They are real routines, but they are <strong>not this image's</strong>. All five sit above the image's own-content cut - 0943's own bytes end at file <code>+0x1037</code> (VA <code>0x801F7A0F</code>), 0961's at <code>+0x1918</code> (VA <code>0x801F82F0</code>) - and are byte-identical to PROT 0942 and PROT 0960 at the same file offsets. They are inherited residue, and a Ghidra dump prints at each of them under <em>both</em> images' names, so a dump is not evidence of ownership here. Read them at the donor: <a href="../subsystems/cast-module.html#anatomy">cast-module</a> and <code>scripts/ghidra-analysis/inherited_tail.py</code>.</p>
+  <p>So a record claim is cut at the next framed function's prologue, never run to the image end. The cut is still load-bearing - a claim that ran past it would cover code, whichever image the code belongs to - but its justification is the residue, not a second code region of the image's own.</p>
 
   <h3 id="frame-matching">Frame matching</h3>
-  <p>A body opens at <code>addiu sp, sp, -F</code> and closes at the first <code>jr ra</code> whose delay slot is <code>addiu sp, sp, +F</code> for the same <code>F</code>. That survives an early <code>jr ra</code> inside a body and a <code>jr ra</code> word sitting in data. What it cannot see is a <strong>frameless leaf</strong> - no prologue, nothing to match - and the head jump table is what names those. PROT 0949 is the case: its stager forms a table base six words into the image's address run and bounds it with <code>sltiu 0x8</code>, so it owns eight arms, seven of them 20-byte frameless leaves (one eight-step tint ramp on the victim). Read the dispatcher's table base and bound before reading the frame partition.</p>
-
-  <h3 id="not-head-to-tail">Not always head-to-tail</h3>
-  <p>PROT 0943 (Curse) and PROT 0961 (Dead End Crisis) carry framed code <em>above</em> their record band. Those bodies sit above each image's own-content cut and are byte-identical to PROT 0942 / 0960 at the same offsets - inherited residue, not the image's own routines. Either way, a record claim is cut at the next function's prologue, never run to the image end.</p>
+  <p>Frame matching finds a function body by its stack frame.</p>
+  <p>A body opens at <code>addiu sp, sp, -F</code> and closes at the first <code>jr ra</code> whose delay slot is <code>addiu sp, sp, +F</code> for the same <code>F</code>. This is the partition <code>ghidra/scripts/dump/dump_static_overlay.py</code> drives its dumps from, and <code>legaia_overlay_images::slot_b_module::framed_functions</code> reproduces its committed <code>RANGES</code> rows. It survives the three shapes that break a count-and-interleave rule: a frameless leaf, an early <code>jr ra</code> inside a body, and a <code>jr ra</code> word that is data in the image's tail.</p>
+  <h4 id="frameless-arms">It does not find a frameless arm, and the head table does</h4>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: frame matching cannot see a frameless leaf</p>
+  <p>Frame matching answers "where does this body end", not "where do bodies start": a <strong>frameless leaf</strong> has no prologue, so nothing in the scan names it. The head jump table does, and a table word is the stronger evidence of the two - a routine reached only through a table is still a routine.</p></aside>
+  <p>PROT 0949 is the worked case, and it is also a worked case for reading the <strong>consumer's</strong> pointer-forming instruction rather than counting table words. Its stager <code>FUN_801F75BC</code> dispatches <code>sltiu v1, a1, 0x8</code> through a table based at <code>0x801F69F0</code> - six words into the image's leading VA run, not at the image head - so the table it owns is eight arms, <code>0x801F69F0..0x801F6A10</code>.</p>
+  <p>Arm 0 is the fall-through body at <code>0x801F761C</code>, inside the stager's own extent; arms 1..7 are seven 20-byte frameless leaves at <code>0x801F7630 + (i-1)*0x14</code>.</p>
+  <p>The eight arms are one eight-step ramp on the victim actor: <code>actor[+0x0C]</code> (the tint blend) <code>0x200</code> .. <code>0x1000</code> against <code>actor[+0x21D]</code> (the anim rate) <code>7</code> .. <code>0</code>. The frame scan sees none of the seven, so the 140-byte run they occupy looks like data to a frame-only partition. It is code: see <code>ghidra/scripts/funcs/overlay_cast_water_crystals_0949_801f7630.txt</code> and its six siblings.</p>
+  <p>When a band image's residue is being classified, read the dispatcher's <code>lui</code>/<code>addiu</code> table base and its <code>sltiu</code> bound before reading the frame partition.</p>
 </section>
 
 <section class="doc-section" id="records">
-  <h2>The spawn-record band</h2>
-  <p>The record format is the summon part record shared with the <a href="move-power.html">PROT 0898 effect prototypes</a>:</p>
+  <h2>The spawn-record band: what a spell spawns</h2>
+  <p>The band holds one record per particle or part the spell spawns. The record format is the summon part record shared with the <a href="move-power.html">PROT 0898 effect prototypes</a>:</p>
   <div class="byte-map" role="img" aria-label="Spawn record: i16 model_sel, u16 reserved, then move-VM bytecode to the next record">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">model_sel</span><span class="bm-size">i16</span></div>
     <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+0x02</span><span class="bm-name">reserved</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x04</span><span class="bm-name">move-VM bytecode ... to the next record</span><span class="bm-size">var</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+0x04</span><span class="bm-name">move-VM bytecode</span><span class="bm-size">to the next record's start, word-aligned</span></div>
   </div>
   <table>
     <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>model_sel</code></td><td><code>-1</code> = a transform node; a small library index = a modelled part; <code>0x4000</code> / <code>0x4001</code> = the two render-mode nodes the spawn helper special-cases</td></tr>
-      <tr><td><code>reserved</code></td><td>Never read: the spawn helper loads only the first halfword, and the <a href="../subsystems/move-vm.html">move VM</a> starts the program at halfword index 2. Zero in every record.</td></tr>
-      <tr><td>bytecode</td><td>The part's move-VM program</td></tr>
+      <tr><td><code>model_sel</code></td><td><code>-1</code> = a transform node; a small library index = a modelled part; <code>0x4000</code> / <code>0x4001</code> = the two render-mode nodes <code>FUN_80021B04</code> special-cases</td></tr>
+      <tr><td><code>reserved</code></td><td>Never read; zero in every record (<a href="#reserved">below</a>)</td></tr>
+      <tr><td>bytecode</td><td>The part's <a href="../subsystems/move-vm.html">move-VM</a> program</td></tr>
     </tbody>
   </table>
 
   <h3 id="finding-records">How a record is found</h3>
-  <p>A record is named by an <strong>instruction</strong>, never by a statistic. The module builds the record's address and passes it in <code>$a2</code> to the actor-spawn helper <code>FUN_80021B04</code> or its pool wrapper <code>FUN_80050ED4</code>. One record's end is the next record's start, so both ends of a claim are addresses the module itself computes - no length field, no terminator scan.</p>
+  <p>A record is named by an <strong>instruction</strong>, never by a statistic. The module materialises the record's address with a <code>lui</code> / <code>addiu</code> pair and passes it in <code>$a2</code> to a <code>jal</code> into one of two spawn helpers (<a href="#resolving-the-pointer-a-spawn-call-is-handed">how the pointer is resolved</a>):</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Helper</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_80021B04</code></td><td>the SCUS actor-spawn helper - seats the record as a move-VM actor (<code>actor[+0x48] = record</code>, <code>actor[+0x70] = 2</code>)</td></tr>
+      <tr><td><code>FUN_80050ED4</code></td><td>its pool-tracked wrapper - takes the first free slot of the <code>DAT_801C90F0</code> pool and forwards <code>(world_pos, src_pos, record, scale)</code> unchanged</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>One record's end is the next record's start</strong>, so both ends of a claim are addresses the module's own code computes. That is the whole of the evidence, and it is why the band needs no length field, no terminator scan and no entropy test.</p>
+  <p>The recovery runs in four steps:</p>
   <ol class="steps">
     <li><b>Find every spawn call</b><span>a <code>jal</code> to either helper, inside a framed body of this image (an inherited tail carries a sibling's calls).</span></li>
     <li><b>Read <code>$a2</code> backwards from the delay slot</b><span>a <code>lui</code>/<code>addiu</code> pair above the call or completed in its delay slot; a copy from a saved register (<code>move a2,s0</code>); or a <code>switch</code> whose arms each load <code>$a2</code> before jumping to one shared call.</span></li>
@@ -84,29 +116,112 @@
     <li><b>Sort and cut</b><span>each record ends where the next begins, or at the next function prologue.</span></li>
   </ol>
 
+
+  <h3 id="reserved"><code>+0x02</code> is reserved, not a flags word</h3>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: reading the second halfword as flags</p>
+  <p>A record header of the shape <code>[i16 model_sel][u16 ?]</code> reads as a flags word by default, and that default is not a measurement. Nothing reads <code>+0x02</code>: <code>FUN_80021B04</code> loads only <code>($a2)</code> (<code>lh</code> at <code>0x80021B2C</code>, <code>lhu</code> at <code>0x80021B30</code>, and again at <code>0x80021BD0</code> / <code>0x80021C98</code> / <code>0x80021CB4</code>), and the move VM starts the program at halfword index 2 (<code>actor[+0x70] = 2</code>, <code>sll v0,1</code> at <code>0x800230B8</code>), so <code>+0x02</code> is stepped over rather than fetched.</p></aside>
+  <p>It is zero in every band record and in every PROT 0898 effect-prototype record. Confidence on the halfword is therefore <strong>Unknown</strong>, and it is named <code>reserved</code> wherever the docs quote this record shape.</p>
+  <p>Both legs of that evidence - <code>FUN_80021B04</code> loading only <code>($a2)</code>, and the move VM starting at halfword index 2 - are properties of the <em>record shape</em>, not of the band, so the rename covers every carrier of it: the summon stagers, the cast band, the PROT 0898 effect prototypes, the per-scene prescript stagers and the battle-overlay burst records.</p>
+  <p>The four Rust structs that carry the halfword (<code>legaia_overlay_images::summon_overlay::SummonPart</code>, <code>legaia_engine_effects::summon::SummonPartRuntime</code>, <code>legaia_engine_core::world::ambient::AmbientPart</code>, <code>legaia_engine_vm::battle_burst::BurstRecord</code>) name it <code>reserved</code> too.</p>
+
+  <h3 id="resolving-the-pointer-a-spawn-call-is-handed">Resolving the pointer a spawn call is handed</h3>
+  <p>Retail does not always form the pointer as a <code>lui</code>/<code>addiu</code> pair in <code>$a2</code> just above the call. The walk (<code>slot_b_module::a2_values</code>, mirrored by <code>slot_b_band._a2_values</code>) reads <code>$a2</code> backwards from the call's <strong>delay slot</strong>, over straight-line code, and follows three further shapes:</p>
+  <ul class="bullets">
+    <li><strong>The delay slot.</strong> <code>lui a2,hi; jal FUN_80021B04; addiu a2,a2,lo</code> completes the pair after the <code>jal</code> word. Reading only the words above the call left <code>$a2</code> holding the bare high half (<code>0x801F0000</code> / <code>0x80200000</code>), which lands outside the image and looks like a neighbour's record.</li>
+    <li><strong>A saved-register copy.</strong> <code>move a2,s0</code> (<code>addu a2,s0,$zero</code>) hands over a pointer formed earlier in a saved register; the walk follows the copy, and while it follows <code>s0</code>-<code>s8</code> it reaches up to 256 words back, because no call can clobber a saved register. PROT 0912 forms <code>0x801F852C</code> with a <code>lui s4</code> at <code>0x801F6C38</code> and completes it fifty-nine words down.</li>
+    <li><strong><code>switch</code> arms into one call.</strong> PROT 0957's arms each load <code>$a2</code> in the delay slot of a <code>j</code> to the shared <code>jal FUN_80050ED4</code> at <code>0x801F7F08</code>. Every <code>j</code> inside the image's own code that lands on the call, or up to three words above it with nothing between writing <code>$a2</code> or transferring control, contributes the value its own delay slot leaves. The fall-through walk stops above the delay slot of any unconditional jump (<code>j</code>, <code>jr</code>, <code>b</code>), because that word is an arm's, not the fall-through path's.</li>
+  </ul>
+  <p>A last writer that is a load or any other instruction names nothing, and so does a call crossed while the followed register is caller-saved, the routine's <code>jr ra</code>, or its <code>addiu sp,sp,-N</code> prologue.</p>
+  <p>The sibling generic claim in <code>byte_account</code> (<code>claim_spawn_records</code>) follows the same three shapes and also treats an image-local wrapper that forwards its own argument as a spawn call - PROT 0980's <code>FUN_801D3FD0</code>, 0976's <code>FUN_801D6E04</code> and 0972's <code>FUN_801D7A5C</code> move <code>$a3</code> into <code>$a2</code>; no band image has such a wrapper, since the band has no internal <code>jal</code>.</p>
+  <p>The spawn parser <code>summon_overlay::parse</code> (<code>crates/overlay-images/src/summon_overlay.rs</code>), which the cast-effect pool and the summon scene graph are built from, reads its record pointers through this same walk and keeps the layout's record set, so it inherits the three shapes and the call-site filter:</p>
+  <p>PROT 0958, 0959 and 0960 resolve to 14, 44 and 23 records, and five records whose only call sits outside every framed body of the image are not named (three in PROT 0909, one each in 0939 and 0964 - an inherited fragment's calls).</p>
+
+  <h3 id="the-filters">The filters, and which of them retail exercises</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Filter</th><th>What it excludes</th><th>Resolved values it drops across the band</th></tr></thead>
+    <tbody>
+      <tr><td>the resolved address must land in the image with room for a header</td><td>a neighbour's record, reached through the shared link base</td><td>55</td></tr>
+      <tr><td>the <strong>call site</strong> must lie inside a framed body of this image</td><td>an inherited fragment of a sibling's routine, whose pointer names the sibling's records</td><td>7</td></tr>
+      <tr><td>a call crossed while following a caller-saved register voids the value</td><td>a pointer formed for something else before an intervening call</td><td>0</td></tr>
+      <tr><td>a target inside a framed function</td><td>a stale register the walk mis-read as a record pointer</td><td>0</td></tr>
+      <tr><td>a <code>model_sel</code> outside the set <code>FUN_80021B04</code> dispatches</td><td>an address that lands on something the spawn path would never seat</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <p>The last three never fire on retail, and saying so is the point of the column: they are guards against a resolution failure this disc does not contain, not findings about it. Quote the first two if the question is what the band's extent rests on. Of the band's 1384 spawn call sites, 28 resolve to nothing: 26 whose <code>$a2</code> writer lies beyond the walk's reach, one whose last writer is not a <code>lui</code> chain, and one whose straight line ends at an arm's delay slot.</p>
+  <h4 id="call-site-filter">The call-site filter and the inherited tail</h4>
+  <p>The call-site filter is the one the <strong>inherited tail</strong> makes necessary. Every band image ends in a byte-identical, same-file-offset run of another extracted image, so a module's buffer still holds a fragment of a sibling's body - and that fragment's spawn calls are real <code>jal</code> words with real <code>lui</code>/<code>addiu</code> pairs in front of them.</p>
+  <p>PROT 0909 (<code>summon_viguro</code>) is the measured case: three of its resolvable spawn calls sit at file <code>+0x199C</code> / <code>+0x19F4</code> / <code>+0x1A10</code>, which are PROT 0908's calls at the same offsets, and they name three of 0908's records. In 0909 those addresses hold nothing of 0909's, and without the filter 484 bytes of the band's 118 KB of claims are a sibling's records seen through the build buffer.</p>
+  <p>The filter is corpus-free: an inherited fragment's calls fall outside this image's own framed partition.</p>
+  <p>What it does <strong>not</strong> rest on is residue never frame-matching. It often does: PROT 0943's residue contains three complete bodies and PROT 0961's two, and six band images (0908, 0910, 0920, 0943, 0945, 0961) carry a spawn call inside a frame-matched body that is another module's bytes. In 0909's shape the fragment starts mid-body, so its prologue is missing and the calls fall outside the partition; in those six the frame is complete and the call passes.</p>
+  <p>The filter is a partition test, not a truncation test, and where the residue frames cleanly it lets the donor's call through.</p>
+  <h4 id="content-end-cut">The content-end cut</h4>
+  <p>The cut that closes this is the image's own <strong>content end</strong>: a call site at or above it is the donor's, whatever it frames as. <code>slot_b_module::parse_with_tail</code> takes that offset and drops every call site and every record target from there up. Over the band it removes a credited pointer on all six images - 0908, 0910, 0920, 0943 and 0961 at offsets <code>0x26D8</code>, <code>0x26D8</code>, <code>0x1EF4</code>, <code>0x17E0</code>, <code>0x1DAC</code>, and 0945.</p>
+  <p>The 0945 donor routine at <code>0x801F7F2C</code> completes each pair in the call's delay slot (<a href="#resolving-the-pointer-a-spawn-call-is-handed">above</a>), so its three calls resolve to three of the donor's records, which the cut drops like the others. The content end comes from <code>inherited_tail.py</code> when the other images are in hand, and from <code>slot_b_module::content_end</code> when only this one is.</p>
+
   <h3 id="highest-record">Bounding the highest record</h3>
-  <p>Nothing above the highest record computes an address, so its own program bounds it: walk the move-VM opcode widths to a terminator - <code>0x08</code> HALT, or an armed <code>0x19</code> / <code>0x1B</code> idle loop with no HALT right after - and round up to 4, since records are word-aligned. Only where neither turns up does a <code>0x09</code> WAIT with the maximal operand <code>0x0FFF</code> (over a minute; no spell part lasts that long) serve as the bound.</p>
-  <p>Above it the bytes often keep reading as <code>[header][program]</code>, and the walk chains them, stopping at <strong>eight zero bytes</strong> - the padding below an inherited tail, which would otherwise walk as a legal mesh-0 record and run into the donor's records.</p>
-  <details class="disclosure"><summary>How well the walk reproduces the measured extents</summary>
-    <p>Where the band itself bounds a record, the chained walk reproduces the extent exactly almost every time and never overruns a measured end; the few misses stop below it. So the rule never claims bytes the band does not bound. The program counter can still step past an end on a mis-stepped width before dying on a non-opcode - the claim is what is safe, not the walk. Of the five pointer filters, only two fire on this disc: the address-inside-image test and the call-site-inside-a-framed-body test. The others are guards.</p>
+  <div id="bounding-the-highest-record"></div>
+  <p>The image's highest record has no next pointer above it, so the <em>band</em> cannot bound it - but its <strong>program</strong> can. A record's payload is a move-VM program, and a program ends where nothing above it can execute. Three words do that, and the third is a fallback the first two outrank:</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>terminator</th><th>why nothing above it runs</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x08</code> HALT</td><td>sets <code>flags | 8</code> and drops out of the tick loop</td></tr>
+      <tr><td>an armed <code>0x19</code> / <code>0x1B</code></td><td>its paired <code>0x18</code> / <code>0x1A</code> loaded a counter carrying bit <code>0x4000</code>, which makes the branch back to the saved PC unconditional</td></tr>
+      <tr><td><code>0x09</code> WAIT with operand <code>0x0FFF</code></td><td>4095 frames is over a minute, which no cast or summon part is on screen for - the actor is gone before the counter runs out</td></tr>
+    </tbody>
+  </table></div>
+  <h4 id="maximal-wait">The maximal WAIT is a fallback, not a terminator</h4>
+  <p>The third row is weaker than the other two and is treated as such. <code>WAIT</code> retires like any other instruction once its counter expires, so nothing in the VM stops there; the evidence is the band's layout, and the band emits the maximal operand mid-program as well as at the end. Ending the walk at the <em>first</em> one costs 48 of the extents the HALT rule reproduces exactly.</p>
+  <p>So the walk remembers the last maximal <code>WAIT</code> it stepped over and returns it only where it would otherwise have no bound at all - where it runs off the buffer or meets a halfword that is no opcode. That ordering cannot lose a HALT or an armed loop, because those return immediately.</p>
+  <p>It bounds four images that have no other terminator. Their highest records are byte-identical in two cases (PROT 0927 and 0966 carry the same record), all four open <code>model_sel = -1</code>, and in all four the last cleanly-decoded instruction is <code>0x09 0x0FFF</code>; above it sits either a word that is no opcode or a zero run that does not tile at any opcode width. All four sit <strong>below</strong> the image's measured inherited tail, so they are the image's own bytes and not a donor's.</p>
+  <h4 id="five-details">Five details that decide whether the walk reproduces the measured extents</h4>
+  <ol class="bullets">
+    <li><strong>Round the end up to 4.</strong> The records are word-aligned, so a program whose last halfword lands mid-word is followed by one halfword of padding. Without this step the walk misses by exactly 4 bytes on a large minority of records.</li>
+    <li><strong>HALT outranks the idle loop.</strong> Most records that idle-loop still emit the record's <code>HALT</code> in the very next halfword, and the record ends after the <code>HALT</code>. So an armed loop ends the program only when a <code>HALT</code> does not follow it immediately.</li>
+    <li><strong>Chain, don't assume one record per pointer.</strong> Above the highest credited record the bytes often keep reading as <code>[header][program]</code>, and those are records the consumer reaches by some other route. The parser keeps them in <code>chained_records</code>, apart from the pointer-credited ones.</li>
+    <li><strong>Fall back to the last maximal WAIT.</strong> The section above: where the walk dies with no terminator, the last <code>0x09 0x0FFF</code> it stepped over bounds the record.</li>
+    <li><strong>A <code>HALT</code> a forward branch jumps is not the end.</strong> Ten <code>0x2F</code> sub-ops are conditional branches whose taken side adds a displacement (<a href="../subsystems/move-vm-overlay-ext.html">move-vm-overlay-ext</a>), and the pool-headroom guard <code>2F 37 &lt;n&gt; 0001</code> exists to skip the <code>HALT</code> right behind it. The walk records each forward target and, at a <code>HALT</code> below one, resumes there. Without it the walk ended field effect records at their guard and called the rest of the program residue.</li>
+  </ol>
+  <p>Under those five, chaining <code>[header][program]</code> from every record start reproduces 1231 of the band's 1238 bounded record extents exactly (the band's own highest records are excluded from that count - their ends come from this very walk), no chain overruns a measured end, and every one of the 62 images that has a highest record bounds it. The seven that miss stall below the measured end and are a stated residue, not a rounding tolerance.</p>
+  <details class="disclosure">
+    <summary>The residue: which way the misses fall</summary>
+    <div class="disclosure-body">
+  <p>The residue has exactly one direction, and the direction is a property of the <strong>claim</strong>, not of the walk's program counter - the two are easy to confuse. What holds without exception is that no miss ever <em>terminates</em> above the measured end, so the rule never claims bytes the band does not bound; it declines to claim bytes the band does.</p>
+  <p>The walk's PC is a different matter, and it does run past the end. Re-measured over the band's pointer-credited extents, the misses split three ways: the PC lands <strong>exactly on</strong> the measured end on the largest group - the record whose last instruction is non-terminating, which is the shape the rule was written for - stops <strong>below</strong> it on a handful, and steps <strong>past</strong> it on fourteen, before dying on a halfword that is no opcode.</p>
+  <p>On those fourteen the widths mis-step somewhere inside the record, so by the time the walk fails it is reading the next record's bytes as operands. "Every miss stalls below the end" describes the claim, and the first two groups of the PC.</p>
+  <p>That asymmetry is what makes the figure usable by the two consumers below. An over-claim would retire real code from the dump worklist; a stall only leaves an extent for the pointer bound that already exists.</p>
+    </div>
   </details>
+
+  <h3 id="the-chain-stops-at-zero-padding">The chain stops at zero padding</h3>
+  <aside class="callout callout-trap"><p class="callout-title">Trap: zero padding reads as a legal record</p>
+  <p>A chained record needs no pointer, so the only thing that stops the chain is bytes that no longer read as <code>[header][program]</code> - and zero bytes do read that way.</p>
+  <p>A zero header is a legal <code>[model_sel 0][reserved 0]</code> (mesh selector 0 is a dispatchable library index) and a zero halfword is a legal opcode <code>0x00</code>, four halfwords wide, so the padding between an image's last record and whatever the packer's buffer left above it walks as a record, and the chain runs on into the <a href="../tooling/disc-coverage.html">inherited tail</a> claiming the donor's records.</p></aside>
+  <p>The band's own pointers settle it: <strong>no pointer-credited record on the disc opens with eight zero bytes</strong>, and twelve chained ones did, across PROT 0919, 0932, 0933, 0934, 0944, 0947, 0948, 0950, 0957 and 0960 - every one of them the gap between an image's last record and its tail.</p>
+  <p>So the chain stops at eight zero bytes, in both walkers (<code>legaia_overlay_images::slot_b_module::parse_with_tail</code> and <code>scripts/ghidra-analysis/slot_b_band.py</code>, which carries the same forever-<code>WAIT</code> fallback). PROT 0944 is the worked case: its top record ends at <code>0x1988</code> on a <code>0x09 0x0FFF</code>, zeros run to <code>0x199C</code>, and from there to the end the bytes are PROT 0942's records at the same file offsets.</p>
+  <p>Without the stop the chain claims fourteen records up to <code>0x1EC8</code>, 1412 bytes of the donor; with it, both walkers cut 0944 at <code>0x199C</code> with 0942 as donor, which is also the cut the packer-buffer prediction makes from TOC order alone (<a href="../tooling/byte-accounting.html#packer-buffer">byte-accounting</a>).</p>
 </section>
 
 <section class="doc-section" id="why">
-  <h2>Why the band matters to the coverage tools</h2>
-  <p>The coverage instrument's data-segment rule rejects any run holding a <code>lui</code> of a RAM page. A
-  record's body is move-VM bytecode - arbitrary bytes - so a long enough band contains that word by accident, and
-  the opcode statistic then scored the records as code. Naming the band with a parser takes those bytes out of the code
-  denominator. See <a href="../tooling/byte-accounting.html">byte accounting</a> and
-  <a href="../tooling/disc-coverage.html">disc coverage</a>.</p>
+  <h2>What the claims are for: the coverage tools</h2>
+  <p>Two instruments consume the claims.</p>
+  <ul class="bullets">
+    <li><code>asset account &lt;entry&gt;</code> credits the head table as <code>toc</code> and each record as <code>record</code>, so a band entry's residue report shows what is left rather than reporting the module's whole data half as unwalked (<a href="../tooling/byte-accounting.html#the-slot-b-images">byte-accounting</a>).</li>
+    <li><code>scripts/ci/disc-coverage.py</code> carries the records as the <code>spawn_record_band</code> shape and takes them out of the <strong>code</strong> denominator (<a href="../tooling/disc-coverage.html">disc-coverage</a>).</li>
+  </ul>
+  <p>The second one matters because a record band otherwise scores as un-dumped code: <code>in_data_segment</code>'s second leg rejects a run holding a <code>lui $rt, 0x80xx</code>, and a record's move-VM bytecode is arbitrary bytes, so a long enough band contains that word by accident.</p>
+  <p>Naming the band with a parser takes those bytes out of the code denominator.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="../subsystems/battle-internals.html#cast-modules">Cast modules</a>
-    <a href="move-power.html">Move-power table (effect prototypes)</a>
+    <a href="../subsystems/cast-module.html">Cast module</a>
+    <a href="../subsystems/battle-internals.html#cast-modules">Cast modules (battle internals)</a>
+    <a href="../subsystems/move-vm-overlay-ext.html">Move-VM overlay extensions</a>
+    <a href="../tooling/byte-accounting.html">Byte accounting</a>
+    <a href="../tooling/disc-coverage.html">Disc coverage</a>
+    <a href="move-power.html#spawn-path">Move-power table (effect prototypes)</a>
     <a href="../subsystems/move-vm.html">Move VM</a>
     <a href="prot.html">PROT.DAT</a>
   </div>

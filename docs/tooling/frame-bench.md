@@ -280,12 +280,16 @@ raising the baseline is a loosening, which
 
 | Count | Read from | Spread over ten runs of one tree | Room |
 |---|---|---|---|
-| Bundle gzip bytes | The shipped wasm | None | 0.5% |
+| Bundle gzip bytes | The shipped wasm, tool and play bundles | None | 0.5% |
 | Browser GL draws per frame | [`frame-hash-web.mjs --counts`](frame-hash.md) | None | None |
 | Browser wasm bytes returned per frame | The same | None | 0.5% |
 | Native draws per frame | `play-window`'s `[bench]` line | None | None |
 | Native allocations per frame | The same, on a `bench-alloc` binary | Under 0.05% | 0.5% |
 | Native KB allocated per frame | The same | Under 0.05% | 0.5% |
+
+A count takes the room of its kind: the `tolerance` row named by the key's last part, or the
+longest row that part ends on after a `_`, so `bundle/play_gzip_bytes` is a `gzip_bytes`. A
+count no row covers fails the gate instead of running at no room.
 
 None of the room covers a wobble. It is the size of rise not worth a ledger entry: every
 feature moves the bundle, and a field added to a per-frame JSON answer moves its bytes. A draw

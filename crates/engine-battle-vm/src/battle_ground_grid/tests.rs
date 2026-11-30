@@ -318,6 +318,7 @@ fn settled_pose(yaw: f32) -> legaia_engine_camera::projection::BattleCamPose {
         yaw,
         tr: [0.0, 1280.0, 4915.0],
         focus: [0.0; 3],
+        roll: 0.0,
     }
 }
 

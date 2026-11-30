@@ -1,24 +1,35 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle action state machine</div>
   <h1>Battle action state machine</h1>
-  <p class="lede">The layer between &ldquo;the player picked Attack&rdquo; and &ldquo;the sword has landed and HP has been deducted&rdquo;. An action takes many frames - turn, run in, swing, damage pop, walk back - so the game tracks it as one state byte advanced once per frame, with a band of states per command category. A Tactical Art is not a band of its own: its arrows and art bytes ride in the same action queue as a plain Attack and play out through the attack states, each swing staging its own power byte.</p>
+  <p class="lede">The layer between &ldquo;the player picked Attack&rdquo; and &ldquo;the sword has landed and HP has been deducted&rdquo;. An action takes many frames - turn, run in, swing, damage pop, walk back - so the game tracks it as one state byte advanced once per frame, with a <strong>band</strong> of states (a contiguous range of byte values) per command category. A Tactical Art is not a band of its own: its arrows and art bytes ride in the same action queue as a plain Attack and play out through the attack states, each swing staging its own power byte.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Battle overlay (PROT 0898, resident at slot A during fights); driver <code>FUN_801E295C</code>, the overlay&rsquo;s largest function</dd>
+    <dt>Where</dt><dd>Battle <a href="../reference/glossary.html#t-overlay">overlay</a> (PROT 0898, resident at slot A during fights); driver <code>FUN_801E295C</code>, the overlay&rsquo;s largest function</dd>
     <dt>State</dt><dd>One byte, <code>ctx[7]</code> in the battle context at <code>0x800EB654</code>, dispatched through a 256-entry jump table with no default arm</dd>
     <dt>Band key</dt><dd>The actor&rsquo;s category byte <code>+0x1DE</code>, read once at the seed state <code>0x0C</code></dd>
-    <dt>Damage</dt><dd>Not in the state bodies - one power byte per animation hit event, through the <a href="battle-formulas.html">battle formulas</a></dd>
+    <dt>Damage</dt><dd>Not in the state bodies - one power byte per animation hit event, through the <a href="battle-formulas.html#juggle-window">battle formulas</a></dd>
     <dt>Turn end</dt><dd>Done band <code>0x50..0x52</code>, then the end gate <code>0x5A</code>, which also detects a party or monster wipe</dd>
     <dt>Confidence</dt><dd>Confirmed - every state body read from the disassembly; queue, summon loads and trigger tables capture-validated</dd>
     <dt>Used by</dt><dd><a href="battle.html">battle loader</a>, <a href="../arts.html">Arts browser</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a> battle tuning</dd>
   </dl>
+  <p>The words this page leans on:</p>
+  <dl class="kv">
+    <dt>Actor</dt><dd>One combatant&rsquo;s record. <code>actor[+N]</code> is byte <code>N</code> of it; the eight records are reached through a pointer table of slots (<a href="battle.html#actor-table">battle</a>).</dd>
+    <dt>Battle context</dt><dd>The one per-battle struct (<a href="../reference/glossary.html#t-battle-context-ctx">glossary</a>); <code>ctx[N]</code> is byte <code>N</code> of it.</dd>
+    <dt>Arm</dt><dd>One branch of a routine. The driver has one arm per handled state value, reached through its jump table.</dd>
+    <dt>Pass</dt><dd>One run of the game&rsquo;s per-frame logic, and so one run of the driver (<a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>). A state that is waiting is re-entered every pass until its condition holds.</dd>
+    <dt>Seed state</dt><dd>State <code>0x0C</code>, the action seed: it builds the action queue, rolls the camera variant and dispatches on the action category, which picks the band.</dd>
+    <dt>Done band</dt><dd>States <code>0x50..0x52</code>, where an action is cleaned up before the turn passes on. <code>0x50</code> runs the Final Heal revive, re-orders the round, sets the action-end pose and arms the fade-down timer; <code>0x51</code> restores the audio level, waits on the HP-bar settle gate and unloads the HUD elements; <code>0x52</code>, entered only after a Seru absorb, holds the &ldquo;acquired the power of&rdquo; banner. The band exits to the end-of-action gate <code>0x5A</code>.</dd>
+    <dt>Park</dt><dd>A state that waits on a condition with no timeout. If the condition never comes true, the battle hangs there.</dd>
+  </dl>
 </section>
 
-<section class="doc-section" id="how-it-works">
-  <h2>The state machine</h2>
+<section class="doc-section" id="how-it-works" data-doc-sub="state-table">
+  <h2>One state byte walks a band per command</h2>
+  <p>Every action starts at the same three states and branches into the band its command category names. Most bands then run the Done band and the end-of-action gate; the figure shows the two paths that skip the Done band.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle action state machine: the seed state reads the action category and branches into Attack, Magic, Item, Spirit, monster flee or party run bands; Magic can detour through the summon band or a paged cast module; every band funnels into the Done band and the 0x5A end-of-action gate, which hands the turn to the next actor, ends the round at 0xFF, or raises the battle-end signal on a wipe; a successful party run raises the same signal">
       <defs><marker id="ba-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -68,13 +79,13 @@
       <text class="dg-sub" x="300" y="460">count the living on both sides</text>
       <path class="dg-edge" d="M300 372 L300 418" marker-end="url(#ba-arrow)"/>
       <path class="dg-edge" d="M656 184 L656 448 L422 448" marker-end="url(#ba-arrow)"/>
-      <rect class="dg-node" x="20" y="520" width="180" height="56" rx="4"/>
+      <rect class="dg-node" x="20" y="520" width="196" height="56" rx="4"/>
       <rect class="dg-node-ok" x="230" y="520" width="200" height="56" rx="4"/>
       <rect class="dg-node-warn" x="600" y="520" width="260" height="56" rx="4"/>
-      <text class="dg-label" x="110" y="542">Next actor</text><text class="dg-sub" x="110" y="560">turn cursor +1, back to 0x0A</text>
+      <text class="dg-label" x="118" y="542">Next actor</text><text class="dg-sub" x="118" y="560">turn cursor +1, back to 0x0A</text>
       <text class="dg-label" x="330" y="542">Round end 0xFF</text><text class="dg-sub" x="330" y="560">menu machine back to 0x14</text>
       <text class="dg-label" x="730" y="542">Battle-end signal</text><text class="dg-sub" x="730" y="560">DAT_8007BD71 = 0xFE</text>
-      <path class="dg-edge" d="M210 476 L210 496 L110 496 L110 518" marker-end="url(#ba-arrow)"/>
+      <path class="dg-edge" d="M210 476 L210 496 L118 496 L118 518" marker-end="url(#ba-arrow)"/>
       <path class="dg-edge" d="M330 476 L330 518" marker-end="url(#ba-arrow)"/>
       <path class="dg-edge" d="M420 466 L720 466 L720 518" marker-end="url(#ba-arrow)"/>
       <text class="dg-edge-label" x="560" y="484" text-anchor="middle">a side is wiped</text>
@@ -85,51 +96,149 @@
     <figcaption>One byte walks a band per command category and always funnels through the <code>0x5A</code> gate, which counts survivors before handing the turn on. Battle end is a separate <em>signal</em> byte, never a state value: <code>0xFF</code> only means the round is over. Category 0 (an arts chain already recorded by the input flow) jumps straight to Done.</figcaption>
   </figure>
   <p>The driver runs every frame from the <a href="battle.html">battle main dispatcher</a>. It resolves the active combatant through the 8-slot actor pointer table and pumps the action through three keys:</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Key</th><th>Field</th><th>Values</th></tr></thead>
     <tbody>
-      <tr><td>Action category</td><td><code>actor[+0x1DE]</code></td><td>0 Tactical Arts, 1 Item, 2 Magic, 3 Attack, 4 Spirit, 5 Run / Defend</td></tr>
+      <tr id="inner-dispatch---actor-action-category"><td>Action category</td><td><code>actor[+0x1DE]</code></td><td>0 Tactical Arts, 1 Item, 2 Magic, 3 Attack, 4 Spirit, 5 Run / Defend</td></tr>
       <tr><td>Execution phase</td><td><code>ctx[7]</code></td><td>the bands in the figure, plus <code>0xFD</code> (idle hold) and <code>0xFF</code> (round end); any unhandled byte falls to the shared epilogue as a no-op</td></tr>
       <tr><td>Per-actor sub-state</td><td><code>actor[+0x1DC]</code> + scratch</td><td>flag bits (<code>0x01</code> windup done, <code>0x02</code> advance done, <code>0x04</code> exit); <code>+0x1D9</code> current anim, <code>+0x1DA</code> queued anim, <code>+0x1DF..+0x1F2</code> the action queue</td></tr>
     </tbody>
   </table>
+  </div>
+
+  <h3>Each state waits on a condition, then writes the next state</h3>
+  <p><strong>This is not a bytecode VM.</strong> There is no opcode table and no program counter. Each state body waits on a per-actor condition - animation matched, timer expired, range check passed - and writes the next state when ready.</p>
+  <p><strong>Effects are indirect.</strong> The machine calls the UI-element spawner with an element id (<code>0x07</code>, <code>0x0F</code>, <code>0x34</code>, &hellip;) and the <a href="effect-vm.html">effect VM</a> resolves it to sprite spawns. That path draws the 2D layer; the 3D summon is a separate mechanism, covered <a href="#summon-overlay">below</a>.</p>
+
+  <h3>Magic and Item can take each other&rsquo;s band</h3>
+  <p>The category picks a band at the seed state, but two categories cross over:</p>
   <ul class="bullets">
-    <li><strong>Not a bytecode VM.</strong> No opcode table, no program counter. Each state body waits on a per-actor condition - animation matched, timer expired, range check passed - and writes the next state when ready.</li>
-    <li><strong>Magic and Item cross over.</strong> Magic seeds <code>0x28</code> but a low-class, low-id spell (class byte <code>&lt; 0x14</code> and id <code>&lt; 0x65</code>) takes <code>0x3C</code>; Item seeds <code>0x3C</code> but items <code>0x98</code> / <code>0x99</code> take <code>0x28</code>. Player Seru magic (<code>0x81+</code>) always takes <code>0x28</code>. The choice picks animation and timing, not cost.</li>
-    <li><strong>The seed frames on the raw roll.</strong> The seed rolls a camera style (<code>rand() % 4</code>) and frames on it before the category arm narrows the byte (Magic stores <code>0</code>), so a cast&rsquo;s seed pass and its <code>0x28</code> pass can aim the camera at different yaws; a retail recording of Nova&rsquo;s Scythe Wind shows the seed pass heading for one and <code>0x28</code> re-arming toward the other.</li>
-    <li><strong>Run.</strong> <code>0x64</code> rolls the <a href="battle-formulas.html#escape-example">escape</a>, raises the outcome line (record <code>0x43</code>) and takes the other party members out of the round, so one Run is one roll. A failed run returns to <code>0x50</code> (turn consumed, battle continues); a success enters <code>0x66</code>, which stages a 64-frame fade, raises the battle-end signal and parks.</li>
-    <li><strong>Wipe arm.</strong> The <code>0x5A</code> victory arm stages the win pose off the acting actor&rsquo;s party slot, re-picking a living member only when the actor is dead. Retail is safe because the wipe scan and the scheduler share one liveness predicate; the randomizer&rsquo;s enemy-ally charm widens that mask and breaks it (<a href="battle.html#charm-softlock">charm softlock</a>).</li>
-    <li><strong>Effects are indirect.</strong> The machine calls the UI-element spawner with an element id (<code>0x07</code>, <code>0x0F</code>, <code>0x34</code>, &hellip;) and the <a href="effect-vm.html">effect VM</a> resolves it to sprite spawns. That path draws the 2D layer; the 3D summon is a separate mechanism below.</li>
-    <li><strong>Two known parks.</strong> The <code>0x51</code> HP-bar settle gate and the <code>0x19</code> attack-approach range poll can wait forever under the wrong seeding; both are dissected in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action.md" target="_blank" rel="noopener">full doc</a> and the <a href="../writeups/gaza-orbit-softlock.html">Gaza write-up</a>.</li>
-    <li><strong>A button press cuts two waits short.</strong> State <code>0x52</code> - entered from <code>0x51</code> only when the killing blow absorbed a Seru (<code>ctx[+0x269]</code>), countdown re-seeded to <code>0xB4</code> - holds the &ldquo;acquired the power of&rdquo; banner; a newly-pressed button (<code>_DAT_8007B874</code>, the pad&rsquo;s press edge, not a screen-shake word) clamps its countdown to <code>0x13</code>. The failed-run wait <code>0x65</code> zeroes its countdown on a new press <em>or</em> a button held through the pad pump&rsquo;s 32-vsync ring (<code>_DAT_8007B874 | _DAT_8007B938</code>, <code>0x801E5978..0x801E59A0</code>), and the level-up banner&rsquo;s skip reads the same pair; the Seru-absorb skip takes the press alone. Because the frame driver <a href="battle-formulas.html#discarded-draw">draws <code>rand()</code> once a pass</a>, these skips also move every later roll.</li>
+    <li><strong>Magic</strong> seeds <code>0x28</code>, but a low-class, low-id spell (class byte <code>&lt; 0x14</code> and id <code>&lt; 0x65</code>) takes <code>0x3C</code>.</li>
+    <li><strong>Item</strong> seeds <code>0x3C</code>, but items <code>0x98</code> / <code>0x99</code> take <code>0x28</code>.</li>
+    <li><strong>Player Seru magic</strong> (<code>0x81+</code>) always takes <code>0x28</code>.</li>
   </ul>
+  <p>The choice picks animation and timing, not cost.</p>
+
+  <h3 id="ctx0xd---the-per-action-camera-angle-variant">The seed frames the camera before the category narrows its roll</h3>
+  <p>The seed rolls a camera style (<code>rand() % 4</code>) and frames on it before the category arm narrows the byte (Magic stores <code>0</code>). A cast&rsquo;s seed pass and its <code>0x28</code> pass can therefore aim the camera at different yaws. A retail recording of Nova&rsquo;s Scythe Wind shows the seed pass heading for one yaw and <code>0x28</code> re-arming toward the other.</p>
+
+  <h3>One Run is one roll</h3>
+  <p>State <code>0x64</code> rolls the <a href="battle-formulas.html#escape-example">escape</a>, raises the outcome line (record <code>0x43</code>) and takes the other party members out of the round, so one Run is one roll. The two outcomes part there:</p>
+  <ul class="bullets">
+    <li><strong>A failed run</strong> returns to <code>0x50</code>: the turn is consumed and the battle continues.</li>
+    <li><strong>A success</strong> enters <code>0x66</code>, which stages a 64-frame fade, raises the battle-end signal and parks.</li>
+  </ul>
+
+  <h3>A button press cuts two waits short</h3>
+  <p>Two countdown states listen to the pad, and they do not listen the same way:</p>
+  <ul class="bullets">
+    <li><strong>The Seru-absorb banner, state <code>0x52</code>.</strong> The state is entered from <code>0x51</code> only when the killing blow absorbed a Seru (<code>ctx[+0x269]</code>), with the countdown re-seeded to <code>0xB4</code>, and it holds the &ldquo;acquired the power of&rdquo; banner. A newly-pressed button (<code>_DAT_8007B874</code>, the pad&rsquo;s press edge, not a screen-shake word) clamps its countdown to <code>0x13</code>. This skip takes the press alone.</li>
+    <li><strong>The failed-run wait, state <code>0x65</code>.</strong> It zeroes its countdown on a new press <em>or</em> a button held through the pad pump&rsquo;s 32-vsync ring (<code>_DAT_8007B874 | _DAT_8007B938</code>, <code>0x801E5978..0x801E59A0</code>). The level-up banner&rsquo;s skip reads the same pair.</li>
+  </ul>
+  <p>Because the frame driver <a href="battle-formulas.html#discarded-draw">draws <code>rand()</code> once a pass</a>, these skips also move every later roll.</p>
+
+  <aside class="callout callout-warn">
+    <p class="callout-title">Two places the machine can hang, and one arm that trusts its caller</p>
+    <p><strong>Two known parks.</strong> The <code>0x51</code> HP-bar settle gate and the <code>0x19</code> attack-approach range poll can wait forever under the wrong seeding; both are dissected in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-action.md" target="_blank" rel="noopener">full doc</a> and the <a href="../writeups/gaza-orbit-softlock.html">Gaza write-up</a>.</p>
+    <p><strong>Wipe arm.</strong> The <code>0x5A</code> victory arm stages the win pose off the acting actor&rsquo;s party slot, re-picking a living member only when the actor is dead. Retail is safe because the wipe scan and the scheduler share one liveness predicate; the randomizer&rsquo;s enemy-ally charm widens that mask and breaks it (<a href="battle.html#charm-softlock">charm softlock</a>).</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="attack-walkthrough">
   <h2>One attack, state by state</h2>
   <p>The attack band is the one most turns take. A party member's committed Attack plays out like this:</p>
-  <ol class="steps">
-    <li><b>0x14 Face</b><span>turn toward the target, range check; already in reach skips to the strike loop</span></li>
-    <li><b>0x19 Close in</b><span>hold until the range check passes (a monster walks via <code>0x15</code>&ndash;<code>0x18</code>, its walk clip&rsquo;s root motion carrying it)</span></li>
-    <li><b>0x1E Strike loop</b><span>one queue byte per swing clip: direction, art starter or art; a counterattack can redirect here</span></li>
-    <li><b>0x1F Recover</b><span>recover pose; wait for the advance-done flag to clear</span></li>
-    <li><b>0x20 Return</b><span>hold for the last swing&rsquo;s clip, then the target&rsquo;s reaction; the pass the last art clip ends, every slot&rsquo;s animation rate returns to normal (<code>FUN_801E93C8</code>)</span></li>
-    <li><b>0x50&ndash;0x52 Done</b><span>auto-revive, Spirit +8, HUD teardown, Seru-absorb banner hold</span></li>
-    <li><b>0x5A Gate</b><span>wipe check, then the next actor or the round end</span></li>
+  <ol class="seq">
+    <li><strong>0x14 Face target.</strong> Turn toward the target, range check; already in reach skips to the strike loop.</li>
+    <li><strong>0x19 Short step.</strong> Hold until the range check passes (a monster walks via <code>0x15</code>&ndash;<code>0x18</code>, its walk clip&rsquo;s root motion carrying it).</li>
+    <li><strong>0x1E Strike loop.</strong> One queue byte per swing clip: direction, art starter or art; a counterattack can redirect here.</li>
+    <li><strong>0x1F Recovery wait.</strong> Recover pose; wait for the advance-done flag to clear.</li>
+    <li><strong>0x20 Return.</strong> Hold for the last swing&rsquo;s clip, then the target&rsquo;s reaction; the pass the last art clip ends, every slot&rsquo;s animation rate returns to normal (<code>FUN_801E93C8</code>).</li>
+    <li><strong>0x50&ndash;0x52 Done.</strong> Auto-revive, Spirit +8, HUD teardown, Seru-absorb banner hold.</li>
+    <li><strong>0x5A Gate.</strong> Wipe check, then the next actor or the round end.</li>
   </ol>
-  <p><strong>Every reaction turns the defender.</strong> When a melee strike commits its reaction (<code>0x801EEC34..0x801EECBC</code>), the defender&rsquo;s heading is set to the bearing of the attacker, block included, and nothing turns it back: a struck monster keeps that heading until its own action recomputes it, and its knockback steps along it. The port does the same in <code>World::commit_melee_reaction</code>.</p>
-  <p><strong>A struck body slides by what it played.</strong> The same commit flags the defender for an immediate re-commit, and its next animation tick cuts the clip it is leaving (<code>FUN_80047430</code>, <code>0x80047940</code>): the body steps along its new heading by that clip&rsquo;s end displacement (entry <code>+0x0E</code>), scaled by how far through the clip it got. A guarding member hit three times mid-block slides back a share of the block each time, and the attacker walks after it: in the Theeder strike film Vahn steps 140 units per hit, and Theeder follows him down the stage.</p>
-  <p><strong>A cast clip&rsquo;s burst rides with its caster.</strong> The clip&rsquo;s effect script seats some effects as a tracked handle (table codes <code>0xA</code>, <code>0x2D</code>, <code>0x2E</code>), and every animation tick re-seats that part at the acting actor, its offset turned by the actor&rsquo;s current facing (<code>FUN_801DEA50</code>, <code>0x801DEA50..0x801DEBEC</code>). Songi steps forward through Hyper Wave and the ray burst at his chest comes with him; a part seated only once would stand behind him.</p>
-  <p><strong>The slide starts on the defender&rsquo;s own next tick.</strong> A clip&rsquo;s root motion is stepped by the entry the body holds once its own tick has made its commits (the speed read at <code>0x80047D34</code>), and the party&rsquo;s bodies tick ahead of the monsters&rsquo;. A monster&rsquo;s blow therefore lands on a party member that has already stepped this frame on whatever it was playing: the block&rsquo;s or flinch&rsquo;s backstep begins a frame later, behind the cut. A monster struck by a party member ticks after its attacker and backs off on the blow&rsquo;s own frame. In the Gilium Lv3 strike film Vahn&rsquo;s block ends on the frame the fourth swing lands, so he stands on idle for that frame and slides from the next; the port (<code>BattleState::anim_slice_roots</code>) steps the entry each body ticked on.</p>
+
+  <figure class="diagram">
+    <svg viewBox="0 0 880 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The attack band. State 0x14 faces the target and runs the range check, then takes one of three routes to the strike loop 0x1E: a monster with a walk entry goes through 0x15 windup, 0x16 advance, 0x17 close-range and 0x18 strike; a party member or a monster with no walk entry holds in 0x19 until the range is zero; an attacker already in range goes straight there. The strike loop stages one queue byte per swing and leaves on the 0x00 terminator to 0x1F recovery wait, then 0x20 return, then the Done band at 0x50.">
+      <defs><marker id="ba-atk-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="200" y="20" text-anchor="start">monster with a walk entry</text>
+      <rect class="dg-node" x="200" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="312" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="424" y="30" width="104" height="56" rx="4"/>
+      <rect class="dg-node" x="536" y="30" width="104" height="56" rx="4"/>
+      <text class="dg-label" x="252" y="53">0x15 Windup</text><text class="dg-sub" x="252" y="71">walk staged</text>
+      <text class="dg-label" x="364" y="53">0x16 Advance</text><text class="dg-sub" x="364" y="71">until in range</text>
+      <text class="dg-label" x="476" y="53">0x17 Close</text><text class="dg-sub" x="476" y="71">clip commits</text>
+      <text class="dg-label" x="588" y="53">0x18 Strike</text><text class="dg-sub" x="588" y="71">close-in ends</text>
+      <path class="dg-edge" d="M304 58 L310 58" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M416 58 L422 58" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M528 58 L534 58" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-accent" x="20" y="130" width="150" height="56" rx="4"/>
+      <text class="dg-label" x="95" y="153">0x14 Face target</text><text class="dg-sub" x="95" y="171">range check</text>
+      <path class="dg-edge" d="M95 130 L95 58 L198 58" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="418" y="122" text-anchor="middle">party member, or a monster with no walk entry</text>
+      <rect class="dg-node-warn" x="312" y="130" width="212" height="56" rx="4"/>
+      <text class="dg-label" x="418" y="153">0x19 Short step</text><text class="dg-sub" x="418" y="171">holds until range is 0</text>
+      <path class="dg-edge" d="M170 158 L310 158" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M524 158 L678 158" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-accent" x="680" y="130" width="170" height="56" rx="4"/>
+      <text class="dg-label" x="765" y="153">0x1E Strike loop</text><text class="dg-sub" x="765" y="171">one queue byte a swing</text>
+      <path class="dg-edge" d="M640 58 L740 58 L740 128" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M850 146 C872 146 872 172 852 172" marker-end="url(#ba-atk-arrow)"/>
+      <path class="dg-edge" d="M60 186 L60 222 L710 222 L710 188" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="385" y="240" text-anchor="middle">already in range</text>
+      <rect class="dg-node" x="680" y="270" width="170" height="50" rx="4"/>
+      <text class="dg-label" x="765" y="291">0x1F Recovery wait</text><text class="dg-sub" x="765" y="308">stage latch clears</text>
+      <path class="dg-edge" d="M800 186 L800 268" marker-end="url(#ba-atk-arrow)"/>
+      <text class="dg-edge-label" x="808" y="236" text-anchor="start">0x00</text>
+      <rect class="dg-node" x="450" y="270" width="180" height="50" rx="4"/>
+      <text class="dg-label" x="540" y="291">0x20 Return</text><text class="dg-sub" x="540" y="308">last clip, then reaction</text>
+      <path class="dg-edge" d="M680 295 L632 295" marker-end="url(#ba-atk-arrow)"/>
+      <rect class="dg-node-ok" x="220" y="270" width="180" height="50" rx="4"/>
+      <text class="dg-label" x="310" y="291">0x50 Done band</text><text class="dg-sub" x="310" y="308">cleanup, then the gate</text>
+      <path class="dg-edge" d="M450 295 L402 295" marker-end="url(#ba-atk-arrow)"/>
+    </svg>
+    <figcaption>The three ways from <code>0x14</code> to the strike loop. On the top route the monster&rsquo;s walk clip carries it in. <code>0x19</code> has no movement code and no timeout, so it relies on the staged clip to carry the attacker in. The strike loop repeats until it reads the queue&rsquo;s <code>0x00</code> terminator.</figcaption>
+  </figure>
+
+  <h3>How the attacker closes the distance</h3>
+  <p>A monster walks in through <code>0x15</code>&ndash;<code>0x18</code>. On arrival a walking monster shoves its <em>target</em> back to the range boundary, not itself forward.</p>
+  <p>When the monster&rsquo;s action table has no walk entry it falls back to the party&rsquo;s <code>0x19</code> path, which has no movement code and no timeout: if nothing else closes the distance it waits forever - the root of the <code>0x19</code> park.</p>
+  <p>A counterattack fires on the attacker&rsquo;s first frame when the target chose Attack, carries the Counterattack passive and won the picker&rsquo;s coin flip: the target becomes the active actor and swings first.</p>
+
+  <h3>What a hit does to the body it lands on</h3>
+  <p>The state bodies never start a struck combatant&rsquo;s animation themselves. A <strong>clip</strong> is one animation, and each body runs its own <strong>animation tick</strong> once a frame; a hit leaves a request on the defender, and the defender&rsquo;s next tick acts on it. The rules below follow from that hand-off and from the order the bodies tick in (the party&rsquo;s before the monsters&rsquo;).</p>
+
+  <p><strong>A hit only stages its reaction.</strong> Neither the strike kernel nor the damage primitive starts the struck body&rsquo;s clip. Each writes the reaction into the body&rsquo;s staged-clip byte and raises its commit flags, and the body&rsquo;s own next animation tick commits it, after that tick has advanced and walked the clip it is leaving.</p>
+  <p>The tick order decides which frame the flinch starts on. A party member struck by a monster has already ticked when the blow lands, so its flinch starts a frame later. A monster struck by a party member ticks after its attacker and flinches on the blow&rsquo;s frame. The port holds the stage on the body (<code>Actor::battle_reaction_stage</code>) and commits it in that body&rsquo;s slice of the animation walk.</p>
+  <p class="provenance">Staging stores: <code>0x801EEC6C..0x801EEC84</code>, <code>0x80042118..0x80042170</code>.</p>
+
+  <p><strong>Every reaction turns the defender.</strong> When a melee strike commits its reaction, the defender&rsquo;s heading is set to the bearing of the attacker, block included, and nothing turns it back. A struck monster keeps that heading until its own action recomputes it, and its knockback steps along it. The port does the same in <code>World::commit_melee_reaction</code>.</p>
+  <p class="provenance">Reaction commit: <code>0x801EEC34..0x801EECBC</code>.</p>
+
+  <p><strong>A struck body slides by what it played.</strong> The same commit flags the defender for an immediate re-commit, and its next animation tick cuts the clip it is leaving. The body steps along its new heading by that clip&rsquo;s end displacement (entry <code>+0x0E</code>), scaled by how far through the clip it got.</p>
+  <p>A guarding member hit three times mid-block slides back a share of the block each time, and the attacker walks after it: in the Theeder strike film Vahn steps 140 units per hit, and Theeder follows him down the stage.</p>
+  <p class="provenance">Clip cut: <code>FUN_80047430</code>, <code>0x80047940</code>.</p>
+
+  <p><strong>The slide starts on the defender&rsquo;s own next tick.</strong> A clip&rsquo;s root motion is stepped by the entry the body holds once its own tick has made its commits (the speed read at <code>0x80047D34</code>), and the party&rsquo;s bodies tick ahead of the monsters&rsquo;.</p>
+  <ul class="bullets">
+    <li>A monster&rsquo;s blow therefore lands on a party member that has already stepped this frame on whatever it was playing: the block&rsquo;s or flinch&rsquo;s backstep begins a frame later, behind the cut.</li>
+    <li>A monster struck by a party member ticks after its attacker and backs off on the blow&rsquo;s own frame.</li>
+  </ul>
+  <p>In the Gilium Lv3 strike film Vahn&rsquo;s block ends on the frame the fourth swing lands, so he stands on idle for that frame and slides from the next. The port (<code>BattleState::anim_slice_roots</code>) steps the entry each body ticked on.</p>
+
   <p><strong>A locked clip refuses the reaction.</strong> The cut skips an entry whose lock byte <code>+0x76</code> is set (<code>0x80047940</code>), and that clip&rsquo;s natural end then commits idle over the staged reaction (<code>0x80047B44</code>), so the reaction never plays. No flinch, block, knockdown or get-up entry is locked; the locked entries are some monsters&rsquo; walks and attack clips, so this is a body struck inside its own swing.</p>
-  <p><strong>A hit only stages its reaction.</strong> Neither the strike kernel nor the damage primitive starts the struck body&rsquo;s clip: each writes the reaction into the body&rsquo;s staged-clip byte and raises its commit flags (<code>0x801EEC6C..0x801EEC84</code>, <code>0x80042118..0x80042170</code>), and the body&rsquo;s own next animation tick commits it, after that tick has advanced and walked the clip it is leaving. A party member struck by a monster has already ticked when the blow lands, so its flinch starts a frame later; a monster struck by a party member ticks after its attacker and flinches on the blow&rsquo;s frame. The port holds the stage on the body (<code>Actor::battle_reaction_stage</code>) and commits it in that body&rsquo;s slice of the animation walk.</p>
+
+  <h3>Two things an animation tick does that the state bodies rely on</h3>
+  <p id="the-per-action-effect-script-fun_801dea50"><strong>A cast clip&rsquo;s burst rides with its caster.</strong> The clip&rsquo;s effect script seats some effects as a tracked handle (table codes <code>0xA</code>, <code>0x2D</code>, <code>0x2E</code>), and every animation tick re-seats that part at the acting actor, its offset turned by the actor&rsquo;s current facing. Songi steps forward through Hyper Wave and the ray burst at his chest comes with him; a part seated only once would stand behind him.</p>
+  <p class="provenance">Re-seat: <code>FUN_801DEA50</code>, <code>0x801DEA50..0x801DEBEC</code>.</p>
   <p><strong>A clip&rsquo;s last tick still fires its late records.</strong> The cue, hit and effect walks read the animation cursor as that tick&rsquo;s advance left it, before the natural-end test, so on the tick a clip ends they see the frame count, one past the last keyframe. A record gated there fires as the clip ends: a get-up&rsquo;s dust, some monsters&rsquo; walk sparks once a cycle, and the effect a party member&rsquo;s get-up and flinches spawn.</p>
-  <p>When the monster&rsquo;s action table has no walk entry it falls back to the party&rsquo;s <code>0x19</code> path, which has no movement code and no timeout: if nothing else closes the distance it waits forever - the root of the <code>0x19</code> park. On arrival a walking monster shoves its <em>target</em> back to the range boundary, not itself forward. A counterattack fires on the attacker&rsquo;s first frame when the target chose Attack, carries the Counterattack passive and won the picker&rsquo;s coin flip: the target becomes the active actor and swings first.</p>
 </section>
 
 <section class="doc-section" id="summon-overlay">
-  <h2>Seru-magic summons</h2>
-  <p>When a character casts a Seru spell, the creature that appears is not in the battle overlay: the cast state pages a small <strong>per-summon code overlay</strong> off the disc into slot B (<code>0x801F69D8</code>, above the resident battle overlay) while the cast band waits. That is why every summon has its own PROT entry and why a mid-cast save state holds an extra chunk of code.</p>
+  <h2>Seru-magic summons load their own code</h2>
+  <p>When a character casts a Seru spell, the creature that appears is not in the battle overlay: the cast state pages a small <strong>per-summon code overlay</strong> off the disc into slot B (<code>0x801F69D8</code>, above the resident battle overlay) while the cast band waits. That is why every summon has its own PROT entry and why a mid-cast save state holds an extra chunk of code. This page calls such an overlay a <strong>stager</strong>, because what it does is place the summon&rsquo;s parts on the stage.</p>
+  <p>Which entry is paged depends on the kind of cast:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Cast</th><th>Spell ids</th><th>Loader argument</th><th>Extraction entries</th></tr></thead>
@@ -141,20 +250,40 @@
     </tbody>
   </table>
   </div>
-  <p>The loader resolves its argument in the raw TOC (<code>+ 0x381</code>), which is extraction entry <code>+ 0x37F</code> (<a href="../formats/prot.html">PROT</a>). The player and enemy arms of the same spell ship separate stagers. What a stager contains:</p>
+  <p>The loader resolves its argument in the raw TOC (<code>+ 0x381</code>), which is extraction entry <code>+ 0x37F</code> (<a href="../formats/prot.html">PROT</a>). The player and enemy arms of the same spell ship separate stagers.</p>
+
+  <h3>What a stager contains</h3>
   <ul class="bullets">
     <li><strong>No mesh geometry.</strong> The meshes are the separately loaded 30-entry model library <code>etmd.dat</code> (extraction 0871) that the battle loader registers at battle init; the flame atlas <code>etim.dat</code> is 0870 (<a href="../formats/effect.html#befect-cluster">effect cluster</a>).</li>
-    <li><strong>Part records</strong> - <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code> - handed to the executable&rsquo;s part-stager, which spawns a part-actor per record: <code>model_sel &ge; 0</code> seats a library mesh, <code>-1</code> is a transform node, <code>0x4000</code> / <code>0x4001</code> are special render modes. Parser <code>legaia_overlay_images::summon_overlay</code>.</li>
+    <li><strong>Part records</strong> - <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code> - handed to the executable&rsquo;s part-stager, which spawns a part-actor per record. The first word selects what the part is:
+      <ul>
+        <li><code>model_sel &ge; 0</code> seats a library mesh;</li>
+        <li><code>-1</code> is a transform node;</li>
+        <li><code>0x4000</code> / <code>0x4001</code> are special render modes.</li>
+      </ul>
+      Parser: <code>legaia_overlay_images::summon_overlay</code>.</li>
     <li><strong>Motion is geometric.</strong> Gimard&rsquo;s flame is eight RNG-seeded part-actors moving; the palette is byte-identical across animation-distinct frames.</li>
     <li><strong>The player summon draws as an ordinary battle actor</strong> through the TRS-keyframe pipeline, like any monster; the part records drive the stager, not the draw. The port seats each summon&rsquo;s own body and clips the same way on both hosts (<code>summon::summon_spawn_asset</code>), and streams the cast&rsquo;s own <a href="../formats/summon-readef.html#pages-in-vram"><code>summon.dat</code> texture pages</a> into VRAM when the stager arms.</li>
   </ul>
   <details class="disclosure">
     <summary>Details: stager internals, enemy stagers, the record-table trim</summary>
     <div class="disclosure-body">
-      <p>Case <code>0x29</code> of the outer machine performs the load when the queued spell id is in the player block: it advances to <code>0x32</code>, stores the per-summon effect-data pointer <code>(&amp;PTR_s_re_check_801f6734)[id - 0x81]</code> into <code>_DAT_8007BA2C</code>, and calls overlay loader B with <code>id - 0x79</code>. Every player id <code>0x81..=0x8B</code> and eight of ten evolved ids are capture-pinned mid-cast (<code>0x90</code> / <code>0x91</code> predicted).</p>
-      <p>Stagers spawn through <code>FUN_80021B04(world_pos, render_slots, record_ptr, 0x1000)</code>, directly or via the pool wrapper <code>FUN_80050ED4</code> (stores the actor in the 0x60-slot pool at <code>DAT_801C90F0</code>). In the spell-<code>0x83</code> slot (extraction 905), <code>FUN_801F16A0</code> phase 0 loops eight spawns with <code>rand()</code>-seeded actor fields (<code>+0xB4 = rng % 15 + 16</code>, <code>+0xB6 = rng % 255 + 512</code>); the record pointers resolve to file <code>0x180C..0x1E00</code> under the slot-B base. The <code>jal</code> into the move VM lives in the executable&rsquo;s stager, not the overlay.</p>
-      <p>A live Gimard cast shows the overlay&rsquo;s own scene-graph entry at 0 calls while the battle per-actor draw runs in exact lockstep with the TRS-keyframe decoder, once per live actor per frame - the player summon is a battle actor. The active flame is library mesh <code>DAT_8007C018[26]</code>, one of ten fire-textured meshes (CLUT row 478), drawn Gouraud-textured off the resident <code>etim</code> page at (832, 256). The enemy Fire Tail is a single move-VM part-actor over a record in the battle overlay&rsquo;s effect-prototype table (<code>0x801F6324</code>, 61 pointers &rarr; 54 unique records); PROT 0900&rsquo;s screen-widget family stays dormant outside the ending scenes.</p>
-      <p><strong>Trim before counting.</strong> Extraction <code>.BIN</code>s for stagers over-read into their neighbours; an entry&rsquo;s own content is <code>(next_start_lba &minus; start_lba) &times; 0x800</code> bytes (<code>unique_content_len</code>; Cort mid-cast saves pin 0938 &rarr; <code>0x1800</code>, 0940 / 0944 / 0961 &rarr; <code>0x2000</code>, 0962 &rarr; <code>0x2800</code>, 0966 &rarr; <code>0x4000</code>). Trimmed, every record&rsquo;s first word is <code>-1</code>, a small mesh index, or <code>0x4000</code>. The <code>0x4000</code> render-mode records sit in five player stagers (Palma 0928, Mule 0929, Jedo 0931, Aluru 0916, Iota 0921); no live capture has seated one, so those render modes&rsquo; draw behaviour is open.</p>
+      <p><strong>The load.</strong> Case <code>0x29</code> of the outer machine performs the load when the queued spell id is in the player block. It does three things:</p>
+      <ul class="bullets">
+        <li>advances to <code>0x32</code>;</li>
+        <li>stores the per-summon effect-data pointer <code>(&amp;PTR_s_re_check_801f6734)[id - 0x81]</code> into <code>_DAT_8007BA2C</code>;</li>
+        <li>calls overlay loader B with <code>id - 0x79</code>.</li>
+      </ul>
+      <p>Every player id <code>0x81..=0x8B</code> and eight of ten evolved ids are capture-pinned mid-cast (<code>0x90</code> / <code>0x91</code> predicted).</p>
+      <p><strong>The spawns.</strong> Stagers spawn through <code>FUN_80021B04(world_pos, render_slots, record_ptr, 0x1000)</code>, directly or via the pool wrapper <code>FUN_80050ED4</code> (stores the actor in the 0x60-slot pool at <code>DAT_801C90F0</code>). The <code>jal</code> into the move VM lives in the executable&rsquo;s stager, not the overlay.</p>
+      <p>In the spell-<code>0x83</code> slot (extraction 905), <code>FUN_801F16A0</code> phase 0 loops eight spawns with <code>rand()</code>-seeded actor fields (<code>+0xB4 = rng % 15 + 16</code>, <code>+0xB6 = rng % 255 + 512</code>); the record pointers resolve to file <code>0x180C..0x1E00</code> under the slot-B base.</p>
+      <p><strong>The draw.</strong> A live Gimard cast shows the overlay&rsquo;s own scene-graph entry at 0 calls while the battle per-actor draw runs in exact lockstep with the TRS-keyframe decoder, once per live actor per frame - the player summon is a battle actor. The active flame is library mesh <code>DAT_8007C018[26]</code>, one of ten fire-textured meshes (CLUT row 478), drawn Gouraud-textured off the resident <code>etim</code> page at (832, 256).</p>
+      <p><strong>Enemy stagers.</strong> The enemy Fire Tail is a single move-VM part-actor over a record in the battle overlay&rsquo;s effect-prototype table (<code>0x801F6324</code>, 61 pointers &rarr; 54 unique records); PROT 0900&rsquo;s screen-widget family stays dormant outside the ending scenes.</p>
+      <aside class="callout callout-trap">
+        <p class="callout-title">Trim before counting</p>
+        <p>Extraction <code>.BIN</code>s for stagers over-read into their neighbours; an entry&rsquo;s own content is <code>(next_start_lba &minus; start_lba) &times; 0x800</code> bytes (<code>unique_content_len</code>; Cort mid-cast saves pin 0938 &rarr; <code>0x1800</code>, 0940 / 0944 / 0961 &rarr; <code>0x2000</code>, 0962 &rarr; <code>0x2800</code>, 0966 &rarr; <code>0x4000</code>).</p>
+        <p>Trimmed, every record&rsquo;s first word is <code>-1</code>, a small mesh index, or <code>0x4000</code>. The <code>0x4000</code> render-mode records sit in five player stagers (Palma 0928, Mule 0929, Jedo 0931, Aluru 0916, Iota 0921); no live capture has seated one, so those render modes&rsquo; draw behaviour is open.</p>
+      </aside>
     </div>
   </details>
   <details class="disclosure">
@@ -173,11 +302,22 @@
 
 <section class="doc-section" id="arts-trigger">
   <h2>The action queue and Tactical Arts triggers</h2>
-  <p>What the player types on the D-pad becomes a flat list of action bytes before the machine sees it: the per-actor byte stream at <code>actor[+0x1DF..+0x1F2]</code>. Miracle Arts and Super Arts are pattern matches on that list, which is why the right arrows in the right order &ldquo;upgrade&rdquo; a chain into a named combo. The queue builder runs both passes, in this order, when the seed state commits the turn:</p>
-  <ol class="bullets">
-    <li><strong>Miracle Art match.</strong> Two conditions, both required. The slot&rsquo;s Miracle marker <code>ctx[+0x25F + slot]</code> has to be set &mdash; it is raised once per battle, when the party actor is seated, from the acting character&rsquo;s Ra-Seru equipment byte, not by anything the player types. And the command string has to equal the character&rsquo;s Miracle string (Vahn&rsquo;s Craze: <code>R D L U L U R D L</code>). Then the whole queue becomes the replacement string: four directions, the <code>SpecialStarter</code> byte, then the arts.</li>
+  <p>What the player types on the D-pad becomes a flat list of action bytes before the machine sees it: the per-actor byte stream at <code>actor[+0x1DF..+0x1F2]</code>, the <strong>action queue</strong> (<a href="battle-action-queue.html">its own page</a>). Miracle Arts and Super Arts are pattern matches on that list, which is why the right arrows in the right order &ldquo;upgrade&rdquo; a chain into a named combo.</p>
+
+  <h3>The queue builder rewrites a chain in two passes</h3>
+  <p>The queue builder runs both passes, in this order, when the seed state commits the turn:</p>
+  <ol class="seq">
+    <li><p><strong>Miracle Art match.</strong> Two conditions, both required.</p>
+      <ul class="bullets">
+        <li>The slot&rsquo;s Miracle marker <code>ctx[+0x25F + slot]</code> has to be set &mdash; it is raised once per battle, when the party actor is seated, from the acting character&rsquo;s Ra-Seru equipment byte, not by anything the player types.</li>
+        <li>The command string has to equal the character&rsquo;s Miracle string (Vahn&rsquo;s Craze: <code>R D L U L U R D L</code>).</li>
+      </ul>
+      <p>Then the whole queue becomes the replacement string: four directions, the <code>SpecialStarter</code> byte, then the arts.</p></li>
     <li><strong>Super Art tail replace.</strong> For each chained art the builder walks the character&rsquo;s five Super <code>find</code> patterns; a match on the queue tail is replaced by the <code>replace</code> tail ending in the finisher. The match needs the find&rsquo;s last art to be the queue&rsquo;s last action, and every participating art to have paid AP.</li>
   </ol>
+  <p>The Super pass applies <strong>once</strong> and takes the first matching row in resident-table order &mdash; not to a fixpoint, and not the longest match.</p>
+  <p>Both passes read tables that live in the battle overlay:</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Resident table (battle overlay)</th><th>Address</th><th>Layout</th></tr></thead>
     <tbody>
@@ -187,23 +327,58 @@
       <tr><td>Byte codes</td><td>-</td><td><code>0x0C</code> / <code>0x0D</code> / <code>0x0E</code> / <code>0x0F</code> = Left / Right / Down / Up; <code>0x19</code> art starter; <code>0x1A</code> SpecialStarter</td></tr>
     </tbody>
   </table>
-  <p>Every string is capture-validated byte for byte against <code>legaia_art</code>&rsquo;s tables, and a Vahn Tri-Somersault capture&rsquo;s queue tail <code>19 27 0F 19 1F 0E 1A 2B 2B 2B</code> equals its modelled <code>replace</code>. The Super pass applies <strong>once</strong> and takes the first matching row in resident-table order &mdash; not to a fixpoint, and not the longest match.</p>
-  <p><strong>Why a saved chain is not enough.</strong> The connector direction after each art is per-combo data - Vahn&rsquo;s <code>0x27</code> is followed by <code>0F</code> in Tri-Somersault but <code>0E</code> in Power Slash - so recognising a Super from a list of named arts means tokenising the arrows into arts first and tail-matching the art ordering, not comparing raw strings.</p>  <p><strong>Strikes.</strong> The attack chain walks the queue one swing per animation clip. Each swing stages its own power byte, hit timing, hit cue and status effect; damage lands on the clip&rsquo;s authored hit events through the <a href="battle-formulas.html#physical-damage">melee kernel</a>, never in the state body.</p>  <details class="disclosure">
+  </div>
+  <p>Every string is capture-validated byte for byte against <code>legaia_art</code>&rsquo;s tables, and a Vahn Tri-Somersault capture&rsquo;s queue tail <code>19 27 0F 19 1F 0E 1A 2B 2B 2B</code> equals its modelled <code>replace</code>.</p>
+
+  <aside class="callout callout-trap">
+    <p class="callout-title">Why a saved chain is not enough</p>
+    <p>The connector direction after each art is per-combo data - Vahn&rsquo;s <code>0x27</code> is followed by <code>0F</code> in Tri-Somersault but <code>0E</code> in Power Slash - so recognising a Super from a list of named arts means tokenising the arrows into arts first and tail-matching the art ordering, not comparing raw strings.</p>
+  </aside>
+
+  <h3>How the queue becomes strikes</h3>
+  <p>The attack chain walks the queue one swing per animation clip. Each swing stages its own power byte, hit timing, hit cue and status effect; damage lands on the clip&rsquo;s authored hit events through the <a href="battle-formulas.html#physical-damage">melee kernel</a>, never in the state body.</p>
+  <details class="disclosure">
     <summary>History: the ctx[+0x274] queue hypothesis</summary>
     <div class="disclosure-body"><p>The queue was once placed at <code>ctx[+0x274]</code>. A capture showed that word is the turn-order active-actor index; the queue is the per-actor stream at <code>actor[+0x1DF..+0x1F2]</code>, confirmed by the Noa Miracle and Vahn Tri-Somersault captures (<a href="../tooling/index.html">super-art queue capture</a>).</p></div>
   </details>
+
   <h3 id="spirit-run-live-menu">Spirit and Run</h3>
-  <p><strong>Spirit</strong> (category 4, states <code>0x46</code>&ndash;<code>0x48</code>) is a gauge move, not an attack. <code>0x46</code> stages two targets off the actor&rsquo;s own AGL and Spirit gauge: next turn&rsquo;s arts bar becomes <code>min(base AGL &times; 7/5 + 8, 288)</code>, and the Spirit gauge climbs by 32 (35 or 40 with the AP Boost passives), capped at 100. <code>0x47</code> grows both bars on screen; <code>0x48</code> finishes the ramp. The <code>0x300</code> hold <code>0x47</code> arms for the flush never holds it: <code>0x48</code>&rsquo;s compare is the other way round from a drain, so a hold at or above <code>8 &times; step</code> is zeroed on the first pass. The pending category byte <code>+0x1DE == 4</code> is also what the damage kernels read as the guard stance until the round&rsquo;s sweep clears it.</p>
-  <p><strong>Run</strong> (category 5) rolls the <a href="battle-formulas.html#escape-example">escape formula</a> in <code>0x64</code>. On success every downed party member is floored at 1 HP before the teardown - which is why fleeing cures Stone - and the battle ends with no loot. Chicken Heart (passive <code>0x34</code>) scales the party roll &times;1.5 and Chicken King (<code>0x37</code>) forces a tie, both only from <em>living</em> wearers; the scripted-fight flag <code>ctx+0x287</code> blocks both.</p>
-  <p><strong>A committed spell is checked again at the turn.</strong> The Magic menu only lets a member commit a spell it can pay for, and greys Magic under Curse. The queue builder runs once more when the turn arrives: a Magic commit whose caster has been Cursed since the menu, or whose MP has fallen below the spell&rsquo;s price (after the MP-saving accessories), drops to category 0. The member stands for the turn; nothing is cast and no MP is spent. <a href="battle-formulas.html">Battle formulas</a> has the gate.</p>
+  <p><strong>Spirit</strong> (category 4, states <code>0x46</code>&ndash;<code>0x48</code>) is a gauge move, not an attack. Its three states are:</p>
+  <ol class="steps">
+    <li><b>0x46 Stage</b><span>two targets off the actor&rsquo;s own AGL and Spirit gauge</span></li>
+    <li><b>0x47 Grow</b><span>both bars grow on screen</span></li>
+    <li><b>0x48 Finish</b><span>the ramp completes</span></li>
+  </ol>
+  <ul class="bullets">
+    <li><strong>What <code>0x46</code> stages.</strong> Next turn&rsquo;s arts bar becomes <code>min(base AGL &times; 7/5 + 8, 288)</code>, and the Spirit gauge climbs by 32 (35 or 40 with the AP Boost passives), capped at 100.</li>
+    <li><strong>The flush hold never holds.</strong> <code>0x47</code> arms a <code>0x300</code> hold for the flush, but <code>0x48</code>&rsquo;s compare is the other way round from a drain, so a hold at or above <code>8 &times; step</code> is zeroed on the first pass.</li>
+    <li><strong>Spirit is also the guard.</strong> The pending category byte <code>+0x1DE == 4</code> is what the damage kernels read as the guard stance until the round&rsquo;s sweep clears it.</li>
+  </ul>
+  <p><strong>Run</strong> (category 5) rolls the <a href="battle-formulas.html#escape-example">escape formula</a> in <code>0x64</code>.</p>
+  <ul class="bullets">
+    <li><strong>On success</strong> every downed party member is floored at 1 HP before the teardown - which is why fleeing cures Stone - and the battle ends with no loot.</li>
+    <li><strong>Two passives bend the roll.</strong> Chicken Heart (passive <code>0x34</code>) scales the party roll &times;1.5 and Chicken King (<code>0x37</code>) forces a tie, both only from <em>living</em> wearers.</li>
+    <li><strong>A scripted fight blocks both passives</strong> through the scripted-fight flag <code>ctx+0x287</code>.</li>
+  </ul>
+
+  <h3>A committed spell is checked again when its turn arrives</h3>
+  <p>The Magic menu only lets a member commit a spell it can pay for, and greys Magic under Curse. The queue builder runs once more when the turn arrives: a Magic commit whose caster has been Cursed since the menu, or whose MP has fallen below the spell&rsquo;s price (after the MP-saving accessories), drops to category 0.</p>
+  <p>The member stands for the turn; nothing is cast and no MP is spent. <a href="battle-formulas.html">Battle formulas</a> has the gate.</p>
 </section>
 
 <section class="doc-section" id="engine-port">
   <h2>In the port</h2>
-  <p><code>engine-battle-vm::battle_action</code> keeps one enum value per retail state byte (<code>ActionState</code>), so an engine transition trace lines up against a retail capture line by line. <code>step(host, ctx)</code> runs one frame of dispatch; <code>BattleActionHost</code> carries a callback per helper the state bodies call; <code>validate_action</code> ports the executable&rsquo;s 18-arm action validator. <code>engine-core::World</code> composes it into the battle tick.</p>
+  <p><code>engine-battle-vm::battle_action</code> keeps one enum value per retail state byte (<code>ActionState</code>), so an engine transition trace lines up against a retail capture line by line. The pieces are:</p>
+  <ul class="bullets">
+    <li><code>step(host, ctx)</code> runs one frame of dispatch;</li>
+    <li><code>BattleActionHost</code> carries a callback per helper the state bodies call;</li>
+    <li><code>validate_action</code> ports the executable&rsquo;s 18-arm action validator;</li>
+    <li><code>engine-core::World</code> composes it into the battle tick.</li>
+  </ul>
   <details class="disclosure" id="pool-helpers">
     <summary>Details: actor-pool leaf helpers</summary>
     <div class="disclosure-body">
+      <div class="table-wrap">
       <table class="data-table">
         <thead><tr><th>Function</th><th>Does</th></tr></thead>
         <tbody>
@@ -217,12 +392,14 @@
           <tr><td><code>FUN_801DB124</code></td><td>dead-target redirect: re-rolls a living slot on the same side (Attack always; Magic / Item conditionally)</td></tr>
         </tbody>
       </table>
+      </div>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each row names the routine or capture a claim on this page rests on.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>

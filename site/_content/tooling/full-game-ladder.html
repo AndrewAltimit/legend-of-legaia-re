@@ -1,11 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; full-game ladder</div>
   <h1>Full-game ladder: New Game to the credits</h1>
-  <p class="lede">The full-game ladder is the test behind the claim that the port plays the whole story. It asks one question: <strong>from a cold New Game, how far toward the ending credits does the engine get, and where does it stop?</strong> The story is cut into segments between milestones; each segment starts from a real retail save taken at its milestone and is scored on how far the engine gets toward the next one. A separate continuous run plays one New Game straight through on pad input alone. When either falls short, the report names the reason one level down - the script instruction that parked, the door gate that refused, the story flag never set and the disc records that set it - so a stall points at the next thing to fix.</p>
+  <p class="lede">The full-game ladder is the test behind the claim that the port plays the whole story. It asks one question: <strong>from a cold New Game, how far toward the ending credits does the engine get, and where does it stop?</strong> Nobody holds the controller: the test itself decides which buttons to press.</p>
+  <p>It measures two ways. The story is cut into segments between milestones; each segment starts from a real retail save taken at its milestone and is scored on how far the engine gets toward the next one. A separate continuous run plays one New Game straight through on pad input alone.</p>
+  <p>When either falls short, the report names the reason one level down - the script instruction that parked, the door gate that refused, the story flag never set and the disc records that set it - so a stall points at the next thing to fix.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents">
   <h2>At a glance</h2>
+  <p>The whole instrument is one test file, a milestone list and a baseline.</p>
   <dl class="kv">
     <dt>Test</dt><dd><code>crates/engine-shell/tests/full_game_ladder.rs</code> (part C in <code>full_game_ladder/continuous.rs</code>)</dd>
     <dt>Spine</dt><dd><code>scripts/replays/full_game_spine.toml</code> - the milestone list, New Game (<code>opdeene</code>) to the credits crawl (<code>edlast</code>)</dd>
@@ -15,11 +18,30 @@
     <dt>Part C</dt><dd>The continuous run: one New Game, never re-seeded, reloading only its own saves after a wipe</dd>
     <dt>Needs</dt><dd>Your disc (<code>LEGAIA_DISC_BIN</code>), the extracted tree and the save library; without them every part prints <code>[skip]</code> and passes. Anchor bytes are read at test time and never committed.</dd>
   </dl>
-  <p>Three terms recur below. A scene's script records live in <strong>partitions</strong>: <code>P0[n]</code> holds placed props and doors, <code>P1[n]</code> NPC and entry records, <code>P2[n]</code> walk-on and spawned records. A <strong>walk-on band</strong> is a run of tiles that starts a <code>P2</code> record when stepped on. A <strong>story flag</strong> is one bit of the system-flag bank, written like <code>0x227</code>; op <code>0x3F</code> is the field VM's scene change.</p>
+  <h3 id="terms">Words this page uses</h3>
+  <p>The first group is the ladder's own vocabulary; the second is the game's, as the stall reports print it.</p>
+  <dl class="kv terms">
+    <dt>Milestone, spine</dt><dd>A milestone is a point in the main story, named by its scene. The <em>spine</em> is the ordered list of them, New Game to credits.</dd>
+    <dt>Anchor</dt><dd>The real retail save (a memory-card save or an emulator save state) taken at a milestone.</dd>
+    <dt>Segment</dt><dd>The stretch from one milestone to the next.</dd>
+    <dt>To seed</dt><dd>To load a milestone's anchor into the engine, through the engine's own load path, so a segment starts where a retail player stood. (The <em>seed set</em> further down is a different thing: a list of random-number seeds.)</dd>
+    <dt>Tier</dt><dd>How far a segment got, on a five-step scale from <code>none</code> to <code>pad</code>.</dd>
+    <dt>Seated</dt><dd>Placed on a tile directly by the test, without walking there. The <em>seated tier</em> crosses a segment this way: the test stands the player on each door, and the engine does everything that follows from standing there.</dd>
+    <dt>Pad tier</dt><dd>The same segment crossed with controller input only, as a player would.</dd>
+    <dt>The hand</dt><dd>The part of the test that chooses the button presses: the walker that follows a planned path, and the fighter that plays battles. The <em>pad hand</em> plays the pad tier; the <em>continuous hand</em> plays the continuous run.</dd>
+    <dt>Beat, beats pass</dt><dd>A beat is one story event a scene must play (a talk, a boss, a touched prop). The <em>beats pass</em> is the test going round a scene triggering them.</dd>
+    <dt>Part A, B, C</dt><dd>The test's three parts: A checks the spine itself, B is the segmented ladder, C is the continuous run.</dd>
+    <dt>Stream, deal</dt><dd>Every random draw in a run comes off one <code>rand()</code> stream, started from a seed. The <em>deal</em> is what that stream handed out: which fights, which rolls. A change that shifts one draw re-deals everything after it.</dd>
+    <dt>Shortcut</dt><dd>A place where the hand writes the world directly instead of pressing buttons. Each one is named and counted (<a href="#shortcuts">shortcuts</a>).</dd>
+    <dt>Partition</dt><dd>A scene's script records live in partitions: <code>P0[n]</code> holds placed props and doors, <code>P1[n]</code> NPC and entry records, <code>P2[n]</code> walk-on and spawned records.</dd>
+    <dt>Walk-on band</dt><dd>A run of tiles that starts a <code>P2</code> record when stepped on.</dd>
+    <dt>Story flag</dt><dd>One bit of the system-flag bank, written like <code>0x227</code>. Op <code>0x3F</code> is the field VM's scene change.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="relation" data-doc="how-it-relates-to-the-other-ladders">
   <h2>How it relates to the other ladders</h2>
+  <p>The project has several tests that play the game by script. They differ in how much of the story they cover and how deeply.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Instrument</th><th>Question</th></tr></thead>
@@ -35,8 +57,8 @@
 </section>
 
 <section class="doc-section" id="spine" data-doc="the-spine">
-  <h2>The spine</h2>
-  <p>The spine is the main-story milestone sequence. Each milestone names its scene and a <strong>retail anchor</strong>: a save on one of the library's memory cards (card file and save name) or a catalogued save state (scenario label and backup fingerprint). The ladder reads the anchor's <strong>SC save window</strong>, RAM <code>0x80084140..0x80086140</code> - exactly the block a memory card stores (<a href="../formats/save-record.html">save record</a>) - so a card save and a live state yield the same thing: party records, bag, gold, the system-flag bank at <code>0x80085758</code>, the scene label and the field position snapshot.</p>
+  <h2>The spine: the milestones and their retail saves</h2>
+  <p>The spine is the main-story milestone sequence. Each milestone names its scene and a <strong>retail anchor</strong>: a save on one of the library's memory cards (card file and save name) or a catalogued save state (scenario label and backup fingerprint). The ladder reads the anchor's <strong>SC save window</strong>: <code>0x2000</code> bytes from RAM <code>0x80084140</code>, the size of a memory-card save block (<a href="../formats/save-record.html">save record</a>). The game's save composer copies the first <code>0x1A18</code> of those bytes - the <a href="../reference/glossary.html#t-save-block">save block</a>, <code>0x80084140..0x80085B57</code> - to the front of the card block, and its loader copies only those bytes back, so a card save and a live state agree on that span. Everything the ladder reads lies inside it: party records, bag, gold, the system-flag bank at <code>0x80085758</code>, the scene label and the field position snapshot.</p>
   <p>The order is the anchors' own. The two playthrough cards are one run whose play-time counters and flag populations rise together; chapter-1 anchors, which come from several sessions, are ordered by flag inclusion; the ending anchor is a debug credits run that anchors the scene but is excluded from the order check.</p>
   <p><strong>Part A</strong> re-derives all of it: every anchor loads into the scene the spine names, the flag-inclusion order holds pair by pair, every reach flag is set in its own anchor, and a route between consecutive milestones exists in the disc's scene graph. It prints that route with its hop kinds:</p>
   <div class="table-wrap">
@@ -59,11 +81,13 @@
     <li><strong>An errand.</strong> Sol Tower B2 visits <code>koin2</code> and <code>koin4</code> for the Sage's Gate chests and the bread they ask for.</li>
     <li><strong>A shortcut that leaves the dungeon.</strong> In <code>garmel</code> and <code>vozz</code> the cheapest route walks back out to the overworld; the story's way on is a boss or a scripted flight.</li>
   </ul>
-  <p>A milestone may instead name <code>continuous_via</code>: waypoints only the continuous run plays, where a seeded segment starts past the story or its seated hand cannot play it. Dr. Usha's research and Nivora are the case, and so is Biron (<code>bylon</code>) on both sides of the West Voz Genesis Tree: its first-visit talks turn to the mist once the tree has revived, so a run plays them on the way to the forest and the mist chain, where Gala goes ahead and rejoins, on the way back. With Biron's doors shut on arrival, as in retail, the seeded pad tier plays that chain too (<code>pad_via</code>): the hall door into the west wing opens only once the first-visit talks are done, and the door to East Voz only once the tree has revived.</p>
+  <p>A milestone may instead name <code>continuous_via</code>: waypoints only the continuous run plays, where a seeded segment starts past the story or its seated hand cannot play it.</p>
+  <p>Dr. Usha's research and Nivora are the case, and so is Biron (<code>bylon</code>) on both sides of the West Voz Genesis Tree: its first-visit talks turn to the mist once the tree has revived, so a run plays them on the way to the forest and the mist chain, where Gala goes ahead and rejoins, on the way back.</p>
+  <p>With Biron's doors shut on arrival, as in retail, the seeded pad tier plays that chain too (<code>pad_via</code>): the hall door into the west wing opens only once the first-visit talks are done, and the door to East Voz only once the tree has revived.</p>
 </section>
 
 <section class="doc-section" id="tiers" data-doc="segments-and-tiers,seeding">
-  <h2>Segments, tiers and seeding</h2>
+  <h2>Segments, tiers and seeding (part B)</h2>
   <p>One pad run cannot cross the game, so the ladder is <strong>segmented</strong>: segment <code>i</code> seeds the engine at milestone <code>i</code> and asks how far it gets toward milestone <code>i + 1</code>. Segment 0 is seeded by <code>BootSession::start_new_game</code> - the cold opening, not a save. The tiers are cumulative:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The tier ladder for one segment. Seed segment i from milestone i's retail save. If it does not land in the milestone scene, tier 0, none. If the entry script never settles, tier 1, loads. If milestone i plus 1 is not reached with the player seated on each door, tier 2, enters. If it is reached seated but not with pad input alone, tier 3, progresses. If pad input alone reaches it, tier 4, pad.">
@@ -124,11 +148,13 @@
   </div>
   <p>The <strong>headline</strong> is how many milestones a cold New Game reaches contiguously at <code>progresses</code> and at <code>pad</code>, plus the tier sum over all segments.</p>
   <h3>Seeding</h3>
-  <p>A seed goes through the host's own resume path, <code>BootSession::resume_save</code>, so a segment is a load of a real save. The import carries the whole system-flag bank, the party count and roster, and the field position snapshot where the resume seats the party. The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did - timed scripts are paced for it. A <em>state</em> anchor taken mid-field has a live position that differs from its snapshot, so the ladder arms <code>SceneHost::set_entry_seat</code> with the live one; a card save seats from its own snapshot.</p>
+  <p>A seed goes through the host's own resume path, <code>BootSession::resume_save</code>, so a segment is a load of a real save. The import carries the whole system-flag bank, the party count and roster, and the field position snapshot where the resume seats the party.</p>
+  <p>The anchor's <strong>Field Move</strong> option comes in with the other options words, as retail's card load restores it, so the ladder's player runs or walks as the anchor's player did - timed scripts are paced for it.</p>
+  <p>A <em>state</em> anchor taken mid-field has a live position that differs from its snapshot, so the ladder arms <code>SceneHost::set_entry_seat</code> with the live one; a card save seats from its own snapshot.</p>
 </section>
 
 <section class="doc-section" id="continuous" data-doc="the-continuous-run">
-  <h2>The continuous run</h2>
+  <h2>The continuous run (part C)</h2>
   <p>Every segment above starts from the retail save at its milestone, so it plays with the party, bag and gold a retail player had there. That scores each stretch's doors and scripts; it does not say whether the engine's own run <em>arrives</em> at a stretch able to clear it. <strong>Part C</strong> asks that. It seeds one session with <code>start_new_game</code> and plays the pad pass toward each milestone in turn, never re-seeding.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Seeded segments versus the continuous run. Top row: each segment between milestones starts from its own retail save, so every stretch begins with a retail player's party and bag. Bottom row: one New Game plays every stretch in order, carrying its own party, bag and gold; at each milestone it keeps its own save, and after a party wipe it reloads that save, as a player would. Only the next anchor's flags steer it, as route knowledge.">
@@ -222,6 +248,7 @@
 
 <section class="doc-section" id="passes" data-doc="how-the-seated-tier-plays-a-segment,how-the-pad-tier-walks,input-conventions-in-both-passes">
   <h2>How the two passes play a segment</h2>
+  <p>A segment is played twice: once seated, to prove the doors and scripts, and once on the pad, to prove a player can walk it.</p>
   <h3>The seated tier</h3>
   <p><strong>Seated traversal</strong> follows the route hop by hop. On a field scene it seats the player one tile off a walk-on door and then onto it, so the engine's own tile-change dispatch fires the door record; on the overworld it seats the player on the installed portal. The engine does the scene change; the ladder only places the player. A hop that still fails after the scene's beats have run marks its edge dead, and the route is recomputed around it.</p>
   <p>The <strong>beats pass</strong> runs once per scene visit - and again when the story returns to a scene with new flags - when the scene is the target with its reach flags unset, at a waypoint, or when a hop's door does not fire. It approaches every boss stager whose park gate is clear, every round until a contact gains nothing, and talks to the NPCs whose records reach a flag the next anchor carries or a destination the route needs.</p>
@@ -246,9 +273,30 @@
 
 <section class="doc-section" id="shortcuts" data-doc="shortcuts">
   <h2>Shortcuts</h2>
-  <p>A <strong>shortcut</strong> is a world write the pad hand makes that a player can make only through the pad: a placement beside a prop, a facing set by hand, a teleport back to where the player stood, an option set without its screen. Each is a place where a defect only the play hosts can show hides - the Uru Mais softlock hid behind the hand writing the pad straight into the world. Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The tally is a ratchet: the baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails. <code>LEGAIA_FGL_SHORTCUT_SITES=1</code> prints which line of the hand took each one, and where and why each placement fell back.</p>
-  <p>The pad hand walks to each prop it examines or touches, in the seated tier's order of sides (a statue that turns to face its examiner answers by the side), and leans in until the retail probe lands or the prop's record starts; it places the player on a seat only where its walk reaches none, and counts each placement. Walked props are the measured configuration and reach the credits on every stream of the seed set; <code>LEGAIA_FGL_PAD_PROPS=0</code> places the player beside every prop instead. The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone and a stall it shows is a candidate engine defect.</p>
-  <p>The writes the hand keeps on purpose are marked <code>Harness</code> in the code: the rand stream's deals, a reload from the engine's own save, a segment's seed from retail's save, the movie skip and the shop screen, which the hand steps with the calls both hosts make. The ladder plays what players play: each session takes the hosts' default options (precise movement on) and the players' CD timing (console pacing in field and battle); <code>LEGAIA_FGL_RETAIL_DECODE=1</code> walks retail's quantised decode instead.</p>
+  <p>A <strong>shortcut</strong> is a world write the pad hand makes that a player can make only through the pad:</p>
+  <ul class="bullets">
+    <li>a placement beside a prop;</li>
+    <li>a facing set by hand;</li>
+    <li>a teleport back to where the player stood;</li>
+    <li>an option set without its screen.</li>
+  </ul>
+  <p>Each is a place where a defect only the play hosts can show hides - the Uru Mais softlock hid behind the hand writing the pad straight into the world.</p>
+  <p>Each one is named and counted, and part C prints the tally per stretch and for the run (<code>[shortcuts] N use(s): ...</code>). The tally is a ratchet: the baseline holds one row per prop mode and stream, and a run whose count in any category rises above its row fails.</p>
+  <p><code>LEGAIA_FGL_SHORTCUT_SITES=1</code> prints which line of the hand took each one, and where and why each placement fell back.</p>
+  <h3 id="walked-props">Props are walked to, not seated</h3>
+  <p>The pad hand walks to each prop it examines or touches, in the seated tier's order of sides (a statue that turns to face its examiner answers by the side), and leans in until the retail probe lands or the prop's record starts; it places the player on a seat only where its walk reaches none, and counts each placement.</p>
+  <p>Walked props are the measured configuration and reach the credits on every stream of the seed set; <code>LEGAIA_FGL_PAD_PROPS=0</code> places the player beside every prop instead.</p>
+  <p>The Field Move switch goes through the pause menu's Options screen. <code>LEGAIA_FGL_NO_SHORTCUTS=1</code> refuses every fallback, so a stretch is played on the pad alone and a stall it shows is a candidate engine defect.</p>
+  <h3 id="harness-writes">Writes the hand keeps on purpose</h3>
+  <p>Some writes are not shortcuts but part of what the test is. They are marked <code>Harness</code> in the code:</p>
+  <ul class="bullets">
+    <li>the rand stream's deals;</li>
+    <li>a reload from the engine's own save;</li>
+    <li>a segment's seed from retail's save;</li>
+    <li>the movie skip;</li>
+    <li>the shop screen, which the hand steps with the calls both hosts make.</li>
+  </ul>
+  <p>The ladder plays what players play: each session takes the hosts' default options (precise movement on) and the players' CD timing (console pacing in field and battle); <code>LEGAIA_FGL_RETAIL_DECODE=1</code> walks retail's quantised decode instead.</p>
 </section>
 
 <section class="doc-section" id="fights" data-doc="how-fights-are-played">
@@ -262,6 +310,9 @@
   </ol>
   <p>A member is <strong>in danger</strong> when it is under 45% of its HP (three fifths against a boss far above the party's HP), or cannot survive another loss the size of the biggest it took between two of the party's command windows - a round, not a hit.</p>
   <p><strong>Random encounters</strong> that interrupt a segmented pad walk are fled through the round prompt's Run, unless the fight forbids running; after two failed runs with nothing to heal with, against foes the party can plausibly beat, the hand fights instead. <strong>Guards and boss reads:</strong> a foe that winds up - a charge body that sets its caster's ability latch and deals nothing - is guarded against on the turn its blow lands, and a boss lost to once is retried with its element guarded.</p>
+  <p><strong>A race against a timed finisher</strong> (Koru: 20&#8239;000 HP, then a flat 9999 to every member) is planned, not read turn by turn. At each member's command window the hand walks every sequence of its options to the finisher - its Miracle where the pool and the gauge pay for it, plain presses, a spell the MP pays for, a Fury Boost, an MP drink, the Spirit stance, the Point Card - carrying the pool, the gauge and the MP from turn to turn, and takes the first step of the sequence that deals the most; a Power Elixir is weighed against the strikes of the member it goes to. What each option deals is measured as the race goes and kept across reloads; until then a spell is priced at the middle of its own roll through the port's damage kernels. From the save where a party lost the race twelve times running, the planner wins it on the first attempt.</p>
+  <p><strong>Cycles and tells.</strong> A boss that hits the whole party every other round or every third round (Rogue, Dohati) is guarded against on the heavy round once the cycle has shown twice. Against the evolved Cort's charged cast a member guards whenever the cast would leave it under the heal line, since the heal it would then need costs the same turn. In a boss fight the heavy hitter leaves the round's heal to an ally whose swing is worth well under its own.</p>
+  <p><strong>Margins.</strong> Every fight that forbids running prints a <code>[fight]</code> line: rounds, the lowest HP any member reached, members that fell, and the foes' HP at each of the first command windows. Across the seed set these lines are the table of how close each boss came.</p>
   <p><strong>Tick caps.</strong> A fight runs at least 60&#8239;000 ticks and continues while a foe's HP is still dropping, up to 600&#8239;000; it is unresolved only once 36&#8239;000 ticks pass with no foe losing HP.</p>
 </section>
 
@@ -294,8 +345,11 @@
   </div>
   <p>A third shape is a <strong>boss the anchor's party cannot outlast</strong>: the hand's damage rolls are right - every term reads off the disassembly - but the party saved at that anchor cannot survive the boss's turns, and the fix belongs in what the fighter chooses (guards, healing order, MP top-ups) rather than in the engine.</p>
   <h3>Diagnostics</h3>
-  <p>With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
-  <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else. Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where. Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console. <code>the_opening_deals_alike_in_two_processes</code> guards it: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</p>
+  <p id="what-the-time-goes-to">With its wall-clock fields stripped, the trace of part C and of part B is byte-identical across runs of one binary on one stream. Nothing the hand does may follow a std <code>HashMap</code>'s iteration order, which is drawn per process: <code>town0d</code> has three talks that lead to <code>jou</code>, and the order they are walked in moves every later frame number in a run that still reaches every milestone. A trace that moves on one binary is checked first by preloading a <code>getrandom</code> that returns a fixed stream, which pins the hash keys and leaves time, threads and heap addresses live.</p>
+  <p>The deal is a function of the stream's seed, the pad and what the code means, and of nothing else.</p>
+  <p>Each <code>[run N]</code> line ends on the deal so far, the session's frame and the world rand state on arrival. Builds that only move code (a dead function, a codegen change inside the rand call, the hand's line numbers) play whole seeds to the credits with identical traces; a change that re-deals moved a frame or a draw, and the first milestone whose pair differs bounds where.</p>
+  <p>Retail has one <code>rand()</code> stream for every caller, presentation included, and the engine keeps it one, so a retail-faithful change to an effect's draws re-deals the run as it would on the console.</p>
+  <p><code>the_opening_deals_alike_in_two_processes</code> guards it: two processes of one binary play New Game to Drake Castle side by side and must print the same pairs.</p>
   <p>Trace switches, all environment variables:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -357,15 +411,18 @@
 
 <section class="doc-section" id="limits" data-doc="what-it-cannot-measure">
   <h2>What it cannot measure</h2>
-  <ul>
-    <li><strong>The seated tier places the player.</strong> It proves doors, scripts, gates and the scene graph, not locomotion; the pad tier is the locomotion claim.</li>
-    <li><strong>The segmented hands do not shop, and pick conversation options by rotation.</strong> A beat that waits on a purchase or an equip reads as a stall there; only the continuous hand buys.</li>
-    <li><strong>The segmented fighter is narrow.</strong> It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
-    <li><strong>Crossings are found by trial.</strong> The pad planner does not read which side each door of a crossing scene lands on, and a crossing whose side is story state needs that beat played first.</li>
-    <li><strong>Transports a script spawns on a flag are not graph edges.</strong> Routes follow <code>0x3F</code> names and FMV hand-offs; a flight or cart an entry script spawns is taken on arrival, which the graph does not model.</li>
-    <li><strong>Waypoints are hand-set</strong> from the anchors' flag differences; a stretch whose retail path left no flag the census can place has none.</li>
-    <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so they seed faithfully to that session rather than to one canonical playthrough.</li>
-  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul>
+      <li><strong>The seated tier places the player.</strong> It proves doors, scripts, gates and the scene graph, not locomotion; the pad tier is the locomotion claim.</li>
+      <li><strong>The segmented hands do not shop, and pick conversation options by rotation.</strong> A beat that waits on a purchase or an equip reads as a stall there; only the continuous hand buys.</li>
+      <li><strong>The segmented fighter is narrow.</strong> It guards only a foe that hits hard every other round, takes the target cursor where it opens, changes equipment only to guard a boss's element after losing, and flees random encounters. A fight that needs anything else reads as a wipe.</li>
+      <li><strong>Crossings are found by trial.</strong> The pad planner does not read which side each door of a crossing scene lands on, and a crossing whose side is story state needs that beat played first.</li>
+      <li><strong>Transports a script spawns on a flag are not graph edges.</strong> Routes follow <code>0x3F</code> names and FMV hand-offs; a flight or cart an entry script spawns is taken on arrival, which the graph does not model.</li>
+      <li><strong>Waypoints are hand-set</strong> from the anchors' flag differences; a stretch whose retail path left no flag the census can place has none.</li>
+      <li><strong>Chapter-1 anchors come from several sessions</strong>, some with cheat-seeded parties, so they seed faithfully to that session rather than to one canonical playthrough.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="route" data-doc="route-notes">
@@ -392,8 +449,8 @@
     <a href="determinism-replay.html">Determinism + replay</a>
     <a href="../formats/save-record.html">Per-character save record</a>
     <a href="../subsystems/save-screen.html">Save screen</a>
-    <a href="../subsystems/battle-command-flow.html">Battle command flow</a>
-    <a href="../subsystems/arts-command-gauge.html">Arts command gauge</a>
+    <a href="../subsystems/battle-command-flow.html#the-cursors-opening-and-the-fifth-seat">Battle command flow</a>
+    <a href="../subsystems/arts-command-gauge.html#art-cost">Arts command gauge</a>
     <a href="retail-compare.html">Retail comparison corpus</a>
     <a href="soak-harness.html">Soak harness</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/full-game-ladder.md" target="_blank" rel="noopener">Full doc</a>

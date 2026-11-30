@@ -126,7 +126,7 @@ impl PlayWindowApp {
         };
         let generation = self.fishing_surface.generation();
         let (sw, sh) = r.surface_size();
-        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh);
+        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh, self.view_aspect());
         let mvp = Mat4::from_cols_array(&scene.vp_raw(aspect));
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
         let textured = r

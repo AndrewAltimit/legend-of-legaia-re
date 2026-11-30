@@ -7,9 +7,11 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Magic</dt><dd>none - three carriers: a static table in <code>SCUS_942.54</code>, the trailer of each kingdom MAN, and section 2 of each scene MAN</dd>
     <dt>Where</dt><dd>site 1: <code>0x80073B18</code> (16 cells); site 2: pointer <code>DAT_80073EE0</code> into the kingdom MAN trailer (29 records); site 3: <code>_DAT_801C6EA0</code> into the scene MAN</dd>
-    <dt>Parsers</dt><dd><code>legaia_game_tables::worldmap_menu</code> (site 1), <code>legaia_scene_formats::place_names</code> (sites 2 and 3); editor <code>legaia-patcher --rename-location</code> edits all three together</dd>
+    <dt>Magic</dt><dd>none - three carriers: a static table in <code>SCUS_942.54</code>, the trailer of each kingdom MAN, and section 2 of each scene MAN</dd>
+    <dt>Size / stride</dt><dd>Site 1: 16 cells of <code>0x20</code> bytes. Site 2: a count byte, then 29 records of <code>0x20</code> bytes. Site 3: <code>strlen + 1</code> bytes, unpadded</dd>
+    <dt>Retail reader</dt><dd>MAN walker <code>FUN_8003AEB0</code> (installs both MAN pointers and spawns the banner); the map-display label pass in PROT 0981</dd>
+    <dt>Parsers</dt><dd><code>legaia_game_tables::worldmap_menu</code> (site 1), <code>legaia_scene_formats::place_names</code> (sites 2 and 3); editor <code>legaia_patcher::location_name</code> + <code>legaia-patcher --rename-location</code> edits all three together; disc pins in <code>crates/patcher/tests/place_names_real.rs</code></dd>
     <dt>Confidence</dt><dd>Confirmed - layouts read off the disc, both MAN consumers pinned live, and a rename read back out of RAM on a patched disc</dd>
     <dt>Used by</dt><dd><a href="../world-overview.html">World overview</a> (quick-travel table), <a href="../world.html">Game world</a>, <a href="../tooling/randomizer.html#location-names">Randomizer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
   </dl>
@@ -47,18 +49,28 @@
   <table>
   <thead><tr><th>Site</th><th>What it draws</th><th>Carrier</th><th>Shape</th></tr></thead>
   <tbody>
-    <tr><td>1</td><td>the quick-travel / Door-of-Wind destination list</td><td><code>SCUS_942.54</code> <code>0x80073B18</code></td><td>16 fixed <code>0x20</code>-byte NUL-padded cells</td></tr>
+    <tr><td>1</td><td>the quick-travel / Door-of-Wind destination list</td><td><code>SCUS_942.54</code> <code>0x80073B18</code></td><td>16 fixed <code>0x20</code>-byte NUL-padded cells (the <a href="../subsystems/field-menu.html">world-map menu</a> table)</td></tr>
     <tr><td>2</td><td>the labels drawn over the world map at each place's position</td><td>the trailer of every <strong>kingdom</strong> MAN (<code>map01</code> / <code>map02</code> / <code>map03</code>)</td><td><code>[u8 count][count x 0x20 record]</code></td></tr>
-    <tr><td>3</td><td>the banner on entering a scene, and the save-screen location row</td><td>each scene MAN's <strong>section 2</strong></td><td>bare <code>strlen + 1</code> NUL-terminated string</td></tr>
+    <tr><td>3</td><td>the banner on entering a scene (a text balloon the MAN loader spawns), and the save-screen location row</td><td>each scene MAN's <strong>section 2</strong></td><td>bare <code>strlen + 1</code> NUL-terminated string</td></tr>
   </tbody>
   </table>
-  <p>The three name spaces are <strong>not</strong> the same set. Site 1 holds 16 names; site 2 holds 29, naming 14 places the quick-travel menu has no room for (Hunter's Spring, Mt. Rikuroa, Snowdrift Cave, the Voz Forests, Zeto's Dungeon, Shadow Gate, Sol Tower, Nivora Ravine and so on). Site 3 holds one name per scene bundle, so a multi-scene place repeats its name - Sol Tower across 13 bundles, Rim Elm across 7. Near-miss names are genuinely distinct strings: site 1's "Sol" is not site 2's "Sol Tower".</p>
+  <p>Sites 2 and 3 both live in a scene MAN (the per-scene script-and-actor file) and are reached through the section chain <code>man_section</code> (<code>crates/scene-formats/src/man_section.rs</code>) already walks, so neither needs a byte hunt.</p>
+  <p>The three name spaces are <strong>not</strong> the same set:</p>
+  <ul class="bullets">
+    <li><strong>Site 1</strong> holds 16 names.</li>
+    <li><strong>Site 2</strong> holds 29, naming 14 places the quick-travel menu has no room for: Hunter's Spring, Mt. Rikuroa, Snowdrift Cave, West / East Voz Forest, Zeto's Dungeon, Shadow Gate, Mt. Letona, Dohati's Castle, Sol Tower, Nivora Ravine, Mt. Dhini, Jette's Fortress and Snow Area.</li>
+    <li><strong>Site 3</strong> holds one name per scene bundle, so a multi-scene place repeats its name: Sol Tower across 13 bundles, Rim Elm across 7, Bio Castle across 5.</li>
+  </ul>
+  <p>Near-miss names are distinct strings and stay that way: site 1's "Sol" is not site 2's "Sol Tower", and "Conkram" is not "Conkram (Past)".</p>
+  <p><code>legaia-patcher locations --input &lt;disc&gt;</code> lists all three carriers, ending with every scene's site-3 banner beside its CDNAME id. The <a href="../reference/scene-names.html">scene-name table</a> records each banner and is held to the disc by the test <code>scene_name_table_banners_match_the_disc</code>.</p>
 </section>
 
 <section class="doc-section" id="site-2">
   <h2>Site 2 - the world-map location table</h2>
-  <p>MAN section 5 is the chain terminator in every scene bundle, so its "body" is whatever trails the chain. In the three kingdom MANs that trailing data is the location table, and the MAN walker installs a pointer to its count byte (<a href="#how-we-know">how we know</a>). All three kingdom MANs carry a <strong>byte-identical copy of the whole 29-record table</strong>, filtered by <code>region</code> at draw time - so a rename must edit every kingdom MAN, not just the one whose continent the place sits on.</p>
-  <p>The table is a <code>u8 count</code> followed by <code>count</code> fixed 32-byte records:</p>
+  <p>MAN section 5 is the chain terminator (<code>length == 0</code>) in every scene bundle, so its "body" is whatever trails the chain. In the three kingdom MANs that trailing data is the location table, and the pointer <code>DAT_80073EE0</code> that the MAN walker <code>FUN_8003AEB0</code> installs points at its count byte.</p>
+  <p>All three kingdom MANs carry a <strong>byte-identical copy of the whole 29-record table</strong>, filtered by <code>region</code> at draw time - so a rename must edit every kingdom MAN, not just the one whose continent the place sits on.</p>
+  <h3 id="record-layout">Record layout</h3>
+  <p>The table is a <code>u8 count</code> (29 in retail) at <code>DAT_80073EE0[0]</code>, followed by <code>count</code> fixed 32-byte records at <code>DAT_80073EE0[1 + i*0x20]</code>:</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">region</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x01</span><span class="bm-name">x</span><span class="bm-size">u8</span></div>
@@ -67,40 +79,129 @@
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+0x05</span><span class="bm-name">0</span><span class="bm-size">3 B</span></div>
     <div class="bm-cell bm-dim" style="--w:20"><span class="bm-off">+0x08</span><span class="bm-name">name, NUL-padded ASCII</span><span class="bm-size">0x18 B</span></div>
   </div>
-  <table class="layout">
-  <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+  <div class="table-wrap"><table class="layout">
+  <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
   <tbody>
-    <tr><td><code>region</code></td><td>0 = Drake, 1 = Sebucus, 2 = Karisto</td></tr>
-    <tr><td><code>x</code>, <code>y</code></td><td>map position in tiles; world coordinate = value <code>&lt;&lt; 7</code></td></tr>
-    <tr><td><code>flag</code></td><td>discovery flag, queried through <code>FUN_8003CE64</code> (<code>0x0484..0x04A0</code>; the two element caves share <code>0x048E</code> and differ by region). Unaligned - it straddles the record's first word.</td></tr>
-    <tr><td>reserved</td><td>zero across the retail corpus</td></tr>
-    <tr><td>name</td><td>24 bytes including the terminating NUL, so at most 23 characters - the shared rename cap</td></tr>
+    <tr><td><code>+0x00</code></td><td><code>u8</code></td><td><code>region</code></td><td>0 = Drake, 1 = Sebucus, 2 = Karisto</td></tr>
+    <tr><td><code>+0x01</code>, <code>+0x02</code></td><td><code>u8</code> each</td><td>map <code>x</code>, <code>y</code></td><td>map position in tiles; world coordinate = value <code>&lt;&lt; 7</code></td></tr>
+    <tr><td><code>+0x03</code></td><td><code>u16</code></td><td>discovery <code>flag</code></td><td>flag index queried through <code>FUN_8003CE64</code>. Unaligned - it straddles the record's first word.</td></tr>
+    <tr><td><code>+0x05</code></td><td>3</td><td>reserved</td><td>zero across the retail corpus</td></tr>
+    <tr><td><code>+0x08</code></td><td><code>0x18</code></td><td>name</td><td>24 bytes including the terminating NUL, so at most 23 characters - the shared rename cap</td></tr>
   </tbody>
-  </table>
-  <p>The per-frame label pass in the map display module (PROT 0981, game mode <code>0x0D</code> - the screen L1 opens on a kingdom map) draws each record whose region matches the current kingdom and whose discovery flag is set (or the show-all debug flag is on): project the map position to the screen, draw the name, measure it, and draw a class-0 window (opaque blue marble under the gold border) as wide as the name around it. So the name is drawn <strong>at the place's own map position</strong>, gated on having discovered it, inside a box of its own width (the screen around the loop is on <a href="../subsystems/world-map.html#map-display">world map</a>) (<a href="#how-we-know">how we know</a>).</p>
+  </table></div>
+  <p>The discovery flags run <code>0x0484..0x04A0</code>. They are not unique: the two element caves (records 9 and 10, Ancient Wind Cave and Ancient Water Cave) share flag <code>0x048E</code> and are told apart by <code>region</code>.</p>
+  <h3 id="the-label-pass">The label pass</h3>
+  <p>The consumer is the per-frame loop at <code>0x801CF368..0x801CF438</code> in the map display module (PROT 0981, game mode <code>0x0D</code> - the screen L1 opens on a kingdom map). It draws each record whose region matches the current kingdom and whose discovery flag is set, or every record of the kingdom when the show-all debug flag <code>_DAT_8007B868</code> is on. For each such record it:</p>
+  <ol class="bullets">
+    <li>builds the position <code>(x &lt;&lt; 7, -0x200, y &lt;&lt; 7)</code> and projects it to the screen with <code>FUN_8003D368</code> (the GTE's <code>RTPS</code>, world to screen),</li>
+    <li>draws the name with <code>FUN_80036888(&amp;record.name, 0, 0, screen.x, screen.y - 1)</code>,</li>
+    <li>selects window style 0 with <code>FUN_80034B6C(0)</code> and measures the name with <code>FUN_80035F04</code>,</li>
+    <li>and draws a class-0 window (opaque blue marble under the gold border) as wide as the name around it: <code>FUN_8002C69C(screen.x, screen.y, width, 8)</code>.</li>
+  </ol>
+  <p>So the name is drawn <strong>at the place's own map position</strong>, gated on having discovered it, inside a box of its own width (<code>ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt</code>). The screen around the loop, and the port, are on <a href="../subsystems/world-map.html#map-display">world map</a>.</p>
 </section>
 
 <section class="doc-section" id="site-3">
   <h2>Site 3 - the scene display name</h2>
-  <p>MAN section 2's body is the scene's display name. The MAN walker installs the body pointer and, as the last
-  act of the same load, puts the name on screen itself: when <strong>system flag 2</strong> is set and the name is
-  not empty, it spawns the ordinary one-line text balloon with the name as its line, then clears the flag either way.
-  The banner is that balloon - centred, 120 frames, no panel of its own - and because the loader gives it no parent
-  script, talking to someone while it is up dismisses it. The flag is raised by scripts in the three kingdom
-  (world-map) MANs: leaving the overworld for a place announces the place. The body is <strong>not padded</strong> -
-  exactly <code>strlen + 1</code> bytes - so a longer name means resizing the section.</p>
-  <p>Separately, the field overlay's fade state machines copy the name into a global buffer, and the menu overlay
-  reads that copy twice, both times for the save screen: once to draw the save-slot location row, once to copy it
-  into the save block's location field. That is why a save state captured mid-scene holds the <em>last scene
-  entered</em> in that buffer: it is filled at save time from the copy, not per frame.</p>
-  <details class="disclosure"><summary>How site 3 was pinned</summary><div class="disclosure-body">
-    <p>The banner spawn is read off the MAN walker's disassembly (<code>0x8003BB40..0x8003BBDC</code>). The fade state machines were once taken for the banner, but the panel script they run (<code>0x801F32B4</code>) only closes every panel; they just latch the name. A breakpoint on the glyph renderer <code>FUN_80036888</code> across an overworld-into-town transition captures the banner draw arriving with <code>a0 == _DAT_801C6EA0</code>, spelling the scene's section-2 name. Probe: <code>scripts/pcsx-redux/autorun_location_banner_source.lua</code>.</p>
+  <p>MAN section 2's body is the scene's display name. The MAN walker <code>FUN_8003AEB0</code> installs the body pointer into <code>_DAT_801C6EA0</code> and, as the last act of the same load, puts the name on screen itself: when <strong>system flag 2</strong> is set and the name is not empty, it spawns the ordinary one-line text balloon with the name as its line, then clears the flag either way.</p>
+  <p>The body is <strong>not padded</strong> - exactly <code>strlen + 1</code> bytes - so a longer name means resizing the section (<a href="#editing-notes">editing a name</a>).</p>
+  <details class="disclosure"><summary>The banner tail of the loader, instruction by instruction</summary><div class="disclosure-body">
+    <p>The range is <code>0x8003BB40..0x8003BBDC</code> (<code>ghidra/scripts/funcs/8003aeb0.txt</code>).</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Address</th><th>Instruction</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>8003BB44</code></td><td><code>lw s1,0x6ea0(v0)</code></td><td><code>s1 = _DAT_801C6EA0</code>, the name</td></tr>
+        <tr><td><code>8003BB4C</code> / <code>8003BB54</code></td><td><code>lbu v0,0x0(s1)</code> / <code>beq v0,zero,0x8003BBC4</code></td><td>an empty name spawns no banner</td></tr>
+        <tr><td><code>8003BB5C</code> / <code>8003BB64</code></td><td><code>lbu v0,0x1618(s0)</code> / <code>andi v0,v0,0x20</code></td><td>byte 0 of <code>0x80085758</code>: system flag 2</td></tr>
+        <tr><td><code>8003BB74</code></td><td><code>beq v1,zero,0x8003BBC4</code></td><td>flag clear: no banner</td></tr>
+        <tr><td><code>8003BB80</code></td><td><code>jal 0x80020de0</code></td><td>spawn from template <code>0x8007431C</code></td></tr>
+        <tr><td><code>8003BB98</code></td><td><code>sw a0,0x90(s0)</code></td><td><code>+0x90</code> = the name</td></tr>
+        <tr><td><code>8003BB9C</code></td><td><code>sw zero,0x94(s0)</code></td><td><code>+0x94</code> = 0, no parent link; then <code>+0x9C = 0x78</code>, x centred, <code>y = 0xB4</code></td></tr>
+        <tr><td><code>8003BBD4</code></td><td><code>andi v1,v1,0xdf</code></td><td>clears system flag 2, on every path</td></tr>
+      </tbody>
+    </table></div>
   </div></details>
+
+  <h3 id="the-banner-is-a-balloon">The banner is a text balloon, not a panel</h3>
+  <p>The entry banner is the ordinary <code>4C E1</code> text balloon - template <code>0x8007431C</code>, whose handler word is <code>0x801DA7F0</code> - with the spawner <code>FUN_8003C764</code> inlined. It is centred and lasts 120 frames (<code>0x78</code>). One thing differs: the parent-link word <code>+0x94</code> is stored zero.</p>
+  <ul class="bullets">
+    <li><strong>Talking dismisses it.</strong> With no link, the balloon's handshake reads a new engagement as its cue to end early, so talking to someone during the banner dismisses it.</li>
+    <li><strong>So does the pause menu.</strong> The menu accept raises the same engaged bit (<a href="../subsystems/field-menu.html">field menu</a>), so the banner is gone under the wipe and does not come back when the menu closes (<code>World::end_unlinked_balloon_on_engage</code>, called from the session's <code>open_field_menu</code>).</li>
+  </ul>
+  <p>The balloon itself is on the <a href="../subsystems/cutscene.html">cutscene</a> page and in <code>engine-dialog::text_balloon</code>.</p>
+
+  <h3 id="system-flag-2">The gate is a one-shot script flag</h3>
+  <p>System flag <code>2</code> is bit <code>0x20</code> of <code>0x80085758</code>, a one-shot the loader clears whether or not a banner spawned. Nothing sets it with a literal index in the executable or the field overlay; its writers are the generic flag helpers, driven by scripts.</p>
+  <p>A disc-wide walk of every scene MAN's partitions finds its clean <code>SET</code> sites in the three kingdom MANs (<code>map01</code> / <code>map02</code> / <code>map03</code>) and in <code>koroutx2</code>. Leaving the overworld for a place is what announces the place.</p>
+
+  <h3 id="banner-frame">The frame, and names wider than it</h3>
+  <p>Retail frames the balloon at a fixed <code>0x58 x 0x90</code> in widget record <code>3</code> (<code>FUN_80034B6C(3)</code> at <code>0x801DA904</code>): the class-0 frame, opaque blue marble under the gold border, not the dialog reading box's translucent gradient. It centres the line on the whole screen, so a line wider than the frame overhangs both of its sides.</p>
+  <p>No retail section-2 name does: the longest measures 103 pixels in the dialog font. An expansion map's name (<code>Genesis Tower 7F - Sanctum of Echoes</code>) can, so the port fits the frame to the line (<code>TextBalloon::fitted</code>):</p>
+  <ul class="bullets">
+    <li>A line with 8 pixels to spare each side draws exactly as retail.</li>
+    <li>A longer one widens the frame about the screen centre, up to 304 pixels, with the pen unchanged.</li>
+    <li>A line too wide for that is condensed into it.</li>
+  </ul>
+  <p>This is pinned over both name sets by <code>crates/engine-screens/tests/balloon_fit.rs</code>.</p>
+
+  <h3 id="banner-port">The banner in the port</h3>
+  <p>The engine port is <code>engine-scene-host::place_name_banner</code>, called from <code>SceneHost::load_scene</code> right after the MAN loader's actor work. Both hosts draw the result through the shared balloon builders (<code>engine-ui::text_balloon_box</code>).</p>
+  <p>The engine's overworld entrances do not run their records through the field VM: the world-map entity keeps only the <code>0x3F</code> destination. So the transition drain replays the flag operations that open the entrance record (<code>record_leading_flag_writes</code>): SETs and CLEARs in order, TESTs followed the way the VM's <code>0x70</code> arm follows them, stopping at the first other instruction. That is what raises flag 2 on the crossing.</p>
+  <p>Disc pins: <code>crates/engine-scene-host/tests/place_name_banner_disc.rs</code>, including the walk from <code>map01</code> into Rim Elm.</p>
+
+  <h3 id="the-latch">The latch is the save screen's, not the banner's</h3>
+  <p>The field overlay's fill-fade actor <code>FUN_801EE5D4</code> - and the two sibling state machines whose latching stores sit at <code>0x801EAC7C</code> / <code>0x801EEAE4</code> - also read <code>_DAT_801C6EA0</code>, but they do not open the banner with it.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the fade actors look like the banner's opener</p>
+    <p>The panel script they run, <code>0x801F32B4</code>, is a single <code>op 5</code> record (close every panel) followed by the terminator, read out of the PROT 0897 image at its <code>0x801CE818</code> base. What those actors do with the name is copy it into <code>_DAT_8007B44C</code>, in the delay slot of that script call.</p>
+  </aside>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Address</th><th>Instruction</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>801EE620</code> / <code>801EE624</code></td><td><code>lui $a0, 0x801f</code> / <code>addiu $a0, $a0, 0x32b4</code></td><td>the panel script: close all panels</td></tr>
+      <tr><td><code>801EE62C</code></td><td><code>lw $v1, 0x6ea0($v0)</code></td><td><code>v1 = _DAT_801C6EA0</code></td></tr>
+      <tr><td><code>801EE634</code></td><td><code>jal 0x801e9b3c</code></td><td>the panel command-script interpreter</td></tr>
+      <tr><td><code>801EE638</code></td><td><code>sw $v1, -0x4bb4($v0)</code></td><td><code>_DAT_8007B44C</code> = the name (delay slot)</td></tr>
+    </tbody>
+  </table></div>
+  <h4 id="what-else-reads-it">Who reads the latch</h4>
+  <p>The menu overlay reads the latched <code>_DAT_8007B44C</code> twice, and both are the save screen rather than the field:</p>
+  <ul class="bullets">
+    <li><code>0x801E1D9C</code> draws it as the save-slot <strong>location row</strong>.</li>
+    <li><code>0x801E1A28</code> is <code>FUN_8001A8B0(0x80084340, name, 0x24)</code>, the copy into the save block's location field (SC block <code>+0x200</code>; see <a href="../subsystems/save-screen.html">save screen</a>).</li>
+  </ul>
+  <p>That is why <code>0x80084340</code> holds the <em>last scene entered</em> rather than the current one in a save state captured mid-scene: the buffer is filled at save time from the latch, not per frame.</p>
+  <h4 id="how-it-was-pinned">The live check</h4>
+  <p>The banner spawn is read off the MAN walker's disassembly. A breakpoint on the glyph renderer <code>FUN_80036888</code> across an overworld-into-town transition also captures the banner draw arriving with <code>a0 == _DAT_801C6EA0</code>, spelling the scene's section-2 name; the balloon handler draws its <code>+0x90</code> text through that leaf. Probe: <code>scripts/pcsx-redux/autorun_location_banner_source.lua</code>.</p>
+</section>
+
+
+<section class="doc-section" id="editing-notes">
+  <h2>Editing a name</h2>
+  <p>Each carrier takes a different kind of edit, and one length cap covers all three.</p>
+  <ul class="bullets">
+    <li><strong>Site 1</strong> - same-size overwrite of a 32-byte cell, zero-padded.</li>
+    <li><strong>Site 2</strong> - same-size overwrite of the record's fixed 24-byte name field, then an LZS re-pack of each kingdom MAN.</li>
+    <li><strong>Site 3</strong> - resize the section when the name length changes.</li>
+    <li><strong>The shared cap is 23 characters</strong>, the tightest of the three (site 2's 24-byte field minus its NUL). Retail's longest name, "Zora's Floating Castle", is 22.</li>
+  </ul>
+  <h3 id="resizing-section-2">Resizing section 2</h3>
+  <ul class="bullets">
+    <li><strong>No relocation work is needed.</strong> The partition record-offset tables and the header's <code>u24_at_28</code> both address the region <em>before</em> section 0, and sections 3..5 are reached by walking the chain (<code>next = section + 3 + length</code>). So rewriting section 2's length prefix moves every later section - including the site-2 trailer - correctly by construction.</li>
+    <li><strong>The decompressed size must move.</strong> It is stored only in the scene bundle's descriptor word: rewrite it with <code>scene_asset_table::encode_size_word</code> alongside the re-packed stream.</li>
+    <li><strong>Room to grow.</strong> Every scene MAN is the last asset in its bundle, so the re-packed stream can grow into the entry's sector padding; the smallest headroom in the corpus is ~430 bytes. Clamp the budget to the entry's <a href="prot.html">true footprint</a>, never to a <code>read_entry</code> length, which can over-read into the next entry.</li>
+  </ul>
+  <h3 id="finding-every-man">Finding every scene MAN</h3>
+  <ul class="bullets">
+    <li><strong>Count-5 bundles.</strong> Two scene bundles carry a MAN that the strict <code>scene_asset_table::detect</code> count allow-list (6 / 7) excludes - one of them <code>bubu1</code>, half of Buma. Reach them with <code>lenient_descriptor_walk</code>, which is what the runtime walker <code>FUN_80020224</code> does anyway.</li>
+    <li><strong>Confirm the find downstream.</strong> The stream must LZS-decode to its declared size, walk as a MAN, and yield a printable name.</li>
+    <li><strong>Names that are not ASCII.</strong> Ten scene MANs carry an untranslated Shift-JIS name in section 2 (the <code>ed*</code> ending scenes plus <code>other7</code>) and seven carry an empty one; both read as "no name" rather than being mangled into ASCII.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <p>All three layouts are read off the disc; both MAN consumers are traced in the disassembly and the banner draw is confirmed live; and a rename on a patched disc reads back out of RAM at every site.</p>
+  <p>Confirmed. The record layout, the section indices, the count byte and both MAN consumers are read off the disc and verified end to end: the three kingdom tables are byte-identical row for row, the banner draw is confirmed live, a rename re-parses at every site, and both the resized banner and the edited world-map table read back out of live RAM on a patched disc.</p>
   <details class="disclosure">
     <summary>Provenance: routines and probes</summary>
     <div class="disclosure-body">
@@ -119,22 +220,16 @@
   </details>
 </section>
 
-<section class="doc-section" id="editing-notes">
-  <h2>Editing a name</h2>
-  <ul>
-    <li><strong>Site 1</strong> - same-size overwrite of a 32-byte cell, zero-padded.</li>
-    <li><strong>Site 2</strong> - same-size overwrite of the record's 24-byte name field, then an LZS re-pack of each kingdom MAN.</li>
-    <li><strong>Site 3</strong> - resize the section. No relocation work is needed: the partition tables and <code>u24_at_28</code> address the region <em>before</em> section 0, and sections 3..5 are reached by walking the chain, so rewriting section 2's length prefix moves every later section correctly by construction. What must move is the MAN's <strong>decompressed size</strong> in the scene bundle's descriptor word (<code>scene_asset_table::encode_size_word</code>).</li>
-    <li>Every scene MAN is the last asset in its bundle, so the re-packed stream can grow into the entry's sector padding (smallest headroom in the corpus ~430 bytes). Clamp the budget to the entry's <a href="prot.html">true footprint</a>, never to an over-reading length.</li>
-    <li>Two scene bundles (one of them <code>bubu1</code>) declare five descriptors rather than the usual six or seven; a MAN finder must walk the descriptor table leniently, as the runtime walker does, and confirm the find by decoding it.</li>
-    <li>Ten scene MANs carry an untranslated Shift-JIS name in section 2 (the ending scenes plus <code>other7</code>) and seven carry an empty one; both read as "no name".</li>
-  </ul>
-  <div class="see-also"><span class="see-also-label">Reference</span>
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="../subsystems/field-menu.html">Field menu (site 1's table)</a>
     <a href="man-relocation.html">MAN relocation</a>
     <a href="scene-bundles.html">Scene bundles</a>
     <a href="../subsystems/world-map.html">World map</a>
-    <a href="../subsystems/field-menu.html">Field menu</a>
     <a href="../subsystems/save-screen.html">Save screen</a>
+    <a href="../reference/scene-names.html">Scene names</a>
     <a href="../tooling/randomizer.html#location-names">Randomizer: location names</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/place-names.md">Full doc on GitHub</a>
   </div>

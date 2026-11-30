@@ -913,6 +913,21 @@ pub fn target_select_preset_seat(label: &str) -> Option<(i16, i16, i16)> {
     }
 }
 
+/// The content width of a whole-side label's preset record - `0x3E`'s `48`
+/// for `All Allies`, `0x3D`'s `36` for `"  All"` - which `FUN_801D57E8`
+/// copies onto record `0x29` with its seats (`+0x06`): the plate takes the
+/// record's width, not the label's measure.
+pub fn target_select_preset_width(label: &str) -> Option<i32> {
+    use legaia_engine_battle_vm::battle_commit_log as log;
+    if label == log::ALL_ALLIES_LABEL {
+        Some(48)
+    } else if label == log::ALL_ENEMIES_LABEL {
+        Some(36)
+    } else {
+        None
+    }
+}
+
 /// Rest `x` of the target-select plaque's content box for a measured content
 /// width (`FUN_80035F04` over the target's name payload `actor[+0x1BC]`):
 /// centred on `0xE8`, pulled left so the box ends at or before `0x130`.

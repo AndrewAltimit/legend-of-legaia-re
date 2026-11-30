@@ -87,6 +87,8 @@ pub(crate) struct Host {
     pub(crate) party: Option<u8>,
     /// The audio ducks asked for, in percent.
     pub(crate) ducks: Vec<u8>,
+    /// The Done band's exit stores of the configured audio level.
+    pub(crate) rests: u32,
     /// The timed message's hold `0x801F6964`.
     pub(crate) timed_hold: u32,
 }
@@ -236,6 +238,9 @@ impl BattleActionHost for Host {
     fn duck_audio_level(&mut self, target_pct: u8) {
         self.ducks.push(target_pct);
     }
+    fn rest_audio_level(&mut self) {
+        self.rests += 1;
+    }
     fn cut_timed_message_hold(&mut self) {
         if self.timed_hold != 0 {
             self.timed_hold = 1;
@@ -320,8 +325,15 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
+    // The duck's rise (`0x801E5F88..0x801E5FBC`): whether this pass ran it.
+    let rose = Rc::new(std::cell::Cell::new(false));
+    {
+        let f = rose.clone();
+        r.cpu.probe(0x801E_5F88, move |_, _, _| f.set(true));
+    }
     let mut rng = Rng(0x444F_4E45);
     let (mut left, mut torn, mut skipped, mut granted) = (0, 0, 0, 0);
+    let (mut clamped, mut rising, mut closes) = (0, 0, 0);
     for round in 0..20000 {
         let slot = rng.below(8) as u8;
         let target = [0u8, 2, 3, 5, 7, 8, 9][rng.below(7) as usize];
@@ -342,10 +354,17 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
         // the port reads it off the target's shown HP.
         let target_hp = [0u16, 30][rng.below(2) as usize];
         let ramping = (target < 3 || target == 8) && rng.below(4) == 0;
+        // The string's total `_DAT_8007BD14`: the teardown re-spawns the
+        // combo cluster (`FUN_801D8DE8(0x50, 1)` at `0x801E6360`) only on a
+        // non-zero total. The readout pass opens the cluster only on one
+        // (`0x801E80A0`), and the action's seed clears it (`0x801E2C4C`), so
+        // the port's cluster being up stands for it.
+        let total = [0u32, 0, 29, rng.next() | 1][rng.below(4) as usize];
 
         r.reset();
         r.cpu.stub(HP_SETTLE, u32::from(ramping));
         let m = &mut r.cpu.mem;
+        m.wr32(0x8007_BD14, total);
         m.wr8(FRAME_STEP, dt);
         m.wr8(CTX + 7, 0x51);
         m.wr8(CTX + 0x13, slot);
@@ -364,10 +383,21 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
         if target < 8 {
             m.wr16(actor(target) + 0x14C, target_hp);
         }
-        // The camera word the band steps and clamps (`0x801E5F98..0x801E5FBC`).
-        m.wr32(0x8007_B910, [0u32, 0x7FFF_FFFF][rng.below(2) as usize]);
+        // The live audio level the band raises toward the configured one and
+        // clamps there (`0x801E5F98..0x801E5FBC`): from the summon duck's
+        // floor, a step short of the top, or the top.
+        let master = [0xD7u8, 0xFF, 0x80, rng.below(0x100) as u8][rng.below(4) as usize];
+        let live = match rng.below(4) {
+            0 => master,
+            1 => master.saturating_sub(1 + rng.below(4) as u8),
+            _ => (u32::from(master) * 75 / 100) as u8,
+        };
+        m.wr32(0x8007_B910, u32::from(live));
+        m.wr32(0x8008_457C, u32::from(master));
+        rose.set(false);
         r.pass();
         let m = &mut r.cpu.mem;
+        let retail_level = m.rd32(0x8007_B910);
         let retail = (
             m.rd8(CTX + 7),
             m.rd16(S7 + 2) as i16,
@@ -416,17 +446,77 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
              latch {latch} element {element:#x} spirit {spirit}"
         );
         assert_eq!(retail, port, "{at}");
-        assert_eq!(*r.ui.borrow(), h.ui, "elements, {at}");
+        // The cluster's re-spawn is the HUD's: `BattleHud` closes the cluster
+        // it holds once the teardown latch is up, on the state the pass left.
+        type Calls = Vec<(u8, u8)>;
+        let (respawn, others): (Calls, Calls) =
+            r.ui.borrow().iter().partition(|&&(id, _)| id == 0x50);
+        assert_eq!(others, h.ui, "elements, {at}");
+        let mut hud = legaia_engine_battle::battle_hud_state::BattleHud::new();
+        if total != 0 {
+            hud.arm_combo(
+                Some(legaia_engine_battle_vm::battle_value_readout::ComboStyle::HitTotal),
+                slot,
+            );
+            hud.push_damage(3, (total as u16).max(1));
+            hud.land_combo_total(slot);
+        }
+        hud.close_combo_on_fade_down(ctx.action_state, ctx.done_ui_torn_down != 0);
+        // A pass into the Seru band `0x52` (a capture byte up) re-seeds the
+        // countdown past the teardown's gate (`0x801E6138`); the HUD closes
+        // the cluster on that band whatever the latch reads, which this pass
+        // does not decide.
+        if ctx.action_state != 0x52 {
+            let port_closed = hud.combo.is_some_and(|c| c.closing) && latch == 0;
+            assert_eq!(
+                respawn == [(0x50, 1)],
+                port_closed,
+                "cluster {respawn:?}, total {total:#x}, {at}"
+            );
+            closes += i32::from(port_closed);
+        } else {
+            assert!(respawn.is_empty(), "cluster {respawn:?}, {at}");
+        }
         let learned: Vec<u8> = h.learned.iter().map(|&(_, s)| s).collect();
         assert_eq!(*r.learned.borrow(), learned, "grant, {at}");
+        // The port hands the ramp to the audio director, which steps the
+        // level once a vsync toward the full level the band's entry asked
+        // for (`duck_audio_level(100)` on the `0x50 -> 0x51` edge).
+        if rose.get() {
+            assert!(h.ducks.is_empty(), "ducks {:?}, {at}", h.ducks);
+            let target = legaia_engine_audio::duck::duck_target_for_pct_of(master, 100);
+            let mut level = live;
+            for _ in 0..dt {
+                legaia_engine_audio::duck::step_duck(&mut level, target);
+            }
+            // The exit stores the configured level outright.
+            if h.rests != 0 {
+                level = target;
+            }
+            assert_eq!(
+                retail_level,
+                u32::from(level),
+                "duck from {live} to {master}, {at}"
+            );
+            clamped += i32::from(
+                level == master && u32::from(live) + 2 * u32::from(dt) > u32::from(master),
+            );
+            rising += i32::from(level < master);
+        }
         left += i32::from(retail.0 != 0x51);
         torn += i32::from(retail.2 != latch);
         skipped += i32::from(retail.1 == -1 && banner != 0);
         granted += i32::from(!learned.is_empty());
     }
     assert!(
-        left > 2000 && torn > 2000 && skipped > 100 && granted > 100,
-        "{left} {torn} {skipped} {granted}"
+        left > 2000
+            && torn > 2000
+            && skipped > 100
+            && granted > 100
+            && clamped > 1000
+            && rising > 1000
+            && closes > 500,
+        "{left} {torn} {skipped} {granted} {clamped} {rising} {closes}"
     );
 }
 

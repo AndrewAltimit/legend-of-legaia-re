@@ -130,7 +130,7 @@ This is the path the opening's intro-skip packet uses - see [`subsystems/boot.md
 
 It then spawns the **scene-transition streaming actor** into the system pool at `_DAT_8007C34C` via `FUN_80020DE0(&DAT_80070734, _DAT_8007C34C)` - descriptor `0x80070734` of the 24-byte spawn-descriptor family at `0x800705FC..0x80070763` (just below, and phase-misaligned with, the mode table at `0x8007078C`; layout `[+4 0xFFFF0000][+8 handler][+0xC flags]`; the spawner copies `+8` into `actor+0x0C` and zeroes the state counter `actor+0x1A` - `see ghidra/scripts/funcs/80020de0.txt`). The handler is **`FUN_80021934`** (real entry 3 instructions before the `0x80021940` prologue; `see ghidra/scripts/funcs/80021940.txt`), a 5-state SM over `actor+0x1A` (jump table `0x80010760`):
 
-- **State 0**: `DAT_8007B648 = 0x80`, seed the 70-frame countdown `gp+0x710 = 0x46`.
+- **State 0**: `DAT_8007B648 = 0x80`, seed the 70-frame countdown `gp+0x710 = 0x46`, and step on only while the CD-XA drive word `_DAT_8007BC20` (`gp+0x908`) reads zero (`0x80021990`, `beq` at `0x800219AC`): the countdown is re-seeded every frame it holds, so a departure counts its 70 frames from the frame the word clears. See [the drive word below](#the-drive-word-holds-a-departure).
 - **States 1/3**: poll stream progress via `FUN_8003DE7C(1)`.
 - **State 2** (dev): stream **raw TOC entry `DAT_8007B768 + 3`** - the destination block's `.LZS` / [`scene_asset_table`](../formats/scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) slot - into `_DAT_8007B85C` by index (`FUN_8001EEF0` → `FUN_8003EB98` → `FUN_8003E8A8`); byte size cached at `gp+0x73C`.
 
@@ -142,6 +142,17 @@ So the descriptor table `FUN_80020224` walks at `_DAT_8007B85C` is the **raw `.L
 The field VM reaches this packet through **opcode `0x3F`** (named scene-change), which carries the destination name *inline in the bytecode* (`[0x3F][i16 index][u8 name_len][name][entry_x][entry_z][dir]`) and calls `FUN_8001FD44(name, index)`. So most in-game scene transitions - including overworld town/dungeon entry, which a scene's controller script lists as a table of `0x3F` ops - carry a recoverable destination name; see [`world-map.md` → scene destinations](world-map.md#scene-destinations) and [`script-vm.md`](script-vm.md). (`0x3F` is not a dialog opcode.)
 
 The port keeps the actor's timing and drops its streaming. `SceneHost::tick` parks a named transition or an overworld-portal crossing in `scene_transition_actor::SceneTransitionHold`, ticks the state machine once per world tick while the departing scene keeps running (its player engaged, as the parked door record holds it), and commits the `Scene` load on the tick state 4 writes the mode-2 hand-off - 72 ticks at a frame step of 1. Most doors issue a `0x41`-frame exit fade (`34 05 FF FF FF 41 00`) just before their `0x3F`, and it lands inside that hold.
+
+#### The drive word holds a departure
+
+`_DAT_8007BC20` has two raised values and no other writer of a non-zero one:
+
+| Value | Written by | Cleared by |
+|---|---|---|
+| `2` | the one-shot clip start `FUN_8003D53C` (`0x8003D65C`) | the clip stop `FUN_8003EE00` at the clip's end (`0x8003EE2C`) |
+| `1` | the seek-ahead's `FUN_8003EAE4` (`0x8003EB78`), with no callback behind it | the next clip start (`0x8003D5D8`), the stop `FUN_8003ED04` (`0x8003ED28`), a mode init (`0x8001DD9C`) |
+
+So a door taken while a voice line still reads waits for the line, and a seek-ahead left parked would hold a departure for good. No shipped script does that: every field seek-ahead (`36` with a zero selector, about forty sites) reaches its one-shot before any `0x3F` or warp in its record (`engine-core/tests/seek_ahead_departure_disc.rs`, a linear walk, so a branch between the two is not followed). The port seats the gate on `World::field_xa_busy` (the one-shot's read span, or the seek's park), which the scene host hands `SceneTransitionHold::start_gate` before each tick, in both load-timing modes.
 
 ## Asset descriptor walker (`FUN_80020224`) - the slot→asset mapping
 

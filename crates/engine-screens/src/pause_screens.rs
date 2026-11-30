@@ -1181,7 +1181,11 @@ pub(crate) fn hand_bob(world: Option<&World>) -> ui::menu::window_painters::Hand
         .play_time_seconds
         .wrapping_mul(60)
         .wrapping_add(u32::from(w.clock.play_tick_phase));
-    let o = legaia_engine_dialog::cursor_sprite::CURSOR_BOB[((vsyncs << 1) & 0x38) as usize >> 3];
+    let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
+        legaia_engine_dialog::cursor_sprite::KIND_HAND,
+        vsyncs,
+    );
+    let o = (p.dx, p.dy);
     ui::menu::window_painters::HandBob {
         animated: o,
         clocked: o,

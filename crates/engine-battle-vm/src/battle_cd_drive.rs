@@ -4,7 +4,7 @@
 //! (`FUN_8003EAE4(0, slot)`, `CdlSetloc` + `CdlSeekL`) and polls the seek on a
 //! later one (`FUN_8003F2B8(1)`, `CdSync(1)`), returning busy until the drive
 //! reports it done; only then does the arm call the head cue. The battle's own
-//! seek-ahead selector (`FUN_8004DA00`, `engine-audio`'s `battle_voice`) has
+//! seek-ahead selector (`FUN_8004DA00`, [`crate::battle_voice`]) has
 //! parked the head on the caster's fanfare file a moment before, and the
 //! module's seek waits that one out first. The port's streams are resident, so
 //! nothing reads, but the wait is retail's: a module that passed it at once
@@ -111,6 +111,15 @@ pub fn party_magic_seek_clip(slot: u8, spell_class: u8) -> u8 {
         7
     }
 }
+
+/// The battle seek-ahead selector's seek on PCSX-Redux's drive, as state
+/// `0x0A`'s poll sees it: none. Through `battle_item_target_gaza2_retail`'s
+/// round (two attack strings, an item, a fourth action) every `0x0A` leaves on
+/// its first pass, `2..3` vsyncs after it opens (the arena watch's path log,
+/// `docs/tooling/randomizer-internals.md`). Mednafen's drive, and a
+/// console's, take [`seek_vsyncs`]. A PCSX-Redux battle (`CdTiming::PcsxRedux`)
+/// times the selector's seek on this.
+pub const PCSX_REDUX_SEEK_VSYNCS: u32 = 0;
 
 /// `CdSync`'s answer for a command that has completed (`CdlComplete`).
 pub const CD_SYNC_COMPLETE: u32 = 2;

@@ -219,9 +219,12 @@ impl World {
     /// Advance the fishing minigame one frame, reading this frame's pad into
     /// the session's [`PondInput`](legaia_engine_fishing::fishing::PondInput):
     ///
-    /// - **Cast / confirm** is the [`Circle`] edge (retail packed bit
-    ///   `0x20`): it starts the wind-up at the idle shore, locks the power
-    ///   meter, and dismisses a resolved fight.
+    /// - **Cast / confirm** is the [`Cross`] or [`Square`] edge (retail packed
+    ///   bits `0x40` / `0x80`, the session's `& 0xC0`): it starts the wind-up
+    ///   at the idle shore, locks the power meter, and dismisses a resolved
+    ///   fight.
+    /// - **Back to the shore** is the [`Circle`] or `L2` edge (`& 0x21`),
+    ///   where the session's leave gate is open.
     /// - **Reel** is the held [`Cross`] (`0x40`, reel A) / [`Square`]
     ///   (`0x80`, reel B) pair, rebuilt into the retail held word
     ///   `_DAT_8007b850` and classified by the ported decoder inside the

@@ -1,11 +1,13 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; expansion packs</div>
   <h1>Expansion packs: the format</h1>
-  <p class="lede">An expansion pack is a modder-authored bundle of new content for the port - custom maps, battles and bosses, a level curve, quests, dialogue, trading cards, game modes - that the engine loads beside the player's own disc. It is the port's own format, not a disc format, so nothing here is decoded from retail and the page carries no confidence labels: it is the specification. This page covers the pack's layout, the manifest and its versions, how a pack names disc content, the shareable <code>.lxpack</code> bundle, validation, what an import trusts, save compatibility across pack versions, and comparing two versions. The sections have pages of their own (<a href="expansion-pack-battle.html">battles</a>, <a href="expansion-pack-quests.html">quests</a>, <a href="expansion-pack-cutscenes.html">cutscenes</a>, <a href="expansion-pack-maps.html">maps</a>); the tour is the <a href="../guides/expansion-packs.html">expansion packs hub</a>.</p>
+  <p class="lede">An expansion pack is a modder-authored bundle of new content for the port - custom maps, battles and bosses, a level curve, quests, dialogue, trading cards, game modes - that the engine loads beside the player's own disc. It is the port's own format, not a disc format, so nothing here is decoded from retail and the page carries no confidence labels: it is the specification.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
+  <p>This page covers the parts every pack shares, in the order a modder meets them: the pack's layout, the manifest and its versions, how a pack names disc content, the content sections, the shareable <code>.lxpack</code> bundle, validation, what an import trusts, save compatibility across pack versions, and comparing two versions.</p>
+  <p>The larger content sections have pages of their own (<a href="expansion-pack-battle.html">battles</a>, <a href="expansion-pack-quests.html">quests</a>, <a href="expansion-pack-cutscenes.html">cutscenes</a>, <a href="expansion-pack-items.html">items</a>, <a href="expansion-pack-audio.html">audio</a>, <a href="expansion-pack-arts.html">arts and spells</a>, <a href="expansion-pack-maps.html">maps</a>); the tour is the <a href="../guides/expansion-packs.html">expansion packs hub</a>.</p>
   <dl class="kv">
     <dt>Source form</dt><dd>A directory: <code>pack.toml</code> plus optional section files, <code>maps/</code> and <code>assets/</code>.</dd>
     <dt>Shareable form</dt><dd>One <code>.lxpack</code> file (<a href="#the-lxpack-bundle">bundle</a>), byte-deterministic.</dd>
@@ -17,14 +19,18 @@
     <dt>Validator</dt><dd><code>validate::validate</code>, <code>validate::validate_files</code>.</dd>
     <dt>Sharing</dt><dd><code>share::import_bundle</code> (the import gates), <code>diff::diff_packs</code> (two versions compared).</dd>
     <dt>CLI</dt><dd><code>asset expansion validate / bundle / unbundle / info / diff</code>, <code>legaia-engine packs</code>.</dd>
-    <dt>Crate</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/README.md" target="_blank" rel="noopener"><code>legaia_expansion_format</code></a>; the runtime is <code>legaia_engine_expansion</code>.</dd>
+    <dt>Crate</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/expansion-format/README.md" target="_blank" rel="noopener"><code>legaia_expansion_format</code></a> is the parser; the runtime that applies a pack is <code>legaia_engine_expansion</code>.</dd>
   </dl>
-  <p class="callout callout-tip">A pack carries <strong>no bytes from the disc</strong>. Every disc asset it uses is named by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and resolved against the disc the player supplies - the same rule a shareable <a href="../tooling/translation.html">language pack</a> follows. The sample pack, <a href="../guides/sample-pack.html">the sample pack</a>, is written with exactly the format and tooling on this page.</p>
+  <aside class="callout callout-tip">
+    <p class="callout-title">No disc bytes</p>
+    <p>A pack carries <strong>no bytes from the disc</strong>. Every disc asset it uses is named by a coordinate (<a href="#disc-references"><code>DiscRef</code></a>) and resolved against the disc the player supplies - the same rule a shareable <a href="../tooling/translation.html">language pack</a> follows.</p>
+    <p><a href="../guides/sample-pack.html">The sample pack</a> (<code>packs/sample/</code>) is written with exactly the format and tooling on this page.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="layout" data-doc="layout">
-  <h2>Layout</h2>
-  <p>Paths are relative to the pack root with <code>/</code> separators. Every file but <code>pack.toml</code> is optional; an absent section file is that section's default (empty).</p>
+  <h2>Layout: one directory, one file per section</h2>
+  <p>A pack in its source form is a directory. Paths are relative to the pack root with <code>/</code> separators. Every file but <code>pack.toml</code> is optional; an absent section file is that section's default (empty).</p>
 <pre><code>my-pack/
   pack.toml          manifest (required)
   battle.toml        monsters, formations, encounter overrides, bosses
@@ -35,37 +41,44 @@
   cutscenes.toml     scripted scenes
   modes.toml         game modes
   items.toml         items, equipment, sets and shops
+  audio.toml         music tracks, sounds, music picks
+  arts.toml          Tactical Arts and their chains
+  spells.toml        Seru magic
   maps/
     &lt;id&gt;.toml        one custom map per file; the file stem is the map id
   assets/...         the modder's own files (art, models, sound, text)
   README.md  LICENSE[.md|.txt]  CHANGELOG.md</code></pre>
-  <p>The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name does not vanish silently. <code>maps/</code> is flat: <code>maps/a/b.toml</code> is not a map.</p>
+  <ul class="bullets">
+    <li><strong>Anything else is ignored, loudly.</strong> The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name does not vanish silently.</li>
+    <li><strong><code>maps/</code> is flat.</strong> <code>maps/a/b.toml</code> is not a map.</li>
+  </ul>
   <p>The whole tree is one <code>PackFiles</code> value (<code>BTreeMap&lt;path, bytes&gt;</code>). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.</p>
 </section>
 
 <section class="doc-section" id="the-manifest" data-doc="the-manifest">
-  <h2>The manifest</h2>
-  <p><code>pack.toml</code> is <code>manifest::PackManifest</code>. Unknown keys are an error, so a typo fails loudly.</p>
-  <table>
-    <thead><tr><th>Key</th><th>Type</th><th>Required</th><th>Meaning</th></tr></thead>
+  <h2>The manifest: <code>pack.toml</code></h2>
+  <p>The manifest identifies the pack and states what it needs. <code>pack.toml</code> is <code>manifest::PackManifest</code>. Unknown keys are an error, so a typo fails loudly.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>id</code></td><td>string</td><td>yes</td><td>Machine id, <code>[a-z0-9_-]</code>, at most 48 characters, starting with a letter or digit. Namespaces every content id in the pack.</td></tr>
-      <tr><td><code>name</code></td><td>string</td><td>yes</td><td>Display name.</td></tr>
-      <tr><td><code>short_name</code></td><td>string</td><td>no</td><td>A label for narrow places (the launcher's Expansion button): one line of at most 24 characters; unset, those places show <code>name</code>. Schema 3.</td></tr>
-      <tr><td><code>version</code></td><td>string</td><td>yes</td><td>Semantic version, <code>MAJOR.MINOR.PATCH[-pre][+build]</code>.</td></tr>
-      <tr><td><code>authors</code></td><td>string list</td><td>no</td><td>Who made it.</td></tr>
-      <tr><td><code>description</code></td><td>string</td><td>no</td><td>What the pack adds.</td></tr>
-      <tr><td><code>schema</code></td><td>integer</td><td>no</td><td>Pack-format version the pack is written against; defaults to the current one.</td></tr>
-      <tr><td><code>disc</code></td><td>string</td><td>no</td><td>The disc the coordinates point into; <code>SCUS-94254</code>, the only value accepted.</td></tr>
-      <tr><td><code>license</code></td><td>string</td><td>no</td><td>Licence for the pack's own content: an SPDX expression or free text.</td></tr>
-      <tr><td><code>homepage</code></td><td>string</td><td>no</td><td>Where the pack is published, an <code>http(s)</code> URL.</td></tr>
-      <tr><td><code>tags</code></td><td>string list</td><td>no</td><td>Discovery tags, pack-id syntax.</td></tr>
-      <tr><td><code>requires</code></td><td>string list</td><td>no</td><td>Packs that must be loaded alongside this one: <code>id</code>, or <code>id@range</code> (<a href="#dependencies">dependencies</a>).</td></tr>
-      <tr><td><code>conflicts</code></td><td>string list</td><td>no</td><td>Packs that must not be, in the same form; a range limits the conflict to those versions.</td></tr>
-      <tr><td><code>cover</code></td><td>string</td><td>no</td><td>The cover image: a PNG under <code>assets/</code>, written from the pack root (<code>assets/cover.png</code>). Schema 2.</td></tr>
-      <tr><td><code>min_engine</code></td><td>string</td><td>no</td><td>The oldest engine version the pack runs on, semver. Schema 2.</td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>Machine id, <code>[a-z0-9_-]</code>, at most 48 characters, starting with a letter or digit. Namespaces every content id in the pack.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default">required</td><td>Display name.</td></tr>
+      <tr><td><code>short_name</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A label for narrow places (the launcher's Expansion button): one line of at most 24 characters; unset, those places show <code>name</code>. Schema 3.</td></tr>
+      <tr><td><code>version</code></td><td data-label="type">string</td><td data-label="default">required</td><td>Semantic version, <code>MAJOR.MINOR.PATCH[-pre][+build]</code>.</td></tr>
+      <tr><td><code>authors</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Who made it.</td></tr>
+      <tr><td><code>description</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>What the pack adds.</td></tr>
+      <tr><td><code>schema</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>Pack-format version the pack is written against; defaults to the current one.</td></tr>
+      <tr><td><code>disc</code></td><td data-label="type">string</td><td data-label="default"><code>"SCUS-94254"</code></td><td>The disc the coordinates point into; the default is the only value accepted.</td></tr>
+      <tr><td><code>license</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Licence for the pack's own content: an SPDX expression or free text.</td></tr>
+      <tr><td><code>homepage</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Where the pack is published, an <code>http(s)</code> URL.</td></tr>
+      <tr><td><code>tags</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Discovery tags, pack-id syntax.</td></tr>
+      <tr><td><code>requires</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Packs that must be loaded alongside this one: <code>id</code>, or <code>id@range</code> (<a href="#dependencies">dependencies</a>).</td></tr>
+      <tr><td><code>conflicts</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Packs that must not be, in the same form; a range limits the conflict to those versions.</td></tr>
+      <tr><td><code>cover</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The cover image: a PNG under <code>assets/</code>, written from the pack root (<code>assets/cover.png</code>). Schema 2.</td></tr>
+      <tr><td><code>min_engine</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The oldest engine version the pack runs on, semver. Schema 2.</td></tr>
     </tbody>
   </table>
+  <p>The three required keys alone are a manifest:</p>
 <pre><code>id = "tower"
 name = "The Tower"
 version = "0.1.0"</code></pre>
@@ -73,56 +86,76 @@ version = "0.1.0"</code></pre>
 
 <section class="doc-section" id="versions-and-compatibility" data-doc="versions-and-compatibility">
   <h2>Versions and compatibility</h2>
+  <p>A pack states which format it is written in and which engine it needs, and the engine refuses one it cannot read before it parses anything else.</p>
   <p>Three versions meet when a pack loads: the pack's own <code>version</code>, the <strong>pack format</strong> it is written in (<code>schema</code>), and the <strong>engine</strong> reading it (<code>manifest::ENGINE_VERSION</code>, the workspace version every engine crate shares).</p>
   <table>
     <thead><tr><th>Gate</th><th>Passes when</th><th>Refusal</th></tr></thead>
     <tbody>
-      <tr><td>Pack format</td><td><code>schema</code> in <code>1..=3</code></td><td>"written in pack format N, newer than this engine reads ... update the engine"</td></tr>
-      <tr><td>Engine</td><td><code>min_engine</code> absent, or not newer than this engine</td><td>"needs engine X or newer; this engine is Y"</td></tr>
+      <tr><td>Pack format</td><td><code>schema</code> is in <code>MIN_SCHEMA_VERSION..=SCHEMA_VERSION</code> (<code>1..=3</code>)</td><td>"written in pack format N, newer than this engine reads ... update the engine"</td></tr>
+      <tr><td>Engine</td><td><code>min_engine</code> is absent, or not newer than <code>ENGINE_VERSION</code></td><td>"needs engine X or newer; this engine is Y"</td></tr>
     </tbody>
   </table>
-  <p><code>ExpansionPack::from_files</code> runs both gates first, on a lenient read of <code>pack.toml</code> (<code>ManifestPeek</code>), before the strict parse - so a pack from a newer format is refused with "update the engine", not with "unknown field" for whatever new key it carries. Every reader parses through <code>from_files</code>, so the native <code>--expansion</code>, the launcher, the play page and the workbench all refuse alike. Old packs keep loading: schemas 2 (<code>cover</code>, <code>min_engine</code>) and 3 (<code>short_name</code>) only added optional keys.</p>
+  <ul class="bullets">
+    <li><strong>The gates run before the strict parse.</strong> <code>ExpansionPack::from_files</code> runs both gates first, on a lenient read of <code>pack.toml</code> (<code>manifest::ManifestPeek</code>). A pack from a newer format may carry keys this build has never heard of, and <code>deny_unknown_fields</code> would otherwise report the first of them as a typo; the gate reports the real reason instead.</li>
+    <li><strong>Every reader refuses alike.</strong> Every reader parses through <code>from_files</code>, so the native <code>--expansion</code>, the launcher, the play page and the workbench all give the same refusal.</li>
+    <li><strong>Old packs keep loading.</strong> Schemas 2 (<code>cover</code>, <code>min_engine</code>) and 3 (<code>short_name</code>) only added optional keys, so an older pack is a valid newer one with them absent.</li>
+    <li><strong>A key newer than its schema is a warning.</strong> The validator warns when a manifest uses a key newer than its <code>schema</code>, since an older engine would trip on it.</li>
+  </ul>
+
   <h3 id="dependencies">Dependencies</h3>
-  <p>A <code>requires</code> or <code>conflicts</code> entry is a pack id, optionally <code>@</code> and a version range (<code>PackDep</code>): comparators that must all hold, separated by commas or spaces, with cargo's operators.</p>
+  <p>A <code>requires</code> or <code>conflicts</code> entry is a pack id, optionally followed by <code>@</code> and a version range (<code>manifest::PackDep</code>). A range is one or more comparators, all of which must hold, separated by commas or spaces (<code>version::VersionReq</code>). The operators are cargo's:</p>
   <table>
     <thead><tr><th>Entry</th><th>Matches</th></tr></thead>
     <tbody>
-      <tr><td><code>base</code></td><td>any version</td></tr>
-      <tr><td><code>base@1.2.3</code>, <code>base@^1.2.3</code></td><td><code>&gt;=1.2.3, &lt;2.0.0</code>; below <code>1.0.0</code> the caret holds the leftmost non-zero part</td></tr>
+      <tr><td><code>base</code></td><td>any version of <code>base</code></td></tr>
+      <tr><td><code>base@1.2.3</code>, <code>base@^1.2.3</code></td><td><code>&gt;=1.2.3, &lt;2.0.0</code>; below <code>1.0.0</code> the caret holds the leftmost non-zero part (<code>^0.2.3</code> is <code>&lt;0.3.0</code>)</td></tr>
       <tr><td><code>base@~1.2.3</code></td><td><code>&gt;=1.2.3, &lt;1.3.0</code></td></tr>
       <tr><td><code>base@=1.2</code>, <code>base@1.2.*</code></td><td>any <code>1.2.x</code></td></tr>
-      <tr><td><code>base@&gt;=1.2 &lt;2</code></td><td>both bounds</td></tr>
+      <tr><td><code>base@&gt;=1.2 &lt;2</code></td><td>both bounds; a missing part reads as the whole range of it</td></tr>
     </tbody>
   </table>
-  <p>A pre-release satisfies a range only when a comparator names a pre-release of the same version. <code>check_dependencies</code> checks a manifest against the installed packs and names each missing pack, out-of-range version and installed conflict. The play page's pack library runs it on every installed pack and lists the findings under each row, a conflict with the active pack in red.</p>
+  <ul class="bullets">
+    <li><strong>Pre-releases.</strong> A pre-release (<code>2.0.0-rc.1</code>) satisfies a range only when a comparator names a pre-release of the same <code>MAJOR.MINOR.PATCH</code>.</li>
+    <li><strong>Qualified ids.</strong> Content ids of another pack (<code>base:thing</code>) resolve against the id part of the entry.</li>
+    <li><strong>The check.</strong> <code>manifest::check_dependencies</code> checks a manifest against a list of installed <code>(id, version)</code> pairs and names each missing pack, out-of-range version and installed conflict.</li>
+    <li><strong>Where a player sees it.</strong> The play page's pack library runs that check on every installed pack against the rest of the library (<code>LegaiaRuntime::expansion_library_check</code>). Under each pack it lists an unmet requirement (missing, or the wrong version installed) and a conflict with an installed pack, the active one called out.</li>
+  </ul>
+
   <h3 id="one-active-pack">One active pack</h3>
-  <p>The engine plays <strong>one pack at a time</strong>: activating a pack replaces the active one, so <code>requires</code> and <code>conflicts</code> are checked and shown, never acted on, and a key qualified with another pack's id resolves to nothing at runtime. Layering several packs is a design, not yet a feature:</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Dependencies are checked, not acted on</p>
+    <p>The engine plays <strong>one pack at a time</strong>: activating a pack (<code>World::activate_expansion</code>) replaces the active one. So <code>requires</code> and <code>conflicts</code> are checked and shown, never acted on.</p>
+    <p>A pack another pack requires is not loaded beside it, and a key qualified with another pack's id (<code>base:thing</code>) resolves to nothing at runtime (<code>ItemKey::resolve</code>).</p>
+  </aside>
+  <p>Layering several packs is a design, not yet a feature, because every runtime seat assumes one pack. These are the rules it would follow:</p>
   <table>
-    <thead><tr><th>What a pack adds</th><th>Rule under layering</th></tr></thead>
+    <thead><tr><th>What a pack adds</th><th>Why two packs collide</th><th>Rule under layering</th></tr></thead>
     <tbody>
-      <tr><td>Its own content (monsters, quests, cards, maps, items, arts)</td><td>Kept side by side: every id is namespaced by its pack</td></tr>
-      <tr><td>Allocated id spaces (formations and tracks from <code>0xE000</code>, queue bytes from <code>0x33</code>, aliased item ids)</td><td>Numbered per pack at activation, in load order, through an indirection the save records</td></tr>
-      <tr><td>Overrides of retail coordinates (encounter cells, a retail monster or boss, an entrance, shop stock)</td><td>An error, unless the later pack <code>requires</code> the earlier: then the later wins</td></tr>
-      <tr><td>Global settings (XP curve, multipliers, mode music)</td><td>The last pack in load order wins, with a warning</td></tr>
-      <tr><td>Progress (the save's expansion block)</td><td>One block per pack id, as a dormant block is kept today</td></tr>
+      <tr><td>Its own content (monsters, quests, cards, maps, items, arts)</td><td>Never by id: each id is namespaced by its pack</td><td>Kept side by side; a <code>pack:</code> reference resolves against the pack it names</td></tr>
+      <tr><td>Allocated id spaces (formations and tracks from <code>0xE000</code>, queue bytes from <code>0x33</code>, the five aliased item ids)</td><td>Each pack numbers from the same base</td><td>Numbered per pack at activation, in load order, through an indirection the save block records</td></tr>
+      <tr><td>Overrides of retail coordinates (encounter cells, a retail monster or boss, a retail scene's entrance, shop stock)</td><td>Two packs can override the same coordinate</td><td>An error, unless the later pack <code>requires</code> the earlier: then the later wins, as an explicit patch over it</td></tr>
+      <tr><td>Global settings (the XP curve and multipliers, mode music, the starting party)</td><td>There is one of each</td><td>The last pack in load order that sets one wins, with a warning naming the pack it overrides</td></tr>
+      <tr><td>Progress (the save's <code>LXP1</code> block, its tail records)</td><td>Written for the one active pack</td><td>One block per pack id; the save already keeps a pack's block dormant when that pack is not loaded</td></tr>
     </tbody>
   </table>
-  <p>Load order would be the <code>requires</code> graph's topological order, ties in the player's order, with a cycle or an active conflict refusing the set. The cost is the runtime: the battle tables, formation and item seats, arts bank, audio track table, map seat and save block each hold one pack today.</p>
+  <p>Load order would be the <code>requires</code> graph's topological order, ties broken by the order the player lists the packs, with a cycle or an active <code>conflicts</code> refusing the set before anything activates.</p>
+  <p>What it costs is the runtime: the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat and the save block each hold one pack today, and each would hold a merged view in load order instead.</p>
 </section>
 
 <section class="doc-section" id="content-ids-and-namespacing" data-doc="content-ids-and-namespacing">
   <h2>Content ids and namespacing</h2>
   <p>Content a section defines (a monster, a quest, a card, a map) has a local id: <code>[a-z0-9_]</code>, at most 48 characters, unique within its kind across the whole pack. The pack id is its namespace, so <code>tower_king</code> in pack <code>sample</code> is <code>sample:tower_king</code> to the engine and to other packs.</p>
+  <p>A reference to pack content is written one of three ways, the first two meaning the same thing:</p>
   <ul class="bullets">
     <li><code>tower_king</code> or <code>sample:tower_king</code> (the pack's own id): must be defined somewhere in this pack.</li>
-    <li><code>other:thing</code>: content of pack <code>other</code>, which must be listed in <code>requires</code>; the engine resolves it once that pack is loaded, not the validator.</li>
+    <li><code>other:thing</code>: content of pack <code>other</code>, which must be listed in <code>requires</code>. It is resolved by the engine once that pack is loaded, not by the validator.</li>
   </ul>
   <p>A definition never carries a <code>:</code>; writing one is an error.</p>
 </section>
 
 <section class="doc-section" id="disc-references" data-doc="disc-references">
-  <h2>Disc references</h2>
-  <p><code>refs::DiscRef</code> is the only way a pack names disc content: a TOML inline table tagged by <code>kind</code>.</p>
+  <h2>Disc references: naming retail content by coordinate</h2>
+  <p>A pack borrows retail content - a monster's model, a scene, a music track - without containing it. <code>refs::DiscRef</code> is the only way a pack names disc content: a TOML inline table tagged by <code>kind</code>.</p>
 <pre><code>boss_model = { kind = "monster", id = 77 }
 arena      = { kind = "scene", name = "town01" }
 mesh       = { kind = "tmd", prot = 874, index = 3 }
@@ -154,6 +187,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     </svg>
     <figcaption>A coordinate costs the modder nothing: the engine reads the asset from the player's own disc, and the pack stays legal to post.</figcaption>
   </figure>
+  <p>Each <code>kind</code> has its own fields and its own coordinate space:</p>
   <table>
     <thead><tr><th><code>kind</code></th><th>Fields</th><th>Coordinate space</th><th>Range checked without a disc</th></tr></thead>
     <tbody>
@@ -161,132 +195,513 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <tr><td><code>scene</code></td><td><code>name</code></td><td>CDNAME scene name (<a href="../reference/scene-names.html">scene names</a>)</td><td><code>[a-z0-9_]</code>, at most 32 characters</td></tr>
       <tr><td><code>tmd</code></td><td><code>prot</code>, <code>index</code></td><td>PROT extraction index (<a href="prot.html">PROT.DAT</a>), <code>index</code>th TMD object</td><td><code>prot</code> in <code>0..=1232</code></td></tr>
       <tr><td><code>tim</code></td><td><code>prot</code>, <code>index</code></td><td>PROT extraction index, <code>index</code>th TIM in its pack</td><td><code>prot</code> in <code>0..=1232</code></td></tr>
-      <tr><td><code>item</code></td><td><code>id</code></td><td>Item id (<a href="item-table.html">item table</a>)</td><td>the <code>u8</code> range</td></tr>
+      <tr><td><code>item</code></td><td><code>id</code></td><td>Retail item id (<a href="item-table.html">item table</a>); a pack item is named by its key instead (<a href="expansion-pack-items.html#item-references">item references</a>)</td><td>the <code>u8</code> range</td></tr>
       <tr><td><code>bgm</code></td><td><code>id</code></td><td>Sound-test id (<a href="../reference/music-tracks.html">music tracks</a>)</td><td><code>0..=80</code></td></tr>
       <tr><td><code>npc</code></td><td><code>scene</code>, <code>index</code></td><td>A retail NPC placement: the scene's MAN partition-1 record <code>index</code> (<a href="expansion-pack-maps.html#npcs">maps</a>)</td><td>scene-name syntax; <code>index</code> not <code>0</code> (the scene controller)</td></tr>
     </tbody>
   </table>
-  <p>PROT numbers are <strong>extraction</strong> indices, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>, not raw TOC indices (<a href="cdname.html#numbering-space">numbering space</a>).</p>
-  <p>Checking happens in two halves. <code>DiscRef::check_range</code> needs no disc and rejects a coordinate no NA disc can satisfy. <code>refs::DiscResolver</code> is the disc-backed half: the engine (and the workbench) implement <code>resolve(&amp;DiscRef)</code> over the player's disc - does entry 874 hold a TMD with an object 3 - and <code>validate::validate_with</code> runs every coordinate a section recorded through it.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: which PROT index</p>
+    <p>PROT numbers are <strong>extraction</strong> indices, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>, not raw TOC indices (<a href="cdname.html#numbering-space">numbering space</a>).</p>
+  </aside>
+  <p>Checking happens in two halves:</p>
+  <ul class="bullets">
+    <li><strong>Without a disc.</strong> <code>DiscRef::check_range</code> needs no disc and rejects a coordinate no NA disc can satisfy.</li>
+    <li><strong>Against the player's disc.</strong> <code>refs::DiscResolver</code> is the disc-backed half: the engine (and the workbench) implement <code>resolve(&amp;DiscRef) -&gt; Result&lt;(), String&gt;</code> over the player's disc - does entry 874 hold a TMD with an object 3 - and <code>validate::validate_with</code> runs every coordinate a section recorded through it.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="sections" data-doc="sections">
-  <h2>Sections</h2>
-  <p>Each content section is a TOML file whose type lives in its own module of <code>legaia_expansion_format</code>. Every key is optional, so a pack writes only what it uses.</p>
+  <h2>Sections: the content files</h2>
+  <p>Each content section is a TOML file whose type lives in its own module of <code>legaia_expansion_format</code>. Every key in a section is optional (<code>#[serde(default)]</code>), so a pack writes only what it uses.</p>
+  <p>The <em>Declares</em> column lists the kinds of content id the section defines, which other sections may reference.</p>
   <table>
-    <thead><tr><th>File</th><th>Type</th><th>Declares</th><th>Reference</th></tr></thead>
+    <thead><tr><th>File</th><th>Type</th><th>Module</th><th>Declares</th><th>Reference</th></tr></thead>
     <tbody>
-      <tr><td><code>battle.toml</code></td><td><code>BattleSection</code></td><td><code>monster</code>, <code>formation</code>, <code>boss</code></td><td><a href="expansion-pack-battle.html">battles</a></td></tr>
-      <tr><td><code>progression.toml</code></td><td><code>ProgressionSection</code></td><td>-</td><td><a href="expansion-pack-battle.html#progression">progression</a></td></tr>
-      <tr><td><code>quests.toml</code></td><td><code>QuestSection</code></td><td><code>quest</code>, <code>challenge</code></td><td><a href="expansion-pack-quests.html">quests</a></td></tr>
-      <tr><td><code>dialog.toml</code></td><td><code>DialogSection</code></td><td><code>line</code></td><td><a href="expansion-pack-quests.html#dialogtoml">dialogue</a></td></tr>
-      <tr><td><code>cards.toml</code></td><td><code>CardSection</code></td><td>its own card, booster and dealer ids</td><td><a href="#cards-toml">below</a></td></tr>
-      <tr><td><code>cutscenes.toml</code></td><td><code>CutsceneSection</code></td><td><code>cutscene</code></td><td><a href="expansion-pack-cutscenes.html">cutscenes</a></td></tr>
-      <tr><td><code>modes.toml</code></td><td><code>ModeSection</code></td><td>its own instance ids</td><td><a href="#modes-toml">below</a></td></tr>
-      <tr><td><code>items.toml</code></td><td><code>ItemSection</code></td><td><code>item</code>, <code>item_set</code>, <code>shop</code></td><td><a href="expansion-pack-items.html">items</a></td></tr>
-      <tr><td><code>audio.toml</code></td><td><code>AudioSection</code></td><td><code>track</code>, <code>sound</code></td><td><a href="expansion-pack-audio.html">audio</a></td></tr>
-      <tr><td><code>arts.toml</code></td><td><code>ArtSection</code></td><td><code>art</code>, <code>art_chain</code></td><td><a href="expansion-pack-arts.html">arts</a></td></tr>
-      <tr><td><code>spells.toml</code></td><td><code>SpellSection</code></td><td><code>spell</code></td><td><a href="expansion-pack-arts.html#spellstoml">spells</a></td></tr>
-      <tr><td><code>maps/&lt;id&gt;.toml</code></td><td><code>MapDef</code></td><td><code>map</code>, <code>npc</code></td><td><a href="expansion-pack-maps.html">maps</a></td></tr>
+      <tr><td><code>battle.toml</code></td><td><code>BattleSection</code></td><td><code>battle</code></td><td><code>monster</code>, <code>formation</code>, <code>boss</code></td><td><a href="expansion-pack-battle.html">battles</a></td></tr>
+      <tr><td><code>progression.toml</code></td><td><code>ProgressionSection</code></td><td><code>progression</code></td><td>no ids</td><td><a href="expansion-pack-battle.html#progression">progression</a></td></tr>
+      <tr><td><code>quests.toml</code></td><td><code>QuestSection</code></td><td><code>quest</code></td><td><code>quest</code>, <code>challenge</code></td><td><a href="expansion-pack-quests.html">quests</a></td></tr>
+      <tr><td><code>dialog.toml</code></td><td><code>DialogSection</code></td><td><code>dialog</code></td><td><code>line</code></td><td><a href="expansion-pack-quests.html#dialogtoml">dialogue</a></td></tr>
+      <tr><td><code>cards.toml</code></td><td><code>CardSection</code></td><td><code>cards</code></td><td>its own card, booster and dealer ids</td><td><a href="#cards-toml">below</a></td></tr>
+      <tr><td><code>cutscenes.toml</code></td><td><code>CutsceneSection</code></td><td><code>cutscene</code></td><td><code>cutscene</code></td><td><a href="expansion-pack-cutscenes.html">cutscenes</a></td></tr>
+      <tr><td><code>modes.toml</code></td><td><code>ModeSection</code></td><td><code>modes</code></td><td>its own instance ids</td><td><a href="#modes-toml">below</a></td></tr>
+      <tr><td><code>items.toml</code></td><td><code>ItemSection</code></td><td><code>items</code></td><td><code>item</code>, <code>item_set</code>, <code>shop</code></td><td><a href="expansion-pack-items.html">items</a></td></tr>
+      <tr><td><code>audio.toml</code></td><td><code>AudioSection</code></td><td><code>audio</code></td><td><code>track</code>, <code>sound</code></td><td><a href="expansion-pack-audio.html">audio</a></td></tr>
+      <tr><td><code>arts.toml</code></td><td><code>ArtSection</code></td><td><code>arts</code></td><td><code>art</code>, <code>art_chain</code></td><td><a href="expansion-pack-arts.html">arts</a></td></tr>
+      <tr><td><code>spells.toml</code></td><td><code>SpellSection</code></td><td><code>spells</code></td><td><code>spell</code></td><td><a href="expansion-pack-arts.html#spellstoml">spells</a></td></tr>
+      <tr><td><code>maps/&lt;id&gt;.toml</code></td><td><code>MapDef</code></td><td><code>map</code></td><td><code>map</code>, the pack-wide NPC ids</td><td><a href="expansion-pack-maps.html">maps</a></td></tr>
     </tbody>
   </table>
+
+  <h3 id="sections-in-brief">The sections with pages of their own, in brief</h3>
   <ul class="bullets">
-    <li><strong>battle.toml</strong> - monsters derived from a retail record (set or scaled stats, drop, steal, element, spells), formations of up to four monsters with optional waves, per-scene encounter overrides and named bosses. Formations compile to engine ids from <code>0xE000</code>; a once-only boss's victory is saved.</li>
+    <li><strong>battle.toml</strong> - monsters derived from a retail record (set or scaled stats, drop, steal, element, spells), formations of up to four monsters with optional waves, per-scene encounter overrides and named bosses. Formations compile to engine ids from <code>0xE000</code>; a once-only boss's victory is recorded in the save's expansion block.</li>
     <li><strong>progression.toml</strong> - the XP curve (retail, scaled, banded or explicit), EXP and gold multipliers, enemy level scaling and level-up item rewards.</li>
-    <li><strong>quests.toml</strong> - quests (giver, prerequisites keyed to retail system flags, party level and other quests, ordered or unordered objectives, rewards, repeat rules) and challenges (rule sets over one battle with a score).</li>
-    <li><strong>dialog.toml</strong> - lines in the translation markup, as rows and pages, with two- to four-option menus that set pack flags, chain a line or start a fight. Every line is compiled at validation, so text with no glyph is an error.</li>
-    <li><strong>cutscenes.toml</strong> - scripted scenes: step lists (walks, turns, camera moves, fades, lines that branch on the option picked, flags, items, a closing fight) on a main track and named tracks beside it, run on the engine's own sequencer and played by a map trigger, an arrival, an NPC or a quest moment.</li>
-    <li><strong>maps/&lt;id&gt;.toml</strong> - a tile grid with walls and floor tiers over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead in from the retail game.</li>
+    <li><strong>quests.toml</strong> - quests (giver, prerequisites keyed to retail system flags, party level and other quests, ordered or unordered objectives, rewards, repeat rules, a battle or boss started on the quest's start) and challenges (rule sets over one battle with a score). It references <code>quest</code>, <code>line</code>, <code>formation</code> and <code>boss</code>.</li>
+    <li><strong>dialog.toml</strong> - dialogue lines in the translation markup, as rows and pages, with two- to four-option menus that set pack flags, chain a line or start a fight. Every line is compiled at validation, so text with no glyph is an error. It references <code>line</code>, <code>formation</code> and <code>boss</code>.</li>
+    <li><strong>cutscenes.toml</strong> - scripted scenes: step lists (walks, turns, clips, camera moves, fades, lines with branches on the option picked, flags, items, a closing fight) on a main track and named tracks beside it, run by the engine's own sequencer. A map trigger, a map's arrival list, a pack NPC or a quest's start or completion plays one; Start skips one already seen. It references <code>line</code>, <code>formation</code>, <code>boss</code>, <code>quest</code> and <code>map</code>.</li>
+    <li><strong>items.toml</strong> - new consumables and equipment beside the retail item id space, equipment sets with tiered bonuses, and the pack's shops. A consumable runs one of the retail item handlers; worn gear folds into the battle seed like retail gear; a drop, steal, reward or shop row names a retail id or a pack item key.</li>
+    <li><strong>audio.toml</strong> - the pack's own music tracks and sounds (WAV / Ogg Vorbis under <code>assets/</code>, with loop points and normalisation) and its music picks: the battle and boss themes of its fights, victory music, the music of each game mode. A map's <code>[audio]</code> table adds its music, music zones and positional ambient sources.</li>
+    <li><strong>arts.toml</strong> - new Tactical Arts, played with the hero's own retail art clips under the pack's power bytes, damage percent, element and status rider, and chains that end a turn's arts in a pack finisher.</li>
+    <li><strong>spells.toml</strong> - new Seru magic that casts as a retail Seru spell with the pack's MP, power, element, target shape and rider, learned by capturing a pack monster.</li>
+    <li><strong>maps/&lt;id&gt;.toml</strong> - one custom map per file, the file stem its id: a tile grid with walls and floor tiers laid over a retail base scene, props, NPCs borrowed from retail placements, spawns, exits, trigger and encounter zones, and the entrances that lead into the map from the retail game. It references <code>formation</code>, <code>boss</code>, <code>line</code>, <code>quest</code>, the <code>items.toml</code> shops and the <code>cards.toml</code> dealers.</li>
   </ul>
 
   <h3 id="cards-toml">cards.toml</h3>
-  <p>Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out. Card, booster and dealer ids are the section's own (cards keep hyphenated ids such as <code>mist-wisp</code>, which save files key on), so the section checks them itself; it references <code>formation</code> and <code>boss</code>, and records each card's art and each monster reward source as a disc coordinate.</p>
-  <table>
-    <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+  <p>Trading cards, the boosters they come in, the dealers that sell them and the rules that hand them out.</p>
+  <p>Card, booster and dealer ids are the section's own (cards keep hyphenated ids such as <code>mist-wisp</code>, which save files key on), so the section checks them itself rather than declaring pack-wide ids. It references <code>formation</code> and <code>boss</code>, and records each card's art and each monster reward source as a disc coordinate.</p>
+  <p>The section has four arrays of tables and two top-level keys:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>[[cards]]</code></td><td><code>id</code>, <code>name</code>, <code>flavor</code>, <code>rarity</code> (<code>common</code> / <code>uncommon</code> / <code>rare</code> / <code>legendary</code>), optional <code>element</code>, <code>sides = [top, right, bottom, left]</code> (each <code>1..=10</code>), <code>art</code> (a <code>DiscRef</code>), optional <code>sell</code></td></tr>
-      <tr><td><code>[sell_prices]</code></td><td>Gold per sold card by rarity; a card's own <code>sell</code> overrides; omitted, a built-in table</td></tr>
-      <tr><td><code>starter</code></td><td>Card ids handed over once, the first time the collection opens</td></tr>
-      <tr><td><code>[[boosters]]</code></td><td><code>id</code>, <code>name</code>, <code>cards_per_pack</code>, <code>pool</code> (empty = every card), <code>weights</code> by rarity, <code>guaranteed</code>, <code>price</code> (unpriced = never sold)</td></tr>
-      <tr><td><code>[[dealers]]</code></td><td><code>id</code>, <code>name</code>, <code>stock</code> (empty = every priced booster), <code>buys_cards</code> (default true), <code>sell_percent</code> (default 100)</td></tr>
-      <tr><td><code>[[rewards]]</code></td><td><code>source</code>, then <code>booster</code> and / or <code>card</code>, <code>chance_percent</code> (default 100) and <code>count</code> (default 1)</td></tr>
+      <tr><td><code>[[cards]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The cards.</td></tr>
+      <tr><td><code>[sell_prices]</code></td><td data-label="type">table of integers</td><td data-label="default">built-in table</td><td>Gold per sold card by rarity (<code>common</code>, <code>uncommon</code>, <code>rare</code>, <code>legendary</code>); a card's own <code>sell</code> overrides.</td></tr>
+      <tr><td><code>starter</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Card ids handed over once, the first time the collection opens: a duel deck to begin with.</td></tr>
+      <tr><td><code>[[boosters]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The booster sets cards come in.</td></tr>
+      <tr><td><code>[[dealers]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The card shops a map can open.</td></tr>
+      <tr><td><code>[[rewards]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The rules that hand a booster or a card out on a win.</td></tr>
     </tbody>
   </table>
+
+  <h4 id="cards-card"><code>[[cards]]</code>: one card</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id the collection and save files key on; an empty or repeated id is an error.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display name.</td></tr>
+      <tr><td><code>flavor</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Flavour text.</td></tr>
+      <tr><td><code>rarity</code></td><td data-label="type">string</td><td data-label="default"><code>"common"</code></td><td><code>common</code>, <code>uncommon</code>, <code>rare</code> or <code>legendary</code>.</td></tr>
+      <tr><td><code>element</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>Optional: <code>fire</code>, <code>water</code>, <code>wind</code>, <code>earth</code>, <code>thunder</code>, <code>light</code> or <code>dark</code>.</td></tr>
+      <tr><td><code>sides</code></td><td data-label="type">4 integers</td><td data-label="default">required</td><td><code>[top, right, bottom, left]</code>, each <code>1..=10</code>.</td></tr>
+      <tr><td><code>art</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">unset</td><td>What the card face shows; a monster is drawn as the card's portrait.</td></tr>
+      <tr><td><code>sell</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Gold paid when sold; unset, the section's price for the card's rarity.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="cards-booster"><code>[[boosters]]</code>: one booster set</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The booster's id; an empty or repeated id is an error.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display name.</td></tr>
+      <tr><td><code>cards_per_pack</code></td><td data-label="type">integer</td><td data-label="default">required</td><td>Cards in one opened pack; zero is an error.</td></tr>
+      <tr><td><code>pool</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Card ids the set draws from; empty means every card.</td></tr>
+      <tr><td><code>weights</code></td><td data-label="type">table of integers</td><td data-label="default">all <code>0</code></td><td>Relative weight of each rarity per slot; all zero is an error.</td></tr>
+      <tr><td><code>guaranteed</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>The last slot's minimum rarity.</td></tr>
+      <tr><td><code>price</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Shop price in gold; a booster with no price is never sold.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="cards-dealer"><code>[[dealers]]</code>: one card shop</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The id a map's <code>card_dealer</code> event names; an empty or repeated id is an error.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>"Card Dealer"</code></td><td>Display name.</td></tr>
+      <tr><td><code>stock</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Booster ids on sale; empty means every priced booster.</td></tr>
+      <tr><td><code>buys_cards</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Whether the dealer buys single cards.</td></tr>
+      <tr><td><code>sell_percent</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>What the dealer pays for a card, as a percentage of the card's sell value.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="cards-reward"><code>[[rewards]]</code>: one reward rule</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>source</code></td><td data-label="type">inline table</td><td data-label="default">required</td><td>Which win rolls the rule (table below).</td></tr>
+      <tr><td><code>booster</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A booster id to grant; a rule names a booster, a card, or both.</td></tr>
+      <tr><td><code>card</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A card id to grant.</td></tr>
+      <tr><td><code>chance_percent</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>The chance of each roll, <code>0..=100</code>.</td></tr>
+      <tr><td><code>count</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>The number of rolls.</td></tr>
+    </tbody>
+  </table>
+  <p>A reward <code>source</code> is one of:</p>
   <table>
     <thead><tr><th>Reward source</th><th>Rolls when</th></tr></thead>
     <tbody>
-      <tr><td><code>{ kind = "monster", id = N }</code></td><td>A won fight seated retail monster <code>N</code>, once per seat - any fight while the pack is active, retail fights included. A pack monster's base id is its key.</td></tr>
+      <tr><td><code>{ kind = "monster", id = N }</code></td><td>A won fight seated retail monster <code>N</code>, once per seat - any fight while the pack is active, retail fights included. A pack monster fights on its retail base, so its base id is the key.</td></tr>
       <tr><td><code>{ kind = "formation", id = F }</code></td><td>The pack formation <code>F</code> was won.</td></tr>
       <tr><td><code>{ kind = "boss", id = B }</code></td><td>The pack boss <code>B</code> was beaten.</td></tr>
-      <tr><td><code>{ kind = "mode", id = M }</code></td><td>The player won mode instance <code>M</code>.</td></tr>
+      <tr><td><code>{ kind = "mode", id = M }</code></td><td>The player won mode instance <code>M</code> (<code>modes.toml</code>).</td></tr>
     </tbody>
   </table>
-  <p>The validator rejects a repeated or empty id, a side outside <code>1..=10</code>, a pool, starter, reward or stock naming a card or booster that does not exist, all-zero weights, a reward with neither a booster nor a card, a chance over 100 and a mode source no <code>modes.toml</code> instance has; it warns on a dealer stocking an unpriced booster or paying over the sell value. The runtime is on <a href="../subsystems/expansion-modes.html#trading-cards">game modes</a>.</p>
+  <p>The validator rejects:</p>
+  <ul class="bullets">
+    <li>a repeated or empty id;</li>
+    <li>a side outside <code>1..=10</code>;</li>
+    <li>a booster pool, starter, reward or dealer stock naming a card or booster that does not exist;</li>
+    <li>a booster whose weights are all zero;</li>
+    <li>a reward with neither a booster nor a card;</li>
+    <li>a chance over 100;</li>
+    <li>a mode source no <code>modes.toml</code> instance has.</li>
+  </ul>
+  <p>It warns on a dealer stocking an unpriced booster and on a dealer paying over the sell value. The runtime is on <a href="../subsystems/expansion-modes.html#trading-cards">game modes</a>.</p>
 
   <h3 id="modes-toml">modes.toml</h3>
-  <p>Instances of the port's own game modes: the pack picks the numbers and the layout, the rules live in <code>legaia_engine_modes</code> (<a href="../subsystems/expansion-modes.html">game modes</a>). Each instance has an <code>id</code> (what a <code>kind = "mode"</code> reward source names), a <code>name</code> and an optional <code>location</code> (<code>DiscRef</code>).</p>
-  <table>
-    <thead><tr><th>Table</th><th>Keys (defaults)</th></tr></thead>
+  <p>Instances of the port's own game modes: a pack picks the numbers and the layout, and the rules live in <code>legaia_engine_modes</code> (<a href="../subsystems/expansion-modes.html">game modes</a>).</p>
+  <p>The section is six arrays of tables, one per mode: <code>[[poker]]</code>, <code>[[card_duels]]</code>, <code>[[golf]]</code>, <code>[[races]]</code>, <code>[[prop_hunt]]</code> and <code>[[party_nights]]</code>. Every instance starts with the same three keys:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>[[poker]]</code></td><td><code>seats</code> (4, <code>2..=6</code>), <code>buy_in</code> (1000), <code>small_blind</code> (10), <code>big_blind</code> (20), <code>currency</code> (<code>gold</code> / <code>coins</code>), <code>chip_value</code> (1), <code>ai_tier</code>, <code>max_hands</code>, <code>blind_double_every</code></td></tr>
-      <tr><td><code>[[card_duels]]</code></td><td><code>deck</code> (five card ids), <code>ai_tier</code>, <code>elemental_cells</code>, <code>chain</code>, <code>stakes</code>, <code>win_booster</code></td></tr>
-      <tr><td><code>[[golf]]</code></td><td><code>[[golf.holes]]</code>: <code>par</code> (3), <code>rows</code>, <code>heights</code>, <code>max_strokes</code> (0 = par + 5)</td></tr>
-      <tr><td><code>[[races]]</code></td><td><code>course</code> (<code>circuit</code> / <code>sprint</code>), <code>laps</code> (3), <code>points</code>, <code>half_width</code> (64), <code>boost_segments</code>, <code>pickups</code>, <code>racers</code> (4), <code>ai_tier</code>, <code>rivals</code> (AI racers' names); on a map <code>map</code>, <code>spawn</code>, <code>waypoints</code>, <code>bodies</code>; across a kingdom overworld <code>scene</code> (<code>map01</code>..<code>map03</code>) with <code>waypoints</code> in its tiles</td></tr>
-      <tr><td><code>[[prop_hunt]]</code></td><td><code>props</code>, <code>decoys</code>, <code>bounds</code>, <code>blockers</code>, <code>rounds</code> (3), <code>hunters</code> (1), <code>players</code> (4), <code>hide_frames</code>, <code>round_frames</code>, <code>hunter_health</code> (100), <code>miss_penalty</code> (10), <code>ai_tier</code></td></tr>
+      <tr><td><code>id</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The instance id: the key a <code>cards.toml</code> reward source of <code>kind = "mode"</code> names.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>Display name.</td></tr>
+      <tr><td><code>location</code></td><td data-label="type"><code>DiscRef</code></td><td data-label="default">unset</td><td>Where the mode is staged, for a mode that is staged somewhere (<code>[[card_duels]]</code> has no <code>location</code>).</td></tr>
     </tbody>
   </table>
-  <p>A golf hole is one character per tile: <code>.</code> fairway, <code>,</code> rough, <code>s</code> sand, <code>w</code> water, <code>#</code> wall, space out of bounds, <code>T</code> tee, <code>O</code> cup, and <code>^ v &lt; &gt;</code> fairway sloping downhill that way. A race's <code>pickups</code> are <code>{ kind, at, respawn }</code>: <code>boost</code>, <code>hop</code>, <code>shield</code> or <code>slow</code>, at a tile on a map or overworld race (world units on a board race), coming back <code>respawn</code> frames after it is taken (600 when 0). The validator checks the party nights, the duel tables and the races (one of <code>map</code> / <code>scene</code>, an overworld scene, enough points, no doubled point, the half-width, racer count, boost segments, waypoints and pickups on the map, and a warning for a pickup beyond a hop's reach); the rest of an instance is built when it is entered (<code>legaia_engine_modes::active</code>), and one whose data cannot make a session is refused there, the mode picker showing the reason.</p>
+
+  <h4 id="modes-poker"><code>[[poker]]</code>: a Texas Hold'em table</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>seats</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>Seats at the table, <code>2..=6</code> with the player.</td></tr>
+      <tr><td><code>buy_in</code></td><td data-label="type">integer</td><td data-label="default"><code>1000</code></td><td>Chips each seat starts with.</td></tr>
+      <tr><td><code>small_blind</code></td><td data-label="type">integer</td><td data-label="default"><code>10</code></td><td>The small blind.</td></tr>
+      <tr><td><code>big_blind</code></td><td data-label="type">integer</td><td data-label="default"><code>20</code></td><td>The big blind.</td></tr>
+      <tr><td><code>currency</code></td><td data-label="type">string</td><td data-label="default"><code>"gold"</code></td><td><code>gold</code> or <code>coins</code>: what the chips are worth.</td></tr>
+      <tr><td><code>chip_value</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>Currency units per chip.</td></tr>
+      <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
+      <tr><td><code>max_hands</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Stop after this many hands; unset, play until one seat holds every chip or the player busts.</td></tr>
+      <tr><td><code>blind_double_every</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Double the blinds every this many hands.</td></tr>
+      <tr><td><code>map</code>, <code>spawn</code>, <code>[poker.table]</code></td><td data-label="type"></td><td data-label="default"></td><td>A table on a pack map (<a href="#modes-tables">tables on a map</a>).</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="modes-card-duels"><code>[[card_duels]]</code>: a Grid Duel opponent</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>deck</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The opponent's five <code>cards.toml</code> ids.</td></tr>
+      <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
+      <tr><td><code>elemental_cells</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Grid cells carry elements that strengthen matching cards.</td></tr>
+      <tr><td><code>chain</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Captured cards capture onward once.</td></tr>
+      <tr><td><code>stakes</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The winner takes one card from the loser's deck.</td></tr>
+      <tr><td><code>win_booster</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A booster granted to the player on a win.</td></tr>
+      <tr><td><code>map</code>, <code>spawn</code>, <code>[card_duels.table]</code></td><td data-label="type"></td><td data-label="default"></td><td>A table on a pack map (<a href="#modes-tables">tables on a map</a>).</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="modes-golf"><code>[[golf]]</code>: a mini-golf course</h4>
+  <p>A course is a list of holes. Each <code>[[golf.holes]]</code> entry is a tile grid of its own, or a region of the course's map (<a href="#modes-on-a-map">modes on a map</a>):</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>par</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>The hole's par.</td></tr>
+      <tr><td><code>rows</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Tile strings, one string per tile row (legend below).</td></tr>
+      <tr><td><code>heights</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Digit strings of the same shape as <code>rows</code>: a height per tile.</td></tr>
+      <tr><td><code>max_strokes</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Strokes before a player picks up; <code>0</code> means <code>par + 5</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>A golf hole's tile legend is one character per tile:</p>
+  <table class="narrow">
+    <thead><tr><th>Character</th><th>Tile</th></tr></thead>
+    <tbody>
+      <tr><td><code>.</code></td><td>fairway</td></tr>
+      <tr><td><code>,</code></td><td>rough</td></tr>
+      <tr><td><code>s</code></td><td>sand</td></tr>
+      <tr><td><code>w</code></td><td>water</td></tr>
+      <tr><td><code>#</code></td><td>wall</td></tr>
+      <tr><td>space</td><td>out of bounds</td></tr>
+      <tr><td><code>T</code></td><td>tee</td></tr>
+      <tr><td><code>O</code></td><td>cup</td></tr>
+      <tr><td><code>^ v &lt; &gt;</code></td><td>fairway sloping downhill that way</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="modes-races"><code>[[races]]</code>: a checkpoint race</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>course</code></td><td data-label="type">string</td><td data-label="default"><code>"circuit"</code></td><td><code>circuit</code> or <code>sprint</code> (<a href="#courses-and-power-ups">courses</a>).</td></tr>
+      <tr><td><code>laps</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>Laps of a circuit.</td></tr>
+      <tr><td><code>points</code></td><td data-label="type">list of <code>[x, y]</code></td><td data-label="default"><code>[]</code></td><td>The centerline in world units, in driving order.</td></tr>
+      <tr><td><code>half_width</code></td><td data-label="type">integer</td><td data-label="default"><code>64</code></td><td>Half the track's width.</td></tr>
+      <tr><td><code>boost_segments</code></td><td data-label="type">integer list</td><td data-label="default"><code>[]</code></td><td>Indices of the centerline segments that carry a boost pad.</td></tr>
+      <tr><td><code>pickups</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The power-ups on and beside the course (<a href="#courses-and-power-ups">power-ups</a>).</td></tr>
+      <tr><td><code>racers</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>Racers on the course, <code>1..=8</code>.</td></tr>
+      <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
+      <tr><td><code>rivals</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The AI racers' names in seat order; stock names past the list.</td></tr>
+      <tr><td><code>map</code>, <code>scene</code>, <code>spawn</code>, <code>waypoints</code>, <code>bodies</code></td><td data-label="type"></td><td data-label="default"></td><td>A race on a pack map or across an overworld (<a href="#modes-on-a-map">modes on a map</a>).</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="courses-and-power-ups">Courses and power-ups</h4>
+  <p>A race's <code>course</code> is a <code>circuit</code>, a closed loop run for <code>laps</code>, or a <code>sprint</code>, run once from the first point to the last. Every point is a checkpoint gate the racers pass in order, and a sprint's last point is its finish line.</p>
+  <p><code>pickups</code> are the power-ups lying on and beside the course (<a href="../subsystems/expansion-modes.html#power-ups">racing power-ups</a>). Each is an inline table:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>kind</code></td><td data-label="type">string</td><td data-label="default"><code>"boost"</code></td><td><code>boost</code>, <code>hop</code>, <code>shield</code> or <code>slow</code>.</td></tr>
+      <tr><td><code>at</code></td><td data-label="type"><code>[x, y]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Where it lies: a tile <code>[column, row]</code> (its centre) on a map or overworld race, world units on a board race.</td></tr>
+      <tr><td><code>respawn</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Frames until it comes back once taken; <code>0</code> means 600.</td></tr>
+    </tbody>
+  </table>
+<pre><code>[[races]]
+id = "drake-dash"
+scene = "map01"
+course = "sprint"
+half_width = 70
+waypoints = [[91, 20], [94, 28], [98, 31], [92, 36], [70, 40]]
+pickups = [{ kind = "hop", at = [96, 30] }, { kind = "boost", at = [80, 37] }]</code></pre>
+  <p>The validator rejects a race unless:</p>
+  <ul class="bullets">
+    <li><code>map</code> and <code>scene</code> are not both set, and a <code>scene</code> is a kingdom overworld;</li>
+    <li>a circuit has at least three points and a sprint two, and no two consecutive points coincide;</li>
+    <li><code>half_width</code> is at least 20 and <code>racers</code> is <code>1..=8</code>;</li>
+    <li>every boost segment exists;</li>
+    <li>every waypoint and pickup is on its map.</li>
+  </ul>
+  <p>It warns on:</p>
+  <ul class="bullets">
+    <li><code>points</code> given beside <code>waypoints</code>;</li>
+    <li><code>bodies</code> on an overworld race (it has no map NPCs; its rivals draw as stand-ins);</li>
+    <li>a pickup farther from the course than a hop reaches (twice the half-width);</li>
+    <li>a party round's <code>laps</code> on a sprint.</li>
+  </ul>
+
+  <h4 id="modes-prop-hunt"><code>[[prop_hunt]]</code>: a prop-hunt arena</h4>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>props</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The props a hider may become, each <code>id</code>, <code>mesh</code> (a <code>DiscRef</code>) and <code>radius</code> (world units).</td></tr>
+      <tr><td><code>decoys</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>Static decoy props placed in the arena, each <code>prop</code>, <code>x</code>, <code>y</code>.</td></tr>
+      <tr><td><code>bounds</code></td><td data-label="type">4 integers</td><td data-label="default"><code>[0, 0, 2048, 2048]</code></td><td>The arena rectangle <code>[x0, y0, x1, y1]</code>, world units.</td></tr>
+      <tr><td><code>blockers</code></td><td data-label="type">list of 4 integers</td><td data-label="default"><code>[]</code></td><td>Solid rectangles inside the arena.</td></tr>
+      <tr><td><code>rounds</code></td><td data-label="type">integer</td><td data-label="default"><code>3</code></td><td>Rounds played.</td></tr>
+      <tr><td><code>hunters</code></td><td data-label="type">integer</td><td data-label="default"><code>1</code></td><td>Hunters per round.</td></tr>
+      <tr><td><code>players</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>Players in the arena.</td></tr>
+      <tr><td><code>hide_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>1800</code></td><td>Frames the hiders get before the hunters are released.</td></tr>
+      <tr><td><code>round_frames</code></td><td data-label="type">integer</td><td data-label="default"><code>10800</code></td><td>Frames the hunt lasts.</td></tr>
+      <tr><td><code>hunter_health</code></td><td data-label="type">integer</td><td data-label="default"><code>100</code></td><td>A hunter's health.</td></tr>
+      <tr><td><code>miss_penalty</code></td><td data-label="type">integer</td><td data-label="default"><code>10</code></td><td>Health a hunter loses inspecting a decoy.</td></tr>
+      <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="modes-party-nights"><code>[[party_nights]]</code>: a playlist of short rounds</h4>
+  <p>A party night chains short rounds of the other instances into one points table; its rules are on <a href="../subsystems/expansion-modes.html#party-night">game modes</a>.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>order</code></td><td data-label="type">string</td><td data-label="default"><code>"fixed"</code></td><td><code>fixed</code> or <code>shuffle</code>: the rounds in file order, or shuffled.</td></tr>
+      <tr><td><code>points</code></td><td data-label="type">integer list</td><td data-label="default"><code>[10, 6, 4, 2]</code></td><td>Points by placement, first place first.</td></tr>
+      <tr><td><code>last_place_picks</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The player in last place picks which remaining round comes next.</td></tr>
+      <tr><td><code>double_final</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>The last round scores double.</td></tr>
+      <tr><td><code>players</code></td><td data-label="type">integer</td><td data-label="default"><code>4</code></td><td>The seats of a night played alone.</td></tr>
+      <tr><td><code>rivals</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>The AI rivals' names.</td></tr>
+      <tr><td><code>ai_tier</code></td><td data-label="type">string</td><td data-label="default"><code>"regular"</code></td><td><code>novice</code>, <code>regular</code> or <code>expert</code>.</td></tr>
+      <tr><td><code>podium</code></td><td data-label="type">table</td><td data-label="default">unset</td><td>Where a night played alone ends, in the world (below).</td></tr>
+      <tr><td><code>[[party_nights.rounds]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>The rounds (below).</td></tr>
+      <tr><td><code>[[party_nights.prizes]]</code></td><td data-label="type">array of tables</td><td data-label="default"><code>[]</code></td><td>What each final place wins (below).</td></tr>
+    </tbody>
+  </table>
+  <p><code>podium</code> places the end-of-night podium on a pack map (<a href="../subsystems/expansion-modes.html#party-night">the podium in the world</a>):</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>map</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>A pack map.</td></tr>
+      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default"><code>[0, 0]</code></td><td>The first-place block's tile.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The compass sector the podium faces, <code>0..8</code>.</td></tr>
+      <tr><td><code>bodies</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Map NPCs that play the rivals, in rival order.</td></tr>
+    </tbody>
+  </table>
+  <p>Each <code>[[party_nights.rounds]]</code> entry is one instance, cut short. A knob applies to one kind of instance only:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>mode</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>An instance id.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td data-label="default"><code>""</code></td><td>The round's title; the instance's name when empty.</td></tr>
+      <tr><td><code>hands</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Poker: hands dealt.</td></tr>
+      <tr><td><code>stack</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Poker: the stack every seat starts with.</td></tr>
+      <tr><td><code>holes</code></td><td data-label="type">integer list</td><td data-label="default"><code>[]</code></td><td>Golf: the holes played, 1-based; every hole when empty.</td></tr>
+      <tr><td><code>laps</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Race: laps.</td></tr>
+      <tr><td><code>rounds</code></td><td data-label="type">integer</td><td data-label="default">unset</td><td>Prop hunt: rounds.</td></tr>
+      <tr><td><code>double</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>The round scores double.</td></tr>
+      <tr><td><code>wager</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The percentage of their points every player stakes on the round, <code>0..=50</code>.</td></tr>
+    </tbody>
+  </table>
+  <p>Each <code>[[party_nights.prizes]]</code> entry is what one final place wins:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>place</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The final place, 1-based.</td></tr>
+      <tr><td><code>gold</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Gold.</td></tr>
+      <tr><td><code>coins</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Coins.</td></tr>
+      <tr><td><code>boosters</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td><code>cards.toml</code> booster ids.</td></tr>
+      <tr><td><code>cards</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td><code>cards.toml</code> card ids.</td></tr>
+    </tbody>
+  </table>
+
+  <h4 id="modes-on-a-map">Golf and races on a map</h4>
+  <p>A golf course or a race may name a pack map, and is then played in the 3D field scene that map builds. A race may instead name a kingdom overworld (<code>scene</code>) and run across it (<a href="../subsystems/expansion-modes.html#in-world-golf-and-racing">in-world golf and racing</a>).</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>On</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>map</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The <code>maps/&lt;id&gt;.toml</code> stem the instance is played on.</td></tr>
+      <tr><td><code>spawn</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string</td><td>The map spawn the host enters at; the map's first when empty.</td></tr>
+      <tr><td><code>surfaces</code></td><td data-label="on"><code>[[golf]]</code></td><td data-label="type">table</td><td>Map legend character -&gt; <code>fairway</code>, <code>rough</code>, <code>sand</code>, <code>water</code>, <code>wall</code> or <code>out</code>.</td></tr>
+      <tr><td><code>tee</code>, <code>cup</code></td><td data-label="on"><code>[[golf.holes]]</code></td><td data-label="type"><code>[column, row]</code></td><td>Map tiles of the tee and the cup; both required on a map course.</td></tr>
+      <tr><td><code>area</code></td><td data-label="on"><code>[[golf.holes]]</code></td><td data-label="type">4 integers</td><td>Inclusive map-tile rectangle <code>[col0, row0, col1, row1]</code> the hole plays in; the whole map when left out.</td></tr>
+      <tr><td><code>scene</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">string</td><td>A kingdom overworld (<code>map01</code>, <code>map02</code>, <code>map03</code>) the race runs across, over its own ground; exclusive with <code>map</code>.</td></tr>
+      <tr><td><code>waypoints</code></td><td data-label="on"><code>[[races]]</code></td><td data-label="type">list of <code>[column, row]</code></td><td>The centerline as map tiles (on an overworld, its 128-unit tiles), in driving order - a circuit closes back on the first; replaces <code>points</code>.</td></tr>
+      <tr><td><code>bodies</code></td><td data-label="on"><code>[[golf]]</code>, <code>[[races]]</code></td><td data-label="type">string list</td><td>Map NPC ids (<code>[[npcs]]</code> of the map) that play the other seats, in seat order with the player's skipped.</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>A map hole needs no <code>rows</code>.</strong> Its walls, void and heights are the map's tiles.</li>
+    <li><strong>Unlisted legend characters.</strong> A legend character missing from <code>surfaces</code> plays as the surface its style's <code>label</code> names (rough; sand or bunker; water or pond; lava, chasm or pit as out of bounds), else as fairway.</li>
+    <li><strong>Race units.</strong> A map race's <code>half_width</code> is in race units, two field world units each.</li>
+    <li><strong>Sample.</strong> The <code>links</code> test pack, <code>crates/engine-modes/tests/fixtures/links/</code>.</li>
+  </ul>
+
+  <h4 id="modes-tables">Card and poker tables on a map</h4>
+  <p>A Grid Duel may name a pack map and a table on it, and is then played on a board laid on that table in the 3D field scene (<a href="../subsystems/expansion-modes.html#grid-duel-at-a-table">Grid Duel at a table</a>). <code>map</code> and <code>spawn</code> work as for golf and races; <code>[card_duels.table]</code> places the table:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>tile</code></td><td data-label="type"><code>[column, row]</code></td><td data-label="default"><code>[0, 0]</code></td><td>Map tile the board is centred over.</td></tr>
+      <tr><td><code>offset</code></td><td data-label="type"><code>[x, y, z]</code></td><td data-label="default"><code>[0, 0, 0]</code></td><td>World units from the tile centre, y up; <code>y</code> raises the whole table.</td></tr>
+      <tr><td><code>facing</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>Compass sector <code>0..8</code> (an NPC's facing table) the player looks across the board in.</td></tr>
+      <tr><td><code>height</code></td><td data-label="type">integer</td><td data-label="default"><code>64</code></td><td>The table top above the floor, world units.</td></tr>
+      <tr><td><code>board</code></td><td data-label="type">integer</td><td data-label="default"><code>132</code></td><td>The board's width, world units; its depth is 1.36 times that.</td></tr>
+      <tr><td><code>seat_distance</code></td><td data-label="type">integer</td><td data-label="default"><code>120</code></td><td>Each seat's distance from the board's centre. With <code>draw_table</code> it is pushed out to clear the drawn table's edge (<code>DuelTableFrame::from_duel</code>), so no body stands in the top.</td></tr>
+      <tr><td><code>draw_table</code></td><td data-label="type">bool</td><td data-label="default"><code>true</code></td><td>Draw the built-in wooden table under the board; off when a prop of the map is the table.</td></tr>
+      <tr><td><code>hide</code></td><td data-label="type">string list</td><td data-label="default"><code>[]</code></td><td>Prop ids of the map (<code>[[props]] id</code>) whose draw goes while the duel is seated and comes back when the seat closes: the decor table the built-in one stands in for (<a href="../subsystems/expansion-modes.html#grid-duel-at-a-table">hidden props</a>).</td></tr>
+      <tr><td><code>opponent</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td>The map NPC across the board (<a href="#modes-seat-npc">seat NPC keys</a>).</td></tr>
+      <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs of the same shape that watch from where they stand: each turns to the board, cheers for the player and slumps against them; a spectator never sits.</td></tr>
+      <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>The seat of the chair a seated NPC sits on, world units above the floor.</td></tr>
+      <tr><td><code>surface</code></td><td data-label="type">inline table</td><td data-label="default">unset</td><td><code>{ tpage, clut, uv = [u, v, w, h] }</code>: a texture of the base scene's VRAM the board's cells sample instead of the built-in felt.</td></tr>
+      <tr><td><code>sfx</code></td><td data-label="type">inline table</td><td data-label="default">menu cues</td><td><code>{ deal, place, flip, win, lose }</code>: sounds, each a retail cue (<code>{ kind = "sfx", id = N }</code>) or a pack sound (<code>{ kind = "sound", id = "..." }</code>).</td></tr>
+    </tbody>
+  </table>
+  <p>A poker table names a map and a table the same way (<code>map</code>, <code>spawn</code>, <code>[poker.table]</code>). It takes the duel table's <code>tile</code>, <code>offset</code>, <code>facing</code>, <code>height</code> (64), <code>draw_table</code> (true), <code>hide</code>, <code>surface</code> and <code>sfx</code> with the same meaning, and these of its own:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>radius</code></td><td data-label="type">integer</td><td data-label="default"><code>130</code></td><td>The felt's half depth toward the player, world units; its half width is 1.35 times that.</td></tr>
+      <tr><td><code>players</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>The other seats' NPCs (<a href="#modes-seat-npc">seat NPC keys</a>), in seat order with the player's seat skipped; a seat with none stays empty.</td></tr>
+      <tr><td><code>chair_height</code></td><td data-label="type">integer</td><td data-label="default"><code>34</code></td><td>As for a duel table.</td></tr>
+      <tr><td><code>spectators</code></td><td data-label="type">list of tables</td><td data-label="default"><code>[]</code></td><td>NPCs watching from their tiles; they cheer when the player wins a pot.</td></tr>
+      <tr><td><code>sfx</code></td><td data-label="type">inline table</td><td data-label="default">menu cues</td><td>Plays <code>deal</code> per card, <code>place</code> for chips pushed out, <code>flip</code> per board card, <code>win</code> / <code>lose</code> for a pot.</td></tr>
+    </tbody>
+  </table>
+  <p id="modes-seat-npc">An <code>opponent</code>, a <code>players</code> entry and a <code>spectators</code> entry share one shape. Each clip is a clip id of the NPC, and a clip left out keeps the NPC's idle:</p>
+  <table class="keys">
+    <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>npc</code></td><td data-label="type">string</td><td>The map NPC.</td></tr>
+      <tr><td><code>name</code></td><td data-label="type">string</td><td>The name the banners and results card give it.</td></tr>
+      <tr><td><code>think</code></td><td data-label="type">integer</td><td>The clip it plays while thinking.</td></tr>
+      <tr><td><code>cheer</code></td><td data-label="type">integer</td><td>The clip it plays on a win or a big capture.</td></tr>
+      <tr><td><code>slump</code></td><td data-label="type">integer</td><td>The clip it plays on a loss.</td></tr>
+      <tr><td><code>fold</code>, <code>all_in</code></td><td data-label="type">integer</td><td>Poker seats only: the clips for folding and for being all in.</td></tr>
+      <tr><td><code>sit</code></td><td data-label="type">integer</td><td>With it, the NPC sits in a chair at its seat (<a href="#seated-npcs">seated NPCs</a>).</td></tr>
+    </tbody>
+  </table>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A table prop should not be standable</p>
+    <p>A table prop of the map should not be standable (<code>top</code>): the board sits <code>height</code> above the floor the sampler answers at the table's centre. Sample: the <code>duel_table</code> test pack, <code>crates/engine-modes/tests/fixtures/duel_table/</code>.</p>
+  </aside>
+
+  <h4 id="seated-npcs">Seated NPCs</h4>
+  <p>A table NPC with <code>sit</code> sits. The stage draws a wooden chair at its seat (seat, legs, a back on the side away from the table, in the table's wood), and the NPC plays the <code>sit</code> clip in place of its idle while the game is seated. It goes back to its own clip and tile when the seat closes.</p>
+  <ul class="bullets">
+    <li><strong>The chair is part of the stage.</strong> Like the built-in table, it needs no prop on the map and stands only while someone sits on it.</li>
+    <li><strong><code>sit</code> must be a seated clip.</strong> It is a clip id of the NPC's borrowed placement (the <code>clip</code> numbering) that the posture table (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) lists as <code>seated</code>; the validator warns on any other, and on <code>sit</code> given to a spectator.</li>
+    <li><strong>Reactions follow the pose.</strong> A reaction clip still plays over <code>sit</code>, so a seated NPC's <code>think</code> / <code>cheer</code> / <code>slump</code> / <code>fold</code> / <code>all_in</code> should be seated clips too, or left out; a standing NPC's should be standing clips.</li>
+    <li><strong>What the validator warns on.</strong> A reaction clip the posture table measures in the other pose (or as a walk), and one the NPC's model does not play.</li>
+    <li><strong>What it cannot see.</strong> The posture table cannot see a clip that flings the limbs while keeping the head, so a reaction is picked from the table's close-up: the duel's reaction shot frames the opponent at the end.</li>
+    <li><strong>The party leader stands.</strong> The party leader stands at the player's side: the party's field bank has no seated clip, and no scene bank a pack map borrows from has one for its rig.</li>
+  </ul>
+
+  <h4 id="modes-checked-when">What is checked when</h4>
+  <p>The validator checks three parts of the section and nothing else of it:</p>
+  <ul class="bullets">
+    <li><strong>The party nights:</strong> ids, each round naming an instance and only the knobs its kind takes, hole numbers, the wager range, the prizes' boosters and cards.</li>
+    <li><strong>The duel tables:</strong> the <code>map</code> exists, the <code>tile</code> is on it, the <code>facing</code> is a compass sector, every NPC seated is one of the map's.</li>
+    <li><strong>The races:</strong> the rules under <a href="#courses-and-power-ups">courses and power-ups</a>.</li>
+  </ul>
+  <p>An instance is built when it is entered (<code>legaia_engine_modes::active</code>). One whose data cannot make a session (a hole with no tee, a duel deck naming an unknown card) is refused there, and the mode picker shows the reason as its last entry error.</p>
 </section>
 
 <section class="doc-section" id="the-lxpack-bundle" data-doc="the-lxpack-bundle">
   <h2>The <code>.lxpack</code> bundle</h2>
-  <p>The shareable form of a pack is one file: <code>bundle::write_bundle</code> archives a <code>PackFiles</code> tree and <code>bundle::read_bundle</code> restores it. The bundle adds no metadata of its own - the manifest is <code>pack.toml</code>, one of the files - and no timestamps, so the same tree always gives the same bytes. All integers are little-endian.</p>
+  <p>The shareable form of a pack is one file: <code>bundle::write_bundle</code> archives a <code>PackFiles</code> tree and <code>bundle::read_bundle</code> restores it.</p>
+  <p>The bundle adds no metadata of its own - the manifest is <code>pack.toml</code>, one of the files - and no timestamps, so the same tree always gives the same bytes. All integers are little-endian.</p>
+  <p>A bundle is a fixed header, a table with one record per file, the files' bytes, and a checksum over all of it.</p>
+  <h3 id="bundle-file">The whole file</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:3"><span class="bm-off">0x00</span><span class="bm-name">header</span><span class="bm-size">16 B</span></div>
+    <div class="bm-cell bm-var" style="--w:5"><span class="bm-off">0x10</span><span class="bm-name">entry table, path order</span><span class="bm-size">one record per entry</span></div>
+    <div class="bm-cell bm-var" style="--w:7"><span class="bm-off">after table</span><span class="bm-name">data</span><span class="bm-size">sum of stored lengths</span></div>
+    <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">end - 32</span><span class="bm-name">trailer</span><span class="bm-size">32 B</span></div>
+  </div>
+  <p>The data region follows the table: each entry's stored bytes back to back in table order, with no padding. The file ends with a 32-byte SHA-256 of every byte before it.</p>
   <h3 id="bundle-header">Header (16 bytes)</h3>
   <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">0x00</span><span class="bm-name">magic <code>LXPACK\x1A\n</code></span><span class="bm-size">8 B</span></div>
-    <div class="bm-cell" style="--w:2"><span class="bm-off">0x08</span><span class="bm-name">version 1</span><span class="bm-size">u16</span></div>
-    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">0x0A</span><span class="bm-name">flags 0</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-accent" style="--w:8"><span class="bm-off">0x00</span><span class="bm-name">magic</span><span class="bm-size">8 B</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">0x08</span><span class="bm-name">version</span><span class="bm-size">u16</span></div>
+    <div class="bm-cell bm-dim" style="--w:2"><span class="bm-off">0x0A</span><span class="bm-name">flags</span><span class="bm-size">u16</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">0x0C</span><span class="bm-name">entry count</span><span class="bm-size">u32</span></div>
   </div>
+  <table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x00</code></td><td>8</td><td>Magic <code>LXPACK\x1A\n</code> (<code>4C 58 50 41 43 4B 1A 0A</code>)</td></tr>
+      <tr><td><code>0x08</code></td><td>2</td><td>Bundle format version, <code>1</code></td></tr>
+      <tr><td><code>0x0A</code></td><td>2</td><td>Flags, <code>0</code></td></tr>
+      <tr><td><code>0x0C</code></td><td>4</td><td>Entry count</td></tr>
+      <tr><td><code>0x10</code></td><td></td><td>Entry table, then data, then trailer</td></tr>
+    </tbody>
+  </table>
   <h3 id="bundle-entry">Entry-table record (44 bytes + path)</h3>
+  <p>The table holds one record per file, in path-byte order with no duplicates:</p>
   <div class="byte-map">
     <div class="bm-cell" style="--w:2"><span class="bm-off">+0x00</span><span class="bm-name">path len</span><span class="bm-size">u16</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x02</span><span class="bm-name">method</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:1"><span class="bm-off">+0x03</span><span class="bm-name">0</span><span class="bm-size">u8</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">raw len</span><span class="bm-size">u32</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">stored len</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-dim" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">SHA-256 of raw bytes</span><span class="bm-size">32 B</span></div>
-    <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x2C</span><span class="bm-name">path, UTF-8</span><span class="bm-size">path len</span></div>
+    <div class="bm-cell bm-dim" style="--w:8"><span class="bm-off">+0x0C</span><span class="bm-name">SHA-256</span><span class="bm-size">32 B</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:5"><span class="bm-off">+0x2C</span><span class="bm-name">path</span><span class="bm-size">path len</span></div>
   </div>
   <p class="dg-note">The digest cell is drawn at a quarter of its width.</p>
-  <h3 id="bundle-file">The whole file</h3>
-  <div class="byte-map">
-    <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">0x00</span><span class="bm-name">header</span><span class="bm-size">16 B</span></div>
-    <div class="bm-cell" style="--w:4"><span class="bm-off">0x10</span><span class="bm-name">entry table, path order</span><span class="bm-size">count x record</span></div>
-    <div class="bm-cell" style="--w:7"><span class="bm-off">...</span><span class="bm-name">data: stored bytes back to back, table order, no padding</span><span class="bm-size">sum of stored lens</span></div>
-    <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">end - 32</span><span class="bm-name">trailer: SHA-256 of all before</span><span class="bm-size">32 B</span></div>
-  </div>
+  <table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>2</td><td>Path length in bytes</td></tr>
+      <tr><td><code>+0x02</code></td><td>1</td><td>Method: <code>0</code> stored, <code>1</code> raw DEFLATE (RFC 1951)</td></tr>
+      <tr><td><code>+0x03</code></td><td>1</td><td>Reserved, <code>0</code></td></tr>
+      <tr><td><code>+0x04</code></td><td>4</td><td>Raw (decompressed) length</td></tr>
+      <tr><td><code>+0x08</code></td><td>4</td><td>Stored length</td></tr>
+      <tr><td><code>+0x0C</code></td><td>32</td><td>SHA-256 of the raw bytes</td></tr>
+      <tr><td><code>+0x2C</code></td><td>path length</td><td>Path, UTF-8</td></tr>
+    </tbody>
+  </table>
+  <h3 id="bundle-rules">What the writer and the reader hold to</h3>
   <ul class="bullets">
-    <li><strong>Method</strong> <code>0</code> is stored, <code>1</code> raw DEFLATE (RFC 1951). The writer deflates an entry only when that makes it smaller.</li>
-    <li><strong>The reader trusts nothing first.</strong> It checks the magic, version, flags and trailer before the table, refuses unsorted or duplicate paths, unknown methods, a stored entry whose lengths differ and trailing bytes, inflates each entry to exactly its declared length, and checks each entry's digest.</li>
-    <li><strong>Paths stay inside the output directory.</strong> Relative, <code>/</code>-separated, at most 255 bytes, no empty, <code>.</code> or <code>..</code> component and none of <code>\</code>, <code>:</code> or NUL - on every host.</li>
+    <li><strong>The writer</strong> deflates an entry only when that makes it smaller.</li>
+    <li><strong>The reader trusts nothing first.</strong> Before it trusts the table it checks the magic, the file size against <code>MAX_BUNDLE_LEN</code>, the version, the flags and the trailer. The version is checked before the checksum, so a bundle from a newer writer says so whatever else changed.</li>
+    <li><strong>Then the table.</strong> The reader refuses unsorted or duplicate paths, unknown methods, a stored entry whose lengths differ and trailing bytes, inflates each entry to exactly its declared length, and checks each entry's digest.</li>
+    <li><strong>Paths stay inside the output directory.</strong> A path must be relative, <code>/</code>-separated, at most 255 bytes, with no empty, <code>.</code> or <code>..</code> component and none of <code>\</code>, <code>:</code> or NUL, which keeps an unpacked bundle inside its output directory on every host.</li>
     <li><strong>Limits.</strong> 16384 entries, 64 MiB per entry and 512 MiB in total once decompressed.</li>
-    <li><strong>Error kinds.</strong> Every refusal carries a kind - <code>not_a_bundle</code>, <code>corrupt</code>, <code>unsupported_version</code>, <code>too_large</code>, <code>bad_path</code> - so a reader words it for a person. The version is read before the checksum, so a bundle from a newer writer says so.</li>
-    <li><strong>Layout only.</strong> <code>asset expansion bundle</code> writes the files of the layout, everything the loader reads, so a bundle unpacks to exactly the editable tree and the workbench's import-then-export reproduces it byte for byte.</li>
+    <li><strong>Error kinds.</strong> Every refusal carries a <code>bundle::BundleErrorKind</code> inside its error - <code>not_a_bundle</code>, <code>corrupt</code>, <code>unsupported_version</code>, <code>too_large</code> or <code>bad_path</code> - so a reader can word it for a person rather than print the parser's message.</li>
+    <li><strong>Layout only.</strong> <code>asset expansion bundle</code> writes only the files of the <a href="#layout">layout</a>, which is everything the loader reads, so a bundle unpacks to exactly the editable tree and the workbench's import-and-export reproduces it byte for byte.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="validation" data-doc="validation">
   <h2>Validation</h2>
-  <p><code>validate::validate_files</code> checks a raw tree (paths, layout, parse errors) and then the parsed pack; <code>validate::validate</code> checks a parsed pack alone. Both return every issue rather than stopping at the first. An issue has a severity, its file, a dotted field path and a message. An <strong>error</strong> stops the engine loading the pack and stops <code>asset expansion bundle</code>; a <strong>warning</strong> does not.</p>
+  <p><code>validate::validate_files</code> checks a raw tree (paths, layout, parse errors) and then the parsed pack; <code>validate::validate</code> checks a parsed pack alone. Both return every issue rather than stopping at the first.</p>
+  <p>An issue has a severity, the file it is in, a dotted field path, and a message. An <strong>error</strong> stops the engine loading the pack and stops <code>asset expansion bundle</code>; a <strong>warning</strong> does not.</p>
+  <p>These are the rules for the pack as a whole; each section's page lists its own.</p>
   <table>
     <thead><tr><th>Rule</th><th>Severity</th></tr></thead>
     <tbody>
       <tr><td><code>pack.toml</code> missing or unparsable, or any section or map unparsable</td><td>error</td></tr>
       <tr><td><code>id</code>, <code>version</code>, <code>tags</code>, <code>requires</code> or <code>conflicts</code> malformed; empty <code>name</code>; <code>short_name</code> empty, over 24 characters or more than one line</td><td>error</td></tr>
       <tr><td><code>schema</code> outside the formats this build reads; <code>disc</code> other than <code>SCUS-94254</code></td><td>error</td></tr>
-      <tr><td><code>min_engine</code> malformed or newer than this engine; a <code>requires</code> / <code>conflicts</code> entry or range malformed</td><td>error</td></tr>
-      <tr><td><code>cover</code> not a <code>.png</code> under <code>assets/</code>, absent, or over 1 MiB</td><td>error</td></tr>
+      <tr><td><code>min_engine</code> malformed or newer than this engine; a <code>requires</code> / <code>conflicts</code> entry or its range malformed</td><td>error</td></tr>
+      <tr><td><code>cover</code> not a <code>.png</code> under <code>assets/</code>, absent from the pack, or over 1 MiB</td><td>error</td></tr>
       <tr><td>A file anywhere named like a program, script or scriptable document (<a href="#sharing-and-trust">trust</a>)</td><td>error</td></tr>
       <tr><td>A pack in its own <code>requires</code> / <code>conflicts</code>, or one pack in both</td><td>error</td></tr>
       <tr><td>Content id malformed, pack-qualified at its definition, or defined twice</td><td>error</td></tr>
@@ -295,8 +710,33 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <tr><td>Any <a href="#the-no-disc-bytes-rule">no-disc-bytes</a> violation</td><td>error</td></tr>
       <tr><td>Empty <code>description</code>, <code>authors</code> or <code>license</code>; no <code>cover</code>; non-URL <code>homepage</code>; a repeated list entry; a manifest key newer than the manifest's <code>schema</code></td><td>warning</td></tr>
       <tr><td>A file outside the <a href="#layout">layout</a></td><td>warning</td></tr>
+      <tr><td>A <a href="#flow-lints">flow lint</a></td><td>warning</td></tr>
     </tbody>
   </table>
+
+  <h3 id="flow-lints">Flow lints</h3>
+  <p>The flow lints (<code>flow::lint</code>) look for content a player can never meet and state nothing uses. Each is a warning:</p>
+  <ul class="bullets">
+    <li>a pack flag or counter read and never written, or written and never read;</li>
+    <li>a map, quest or challenge the player cannot reach;</li>
+    <li>a quest prerequisite cycle;</li>
+    <li>a card, booster or pack item nothing (reachable) grants.</li>
+  </ul>
+  <p>They run over the pack's reference model (<code>xref</code>): one walk over the pack's JSON form that records every place a pack id is defined, written, read or used. For each place it also records the nearest definition holding it (the quest a reward is in, the map a trigger is on, the line a choice is in) and the gates on its way down.</p>
+  <p>The model follows engine flags named after an id (<code>cutscene.&lt;id&gt;</code>, <code>map.&lt;id&gt;.&lt;trigger&gt;</code>) to that id, and is checked against every declaration and reference the section rules resolve.</p>
+  <p>Reachability is computed in rounds:</p>
+  <ol class="bullets">
+    <li>It starts at the maps with an entrance from a retail scene and the <code>auto_start</code> quests.</li>
+    <li>A place takes effect once its holder is reached and its gates hold, and then reaches what it names. A <code>talk</code> event counts as talking to its NPC, so it offers that giver's quests.</li>
+    <li>A gate holds once the quests and bosses it needs are reached and its flags are written by something reached; what it needs clear holds from the start.</li>
+    <li>The pass repeats until nothing changes.</li>
+  </ol>
+  <ul class="bullets">
+    <li><strong>The pass is optimistic.</strong> A reached quest is taken as completed and a reached boss as beaten, so what it reports unreachable is unreachable on every route.</li>
+    <li><strong>An empty pool grants everything.</strong> A booster with an empty pool grants every card.</li>
+    <li><strong>How many warnings.</strong> A flag or counter written and never read is one warning per id, at its first writer; one read and never written is a warning at each reader.</li>
+  </ul>
+
   <h3 id="adding-a-sections-checks">Adding a section's checks</h3>
   <p>A section implements <code>validate::SectionRules</code>, whose two methods default to doing nothing. Validation calls <code>declare</code> on every section first, then <code>check</code> on every section, then resolves references, so a quest may name a boss from <code>battle.toml</code> whatever order the sections run in.</p>
   <ol class="steps">
@@ -304,6 +744,7 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
     <li><b>Check</b><span>every section checks its fields, names what it references, queues its coordinates</span></li>
     <li><b>Resolve</b><span>references against the declared ids; coordinates through the disc resolver</span></li>
   </ol>
+  <p>The <code>Checker</code> passed in knows which file is under check:</p>
   <table>
     <thead><tr><th><code>Checker</code> method</th><th>Use</th></tr></thead>
     <tbody>
@@ -314,60 +755,105 @@ guide      = { kind = "npc", scene = "town01", index = 12 }</code></pre>
       <tr><td><code>pack()</code>, <code>qualified(id)</code></td><td>Read the whole pack; form <code>pack:id</code>.</td></tr>
     </tbody>
   </table>
-  <p>The battle, progression, quest, dialogue and card sections implement the trait in their own modules, and maps in <code>map_rules</code>; <code>modes.toml</code> alone keeps the empty impl in <code>validate.rs</code>, since its instances are checked when they are built.</p>
+  <p>Every section type sits in the section list in <code>validate.rs</code>, and every one implements the trait in its own module: <code>battle</code>, <code>progression</code>, <code>quest</code>, <code>dialog</code>, <code>cards</code>, <code>cutscene</code>, <code>modes</code>, <code>items</code>, <code>audio</code>, <code>arts</code> and <code>spells</code>, with a map's rules in <code>map_rules</code>.</p>
+  <p>Three sections override <code>check</code> alone, because they declare no pack-wide ids: progression has no ids, and the card and mode sections keep ids of their own, which they check themselves. The mode section's <code>check</code> covers the party nights, the duel tables and the races; the rest of an instance is checked when it is built.</p>
 </section>
 
 <section class="doc-section" id="the-no-disc-bytes-rule" data-doc="the-no-disc-bytes-rule">
   <h2>The no-disc-bytes rule</h2>
-  <p>Every file under <code>assets/</code> must pass all four:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Allowed type</b><span>extension <code>png</code>, <code>gltf</code>, <code>glb</code>, <code>ogg</code>, <code>wav</code>, <code>txt</code>, <code>md</code> or <code>toml</code> (any case)</span></li>
-    <li><b>Its type's signature</b><span>the PNG header, <code>glTF</code> version 2, <code>OggS</code>, <code>RIFF....WAVE</code>, or valid UTF-8 text with no NUL (a <code>.gltf</code> opens with <code>{</code>)</span></li>
-    <li><b>Not shaped like a disc format</b><span>no TIM, Legaia or Sony TMD, VAB, SEQ, VAG, PS-X executable, raw-sector sync or ISO 9660 descriptor at its start, and no PS-X EXE header or sector sync anywhere</span></li>
-    <li><b>Size</b><span>at most 8 MiB each, 64 MiB for all assets together</span></li>
+  <p>A pack must not contain anything copied from the disc, and the validator enforces that on file contents and on file names. Every file under <code>assets/</code> must pass all four checks:</p>
+  <ol class="bullets">
+    <li><strong>Allowed type.</strong> Its extension is one of <code>png</code>, <code>gltf</code>, <code>glb</code>, <code>ogg</code>, <code>wav</code>, <code>txt</code>, <code>md</code>, <code>toml</code> (any case).</li>
+    <li><strong>Its type's signature.</strong> Its bytes carry that type's signature: the PNG header, <code>glTF</code> version 2, <code>OggS</code>, <code>RIFF....WAVE</code>, or valid UTF-8 text with no NUL (a <code>.gltf</code> must open with <code>{</code>).</li>
+    <li><strong>Not shaped like a disc format.</strong> Its bytes do not start like a disc format: TIM (<code>0x00000010</code>), Legaia TMD (<code>0x80000002</code>), Sony TMD (<code>0x00000041</code>), VAB (<code>pBAV</code>), SEQ (<code>pQES</code>), VAG (<code>VAGp</code>), a PS-X executable, a raw CD sector's sync pattern, or an ISO 9660 volume descriptor. They also contain no PS-X EXE header or sector sync pattern anywhere.</li>
+    <li><strong>Size.</strong> It is at most 8 MiB, and all assets together at most 64 MiB.</li>
   </ol>
-  <p>Anywhere in the pack, a file named like a disc file is refused: <code>PROT.DAT</code>, <code>DMY.DAT</code>, <code>SCUS_942.54</code>, <code>SYSTEM.CNF</code>, <code>CDNAME.TXT</code>, a disc image (<code>.bin</code>, <code>.iso</code>, <code>.cue</code>, <code>.img</code>, <code>.ccd</code>, <code>.sub</code>, <code>.mdf</code>, <code>.mds</code>, <code>.chd</code>, <code>.ecm</code>, <code>.pbp</code>), streamed media (<code>.str</code>, <code>.xa</code>), or a retail format's extension (<code>.dat</code>, <code>.exe</code>, <code>.tim</code>, <code>.tmd</code>, <code>.vab</code>, <code>.vag</code>, <code>.seq</code>, <code>.lzs</code>, <code>.man</code>, <code>.mes</code>, <code>.anm</code>, <code>.mdt</code>, <code>.dpk</code>, <code>.spk</code>, <code>.pch</code>).</p>
-  <p class="callout callout-provenance">Packs are made to be shared, and the disc's bytes are not the project's to share. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.</p>
+  <p>Anywhere in the pack, a file named like a disc file is refused:</p>
+  <table>
+    <thead><tr><th>Refused name</th><th>Which</th></tr></thead>
+    <tbody>
+      <tr><td>A disc file's own name</td><td><code>PROT.DAT</code>, <code>DMY.DAT</code>, <code>SCUS_942.54</code>, <code>SYSTEM.CNF</code>, <code>CDNAME.TXT</code></td></tr>
+      <tr><td>A disc image</td><td><code>.bin</code>, <code>.iso</code>, <code>.cue</code>, <code>.img</code>, <code>.ccd</code>, <code>.sub</code>, <code>.mdf</code>, <code>.mds</code>, <code>.chd</code>, <code>.ecm</code>, <code>.pbp</code></td></tr>
+      <tr><td>Streamed media</td><td><code>.str</code>, <code>.xa</code></td></tr>
+      <tr><td>A retail format's extension</td><td><code>.dat</code>, <code>.exe</code>, <code>.tim</code>, <code>.tmd</code>, <code>.vab</code>, <code>.vag</code>, <code>.seq</code>, <code>.lzs</code>, <code>.man</code>, <code>.mes</code>, <code>.anm</code>, <code>.mdt</code>, <code>.dpk</code>, <code>.spk</code>, <code>.pch</code></td></tr>
+    </tbody>
+  </table>
+  <aside class="callout callout-provenance">
+    <p class="callout-title">Why the rule, and what it cannot do</p>
+    <p>Packs are made to be shared, and the disc's bytes are not the project's to share. A coordinate costs the modder nothing - the engine reads the mesh, texture or cue from the player's own disc - and it keeps every pack legal to post.</p>
+    <p>The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch.</p>
+    <p>The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="sharing-and-trust" data-doc="sharing-and-trust">
   <h2>Sharing and trust</h2>
-  <p>A pack is downloaded from strangers and opened in a browser tab or beside a game, so its contents are <strong>data only</strong>. Nothing in a pack is executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text. The format has no scripting language - a cutscene, a boss script or a quest is a fixed vocabulary of steps the engine's own kernels run - and no field is a URL the engine fetches.</p>
-  <p><code>share::import_bundle</code> is the one gate a shared <code>.lxpack</code> passes through on every reader (the workbench's Open and drop, the play page's library, the launcher), in this order:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Bundle</b><span>magic, bundle format, size limits, checksum, table, every path inside the pack directory - <code>not_a_bundle</code>, <code>unsupported_version</code>, <code>too_large</code>, <code>corrupt</code>, <code>bad_path</code></span></li>
-    <li><b>Trust</b><span>no disc file, no program, script or scriptable document anywhere (<code>.js</code>, <code>.html</code>, <code>.svg</code>, <code>.wasm</code>, <code>.exe</code>, <code>.sh</code>, ...), every asset an allowed type with its signature and no disc bytes, the asset budgets - <code>unsafe</code></span></li>
-    <li><b>Format</b><span>the pack-format and engine gates - <code>newer_format</code>, <code>older_format</code>, <code>newer_engine</code></span></li>
-    <li><b>Parse</b><span><code>pack.toml</code> and every section - <code>unparsable</code></span></li>
-  </ol>
-  <p>A pack that passes is opened; ordinary validation errors are left for the workbench to show and keep the engine from activating it. The play page re-reads its stored copy through the same gates on every activation. Packs are stored only in the viewer's own browser storage; nothing is uploaded.</p>
-  <p class="callout callout-provenance">The checks guard against accidents and obvious lures, not against every way to hide data inside a valid PNG or Ogg, and they cannot tell where pasted text came from. A pack's author answers for its content; the engine's part is that opening one can do nothing but add content to the game.</p>
+  <p>A pack is downloaded from strangers and opened in a browser tab or beside a game, so its contents are <strong>data only</strong>.</p>
+  <ul class="bullets">
+    <li><strong>Nothing is executed.</strong> Nothing in a pack is ever executed or interpreted as code: the engine reads TOML into typed structures, decodes PNG, glTF, Ogg and WAV with its own decoders, and shows text as text.</li>
+    <li><strong>No scripting language.</strong> A cutscene, a boss script or a quest is a fixed vocabulary of steps the engine's own kernels run, bounded by the validator.</li>
+    <li><strong>No fetches.</strong> No field holds a URL the engine fetches; <code>homepage</code> is shown, never followed.</li>
+  </ul>
+  <p><code>share::import_bundle</code> is the one gate a shared <code>.lxpack</code> passes through, on every reader (the workbench's Open and drop, the play page's library and its install, the launcher's check). The gates run in this order:</p>
+  <table>
+    <thead><tr><th>Gate</th><th>Refuses</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td>1. Bundle</td><td>Not an <code>.lxpack</code>; a newer bundle format; a file, entry or tree over its size limit; a bad checksum, length or table; a path that could leave the pack directory</td><td><code>not_a_bundle</code>, <code>unsupported_version</code>, <code>too_large</code>, <code>corrupt</code>, <code>bad_path</code></td></tr>
+      <tr><td>2. Trust (<code>validate::trust_issues</code>)</td><td>A disc file or disc format by name; a program, script or scriptable document anywhere in the tree; an asset outside the type allowlist, without its type's signature, carrying disc bytes, or over the asset budgets</td><td><code>unsafe</code></td></tr>
+      <tr><td>3. Format</td><td>A newer pack format, or a newer engine than this one</td><td><code>newer_format</code>, <code>older_format</code>, <code>newer_engine</code></td></tr>
+      <tr><td>4. Parse</td><td><code>pack.toml</code> or a section that does not parse</td><td><code>unparsable</code></td></tr>
+    </tbody>
+  </table>
+  <p>The program, script and scriptable-document names the trust gate refuses include <code>.js</code>, <code>.html</code>, <code>.svg</code>, <code>.wasm</code>, <code>.exe</code>, <code>.sh</code>, <code>.py</code> and <code>.lua</code>.</p>
+  <p>A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack.</p>
+  <p>The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">What the checks do not promise</p>
+    <p>They guard against accidents and obvious lures, not against every way to hide data in a valid PNG or Ogg file, and they cannot tell whether text a modder pasted in came from the game.</p>
+    <p>A pack's author answers for its content; the engine's part is that opening one can do nothing but add content to the game.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="save-compatibility" data-doc="save-compatibility">
   <h2>Save compatibility</h2>
-  <p>The save's expansion block (<a href="expansion-pack-quests.html">quests and saves</a>) records the pack version it was written under and names pack content by id. When a save made with one version loads under another, <code>save_compat::reconcile</code> runs as the progress is adopted for the active pack - on a load with the pack active, or when it activates after the load:</p>
+  <p>The save's expansion block (<a href="expansion-pack-quests.html#saves">quests and saves</a>) records the pack version it was written under and names pack content by id, so a save outlives a pack update.</p>
+  <p>A save made with one version of a pack and loaded with another goes through <code>legaia_engine_expansion::save_compat::reconcile</code> whenever its progress is adopted for the active pack - on a load with the pack active, or when the pack activates after the load:</p>
   <table>
     <thead><tr><th>Saved entry</th><th>When the pack no longer defines it</th></tr></thead>
     <tbody>
-      <tr><td>Quest, challenge, once-only boss</td><td>Dropped; a kept quest's objective progress is resized to its current objectives (new ones start at zero).</td></tr>
+      <tr><td>Quest, challenge, once-only boss</td><td>Dropped. A kept quest's objective progress is resized to its current objective count (new objectives start at zero).</td></tr>
       <tr><td>Pack-map location</td><td>Dropped; the resume lands in the map's base scene.</td></tr>
-      <tr><td>Card, booster set</td><td>Dropped with every copy; the duel deck keeps the cards that remain.</td></tr>
-      <tr><td>Pack item held or worn, art, spell</td><td>Dropped; a worn slot falls empty.</td></tr>
-      <tr><td>Pack flags and counters</td><td>Kept: names, not definitions.</td></tr>
+      <tr><td>Card, booster set</td><td>Dropped with all copies; the duel deck and seen marks keep the cards that remain.</td></tr>
+      <tr><td>Pack item held or worn, art, spell</td><td>Dropped; a worn slot falls empty (the retail record's byte under pack gear is already <code>0</code>).</td></tr>
+      <tr><td>Pack flags and counters</td><td>Kept: free-form names, not definitions.</td></tr>
     </tbody>
   </table>
-  <p>Nothing fails and nothing is invented. Both hosts show one toast (<code>Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped</code>), the play page's expansion status repeats it, and the next save writes the reconciled progress under the new version.</p>
+  <p>Nothing fails and nothing is invented. The report (<code>CompatReport</code>) is logged line by line and shown as one toast on both hosts (<code>Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped</code>), and the play page's expansion status repeats it (<code>World::expansion_compat_report</code>). The next save writes the reconciled progress under the new version.</p>
 </section>
 
 <section class="doc-section" id="diff-and-changelog" data-doc="diff-and-changelog">
   <h2>Diff and changelog</h2>
-  <p><code>diff::diff_packs(old, new)</code> compares two versions through each file's TOML value, so comments and layout do not count. A top-level key holding a table of entries (<code>monsters</code>) or an array of tables with an <code>id</code> (<code>quests</code>, <code>cards</code>) is a collection: its entries are matched by key or id and reported added, removed or changed, a change listing each differing field as a dotted path with old and new values. Other keys are the file's <code>settings</code>; each map, asset and the manifest is an entry of its own.</p>
-  <p>The diff reads as semver: a removal is a major bump (it can break saves and dependent packs; below <code>1.0.0</code>, a minor one), an addition minor, a change alone a patch. <code>suggested_version</code> applies it, and <code>changelog</code> drafts a Markdown section - Added, Changed, Removed - for the top of <code>CHANGELOG.md</code>. The <a href="../tooling/expansion-workbench.html">workbench</a>'s Share panel and <code>asset expansion diff</code> both run it.</p>
+  <p><code>diff::diff_packs(old, new)</code> compares two versions of a pack through each file's TOML value, so it is blind to comments, key order and layout. It sorts what it finds into entries:</p>
+  <ul class="bullets">
+    <li><strong>Collections.</strong> Within a file, every top-level key that holds a table of entries (<code>monsters</code>) or an array of tables with an <code>id</code> (<code>quests</code>, <code>cards</code>) is a collection. Its entries are matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value.</li>
+    <li><strong>Settings.</strong> Other top-level keys are entries of the file's <code>settings</code>.</li>
+    <li><strong>Whole files.</strong> Each map file is an entry of <code>maps</code>, each asset of <code>assets</code> (by content), and the manifest one entry of its own.</li>
+  </ul>
+  <p><code>PackDiff::bump</code> reads the change as semver; the manifest's own fields do not count:</p>
+  <table class="narrow">
+    <thead><tr><th>The diff holds</th><th>Bump</th></tr></thead>
+    <tbody>
+      <tr><td>A removal</td><td>major (it can break saves and dependent packs); below <code>1.0.0</code> it bumps the minor</td></tr>
+      <tr><td>An addition</td><td>minor</td></tr>
+      <tr><td>A change alone</td><td>patch</td></tr>
+    </tbody>
+  </table>
+  <p><code>suggested_version</code> applies it to the old version, and <code>changelog</code> drafts a Markdown section (<code>## 0.2.0</code>, then Added / Changed / Removed lines naming each entry and its file) for the top of <code>CHANGELOG.md</code>. The <a href="../tooling/expansion-workbench.html">workbench</a>'s Share panel and <code>asset expansion diff</code> both run it.</p>
 </section>
 
 <section class="doc-section" id="tooling" data-doc="tooling">
   <h2>Tooling</h2>
+  <p>The command line covers the whole loop: validate, bundle, unpack, compare, list and play.</p>
 <pre><code>asset expansion info                                   # schema, bundle version, layout
 asset expansion validate packs/sample [--strict]      # a directory or an .lxpack
 asset expansion bundle packs/sample -o sample.lxpack # refuses a pack with errors
@@ -377,7 +863,11 @@ asset expansion diff old.lxpack packs/sample [--changelog | --json]
 legaia-engine packs [--dir DIR] [--json]                # the installed packs
 legaia-engine play-window --expansion sample           # an installed pack, by id
 legaia-engine play-window --expansion packs/sample --map genesis_1f --expansion-watch  # reload on every save</code></pre>
-  <p><code>validate</code> exits non-zero on any error, and with <code>--strict</code> on any warning. None of these reads a disc. The native host's installed packs live in <code>packs/</code> under its data directory: <code>legaia-engine packs</code> lists each with its version, authors, pack format and whether it plays, <code>--expansion</code> takes a pack id as well as a path, and the launcher's pack picker opens there. The same checks run in the browser on the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, with the visitor's disc resolving every coordinate.</p>
+  <ul class="bullets">
+    <li><strong>Exit status.</strong> <code>validate</code> exits non-zero on any error, and with <code>--strict</code> on any warning. None of these reads a disc.</li>
+    <li><strong>Installed packs.</strong> The native host's installed packs live in <code>packs/</code> under its data directory (<code>launcher::packs_dir</code>). <code>legaia-engine packs</code> lists each <code>.lxpack</code> and pack folder there with its version, authors, pack format and whether it plays, <code>--expansion</code> takes a pack id as well as a path, and the launcher's pack picker opens in that folder.</li>
+    <li><strong>In the browser.</strong> The same checks run on the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, with the visitor's disc resolving every coordinate.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">
@@ -387,9 +877,13 @@ legaia-engine play-window --expansion packs/sample --map genesis_1f --expansion-
     <a href="../guides/expansion-packs.html">Expansion packs hub</a>
     <a href="expansion-pack-battle.html">Battles</a>
     <a href="expansion-pack-quests.html">Quests and saves</a>
+    <a href="expansion-pack-cutscenes.html">Cutscenes</a>
+    <a href="expansion-pack-items.html">Items</a>
+    <a href="expansion-pack-audio.html">Audio</a>
+    <a href="expansion-pack-arts.html">Arts and spells</a>
     <a href="expansion-pack-maps.html">Maps</a>
     <a href="../subsystems/expansion-modes.html">Game modes</a>
-    <a href="../guides/sample-pack.html">the sample pack</a>
+    <a href="../guides/sample-pack.html">The sample pack</a>
   </div>
   <div class="see-also">
     <span class="see-also-label">Related</span>

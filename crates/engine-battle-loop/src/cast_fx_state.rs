@@ -272,6 +272,10 @@ pub struct CastFxState {
     /// The held arm's [`Self::module_debris`] is seated from the pass's last
     /// module tick (`CaptureCamArm::spawns_at_pass_end`).
     pub module_debris_at_pass_end: bool,
+    /// The caster height this pass's arm spawns stand on, where the arm
+    /// moves the caster after its calls
+    /// (`CaptureCamArm::spawn_caster_y`); taken by the pass's staging.
+    pub module_spawn_caster_y: Option<i16>,
     /// PROT 0922's rumble alternation word `0x801FA0BC`, bumped by its arms
     /// 14 and 15 (`cast_module_rumble::RumbleStore::PueraAlternate`).
     pub module_rumble_alternate: u32,
@@ -279,6 +283,10 @@ pub struct CastFxState {
     /// tail that pans the scanline backdrop with the camera
     /// ([`legaia_engine_cast::cast_module_camera::mule_backdrop_origin`]).
     pub module_mule_backdrop_follow: bool,
+    /// PROT 0928's sky words `0x801FA0D4..0x801FA0DC`, which its tick
+    /// epilogue turns into the scanline wash's sample origin and the planet's
+    /// roll on every pass ([`legaia_engine_cast::cast_module_camera::PalmaSky`]).
+    pub module_palma_sky: legaia_engine_cast::cast_module_camera::PalmaSky,
     /// Ticks the current arm has held on its settle wait
     /// (`cast_module_ticks::ChainSettle`), bounded by
     /// `cast_fatal_decision::SETTLE_TICK_LIMIT`.
@@ -706,6 +714,8 @@ impl CastFxState {
             module_storm_dealt: false,
             module_debris: Vec::new(),
             module_debris_at_pass_end: false,
+            module_spawn_caster_y: None,
+            module_palma_sky: Default::default(),
             module_rumble_alternate: 0,
             module_mule_backdrop_follow: false,
             module_settle_ticks: 0,

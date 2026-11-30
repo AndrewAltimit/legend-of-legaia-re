@@ -1,25 +1,15 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pcsx-redux automation</div>
   <h1>PCSX-Redux automation</h1>
-  <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU. A probe script boots Legaia, jumps to a saved moment, plants traps on the addresses in question and logs what the running game actually does - which routine writes a cell, which caller reaches an overlay function, what a patched disc really loads.</p>
+  <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU.</p>
+  <p class="lede">A <a href="../reference/glossary.html#t-probe">probe</a> is a Lua script that runs inside it. The probe boots Legaia, jumps to a saved moment, plants breakpoints on the addresses in question and logs what the running game actually does: which routine writes a memory cell, which caller reaches an overlay function, what a patched disc really loads.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Where</dt><dd><code>scripts/pcsx-redux/</code> - Lua autorun probes, the shared <code>lib/probe/</code> library, declarative <code>probes/*.probe.toml</code> specs, Python analysers</dd>
-    <dt>Harness</dt><dd><code>run_probe.sh</code> (every probe runs through it); <code>run_probe.ps1</code> on Windows</dd>
-    <dt>Input</dt><dd>A PCSX-Redux <code>.sstate</code> named by scenario label in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a>, or a cold boot; the disc image and BIOS stay local</dd>
-    <dt>Output</dt><dd><code>captures/&lt;probe&gt;/&lt;timestamp&gt;/</code>: CSV rows, call-context dumps, RAM / screen snapshots. Gitignored - never Sony bytes in the repo</dd>
-    <dt>Needs</dt><dd><code>-interpreter -debugger</code> for breakpoints; the recompiler (<code>--fast</code>) runs them past silently</dd>
-    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, <a href="playthrough-coverage.html">playthrough coverage</a>, <a href="spine-flag-writers-capture.html">spine flag-writers capture</a>, the engine's audio / VRAM parity oracles</dd>
-    <dt>Sibling</dt><dd><a href="mednafen-automation.html">Mednafen automation</a> answers "what changed" offline from save states; this page answers "who did it" live</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
-  <p>Most of Legaia's logic lives in overlays - code the game streams into RAM on demand - so a static search of the executable often finds no caller at all. A live probe sidesteps that: it lets the game run and records the program counter and return address at the moment of interest. Every probe is the same short lifecycle, factored into a shared library so a new one is a few dozen lines.</p>
+  <p>Most of Legaia's logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game streams into RAM on demand, so a static search of the executable often finds no caller at all.</p>
+  <p>A live probe sidesteps that. It lets the game run and records the program counter (the instruction executing) and the return address (who called it) at the moment of interest.</p>
+  <p>Every probe has the same short lifecycle, factored into a shared library so a new one is a few dozen lines. It counts in <em>vsyncs</em>, the emulated screen refreshes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 300" role="img" aria-label="Probe lifecycle: WAIT_BOOT counts vsyncs while the BIOS boots; ARMED_LOADED loads the save state, reads registers and arms breakpoints; the capture loop runs N vsyncs while breakpoint hits append CSV rows; DONE disarms, writes a final snapshot and quits">
       <defs><marker id="px-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -42,11 +32,32 @@
   </figure>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Where</dt><dd><code>scripts/pcsx-redux/</code> - Lua autorun probes, the shared <code>lib/probe/</code> library, declarative <code>probes/*.probe.toml</code> specs, Python analysers</dd>
+    <dt>Harness</dt><dd><code>run_probe.sh</code> (every probe runs through it); <code>run_probe.ps1</code> on Windows</dd>
+    <dt>Input</dt><dd>A PCSX-Redux <code>.sstate</code> named by scenario label in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/scenarios.toml"><code>scripts/scenarios.toml</code></a>, or a cold boot; the disc image and BIOS stay local</dd>
+    <dt>Output</dt><dd><code>captures/&lt;probe&gt;/&lt;timestamp&gt;/</code>: CSV rows, call-context dumps, RAM / screen snapshots. Gitignored - never Sony bytes in the repo</dd>
+    <dt>Needs</dt><dd><code>-interpreter -debugger</code> for breakpoints; the recompiler (<code>--fast</code>) runs them past silently</dd>
+    <dt>Used by</dt><dd><a href="overlay-capture.html">overlay capture</a>, <a href="playthrough-coverage.html">playthrough coverage</a>, <a href="spine-flag-writers-capture.html">spine flag-writers capture</a>, the engine's audio / VRAM parity oracles</dd>
+    <dt>Sibling</dt><dd><a href="mednafen-automation.html">Mednafen automation</a> answers "what changed" offline from save states; this page answers "who did it" live</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="quick-start">
   <h2>Quick start</h2>
-  <div class="cli"><code>bash scripts/pcsx-redux/run_probe.sh --scenario party_basic_attack_vs_gobu_gobu --lua scripts/pcsx-redux/autorun_battle_state_stream.lua</code></div>
-  <div class="cli"><code>LEGAIA_NO_SSTATE=1 bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_countdown_trigger.lua</code></div>
-  <p>The first resolves a catalogued save state by label and runs a breakpoint probe on the interpreter; the second cold-boots for a title-screen question. Output lands in a fresh <code>captures/&lt;probe-stem&gt;/&lt;timestamp&gt;/</code> directory and the wrapper echoes the probe's own hit summary when the emulator exits. Wrap long runs in <code>timeout --kill-after=10s</code> - <code>PCSX.quit(0)</code> does not always end the process, and the data is already on disk by then.</p>
+  <p>Every probe runs through one wrapper, <code>run_probe.sh</code>. There are two ways to start one:</p>
+  <ol class="steps steps-vertical">
+    <li><b>From a saved moment</b><span>Resolve a catalogued <a href="../reference/glossary.html#t-save-state">save state</a> by its label and run a breakpoint probe on the interpreter.
+      <div class="cli"><code>bash scripts/pcsx-redux/run_probe.sh --scenario party_basic_attack_vs_gobu_gobu --lua scripts/pcsx-redux/autorun_battle_state_stream.lua</code></div></span></li>
+    <li><b>From power-on</b><span>Cold-boot, for a title-screen question.
+      <div class="cli"><code>LEGAIA_NO_SSTATE=1 bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_countdown_trigger.lua</code></div></span></li>
+  </ol>
+  <ul class="bullets">
+    <li><strong>Where the output goes.</strong> A fresh <code>captures/&lt;probe-stem&gt;/&lt;timestamp&gt;/</code> directory. The wrapper echoes the probe's own hit summary when the emulator exits.</li>
+    <li><strong>Bound long runs.</strong> Wrap them in <code>timeout --kill-after=10s</code>: <code>PCSX.quit(0)</code> does not always end the process, and the data is already on disk by then.</li>
+  </ul>
   <details class="disclosure">
     <summary>Wrapper flags and environment variables</summary>
     <div class="disclosure-body">
@@ -69,7 +80,7 @@
 
 <section class="doc-section" id="setup">
   <h2>Setup and save states</h2>
-  <p>Quicksave slots (<code>&lt;TITLE_ID&gt;.sstate&lt;N&gt;</code>, F-keys in the emulator) are ephemeral: the next save in that slot erases the state a probe was written against. Back up anything worth keeping into the fingerprint-named library and reference it by label.</p>
+  <p>Quicksave slots (<code>&lt;TITLE_ID&gt;.sstate&lt;N&gt;</code>, F-keys in the emulator) are ephemeral: the next save in that slot erases the state a probe was written against. Back up anything worth keeping into the fingerprint-named library and reference it by label. The first command backs a slot up; the second lists what the library holds for each scenario:</p>
   <div class="cli"><code>scripts/manage-states.py backup pcsx-redux ~/Tools/pcsx-redux/SCUS94254.sstate6 --label field_walled_collision_pin</code></div>
   <div class="cli"><code>scripts/manage-states.py library --audit</code></div>
   <ul class="bullets">
@@ -82,7 +93,8 @@
 
 <section class="doc-section" id="cores">
   <h2>Which CPU core fires breakpoints</h2>
-  <p>Lua breakpoints reach the CPU only through the interpreter's debug hook. The wrapper forces the core explicitly in every mode and exports <code>LEGAIA_CORE</code>; breakpoint probes refuse to arm on the wrong core, and the provenance probe adds a liveness canary for hand launches.</p>
+  <p>The emulator has more than one CPU core: a slow <em>interpreter</em> that executes one instruction at a time, and a fast <em>recompiler</em> (dynarec) that translates blocks of code. Lua breakpoints reach the CPU only through the interpreter's debug hook, so a probe on the wrong core runs and logs nothing.</p>
+  <p>The wrapper forces the core explicitly in every mode and exports <code>LEGAIA_CORE</code>. Breakpoint probes refuse to arm on the wrong core, and the provenance probe adds a liveness canary for hand launches.</p>
   <table>
     <thead><tr><th>Mode</th><th>Flags passed</th><th>Breakpoints</th><th>Speed</th><th>Use for</th></tr></thead>
     <tbody>
@@ -91,71 +103,100 @@
       <tr><td><code>--timing</code></td><td><code>-interpreter -no-debugger</code></td><td>silent</td><td>fast interpreter</td><td>Is a repro timing-sensitive across cores?</td></tr>
     </tbody>
   </table>
-  <p><code>--fast</code> also isolates the config: a minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings cannot ride in. <code>--no-isolate-config</code> opts out. Always confirm the emulator's top bar reads <code>CPU: Dynarec</code>.</p>
+  <p><code>--fast</code> also isolates the config. A minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings cannot ride in. <code>--no-isolate-config</code> opts out.</p>
+  <p>Always confirm the emulator's top bar reads <code>CPU: Dynarec</code>.</p>
 </section>
 
 <section class="doc-section" id="catalogue">
   <h2>Probe catalogue</h2>
-  <p>Grouped by the kind of question a probe answers. Each Lua file's header comment carries its full invocation; a probe marked <em>superseded</em> is kept for provenance only. Longer write-ups are in the <a href="#probe-details">per-probe detail</a> disclosure.</p>
-  <table>
-    <thead><tr><th>Family</th><th>Script</th><th>What it answers</th></tr></thead>
-    <tbody>
-      <tr><td id="cat-navigation-state-identification" rowspan="4">Navigation + identity</td><td><code>autorun_identify_state.lua</code></td><td>What a save state <em>is</em>: game mode, scene, which overlay ticks</td></tr>
-      <tr><td><code>autorun_pad_walk.lua</code></td><td>Drives a scripted pad sequence and traces the mode transitions it reaches; the distinct-pad-word census proves presses arrived</td></tr>
-      <tr><td><code>autorun_walk_route.lua</code></td><td>Walks a route planned offline (<code>plan_walk_route.py</code> over <code>asset scene-nav</code>) through several scenes, pad only, and saves a state in each scene it enters and in the minigame a cabinet or counter opens - how the retail Sol Tower, dance-hall and fishing states were reached</td></tr>
-      <tr><td><code>autorun_confirm_dialog_dump.lua</code></td><td>Captures the save screen's confirm prompt at rest plus the panel drawer's live arguments</td></tr>
-      <tr><td id="cat-world-map-slot-4" rowspan="8">World map + slot 4</td><td><code>autorun_world_map_probe.lua</code></td><td>The world-map sprite emitter's one-shot gate flag and its three-parameter block</td></tr>
-      <tr><td><code>autorun_ocean_moveimage.lua</code></td><td>Every VRAM transfer with tick + rects; confirms the ocean CLUT-walk cadence on all three kingdoms</td></tr>
-      <tr><td><code>autorun_world_map_fog_probe.lua</code></td><td>Dumps the per-depth fog-tint lookup table the overlay consults per vertex</td></tr>
-      <tr><td><code>autorun_prim_pool_writers.lua</code></td><td>Which renderers write the GPU primitive pool (the eight overlay-resident high-mode routines)</td></tr>
-      <tr><td><code>autorun_lzs_and_bundle_probe.lua</code></td><td>Which PROT entries are LZS-decoded during a world-map load</td></tr>
-      <tr><td><code>autorun_slot4_consumer_pcs.lua</code>, <code>_dispatcher_args</code>, <code>_source_map</code></td><td>Who reads the slot-4 mesh library: kingdom-agnostic consumer PCs, dispatcher call arguments, and proof it is read in place with no transcode</td></tr>
-      <tr><td><code>autorun_dump_slot4.lua</code>, <code>autorun_dump_full_ram_hold.lua</code>, <code>locate_slot4_base.py</code></td><td>Dump the slot-4 region or the post-warp RAM, then byte-locate the per-kingdom slot-4 base</td></tr>
-      <tr><td><code>autorun_xp_table_reader.lua</code></td><td><em>Superseded</em> - the XP curve lives elsewhere; re-target before re-running</td></tr>
-      <tr><td id="cat-field-scenes-doors-locomotion" rowspan="5">Field scenes, doors, locomotion</td><td><code>autorun_player_pos_watch.lua</code></td><td>Who moves the player: the free-movement integrator and its collision helper</td></tr>
-      <tr><td><code>autorun_house_door_writer.lua</code></td><td>How a house door works: a field-VM <code>MOVE_TO</code>, not a scene change</td></tr>
-      <tr><td><code>autorun_man_source.lua</code></td><td>Where a scene's runtime MAN (script-and-data bundle) is streamed from</td></tr>
-      <tr><td><code>autorun_town01_script_flow.lua</code></td><td>Which script contexts run in a parked scene; walls paint at load only</td></tr>
-      <tr><td><code>autorun_field_pack_projection.lua</code></td><td>The scene loader's disc-to-RAM projection, diffed slot by slot against the disc</td></tr>
-      <tr><td id="cat-battle" rowspan="12">Battle</td><td><code>autorun_monster_record_source.lua</code></td><td>The monster stat archive's PROT entry and per-id slot size</td></tr>
-      <tr><td><code>autorun_battle_reward_source.lua</code></td><td>The victory reward path and the record fields it reads</td></tr>
-      <tr><td><code>autorun_super_art_action_queue.lua</code>, <code>_input_replay</code>, <code>_queue_builder</code></td><td>The per-actor action-parameter queue Super / Miracle Arts expand into; injected directions append 1:1. <code>_queue_builder</code> is a turn-order diagnostic only</td></tr>
-      <tr><td><code>autorun_battle_char_clut_source.lua</code></td><td>Disc source of the party CLUT band (VRAM rows 490..497) via the disc-read primitives</td></tr>
-      <tr><td><code>autorun_battle_party_mesh_install.lua</code></td><td>The call site that installs the party's battle meshes (two static SCUS handlers, dispatched indirectly)</td></tr>
-      <tr><td><code>autorun_battle_render_capture.lua</code></td><td>The exact battle camera and grid, read from inside the render breakpoint</td></tr>
-      <tr><td><code>autorun_battle_palette_source.lua</code></td><td>Shows the scene bundle decompresses into a shared arena; does <em>not</em> pin the party palette</td></tr>
-      <tr><td><code>autorun_summon_model_base.lua</code>, <code>autorun_battle_moveimage_trace.lua</code></td><td>The summon model-select base in the shared spawn stager; the animated-texture strip primitive (move-VM op <code>0x40</code>)</td></tr>
-      <tr><td><code>autorun_battle_state_stream.lua</code></td><td>Breakpoint-free typed battle state as a JSON delta stream - the event source for the VR / VRChat spectators</td></tr>
-      <tr><td><code>autorun_juggle_window.lua</code>, <code>autorun_anim_node_tick_caller.lua</code></td><td>The juggle-window byte and its writer; the indirect caller of the animation-node tick</td></tr>
-      <tr><td><code>autorun_tile_shatter_page.lua</code></td><td>Mid-transition capture of the battle-entry tile-shatter effect and its shade page</td></tr>
-      <tr><td><code>autorun_player_special_cast.lua</code> + the <code>_special_cast_*</code> and <code>_cast_hook_live</code> family</td><td>Can a party actor run a capture-class boss cast, and where a forced cast hangs; live test of the cast-route hook</td></tr>
-      <tr><td id="cat-story-flag-provenance-whole-playthrough-capture" rowspan="4">Story-flag provenance</td><td><code>autorun_state_poll.lua</code> (+ <code>_selftest</code>)</td><td>Tier 1: full-speed per-frame diff of every progression cell across a whole playthrough - see <a href="#two-tier-capture">two tiers</a></td></tr>
-      <tr><td><code>autorun_flag_reader_watch.lua</code></td><td>Tier 2: reader + writer return address for every flag touched, plus VRAM uploads, battle identity and overlay residency</td></tr>
-      <tr><td><code>autorun_flag_firehose.lua</code>, <code>autorun_spine_flag_writers.lua</code></td><td>Writer of every flag SET / CLEAR; the three chapter-1 spine writes in one interactive session</td></tr>
-      <tr><td><code>autorun_dump_storyflags.lua</code></td><td>Dump the flag bank so two states can be diffed for a missed story beat</td></tr>
-      <tr><td id="cat-title-boot-ground-truth-captures" rowspan="5">Title, boot, ground truth</td><td><code>autorun_countdown_trigger.lua</code></td><td>RAM + screenshot at the exact write of a watched cell; pinned the title-overlay tick</td></tr>
-      <tr><td><code>autorun_title_overlay_writer_hunt.lua</code>, <code>autorun_title_staging_capture.lua</code></td><td>The SCUS-side title-overlay loader and its PROT source (cold boot)</td></tr>
-      <tr><td><code>autorun_dump_full_ram.lua</code>, <code>autorun_boot_walk_snapshots.lua</code></td><td>One-shot 2 MiB dump; multi-point dumps across a boot (degrades past ~10 chunks)</td></tr>
-      <tr><td><code>autorun_load_screen_dump.lua</code></td><td>Framebuffer + RAM at the load screen for sprite-source pinning</td></tr>
-      <tr><td><code>autorun_audio_trace.lua</code></td><td>Per-vsync SPU state stream for the audio parity oracle</td></tr>
-      <tr><td id="cat-patched-disc-verification-memory-card-tier" rowspan="3">Patched-disc verification</td><td><code>autorun_battle_mesh_dump.lua</code></td><td>Cold boot, memory-card load, forced battle, RAM dump - the <a href="#memory-card-tier">card tier</a></td></tr>
-      <tr><td><code>autorun_super_arts_pack_load.lua</code></td><td>Does the Super Arts Pack stub stream its block at battle start on the patched disc</td></tr>
-      <tr><td><code>autorun_delilas_battle_load.lua</code>, <code>_formation_cell_writers</code>, <code>_natural_encounter_cells</code>, the <code>_delilas_*</code> family</td><td>Can the loader stage three distinct bosses (battle-heap budget); who rewrites the formation cells; the Delilas dome-course instrumentation</td></tr>
-      <tr><td id="cat-ace-hunt-patched-disc-recon" rowspan="3">ACE hunt + recon</td><td><code>autorun_debug_bit_poke.lua</code></td><td>Poking the debug-menu byte brings up the dev menu on SELECT + Triangle</td></tr>
-      <tr><td><code>autorun_inventory_fill.lua</code>, <code>_inventory_oob_writer</code>, <code>_key_item_consumer_hunt</code>, <code>_flag_bank_watcher</code></td><td>Fill the bag, catch the out-of-bounds item-id store and every native reader of the bytes it reaches</td></tr>
-      <tr><td><code>autorun_shiny_recon.lua</code></td><td>Detour-site status and live shiny-Seru markers on a patched disc</td></tr>
-      <tr><td id="cat-minigames" rowspan="2">Minigames</td><td><code>autorun_minigame_fishing.lua</code>, <code>_dance</code>, <code>_slot_machine</code>, <code>_baka</code>, <code>_muscle_dome</code></td><td>Each minigame's controller state machine, scoring write and static tables (scenarios <code>minigame_*_pcsx</code>)</td></tr>
-      <tr><td><code>autorun_minigame_overlay_capture.lua</code>, <code>autorun_muscle_arena_shots.lua</code></td><td>The minigame overlay entry window (refutes "PROT 0896 is the mode-24 overlay"); arena screenshots</td></tr>
-      <tr><td id="cat-trace-driven-coverage-boot-driver-s3-s5-input-replay" rowspan="5">Trace-driven coverage</td><td><code>autorun_play_from_boot.lua</code>, <code>autorun_trace_segment.lua</code>, <code>trace_scenario.sh</code></td><td>Play an opening segment with a breakpoint on every not-yet-understood function; which ones ran</td></tr>
-      <tr><td><code>autorun_s3_recon.lua</code>, <code>_s3_pc</code>, <code>_s3_capture</code></td><td>What a stalled scene is parked on (field-VM dispatcher histogram); completes name entry</td></tr>
-      <tr><td><code>autorun_s4_gridrecon.lua</code>, <code>_s4_doornav</code></td><td>Grid-BFS door navigation over the walkability grid. The other <code>_s4_*</code> probes are superseded</td></tr>
-      <tr><td><code>autorun_s5_encounter.lua</code>, <code>_s5_actors</code>, <code>_s5_tetsu</code>, <code>_s5_spar</code></td><td>Rim Elm's opening has no random encounters; the first fight is the scripted Tetsu spar</td></tr>
-      <tr><td><code>autorun_door_hop.lua</code></td><td>Crosses a chain of doors by holding the player on each walk-on tile and saves a state per scene reached; a gated door refuses and ends the run</td></tr>
-      <tr><td><code>autorun_movie_state.lua</code></td><td>Makes op <code>4C E2</code>'s two stores from a field state and saves states into the movie</td></tr>
-      <tr><td><code>autorun_kon_cycle_watch.lua</code></td><td>The CPU cycle of each per-frame flush and each KON write: where inside a vsync key-ons reach the SPU</td></tr>
-      <tr><td><code>autorun_record_inputs.lua</code>, <code>autorun_replay_inputs.lua</code>, <code>autorun_btnmap.lua</code></td><td>Record human input, replay it headlessly through the pad (not RAM writes); the pad-mask layout</td></tr>
-    </tbody>
-  </table>
+  <p>Grouped by the kind of question a probe answers; each entry gives the script, then what it answers. Each Lua file's header comment carries its full invocation; a probe marked <em>superseded</em> is kept for provenance only. Longer write-ups are in the <a href="#probe-details">per-probe detail</a> disclosure.</p>
+  <h3 id="cat-navigation-state-identification">Navigation + identity</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_identify_state.lua</code></dt><dd>What a save state <em>is</em>: game mode, scene, which overlay ticks.</dd>
+    <dt><code>autorun_pad_walk.lua</code></dt><dd>Drives a scripted pad sequence and traces the mode transitions it reaches; the distinct-pad-word census proves presses arrived.</dd>
+    <dt><code>autorun_walk_route.lua</code></dt><dd>Walks a route planned offline (<code>plan_walk_route.py</code> over <code>asset scene-nav</code>) through several scenes, pad only, and saves a state in each scene it enters and in the minigame a cabinet or counter opens - how the retail Sol Tower, dance-hall and fishing states were reached.</dd>
+    <dt><code>autorun_confirm_dialog_dump.lua</code></dt><dd>Captures the save screen's confirm prompt at rest plus the panel drawer's live arguments.</dd>
+  </dl>
+  <h3 id="cat-world-map-slot-4">World map + slot 4</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_world_map_probe.lua</code></dt><dd>The world-map sprite emitter's one-shot gate flag and its three-parameter block.</dd>
+    <dt><code>autorun_ocean_moveimage.lua</code></dt><dd>Every VRAM transfer with tick + rects; confirms the ocean CLUT-walk cadence on all three kingdoms.</dd>
+    <dt><code>autorun_world_map_fog_probe.lua</code></dt><dd>Dumps the per-depth fog-tint lookup table the overlay consults per vertex.</dd>
+    <dt><code>autorun_prim_pool_writers.lua</code></dt><dd>Which renderers write the GPU primitive pool (the eight overlay-resident high-mode routines).</dd>
+    <dt><code>autorun_lzs_and_bundle_probe.lua</code></dt><dd>Which PROT entries are LZS-decoded during a world-map load.</dd>
+    <dt><code>autorun_slot4_consumer_pcs.lua</code>, <code>_dispatcher_args</code>, <code>_source_map</code></dt><dd>Who reads the slot-4 mesh library: kingdom-agnostic consumer PCs, dispatcher call arguments, and proof it is read in place with no transcode.</dd>
+    <dt><code>autorun_dump_slot4.lua</code>, <code>autorun_dump_full_ram_hold.lua</code>, <code>locate_slot4_base.py</code></dt><dd>Dump the slot-4 region or the post-warp RAM, then byte-locate the per-kingdom slot-4 base.</dd>
+    <dt><code>autorun_xp_table_reader.lua</code></dt><dd><em>Superseded</em> - the XP curve lives elsewhere; re-target before re-running.</dd>
+  </dl>
+  <h3 id="cat-field-scenes-doors-locomotion">Field scenes, doors, locomotion</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_player_pos_watch.lua</code></dt><dd>Who moves the player: the free-movement integrator and its collision helper.</dd>
+    <dt><code>autorun_house_door_writer.lua</code></dt><dd>How a house door works: a field-VM <code>MOVE_TO</code>, not a scene change.</dd>
+    <dt><code>autorun_man_source.lua</code></dt><dd>Where a scene's runtime MAN (script-and-data bundle) is streamed from.</dd>
+    <dt><code>autorun_town01_script_flow.lua</code></dt><dd>Which script contexts run in a parked scene; walls paint at load only.</dd>
+    <dt><code>autorun_field_pack_projection.lua</code></dt><dd>The scene loader's disc-to-RAM projection, diffed slot by slot against the disc.</dd>
+  </dl>
+  <h3 id="cat-battle">Battle</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_monster_record_source.lua</code></dt><dd>The monster stat archive's PROT entry and per-id slot size.</dd>
+    <dt><code>autorun_battle_reward_source.lua</code></dt><dd>The victory reward path and the record fields it reads.</dd>
+    <dt><code>autorun_super_art_action_queue.lua</code>, <code>_input_replay</code>, <code>_queue_builder</code></dt><dd>The per-actor action-parameter queue Super / Miracle Arts expand into; injected directions append 1:1. <code>_queue_builder</code> is a turn-order diagnostic only.</dd>
+    <dt><code>autorun_battle_char_clut_source.lua</code></dt><dd>Disc source of the party CLUT band (VRAM rows 490..497) via the disc-read primitives.</dd>
+    <dt><code>autorun_battle_party_mesh_install.lua</code></dt><dd>The call site that installs the party's battle meshes (two static SCUS handlers, dispatched indirectly).</dd>
+    <dt><code>autorun_battle_render_capture.lua</code></dt><dd>The exact battle camera and grid, read from inside the render breakpoint.</dd>
+    <dt><code>autorun_battle_palette_source.lua</code></dt><dd>Shows the scene bundle decompresses into a shared arena; does <em>not</em> pin the party palette.</dd>
+    <dt><code>autorun_summon_model_base.lua</code>, <code>autorun_battle_moveimage_trace.lua</code></dt><dd>The summon model-select base in the shared spawn stager; the animated-texture strip primitive (move-VM op <code>0x40</code>).</dd>
+    <dt><code>autorun_battle_state_stream.lua</code></dt><dd>Breakpoint-free typed battle state as a JSON delta stream - the event source for the VR / VRChat spectators.</dd>
+    <dt><code>autorun_juggle_window.lua</code>, <code>autorun_anim_node_tick_caller.lua</code></dt><dd>The juggle-window byte and its writer; the indirect caller of the animation-node tick.</dd>
+    <dt><code>autorun_tile_shatter_page.lua</code></dt><dd>Mid-transition capture of the battle-entry tile-shatter effect and its shade page.</dd>
+    <dt><code>autorun_player_special_cast.lua</code> + the <code>_special_cast_*</code> and <code>_cast_hook_live</code> family</dt><dd>Can a party actor run a capture-class boss cast, and where a forced cast hangs; live test of the cast-route hook.</dd>
+  </dl>
+  <h3 id="cat-story-flag-provenance-whole-playthrough-capture">Story-flag provenance</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_state_poll.lua</code> (+ <code>_selftest</code>)</dt><dd>Tier 1: full-speed per-frame diff of every progression cell across a whole playthrough - see <a href="#two-tier-capture">two tiers</a>.</dd>
+    <dt><code>autorun_flag_reader_watch.lua</code></dt><dd>Tier 2: reader + writer return address for every flag touched, plus VRAM uploads, battle identity and overlay residency.</dd>
+    <dt><code>autorun_flag_firehose.lua</code>, <code>autorun_spine_flag_writers.lua</code></dt><dd>Writer of every flag SET / CLEAR; the three chapter-1 spine writes in one interactive session.</dd>
+    <dt><code>autorun_dump_storyflags.lua</code></dt><dd>Dump the flag bank so two states can be diffed for a missed story beat.</dd>
+  </dl>
+  <h3 id="cat-title-boot-ground-truth-captures">Title, boot, ground truth</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_countdown_trigger.lua</code></dt><dd>RAM + screenshot at the exact write of a watched cell; pinned the title-overlay tick.</dd>
+    <dt><code>autorun_title_overlay_writer_hunt.lua</code>, <code>autorun_title_staging_capture.lua</code></dt><dd>The SCUS-side title-overlay loader and its PROT source (cold boot).</dd>
+    <dt><code>autorun_dump_full_ram.lua</code>, <code>autorun_boot_walk_snapshots.lua</code></dt><dd>One-shot 2 MiB dump; multi-point dumps across a boot (degrades past ~10 chunks).</dd>
+    <dt><code>autorun_load_screen_dump.lua</code></dt><dd>Framebuffer + RAM at the load screen for sprite-source pinning.</dd>
+    <dt><code>autorun_movie_state.lua</code></dt><dd>Saves a state with an STR movie on screen: from a field state it makes the two stores field-VM op <code>4C E2</code> makes, then saves at set vsync counts into the movie. The frame on screen is the movie's own, so the state is a retail reference for the movie decoder whatever story point the source state stands at.</dd>
+  </dl>
+  <h3 id="cat-audio">Audio</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_audio_trace.lua</code></dt><dd>Per-vsync SPU state stream for the audio parity oracle.</dd>
+    <dt><code>autorun_kon_cycle_watch.lua</code></dt><dd>The CPU cycle of each per-frame flush (<code>FUN_80065BAC</code>) and each KON write (<code>FUN_8006B854</code>): where inside a vsync a sequence's key-ons reach the SPU.</dd>
+  </dl>
+  <h3 id="cat-patched-disc-verification-memory-card-tier">Patched-disc verification</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_battle_mesh_dump.lua</code></dt><dd>Cold boot, memory-card load, forced battle, RAM dump - the <a href="#memory-card-tier">card tier</a>.</dd>
+    <dt><code>autorun_super_arts_pack_load.lua</code></dt><dd>Does the Super Arts Pack stub stream its block at battle start on the patched disc.</dd>
+    <dt><code>autorun_delilas_battle_load.lua</code>, <code>_formation_cell_writers</code>, <code>_natural_encounter_cells</code>, the <code>_delilas_*</code> family</dt><dd>Can the loader stage three distinct bosses (battle-heap budget); who rewrites the formation cells; the Delilas dome-course instrumentation.</dd>
+  </dl>
+  <h3 id="cat-ace-hunt-patched-disc-recon">ACE hunt + recon</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_debug_bit_poke.lua</code></dt><dd>Poking the debug-menu byte brings up the dev menu on SELECT + Triangle.</dd>
+    <dt><code>autorun_inventory_fill.lua</code>, <code>_inventory_oob_writer</code>, <code>_key_item_consumer_hunt</code>, <code>_flag_bank_watcher</code></dt><dd>Fill the bag, catch the out-of-bounds item-id store and every native reader of the bytes it reaches.</dd>
+    <dt><code>autorun_shiny_recon.lua</code></dt><dd>Detour-site status and live shiny-Seru markers on a patched disc.</dd>
+  </dl>
+  <h3 id="cat-minigames">Minigames</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_minigame_fishing.lua</code>, <code>_dance</code>, <code>_slot_machine</code>, <code>_baka</code>, <code>_muscle_dome</code></dt><dd>Each minigame's controller state machine, scoring write and static tables (scenarios <code>minigame_*_pcsx</code>).</dd>
+    <dt><code>autorun_minigame_overlay_capture.lua</code>, <code>autorun_muscle_arena_shots.lua</code></dt><dd>The minigame overlay entry window (refutes "PROT 0896 is the mode-24 overlay"); arena screenshots.</dd>
+  </dl>
+  <h3 id="cat-trace-driven-coverage-boot-driver-s3-s5-input-replay">Trace-driven coverage</h3>
+  <dl class="kv terms stack">
+    <dt><code>autorun_play_from_boot.lua</code>, <code>autorun_trace_segment.lua</code>, <code>trace_scenario.sh</code></dt><dd>Play an opening segment with a breakpoint on every not-yet-understood function; which ones ran.</dd>
+    <dt><code>autorun_s3_recon.lua</code>, <code>_s3_pc</code>, <code>_s3_capture</code></dt><dd>What a stalled scene is parked on (field-VM dispatcher histogram); completes name entry.</dd>
+    <dt><code>autorun_s4_gridrecon.lua</code>, <code>_s4_doornav</code></dt><dd>Grid-BFS door navigation over the walkability grid. The other <code>_s4_*</code> probes are superseded.</dd>
+    <dt><code>autorun_s5_encounter.lua</code>, <code>_s5_actors</code>, <code>_s5_tetsu</code>, <code>_s5_spar</code></dt><dd>Rim Elm's opening has no random encounters; the first fight is the scripted Tetsu spar.</dd>
+    <dt><code>autorun_door_hop.lua</code></dt><dd>Crosses a chain of doors by holding the player on each walk-on tile and saves a state per scene reached; a gated door refuses and ends the run.</dd>
+    <dt><code>autorun_record_inputs.lua</code>, <code>autorun_replay_inputs.lua</code>, <code>autorun_btnmap.lua</code></dt><dd>Record human input, replay it headlessly through the pad (not RAM writes); the pad-mask layout.</dd>
+  </dl>
   <details class="disclosure" id="probe-details">
     <summary>Per-probe detail: what the longer probes arm, what they answered, and the caveat that bit</summary>
     <div class="disclosure-body">
@@ -194,7 +235,13 @@
 
 <section class="doc-section" id="headless-runs">
   <h2>Headless runs</h2>
-  <p><code>--headless</code> runs the emulator with <code>-no-ui</code>: no window and no display, the Null audio backend, a private profile, and private copies of the memory cards. It keeps the 1x pace and the guest timing of a windowed run, so it is the default for the <a href="retail-compare.html#cast-sequence">cast-sequence oracle</a>, and several run side by side with no display lock. A run that has to write a memory card names its card with <code>LEGAIA_MCD1</code>; a shared card still takes the shared lock.</p>
+  <p><code>--headless</code> runs the emulator with <code>-no-ui</code>: no window and no display, the Null audio backend, a private profile, and private copies of the memory cards.</p>
+  <ul class="bullets">
+    <li>It keeps the 1x pace and the guest timing of a windowed run, so it is the default for the <a href="retail-compare.html#cast-sequence">cast-sequence oracle</a>.</li>
+    <li>Several headless runs go side by side with no display lock.</li>
+    <li>A run that has to write a memory card names its card with <code>LEGAIA_MCD1</code>; a shared card still takes the shared lock.</li>
+  </ul>
+  <p>What a windowed run costs, and what removes each cost:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Cost of a windowed run</th><th>Where</th><th>What removes it</th></tr></thead>
@@ -207,14 +254,25 @@
     </tbody>
   </table>
   </div>
-  <p><strong>A recording is not byte-repeatable, at any speed.</strong> The emulator&rsquo;s SPU runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync, and the likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds. When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift. Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What a recording cannot promise: it is not byte-repeatable, at any speed</p>
+    <p>The emulator&rsquo;s SPU (the sound chip) runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync. The likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds.</p>
+    <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
+    <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
+  </aside>
+  <h3 id="turbo"><code>--turbo</code> is for making states, never for comparing</h3>
   <p><code>--turbo</code> is <code>--headless</code> with the disc in memory and the scaler at <code>LEGAIA_SCALER</code>. It is for <strong>making states</strong>, such as a door hop or a harvest, and never for a recording that gets compared.</p>
-  <p><strong>The debugger core pauses itself.</strong> Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it, so a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout; the cast-sequence probe resumes on the pause and logs it. The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed and stops the emulator if the log shows it dying at load; Lua&rsquo;s cap of 60 upvalues per function is the usual cause. The emulator quits 30 vsyncs after the capture ends.</p>
+  <h3 id="debugger-pauses">The debugger core pauses itself</h3>
+  <ul class="bullets">
+    <li>Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it. So a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout. The cast-sequence probe resumes on the pause and logs it.</li>
+    <li>The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed, and stops the emulator if the log shows it dying at load. Lua&rsquo;s cap of 60 upvalues per function is the usual cause.</li>
+    <li>The emulator quits 30 vsyncs after the capture ends.</li>
+  </ul>
 </section>
 
-<section class="doc-section" id="two-tier-capture">
+<section class="doc-section" id="two-tier-capture" data-doc-sub="fast-whole-playthrough-capture-two-tier-model">
   <h2>Whole-playthrough capture: two tiers</h2>
-  <p>"Which story flag, item or party change happens where" over a long play session needs a human at the pad. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
+  <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a human at the pad, and nobody plays for hours at the interpreter's 10 fps. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
   <table>
     <thead><tr><th>Tier</th><th>Probe</th><th>Core</th><th>Captures</th><th>Analyse with</th></tr></thead>
     <tbody>
@@ -222,13 +280,17 @@
       <tr><td>2</td><td><code>autorun_flag_reader_watch.lua</code></td><td>interpreter</td><td>Reader + writer return address per flag, deduped; write-watch allowlist; VRAM upload log; per-fight identity with spawn tile; overlay-residency checksums; field-VM script offset of the flag op</td><td><code>analyze_reader_watch.py</code> (merges runs into one provenance map)</td></tr>
     </tbody>
   </table>
+  <p>A tier-1 session, cold-booted and bounded at four hours:</p>
   <div class="cli"><code>LEGAIA_NO_SSTATE=1 timeout --kill-after=15s 14400s bash scripts/pcsx-redux/run_probe.sh --fast --lua scripts/pcsx-redux/autorun_state_poll.lua</code></div>
   <ul class="bullets">
     <li><strong>Version guard.</strong> Both tiers fingerprint six code words at each flag helper and refuse a non-USA or wrong-revision disc (<code>LEGAIA_FP_RECORD=1</code> prints the fingerprint for relocking).</li>
     <li><strong>The flag window is exactly <code>0x200</code> bytes</strong> - the largest span that is pure story flags, with the character records ending at its base and the inventory starting at its end.</li>
     <li><strong>Self-test before any volunteer handoff:</strong> <code>run_state_poll_selftest.sh</code> pokes every watched cell and asserts every stream fired. The volunteer runbook is <code>scripts/pcsx-redux/COMMUNITY-CAPTURE.md</code>.</li>
-    <li><strong>The poll cannot see the battle-id staging byte</strong> - it is written and consumed within one frame; Tier 2 catches its writer.</li>
   </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the poll cannot see</p>
+    <p>The battle-id staging byte: it is written and consumed within one frame, and the poll samples once a frame. Tier 2 catches its writer.</p>
+  </aside>
   <details class="disclosure">
     <summary>Details: the cells each tier watches, and the analyser sections</summary>
     <div class="disclosure-body">
@@ -252,14 +314,23 @@
         </tbody>
       </table>
       <p>Toggles: <code>LEGAIA_TRACE_POS/_BGM/_INPUT/_BATTLE/_OVERLAY/_VRAM=0</code>, <code>LEGAIA_AUTOSNAP=0</code>, <code>LEGAIA_SNAP_FLAGS</code>, <code>LEGAIA_SNAP_MAX</code>, <code>LEGAIA_WATCH_WRITES="0xADDR:width[:name],..."</code>, <code>LEGAIA_FLAG</code> (comma list of target flags for read-watches and first-hit snapshots). <code>LEGAIA_POINT_CARD_MAX=1</code> pins the Point Card counter so a strike one-shots any boss on a maintainer's own pass.</p>
-      <p><code>analyze_state_poll.py</code> renders a scene timeline, battle windows with formation ids (lone-enemy fights starred as likely bosses), a story-flag census that separates beats from bulk load frames, XP / equipment / counter changes, BGM and FMV timelines, arts commits and unlabelled sticky beats as <code>[lead]</code>s. <code>analyze_reader_watch.py</code> builds per-flag site tables labelled against the catalogued helpers (<code>0x801E35E8</code> field-VM TEST return, <code>0x801D218C</code> walk-on trigger dispatch, <code>FUN_8003BDE0</code> gate reads), prints uncatalogued sites as <code>[NEW]</code> with overlay residency, and merges runs with <code>--merged-out</code>. Both are pure functions with synthetic-row tests.</p>
+      <p><code>analyze_state_poll.py</code> renders a scene timeline, battle windows with formation ids (lone-enemy fights starred as likely bosses), a story-flag census that separates beats from bulk load frames, XP / equipment / counter changes, BGM and FMV timelines, arts commits and unlabelled sticky beats as <code>[lead]</code>s.</p>
+      <p><code>analyze_reader_watch.py</code> builds per-flag site tables labelled against the catalogued helpers (<code>0x801E35E8</code> field-VM TEST return, <code>0x801D218C</code> walk-on trigger dispatch, <code>FUN_8003BDE0</code> gate reads), prints uncatalogued sites as <code>[NEW]</code> with overlay residency, and merges runs with <code>--merged-out</code>.</p>
+      <p>Both are pure functions with synthetic-row tests.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="memory-card-tier">
   <h2>Patched discs: the memory-card tier</h2>
-  <p>A save state replays the RAM of the disc that produced it, so anything the loader builds at load time - battle meshes, staged records, rebased modules - comes from the <em>old</em> disc until the game reloads it. To observe what a patched disc really loads, cold-boot it, load a save from a memory card, force the battle and dump RAM: <code>capture_battle_mesh.sh</code> chains this and <code>decode_battle_mesh.py</code> decodes the result.</p>
+  <p>A save state replays the RAM of the disc that produced it. So anything the loader builds at load time (battle meshes, staged records, rebased modules) comes from the <em>old</em> disc until the game reloads it. To observe what a patched disc really loads, start from the disc and a memory-card save instead:</p>
+  <ol class="steps">
+    <li><b>Cold-boot</b><span>Boot the patched disc from power-on.</span></li>
+    <li><b>Load a card save</b><span>Load a save from a memory card through the game's own load screen.</span></li>
+    <li><b>Force the battle</b><span>Start the fight under test.</span></li>
+    <li><b>Dump RAM</b><span>Write the 2 MiB of main RAM out.</span></li>
+  </ol>
+  <p><code>capture_battle_mesh.sh</code> chains these and <code>decode_battle_mesh.py</code> decodes the result.</p>
   <ul class="bullets">
     <li><strong>PCSX-Redux auto-applies a sibling <code>.ppf</code></strong> next to the image it is handed. Point <code>--iso</code> at a scratch copy in a directory you control.</li>
     <li><strong>Cards are env-only</strong> (<code>LEGAIA_MCD1/2</code>); <code>isolate_card_save.py</code> copies one save onto an otherwise blank card.</li>
@@ -269,7 +340,12 @@
 
 <section class="doc-section" id="patched-disc-taint">
   <h2>Patched-disc taint</h2>
-  <p>A capture can measure a patched game while its log names the retail image. Two routes carry a patch in. The <strong>image route</strong>: PCSX-Redux applies <code>&lt;image&gt;.ppf</code> from beside the image, and the randomizer writes its <code>.ppf</code> beside its input disc, so every unstaged run on that path read patched sectors. The <strong>state route</strong>: the executable is read from the disc once, at boot, so a save state made on a patched disc keeps the patched executable forever - staging the disc does nothing for it.</p>
+  <p>A capture can measure a patched game while its log names the retail image. Two routes carry a patch in:</p>
+  <dl class="kv terms">
+    <dt>The image route</dt><dd>PCSX-Redux applies <code>&lt;image&gt;.ppf</code> from beside the image, and the randomizer writes its <code>.ppf</code> beside its input disc. So every unstaged run on that path read patched sectors.</dd>
+    <dt>The state route</dt><dd>The executable is read from the disc once, at boot. So a save state made on a patched disc keeps the patched executable forever, and staging the disc does nothing for it.</dd>
+  </dl>
+  <p>Three tools find and bound the damage:</p>
   <ul class="bullets">
     <li><code>patch_taint_audit.py states</code> checks every library state's resident executable at the patcher's own hook sites; the manifest records the result as <code>resident_patch</code>, so a probe can refuse a tainted state.</li>
     <li><code>patch_taint_audit.py logs</code> lists every run the emulator patched, and <code>ppf</code> decodes a patch file into disc files, PROT entries and executable addresses.</li>
@@ -279,7 +355,8 @@
 
 <section class="doc-section" id="gdb-bridge">
   <h2>One-shot queries: the GDB bridge</h2>
-  <p>PCSX-Redux also exposes a GDB remote stub on TCP 3333. <code>gdb_probe.py</code> speaks it directly for ad-hoc reads, register dumps and single "break here, read there" questions - no scenario, no state machine. Use a <code>.probe.toml</code> instead when the capture must be repeatable and gated.</p>
+  <p>PCSX-Redux also exposes a GDB remote stub on TCP 3333. <code>gdb_probe.py</code> speaks it directly for ad-hoc reads, register dumps and single "break here, read there" questions, with no scenario and no state machine. Use a <code>.probe.toml</code> instead when the capture must be repeatable and gated.</p>
+  <p>For example, break when the title tick runs and read 16 bytes at a global:</p>
   <div class="cli"><code>scripts/pcsx-redux/gdb_probe.py when-pc-hits FUN_801DD35C --read-mem _DAT_801EF16C,16</code></div>
   <details class="disclosure">
     <summary>Subcommands</summary>
@@ -300,8 +377,12 @@
 
 <section class="doc-section" id="authoring">
   <h2>Authoring a new probe</h2>
-  <p>Two shapes, in order of preference. A declarative spec covers "arm N breakpoints, log K columns" and "settle then dump"; a Lua autorun covers per-hit logic that depends on register state or dynamic arming.</p>
-  <ol class="steps">
+  <p>A probe takes one of two shapes, in order of preference:</p>
+  <ul class="bullets">
+    <li>a <strong>declarative spec</strong> covers "arm N breakpoints, log K columns" and "settle then dump";</li>
+    <li>a <strong>Lua autorun</strong> covers per-hit logic that depends on register state or dynamic arming.</li>
+  </ul>
+  <ol class="steps steps-vertical">
     <li><b>Pick the shape</b><span>Fixed breakpoints and CSV columns: a <code>.probe.toml</code> under <code>probes/</code>. Anything conditional: copy <code>autorun_slot4_consumer_pcs.lua</code>, the canonical thin probe.</span></li>
     <li><b>Name addresses symbolically</b><span>Write <code>FUN_801DA51C</code> / <code>_DAT_801EF16C</code>, not hex: the resolver fails loudly on a typo, where a hex slip arms nothing and logs zero hits. Regenerate with <code>build-symbols.py</code> after new dumps.</span></li>
     <li><b>Arm in <code>on_arm</code></b><span>Read <code>gp</code> from the live registers after the load, compute relative targets, arm with the width the access uses (1/2/4).</span></li>
@@ -333,7 +414,11 @@ length   = 196
 stride   = 4
 kind     = "Read"
 name_fmt = "xp+0x%03X"</code></pre>
-      <p>Column vocabulary: <code>tick</code>, <code>addr</code>, <code>offset</code>, <code>pc</code>, <code>ra</code>, <code>sp</code>, <code>width</code>, <code>value_u8/u16/u32</code>. <code>probes/_check_specs.py</code> validates every spec's schema and symbol references without launching the emulator; with <code>lua5.1</code> present it also cross-checks the Lua TOML reader against Python's. <code>probe.py summary | fingerprint | diff | regress</code> operate on the CSVs (<code>--ignore tick</code> drops order-dependent columns) so a spec can gate against a committed baseline.</p>
+      <ul>
+        <li><strong>Column vocabulary:</strong> <code>tick</code>, <code>addr</code>, <code>offset</code>, <code>pc</code>, <code>ra</code>, <code>sp</code>, <code>width</code>, <code>value_u8/u16/u32</code>.</li>
+        <li><strong>Validation:</strong> <code>probes/_check_specs.py</code> validates every spec's schema and symbol references without launching the emulator. With <code>lua5.1</code> present it also cross-checks the Lua TOML reader against Python's.</li>
+        <li><strong>Regression:</strong> <code>probe.py summary | fingerprint | diff | regress</code> operate on the CSVs (<code>--ignore tick</code> drops order-dependent columns), so a spec can gate against a committed baseline.</li>
+      </ul>
     </div>
   </details>
   <details class="disclosure">
@@ -357,6 +442,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 
 <section class="doc-section" id="gotchas">
   <h2>Things that catch people out</h2>
+  <p>Each row is a way a probe fails without an error message, and what to do instead.</p>
   <table>
     <thead><tr><th>Trap</th><th>Symptom</th><th>Do this</th></tr></thead>
     <tbody>
@@ -364,7 +450,7 @@ name_fmt = "xp+0x%03X"</code></pre>
       <tr><td>Listener garbage-collected</td><td>Probe goes silent mid-run with no error - the <code>createEventListener</code> proxy's finaliser deletes the C++ listener</td><td>Anchor every handle in the global <code>PROBE_LISTENER_ANCHORS</code> table</td></tr>
       <tr><td>2 MiB read inside a vsync callback</td><td>Later vsync callbacks fire rarely or never (the garbage burst triggers the collect above)</td><td>One full dump per launch, or 64 KiB chunks</td></tr>
       <tr><td>~32.7k vsync ceiling</td><td>Unpatched PCSX-Redux leaks two Lua stack slots per event and dies at tick ~32716</td><td>The local build carries a stack-rebalance patch; re-apply after any rebuild</td></tr>
-      <tr><td>Vsync is game-driven</td><td>A boot-phase "wait 600 vsyncs" sits for minutes - events fire on the game's <code>VSync(0)</code> calls, sparse during CD loads</td><td>Trigger on a write watchpoint at a known transition cell instead</td></tr>
+      <tr><td>Vsync is game-driven</td><td>A boot-phase "wait 600 vsyncs" sits for minutes - events fire on the game's <code>VSync(0)</code> calls, sparse during CD loads</td><td>Trigger on a <a href="../reference/glossary.html#t-write-watchpoint">write watchpoint</a> at a known transition cell instead</td></tr>
       <tr><td>Screenshot lags the draw</td><td><code>takeScreenShot()</code> returns the <em>displayed</em> buffer, one game tick behind mid-animation</td><td>Capture something static, or settle a dozen vsyncs and confirm it stopped moving</td></tr>
     </tbody>
   </table>
@@ -386,6 +472,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each row is one claim on this page and the emulator source file or game address that shows it.</p>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>
     <tbody>
@@ -395,7 +482,7 @@ name_fmt = "xp+0x%03X"</code></pre>
       <tr><td>Sibling PPF auto-apply</td><td><code>cdrom/ppf.cc</code></td><td>A <code>.ppf</code> beside the image patches it silently</td></tr>
       <tr><td>Flag helpers</td><td><code>FUN_8003CE08</code> SET, <code>FUN_8003CE34</code> CLEAR, <code>FUN_8003CE64</code> TEST; bank <code>0x80085758</code></td><td>Where both provenance tiers break; the six-word version fingerprint lives at these entries</td></tr>
       <tr><td>Pad mask layout</td><td><code>0x8007B850</code>, rebuilt by <code>FUN_8001822C</code></td><td>Byte-swapped controller word (UP <code>0x1000</code>, CROSS <code>0x0040</code>); replay must drive the pad, not RAM</td></tr>
-      <tr><td>Game anchors</td><td>scene <code>0x8007050C</code>, mode <code>0x8007B83C</code>, player pointer <code>0x8007C364</code>, battle ctx <code>0x8007BD24</code>, actor table <code>0x801C9370</code></td><td>The cells every poll-tier probe keys on; see the <a href="../reference/memory-map.html">memory map</a></td></tr>
+      <tr><td>Game anchors</td><td>scene <code>0x8007050C</code>, mode <code>0x8007B83C</code>, player pointer <code>0x8007C364</code>, battle ctx <code>0x8007BD24</code>, actor table <code>0x801C9370</code></td><td>The cells every poll-tier probe keys on; see the <a href="../reference/memory-map.html#how-deep-it-goes">memory map</a></td></tr>
       <tr><td>Overlay slot bases</td><td>A <code>0x801CE818</code>, B <code>0x801F69D8</code> (<code>crates/asset/data/static-overlays.toml</code>)</td><td>Residency checksums disambiguate the VA-aliased field / menu / battle overlays</td></tr>
     </tbody>
   </table>

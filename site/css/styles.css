@@ -8,6 +8,7 @@
    Each has a longer note at its own section; search for the class name.
 
      Callouts        .callout  + .callout-tip | -warn | -trap | -provenance
+                     | -limit (an instrument's blind spot; dashed rule);
                      optional <p class="callout-title">; (.notice / .hint
                      are the older names and still work)
      Status badges   .status-badge + .sb-confirmed | .sb-inferred |
@@ -16,19 +17,72 @@
      Status list     ul.status-list (+ .cols-2): badge + name + one line
      Card index      .card-grid (+ .cols-2/.cols-3/.cols-4, .compact) of
                      a.card > .card-kicker? .card-title .card-body .card-meta?
-     Spec list       dl.kv  (dt = key, dd = value; stacks on phones)
+     Spec list       dl.kv  (dt = key, dd = value; stacks on phones; the key
+                     column stops at 12.5rem; a dd may hold <p>s and a list)
+                     a <code> in a dt keeps its case (an identifier)
+     Terms box       dl.kv.terms: the words a page uses, each dt a plain
+                     bold term instead of an uppercase label
+     Stacked list    dl.kv.stack (with .terms): a catalogue of named things
+                     (scripts, probes, files); the name on its own line and
+                     the description under it at every width, a <code> path
+                     in the name kept whole
+     Retail / port   dl.rpe > dt.rpe-retail | .rpe-port | .rpe-evidence + dd:
+                     what the game does, what the port does, what tells
+                     the two readings apart
+     Headings        h2 opens a section.doc-section, h3 a topic in it, h4 a
+                     sub-topic (accent tick). Give an h4 an id when it is
+                     worth landing on: search indexes h4 only with an id;
+                     the "On this page" rail lists h2 and h3
+     Lists           ul.bullets / ol.bullets (an item may hold <p>s; either
+                     may nest in the other); a class-less ul / ol inside a
+                     section, list item, callout, disclosure, td or dd gets
+                     the same markers
+     Link columns    ul.bullets.cols-2: a list of short links in two columns
+                     from 760px, one column below
+     Sequence        ol.seq: numbered steps that need sentences (an item
+                     may hold paragraphs, a list, a small table)
+     Provenance      p.provenance: the routine / address / dump a claim
+                     rests on, one muted line under the block it sources
+     Formula         pre.formula, or figure.formula > pre + figcaption
      Tables          plain <table> is wrapped + given a sticky header by
                      layout.js; table.byte-layout (offset column),
                      table.compact (dense), table.narrow (prose width),
-                     td.num (right-aligned numeric), td.hex (mono, no wrap)
+                     td.num (right-aligned numeric), td.hex (mono, no wrap).
+                     layout.js classes columns by their text (.tc-prose /
+                     .tc-text / .tc-long) so prose keeps a readable width
+                     and the table scrolls instead - see "Phone tables"
+     Command table   table.cmd: command | what it does; under 560px each row
+                     stacks (command on its own line, description beneath).
+                     layout.js adds the class to a two-column table whose
+                     first column is a one-line <code> of 24+ characters;
+                     data-no-stack on the table opts out
+     Stack table     table.stack: a table of three or four columns of words;
+                     under 560px each row is a card, the first cell its
+                     title and the others under their column header
+                     (layout.js copies it into data-label). Opt-in
+     Register cards  table.reg-table (emitted by site/_registers.py): one
+                     thread per <tr>, laid out as a card
      Byte map        .byte-map > .bm-cell (--w = bytes) .bm-off/.bm-name/.bm-size
+                     .bm-cell.bm-var = variable-length field (torn edge)
+     Key table       table.keys: key | [data-label] type/default | meaning;
+                     stacks per row on phones (for TOML key lists)
      Diagrams        figure.diagram / figure.pipeline around an inline SVG
                      drawn with the dg-* classes (themed by --dg-* props);
-                     ol.steps (+ .steps-vertical) for a linear pipeline
+                     ol.steps (+ .steps-vertical) for a linear pipeline;
+                     figure.diagram.dg-has-alt + a following .dg-alt-narrow
+                     block: the SVG from 700px up, the stacked HTML
+                     restatement below it. table.dg-has-alt switches a wide
+                     table the same way. The alternate is a list, never a
+                     multi-column table (four columns clip at 390px)
      Disclosure      details.disclosure > summary + .disclosure-body
      Link row        .see-also > .see-also-label + links
      Command         .cli > code   (copy button attached by main.js)
      Screenshot      figure.screenshot > img + figcaption; .shot-pair of two
+     Inline code     <code>; site/_gen.py adds .nb (no line break) to a short
+                     hyphenated token such as a CLI flag or a crate name
+     Glossary link   a.gl, written by site/_gen.py on the first prose use of
+                     an unambiguous glossary term; data-no-glossary on an
+                     element opts its text out
 
    Colour: never write a literal colour on a content page or in a doc SVG.
    Use the custom properties below - the light theme restates all of them.
@@ -1701,6 +1755,8 @@ kbd {
   font-size: 0.82rem;
   color: var(--text);
   border-radius: 3px;
+  /* A key is one thing: `Print Screen` and `Page Up` broke at their space. */
+  white-space: nowrap;
 }
 
 /* ===================================================================
@@ -4133,12 +4189,13 @@ details.about-data > .about-body > h3:first-child { margin-top: 0.6rem; }
   /* ...except inside a wrapped table. `anywhere` lets a column shrink to one
      character, so a five-column table on a phone became five columns of
      vertical letters instead of scrolling. `.table-wrap` is a scroll
-     container, so its table may keep its words whole: a cell breaks between
-     words, a header never breaks, and a table whose words do not fit scrolls
-     sideways inside its own frame. Tables a page script builds are not
-     wrapped and keep `anywhere`. */
+     container, so its table may keep its words whole: a cell and a header
+     break between words only, and a table whose words do not fit scrolls
+     sideways inside its own frame. (A header used to be held on one line;
+     a three-word header over a column of numbers then pushed the last
+     column off a phone.) Tables a page script builds are not wrapped and
+     keep `anywhere`. */
   .content .table-wrap > table { overflow-wrap: break-word; }
-  .content .table-wrap > table th { white-space: nowrap; }
   /* A first-column identifier (a CLI flag, an opcode) keeps its line:
      `--images` broke after its dashes. */
   .content .table-wrap > table td:first-child > code:only-child { white-space: nowrap; }
@@ -4526,4 +4583,652 @@ td .tag, th .tag { white-space: nowrap; }
   a { text-decoration: underline; }
   .content a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.8em; color: #555; overflow-wrap: anywhere; }
   .card[href*="github.com"]::after { content: none; }
+}
+
+/* =====================================================
+   Register thread list  (.reg-table, emitted by site/_registers.py)
+   -------------------------------------------------------------------
+   The three reverse-engineering registers hold one thread per <tr>. A
+   thread is a question, a status or grade, a short answer and a long
+   body, and three narrow columns squeeze the long body into a ribbon.
+   So each <tr> is laid out as a card instead:
+
+       .reg-q      the question                .reg-meta   status / grade tags
+       .reg-short  the short answer (label + one line)
+       .reg-body   the long text, full card width (paragraphs, or a
+                   details.reg-why disclosure)
+
+   .reg-label is the small caption inside a cell. The markup stays a
+   table because the mirror gate and the page filter both address <tr>.
+   =================================================================== */
+.table-wrap.reg-wrap { border: 0; border-radius: 0; background: none; overflow: visible; }
+table.reg-table, .reg-table > tbody { display: block; width: 100%; }
+.reg-table > tbody > tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "q meta" "short short" "body body";
+  gap: 0.4rem 1rem;
+  margin: 0 0 0.7rem;
+  padding: 0.85rem 1rem 0.9rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-hi);
+  border-radius: 6px;
+  background: var(--bg-card);
+}
+.reg-table > tbody > tr:nth-child(even),
+.reg-table > tbody > tr:hover { background: var(--bg-card); }
+.reg-table > tbody > tr:target { border-left-color: var(--accent); }
+.reg-table > tbody > tr > td { display: block; padding: 0; border: 0; min-width: 0; }
+.reg-table > tbody > tr > td:empty { display: none; }
+.reg-table .reg-q { grid-area: q; color: var(--text-bright); font-weight: 600; line-height: 1.45; }
+.reg-table .reg-meta { grid-area: meta; text-align: right; line-height: 1.9; }
+.reg-table .reg-meta .tag { white-space: nowrap; }
+.reg-table .reg-meta { max-width: 24rem; }
+.reg-table .reg-note { color: var(--text-muted); font-size: 0.88rem; }
+.reg-table .reg-short { grid-area: short; color: var(--text); }
+.reg-table .reg-body { grid-area: body; color: var(--text-muted); }
+.reg-table .reg-body > p { margin: 0.5rem 0 0; max-width: 82ch; line-height: 1.6; }
+.reg-table .reg-body > .reg-label + p { margin-top: 0; }
+.reg-table .reg-label {
+  display: block;
+  margin: 0 0 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.reg-table .reg-q .reg-label { font-weight: 600; }
+.reg-table .reg-body > .reg-label { margin-top: 0.35rem; }
+.reg-table details.reg-why { margin: 0.15rem 0 0; background: transparent; }
+.reg-table details.reg-why > summary { padding: 0.3rem 0.6rem; font-size: 0.74rem; }
+.reg-table details.reg-why .disclosure-body { padding: 0.7rem 0.85rem; font-size: 0.9rem; }
+.reg-table details.reg-why .disclosure-body > p { max-width: 82ch; line-height: 1.6; }
+.reg-table.reg-open > tbody > tr:has(.tag-open)    { border-left-color: var(--open); }
+.reg-table.reg-open > tbody > tr:has(.tag-partial) { border-left-color: var(--partial); }
+.reg-table.reg-open > tbody > tr:has(.tag-mostly)  { border-left-color: var(--mostly); }
+@media (pointer: coarse) { .reg-table details.reg-why > summary { padding-block: 0.7rem; } }
+@media (max-width: 640px) {
+  .reg-table > tbody > tr {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "q" "meta" "short" "body";
+    padding: 0.75rem 0.8rem 0.8rem;
+  }
+  .reg-table .reg-meta { text-align: left; }
+}
+@media print {
+  .reg-table > tbody > tr { break-inside: avoid; }
+  .reg-table details.reg-why > .disclosure-body { display: block !important; }
+}
+
+/* ===================================================================
+   Plain lists in nested contexts
+   -------------------------------------------------------------------
+   `ul, ol { list-style: none }` is global, and the bullet / number
+   styling above reaches only `ul.bullets` and the direct children of a
+   `.doc-section`. A class-less list inside a disclosure body, a callout
+   or another list item therefore rendered with no markers, its items
+   running together as loose lines (and an `ol` nested in `ul.bullets`
+   inherited the parent's dots instead of numbers). This gives those
+   lists the same dot / number the top-level ones have. It applies only
+   to lists with no class, so every named list component is untouched.
+   =================================================================== */
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > :is(ul, ol):not([class]) {
+  margin: 0.45rem 0;
+  padding: 0;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > :is(ul, ol):not([class]) > li {
+  position: relative;
+  padding-left: 1.2rem;
+  margin: 0.3rem 0;
+  line-height: 1.6;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ul:not([class]) > li::before {
+  content: "\00B7";
+  position: absolute;
+  left: 0.3rem;
+  color: var(--accent);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: inherit;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) {
+  counter-reset: nested-ol;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) > li {
+  counter-increment: nested-ol;
+  padding-left: 1.8rem;
+}
+:is(.disclosure-body, .callout, .notice, .hint, .doc-section li, .doc-section td, .doc-section dd) > ol:not([class]) > li::before {
+  content: counter(nested-ol) ".";
+  position: absolute;
+  left: 0;
+  width: 1.4rem;
+  text-align: right;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* ---------- dl.kv.terms: a page's vocabulary box ----------
+   `dl.kv` labels a fact sheet (TOOL / MODULE / OUTPUT) in uppercase mono.
+   A list of *terms being defined* reads better with the term set as an
+   ordinary bold word, so `<dl class="kv terms">` restates only the dt. */
+dl.kv.terms dt {
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-bright);
+  padding-top: 0;
+}
+dl.kv.terms dt code { font-size: 0.9em; }
+
+/* ---------- .callout-limit: what an instrument cannot see ----------
+   <aside class="callout callout-limit">
+     <p class="callout-title">What it cannot see</p> ...
+   </aside>
+   A measurement's blind spot: not a trap (nothing is wrong) and not a tip.
+   Neutral ink with a dashed rule, so it reads as the edge of the claim. */
+.callout-limit {
+  --co: var(--text-muted);
+  --co-soft: var(--bg-card);
+  border-left-style: dashed;
+}
+
+/* ---------- figure phone alternate ----------
+   A wide figure whose columns cannot survive a phone carries a stacked HTML
+   restatement beside it: `figure.diagram.dg-has-alt` (the SVG) shows from
+   700px up, `.dg-alt-narrow` (any block) below it. Both state the same
+   content; exactly one is displayed. The alternate is a list (ul / ol /
+   dl.kv.stack), not a multi-column table: four columns clip at 390px.
+   `table.dg-has-alt` (further down) switches a wide table the same way. */
+.dg-alt-narrow { display: none; }
+@media (max-width: 700px) {
+  figure.diagram.dg-has-alt { display: none; }
+  .dg-alt-narrow { display: block; }
+}
+@media print {
+  .dg-alt-narrow { display: none !important; }
+}
+
+/* ---------- dl.kv: a value that runs to several paragraphs ----------
+   A `dd` may hold `<p>`s and a list when its value is more than one idea;
+   these rules only keep the first and last flush with the cell. */
+dl.kv dd > p { margin: 0 0 0.5rem; }
+dl.kv dd > ul, dl.kv dd > ol { margin: 0.3rem 0 0.5rem; }
+dl.kv dd > :last-child { margin-bottom: 0; }
+
+/* ===================================================================
+   Doc-prose components (provenance line, sequence list, sub-subheading,
+   formula block, retail / port / evidence block). All sit on the theme
+   variables; none restyles an older component.
+   =================================================================== */
+
+/* ---------- Provenance line: p.provenance ----------
+   Where a claim comes from (routine, address range, dump, port symbol),
+   kept exact but visually secondary. One line under the paragraph, list,
+   table or steps it sources:
+     <p class="provenance">Gate arm <code>0x801E6428..0x801E6470</code>.
+       Port: <code>battle_cam_script::end_of_action_phase</code>.</p>
+   Use `.dg-note` only for a caption under a diagram or byte-map. */
+p.provenance {
+  margin: 0.55rem 0 1.15rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--prov);
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  max-width: var(--measure);
+}
+p.provenance code { font-size: 0.78rem; }
+:is(ul, ol, .table-wrap, table, pre, dl) + p.provenance { margin-top: 0.7rem; }
+
+/* ---------- Sequence list: ol.seq ----------
+   A compact numbered list for a sequence whose steps need sentences. Unlike
+   ol.steps (a strip of short cards) an item may hold several paragraphs,
+   a nested list or a small table:
+     <ol class="seq">
+       <li><p><strong>Box the formation.</strong> ...</p><p>...</p></li>
+       <li>A one-line step needs no &lt;p&gt;.</li>
+     </ol> */
+:is(.doc-section, .callout, .disclosure-body) ol.seq {
+  list-style: none;
+  counter-reset: seq;
+  margin: 0.8rem 0 1rem;
+  padding: 0;
+  max-width: var(--measure);
+}
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li {
+  counter-increment: seq;
+  position: relative;
+  margin: 0;
+  padding: 0.1rem 0 0.75rem 2.3rem;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li::before {
+  content: counter(seq);
+  position: absolute;
+  left: 0;
+  top: 0.15rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-hi);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.5rem;
+  text-align: center;
+}
+/* The rail that joins one number to the next. */
+:is(.doc-section, .callout, .disclosure-body) ol.seq > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  top: 1.85rem;
+  bottom: 0.1rem;
+  border-left: 1px solid var(--border);
+}
+ol.seq > li > :first-child { margin-top: 0; }
+ol.seq > li > :last-child { margin-bottom: 0; }
+ol.seq > li > p { margin: 0.4rem 0; }
+
+/* ---------- Sub-subheading: h4 inside a doc section ----------
+   h3 and the base h4 differ by 0.1rem; inside a section the h4 reads as a
+   level below: smaller, lighter, with an accent tick. */
+.doc-section h4 {
+  margin: 1.5rem 0 0.45rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+/* ---------- Formula block: .formula ----------
+   One formula, stated once. On its own:
+     <pre class="formula">Damage = Offense - Defense</pre>
+   or framed with the line that reads it out (inputs and caveats follow as
+   ordinary prose, provenance as p.provenance):
+     <figure class="formula">
+       <pre>MP cost = base * (10 - level) / 10</pre>
+       <figcaption>Integer division; never below 1.</figcaption>
+     </figure> */
+pre.formula, figure.formula > pre {
+  margin: 0.9rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg-card);
+  color: var(--text-bright);
+  font-size: 0.88rem;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+figure.formula { margin: 0.9rem 0 1rem; }
+figure.formula > pre { margin: 0; }
+figure.formula > figcaption {
+  margin-top: 0.4rem;
+  padding-left: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* ---------- Retail / port / evidence block: dl.rpe ----------
+   For a point where the original game and the port have to be told apart:
+   what retail does, what the port does about it, and the measurement that
+   separates the two readings. Any row may be left out; keep the order.
+     <dl class="rpe">
+       <dt class="rpe-retail">Retail</dt><dd>...</dd>
+       <dt class="rpe-port">Port</dt><dd>...</dd>
+       <dt class="rpe-evidence">Evidence</dt><dd>...</dd>
+     </dl>
+   A dd may hold paragraphs. */
+dl.rpe {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  margin: 0.8rem 0 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-card);
+  font-size: 0.92rem;
+  max-width: var(--measure);
+}
+dl.rpe > dt, dl.rpe > dd { margin: 0; padding: 0.6rem 0.9rem; border-top: 1px solid var(--line-soft); }
+dl.rpe > dt:first-of-type, dl.rpe > dt:first-of-type + dd { border-top: 0; }
+dl.rpe > dt {
+  --rpe: var(--text-dim);
+  border-left: 3px solid var(--rpe);
+  color: var(--rpe);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding-top: 0.78rem;
+}
+dl.rpe > dt.rpe-retail   { --rpe: var(--accent); }
+dl.rpe > dt.rpe-port     { --rpe: var(--ok); }
+dl.rpe > dt.rpe-evidence { --rpe: var(--prov); }
+dl.rpe > dd { color: var(--text); line-height: 1.6; min-width: 0; }
+dl.rpe > dd > :first-child { margin-top: 0; }
+dl.rpe > dd > :last-child { margin-bottom: 0; }
+@media (max-width: 560px) {
+  dl.rpe { grid-template-columns: minmax(0, 1fr); }
+  dl.rpe > dt { padding-bottom: 0; }
+  dl.rpe > dt + dd { border-top: 0; border-left: 3px solid transparent; padding-top: 0.25rem; }
+  dl.rpe > dt:first-of-type + dd { border-top: 0; }
+}
+
+/* ===================================================================
+   Docs reading rhythm
+   -------------------------------------------------------------------
+   The long doc pages are read top to bottom, so the spacing has to carry
+   the structure: paragraphs separate, a heading belongs to what follows
+   it, and the three heading levels step down visibly. Docs zone only;
+   the app pages keep the base values.
+     paragraph gap    0.7rem -> 0.95rem (over half a 1.7 line)
+     h2               1.22rem -> 1.36rem, more air above
+     h3               1.06rem -> 1.12rem; closer to its text than to the
+                      block before it; tighter directly under an h2
+     top-level lists  body size (they were 0.95rem beside 1rem paragraphs)
+                      and a little more air between items
+   =================================================================== */
+.zone-docs section.doc-section > p { margin: 0.95rem 0; }
+.zone-docs section.doc-section > p.provenance { margin: 0.55rem 0 1.25rem; }
+.zone-docs section.doc-section > h2 { font-size: 1.36rem; margin-top: 2.8rem; margin-bottom: 1.1rem; }
+.zone-docs .page-header + section.doc-section > h2:first-child { margin-top: 2.4rem; }
+.zone-docs section.doc-summary > h2 { font-size: 0.95rem; margin-top: 0; margin-bottom: 0; }
+.zone-docs section.doc-section > h3 { font-size: 1.12rem; margin-top: 2.1rem; margin-bottom: 0.6rem; }
+.zone-docs section.doc-section > h2 + h3 { margin-top: 1.3rem; }
+.zone-docs section.doc-section > h3 + p,
+.zone-docs section.doc-section > h4 + p { margin-top: 0; }
+.zone-docs section.doc-section > :is(ul, ol).bullets > li { font-size: 1rem; margin: 0.42rem 0; }
+.zone-docs section.doc-section > ul:not([class]) > li,
+.zone-docs section.doc-section > ol:not([class]) > li { margin: 0.42rem 0; }
+
+/* ===================================================================
+   List fixes
+   =================================================================== */
+/* A `.bullets` item may hold paragraphs: without a rule they took the
+   0.7rem prose margin and pushed the first line off its marker. */
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p { margin: 0.45rem 0; }
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p:first-child { margin-top: 0; }
+:is(.doc-section, .notice, .callout) :is(ul, ol).bullets > li > p:last-child { margin-bottom: 0; }
+/* `ul.bullets` inside `ol.bullets`: the ordered list's descendant rules
+   reached the inner items, which then counted on from the parent (2, 3,
+   4). They are bullets again. */
+:is(.doc-section, .notice) ol.bullets ul.bullets > li {
+  counter-increment: none;
+  padding-left: 1.2rem;
+}
+:is(.doc-section, .notice) ol.bullets ul.bullets > li::before {
+  content: "\00B7";
+  left: 0.3rem;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+/* ===================================================================
+   Inline code that must not break: code.nb
+   -------------------------------------------------------------------
+   A line may break after any hyphen, so `--equipment-drops` and
+   `engine-core` split across two lines mid-name. site/_gen.py puts
+   `class="nb"` on every inline <code> that is one short hyphenated token
+   (no spaces, at most 32 characters); longer spans keep breaking, so
+   nothing can run wider than a phone. Hand-write the class on a span
+   the generator's rule misses.
+   =================================================================== */
+code.nb { white-space: nowrap; }
+
+/* ===================================================================
+   Phone tables: columns keep a readable width, then the table scrolls
+   -------------------------------------------------------------------
+   layout.js `classifyTableColumns()` classes each cell by the longest
+   text in its column. A column of sentences keeps a minimum width, so a
+   table with an unbreakable offset column scrolls inside its
+   `.table-wrap` instead of setting its prose one word per line. A
+   smaller floor holds at every width; on a desktop it only bites when a
+   many-column table would have squeezed its prose under it.
+   =================================================================== */
+.zone-docs .content .table-wrap > table :is(td, th).tc-prose { min-width: 11rem; }
+/* `table.layout` holds its first column on one line because it is an offset.
+   Where that column is a phrase instead, it wraps on a narrow screen. */
+@media (max-width: 720px) {
+  .zone-docs .content .table-wrap > table :is(td, th).tc-prose { min-width: min(13rem, 60vw); }
+  .zone-docs .content .table-wrap > table :is(td, th).tc-text { min-width: min(7.5rem, 36vw); }
+  .zone-docs .content .table-wrap > table:is(.layout, .byte-layout) td:first-child.tc-long {
+    white-space: normal;
+    min-width: 8rem;
+  }
+}
+
+/* ===================================================================
+   Glossary link: a.gl
+   -------------------------------------------------------------------
+   site/_gen.py links the first prose use of an unambiguous glossary term
+   on a docs page (GLOSSARY_AUTOLINK). It is a definition, not navigation,
+   so it keeps the text colour and takes a dotted underline; hand-made
+   links stay accent blue. `data-no-glossary` on any element opts its
+   text out.
+   =================================================================== */
+a.gl {
+  color: inherit;
+  text-decoration: underline dotted var(--text-dim);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+a.gl:hover { color: var(--accent-hi); text-decoration-style: solid; text-decoration-color: currentColor; }
+
+@media print {
+  dl.rpe, ol.seq > li, figure.formula, pre.formula { break-inside: avoid; }
+}
+
+
+/* ---------- dl.kv key-column cap ----------
+   The key column of a `dl.kv` sizes to its longest dt, so one long key
+   squeezed every definition in the list into a ribbon. From the two-column
+   width up, the column stops growing at 12.5rem and a longer key wraps
+   instead; the 140px floor is kept on the dt. Phones keep the stacked
+   layout above. */
+@media (min-width: 561px) {
+  dl.kv { grid-template-columns: fit-content(12.5rem) 1fr; }
+  dl.kv > dt { min-width: 140px; overflow-wrap: break-word; }
+}
+
+/* ===================================================================
+   Variable-length byte-map cell: .byte-map .bm-cell.bm-var
+   A field whose length the format does not fix (a string, a payload, "the
+   rest of the entry"). The cell keeps its --w share of the strip but is drawn
+   with a torn right edge, so the strip no longer reads as "to scale". Put the
+   length rule in .bm-size ("count x 8", "to end of entry").
+   =================================================================== */
+.byte-map .bm-cell.bm-var { position: relative; padding-right: 1.05rem; }
+.byte-map .bm-cell.bm-var::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; right: 0;
+  width: 0.55rem;
+  border-left: 1px dashed var(--border-hi);
+  background: repeating-linear-gradient(135deg, var(--border) 0 2px, transparent 2px 6px);
+}
+.byte-map .bm-cell.bm-var .bm-size { font-style: italic; }
+.byte-map .bm-cell.bm-var .bm-size::before { content: "\2194\00a0"; font-style: normal; color: var(--accent); }
+
+/* ===================================================================
+   Key table for a text format (a TOML table's keys): table.keys
+   Columns: key | optional middle columns (type, default) | meaning.
+   Give each middle cell a data-label ("type", "default"). On a wide screen
+   it is an ordinary table with a mono, non-wrapping key column; on a phone
+   each row stacks into a block - key, then the labelled middle cells on one
+   line, then the meaning at full width - so nothing is squeezed into a
+   three-character column.
+   =================================================================== */
+table.keys td:first-child { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; color: var(--text-bright); }
+table.keys td:first-child code { white-space: nowrap; }
+table.keys td[data-label] { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
+table.keys td:last-child { min-width: 14rem; }
+@media (max-width: 720px) {
+  table.keys, table.keys tbody { display: block; width: 100%; }
+  table.keys thead { display: none; }
+  table.keys tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.9rem;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  table.keys tr:last-child { border-bottom: 0; }
+  table.keys td { display: block; padding: 0; border: 0; background: none; }
+  table.keys td:first-child { flex: 1 0 100%; white-space: normal; overflow-wrap: anywhere; }
+  table.keys td[data-label] { white-space: normal; }
+  table.keys td[data-label]::before { content: attr(data-label) "\00a0"; color: var(--text-dim); }
+  table.keys td[data-label]:empty { display: none; }
+  table.keys td:last-child { flex: 1 0 100%; min-width: 0; margin-top: 0.15rem; }
+}
+/* table.keys.wrap: a key table whose middle column holds a list of fields
+   rather than one type word; the middle cells wrap instead of pushing the
+   meaning column out of view. */
+table.keys.wrap td[data-label] { white-space: normal; min-width: 9rem; }
+
+/* ---------- dl.kv: an identifier in a key keeps its spelling ----------
+   `dl.kv dt` is an uppercase label (TOOL / MODULE / OUTPUT). A `<code>` in
+   it is a test name, a flag or a path, where case is part of the name, so
+   the transform and the label tracking stop at the code span. */
+dl.kv dt code { text-transform: none; letter-spacing: 0; }
+
+/* ---------- dl.kv.stack: name over description at every width ----------
+   <dl class="kv terms stack"> <dt><code>dump/dump_funcs.py</code></dt>
+   <dd>What it does.</dd> ... </dl>
+   A catalogue of named things (scripts, probes, files), each with a line or
+   two about it. The two-column grid squeezes either the name or the
+   sentence; here the term always sits on its own line with the description
+   under it, which is the layout every `dl.kv` takes on a phone.
+   A `<code>` in the term is an inline block, so a path moves to the next
+   line whole instead of breaking inside a word; one longer than the line
+   still breaks, because the box stops at the line's width. */
+dl.kv.stack { grid-template-columns: minmax(0, 1fr); gap: 0.1rem 0; }
+dl.kv.stack > dt { min-width: 0; }
+dl.kv.stack > dt code { display: inline-block; max-width: 100%; vertical-align: baseline; }
+dl.kv.stack > dd { margin-bottom: 0.6rem; }
+dl.kv.stack > dd:last-child { margin-bottom: 0; }
+
+/* ---------- table phone alternate ----------
+   `table.dg-has-alt` followed by a `.dg-alt-narrow` block: the same switch
+   as a figure's, for a table too wide to read on a phone. The table (and the
+   `.table-wrap` layout.js puts around it) shows from 700px up, the alternate
+   below it.
+   The alternate is a LIST (ul / ol / dl.kv.stack), never another
+   multi-column table: a four-column alternate clips at 390px, which is the
+   width it exists for. */
+@media (max-width: 700px) {
+  table.dg-has-alt,
+  .table-wrap:has(> table.dg-has-alt) { display: none; }
+}
+
+/* ---------- table.cmd: a command table that stacks on a phone ----------
+   <table class="cmd"> Command | What it does </table>
+   A two-column table whose first column is a command line. The command is
+   held on one line (a first-column `<code>` does not wrap), so on a phone it
+   took the whole screen and pushed its description off the right edge, or
+   left it a ribbon one word wide. Under 560px each row becomes a block: the
+   command on its own line, free to wrap, and the description beneath it. The
+   header row is kept for assistive technology and taken out of the layout,
+   since "Command / Does" labels nothing once the cells stack.
+   layout.js `classifyTableColumns()` adds the class to every two-column docs
+   table whose first column holds a one-line `<code>` of 24 characters or
+   more; write it by hand to stack a table the rule misses, or
+   `data-no-stack` on a table to keep its columns. */
+@media (max-width: 560px) {
+  .content .table-wrap > table.cmd,
+  .content .table-wrap > table.cmd > tbody,
+  .content .table-wrap > table.cmd > tbody > tr,
+  .content .table-wrap > table.cmd > tbody > tr > td { display: block; width: auto; min-width: 0; }
+  .content .table-wrap > table.cmd > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .content .table-wrap > table.cmd > tbody > tr { padding: 0.55rem 0; border-bottom: 1px solid var(--line-soft); }
+  .content .table-wrap > table.cmd > tbody > tr:last-child { border-bottom: 0; }
+  .content .table-wrap > table.cmd > tbody > tr > td { border: 0; padding: 0.1rem 0.8rem; overflow-wrap: anywhere; }
+  .content .table-wrap > table.cmd > tbody > tr > td:first-child { padding-bottom: 0.3rem; }
+  .content .table-wrap > table.cmd > tbody > tr > td:first-child > code:only-child { white-space: normal; }
+  .zone-docs .content .table-wrap > table.cmd :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+}
+
+/* ---------- table.stack: a table whose rows become cards on a phone ----------
+   <table class="stack"> Check | How | Result </table>
+   For a table of three or four columns of words, where scrolling sideways
+   on a phone hides the column the row exists for. Under 560px each row is
+   a block: the first cell is its title, and every other cell sits beneath
+   under its column's header, which layout.js copies into `data-label`
+   (write `data-label` by hand to say something else, or `data-label=""`
+   for none). From 560px up it is an ordinary table. Opt-in: an offset
+   table, or one a reader compares down a column, should keep scrolling. */
+@media (max-width: 560px) {
+  .content .table-wrap > table.stack,
+  .content .table-wrap > table.stack > tbody,
+  .content .table-wrap > table.stack > tbody > tr,
+  .content .table-wrap > table.stack > tbody > tr > :is(td, th) { display: block; width: auto; }
+  .content .table-wrap > table.stack > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .content .table-wrap > table.stack > tbody > tr { padding: 0.6rem 0; border-bottom: 1px solid var(--line-soft); }
+  .content .table-wrap > table.stack > tbody > tr:last-child { border-bottom: 0; }
+  .content .table-wrap > table.stack > tbody > tr > td { border: 0; padding: 0.1rem 0.8rem; overflow-wrap: anywhere; text-align: left; }
+  .content .table-wrap > table.stack > tbody > tr > td:first-child { font-weight: 600; color: var(--text-bright); }
+  /* A full-width group row (a `th` with a colspan) keeps its band. */
+  .content .table-wrap > table.stack > tbody > tr:has(> th[colspan]) { padding: 0; }
+  .content .table-wrap > table.stack > tbody > tr > th[colspan] { padding: 0.5rem 0.8rem; }
+  .content .table-wrap > table.stack > tbody > tr > td:first-child > code:only-child { white-space: normal; }
+  .content .table-wrap > table.stack > tbody > tr > td[data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    display: block;
+    margin-top: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .zone-docs .content .table-wrap > table.stack :is(td, th):is(.tc-prose, .tc-text) { min-width: 0; }
+}
+
+/* ---------- dl.kv: a code key keeps a readable size ----------
+   The uppercase label is set small (0.78rem); a flag or a path in the key
+   is read character by character, so it takes the table-code size. */
+dl.kv:not(.terms) > dt code { font-size: 0.82rem; }
+
+/* ---------- Two-column link list: ul.bullets.cols-2 ----------
+   A list of short links into the page's own sections or into the reference
+   pages split off a tour ran to twenty-odd single lines down the left edge
+   of the column. From 760px it sets in two columns, read down then across;
+   an item never breaks between them. Below that it is the ordinary list. */
+@media (min-width: 760px) {
+  :is(.doc-section, .notice) ul.bullets.cols-2 { columns: 2; column-gap: 2.2rem; }
+  :is(.doc-section, .notice) ul.bullets.cols-2 > li { break-inside: avoid; }
+  :is(.doc-section, .notice) ul.bullets.cols-2 > li:first-child { margin-top: 0; }
 }

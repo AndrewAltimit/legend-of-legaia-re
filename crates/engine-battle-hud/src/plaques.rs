@@ -43,6 +43,11 @@ pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Opti
             CommandSurface::ItemTarget(slot) | CommandSurface::SpellTarget(slot) => {
                 slot.filter(|s| *s < pc)
             }
+            // A step that leaves the ring or the prompt for a surface that
+            // parks the bar re-raises it in mode `1` (`07/1` in steps 5, 7,
+            // 9, `0x2C`, `0x2D`, `0x30`): it sinks off the bottom edge
+            // naming the member it stood for.
+            _ if bar_leaves_with_member(world) => command_entry_actor(world).filter(|s| *s < pc),
             _ => None,
         },
         // A dome play-out raises the fighter's bar while the opponent's
@@ -97,6 +102,21 @@ pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Opti
     }
 }
 
+/// The steps whose `07/1` sends off the acting member's own bar: the ring's
+/// and the attack-mode prompt's edges into the windows, the arts entry and
+/// the target cursor. The window target steps' `07/1` sends off the bar of
+/// the member the cursor pointed at instead, which no surface names once
+/// the cursor is gone.
+const BAR_LEAVES_WITH_MEMBER: [u8; 6] = [5, 7, 9, 0x2C, 0x2D, 0x30];
+
+fn bar_leaves_with_member(world: &legaia_engine_core::world::World) -> bool {
+    world
+        .battle
+        .surface_glide()
+        .is_some_and(|(step, _, _)| BAR_LEAVES_WITH_MEMBER.contains(&step))
+        && crate::surface_record_leaving(world, placement_record::BAR)
+}
+
 /// The value the ring's AP plate (placement record 82, at `(208, 174)`)
 /// shows, or `None` when the plate is not up.
 ///
@@ -107,16 +127,26 @@ pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Opti
 /// the acting member's actor `+0x170` - the Spirit gauge, `0` for a level-1
 /// Vahn in the sparring fight's `v0_1_battle_command_submenu` frame.
 pub fn battle_ring_ap_plate_value(world: &legaia_engine_core::world::World) -> Option<u8> {
+    let surface = battle_command_surface(world);
+    // A step that leaves the ring re-raises the plate in mode `1` (`52/1`)
+    // and it slides off the right edge; the arts entry draws its own copy
+    // (`ArtsCommandInputSession::plate_dx`).
+    let leaving = crate::surface_record_leaving(world, placement_record::AP_PLATE)
+        && !matches!(
+            surface,
+            Some(CommandSurface::ArtsInput | CommandSurface::ArtsList)
+        );
     if !matches!(
-        battle_command_surface(world),
+        surface,
         Some(CommandSurface::Ring | CommandSurface::AttackMode)
-    ) {
+    ) && !leaving
+    {
         return None;
     }
     if world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome {
         return Some(world.minigames.muscle_dome.as_ref()?.spirit(0).min(100) as u8);
     }
-    let actor = world.battle.command.as_ref()?.actor;
+    let actor = command_entry_actor(world)?;
     Some(world.spirit_gauge(actor).min(100) as u8)
 }
 
@@ -592,6 +622,13 @@ pub fn battle_round_prompt_panels_dy(world: &legaia_engine_core::world::World) -
     {
         return LogLaunch::seat_dy(Some(g), a, b);
     }
+    if round_prompt_glide(world).is_none_or(|g| g.settled())
+        && let Some((_, dy)) = crate::surface_record_offset(world, placement_record::PANEL[0])
+    {
+        // Every other step's `06/0` / `06/1` (the windows raise the panels,
+        // their target steps and the ring's re-open park them).
+        return dy;
+    }
     LogLaunch::seat_dy(round_prompt_glide(world), a, b)
 }
 
@@ -611,6 +648,20 @@ pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i
         let (a, b) = RING_ARM_SEATS_X;
         return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
     }
+    // Every other step's chips, off the step table: the ring re-opened for
+    // the next member or over a window, the attack-mode prompt, the commit
+    // confirm unfolding, the prompt re-opened from the ring.
+    if let Some(records) = surface_chip_records(world) {
+        for (o, recs) in out.iter_mut().zip(records) {
+            if let Some(d) = recs
+                .iter()
+                .find_map(|&r| crate::surface_record_offset(world, r))
+            {
+                *o = d;
+            }
+        }
+        return out;
+    }
     if let Some(g) = attack_mode_glide(world) {
         let (a, b) = RING_ARM_SEATS_X;
         return [(LogLaunch::seat_dy(Some(g), a, b), 0); 4];
@@ -620,6 +671,27 @@ pub fn battle_chip_offsets(world: &legaia_engine_core::world::World) -> [(i32, i
         o.0 = LogLaunch::seat_dy(g, a, b);
     }
     out
+}
+
+/// The placement records a chip cluster's chips are, in chip order, while a
+/// surface glide names any of them; each chip's first record the step names
+/// moves it. The round prompt's chips are records 0 / 3 when step 0 opens
+/// it, 1 / 5 when the ring hands back (step 2) and 2 / 4 when the flee
+/// confirm does (step 4).
+fn surface_chip_records(world: &legaia_engine_core::world::World) -> Option<[&'static [u8]; 4]> {
+    let (step, _, _) = world.battle.surface_glide()?;
+    let records: [&'static [u8]; 4] = match battle_command_chips(world)?.phase {
+        CommandChipPhase::CommandRing => [&[0x08], &[0x09], &[0x0A], &[0x0B]],
+        CommandChipPhase::AttackMode => [&[0x55], &[0x54], &[], &[]],
+        CommandChipPhase::CommitConfirm => [&[0x10], &[0x13], &[], &[]],
+        CommandChipPhase::RoundPrompt => [&[0x00, 0x01, 0x02], &[0x03, 0x05, 0x04], &[], &[]],
+    };
+    let step = usize::from(step);
+    records
+        .iter()
+        .flat_map(|r| r.iter())
+        .any(|&r| crate::surface_record_motion(world, r).is_some() && table_mode(step, r).is_some())
+        .then_some(records)
 }
 
 /// The `Begin` tab's offset from its seat this frame: record 1 walking from
@@ -645,7 +717,11 @@ pub fn battle_begin_tab_offset(world: &legaia_engine_core::world::World) -> (i32
 /// `0x52` sliding in as the ring opens. `0` at rest.
 pub fn battle_ring_ap_plate_dx(world: &legaia_engine_core::world::World) -> i32 {
     let (a, b) = RING_AP_PLATE_SEATS_X;
-    LogLaunch::seat_dy(ring_open_glide(world), a, b)
+    if let Some(g) = ring_open_glide(world) {
+        return LogLaunch::seat_dy(Some(g), a, b);
+    }
+    // Every other step's `52/0` / `52/1`, off the step table.
+    crate::surface_record_offset(world, placement_record::AP_PLATE).map_or(0, |o| o.0)
 }
 
 /// Whether the D-pad glyph draws this frame - the command clusters' and the
@@ -733,6 +809,14 @@ pub fn battle_action_plaque_dy(world: &legaia_engine_core::world::World) -> i32 
         let (a, b) = TAB_PLAQUE_SEATS_Y;
         return LogLaunch::seat_dy(Some(g), a, b);
     }
+    if battle_hud_phase(world) == BattleHudPhase::CommandEntry
+        && let Some((_, dy)) =
+            crate::surface_record_offset(world, placement_record::PLAQUE_BEHIND_TAB)
+    {
+        // The next member's ring drops its plaque in again (`1A/0` in steps
+        // `0x0E`, `0x11`, `0x15`, `0x21`).
+        return dy;
+    }
     if battle_hud_phase(world) != BattleHudPhase::Action
         || world.mode != legaia_engine_mode::mode::SceneMode::Battle
     {
@@ -776,6 +860,12 @@ pub fn battle_readout_bar_dy(world: &legaia_engine_core::world::World) -> i32 {
     if let Some(g) = ring_open_glide(world) {
         let (a, b) = RING_BAR_SEATS_Y;
         return LogLaunch::seat_dy(Some(g), a, b);
+    }
+    if battle_hud_phase(world) == BattleHudPhase::CommandEntry
+        && let Some((_, dy)) = crate::surface_record_offset(world, placement_record::BAR)
+    {
+        // Every other step's `07/0` / `07/1`, off the step table.
+        return dy;
     }
     if battle_hud_phase(world) != BattleHudPhase::Action
         || world.mode != legaia_engine_mode::mode::SceneMode::Battle

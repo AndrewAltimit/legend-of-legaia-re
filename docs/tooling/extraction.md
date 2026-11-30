@@ -35,7 +35,7 @@ flowchart LR
 
 | Stage | Writes | Skip flag |
 |---|---|---|
-| Verify the image's SHA-256 | - | `--skip-verify` |
+| Hash the image: print its SHA-256 and region (compared against nothing) | - | `--skip-verify` |
 | Walk ISO 9660, copy every file | `PROT.DAT`, `CDNAME.TXT`, `SCUS_942.54`, `XA/`, ... | - |
 | Split `PROT.DAT` into its 1233 entries | `PROT/####_<name>.BIN` | - |
 | Categorize each entry by format | `PROT/categorize.json` | - |

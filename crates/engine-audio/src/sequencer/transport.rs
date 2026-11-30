@@ -37,6 +37,7 @@ impl Sequencer {
             staged_voices: 0,
             external_staged: 0,
             last_flush_staged: 0,
+            vsync_note_ons: 0,
             channels: [ChannelState::default(); CHANNELS],
             active: Vec::new(),
             master_vol: 127,
@@ -204,6 +205,18 @@ impl Sequencer {
         self.flush_period(spu);
     }
 
+    /// The note-ons the last vsync's pump fired: the score calc
+    /// `FUN_80062F98` runs once a vblank and calls the note trigger
+    /// `FUN_80066308` once for each, about `4935` cycles a call on
+    /// PCSX-Redux's scale beside its `8068` a vsync (`retail-exec
+    /// frame-cost --interrupts` over sixteen field states). The frame-cost
+    /// models read it through the hosts (`World::note_score_vsync`).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308
+    pub fn vsync_note_ons(&self) -> u32 {
+        self.vsync_note_ons
+    }
+
     /// How many voices the last flush with a key-on wrote registers for: what
     /// its KON write trails by ([`Self::flush_key_ons`]).
     pub fn last_flush_staged(&self) -> u32 {
@@ -295,8 +308,31 @@ impl Sequencer {
     /// PORT: FUN_80026740
     /// REF: FUN_8002657C, FUN_80067E9C
     pub fn pause(&mut self, spu: &mut Spu) {
-        // The walk goes by the voice records, so a tail already releasing goes
-        // silent with the held notes.
+        self.zero_owned_voices(spu);
+        self.silence_all(spu);
+    }
+
+    /// Close: the sound source's release `FUN_80026520`, which stops the
+    /// sequence (`FUN_80064370`, its notes keyed off) and then closes it
+    /// (`SsSeqClose`, `FUN_80061D18`). The close's first call is the
+    /// sequence-volume walk at level `0` (`FUN_80067E9C(slot, 0, 0)`,
+    /// `0x80061D38`), so every voice the sequence owns, a tail already
+    /// releasing included, goes to `(0, 0)` with the stop's key-off: the
+    /// outgoing score cuts dead at a track change rather than ringing its
+    /// releases under the next one. A [`Self::stop`] keys off only, as the
+    /// stop alone (`FUN_800266E0`) does.
+    ///
+    /// PORT: FUN_80026520
+    /// REF: FUN_80061D18, FUN_80064370, FUN_80067E9C
+    pub fn close(&mut self, spu: &mut Spu) {
+        self.zero_owned_voices(spu);
+        self.stop(spu);
+    }
+
+    /// Every voice the sequence's records still own to `(0, 0)`: the walk goes
+    /// by the voice records, so a tail already releasing goes silent with the
+    /// held notes.
+    fn zero_owned_voices(&mut self, spu: &mut Spu) {
         self.release_lost_voices(spu);
         for (voice, slot) in self.voice_note.iter().enumerate() {
             if let (Some(stamp), Some(v)) = (slot.and_then(|n| n.stamp), spu.voices.get_mut(voice))
@@ -306,7 +342,6 @@ impl Sequencer {
                 v.vol_right = 0;
             }
         }
-        self.silence_all(spu);
     }
 
     /// Forget every note whose voice another client has re-keyed since, so

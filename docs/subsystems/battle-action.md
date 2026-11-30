@@ -255,7 +255,7 @@ Resets ctx counters at `+0x6DA..+0x6DB`; seeds the [turn cursor](#the-turn-curso
 
 #### State `0x0A` - Pre-action wait
 
-Calls `func_0x8003F2B8(1)` (likely a "pause until previous animation cleared" gate). Arms no camera framing; while it waits the yaw orbits (`0x801E5BE4..0x801E5C04`).
+Calls `func_0x8003F2B8(1)`, the `CdSync(1)` poll of the drive's last command, and stays while it answers busy: the command in flight is the `CdlSeekL` the battle seek-ahead selector `FUN_8004DA00` issues for the acting seat's voice file ([audio](audio.md#the-pre-action-wait-polls-the-selectors-seek)). Arms no camera framing; while it waits the yaw orbits (`0x801E5BE4..0x801E5C04`). Port: `World::tick_voice_seek_selector` runs the selector every battle frame and `World::voice_seek_busy` answers this poll.
 
 **Next:** `0x0C` when ready, else stays.
 
@@ -473,7 +473,8 @@ The call does not test the actor's side: a monster's heal or buff (a spell recor
 
 #### State `0x40` - Spirit - post-damage
 
-`FUN_801D5854(target, 6)`. For a gauge extension (class `5`) it grows the bar at `ctx[+0x1080]+0xE` one frame step toward `ctx[+0x6DC] - 6` and, on the same passes, steps the AP plate `_DAT_801F6968+0x10` toward `ctx[+0x6DE]` (`0x801E415C..0x801E4204`). The countdown is tested before it steps: a `ctx[+0x6D8]` at or above `0` loses a frame step and the pass ends (`0x801E4210` into `0x801E53E8`), so the band leaves on the pass after it goes negative. Then a target in a table seat (`+0x1DD < 7`) that is alive, on a non-idle clip and lit (`+0x04 != 0`) holds the band; otherwise it sets `actor[+0x1DE] = 0`, frames a party caster at `0x800` and leaves (`0x801E4268..0x801E4294`). Port: `spirit::spirit_post_damage`.
+`FUN_801D5854(target, 6)`. For a gauge extension (class `5`) it grows the bar at `ctx[+0x1080]+0xE` one frame step toward `ctx[+0x6DC] - 6` and, on the same passes, steps the AP plate `_DAT_801F6968+0x10` toward `ctx[+0x6DE]` (`0x801E415C..0x801E4204`). The countdown is tested before it steps: a `ctx[+0x6D8]` at or above `0` loses a frame step and the pass ends (`0x801E4210` into `0x801E53E8`), so the band leaves on the pass after it goes negative. Then a target in a table seat (`+0x1DD < 7`) that is alive, on a non-idle clip and lit (`+0x04 != 0`) holds the band; otherwise it sets `actor[+0x1DE] = 0`, frames a party caster at `0x800` and leaves (`0x801E4268..0x801E4294`).
+The head's framing call runs on that last pass too, so the camera turns from the patient to the caster only on the Done band's pass ([the band's exit](battle-stage-camera.md#the-done-band-0x500x52)). Port: `spirit::spirit_post_damage`.
 
 **Next:** `0x50`.
 
@@ -1389,7 +1390,26 @@ spot the cast left her, and the separation pass pushes evolved Cort off it
 the window. Two bodies neither of which is drawn are pushed every pass until the
 camera draws one, since nothing else stores the pair. The port's draw makes the store under the same gates
 (`World::refresh_drawn_battle_body_pairs`); harness seats and the per-vsync
-cadence take every pair.
+cadence take every pair. The cast's own seat moves store the live pair alone (PROT 0965's
+line-up `0x801F7778..0x801F7790` and restore `0x801F7A4C..0x801F7A6C`, PROT 0930's re-seat
+and restore, PROT 0961's line-up, PROT 0966's row and PROT 0938's shove), so the port's
+moves leave the body pair for the draw too. So do the capture modules' live-pair
+writes (Blazing Slash, Megaton Press, Plasma Strike, Rolling Flare, Chaos Flare and
+Scythe Wind, Death Game, V-Windhash, Astral Slash / Bloody Horns, Glare Divide's shake):
+across every cast module image (PROT 0935..0970) the only store into a
+seat's `+0x3C..+0x43` is PROT 0940's split clone (`swr t2,0x3c(v1)` at `0x801F7FF0`), a
+seat of its own.
+
+Two orderings inside the pass shape the walk. The separation gates on the colour word
+`+0x04`, and the tint tween `FUN_80050120` that walks a released word up from `0` runs after
+it (`jal 0x80051078` at `0x80047050`, `jal 0x80050120` at `0x8004712C`): Cort's word,
+zeroed by the cast's hide, still reads `0` to the separation of the `0x71` pass that clears
+his `+0x21C` (`0x801E526C`), so the walk starts on the `0x50` pass after it
+(`BattleState::separation_tint_zero`). And the Done band's case 8 frames the pairs the SM read,
+one `jal` ahead of the separation, so the focus trails the walk by a pass
+(`World::battle_pre_separation_live`). On `--retail-steps` evolved Cort walks
+`(-167, 648)` to `(-117, 698)` on retail's passes, the focus on retail's words, and the
+Done band's segment reads `.638` to `.809`.
 
 (`sin` = `*0x8007B81C`, `cos` = `*0x8007B7F8`; a non-zero pitch `+0x44` re-derives `z` through a longer arm, `0x8004A534..0x8004A5F8`.) Everything that measures an actor from outside reads this pair: the target side of the range law `FUN_8004E2F0` and both sides of the separation pass `FUN_80050BB8`. Because it follows the live pair, an overlap the separation nudge resolves stays resolved, and the next attacker walks at where its target actually stands.
 

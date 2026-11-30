@@ -78,6 +78,7 @@ impl BattleCamera {
             yaw: 0.0,
             tr: ENTRY_TR,
             focus: [0.0; 3],
+            roll: 0.0,
         };
         self.glides.clear();
         self.entry_sweep = Some(ENTRY_COUNTER_START);
@@ -172,6 +173,7 @@ impl BattleCamera {
             yaw: 0.0,
             tr: [0.0, ENTRY_CASE2_TR_Y, prescale_tr_z(ENTRY_CASE2_TR_Z_RAW)],
             focus: [0.0; 3],
+            roll: 0.0,
         };
         let mut from = self.pose;
         let g = Glide::chase(

@@ -20,6 +20,7 @@ fn the_projected_origin_lands_on_the_retail_screen_centre() {
         yaw: 0.0,
         tr: [0.0, 0.0, 7680.0],
         focus: [0.0, 0.0, 0.0],
+        roll: 0.0,
     };
     let vp = battle_vp(&pose, 4.0, 4.0 / 3.0);
     let (sx, sy) = project(&vp, &FLIP, [0.0, 0.0, 0.0]).unwrap();
@@ -41,6 +42,7 @@ fn battle_vp_matches_the_handrolled_retail_projection() {
         yaw: 224.0,
         tr: [0.0, 1280.0, 7680.0],
         focus: [100.0, 0.0, -50.0],
+        roll: 0.0,
     };
     let handrolled = |v: [f32; 3], s: f32| -> Option<(f32, f32)> {
         let to_rad = |u: f32| u / 4096.0 * std::f32::consts::TAU;

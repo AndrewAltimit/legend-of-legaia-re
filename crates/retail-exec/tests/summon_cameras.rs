@@ -194,8 +194,8 @@ impl Target {
     }
 
     /// The port's pass on this target, in the band's order
-    /// (`World::summon_stager_tick`): the drift, the shot, the TR z store,
-    /// a drift that belongs after the shot, the nudge.
+    /// (`World::summon_stager_tick`): the drift, the shot, the TR z and roll
+    /// stores, a drift that belongs after the shot, the nudge.
     fn apply(&mut self, arm: &ArmDirection) {
         let drift = |t: &mut Self| {
             if let Some(d) = arm.drift {
@@ -219,6 +219,9 @@ impl Target {
         }
         if let Some(z) = arm.tr_z_store {
             self.tr[2] = z;
+        }
+        if let Some(r) = arm.roll_store {
+            self.angles[2] = r;
         }
         if arm.drift_after_shot {
             drift(self);
@@ -368,26 +371,35 @@ struct Layout {
     /// The victim seat a seat-target body is cast at.
     victim: u32,
     retail_seats: bool,
+    /// Turned off the axes by this much: party seats face `0x800 + skew`,
+    /// monster seats `skew`. On the axes every sine and cosine of a facing is
+    /// `0` or `+-0x1000` and every bearing between seats a multiple of a
+    /// quarter turn, so the bodies' negative-dividend fix-ups (`bgez` over
+    /// `addiu 2^n - 1` ahead of an `sra`) never run.
+    facing_skew: u16,
 }
 
-const LAYOUTS: [Layout; 4] = [
+const LAYOUTS: [Layout; 5] = [
     Layout {
         caster: CASTER,
         monsters: MONSTERS,
         victim: VICTIM,
         retail_seats: false,
+        facing_skew: 0,
     },
     Layout {
         caster: 2,
         monsters: 4,
         victim: 6,
         retail_seats: true,
+        facing_skew: 0,
     },
     Layout {
         caster: 1,
         monsters: 3,
         victim: 3,
         retail_seats: true,
+        facing_skew: 0,
     },
     // A lone monster: the row walks over a row of one, and PROT 0933's
     // orbit runs on the one-monster seat (`0x801F7644..0x801F77B4`).
@@ -396,6 +408,15 @@ const LAYOUTS: [Layout; 4] = [
         monsters: 1,
         victim: 3,
         retail_seats: true,
+        facing_skew: 0,
+    },
+    // Off the axes: the second row, every seat turned `0x1A3`.
+    Layout {
+        caster: 2,
+        monsters: 4,
+        victim: 6,
+        retail_seats: true,
+        facing_skew: 0x1A3,
     },
 ];
 
@@ -472,7 +493,10 @@ fn seed(cpu: &mut Cpu, module: &[u8], action: u8, code: u8, layout: Layout) {
         for (o, v) in [(0x34u32, x), (0x38, z), (0x3C, x), (0x40, z)] {
             cpu.mem.wr16(a + o, v as u16);
         }
-        cpu.mem.wr16(a + 0x46, if s < 3 { 0x800 } else { 0 });
+        cpu.mem.wr16(
+            a + 0x46,
+            (if s < 3 { 0x800 } else { 0 } + layout.facing_skew) & 0xFFF,
+        );
         cpu.mem.wr16(a + 0x14C, if live { 300 } else { 0 });
         // Max HP above it, so a restore has room (PROT 0905's clamp and
         // PROT 0930's full heal read `+0x14E`).
@@ -1022,7 +1046,6 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
             } else {
                 layout.victim
             };
-            let mut max_roll = 0;
             let mut rumbles = 0u32;
             let mut crystal_landings = 0usize;
             let mut staged_writes = 0usize;
@@ -2460,10 +2483,6 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
                 for &(e, arms, gap, _) in &KNOWN_GAPS {
                     if e == entry && arms.contains(&phase) {
                         match gap {
-                            Gap::Roll => {
-                                max_roll = max_roll.max(sign12(retail.angles[2]).abs());
-                                retail.angles[2] = port.angles[2];
-                            }
                             Gap::ExitShot if !held => {
                                 retail = port;
                                 diffs.retain(|d| !d.starts_with("tween"));
@@ -2513,9 +2532,6 @@ fn the_summon_cameras_frame_and_pace_as_retail_does() {
             let carried = MODULE_RUMBLE.iter().filter(|m| m.entry == entry).count();
             if carried > 0 && rumbles == 0 && !vibration_off {
                 failures.push(format!("PROT {entry:04}: no rumble write compared"));
-            }
-            if max_roll != 0 {
-                eprintln!("PROT {entry:04}: retail rolls the camera up to {max_roll}");
             }
             eprintln!(
                 "PROT {entry:04} target {code} fallen {fallen} caster {} of {}: {bad} differing passes, arms {:x?}{}",
@@ -2948,35 +2964,19 @@ fn seat_creature(cpu: &mut Cpu, w: &mut legaia_engine_core::world::World) {
 /// A part of the camera the port is known to leave out.
 #[derive(Clone, Copy)]
 enum Gap {
-    /// The roll angle `0x8007B794`: the engine's battle camera has no roll.
-    Roll,
     /// The shot of the pass that leaves the arm, which another band makes.
     ExitShot,
 }
 
 /// The arms whose camera the port is known to leave a part of out, as
 /// `(entry, arms, the part, why)`; the rest of each pass is compared.
-const KNOWN_GAPS: [(u32, &[u8], Gap, &str); 2] = [
-    (
-        928,
-        &[3, 4],
-        Gap::Roll,
-        "PROT 0928's sweep stores a roll the battle camera has no channel for",
-    ),
-    (
-        925,
-        &[8],
-        Gap::ExitShot,
-        "PROT 0925's arm 8 stages the flee, whose reverse-angle tween (0x801F78C8) is \
+const KNOWN_GAPS: [(u32, &[u8], Gap, &str); 1] = [(
+    925,
+    &[8],
+    Gap::ExitShot,
+    "PROT 0925's arm 8 stages the flee, whose reverse-angle tween (0x801F78C8) is \
          the run band's (documented on spikefish_direct)",
-    ),
-];
-
-/// A 12-bit angle as a signed one.
-fn sign12(a: i32) -> i32 {
-    let a = a & 0xFFF;
-    if a >= 0x800 { a - 0x1000 } else { a }
-}
+)];
 
 /// The side-band arm of PROT 0904 (arm 1) and PROT 0906 (arm 2), whose tick
 /// bodies own their phase: each image's arm run once with the band word

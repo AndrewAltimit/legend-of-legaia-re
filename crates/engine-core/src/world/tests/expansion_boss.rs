@@ -180,7 +180,13 @@ fn a_scripted_boss_walks_its_phases_to_a_last_stand() {
     w.activate_expansion(pack()).expect("pack activates");
     assert!(w.start_expansion_battle("den"));
     let watch = fight(&mut w);
-    assert_eq!(watch.phases, [0, 1, 2], "{watch:?}");
+    // One observation can begin two phases (a hit that crosses both HP
+    // bands, `run.observe` returning both changes), so the per-tick watch
+    // may not see phase 1 stand; its howl below shows it began.
+    assert!(
+        watch.phases == [0, 1, 2] || watch.phases == [0, 2],
+        "{watch:?}"
+    );
     let has = |t: &str| watch.banners.iter().any(|b| b == t);
     assert!(has("The Dread Wolf howls!"), "{:?}", watch.banners);
     assert!(has("The Dread Wolf crouches low..."), "{:?}", watch.banners);

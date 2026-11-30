@@ -667,6 +667,21 @@ pub fn cell_mask(
     width: i16,
     height: i16,
 ) -> Vec<bool> {
+    cell_mask_spanning(pose, world_scale, width, height, 0)
+}
+
+/// [`cell_mask`] for a widescreen view `extra` pixels wider than the display
+/// on each side: the screen reject's X edges move out by `extra`, so the
+/// widened margins draw the cells retail's 320-wide reject drops. The far
+/// bracket is unchanged; `extra = 0` is [`cell_mask`] exactly. Draw-side
+/// only - the frame-cost count ([`visible_cell_count`]) keeps the 4:3 test.
+pub fn cell_mask_spanning(
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+    world_scale: f32,
+    width: i16,
+    height: i16,
+    extra: i16,
+) -> Vec<bool> {
     let vp = legaia_engine_camera::projection::battle_vp(pose, world_scale, 320.0 / 240.0);
     let mut mask = Vec::with_capacity(usize::from(width as u16) * usize::from(height as u16));
     for row in 0..i32::from(height) {
@@ -680,7 +695,17 @@ pub fn cell_mask(
             let l = cell_lattice(width, height, col, row);
             let corners = [l[0][0], l[0][2], l[2][0], l[2][2]]
                 .map(|(x, z)| grid_sxy(grid_clip(&vp, world_scale, x, z)));
-            mask.push(quad_on_screen(corners));
+            mask.push(if extra > 0 {
+                quad_on_screen(corners.map(|(x, y)| {
+                    (
+                        ((i32::from(x) + i32::from(extra)) * SCREEN_W
+                            / (SCREEN_W + 2 * i32::from(extra))) as i16,
+                        y,
+                    )
+                }))
+            } else {
+                quad_on_screen(corners)
+            });
         }
     }
     mask

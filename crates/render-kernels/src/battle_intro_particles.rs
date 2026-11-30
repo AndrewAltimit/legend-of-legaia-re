@@ -473,45 +473,113 @@ pub fn seed_particle_grid(
     let mut grid = Vec::with_capacity(PARTICLE_COUNT);
     let mut running_v: i16 = 4;
     for row in 0..PARTICLE_ROWS {
-        let cell_z = ROW_Z_ORIGIN + row as i32 * ROW_Z_STEP;
         for col in 0..PARTICLE_COLS {
-            let cell_x = COL_X_ORIGIN + col as i32 * COL_X_STEP;
-            let heading = env.heading(cell_x, cell_z);
-            let phase = match style.phase {
-                PhaseRule::DiagonalRamp => ((col + row) as i32 * 0x40) as i16,
-                PhaseRule::RadialPlusJitter => {
-                    let d = env.sqrt(cell_x * cell_x + cell_z * cell_z);
-                    let jitter = env.rand();
-                    ((d >> 4) + jitter % 2000) as i16
-                }
-            };
-            let v = match style.v_rule {
-                VRule::RowTimesEightPlusFour => (row as i32 * 8 + 4) as i16,
-                VRule::RunningRowCounter => running_v,
-            };
-            grid.push(IntroParticle {
-                tint: PARTICLE_TINT,
-                trans: (0, 0, 0),
-                rot: (
-                    (style.col_x_origin + col as i32 * style.col_x_step) as i16,
-                    (cell_z << style.row_y_shift) as i16,
-                    style.z_scale,
-                ),
-                field_16: 0,
-                spin: (
-                    style.velocity_scale.apply(env.sin(heading)),
-                    style.velocity_scale.apply(env.cos(heading)),
-                    style.fall_rate,
-                ),
-                delay: phase,
-                trans_vel: (style.size.0, style.size.1, style.flags),
-                texel_page: (col as i32 * 8) as i16,
-                texel_v: v,
-            });
+            grid.push(particle_cell(style, row, col as i32, running_v, env));
         }
         running_v = running_v.wrapping_add(8);
     }
     SeedOutcome::Seeded(grid)
+}
+
+/// One cell of [`seed_particle_grid`]'s loop body: column `col` of row `row`
+/// (`running_v` the row counter [`VRule::RunningRowCounter`] reads). `col`
+/// may lie past either side of the retail grid
+/// ([`seed_margin_particles`]).
+fn particle_cell(
+    style: &IntroParticleStyle,
+    row: usize,
+    col: i32,
+    running_v: i16,
+    env: &mut dyn ParticleEnv,
+) -> IntroParticle {
+    let cell_z = ROW_Z_ORIGIN + row as i32 * ROW_Z_STEP;
+    let cell_x = COL_X_ORIGIN + col * COL_X_STEP;
+    let heading = env.heading(cell_x, cell_z);
+    let phase = match style.phase {
+        PhaseRule::DiagonalRamp => ((col + row as i32) * 0x40) as i16,
+        PhaseRule::RadialPlusJitter => {
+            let d = env.sqrt(cell_x * cell_x + cell_z * cell_z);
+            let jitter = env.rand();
+            ((d >> 4) + jitter % 2000) as i16
+        }
+    };
+    let v = match style.v_rule {
+        VRule::RowTimesEightPlusFour => (row as i32 * 8 + 4) as i16,
+        VRule::RunningRowCounter => running_v,
+    };
+    IntroParticle {
+        tint: PARTICLE_TINT,
+        trans: (0, 0, 0),
+        rot: (
+            (style.col_x_origin + col * style.col_x_step) as i16,
+            (cell_z << style.row_y_shift) as i16,
+            style.z_scale,
+        ),
+        field_16: 0,
+        spin: (
+            style.velocity_scale.apply(env.sin(heading)),
+            style.velocity_scale.apply(env.cos(heading)),
+            style.fall_rate,
+        ),
+        delay: phase,
+        trans_vel: (style.size.0, style.size.1, style.flags),
+        texel_page: (col * 8) as i16,
+        texel_v: v,
+    }
+}
+
+/// The most margin columns [`seed_margin_particles`] seeds on one side: the
+/// `240` stage pixels a margin page holds
+/// ([`crate::battle_intro_tiles::margin_land_rect`]), eight to a column.
+pub const MARGIN_PARTICLE_COLS: usize = 30;
+
+/// Seed `cols` extra particle columns continuing the retail grid past one
+/// side (widescreen, a draw-only enhancement - not retail), by
+/// [`seed_particle_grid`]'s per-cell rules: the same position step, heading,
+/// velocity, delay and `v`, so a margin patch flies as its retail neighbours
+/// do. Only the rows the per-frame tick walks are seeded
+/// ([`crate::battle_intro_styles::PARTICLE_TICK_COUNT`] covers whole rows).
+///
+/// A patch samples the side's margin page
+/// ([`crate::battle_intro_tiles::margin_tpage`]) at the stage pixel its cell
+/// covers, through the same `texel_page` word the tick decodes (`>> 6` plus
+/// [`crate::battle_intro_styles::PARTICLE_TPAGE_BIAS`] for the page, the low
+/// six bits for `u`). `env` is a stream of the host's own, never the one the
+/// retail grid drew.
+pub fn seed_margin_particles(
+    style: &IntroParticleStyle,
+    side: crate::battle_intro_tiles::MarginSide,
+    cols: usize,
+    env: &mut dyn ParticleEnv,
+) -> Vec<IntroParticle> {
+    use crate::battle_intro_tiles::{MarginSide, margin_tpage};
+    let cols = cols.min(MARGIN_PARTICLE_COLS) as i32;
+    let rows = crate::battle_intro_styles::PARTICLE_TICK_COUNT / PARTICLE_COLS;
+    let bias = crate::battle_intro_styles::PARTICLE_TPAGE_BIAS;
+    // The texel_page word of the margin page's first texel: its page less the
+    // capture page the bias names, in 64-texel units.
+    let page_base = i32::from(margin_tpage(side) - bias) * 64;
+    let mut out = Vec::with_capacity(rows * cols as usize);
+    let mut running_v: i16 = 4;
+    for row in 0..rows {
+        for k in 1..=cols {
+            let col = match side {
+                MarginSide::Left => -k,
+                MarginSide::Right => PARTICLE_COLS as i32 - 1 + k,
+            };
+            // The stage pixel the cell's texels start at, on the margin page
+            // (`240` stage pixels left of the display, or past its right edge).
+            let page_x = match side {
+                MarginSide::Left => 240 + col * 8,
+                MarginSide::Right => col * 8 - 320,
+            };
+            let mut p = particle_cell(style, row, col, running_v, env);
+            p.texel_page = (page_base + page_x) as i16;
+            out.push(p);
+        }
+        running_v = running_v.wrapping_add(8);
+    }
+    out
 }
 
 #[cfg(test)]

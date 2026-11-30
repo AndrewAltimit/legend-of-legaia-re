@@ -638,6 +638,7 @@ mod tests {
             yaw: 0.0,
             tr: [0.0, 0.0, tr_z],
             focus: [0.0; 3],
+            roll: 0.0,
         }
     }
 

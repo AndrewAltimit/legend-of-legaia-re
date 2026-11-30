@@ -1,11 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; gameplay tweaks</div>
   <h1>Gameplay tweaks: patcher features in the engine</h1>
-  <p class="lede">The <a href="../tooling/randomizer.html">disc patcher</a> proves a change against the original game, on a console or an emulator. A change that is a fix or a gameplay option rather than new disc content is expected to graduate into an engine switch, so a player of the port gets it without patching a disc. This page sorts every patcher feature into one of three classes and lists the switches the engine carries.</p>
+  <p class="lede">This project has two ways to change how Legend of Legaia plays: a <a href="../tooling/randomizer.html">disc patcher</a> that edits a copy of the original disc, and switches inside the <a href="../reference/glossary.html#t-port">port</a>, the project's own engine. The disc patcher proves a change against the original game, on a console or an emulator. A change that is a fix or a gameplay option rather than new disc content is expected to graduate into an engine switch, so a player of the port gets it without patching a disc. This page sorts every patcher feature into one of three classes and lists the switches the engine carries.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>Every engine switch on this page is one field of a single value that both play <a href="../reference/glossary.html#t-host">hosts</a> (the native window and the browser play page) carry.</p>
   <dl class="kv">
     <dt>Carrier</dt><dd><code>legaia_engine_session::session_switches::GameplayTweaks</code>, carried whole by both play hosts</dd>
     <dt>Native window</dt><dd>At launch: the launcher&rsquo;s <em>Gameplay tweaks</em> and <em>Battle tuning</em> rows, or the <code>play-window</code> flags</dd>
@@ -18,6 +19,10 @@
 <section class="doc-section" id="two-ways" data-doc="two-ways-a-patcher-feature-reaches-the-engine">
   <h2>Two ways a patcher feature reaches the engine</h2>
   <p>The engine reads its game data from whatever disc it is given, and it never executes the game&rsquo;s MIPS code. That splits the patcher in two.</p>
+  <ul class="bullets">
+    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door is bytes the engine parses at boot or scene entry.</li>
+    <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
+  </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A patcher feature is either a data edit or a code hook. A data edit is bytes in PROT.DAT or SCUS_942.54; the engine parses those bytes, so a patched disc plays patched in the port too: class c, patcher only. A code hook is MIPS spliced into the executable or an overlay, which the engine never runs. Either the defect the hook repairs lives in a structure the port does not have, class a, avoided by construction; or the port implements the behaviour itself, class b, an engine switch carried in GameplayTweaks, applied to WorldToggles, and pinned to retail in retail-faithful mode.">
       <defs><marker id="gt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -42,15 +47,18 @@
     </svg>
     <figcaption>One hook is the exception to "the engine never reads a hook": Seru trading, whose offer configuration block the engine parses out of a patched <code>SCUS_942.54</code> (<code>World::install_seru_trade_config</code>).</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>Data edits reach the engine on their own.</strong> A randomized drop table, a re-priced shop, a rescaled monster record or a re-routed door is bytes the engine parses at boot or scene entry.</li>
-    <li><strong>Code hooks do not.</strong> The engine runs its own Rust ports of the routines a hook patches, so a hook&rsquo;s behaviour exists in the port only when the port implements it.</li>
-  </ul>
 </section>
 
 <section class="doc-section" id="classification" data-doc="classification">
-  <h2>Classification</h2>
-  <p>Every patcher feature falls in exactly one class. Class (b) is either <strong>carried</strong> (a switch below) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</p>
+  <h2>Every patcher feature falls in one of three classes</h2>
+  <p>Every patcher feature falls in exactly one class:</p>
+  <ul class="bullets">
+    <li><strong>(a) Avoided by construction.</strong> A retail defect the patcher repairs and the port cannot reproduce, because the structure the defect lives in does not exist in the port. No switch.</li>
+    <li><strong>(b) Engine switch.</strong> A fix or a gameplay option that belongs in the engine. Class (b) is either <strong>carried</strong> (a switch <a href="#switches">below</a>) or <strong>open</strong> (ranked at the <a href="#open">end</a>).</li>
+    <li><strong>(c) Patcher only.</strong> Disc-content randomizers, content mods and per-record edits. Their output is a disc, the engine plays it as data, and an engine switch would be a second implementation of the same edit.</li>
+  </ul>
+
+  <h3 id="class-a">(a) Defects the port cannot reproduce</h3>
   <table>
     <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
     <tbody>
@@ -58,12 +66,30 @@
       <tr><td><code>--conkram-freeze-fix</code></td><td><span class="status-badge sb-confirmed">(a)</span></td><td>Move-VM op <code>0x3C</code>&rsquo;s keyframe pose is sized from its count, not a heap block: there is no failed allocation to copy through.</td></tr>
       <tr><td>Charm softlock fix (ships with <code>--enemy-ally</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The victory arm keeps the acting slot only when it is a living party slot; the patch mirrors that invariant.</td></tr>
       <tr><td>Arts name fix (ships with <code>--super-arts-pack</code>)</td><td><span class="status-badge sb-confirmed">(a)</span></td><td>The banner is centred on the name the port draws, measured each time, so there is no stale width to keep.</td></tr>
-      <tr><td><code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code></td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="class-b">(b) Fixes and options that belong in the engine</h3>
+  <table>
+    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
+    <tbody>
+      <tr><td>Ten flags, listed under the table</td><td><span class="status-badge sb-works">(b) carried</span></td><td>One <code>WorldToggles</code> field each (<a href="#switches">below</a>).</td></tr>
       <tr><td>(no patcher flag) state-<code>0x51</code> HP-readout park</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::hp_readout_guard</code>; the patcher has no fix for this park.</td></tr>
       <tr><td>(no patcher flag) a Stoned monster left shrunken by Iota</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::stone_scale_fix</code>; the patcher has no fix for this oversight.</td></tr>
       <tr><td>(no patcher flag) the Bio Castle's west-only door</td><td><span class="status-badge sb-works">(b) carried</span></td><td><code>WorldToggles::bio_castle_approach</code>, an enhancement: the patcher does not move the door.</td></tr>
       <tr><td><code>--enemy-stat-scale</code></td><td><span class="status-badge sb-mostly">(b) carried, uniform</span></td><td><code>WorldToggles::enemy_stat_permille</code>; the per-stat and <code>regular:</code> / <code>boss:</code> forms are open.</td></tr>
-      <tr><td><code>--enemy-hp-bar</code>, <code>--enemy-ally</code>, <code>--seru-trade</code>, <code>--show-super-arts</code>, <code>--oscillating-ap</code></td><td><span class="status-badge sb-planned">(b) open</span></td><td>Each needs engine work (<a href="#open">ranked below</a>).</td></tr>
+      <tr><td>Five flags, listed under the table</td><td><span class="status-badge sb-planned">(b) open</span></td><td>Each needs engine work (<a href="#open">ranked below</a>).</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets">
+    <li><strong>The ten carried flags:</strong> <code>--shiny-seru</code>, <code>--flee-exp</code>, <code>--exp-scale</code>, <code>--fortress-encounter-fix</code>, <code>--jewel-fix</code>, <code>--equipment-drops</code>, <code>--spirit-ap</code>, <code>--damage-ap</code>, <code>--seru-catch-rate</code>, <code>--enemy-attack-count</code>.</li>
+    <li><strong>The five open flags:</strong> <code>--enemy-hp-bar</code>, <code>--enemy-ally</code>, <code>--seru-trade</code>, <code>--show-super-arts</code>, <code>--oscillating-ap</code>.</li>
+  </ul>
+
+  <h3 id="class-c">(c) Disc content the engine plays as data</h3>
+  <table>
+    <thead><tr><th>Patcher feature</th><th>Class</th><th>Engine side</th></tr></thead>
+    <tbody>
       <tr><td><code>--drops</code>, <code>--chests</code>, <code>--steals</code>, <code>--shops</code>, <code>--casino</code>, <code>--encounters</code></td><td>(c)</td><td>Disc tables the engine parses.</td></tr>
       <tr><td><code>--doors</code>, house and map doors, <code>--rename-location</code></td><td>(c)</td><td>Scene MAN and place-name data.</td></tr>
       <tr><td>Monster, move, element, spell, equipment and arts record edits</td><td>(c)</td><td>Randomized or hand-set records the engine reads.</td></tr>
@@ -76,6 +102,7 @@
 
 <section class="doc-section" id="switches" data-doc="the-carried-switches">
   <h2>The carried switches</h2>
+  <p>The switches the engine carries today, with the <code>play-window</code> command-line flag that sets each one on the native window. "Retail mode" is the value retail-faithful mode pins the switch to.</p>
   <table>
     <thead><tr><th>Switch</th><th><code>play-window</code> flag</th><th>Default</th><th>Retail mode</th></tr></thead>
     <tbody>
@@ -97,21 +124,62 @@
       <tr><td>Seru catch rate</td><td><code>--seru-catch-rate PCT</code></td><td>each Seru&rsquo;s own</td><td>each Seru&rsquo;s own</td></tr>
     </tbody>
   </table>
-  <p>A launcher or page slider cycles a fixed step list that starts at retail; the flags take any value in range. The two fixes default on because a game the defect never touched plays identically with them: the Fortress fix changes nothing on a save without the stale flag, and the readout guard is an identity while retail&rsquo;s readout invariant holds. The balance changes default to retail.</p>
-  <dl class="kv">
-    <dt>Shiny Seru</dt><dd>At each formation battle entry the engine rolls 2%: one capturable monster gets +35% HP / ATK / DEF / SPD, and capturing it marks the learned spell shiny (+35% damage). Off skips the roll <em>and its <code>rand()</code> draw</em>, which retail never takes, so every later battle-entry roll stays on retail&rsquo;s position in the stream.</dd>
-    <dt>Run-away EXP</dt><dd>Any successful escape (Run, an item or a spell) banks 5% of the fled formation&rsquo;s EXP into each member&rsquo;s total, as the hook banks it: no level-up runs until the next won battle.</dd>
-    <dt>EXP rate</dt><dd>Each monster record&rsquo;s base EXP is scaled before the victory sum with the patcher&rsquo;s arithmetic (round half up, zero stays zero, otherwise <code>1..=65535</code>); retail&rsquo;s 3/4 scale and the per-member split run on the scaled sum.</dd>
-    <dt>Fortress battles fix</dt><dd>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, falling past the Floating Castle&rsquo;s copied "no battles" group (<a href="../writeups/glitches/field-oddities.html">field oddities</a>). The patch rewrites the table; the engine leaves it alone.</dd>
-    <dt>Tetsu spar order fix</dt><dd>In <code>town01</code> a field script reads flag <code>0x20C</code> (the spar counts) as set once the spar and the measuring both are, so a spar with Tetsu fought before Mei measures Vahn still lets the hunters return. Retail never counts it and the story stops (<a href="../writeups/glitches/field-sequence-breaks.html#tetsu-spar-before-measuring">field sequence breaks</a>). The flag bank is left as retail wrote it.</dd>
-    <dt>Boss casts respect jewels</dt><dd>Seven capture-class boss casts roll through the resist-respecting wrapper <code>FUN_801DD4B0</code> instead of the bypass <code>FUN_801DD6B4</code>. That swaps the whole roll, not only the resist flag - the two wrappers read different attacker and defender terms (<a href="battle-formulas.html">battle formulas</a>).</dd>
-    <dt>Battle freeze guard</dt><dd>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference re-seeded, so state <code>0x51</code>&rsquo;s settle check opens. The resting value is live HP less the melee combo total still banked: retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html">exit gates</a>).</dd>
-    <dt>Stoned foes keep their size</dt><dd>Iota shrinks the whole monster row and its hit stands each struck monster back at full size, but the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale. In the original a Stoned monster stays drawn as a sliver; the switch stands it back at full size. A cast on a row with no Stoned monster plays the same either way.</dd>
-    <dt>Bonus equipment drops</dt><dd>Once per won battle, a 5% roll puts one equipment id straight into the bag, from the same pool the patcher embeds.</dd>
-    <dt>Save anywhere</dt><dd>The pause menu&rsquo;s Save row works in every scene, not only where the scene header raises the save-allow bit. A port enhancement with no patcher counterpart.</dd>
-  </dl>
+  <p>A launcher or page slider cycles a fixed step list that starts at retail; the flags take any value in range.</p>
+  <h3 id="defaults">Why some switches default on</h3>
+  <p>The four fixes default on because a game the defect never touched plays identically with them on:</p>
+  <ul class="bullets">
+    <li>the Fortress fix changes nothing on a save without the stale flag;</li>
+    <li>the Tetsu fix changes nothing in a game that sparred after the measuring;</li>
+    <li>the readout guard is an identity while retail&rsquo;s readout invariant holds;</li>
+    <li>the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster.</li>
+  </ul>
+  <p>Shiny Seru keeps the default it shipped with. The balance changes (the jewel fix, run-away EXP and the EXP rate) default to retail.</p>
+
+  <h3 id="shiny-seru">Shiny Seru</h3>
+  <p>At each formation battle entry the engine rolls 2%: one capturable monster gets +35% HP / ATK / DEF / SPD, and capturing it marks the learned spell shiny (+35% damage).</p>
+  <p>Off skips the roll <em>and its <code>rand()</code> draw</em>, which retail never takes, so every later battle-entry roll stays on retail&rsquo;s position in the stream.</p>
+
+  <h3 id="run-away-exp">Run-away EXP</h3>
+  <p>Any successful escape (Run, an item or a spell) banks 5% of the fled formation&rsquo;s EXP into each member&rsquo;s total, as the hook banks it: no level-up runs until the next won battle.</p>
+
+  <h3 id="exp-rate">EXP rate</h3>
+  <p>Each monster record&rsquo;s base EXP is scaled before the victory sum with the patcher&rsquo;s arithmetic (round half up, zero stays zero, otherwise <code>1..=65535</code>). Retail&rsquo;s 3/4 scale and the per-member split run on the scaled sum.</p>
+
+  <h3 id="fortress-fix">Fortress battles fix</h3>
+  <p>The encounter condition walk reads system flag <code>0x15</code> as clear in <code>deroa</code> and <code>chitei2</code>, falling past the Floating Castle&rsquo;s copied "no battles" group (<a href="../writeups/glitches/field-oddities.html">field oddities</a>).</p>
+  <p>The patch rewrites the table; the engine leaves it alone.</p>
+
+  <h3 id="tetsu-spar-fix">Tetsu spar order fix</h3>
+  <p>In <code>town01</code> a field script reads flag <code>0x20C</code> (the spar counts) as set once the spar and the measuring both are, so a spar with Tetsu fought before Mei measures Vahn still lets the hunters return.</p>
+  <p>Retail never counts it and the story stops (<a href="../writeups/glitches/field-sequence-breaks.html#tetsu-spar-before-measuring">field sequence breaks</a>). The flag bank is left as retail wrote it.</p>
+
+  <h3 id="jewel-fix">Boss casts respect jewels</h3>
+  <p>Seven capture-class boss casts roll through the resist-respecting wrapper <code>FUN_801DD4B0</code> instead of the bypass <code>FUN_801DD6B4</code>.</p>
+  <aside class="callout callout-warn">
+    <p>That swaps the whole roll, not only the resist flag - the two wrappers read different attacker and defender terms (<a href="battle-formulas.html#capture-class-wrappers---fun_801dd4b0--fun_801dd6b4">battle formulas</a>).</p>
+  </aside>
+
+  <h3 id="freeze-guard">Battle freeze guard</h3>
+  <p>Before each frame of the HP-readout ramp, a party slot whose readout differs from its resting value with nothing pending gets the difference re-seeded, so state <code>0x51</code>&rsquo;s settle check opens.</p>
+  <p>The resting value is live HP less the melee combo total still banked. Retail drains each hit into the readout but writes live HP once at the combo&rsquo;s end, so mid-combo the readout legitimately leads live HP (<a href="battle-action-exit-gates.html#softlock-class-the-absorbing-readout">exit gates</a>).</p>
+
+  <h3 id="stone-scale-fix">Stoned foes keep their size</h3>
+  <p>Iota shrinks the whole monster row and its hit stands each struck monster back at full size. But the hit skips a monster turned to stone, and the exit's restore puts back position, facing and body radius, not the scale.</p>
+  <p>In the original a Stoned monster stays drawn as a sliver; the switch stands it back at full size. A cast on a row with no Stoned monster plays the same either way.</p>
+
+  <h3 id="equipment-drops">Bonus equipment drops</h3>
+  <p>Once per won battle, a 5% roll puts one equipment id straight into the bag, from the same pool the patcher embeds.</p>
+
+  <h3 id="save-anywhere">Save anywhere</h3>
+  <p>The pause menu&rsquo;s Save row works in every scene, not only where the scene header raises the save-allow bit. A port enhancement with no patcher counterpart.</p>
+
+  <h3 id="action-movement">Action movement</h3>
+  <p>The platformer field controller in place of the retail walk and its settle: jump, double jump, dash and momentum (<a href="field-locomotion.html#action-movement">field locomotion</a>). Like the save-anywhere switch it has no patcher counterpart.</p>
+
   <h3 id="battle-tuning">Battle tuning</h3>
-  <p>Each slider is one scale at the reader the patcher&rsquo;s edit changes, with the patcher&rsquo;s arithmetic. The patch scales the stored record; the engine scales at the reader, so a fight sees the same numbers but nothing on disc or in a save moves. Tetsu, the unwinnable sparring partner, is pinned against both enemy sliders, as the patcher pins him.</p>
+  <p>Each slider is one scale at the reader the patcher&rsquo;s edit changes, with the patcher&rsquo;s arithmetic.</p>
+  <p>The patch scales the stored record; the engine scales at the reader, so a fight sees the same numbers but nothing on disc or in a save moves.</p>
+  <p>Tetsu, the unwinnable sparring partner, is pinned against both enemy sliders, as the patcher pins him.</p>
   <table>
     <thead><tr><th>Slider</th><th>What it scales</th></tr></thead>
     <tbody>
@@ -125,19 +193,23 @@
 </section>
 
 <section class="doc-section" id="verification" data-doc="verification">
-  <h2>Verification</h2>
-  <p>Each switch has a disc-free test that it changes behaviour when on and that its retail value is the unmodified path, across <code>engine-core</code>, <code>engine-battle-vm</code>, <code>engine-session</code>, <code>engine-shell</code> and <code>web-play</code>; the bonus-drop pool is pinned against the patcher&rsquo;s by a disc-gated test. Tier 3 of the host-drift gate requires both hosts&rsquo; switch sites to pass the <code>tweaks</code> field, and the host frame trace digests the tweaks, so a switch thrown on one host only shows as a divergence.</p>
+  <h2>How the switches are verified</h2>
+  <ul class="bullets">
+    <li><strong>Per switch.</strong> Each switch has a disc-free test that it changes behaviour when on and that its retail value is the unmodified path, across <code>engine-core</code>, <code>engine-battle-vm</code>, <code>engine-session</code>, <code>engine-shell</code> and <code>web-play</code>.</li>
+    <li><strong>Against the patcher.</strong> The bonus-drop pool is pinned against the patcher&rsquo;s by a disc-gated test, one that needs a real disc image to run.</li>
+    <li><strong>Across the two hosts.</strong> Tier 3 of the host-drift gate requires both hosts&rsquo; switch sites to pass the <code>tweaks</code> field, and the host frame trace digests the tweaks, so a switch thrown on one host only shows as a divergence.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="open" data-doc="open">
-  <h2>Open</h2>
+  <h2>Open: class (b) features the engine does not carry yet</h2>
   <p>Ranked by how much of the engine each needs:</p>
-  <ol class="steps">
-    <li><b>Split stat scale</b><span><code>--enemy-stat-scale</code>&rsquo;s per-stat and <code>regular:</code> / <code>boss:</code> forms, over the patcher&rsquo;s monster classes.</span></li>
-    <li><b>Seru trading without a patched disc</b><span>An engine-built offer configuration in place of the one parsed from the executable.</span></li>
-    <li><b>Enemy HP bars</b><span>A battle-HUD draw over each living monster, on both hosts.</span></li>
-    <li><b>Super Arts on the move list, oscillating AP</b><span>Battle-menu row sources.</span></li>
-    <li><b>Enemy ally (charm)</b><span>A monster acting on the party&rsquo;s side through the round scheduler, with the victory fixup already in place.</span></li>
+  <ol class="seq">
+    <li><strong>Split stat scale:</strong> <code>--enemy-stat-scale</code>&rsquo;s per-stat and <code>regular:</code> / <code>boss:</code> forms, over the patcher&rsquo;s monster classes.</li>
+    <li><strong>Seru trading without a patched disc:</strong> An engine-built offer configuration in place of the one parsed from the executable.</li>
+    <li><strong>Enemy HP bars:</strong> A battle-HUD draw over each living monster, on both hosts.</li>
+    <li><strong>Super Arts on the move list, oscillating AP:</strong> Battle-menu row sources.</li>
+    <li><strong>Enemy ally (charm):</strong> A monster acting on the party&rsquo;s side through the round scheduler, with the victory fixup already in place.</li>
   </ol>
 </section>
 
@@ -146,6 +218,6 @@
   <ul class="bullets">
     <li><a href="../tooling/randomizer.html">Randomizer and patcher</a> - every patcher flag.</li>
     <li><a href="engine.html">Engine reimplementation</a> - the fidelity-versus-enhancement model and every toggle&rsquo;s default.</li>
-    <li><a href="../guides/playing-and-viewing.html#launcher-options">Playing: launcher options</a> - where the rows sit.</li>
+    <li><a href="../guides/playing-and-viewing-options.html#launcher-options">Playing: launcher options</a> - where the rows sit.</li>
   </ul>
 </section>

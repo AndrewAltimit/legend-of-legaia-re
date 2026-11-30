@@ -5,7 +5,18 @@
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>What it measures</h2>
+  <p>The disc's main archive, <code>PROT.DAT</code>, holds 1233 numbered entries. A parser in this repository may read all of an entry, part of it, or only recognise its header, and "the format is known" does not say which.</p>
+  <p>Byte accounting runs the parsers over one entry and reports the result byte range by byte range. A range a parser consumed is a <em>claim</em>, tagged with the <em>owner</em> that consumed it. A range nothing consumed is <em>residue</em>, classified by what its bytes look like. Ranked by size across the whole archive, the residue is the list of what is still not understood.</p>
+  <dl class="kv terms">
+    <dt>Entry, TOC</dt><dd>An entry is one numbered item of <code>PROT.DAT</code>. The TOC is the archive's table of contents, which lists where each entry starts.</dd>
+    <dt>Walker</dt><dd>The code that follows one format's own layout through an entry and emits claims as it goes.</dd>
+    <dt>Claim, owner</dt><dd>A byte range a walker consumed, and the name of what consumed it.</dd>
+    <dt>Residue, shape</dt><dd>A byte range nothing claimed, and a guess at what it holds from its bytes alone: zeros, text, something that looks like machine code.</dd>
+    <dt>Magic sweep</dt><dd>A search of the residue for the signature bytes a known format starts with. It finds that something is there without walking it.</dd>
+    <dt>Slack</dt><dd>Padding: bytes between the end of an entry's content and the end of its last disc sector.</dd>
+    <dt>Overlay image</dt><dd>An entry that holds machine code the game loads into RAM, rather than data.</dd>
+  </dl>
   <dl class="kv">
     <dt>Tool</dt><dd><code>asset account &lt;entry&gt;</code>; whole-TOC sweep <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/asset-investigation/byte-account-sweep.py"><code>scripts/asset-investigation/byte-account-sweep.py</code></a></dd>
     <dt>Module</dt><dd><code>legaia_disc_audit::byte_account</code></dd>
@@ -14,6 +25,10 @@
     <dt>Output</dt><dd>Per-owner claims, per-shape residue, and the largest unclaimed runs - a worklist</dd>
     <dt>Sibling</dt><dd><a href="disc-coverage.html">Disc coverage</a> - format <em>recognition</em>, weighted by entry size, and an upper bound by construction</dd>
   </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What the game's code does with the bytes. A claimed range is one a parser consumes, and a correctly parsed table can still be indexed, clamped or summed differently by the routine that uses it (<a href="verification-ladder.html#rung-1">the verification ladder</a>). The figure itself says so: <code>accounted</code> is the share of bytes some parser consumes, not the share whose meaning is understood (<a href="#what-the-number-means">what the number means</a>).</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="running-it" data-doc="running-it,method">
@@ -29,7 +44,14 @@
     </tbody>
   </table>
   </div>
-  <p>The method is four steps. Classify the buffer with <code>asset categorize</code> and pick a walker; run the walker, which emits <strong>claims</strong> - half-open <code>[start, end)</code> ranges each tagged with an owner; merge the claims and take the complement, so every maximal uncovered run is one <strong>residue</strong>; and where a claim covers a compressed span, decode it and account the payload in a nested pass. Two walker selections are keyed on the extraction index rather than on the class, because no detector fires on their heads: the monster archive, and any entry with a row in the <a href="static-overlay-pipeline.html">static overlay map</a>.</p>
+  <p>The method is four steps:</p>
+  <ol class="steps steps-vertical">
+    <li><b>Classify.</b><span>Classify the buffer with <code>asset categorize</code> and pick a walker.</span></li>
+    <li><b>Walk.</b><span>Run the walker, which emits <strong>claims</strong> - half-open <code>[start, end)</code> ranges each tagged with an owner.</span></li>
+    <li><b>Take the complement.</b><span>Merge the claims and take the complement, so every maximal uncovered run is one <strong>residue</strong>.</span></li>
+    <li><b>Descend.</b><span>Where a claim covers a compressed span, decode it and account the payload in a nested pass.</span></li>
+  </ol>
+  <p>Two walker selections are keyed on the extraction index rather than on the class, because no detector fires on their heads: the monster archive, and any entry with a row in the <a href="static-overlay-pipeline.html">static overlay map</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One PROT entry as a byte strip. Row one: the walker's claims, half-open ranges tagged with an owner, overlapping and out of order; one claim comes from a scan sweep rather than the container's own layout. Row two: the merged claims and their complement; each uncovered run is one residue, classified by shape. Row three: a claim over an LZS span is decoded and its payload accounted in a nested pass. accounted counts every claim; structural leaves out the scan claim.">
       <defs><marker id="ba-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -65,7 +87,7 @@
     </svg>
     <figcaption>The account of one entry. An LZS stream is 100% accounted on the outer pass by construction; the figure worth reading is what its decoded side accounts to. Widths are illustrative.</figcaption>
   </figure>
-  <h3>What the number means</h3>
+  <h3 id="what-the-number-means">What the number means</h3>
   <p><code>accounted</code> is the share of an entry's bytes some parser consumes. It is <strong>not</strong> the share whose meaning is understood: a fixed-region file accounts to 100% the moment its region constants are written down, while the semantics of those regions can be only partly pinned. Read it as an upper bound on understanding and a lower bound on structure.</p>
   <p>Claims are tiered so the figure cannot be inflated by guessing. An owner of <code>scan</code> means a magic sweep found the sub-asset in the residue - evidence that it is <em>there</em>, not that anything walked to it. That is why the report prints <code>structural</code> beside <code>accounted</code>, and why a large gap between them is a warning rather than a result.</p>
 </section>
@@ -115,11 +137,20 @@
 <section class="doc-section" id="overlays" data-doc="overlay-code-images">
   <h2>Overlay code images</h2>
   <p>For an entry that is a runtime overlay, the "parser" is the <a href="ghidra.html">Ghidra dump corpus</a>: a dump header states an extent, and that extent maps to file offsets through the overlay's load base. The header parse is re-implemented in Rust, so the instrument needs a checkout and a dump directory and never invokes Ghidra.</p>
-  <p>The hard part is not the header. Every slot-A overlay loads at <code>0x801CE818</code>, so a printed address cannot say which image a dump belongs to. This instrument resolves it <strong>from the bytes</strong>: it re-encodes the dump's first printed instructions and compares them against the image at the mapped offset. A printed instruction that re-encodes to the image's word is <em>confirmed</em> and credited; one that re-encodes to a different word is <em>refuted</em> and dropped; a dump whose head is outside the small encodable grammar is <em>unverifiable</em> and is credited only when its filename label names this entry. The grammar is deliberately small, so the instrument's silence never reads as a refutation.</p>
-  <h3>The slot-B images</h3>
+  <p>The hard part is not the header. Every slot-A overlay loads at <code>0x801CE818</code>, so a printed address cannot say which image a dump belongs to.</p>
+  <p>This instrument resolves it <strong>from the bytes</strong>: it re-encodes the dump's first printed instructions and compares them against the image at the mapped offset. There are three outcomes:</p>
+  <ul class="bullets">
+    <li>A printed instruction that re-encodes to the image's word is <em>confirmed</em> and credited.</li>
+    <li>One that re-encodes to a different word is <em>refuted</em> and dropped.</li>
+    <li>A dump whose head is outside the small encodable grammar is <em>unverifiable</em> and is credited only when its filename label names this entry.</li>
+  </ul>
+  <p>The grammar is deliberately small, so the instrument's silence never reads as a refutation.</p>
+  <h3 id="the-slot-b-images">The slot-B images</h3>
   <p>An image walks this way when its map row is <strong>linked at the slot-B base</strong> - not when its index falls in a range, and not on a class. The three regions the walk recovers are each resolved by comparing a word against that base, so the base is what makes the walk apply, and it runs with or without a dump directory because those regions come out of the image itself. The walker claims the head jump table as <code>toc</code> and each spawn record as <code>record</code>.</p>
   <p>Seventy mapped images sit at that base. Sixty-four are the cast / summon band <code>0903..0966</code> - the per-spell summon stagers and capture-class cast modules the battle overlay's three entry tables reach. The other six are the two render occupants, the battle tutorial and its two stage-module siblings, and the staged texture loader. Selecting on the index band had left all six measured as if they had no head table.</p>
-  <p>A record's extent is named by an <strong>instruction</strong>, not by a statistic: the module materialises the address with a <code>lui</code>/<code>addiu</code> pair and hands it to <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> in <code>$a2</code>, and the next record's pointer is the current one's end. The image's highest record has nothing above it to bound it, so its own move-VM program's terminator does - a <code>HALT</code>, an armed idle loop, or, only where neither turns up, the last maximal <code>WAIT</code> the walk stepped over. On retail every image that has a highest record bounds it; where a walk does not terminate the record stays residue and the walker's note names its offset. Full layout: <a href="../formats/slot-b-module-layout.html">slot-B module layout</a>.</p>
+  <p>A record's extent is named by an <strong>instruction</strong>, not by a statistic: the module materialises the address with a <code>lui</code>/<code>addiu</code> pair and hands it to <code>FUN_80021B04</code> / <code>FUN_80050ED4</code> in <code>$a2</code>, and the next record's pointer is the current one's end.</p>
+  <p>The image's highest record has nothing above it to bound it, so its own move-VM program's terminator does - a <code>HALT</code>, an armed idle loop, or, only where neither turns up, the last maximal <code>WAIT</code> the walk stepped over.</p>
+  <p>On retail every image that has a highest record bounds it; where a walk does not terminate the record stays residue and the walker's note names its offset. Full layout: <a href="../formats/slot-b-module-layout.html#resolving-the-pointer-a-spawn-call-is-handed">slot-B module layout</a>.</p>
   <p>That makes the set the cleanest class on the disc, and the numbers say why in a way no other class can match. All 70 images select this walker over 653312 bytes, and <em>every</em> claim is structural - not one byte of the accounted share comes from a magic guess. The residue is 11216 bytes, of which 2618 are zero padding. Per entry the accounted share runs 69.2% to 100.0% with a median of 99.1%; the floor is the battle tutorial, whose own content above its code is a string pool no consumer has been traced to yet.</p>
 </section>
 
@@ -137,7 +168,7 @@
 <section class="doc-section" id="ranked" data-doc="ranked-residue-across-the-whole-toc">
   <h2>Ranked residue across the whole TOC</h2>
   <p>One entry at a time is the right shape for a hunt and the wrong shape for a worklist: the entries whose residue is worth walking are not the ones anybody thought to run the tool on. The sweep runs every PROT entry and rolls the result up by entry class and by residue shape, so what lands at the top is a property of the disc rather than of what somebody sampled. It writes a CSV of numbers only - the per-run head hex is disc bytes and is dropped - under <code>target/</code>, and nothing about that file is committed.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Class</th><th>What its unclaimed bytes are</th><th>Verdict</th></tr></thead>
     <tbody>
       <tr><td>the fixed-stride streaming slots</td><td>nothing - each slot's fill is claimed out to the stride the loader transfers</td><td>closed</td></tr>
@@ -151,56 +182,151 @@
       <tr><td>field maps</td><td>nothing - every entry accounts fully</td><td>closed</td></tr>
     </tbody>
   </table>
-  <h3>Two ways the headline number lies</h3>
+  <h3 id="headline-lies">Two ways the headline number lies</h3>
   <p><strong>A low percentage that is finished.</strong> Every walk-on trigger sidecar accounts in the single digits and every unclaimed byte in all of them is <code>zero_pad</code>: the format is one sector whose records occupy a small head and whose rest is padding it declares. Ranking a worklist by accounted share alone would put all of them near the top. Rank by <em>non-slack</em> residue instead.</p>
-  <p><strong>A high percentage that walks nothing.</strong> Claimed by the magic sweep alone, the multi-bank VAB accounts for almost all of its bytes and structurally for none of them - every claim came from the magic sweep, which is evidence that sample bodies are <em>there</em> and nothing more. That is what the <code>scan</code> tier exists to expose, and it is the largest instance on the disc: 206 banks' worth of samples found by hunting a magic, while the 206-entry sector index in the entry's own head goes unread on that path. The index is walked, so read the lesson off the tier rather than off that entry - quote <code>structural</code>, or carry the scan figure beside the accounted share, because the two can differ by five points of the whole disc without the headline saying so. With that entry, the menu overlay's two pinned atlases and the standalone BGM sequence bound, no byte of the disc's accounted share rests on a magic guess.</p>
-  <p><strong>A low percentage that is the disc's own padding.</strong> The largest unwalked region on the whole disc was the monster archive, at well under two thirds accounted - and every unclaimed byte of it was zero, in one run per slot, ending exactly on a slot boundary. The battle loader seeks by a fixed stride and then reads a literal forty sectors, so a slot arrives whole however little of it the compressed block uses, and the file's extent is an exact multiple of that stride. The tail is declared slack, and the two battle side-band streaming files are the same shape at their own stride. Claiming it moves the structural share by more than five points of the whole disc and moves the worklist by nothing, which is the honest reading: the largest thing left was never a format.</p>
-  <p><strong>A code image can be mostly fill, and a dump can agree with fill.</strong> <code>nop</code> encodes to a word of zeros, so a dump whose head is <code>nop</code> agrees with zero fill in any image at any base - and the dump corpus holds such dumps, taken over an image's own zero region. One confirmed a 20 KB extent inside a 131 KB hole in the cutscene overlay and carried most of that entry's reported code share. A confirmation now needs a non-zero word, and an all-zero extent is never claimed as code. A residue run is also cut wherever a sector or more of fill sits inside it, so the fill is reported as padding instead of being glued to the content beside it and counted as work.</p>
+  <p><strong>A high percentage that walks nothing.</strong> Claimed by the magic sweep alone, the multi-bank VAB accounts for almost all of its bytes and structurally for none of them - every claim came from the magic sweep, which is evidence that sample bodies are <em>there</em> and nothing more.</p>
+  <p>That is what the <code>scan</code> tier exists to expose, and it is the largest instance on the disc: 206 banks' worth of samples found by hunting a magic, while the 206-entry sector index in the entry's own head goes unread on that path.</p>
+  <p>The index is walked, so read the lesson off the tier rather than off that entry - quote <code>structural</code>, or carry the scan figure beside the accounted share, because the two can differ by five points of the whole disc without the headline saying so.</p>
+  <p>With that entry, the menu overlay's two pinned atlases and the standalone BGM sequence bound, no byte of the disc's accounted share rests on a magic guess.</p>
+  <p><strong>A low percentage that is the disc's own padding.</strong> The largest unwalked region on the whole disc was the monster archive, at well under two thirds accounted - and every unclaimed byte of it was zero, in one run per slot, ending exactly on a slot boundary.</p>
+  <p>The battle loader seeks by a fixed stride and then reads a literal forty sectors, so a slot arrives whole however little of it the compressed block uses, and the file's extent is an exact multiple of that stride.</p>
+  <p>The tail is declared slack, and the two battle side-band streaming files are the same shape at their own stride.</p>
+  <p>Claiming it moves the structural share by more than five points of the whole disc and moves the worklist by nothing, which is the honest reading: the largest thing left was never a format.</p>
+  <p><strong>A code image can be mostly fill, and a dump can agree with fill.</strong> <code>nop</code> encodes to a word of zeros, so a dump whose head is <code>nop</code> agrees with zero fill in any image at any base - and the dump corpus holds such dumps, taken over an image's own zero region.</p>
+  <p>One confirmed a 20 KB extent inside a 131 KB hole in the cutscene overlay and carried most of that entry's reported code share.</p>
+  <p>A confirmation now needs a non-zero word, and an all-zero extent is never claimed as code.</p>
+  <p>A residue run is also cut wherever a sector or more of fill sits inside it, so the fill is reported as padding instead of being glued to the content beside it and counted as work.</p>
   <p><strong>An <code>ascii_text</code> run is not necessarily a string pool.</strong> The shape test counts NUL as printable, because a string pool is short strings separated by terminators - but so is a mostly-empty region with a few strings in it, and the all-zero test will not take it because one non-zero byte disqualifies the run. Read such a run by its zero fraction before treating it as unwalked format, and do not widen the all-zero test to absorb it: that moves bytes out of the worklist by redefining the instrument rather than by understanding them.</p>
   <p>The sweep also corroborates a format page from the other direction: every <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/pochi.md">pochi filler</a> slot is exactly one 2048-byte sector, and the fill classifies as <code>ascii_text</code> while <code>repeated_fill</code> is tested first - so the sector is text-shaped rather than one short pattern repeated. A second, independent reason none of those slots carries a parseable asset.</p>
-  <h3>Three families that read as unwalked format and were not</h3>
+  <h3 id="three-families">Three families that read as unwalked format and were not</h3>
   <p>Each of these headed the ranking at some point and none of them was an unrecognised format. All three were <em>bindings</em>: the bytes were already understood somewhere and nothing connected that understanding to the walker. That is the shape to expect at the top of this ranking.</p>
-  <table>
-    <thead><tr><th>Family</th><th>What the bytes are</th><th>What was missing</th></tr></thead>
-    <tbody>
-      <tr><td>18 <code>lzs_container</code> entries</td><td>the ordinary scene-bundle descriptor table, at descriptor counts the <em>detector's</em> window excludes - retail bounds the count nowhere</td><td>a walker bound to the class</td></tr>
-      <tr><td>266 filler slots</td><td>one 1927-byte dev fill file plus 121 bytes of the mastering buffer's previous contents</td><td>a shape rule - the fill's line is 52 bytes long, so the period-1/2/4/8/16 test never fires and 266 sectors of filler ranked as work</td></tr>
-      <tr><td>2 headerless stills</td><td>four <code>320x64</code> 16bpp band uploads to VRAM <code>(384, 0)</code></td><td>a walker - the rectangle was already recovered from the consumer's immediates</td></tr>
-      <tr><td>the multi-bank VAB</td><td>206 banks on a sector index the entry's own head carries, each one a two-chunk stream</td><td>a walker - the detector already read the count and the sector table, it just never claimed anything with them</td></tr>
-      <tr><td>the boot logo pack</td><td>four publisher-logo images at offsets the parser already knew</td><td>nothing about the format: the entry is a runtime overlay <em>and</em> a container, and the overlay override silently replaced the container's walker whenever a dump directory was supplied - which is exactly when the sweep runs</td></tr>
-      <tr><td>the menu overlay's two atlases</td><td>the save-menu UI atlas and the save-slot icon sheet, both at named constants in this workspace</td><td>a binding again: the dump corpus is the parser for a code image's <em>code</em>, so anything in its data segment fell to the magic sweep and read as "found by guessing" for assets already pinned. When the sweep finds something, check whether a constant for it exists.</td></tr>
-    </tbody>
-  </table>
-
-  <h3>An overlay's uninitialised data region travels with its code</h3>
+  <dl class="kv terms stack">
+    <dt>18 <code>lzs_container</code> entries</dt>
+    <dd><p><strong>What the bytes are.</strong> The ordinary scene-bundle descriptor table, at descriptor counts the <em>detector's</em> window excludes. Retail bounds the count nowhere.</p>
+      <p><strong>What was missing.</strong> A walker bound to the class.</p></dd>
+    <dt>266 filler slots</dt>
+    <dd><p><strong>What the bytes are.</strong> One 1927-byte dev fill file plus 121 bytes of the mastering buffer's previous contents.</p>
+      <p><strong>What was missing.</strong> A shape rule. The fill's line is 52 bytes long, so the period-1/2/4/8/16 test never fires and 266 sectors of filler ranked as work.</p></dd>
+    <dt>2 headerless stills</dt>
+    <dd><p><strong>What the bytes are.</strong> Four <code>320x64</code> 16bpp band uploads to VRAM <code>(384, 0)</code>.</p>
+      <p><strong>What was missing.</strong> A walker. The rectangle was already recovered from the consumer's immediates.</p></dd>
+    <dt>The multi-bank VAB</dt>
+    <dd><p><strong>What the bytes are.</strong> 206 banks on a sector index the entry's own head carries, each one a two-chunk stream.</p>
+      <p><strong>What was missing.</strong> A walker. The detector already read the count and the sector table; it never claimed anything with them.</p></dd>
+    <dt>The boot logo pack</dt>
+    <dd><p><strong>What the bytes are.</strong> Four publisher-logo images at offsets the parser already knew.</p>
+      <p><strong>What was missing.</strong> Nothing about the format. The entry is a runtime overlay <em>and</em> a container, and the overlay override silently replaced the container's walker whenever a dump directory was supplied, which is exactly when the sweep runs.</p></dd>
+    <dt>The menu overlay's two atlases</dt>
+    <dd><p><strong>What the bytes are.</strong> The save-menu UI atlas and the save-slot icon sheet, both at named constants in this workspace.</p>
+      <p><strong>What was missing.</strong> A binding again. The dump corpus is the parser for a code image's <em>code</em>, so anything in its data segment fell to the magic sweep and read as "found by guessing" for assets already pinned. When the sweep finds something, check whether a constant for it exists.</p></dd>
+  </dl>
+  <h3 id="cases">Seven more cases, and the rule each one left behind</h3>
+  <p>Each entry below was a residue run near the top of the ranking that turned out not to be an unknown format. The instrument now claims each kind by the rule given under it. The full account of each case is folded under its heading below.</p>
+  <dl class="kv terms stack">
+    <dt><a href="#bss">Large zero runs inside overlay images</a></dt>
+    <dd><p><strong>What it was.</strong> The image's uninitialised data (<code>.bss</code>), loaded with its code.</p>
+      <p><strong>How it is claimed now.</strong> Claim a zero run only when the image's own code forms addresses into it.</p></dd>
+    <dt><a href="#packer-buffer">One run at the end of every scene bundle</a></dt>
+    <dd><p><strong>What it was.</strong> An earlier entry's bytes, left in the packer's uncleared buffer.</p>
+      <p><strong>How it is claimed now.</strong> Predict the slack from the nearest earlier entry that long, and claim it.</p></dd>
+    <dt><a href="#jump-tables">Nine runs of code addresses at the battle overlay's head</a></dt>
+    <dd><p><strong>What it was.</strong> Twenty-two jump tables with no padding between them.</p>
+      <p><strong>How it is claimed now.</strong> Size each table from the bound its consumer checks before the jump.</p></dd>
+    <dt><a href="#strings">Headerless text in an overlay</a></dt>
+    <dd><p><strong>What it was.</strong> String pools the image's code points into.</p>
+      <p><strong>How it is claimed now.</strong> Claim a string by the address the code forms, bounded by its NUL.</p></dd>
+    <dt><a href="#call-sized">Small records with no table around them</a></dt>
+    <dd><p><strong>What it was.</strong> Spawn records and actor templates handed to four known callees.</p>
+      <p><strong>How it is claimed now.</strong> Size a record from the call that receives it.</p></dd>
+    <dt><a href="#stride-count">Tables indexed only at run time</a></dt>
+    <dd><p><strong>What it was.</strong> Fixed-stride arrays whose element size is in the index arithmetic.</p>
+      <p><strong>How it is claimed now.</strong> Read the stride from the arithmetic and the count from the consumer's bound.</p></dd>
+    <dt><a href="#two-more">An <code>ascii_text</code> blob; a <code>plausible_mips</code> run</a></dt>
+    <dd><p><strong>What it was.</strong> A dev module's fixed-stride roster; another image's code in an inherited tail.</p>
+      <p><strong>How it is claimed now.</strong> Read the drawing loop's stride; cut a tail that matches a donor entry.</p></dd>
+  </dl>
+  <h3 id="bss">An overlay's uninitialised data region travels with its code</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
   <p>The largest zero runs in the overlay images are the disc's own <code>.bss</code>, and the loader is what puts them there: it asks for the entry's sector count - the gap to the next entry, the same expression the TOC reader uses - and hands that straight to the transfer. So a linked image's uninitialised data rides into RAM with its code as zero fill. Those bytes are not a format nobody has walked; they are the buffers the image writes at runtime.</p>
-  <p>Shape cannot establish that, because zero fill looks the same whoever wrote it, so the claim rests on the image's own code. A claim is exactly one maximal all-zero run of at least 256 bytes - one non-zero byte splits it in two - and the image must address that run from two distinct addresses, or one address formed at four separate sites. A lone <code>lui</code> pair landing somewhere in a multi-kilobyte window is a coincidence an image with thousands of pairs produces. The pair scan walks <em>forward</em> from each <code>lui</code>, because the STR overlay hands its VLC unpacker the destination in a <code>jal</code> <strong>delay slot</strong>, which a backward-only scan never sees.</p>
-  <p>The worked case is the disc's largest single unclaimed run: 131172 zero bytes in the STR/MDEC cutscene overlay, between its initialised data and the unpacker at the top of the image. Six regions sum to it exactly, and every boundary is an address the overlay forms: four bytes of alignment, the play loop's <code>0x50</code>-byte decode context (the <code>ctx</code> the cutscene page tabulates), its two <code>0x7800</code> slice staging buffers, four globals, and the <code>0x11000</code>-byte STRv2 VLC lookup table - which the entry's own second residue run, a 3597-byte compressed blob, is unpacked into at load time. Two other zero runs in the same entry are refused for carrying no formed address, which is the answer the rule is supposed to give.</p>
-
-  <h3>A bundle's last sector is the packer's buffer</h3>
-  <p>Every scene bundle carried exactly one residue run, up to about 2 KB, and together they were the largest class on the worklist. Each starts where the last descriptor's LZS stream stops being consumed and runs to the entry's end, inside its last sector; no consumer reads it. The bytes are an earlier entry's: the packer used one buffer for the whole of <code>PROT.DAT</code>, in TOC order, and never cleared it, so offset <code>k</code> of an entry's slack holds the byte the <strong>nearest earlier entry whose extent reaches <code>k</code></strong> holds there. That prediction has no free parameter and reproduces every byte of the slack in all 90 bundles; the first bundle, with no earlier entry that long, has zero slack - the buffer as first allocated. The same test, asked of a mapped overlay's last sector, finds the battle overlay's last 1604 bytes (above the slot-B base) to be the side-band stream <code>0894</code>'s, a donor the overlay-only comparison cannot see.</p>
-  <h3>The battle overlay's head is twenty-two jump tables</h3>
+  <p>Shape cannot establish that, because zero fill looks the same whoever wrote it, so the claim rests on the image's own code.</p>
+  <p>A claim is exactly one maximal all-zero run of at least 256 bytes - one non-zero byte splits it in two - and the image must address that run from two distinct addresses, or one address formed at four separate sites. A lone <code>lui</code> pair landing somewhere in a multi-kilobyte window is a coincidence an image with thousands of pairs produces.</p>
+  <p>The pair scan walks <em>forward</em> from each <code>lui</code>, because the STR overlay hands its VLC unpacker the destination in a <code>jal</code> <strong>delay slot</strong>, which a backward-only scan never sees.</p>
+  <p>The worked case is the disc's largest single unclaimed run: 131172 zero bytes in the STR/MDEC cutscene overlay, between its initialised data and the unpacker at the top of the image.</p>
+  <p>Six regions sum to it exactly, and every boundary is an address the overlay forms: four bytes of alignment, the play loop's <code>0x50</code>-byte decode context (the <code>ctx</code> the cutscene page tabulates), its two <code>0x7800</code> slice staging buffers, four globals, and the <code>0x11000</code>-byte STRv2 VLC lookup table - which the entry's own second residue run, a 3597-byte compressed blob, is unpacked into at load time.</p>
+  <p>Two other zero runs in the same entry are refused for carrying no formed address, which is the answer the rule is supposed to give.</p>
+    </div>
+  </details>
+  <h3 id="packer-buffer">A bundle's last sector is the packer's buffer</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
+  <p>Every scene bundle carried exactly one residue run, up to about 2 KB, and together they were the largest class on the worklist.</p>
+  <p>Each starts where the last descriptor's LZS stream stops being consumed and runs to the entry's end, inside its last sector; no consumer reads it.</p>
+  <p>The bytes are an earlier entry's: the packer used one buffer for the whole of <code>PROT.DAT</code>, in TOC order, and never cleared it, so offset <code>k</code> of an entry's slack holds the byte the <strong>nearest earlier entry whose extent reaches <code>k</code></strong> holds there.</p>
+  <p>That prediction has no free parameter and reproduces every byte of the slack in all 90 bundles; the first bundle, with no earlier entry that long, has zero slack - the buffer as first allocated.</p>
+  <p>The same test, asked of a mapped overlay's last sector, finds the battle overlay's last 1604 bytes (above the slot-B base) to be the side-band stream <code>0894</code>'s, a donor the overlay-only comparison cannot see.</p>
+    </div>
+  </details>
+  <h3 id="jump-tables">The battle overlay's head is twenty-two jump tables</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
   <p>Counted as runs of in-image code addresses, the battle overlay's first 3.5 KB reads as <em>nine</em> jump tables, because adjacent tables with no padding between them merge into one run. Every consumer bounds its index with <code>sltiu</code> before a <code>jr</code>, so each table's extent is that immediate times four, read off the dispatch: twenty-two consumers, twenty-two bases, tiling the region. They are claimed from named constants that are re-derived from the image's own instructions, and every one of the 850 arms lands inside the dumped function that holds its own <code>jr</code>.</p>
-  <h3>A string is claimed by the address its image forms</h3>
+    </div>
+  </details>
+  <h3 id="strings">A string is claimed by the address its image forms</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
   <p>An overlay's string pool has no header and no count. What makes a byte run a string <em>of this image</em> is that its code computes the address with a <code>lui</code> pair, and what bounds it is its own NUL - the same pointer-forming test the uninitialised-data claim uses, plus one level of indirection for a pointer table of such strings. It closed the battle tutorial's prompt pool (its consumer is the module's own code after all), the menu overlay's option strings, and the name tables of two dev modules.</p>
-
-  <h3>A record is sized by the call that receives it</h3>
-  <p>Four callees fix the extent of the record they are handed: the spawn routine and its pool wrapper take a spawn record in <code>$a2</code> (header plus a move-VM program, bounded by its terminator), and the actor allocator takes a 24-byte static template in <code>$a0</code> - as does the positioned actor spawn in <code>$a1</code>, which hands it straight on. Every mapped image now has those records claimed off the call itself - including pointers staged in a saved register and copied over (<code>move a2,s3</code>) even across an intervening call, which a saved register survives, pointers loaded in the delay slots of <code>switch</code> arms that jump to one shared call, and image-local wrappers that forward their own argument. The slot-B band's own walk now follows the same shapes (and a pair completed in the call's delay slot). A loop that counts <code>i</code> from zero to a constant over a formed base states its array's length the same way, off the <code>slti</code> bound.</p>
-  <h3>A runtime index states its stride, and a consumer its count</h3>
-  <p>Most retail data is indexed by runtime values, but the index arithmetic still states the element size: the operand summed with a formed base is evaluated backwards as <code>k * i + c</code> through shifts, adds and copies - the compiler's <code>((i &lt;&lt; 3) - i) &lt;&lt; 2</code> is <code>i * 28</code> - and each access through the element address names a field. The count comes from a bound check on the same index when the consumer has one, and otherwise from the next address the image forms that is not one of the array's own fields, kept only when that closes a whole number of elements. That sizes the field overlay's 27-record window table and its 73 sound-test rows. A loop that bumps a pointer instead of scaling an index states its length too: the Baka Fighter image walks seventeen per-fighter blocks of nine <code>0x60</code>-byte move records through a pointer table, the 14 KB an earlier reading left as a "sparse table nobody addresses".</p>
-  <p>Some tables need their consumers read by hand. The battle overlay's last non-slack run was six small tables in a row - two five-byte per-command scalars, the Miracle Art trigger rows, the Super Art replace strings, the monster casts' opening-shot bytes and the four status-guard masks - each already read by a port or a parser and none of them bound. Their counts come from three places: an index domain (<code>(cmd - 0x0C) mod 5</code>, computed with a reciprocal divide by five), the next address the image forms, and a loop that runs <code>0x0C</code> to <code>0x10</code> and subtracts its start back off before addressing. With them claimed the battle overlay's residue is all slack. Directly after the affinity matrix sits a second 8x8 block of much stronger percentages that nothing addresses; the PAL and Japanese battle overlays carry the same block after the same matrix, and their readers form only the matrix base too.</p>
+    </div>
+  </details>
+  <h3 id="call-sized">A record is sized by the call that receives it</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
+  <p>Four callees fix the extent of the record they are handed: the spawn routine and its pool wrapper take a spawn record in <code>$a2</code> (header plus a move-VM program, bounded by its terminator), and the actor allocator takes a 24-byte static template in <code>$a0</code> - as does the positioned actor spawn in <code>$a1</code>, which hands it straight on.</p>
+  <p>Every mapped image now has those records claimed off the call itself - including pointers staged in a saved register and copied over (<code>move a2,s3</code>) even across an intervening call, which a saved register survives, pointers loaded in the delay slots of <code>switch</code> arms that jump to one shared call, and image-local wrappers that forward their own argument.</p>
+  <p>The slot-B band's own walk now follows the same shapes (and a pair completed in the call's delay slot).</p>
+  <p>A loop that counts <code>i</code> from zero to a constant over a formed base states its array's length the same way, off the <code>slti</code> bound.</p>
+    </div>
+  </details>
+  <h3 id="stride-count">A runtime index states its stride, and a consumer its count</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
+  <p>Most retail data is indexed by runtime values, but the index arithmetic still states the element size: the operand summed with a formed base is evaluated backwards as <code>k * i + c</code> through shifts, adds and copies - the compiler's <code>((i &lt;&lt; 3) - i) &lt;&lt; 2</code> is <code>i * 28</code> - and each access through the element address names a field.</p>
+  <p>The count comes from a bound check on the same index when the consumer has one, and otherwise from the next address the image forms that is not one of the array's own fields, kept only when that closes a whole number of elements.</p>
+  <p>That sizes the field overlay's 27-record window table and its 73 sound-test rows.</p>
+  <p>A loop that bumps a pointer instead of scaling an index states its length too: the Baka Fighter image walks seventeen per-fighter blocks of nine <code>0x60</code>-byte move records through a pointer table, the 14 KB an earlier reading left as a "sparse table nobody addresses".</p>
+  <p>Some tables need their consumers read by hand. The battle overlay's last non-slack run was six small tables in a row - two five-byte per-command scalars, the Miracle Art trigger rows, the Super Art replace strings, the monster casts' opening-shot bytes and the four status-guard masks - each already read by a port or a parser and none of them bound.</p>
+  <p>Their counts come from three places: an index domain (<code>(cmd - 0x0C) mod 5</code>, computed with a reciprocal divide by five), the next address the image forms, and a loop that runs <code>0x0C</code> to <code>0x10</code> and subtracts its start back off before addressing.</p>
+  <p>With them claimed the battle overlay's residue is all slack.</p>
+  <p>Directly after the affinity matrix sits a second 8x8 block of much stronger percentages that nothing addresses; the PAL and Japanese battle overlays carry the same block after the same matrix, and their readers form only the matrix base too.</p>
   <p>Two more claims close records nothing points at directly. A run between spawn records is read as a chain of <code>[header][program]</code> records and claimed only when it lands <em>exactly</em> on a pointer-credited record or on padding - both ends pinned. And the menu and field overlays each carry a window-program interpreter; the programs they are handed, most of them from <code>switch</code> arms, are claimed off those calls.</p>
-  <p>The formed-address test under all of this follows the <code>lui</code> register through copies, one indexing <code>addu</code> and branches, and drops it at any other write, the walk the <a href="address-reference-scan.html">reference scans</a> share. And a label-credited dump that opens on eight <code>nop</code>s is not counted as code: two such dumps, in the fishing and Baka Fighter images, would credit about 22 KB of data as code, so those two entries carry that much more residue than a looser account shows. Nor is an extent whose words mostly write <code>$zero</code> or decode to no instruction at all - compilers emit neither.</p>
-
-  <h3>Two more residue runs that were not formats</h3>
-  <p><strong>A dev module's roster.</strong> The <code>OTHER3</code> dev module read as 10904 bytes of <code>ascii_text</code> in two runs, which invites "a text blob nobody claims" and is wrong about the shape: three quarters of the entry is a fixed-stride table, and the stride is in the drawing loop's index arithmetic rather than in the bytes - <code>(i &lt;&lt; 5) + i</code> then <code>&lt;&lt; 2</code> is <code>i * 0x84</code>, and a reciprocal divide wraps the cursor <code>mod 81</code>, which is the record count. The labels are Japanese, stored as little-endian Shift-JIS code units, and that is <em>not</em> evidence of a foreign build: 34 of the entry's 37 distinct calls into the executable land on a real function head, where the one image that really is from another build scores 0 of 42. The dev modules were simply never localised.</p>
-  <p><strong>Another image's code.</strong> The slot-machine overlay's 1760-byte <code>plausible_mips</code> run has no prologue, no <code>jr ra</code> and no caller, and runs to the last byte of the entry. None of the three readings that invites - a jump-table body, data, or the interior of a neighbouring function - is right: those bytes are the fishing overlay's, byte-identical at the same file offset, an <a href="disc-coverage.html">inherited tail</a> from a buffer the packer did not clear. Both instruments cut such a tail now, by the same measurement, and the claim carries the donor's own name - so a <code>plausible_mips</code> residue run that survives here is this entry's own bytes rather than a neighbour's. On the slot-B images the cut also feeds back into the walk: a spawn record at or above it belongs to the donor, and four band images report slightly more residue once the record chain stops there.</p>
+  <p>The formed-address test under all of this follows the <code>lui</code> register through copies, one indexing <code>addu</code> and branches, and drops it at any other write, the walk the <a href="address-reference-scan.html#how-both-scans-follow-a-register">reference scans</a> share. And a label-credited dump that opens on eight <code>nop</code>s is not counted as code: two such dumps, in the fishing and Baka Fighter images, would credit about 22 KB of data as code, so those two entries carry that much more residue than a looser account shows. Nor is an extent whose words mostly write <code>$zero</code> or decode to no instruction at all - compilers emit neither.</p>
+    </div>
+  </details>
+  <h3 id="two-more">Two more residue runs that were not formats</h3>
+  <details class="disclosure">
+    <summary>The case in full</summary>
+    <div class="disclosure-body">
+  <p><strong>A dev module's roster.</strong> The <code>OTHER3</code> dev module read as 10904 bytes of <code>ascii_text</code> in two runs, which invites "a text blob nobody claims" and is wrong about the shape: three quarters of the entry is a fixed-stride table, and the stride is in the drawing loop's index arithmetic rather than in the bytes - <code>(i &lt;&lt; 5) + i</code> then <code>&lt;&lt; 2</code> is <code>i * 0x84</code>, and a reciprocal divide wraps the cursor <code>mod 81</code>, which is the record count.</p>
+  <p>The labels are Japanese, stored as little-endian Shift-JIS code units, and that is <em>not</em> evidence of a foreign build: 34 of the entry's 37 distinct calls into the executable land on a real function head, where the one image that really is from another build scores 0 of 42. The dev modules were simply never localised.</p>
+  <p><strong>Another image's code.</strong> The slot-machine overlay's 1760-byte <code>plausible_mips</code> run has no prologue, no <code>jr ra</code> and no caller, and runs to the last byte of the entry.</p>
+  <p>None of the three readings that invites - a jump-table body, data, or the interior of a neighbouring function - is right: those bytes are the fishing overlay's, byte-identical at the same file offset, an <a href="disc-coverage.html">inherited tail</a> from a buffer the packer did not clear.</p>
+  <p>Both instruments cut such a tail now, by the same measurement, and the claim carries the donor's own name - so a <code>plausible_mips</code> residue run that survives here is this entry's own bytes rather than a neighbour's.</p>
+  <p>On the slot-B images the cut also feeds back into the walk: a spawn record at or above it belongs to the donor, and four band images report slightly more residue once the record chain stops there.</p>
+    </div>
+  </details>
 </section>
 
 <section class="doc-section" id="ratchet" data-doc="ratcheting-the-figure">
   <h2>Ratcheting the figure</h2>
   <p>A sweep nobody compares is a number in a terminal. A checker reads the sweep's CSV and ratchets it against a committed baseline, the way the <a href="disc-coverage.html">disc-coverage</a> gate ratchets the code figure. It is the third denominator, and it exists because the other two cannot ask this question: the port catalog measures the addresses this project has cited, and disc coverage's data half measures format <em>recognition</em> - a claim an entry satisfies fully while most of its bytes have never been walked.</p>
-  <table>
+  <table class="stack">
     <thead><tr><th>Figure</th><th>Direction</th><th>Why</th></tr></thead>
     <tbody>
       <tr><td>structural share</td><td>up only</td><td>bytes a parser walked to, from a header or a table</td></tr>
@@ -224,7 +350,7 @@
     <span class="see-also-label">Tooling</span>
     <a href="disc-coverage.html">Disc coverage</a>
     <a href="port-catalog.html">Port catalog</a>
-    <a href="static-overlay-pipeline.html">Static overlay pipeline</a>
+    <a href="static-overlay-pipeline.html#a-resolution-ratio-is-not-a-base-test">Static overlay pipeline</a>
     <a href="ghidra.html">Ghidra in Docker</a>
     <a href="extraction.html">Asset extraction</a>
   </div>

@@ -384,11 +384,14 @@ impl World {
     /// screen-effect pass. Empty off a map, outside the field, or for a map
     /// with no emitters. Each particle is a pure function of the frame
     /// (`Emitter::particle`). An emitter `with_lighting` (a glow's motes)
-    /// draws only while `enhanced_lighting` is on.
+    /// draws only while `enhanced_lighting` is on. `extra` widens the
+    /// draw-side screen box by that many stage pixels each side (a
+    /// widescreen view; `0` at 4:3).
     pub fn expansion_particle_quads(
         &self,
         view: &legaia_engine_field::fog_particles::FogView,
         enhanced_lighting: bool,
+        extra: i16,
     ) -> Vec<legaia_engine_field::fog_particles::FogQuad> {
         let Some(map) = self.expansion.map.as_ref() else {
             return Vec::new();
@@ -442,7 +445,8 @@ impl World {
                     .max()
                     .unwrap_or(1)
                     .clamp(1, 96);
-                if sx + r < -16 || sx - r > 336 || sy + r < -16 || sy - r > 256 {
+                let extra = i32::from(extra);
+                if sx + r < -16 - extra || sx - r > 336 + extra || sy + r < -16 || sy - r > 256 {
                     continue;
                 }
                 let px = |v: i32| v.clamp(-1024, 1023) as i16;

@@ -309,6 +309,24 @@ pub fn field_party_hud_tick(
     );
 }
 
+/// Hand the world what the field party HUD decided this frame, for the
+/// frame-cost model ([`World::note_field_hud_drawn`]): the panel is built
+/// when the kernel's decision is `Draw` and the host's suppress answer is
+/// down. Both play hosts call it after [`field_party_hud_tick`].
+pub fn field_party_hud_note_cost(
+    hud: &legaia_engine_field::world_map_panel_host::FieldPartyHud,
+    world: &mut World,
+    suppressed: bool,
+) {
+    world.note_field_hud_drawn(
+        !suppressed
+            && matches!(
+                hud.decision(),
+                Some(legaia_engine_field::world_map_panel_actors::HudDecision::Draw { .. })
+            ),
+    );
+}
+
 /// The field overlay's own stage windows that ride the shop-family overlay
 /// group, in the retail 320x240 stage: the end-of-game records screen at the
 /// engine's pen (op-`0x49` sub-op `0xC`, handler slot `0x33`,

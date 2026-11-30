@@ -69,6 +69,7 @@ mod pause_menu_drive;
 pub mod resident_disc;
 mod retail_obs;
 mod save_flags;
+mod score_seat;
 mod scripted_seats;
 mod walk_film;
 mod walk_rewind;

@@ -342,6 +342,10 @@ const GHOST_SETBACK: f32 = 6.0;
 #[derive(Debug, Clone)]
 pub struct BakaDuelScene {
     roster: [usize; 2],
+    /// Widescreen: the stage pixels the host's view shows past each side of
+    /// the display, which the floor's draw-side screen reject widens by
+    /// ([`floor_cell_mask_spanning`]). `0` at 4:3.
+    view_extra: i16,
     /// Posed positions, rewritten by [`Self::pose`].
     pub positions: Vec<[f32; 3]>,
     base: Vec<[f32; 3]>,
@@ -399,6 +403,7 @@ impl BakaDuelScene {
         let o = assets.fighters.get(opponent)?.as_ref()?;
         let mut s = Self {
             roster: [player, opponent],
+            view_extra: 0,
             positions: Vec::new(),
             base: Vec::new(),
             object_ids: Vec::new(),
@@ -927,7 +932,7 @@ impl BakaDuelScene {
         floor: Range<usize>,
     ) {
         let (w, h) = legaia_engine_system::mode_entry_init::duel_overlay_init().window_tiles;
-        let mask = floor_cell_mask(camera, w as i16, h as i16);
+        let mask = floor_cell_mask_spanning(camera, w as i16, h as i16, self.view_extra);
         let per_cell = floor.len() / mask.len().max(1);
         for (cell, keep) in mask.into_iter().enumerate() {
             if !keep {
@@ -1268,12 +1273,28 @@ impl BakaDuelScene {
 /// without them laid the far rows - fully cued to black - over the walls'
 /// base in the player select, where retail leaves them out.
 ///
-/// PORT: FUN_801D02C0 (pass 1's depth bracket and pass 2's screen reject, on the duel camera)
-/// REF: FUN_801CEB84 (the same emitter relocated into PROT 0976)
+/// The live path is [`floor_cell_mask_spanning`], which carries the port
+/// (this is it at `extra = 0`).
 pub fn floor_cell_mask(
     camera: &legaia_engine_minigames::baka_duel::DuelCamera,
     width: i16,
     height: i16,
+) -> Vec<bool> {
+    floor_cell_mask_spanning(camera, width, height, 0)
+}
+
+/// [`floor_cell_mask`] for a widescreen view `extra` stage pixels wider
+/// than the display each side: the screen reject's column edges move out by
+/// `extra`, so the margins draw the floor cells the 320-wide reject drops.
+/// The depth bracket is unchanged; `extra = 0` is [`floor_cell_mask`].
+///
+/// PORT: FUN_801D02C0 (pass 1's depth bracket and pass 2's screen reject, on the duel camera)
+/// REF: FUN_801CEB84 (the same emitter relocated into PROT 0976)
+pub fn floor_cell_mask_spanning(
+    camera: &legaia_engine_minigames::baka_duel::DuelCamera,
+    width: i16,
+    height: i16,
+    extra: i16,
 ) -> Vec<bool> {
     use legaia_engine_battle_vm::battle_ground_grid::{
         CellVis, cell_lattice, classify_cell, implied_y, probe_point, quad_on_screen,
@@ -1308,7 +1329,16 @@ pub fn floor_cell_mask(
             }
             let l = cell_lattice(width, height, col, row);
             let corners = [l[0][0], l[0][2], l[2][0], l[2][2]].map(|(x, z)| sxy(x, z));
-            mask.push(quad_on_screen(corners));
+            mask.push(if extra > 0 {
+                // The widened span squeezed onto the reject's 320 columns.
+                let span = 320 + 2 * i32::from(extra);
+                quad_on_screen(
+                    corners
+                        .map(|(x, y)| (((i32::from(x) + i32::from(extra)) * 320 / span) as i16, y)),
+                )
+            } else {
+                quad_on_screen(corners)
+            });
         }
     }
     mask
@@ -1389,9 +1419,19 @@ pub struct BakaDuelSurface {
     wink: Option<usize>,
     /// The all-clear fighter's atlas holds the opponent's page.
     clear_up: bool,
+    /// Widescreen: [`BakaDuelScene`]'s draw-side widening, handed to the
+    /// scene every frame ([`Self::set_view_extra`]).
+    view_extra: i16,
 }
 
 impl BakaDuelSurface {
+    /// Widescreen: the stage pixels the host's view shows past each side of
+    /// the display (`legaia_engine_camera::widescreen::stage_extra`), which
+    /// the floor's draw-side screen reject widens by. `0` at 4:3.
+    pub fn set_view_extra(&mut self, extra: i16) {
+        self.view_extra = extra.max(0);
+    }
+
     /// One frame. `None` - and the cached buffers dropped - when no duel is
     /// live. The assets load once through `read_prot`; the buffers rebuild
     /// when the seated roster pair changes (a rung install), which bumps
@@ -1430,6 +1470,7 @@ impl BakaDuelSurface {
             self.generation = self.generation.wrapping_add(1);
         }
         let scene = self.scene.as_mut()?;
+        scene.view_extra = self.view_extra;
         scene.pose(&assets, fight);
         Some(scene)
     }

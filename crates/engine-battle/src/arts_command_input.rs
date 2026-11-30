@@ -242,6 +242,16 @@ pub struct ArtsCommandInputSession {
     /// (spawn on seat A, glide to seat B) over `ctx[+0x1C]` frames, and the
     /// review's return to the entry (step `0xF`) does the same.
     pub chip_slide: Option<u8>,
+    /// The entry screen's exit, elapsed frames, while it runs: the entry's
+    /// end into `0x5A` (step `0xC`) re-spawns the four chip records and the
+    /// AP plate (`0x52`) in mode `1`, so they glide from seat B back to seat
+    /// A - the chips off the right edge, the plate from `x = 208` to `328` -
+    /// over `ctx[+0x1C]` frames.
+    pub chip_exit: Option<u8>,
+    /// The AP plate's return, elapsed frames, while it runs: the review's
+    /// cancel back to the entry (step `0xF`) spawns the plate in mode `0`,
+    /// gliding in from `x = 328` to `208` beside the chips' slide-in.
+    pub plate_return: Option<u8>,
     /// The enemy row the member targets now (`+0x1DD`, a monster seat), where
     /// the `0x5A` cursor stands before its first step. The host seats it
     /// each frame; `None` leaves the picker on its first live row.
@@ -288,6 +298,12 @@ pub struct PennantRetreat {
 /// which the round reset `FUN_801D88CC` seeds to `0x10` and only the pennant
 /// spawn overrides.
 pub const CHIP_SLIDE_FRAMES: u8 = 0x10;
+
+/// The AP plate's seat A `x` (placement record `0x52`), off the right edge:
+/// where step `1` spawns it and step `0xC` sends it.
+pub const AP_PLATE_SEAT_A_X: i32 = 328;
+/// The AP plate's seat B `x`, its rest seat beside the input bar.
+pub const AP_PLATE_SEAT_B_X: i32 = 208;
 
 /// Frames a committed pennant glides from its pressed chip to its bar seat:
 /// case `0xB` stamps the glide count `ctx[+0x1C] = 0x18` and mode
@@ -573,6 +589,8 @@ impl ArtsCommandInputSession {
             pennant_glides: Vec::new(),
             pennant_retreat: None,
             chip_slide: Some(0),
+            chip_exit: None,
+            plate_return: None,
             target_seat: None,
             cross_entry: false,
             cursor_glide: None,
@@ -719,6 +737,45 @@ impl ArtsCommandInputSession {
             .chip_slide
             .map(|e| e.saturating_add(1))
             .filter(|&e| e < CHIP_SLIDE_FRAMES);
+        self.chip_exit = self
+            .chip_exit
+            .map(|e| e.saturating_add(1))
+            .filter(|&e| e < CHIP_SLIDE_FRAMES);
+        self.plate_return = self
+            .plate_return
+            .map(|e| e.saturating_add(1))
+            .filter(|&e| e < CHIP_SLIDE_FRAMES);
+    }
+
+    /// The entry's end into `0x5A` (`FUN_801D388C` step `0xC`): the chips and
+    /// the AP plate glide out from where they stand.
+    ///
+    /// PORT: FUN_801D388C (step `0xC`'s record list: chips `0x1B..0x1E` and the plate `0x52` in mode `1`)
+    fn leave_entry(&mut self) {
+        self.chip_slide = None;
+        self.plate_return = None;
+        self.chip_exit = Some(0);
+        self.phase = ArtsInputPhase::Review;
+    }
+
+    /// The AP plate's horizontal offset from its rest seat `x = 208` this
+    /// frame: `FUN_801D9BBC`'s linear step toward `328` while the entry's
+    /// exit runs, back from `328` while the review's cancel returns it, `120`
+    /// (off the right edge) on the `0x5A` surfaces once the exit has landed,
+    /// and `0` in the entry.
+    pub fn plate_dx(&self) -> i32 {
+        const OUT: i32 = AP_PLATE_SEAT_A_X - AP_PLATE_SEAT_B_X;
+        let total = i32::from(CHIP_SLIDE_FRAMES);
+        if let Some(e) = self.chip_exit {
+            return OUT * i32::from(e) / total;
+        }
+        if let Some(e) = self.plate_return {
+            return OUT + (-OUT) * i32::from(e) / total;
+        }
+        match self.phase {
+            ArtsInputPhase::Review | ArtsInputPhase::Targeting { .. } => OUT,
+            _ => 0,
+        }
     }
 
     /// Whether a pennant glide the stepper does not gate on is still in
@@ -883,6 +940,8 @@ impl ArtsCommandInputSession {
         self.pool = self.pool_max;
         self.phase = ArtsInputPhase::Entering;
         self.chip_slide = Some(0);
+        self.chip_exit = None;
+        self.plate_return = Some(0);
     }
 
     /// Advance one frame. `party` / `monsters` describe slot occupancy for
@@ -963,7 +1022,7 @@ impl ArtsCommandInputSession {
                     // confirm and cancel tests, so neither is read on the
                     // pass it fires. A direction in the held window carries
                     // into the next pass, so no scan runs before it.
-                    self.phase = ArtsInputPhase::Review;
+                    self.leave_entry();
                 } else if ev.cross && self.buffer.is_empty() && !self.preseed.is_empty() {
                     // **Replay.** With nothing entered and a preseeded string
                     // in the window, the confirm mask takes that string as
@@ -976,7 +1035,7 @@ impl ArtsCommandInputSession {
                     // never runs, so the entry pool `ctx+0x6DC` is neither
                     // debited nor tested against the string's cost.
                     self.replay = true;
-                    self.phase = ArtsInputPhase::Review;
+                    self.leave_entry();
                 } else if ev.cross && !self.buffer.is_empty() {
                     // Retail's configurable confirm mask `_DAT_800846D0`
                     // ends the entry, gated on the committed count
@@ -984,7 +1043,7 @@ impl ArtsCommandInputSession {
                     // `801d2084 beq v0,zero,..` skips the mask test with an
                     // empty buffer, and `801d20a0 and v0,s2,v0` /
                     // `801d20ac sb v0,0x0(s3)` writes state `0x5A`.
-                    self.phase = ArtsInputPhase::Review;
+                    self.leave_entry();
                 } else if ev.circle && !self.cancel_held() {
                     // While a committed pennant still glides the cancel is
                     // not read at all: the pennant's record carries the glide
@@ -1191,6 +1250,12 @@ pub struct ArtsInputView<'a> {
     /// The chips' slide-in, elapsed frames over [`CHIP_SLIDE_FRAMES`]
     /// ([`ArtsCommandInputSession::chip_slide`]).
     pub chip_slide: Option<u8>,
+    /// The chips' slide-out at the entry's end, elapsed frames over
+    /// [`CHIP_SLIDE_FRAMES`] ([`ArtsCommandInputSession::chip_exit`]).
+    pub chip_exit: Option<u8>,
+    /// The AP plate's offset from its rest seat
+    /// ([`ArtsCommandInputSession::plate_dx`]).
+    pub plate_dx: i32,
 }
 
 impl ArtsInputView<'_> {

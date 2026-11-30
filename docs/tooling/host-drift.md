@@ -26,9 +26,10 @@ flowchart TD
 ```
 
 Every tier is a source scan. Each answers exactly one question and is silent
-about the rest, so a green suite is a floor, not host parity. Two checks run
-both hosts: the [frame-body trace](#output-level-the-frame-body-trace), in one
-process and without a renderer, and the [host pair](#the-host-pair-run), which
+about the rest, so a green suite is a floor, not host parity. Three checks run
+both hosts: the [frame-body trace](#output-level-the-frame-body-trace) and the
+[field image](#output-level-the-field-image), each in one process and without
+a renderer, and the [host pair](#the-host-pair-run), which
 runs the window and the built page and compares what each put on the screen.
 
 | Tier | Question | Declared in | Blind to |
@@ -1245,12 +1246,17 @@ runs both hosts and compares what they leave.
 
 Each scenario runs at three cadences - one tick per display frame, two (a
 30 Hz display) and one every other frame (120 Hz) - because a clock split
-between the redraw and the tick is invisible at 60 Hz. Each also asserts what
+between the redraw and the tick is invisible at 60 Hz. The world map, the
+party readout's panel, the fogged field and the encounter scenarios also run
+the page on a 21:9 canvas against the same native run: the page's camera read
+and readout projection take the canvas shape, and the world is the 4:3 game
+at any shape. Each also asserts what
 it exercised (the lead moved, a menu opened and closed, a battle opened, a
 fight was won through to the overworld, the naming prompt came up, a dialogue
 opened, each of the five minigames was entered from its launcher and left on
 Start, the game-mode seat was opened and left, the pause menu closed on Start
-and stayed closed), so agreement on a world that never moved fails. A
+and stayed closed, the readout's panel built, fog sheets drew, an overworld
+frame was priced), so agreement on a world that never moved fails. A
 minigame launch is the window's own key natively (`O`, `B`, `K`, `L`, `M`,
 backquote for the mode picker) and the picker's export on the page
 (`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). A pad that steers off
@@ -1266,6 +1272,10 @@ prompt for good.
 | `audio` | the director's command record (`AudioCommandLog`): what the routing asked for, not what an output sounded | the first menu or shop press: the window queued a screen's blip, the page fired it at once, and the page's open blip lived in JS |
 | `switches` | the world toggles, locomotion rules, NPC switches, frame grab and camera distance a launch sets | frame 0: the window pushed its options into the world only from its first tick |
 | `pad` | the world's published pad word and the one before it, and the pad pump's held word | a shop's ticks: the window published and pumped a neutral word under it, the page neither |
+| `pad_pump` | the pad pump's whole state, folded: edge words, the 32-vsync ring, the window kernel's repeat chord and count | every field tick: the window's closed menu runtime zeroed the repeat chord each tick and the page skipped the step, so a held direction auto-repeated in a battle item list on the page only |
+| `steps` | the frame step, its floor, the frame-cost price, the wall wait owed, the next step, whether the vsync opened a game frame | - |
+| `cost` | every term the frame-cost model prices the next field frame from (`World::field_frame_features`), with the readout decision and drawn-table time hosts report | - |
+| `fog` | the field fog pool, folded: its render step runs in each host's draw path and the price reads its quads | - |
 
 World state does not hang off the renderer. The steps that bind it are
 session steps both hosts call before building any mesh:
@@ -1301,6 +1311,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | `--cheat-*`, `--cheat-file`, `--cheat-strict` | `cheat_*`, `cheat_apply_codes` (its `strict` argument is the Strict box); the window's Tools page re-reads `--cheat-file` or `legaia-codes.txt`, since a window has no text field |
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |
 | `--no-live-loop` | `set_live_battles` |
+| `--aspect`, `--no-widescreen`, `--render-scale`, `--pillarbox-cutscenes` | the page's Aspect, Resolution and *Pillarbox cutscenes* rows (`set_view_aspect`, `set_render_scale`, `set_pillarbox_cutscenes`), persisted with the other options; `--no-widescreen` is the Aspect row's 4:3. The page sizes its canvas at the view's ratio and hands the runtime the widening (`set_view_widen`) |
 | `--party` | `set_active_party_spec`; both, and the `F12` Tools row, seat through `party_spec::seat_party_spec` |
 | `--card`, `--resume-save`, `--boot-ui`, `--world-map` | the card rack, a card Load, the boot title, the scene picker |
 | `--disc`, `--extracted-root`, `--scene` | the disc picker (`load_disc`; the page reads a `.bin` only) and the scene picker (`enter_field`) |
@@ -1439,7 +1450,13 @@ that run writes them into the options file of its own working directory; the
 `fog_walk` scene (the Ravine) carries a fog bank for it. `dusk` and `night` force
 enhanced lighting's time of day the same way (the page's selector on the other
 side), which lights the lamps, windows and halos a daylight scene's `auto` leaves
-off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides.
+off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
+`wide219` draw the enhanced defaults widened: a scripted window and an automated
+page both hold 4:3 unless told, so the window takes `--aspect` and the page
+`?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
+of the view's shape whatever the window's own size. `wide169_pillar` adds
+*Pillarbox cutscenes* on both sides, for a scene a script frames (`door_beat`, the
+endings).
 
 | Side | How it runs |
 |---|---|
@@ -1580,6 +1597,14 @@ finishes and reads ahead of its copy, which brings `--gl egl` with
 multisampling back to the SwiftShader figures, short of one black copy in a
 few hundred frames that still gets through (`results`, one frame of 61 on each
 of two runs). `--no-msaa` has none.
+
+The player's `Print Screen` on the page copies the canvas the same way, straight
+after the frame's draws, so it reads one pixel ahead of the copy too. Over
+about 1,600 shots taken every frame of a fight's entry and first seconds at
+4:3, 16:9 and 21:9 (multisampled, `--gl egl`), no copy came back black where
+the drawing buffer was not, with or without the read: the black shots were the
+transition's own black frames. A browser automation's element screenshot is a
+third copy path, and the black frames a gate sees there are that path's.
 
 ### What it has found
 
@@ -2373,7 +2398,7 @@ and the page's `menu_parity` / `title_backdrop_parity` Continue runs.
 | pause-menu draw assembly | `engine-ui::pause_menu` (`engine-ui/tests/pause_menu_compose.rs`); the session-to-view projection `engine-screens::pause_screens` |
 | boot Options | The title row opens the pause menu on the Options sub-screen (`open_menu_row_from_title`, `play_menu_open_row`); a `menu_from_title` / `PlayMenu::from_title` flag returns to the title. |
 | Options rows | `OptionsSession::screen_model`; simulation knobs `engine-core::options::apply_to_world` |
-| shop / prize / inn step | `MenuRuntime::poll_field_overlay` (the open plus the opening tick's no-edge step), `step_field_session` (every later tick; returns the cue), `suspends_field` (an inn is a field dialogue and is not suspended) |
+| shop / prize / inn step | `MenuRuntime::poll_field_overlay` (the open, its repeat-count reset, and the opening tick's no-edge step), `step_field_session` (every later tick; returns the cue; a closed runtime's step touches no pad state, since the window steps it every tick and the page skips it), `suspends_field` (an inn is a field dialogue and is not suspended) |
 | shop-family draw | `legaia_engine_screens::shop_overlay_frame`; frame rect from `shop_panel_rows` + `shop_panel_frame_rect`; labels `menu_runtime::shop_root_labels`, `MenuState::item_label` |
 | Seru-trade text | `seru_trade::trade_screen_text` |
 | save-select | `engine-screens::pause_screens::save_select_overlay_draws` over `SaveScreenFlow::overlay_model` and `engine-ui`'s `save_select_overlay_draws`, `title_band_sprites` + `TitleBandState` (page backdrop: `boot_title_backdrop_draws_json`) |

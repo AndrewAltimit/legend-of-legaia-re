@@ -21,6 +21,7 @@ aborting, not by the comparison.
     checked-arms.py --cost                   # population size and the --all estimate
     checked-arms.py --rerun OLD.tsv          # the directions an earlier results file holds (before / after)
     checked-arms.py                          # summary + per-routine worklist of the results
+    checked-arms.py --sample 400 --seed 63 --paired   # a hash-ranked sample, stamped with the tree
 
 Each direction first flips its first execution; when every test survives that,
 it flips every execution. Up to `--tests` of the cheapest tests that took the
@@ -31,11 +32,25 @@ the one that compares the arm). The population is the ported arms of
 `branch-coverage-scope/*.toml` row. Results land in
 `target/checked-arms/results.tsv`, addresses and hashes only. It is a
 measurement, not a gate.
+
+`--paired` (opt-in; the default sample is unchanged) draws the sample by hash
+rank instead of by index: the `--sample` directions whose
+`sha256("seed:entry:image:pc:dir")` is lowest. Membership no longer depends on
+the population's size or order, so two trees' samples share every direction
+both populations hold, and a scope row added takes out only its own
+directions. A paired run writes its own results file
+(`target/checked-arms/paired-<seed>.tsv`, or `--results`) whose first line
+stamps the tree (`git rev-parse HEAD`, `+dirty` and a diff hash for a dirty
+tree) and the flags that shape a verdict (`--tests`, `--more`, `--timeout`,
+`--sample`, `--seed`). It refuses to add rows to a file stamped for another
+tree or other flags unless `--mix-trees` is given, so a figure is always one
+tree's.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import math
@@ -254,10 +269,59 @@ def mutate(exe: Path, d: Direction, ms: dict[str, int], k: int, timeout: float, 
     return [*d.key, v, stage, str(len(d.tests)), f"{total:.2f}", detail]
 
 
-def done_keys() -> set[tuple]:
+def result_rows() -> list[list[str]]:
+    """The results file's rows; a `#` line is a paired run's stamp."""
     if not RESULTS.exists():
-        return set()
-    return {tuple(line.split("\t")[:4]) for line in RESULTS.read_text().splitlines() if line}
+        return []
+    return [r.split("\t") for r in RESULTS.read_text().splitlines() if r and not r.startswith("#")]
+
+
+def done_keys() -> set[tuple]:
+    return {tuple(r[:4]) for r in result_rows()}
+
+
+# --- paired samples ----------------------------------------------------------------
+
+def hash_rank(d: Direction, seed: int) -> str:
+    return hashlib.sha256(f"{seed}:{d.entry}:{d.image}:{d.pc}:{d.key[3]}".encode()).hexdigest()
+
+
+def paired_sample(dirs: list[Direction], n: int, seed: int) -> list[Direction]:
+    """The `n` directions of lowest hash rank: the same directions on any tree that holds them."""
+    return sorted(dirs, key=lambda d: hash_rank(d, seed))[:n]
+
+
+def tree_stamp() -> str:
+    def git(*a: str) -> str:
+        return subprocess.run(["git", *a], cwd=REPO, stdout=subprocess.PIPE, text=True).stdout.strip()
+    sha = git("rev-parse", "HEAD")
+    if git("status", "--porcelain", "--untracked-files=no"):
+        sha += "+dirty:" + hashlib.sha256(git("diff", "HEAD").encode()).hexdigest()[:12]
+    return sha
+
+
+def stamp_line(args) -> str:
+    flags = f"tests={args.tests} more={args.more} timeout={args.timeout:g} sample={args.sample} seed={args.seed}"
+    return f"#tree\t{tree_stamp()}\t{flags}"
+
+
+def check_stamp(line: str, mix: bool) -> bool:
+    """Write the stamp to a fresh results file, or check an existing file's."""
+    if not RESULTS.exists() or not RESULTS.read_text().strip():
+        RESULTS.parent.mkdir(parents=True, exist_ok=True)
+        RESULTS.write_text(line + "\n")
+        return True
+    first = RESULTS.read_text().splitlines()[0]
+    if first == line:
+        return True
+    if mix:
+        with RESULTS.open("a") as out:
+            out.write(line + "\n")
+        print(f"checked-arms --paired: {RESULTS.name} was stamped {first!r}; mixing as --mix-trees asks")
+        return True
+    print(f"checked-arms --paired: {RESULTS} is stamped\n  {first}\nnot\n  {line}\n"
+          "refusing to mix trees or flags in one file (--results NEW, or --mix-trees)")
+    return False
 
 
 def run(dirs: list[Direction], ms: dict[str, int], k: int, jobs: int, timeout: float, more: int) -> None:
@@ -281,7 +345,7 @@ def run(dirs: list[Direction], ms: dict[str, int], k: int, jobs: int, timeout: f
 
 def recheck(k: int, jobs: int, timeout: float) -> None:
     """Rerun each unchecked direction with up to `k` of the tests that took it, when fewer ran."""
-    rows = [r.split("\t") for r in RESULTS.read_text().splitlines() if r]
+    rows = result_rows()
     dirs, ms = population()
     by = {d.key: d for d in dirs}
     todo = [by[tuple(r[:4])] for r in rows
@@ -292,7 +356,9 @@ def recheck(k: int, jobs: int, timeout: float) -> None:
         new = {tuple(row[:4]): row for row in pool.map(lambda d: mutate(exe, d, ms, k, timeout), todo)}
     for r in new.values():
         print(f"  {r[0]} {r[2]}/{r[3]}: {r[4]}")
-    RESULTS.write_text("".join("\t".join(new.get(tuple(r[:4]), r)) + "\n" for r in rows))
+    stamps = [r for r in RESULTS.read_text().splitlines() if r.startswith("#")]
+    RESULTS.write_text("".join(x + "\n" for x in stamps)
+                       + "".join("\t".join(new.get(tuple(r[:4]), r)) + "\n" for r in rows))
 
 
 # --- the report -------------------------------------------------------------------
@@ -357,7 +423,17 @@ def main() -> int:
                     help="seconds per mutant process at least; four times its tests' recorded run time when longer")
     ap.add_argument("--only", help="report only the result rows of this routine entry")
     ap.add_argument("--worklist", type=int, default=40)
+    ap.add_argument("--paired", action="store_true",
+                    help="--sample by hash rank (paired across trees) into a results file stamped with the tree")
+    ap.add_argument("--results", type=Path, help="the results file (default results.tsv; paired-<seed>.tsv with --paired)")
+    ap.add_argument("--mix-trees", action="store_true",
+                    help="--paired: add to a results file stamped for another tree or other flags")
     args = ap.parse_args()
+    global RESULTS
+    if args.results:
+        RESULTS = args.results
+    elif args.paired:
+        RESULTS = OUT / f"paired-{args.seed}.tsv"
     if args.record:
         return record(args.threads)
     if args.recheck:
@@ -367,14 +443,16 @@ def main() -> int:
         entry = args.addr.lower().removeprefix("fun_").removeprefix("0x") if args.addr else None
         dirs, ms = population(entry)
         if args.cost:
-            rows = [r.split("\t") for r in RESULTS.read_text().splitlines()] if RESULTS.exists() else []
+            rows = result_rows()
             per = sum(float(r[7]) for r in rows) / len(rows) if rows else float("nan")
             print(f"population: {len(dirs)} ported, covered directions in "
                   f"{len({(d.entry, d.image) for d in dirs})} routine image(s)")
             print(f"--all: {len(dirs)} mutants x {per:.1f}s / {args.jobs} jobs = "
                   f"{len(dirs) * per / args.jobs / 3600:.1f} h")
             return 0
-        if args.sample:
+        if args.sample and args.paired:
+            dirs = paired_sample(dirs, args.sample, args.seed)
+        elif args.sample:
             dirs = random.Random(args.seed).sample(dirs, min(args.sample, len(dirs)))
         if args.rerun:
             # The directions an earlier results file holds, where the
@@ -384,15 +462,19 @@ def main() -> int:
         if not os.environ.get("LEGAIA_DISC_BIN"):
             print("checked-arms: LEGAIA_DISC_BIN is unset; every test would skip")
             return 2
+        if args.paired and not check_stamp(stamp_line(args), args.mix_trees):
+            return 2
         run(dirs, ms, args.tests, args.jobs, args.timeout, args.more)
         keys = {d.key for d in dirs}
-        rows = [r.split("\t") for r in RESULTS.read_text().splitlines()]
+        rows = result_rows()
         report([r for r in rows if tuple(r[:4]) in keys], args.worklist)
         return 0
     if not RESULTS.exists():
         print(f"checked-arms: no results at {RESULTS}; run --sample, --addr or --all")
         return 2
-    rows = [r.split("\t") for r in RESULTS.read_text().splitlines() if r]
+    rows = result_rows()
+    if args.paired and RESULTS.exists():
+        print(RESULTS.read_text().splitlines()[0])
     if args.only:
         want = args.only.lower().removeprefix("fun_").removeprefix("0x")
         rows = [r for r in rows if r[0] == want]

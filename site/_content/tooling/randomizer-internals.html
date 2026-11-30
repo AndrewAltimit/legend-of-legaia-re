@@ -1,7 +1,8 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; randomizer internals</div>
   <h1>Randomizer internals</h1>
-  <p class="lede">The engineering companion to the <a href="randomizer.html">randomizer</a>: how an edit travels from a PROT entry to a rewritten disc sector, the six techniques every feature is built from, and - for the features that inject hand-assembled MIPS code - where that code is allowed to live, why the room is so scarce, and the two traps that bite anyone who adds a hook. Read the main page first; this one assumes its vocabulary.</p>
+  <p class="lede">How does a tool change a pressed PlayStation disc that was never meant to be edited, and add behaviour the game never had? This page is the engineering companion to the <a href="randomizer.html">randomizer</a>. It follows one edit from the place a feature names it to the rewritten disc sector, lists the seven techniques every feature is built from, and then covers the features that inject hand-assembled machine code: where that code is allowed to live, why the room is so scarce, and the traps that bite anyone who adds a hook.</p>
+  <p class="lede">The <a href="randomizer.html">main page</a> says what each option does for a player. This one says how the bytes get there.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -17,9 +18,27 @@
   </dl>
 </section>
 
+<section class="doc-section" id="terms">
+  <h2>Words this page uses</h2>
+  <p>Each term keeps one meaning for the whole page. The <a href="../reference/glossary.html">glossary</a> carries the rest of the site's vocabulary.</p>
+  <dl class="kv terms">
+    <dt>PROT entry</dt><dd>One numbered item of <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, the game's main archive. Pages cite one as PROT 0898. Almost every asset and every code overlay is an entry.</dd>
+    <dt>SCUS</dt><dd><a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's executable on the USA disc. It stays in memory for the whole game.</dd>
+    <dt>Overlay</dt><dd>A <a href="../reference/glossary.html#t-overlay">block of code</a> the game loads from a PROT entry when a mode needs it (PROT 0898 is the battle overlay, PROT 0899 the menu overlay) and replaces when it does not.</dd>
+    <dt>LZS</dt><dd>The game's <a href="../reference/glossary.html#t-lzs">compression</a>. A value inside a compressed record can only be changed by decompressing, editing and compressing again.</dd>
+    <dt>MAN</dt><dd>A scene's <a href="../reference/glossary.html#t-man">script-and-placement file</a>: its actors, triggers, scripts and banner name. A <a href="../reference/glossary.html#t-scene">scene</a> is one loadable place.</dd>
+    <dt>Sector, EDC, ECC</dt><dd>The disc's 2352-byte unit and the <a href="../reference/glossary.html#t-sector-edc-ecc">two checksum fields</a> that guard its 2048 bytes of data.</dd>
+    <dt>PPF</dt><dd>A <a href="../reference/glossary.html#t-patcher-ppf">patch file</a> that holds only the bytes that differ from the original disc.</dd>
+    <dt>Rodata</dt><dd>The read-only data region of the executable: string constants and lookup tables.</dd>
+    <dt><a href="../reference/glossary.html#t-hook">Hook, detour</a></dt><dd>A <em>hook site</em> is a place in the game's code where a feature takes control. A <em>detour</em> is how it does so: two instructions at the site are replaced with a jump to a new routine, which does its work and jumps back.</dd>
+    <dt>Dead region</dt><dd>A run of bytes in memory that no code reads or writes, so new code can be placed there. The <em>arena</em> is the set of four such regions inside the executable.</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="patch-chain">
   <h2>How a patch reaches the disc</h2>
   <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes sits inside a compressed block, on a sector whose checksums must be recomputed, at an address nothing else may move. Three capabilities the preservation track never needed make that editable.</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why it is needed</th></tr></thead>
     <tbody>
@@ -28,12 +47,17 @@
       <tr><td>Disc bridge</td><td><code>legaia_disc_patch::disc::DiscPatcher</code></td><td>Turns "byte <code>K</code> of PROT entry <code>N</code>" into physical sector writes through the <a href="../formats/prot.html">PROT.DAT</a> table of contents.</td></tr>
     </tbody>
   </table>
+  </div>
+  <h3 id="hops">The four hops of one edit</h3>
+  <p>An edit starts as a coordinate inside an archive entry and ends as a rewritten sector. Each hop belongs to one crate.</p>
   <ol class="steps">
     <li><b>Edit</b><span>Addressed as (PROT entry <code>N</code>, offset <code>K</code>). <code>legaia_patcher</code></span></li>
     <li><b>PROT TOC</b><span><code>start_lba[N] * 2048 + K</code> = an offset inside <code>PROT.DAT</code>. <code>legaia_prot</code></span></li>
     <li><b>ISO 9660</b><span><code>PROT.DAT</code>'s own LBA turns that into a disc sector. <code>psx_iso</code></span></li>
     <li><b>Sector write</b><span>The 2352-byte sector is rewritten with fresh EDC/ECC. <code>psx_iso::write</code></span></li>
   </ol>
+  <p class="hint">These are the hops of <code>DiscPatcher::patch_prot_entry</code>. <code>patch_named_file</code> is the sibling for edits straight into <code>SCUS_942.54</code>; <code>patch_monster_slot</code> wraps the battle_data archive.</p>
+  <p>Features differ in what they hand to that chain. There are four kinds of edit, and all four end as the same whole-sector writes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ri-wp-title ri-wp-desc">
       <title id="ri-wp-title">The patcher's write path</title>
@@ -88,8 +112,8 @@
     <div class="bm-cell" style="--w:2"><span class="bm-off">0x81C</span><span class="bm-name">ECC P + Q</span><span class="bm-size">276</span></div>
   </div>
   <p class="dg-note">Not to scale. Mode 2 Form 1; the EDC covers the subheader and the payload, and the ECC treats the header as zero so parity does not depend on where the sector sits.</p>
-  <p class="hint">These are the hops of <code>DiscPatcher::patch_prot_entry</code>. <code>patch_named_file</code> is the sibling for edits straight into <code>SCUS_942.54</code>; <code>patch_monster_slot</code> wraps the battle_data archive.</p>
-  <h3>The editing rule</h3>
+  <h3 id="editing-rule">The editing rule: same size, in place</h3>
+  <p>The patcher changes bytes where they already are. Four consequences follow from that rule:</p>
   <ul class="bullets">
     <li><strong>Same size, in place.</strong> By default no sector address, PROT entry or ISO directory record moves, so a patch is a pure byte overwrite plus checksum recompute and the disc image's size never changes.</li>
     <li><strong>Fixed slots pad; tight streams re-pack.</strong> A monster record is re-emitted zero-padded back to its <code>0x14000</code>-byte slot in the battle_data archive (PROT 867). A scene MAN has no compressed slack, so the encoder's lazy matching has to fit the exact original span; the rare stream that overflows is skipped and reported.</li>
@@ -103,55 +127,171 @@
     <li><strong>The <code>DMY.DAT</code> annex.</strong> <code>DMY.DAT</code> is developer fixture data no retail code path loads, which makes it the disc's spare room. New data is parked there in whole sectors behind a bump allocator, and the table or loader that needs it is pointed at the new sector (<code>DiscPatcher::annex_blob</code>).</li>
     <li><strong>Whole-disc relayout.</strong> With <code>--allow-relayout</code> an entry grows by whole sectors and everything after it shifts, with the PROT table and the ISO directory rewritten to match (<code>DiscPatcher::grow_prot_entries</code>). The image changes size, so this path writes a full image and no PPF. <a href="translation.html">Translation imports</a> use it to give long dialog room; the randomizer falls back to it only when the annex is missing or full.</li>
   </ul>
-  <p>The error-correction math is the generic CD-ROM scheme (ECMA-130): EDC is a CRC over reversed polynomial <code>0xD8018001</code>, ECC is Reed-Solomon P/Q over GF(2<sup>8</sup>) with generator <code>0x11D</code>, and the header is treated as zero so parity is independent of the sector's address. It embeds no game bytes, and it reproduces real <code>PROT.DAT</code> sectors bit-for-bit.</p>
+  <h3 id="edc-ecc">The checksum math is not game-specific</h3>
+  <p>The error-correction math is the generic CD-ROM scheme (ECMA-130):</p>
+  <ul class="bullets">
+    <li>EDC is a CRC over reversed polynomial <code>0xD8018001</code>.</li>
+    <li>ECC is Reed-Solomon P/Q over GF(2<sup>8</sup>) with generator <code>0x11D</code>.</li>
+    <li>The header is treated as zero, so parity is independent of the sector's address.</li>
+  </ul>
+  <p>It embeds no game bytes, and it reproduces real <code>PROT.DAT</code> sectors bit-for-bit.</p>
 </section>
 
 <section class="doc-section" id="ladder">
-  <h2>The technique ladder</h2>
-  <p>Every feature uses one of six techniques, from "overwrite a byte in a table" up to "host new machine code in unused overlay space". The <a href="../writeups/index.html">disc-patching write-ups</a> walk each tier with a worked example.</p>
-  <table class="layout">
-    <thead><tr><th>Tier</th><th>Technique</th><th>What changes</th><th>Features</th></tr></thead>
-    <tbody>
-      <tr><td>A</td><td>Static table</td><td>Bytes in a <code>SCUS_942.54</code> data table, same size</td><td>Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name</td></tr>
-      <tr><td>B</td><td>LZS slot</td><td>Decompress, mutate, recompress, pad back into a fixed slot</td><td>Drops, monster stats, arts power and combos, difficulty scale, custom monster models</td></tr>
-      <tr><td>C</td><td>Script operand</td><td>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed</td><td>Chests, shops, encounters, house doors, inn costs, Earth Egg threshold</td></tr>
-      <tr><td>D</td><td>MAN relocation</td><td>A record grows or shrinks; every dependent offset is fixed</td><td>Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration</td></tr>
-      <tr><td>E</td><td>Code in the rodata gap</td><td>A hand-assembled routine in preserved SCUS padding, reached by a two-word detour</td><td>Equipment drops, run-away EXP, enemy ally, Seru Bell string</td></tr>
-      <tr><td>F</td><td>Overlay dead region / arena</td><td>Code in an overlay's reference-free zero run, or in the verified-dead SCUS arena</td><td>Shiny Seru, Seru trading, Super Arts list, Super Arts Pack, arts AP override, Delilas Challenge, Delilas party swap, custom items</td></tr>
-    </tbody>
-  </table>
+  <h2>The technique ladder: seven ways to change the disc</h2>
+  <p>Every feature uses one of seven techniques, called <em>tiers</em> and lettered A to G. They run from "overwrite a byte in a table" up to "park a block of new code on the disc and load it into free memory", and each tier is what the one before it could not do. The <a href="../writeups/disc-patching/index.html">disc-patching write-ups</a> give each tier a page with a worked example.</p>
+  <dl class="kv terms">
+    <dt>A &middot; Static table</dt><dd><p>Bytes in a <code>SCUS_942.54</code> data table, same size.</p><p><strong>Features:</strong> Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name.</p></dd>
+    <dt>B &middot; LZS slot</dt><dd><p>Decompress, mutate, recompress, pad back into a fixed slot.</p><p><strong>Features:</strong> Drops, monster stats, arts power and combos, difficulty scale, custom monster models, Delilas party swap.</p></dd>
+    <dt>C &middot; Script operand</dt><dd><p>An operand byte inside a scene MAN's field-VM script, same size, MAN re-packed.</p><p><strong>Features:</strong> Chests, shops, encounters, house doors, inn costs, Earth Egg threshold.</p></dd>
+    <dt>D &middot; MAN relocation</dt><dd><p>A record grows or shrinks; every dependent offset is fixed.</p><p><strong>Features:</strong> Doors, place names, starting-bag overflow, Delilas Challenge script, custom-item narration.</p></dd>
+    <dt>E &middot; Code in the executable's dead space</dt><dd><p>A hand-assembled routine hosted in bytes of the executable the game never uses, reached by a two-word detour.</p><p><strong>Features:</strong> Equipment drops, run-away EXP, enemy ally, Shiny Seru, Super Arts list, Seru Bell string, arts AP override, Delilas Challenge course, custom items.</p></dd>
+    <dt>F &middot; Overlay dead region</dt><dd><p>Code hosted inside a resident overlay: in a reference-free zero run, or over a routine nothing on the disc references.</p><p><strong>Features:</strong> Seru trading, enemy HP bars.</p></dd>
+    <dt>G &middot; RAM payload carried on disc</dt><dd><p>A block of code parked in spare <code>DMY.DAT</code> sectors and streamed into free RAM by an injected loader.</p><p><strong>Features:</strong> Super Arts Pack.</p></dd>
+  </dl>
+  <p>Tier E has three kinds of host in the executable: preserved SCUS padding (the <a href="../reference/glossary.html#t-rodata-gap">rodata gap</a>), the verified-dead SCUS <a href="../reference/glossary.html#t-arena">arena</a>, and the body of a SCUS function nothing on the disc references.</p>
+  <p>A feature is filed under its main technique, as the <a href="../writeups/disc-patching/index.html">mod catalog</a> files it, and some reach into a second tier:</p>
+  <ul class="bullets">
+    <li><strong>Arts AP override.</strong> Its three hook sites are in the battle overlay (PROT 0898), but the routines they jump to sit in the SCUS arena, so it is tier E.</li>
+    <li><strong>Delilas Challenge.</strong> The clerk's new option is a tier D script edit in the <code>koin1</code> scene. The course itself is same-size edits in the arena overlay (PROT 0977) plus routines in the executable: in the SCUS arena at <code>0x8007AE00</code> and over <code>FUN_80035274</code>, a function nothing references.</li>
+    <li><strong>Custom items.</strong> Their routines go over code retail never uses (the arm for an item class no item has, and three more functions nothing references) and into the tails of the course's two routines, with no arena bytes. Their narration is the tier D part.</li>
+    <li><strong>Enemy HP bars.</strong> The routine is laid over four routines nothing references, three in the battle overlay and one (<code>FUN_8005126C</code>) in SCUS.</li>
+    <li><strong>Delilas party swap.</strong> It is a tier B rebuild of the battle files. Its cast route adds routines in the executable's dead space and in the dead party-wipe bodies of two cast modules (PROT 958 and 960).</li>
+  </ul>
+  <p class="provenance">Tiers per feature: <code>site/_content/writeups/disc-patching/mods.toml</code>. Hosts: <a href="#hooks">the hooks table</a> below and <a href="randomizer-delilas.html">the Delilas page</a>.</p>
 </section>
 
 <section class="doc-section" id="hooks">
   <h2>Code hooks: where injected code lives</h2>
-  <p>A <em>detour</em> overwrites two instructions at a hook site with <code>j routine</code> + <code>nop</code>. The routine does its work, replays the two displaced instructions, and jumps back to the word after the site. On the PSX all resident RAM is executable, so a routine written into a dead data region runs when jumped to. Every feature below guards on the hook words matching the US build and refuses a differently-laid-out image rather than corrupting it.</p>
-  <div style="overflow-x:auto">
-  <table>
-    <thead><tr><th>Feature</th><th>Hook site(s)</th><th>Host image</th><th>Code lives at</th><th>What the routine does</th></tr></thead>
-    <tbody>
-      <tr><td>Equipment drops</td><td><code>0x8004F610</code> in the reward routine, right after the normal drop grant</td><td>SCUS</td><td>rodata gap <code>0x8007AB80</code> + id table</td><td>Rolls <code>rand() % 100 &lt; chance</code>, picks a random id from an embedded equipment table, calls the inventory-add helper once per battle</td></tr>
-      <tr><td>Run-away EXP</td><td><code>0x801E5A10</code>, the successful-escape teardown (state <code>0x66</code>)</td><td>PROT 0898 &rarr; SCUS</td><td>rodata gap <code>0x8007AD00</code></td><td>Sums the formation's EXP, scales to the percentage, banks it into every member's cumulative-XP cell (cap 9,999,999) without calling the level processor</td></tr>
-      <tr><td>Enemy ally</td><td><code>0x80051990</code> after battle setup's monster loop; one word at <code>0x801E6638</code></td><td>SCUS + PROT 0898</td><td>rodata gap <code>0x8007ACA0</code></td><td>Rolls the chance and ORs the AI-delegated flag <code>0x380</code> into the frontmost enemy; the overlay word widens the victory mask so the ally counts as down</td></tr>
-      <tr><td>Shiny Seru</td><td>Nine detours: setup, capture, grant, grant-shift, damage, menu, battle-menu, summon-fade, caption</td><td>SCUS + 0898 + 0899</td><td>the four arena regions</td><td>Boosts a capturable enemy &times;135/100, marks it, carries the mark through capture into a per-slot shiny byte at record <code>+0x788</code>, and applies +35% on every cast</td></tr>
-      <tr><td>Seru trading</td><td>Two picker edits in the shop menu</td><td>PROT 0899</td><td>0899's own dead run (~3.8 KB), from <code>0x801EA440</code></td><td>Adds a Trade row and hosts the whole trade screen - render, slide, cursor, confirm, swap - plus the seed-derived 64-bucket offer table. Touches no SCUS bytes</td></tr>
-      <tr><td>Show Super Arts (battle list)</td><td>Count read <code>0x800343C4</code>, id read <code>0x80034450</code>, applier arm <code>0x801EFBCC</code>, pager <code>0x801D3748</code></td><td>SCUS + PROT 0898</td><td>all four arena regions (613 B)</td><td>Synthesises a 20-byte arts-table record in dead space and enters the list renderer's hit arm with it, so retail draws the row; the pager is replaced in place</td></tr>
-      <tr><td>Show Super Arts (Moves page)</td><td>Count reads <code>0x801D4454</code> / <code>0x801D4440</code>, scan entry <code>0x801D4480</code>, cursor bound <code>0x801DA64C</code></td><td>PROT 0899</td><td>dead runs <code>0x801EAF10..</code> and <code>0x801EB400..</code></td><td>The same merge for the pause menu's panel renderer; composes with everything because it uses no SCUS bytes</td></tr>
-      <tr><td>Super Arts Pack</td><td>Six applier retargets, three jumps, battle-load stub at <code>0x80055DBC</code></td><td>SCUS + PROT 0898</td><td>56 B at arena 1 head; the 4 KB block in the <code>DMY.DAT</code> annex, streamed to <code>0x801FD000</code> at battle load</td><td>Doubles the applier's per-character stride so its find/replace tables point at the pack's wider tables; the stub reads the block with the game's own synchronous reader and flushes the I-cache</td></tr>
-      <tr><td>Arts AP override</td><td>Three detours in the party arts queue-builder</td><td>PROT 0898 &rarr; SCUS</td><td>arena regions + a 4&times;32 <code>i8</code> config table</td><td>Replaces the computed per-command cost with a per-(character, row) value, or turns it into a grant; rewrites the menu AP byte alongside</td></tr>
-      <tr><td>Delilas Challenge (dome)</td><td>Seed detour <code>0x801CEBCC</code>, payout <code>0x801D1118</code>, display <code>0x801D125C</code>, settle <code>0x801D114C</code></td><td>PROT 0977 &rarr; SCUS</td><td>arena 1 (seed routine + relocated hub template); grant cave <code>0x800352EC</code>; display override over <code>FUN_800260DC</code></td><td>Adds course 3 to the arena's descriptor table, pays 5000 for it, and grants the reward item(s) on a cleared settle</td></tr>
-      <tr><td>Delilas party swap (cast route)</td><td>Queue hook in the arts matcher; strike-loop fetch <code>0x801E374C</code>; label gate <code>0x801E43D0</code>; thirteen module damage retargets</td><td>SCUS + 0898 + 0958/0959/0960</td><td>rodata gap tail, arena 1 / arena 2 / slot 6, PROT 958's dead party-wipe body</td><td>Converts a matched signature combo into a capture-class cast, deferring when the starter is not at the queue base; halves the Hyper admission tier</td></tr>
-      <tr><td>Jewel fix</td><td>Thirteen <code>jal</code> words across PROT 944 / 952 / 953 / 958 / 959 / 960</td><td>cast modules</td><td>none (word edits)</td><td>Retargets the resist-bypassing damage wrapper to the guard-respecting one, so boss signature casts respect Jewels and guards</td></tr>
-      <tr><td>Approach-softlock fix</td><td>Nine words at <code>0x801E3568</code> in the state-<code>0x19</code> range poll</td><td>PROT 0898</td><td>none (in-place rewrite)</td><td>Replaces a redundant facing recompute with a guard that bounces a monster whose Move clip died back to state <code>0x14</code>, which re-stages the approach</td></tr>
-      <tr><td>Fortress encounter fix</td><td>Condition record 0 and region row 0 of the encounter section, 14 decoded bytes per scene</td><td><code>deroa</code> (PROT 606) and <code>chitei2</code> (PROT 706) scene MANs</td><td>none (data edit, LZS re-pack in place)</td><td>Turns the leading flag-<code>0x15</code> group copied from the Floating Castle into a duplicate of the scene's post-Jette group, so the Fortress never reads the castle's stale &ldquo;no battles&rdquo; flag</td></tr>
-      <tr><td>Conkram freeze fix</td><td>Op-<code>0x3C</code> handler (9 words), render-node call <code>0x80021184</code> and failure block <code>0x80021194</code></td><td>SCUS</td><td>the unreferenced thunk <code>0x80025B10</code>; a stand-in node in free RAM at <code>0x801FAA00</code></td><td>A quiet malloc entry without the <code>PRG ERR</code> failure arm; a NULL pose block branches into op <code>0x08</code>'s HALT arm; a failed render node gets the stand-in instead of a NULL pointer</td></tr>
-      <tr><td>Starting bag / level</td><td>40 bytes at <code>0x80034B04</code> in the new-game data-init</td><td>SCUS</td><td>none (the seed code itself)</td><td>Rewrites the code that builds the opening inventory (one packed halfword store per slot, cap 7) and stamps the party level; overflow items are spliced into <code>town01</code>'s entry script as silent give-item ops</td></tr>
-      <tr><td>Seru Bell name</td><td>Name pointer of item <code>0xFD</code></td><td>SCUS</td><td>rodata gap <code>0x8007AB40</code></td><td>Writes the string into loader-preserved padding and repoints one name pointer</td></tr>
-      <tr><td>Spirit / enemy-damage AP</td><td>The accrual tails in 0898</td><td>PROT 0898</td><td>none (same-size word rewrites)</td><td>Changes the AP constants; a negative value also installs a signed floor - see <a href="#signed-tail">the signed tail</a></td></tr>
-    </tbody>
-  </table>
-  </div>
-  <h3 id="dead-space">The dead-space map</h3>
-  <p>"Dead" is a runtime property, not a file-byte one: a region qualifies only when it is all-zero in the clean image, constant across states, outside every known table, and read-watch-verified unreferenced on a live PCSX-Redux session. These are the regions that pass.</p>
+  <p>Tiers E to G add behaviour, and behaviour needs code. The game has no spare code space, so each routine is written into bytes the game provably never touches and reached by a detour.</p>
+  <ol class="steps">
+    <li><b>Overwrite</b><span>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>.</span></li>
+    <li><b>Run</b><span>The routine does its work. On the PlayStation all resident RAM is executable, so a routine written into a dead data region runs when jumped to.</span></li>
+    <li><b>Replay</b><span>The routine executes the two displaced instructions itself.</span></li>
+    <li><b>Return</b><span>It jumps back to the word after the site.</span></li>
+  </ol>
+  <p>Every feature below checks that the hook words match the US build before it writes, and refuses a differently-laid-out image rather than corrupting it.</p>
+  <p>Each code feature is listed below with what its routine does, then three facts: where it takes control (the hook site), which image holds that site, and where its routine lives. A <em>host image</em> written as "PROT 0898 &rarr; SCUS" means the hook site is in that overlay and the routine it jumps to is in the executable.</p>
+  <dl class="kv terms ri-hooks">
+    <dt>Equipment drops</dt><dd><p>Rolls <code>rand() % 100 &lt; chance</code>, picks a random id from an embedded equipment table, calls the inventory-add helper once per battle.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> <code>0x8004F610</code> in the reward routine, right after the normal drop grant.</li>
+        <li><strong>Host image:</strong> SCUS.</li>
+        <li><strong>Code lives at:</strong> Rodata gap <code>0x8007AB80</code> + id table.</li>
+      </ul></dd>
+    <dt>Run-away EXP</dt><dd><p>Sums the formation's EXP, scales to the percentage, banks it into every member's cumulative-XP cell (cap 9,999,999) without calling the level processor.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> <code>0x801E5A10</code>, the successful-escape teardown (state <code>0x66</code>).</li>
+        <li><strong>Host image:</strong> PROT 0898 &rarr; SCUS.</li>
+        <li><strong>Code lives at:</strong> Rodata gap <code>0x8007AD00</code>.</li>
+      </ul></dd>
+    <dt>Enemy ally</dt><dd><p>Rolls the chance and ORs the AI-delegated flag <code>0x380</code> into the frontmost enemy; the overlay word widens the victory mask so the ally counts as down.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> <code>0x80051990</code> after battle setup's monster loop; one word at <code>0x801E6638</code>.</li>
+        <li><strong>Host image:</strong> SCUS + PROT 0898.</li>
+        <li><strong>Code lives at:</strong> Rodata gap <code>0x8007ACA0</code>.</li>
+      </ul></dd>
+    <dt>Shiny Seru</dt><dd><p>Boosts a capturable enemy &times;135/100, marks it, carries the mark through capture into a per-slot shiny byte at record <code>+0x788</code>, and applies +35% on every cast.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Nine detours: setup, capture, grant, grant-shift, damage, menu, battle-menu, summon-fade, caption.</li>
+        <li><strong>Host image:</strong> SCUS + 0898 + 0899.</li>
+        <li><strong>Code lives at:</strong> The four arena regions.</li>
+      </ul></dd>
+    <dt>Seru trading</dt><dd><p>Adds a Trade row and hosts the whole trade screen - render, slide, cursor, confirm, swap - plus the seed-derived 64-bucket offer table. Touches no SCUS bytes.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Two picker edits in the shop menu.</li>
+        <li><strong>Host image:</strong> PROT 0899.</li>
+        <li><strong>Code lives at:</strong> 0899's own dead run (~3.8 KB), from <code>0x801EA440</code>.</li>
+      </ul></dd>
+    <dt>Show Super Arts (battle list)</dt><dd><p>Synthesises a 20-byte arts-table record in dead space and enters the list renderer's hit arm with it, so retail draws the row; the pager is replaced in place.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Count read <code>0x800343C4</code>, id read <code>0x80034450</code>, applier arm <code>0x801EFBCC</code>, pager <code>0x801D3748</code>.</li>
+        <li><strong>Host image:</strong> SCUS + PROT 0898.</li>
+        <li><strong>Code lives at:</strong> All four arena regions (613 B).</li>
+      </ul></dd>
+    <dt>Show Super Arts (Moves page)</dt><dd><p>The same merge for the pause menu's panel renderer; composes with everything because it uses no SCUS bytes.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Count reads <code>0x801D4454</code> / <code>0x801D4440</code>, scan entry <code>0x801D4480</code>, cursor bound <code>0x801DA64C</code>.</li>
+        <li><strong>Host image:</strong> PROT 0899.</li>
+        <li><strong>Code lives at:</strong> Dead runs <code>0x801EAF10..</code> and <code>0x801EB400..</code>.</li>
+      </ul></dd>
+    <dt>Super Arts Pack</dt><dd><p>Doubles the applier's per-character stride so its find/replace tables point at the pack's wider tables; the stub reads the block with the game's own synchronous reader and flushes the I-cache.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Six applier retargets, three jumps, battle-load stub at <code>0x80055DBC</code>.</li>
+        <li><strong>Host image:</strong> SCUS + PROT 0898.</li>
+        <li><strong>Code lives at:</strong> 56 B at arena 1 head; the 4 KB block in the <code>DMY.DAT</code> annex, streamed to <code>0x801FD000</code> at battle load.</li>
+      </ul></dd>
+    <dt>Arts AP override</dt><dd><p>Replaces the computed per-command cost with a per-(character, row) value, or turns it into a grant; rewrites the menu AP byte alongside.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Three detours in the party arts queue-builder.</li>
+        <li><strong>Host image:</strong> PROT 0898 &rarr; SCUS.</li>
+        <li><strong>Code lives at:</strong> Arena regions + a 4&times;32 <code>i8</code> config table.</li>
+      </ul></dd>
+    <dt>Delilas Challenge (dome)</dt><dd><p>Adds course 3 to the arena's descriptor table, pays 5000 for it, and grants the reward item(s) on a cleared settle.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Seed detour <code>0x801CEBCC</code>, payout <code>0x801D1118</code>, display <code>0x801D125C</code>, settle <code>0x801D114C</code>.</li>
+        <li><strong>Host image:</strong> PROT 0977 &rarr; SCUS.</li>
+        <li><strong>Code lives at:</strong> Arena 1 (seed routine + relocated hub template); grant cave <code>0x800352EC</code>; display override over <code>FUN_800260DC</code>.</li>
+      </ul></dd>
+    <dt>Delilas party swap (cast route)</dt><dd><p>Converts a matched signature combo into a capture-class cast, deferring when the starter is not at the queue base; halves the Hyper admission tier.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Queue hook in the arts matcher; strike-loop fetch <code>0x801E374C</code>; label gate <code>0x801E43D0</code>; thirteen module damage retargets.</li>
+        <li><strong>Host image:</strong> SCUS + 0898 + 0958/0959/0960.</li>
+        <li><strong>Code lives at:</strong> Rodata gap tail, arena 1 / arena 2 / slot 6, PROT 958's dead party-wipe body.</li>
+      </ul></dd>
+    <dt>Jewel fix</dt><dd><p>Retargets the resist-bypassing damage wrapper to the guard-respecting one, so boss signature casts respect Jewels and guards.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Thirteen <code>jal</code> words across PROT 944 / 952 / 953 / 958 / 959 / 960.</li>
+        <li><strong>Host image:</strong> Cast modules.</li>
+        <li><strong>Code lives at:</strong> None (word edits).</li>
+      </ul></dd>
+    <dt>Approach-softlock fix</dt><dd><p>Replaces a redundant facing recompute with a guard that bounces a monster whose Move clip died back to state <code>0x14</code>, which re-stages the approach.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Nine words at <code>0x801E3568</code> in the state-<code>0x19</code> range poll.</li>
+        <li><strong>Host image:</strong> PROT 0898.</li>
+        <li><strong>Code lives at:</strong> None (in-place rewrite).</li>
+      </ul></dd>
+    <dt>Fortress encounter fix</dt><dd><p>Turns the leading flag-<code>0x15</code> group copied from the Floating Castle into a duplicate of the scene's post-Jette group, so the Fortress never reads the castle's stale &ldquo;no battles&rdquo; flag.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Condition record 0 and region row 0 of the encounter section, 14 decoded bytes per scene.</li>
+        <li><strong>Host image:</strong> <code>deroa</code> (PROT 606) and <code>chitei2</code> (PROT 706) scene MANs.</li>
+        <li><strong>Code lives at:</strong> None (data edit, LZS re-pack in place).</li>
+      </ul></dd>
+    <dt>Conkram freeze fix</dt><dd><p>A quiet malloc entry without the <code>PRG ERR</code> failure arm; a NULL pose block branches into op <code>0x08</code>'s HALT arm; a failed render node gets the stand-in instead of a NULL pointer.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Op-<code>0x3C</code> handler (9 words), render-node call <code>0x80021184</code> and failure block <code>0x80021194</code>.</li>
+        <li><strong>Host image:</strong> SCUS.</li>
+        <li><strong>Code lives at:</strong> The unreferenced thunk <code>0x80025B10</code>; a stand-in node in free RAM at <code>0x801FAA00</code>.</li>
+      </ul></dd>
+    <dt>Starting bag / level</dt><dd><p>Rewrites the code that builds the opening inventory (one packed halfword store per slot, cap 7) and stamps the party level; overflow items are spliced into <code>town01</code>'s entry script as silent give-item ops.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> 40 bytes at <code>0x80034B04</code> in the new-game data-init.</li>
+        <li><strong>Host image:</strong> SCUS.</li>
+        <li><strong>Code lives at:</strong> None (the seed code itself).</li>
+      </ul></dd>
+    <dt>Seru Bell name</dt><dd><p>Writes the string into loader-preserved padding and repoints one name pointer.</p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> Name pointer of item <code>0xFD</code>.</li>
+        <li><strong>Host image:</strong> SCUS.</li>
+        <li><strong>Code lives at:</strong> Rodata gap <code>0x8007AB40</code>.</li>
+      </ul></dd>
+    <dt>Spirit / enemy-damage AP</dt><dd><p>Changes the AP constants; a negative value also installs a signed floor - see <a href="#signed-tail">the signed tail</a></p>
+      <ul class="bullets">
+        <li><strong>Hook site:</strong> The accrual tails in 0898.</li>
+        <li><strong>Host image:</strong> PROT 0898.</li>
+        <li><strong>Code lives at:</strong> None (same-size word rewrites).</li>
+      </ul></dd>
+  </dl>
+  <h3 id="dead-space">The dead-space map: where a routine may be written</h3>
+  <p>"Dead" is a property of the running game, not of the file's bytes. A region qualifies only when all four of these hold:</p>
+  <ul class="bullets">
+    <li>it is all-zero in the clean image;</li>
+    <li>it is constant across save states;</li>
+    <li>it is outside every known table;</li>
+    <li>a <a href="../reference/glossary.html#t-read-watchpoint">read-watch</a> on a live PCSX-Redux session (a breakpoint that fires on any read of the range) shows nothing references it.</li>
+  </ul>
+  <p>These are the regions that pass. A region marked <em>exclusive</em> holds one feature at a time; the <a href="#arena">arena budget</a> below says why.</p>
+  <div class="table-wrap">
   <table class="layout">
     <thead><tr><th>Region</th><th>Span</th><th>Size</th><th>Nature</th><th>Tenants</th></tr></thead>
     <tbody>
@@ -165,11 +305,15 @@
       <tr><td>Free RAM</td><td><code>0x801FD000..0x801FE000</code></td><td>4 KB</td><td>Not on the disc: all-zero in every state, no overlay covers it, deepest stack use 1388 B above it</td><td>Super Arts Pack block, streamed from the <code>DMY.DAT</code> annex at battle load</td></tr>
     </tbody>
   </table>
+  </div>
 </section>
 
 <section class="doc-section" id="arena">
-  <h2>The injected-code arena budget</h2>
-  <p>Every hand-assembled SCUS-resident feature that needs more than the rodata gap offers lands in the same four verified-dead regions, and they add up to <strong>652 bytes</strong>. The limit is arithmetic, not policy: a sweep of every zero run in the executable outside the known live tables finds only 53 further candidate bytes.</p>
+  <h2>The arena budget: 652 bytes for every executable-resident feature</h2>
+  <p>Every hand-assembled feature that lives in the executable and needs more than the rodata gap offers lands in the same four verified-dead regions, and they add up to <strong>652 bytes</strong>.</p>
+  <p>The limit is arithmetic, not policy: a sweep of every zero run in the executable outside the known live tables finds only 53 further candidate bytes.</p>
+  <p>Two features show how completely one claimant fills the space:</p>
+  <div class="table-wrap">
   <table class="layout">
     <thead><tr><th>Region</th><th>Size</th><th>Shiny Seru uses</th><th>Show Super Arts uses</th></tr></thead>
     <tbody>
@@ -180,7 +324,10 @@
       <tr><td><strong>Total</strong></td><td><strong>652 B</strong></td><td><strong>618 B</strong></td><td><strong>613 B</strong></td></tr>
     </tbody>
   </table>
+  </div>
+  <h3 id="arena-claimants">Arena features are mutually exclusive</h3>
   <p>Shiny Seru leaves 34 bytes in fragments of 4, 5, 8 and 12; nothing else fits beside it. So the arena claimants are <strong>mutually exclusive</strong>, enforced by the CLI and the browser patcher:</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Claimant</th><th>Needs</th><th>Conflict rule</th></tr></thead>
     <tbody>
@@ -193,12 +340,19 @@
       <tr><td>Delilas party swap (cast route)</td><td>Rodata-gap tail + <code>ARENA1</code> / <code>ARENA2</code> / <code>SLOT6</code></td><td>Resolves silently: when another claimant owns the gap the swap still applies, but that slot keeps the art-side signature; the summary says so</td></tr>
     </tbody>
   </table>
-  <p>The Super Arts list payload cannot move into the battle overlay: the arts list is a shared window widget whose renderer has one reference on the disc, from a dispatcher the field and menu overlays call 64 times between them, so it runs when PROT 0898 is not resident. A Super Art <em>damage</em> row claims no arena and composes with everything. Growing PROT 0898 to cover the Pack's block was rejected because it would zero <code>0x801F7018..0x801FD000</code> - persistent effect and world state the field overlay leaves there - on every battle load.</p>
+  </div>
+  <h3 id="arena-alternatives">Why the code cannot move somewhere roomier</h3>
+  <ul class="bullets">
+    <li><strong>The Super Arts list payload cannot move into the battle overlay.</strong> The arts list is a shared window widget whose renderer has one reference on the disc, from a dispatcher the field and menu overlays call 64 times between them. So it runs when PROT 0898 is not resident, and code hosted in PROT 0898 would not be there for it.</li>
+    <li><strong>A Super Art <em>damage</em> row needs none of this.</strong> It claims no arena and composes with everything.</li>
+    <li><strong>Growing PROT 0898 to cover the Pack's block was rejected.</strong> It would zero <code>0x801F7018..0x801FD000</code> on every battle load, and the field overlay leaves persistent effect and world state there.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="traps">
   <h2>Three traps in the MIPS injection features</h2>
   <p>Each has bitten a shipped hook at least once; each is guarded now.</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Trap</th><th>What goes wrong</th><th>The rule</th></tr></thead>
     <tbody>
@@ -207,6 +361,7 @@
       <tr><td>Unaligned entry</td><td>The <code>j</code> encoding drops the target's low two bits, and zero-run scans return run <em>starts</em> that are frequently unaligned - so a routine placed at one jumps 2-3 bytes into garbage</td><td>Every routine VA is rounded up to a word boundary; <code>place</code> refuses an unaligned routine. Only byte-addressed data may sit unaligned</td></tr>
     </tbody>
   </table>
+  </div>
   <details class="disclosure">
     <summary>The three times "zero is not dead" bit</summary>
     <div class="disclosure-body">
@@ -218,14 +373,19 @@
           <tr><td>SsAPI sound tables <code>0x800794F0</code> (and the former arenas at <code>0x8007075C</code> / <code>0x80079340</code>)</td><td><code>FUN_8005D0B8</code>, the item-use sound engine</td><td>Using a Healing Leaf indexed straight into the bitmap; the sound-synced item banner never dismissed - the Tetsu-tutorial freeze</td></tr>
         </tbody>
       </table>
-      <p>The same lesson shaped two data choices: the shiny flag lives in a parallel per-slot byte array at record <code>+0x1C0</code> rather than the spell-level byte's free <code>0x80</code> bit (a shared level-up/display function reads that byte unmasked and indexed a table out of bounds), and the Seru Bell string sits in rodata padding rather than the data segment's trailing zero-fill (that fill is <code>.sbss</code> scratch the game overwrites every frame).</p>
+      <p>The same lesson shaped two data choices:</p>
+      <ul class="bullets">
+        <li>The shiny flag lives in a parallel per-slot byte array at record <code>+0x1C0</code> rather than the spell-level byte's free <code>0x80</code> bit, because a shared level-up/display function reads that byte unmasked and indexed a table out of bounds.</li>
+        <li>The Seru Bell string sits in rodata padding rather than the data segment's trailing zero-fill, because that fill is <code>.sbss</code> scratch the game overwrites every frame.</li>
+      </ul>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="signed-tail">
   <h2>The signed accrual tail</h2>
-  <p>The Spirit and enemy-damage AP sliders accept negative values, which invert the knob: Spirit then spends AP, or being hit drains it. The gauge is a <code>u16</code> and every retail site that grows it clamps only against the 100 ceiling, so a negative constant alone would read back as +200-odd and pin the gauge at 100. The consumer has to honour the sign as well.</p>
+  <p>AP is the per-turn pool of points the Arts command spends (<a href="../reference/glossary.html#t-ap-gauge">AP gauge</a>), and two randomizer sliders set how much of it the Spirit command and taking damage add. Both sliders accept negative values, which invert the knob: Spirit then spends AP, or being hit drains it.</p>
+  <p>A negative constant is not enough on its own. The gauge is a <code>u16</code> and every retail site that grows it clamps only against the 100 ceiling, so a negative constant alone would read back as +200-odd and pin the gauge at 100. The code that consumes the constant has to honour the sign as well:</p>
   <ul class="bullets">
     <li><strong>Damage site:</strong> the ceiling words are dead once the site only subtracts, so a <code>bgez</code> floor fits in them.</li>
     <li><strong>Spirit site:</strong> its add/clamp tail is shared with the +8 every non-Spirit action grants, so the ceiling must survive beside the new floor. They fit because a negative setting makes the AP-Boost-1 accessory arm dead, and the head of that arm hosts the relocated over-100 clamp. Consequence: while a slider is negative, the "spirit gain up" accessory is inert.</li>
@@ -239,9 +399,13 @@
 801e5e80  move v1,zero             ; floor at 0
 801e5e84  beq  v0,zero,0x801e5e40  ; over 100 -&gt; the relocated clamp
 801e5e88  _sh  v1,0x170(s3)        ; delay slot: the store</code></pre>
-      <p>Both boost arms read the staged accrual unsigned, which is what makes the AP-Boost-1 arm dead under a negative setting. The negative modes are statically verified only: the disc oracles prove which words land where and that the hand-assembled branches resolve to these instructions; a live battle playtest has not been run.</p>
+      <p>Both boost arms read the staged accrual unsigned, which is what makes the AP-Boost-1 arm dead under a negative setting.</p>
     </div>
   </details>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the checks have not seen</p>
+    <p>The negative modes are statically verified only: the disc oracles prove which words land where and that the hand-assembled branches resolve to these instructions; a live battle playtest has not been run.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="modules">
@@ -276,19 +440,36 @@
 
 <section class="doc-section" id="tests">
   <h2>How a patch is verified</h2>
-  <p>Three layers. The ones that need a real disc skip and pass when <code>LEGAIA_DISC_BIN</code> is unset, so CI runs without game data.</p>
-  <table>
-    <thead><tr><th>Layer</th><th>What it proves</th></tr></thead>
-    <tbody>
-      <tr><td>Disc-free unit checks</td><td>The encoder round-trips; sector encoding is idempotent and address-independent; the planner is seed-deterministic; hook stubs behave under the in-crate MIPS interpreter (<code>mips_sim</code>); a synthetic disc round-trips through the disc &rarr; ISO &rarr; PROT chain.</td></tr>
-      <tr><td>Disc round-trip oracles</td><td>Patch a feature onto a scratch copy of a real disc, re-decode off the patched image, and assert the multiset or invariant is preserved, every touched sector is EDC/ECC-valid, neighbours are untouched, and a fixed seed is byte-deterministic. Scripted and boss formations stay byte-identical. For code hooks: the stock words match, the detour and routine decode as the hand-assembled bytes, every landing region is dead and outside every live table, and the build guard refuses an unknown layout. Each oracle keeps a baseline pass so it cannot pass vacuously.</td></tr>
-      <tr><td>Runtime oracles</td><td>Drive the from-scratch engine's own grant / spawn / warp kernel over the patched bytes - chest, drop, encounter, steal, door - so a patch a savestate would mask (the scene or archive already resident in RAM) is observed. The engine cannot execute injected MIPS, so hook features are covered by the disc oracle plus an emulator playtest instead.</td></tr>
-    </tbody>
-  </table>
+  <p>A patch is checked in three layers, each catching what the one before cannot. The layers that need a real disc skip and pass when <code>LEGAIA_DISC_BIN</code> is unset (<a href="../reference/glossary.html#t-disc-gated-test">disc-gated tests</a>), so CI runs without game data.</p>
+  <h3 id="tests-unit">1. Disc-free unit checks: is the machinery right?</h3>
+  <ul class="bullets">
+    <li>The encoder round-trips.</li>
+    <li>Sector encoding is idempotent and address-independent.</li>
+    <li>The planner is seed-deterministic.</li>
+    <li>Hook stubs behave under the in-crate MIPS interpreter (<code>mips_sim</code>).</li>
+    <li>A synthetic disc round-trips through the disc &rarr; ISO &rarr; PROT chain.</li>
+  </ul>
+  <h3 id="tests-disc">2. Disc round-trip oracles: did the right bytes land?</h3>
+  <p>Each oracle patches a feature onto a scratch copy of a real disc, re-decodes off the patched image, and asserts that:</p>
+  <ul class="bullets">
+    <li>the multiset or invariant is preserved;</li>
+    <li>every touched sector is EDC/ECC-valid;</li>
+    <li>neighbours are untouched;</li>
+    <li>a fixed seed is byte-deterministic;</li>
+    <li>scripted and boss formations stay byte-identical.</li>
+  </ul>
+  <p>For code hooks it also asserts that the stock words match, the detour and routine decode as the hand-assembled bytes, every landing region is dead and outside every live table, and the build guard refuses an unknown layout.</p>
+  <p>Each oracle keeps a baseline pass so it cannot pass vacuously.</p>
+  <h3 id="tests-runtime">3. Runtime oracles: does the game honour the bytes?</h3>
+  <p>These drive the from-scratch engine's own grant / spawn / warp kernel over the patched bytes (chest, drop, encounter, steal, door). A patch that a save state would mask, because the scene or archive is already resident in RAM, is observed this way.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the runtime oracles cannot see</p>
+    <p>The engine cannot execute injected MIPS, so hook features are covered by the disc oracle plus an emulator playtest instead.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="hygiene">
-  <h2>No-Sony-bytes hygiene</h2>
+  <h2>No game bytes leave the user's machine</h2>
   <ul class="bullets">
     <li>The crate never embeds, commits or redistributes game bytes. Injected routines are the project's own code; item and equipment ids come from the user's disc at patch time.</li>
     <li>A patched <code>.bin</code> contains Sony data and is never committed. The distribution form is a patcher plus seed, or the PPF the CLI emits - a PPF carries only the deltas between the user's original disc and the patched one and is meaningless without the original.</li>
@@ -297,6 +478,8 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each row is one retail routine the patcher depends on, what reading it established, and the disassembly dump that shows it.</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -314,6 +497,7 @@
       <tr><td>Read-watch sessions</td><td>PCSX-Redux Lua probes</td><td>Every arena region unreferenced across item use, victory pose and a summon cast; the 0899 dead runs untouched across a pause-menu tour</td><td><a href="pcsx-redux-automation.html">PCSX-Redux automation</a></td></tr>
     </tbody>
   </table>
+  </div>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -326,7 +510,7 @@
     <a href="../formats/disc.html">Disc geometry</a>
     <a href="../formats/prot.html">PROT.DAT</a>
     <a href="../formats/man-relocation.html">MAN relocation</a>
-    <a href="../subsystems/arts-command-gauge.html">Arts AP gauge</a>
+    <a href="../subsystems/arts-command-gauge.html#if-the-astral-sword-is-forced-onto-another-character">Arts AP gauge</a>
     <a href="../subsystems/battle-action.html">Battle action SM</a>
     <a href="../writeups/index.html">Disc-patching write-ups</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/randomizer.md" target="_blank" rel="noopener">docs/tooling/randomizer.md</a>

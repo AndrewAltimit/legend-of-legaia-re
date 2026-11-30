@@ -3208,15 +3208,9 @@ impl App {
         );
     }
 
-    fn text(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
-        if a.mes.is_empty() && a.dialog.is_empty() {
-            ui.label("No dialog text or MES blobs in this entry.");
-            return;
-        }
-        // Ctrl+E saves the first text block the tab shows.
-        let mut key = self.take_export_key();
-        // Item-name tokens read as the item's name, from the disc's own
-        // executable; Save text keeps the markup a language pack takes.
+    /// Read the open disc's item names (`ItemNameTable::from_exe`) once per
+    /// disc, for the Text and Script tabs.
+    fn load_item_names(&mut self, lib: &crate::Library) {
         if self
             .item_names
             .as_ref()
@@ -3231,11 +3225,37 @@ impl App {
             });
             self.item_names = Some((lib.source.path().to_path_buf(), table));
         }
-        let names = self
-            .item_names
+    }
+
+    /// The item names the Text and Script tabs show: `None` with *Item
+    /// names* cleared, or on a disc whose executable has no table this
+    /// program knows.
+    /// Takes the two fields rather than `self`, so a tab can hold the table
+    /// while it edits its own find field.
+    fn item_table(
+        item_names: &Option<(
+            PathBuf,
+            Option<legaia_game_tables::item_names::ItemNameTable>,
+        )>,
+        on: bool,
+    ) -> Option<&legaia_game_tables::item_names::ItemNameTable> {
+        item_names
             .as_ref()
             .and_then(|(_, t)| t.as_ref())
-            .filter(|_| self.text_item_names);
+            .filter(|_| on)
+    }
+
+    fn text(&mut self, ui: &mut egui::Ui, lib: &crate::Library, a: &Analysis) {
+        if a.mes.is_empty() && a.dialog.is_empty() {
+            ui.label("No dialog text or MES blobs in this entry.");
+            return;
+        }
+        // Ctrl+E saves the first text block the tab shows.
+        let mut key = self.take_export_key();
+        // Item-name tokens read as the item's name, from the disc's own
+        // executable; Save text keeps the markup a language pack takes.
+        self.load_item_names(lib);
+        let names = Self::item_table(&self.item_names, self.text_item_names);
         let shown_text = |raw: &str| -> String {
             match names {
                 Some(t) => crate::splice_item_names(raw, |id| t.name(id).map(str::to_string)),
@@ -3246,7 +3266,29 @@ impl App {
         // The find field sits above the scrolling text, so it stays in
         // reach however far the lines are scrolled.
         let total_lines = a.dialog.len() + a.mes.iter().map(|m| m.messages.len()).sum::<usize>();
+        let mut copied: Option<(String, usize)> = None;
         ui.horizontal(|ui| {
+            if ui
+                .small_button("Copy")
+                .on_hover_text(
+                    "Copy the lines shown (every line, or what the find keeps) as text, \
+                     with item names as shown",
+                )
+                .clicked()
+            {
+                let terms = find_terms(&self.text_filter);
+                let lines: Vec<&str> = dialog_shown
+                    .iter()
+                    .map(String::as_str)
+                    .chain(
+                        a.mes
+                            .iter()
+                            .flat_map(|m| m.messages.iter().map(String::as_str)),
+                    )
+                    .filter(|l| line_matches(l, &terms))
+                    .collect();
+                copied = Some((lines.join("\n"), lines.len()));
+            }
             ui.label("Find:");
             let clear_w = small_button_width(ui, "x") + ui.spacing().item_spacing.x;
             let field_w = (ui.available_width() - clear_w - 150.0).clamp(80.0, 260.0);
@@ -3276,6 +3318,11 @@ impl App {
                 ui.label(format!("{shown} of {total_lines}"));
             }
         });
+        if let Some((text, n)) = copied {
+            ui.ctx().copy_text(text);
+            self.explorer.status =
+                Some(format!("Copied {} to the clipboard", count_noun(n, "line")));
+        }
         let terms = find_terms(&self.text_filter);
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])

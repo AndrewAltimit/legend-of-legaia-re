@@ -327,6 +327,16 @@ impl World {
             (loaded, cost)
         };
         let (loaded, cost) = price(poly, work, work_line);
+        self.battle.push_diag = (
+            cost,
+            u8::from(loaded.is_some())
+                | u8::from(table_kept) << 1
+                | u8::from(arm_step.is_some()) << 2
+                | u8::from(surface > 0) << 3
+                | u8::from(me_decode > 0) << 4
+                | u8::from(seek_held) << 5
+                | u8::from(poly.is_none()) << 6,
+        );
         self.battle.frame_cost_ring_before =
             matches!((arm_step, poly), (Some(_), None)).then_some(self.battle.frame_cost_ring);
         let before = self.battle.frame_cost_ring;
@@ -1466,15 +1476,25 @@ impl World {
         legaia_engine_battle_vm::battle_cd_drive::voice_cue_clip(id)
     }
 
-    /// A harness seat: stand the capture band's poll `left` vsyncs short of
-    /// its answer, at a seeded state inside `0x6E` / `0x6F` whose read the
+    /// A harness seat: stand the drive poll `FUN_8003F2B8(1)` `left` vsyncs
+    /// short of its answer, at a seeded state inside `0x6E` / `0x6F` (the
+    /// capture band's seek) or `0x0A` (the pre-action wait, which polls the
+    /// battle seek-ahead selector's `CdlSeekL`, `FUN_8004DA00`) whose seek the
     /// seed could not place (the drive's progress is not in RAM). Nothing
     /// outside those states.
     pub fn seat_capture_seek_left(&mut self, left: u16) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
         let state = self.battle_ctx.action_state;
-        if state == S::MagicCaptureBranch.as_byte() || state == S::MagicCaptureFade.as_byte() {
+        if state == S::MagicCaptureBranch.as_byte()
+            || state == S::MagicCaptureFade.as_byte()
+            || state == S::PreActionWait.as_byte()
+        {
             self.battle.capture_read_until = self.clock.display_frames + u64::from(left);
+        }
+        // The seat is the recording drive's own remainder of the selector's
+        // seek, in place of the modelled one.
+        if state == S::PreActionWait.as_byte() {
+            self.idle_voice_seek_drive();
         }
     }
 
@@ -1488,7 +1508,9 @@ impl World {
         {
             return self.battle_frame_id() < until;
         }
-        (state == S::MagicCaptureBranch.as_byte() || state == S::MagicCaptureFade.as_byte())
+        (state == S::MagicCaptureBranch.as_byte()
+            || state == S::MagicCaptureFade.as_byte()
+            || state == S::PreActionWait.as_byte())
             && self.clock.display_frames < self.battle.capture_read_until
     }
 
@@ -3018,6 +3040,29 @@ mod tests {
                 "{earlier_cue_passes_back}"
             );
         }
+    }
+
+    /// A capture-band line prices its own polls: an arts shout's spent seek
+    /// offset from earlier in the fight does not carry onto it.
+    #[test]
+    fn a_capture_line_drops_an_earlier_shouts_poll_offset() {
+        use legaia_engine_battle_loop::frame_clock::{CdTiming, XA_STREAM_FRAME_COST};
+        let mut w = World::new();
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x70;
+        let mut spans = vec![0u16; 0x60];
+        spans[0x58] = 527;
+        w.audio.xa_cue_durations = Some(spans);
+        // A shout earlier in the fight, its seek offset run down to zero.
+        w.audio.battle_xa_poll_wait = Some(0);
+        w.emit_battle_xa_cue(0x158);
+        assert_eq!(w.audio.battle_xa_poll_wait, None);
+        w.push_frame_cost(None);
+        assert_eq!(
+            w.battle.frame_cost_ring.newest(),
+            XA_STREAM_FRAME_COST.min(0x2BC)
+        );
     }
 
     /// A persisting cast frame reads the page of the frame two battle frames

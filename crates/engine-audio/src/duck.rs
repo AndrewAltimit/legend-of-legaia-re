@@ -2,8 +2,8 @@
 //! hosts ramp and re-apply to the BGM sequencer.
 //!
 //! The action SM sets a target (`ref * 75 / 100` under a summon / capture,
-//! `ref` again in the Done band's `0x51` arm) and the level steps one unit per
-//! vsync toward it; each step re-applies the level halved
+//! `ref` again in the Done band's `0x51` arm) and the level steps toward it,
+//! one unit a vsync down and two back up; each step re-applies the level halved
 //! ([`ducked_master_vol`]), the `SsSeqSetVol` re-apply that takes the cell
 //! into the 0..127 domain - and, through `FUN_80067E9C`, re-volumes the
 //! notes already sounding ([`crate::Sequencer::set_master_vol`]).
@@ -47,16 +47,26 @@ pub fn reference_level(word: i32) -> u8 {
     word.clamp(0, 255) as u8
 }
 
-/// One vsync of the ramp: step `level` one unit toward `target`. Returns
-/// whether it moved.
+/// What the level gains per vsync on the way back up: the Done band's `0x51`
+/// arm adds twice the frame step (`lbu v0,0x7f(a2)` / `sll v0,v0,1` /
+/// `addu` at `0x801E5F98..0x801E5FA8`) and clamps at the reference
+/// (`0x801E5FB0..0x801E5FBC`).
+pub const DUCK_RISE_PER_VSYNC: u8 = 2;
+/// What it loses per vsync going down: the summon and capture arms subtract
+/// the frame step once.
+pub const DUCK_FALL_PER_VSYNC: u8 = 1;
+
+/// One vsync of the ramp: step `level` toward `target`, down
+/// [`DUCK_FALL_PER_VSYNC`] or up [`DUCK_RISE_PER_VSYNC`], never past it.
+/// Returns whether it moved.
 pub fn step_duck(level: &mut u8, target: u8) -> bool {
     if *level == target {
         return false;
     }
     *level = if *level < target {
-        *level + 1
+        level.saturating_add(DUCK_RISE_PER_VSYNC).min(target)
     } else {
-        *level - 1
+        level.saturating_sub(DUCK_FALL_PER_VSYNC).max(target)
     };
     true
 }

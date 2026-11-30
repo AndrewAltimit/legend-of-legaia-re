@@ -272,3 +272,38 @@ fn no_menu_step_opens_an_action_only_record() {
         }
     }
 }
+
+/// The port's own copy of the table (`SUBDRAW_TABLE`, the steps the HUD's
+/// surface glides read) is the disc's, step for step, and the seats it moves
+/// each record between (`PLACEMENT_SEATS`) are the SCUS image's placement
+/// records (`0x80076C10 + id * 0x18`: seat A `+0x02/+0x04`, seat B
+/// `+0x0A/+0x0C`).
+#[test]
+fn the_ports_table_and_seats_are_the_discs() {
+    use legaia_engine_battle::battle_hud_state::{PLACEMENT_SEATS, table_step};
+    let Some(steps) = steps() else { return };
+    for (i, s) in steps.iter().enumerate() {
+        assert_eq!(table_step(i).as_ref(), Some(s), "step {i:#x}");
+    }
+    let root = extracted_root().expect("extracted");
+    let scus = std::fs::read(root.join("SCUS_942.54")).expect("SCUS image");
+    // PS-X EXE: text loads at `0x80010000` from file offset `0x800`.
+    let at = |va: u32| (va - 0x8001_0000 + 0x800) as usize;
+    let rd = |o: usize| i16::from_le_bytes([scus[o], scus[o + 1]]);
+    let mut named: Vec<u8> = steps
+        .iter()
+        .flat_map(|s| s.pairs.iter().map(|p| p.0))
+        .collect();
+    named.sort_unstable();
+    named.dedup();
+    assert_eq!(
+        PLACEMENT_SEATS.iter().map(|r| r.0).collect::<Vec<_>>(),
+        named,
+        "one seat row per record the table names"
+    );
+    for &(rec, a, b) in PLACEMENT_SEATS {
+        let o = at(0x8007_6C10 + u32::from(rec) * 0x18);
+        assert_eq!(a, (rd(o + 2), rd(o + 4)), "record {rec:#x} seat A");
+        assert_eq!(b, (rd(o + 0xA), rd(o + 0xC)), "record {rec:#x} seat B");
+    }
+}

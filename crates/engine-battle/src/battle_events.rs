@@ -77,6 +77,10 @@ pub enum BattleEvent {
     /// not the screen fade the corpus used to call it. The screen fade is the
     /// separate accumulator `_DAT_8007B440` (drawn by `FUN_8003479C`).
     DuckAudioLevel { target_pct: u8 },
+    /// `BattleActionHost::rest_audio_level` - store the configured level
+    /// `_DAT_8008457C` into the live cell outright: the Done band's exit
+    /// (`0x801E6118..0x801E6124`) ends whatever is left of the ramp.
+    RestAudioLevel,
     /// `BattleActionHost::battle_end` - battle is ending; engines unload
     /// the battle overlay.
     BattleEnd { cause: BattleEndCause },
@@ -308,6 +312,7 @@ impl BattleEvent {
                 )
             }
             BattleEvent::DuckAudioLevel { target_pct } => format!("DuckAudioLevel({target_pct}%)"),
+            BattleEvent::RestAudioLevel => "RestAudioLevel".into(),
             BattleEvent::BattleEnd { cause } => format!("BattleEnd({cause:?})"),
             BattleEvent::TacticalArtLearned { char_id, art_id } => {
                 format!("TacticalArtLearned(char={char_id}, art={art_id})")

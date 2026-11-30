@@ -664,6 +664,22 @@ impl World {
         !self.field_scripts_held_for_battle() && !self.expansion.cutscene.active()
     }
 
+    /// Whether a scene script holds the game, so a host's quick save would
+    /// not resume where it was pressed: the New Game opening chain
+    /// ([`crate::world::CutsceneState::opening_chain_active`]), a narration,
+    /// or a script context holding the player
+    /// ([`Self::script_context_engages_player`]). The session a save writes
+    /// is the card's state and the resume trailer's spot, not a script's
+    /// place, so a load re-enters the scene from its entry (the opening's
+    /// narration from its first line). The pause menu, and with it the
+    /// game's own save screen, is shut on all of them
+    /// ([`Self::field_menu_open_allowed`]).
+    pub fn host_save_mid_script(&self) -> bool {
+        self.cutscene.opening_chain_active
+            || self.cutscene_narration_active()
+            || self.script_context_engages_player()
+    }
+
     /// The handler id the menu button's subsystem actor moves on to.
     ///
     /// Retail's menu-open accept spawns the field overlay's subsystem actor

@@ -142,6 +142,15 @@ impl World {
             {
                 self.seat_attack_cursor(menu.actor, picker);
             }
+            // A target step's cancel back to the list sends the spell's
+            // name plate off the trail (steps `0x1A` / `0x1C`).
+            if let SpellPhase::Targeting { spell_id, .. }
+            | SpellPhase::SweepConfirm { spell_id, .. } = phase_before
+                && matches!(menu.phase, SpellPhase::Select { .. })
+            {
+                self.battle.target_step_pick =
+                    Some(legaia_engine_battle_loop::battle_state::TargetStepPick::Spell(spell_id));
+            }
         }
         // The kernel's confirm writes over the step it queued this frame
         // (`lh a0,0x15a(gp)` at `0x80032D14` / `0x80032D2C`), so the press
@@ -180,7 +189,11 @@ impl World {
             Some(SpellResolution::Aborted) => {
                 let actor = self.battle_ctx.active_actor;
                 self.restore_window_target(actor);
-                self.open_battle_command(actor);
+                // Step `8` sends the window off as the ring comes in, as it
+                // stood before the cancel.
+                menu.phase = phase_before;
+                self.battle.spell_menu_closing = Some(menu);
+                self.return_to_battle_command(actor, false);
             }
             None => {
                 // Still browsing or targeting: the flow byte stands on the
@@ -587,6 +600,16 @@ impl World {
         if !matches!(state_before, InventoryUseState::Browsing { .. })
             && matches!(menu.state, InventoryUseState::Browsing { .. })
         {
+            // The cancel's step sends the item's name plate off the trail.
+            // The list hands back to the item the target step was raised
+            // for (`item_cursor`).
+            if let InventoryUseState::Browsing { cursor } = menu.state {
+                self.battle.target_step_pick = menu
+                    .filtered_items
+                    .get(cursor)
+                    .and_then(|&k| menu.items.get(k))
+                    .map(|&id| legaia_engine_battle_loop::battle_state::TargetStepPick::Item(id));
+            }
             menu.state = InventoryUseState::Browsing { cursor: 0 };
         }
         let used_slots = menu.used_slots.clone();
@@ -649,9 +672,13 @@ impl World {
         match menu.state {
             InventoryUseState::Aborted => {
                 // Backed out without using an item - reopen the command menu.
+                // Step `6` sends the window off as the ring comes in, as it
+                // stood before the cancel.
                 let actor = self.battle_ctx.active_actor;
                 self.restore_window_target(actor);
-                self.open_battle_command(actor);
+                menu.state = state_before;
+                self.battle.item_menu_closing = Some(menu);
+                self.return_to_battle_command(actor, false);
             }
             _ => {
                 // Still browsing / target-selecting - keep the menu open. The

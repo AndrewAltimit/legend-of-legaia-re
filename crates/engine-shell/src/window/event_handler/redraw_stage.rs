@@ -69,17 +69,25 @@ impl PlayWindowApp {
         &mut self,
         cutscene_cam: Option<CutsceneCam>,
     ) -> FrameView {
+        let (w, h) = self
+            .win
+            .renderer
+            .as_ref()
+            .expect("render gate: renderer present")
+            .surface_size();
+        // The 3D pass draws into the 2D stage rect at the stage's 4:3,
+        // so it lines up with every stage-anchored draw at any window
+        // size (`scene_viewport_for`); the browser canvas is a stage.
+        // Widescreen widens the 3D rect about the stage, horizontal-plus
+        // (`view_frame`); the screen primitives keep the stage column.
+        let (scene_viewport, aspect) = self.frame_scene_rect(w, h, cutscene_cam.is_some());
         let r = self
             .win
             .renderer
             .as_ref()
             .expect("render gate: renderer present");
-        let (w, h) = r.surface_size();
-        // The 3D pass draws into the 2D stage rect at the stage's 4:3,
-        // so it lines up with every stage-anchored draw at any window
-        // size (`scene_viewport_for`); the browser canvas is a stage.
-        let (scene_viewport, aspect) = scene_viewport_for(w, h);
         r.set_scene_viewport(scene_viewport);
+        r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
         // Upload (or drop) the opdeene "It was the Seru." caption sprite
         // atlas to track World state. The caption image is present only
         // while opdeene is loaded and never changes, so upload it once on
@@ -707,10 +715,11 @@ impl PlayWindowApp {
                     legaia_engine_world_views::field_view_window::field_view_cells_under(
                         &self.session.host.world,
                         self.session.frame_draw_mode(),
-                        legaia_engine_world_views::field_view_window::crop_framing(
+                        legaia_engine_world_views::field_view_window::crop_framing_at(
                             &self.session.host.world,
                             &self.session.camera,
                             self.field_debug_camera,
+                            self.view_widen(),
                         ),
                     );
                 r.set_glow_sprites(&legaia_render_kernels::scene_lighting::glow_sprites(
@@ -819,10 +828,11 @@ impl PlayWindowApp {
                         legaia_engine_world_views::field_view_window::field_view_cells_under(
                             world,
                             self.session.frame_draw_mode(),
-                            legaia_engine_world_views::field_view_window::crop_framing(
+                            legaia_engine_world_views::field_view_window::crop_framing_at(
                                 world,
                                 &self.session.camera,
                                 self.field_debug_camera,
+                                self.view_widen(),
                             ),
                         );
                     let gate = legaia_engine_world_views::field_view_window::OccluderGate::new(

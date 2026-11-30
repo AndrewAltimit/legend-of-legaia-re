@@ -218,7 +218,7 @@
 
 <section class="doc-section" id="cdname-subsystem-semantics" data-doc="cdname-subsystem-semantics">
   <h2>CDNAME subsystem semantics</h2>
-  <p>The block labels of <code>CDNAME.TXT</code> past the per-scene blocks. The numbers are the file's own <code>#define</code> values, which are raw in-RAM TOC indices: the extraction entry (the <code>NNNN</code> in a "PROT entry NNNN" citation) is the define <strong>minus 2</strong> (see <a href="../formats/cdname.html">CDNAME</a>). A label is a hint, not a verdict - several blocks hold something other than their name suggests.</p>
+  <p>The block labels of <code>CDNAME.TXT</code> past the per-scene blocks. The numbers are the file's own <code>#define</code> values, which are raw in-RAM TOC indices: the extraction entry (the <code>NNNN</code> in a "PROT entry NNNN" citation) is the define <strong>minus 2</strong> (see <a href="../formats/cdname.html#numbering-space">CDNAME</a>). A label is a hint, not a verdict - several blocks hold something other than their name suggests.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th><code>#define</code></th><th>Label</th><th>Extraction</th><th>What the entries hold</th></tr></thead>
@@ -279,7 +279,7 @@
 
 <section class="doc-section" id="mini-game-state-regions" data-doc="mini-game-state-regions">
   <h2>Mini-game state regions</h2>
-  <p>Each mini-game is a slot-A overlay image: the mode-24 warp streams its PROT entry (fishing 0972, slot machine 0975, Baka Fighter 0976, Muscle Dome 0977, dance 0980) to <code>0x801CE818</code> over whatever was resident. The addresses below name mini-game state only while that mini-game's image is loaded; per-image extents are on the <a href="memory-map.html">RAM map</a>.</p>
+  <p>Each mini-game is a slot-A overlay image: the mode-24 warp streams its PROT entry (fishing 0972, slot machine 0975, Baka Fighter 0976, Muscle Dome 0977, dance 0980) to <code>0x801CE818</code> over whatever was resident. The addresses below name mini-game state only while that mini-game's image is loaded; per-image extents are on the <a href="memory-map.html#overlays">RAM map</a>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Address</th><th>Mini-game</th><th>Purpose</th></tr></thead>

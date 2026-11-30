@@ -57,6 +57,7 @@ const NAV = [
       { href: 'guides/faq.html', text: 'Player FAQ', key: 'guides/faq' },
       { href: 'guides/extracting-assets.html', text: 'Extracting assets', key: 'guides/extracting-assets' },
       { href: 'guides/playing-and-viewing.html', text: 'Playing and viewing', key: 'guides/playing-and-viewing' },
+      { href: 'guides/playing-and-viewing-options.html', text: 'Options and the in-game panel', key: 'guides/playing-and-viewing-options', indent: true },
       { href: 'guides/modding-and-translation.html', text: 'Modding and translation', key: 'guides/modding-and-translation' },
       { href: 'guides/translating.html', text: 'Translating the game', key: 'guides/translating', indent: true },
       { href: 'guides/vrchat-world.html', text: 'VRChat world', key: 'guides/vrchat-world' },
@@ -145,13 +146,19 @@ const NAV = [
       { href: 'subsystems/asset-loader.html', text: 'Asset loader', key: 'subsystems/asset-loader' },
       { heading: 'Field: towns and dungeons' },
       { href: 'subsystems/field-locomotion.html', text: 'Field locomotion', key: 'subsystems/field-locomotion' },
+      { href: 'subsystems/field-locomotion-internals.html', text: 'Field locomotion: internals', key: 'subsystems/field-locomotion-internals', indent: true },
       { href: 'subsystems/field-ambient-fx.html', text: 'Field ambient effects', key: 'subsystems/field-ambient-fx' },
       { href: 'subsystems/tile-board.html', text: 'Tile-board grid mode', key: 'subsystems/tile-board' },
       { heading: 'Script engines' },
       { href: 'subsystems/vm-inventory.html', text: 'VM inventory', key: 'subsystems/vm-inventory' },
       { href: 'subsystems/script-vm.html', text: 'Field / event VM', key: 'subsystems/script-vm' },
       { href: 'subsystems/script-vm-internals.html', text: 'Field VM: internals', key: 'subsystems/script-vm-internals', indent: true },
+      { href: 'subsystems/script-vm-dialogue.html', text: 'Field VM: dialogue', key: 'subsystems/script-vm-dialogue', indent: true },
       { href: 'subsystems/script-vm-menuctrl.html', text: 'Field VM: op 0x4C', key: 'subsystems/script-vm-menuctrl', indent: true },
+      { href: 'subsystems/script-vm-opcodes.html', text: 'Field VM: opcodes', key: 'subsystems/script-vm-opcodes', indent: true },
+      { href: 'subsystems/script-vm-opcodes-2.html', text: 'Field VM: opcodes 0x43-0x4F', key: 'subsystems/script-vm-opcodes-2', indent: true },
+      { href: 'subsystems/script-vm-flag-bank.html', text: 'Field VM: flag bank', key: 'subsystems/script-vm-flag-bank', indent: true },
+      { href: 'subsystems/script-vm-overlay-0897.html', text: 'Field VM: overlay 0897', key: 'subsystems/script-vm-overlay-0897', indent: true },
       { href: 'subsystems/motion-vm.html', text: 'Motion VMs', key: 'subsystems/motion-vm' },
       { href: 'subsystems/move-vm.html', text: 'Move-table VM', key: 'subsystems/move-vm' },
       { href: 'subsystems/move-vm-overlay-ext.html', text: 'Move VM: op 0x2F extension', key: 'subsystems/move-vm-overlay-ext', indent: true },
@@ -170,6 +177,15 @@ const NAV = [
       { href: 'subsystems/battle-action-queue.html', text: 'Battle action queue', key: 'subsystems/battle-action-queue' },
       { href: 'subsystems/cast-pipeline.html', text: 'A cast, end to end', key: 'subsystems/cast-pipeline' },
       { href: 'subsystems/cast-module.html', text: 'Cast modules', key: 'subsystems/cast-module' },
+      { href: 'subsystems/cast-module-internals.html', text: 'Cast modules: internals', key: 'subsystems/cast-module-internals', indent: true },
+      { href: 'subsystems/cast-module-damage.html', text: 'Cast modules: damage', key: 'subsystems/cast-module-damage', indent: true },
+      { href: 'subsystems/cast-module-routines.html', text: 'Cast modules: routines', key: 'subsystems/cast-module-routines', indent: true },
+      { href: 'subsystems/cast-module-notes.html', text: 'Cast modules: module notes', key: 'subsystems/cast-module-notes', indent: true },
+      { href: 'subsystems/cast-module-notes-later.html', text: 'Cast modules: later summons', key: 'subsystems/cast-module-notes-later', indent: true },
+      { href: 'subsystems/cast-module-summons.html', text: 'Cast modules: summons', key: 'subsystems/cast-module-summons', indent: true },
+      { href: 'subsystems/cast-module-enemy-casts.html', text: 'Cast modules: enemy casts', key: 'subsystems/cast-module-enemy-casts', indent: true },
+      { href: 'subsystems/cast-module-camera.html', text: 'Cast modules: camera', key: 'subsystems/cast-module-camera', indent: true },
+      { href: 'subsystems/cast-module-port.html', text: 'Cast modules: the port', key: 'subsystems/cast-module-port', indent: true },
       { href: 'subsystems/battle-formulas.html', text: 'Battle formulas', key: 'subsystems/battle-formulas' },
       { href: 'subsystems/level-up.html', text: 'Level-up', key: 'subsystems/level-up' },
       { heading: 'Battle: on screen' },
@@ -177,6 +193,8 @@ const NAV = [
       { href: 'subsystems/battle-stage-camera.html', text: 'Battle stage and camera', key: 'subsystems/battle-stage-camera' },
       { href: 'subsystems/battle-actor-rendering.html', text: 'Battle actor rendering', key: 'subsystems/battle-actor-rendering' },
       { href: 'subsystems/battle-hud.html', text: 'Battle HUD', key: 'subsystems/battle-hud' },
+      { href: 'subsystems/battle-hud-chrome.html', text: 'Battle HUD: screen chrome', key: 'subsystems/battle-hud-chrome', indent: true },
+      { href: 'subsystems/battle-hud-tables.html', text: 'Battle HUD: tables and windows', key: 'subsystems/battle-hud-tables', indent: true },
       { heading: 'World map and cutscenes' },
       { href: 'subsystems/world-map.html', text: 'World map', key: 'subsystems/world-map' },
       { href: 'subsystems/world-map-internals.html', text: 'World map: internals', key: 'subsystems/world-map-internals', indent: true },
@@ -203,6 +221,9 @@ const NAV = [
       { href: 'subsystems/audio-internals.html', text: 'Audio: internals', key: 'subsystems/audio-internals', indent: true },
       { heading: 'The port' },
       { href: 'subsystems/engine.html', text: 'Engine reimplementation', key: 'subsystems/engine' },
+      { href: 'subsystems/engine-knobs.html', text: 'Engine: every knob', key: 'subsystems/engine-knobs', indent: true },
+      { href: 'subsystems/engine-internals.html', text: 'Engine: crates', key: 'subsystems/engine-internals', indent: true },
+      { href: 'subsystems/engine-runtime.html', text: 'Engine: runtime', key: 'subsystems/engine-runtime', indent: true },
       { href: 'subsystems/gameplay-tweaks.html', text: 'Gameplay tweaks', key: 'subsystems/gameplay-tweaks' },
       { href: 'subsystems/expansion-modes.html', text: 'Expansion game modes', key: 'subsystems/expansion-modes' },
       { href: 'subsystems/run-rules.html', text: 'Run rules', key: 'subsystems/run-rules' },
@@ -257,6 +278,7 @@ const NAV = [
       { heading: 'Characters and animation' },
       { href: 'formats/character-mesh.html', text: 'Character meshes', key: 'formats/character-mesh' },
       { href: 'formats/battle-data-pack.html', text: 'Player battle files', key: 'formats/battle-data-pack' },
+      { href: 'formats/battle-data-pack-animations.html', text: 'Player battle files: animations', key: 'formats/battle-data-pack-animations', indent: true },
       { href: 'formats/anm.html', text: 'ANM animation', key: 'formats/anm' },
       { href: 'formats/mdt.html', text: 'MDT clip bank', key: 'formats/mdt' },
       { href: 'formats/monster-animation.html', text: 'Monster animation', key: 'formats/monster-animation' },
@@ -294,6 +316,8 @@ const NAV = [
       { href: 'formats/expansion-pack-quests.html', text: 'Quests, dialogue, saves', key: 'formats/expansion-pack-quests', indent: true },
       { href: 'formats/expansion-pack-cutscenes.html', text: 'Cutscenes', key: 'formats/expansion-pack-cutscenes', indent: true },
       { href: 'formats/expansion-pack-maps.html', text: 'Maps', key: 'formats/expansion-pack-maps', indent: true },
+      { href: 'formats/expansion-pack-map-dressing.html', text: 'Maps: dressing', key: 'formats/expansion-pack-map-dressing', indent: true },
+      { href: 'formats/expansion-pack-map-terrain.html', text: 'Maps: terrain and surroundings', key: 'formats/expansion-pack-map-terrain', indent: true },
       { href: 'formats/expansion-pack-items.html', text: 'Items and shops', key: 'formats/expansion-pack-items', indent: true },
       { href: 'formats/expansion-pack-arts.html', text: 'Arts and Seru', key: 'formats/expansion-pack-arts', indent: true },
       { href: 'formats/expansion-pack-audio.html', text: 'Audio', key: 'formats/expansion-pack-audio', indent: true },
@@ -314,6 +338,7 @@ const NAV = [
       { href: 'tooling/randomizer.html', text: 'Randomizer and disc patcher', key: 'tooling/randomizer' },
       { href: 'tooling/randomizer-internals.html', text: 'Randomizer: internals', key: 'tooling/randomizer-internals', indent: true },
       { href: 'tooling/randomizer-delilas.html', text: 'Delilas Challenge and party swap', key: 'tooling/randomizer-delilas', indent: true },
+      { href: 'tooling/rom-patcher-options.html', text: 'ROM patcher: every option', key: 'tooling/rom-patcher-options', indent: true },
       { href: 'tooling/translation.html', text: 'Translation packs', key: 'tooling/translation' },
       { href: 'tooling/pal-localizations.html', text: 'Official PAL localizations', key: 'tooling/pal-localizations', indent: true },
       { heading: 'Dig in Ghidra' },
@@ -333,12 +358,21 @@ const NAV = [
       { href: 'tooling/port-catalog.html', text: 'Port catalog', key: 'tooling/port-catalog' },
       { href: 'tooling/port-provenance.html', text: 'Port provenance', key: 'tooling/port-provenance', indent: true },
       { href: 'tooling/field-op-census.html', text: 'Field-op census', key: 'tooling/field-op-census', indent: true },
+      { href: 'tooling/execution-census.html', text: 'Execution census', key: 'tooling/execution-census', indent: true },
       { href: 'tooling/disc-coverage.html', text: 'Disc coverage', key: 'tooling/disc-coverage' },
       { href: 'tooling/byte-accounting.html', text: 'Byte accounting', key: 'tooling/byte-accounting', indent: true },
       { href: 'tooling/recomp-differential.html', text: 'Recomp differential', key: 'tooling/recomp-differential' },
       { href: 'tooling/retail-kernel-differential.html', text: 'Retail kernel differential', key: 'tooling/retail-kernel-differential' },
+      { href: 'tooling/retail-kernel-differential-findings.html', text: 'Differential: findings by routine', key: 'tooling/retail-kernel-differential-findings', indent: true },
+      { href: 'tooling/retail-kernel-differential-cast-walks.html', text: 'Differential: cast walks', key: 'tooling/retail-kernel-differential-cast-walks', indent: true },
+      { href: 'tooling/retail-kernel-differential-frame-steps.html', text: 'Differential: frame steps', key: 'tooling/retail-kernel-differential-frame-steps', indent: true },
       { href: 'tooling/determinism-replay.html', text: 'Determinism replay', key: 'tooling/determinism-replay' },
       { href: 'tooling/retail-compare.html', text: 'Retail comparison corpus', key: 'tooling/retail-compare' },
+      { href: 'tooling/retail-compare-seeding.html', text: 'Corpus: seeding and state kinds', key: 'tooling/retail-compare-seeding', indent: true },
+      { href: 'tooling/retail-compare-battle-seed.html', text: 'Corpus: battle captures', key: 'tooling/retail-compare-battle-seed', indent: true },
+      { href: 'tooling/retail-compare-battle-drive.html', text: 'Corpus: battle drive', key: 'tooling/retail-compare-battle-drive', indent: true },
+      { href: 'tooling/retail-compare-image.html', text: 'Corpus: image instruments', key: 'tooling/retail-compare-image', indent: true },
+      { href: 'tooling/retail-compare-divergence.html', text: 'Corpus: divergence shapes', key: 'tooling/retail-compare-divergence', indent: true },
       { href: 'tooling/cast-sequence-oracle.html', text: 'Cast-sequence oracle', key: 'tooling/cast-sequence-oracle', indent: true },
       { href: 'tooling/walk-film.html', text: 'Field walk film', key: 'tooling/walk-film', indent: true },
       { href: 'tooling/minigame-film.html', text: 'Minigame film', key: 'tooling/minigame-film', indent: true },
@@ -599,11 +633,19 @@ function syncBreadcrumb(active, depth) {
   const pages = section.items.filter(i => i.key);
   const byKey = new Map(pages.map(i => [i.key, i]));
   const sectionIndex = pages.find(i => /^[^/]+\/index$/.test(i.key));
+  /* The sidebar may file a page under a section other than the one its path
+     names (the method pages under tooling/ are listed with the write-ups).
+     The trail follows the path: the section crumb is the one whose index
+     page is `<directory>/index`, so it agrees with the URL and with the
+     fragment's own no-JS breadcrumb. */
+  const homeKey = active.split('/')[0] + '/index';
+  const home = NAV.find(s => DOCS_SECTIONS.has(s.label) && s.items.some(i => i.key === homeKey)) || section;
+  const homeIndex = home === section ? sectionIndex : home.items.find(i => i.key === homeKey);
   const trail = [{ text: 'Home', href: 'index.html' }];
   if (sectionIndex && sectionIndex.key === active) {
     trail.push({ text: section.title });
   } else {
-    trail.push({ text: section.title, href: sectionIndex && sectionIndex.href });
+    trail.push({ text: home.title, href: homeIndex && homeIndex.href });
     /* A nested series index: writeups/glitches/x sits under writeups/glitches/index. */
     const parts = active.split('/');
     for (let n = 2; n < parts.length; n++) {
@@ -658,6 +700,80 @@ function wrapWideTables() {
   });
 }
 
+/* ---------- Table column kinds ----------
+ * Auto table layout shrinks every column toward its longest word before the
+ * wrapper starts to scroll, so on a phone a table with one unbreakable column
+ * (an offset, an address) left its prose column a word wide. CSS cannot tell a
+ * column of sentences from a column of numbers; the text can. Each body cell
+ * is classed by the longest cell of its column:
+ *   .tc-prose  sentences (60+ characters)   - keeps a readable minimum width
+ *   .tc-text   a phrase  (24..59)           - keeps a short minimum width
+ *   .tc-long   on a FIRST column whose cells run past an offset or a name
+ *              (28+): `table.layout` stops holding it on one line
+ * and a two-column table whose first column is a command line (a lone
+ * `<code>` of 24+ characters) is classed `.cmd`, which stacks its rows on a
+ * phone; `data-no-stack` on the table opts it out.
+ * The widths live in styles.css ("Phone tables"). A table that cannot give
+ * its columns those widths scrolls inside its `.table-wrap`. Docs zone only,
+ * static markup only, and never the register cards (`.reg-table`). */
+const TC_PROSE = 60, TC_TEXT = 24, TC_LONG_FIRST = 28, TC_CMD = 24;
+function classifyTableColumns() {
+  document.querySelectorAll('.zone-docs .content .table-wrap > table:not(.reg-table)').forEach(table => {
+    const longest = [];
+    const cellsByCol = [];
+    const rows = [];
+    if (table.tHead) rows.push(...table.tHead.rows);
+    for (const body of table.tBodies) rows.push(...body.rows);
+    rows.forEach(row => {
+      let col = 0;
+      for (const cell of row.cells) {
+        const span = cell.colSpan || 1;
+        if (span === 1) {
+          (cellsByCol[col] = cellsByCol[col] || []).push(cell);
+          if (cell.tagName === 'TD') {
+            const n = (cell.textContent || '').replace(/\s+/g, ' ').trim().length;
+            if (n > (longest[col] || 0)) longest[col] = n;
+          }
+        }
+        col += span;
+      }
+    });
+    cellsByCol.forEach((cells, col) => {
+      const n = longest[col] || 0;
+      const kind = n >= TC_PROSE ? 'tc-prose' : (n >= TC_TEXT ? 'tc-text' : null);
+      cells.forEach(cell => {
+        if (kind) cell.classList.add(kind);
+        if (col === 0 && n >= TC_LONG_FIRST) cell.classList.add('tc-long');
+      });
+    });
+    /* A command table: two columns, the first holding a command line that the
+       stylesheet keeps on one line (`td:first-child > code:only-child`). At
+       TC_CMD characters that line is wider than half a phone, so the table
+       takes `.cmd` and its rows stack there (see `table.cmd`). */
+    if (cellsByCol.length === 2 && !table.hasAttribute('data-no-stack') && !table.classList.contains('keys') && !table.classList.contains('stack')) {
+      const cmd = (cellsByCol[0] || []).some(cell => {
+        if (cell.tagName !== 'TD' || cell.children.length !== 1 || cell.firstElementChild.tagName !== 'CODE') return false;
+        const text = (cell.textContent || '').trim();
+        return text === cell.firstElementChild.textContent.trim() && text.length >= TC_CMD;
+      });
+      if (cmd) table.classList.add('cmd');
+    }
+    /* `table.stack`: each body cell past the first is labelled with its
+       column's header, which the phone layout prints above it. A two-column
+       table needs none: the second cell reads as the first one's text. */
+    if (table.classList.contains('stack') && cellsByCol.length > 2 && table.tHead && table.tHead.rows.length) {
+      const heads = [...table.tHead.rows[0].cells].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
+      for (const body of table.tBodies) {
+        for (const row of body.rows) {
+          [...row.cells].forEach((cell, col) => {
+            if (col > 0 && !cell.hasAttribute('data-label') && heads[col]) cell.setAttribute('data-label', heads[col]);
+          });
+        }
+      }
+    }
+  });
+}
+
 /* ---------- Sticky table headers ----------
  * A header can stick to the page only if no ancestor of the table is a scroll
  * container - and `.table-wrap` is one, by design. So a wrapper is told when
@@ -665,7 +781,8 @@ function wrapWideTables() {
  * and keeps the horizontal scroller only when the table is really too wide.
  * Docs zone only: the interactive pages build and size their own tables.
  * Measured against the wrapper's own box, so it stays right across the
- * breakpoints; re-run on resize and once fonts have settled. */
+ * breakpoints; re-run on resize, once fonts have settled, and whenever a
+ * table changes size (a ResizeObserver in injectLayout). */
 function fitTables() {
   const wraps = document.querySelectorAll('.zone-docs .content .table-wrap');
   wraps.forEach(wrap => {
@@ -734,7 +851,10 @@ function buildTocRail() {
   const content = document.querySelector('.content');
   if (!content) return null;
 
-  /* Only consider h2 and h3 inside doc-section (not the page-header h1). */
+  /* Only consider h2 and h3 inside doc-section (not the page-header h1). An h4
+     is a sub-topic of an h3: it gets an id and a § anchor, and search indexes
+     it when the fragment gives it an id (site/_gen.py), but a third level in
+     the rail turns a long page's outline into a second scroll. */
   const headings = content.querySelectorAll('section.doc-section h2, section.doc-section h3');
   if (headings.length < 2) return null;
 
@@ -1273,6 +1393,7 @@ function injectLayout(opts) {
 
   if (zone === 'docs') syncBreadcrumb(active, depth);
   wrapWideTables();
+  classifyTableColumns();
 
   /* Order matters: assign IDs first → build TOC (clean text) → add § anchors */
   assignHeadingIds();
@@ -1300,6 +1421,13 @@ function injectLayout(opts) {
   window.addEventListener('resize', fitTables);
   window.addEventListener('load', fitTables);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTables);
+  /* A table a page script fills after load (the scene-name table) fitted while
+     it was only a header; it has to be measured again when it grows, or it
+     keeps `.fits` and runs past the screen with no scroller. */
+  if (window.ResizeObserver) {
+    const grown = new ResizeObserver(fitTables);
+    document.querySelectorAll('.zone-docs .content .table-wrap > table').forEach(t => grown.observe(t));
+  }
 
   /* Wire search trigger */
   const openSearch = document.getElementById('open-search');

@@ -57,6 +57,37 @@ impl World {
         Some((pick, key))
     }
 
+    /// [`Self::initiative_pick_and_decide`] in the round's execution band,
+    /// where the command-flow byte reads `0xFF`: a picked party member's
+    /// committed command is also re-aimed off a fallen target on the spot
+    /// (`FUN_801DB124` at `0x801DAF14`, behind `lbu v1,0x6(a0)` /
+    /// `bne v1,v0` at `0x801DAF04..0x801DAF0C`), whatever the member's
+    /// status word, so a member who has since fallen asleep or to stone still
+    /// draws the re-roll. The pick runs at state `0x50`, a whole Done band
+    /// ahead of the dispatch at `0x5A`, so the draws come before every draw
+    /// the band's frames make. The round start's pick (flow `0x14`) re-aims
+    /// nothing: the party has not committed yet.
+    ///
+    /// PORT: FUN_801DABA4 (the party arm, `0x801DAEC4..0x801DAF1C`)
+    pub fn initiative_pick_in_execution_band(&mut self) -> Option<(u8, u16)> {
+        let picked = self.initiative_pick_and_decide();
+        if let Some((pick, key)) = picked
+            && key != 0
+            && pick < self.party.party_count.max(1)
+            && self.battle_both_sides_alive()
+            && let Some(action) = self
+                .battle
+                .round_flow
+                .pending
+                .get_mut(usize::from(pick))
+                .and_then(Option::take)
+        {
+            let action = self.redirect_pending_off_dead_target(action);
+            self.battle.round_flow.pending[usize::from(pick)] = Some(action);
+        }
+        picked
+    }
+
     /// The round start's pick (`FUN_801DA780`'s tail): made and parked for
     /// the round's first dispatch.
     pub(in crate::world) fn park_round_start_pick(&mut self) {
@@ -81,7 +112,7 @@ impl World {
         if (0..self.actors.len() as u8).all(|i| self.actor_effectively_defeated(i)) {
             return;
         }
-        self.parked_turn.pick = self.initiative_pick_and_decide();
+        self.parked_turn.pick = self.initiative_pick_in_execution_band();
         self.parked_turn.picked_at_action_end = true;
         self.seed_sideband_for_pick(self.parked_turn.pick);
     }
@@ -123,6 +154,7 @@ impl World {
             };
         }
         self.battle_ctx.menu_open = 1;
+        self.stand_voice_seek_head_on_sideband();
         self.casting.sideband_read_left = Some(
             legaia_engine_battle_vm::battle_action::sideband_turn_seed_vsyncs(
                 self.battle_ctx.summon_frame_idx,
@@ -173,7 +205,7 @@ impl World {
         if std::mem::take(&mut self.parked_turn.picked_at_action_end) {
             return None;
         }
-        self.initiative_pick_and_decide()
+        self.initiative_pick_in_execution_band()
     }
 
     /// `ctx+0x290` - the formation advantage `FUN_80051D84` rolls at battle

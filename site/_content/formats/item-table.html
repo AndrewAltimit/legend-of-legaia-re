@@ -7,8 +7,10 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
+    <dt>Where</dt><dd><code>DAT_80074368</code> in <code>SCUS_942.54</code>; name pointers read as <code>PTR_DAT_8007436C[id*3]</code></dd>
+    <dt>Reached by</dt><dd>item id &times; <code>0xC</code>; the id comes from a MES <code>0xC2</code> / <code>0xC4</code> substitution, a monster's drop byte, a bag slot</dd>
     <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code></dd>
-    <dt>Where</dt><dd><code>DAT_80074368</code>, 12-byte stride, 256 ids; name pointers read as <code>PTR_DAT_8007436C[id*3]</code></dd>
+    <dt>Size / stride</dt><dd>256 records of <code>0xC</code> bytes</dd>
     <dt>Id range</dt><dd><code>0x00..=0xFF</code>; <code>id 0</code> = "no item"</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::item_names::ItemNameTable</code></dd>
     <dt>Confidence</dt><dd>Confirmed - index form read off the MES substitution dispatch; prices verified live against the shop UI</dd>
@@ -26,7 +28,7 @@
     <div class="bm-cell" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">name_ptr</span><span class="bm-size">u32 &middot; MES indexes here</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+8</span><span class="bm-name">desc_ptr</span><span class="bm-size">u32</span></div>
   </div>
-  <p class="hint">One record per item id, 12 bytes, 256 records from <code>DAT_80074368</code>.</p>
+  <p>One record per item id, 12 bytes, 256 records from <code>DAT_80074368</code>. The executable's dialog interpreter prints an item name by indexing this table (the MES item-substitution opcodes <code>0xC2 XX</code> / <code>0xC4 XX</code>, see <a href="mes.html">MES</a>), so it is the ground-truth name for every item.</p>
   <table class="layout">
   <thead><tr><th>Offset</th><th>Type</th><th>Field</th><th>Meaning</th></tr></thead>
   <tbody>
@@ -37,17 +39,43 @@
     <tr><td><code>+8</code></td><td>u32</td><td><code>desc_ptr</code></td><td>pointer to the info-window <strong>description</strong> the pause menu prints below the name; consumables carry an effect sentence, accessories their class word, many equipment ids share an empty / <code>Best:</code>-class slot</td></tr>
   </tbody>
   </table>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: the name lookup's base is 4 bytes into the record</p>
+    <p>The MES <code>0xC2</code> / <code>0xC4</code> substitution indexes the table by the <em>name pointer</em> at record <code>+4</code> (<code>PTR_DAT_8007436C = DAT_80074368 + 4</code>). That is why the name table reads as <code>PTR_DAT_8007436C[id*3]</code> - three <code>u32</code> words per id - while the record proper starts 4 bytes earlier, at <code>DAT_80074368</code>.</p>
+  </aside>
   <ul class="bullets">
-    <li>The record proper starts at <code>DAT_80074368</code>; the MES <code>0xC2</code>/<code>0xC4</code> substitution indexes by the <em>name pointer</em> at <code>+4</code>, which is why the name view reads <code>PTR_DAT_8007436C[id*3]</code>.</li>
-    <li>The price at <code>+2</code> is decisive - verified live: War God Band = 21000, Healing Leaf = 100, Ra-Seru / quest items = 0.</li>
-    <li>The table's extent is found by reading until the <code>name_ptr</code> words leave the PSX-EXE data segment.</li>
+    <li><strong>The price at <code>+2</code> is decisive</strong> - verified live: War God Band = 21000, Healing Leaf = 100, the Ra-Seru / quest items = 0.</li>
+    <li><strong>The description at <code>+8</code></strong> is what the pause menu's item info window prints: the shared item-info panel <code>FUN_801D0F1C</code> draws the <code>+4</code> name (staged CLUT 6) at the window origin and the <code>+8</code> string (staged CLUT 7) one text row below (<code>WY + 0x10</code>) (<a href="../subsystems/field-menu.html#items-use-flows">field menu</a>).</li>
+    <li><strong>The table's extent</strong> is found by reading until the <code>name_ptr</code> words leave the PSX-EXE data segment: the words past id <code>0xFF</code> are no longer valid pointers.</li>
   </ul>
+  <h3 id="shared-id-space">One id space for every item reference</h3>
+  <p>Weapons, armor, accessories, consumables and key items share the one 256-entry id space. It is the same space a monster record's <code>drop_item</code> byte indexes (the monster archive's <code>+0x48</code> drop field, see <a href="monster-animation.html">monster animation</a> and <a href="../subsystems/battle.html">battle</a>), which is how a raw drop id becomes a readable name: <code>0x79</code> &rarr; <code>Healing Berry</code>.</p>
 </section>
 
 <section class="doc-section" id="name-strings">
   <h2>Name and description strings</h2>
-  <p>The strings carry the same control prefixes as every other in-game string (MES, the game's text markup): a leading <code>0x01</code> icon escape and <code>0xCE XX</code> colour-control bytes. Descriptions use the MES <code>0x7C</code> line-break token, decoded to <code>'\n'</code> by the parser. The parser strips control bytes (keeping printable ASCII) and trims whitespace. A handful of ids (<code>0x00</code>, <code>0x12</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code>) share one empty string - reserved / gap slots.</p>
-  <p>Id <code>0x1A</code> is not one of them. Its string is <code>C1 00 " Fist"</code>, the MES party-name substitution then the word, so it reads as the first hero's name (&ldquo;Vahn Fist&rdquo;). Ids <code>0x1C</code> (<code>C1 01 " Feral"</code>) and <code>0x20</code> (<code>C1 02 " Mace"</code>) take the same form for the second and third heroes, and a renamed hero's name goes in. The parser's <code>name</code> prints what retail prints; <code>pool_name</code> is the reading the randomizer pools and the gamedata join key on (no hero, and nothing for <code>0x1A</code>, which no pool holds), so a fixed seed's output does not move with it.</p>
+  <p>The strings carry the same control prefixes as every other in-game string (MES, the game's text markup): a leading <code>0x01</code> icon escape and <code>0xCE XX</code> colour-control bytes. Descriptions use the MES <code>0x7C</code> line-break token, decoded to <code>'\n'</code> by the parser. The parser strips control bytes (keeping printable ASCII) and trims surrounding whitespace.</p>
+  <p>A handful of ids (<code>0x00</code>, <code>0x12</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code>) share one empty string - reserved / gap slots - and decode to <code>None</code>.</p>
+  <h3 id="party-named-items">Three weapons are named after a hero</h3>
+  <table class="narrow">
+    <thead><tr><th>Id</th><th>String bytes</th><th>Hero substituted</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x1A</code></td><td><code>C1 00 " Fist"</code></td><td>first (&ldquo;Vahn Fist&rdquo;)</td></tr>
+      <tr><td><code>0x1C</code></td><td><code>C1 01 " Feral"</code></td><td>second</td></tr>
+      <tr><td><code>0x20</code></td><td><code>C1 02 " Mace"</code></td><td>third</td></tr>
+    </tbody>
+  </table>
+  <p>Each string is the MES party-name substitution <code>C1 XX</code> and then the word, so a renamed hero's name goes in.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: id <code>0x1A</code> is not an empty string</p>
+    <p>The <code>00</code> in <code>C1 00 " Fist"</code> is the substitution's argument, not a terminator.</p>
+  </aside>
+  <p>The parser offers two readings of these names:</p>
+  <ul class="bullets">
+    <li><code>ItemNameTable::name</code> prints what retail prints: the template hero name before a save's own names apply (<code>PARTY_NAMED_ITEMS</code>, <code>DEFAULT_PARTY_NAMES</code>). A host with a save in hand puts the renamed hero in.</li>
+    <li><code>ItemNameTable::pool_name</code> is the reading the randomizer pools and the curated gamedata join key on: no hero in a party-named weapon (<code>Feral</code>, <code>Mace</code>), and nothing at all for <code>0x1A</code>, which no pool holds.</li>
+  </ul>
+  <p>So a fixed seed's output does not move with what <code>name</code> prints, and a name a patch writes into one of these slots stands in both.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -65,7 +93,26 @@
   </table>
     </div>
   </details>
-  <p><strong>In the port:</strong> <code>legaia_game_tables::item_names::ItemNameTable</code> resolves the table from the executable through its PSX-EXE <code>t_addr</code> &rarr; file-offset map. Consumers: the web viewer's enemy table joins drop ids to names through the parser; the shop randomizer reads the price slot (<code>legaia_game_tables::item_names::price_slot</code> / <code>legaia_patcher::item_price</code>) to drop quest items from the for-sale pool and price chest-found equipment.</p>
+</section>
+
+<section class="doc-section" id="parser">
+  <h2>In the port</h2>
+  <p><code>legaia_game_tables::item_names::ItemNameTable</code> resolves the table from a <code>SCUS_942.54</code> image at runtime through its PSX-EXE <code>t_addr</code> &rarr; file-offset map, the same resolver the <a href="art-data.html#arts-name-table">arts-name table</a> uses in <code>legaia_art::arts_table</code>. The disc-gated <code>item_names_real</code> test pins a span of ids against the real executable.</p>
+  <ul class="bullets">
+    <li>The web viewer's enemy table joins drop ids to names through the parser.</li>
+    <li>The shop randomizer reads the price slot (<code>legaia_game_tables::item_names::price_slot</code> / <code>legaia_patcher::item_price</code>) to drop quest items from the for-sale pool and to give chest-found equipment a value.</li>
+  </ul>
+  <h3 id="pal-builds">The PAL executables</h3>
+  <p>The French, German and Italian executables carry the same table at a base that drifts per language. These are the bases the translation lift pins:</p>
+  <table class="narrow">
+    <thead><tr><th>Executable</th><th>Language</th><th>Table base</th></tr></thead>
+    <tbody>
+      <tr><td><code>SCES_019.44</code></td><td>French</td><td><code>0x80074C4C</code></td></tr>
+      <tr><td><code>SCES_019.45</code></td><td>German</td><td><code>0x80075360</code></td></tr>
+      <tr><td><code>SCES_019.46</code></td><td>Italian</td><td><code>0x80075130</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>ItemNameTable::from_exe</code> reads a build by its executable's name (<code>item_names::table_va_for_exe</code>) and keeps the accented letters of a PAL string through the font's Latin cell layout; the USA read stays plain ASCII.</p>
 </section>
 
 <section class="doc-section" id="see-also">

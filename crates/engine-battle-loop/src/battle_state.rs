@@ -88,6 +88,15 @@ pub struct StageCyclerSeed {
 /// (`BattleState::cell_restores`).
 pub type CellRestore = ((u16, u16, u16, u16), Option<Vec<u16>>);
 
+/// What a target step's cancel hands back ([`BattleState::target_step_pick`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetStepPick {
+    /// The item id the item window's target step was raised for.
+    Item(u8),
+    /// The spell id the magic window's target step was raised for.
+    Spell(u8),
+}
+
 /// Live battle session state: per-seat stat arrays, command / submenu sessions, flow + round state, tutorial, intro transition, escape timer, buffs, hit / effect queues and the end-of-battle latches.
 #[derive(Debug)]
 pub struct BattleState {
@@ -476,6 +485,25 @@ pub struct BattleState {
     /// meanwhile. The saved-chain list ([`crate::battle_state::BattleState::arts_menu`]) is the
     /// legacy path, kept reachable via `WorldToggles::arts_saved_list`.
     pub arts_input: Option<legaia_engine_battle::arts_command_input::ArtsCommandInputSession>,
+    /// The entry an abort closed, kept while its step's records leave: the
+    /// entry's cancel back to the ring or the attack-mode prompt (steps
+    /// `0xA` / `0x2F`) re-raises the four chips and the AP bar in mode `1`
+    /// (`1B/1 .. 1E/1`, `0F/1`), so they slide off the right and bottom
+    /// edges over [`Self::surface_hold_glide`] while the next surface comes
+    /// in. Dropped once that glide lands.
+    pub arts_input_closing:
+        Option<legaia_engine_battle::arts_command_input::ArtsCommandInputSession>,
+    /// The item window a cancel closed, kept while its step's records leave:
+    /// the cancel back to the ring (step `6`) re-raises the list and the
+    /// description (records `0x16` / `0x17`) in mode `1`, so they slide off
+    /// the right and left edges over [`Self::surface_hold_glide`] while the
+    /// ring comes in. The session stands as it was before the cancel. Dropped
+    /// once that glide lands.
+    pub item_menu_closing: Option<legaia_engine_menus::inventory_use::InventoryUseSession>,
+    /// The magic window a cancel closed (step `8`: records `0x18` / `0x19`
+    /// and the `Lv` / `MP` tabs `0x64` / `0x1F` in mode `1`), as
+    /// [`Self::item_menu_closing`].
+    pub spell_menu_closing: Option<legaia_engine_battle::battle_magic::BattleSpellSession>,
     /// The Triangle arts list's window after its entry ended, sliding out
     /// ([`legaia_engine_battle::arts_command_input::ArtsListWindow`]).
     pub arts_list_window: Option<legaia_engine_battle::arts_command_input::ArtsListWindow>,
@@ -751,10 +779,27 @@ pub struct BattleState {
     pub ring_open_glide: Option<legaia_engine_battle_vm::battle_commit_log::LogLaunch>,
     /// The glide every other surface's sub-draw step costs. `FUN_801D388C`
     /// runs a step on each `ctx[+0x06]` edge and each glides its records
-    /// sixteen vsyncs, and the port draws those surfaces at rest, so this
-    /// is the pad hold alone. Started by [`BattleState::start_surface_hold`];
-    /// the prompt's and the ring's own glides also carry their hold.
+    /// sixteen vsyncs: this is that glide's clock and the pad hold it
+    /// leaves, and [`Self::surface_step`] names the step whose records it
+    /// moves. Started by [`BattleState::start_surface_hold`] /
+    /// [`BattleState::start_surface_glide`]; the prompt's and the ring's own
+    /// glides also carry their hold.
     pub surface_hold_glide: Option<legaia_engine_battle_vm::battle_commit_log::LogLaunch>,
+    /// The sub-draw step ([`legaia_engine_battle::battle_hud_state::SUBDRAW_TABLE`])
+    /// whose records [`Self::surface_hold_glide`] carries, or `None` for a
+    /// hold whose step the port does not name. The HUD reads each record's
+    /// motion off it (`legaia_engine_battle_hud::surface_record_seat`).
+    pub surface_step: Option<u8>,
+    /// The item or spell a target step's cancel hands back to its window:
+    /// its name plate (record `0x3C`, raised by the target step's case code
+    /// on the trail) leaves upward while the arm's tab comes back down
+    /// (`3C/0` with `33/1` / `32/1` in steps `0x13`, `0x17`, `0x1E`, `0x1A`,
+    /// `0x1C`). Dropped once the step's records land.
+    pub target_step_pick: Option<TargetStepPick>,
+    /// [`Self::surface_step`] was named by the arm that raised the glide (a
+    /// commit), so the flow edge recorded after it - the ring's next tick -
+    /// does not rename it. Cleared once the glide lands.
+    pub surface_step_pinned: bool,
     /// `ctx[+0x06] = 0xFE` stored and its step's records still gliding: the
     /// `0xFE` arm (the action SM's start) runs on the first dispatched pass.
     pub round_armed: bool,
@@ -892,6 +937,17 @@ pub struct BattleState {
     /// (`World::tick_battle_separation`): retail runs it once a battle
     /// frame, so a per-vsync replay runs it on the frame's first tick.
     pub separation_frame: Option<u64>,
+    /// Per retail seat `0..7`: the colour word `+0x04` still read `0` when the
+    /// last pass's tint tween ran (`FUN_80050120`, after the separation pass
+    /// in `FUN_80046A20`). A hide's release (`+0x21C` cleared by an action
+    /// state) leaves the word at `0` through that pass's separation, which
+    /// gates on the word, and the tween raises it only after: the body joins
+    /// the separation a pass after its release (`World::latch_battle_tint_words`).
+    pub separation_tint_zero: [bool; 7],
+    /// The live-pair nudges the separation pass of frame
+    /// [`Self::separation_frame`] made, by engine slot. The pass's camera arm
+    /// read the pairs ahead of them (`World::battle_pre_separation_live`).
+    pub separation_nudges: Vec<(usize, i16, i16)>,
     /// Battle VRAM `MoveImage`s a stage module issued this frame, in order.
     /// Applied to the host's battle VRAM by
     /// `World::apply_battle_vram_moves`; cleared at battle
@@ -1012,6 +1068,12 @@ pub struct BattleState {
     pub shadow_price_due: bool,
     /// What that undone push stored.
     pub shadow_cost: u16,
+    /// The last ring push's raw cost (before the history's `0x2BC` clamp) and
+    /// what priced it, for the cast recorder: bit `0` a clip's polls loaded it,
+    /// `1` the census was set aside for the state's table, `2` an arm table's
+    /// step, `3` a command surface's work, `4` an `"ME"` decode, `5` a held
+    /// seek, `6` no census priced it. A diagnostic.
+    pub push_diag: (u16, u8),
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
@@ -1074,6 +1136,18 @@ pub struct BattleState {
     /// harness seats the recording's own pass count
     /// (`CastFxState::capture_read_seat`). No play path sets it.
     pub capture_read_frame_until: Option<u64>,
+    /// `0x8007BDB0`, the battle seek-ahead selector's latch: the clip its
+    /// last seek parked the drive on, `-1` once a gate has re-armed it
+    /// (`World::tick_voice_seek_selector`). A world stands it held, so a
+    /// battle seeded mid-action owes no seek until the next pick's side-band
+    /// stage re-arms it.
+    pub voice_seek_latch: i32,
+    /// The drive the selector's seek runs on, which state `0x0A`'s
+    /// `FUN_8003F2B8(1)` polls; [`Self::voice_seek_drive_at`] is the display
+    /// tick its `busy` was last counted down to.
+    pub voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive,
+    /// See [`Self::voice_seek_drive`].
+    pub voice_seek_drive_at: u64,
     /// The battle frame the frame driver's discarded `rand()` draw last ran
     /// on (`World::tick_battle_pass_draw`) - one draw a
     /// battle frame, however many vsyncs it spans.
@@ -1882,6 +1956,9 @@ impl BattleState {
             spell_menu: None,
             arts_menu: None,
             arts_input: None,
+            arts_input_closing: None,
+            item_menu_closing: None,
+            spell_menu_closing: None,
             arts_list_window: None,
             swing_costs: [[legaia_engine_battle::arts_command_input::FAVORED_COST; 4]; 3],
             flow: legaia_engine_battle_menus::battle_flow::BattleFlowState::Idle,
@@ -1926,6 +2003,9 @@ impl BattleState {
             round_prompt_glide: None,
             ring_open_glide: None,
             surface_hold_glide: None,
+            surface_step: None,
+            target_step_pick: None,
+            surface_step_pinned: false,
             round_armed: false,
             widget_glide_return: 0,
             widget_glide_latch: 0,
@@ -1952,6 +2032,8 @@ impl BattleState {
             backdrop_spin_frame: None,
             ghost_pass_frame: None,
             separation_frame: None,
+            separation_tint_zero: [false; 7],
+            separation_nudges: Vec::new(),
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
             cell_fx: Vec::new(),
@@ -1978,6 +2060,7 @@ impl BattleState {
             price_diag: None,
             shadow_price_due: false,
             shadow_cost: 0,
+            push_diag: (0, 0),
             me_decode_work: 0,
             cast_arm_pass: None,
             pending_frame_step: None,
@@ -1991,6 +2074,11 @@ impl BattleState {
             death_game_deal_seat: None,
             capture_read_until: 0,
             capture_read_frame_until: None,
+            voice_seek_latch: 0,
+            voice_seek_drive: legaia_engine_battle_vm::battle_cd_drive::CdDrive::at(
+                legaia_engine_battle_vm::battle_cd_drive::SIDE_BAND_LBA,
+            ),
+            voice_seek_drive_at: 0,
             pass_draw_frame: None,
             sm_pass_frame: None,
             surface_pass_frame: None,
@@ -2196,6 +2284,12 @@ impl BattleState {
         self.round_prompt_glide = None;
         self.ring_open_glide = None;
         self.surface_hold_glide = None;
+        self.surface_step = None;
+        self.target_step_pick = None;
+        self.surface_step_pinned = false;
+        self.arts_input_closing = None;
+        self.item_menu_closing = None;
+        self.spell_menu_closing = None;
         self.action_hud_wiped = false;
         self.action_hud_close = None;
         self.target_plate_cleared = false;

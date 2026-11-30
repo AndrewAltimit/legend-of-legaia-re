@@ -102,6 +102,31 @@ pub struct HostTraceFrame {
     /// the cursor auto-repeat counts on). A host that publishes or pumps on
     /// a tick the other does not parts here.
     pub pad: (u16, u16, u16),
+    /// The retail pad pump's whole state, folded: its edge words, the
+    /// 32-vsync history ring and the window kernel's cursor auto-repeat
+    /// (chord and count). A host that pumps, or resets the repeat, on a tick
+    /// the other does not parts here before any list's cursor steps on it.
+    pub pad_pump: u64,
+    /// The frame-step sequence: the step in force (`DAT_1F800393`), its
+    /// floor, the frame-cost model's price, the wall wait still owed, the
+    /// step the next frame resolves, and whether this vsync opened a game
+    /// frame. Two hosts that price a frame apart step apart here, ahead of
+    /// whatever the extra or missing pass then moves.
+    pub steps: (u8, u8, Option<i32>, Option<u8>, Option<u8>, bool),
+    /// What the frame-cost model prices the next field frame from, folded:
+    /// every [`FieldFrameFeatures`] term
+    /// (`World::field_frame_features`), `None` outside a priced mode or
+    /// before the camera has published a view. The model must read world
+    /// state only, so a term a host reports into it (the party readout's
+    /// decision, a drawn table's GPU time) parts here when the hosts differ.
+    ///
+    /// [`FieldFrameFeatures`]: legaia_engine_core::world::field_frame_cost::FieldFrameFeatures
+    pub cost: Option<u64>,
+    /// The field fog pool (`World::fog`), folded. Its render step runs in
+    /// each host's draw path (`BootSession::step_field_fog`), and the frame
+    /// price reads the quads it leaves, so a host that draws a frame the
+    /// other does not parts here.
+    pub fog: u64,
     /// What the scene's actors are bound to: which slots carry a model, the
     /// idle clip each plays and the pose it holds, the lead's locomotion
     /// clip (its slot, frame and walking flag), and every placed NPC's clip
@@ -249,6 +274,24 @@ pub fn sample<S: AudioSink>(session: &BootSession<S>) -> HostTraceFrame {
             world.input.pad_prev(),
             world.input.retail_pad().held as u16,
         ),
+        pad_pump: debug_digest(world.input.retail_pad()),
+        cost: world
+            .field_frame_priced_mode()
+            .then(|| world.field_frame_features())
+            .flatten()
+            .map(|f| debug_digest(&(f, world.field_cost_hud_drawn, world.field_drawn_table_cost))),
+        fog: debug_digest(&world.fog),
+        steps: {
+            let c = &world.clock;
+            (
+                c.frame_step,
+                c.frame_step_floor,
+                c.frame_cost,
+                c.pass_wait,
+                c.next_frame_step,
+                c.game_tick_fired,
+            )
+        },
         bindings: bindings_digest(world),
         switches: {
             let t = &world.toggles;
@@ -390,6 +433,10 @@ pub const CHANNELS: &[&str] = &[
     "shop",
     "naming",
     "pad",
+    "pad_pump",
+    "steps",
+    "cost",
+    "fog",
     "bindings",
     "battle_stage",
     "battle_bodies",
@@ -420,6 +467,10 @@ fn channel_equal(a: &HostTraceFrame, b: &HostTraceFrame, ch: &str) -> bool {
         "shop" => a.shop == b.shop,
         "naming" => a.naming == b.naming,
         "pad" => a.pad == b.pad,
+        "pad_pump" => a.pad_pump == b.pad_pump,
+        "steps" => a.steps == b.steps,
+        "cost" => a.cost == b.cost,
+        "fog" => a.fog == b.fog,
         "bindings" => a.bindings == b.bindings,
         "battle_stage" => a.battle_stage == b.battle_stage,
         "battle_bodies" => a.battle_bodies == b.battle_bodies,

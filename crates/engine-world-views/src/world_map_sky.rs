@@ -13,7 +13,7 @@
 //! [`Camera::globals`]. The top-view debug camera has no retail pose behind
 //! it and draws no band.
 
-use legaia_render_kernels::world_map_sky::{SKY_DIM_FLAG, SkySprite, sky_band_sprites};
+use legaia_render_kernels::world_map_sky::{SKY_DIM_FLAG, SkySprite, sky_band_sprites_spanning};
 
 use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
@@ -22,6 +22,17 @@ use legaia_engine_field::camera_frame::FieldCameraFrame;
 /// This frame's sky sprites, or none outside the overworld walk / timeline
 /// views.
 pub fn sky_band(world: &World, cam: &Camera, frame: &FieldCameraFrame) -> Vec<SkySprite> {
+    sky_band_spanning(world, cam, frame, 0)
+}
+
+/// [`sky_band`] over a view `extra` stage pixels wider than the display on
+/// each side (widescreen; `sky_band_sprites_spanning`).
+pub fn sky_band_spanning(
+    world: &World,
+    cam: &Camera,
+    frame: &FieldCameraFrame,
+    extra: i16,
+) -> Vec<SkySprite> {
     if !world.shows_overworld() {
         return Vec::new();
     }
@@ -31,5 +42,5 @@ pub fn sky_band(world: &World, cam: &Camera, frame: &FieldCameraFrame) -> Vec<Sk
         FieldCameraFrame::Venue(_) if world.pack_mode_on_overworld() => {}
         _ => return Vec::new(),
     }
-    sky_band_sprites(&cam.globals.0, world.system_flag_test(SKY_DIM_FLAG))
+    sky_band_sprites_spanning(&cam.globals.0, world.system_flag_test(SKY_DIM_FLAG), extra)
 }

@@ -6,6 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
+  <p>The Drake overworld, <code>map01</code>, is a hub: towns, caves and castles hang off it, and each one is a separate <em>scene</em> entered by stepping on a tile. A <em>leg</em> on this page is one such scene together with its way in and its ways out. An entrance is a script record in the scene's MAN; it ends in the scene-change op <code>0x3F</code> and can sit behind <a href="../reference/glossary.html#t-story-flag">story flags</a>.</p>
   <dl class="kv">
     <dt>Scope</dt><dd><code>map01</code>'s interior legs beyond the story spine (<code>town01 &rarr; map01 &rarr; keikoku</code>, <code>map01 &rarr; rikuroa / dolk &rarr; dolk2</code>): <code>cave01</code>, <code>vell</code>, <code>vozz</code>, <code>suimon</code>, <code>jou</code>, and the four-deep Drake Castle interior.</dd>
     <dt>Method</dt><dd>Decode each leg from disc bytes, then drive it in the engine: walk <code>town01 &rarr; map01</code>, step on the portal tile, confirm the scene loads with its MAN present.</dd>
@@ -16,6 +17,7 @@
 
 <section class="doc-section" id="sweep">
   <h2>The hub legs</h2>
+  <p>One row per leg: the <code>map01</code> tile that enters it, the record that carries the entrance, the size of the leg's own MAN, where its exits lead, and what gates it.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Leg</th><th>map01 tile</th><th>Entrance record</th><th>MAN partitions</th><th>Exits</th><th>Gate</th></tr></thead>
@@ -29,26 +31,50 @@
     </tbody>
   </table>
   </div>
-  <p>The only C1-gated <code>map01</code> entrance is <code>keikoku</code> (C1 = [<code>0x193</code>]); the conditional destinations are the <code>dolk</code> / <code>dolk2</code> switch on <code>0x142</code> and the two <code>suimon</code> arrival tiles on <code>0x27B</code>; <code>0x482</code> belongs to the mist-wall band records, which have no destination. <code>suimon</code> is also the only way from Rim Elm's side of <code>map01</code> to the Ravine mouths (<a href="world-map.html#walking">world map</a>).</p>
+  <p>Read across the hub, the gates sort into three kinds:</p>
+  <ul class="bullets">
+    <li>The only C1-gated <code>map01</code> entrance is <code>keikoku</code> (C1 = [<code>0x193</code>]).</li>
+    <li>The conditional destinations are the <code>dolk</code> / <code>dolk2</code> switch on <code>0x142</code> and the two <code>suimon</code> arrival tiles on <code>0x27B</code>.</li>
+    <li><code>0x482</code> belongs to the mist-wall band records, which have no destination.</li>
+  </ul>
+  <p><code>suimon</code> is also the only way from Rim Elm's side of <code>map01</code> to the Ravine mouths (<a href="world-map.html#walking">world map</a>).</p>
 </section>
 
 <section class="doc-section" id="depth">
   <h2>Story-load-bearing legs</h2>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Scene</th><th>What it gates</th><th>Records</th></tr></thead>
-    <tbody>
-      <tr><td><code>vozz</code></td><td><strong>The Ravine unlock.</strong> The only <code>0x193</code> SET on the disc is P1[7] (<code>51 93</code> at MAN <code>0xDA6</code>), one-shot-guarded on <code>0x2AC</code>.</td><td>P2[11..13] are self-latching one-shots: each record's C1 is the flag its own script sets - the canonical one-shot beat idiom.</td></tr>
-      <tr><td><code>jou</code></td><td><strong>The castle door.</strong> P2[5] (the <code>jouina</code> warp) sits behind C2 = [<code>0x44D</code>], set only by <code>jou</code>'s own opener chain P2[2] &rarr; P2[3] &rarr; P2[4], itself gated on <code>0x44B</code> (the Noa beat: <code>izumi</code> P1[15] / <code>noaru</code> P2[31]).</td><td>The door cutscene drives the player channel (<code>A2 F8 06</code> ExecMove + <code>C3 F8</code> HaltAcquire); the timeline stepper models the handshake so the record reaches its trailing <code>0x3F</code>. See <a href="cutscene.html">cutscene</a>.</td></tr>
-      <tr><td><code>cave01</code></td><td>Nine of 18 P2 records gated: six self-latch one-shots plus the longest ordered beat chain on a hub leg.</td><td>P2[13] (C1 <code>0x15E</code> / C2 <code>0x15D</code>) &rarr; P2[14] (C1 <code>0x169</code> / C2 <code>0x15E</code>) &rarr; P2[15] (C1 [<code>0x13</code>, <code>0x142</code>] / C2 <code>0x169</code>). Ungated P2[16] sets the <code>0x15D</code> entry key.</td></tr>
-      <tr><td><code>vell</code></td><td>P2[11] self-latches on <code>0x2AF</code>; P2[7] carries C1 = [<code>0x63A</code>, <code>0x7</code>] byte-identical to <code>vozz</code> P2[7].</td><td><code>0x63A</code>'s writers are late-game beats (post-Caruban <code>rikuroa</code>, <code>retockin</code>, <code>edretoin</code>), so the block passes on every first visit. Record 53 is a gate-4 trigger family over five scattered tiles, seen on no other leg.</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <p>Four legs carry gates one level in. A recurring shape is the <em>self-latching one-shot</em>: a record whose C1 is the flag its own script sets, so it runs once and then blocks itself.</p>
+
+  <h3><code>vozz</code>: the Ravine unlock</h3>
+  <ul class="bullets">
+    <li>The only <code>0x193</code> SET on the disc is P1[7] (<code>51 93</code> at MAN <code>0xDA6</code>), one-shot-guarded on <code>0x2AC</code>.</li>
+    <li>P2[11..13] are self-latching one-shots: each record's C1 is the flag its own script sets - the canonical one-shot beat idiom.</li>
+  </ul>
+
+  <h3><code>jou</code>: the castle door</h3>
+  <ul class="bullets">
+    <li>P2[5] (the <code>jouina</code> warp) sits behind C2 = [<code>0x44D</code>].</li>
+    <li><code>0x44D</code> is set only by <code>jou</code>'s own opener chain P2[2] &rarr; P2[3] &rarr; P2[4], itself gated on <code>0x44B</code> (the Noa beat: <code>izumi</code> P1[15] / <code>noaru</code> P2[31]).</li>
+    <li>The door cutscene drives the player channel (<code>A2 F8 06</code> ExecMove + <code>C3 F8</code> HaltAcquire); the timeline stepper models the handshake so the record reaches its trailing <code>0x3F</code>. See <a href="cutscene.html">cutscene</a>.</li>
+  </ul>
+
+  <h3><code>cave01</code>: the longest beat chain</h3>
+  <ul class="bullets">
+    <li>Nine of 18 P2 records gated: six self-latch one-shots plus the longest ordered beat chain on a hub leg.</li>
+    <li>The chain is P2[13] (C1 <code>0x15E</code> / C2 <code>0x15D</code>) &rarr; P2[14] (C1 <code>0x169</code> / C2 <code>0x15E</code>) &rarr; P2[15] (C1 [<code>0x13</code>, <code>0x142</code>] / C2 <code>0x169</code>).</li>
+    <li>Ungated P2[16] sets the <code>0x15D</code> entry key.</li>
+  </ul>
+
+  <h3><code>vell</code>: a gate that passes on every first visit</h3>
+  <ul class="bullets">
+    <li>P2[11] self-latches on <code>0x2AF</code>.</li>
+    <li>P2[7] carries C1 = [<code>0x63A</code>, <code>0x7</code>] byte-identical to <code>vozz</code> P2[7]. <code>0x63A</code>'s writers are late-game beats (post-Caruban <code>rikuroa</code>, <code>retockin</code>, <code>edretoin</code>), so the block passes on every first visit.</li>
+    <li>Record 53 is a gate-4 trigger family over five scattered tiles, seen on no other leg.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="castle">
   <h2>The Drake Castle interior</h2>
+  <p>The castle is a chain of rooms, each its own scene, entered through <code>jou</code>:</p>
   <ol class="steps">
     <li><b>jou</b><span>Castle grounds, MAN <code>[15, 8, 7]</code>; the door P2[5] sits behind <code>0x44D</code>.</span></li>
     <li><b>jouina</b><span>Not terminal: exits to <code>jou</code> and <code>jouinb</code>, both ungated; busy-latch C1 = [<code>0xF</code>].</span></li>
@@ -56,15 +82,21 @@
     <li><b>jouinc</b><span>MAN <code>[43, 18, 60]</code>; lists <code>jouinb</code> and <code>jouind</code>; most P2 records are door-choreography records behind the <code>0x00F</code> busy mutex.</span></li>
     <li><b>jouind</b><span>Per-visit door band on flags <code>0x4BE..0x4C2</code>; the next room, <code>jouine</code>, exits only through a movie.</span></li>
   </ol>
-  <p>Once the <code>0x44D</code> door is passed the deep castle is open, and the engine walks <code>jou &rarr; jouina &rarr; jouinb &rarr; jouinc</code> in one session. The door-record families are described on the <a href="script-vm.html">script VM</a> page.</p>
+  <p>Once the <code>0x44D</code> door is passed the deep castle is open, and the engine walks <code>jou &rarr; jouina &rarr; jouinb &rarr; jouinc</code> in one session.</p>
+  <p>The busy latch and the busy mutex are the same flag, <code>0xF</code> (<code>0x00F</code>), used as a lock: a door record cannot start while another is running. The door-record families are described on the <a href="script-vm.html">script VM</a> page.</p>
 </section>
 
 <section class="doc-section" id="pitfalls">
   <h2>Decoder pitfalls</h2>
-  <ul class="bullets">
-    <li><strong>Frame shift.</strong> CDNAME block numbers are raw TOC indices; the extraction frame is <code>raw - 2</code>. An unshifted window bleeds two entries into the next scene's block - which is how <code>dolk2</code> once appeared to share a MAN with <code>suimon</code>. In the retail frame <code>suimon</code> keeps its 2345-byte <code>[10,7,3]</code> MAN and <code>dolk2</code> resolves its own streaming carrier. Position law: <a href="../formats/scene-v12-table.html#embedded-man-over-read">scene-v12-table</a>.</li>
-    <li><strong>Partition asymmetry.</strong> A partition-1 destination scan under-reports doors carried only by P2 records (<code>jouinb</code>'s return door); a P2 walker or the strict portal-site join sees them.</li>
-  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Frame shift</p>
+    <p>CDNAME block numbers (CDNAME is the disc's table of named scene blocks) are raw TOC indices; the extraction frame is <code>raw - 2</code>. An unshifted window bleeds two entries into the next scene's block - which is how <code>dolk2</code> once appeared to share a MAN with <code>suimon</code>.</p>
+    <p>In the retail frame <code>suimon</code> keeps its 2345-byte <code>[10,7,3]</code> MAN and <code>dolk2</code> resolves its own streaming carrier. Position law: <a href="../formats/scene-v12-table.html#embedded-man-over-read">scene-v12-table</a>.</p>
+  </aside>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Partition asymmetry</p>
+    <p>A partition-1 destination scan under-reports doors carried only by P2 records (<code>jouinb</code>'s return door); a P2 walker or the strict portal-site join sees them.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -74,7 +106,7 @@
     <a href="world-map.html">World map</a>
     <a href="script-vm.html">Field/event VM</a>
     <a href="cutscene.html">Cutscenes</a>
-    <a href="../formats/scene-v12-table.html">Scene v12 table</a>
-    <a href="../formats/cdname.html">CDNAME</a>
+    <a href="../formats/scene-v12-table.html#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read">Scene v12 table</a>
+    <a href="../formats/cdname.html#numbering-space">CDNAME</a>
   </div>
 </section>

@@ -154,6 +154,18 @@ pub(super) fn project_intro_corner(rot: &GteMat3, tr: GteVec3, c: (i16, i16, i16
 /// draws first) then reproduces `AddPrim`'s prepend, which is what lands the
 /// shade set on top of its opaque siblings within a bucket.
 pub fn emit_tile(rec: &crate::battle_intro_tiles::TileRecord, prims: &mut Vec<ScreenPrim>) {
+    emit_tile_in_view(rec, 0, prims);
+}
+
+/// [`emit_tile`] in a view `extra` stage pixels wider than the display on
+/// each side (widescreen, `BattleIntro::set_view_widen`): the depth-cue
+/// leaf's off-screen reject takes the view's edges, so a tile flying out
+/// of the 4:3 column keeps drawing in the margin. `extra = 0` is retail's.
+pub fn emit_tile_in_view(
+    rec: &crate::battle_intro_tiles::TileRecord,
+    extra: i16,
+    prims: &mut Vec<ScreenPrim>,
+) {
     use crate::battle_intro_tiles::tile_face_quads;
     let Some(quads) = tile_face_quads(rec) else {
         return;
@@ -186,6 +198,7 @@ pub fn emit_tile(rec: &crate::battle_intro_tiles::TileRecord, prims: &mut Vec<Sc
                 far: 0,
                 max_sz: false,
             }),
+            extra,
             prims,
         );
     }
@@ -256,6 +269,7 @@ pub(super) fn push_ft4_quad(
     semi_transparent: bool,
     cull: CullMode,
     cue: Option<DepthCue>,
+    extra: i16,
     prims: &mut Vec<ScreenPrim>,
 ) -> bool {
     // `MAC0` is the low 32 bits of the cross product; the leaf ANDs each
@@ -283,9 +297,10 @@ pub(super) fn push_ft4_quad(
     }
     let color = match cue {
         Some(cue) => {
-            if offscreen(std::array::from_fn(|i| {
-                (p[i].xy.x as i16, p[i].xy.y as i16)
-            })) {
+            if offscreen_in_view(
+                std::array::from_fn(|i| (p[i].xy.x as i16, p[i].xy.y as i16)),
+                extra,
+            ) {
                 return false;
             }
             let c = |shift: u32| u32::from(dpcs((color >> shift) as u8, cue.far, cue.ir0));
@@ -314,12 +329,15 @@ pub(super) fn push_ft4_quad(
 
 /// The depth-cue leaves' screen reject `FUN_80044798`: a quad whose four
 /// corners all lie above row `0`, at or below row `0xF0`, at or left of
-/// column `0`, or at or right of column `0x140` is dropped.
-pub(super) fn offscreen(xy: [(i16, i16); 4]) -> bool {
+/// column `0`, or at or right of column `0x140` is dropped - at
+/// `extra = 0`. Widescreen widens the two column bounds by `extra` stage
+/// pixels each side (a draw-side reject, so it widens with the view).
+pub(super) fn offscreen_in_view(xy: [(i16, i16); 4], extra: i16) -> bool {
+    let (lo, hi) = (-extra, 0x140i16.saturating_add(extra));
     xy.iter().all(|c| c.1 < 0)
         || xy.iter().all(|c| c.1 >= 0xF0)
-        || xy.iter().all(|c| c.0 <= 0)
-        || xy.iter().all(|c| c.0 >= 0x140)
+        || xy.iter().all(|c| c.0 <= lo)
+        || xy.iter().all(|c| c.0 >= hi)
 }
 
 /// What `FUN_80043390` stages for its depth-cue bank, which it selects for a

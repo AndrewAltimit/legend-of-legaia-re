@@ -339,9 +339,10 @@ pub trait PrimHost {
     /// horizontal bar.
     ///
     /// (The retail allocator entry point for this is not yet pinned;
-    /// `FUN_80034B6C` was an earlier mis-guess - that address is a
-    /// one-instruction tail fragment of the number formatter
-    /// `FUN_80034B78`, not a packet allocator.)
+    /// `FUN_80034B6C` was an earlier mis-guess - that address is the
+    /// window-skin setter `sw a0,0x14c(gp); jr ra`, storing the nine-slice
+    /// style `gp[+0x14C]` that `FUN_8002C69C` draws with, not a packet
+    /// allocator.)
     fn prim_packet_alloc(&mut self, _packet_type: u8) {}
 
     /// Equivalent of `FUN_8002c69c(x, y, w, color)` - queue a horizontal

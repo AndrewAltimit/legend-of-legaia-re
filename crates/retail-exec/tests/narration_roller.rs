@@ -9,6 +9,7 @@
 
 use crate::common::{Rng, scus_cpu};
 use legaia_engine_field::cutscene_narration::{CutsceneNarration, RollerSeed};
+use legaia_scene_formats::cutscene_text::crawl_at;
 use psx_retail_exec::{A0, SP, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -50,30 +51,59 @@ fn the_narration_roller_matches_retail() {
     let mut rng = Rng(0x524F_4C4C);
     let (mut frames_run, mut completed, mut released, mut drawn, mut orphans) = (0, 0, 0, 0, 0);
     for block in 0..300 {
-        // Pages: `0x1F text 0x00`, some with no text.
+        // Pages: `0x1F text 0x00`, some with no text, some carrying a name
+        // escape `0xC1..=0xC7` and its operand, which may be any byte - the
+        // terminator `0x00` included (`C1 00` names the first member).
         let n_pages = rng.below(14) as usize;
-        let pages: Vec<String> = (0..n_pages)
+        let raw: Vec<Vec<u8>> = (0..n_pages)
             .map(|_| {
                 if rng.below(5) == 0 {
-                    String::new()
+                    Vec::new()
                 } else {
-                    (0..1 + rng.below(20))
-                        .map(|_| (0x20 + rng.below(0x5F)) as u8 as char)
-                        .collect()
+                    let mut t = Vec::new();
+                    for _ in 0..1 + rng.below(20) {
+                        if rng.below(6) == 0 {
+                            t.push(0xC1 + rng.below(7) as u8);
+                            t.push([0x00, 0x1F, 0x01, rng.next() as u8][rng.below(4) as usize]);
+                        } else {
+                            t.push((0x20 + rng.below(0x5F)) as u8);
+                        }
+                    }
+                    t
                 }
             })
             .collect();
         let mut bytes = vec![n_pages as u8];
         let mut starts = Vec::new();
-        for p in &pages {
+        for p in &raw {
             starts.push(BLOCK + bytes.len() as u32 + 1);
             bytes.push(0x1F);
-            bytes.extend_from_slice(p.as_bytes());
+            bytes.extend_from_slice(p);
             bytes.push(0);
         }
         for (i, b) in bytes.iter().enumerate() {
             cpu.mem.wr8(BLOCK + i as u32, *b);
         }
+        // The port's pages come from its own page reader over the same
+        // bytes, framed as the plain crawl op `[4C 80 N]`; its offsets are
+        // where retail's walk (`0x80037300..0x800373A8`, `0x800374D8..
+        // 0x80037544`, `0x800375B0..0x800375EC`) must land. The reader
+        // refuses an empty page, so a page with no text stays empty.
+        let pages: Vec<String> = raw
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                if p.is_empty() {
+                    return String::new();
+                }
+                let mut op = vec![0x4C, 0x80, 1, 0x1F];
+                op.extend_from_slice(p);
+                op.push(0);
+                let block = crawl_at(&op, 0).unwrap_or_else(|| panic!("page {i} {p:x?}"));
+                assert_eq!(block.pages[0].raw, *p, "page {i}");
+                block.pages[0].text.clone()
+            })
+            .collect();
         let seed = RollerSeed {
             top: [0x40, 0x20, 0x80, 0xB0][rng.below(4) as usize],
             slots: [8, 1, 2, 4, 6, 12][rng.below(6) as usize],

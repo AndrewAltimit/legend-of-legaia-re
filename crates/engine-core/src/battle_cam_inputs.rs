@@ -27,13 +27,24 @@ use legaia_engine_camera::projection;
 /// patient for the effect. A group code indexes no seat here; those keep the
 /// caster.
 ///
+/// The pass that leaves `0x40` frames the patient too: the arm's head arms
+/// `FUN_801D5854(target, 6)` (`0x801E4148`) ahead of the exit test, and the
+/// exit stores `0x50` (`0x801E4270`) and jumps to the state tail, so the
+/// Done band's case 6 on the caster is armed a pass later. Read off the live
+/// byte, that pass framed the caster and the Done band's turn ran a pass
+/// ahead of retail's (`ropeway_orb_pre_heal`, on the recording's steps).
+///
 /// REF: FUN_801E295C
 fn spirit_band_framed_slot(world: &World) -> u8 {
     use legaia_engine_battle_vm::battle_action::ActionState;
     let acting = ran_pass_actor(world);
     let state = world.battle_ctx.action_state;
+    let post_damage_exit = world.battle.sm_ran_state
+        == Some(ActionState::SpiritPostDamage.as_byte())
+        && state == ActionState::DoneCleanup.as_byte();
     if state != ActionState::SpiritFireDamage.as_byte()
         && state != ActionState::SpiritPostDamage.as_byte()
+        && !post_damage_exit
     {
         return acting;
     }
@@ -137,11 +148,13 @@ pub fn battle_cam_inputs(world: &World) -> script::BattleCamInputs {
             // 0x800) & 0xFFF`); the port keeps it in
             // `Actor::battle.facing_angle`.
             facing: i32::from(a.battle.facing_angle & 0xFFF),
-            world: [
-                a.move_state.world_x as f32,
-                a.move_state.world_y as f32,
-                a.move_state.world_z as f32,
-            ],
+            world: {
+                // The pair the SM's pass read, ahead of its separation nudge.
+                let (x, z) = world
+                    .battle_pre_separation_live(slot as usize)
+                    .unwrap_or((a.move_state.world_x, a.move_state.world_z));
+                [x as f32, a.move_state.world_y as f32, z as f32]
+            },
             height,
         })
     };
@@ -829,10 +842,14 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
             [x as f32, z as f32]
         });
     let monster = !seats.is_party(slot);
+    // The record's raw `+0x21` byte (`lbu v1,0x21(v0)` at `0x801DC7BC`), not
+    // the first live magic slot: a record whose `+0x21` is empty and whose
+    // `+0x22` holds `0x3A` takes the plain arm. No shipped record has that
+    // shape (the three `0x3A` monsters carry it in `+0x21`).
     let first_magic_3a = monster
         && a.battle_monster_id
             .and_then(|id| world.tables.monster_catalog.get(id))
-            .and_then(|d| d.magic_attacks.first().copied())
+            .map(|d| d.ai_bytes[1])
             == Some(0x3A);
     script::SpellCamInputs {
         case,
@@ -1072,6 +1089,7 @@ impl World {
                 yaw: c.yaw as f32,
                 tr: c.tr.map(|v| v as f32),
                 focus: c.focus.map(|v| v as f32),
+                roll: 0.0,
             };
         }
         self.battle
@@ -1112,6 +1130,32 @@ mod tests {
             world.advance_battle_pass();
             world.tick_battle_camera();
         }
+    }
+
+    /// `0x3F` and `0x40` frame the patient, and so does the pass that leaves
+    /// `0x40`: its head arms `FUN_801D5854(target, 6)` (`0x801E4148`) before
+    /// it stores `0x50` (`0x801E4270`). The Done band's own pass frames the
+    /// caster.
+    #[test]
+    fn the_post_damage_exit_pass_frames_the_patient() {
+        let mut world = World::new();
+        if world.actors.len() < 5 {
+            world.actors.resize_with(5, Default::default);
+        }
+        world.battle_ctx.active_actor = 3;
+        world.actors[3].battle.active_target = 4;
+        world.battle_ctx.action_state = 0x40;
+        world.battle.sm_ran_state = Some(0x40);
+        assert_eq!(spirit_band_framed_slot(&world), 4, "the band");
+        world.battle_ctx.action_state = 0x50;
+        assert_eq!(spirit_band_framed_slot(&world), 4, "the exit pass");
+        world.battle.sm_ran_state = Some(0x50);
+        world.battle_ctx.action_state = 0x51;
+        assert_eq!(spirit_band_framed_slot(&world), 3, "the Done band");
+        // Another band's exit into the Done band keeps the caster.
+        world.battle.sm_ran_state = Some(0x2E);
+        world.battle_ctx.action_state = 0x50;
+        assert_eq!(spirit_band_framed_slot(&world), 3, "a cast's exit");
     }
 
     /// The off-axis open is the port's judgement; the retail-faithful mode

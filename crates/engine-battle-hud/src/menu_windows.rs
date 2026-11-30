@@ -13,7 +13,11 @@ use legaia_engine_core::world::World;
 ///
 /// `None` while no Magic window is browsing (target select draws the
 /// HUD's target surfaces, not this window) or a dialogue box owns the
-/// frame.
+/// frame. Two glides draw it past that: a target step's (`0x19` / `0x1B` /
+/// `0x1F` re-raise records `0x18` / `0x19` and the tabs in mode `1`), with
+/// the hand on the chosen spell, and the cancel back to the ring (step `8`)
+/// on the window as it stood before the cancel
+/// (`BattleState::spell_menu_closing`).
 pub fn battle_spell_menu_model(
     world: &World,
 ) -> Option<legaia_engine_battle::battle_magic::BattleSpellMenuModel> {
@@ -24,9 +28,20 @@ pub fn battle_spell_menu_model(
     if world.dialog.current.is_some() || world.dialog.inline.is_some() {
         return None;
     }
-    let menu = world.battle.spell_menu.as_ref()?;
-    let SpellPhase::Select { cursor } = menu.phase else {
-        return None;
+    let leaving = crate::surface_record_leaving(world, 0x18);
+    let menu = match world.battle.spell_menu.as_ref() {
+        Some(m) => m,
+        None if leaving => world.battle.spell_menu_closing.as_ref()?,
+        None => return None,
+    };
+    let cursor = match menu.phase {
+        SpellPhase::Select { cursor } => cursor,
+        SpellPhase::Targeting { spell_id, .. } | SpellPhase::SweepConfirm { spell_id, .. }
+            if leaving =>
+        {
+            menu.spells.iter().position(|s| s.id == spell_id)? as u8
+        }
+        _ => return None,
     };
     let ra_seru = |id: u8| legaia_engine_menus::pause_screens::RA_SERU_SPELL_IDS.contains(&id);
     let rows = menu
@@ -107,7 +122,15 @@ pub fn battle_item_menu_model(
     if world.dialog.current.is_some() || world.dialog.inline.is_some() {
         return None;
     }
-    let menu = world.battle.item_menu.as_ref()?;
+    // The cancel back to the ring (step `6`) sends the window off as it
+    // stood before the cancel (`BattleState::item_menu_closing`).
+    let menu = match world.battle.item_menu.as_ref() {
+        Some(m) => m,
+        None if crate::surface_record_leaving(world, 0x16) => {
+            world.battle.item_menu_closing.as_ref()?
+        }
+        None => return None,
+    };
     let view = menu.menu_view();
     let description = view.selected_id.and_then(|id| {
         world.pack_alias_description(id).or_else(|| {

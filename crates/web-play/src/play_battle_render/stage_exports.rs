@@ -246,11 +246,12 @@ impl LegaiaRuntime {
             return Vec::new();
         }
         let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        legaia_engine_battle_vm::battle_ground_grid::cell_mask(
+        legaia_engine_battle_vm::battle_ground_grid::cell_mask_spanning(
             &self.battle_cam_pose(),
             BATTLE_WORLD_SCALE,
             cells,
             cells,
+            legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
         )
     }
 

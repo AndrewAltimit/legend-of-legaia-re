@@ -507,6 +507,19 @@ pub struct BattleHudFrame<'a> {
     /// `engine-battle-hud::battle_breadcrumb_third_tab`). Drawn only
     /// with [`Self::begin_tab`], abutting the plaque's right cap.
     pub third_tab: Option<&'a str>,
+    /// The third tab's glide onto the trail while its sub-draw step runs:
+    /// `(seat it rose on, elapsed, total)` in placement-record space - the
+    /// chosen arm's own seat, so the chip flies from the ring to the trail
+    /// (`engine-battle-hud::battle_third_tab_glide`). `None` at rest.
+    pub third_tab_glide: Option<((i32, i32), u8, u8)>,
+    /// The tab a target step sends off the top beside the third tab - the
+    /// arm's tab as a target step opens, the chosen name as it cancels - as
+    /// `(label, dy)` from the third tab's rest
+    /// (`engine-battle-hud::battle_third_tab_glide`). `None` at rest.
+    pub third_tab_outgoing: Option<(&'a str, i32)>,
+    /// The third tab is a target step's name plate (the item's or spell's
+    /// name), sized to its label rather than the arm tab's `0x30`.
+    pub third_tab_measured: bool,
     /// The art / spell / item name retail draws under the action
     /// (placement records 76 / 77): centred on `x = 0xA0` by
     /// [`crate::battle_name_banner::banner_x`], pen row `148`.
@@ -556,6 +569,10 @@ pub struct BattleHudFrame<'a> {
     /// The name the cursor just left (placement record `0x2A`) and its
     /// badge, sliding out under [`Self::target_select_glide`].
     pub target_select_outgoing: Option<(&'a str, Option<u8>)>,
+    /// [`Self::target_select`] is on its way back off (`29/1`): it walks
+    /// from its rest seat to the seat it slid in from, under
+    /// [`Self::target_select_glide`].
+    pub target_select_leaving: bool,
     /// The full-width message bar (HUD element `0x5B`, placement record 91 -
     /// `(16, 236)` sliding to `(16, 194)`, width 288): the steal / stolen-item
     /// caption `engine-battle-hud::battle_message_bar` names. It takes

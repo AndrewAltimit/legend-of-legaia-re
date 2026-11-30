@@ -180,6 +180,17 @@ impl BakaFight {
             self.special_fx(slot, attack);
         }
         self.step_clip(slot, frame_step, true);
+        // The pause gate `DAT_801DBEC4`, on the logic half's way out: the
+        // player's tick raises it on the idle clip (`actor+0x5C` one past
+        // `block+0x14`) and drops it on any other (`0x801D47FC..0x801D4824`,
+        // seat `0` only); either tick drops it while its own or the other
+        // seat's knockdown latch `+0x2C` is up (`0x801D4828..0x801D4848`).
+        if slot == 0 {
+            self.pause_gate = self.motion[0].record == 0;
+        }
+        if self.f[slot].committed || self.f[other].committed {
+            self.pause_gate = false;
+        }
     }
 
     /// The clip selector's advance at the record's speed, with the pre-step

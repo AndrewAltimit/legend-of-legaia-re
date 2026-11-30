@@ -10,8 +10,8 @@ Implementation: `crates/overlay-images/src/overlay_ptr_table.rs`.
 +0x00   u32  ptr_0      ; address in 0x801C0000..=0x801FFFFF (overlay window)
 +0x04   u32  ptr_1      ; same range
 ...
-+N*4    u32  ptr_{N-1}  ; last pointer (still in range)
-+(N+1)*4 ...            ; first non-pointer u32 (typically MIPS code, sometimes
++(N-1)*4 u32 ptr_{N-1}  ; last pointer (still in range)
++N*4    ...             ; first non-pointer u32 (typically MIPS code, sometimes
                         ; a `jr ra; nop` stub or a leading ASCII string)
 ```
 

@@ -16,6 +16,11 @@ pub struct BattleCamPose {
     /// in retail; held un-negated here). `FUN_801D829C` tweens it on the same
     /// clock as the rotation and translation trios.
     pub focus: [f32; 3],
+    /// Roll, 12-bit units (`0x8007B794`): the third angle the camera matrix
+    /// build `FUN_80026988` reads (`R = Rx(pitch) * Ry(yaw) * Rz(roll)`,
+    /// called from `FUN_800172C0`). Only PROT 0928's arms 3 and 4 store one in
+    /// battle; every other battle shot leaves it at `0`.
+    pub roll: f32,
 }
 
 // ---------------------------------------------------------------------------
@@ -77,8 +82,8 @@ pub use crate::psx_camera::mat4_mul as mat_mul;
 /// The full battle view-projection for one [`BattleCamPose`], column-major -
 /// the shared rendition of the native window's `psx_camera_mvp` composition
 /// specialised to the battle camera (`battle_dome_camera_mvp`): retail GTE
-/// `screen = H * (R*(v - focus) + TR) / Ze` with `R = Rx(pitch)*Ry(yaw)`
-/// (12-bit angles, roll never staged by the battle phase script), `H = 256`,
+/// `screen = H * (R*(v - focus) + TR) / Ze` with `R = Rx(pitch)*Ry(yaw)*Rz(roll)`
+/// (12-bit angles; the roll is `0` but for PROT 0928's sweep), `H = 256`,
 /// PSX screen `+Y` down over the 320x240 frame, X corrected so the 4:3
 /// retail framing holds at any viewport aspect.
 ///
@@ -100,15 +105,14 @@ pub use crate::psx_camera::mat4_mul as mat_mul;
 /// world-scale composition).
 pub fn battle_vp(pose: &BattleCamPose, world_scale: f32, aspect: f32) -> [f32; 16] {
     let to_rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
-    // The focus targets the world-scaled actor stage (see the doc above), and
-    // the battle phase script never stages a roll. Everything else - the
-    // `Rx*Ry*Rz` build, the eye-space translation, the PSX projection with its
+    // The focus targets the world-scaled actor stage (see the doc above).
+    // Everything else - the `Rx*Ry*Rz` build, the eye-space translation, the PSX projection with its
     // `GTE_OFY` bias, and the trailing `scale(1,-1,1)` that cancels the
     // per-model Y-flip - is the one shared retail camera kernel.
     crate::psx_camera::psx_camera_vp(
         to_rad(pose.pitch),
         to_rad(pose.yaw),
-        0.0,
+        to_rad(pose.roll),
         GTE_H,
         pose.tr,
         [
@@ -127,7 +131,7 @@ pub fn battle_vp(pose: &BattleCamPose, world_scale: f32, aspect: f32) -> [f32; 1
 /// `raw_pos` is in raw retail battle units (Y down, the actor's `+0x14`
 /// trio); both it and the focus are lifted by `world_scale` exactly as
 /// [`battle_vp`] lifts them, and the depth is the third row of
-/// `R * (s*p - s*focus) + tr` with `R = Rx(pitch) * Ry(yaw)`. Measured
+/// `R * (s*p - s*focus) + tr` with `R = Rx(pitch) * Ry(yaw) * Rz(roll)`. Measured
 /// against the stored `+0x34` of the battle bodies in the catalogued battle
 /// states (camera trio `0x8007B790`, translation `0x800840B8`, focus
 /// `0x80089118` negated, position `node[+0x14]`): 296 of 379 within two
@@ -135,9 +139,11 @@ pub fn battle_vp(pose: &BattleCamPose, world_scale: f32, aspect: f32) -> [f32; 1
 /// globals or the body moved after the frame drew it.
 pub fn battle_view_depth(pose: &BattleCamPose, world_scale: f32, raw_pos: [f32; 3]) -> f32 {
     let to_rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
-    let (sa, ca) = to_rad(pose.pitch).sin_cos();
-    let (sb, cb) = to_rad(pose.yaw).sin_cos();
-    let row = [-ca * sb, sa, ca * cb];
+    // The third row of `R = Rx(pitch) * Ry(yaw) * Rz(roll)` (column-major
+    // `r[c * 4 + 2]`); with no roll it is `[-cos p sin y, sin p, cos p cos y]`.
+    let r =
+        crate::psx_camera::camera_rotation(to_rad(pose.pitch), to_rad(pose.yaw), to_rad(pose.roll));
+    let row = [r[2], r[6], r[10]];
     let v = [
         (raw_pos[0] - pose.focus[0]) * world_scale,
         (raw_pos[1] - pose.focus[1]) * world_scale,

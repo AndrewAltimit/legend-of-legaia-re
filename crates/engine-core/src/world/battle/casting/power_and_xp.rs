@@ -512,11 +512,11 @@ pub(in crate::world) fn seru_module_heal(
     }
 }
 
-/// The differentials that run a summon image beside the band with the
-/// damage wrapper `FUN_801DD0AC` stubbed: each roll a module makes on seat
-/// `target` takes the value the stub returned retail for the same call, so
-/// the module's own HP arithmetic (its quartering, floors and `HP - 1`
-/// clamps) is compared on equal rolls.
+/// The differentials that run a summon or capture image beside the band with
+/// its damage wrapper (`FUN_801DD0AC`, `FUN_801DD4B0`, `FUN_801DD6B4`)
+/// stubbed: each roll a module makes on seat `target` takes the value the
+/// stub returned retail for the same call, so the module's own HP arithmetic
+/// (its quartering, floors and `HP - 1` clamps) is compared on equal rolls.
 #[cfg(feature = "test-drivers")]
 pub mod summon_roll_override {
     use std::cell::RefCell;

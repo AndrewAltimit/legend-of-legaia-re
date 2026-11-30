@@ -507,7 +507,13 @@ impl PlayWindowApp {
             ),
             // The floating value readout needs the struck actor's projected
             // screen position, which only a host holding the camera has.
-            value_readout: self.battle_value_readout_prims(fx_cam),
+            // It is laid out in stage coordinates, so it takes the 4:3
+            // projection the page's layout takes: the widescreen camera's
+            // clip x is the stage's over `view_widen` (horizontal-plus), and
+            // a widened camera shrank every numeral cell by that factor.
+            value_readout: self.battle_value_readout_prims(
+                Mat4::from_scale(Vec3::new(self.view_widen(), 1.0, 1.0)) * fx_cam,
+            ),
             dance_countin: legaia_engine_screens::minigame_hud::dance_countin_prims(
                 &self.session.host.world.minigames,
             ),

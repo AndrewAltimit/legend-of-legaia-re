@@ -1,0 +1,228 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; <a href="script-vm-internals.html">internals</a> &middot; dialogue</div>
+  <h1>Field dialogue: an interaction pipeline, not an opcode</h1>
+  <p class="lede">The field script VM has no opcode that prints a line of dialogue. This page is the reference depth on how talking to an NPC works instead, split out of the <a href="script-vm-internals.html">script VM internals</a>. Read the <a href="script-vm.html#dialogue">tour&rsquo;s dialogue section</a> first.</p>
+</header>
+
+<section class="doc-section" id="field-dialogue-has-no-opcode">
+  <h2>Field dialogue: an interaction pipeline, not an opcode</h2>
+  <p>There is <strong>no dedicated "open dialogue" field-VM opcode.</strong> Talking to a field NPC is the <strong>interaction pipeline</strong>, not a text-carrying instruction. It has three stages.</p>
+  <ol class="seq">
+    <li><strong>Trigger.</strong> The touch or button-press interaction: the entity state machine <code>FUN_801DA51C</code> resumes the touched actor's parked script. The facing probe <code>FUN_801CF9F4</code> picks the actor (<a href="field-locomotion.html">field locomotion</a>). No field-VM opcode is involved.
+      <p>Op <code>0x3E</code> in particular is not the trigger. With <code>op0 &lt; 100</code> it is the <a href="script-vm-opcodes.html#0x3e-scripted-battle-op0--100">scripted-battle install</a>: the pointer it writes into <code>sys_ctx[+0x94]</code> is a <strong>formation-table</strong> row, not an interaction script. With <code>op0 &gt;= 100</code> it is the door-warp. <code>0x3F</code> is the named scene-change.</p>
+    </li>
+    <li><strong>Text source.</strong> The dialogue text is the <strong>actor's own inline interaction-script MES</strong> at <code>actor[+0x90] + actor[+0x9e]</code>: the actor's script buffer base plus the running text offset. <code>FUN_80039b7c</code> confirms it, setting the pager's text pointer <code>_DAT_801f3538 = *(actor+0x90) + (short)*(actor+0x9e)</code>. This is the same <code>0x1F</code>-lead / glyph stream the placement classifier finds structurally.</li>
+    <li><strong>Display.</strong> The per-frame <strong>actor-dialog state machine <code>FUN_80039b7c</code></strong> advances <code>actor[+0x9c]</code> through <code>0 &rarr; 1 &rarr; 2</code> in lockstep with the pager state <code>_DAT_801f2734</code>. It walks MES glyph bytes (the <code>0xC0</code>-stride / <code>&lt; 0x20</code>-terminator rule) and feeds the <strong>dialog pager <code>FUN_801D84D0</code></strong> (line-pointer array <code>&amp;DAT_801f3540[line]</code>, line count <code>_DAT_801f2740</code>). <code>FUN_80039b7c</code> runs per frame, per entity, from the entity state machine <code>FUN_801DA51C</code>'s interaction tail.</li>
+  </ol>
+
+  <h3 id="the-port-of-the-dialog-state-machine">The port drives the script through the real VM</h3>
+  <p>The engine ports the state machine as <code>engine_field::inline_dialogue</code> / <code>World::step_inline_dialogue</code> (PORT <code>FUN_80039b7c</code>). It drives the actor's inline interaction script through the <strong>real field VM</strong> (<code>vm::field::step</code>):</p>
+  <ul class="bullets">
+    <li>it executes the control bytecode between text segments (story-flag tests, <code>SET</code>/<code>CLEAR</code>, scene changes);</li>
+    <li>it pauses at each <code>0x1F</code> segment to show a box;</li>
+    <li>it applies a menu choice's relative jump (<code>FUN_80038050</code>), so the branch handler's side effects run before its reply.</li>
+  </ul>
+  <p>The path is gated by <code>World::toggles.use_vm_dialogue</code>. It is off in a bare <code>World</code> (unit-test worlds keep the simple path) and set on by both play hosts: native <code>play-window</code>, where <code>--simple-dialogue</code> opts back into the simplified <code>OwnedDialogPanel</code> typewriter, and the browser play page. The pager is on <a href="../formats/mes.html#dialog-window-pager-fun-801d84d0">MES: the dialog-window pager</a>.</p>
+
+  <h3 id="interaction-records-are-resident-conversation-drivers">Interaction records are resident conversation drivers</h3>
+  <p>Each story-state branch exits by jumping to a shared tail that loops back to the top selector, and retail parks the context there until the next talk. town01's Val record is the shape: "hands are full" sets its own one-shot SysFlag, the next talks give "(Silence)", then the permanent line.</p>
+  <p>The port's runner ends one conversation pass at that loop-back, rather than replaying the branch forever. The loop-back is a VM <code>Advance</code> jumping backward onto an already-executed PC (<code>InlineDialogue::visited</code>). The map is cleared on every picker commit, so menu records that re-emit their menu by jumping back after a branch reply still cycle.</p>
+  <p>A picker commits only on a frame <strong>after</strong> the one it opened on. Retail opens the menu in one dialog state (<code>0x11</code> / <code>0x12</code>) and reads the choice in the next, so a confirm held or mashed through the prompt's typewriter cannot pick option 0 unseen. On Tetsu's Rim Elm record that pick is "I want to hear about Biron", which re-enters the same speech.</p>
+  <p class="provenance">Oracle: the disc-gated <code>npc_conversation_terminates</code>.</p>
+
+  <h3 id="the-interaction-cursor-one-record-two-consecutive-scripts">The interaction cursor: one record, two consecutive scripts</h3>
+  <p>A partition-1 placement record is a single byte stream carrying <strong>two</strong> consecutive scripts under <strong>one</strong> cursor, and the split is what decides where an interaction begins. The <a href="script-vm.html#record-anatomy">tour</a> draws the record.</p>
+  <ol class="seq">
+    <li>The scene setup spawns one script context per record (<code>FUN_8003A1E4</code>: buffer base <code>actor[+0x90]</code>, PC <code>actor[+0x9E]</code>).</li>
+    <li>That context runs the record's <strong>spawn section</strong> (class-flag setup, the initial camera / seat pokes) and stops at the first raw <code>0x21</code>.</li>
+    <li><code>FUN_80039B7C</code> state 0 then resumes <em>the same</em> <code>actor[+0x9E]</code> on an interaction.</li>
+  </ol>
+  <p>So the interaction begins <strong>one instruction past the spawn terminator</strong>, never at the record's <code>script_pc0</code>.</p>
+  <p>The terminator is explicit in the state machine's own run loop. <code>s4</code> holds <code>0x21</code> across the dispatcher call, and <code>beq s0,s4</code> at <code>0x80039E20</code> breaks on it. The break comes <em>after</em> the delay slot <code>sh a1,0x9e(s2)</code> has already stored the forwarded PC, so the cursor left behind points past the byte. The arm it breaks to (<code>0x80039E5C</code>, <code>a2 == 0x21</code>) is the conversation-end teardown, not the pager. The same raw-<code>0x21</code> rule is <code>FUN_8003CF7C</code>'s run-to-next-text helper.</p>
+
+  <h4 id="a-minigame-door-is-not-a-special-case">A minigame door is an ordinary member of the pipeline</h4>
+  <p>Nothing in the state machine gates on the record containing text. A record whose interaction section is camera work, an affordability check and a <code>0x3E</code> door warp runs exactly the way a talk NPC's does. That is why a <strong>minigame door is not a special case</strong> of the interaction pipeline but an ordinary member of it.</p>
+  <p><code>koin1</code>'s cabinets are the clearest shape: the spawn section, then a cross-context player <code>EXEC_MOVE</code>, camera framing, a <code>0x4E</code> sub-9 compare of the coin bank against <code>1</code>, a fade, and the <code>0x3E</code> warp. The record's <em>first</em> <code>0x1F</code> segment is the "no tokens" line the <strong>failed</strong> compare jumps to.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Entering at <code>script_pc0</code></p>
+    <p>Doing so trips the spawn terminator on the first step, and a port that then falls through to the first text segment skips the entire interaction section. For a door, that goes straight into its refusal branch.</p>
+  </aside>
+  <p>The engine derives the cursor structurally instead (<code>man_field_scripts::placement_interaction_entry_pc</code>). The walk is bounded by the first text segment, so it can never desync inside message bytes and read an ASCII <code>!</code> as a terminator.</p>
+
+  <h4 id="the-port-applies-it-to-every-placement">The port applies the cursor to every placement, talk NPCs included</h4>
+  <p>Entering a talk record at <code>script_pc0</code> would re-run its spawn section on every talk (its seat pokes, and any story-flag write it carries), then trip the terminator and fall through to the first line, skipping the record's own segment-selection prologue.</p>
+  <p><code>kor5</code>'s <code>P1[2]</code> is the flag-write case. Its spawn section is <code>0x25</code>, <code>SET 0x619</code>, a <code>CamCfg</code>, <code>0x21</code>: a flag retail writes only at scene load.</p>
+  <p>The two entry points are:</p>
+  <dl class="kv stack terms">
+    <dt><code>placement_interaction_record</code></dt><dd>The cursor; the interaction dispatch.</dd>
+    <dt><code>placement_inline_prologue</code></dt><dd><code>script_pc0</code>, for whole-record disc sweeps.</dd>
+  </dl>
+
+  <h4 id="the-cursor-is-the-load-slices-and-it-moves">The cursor is the load slice's, and it moves</h4>
+  <p>The spawn section stops at the first <code>0x21</code> it <em>executes</em>, which is not the first one in the bytes when the section is flag-dispatched. The pickup spots are the common shape. <code>dolk2</code> <code>P1[70]</code>, the Platinum Card, reads:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Bytes</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>25</code></td><td>Spawn-section marker</td></tr>
+      <tr><td>a flag test</td><td>Its taken arm is the next row</td></tr>
+      <tr><td><code>31 03</code>, <code>21</code></td><td>The retire bit, then the stop</td></tr>
+      <tr><td><code>26 05 00</code></td><td>The jump over that arm</td></tr>
+      <tr><td><code>4C 40 ..</code>, <code>21</code></td><td>The fresh-visit stop</td></tr>
+      <tr><td><code>51 14</code>, <code>39 81</code>, <code>36 00 80 2C 00</code></td><td>The grant's flag, the grant and the item-get cue</td></tr>
+      <tr><td>text</td><td>The "now has" box</td></tr>
+    </tbody>
+  </table>
+  <p>On a fresh visit the cursor rests past the second <code>0x21</code>, on <code>51 14</code>. A structural scan that takes the first <code>0x21</code> lands in the taken arm and trips its terminator, and a port that falls through to the first box skips the flag, the item and the cue.</p>
+  <p>The talk also leaves the cursor where it ended, so the next touch runs what follows:</p>
+  <ul class="bullets">
+    <li>A chest ends its talk on <code>39 &lt;item&gt;</code>, <code>50 &lt;flag&gt;</code>, <code>21</code>, with a <code>26</code> to its "The treasure chest is empty!" loop behind it.</li>
+    <li>A pickup spot ends on <code>21</code>, <code>21</code>, <code>26 FE FF</code>, so the second touch is silent.</li>
+  </ul>
+  <p>Restarting every talk at the scan's entry re-ran the grant.</p>
+  <p>The engine port, in three parts (<code>InlineDialogPrologue::resume</code>):</p>
+  <ul class="bullets">
+    <li>The spawn pre-run hands a clean stop (an executed raw <code>0x21</code>, or a text lead) to the talk as its entry.</li>
+    <li>A talk that ends on an executed <code>0x21</code> writes its cursor back.</li>
+    <li>A talk run from either cursor ends on an executed <code>0x21</code> before any box, as the state machine does, rather than falling back to the first segment.</li>
+  </ul>
+  <p>The static scan stays the entry for a record whose load slice does not run (its first opcode is not <code>0x24</code> / <code>0x25</code>) or stops on a halt, and only that entry keeps the fallback.</p>
+  <p>A record that tests where the player stands before it speaks is therefore silent from anywhere else, on the first talk as on any other. <code>rayman</code> <code>P1[44..=46]</code> open on <code>CD F8 6B 46 6B 50</code> (column 107, rows 70..=80) and skip to their closing <code>0x21</code> outside it.</p>
+  <p class="provenance">Pinned disc-wide by <code>engine-scene-host/tests/field_pickup_once_disc.rs</code>.</p>
+
+  <h4 id="which-talkers-say-nothing">Which talkers say nothing</h4>
+  <p>A disc sweep talks to every talkable placement of every field scene from every standable tile around it, under a cold flag bank and under the bank of each milestone of the playthrough spine (<code>engine-scene-host/tests/field_talker_sweep_disc.rs</code>). The talks that open no box where a first-segment fallback would have opened one belong to nineteen records, and each is silent by its own bytes. They fall into three shapes.</p>
+  <dl class="kv stack terms">
+    <dt>A player box test ahead of every line</dt>
+    <dd>Records: <code>rayman</code> <code>P1[44..=46]</code>, <code>doman</code> <code>P1[18]</code>, <code>station3</code> <code>P1[4]</code>. At the cursor, <code>CD F8 x0 z0 x1 z1</code> skips to the closing <code>0x21</code> from outside the box: the three on <code>rayman</code>'s ledge from column <code>107</code>, the research centre's desk from its two front tiles <code>(40..=41, 81)</code>, the station poster from <code>(80..=81, 37..=38)</code>.</dd>
+    <dt>No text at all</dt>
+    <dd>Records: <code>bylon</code> <code>P1[39]</code>, <code>P1[41]</code>, <code>P1[42]</code>; <code>edbylon</code> <code>P1[27]</code>, <code>P1[29]</code>, <code>P1[30]</code>. At the cursor: <code>31 1D</code>, <code>31 00</code>, <code>31 1F</code>, <code>4C 42 50 ..</code>, <code>38 82 00</code>, then a <code>21</code> / <code>26 FE FF</code> park. The fallback's "first segment" was the <code>1F</code> operand of <code>31 1F</code> read as a text lead.</dd>
+    <dt>A story-flag test that jumps to a bare <code>0x21</code></dt>
+    <dd>Records: <code>concnow</code> <code>P1[12]</code>, <code>P1[13]</code> (<code>75 F8</code>); <code>dolk</code> <code>P1[27]</code> (<code>71 7B</code> / <code>71 78</code> / <code>71 42</code>); <code>station3</code> <code>P1[6]</code>, <code>P1[8]</code> (<code>73 8F</code>); <code>town0b</code> <code>P1[36]</code>, <code>town0c</code> <code>P1[21]</code> (<code>75 C4</code>); <code>vell</code> <code>P1[3]</code> (<code>72 B0</code> behind its box test). The record has nothing to say once the flag is up, and loops back to the test.</dd>
+  </dl>
+  <p>The cursor each of them starts from is one past the spawn section's executed <code>0x21</code>, and the retail save states that hold those scenes carry the same word at <code>actor[+0x9E]</code>. The comparison holds disc-wide: over the library's retail field states, every placement nobody has talked to and no cutscene is driving holds the cursor the engine's pre-run leaves.</p>
+
+  <h4 id="one-talker-has-no-pre-run-cursor">One talker has no pre-run cursor</h4>
+  <p><code>dolk2</code> <code>P1[13]</code> opens on <code>38 87 00</code> (face the compass point) rather than <code>24</code> / <code>25</code>. The load slice's first-opcode gate (<code>0x8003A480..0x8003A48C</code>) skips it, and its cursor stays on that first opcode: the capture <code>dolk2_field_door_hop</code> holds <code>+0x9E = 9</code>.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Run from there, a first talk executes the <code>38</code> and the <code>21</code> behind it and ends with nothing said, and the second talk speaks <em>(inferred from the cursor and the state machine's run loop; no film of the two presses)</em>.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port enters it at the static scan's estimate, one past that <code>21</code>, and speaks on the first press. It is the one place the port keeps the kinder reading over retail's, pinned by the same test file.</dd>
+  </dl>
+
+  <h4 id="the-engine-keeps-one-cursor-in-two-places">The engine keeps the one cursor in two places</h4>
+  <p>The two places are the placement channel's (which an engagement and the return from a talk-staged battle run as the interaction timeline) and the talk record's. Every end writes both.</p>
+  <p><code>town01</code>'s Tetsu (<code>P1[10]</code>) needs it. The spar's return runs his context from <code>+0x7FB</code> through <code>72 27 05 00</code> / <code>26 04 00</code> / <code>52 0C</code> (raise <code>0x20C</code> only once the measuring's <code>0x227</code> is up) to the <code>21</code> at <code>+0xA47</code>, and the next talk resumes past it. A talk copy left on <code>+0x7FB</code> takes the raise after the measuring, which retail never does (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring" target="_blank" rel="noopener">the spar-order softlock</a>; pinned by <code>engine-shell</code> <code>rim_elm_opening_issues::tetsu_spar_before_the_measuring</code>).</p>
+
+  <h3 id="the-halt-acquire-that-opens-a-talk">The halt-acquire that opens a talk</h3>
+  <p><code>retock</code>'s innkeeper opens its interaction with <code>CC F8 85</code>, a halt-acquire on the player. A <em>halt-acquire</em> freezes an actor by setting its halt bit <code>0x400</code> and parking a resume pointer on it.</p>
+  <p>Retail's acquire for sub <code>5</code> is the arm at <code>0x801E2148..0x801E21DC</code>. The jump table is <code>0x801CEF48</code>, and entries <code>5</code>, <code>0xE</code> and <code>0xF</code> all point there; <code>0x801E1ECC..0x801E1F54</code> is the same-shaped arm of sub <code>0</code>, <code>4C 80</code>.</p>
+  <ul class="bullets">
+    <li>The arm halts the target and, for the player target, the caller too, then advances by its width in <code>s7</code>.</li>
+    <li><code>s7 = 0</code> is the refusal: <code>beqz s7, 0x801DEE4C</code> at <code>0x801E21D0</code>.</li>
+    <li>The refusal is for a target that already carries <code>0x400</code> while the scene word <code>*(_DAT_801C6EA4) + 8</code> is <code>0</code> (<code>0x801E2168..0x801E218C</code>). That is the same test the dispatcher's halted-target early-out makes (<code>0x801DE90C..0x801DE940</code>, which also lets a caller whose <code>+0x50</code> is <code>0xFB</code> through).</li>
+  </ul>
+  <p>The engine's runner hands such an op the record's own context as the target's stand-in and keeps the caller's halt state across a cross-context op. So the halt bit left there does not turn each later cross-context op into a <code>Halt</code> and end an inn stay before its gold gate.</p>
+
+  <h4 id="where-retail-ends-it">Where retail ends the talk (capture)</h4>
+  <p>The capture is <code>retock_innkeeper_talk_open</code>, a Cross cadence, with exec breakpoints on the arm's entry and on <code>0x801E21D0</code> (<code>scripts/pcsx-redux/autorun_w5b_field_watch.lua</code>). It shows:</p>
+  <ol class="seq">
+    <li>One stay runs to its last page. When that page is dismissed, the player's movement lock (<code>+0x10 &amp; 0x80000</code>) clears with the innkeeper's cursor <code>+0x9E</code> parked <strong>on</strong> the <code>26 9D FE</code> loop-back at <code>+0x18A</code>, not executed.</li>
+    <li>Nothing more runs until the next Cross on the innkeeper.</li>
+    <li>That talk's first VM step executes the loop-back to <code>+0x28</code>, the two selector tests, and the acquire at <code>+0x30</code>, which <strong>succeeds</strong> (<code>s7 = 5</code>, target the player, caller the innkeeper).</li>
+    <li>Both take <code>0x400</code>, the cursor advances to <code>+0x36</code>, and the second conversation opens there.</li>
+  </ol>
+  <p>So the talk ends at the page close before the loop-back; the acquire does not fail once the window has closed.</p>
+  <p>The scene word <code>*(_DAT_801C6EA4) + 8</code> reads <code>0</code> on every sampled vsync of both conversations. That is consistent with its one documented use (non-zero only while a placement's spawn section is pre-run, <a href="script-vm-internals.html#the-spawn-bracket">the spawn bracket</a>), so it is not a modal-window flag.</p>
+
+  <h4 id="what-ends-the-halt">What ends the halt (capture)</h4>
+  <p>The two <code>0x400</code> bits the acquire set are cleared by the walk kernel <code>FUN_8003774C</code>, which the same bit dispatches: <code>FUN_8003BC08</code> runs the dialog state machine at <code>0x8003BD34</code> and then, on <code>+0x10 &amp; 0x400</code>, the kernel at <code>0x8003BD50</code>.</p>
+  <p>The acquire stored the op's own address in both actors' <code>+0x94</code>, and the kernel reads those bytes back as a <a href="motion-vm.html">motion-VM</a> op. <code>CC F8 85 14 00 33</code> decodes as:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Bytes</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>CC</code></td><td>A <code>0x4C</code> FaceTarget, extended</td></tr>
+      <tr><td><code>F8</code></td><td>The target byte: the player</td></tr>
+      <tr><td><code>85</code></td><td>The sub-mode</td></tr>
+      <tr><td><code>14 00</code></td><td>A <code>0x14</code>-frame budget</td></tr>
+      <tr><td><code>33</code></td><td>The facing actor bind: the innkeeper</td></tr>
+    </tbody>
+  </table>
+  <p>Its terminal frame snaps the heading, then clears <code>0x400</code> from the player (<code>sw v0,0x10(s0)</code> at <code>0x80038004</code>) and, because the target is the player, from the kernel's own actor (<code>sw v0,0x10(s4)</code> at <code>0x80038028</code>; see <code>ghidra/scripts/funcs/8003774c.txt</code>).</p>
+  <p>A PCSX-Redux write watch on both <code>+0x10</code> words across the second talk (<code>scripts/pcsx-redux/run_w1a_halt_and_offset_watch.sh halt</code>) sees exactly that: set by the acquire (<code>0x801E21A4</code> player, <code>0x801E21CC</code> innkeeper), then cleared by those two PCs 18 vsyncs later, the player's <code>+0x54</code> cursor stepping 2 per game tick to 18.</p>
+  <p>The conversation's box opens on the acquire's own frame, so the halt is a window over the open box: the player turns to face the speaker, and a cross-context op aimed at the player inside it returns at its own PC.</p>
+  <p>The engine carries the window as <code>InlineDialogue::face_ramp</code> (<code>legaia_engine_field::inline_dialogue::TalkFaceRamp</code>), stepped once a frame through the ported motion VM by <code>World::step_talk_face_ramp</code>. The runner parks a player-targeted op while it is open.</p>
+
+  <h4 id="the-face-at-bind-names-an-actor">The face-at bind names an actor, not the conversation</h4>
+  <p>The kernel's FaceTarget arm reads the bind at op <code>+3</code> and resolves it like any cross-context id (<code>0x80037E00..0x80037EA8</code> in <code>ghidra/scripts/funcs/8003774c.txt</code>):</p>
+  <ul class="bullets">
+    <li><code>0xF8</code> resolves to the player;</li>
+    <li><code>0xFB</code> to the world-map entity;</li>
+    <li>anything else to the node of the <code>_DAT_8007C354</code> list whose <code>+0x50</code> equals it;</li>
+    <li>an id no node carries takes the default arm and ends the leg.</li>
+  </ul>
+  <p>In <code>retock</code> the bind is the innkeeper's own, but that is not the rule. Of the disc's clean-decoded <code>CC F8 85|8E|8F</code> acquires:</p>
+  <ul class="bullets">
+    <li>40 of the 146 in placement records name another actor, across 14 scenes (<code>tunnelc</code> 9, <code>koin1</code> 6, <code>balden</code> / <code>balden2</code> / <code>bubu1</code> / <code>koin4</code> 4 each). It is often the neighbouring placement, sometimes a second actor the same talk turns to.</li>
+    <li>The 24 in object records and 861 in cutscene records have no own actor to fall back on.</li>
+  </ul>
+  <p>The port resolves the bind through the scene's channel set (<code>World::talk_face_target</code>), falling back to the conversation's own placement only for an id no channel carries.</p>
+  <p class="provenance">Census: <code>crates/engine-scene/tests/talk_face_acquire_bind_disc.rs</code>.</p>
+
+  <h3 id="the-end-rule-is-the-dialog-sms">What ends a talk: the byte after a finished box</h3>
+  <p>The end rule is the dialog state machine's, not the acquire's. Once a box's lines are scanned, <code>FUN_80039B7C</code> hands the byte after them to <code>FUN_80038050</code> (<code>jal 0x80038050</code> at <code>0x80039C84</code>) and ends the talk when it returns <code>0</code> (<code>bne v0,zero,0x80039D64</code> at <code>0x80039C8C</code>). The fall-through clears the actor's <code>+0x10 &amp; 0x100</code>, zeroes <code>+0x9C</code> and releases the player lock.</p>
+  <p><code>FUN_80038050</code>'s jump table (<code>0x80010F38</code>, 44 entries for <code>0x21..0x4C</code>) classifies the byte:</p>
+  <table class="data-table">
+    <thead><tr><th>Byte after the box</th><th>Verdict</th><th>Cursor</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x24</code>, <code>0x25</code>, <code>0x48</code></td><td>Continue</td><td><code>+1</code></td></tr>
+      <tr><td>The option bytes <code>0x27..0x2A</code></td><td>Continue</td><td>-</td></tr>
+      <tr><td><code>0x4C FF</code> / <code>0x4C FE</code></td><td>Continue</td><td><code>+2</code> / <code>+3</code></td></tr>
+      <tr><td><code>0x21</code></td><td>End</td><td>Steps past itself</td></tr>
+      <tr><td>Every other byte: a <code>0x26</code> jump, any opcode</td><td>End (the default)</td><td>Left on the byte</td></tr>
+    </tbody>
+  </table>
+  <p>In the placement interaction records of every scene, the parking bytes found after a box are almost all <code>0x26</code> jumps (forward to a shared tail or back to the top selector; a handful are other opcodes). So this is how a talk ends: parked on that jump, which the next talk then runs. The <a href="#where-retail-ends-it">innkeeper capture</a> is one instance.</p>
+  <p>The engine ports the classification as <code>legaia_engine_field::inline_dialogue::talk_dispatch</code>. When a dismissed box's next byte parks, the runner ends the talk with the cursor recorded (<code>InlineDialogue::parked_pc</code>), and <code>World::drive_inline_dialogue</code> stores it as the placement's interaction entry. The next talk on the same actor resumes there: through the loop-back, the selectors and the acquire, which is not an end.</p>
+  <p><code>crates/engine-core/tests/inn_stay_field_vm_disc.rs</code> pins the innkeeper: the stay parks at <code>+0x18A</code> and the second talk opens at the greeting again.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">Not modelled</p>
+    <p>A talk that ends on a raw <code>0x21</code> keeps its entry; retail's cursor moves past the <code>0x21</code>.</p>
+  </aside>
+
+  <h4 id="the-rule-applies-on-all-three-runners">The rule is every touched context's, on all three port runners</h4>
+  <p>The verdict call sits on the state machine's one path past a finished box (<code>jal 0x80038050</code> at <code>0x80039C84</code>), and the <code>0</code> return clears the context's <code>+0x10 &amp; 0x100</code> with no test of what kind of actor it belongs to. So the rule is every touched context's, and the port applies it on all three of its runners.</p>
+  <dl class="kv stack terms">
+    <dt>An NPC talk</dt><dd>Runs on the inline runner, as above.</dd>
+    <dt>A prop record (a spring, a cupboard, a door)</dt>
+    <dd>Runs on the prop runner (<code>World::step_prop_interaction</code>), which parks the prop's cursor on the byte. The disc's prop records are written to the rule. A box is followed by <code>0x48</code>, <code>0x24</code> or <code>0x25</code> where the record goes on (Rim Elm's cupboard: its message box, <code>48</code>, a <code>26</code> to the shared tail, then the <code>2B 07</code> close pass), by a picker's option bytes, and by a bare <code>0x26</code> where the interaction is over. A spring is the plain case: <code>izumi</code>'s asks "Do you wish to drink this water?" behind a Yes / No picker, and each arm's last box is followed by a <code>26</code> back to the question. Run at once, that jump asks again for good; parked, it is what the next press of the button runs.</dd>
+    <dt>A touch-resumed placement context</dt>
+    <dd>The engine runs it as the interaction timeline (a boss stager, a <code>B1 &lt;id&gt; 08</code> engagement: <code>CutsceneTimeline::interaction_slot</code>), and it ends the same way, with the cursor handed back to the placement's channel. <code>town0d</code>'s Tetsu closes his "Nothing in particular." branch with a box, then <code>26 02 00</code> and the <code>26</code> loop-back to his greeting; his other branches lead back to a picker. Without the rule no option left the conversation.</dd>
+  </dl>
+  <p>A spawned cutscene record keeps running past its boxes. It is not a touched context, and its boxes are followed by <code>0x48</code> or <code>0x24</code>.</p>
+
+  <h4 id="a-continue-runs-on-the-frame-the-box-is-seen-done">A continue runs on the frame the box is seen done</h4>
+  <p>The state machine's box-done arm walks the cursor past the text, clears <code>+0x9C</code>, raises the box-close byte <code>+0x62 = 0x20</code> and takes <code>FUN_80038050</code>'s verdict (<code>0x80039C5C..0x80039C8C</code>). A continue branches to <code>0x80039D64</code>, whose op loop runs at once because <code>+0x9C</code> now reads <code>0</code>.</p>
+  <p>A chest's item-get cue <code>0x2C</code> behind its first box therefore keys on the confirm's own frame, the same vsync the close byte reads <code>0x20</code> (walk film from <code>chest_open_trace_pcsx</code>). Both port runners do the same (<code>World::step_prop_interaction</code>, <code>World::drive_inline_dialogue</code>); they had waited a game frame, and the cue keyed two vsyncs late.</p>
+  <p>A key-on census from the same state (<code>autorun_keyon_census.lua</code>, Cross every <code>30</code> vsyncs) reads:</p>
+  <ul class="bullets">
+    <li>the opening press's ring push <code>0x2D</code> (the lid, op <code>0x36</code> at <code>0x801E0350</code>) a vsync after the press, and its one voice keyed the vsync after that;</li>
+    <li>then the confirm's <code>0x2C</code> on two voices the same way;</li>
+    <li>the field track playing on at <code>107</code> and the audio level holding <code>215</code> throughout: nothing ducks or pauses the score for a chest.</li>
+  </ul>
+
+  <h3 id="two-ops-that-are-not-dialog-openers">Two ops that are not dialog openers</h3>
+  <p>Two ops are easy to mistake for a dialog opener and are not. <code>0x3F</code> is the named scene-change, and <code>4C 53</code> / <code>4C 54</code> (<code>FUN_801D65D8</code>) are polls a script waits on (<a href="script-vm-internals.html#the-wait-join-at-0x801e28c4">the wait join</a>), not an open.</p>
+
+  <h3 id="engine-wiring">How the engine wires an interaction</h3>
+  <ul class="bullets">
+    <li><code>World::trigger_field_interact</code> (the interaction probe and the walk-touch post) opens the interacted actor's inline dialogue from <code>World::npcs.dialog</code>: the per-actor inline interaction-script text, keyed by <code>slot</code> = the actor's MAN record index, populated at field-scene entry.</li>
+    <li>Op <code>0x3E</code> with <code>op0 &lt; 100</code> does not come here; it starts a fight (<code>World::trigger_scripted_battle</code>).</li>
+    <li><code>0x3F</code> is a live named scene-change (<code>host.scene_transition_named</code> &rarr; <code>SceneHost::tick</code>).</li>
+    <li>The dialog-dismiss gate is the <code>0x4C</code> nibble-5 sub-4 poll.</li>
+  </ul>
+  <h4 id="option-choice-effects-run-to-completion">Option-choice effects run to completion</h4>
+  <p>A MES-embedded option picker's confirm advances the PC to <code>Picker::jump_target(choice)</code> and keeps stepping, so the chosen option's branch reaches its scripted effect. Two refinements keep the branch faithful:</p>
+  <ul class="bullets">
+    <li><code>step_inline_dialogue</code> resumes across an <code>0x4A WAIT_FRAMES</code> halt: it persists the wait PC and resumes on the next tick rather than ending the conversation. So effects scripted behind a wait execute. The Rim Elm spar's <code>3E FF 04</code> scripted-battle install sits behind a <code>WaitFrames 16</code>.</li>
+    <li>The spar fight option is disc-derived by scanning each option branch for that <code>3E FF</code> install rather than matching an English menu label, so it holds under the PAL discs and translation packs.</li>
+  </ul>
+</section>

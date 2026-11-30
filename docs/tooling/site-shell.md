@@ -97,21 +97,125 @@ keep a dark ground in both themes rather than being re-picked.
 Content pages are built from a fixed vocabulary, indexed in the comment block
 at the top of `site/css/styles.css` with a longer note beside each rule.
 
-| Component | Classes |
-|---|---|
-| Callout | `.callout` + `.callout-tip` / `-warn` / `-trap` / `-provenance`, optional `.callout-title` |
-| Status badge | `.status-badge` + `.sb-confirmed` / `-inferred` / `-unknown` / `-works` / `-mostly` / `-partial` / `-rough` / `-planned` |
-| Status list | `ul.status-list` (+ `.cols-2`) |
-| Card index | `.card-grid` (+ `.cols-2..4`, `.compact`) of `a.card` |
-| Spec list | `dl.kv` |
-| Tables | `table.byte-layout`, `table.compact`, `table.narrow`, `td.num`, `td.hex` |
-| Byte map | `.byte-map` of `.bm-cell` |
-| Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes; `ol.steps` |
+| Component | Classes | Use it for |
+|---|---|---|
+| Callout | `.callout` + `.callout-tip` / `-warn` / `-trap` / `-provenance` / `-limit`, optional `.callout-title` | A statement of a different kind from the prose around it: a trap, a caveat, how a claim is known, what an instrument cannot see. |
+| Status badge | `.status-badge` + `.sb-confirmed` / `-inferred` / `-unknown` / `-works` / `-mostly` / `-partial` / `-rough` / `-planned` | A confidence level or a port status, inline. |
+| Status list | `ul.status-list` (+ `.cols-2`) | Badge, name and one line per feature. |
+| Card index | `.card-grid` (+ `.cols-2..4`, `.compact`) of `a.card` | A section index; a card is the link. |
+| Spec list | `dl.kv` | A fact sheet at the top of a page (key, value). |
+| Terms box | `dl.kv.terms` | The words a page uses, defined once before the page uses them. |
+| Stacked list | `dl.kv.stack` (with `.terms`) | A catalogue of named things (scripts, probes, files): the name on its own line, the description under it, at every width. |
+| Retail / port / evidence | `dl.rpe` with `dt.rpe-retail` / `.rpe-port` / `.rpe-evidence` | A point where the game and the port have to be told apart. |
+| Sequence | `ol.seq` | Numbered steps that need sentences; an item may hold paragraphs. |
+| Pipeline | `ol.steps` (+ `.steps-vertical`) | A linear sequence of short labelled stages. |
+| Lists | `ul.bullets`, `ol.bullets`, or a class-less list | Parallel items. An item may hold paragraphs, and either kind may nest in the other. |
+| Link columns | `ul.bullets.cols-2` | A list of short links (a tour's list into its reference pages); two columns from 760px, one below. |
+| Sub-heading | `h4` inside a section | A third level under an `h3`. |
+| Provenance line | `p.provenance` | The routine, address range or dump a claim rests on, under the block it sources. |
+| Formula | `pre.formula`, `figure.formula` | One formula, stated once, with the line that reads it out as the caption. |
+| Tables | `table.byte-layout`, `table.compact`, `table.narrow`, `td.num`, `td.hex` | Attribute-by-item data with short cells. |
+| Register cards | `table.reg-table` | Emitted by `site/_registers.py`; not hand-written. |
+| Byte map | `.byte-map` of `.bm-cell` (+ `.bm-var`) | A record or sector layout, one cell per field; `.bm-var` marks a field of no fixed length. |
+| Key table | `table.keys` (+ `.wrap`), middle cells with `data-label` | The keys of a text format; each row stacks on a phone. |
+| Command table | `table.cmd` (added by `layout.js`) | A two-column table of a command and what it does; each row stacks on a phone. |
+| Stack table | `table.stack` | A table of three or four columns of words; each row becomes a card on a phone. |
+| Diagram | `figure.diagram` / `figure.pipeline` with the `dg-*` SVG classes | A flow or structure words strain to carry. |
+| Phone alternate | `figure.diagram.dg-has-alt` or `table.dg-has-alt`, followed by `.dg-alt-narrow` | A stacked HTML restatement of a figure or a table too wide for a phone. |
 
 `.notice`, `.hint` and `.tag-*` are older names for the callout and the badge
 and render through the same rules. A card is itself the link, so it never
 contains one: a link nested in a link is closed early by the HTML parser and
 the card's remaining content lands outside it.
+
+Three of these carry a rule their class name does not state:
+
+- **A `dl.kv` key is an uppercase label, but a `<code>` in it is not.** The
+  list uppercases its `dt`, which is right for `TOOL` or `OUTPUT` and wrong
+  for a test name or a flag, where case is part of the name. The transform
+  stops at the code span. In a `dl.kv.stack` a `<code>` in the name is also
+  an inline block, so a path moves to the next line whole; one longer than
+  the line still breaks.
+- **A phone alternate is a list.** The figure or table shows from 700px up
+  and the `.dg-alt-narrow` block below it. Write the alternate as a `ul`,
+  an `ol` or a `dl.kv.stack`: a four-column table as the alternate clips at
+  390px, the width the alternate exists for. A table takes the class on the
+  `<table>` itself, and the rule hides the `.table-wrap` the shell puts
+  around it.
+- **The breadcrumb follows the path, not the sidebar.** `syncBreadcrumb()`
+  rebuilds each docs page's trail from `NAV`. The sidebar may file a page
+  under a section other than its directory's (the method pages under
+  `tooling/` are listed with the write-ups); the section crumb is the one
+  whose index page is `<directory>/index`, so it agrees with the URL and
+  with the fragment's own no-JS breadcrumb.
+
+### What the generator and the shell add to a doc page
+
+Six things happen to a docs fragment without its author writing them, and
+each has a way to steer it.
+
+- **Unbreakable inline code.** A line may break after any hyphen, so
+  `_gen.py`'s `mark_unbreakable_code` puts `class="nb"` on an inline `<code>`
+  that is one hyphenated token of at most 32 characters (a CLI flag, a crate
+  name, a file name). Longer spans keep their break opportunities, which is
+  what stops one running wider than a phone. Write the class by hand on a span
+  the rule misses.
+- **Glossary links.** `autolink_glossary` links the first prose use per page
+  of each term in `GLOSSARY_AUTOLINK` to its entry on the glossary page, as
+  `a.gl` (a dotted underline in the text colour). The list is an allowlist of
+  terms with one sense across the site; shorthand whose word has an ordinary
+  second sense on the same pages (arm, seat, pass, gate, cue, host, overlay)
+  is left to hand-made links. The pass skips links, code, headings, tables,
+  figures, a page's own `dl.kv.terms` box, the page a term's entry points at,
+  and any term the page already links by hand. `data-no-glossary` on an
+  element opts its text out.
+- **Table column kinds.** `classifyTableColumns()` in `layout.js` classes
+  every cell of a docs table by the longest text in its column: `.tc-prose`
+  for sentences, `.tc-text` for a phrase, `.tc-long` on a first column that
+  holds more than an offset. The stylesheet gives the first two a minimum
+  width, so a table that cannot fit scrolls inside its `.table-wrap` instead
+  of setting its prose one word per line.
+- **Command tables.** The same pass classes a two-column table `.cmd` when
+  its first column holds a lone `<code>` of 24 characters or more. Such a
+  cell is held on one line, which on a phone left the description a ribbon
+  or pushed it off the screen; under 560px a `.cmd` table's rows become
+  blocks, the command first and free to wrap, the description beneath, and
+  the header row is kept for assistive technology but takes no space.
+  `class="cmd"` written by hand stacks a table the rule misses, and
+  `data-no-stack` on a table keeps its columns.
+- **Stack-table labels.** A `table.stack` is opt-in, for a table of words
+  where a sideways scroll on a phone hides the column the row exists for.
+  Under 560px each row is a block: the first cell is its title, and each
+  other cell sits beneath under its column's header, which the same pass
+  copies into `data-label` (a hand-written `data-label` wins, and an empty
+  one prints none). A two-column table gets no labels. An offset table, or
+  one a reader compares down a column, should keep its columns and scroll.
+- **Search and the page rail.** The search index holds a page's `h2` and `h3`
+  headings, and an `h4` only when it carries an `id`. The "On this page" rail
+  lists `h2` and `h3`.
+
+### Looking at a doc page
+
+[`doc-capture.mjs`](../../scripts/ci/doc-capture.mjs) takes the screenshots a
+review needs: full pages or named sections, at several widths, in both
+themes. It makes the top bar and the sticky table headers static from the
+script side, since a tall capture otherwise paints them over the text.
+`--clip` takes a capture as viewport-sized tiles, which is the way to take a
+whole page or a long section: one tall screenshot times out, or comes back
+with its top repeated past the browser's texture limit. Requests that leave
+the served site are refused unless `--allow-offhost` is given, so a capture
+does not wait on the web fonts and reads the same offline.
+[`doc-paragraph-report.py`](../../scripts/ci/doc-paragraph-report.py) ranks
+pages by the prose they hold in long blocks; a block is an element's own
+text, so a list item that holds several paragraphs counts as that many.
+[`doc-mirror-subheadings.py`](../../scripts/ci/doc-mirror-subheadings.py)
+lists the `###` headings of a mirrored doc that have no counterpart on the
+site page.
+[`doc-anchor-report.py`](../../scripts/ci/doc-anchor-report.py) lists the
+cross-page links whose doc source names a heading while the site page links
+the bare page; a target heading is found by its `id`, or by a `data-doc-sub`
+attribute naming the doc heading's slug on the element that carries the `id`.
+All three are reports and never fail a build.
 
 ## Breakpoints
 
@@ -227,9 +331,12 @@ because the page is laid out to its widest min-content:
   scroll container out of a table box. `.table-wrap` is the scroller;
   `wrapWideTables()` in `layout.js` puts one around every prose table at layout
   time, before any page script builds tables of its own. A wrapped table keeps
-  its words whole below the breakpoint (`overflow-wrap: break-word`, headers
-  `nowrap`) and scrolls inside its frame - left to the `anywhere` rule below, a
-  five-column table shrinks to five columns of single letters instead.
+  its words whole below the breakpoint (`overflow-wrap: break-word`; a header
+  breaks between words) and scrolls inside its frame - left to the `anywhere`
+  rule below, a five-column table shrinks to five columns of single letters
+  instead. Whole words are not enough when one column cannot break at all: an
+  offset column takes its width and the prose beside it drops to a word per
+  line, so prose columns carry a minimum width (`.tc-prose`, above).
 - **An unbreakable token** - `overlay_0897_801ef2b0`, `PTR_DAT_8007436C[id*3]`,
   a bare `ghidra/scripts/funcs/...` path in running text. `.content` takes
   `overflow-wrap: anywhere` below the breakpoint; it is inherited, so it

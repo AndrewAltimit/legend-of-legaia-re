@@ -289,6 +289,33 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_H_DECO_OUTCOMES",
             &mut toggles.field_cost_prim_outcomes,
         ),
+        // The field party HUD's panel in its frame's price
+        // (`WorldToggles::field_cost_hud`).
+        ("LEGAIA_FIELD_COST_HUD", &mut toggles.field_cost_hud),
+        // A frame's interrupts by the vblanks it spans
+        // (`WorldToggles::field_cost_irq_count`).
+        (
+            "LEGAIA_FIELD_COST_IRQ_COUNT",
+            &mut toggles.field_cost_irq_count,
+        ),
+        // The score's note-ons in the vblanks a frame spans
+        // (`WorldToggles::field_cost_score_notes`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_NOTES",
+            &mut toggles.field_cost_score_notes,
+        ),
+        // Sprite parts priced by the walk's near reject and sheets
+        // (`WorldToggles::field_cost_sprite_near`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_NEAR",
+            &mut toggles.field_cost_sprite_near,
+        ),
+        // A kingdom overworld's frames priced
+        // (`WorldToggles::world_map_frame_cost`).
+        (
+            "LEGAIA_WORLD_MAP_FRAME_COST",
+            &mut toggles.world_map_frame_cost,
+        ),
         // The fishing venue's frame step off its frame cost
         // (`WorldToggles::fishing_frame_cost`).
         ("LEGAIA_FISHING_FRAME_COST", &mut toggles.fishing_frame_cost),

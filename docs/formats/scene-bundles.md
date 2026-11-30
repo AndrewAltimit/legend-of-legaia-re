@@ -55,7 +55,7 @@ Detection (`scene_tmd_stream::detect`):
 
 ### Streaming tail - `FUN_8001FE70` walker
 
-Each tail chunk header packs `(type << 24) | (size & 0x00FFFFFF)`. The walker (`FUN_8001FE70`, called from the battle scene loader `FUN_800520F0`) dispatches:
+Each tail chunk header packs `(type << 24) | (size & 0x00FFFFFF)`. The walker (`FUN_8001FE70`, called from battle init `FUN_800513F0`) dispatches:
 
 | Type byte | Action |
 |---|---|

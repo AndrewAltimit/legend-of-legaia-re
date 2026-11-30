@@ -78,19 +78,47 @@ impl Renderer {
 
     /// [`Self::capture_rgba`], cropped to the scene viewport
     /// ([`Self::set_scene_viewport`]) when one is set: the picture the 3D
-    /// pass drew, without the letterbox around it. What a frame-into-VRAM
+    /// pass drew, without the letterbox around it - the 4:3 stage column of
+    /// a widened view ([`Self::set_stage_viewport`]). What a frame-into-VRAM
     /// capture wants - retail's framebuffer *is* the 320x240 display, so the
     /// bars are not part of it.
     pub fn capture_scene_rgba(&self, target: RenderTarget<'_>) -> Result<CaptureImage> {
         let img = self.capture_rgba(target)?;
-        let Some((x, y, w, h)) = self
-            .scene_viewport
-            .get()
+        // A widened view (widescreen) captures its 4:3 stage column: the
+        // projection is horizontal-plus, so that column is the display.
+        let rect = match (self.scene_viewport.get(), self.stage_viewport.get()) {
+            (Some(scene), Some(stage)) if scene.2 > stage.2 => Some(stage),
+            (scene, _) => scene,
+        };
+        let Some((x, y, w, h)) = rect
             .filter(|&(x, y, w, h)| w > 0 && h > 0 && x + w <= img.width && y + h <= img.height)
         else {
             return Ok(img);
         };
         Ok(crop_capture(&img, x, y, w, h))
+    }
+
+    /// [`Self::capture_rgba`] cropped to the whole widened scene viewport
+    /// (widescreen) and how many times the stage's width it is: the field
+    /// frame the battle intro shatters, whose centred 4:3 column is what
+    /// [`Self::capture_scene_rgba`] reads
+    /// (`BattleIntro::land_capture_rgba_widened` lands the column where
+    /// retail's capture lands and the margins beside it). Without a widened
+    /// view it is [`Self::capture_scene_rgba`] with a widening of `1`.
+    pub fn capture_view_rgba(&self, target: RenderTarget<'_>) -> Result<(CaptureImage, f32)> {
+        let (Some(scene), Some(stage)) = (self.scene_viewport.get(), self.stage_viewport.get())
+        else {
+            return Ok((self.capture_scene_rgba(target)?, 1.0));
+        };
+        if scene.2 <= stage.2 || stage.2 == 0 {
+            return Ok((self.capture_scene_rgba(target)?, 1.0));
+        }
+        let img = self.capture_rgba(target)?;
+        let (x, y, w, h) = scene;
+        if w == 0 || h == 0 || x + w > img.width || y + h > img.height {
+            return Ok((img, 1.0));
+        }
+        Ok((crop_capture(&img, x, y, w, h), w as f32 / stage.2 as f32))
     }
 
     /// [`Self::capture_rgba`] read until it is a frame the scene drew: the

@@ -41,8 +41,8 @@ The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
 |---|---|---|
 | `+0` | u8 | **intelligence** (`INT`) bonus (head accessories set it) |
 | `+1` | u8 | **attack** bonus (weapons' only field; boots also add a small amount) |
-| `+2` | u8 | **defense-up** (`UDF`) bonus (body armor + head accessories) |
-| `+3` | u8 | **defense-down** (`LDF`) bonus (body armor + boots) |
+| `+2` | u8 | **upper-body defence** (`UDF`) bonus (body armor + head accessories) |
+| `+3` | u8 | **lower-body defence** (`LDF`) bonus (body armor + boots) |
 | `+4` | u8 | **speed** (`SPD`) bonus (only boots/shoes set it) |
 | `+5` | u8 | **passive-effect index** slot - `0x40` (the no-passive sentinel) on every retail row; the `kind == 1` arm of the passive aggregator `FUN_80042558` reads it (see [accessory-passive-table.md](accessory-passive-table.md)) |
 | `+6` | u8 | **equip character mask**: bit `1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = any |

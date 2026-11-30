@@ -365,7 +365,24 @@ impl QuadView {
             });
             gte_sxy(c, self.sz_per_w, self.h, self.aspect_fix)
         });
-        bank3_quad_rejected(sxy, self.cull_back)
+        // Widescreen: a view wider than 4:3 projects at `aspect_fix < 1`,
+        // and its screen runs `extra` pixels past each side of the display.
+        // The draw-side reject keeps a quad that lands in those margins;
+        // at 4:3 it is retail's test exactly.
+        let widen = if self.aspect_fix > 0.0 {
+            1.0 / self.aspect_fix
+        } else {
+            1.0
+        };
+        if widen <= 1.001 {
+            return bank3_quad_rejected(sxy, self.cull_back);
+        }
+        let extra = (160.0 * (widen - 1.0)).ceil() as i32;
+        (self.cull_back && nclip(sxy[0], sxy[1], sxy[2]) < 0)
+            || sxy.iter().all(|p| p[1] < 0)
+            || sxy.iter().all(|p| p[1] >= 240)
+            || sxy.iter().all(|p| p[0] <= -extra)
+            || sxy.iter().all(|p| p[0] >= 320 + extra)
     }
 }
 

@@ -8,11 +8,12 @@
 //! file, so a developer tool cannot come back on by itself on a later start.
 //! The browser play page's twins are its dev-menu box, Auto-battle box,
 //! *Overworld markers* box, *Retail battle cadence* box, Minigame list,
-//! *Effect outlines* box, Party field, Battle BGM field, Learn spell row,
+//! *Effect outlines* box, two *PCSX-Redux voice pacing* boxes, Party field, Battle BGM field, Learn spell row,
 //! *Start a battle here* button, GameShark box (a file here: a window has
 //! no text field), *Export session* button and *Copy report* button.
 
 use super::*;
+use legaia_engine_core::world::CdTiming;
 use legaia_engine_save_state::WorldSaveState;
 use std::path::PathBuf;
 
@@ -29,6 +30,14 @@ pub(super) enum ToolRow {
     AutoBattle,
     /// The battle pass on retail's cadence (`LEGAIA_BATTLE_FRAME_CADENCE`).
     BattleCadence,
+    /// Voiced field cutscenes paced on PCSX-Redux's CD timing
+    /// (`LEGAIA_FIELD_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux voice
+    /// pacing* box.
+    FieldVoicePacing,
+    /// Voiced battle frames paced on PCSX-Redux's CD timing
+    /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux battle
+    /// voice pacing* box.
+    BattleVoicePacing,
     /// The port's overworld markers (`--world-map-markers`).
     OverworldMarkers,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`).
@@ -39,6 +48,9 @@ pub(super) enum ToolRow {
     BattleBgm,
     /// Teach the lead a spell (`--learn-spell`); picked, then applied.
     LearnSpell,
+    /// Raise or clear one story / system flag (`--set-flag`, the page's
+    /// *Flag* box); picked, then flipped.
+    StoryFlag,
     /// Read and apply a GameShark code file (`--cheat-file`).
     GameShark,
     /// The memory card in port 2 (`--card`, or a card file dropped on the
@@ -56,7 +68,7 @@ pub(super) enum ToolRow {
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -83,6 +95,16 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
         "On: battles advance once a battle frame, as the original does. Off: once a display frame.",
     ),
     (
+        ToolRow::FieldVoicePacing,
+        "Field voice pacing",
+        "On: voiced cutscenes keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
+    ),
+    (
+        ToolRow::BattleVoicePacing,
+        "Battle voice pacing",
+        "On: voiced battle lines keep PCSX-Redux's CD pace, as the retail captures do. Off: a console's.",
+    ),
+    (
         ToolRow::OverworldMarkers,
         "Overworld markers",
         "A marker over each place on the world map. Not in the original game.",
@@ -106,6 +128,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
         ToolRow::LearnSpell,
         "Teach the lead",
         "Left/Right pick, Cross teach: adds the Seru spell to the first party member's list.",
+    ),
+    (
+        ToolRow::StoryFlag,
+        "Story flag",
+        "Left/Right pick (Square: +0x40), Cross set or clear: a story flag, as --set-flag.",
     ),
     (
         ToolRow::GameShark,
@@ -169,8 +196,24 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 22] = [
     ),
 ];
 
+/// The other CD timing a voice-pacing row flips to: PCSX-Redux's, or back
+/// to a console's.
+fn flip_cd_timing(t: CdTiming) -> CdTiming {
+    if t == CdTiming::PcsxRedux {
+        CdTiming::Console
+    } else {
+        CdTiming::PcsxRedux
+    }
+}
+
 /// The page's rows.
 pub(super) const TOOL_COUNT: usize = TOOL_ROWS.len();
+
+/// The story-flag row's range: the shared bank's `0x200` bytes (`DAT_80085758`,
+/// the indices `--set-flag` and the page's *Flag* box take).
+const STORY_FLAG_COUNT: usize = 0x1000;
+/// The story-flag row's Square step.
+const STORY_FLAG_STEP: usize = 0x40;
 
 /// How many rows the plate shows at once; the list scrolls under the cursor.
 const SHOWN: usize = 13;
@@ -366,6 +409,8 @@ pub(super) struct ToolsPage {
     party: usize,
     bgm: usize,
     spell: usize,
+    /// The story-flag row's index.
+    flag: usize,
     /// The memory-card row's pick: `0` is the empty port, `n` is
     /// `cards[n - 1]`.
     card: usize,
@@ -391,6 +436,7 @@ impl ToolsPage {
             ToolRow::Party => (&mut self.party, PARTY_PICKS.len()),
             ToolRow::BattleBgm => (&mut self.bgm, BGM_PICKS),
             ToolRow::LearnSpell => (&mut self.spell, SPELL_PICKS.count()),
+            ToolRow::StoryFlag => (&mut self.flag, STORY_FLAG_COUNT),
             _ => return false,
         };
         *at = (*at as i32 + i32::from(dir)).rem_euclid(n as i32) as usize;
@@ -437,6 +483,8 @@ impl PlayWindowApp {
             ToolRow::DebugCamera => self.field_debug_camera,
             ToolRow::AutoBattle => !world.battle.player_driven,
             ToolRow::BattleCadence => world.toggles.battle_sm_frame_cadence,
+            ToolRow::FieldVoicePacing => world.toggles.field_cd_timing == CdTiming::PcsxRedux,
+            ToolRow::BattleVoicePacing => world.toggles.battle_cd_timing == CdTiming::PcsxRedux,
             ToolRow::OverworldMarkers => world.toggles.overworld_marker_overlay,
             ToolRow::EffectOutlines => self.fx_outline,
             ToolRow::Party => return ToolValue::Pick(party_label(PARTY_PICKS[page.party])),
@@ -444,6 +492,14 @@ impl PlayWindowApp {
             ToolRow::LearnSpell => {
                 let id = SPELL_PICKS.clone().nth(page.spell).unwrap_or(0x81);
                 return ToolValue::Pick(spell_pick_label(world, id));
+            }
+            ToolRow::StoryFlag => {
+                let id = page.flag as u16;
+                let on = world.system_flag_test(id);
+                return ToolValue::Pick(format!(
+                    "0x{id:03X}: {}",
+                    if on { "set" } else { "clear" }
+                ));
             }
             ToolRow::GameShark => return ToolValue::Press("Cross: apply"),
             ToolRow::MemoryCard => {
@@ -498,6 +554,18 @@ impl PlayWindowApp {
         }
     }
 
+    /// Square on the focused row: the story-flag row's index a long step
+    /// on (`0x40`, wrapping), so a flag far from the start is a few presses
+    /// away rather than hundreds.
+    pub(super) fn tools_square(&mut self) {
+        let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
+        if row == ToolRow::StoryFlag {
+            let page = &mut self.tools_page;
+            page.flag = (page.flag + STORY_FLAG_STEP) % STORY_FLAG_COUNT;
+            page.note = None;
+        }
+    }
+
     /// Cross / Enter on the focused row.
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
@@ -518,6 +586,14 @@ impl PlayWindowApp {
                 if let Some(sw) = self.launch_switches.as_mut() {
                     sw.battle_frame_cadence = on;
                 }
+            }
+            ToolRow::FieldVoicePacing => {
+                let t = &mut self.session.host.world.toggles.field_cd_timing;
+                *t = flip_cd_timing(*t);
+            }
+            ToolRow::BattleVoicePacing => {
+                let t = &mut self.session.host.world.toggles.battle_cd_timing;
+                *t = flip_cd_timing(*t);
             }
             ToolRow::OverworldMarkers => {
                 if self.retail_session() {
@@ -564,6 +640,20 @@ impl PlayWindowApp {
                     }
                     None => "No party member to teach yet.".to_string(),
                 });
+            }
+            ToolRow::StoryFlag => {
+                let id = self.tools_page.flag as u16;
+                let world = &mut self.session.host.world;
+                let on = !world.system_flag_test(id);
+                if on {
+                    world.system_flag_set(id);
+                } else {
+                    world.system_flag_clear(id);
+                }
+                self.tools_page.note = Some(format!(
+                    "Flag 0x{id:03X} is now {}.",
+                    if on { "set" } else { "clear" }
+                ));
             }
             ToolRow::GameShark => {
                 let path = self.cheat_file.clone().or_else(|| {
@@ -950,6 +1040,20 @@ fn spell_pick_label(world: &legaia_engine_core::world::World, id: u8) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The story-flag row picks over the whole bank, wrapping both ways.
+    #[test]
+    fn the_story_flag_pick_wraps_over_the_bank() {
+        let mut page = ToolsPage::default();
+        assert!(page.pick(ToolRow::StoryFlag, -1));
+        assert_eq!(page.flag, STORY_FLAG_COUNT - 1);
+        assert!(page.pick(ToolRow::StoryFlag, 1));
+        assert_eq!(page.flag, 0);
+        assert!(
+            TOOL_ROWS.iter().any(|(r, _, _)| *r == ToolRow::StoryFlag),
+            "the row is listed"
+        );
+    }
 
     #[test]
     fn the_scroll_thumb_spans_the_track_from_first_row_to_last() {

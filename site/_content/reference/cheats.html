@@ -7,8 +7,8 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd><code>data/cheats/legaia-ntsc-u.gs.txt</code> (GameShark text) and <code>data/cheats/legaia-ntsc-u.cht</code> (Mednafen) - committed; labelled <code>(address, value)</code> pairs only, no Sony bytes</dd>
-    <dt>Region</dt><dd>NTSC-U (<code>SCUS_942.54</code>)</dd>
+    <dt>Where</dt><dd><code>data/cheats/legaia-ntsc-u.gs.txt</code> (GameShark text) and <code>data/cheats/legaia-ntsc-u.cht</code> (the Mednafen emulator's cheat file) - committed; labelled <code>(address, value)</code> pairs only, no Sony bytes</dd>
+    <dt>Region</dt><dd>NTSC-U, the USA disc, whose executable is <a href="glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a></dd>
     <dt>Parser</dt><dd><code>crates/cheats</code> (<code>legaia_cheats</code>) + the <code>cheat-tool</code> CLI</dd>
     <dt>Applier</dt><dd><code>legaia-engine play-window --cheat-file</code> via <code>engine_cheats::cheat_applier</code></dd>
     <dt>Pins</dt><dd>Character record, inventory, battle actor, script-VM globals, camera, minigame scratch, four code-patch sites</dd>
@@ -141,7 +141,7 @@
     </tbody>
   </table>
 
-  <h3>Code patches</h3>
+  <h3 id="codepatch">Code patches</h3>
   <p>Three cheats write <code>0x2400</code> to an instruction's upper halfword (<code>addr % 4 == 2</code>), turning it into <code>addiu $zero, $zero, imm</code> - the GameShark <code>nop</code> idiom. The fourth shortens a branch. All four are callsite anchors a static address scan would not find.</p>
   <table class="layout">
     <thead><tr><th>Address</th><th>Cheat</th><th>Effect</th></tr></thead>

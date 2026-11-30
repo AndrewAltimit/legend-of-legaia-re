@@ -1,11 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; host drift</div>
   <h1>Host drift: keeping three hosts on one engine</h1>
-  <p class="lede">The port ships one engine behind three framebuffers: the native play window, the browser play page and the browser minigames page. A feature wired into one host and not another is invisible in a diff, because no file holds both columns. This page covers the gates that catch that class of defect, what each cannot see, and the two runs that compare the hosts' actual output.</p>
+  <p class="lede">The port ships one engine behind three framebuffers: the native play window, the browser play page and the browser minigames page. A feature wired into one host and not another is invisible in a diff, because no file holds both columns. This page covers the gates that catch that class of defect, what each cannot see, and the three runs that execute both hosts and compare what they hold and draw: the frame-body trace, the field image and the host pair.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
+  <h2>Three hosts, one engine</h2>
+  <p>A <a href="../reference/glossary.html#t-host"><em>host</em></a> is a program a player uses to run the engine: it owns the window or the browser canvas, feeds the engine input and draws what the engine produces. The port has three.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Host</th><th>Crate</th><th>Driven by</th></tr></thead>
@@ -16,7 +17,8 @@
     </tbody>
   </table>
   </div>
-  <p>Both play hosts tick one <code>engine-session::BootSession</code>; the minigames page drives the <code>World</code>-free rules engines directly. Every question below narrows the one before it, and each has its own instrument:</p>
+  <p>Both play hosts tick one <code>engine-session::BootSession</code>; the minigames page drives the <code>World</code>-free rules engines directly.</p>
+  <p><em>Drift</em> is what happens when a feature is wired into one host and not another: each host still builds and runs, and nothing in a code diff shows the two side by side. The checks on this page ask a series of questions about the hosts. Every question below narrows the one before it, and each has its own instrument:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four questions in a row. Does each host reach the feature: tiers 1, 8, 9, 10 and 13. Do both feed it the same thing: tiers 2, 3, 4, 5 and 12. Does each host run and draw it every frame: tiers 6, 7, 11, 14 and 17. Do the two frames match: the frame-body trace for world state and the host pair run for pixels. A feature absent on both hosts passes every drift gate; the page export reach check finds those.">
       <defs><marker id="hd-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -41,7 +43,13 @@
 
 <section class="doc-section" id="where" data-doc="where-the-rows-live,where-the-gates-run">
   <h2>Where the rows live and where the gates run</h2>
-  <p>Tiers 1-3 and 5-17 are <code>scripts/ci/check-ui-host-drift.py</code> (<code>--list</code> prints the surface table, <code>--selftest</code> the detector controls); tier 4 is <code>check-trait-override-symmetry.py</code>. The script is an entry point over a package that keeps the rows a contributor edits (one module per table under <code>rows/</code>), the analysis (one module per tier) and the report apart. A row that names a file no longer on disk would check nothing, so a path check fails the gate on any such row.</p>
+  <p>Most of the checks are <em>tiers</em>: numbered source scans, each reading the two hosts' code for one specific kind of mismatch. A tier works from <em>rows</em>, entries in a table that say which pieces of the two hosts are supposed to correspond.</p>
+  <dl class="kv terms">
+    <dt>Tiers 1-3 and 5-17</dt><dd><code>scripts/ci/check-ui-host-drift.py</code>. <code>--list</code> prints the surface table, and <code>--selftest</code> runs the detector controls.</dd>
+    <dt>Tier 4</dt><dd><code>check-trait-override-symmetry.py</code>.</dd>
+  </dl>
+  <p>The script is an entry point over a package that keeps three things apart: the rows a contributor edits (one module per table under <code>rows/</code>), the analysis (one module per tier) and the report. A row that names a file no longer on disk would check nothing, so a path check fails the gate on any such row.</p>
+  <p>Three rules say where the gates run and what they do not reach:</p>
   <ul class="bullets">
     <li><strong>CI is the authority.</strong> Every tier runs in the CI gates job and in the pre-commit hook as a fast mirror. A gate may be hook-only only when its input is gitignored (the Ghidra dump corpus, the extracted disc), and it must then skip cleanly where the input is absent.</li>
     <li><strong>Nothing above compiles the browser host.</strong> The <code>wasm32</code>-only blocks in the web crates are invisible to the host-triple cargo gates, so <code>check-wasm-target.sh</code> type-checks them on a staged change and on every pull-request push.</li>
@@ -51,6 +59,7 @@
 
 <section class="doc-section" id="tiers" data-doc="tier-1---reachability-does-a-screen-reach-both-hosts,tier-2---paired-constants-do-paired-values-agree,tier-3---simulation-do-both-hosts-feed-the-same-kernel,tier-4---trait-override-symmetry,tier-5---input-does-any-page-carry-its-own-keyboard-table,tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts,tier-7---render-kernels-same-draw-list-same-kernel-every-surface,tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it,tier-9---variant-coverage-does-each-host-answer-every-variant,tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key,tier-11---frame-path-does-an-early-exit-skip-a-kernel-the-frame-still-draws,tier-12---content-do-two-paired-kernels-call-the-same-engine,tier-13---boot-installs-does-the-pages-boot-install-what-the-native-boot-installs,tier-14---save-routing-does-every-save-go-through-the-retail-screen,tier-15---engine-environment-reads,tier-16---minigame-cues-key-the-live-spu,tier-17---page-state-the-gl-state-and-frame-order-the-page-owes">
   <h2>The seventeen tiers</h2>
+  <p>Each tier asks one yes-or-no question of the source, and each is blind to something a later tier or a real run has to catch.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Tier</th><th>Question</th><th>Blind to</th></tr></thead>
@@ -75,7 +84,11 @@
     </tbody>
   </table>
   </div>
-  <p>Each tier's rows, worked cases and exact rules are on the full page. The pattern is the same throughout: a tier that has caught a shipped defect is kept, with a self-test proving its detector fires on the shape it was built for.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the tiers cannot see</p>
+    <p>Whether the two hosts behave the same. Every tier reads source and answers its one question, so a green suite is a floor, not host parity. The runs further down execute both hosts: the <a href="#frame-body">frame-body trace</a>, the <a href="#field-image">field image</a> and the <a href="#host-pair">host pair run</a>.</p>
+  </aside>
+  <p>Each tier's rows, worked cases and exact rules are on <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/host-drift.md" target="_blank" rel="noopener">the full page</a>. The pattern is the same throughout: a tier that has caught a shipped defect is kept, with a self-test proving its detector fires on the shape it was built for.</p>
 </section>
 
 <section class="doc-section" id="js-gates" data-doc="two-javascript-side-gates,page-export-reach,what-a-waiver-may-say">
@@ -89,67 +102,119 @@
 
 <section class="doc-section" id="frame-body" data-doc="output-level-the-frame-body-trace">
   <h2>The frame-body trace: same calls, same world?</h2>
-  <p>A source scan cannot see the same calls producing different world state: a step one host runs per redraw and the other per tick, a loop that ends early on one side. The disc-gated <code>host_frame_parity</code> test runs both hosts in one process without a renderer - the native play window's app assembled headless, and the real page runtime driven the way the page's frame loop drives it - samples each display frame (scene, mode, pad edges, world frame, <code>rand()</code> state, script cursor, actors, NPCs, camera, flags, bag, dialogue, battle, menus, audio) and reports the first frame each channel parts on.</p>
-  <p>Each scenario runs at three cadences - one tick per display frame, two (a 30&nbsp;Hz display) and one every other frame (120&nbsp;Hz) - because a clock split between the redraw and the tick is invisible at 60&nbsp;Hz. Each also asserts what it exercised (a menu opened and closed, a battle was won through to the overworld, each minigame entered and left), so agreement on a world that never moved fails.</p>
+  <p>A source scan cannot see the same calls producing different world state: a step one host runs per redraw and the other per <a href="../reference/glossary.html#t-tick">tick</a>, a loop that ends early on one side. The disc-gated <code>host_frame_parity</code> test closes that gap by running both hosts in one process without a renderer:</p>
+  <ul class="bullets">
+    <li>the native play window's app, assembled headless;</li>
+    <li>the real page runtime, driven the way the page's frame loop drives it.</li>
+  </ul>
+  <p>It samples each display frame and reports the first frame each channel parts on. The channels are scene, mode, pad edges, the pad pump with its cursor auto-repeat, world frame, <code>rand()</code> state, script cursor, actors, NPCs, camera, flags, bag, dialogue, battle, menus, audio, the fog pool, the frame-step sequence and every term the frame-cost model prices.</p>
+  <p>The frame-step and cost channels exist because a frame priced apart on two hosts runs a different number of game frames from then on: the first place that shows is the step, long before an actor or a sound parts.</p>
+  <p>Each scenario runs at three cadences, because a clock split between the redraw and the tick is invisible at 60&nbsp;Hz:</p>
+  <ul class="bullets">
+    <li>one tick per display frame;</li>
+    <li>two ticks per display frame (a 30&nbsp;Hz display);</li>
+    <li>one tick every other frame (120&nbsp;Hz).</li>
+  </ul>
+  <p>The world map, the party readout, the fogged field and the encounter scenarios also run the page on a 21:9 canvas against the same native run, because the world is the 4:3 game whatever shape the page draws it at.</p>
+  <p>Each scenario also asserts what it exercised (a menu opened and closed, a battle was won through to the overworld, each minigame entered and left, the readout's panel built, an overworld frame priced), so agreement on a world that never moved fails.</p>
 </section>
 
 <section class="doc-section" id="field-image" data-doc="output-level-the-field-image">
   <h2>The field image: same texels?</h2>
-  <p>The trace samples what the two worlds hold. The field's texture image is outside it, and it is where the hosts are built differently: the window keeps its own copy of the scene VRAM beside its own palette animator, and the page animates the scene host's image in place. An animator, a stamp or a layer one host applies to the other scene's image, or a tick late, changes texels and no world state. The disc-gated <code>host_vram_parity</code> test runs both hosts on one pad and compares the two images row by row after every display frame: standing on the world map, through a door at every phase of the overworld's palette walker, into a town and back out, and through a fight.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>What it found</th><th>What it looked like</th></tr></thead>
-    <tbody>
-      <tr><td>A layer written over on one host, under on the other</td><td>the window wrote the party's texture atlas over its scene build; frozen Buma ships its own party palettes on those cells, as a retail save state of the town shows, and the window drew the party there on the default ones</td></tr>
-      <tr><td>A rebuild after the steps that read it</td><td>the page rebuilt its scene state at the end of the tick that crossed a door, so the old scene's palette animator ran once against the new scene's image and blanked a ground palette: black floors in Rim Elm's houses and at Hunter's Spring until the scene was left. The page now rebuilds where the window does, right after the tick</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Two narrower pairs ride beside it. One holds both hosts under a movie and reads the play clock: the window counts a movie's ticks as the page does. The other queues a sound cue under the party-wipe hold: both hosts' holds step the scheduler, so the cue does not wait the hold out.</p>
+  <p>The trace samples what the two worlds hold. The field's texture image is outside it, and it is where the hosts are built differently: the window keeps its own copy of the scene <a href="../reference/glossary.html#t-vram">VRAM</a> beside its own palette animator, and the page animates the scene host's image in place.</p>
+  <p>An animator, a stamp or a layer one host applies to the other scene's image, or a tick late, changes texels and no world state.</p>
+  <p>The disc-gated <code>host_vram_parity</code> test runs both hosts on one pad and compares the two images row by row after every display frame: standing on the world map, through a door at every phase of the overworld's palette walker, into a town and back out, and through a fight.</p>
+  <h3 id="field-image-found">What it found</h3>
+  <ul class="bullets">
+    <li><strong>A layer written over on one host, under on the other.</strong> The window wrote the party's texture atlas over its scene build. Frozen Buma ships its own party palettes on those cells, as a retail save state of the town shows, and the window drew the party there on the default ones.</li>
+    <li><strong>A rebuild after the steps that read it.</strong> The page rebuilt its scene state at the end of the tick that crossed a door, so the old scene's palette animator ran once against the new scene's image and blanked a ground palette: black floors in Rim Elm's houses and at Hunter's Spring until the scene was left. The page now rebuilds where the window does, right after the tick.</li>
+  </ul>
+  <h3 id="field-image-pairs">Two narrower pairs</h3>
+  <p>Two narrower pairs ride beside it.</p>
+  <ul class="bullets">
+    <li>One holds both hosts under a movie and reads the play clock: the window counts a movie's ticks as the page does.</li>
+    <li>The other queues a sound cue under the party-wipe hold: both hosts' holds step the scheduler, so the cue does not wait the hold out.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="host-pair" data-doc="the-host-pair-run,pairing-frames-what-a-screenshot-adds">
   <h2>The host pair run: same frames?</h2>
+  <p><code>host-pair.mjs</code> runs one scene on one pad script in the play window and in the built play page, pairs them by world frame, and compares both what they hold (the trace text) and what they drew (the share of pixels off at 320&times;240). It is the one check that sees the page's JavaScript and GL state against the window.</p>
 <pre><code>scripts/ci/host-pair.mjs --site &lt;site&gt; --engine target/release-test/legaia-engine --out &lt;scratch&gt; \
     [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n]</code></pre>
-  <p><code>host-pair.mjs</code> runs one scene on one pad script in the play window and in the built play page, pairs them by world frame, and compares both what they hold (the trace text) and what they drew (the share of pixels off at 320&times;240). It is the one check that sees the page's JavaScript and GL state against the window. <code>--mode enhanced</code> can drop one pass on both hosts (<code>no_ssao</code>, <code>no_lighting</code>, <code>no_fog</code>, <code>no_fade</code>) to split a pixel difference by the pass behind it. Its scenes cover a walk, each pause row, a talk, a shop, an inn, a fight to its results, a summon, every minigame, retail card saves carried from one host to the other, and seeded random presses over the whole pad. A save carries no RNG state, so a card scene seeds one <code>rand()</code> stream on both hosts after the landing (<code>LEGAIA_RNG_SEED</code> natively, <code>debug_seed_rng</code> on the page); unseeded, the two drew different fights.</p>
-  <p>Which rasteriser draws the page decides part of the residue, so a row that stands out is read on both. The slot machine reads 1.05% off on the software rasteriser and 0.28% on a real GPU; Genocidal Cannon's wash, a page of one-texel stars magnified by a near tunnel, 2.65% of one frame against 0.29%. Those are the software rasteriser's own texel ties. One residue was the other way round: rotated shards showed hairlines along their slanted edges on a real GPU, the battle intro's (2.2% of a frame) and a cast's (1.06%), until both PSX passes drew upside down (below).</p>
-  <p>A recorder has its own trap. On a real GPU a multisampled canvas copied straight after its draws comes back black on about one frame in three of a fight, while the drawing buffer holds the frame and a display shows it: 120 compositor screenshots of the same fight hold none, and neither does a copy taken after a <code>finish</code> or with multisampling off. A run of near-black frames several seconds long on the software rasteriser is a door&#39;s fade, about 80 ticks on both hosts, played at four frames a second.</p>
-  <p>A healthy pair agrees on every sampled trace and differs by a few hundredths of a percent of pixels under retail mode; the minigame venues read a little more, the software rasteriser's own texel ties. It prints and asserts nothing; it needs a disc, a built bundle and a display. A scene that is for a screen names it, and its line says <code>VACUOUS</code> when a host never got there: a pause press in the first second of a door entry reaches no accept, and two hosts standing in a field agree on every frame.</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>What it found, with every tier green</th><th>What it looked like</th></tr></thead>
-    <tbody>
-      <tr><td>Sticky GL state</td><td>leaving the dance hall left its face winding behind, and the field drew with its ground gone</td></tr>
-      <tr><td>A fill rule on a bottom-up window</td><td>every sprite drew a row low; the slot machine's dot matrix lost its top rows. On the native target every flat 3D edge did too, until the page lifted its 3D pass a sixteenth of a row</td></tr>
-      <tr><td>A fill rule read upside down</td><td>the battle intro's shards drew in hairlines along every slanted edge; the page draws its screen primitives upside down into a copy of the frame and flips the copy back</td></tr>
-      <tr><td>A scene pass read upside down</td><td>a cast's 3D shards drew in hairlines (1.22% of a frame); the scene pass on the PSX canvas draws upside down into a copy too, and the retail pairs read a few hundredths of a percent</td></tr>
-      <tr><td>A pose re-shaded on one host</td><td>a house door drew darker on the page while it swung: the window re-shades a prop's lit rows at every pose, the page kept the rest pose's shade until it did too</td></tr>
-      <tr><td>A gate in one host's draw list</td><td>leaving a cave onto the overworld with a cutscene timeline up, the window left the party figure out and the page drew it; both ask one world rule now</td></tr>
-      <tr><td>A page clock over an engine clock</td><td>the dance hall's panels flipped once a page frame instead of on the dance's own clock</td></tr>
-      <tr><td>An actor watermark set early</td><td>the window's battle floor took no ambient occlusion where the page's did</td></tr>
-      <tr><td>A pass the other host never runs</td><td>the window ran ambient occlusion in the minigame venues; both now ask one scope test</td></tr>
-      <tr><td>A cut on half a buffer</td><td>a stage curtain seen from behind covered the whole frame for about a hundred ticks</td></tr>
-      <tr><td>One blend order for two</td><td>the page blended the Baka duel's additive floor glow before every subtractive fighter shadow, where the window blends prim by prim far to near: the near floor went grey</td></tr>
-      <tr><td>A facet in the wrong frame</td><td>a summon's double-sided crystals lit as their mirror image: the page took their facet off the baked world-space stream, the window off the object-space mesh</td></tr>
-      <tr><td>A wash run twice</td><td>a battle's exit fade took the page's results box to black at twice the scene's rate: the page washed its text canvas and then composited it under the same fade</td></tr>
-      <tr><td>A layer closed on its draws, not its screen</td><td>a shop's last exit frames, its windows already gone, showed the frozen field on the page where the window stands on black: the overlay that paints the black closed itself once it had nothing to draw</td></tr>
-      <tr><td>A balloon left to a substitute</td><td>the window drew a pack map's place-name banner under the pause wipe; retail's menu accept raises the engaged bit that ends a balloon with no parent link, which the engine's per-tick stand-in for the bit did not see, so the banner now ends on the press on both hosts</td></tr>
-    </tbody>
-  </table>
+  <dl class="kv terms">
+    <dt>Scenes</dt><dd>A walk, each pause row, a talk, a shop, an inn, a fight to its results, a summon, every minigame, retail card saves carried from one host to the other, and seeded random presses over the whole pad.</dd>
+    <dt><code>--mode enhanced</code></dt><dd>Can drop one pass on both hosts (<code>no_ssao</code>, <code>no_lighting</code>, <code>no_fog</code>, <code>no_fade</code>) to split a pixel difference by the pass behind it.</dd>
+    <dt><code>--mode wide169</code>, <code>wide219</code></dt><dd>The enhanced defaults drawn widened. A scripted window and an automated page both hold 4:3 unless told, so the window takes <code>--aspect</code> and the page <code>?aspect=</code>, both at the <code>3x</code> render scale: a 720-line target of the view's shape on each, whatever the window's own size. <code>wide169_pillar</code> adds <em>Pillarbox cutscenes</em> on both sides, for a scene a script frames (<code>door_beat</code>, the endings).</dd>
+    <dt>Card scenes</dt><dd>A save carries no RNG state, so a card scene seeds one <code>rand()</code> stream on both hosts after the landing (<code>LEGAIA_RNG_SEED</code> natively, <code>debug_seed_rng</code> on the page). Unseeded, the two drew different fights.</dd>
+    <dt>A healthy pair</dt><dd>Agrees on every sampled trace and differs by a few hundredths of a percent of pixels under retail mode. The minigame venues read a little more, the software rasteriser's own texel ties.</dd>
+    <dt><code>VACUOUS</code></dt><dd>A scene that is for a screen names it, and its line says <code>VACUOUS</code> when a host never got there: a pause press in the first second of a door entry reaches no accept, and two hosts standing in a field agree on every frame.</dd>
+  </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Retail. The pair compares one host with the other, so a retail draw missing from both reads as agreement, as it does for every tier (<a href="#shared">a symmetric absence is parity</a>). The run prints; it asserts nothing and is not a CI gate, since it needs a disc, a built bundle and a display.</p>
+  </aside>
+
+  <h3 id="host-pair-rasteriser">Which rasteriser draws the page decides part of the residue</h3>
+  <p>A row that stands out is read on both the software rasteriser and a real GPU, because some of the difference belongs to the rasteriser and not to either host.</p>
+  <ul class="bullets">
+    <li><strong>The software rasteriser's own texel ties.</strong> The slot machine reads 1.05% off on the software rasteriser and 0.28% on a real GPU. Genocidal Cannon's wash, a page of one-texel stars magnified by a near tunnel, reads 2.65% of one frame against 0.29%.</li>
+    <li><strong>One residue was the other way round.</strong> Rotated shards showed hairlines along their slanted edges on a real GPU, the battle intro's (2.2% of a frame) and a cast's (1.06%), until both PSX passes drew upside down (<a href="#host-pair-found">below</a>).</li>
+  </ul>
+  <div class="callout callout-trap">
+    <div class="callout-title">A recorder has its own trap</div>
+    <p>On a real GPU a multisampled canvas copied straight after its draws comes back black on about one frame in three of a fight, while the drawing buffer holds the frame and a display shows it. 120 compositor screenshots of the same fight hold none, and neither does a copy taken after a <code>finish</code> or with multisampling off.</p>
+    <p>A run of near-black frames several seconds long on the software rasteriser is something else: a door&#39;s fade, about 80 ticks on both hosts, played at four frames a second.</p>
   </div>
+
+  <h3 id="host-pair-found">What it found, with every tier green</h3>
+  <p>Each entry names the shape of the defect, then what it looked like on screen.</p>
+  <dl class="kv terms hd-found">
+    <dt>Sticky GL state</dt><dd>Leaving the dance hall left its face winding behind, and the field drew with its ground gone.</dd>
+    <dt>A fill rule on a bottom-up window</dt><dd>Every sprite drew a row low; the slot machine's dot matrix lost its top rows. On the native target every flat 3D edge did too, until the page lifted its 3D pass a sixteenth of a row.</dd>
+    <dt>A fill rule read upside down</dt><dd>The battle intro's shards drew in hairlines along every slanted edge. The page draws its screen primitives upside down into a copy of the frame and flips the copy back.</dd>
+    <dt>A scene pass read upside down</dt><dd>A cast's 3D shards drew in hairlines (1.22% of a frame). The scene pass on the PSX canvas draws upside down into a copy too, and the retail pairs read a few hundredths of a percent.</dd>
+    <dt>A pose re-shaded on one host</dt><dd>A house door drew darker on the page while it swung: the window re-shades a prop's lit rows at every pose, and the page kept the rest pose's shade until it did too.</dd>
+    <dt>A gate in one host's draw list</dt><dd>Leaving a cave onto the overworld with a cutscene timeline up, the window left the party figure out and the page drew it. Both ask one world rule now.</dd>
+    <dt>A page clock over an engine clock</dt><dd>The dance hall's panels flipped once a page frame instead of on the dance's own clock.</dd>
+    <dt>An actor watermark set early</dt><dd>The window's battle floor took no ambient occlusion where the page's did.</dd>
+    <dt>A pass the other host never runs</dt><dd>The window ran ambient occlusion in the minigame venues. Both now ask one scope test.</dd>
+    <dt>A cut on half a buffer</dt><dd>A stage curtain seen from behind covered the whole frame for about a hundred ticks.</dd>
+    <dt>One blend order for two</dt><dd>The page blended the Baka duel's additive floor glow before every subtractive fighter shadow, where the window blends prim by prim far to near: the near floor went grey.</dd>
+    <dt>A facet in the wrong frame</dt><dd>A summon's double-sided crystals lit as their mirror image: the page took their facet off the baked world-space stream, the window off the object-space mesh.</dd>
+    <dt>A wash run twice</dt><dd>A battle's exit fade took the page's results box to black at twice the scene's rate: the page washed its text canvas and then composited it under the same fade.</dd>
+    <dt>A layer closed on its draws, not its screen</dt><dd>A shop's last exit frames, its windows already gone, showed the frozen field on the page where the window stands on black: the overlay that paints the black closed itself once it had nothing to draw.</dd>
+    <dt>A balloon left to a substitute</dt><dd>The window drew a pack map's place-name banner under the pause wipe. Retail's menu accept raises the engaged bit that ends a balloon with no parent link, which the engine's per-tick stand-in for the bit did not see, so the banner now ends on the press on both hosts.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="shapes" data-doc="shapes-no-tier-fails-on,open-differences">
   <h2>Shapes no tier fails on, and open differences</h2>
-  <p>Reading the hosts side by side with every tier green still finds defects, and the shapes recur: <strong>one decision fed two inputs</strong> (the occlusion-fade arming gate excluded different modes on each host), <strong>a rule spelled beside the shared predicate</strong> (the page let Start open the pause menu over a shop), <strong>an input contract one host does not honour</strong> (a held word where the menu wanted edges, so one press stepped several rows), <strong>a typed channel narrowed at one host</strong>, and <strong>opposite defaults on one knob</strong>. Four of these shapes became tiers; the rest are decided per instance.</p>
-  <p><strong>A pump only the field's tick makes</strong> is the symmetric form: the cursor auto-repeat is raised by retail's pad pump, so a pump run only inside the field tick's <code>set_pad</code> would step a held direction once under the naming prompt, a shop and the pause menu. The tick claim takes the held word (<code>TickClaims::held</code>) and pumps every tick the field does not run, both pause menus cut their edge through <code>BootSession::pause_menu_edge</code>, and three trace scenarios hold a direction on each screen at 30, 60 and 120 Hz.</p>
-  <p>Some differences are deliberate and listed as such: the two default key layouts (a desktop layout and WASD walking cannot share one table), the output level (the site's pages share a quieter level), the in-frame settings panel only a window needs, and the platform-only features: the touch pad, quality step-down, VR and a card port swapped mid-session on the page, netplay hosting and the pack folder watch in the window.</p>
+  <p>Reading the hosts side by side with every tier green still finds defects, and the shapes recur:</p>
+  <ul class="bullets">
+    <li><strong>One decision fed two inputs.</strong> The occlusion-fade arming gate excluded different modes on each host.</li>
+    <li><strong>A rule spelled beside the shared predicate.</strong> The page let Start open the pause menu over a shop.</li>
+    <li><strong>An input contract one host does not honour.</strong> A held word where the menu wanted edges, so one press stepped several rows.</li>
+    <li><strong>A typed channel narrowed at one host.</strong></li>
+    <li><strong>Opposite defaults on one knob.</strong></li>
+  </ul>
+  <p>Four of these shapes became tiers; the rest are decided per instance.</p>
+  <h3 id="shapes-pump">A pump only the field's tick makes</h3>
+  <p>This is the symmetric form. The cursor auto-repeat is raised by retail's pad pump, so a pump run only inside the field tick's <code>set_pad</code> would step a held direction once under the naming prompt, a shop and the pause menu.</p>
+  <p>The fix has three parts: the tick claim takes the held word (<code>TickClaims::held</code>) and pumps every tick the field does not run; both pause menus cut their edge through <code>BootSession::pause_menu_edge</code>; and three trace scenarios hold a direction on each screen at 30, 60 and 120 Hz.</p>
+  <h3 id="shapes-deliberate">Differences that are deliberate</h3>
+  <p>Some differences are deliberate and listed as such:</p>
+  <ul class="bullets">
+    <li>the two default key layouts (a desktop layout and WASD walking cannot share one table);</li>
+    <li>the output level (the site's pages share a quieter level);</li>
+    <li>the in-frame settings panel only a window needs;</li>
+    <li>the platform-only features: the touch pad, quality step-down, VR and a card port swapped mid-session on the page, and netplay hosting and the pack folder watch in the window.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="shared" data-doc="where-each-shared-decision-lives,gaps-absent-from-both-hosts-overworld-curvature-ground-shadow,the-field-readout-over-the-battle-transition,adding-coverage">
   <h2>Where each shared decision lives</h2>
-  <p>The full page keeps one row per decision that has one engine implementation both hosts call - the frame loop and its clocks, cameras, lighting, screen effects, menus, saves, audio routing - and most rows are pinned by a tier-3 row on the kernel's name. A host that re-spells one locally is drift.</p>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/host-drift.md#where-each-shared-decision-lives" target="_blank" rel="noopener">The full page</a> keeps one row per decision that has one engine implementation both hosts call - the frame loop and its clocks, cameras, lighting, screen effects, menus, saves, audio routing - and most rows are pinned by a tier-3 row on the kernel's name. A host that re-spells one locally is drift.</p>
   <ul class="bullets">
     <li><strong>Gaps absent from both hosts</strong> fail no tier, because a symmetric absence is parity. The ones found that way - the overworld curvature, the field drop shadow, the battle ground shadow, the scene-entry fade - now draw on both hosts through one kernel each.</li>
     <li><strong>The field readout over the battle transition</strong>: retail draws none, because the transition overlay loads into the slot the HUD lives in; one suppress kernel carries that term for both hosts (<a href="../subsystems/world-map.html#party-readout">the party readout</a>).</li>

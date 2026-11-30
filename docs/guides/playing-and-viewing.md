@@ -252,6 +252,9 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Display | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
 | Display | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
 | Display | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
+| Display | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
+| Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
+| Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
 | Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
 | Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
@@ -272,6 +275,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Reduce flashing | `legaia-options.toml` | - | on |
+| Play | Pause when not focused: the game holds still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
 | Play | Stick dead zone: how far a controller's stick moves before it walks (20% to 80%) | `legaia-options.toml` | - | 50% |
 | Gameplay tweaks | Shiny Seru (off = `--no-shiny-seru`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Run-away EXP (`--flee-exp`) | `launcher.toml` | - | off |
@@ -306,7 +310,9 @@ A value is drawn green when the original game does not have it (an
 enhancement, a fix or a tweak in effect) and dim when it is the original's,
 whatever the value's words: *PlayStation pixel look: Off* reads green,
 because the original's picture is the PlayStation's own, and *Smarter
-monsters: Off* reads dim. The help box names the original's value under a
+monsters: Off* reads dim. A row the original game has no setting for
+(window size, menu colours, time of day) draws a choice of words in gold.
+The help box names the original's value under a
 row that departs from it (*Not as in the original game (Off).*), and a
 changed row's default note carries it too (*Default: On (Delete). Original:
 Off.*). The window,
@@ -445,7 +451,11 @@ read, newest first, then offers the file dialog, so moving between two
 emulators' cards takes no browsing. While the game runs, dropping a card
 file on the game window swaps it into card 2 for the rest of the session
 (the notice line names it, or says the file is not a card); the launcher's
-remembered card is left as it was. The `F12` panel's Tools page does the same
+remembered card is left as it was. A `.lgsf` save file dropped there (the
+*Export session* file of the Tools page or the play page's export) loads in
+place, from the title screen or the field, as the play page's *Import save*
+does; a fight, a movie, an open menu or a multiplayer room refuses it and the
+notice line says why. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
 picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and
@@ -569,6 +579,7 @@ enhancement has a retail-faithful off position
 | `F1` | The engine's diagnostic text rows (top left; bottom left while the party readout has that corner) | off | - |
 | `F11`, `Alt+Enter` | Borderless fullscreen (on the play page `F11` alone puts the picture full screen, as its Fullscreen button) | off, remembered | `--fullscreen` / `--windowed` |
 | `End` | Reload the expansion pack in place (see [section 11](#11-playing-an-expansion-pack)) | - | `--expansion-watch` |
+| `Page Up` / `Page Down` | Quick save / quick load: one slot, the running game kept as `quicksave.lgsf` in the saves folder (the play page keeps it in its browser save list as *Quick save*) | - | - |
 
 **Screenshots.** `Print Screen` saves the picture on screen as a PNG, menus
 and text included. The native window writes it into your pictures folder,
@@ -578,6 +589,19 @@ the time (`legaia-town01-1762750000.png`), and says where on the notice line;
 the browser play page downloads the same picture under the same name. A
 desktop that keeps `Print Screen` for its own screenshot tool may not pass the
 key on; the game's shot then needs that shortcut freed.
+
+**Quick save.** `Page Up` writes the game to one quick-save slot and says
+where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,
+the overworld or the title screen (*Quick load: Rim Elm (saved 3 min ago)*).
+The slot is an ordinary `.lgsf` session file, so either host loads the
+other's. Like a dropped save, the keys refuse during a fight, a movie, an open
+menu or a multiplayer room, and say why. `Page Up` also refuses while a
+scripted scene holds the game (the opening narration, a cutscene, a script
+moving Vahn): the slot keeps the game and your spot, not the script's place,
+so it would load back at the scene's start. The keys are off in an ironman
+run (its one save is the card's autosave) and under *Original game only* /
+`--retail`.
+A quick save is not a memory-card save: the in-game Save still writes the card.
 
 In the native window each press shows the toggle's new state at the bottom
 left for a moment (*Ground fog: off*); holding a key toggles once, not
@@ -625,10 +649,9 @@ title and in the pause menu, in a fight, a movie or a minigame, and says so
 under the rows. **Tools** holds what otherwise takes a launch switch or a
 keyboard key: the developer menu (`LEGAIA_DEV_MENU`), the diagnostic rows
 (`F1`), the debug camera (`F3`), auto-battle (`--no-player-battle`), the battle
-cadence (`LEGAIA_BATTLE_FRAME_CADENCE`) and the overworld markers, as switches
-that last this session only and are written nowhere, then one press for each
-minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the game-mode
-picker and the trading-card menu, then the play page's other debug controls:
+cadence (`LEGAIA_BATTLE_FRAME_CADENCE`), the field and battle voice pacing
+(PCSX-Redux's CD pace or a console's) and the overworld markers, as switches
+that last this session only and are written nowhere, then the play page's other debug controls:
 effect outlines, the party, the fight music, teaching the lead a spell, and a
 GameShark file (`--cheat-file`'s path, or `legaia-codes.txt` in the settings
 folder; the page's box is a text field, a window has none), *Memory card 2*
@@ -639,14 +662,17 @@ saves folder; the play page's button, and a file the page imports and
 `--resume-save` lands), *Copy report* (what a bug report needs - version,
 system, scene, settings and the end of the log, no game data - on the
 clipboard, or in `legaia-report.txt` in the saves folder where there is no
-clipboard), and *Start a
+clipboard), *Start a
 battle here*, the scene's first encounter formation through the normal
-transition (`--battle first`, the page's button of the same name). The list scrolls
+transition (`--battle first`, the page's button of the same name), and last one
+press for each minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the
+game-mode picker and the trading-card menu. The list scrolls
 under the cursor, with a bar on the plate's edge showing where the view is, as
 the settings page has. The play page has the debug camera and the diagnostics bar as
 boxes as well as `F3` and `F1`. **Keys** lists every toggle key with its current state (`F11`
 fullscreen among them; `End` only while an expansion pack is loaded, and
-`PrtSc` for a screenshot in that row's seat otherwise), the key
+`PrtSc` for a screenshot in that row's seat otherwise, and `PgUp/Dn` for the
+quick save beside `Esc` on its first row), the key
 each pad button is on (Cross, Circle, Start, ...), read from the live Key
 Config table, and the mouse's camera controls. Its last line is a reset:
 `Delete`, `Enter` or Cross, pressed twice, puts every key and controller
@@ -696,6 +722,38 @@ picture takes the largest whole multiple of 320x240 device pixels the page
 offers, and the rest of the column, or of the screen in fullscreen, stays
 black.
 
+### Widescreen
+
+The view is widescreen by default: *Aspect* starts on *Match window*, so the
+picture fills the window's (or the browser window's) own shape, and a 4:3
+window looks as it always did. `4:3` is the original picture; `16:9`,
+`16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
+height of the world, more of it at the sides - in the field, in battle, on
+the world map and in the 3D minigames, cutscenes included. Menus, the HUD,
+dialog boxes and text keep their 4:3 shape in the middle of the screen;
+fades, flashes and tints cover the whole picture; the title, movies and the
+menu backdrops sit in the middle with black at the sides.
+
+*Resolution* is separate: *Window* draws at the window's size, *Native 240p*
+at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and
+2x, 3x and 4x at whole steps of it, magnified to the window. The
+PlayStation pixel look always draws its native 240 lines, widened too.
+*Pillarbox cutscenes* (off by default) plays scripted field scenes at 4:3,
+the black bars easing in as a scene starts and out after.
+
+![Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides](../../site/img/widescreen-compare.jpg)
+
+The battle-entry shatter breaks up the whole widened picture, fog sheets
+drift on past the old screen edge, and darkness and tint overlays cover the
+sides. Some scenes still show their 4:3 roots: a few interiors end just past
+the old edge, so the sides show the darkness beyond the room, and the battle
+entries a few fights take instead of the shatter (the curtain, the swirl
+and the two particle bursts, chosen by the battle and its first monster)
+play in the middle with black beside them.
+On a window narrower than a fixed shape the desktop window stops the view at
+its edges where the browser page letterboxes it. *Original game only*
+(`--retail`) draws 4:3.
+
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`
 hides the readout bar above it. Every presentation toggle sits in one
@@ -718,8 +776,8 @@ bindable key deletes that button from the keyboard entirely. The bindable
 vocabulary is the table above plus `C`, `V`, `D` and `E`. Every window toggle
 is an F-key or `Home` / `End`, which the pad lookup never resolves, or a letter outside
 that vocabulary (`I`, `R`, `T`, `Y`, the dev triggers, and the minigame entries below), so no
-rebinding can collide with one. With an expansion pack, `\` opens its card menu and `` ` `` its
-game-mode picker over the field (a line under its list says what the focused
+rebinding can collide with one. With an expansion pack that has cards, `\` opens its card menu; `` ` `` opens the
+game-mode picker over the field, the pack's modes or the built-in practice set without a pack (a line under its list says what the focused
 mode is played as); `Tab` opens the [multiplayer screen](#playing-online).
 
 `--boot-ui` starts at the title screen → save-select flow instead of jumping
@@ -813,7 +871,10 @@ to, so pair it with `--seed-party`:
 system/story-flag bank - retail's `DAT_80085758`, the one the field VM's op
 `0x07` writes and `FUN_8003CE64` reads - before the scene is entered, and
 again after `--seed-party` resets the bank. A raised bit is indistinguishable
-from one a script raised. The Muscle Dome's course unlocks are the worked
+from one a script raised. In a running game the `F12` Tools page's *Story
+flag* row does the same (Left / Right pick the index, Square steps `0x40`,
+Cross raises or clears it), as the play page's *Flag* box does. The Muscle
+Dome's course unlocks are the worked
 example: the arena seeds its special-battle word from flags `0x536` / `0x537`
 / `0x538`, last one set winning, and `0x538` seeds `0x321` - course 2 plus the
 bit that crosses the Ra-Seru chip out of the command ring
@@ -942,8 +1003,8 @@ in the strip under the canvas on the browser play page, fullscreen included.
 
 On the browser play page fishing starts where the game starts it: a fishing
 spot's own script hands over through the field VM's minigame warp, as on the
-console - the page has no launcher button of its own. Cross casts and reels, Square reels harder, Cross recasts once a
-catch resolves - the same pad the field controller reads, because the driver is
+console - the page has no launcher button of its own. Cross or Square casts, holding Cross reels and holding Square reels
+harder, and Circle or L2 goes back to the shore - the same pad the field controller reads, because the driver is
 the shared per-frame fishing tick rather than a per-host input handler. Points
 bank into the world's persistent pool, so they survive leaving and re-entering,
 and the prize-exchange rows come off the same overlay with retail availability
@@ -1011,7 +1072,9 @@ of everyone's points in a pot, and with some nights last place picks the
 next game. The podium hands out each player's prize in their own game
 (gold, boosters). A player who drops keeps their score; a round that
 desyncs is void and the night goes on. The number keys `1` to `5` send a
-quick reaction (wave, cheer, bow, dance, laugh) even mid-round. Played
+quick reaction (wave, cheer, bow, dance, laugh) even mid-round; a number key
+bound to a pad button stays that button, so with the default keys (`1` / `2`
+are L2 / R2) the reactions are on `3`, `4` and `5`. Played
 alone, the sample pack's 5F games-room table runs Tower Game Night against the
 keeper and two regulars.
 

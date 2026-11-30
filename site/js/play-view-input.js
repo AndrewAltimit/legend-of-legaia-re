@@ -116,6 +116,8 @@
         this._runHotkey(id);
         /* The shot's notice names the file, once it is written. */
         if (id === 'screenshot') return;
+        /* The quick keys word their own outcome (`quickSave` / `quickLoad`). */
+        if (id === 'quick_save' || id === 'quick_load') return;
         if (typeof this.rt.play_host_hotkey_notice !== 'function') return;
         const own = id === 'debug_camera'
           ? () => (this.debugCamera ? 'on' : 'off')

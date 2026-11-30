@@ -12,8 +12,9 @@ beside this file; edit a row and re-run to re-shoot it.
     scripts/site-media/site-media.py --no-shoot           # re-assemble from cached frames
     scripts/site-media/site-media.py --build              # cargo build the two binaries first
 
-Output: `site/assets/hero-montage.{webm,mp4,webp}`, `site/img/tiles/hero.jpg`
-and every `[[tile]]` file. Frames and previews go under `--work` (default
+Output: `site/assets/hero-montage.{webm,mp4,webp}`, `site/img/tiles/hero.jpg`,
+every `[[tile]]` file and every `[[compare]]` image (one run per aspect,
+the same frame side by side: the widescreen comparison). Frames and previews go under `--work` (default
 `captures/site-media/`, gitignored: they are rendered from the disc).
 Needs `LEGAIA_DISC_BIN` or an `extracted/` tree, ffmpeg (libvpx-vp9, libx264,
 libwebp_anim) and Pillow. Each clip's frames are cached under a hash of its
@@ -33,7 +34,7 @@ from PIL import Image, ImageDraw
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-ENGINE = REPO / "target/release/legaia-engine"
+ENGINE = Path(os.environ.get("LEGAIA_ENGINE_BIN", REPO / "target/release/legaia-engine"))
 MDEC = REPO / "target/release/mdec"
 W, H = 960, 720
 
@@ -162,6 +163,40 @@ def sheet(paths, dest, cols=8, cell=(240, 180), labels=None):
     log(f"sheet {dest}")
 
 
+def compare_runs(row):
+    """A `[[compare]]` row's runs: the row once per aspect, each a run of its
+    own (`--aspect`, plus the row's `scale` as `--render-scale`)."""
+    runs = []
+    for aspect in row["aspects"]:
+        r = {k: v for k, v in row.items() if k not in ("aspects", "labels", "file", "height", "quality")}
+        r["name"] = f"{row['name']}@{aspect.replace(':', 'x')}"
+        r["args"] = [*row.get("args", []), "--aspect", aspect,
+                     "--render-scale", row.get("scale", "2x")]
+        runs.append(r)
+    return runs
+
+
+def compose_compare(row, work, dest):
+    """The same tick of each aspect's run, side by side: every panel as wide as
+    the widest picture at `height`, a narrower picture centred in its panel on
+    the page's dark ground, a label over each."""
+    h = row.get("height", 480)
+    frames = [Image.open(frame_at(work / "clips" / r["name"], row["tick"])).convert("RGB")
+              for r in compare_runs(row)]
+    frames = [f.resize((round(f.width * h / f.height), h), Image.LANCZOS) for f in frames]
+    panel = max(f.width for f in frames)
+    gap, band, ground = 24, 28, (16, 16, 22)
+    im = Image.new("RGB", (len(frames) * panel + (len(frames) - 1) * gap, h + band), ground)
+    d = ImageDraw.Draw(im)
+    labels = row.get("labels", row["aspects"])
+    for i, (f, label) in enumerate(zip(frames, labels)):
+        x = i * (panel + gap)
+        im.paste(f, (x + (panel - f.width) // 2, band))
+        d.text((x + 4, 8), label, fill=(220, 220, 230))
+    im.save(dest, quality=row.get("quality", 88), optimize=True)
+    log(f"compare {dest.name} <- {', '.join(r['name'] for r in compare_runs(row))} tick {row['tick']}")
+
+
 def assemble(clips, work, defaults, outputs):
     """Cross-fade the clips into one frame sequence, then encode the three files."""
     seq = work / "montage"
@@ -235,6 +270,7 @@ def main():
     defaults = m["defaults"]
     clips = m["clip"]
     tiles = m.get("tile", [])
+    compares = m.get("compare", [])
     only = set(a.only.split(",")) if a.only else None
 
     if a.build:
@@ -243,14 +279,19 @@ def main():
 
     # Clips and the tiles that are runs of their own shoot alike.
     shots = clips + [t for t in tiles if "to" in t]
-    for row in shots:
+    compare_shots = [r for c in compares for r in compare_runs(c)]
+    for row in shots + compare_shots:
         name = row["name"]
+        if only and name not in only and name.split("@")[0] in only:
+            only.add(name)
         out = a.work / "clips" / name
         binary = MDEC if "str" in row else ENGINE
         key = clip_key(row, binary)
         stamp = out / ".key"
         cached = stamp.exists() and stamp.read_text() == key
-        if a.no_shoot or (only and name not in only) or (cached and not a.force and not only):
+        if only and name not in only:
+            continue
+        if a.no_shoot or (cached and not a.force and not only):
             if not out.exists():
                 sys.exit(f"site-media: {name}: no cached frames; drop --no-shoot")
             continue
@@ -289,6 +330,11 @@ def main():
         if written:
             sheet(written, a.work / "sheet-tiles.png", cols=4, cell=(320, 240),
                   labels=[p.name for p in written])
+
+    for c in compares:
+        if only and c["name"] not in only:
+            continue
+        compose_compare(c, a.work, site / "img" / c["file"])
 
 
 if __name__ == "__main__":

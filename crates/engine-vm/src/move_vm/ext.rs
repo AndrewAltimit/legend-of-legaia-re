@@ -891,7 +891,8 @@ pub(crate) fn ext_default_dispatch<H: MoveHost + ?Sized>(
             MoveExtResult::with_size(3)
         }
 
-        // 0x3B - party-member position lookup. Original:
+        // 0x3B - scene-actor position lookup (a partition-1 placement by
+        // index, `FUN_8003C83C`). Original:
         //   puVar15 = (short*)(param_2 + op_w(3)*2 + 8);
         //   *puVar15 = puVar15[1] = puVar15[2] = 0;
         //   func_0x8003D064(_DAT_8007B898 + 0x22, &local, ...);

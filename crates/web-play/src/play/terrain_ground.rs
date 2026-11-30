@@ -87,10 +87,11 @@ impl LegaiaRuntime {
         legaia_engine_world_views::field_view_window::field_view_cells_under(
             &h.world,
             draw_mode,
-            legaia_engine_world_views::field_view_window::crop_framing(
+            legaia_engine_world_views::field_view_window::crop_framing_at(
                 &h.world,
                 self.scene_host.camera(),
                 debug_camera,
+                self.page_toggles.view_widen,
             ),
         )
     }

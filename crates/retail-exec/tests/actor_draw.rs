@@ -292,3 +292,125 @@ fn the_battle_actor_draw_decides_as_retail() {
     assert!(paths.iter().all(|&c| c > 500) && dimmed > 1000 && scaled > 1000);
     assert!(shadows.iter().all(|&c| c > 1000), "{shadows:?}");
 }
+
+/// The part matrix each object is drawn under: the per-object loop loads the
+/// body matrix (scratch `0x1F8002D4`), then post-multiplies it by
+/// `RotMatrixZ` / `Y` / `X` (`FUN_8004638C` / `FUN_8004629C` /
+/// `FUN_800461A4`) over the decoded pose entry's angles `+0x0A` / `+0x08` /
+/// `+0x06` (ctx `+0x6F4`, twelve bytes an object, copied to scratch
+/// `0x1F8002C8..CC`), each skipped on a zero angle
+/// (`0x80048DDC..0x80048E38`). Run with the three factors live and an
+/// identity body, the rotation the leaf is handed against the posed meshes'
+/// `legaia_tmd::mesh::rot_zyx` (the `Rz * Ry * Rx` the battle bodies are
+/// posed by): the port's f32 sine against retail's truncated q12 table, so
+/// to a few units in `0x1000`.
+#[test]
+fn the_part_matrix_is_the_posed_meshs() {
+    use legaia_tmd::mesh::rot_zyx;
+    differential!(scus(DRAW));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    for va in NO_OPS
+        .into_iter()
+        .filter(|va| ![0x8004_638C, 0x8004_629C, 0x8004_61A4].contains(va))
+        .chain([
+            EFFECT_SETUP,
+            AFTER,
+            SCALE,
+            LEAF_LIT,
+            LEAF_EFFECT,
+            SHADOW_MESH,
+        ])
+    {
+        cpu.stub(va, 0);
+    }
+    let seen: Rc<RefCell<Vec<[[i16; 3]; 3]>>> = Rc::default();
+    {
+        let seen = seen.clone();
+        cpu.hook_cpu(LEAF_DISPATCH, move |c| {
+            let w: Vec<u32> = (0..5).map(|k| c.gte.read_ctrl(k)).collect();
+            let lo = |v: u32| v as u16 as i16;
+            let hi = |v: u32| (v >> 16) as u16 as i16;
+            seen.borrow_mut().push([
+                [lo(w[0]), hi(w[0]), lo(w[1])],
+                [hi(w[1]), lo(w[2]), hi(w[2])],
+                [lo(w[3]), hi(w[3]), lo(w[4])],
+            ]);
+        });
+    }
+    cpu.mem.wr32(CTX_PTR, CTX);
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + 4 * s, SEAT_ACTOR + 0x400 * s);
+    }
+    let body = 0x1F80_02D4;
+    let mut rng = Rng(0x524F_5450);
+    let (mut rotated, mut worst) = ([0u32; 3], 0i32);
+    for n in 0..4000 {
+        let count = 1 + rng.below(8);
+        let mut a = vec![0u8; 0x80];
+        a[0x44..0x48].copy_from_slice(&OBJECTS.to_le_bytes());
+        a[0x4C..0x50].copy_from_slice(&CLIP.to_le_bytes());
+        a[0x5A..0x5C].copy_from_slice(&(rng.below(7) as u16).to_le_bytes());
+        a[0x6A..0x6C].copy_from_slice(&1u16.to_le_bytes());
+        a[0x72..0x74].copy_from_slice(&0x1000u16.to_le_bytes());
+        cpu.mem.load(ACTOR, &a);
+        cpu.mem.wr32(CLIP + 0x88, COUNT);
+        cpu.mem.wr8(COUNT, count as u8);
+        let mut angles = Vec::new();
+        for o in 0..count {
+            cpu.mem.wr32(OBJECTS + 4 + 4 * o, 0x8016_0000 + 0x100 * o);
+            let e = CTX + 0x6F4 + 12 * o;
+            let ang: [u16; 3] = std::array::from_fn(|_| {
+                if rng.below(3) == 0 {
+                    0
+                } else {
+                    rng.below(0x1000) as u16
+                }
+            });
+            for k in 0..3 {
+                cpu.mem.wr16(e + 2 * k, rng.next() as u16 & 0xFF);
+                cpu.mem.wr16(e + 6 + 2 * k, ang[k as usize]);
+            }
+            angles.push(ang);
+        }
+        // An identity body matrix and no translation.
+        for (k, w) in [0x1000u32, 0, 0x1000, 0, 0x1000, 0, 0, 0]
+            .iter()
+            .enumerate()
+        {
+            cpu.mem.wr32(body + 4 * k as u32, *w);
+        }
+        cpu.mem.wr32(OT_PTR, OT);
+        seen.borrow_mut().clear();
+        assert_eq!(cpu.call(DRAW, &[ACTOR]), Stop::Returned, "n {n}");
+        let got = seen.borrow();
+        assert_eq!(got.len(), count as usize, "n {n}: one leaf an object");
+        for (o, (m, ang)) in got.iter().zip(&angles).enumerate() {
+            const A2R: f32 = std::f32::consts::TAU / 4096.0;
+            let (sx, cx) = (f32::from(ang[0]) * A2R).sin_cos();
+            let (sy, cy) = (f32::from(ang[1]) * A2R).sin_cos();
+            let (sz, cz) = (f32::from(ang[2]) * A2R).sin_cos();
+            for j in 0..3 {
+                let mut e = [0.0f32; 3];
+                e[j] = 4096.0;
+                let col = rot_zyx(e, cx, sx, cy, sy, cz, sz);
+                for (i, &v) in col.iter().enumerate() {
+                    let d = (i32::from(m[i][j]) - v.round() as i32).abs();
+                    worst = worst.max(d);
+                    assert!(
+                        d <= 8,
+                        "n {n} object {o} angles {ang:?}: R[{i}][{j}] retail {} port {v}",
+                        m[i][j]
+                    );
+                }
+            }
+            for k in 0..3 {
+                rotated[k] += u32::from(ang[k] != 0);
+            }
+        }
+    }
+    eprintln!("rotated axes {rotated:?}, worst element error {worst} / 0x1000");
+    assert!(rotated.iter().all(|&c| c > 5000), "{rotated:?}");
+}

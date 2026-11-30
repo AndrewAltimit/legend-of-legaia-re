@@ -1540,10 +1540,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
                 f[1] = str(a.monster_hp)
             return ":".join(f)
         env["LEGAIA_BATTLE_BARS"] = ",".join(raised(e) for e in env["LEGAIA_BATTLE_BARS"].split(","))
-    # A dealt strike seats the stream on every hit's own word, which is the
-    # finer seat: on top of it the gate's word re-dealt `battle_map02_mad_ogre_strike`'s
-    # verdicts onto the other swing (cues matched 4 -> 2 of 8).
-    if (a.physical and not (a.rand_at or a.rand_track or a.no_state_rand or a.strike_deal)
+    # The state's word seats the stream at the gate, a dealt strike's too: the
+    # deal re-seats it on every hit's own word, and the draws between the hits
+    # (an art's spark children, a shout's clip pick) come from retail's stream
+    # instead of the replay's, so a timing change before the gate no longer
+    # re-deals them. A harness seat.
+    if (a.physical and not (a.rand_at or a.rand_track or a.no_state_rand)
             and (w := state_rand_word(out)) is not None):
         env["LEGAIA_FILM_RAND"] = str(w)
     if a.physical and not a.no_state_yaw and (y := state_yaw_counter(out)) is not None:
@@ -1868,7 +1870,7 @@ def main() -> int:
                          "default: the recording's guard=, retail's +0x1DE == 4 at cast begin)")
     ap.add_argument("--no-state-rand", action="store_true",
                     help="--physical: leave the world rand() stream on the replay's own draws at the gate "
-                         "(default without --strike-deal: the state's seed word 0x80009010, LEGAIA_FILM_RAND)")
+                         "(default: the state's seed word 0x80009010, LEGAIA_FILM_RAND; a --strike-deal re-seats it on each hit)")
     ap.add_argument("--no-state-yaw", action="store_true",
                     help="--physical: leave the action yaw counter ctx[+0x6DA] on the replay's own at the gate "
                          "(default: the state's word, LEGAIA_FILM_YAW)")

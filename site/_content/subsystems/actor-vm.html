@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; window-widget VM</div>
   <h1>Actor / sprite VM</h1>
-  <p class="lede">The interpreter that choreographs the game's UI windows: when the shop's gold box, vendor plate and Buy / Sell picker slide onto the screen together, that entrance is a tiny script, and this VM runs it. It is the simplest of Legaia's <a href="move-vm.html#vm-family">runtime VMs</a> - 13 jump-table slots, fixed 4-byte instructions, no control flow. This page also covers the per-actor animation tick, a separate routine that shares the name "actor".</p>
+  <p class="lede">The interpreter that choreographs the game's UI windows: when the shop's gold box, vendor plate and Buy / Sell picker slide onto the screen together, that entrance is a tiny script, and this VM runs it. It is the simplest of Legaia's <a href="move-vm.html#vm-family">runtime VMs</a> (virtual machines: interpreters for behaviour stored as data) - 13 jump-table slots, fixed 4-byte instructions, no control flow. The name &ldquo;actor / sprite VM&rdquo; is historical; across this site it is the <strong>window-widget VM</strong>, because windows are all it moves. This page also covers three things that are not this VM but touch the same actor records: the per-actor animation tick, an overloaded actor pointer, and two field-overlay actor families.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -15,15 +15,20 @@
     <dt>In the port</dt><dd><code>engine-vm</code> (<code>run</code> over a <code>Host</code> trait), hosted by <code>engine-menus::menu_widget::MenuWidgetState</code>; live on both play hosts</dd>
     <dt>Confidence</dt><dd>Confirmed - disassembly + live shop-transition captures (<a href="#how-we-know">how we know</a>)</dd>
   </dl>
-  <div class="notice">
-    <p class="notice-title">What it is not</p>
-    <p>Despite the name it inherited, this VM never moves characters. NPC pathing is the <a href="motion-vm.html">motion VM</a>, animation programs are the <a href="move-vm.html">move VM</a>, and per-frame body animation is the separate <a href="#anm-connection">anim tick</a> below. This VM only ever moves <em>windows</em>.</p>
-  </div>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Despite its name, this VM never moves characters</p>
+    <p>This VM only ever moves <em>windows</em>. The things its name suggests live elsewhere:</p>
+    <ul class="bullets">
+      <li>NPC pathing is the <a href="motion-vm.html">motion VM</a>;</li>
+      <li>animation programs are the <a href="move-vm.html">move VM</a>;</li>
+      <li>per-frame body animation is the separate <a href="#anm-connection">anim tick</a> below.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="how-it-works">
-  <h2>How it works</h2>
-  <p>A caller hands the VM a pointer to a program and the VM executes the whole thing in one call. It installs targets; the sliding itself happens over the following frames, in the window system's per-frame walker.</p>
+  <h2>How a window program runs</h2>
+  <p>A caller hands the VM a pointer to a program and the VM executes the whole thing in one call. It only installs targets; the sliding itself happens over the following frames, in the window system's per-frame walker.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A menu screen hands the VM a program pointer. In one call the VM reads 4-byte instructions until opcode 0. Each instruction looks up the window's home position in the descriptor table at 0x801E4738 and calls a window helper: create, slide, snap, close, destroy. Over the following frames the window walker animates each window toward its target.">
       <defs><marker id="av-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -52,6 +57,9 @@
     </svg>
     <figcaption>The VM is a one-shot command list: everything it does is install a window state. Motion is target-based, so a "slide" instruction finishes immediately and the window arrives over the next frames.</figcaption>
   </figure>
+  <h3 id="opcodes">The thirteen opcodes</h3>
+  <p>Each instruction names one window by id, so every row below acts on &ldquo;the named window&rdquo;.</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Opcode</th><th>What it does to the named window</th></tr></thead>
     <tbody>
@@ -69,29 +77,73 @@
       <tr><td><code>0B</code>..<code>0D</code></td><td>No-op</td></tr>
     </tbody>
   </table>
-  <p>A packed position is <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code>, <code>y = w &amp; 0xFF</code>, so <code>x</code> is always even. The programs are data resident in the overlay itself, not a scene file: the shop's picker runs its open program (slide in the vendor plate, picker, gold box and two panels) on entry and the slide-away program on the Sell transition.</p>
-  <h3 id="park-edge">Creation and the park edge</h3>
-  <p>Every window is created off screen. The create helper keeps the window list sorted by id, re-initialises a window already on it, and parks a new one past an edge of the display picked by the descriptor's park class: <code>0</code> below the bottom, <code>2</code> past the left, <code>4</code> above the top, <code>6</code> past the right, each by the window's size plus a small clearance. The odd classes are diagonals that move both axes, and a class of <code>8</code> or more creates the window at home. The live position and the slide source take the park, the target the home, and every slide lasts 12 frames. Op <code>01</code>'s "already home" test therefore compares the real park with the home.</p>
-  <p><strong>Closing reverses the slide.</strong> Begin-close leaves a closing window alone; a still window starts its close from the beginning, and one still sliding in turns round from where it is, its progress mirrored (<code>12 &minus; progress</code>), so it backs out along the way it came.</p>
-  <p><strong>Menus wait on the slides.</strong> The per-frame motion pass that animates them counts the windows it moved, and every menu sub-screen waits for that count to fall to zero before it reads the pad (<a href="field-menu.html">field menu</a>). In the port the pass is <code>MenuWidgetState::step_motion</code>, windows are created at <code>menu_widget::park_position</code>, and the <a href="../tooling/retail-kernel-differential.html">kernel differential</a> runs the interpreter and all seven helpers against the retail bytes.</p>
+  </div>
+  <p>A packed position is <code>x = (w &gt;&gt; 7) &amp; 0x1FE</code>, <code>y = w &amp; 0xFF</code>, so <code>x</code> is always even.</p>
+  <p id="where-the-programs-live">The programs are data resident in the overlay itself, not a scene file. The shop's picker, for example, runs its open program (slide in the vendor plate, picker, gold box and two panels) on entry and the slide-away program on the Sell transition.</p>
   <p>There is no branching and no cross-context targeting - a program is a flat command list. That contrast is the reason it is a separate VM from the <a href="script-vm.html">field VM</a>, a 43-opcode variable-length dispatcher with halt-acquire semantics and sub-dispatcher families: UI widgets at the presentation layer, scripts at the gameplay layer.</p>
+  <h3 id="park-edge">Every window is created off screen, past a park edge</h3>
+  <p>The create helper keeps the window list sorted by id and re-initialises a window already on it. A new window is parked past an edge of the display, picked by the <strong>park class</strong> in its descriptor and offset by the window's size plus a small clearance:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Park class</th><th>Where the window is created</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>below the bottom</td></tr>
+      <tr><td><code>2</code></td><td>past the left</td></tr>
+      <tr><td><code>4</code></td><td>above the top</td></tr>
+      <tr><td><code>6</code></td><td>past the right</td></tr>
+      <tr><td>odd classes</td><td>diagonals that move both axes</td></tr>
+      <tr><td><code>8</code> or more</td><td>at home</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The live position and the slide source take the park position, the target takes the home, and every slide lasts 12 frames. Op <code>01</code>'s "already home" test therefore compares the real park with the home.</p>
+  <h3 id="close-reverses">Closing reverses the slide</h3>
+  <p>Begin-close treats a window by what it is doing:</p>
+  <ul class="bullets">
+    <li>a window already closing is left alone;</li>
+    <li>a still window starts its close from the beginning;</li>
+    <li>a window still sliding in turns round from where it is, its progress mirrored (<code>12 &minus; progress</code>), so it backs out along the way it came.</li>
+  </ul>
+  <h3 id="menus-wait">Menus wait on the slides</h3>
+  <p>The per-frame motion pass that animates the windows counts the windows it moved, and every menu sub-screen waits for that count to fall to zero before it reads the pad (<a href="field-menu.html">field menu</a>).</p>
+  <p>In the port the pass is <code>MenuWidgetState::step_motion</code>, windows are created at <code>menu_widget::park_position</code>, and the <a href="../tooling/retail-kernel-differential.html">kernel differential</a> (<a href="../reference/glossary.html#t-kernel-differential">glossary</a>) runs the interpreter and all seven helpers against the retail bytes.</p>
   <details class="disclosure">
-    <summary>History: "lives in the title-screen overlay", and the helper names</summary>
+    <summary>Superseded readings: "lives in the title-screen overlay", and the helper names</summary>
     <div class="disclosure-body">
-      <p>An earlier reading placed the driver in an unindexed PROT.DAT gap after entry 0899. Recovering the menu overlay's base resolved the same image as PROT 0899 itself, which is why the shop, pause menu and save UI can all reach it. The same pass found the slide and snap helpers' names swapped (read off their tails, <code>FUN_800357FC</code> starts a slide and <code>FUN_800358C0</code> snaps) and what had been called a "global tick" helper to be close-all.</p>
+      <p>One reading places the driver in an unindexed PROT.DAT gap after entry 0899. Recovering the menu overlay's base resolves the same image as PROT 0899 itself, which is why the shop, pause menu and save UI can all reach it.</p>
+      <p>Two helper names in older notes are wrong as well. The slide and snap helpers are swapped: read off their tails, <code>FUN_800357FC</code> starts a slide and <code>FUN_800358C0</code> snaps. And the helper called a "global tick" is close-all.</p>
     </div>
   </details>
   <details class="disclosure">
     <summary>The Rust opcode names are the old ones; the host calls are not</summary>
     <div class="disclosure-body">
-      <p><code>legaia_engine_vm::Opcode</code> was written under the sprite-engine reading and keeps its variant names: <code>SpawnDefault</code> (<code>01</code>), <code>SpawnAt</code> (<code>02</code>), <code>SetField1d</code> (<code>03</code>), <code>DeleteSprite</code> (<code>04</code>, really begin-close), <code>GlobalUpdate</code> (<code>05</code>, really close-all), <code>ClearField20</code> (<code>06</code>), <code>Effect</code> (<code>08</code>, really immediate destroy), <code>MotionAt</code> (<code>09</code>) and <code>EffectMotion</code> (<code>0A</code>). The <code>Host</code> methods each arm calls carry the corrected meaning - <code>slide_to</code> on <code>01</code> / <code>02</code>, <code>snap_to</code> on <code>09</code> / <code>0A</code>, <code>begin_close</code>, <code>close_all</code> and <code>destroy</code> - and the menu window list keeps each window&rsquo;s live position, slide source and target.</p>
+      <p><code>legaia_engine_vm::Opcode</code> is written under the sprite-engine reading and keeps its variant names:</p>
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Opcode</th><th>Variant name</th><th>What the opcode does</th></tr></thead>
+        <tbody>
+          <tr><td><code>01</code></td><td><code>SpawnDefault</code></td><td>open, slide home</td></tr>
+          <tr><td><code>02</code></td><td><code>SpawnAt</code></td><td>open, slide to a position</td></tr>
+          <tr><td><code>03</code></td><td><code>SetField1d</code></td><td>style byte</td></tr>
+          <tr><td><code>04</code></td><td><code>DeleteSprite</code></td><td>begin-close (the name is wrong)</td></tr>
+          <tr><td><code>05</code></td><td><code>GlobalUpdate</code></td><td>close-all (the name is wrong)</td></tr>
+          <tr><td><code>06</code></td><td><code>ClearField20</code></td><td>clear the motion flag</td></tr>
+          <tr><td><code>08</code></td><td><code>Effect</code></td><td>immediate destroy (the name is wrong)</td></tr>
+          <tr><td><code>09</code></td><td><code>MotionAt</code></td><td>open, snap</td></tr>
+          <tr><td><code>0A</code></td><td><code>EffectMotion</code></td><td>re-create in place</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The <code>Host</code> methods each arm calls carry the corrected meaning - <code>slide_to</code> on <code>01</code> / <code>02</code>, <code>snap_to</code> on <code>09</code> / <code>0A</code>, <code>begin_close</code>, <code>close_all</code> and <code>destroy</code> - and the menu window list keeps each window&rsquo;s live position, slide source and target.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="anm-connection">
   <h2>The per-actor anim tick (a separate system)</h2>
-  <p><code>FUN_80021DF4</code> is the per-actor animation and physics tick, related to the VM above only in that both touch actor records. It lives in the main executable and runs once per game tick for every active actor, laddering through a <strong>dispatch byte</strong> at <code>actor+0x5A</code> that selects which side-effects fire. It is also where the <a href="move-vm.html">move VM</a> gets stepped.</p>
+  <p>An <em>actor</em> is the game&rsquo;s record for one on-screen entity. <code>FUN_80021DF4</code> is the per-actor animation and physics tick, related to the VM above only in that both touch actor records.</p>
+  <p>It lives in the main executable and runs once per game tick for every active actor. A <strong>dispatch byte</strong> at <code>actor+0x5A</code> selects which side-effects fire; the tick tests it in a ladder of comparisons. This tick is also where the <a href="move-vm.html">move VM</a> gets stepped.</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Byte</th><th>Name</th><th>What it drives</th></tr></thead>
     <tbody>
@@ -104,14 +156,21 @@
       <tr><td><code>0x07</code></td><td>Spline</td><td>Spline / curve-driven variant; installed by move-VM op <code>0x45</code></td></tr>
     </tbody>
   </table>
-  <p>The tick reads three fixed fields: the record pointer at <code>+0x4C</code>, the dispatch byte at <code>+0x5A</code>, and the frame counter at <code>+0x68</code> (seeded to 100 when an animation is registered). In the port it is <code>engine-vm::actor_tick</code>, a layered pipeline with a typed <code>ActorPhysics</code> struct; the keyframe arm is <code>legaia_anm::AnimPlayer</code>.</p>
-  <h3 id="per-arm-physics-tick">Per-arm physics</h3>
+  </div>
+  <p>The tick reads three fixed fields:</p>
+  <ul class="bullets">
+    <li>the record pointer at <code>+0x4C</code>;</li>
+    <li>the dispatch byte at <code>+0x5A</code>;</li>
+    <li>the frame counter at <code>+0x68</code> (seeded to 100 when an animation is registered).</li>
+  </ul>
+  <p>In the port the tick is <code>engine-vm::actor_tick</code>, a layered pipeline with a typed <code>ActorPhysics</code> struct; the keyframe arm is <code>legaia_anm::AnimPlayer</code>.</p>
+  <h3 id="per-arm-physics-tick">What one tick does, stage by stage</h3>
   <p>Every dispatch byte shares a common pre-update (timer drain, rotation accumulator) and late-update (envelope caps, optional move-VM kick, visibility cull, per-arm render); the arms differ in the middle.</p>
-  <ol class="steps">
-    <li><b>Pre-update</b><span>Every byte: drain the per-frame timer at <code>+0x54</code> and the rotation accumulator at <code>+0x22</code>.</span></li>
-    <li><b>Arm</b><span><code>0x02</code> / <code>0x06</code> fold acceleration into the shake envelopes; <code>0x05</code> runs the SFX emitter; <code>0x03</code> integrates the path velocity.</span></li>
-    <li><b>Default movement</b><span>Every byte except <code>0x03</code> and <code>0x05</code>: add the angular rates, the trig-LUT world update, and step render scale and depth-cue by their rates.</span></li>
-    <li><b>Late-update</b><span>Cap the envelopes; kick the move VM; cull; render the arm (line draws for <code>0x04</code>, a triangle for <code>0x07</code>, the keyframe pose for <code>0x06</code>).</span></li>
+  <ol class="seq">
+    <li><strong>Pre-update.</strong> Every byte: drain the per-frame timer at <code>+0x54</code> and the rotation accumulator at <code>+0x22</code>.</li>
+    <li><strong>Arm.</strong> <code>0x02</code> / <code>0x06</code> fold acceleration into the shake envelopes; <code>0x05</code> runs the SFX emitter; <code>0x03</code> integrates the path velocity.</li>
+    <li><strong>Default movement.</strong> Every byte except <code>0x03</code> and <code>0x05</code>: add the angular rates, the trig-LUT world update, and step render scale and depth-cue by their rates.</li>
+    <li><strong>Late-update.</strong> Cap the envelopes; kick the move VM; cull; render the arm (line draws for <code>0x04</code>, a triangle for <code>0x07</code>, the keyframe pose for <code>0x06</code>).</li>
   </ol>
   <details class="disclosure">
     <summary>The arms field by field</summary>
@@ -120,7 +179,7 @@
         <li><strong>Keyframe accel</strong> (<code>0x02</code> / <code>0x06</code>). Folds <code>+0xC0..+0xCA</code> &times; scalars <code>&gt;&gt; 6</code> into the shake envelopes at <code>+0xB4..+0xC8</code>.</li>
         <li><strong>Positional SFX emitter</strong> (<code>0x05</code>). Ramps a fade between <code>(+0x90, +0x92)</code> and <code>(+0x94 + +0x98, +0x96 + +0x9A)</code> over <code>+0xBC</code> frames, or integrates the velocity pair. Issues SsAPI key-on (<code>FUN_80065034</code>), volume-only (<code>FUN_800657D0</code>) or release (<code>FUN_800250D4</code>) calls from listener distance.</li>
         <li><strong>Path</strong> (<code>0x03</code>). Velocity from <code>+0x96..+0x9A</code> into <code>+0x90..+0x94</code>, handed to the CLUT-cell HSV cycler <code>FUN_80019D50</code>.</li>
-        <li><strong>VramScroll</strong> (<code>0x04</code>). StoreImage a band &rarr; MoveImage the remainder &rarr; LoadImage the band back at the far edge, on the actor's <code>+0xD0</code> rect; the countdown at <code>+0xC6</code> drains by the frame scalar and reloads from <code>+0xC4</code>.</li>
+        <li><strong>VramScroll</strong> (<code>0x04</code>). StoreImage a band &rarr; MoveImage the remainder &rarr; LoadImage the band back at the far edge, on the actor's <code>+0xD0</code> rect. The countdown at <code>+0xC6</code> drains by the frame scalar and reloads from <code>+0xC4</code>.</li>
         <li><strong><code>+0xB4</code> aliases two arms</strong>: the SFX emitter reads it as an <code>i32</code> release-pending flag, the keyframe arms as two <code>i16</code> shake values. One actor never runs both, so the alias is benign.</li>
       </ul>
     </div>
@@ -129,11 +188,23 @@
 
 <section class="doc-section" id="spawn-record-overload">
   <h2>One pointer, several meanings (actor+0x4C)</h2>
-  <p>The field at <code>+0x4C</code> is a multi-purpose pointer whose meaning depends on the spawn path that created the actor. A morph actor spawned from a VDF record keeps its spawn bytes there (read once, at spawn, to size and fill the vertex pool); a keyframe-animated actor keeps its pose-output buffer there, read by the renderer's per-bone interpolator. Retail relies on the actor classes never colliding. The window VM above <em>never</em> reads <code>+0x4C</code>, and nothing ticks a VDF body's bytes as opcodes.</p>
-  <p>A VDF body is <code>[u32 record_count]</code> followed by 12-byte records, each beginning <code>[u32 group_idx]</code> - there is no 16-byte header, only the 4-byte count. The port keeps the bytes in a retention slot (<code>Actor::spawn_record</code>); what consumes them is the per-actor vertex-pool allocator. One detail of that allocator is open: its first pass advances a 12-byte cursor while the second advances <code>vertex_count * 8</code>.</p>
+  <p>The field at <code>+0x4C</code> is a multi-purpose pointer whose meaning depends on the spawn path that created the actor:</p>
+  <ul class="bullets">
+    <li>A <strong>morph actor</strong> spawned from a VDF record keeps its spawn bytes there. They are read once, at spawn, to size and fill the vertex pool.</li>
+    <li>A <strong>keyframe-animated actor</strong> keeps its pose-output buffer there, read by the renderer's per-bone interpolator.</li>
+  </ul>
+  <p>Retail relies on the actor classes never colliding. The window VM above <em>never</em> reads <code>+0x4C</code>, and nothing ticks a VDF body's bytes as opcodes.</p>
+  <h3 id="vdf-body">What a VDF body looks like</h3>
+  <p>A VDF body is <code>[u32 record_count]</code> followed by 12-byte records, each beginning <code>[u32 group_idx]</code> - there is no 16-byte header, only the 4-byte count.</p>
+  <p>The port keeps the bytes in a retention slot (<code>Actor::spawn_record</code>); what consumes them is the per-actor vertex-pool allocator.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">Open detail</p>
+    <p>One detail of that allocator is open: its first pass advances a 12-byte cursor while the second advances <code>vertex_count * 8</code>.</p>
+  </aside>
   <details class="disclosure">
     <summary>Writers and readers of actor+0x4C</summary>
     <div class="disclosure-body">
+      <div class="table-wrap">
       <table class="data-table">
         <thead><tr><th>Routine</th><th>Role</th><th>Payload / access</th></tr></thead>
         <tbody>
@@ -145,22 +216,47 @@
           <tr><td><code>FUN_8003A1E4</code>, <code>FUN_801DE840</code></td><td>readers</td><td>Animation-period u16 at <code>ptr + 2</code></td></tr>
         </tbody>
       </table>
+      </div>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="field-actor-families">
   <h2>Field-overlay actor families</h2>
-  <p>Two field-overlay (PROT 0897) pool-actor families hang off a parent actor's <code>+0x90</code> back-link on the shared actor list the <a href="script-vm.html">field VM</a> walks. Neither is an opcode of the window VM.</p>
+  <p>Two families of pool actors in the field overlay (PROT 0897) hang off a parent actor's <code>+0x90</code> back-link, on the shared actor list the <a href="script-vm.html#how-it-works">field VM</a> walks. Neither is an opcode of the window VM.</p>
+  <h3 id="scripted-arc">Scripted arc: an actor that hops along a curve</h3>
+  <p>Given a source actor, a landing point, an arc height and a frame count, this family spawns an actor that hops along a quadratic B&eacute;zier.</p>
   <ul class="bullets">
-    <li><strong>Scripted arc</strong> (<code>FUN_801D25EC</code>, reached only from field-VM op <code>0x43</code>; its standalone spawn half is <code>FUN_801D5780</code>). Given a source actor, a landing point, an arc height and a frame count, it spawns an actor that hops along a quadratic B&eacute;zier: the X and Z midpoints are plain, but the Y control point is <code>2*apex - mid</code>, which puts the curve through <code>apex</code> at its halfway point. The arc height is how far above the higher endpoint the hop peaks - a lob, not a straight tween. The per-frame step is <code>0x1000 / duration</code>.</li>
-    <li><strong>Attached light</strong> (tick <code>FUN_801E4470</code>, field-VM op <code>0x34</code> sub-1). Each frame it adds the parent's world position to its own offset, screen-projects it, and draws an untextured semi-transparent light pool. Of the parent's state it reads only two bits of <code>+0x10</code> (<code>0x801E4490..0x801E44B8</code>): <code>8</code> retires the light and <code>2</code>, the visibility cull <code>FUN_801D79E8</code>, skips a frame. A zero render scale hides nothing, so a light can hang on an invisible marker: the light Noa follows in her first dream (<code>dream</code> <code>P2[1]</code>) rides a marker whose prologue zeroes its scale. Ported in <code>engine-vm::field_actor_billboard</code> and drawn on both play hosts.</li>
+    <li><strong>The curve.</strong> The X and Z midpoints are plain, but the Y control point is <code>2*apex - mid</code>, which puts the curve through <code>apex</code> at its halfway point.</li>
+    <li><strong>The height.</strong> The arc height is how far above the higher endpoint the hop peaks - a lob, not a straight tween.</li>
+    <li><strong>The pace.</strong> The per-frame step is <code>0x1000 / duration</code>.</li>
   </ul>
-  <p>At scene load, the re-hydration pass <code>FUN_801D7518</code> walks each of the seven actor lists and allocates the runtime side-buffers a freshly loaded actor record does not carry - retiring three handler classes, rebuilding object tables, a VRAM staging buffer for anim-tick actors on dispatch byte <code>3</code>, and a two-key interpolation table for those on byte <code>6</code>. The field overlay's MAN-load reset hook <code>FUN_801D9C3C</code> reseeds its globals and find-or-spawns one actor.</p>
+  <p class="provenance"><code>FUN_801D25EC</code>, reached only from field-VM op <code>0x43</code>; its standalone spawn half is <code>FUN_801D5780</code>.</p>
+  <h3 id="attached-light">Attached light: a light pool that follows its parent</h3>
+  <p>Each frame the light adds the parent's world position to its own offset, screen-projects it, and draws an untextured semi-transparent light pool.</p>
+  <p>Of the parent's state it reads only two bits of <code>+0x10</code> (<code>0x801E4490..0x801E44B8</code>):</p>
+  <ul class="bullets">
+    <li>bit <code>8</code> retires the light;</li>
+    <li>bit <code>2</code>, the visibility cull <code>FUN_801D79E8</code>, skips a frame.</li>
+  </ul>
+  <p>A zero render scale hides nothing, so a light can hang on an invisible marker: the light Noa follows in her first dream (<code>dream</code> <code>P2[1]</code>) rides a marker whose prologue zeroes its scale.</p>
+  <p>The family is ported in <code>engine-vm::field_actor_billboard</code> and drawn on both play hosts.</p>
+  <p class="provenance">Tick <code>FUN_801E4470</code>, spawned by field-VM op <code>0x34</code> sub-1.</p>
+  <h3 id="rehydration">What scene load rebuilds for a freshly loaded actor</h3>
+  <p>At scene load, the re-hydration pass <code>FUN_801D7518</code> walks each of the seven actor lists and allocates the runtime side-buffers a freshly loaded actor record does not carry:</p>
+  <ul class="bullets">
+    <li>retiring three handler classes;</li>
+    <li>rebuilding object tables;</li>
+    <li>a VRAM staging buffer for anim-tick actors on dispatch byte <code>3</code>;</li>
+    <li>a two-key interpolation table for those on byte <code>6</code>.</li>
+  </ul>
+  <p>The field overlay's MAN-load reset hook <code>FUN_801D9C3C</code> reseeds its globals and find-or-spawns one actor. (The MAN is a scene's script-and-data bundle.)</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
+  <p>Each claim above rests on a traced routine or a capture.</p>
+  <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
     <tbody>
@@ -172,6 +268,7 @@
       <tr><td>Live captures</td><td>actor pool <code>0x801C9594..</code></td><td>Dispatch byte and record pointer flip together across idle vs art-strike saves</td><td>mednafen state diffs</td></tr>
     </tbody>
   </table>
+  </div>
   <p class="hint">Full write-up: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/actor-vm.md" target="_blank" rel="noopener"><code>docs/subsystems/actor-vm.md</code></a>; program byte-spec on <a href="../formats/window-script.html">window scripts</a>.</p>
 </section>
 

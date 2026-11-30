@@ -142,12 +142,14 @@ impl BattleIntro {
                 let particles_from = out.prims.len();
                 // The spin-up tail's ring phase uses the pre-increment clock.
                 let ring_phase = i32::from(self.clock) * SPINUP_RING_PHASE_STEP;
-                let drawn = emit_particle_field(
+                let clock = self.clock;
+                let drawn = emit_particle_field_in_view(
                     grid,
                     style,
                     &mut self.clock,
                     frame_step,
                     emit,
+                    self.view_extra,
                     &mut out.prims,
                 );
                 // `FUN_801D0370`'s tail (`spin_up` is its marker): the
@@ -159,6 +161,23 @@ impl BattleIntro {
                     self.pending_particles.clear();
                     self.pending_particles
                         .extend_from_slice(&out.prims[particles_from..]);
+                }
+                // Widescreen: the margin columns ride the same clock and draw
+                // only in a view wider than the display. They come after the
+                // display model's share: that model is the 320-pixel page.
+                let extra = self.view_extra;
+                for margin in &mut self.margin_particles {
+                    let mut c = clock;
+                    let shown = emit && extra > 0;
+                    emit_particle_field_in_view(
+                        margin,
+                        style,
+                        &mut c,
+                        frame_step,
+                        shown,
+                        extra,
+                        &mut out.prims,
+                    );
                 }
             }
             WorkingSet::Tiles(grid) => {
@@ -172,12 +191,24 @@ impl BattleIntro {
                 // hard-codes.
                 let emit = self.clock != 0;
                 let before = out.prims.len();
+                let clock = self.clock;
+                let extra = self.view_extra;
                 tiles::tick_tile_grid_emit(grid, &mut self.clock, frame_step, |rec| {
                     if emit {
-                        emit_tile(rec, &mut out.prims);
+                        emit_tile_in_view(rec, extra, &mut out.prims);
                     }
                 });
                 out.style_drawn = out.prims.len() > before;
+                // Widescreen: the margin columns ride the same clock; they
+                // draw only in a view wider than the display.
+                for margin in &mut self.margin_tiles {
+                    let mut c = clock;
+                    tiles::tick_tile_grid_emit(margin, &mut c, frame_step, |rec| {
+                        if emit && extra > 0 {
+                            emit_tile_in_view(rec, extra, &mut out.prims);
+                        }
+                    });
+                }
             }
             WorkingSet::Curtain(table) => {
                 let tick = styles::tick_curtain(&mut table.0, &mut self.clock, frame_step);

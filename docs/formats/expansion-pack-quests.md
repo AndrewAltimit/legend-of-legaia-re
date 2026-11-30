@@ -248,6 +248,9 @@ u16    challenge count, then str id + u32 best + u32 clears each
          4 = pack items: u16 count then str key + u8 count each (the bag),
              u16 count then u8 roster slot + u8 equipment byte + str key each
              (the worn gear)
+         5 = pack arts and spells: u16 count then str key each (the learned
+             arts), u16 count then u8 roster slot + str key + u8 magic level +
+             u32 spell XP each (the known spells)
 ```
 
 `str` is a `u16` byte length then UTF-8; integers are little-endian; maps are written in key order, so equal progress encodes to equal bytes. An armed challenge, queued notices and the line on screen are not saved.
@@ -262,6 +265,7 @@ Each tail record is written only when it carries something, so a block with none
 | `2` | Map | The save is made on a pack map | `map::MapLocation` ([maps](expansion-pack-maps.md#saving-on-a-map)) |
 | `3` | Cards | The player has any card state | `CardProgress` ([cards](../subsystems/expansion-modes.md#the-card-economy)) |
 | `4` | Pack items | The player holds or wears a pack item | `ItemProgress` ([items](expansion-pack-items.md#saves)) |
+| `5` | Pack arts and spells | A pack art or spell is known | The arts and spells runtimes ([arts](expansion-pack-arts.md#saves)) |
 
 The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (`ExpansionProgress::decode` answers `None`), so a new record kind needs a tag the reader learns at the same time.
 

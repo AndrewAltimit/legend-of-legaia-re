@@ -1289,6 +1289,16 @@ to `.980` (Gala's Flying Knee), `.677` to `.824` (Vahn's chain) and `.713` to
 `.729` (Noa's Lizard Tail). Grade `disassembly` for the exit pass, `capture`
 for the films.
 
+The Spirit / Item band's exit frames the patient. `0x3F` and `0x40` arm case 6 on the
+stacked target (`lw a0,0x20(sp)` at `0x801E40D8` / `0x801E4148`), and `0x40`'s head arms
+it on the pass that leaves as well: the exit stores `0x50` (`0x801E4270`) and jumps to the
+state tail, so the Done band's case 6 on the caster (`lbu a0,0x2(s5)` at `0x801E5EEC`) is
+armed a pass later. The port read the framed seat off the live state byte, which already
+reads `0x50` on that pass, and turned to the caster a pass early: on
+`ropeway_orb_pre_heal`'s recording steps the Done band's camera ran one pass ahead of
+retail's from `0x50` to the band's end. `battle_cam_inputs::spirit_band_framed_slot` keeps
+the patient for the pass that ran `0x40` and stored `0x50`. Grade `disassembly` + `capture`.
+
 `player_steal_skeleton_pre` (`0x1E`) reads case 7's tween targets;
 `player_steal_skeleton_banner` (`0x20`, the skeleton on its knockdown at HP
 `0`) reads case 8's death re-frame at the ramp cap.
@@ -1553,7 +1563,8 @@ retail's run `4`, and five stills that replay Spirit rounds reached their gates 
 early.
 
 A capture-band module's own line takes no such ramp: the port loads the frame from the cue's
-pass (`World::emit_battle_xa_cue` clears the cue frame). On the funnel's ramp the voiced band
+pass (`World::emit_battle_xa_cue` clears the cue frame, and an arts shout's spent seek offset with
+it, so a line after a shout in the same fight is priced on its own polls). On the funnel's ramp the voiced band
 casts film lower: Call Wave `.784` to `.545`, Lapis Wave `.919` to `.869`, Terio Punch `.860`
 to `.837`, Bull Charge `.968` to `.956`. Grade `capture`. The line is timed on vsyncs, so it
 runs out against the band's wall clock: retail's frames under it run past their step (Bloody
@@ -1737,6 +1748,24 @@ film's timing, only the line's wall-clock span: on the census ratio over the lea
 Megaton Press reads `.943` to `.933` and Plasma Strike, the same duel, `.923` to `.906`, while
 Lapis Wave reads `.987` to `.997`, Zeto's Big Wave `.972` to `.985` and Orb's Heal `.948` to
 `.959`. Grade `capture`.
+
+**A module line's frames run shorter than retail's.** Under a capture-band line the polls run at
+one rate whatever the arm (a `--cd-trace` recording of Megaton Press holds `102` `GetlocL` /
+`GetStat` pairs a vsync on every polled arm, `306` in a three-vsync frame and `922` in a nine), so
+a loaded frame's length is its own work at the share the polls leave, as above, and no sector or
+callback cadence sets it. Over the enemy films the engine's frames on the arms it loads run `.42`
+vsyncs shorter than retail's on the same arm (`138` arms shorter, `46` longer, of `284`), which is
+how a line-clamped arm fits more passes under its line's vsyncs. Paired by key ordinal, the
+census's work at `2.78` puts `.37` of the loaded arm-table frames on retail's span and runs them
+`.82` vsyncs short on the mean; at the arts shouts' census ratio `3.2` it puts `.54` on it. Priced
+that way the set still falls (image `.9730` to `.9715`, cues `.9996` to `.9982`, plain step
+agreement `.942` to `.941`): Megaton Press's arms 13 to 15 come to retail's lengths and its arms 9
+to 11 deal other picks (`.954` to `.808`), Death Game's arm 1 overruns where retail's frames fit
+their step (`.934` to `.896`), Call Wave `-.025`, Spore Gas `-.023`, against Lucifer's Cross Beam,
+Big Wave, Blazing Slash, Lapis Wave and Ogre's Power Charge `+.010` to `+.015`. The per-arm medians
+of the ratio retail's spans need read `2.9` to `4.0` (Water Crystals `6.4`, Mystic Circle's
+`0xB7` `6.9`), so what differs is the census's work per arm, not the polls' share. The line keeps
+`2.78`. Grade `capture`.
 
 Port: `frame_clock::polygon_frame_work` (`POLY_FRAME_BASE`, `POLY_WORK_MILLI`) and
 `xa_polled_work_cost` (`XA_POLL_WORK_RATIO_MILLI`), behind
@@ -2291,6 +2320,32 @@ cost `692..698`, a count the census and the walker make `65` hblanks over retail
 frames), Theeder's Thunder Blast (`-.018`), Noa's Sonic Javelin (`-.018`) and Gola Gola's
 Rolling Flare (`-.014`), so it stays opt-in. Grade `capture` (runner and recordings) for the
 terms and the leaf paths' cycles, `capture` for each film row.
+
+**What Cort's strike lost.** The census builds the stage's meshes from the objects the
+backdrop draws (`SceneHost::battle_stage_object_indices`), and the backdrop draw re-reads that
+set every frame. Built once a fight, the census kept the set the fight's first frame drew. On
+`jou_cort_181_strike` the census at the film's gate, the same camera and world state on both
+runs, linked `8` stage primitives when it was first built at the gate and `104` when it was
+built at the fight's entry, which is where it is built in play and whenever the derived pricing
+counts the lead-in; retail's dispatcher links `8` on the library state's first frames
+(`retail-exec battle-cost --mode parts`, linked triangles and quads `923` / `1148` against the
+census's `935` / `1150`). The opening passes priced `769..811` over retail's `692..698`. The
+census now rebuilds the stage whenever the drawn set changes (`BattleLinkGeometry::stage_objects`):
+Cort's strike reads `.9852` under the derived pricing as under the line, and the monster
+strikes `.9903` against the line's `.9901`, no other film moving. Grade `capture`.
+
+With the stage rebuilt, the derived pricing reads at or over the line on every set's image
+mean (party arts `.9665` / `.9653`, monster strikes `.9903` / `.9901`, Seru casts `.9807` /
+`.9804`, enemy casts `.9733` / `.9727`), with the cues the same (off by a tick or more on
+`.241`, `.043`, `.088` and `.383` of matched cues on both). It does not win on the step:
+frame by frame ([the cost model on retail's trajectory](../tooling/cast-sequence-oracle.md#the-cost-model-on-retails-trajectory))
+a plain film reads retail's step on `.968` of the arts frames against the line's `.971` and on
+`.990` of the strikes' against `.991`, the enemy casts' on `.943` against `.942` and the Seru films'
+on `.983` on both. So it stays opt-in: what
+blocks it now is the arts' and strikes' step, not Cort's strike. On retail's own trajectory the two
+pricings miss the same passes; the plain loss is five films (Tri-Somersault, Heaven's Drop and
+Dragon Fangs, Warhalf's and Gilium's strikes) whose step parts from retail's at the same pass on
+both and stays apart longer on the derived one.
 
 **The three opt-in terms under the derived pricing.** The `"ME"` decode and the walker's
 branches are the derived pricing's own terms (`derived_cost::me_decode_cycles`,
@@ -2888,7 +2943,7 @@ both tables run `1`.
 Against the PCSX-Redux films the console timing is the recordings' artifact taken out, so the
 films fall, and that fall is the artifact's size: the Seru films' mean goes from `.9065` to `.8658`,
 the enemy casts' from `.8949` to `.8675`, the monster strikes' stays at `.963`. The cue channel
-holds on the Seru films and the strikes. Five enemy casts lost cues on it, and none of the five
+holds on the Seru films and the strikes. Of the five enemy casts below, four score lower on it and Glare holds, and none of the five
 is a body that emits its cue off a step-dependent test. Run on retail's `rand()` words, the console
 timing plays every cue the default timing plays:
 

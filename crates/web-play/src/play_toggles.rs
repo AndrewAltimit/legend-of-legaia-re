@@ -112,6 +112,11 @@ pub struct PageToggles {
     /// them and the page carries them through its remembered switches.
     /// Retail mode holds them off whatever this says.
     pub pacing: legaia_engine_session::session_switches::Pacing,
+    /// How many times wider than the 4:3 stage the page's canvas is
+    /// (widescreen, `LegaiaRuntime::set_view_widen`): the screen-primitive
+    /// geometry keeps the stage column inside it and stretches full-width
+    /// washes (`screen_prim::build_geometry_widened`). `1.0` at 4:3.
+    pub view_widen: f32,
 }
 
 impl Default for PageToggles {
@@ -130,6 +135,7 @@ impl Default for PageToggles {
             psx_render: false,
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
+            view_widen: 1.0,
         }
     }
 }
@@ -641,6 +647,27 @@ impl LegaiaRuntime {
     /// Whether [`Self::set_downmix_mono`] is on.
     pub fn downmix_mono(&self) -> bool {
         self.options_state.downmix_mono
+    }
+
+    /// *Pause when not focused* (`OptionsState::pause_on_focus_loss`, the
+    /// native launcher's row): the page holds its ticks while its window is
+    /// not focused. Persisted with the other options.
+    pub fn set_pause_on_focus_loss(&mut self, on: bool) {
+        if self.options_state.pause_on_focus_loss != on {
+            self.options_state.pause_on_focus_loss = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether [`Self::set_pause_on_focus_loss`] is on.
+    pub fn pause_on_focus_loss(&self) -> bool {
+        self.options_state.pause_on_focus_loss
+    }
+
+    /// Whether the page losing the focus holds the game now: the option, and
+    /// no multiplayer room (whose peers wait on this page's ticks).
+    pub fn play_focus_loss_pauses(&self) -> bool {
+        self.options_state.pause_on_focus_loss && self.netplay.is_none()
     }
 
     /// Whether the master mute (`OptionsState::muted`, `F2` on both hosts)

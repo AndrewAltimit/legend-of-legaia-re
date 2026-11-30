@@ -72,6 +72,9 @@ pub(super) const MP_FIELD_CELLS: i32 = record_cells(false, 2);
 /// record 68: content `(16, 14)`, plate `(8, 8)`).
 pub(super) const PLAQUE_X: i32 = 8;
 pub(super) const PLAQUE_Y: i32 = 8;
+/// The breadcrumb chips' seat row in their placement records (`0x0C` /
+/// `0x0D` / `0x0E` seat B `y`), the row [`PLAQUE_Y`] draws them on.
+pub(super) const THIRD_TAB_RECORD_Y: i32 = 14;
 /// Plate x of the plaque when it sits behind the `Begin` tab (placement
 /// record 26: content `(68, 14)`, plate `(60, 8)`).
 pub(super) const PLAQUE_BEHIND_TAB_X: i32 = 60;

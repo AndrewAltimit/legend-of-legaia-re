@@ -15,7 +15,7 @@
     <dt>Tool</dt><dd><code>legaia-patcher</code> (CLI) and the <a href="../../tooling/rom-patcher.html">browser ROM patcher</a> - same code, nothing uploaded</dd>
     <dt>Input / output</dt><dd>Your own USA disc image &rarr; a shareable PPF patch (no Sony bytes) and an optional patched copy</dd>
     <dt>Three foundations</dt><dd>LZS encoder <code>psx_lzs::compress</code> &middot; sector write-back <code>psx_iso::write</code> &middot; PROT-entry bridge <code>disc::DiscPatcher</code></dd>
-    <dt>Edit classes</dt><dd><em>in-place</em> (same-size) for tiers A, B, C, E, F; <em>relocate</em> (footprint-bounded) for tier D</dd>
+    <dt>Edit classes</dt><dd><em>in-place</em> (same-size) for tiers A, B, C, E, F; <em>relocate</em> (footprint-bounded) for tier D; tier G adds <em>annex sectors</em> (sectors the disc already has and the game never reads) to in-place word edits</dd>
     <dt>Confidence</dt><dd><span class="tag tag-done">Shipped</span> - every mod has a disc-gated oracle test that re-decodes the patched image</dd>
     <dt>Full reference</dt><dd><a href="../../tooling/randomizer.html">Randomizer / disc patcher</a> (every flag, every hook)</dd>
   </dl>
@@ -96,6 +96,23 @@
   </figure>
 </section>
 
+<section class="doc-section" id="tiers">
+  <h2>What each tier buys, and what it costs</h2>
+  <p>A tier is chosen by what has to change, not by preference: each one exists because the tier below it could not make some edit. The price of going up is in the third column - what has to be reverse engineered or built before the first byte moves - and the fourth says where the technique stops, which is where the next tier starts.</p>
+  <table>
+    <thead><tr><th>Tier</th><th>What it lets you change</th><th>What it needs first</th><th>Where it stops</th></tr></thead>
+    <tbody>
+      <tr><td><strong>A</strong></td><td>A value the game keeps in a fixed-width table: steal items, spell costs, element affinities, prices, casino prizes.</td><td>The exact byte, found in a stripped executable with no symbol names.</td><td>The value must already be a table field, and its size cannot change.</td></tr>
+      <tr><td><strong>B</strong></td><td>A value inside a compressed record: monster stats, drops, weapon specialty.</td><td>A compressor the game's own decompressor accepts. The disc ships only the decompressor.</td><td>The re-packed stream must fit the record's fixed slot.</td></tr>
+      <tr><td><strong>C</strong></td><td>What a scene's script hands out: chest contents, shop stock, encounters, house doors.</td><td>A decoder for the field VM's instructions, to find the one operand.</td><td>The operand keeps its size, and the recompressed script must fit its original footprint.</td></tr>
+      <tr><td><strong>D</strong></td><td>A script record whose length changes: a door's destination name, an inserted block of instructions.</td><td>A relocation engine that fixes every offset the resize disturbs.</td><td>The rebuilt script must still fit the footprint; a scene that does not fit is left as retail.</td></tr>
+      <tr><td><strong>E</strong></td><td>Behaviour the disc has no value for: a bonus drop, EXP for running away, an enemy that changes sides.</td><td>Hand-assembled MIPS, a two-instruction detour into it, and proof that the bytes hosting it are never read.</td><td>A 1028-byte run of unused bytes in the executable and three small dead regions beside it, shared by every hook.</td></tr>
+      <tr><td><strong>F</strong></td><td>A whole new screen: the Seru-trading vendor.</td><td>An overlay's load address and layout, read from its disassembly, and a region of it that nothing references.</td><td>The size of that one region.</td></tr>
+      <tr><td><strong>G</strong></td><td>Someone else's finished RAM patch, installed byte-for-byte.</td><td>Evidence that the RAM it lands in is free, unused disc sectors to park it in, and a loader stub that streams it in.</td><td>The free band at the top of RAM and the annex sectors that carry it.</td></tr>
+    </tbody>
+  </table>
+</section>
+
 <section class="doc-section" id="reading-order">
   <h2>Read in order</h2>
   <p>Later rungs assume the earlier ones' machinery. If you read only one, read tier B - it is where "we can only overwrite bytes in place" stops being a limitation.</p>
@@ -119,7 +136,7 @@
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. Greedy LZSS, slightly looser than Sony's packer, always accepted - <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
+      <tr><td>LZS encoder</td><td><code>psx_lzs::compress</code></td><td>Retail ships only a decoder. An LZSS matcher with one-step lazy matching, not a bit-exact clone of Sony's packer; the retail decoder accepts its output - <a href="../../formats/lzs.html">Legaia LZS</a>.</td></tr>
       <tr><td>Sector write-back</td><td><code>psx_iso::write</code></td><td>A CD sector carries error-correction fields over its payload; overwrite the payload and they must be recomputed or the sector reads as damaged - <a href="../../formats/disc.html">disc geometry</a>.</td></tr>
       <tr><td>Disc bridge</td><td><code>disc::DiscPatcher</code></td><td>Maps a "PROT entry N, offset K" edit to the sector it lives in through the <a href="../../formats/prot.html">PROT.DAT table of contents</a>.</td></tr>
     </tbody>
@@ -137,7 +154,7 @@
 
 <section class="doc-section" id="catalog">
   <h2>Mod catalog</h2>
-  <p>Every current mod grouped by technique, plus the roadmap. The table is <strong>generated</strong> from <code>site/_content/writeups/disc-patching/mods.toml</code> at build time. <strong>Gap</strong> flags mods that share the executable's reclaimed rodata region - a finite resource, and the contention that <a href="f-overlay-dead-region.html">tier F</a> exists to escape. <strong>Edit</strong> is in-place (same-size) or relocate (footprint-bounded).</p>
+  <p>Every current mod grouped by technique, plus the roadmap. The table is <strong>generated</strong> from <code>site/_content/writeups/disc-patching/mods.toml</code> at build time. <strong>Gap</strong> flags mods that share the executable's reclaimed rodata region - a finite resource, and the contention that <a href="f-overlay-dead-region.html">tier F</a> exists to escape. <strong>Edit</strong> is in-place (same-size), relocate (footprint-bounded) or, for tier G, annex sectors plus in-place word edits.</p>
   <!--DISC_PATCHING_TABLE-->
   <p class="hint">Planned rows concentrate at the top of the ladder, where system-level changes live.</p>
 </section>

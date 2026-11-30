@@ -3,7 +3,7 @@
 
 use super::*;
 use legaia_engine_cast::cast_module_camera::{
-    DeathGame, DeathGameOutcome, ModuleCamState, is_card_record,
+    DEATH_GAME_OPEN_CUE, DeathGame, DeathGameOutcome, ModuleCamState, is_card_record,
 };
 use legaia_engine_system::input::PadButton;
 
@@ -96,7 +96,15 @@ impl World {
         phase: u8,
         caster_slot: u8,
     ) {
-        for &cue in g.cues.iter().filter(|&&c| c != 0) {
+        // Arm 0's line is the module's head cue, which the head-cue path
+        // already raised on this pass: dispatched again here it started the
+        // clip twice (two `xa.csv` rows on one tick), where retail's one
+        // `jal 0x8004FCC8` starts it once.
+        for &cue in g
+            .cues
+            .iter()
+            .filter(|&&c| c != 0 && c != DEATH_GAME_OPEN_CUE)
+        {
             self.dispatch_battle_cue(cue);
         }
         if g.outcome == Some(DeathGameOutcome::CasterFalls)

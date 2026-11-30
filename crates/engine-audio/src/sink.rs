@@ -229,8 +229,9 @@ pub trait AudioSink {
         self.with_core(|s| s.attach_sequencer(seq));
     }
 
-    /// Detach the active sequencer (if any), key off whatever it had
-    /// sounding, and cancel any in-progress crossfade.
+    /// Detach the active sequencer (if any), closed (`Sequencer::close`: its
+    /// notes keyed off, its voices silenced), and cancel any in-progress
+    /// crossfade.
     fn detach_sequencer(&self) {
         self.with_core(|s| s.detach_sequencer());
     }
@@ -306,8 +307,9 @@ pub trait AudioSink {
     }
 
     /// Swap the active sequencer for `new_seq` **immediately**, faithful to
-    /// retail's hard-cut BGM changes: the outgoing track is keyed off (its
-    /// notes release through their envelopes) and `new_seq` sounds from its
+    /// retail's hard-cut BGM changes: the outgoing track is closed (its notes
+    /// keyed off and its voices put to silence, release tails included, as
+    /// retail's source close does) and `new_seq` sounds from its
     /// first event on the next SPU sample - unlike [`Self::crossfade_to`],
     /// whose serial fade holds the incoming intro silent.
     ///

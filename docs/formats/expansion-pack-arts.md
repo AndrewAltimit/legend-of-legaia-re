@@ -94,7 +94,7 @@ finisher = "knell_blaze"
 
 | Key | Default | Meaning |
 |---|---|---|
-| `character` | `vahn` | `vahn`, `noa` or `gala` |
+| `character` | - | `vahn`, `noa` or `gala` |
 | `name` | - | The label and list name, at most 20 characters |
 | `description` | empty | The Journal line; `\|` breaks it |
 | `commands` | empty | Arrows `L R U D` (spaces, commas and dashes ignored), `2..=9` of them; empty for a chain-only finisher. Vahn and Gala swing the weapon on Left and the Ra-Seru arm on Right, Noa the other way round |

@@ -254,11 +254,15 @@ impl World {
             hit_index,
             frame_u8,
         ) {
-            // The epilogue bump (`0x801EECDC..0x801EECE8`), on every
-            // resolved call.
             commits_before = Some(self.battle_clip_commit_counts());
-            self.actors[i].battle.input_cursor = hit_index.wrapping_add(1);
             self.resolve_hit_event(i as u8, hit, src.power_run, src.event_frames);
+            // The epilogue bump (`lbu` / `addiu 1` / `sb` on `+0x1F4` at
+            // `0x801EECDC..0x801EECE8`), on every resolved call and after the
+            // body: the weapon fold's head reads the cursor the hit was
+            // admitted on (`sltiu v0,v1,0x4` at `0x801EC480`), so a clip's
+            // fourth hit folds as its first three do.
+            let a = &mut self.actors[i].battle;
+            a.input_cursor = a.input_cursor.wrapping_add(1);
         }
         // The event-path commit: only with a byte staged behind this clip.
         let staged_behind = self.actors[i]
@@ -2052,5 +2056,14 @@ impl World {
         }
         let target_category = self.retail_actor_category(target);
         self.route_battle_cue(MELEE_IMPACT_CUE as u16, target_category);
+    }
+}
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Consume the effect-record skip strobe on `slot`
+    /// ([`Self::consume_effect_skip_strobe`], `FUN_801DEA50`'s skip arm).
+    pub fn drive_consume_effect_skip_strobe(&mut self, slot: usize) {
+        self.consume_effect_skip_strobe(slot);
     }
 }

@@ -1,11 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; soak harness</div>
   <h1>Soak harness: random play that hunts softlocks</h1>
-  <p class="lede">The route ladders walk a path someone chose and score how far it gets. The soak harness does the opposite: it drives the headless engine with seeded, game-shaped random pad input across every playable scene and every minigame, and reports whatever breaks - a confirm pressed during a door fade, the pause menu opened on the frame a battle starts, a direction held into a picker. Every finding is saved as a <code>j-replay-v1</code> pad script that reproduces it deterministically, reduced to the input that matters.</p>
+  <p class="lede">A softlock is a state the game cannot be played out of: the program still runs, and no button changes anything. The soak harness looks for them, and for crashes and endless loops, by playing badly on purpose. The route ladders walk a path someone chose and score how far it gets. The soak harness does the opposite: it drives the headless engine with seeded, game-shaped random pad input across every playable scene and every minigame, and reports whatever breaks - a confirm pressed during a door fade, the pause menu opened on the frame a battle starts, a direction held into a picker. Every finding is saved as a <code>j-replay-v1</code> pad script that reproduces it deterministically, reduced to the input that matters.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>One run is one scene, one random seed and a number of frames. Each frame a <em>policy</em> picks the buttons, the engine advances one tick, and a set of <em>detectors</em> inspects the result.</p>
   <dl class="kv">
     <dt>Test</dt><dd><code>crates/engine-shell/tests/soak_harness.rs</code> - disc-gated, skips and passes without <code>LEGAIA_DISC_BIN</code></dd>
     <dt>One run</dt><dd><code>(scene, seed, frames)</code> - nothing else; the input is a pure function of the seed and the observed session</dd>
@@ -48,10 +49,22 @@
     </svg>
     <figcaption>The policy and the detectors both read the session each frame, so <code>(scene, seed, frames)</code> regenerates a run exactly. A finding leaves the loop as a reduced replay; once a fix stops it reproducing, it becomes a regression.</figcaption>
   </figure>
+  <h3 id="terms">Words this page uses</h3>
+  <dl class="kv terms">
+    <dt>Headless engine, session</dt><dd>The port running with no window, driven by a test. <code>BootSession</code> is the object that holds one such running game.</dd>
+    <dt>Host</dt><dd>A program a player actually uses: the native play window or the browser play page. Both wrap the same engine and do some work around each tick, which the harness has to imitate.</dd>
+    <dt>Pad, mask</dt><dd>The controller. A <em>mask</em> is the set of buttons held on one frame.</dd>
+    <dt>Policy</dt><dd>The rule that picks each frame's buttons from the seed and from what the game is currently showing.</dd>
+    <dt>Detector</dt><dd>A check run every frame that recognises one kind of failure.</dd>
+    <dt>Finding, signature</dt><dd>A finding is one failure a detector reported. Its <em>signature</em> is the key that makes two reports of the same defect count once.</dd>
+    <dt>Replay</dt><dd>A small text file of button presses (<code>j-replay-v1</code>) that plays a run back exactly. Each finding is saved as one, <em>reduced</em> to the presses that matter.</dd>
+    <dt>Pseudo-scene</dt><dd>A scene name with a suffix such as <code>+talk</code> or <code>+shop</code> that asks the harness to set something up before the random play starts.</dd>
+    <dt>Record, PC</dt><dd>A record is one script attached to a scene; its PC is the position the script has reached. A script that sits on one PC is waiting for something.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="driver" data-doc="the-driver">
-  <h2>The driver</h2>
+  <h2>The driver: what one run does</h2>
   <p>Each run opens a fresh <code>BootSession</code>, seeds the retail New Game party, mounts an empty two-port card rack, seeds the world RNG from the run seed and enters the scene live with the random encounter loop and player-driven battles armed. Then it ticks.</p>
   <p><strong><code>BootSession::tick</code> is not a whole host.</strong> Both play hosts do several things around it every frame, and a driver that skipped them would measure its own omissions. The harness does what the hosts do:</p>
   <table>
@@ -65,7 +78,8 @@
       <tr><td>save screen</td><td>a Save writes into an in-memory card; a Load resumes that block through <code>resume_save</code></td></tr>
     </tbody>
   </table>
-  <h3>Pseudo-scenes</h3>
+  <h3 id="pseudo-scenes">Pseudo-scenes: runs that start from a set-up</h3>
+  <p>Random walking rarely reaches a shop counter or the right spot in front of an NPC. A suffix on the scene name sets that situation up first, then hands over to the policy.</p>
   <dl class="kv">
     <dt><code>&lt;venue&gt;+mg&lt;id&gt;</code></dt><dd>A minigame: the venue is entered, then the same mode-24 door warp the cabinet's op <code>0x3E</code> makes is armed. The party is given casino coins first - the one non-pad precondition.</dd>
     <dt><code>&lt;scene&gt;+rt</code></dt><dd>A save / load round trip on every free-roam frame a player could save on, at a fixed interval: save, resume that file as a Load does, save again - the two must agree field for field. The run starts with one save on the card, so the pause menu's Load row has a file to resume.</dd>
@@ -75,17 +89,20 @@
     <dt><code>&lt;label&gt;+rules=&lt;preset&gt;</code></dt><dd>A run under the port's <a href="../subsystems/run-rules.html">run rules</a>, staged as the New Game rules screen stages them (<code>BootSession::stage_run_rules</code>). Presets: <code>easy</code>, <code>hard</code>, <code>nightmare</code>, <code>rando</code> (every randomizer part, seeded from the run seed), <code>ironman</code>, <code>hardcore</code>, <code>ngplus</code> (cycle 1; with an <code>@&lt;save&gt;</code> the save is the carry source) and <code>bossrush</code>, started through the rules screen's Start (<code>BootSession::start_run</code>). Each frame does what both hosts' <code>poll_run_rules</code> does: a due Boss Rush stage is entered and armed, its intermission or result screen takes the pad edge in place of the field tick, and ironman's autosave and erase land on the soak card; a dismissed Boss Rush result ends the run. Each story preset runs in <code>town01</code>, <code>map01</code> and <code>keikoku</code>, the Boss Rush from <code>town01</code>.</dd>
     <dt><code>...@&lt;save&gt;</code></dt><dd>Any label can lift a library-card save (<code>town01+rt@PRO-14</code>) and play the scene with that save's party, bag and story flags, so late-game scenes are soaked with the party they are reached with.</dd>
   </dl>
-  <p>A talk seat is taken only where play could put the player: on authored walk-visible floor in an open component, somewhere the walk controller's own probes let the player walk a tile away <em>and</em> come back - with every placement solid, culled ones included, since at the seat the camera still frames where the player stood (<code>son</code>'s nook seat flooded out past an NPC culled from the old view, which shut the nook once the camera followed). An actor is faced from 112 units where it can be (a face-on walk stops 104 short of a standing NPC), a prop from 128. The seat is a function of the frame and the world, so a replay takes the same seats.</p>
+  <h3 id="talk-seats">Where a <code>+talk</code> run stands the player</h3>
+  <p>A talk seat is taken only where play could put the player: on authored walk-visible floor in an open component, somewhere the walk controller's own probes let the player walk a tile away <em>and</em> come back - with every placement solid, culled ones included, since at the seat the camera still frames where the player stood (<code>son</code>'s nook seat flooded out past an NPC culled from the old view, which shut the nook once the camera followed).</p>
+  <p>An actor is faced from 112 units where it can be (a face-on walk stops 104 short of a standing NPC), a prop from 128. The seat is a function of the frame and the world, so a replay takes the same seats.</p>
   <aside class="callout callout-warn">
     <p class="callout-title">An <code>@&lt;save&gt;</code> finding is first a question about the entry</p>
     <p>A save run still enters its scene by name, not through a door the save's story opens. Three shapes of that are known - Rim Elm's overworld footprint walled in from <code>PRO-04</code> on, <code>korb3</code>'s default seat walled once the arrival cutscene is gated off, and <code>dream</code>'s vignettes, which pick their return scene by a flag the sleep leading there sets. They are listed in the harness's <code>SAVE_ENTRY_ARTIFACTS</code> and reported on a "known entry artifact" line rather than in the findings table.</p>
     <p><code>other7</code> is reported the same way from any run: it is a draft of <code>koin3</code>'s MAN that no retail path runs as a field, and its two parks - a <code>49 0B</code> Incense notice that re-arms itself, a <code>49 0E</code> past the op's sub-op bound - are retail's own; a modal record's <code>49 48</code> parks the same way.</p>
   </aside>
+  <h3 id="round-trip-catch">What the round trip caught</h3>
   <p>Round trips caught a real defect this way: a field save folded actor slots 1 and 2 back into the party records, but in a field those slots belong to the scene, so <code>opurud+rt</code> lost two party records on resume. <code>World::save_party</code> now folds actor mirrors back only in a battle. The library-wide sibling, <code>engine-session/tests/save_roundtrip_library.rs</code>, round-trips every save on the library cards through the card path both hosts take.</p>
 </section>
 
 <section class="doc-section" id="policies" data-doc="policies">
-  <h2>Policies</h2>
+  <h2>Policies: what gets pressed in each state</h2>
   <p>What the policy presses depends on what holds the frame. Every UI surface reads <code>just_pressed</code>, so a press is a tap: the wanted mask on one frame, neutral on the next.</p>
   <table>
     <thead><tr><th>State</th><th>Policy</th></tr></thead>
@@ -104,7 +121,8 @@
 </section>
 
 <section class="doc-section" id="detectors" data-doc="detectors">
-  <h2>Detectors</h2>
+  <h2>Detectors: what counts as broken</h2>
+  <p>Each detector names one way a run can fail. The name is what appears in the report.</p>
   <table>
     <thead><tr><th>Detector</th><th>Fires when</th></tr></thead>
     <tbody>
@@ -121,7 +139,7 @@
       <tr><td><code>non_finite</code></td><td>a camera float or the caption alpha is NaN or infinite</td></tr>
       <tr><td><code>value</code></td><td>HP / MP over max, live maxima that are not the stat aggregator's rebuild, a level outside <code>1..=99</code>, a bag stack over 99, a count on a free slot, a duplicated stack</td></tr>
       <tr><td><code>unbounded_growth</code></td><td>an engine queue grows past a cap</td></tr>
-      <tr><td><code>effect_residue</code></td><td>a battle effect is still live on the first field frame after a battle exit or scene load - retail resets the whole pool there (<a href="../subsystems/effect-vm.html">effect VM</a>)</td></tr>
+      <tr><td><code>effect_residue</code></td><td>a battle effect is still live on the first field frame after a battle exit or scene load - retail resets the whole pool there (<a href="../subsystems/effect-vm.html#teardown">effect VM</a>)</td></tr>
       <tr><td><code>timeline_cap</code></td><td>the engine's anti-hang frame cap ended a script context; retail has no such cap, so the record was cut short</td></tr>
       <tr><td><code>save_roundtrip</code></td><td>in a <code>+rt</code> run, the post-resume save disagrees; the location names the first differing field</td></tr>
     </tbody>
@@ -137,17 +155,26 @@
 
 <section class="doc-section" id="findings" data-doc="findings-signatures-and-reports">
   <h2>Findings, signatures and reports</h2>
-  <p>A finding's <strong>signature</strong> is <code>detector|scene|location</code>. Findings are deduplicated by signature and ranked: panics, hangs and tick errors first; softlocks, loops, stuck menus, endless battles, title drops and unknown scenes next; immobility, stalls, starvation and confinement after; value, non-finite, growth and round-trip checks last.</p>
+  <p>A finding's <strong>signature</strong> is <code>detector|scene|location</code>. Findings are deduplicated by signature and ranked, worst first:</p>
+  <ol>
+    <li>panics, hangs and tick errors;</li>
+    <li>softlocks, loops, stuck menus, endless battles, title drops and unknown scenes;</li>
+    <li>immobility, stalls, starvation and confinement;</li>
+    <li>value, non-finite, growth and round-trip checks.</li>
+  </ol>
+  <p>Each signature's first occurrence then goes through three steps before it is written out:</p>
   <ol class="steps">
     <li><b>Confirm</b><span>the first occurrence is replayed from its pads, truncated to the finding frame, and must fire again</span></li>
     <li><b>Reduce</b><span>chunks of the pad stream are zeroed while the signature still fires - a bounded delta-debugging pass</span></li>
     <li><b>Write</b><span><code>replays/&lt;slug&gt;.replay.toml</code>, with scene, seed and signature in header comments TOML ignores</span></li>
   </ol>
-  <p>A softlock is reduced under the neutral-pad control, so input that only fed the frozen window drops out; the replay records that in a <code># soak-min-distinct</code> header. A <code>control_starved</code> finding is reduced only ahead of its window, because a stream cut down to one looping option would starve a healthy conversation too. Every replay names the session configuration it ran under (<code># soak-arming = "host"</code> or <code>"bare"</code>, with a <code>-retail</code> suffix under the hosts' retail mode), and the CD timing it played on (<code># soak-cd-timing</code>): a run plays on the players' timing, a console's in field and battle, and a replay without the tag was recorded on PCSX-Redux's and replays there, since a pad tape is the input of the frames it was recorded over and a fixed finding cannot be recorded again.</p>
+  <p>A softlock is reduced under the neutral-pad control, so input that only fed the frozen window drops out; the replay records that in a <code># soak-min-distinct</code> header.</p>
+  <p>A <code>control_starved</code> finding is reduced only ahead of its window, because a stream cut down to one looping option would starve a healthy conversation too.</p>
+  <p>Every replay names the session configuration it ran under (<code># soak-arming = "host"</code> or <code>"bare"</code>, with a <code>-retail</code> suffix under the hosts' retail mode), and the CD timing it played on (<code># soak-cd-timing</code>): a run plays on the players' timing, a console's in field and battle, and a replay without the tag was recorded on PCSX-Redux's and replays there, since a pad tape is the input of the frames it was recorded over and a fixed finding cannot be recorded again.</p>
 </section>
 
 <section class="doc-section" id="running" data-doc="running">
-  <h2>Running</h2>
+  <h2>Running it</h2>
   <p>The fixed-budget gate runs a few scenes plus the five minigames and asserts no panic:</p>
   <div class="cli"><code>cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_smoke</code></div>
   <p>A long soak is report-only unless <code>LEGAIA_SOAK_STRICT=1</code>:</p>
@@ -175,7 +202,8 @@
 <section class="doc-section" id="triage" data-doc="reproducing-and-triaging-a-finding">
   <h2>Reproducing and triaging a finding</h2>
   <div class="cli"><code>LEGAIA_SOAK_REPLAY=target/soak/big/replays/&lt;slug&gt;.replay.toml LEGAIA_SOAK_TRACE=60 cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_replay -- --nocapture</code></div>
-  <p><code>LEGAIA_SOAK_TRACE=N</code> prints a state line every <code>N</code> frames - mode, scene, holder, position, the bytes at every live script PC, scripted glides, and in battle the action state and every actor's HP / display / accumulator - plus each distinct script body once, as hex. <code>LEGAIA_SOAK_TRACE_NPC=&lt;slot&gt;</code> follows one placement; <code>LEGAIA_SOAK_TRACE_WALLS=1</code> draws the wall bits around the player and lists the body-probe candidates within two tiles - placement centres (<code>bodies[..]</code>) and solid prop boxes (<code>props[..]</code>, <code>m</code> moving, <code>s</code> static, <code>x</code> exempt) - so an <code>A</code> in the direction probes names its actor. The trace goes to the terminal only.</p>
+  <p><code>LEGAIA_SOAK_TRACE=N</code> prints a state line every <code>N</code> frames - mode, scene, holder, position, the bytes at every live script PC, scripted glides, and in battle the action state and every actor's HP / display / accumulator - plus each distinct script body once, as hex.</p>
+  <p><code>LEGAIA_SOAK_TRACE_NPC=&lt;slot&gt;</code> follows one placement; <code>LEGAIA_SOAK_TRACE_WALLS=1</code> draws the wall bits around the player and lists the body-probe candidates within two tiles - placement centres (<code>bodies[..]</code>) and solid prop boxes (<code>props[..]</code>, <code>m</code> moving, <code>s</code> static, <code>x</code> exempt) - so an <code>A</code> in the direction probes names its actor. The trace goes to the terminal only.</p>
   <aside class="callout callout-tip">
     <p class="callout-title">First question: does the input matter at all?</p>
     <p>For any <code>softlock</code> or <code>script_stall</code>, run the all-neutral control with <code>LEGAIA_SOAK_MIN_DISTINCT=1</code>.</p>
@@ -184,7 +212,7 @@
 </section>
 
 <section class="doc-section" id="fixtures" data-doc="fixtures">
-  <h2>Fixtures</h2>
+  <h2>Fixtures: the replays kept in the repository</h2>
   <dl class="kv">
     <dt><code>scripts/replays/soak/</code></dt><dd>Reduced replays of <strong>open</strong> findings, pad input only. <code>soak_fixtures</code> parses each without a disc and, with one, reports whether it still reproduces. It never fails on one that stopped: that is the signal a fix landed, and the fixture moves to <code>fixed/</code>.</dd>
     <dt><code>scripts/replays/soak/fixed/</code></dt><dd>Closed findings as <strong>regressions</strong>. <code>soak_fixed_fixtures</code> fails if a recorded signature fires again; a <code># soak-expect-max-battles</code> header also bounds the battles a replay may open. Only the recorded signature is asserted.</dd>
@@ -216,7 +244,7 @@
           <tr><td><code>map01_life_water_live_max_stale</code> / <code>jou_level_up_bakes_accessory_into_base</code></td><td>live maxima drifted from the aggregator's rebuild</td><td>stat-ups and level-ups grow the base window; the live maxima are rebuilt from it</td></tr>
           <tr><td><code>jouind_ledge_hop_walled_landing</code></td><td>a diagonal step-up hop boxed the player in a raised pocket</td><td>retail tests no landing; the port's landing guard (an enhancement, off under <code>--retail</code>) refuses it</td></tr>
           <tr><td><code>edlast_credits_end_takes_a_held_confirm</code></td><td>the credits parked on their last loop</td><td>not an engine defect: the loop polls a held button; the policy holds it</td></tr>
-          <tr><td><code>jouina_terra_summon_hits_for_one</code></td><td>Noa's Terra summon hit for 1</td><td>every player summon body is its own <a href="../formats/summon-readef.html">summon.dat</a> record</td></tr>
+          <tr><td><code>jouina_terra_summon_hits_for_one</code></td><td>Noa's Terra summon hit for 1</td><td>every player summon body is its own <a href="../formats/summon-readef.html#stat-head-body">summon.dat</a> record</td></tr>
           <tr><td><code>teien_mist_question_cursor_carried</code></td><td>the Mist question asked again with the cursor still on No, so it never let go</td><td>every line load seats the option cursor on the <code>4C E0</code> preset, else row 0 (<a href="../formats/mes.html#the-option-cursor">the option cursor</a>)</td></tr>
           <tr><td><code>vell_bridge_grass_envelope_never_latches</code></td><td>Yes to the Fertilizer parked the Bridge Grass examine on <code>AD 01 0B</code></td><td>the record's context and the object's channel share the envelope words (<a href="../subsystems/field-ambient-fx.html#a-record-that-drives-its-own-objects-morph">field ambient FX</a>)</td></tr>
           <tr><td><code>son_nook_seat_through_culled_npc</code></td><td>a talk seat in <code>son</code>'s wall nook left the player <code>confined</code></td><td>harness: the seat floods count culled placements as solid</td></tr>
@@ -235,13 +263,16 @@
 
 <section class="doc-section" id="limits" data-doc="what-it-cannot-detect">
   <h2>What it cannot detect</h2>
-  <ul>
-    <li><strong>Visual or audio wrongness.</strong> No frame is rendered and no sample mixed; garbage on screen reads as healthy while the state advances.</li>
-    <li><strong>Retail divergence.</strong> Every detector is an internal-consistency check. Wrong damage, a wrong landing tile, a script branch retail does not take - all look like progress. The parity oracles own that question.</li>
-    <li><strong>Anything past the first fatal finding</strong> in a run, or past a game over.</li>
-    <li><strong>Deep progression.</strong> A plain run starts from a New Game party, which loses most late-game fights; an <code>@&lt;save&gt;</code> run reaches only the states the library card holds.</li>
-    <li><strong>Host drift.</strong> A duty a real host performs that the harness does not mirror is invisible here, and one the harness performs that a host has dropped is masked.</li>
-  </ul>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul>
+      <li><strong>Visual or audio wrongness.</strong> No frame is rendered and no sample mixed; garbage on screen reads as healthy while the state advances.</li>
+      <li><strong>Retail divergence.</strong> Every detector is an internal-consistency check. Wrong damage, a wrong landing tile, a script branch retail does not take - all look like progress. The parity oracles own that question.</li>
+      <li><strong>Anything past the first fatal finding</strong> in a run, or past a game over.</li>
+      <li><strong>Deep progression.</strong> A plain run starts from a New Game party, which loses most late-game fights; an <code>@&lt;save&gt;</code> run reaches only the states the library card holds.</li>
+      <li><strong>Host drift.</strong> A duty a real host performs that the harness does not mirror is invisible here, and one the harness performs that a host has dropped is masked.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">

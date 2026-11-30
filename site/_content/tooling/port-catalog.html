@@ -1,24 +1,20 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; port catalog</div>
   <h1>Port catalog</h1>
-  <p class="lede">The project's progress ledger, kept at function granularity. Reverse-engineering the game means walking each retail function from disassembly to documentation to a from-scratch Rust reimplementation - the port catalog measures where every function stands, derived from the tree itself rather than from a hand-maintained checklist. You only need this page if you are contributing to the reverse-engineering or engine tracks.</p>
+  <p class="lede">Which of the game's functions are understood, which are reimplemented, and which does the engine actually run? The port catalog is the project's progress ledger, kept at function granularity.</p>
+  <p class="lede">Reverse-engineering the game means walking each <a href="../reference/glossary.html#t-retail">retail</a> function from disassembly to documentation to a from-scratch Rust reimplementation. The catalog measures where every function stands, derived from the tree itself rather than from a hand-maintained checklist. You only need this page if you are contributing to the reverse-engineering or engine tracks.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/port-catalog.py"><code>scripts/ci/port-catalog.py</code></a>; drift checker <code>scripts/ci/check-port-tags.py</code></dd>
-    <dt>Unit</dt><dd>One row per retail function address, with independent signals: <em>dumped</em>, <em>documented</em>, <em>ported</em>, <em>differential</em>, <em>live</em> (opt-in), <em>ignored</em></dd>
-    <dt>Inputs</dt><dd>Ghidra dumps under <code>ghidra/scripts/funcs/</code>, citations under <code>docs/</code>, <code>// PORT:</code> tags under <code>crates/</code></dd>
-    <dt>Outputs</dt><dd><code>target/port-catalog/</code>: <code>catalog.csv</code>/<code>.md</code>, <code>open-work.md</code> dashboard, <code>live-audit.md</code></dd>
-    <dt>Gate</dt><dd><code>--check</code> ratchets every figure against <code>scripts/ci/port-catalog-baseline.json</code> in the pre-commit hook</dd>
-    <dt>Denominator</dt><dd>What the project cites; <a href="disc-coverage.html">disc coverage</a> is the sibling measure denominated in the game's own bytes</dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="when">
   <h2>What this solves</h2>
-  <p>Reach for it when you are picking up work and want a real worklist: which retail functions are understood but not yet ported, which are ported but undocumented, which nobody has looked at, and which ports exist but nothing in the engine ever calls. A status table in a doc rots the day after it is written; the catalog <strong>measures</strong> each column live, so if you port a function and tag it, the next run knows.</p>
+  <p>Reach for it when you are picking up work and want a real worklist:</p>
+  <ul class="bullets">
+    <li>which retail functions are understood but not yet ported;</li>
+    <li>which are ported but undocumented;</li>
+    <li>which nobody has looked at;</li>
+    <li>which ports exist but nothing in the engine ever calls.</li>
+  </ul>
+  <p>A status table in a doc rots the day after it is written. The catalog <strong>measures</strong> each column live, so if you port a function and tag it, the next run knows. One command prints the open work:</p>
   <div class="cli"><code>python3 scripts/ci/port-catalog.py --dashboard</code></div>
   <figure class="diagram">
     <svg viewBox="0 0 860 210" role="img" aria-label="Three inputs - Ghidra dumps, docs citations, and PORT tags in Rust source - feed port-catalog.py, which emits worklists, the open-work dashboard, and the ratcheted baseline check">
@@ -55,9 +51,33 @@
   </figure>
 </section>
 
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Tool</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/port-catalog.py"><code>scripts/ci/port-catalog.py</code></a>; drift checker <code>scripts/ci/check-port-tags.py</code></dd>
+    <dt>Unit</dt><dd>One row per retail function address, with independent signals: <em>dumped</em>, <em>documented</em>, <em>ported</em>, <em>differential</em>, <em>live</em> (opt-in), <em>ignored</em></dd>
+    <dt>Inputs</dt><dd>Ghidra dumps under <code>ghidra/scripts/funcs/</code>, citations under <code>docs/</code>, <code>// PORT:</code> tags under <code>crates/</code></dd>
+    <dt>Outputs</dt><dd><code>target/port-catalog/</code>: <code>catalog.csv</code>/<code>.md</code>, <code>open-work.md</code> dashboard, <code>live-audit.md</code></dd>
+    <dt>Gate</dt><dd><code>--check</code> ratchets every figure against <code>scripts/ci/port-catalog-baseline.json</code> in the pre-commit hook</dd>
+    <dt>Denominator</dt><dd>What the project cites; <a href="disc-coverage.html">disc coverage</a> is the sibling measure denominated in the game's own bytes</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="terms">
+  <h2>Words this page uses</h2>
+  <dl class="kv terms">
+    <dt>Retail function, address</dt><dd>A routine in the original game's code. It is named by the address of its first instruction, written <a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_&lt;addr&gt;</code></a>.</dd>
+    <dt>Dump</dt><dd>A text file holding one retail function's disassembly and decompiled C, written by <a href="ghidra.html#adding-a-new-function-dump">Ghidra</a>.</dd>
+    <dt>Port, tag</dt><dd>A <em>port</em> is a Rust function that reimplements one retail function. It says so with a <em>tag</em>, a <code>// PORT: FUN_&lt;addr&gt;</code> comment.</dd>
+    <dt>Host</dt><dd>A <a href="../reference/glossary.html#t-host">program the engine runs inside</a>: the native window, the browser play page, a command-line tool.</dd>
+    <dt>Live, inert</dt><dd>A port is <em>live</em> when some host can reach it through real (non-test) code, and <em>inert</em> when none can.</dd>
+    <dt>Ratchet, baseline</dt><dd>A <a href="../reference/glossary.html#t-ratchet-baseline">check that fails</a> when a measured number gets worse than the committed one.</dd>
+  </dl>
+</section>
+
 <section class="doc-section" id="columns">
-  <h2>The status matrix</h2>
-  <p>Each row is one retail function address. The columns are independent signals, plus an axis for scope-excluded addresses (statically-linked PsyQ SDK code - Sony's standard PSX library - which the from-scratch port maps to native equivalents rather than porting line by line).</p>
+  <h2>The status matrix: six signals per function</h2>
+  <p>Each row is one retail function address. The columns are independent signals, plus an axis for addresses that are out of scope: statically-linked PsyQ SDK code (Sony's standard PlayStation library), which the from-scratch port maps to native equivalents rather than porting line by line.</p>
   <table>
     <thead><tr><th>Column</th><th>Source of truth</th></tr></thead>
     <tbody>
@@ -85,7 +105,7 @@
 
 <section class="doc-section" id="port-tag">
   <h2>The tag grammar</h2>
-  <p>Three structured comments in Rust source carry everything the catalog knows about the engine side.</p>
+  <p>Five structured comments in Rust source carry everything the catalog knows about the engine side. Two make a claim about a retail function. Three disclose how a port stands with the hosts: not wired yet, wired after all, or replaced by another mechanism.</p>
   <table>
     <thead><tr><th>Tag</th><th>Claim</th><th>Sets "ported"?</th></tr></thead>
     <tbody>
@@ -93,8 +113,10 @@
       <tr><td><code>// REF: FUN_&lt;addr&gt;</code></td><td>This file cites that function (callee, cross-reference) without claiming to port it.</td><td>No; suppresses drift-checker warnings.</td></tr>
       <tr><td><code>NOT WIRED:</code> (in the tag's own doc block, or <code>//! NOT WIRED</code> opening a module doc)</td><td>The port exists but nothing in a host reaches it yet. Read by <code>--live-audit</code>.</td><td>n/a - a disclosure, not a status.</td></tr>
       <tr><td><code>WIRED:</code> (own doc block)</td><td>Opts one item out of a module-level <code>NOT WIRED</code> blanket.</td><td>n/a</td></tr>
+      <tr><td><code>REPLACED-BY: &lt;mechanism&gt;</code> (own doc block, or <code>//! REPLACED-BY:</code> for a module)</td><td>No host will ever call this port, because the named Rust mechanism does the routine's job (<a href="#replaced-by">below</a>).</td><td>n/a - moves the port to the <em>replaced</em> column.</td></tr>
     </tbody>
   </table>
+  <p>The forms a <code>PORT:</code> tag may take:</p>
 <pre><code>// PORT: FUN_801dd35c                       // single address
 // PORT: FUN_801dd35c, FUN_801cf244         // multiple on one line
 // PORT: FUN_801dd35c (sub-mode jump table) // trailing context allowed
@@ -139,7 +161,7 @@
 </section>
 
 <section class="doc-section" id="usage">
-  <h2>Usage</h2>
+  <h2>Usage: one command per question</h2>
 <div class="table-wrap">
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
@@ -163,13 +185,35 @@
 
 <section class="doc-section" id="features">
   <h2>Feature views and the dashboard</h2>
-  <p>A <em>feature</em> is a named set of seed addresses (<code>roots</code>) in <code>scripts/ci/features.toml</code>, plus optional <code>stop_at</code> boundaries and a depth cap. <code>--feature &lt;name&gt;</code> filters the catalog to addresses reachable from the roots via the citation graph (one edge per "this dump cites that address"). Use it to find unported helpers in scope of one feature (<code>--feature X --missing-ports</code>) or to spot shared-infrastructure spillover that wants a <code>stop_at</code> entry. The graph only has edges between <em>dumped</em> functions, so the frontier widens as dumps land - start tight, widen as you dig in.</p>
-  <p><code>--dashboard</code> emits <code>open-work.md</code>, a single regenerable page: global counts, a per-feature status table, each feature's top-N missing ports sorted by citation count (high-leverage first), the ignore-list summary, and any provenance gaps. The table's <strong>Port %</strong> divides by <em>in scope</em> = reachable minus ignored, and counts in-scope ported rows: an ignore-list row is an address the project will never port, so including it would cap a finished feature below 100% and make the headline fall whenever the ignore list grows. A feature can read under 100% with <em>Missing</em> at 0 - the remainder is then addresses documented-but-not-dumped or dumped-but-not-documented, which is dump work rather than port work. The question-level companion - open <em>hunts</em> rather than per-function status - is <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
+  <p>A <em>feature</em> is a named set of seed addresses (<code>roots</code>) in <code>scripts/ci/features.toml</code>, plus optional <code>stop_at</code> boundaries and a depth cap.</p>
+  <p><code>--feature &lt;name&gt;</code> filters the catalog to addresses reachable from the roots via the <em>citation graph</em>, which has one edge per "this dump cites that address". Use it to:</p>
+  <ul class="bullets">
+    <li>find unported helpers in scope of one feature (<code>--feature X --missing-ports</code>);</li>
+    <li>spot shared-infrastructure spillover that wants a <code>stop_at</code> entry.</li>
+  </ul>
+  <p>The graph only has edges between <em>dumped</em> functions, so the frontier widens as dumps land. Start tight, and widen as you dig in.</p>
+  <h3 id="dashboard">The dashboard</h3>
+  <p><code>--dashboard</code> emits <code>open-work.md</code>, a single regenerable page. It holds:</p>
+  <ul class="bullets">
+    <li>global counts;</li>
+    <li>a per-feature status table;</li>
+    <li>each feature's top-N missing ports sorted by citation count (high-leverage first);</li>
+    <li>the ignore-list summary;</li>
+    <li>any provenance gaps.</li>
+  </ul>
+  <p>Two things to know when reading its per-feature table:</p>
+  <ul class="bullets">
+    <li><strong>Port %</strong> divides by <em>in scope</em> = reachable minus ignored, and counts in-scope ported rows. An ignore-list row is an address the project will never port, so including it would cap a finished feature below 100% and make the headline fall whenever the ignore list grows.</li>
+    <li>A feature can read under 100% with <em>Missing</em> at 0. The remainder is then addresses documented-but-not-dumped or dumped-but-not-documented, which is dump work rather than port work.</li>
+  </ul>
+  <p>The question-level companion, which tracks open <em>hunts</em> rather than per-function status, is <a href="../reference/open-rev-eng-threads.html">open RE threads</a>.</p>
 </section>
 
 <section class="doc-section" id="reachability">
   <h2>Reachability: the <code>live</code> axis</h2>
-  <p>A <code>// PORT:</code> tag records that a Rust function implements a retail one; it says nothing about whether anything ever calls that Rust function. <code>--live</code> adds the missing column by building a call graph over every Rust file in the workspace and asking, per tag, whether its symbol is reachable from a host entry point. The pass is markedly slower and stays opt-in.</p>
+  <p>A <code>// PORT:</code> tag records that a Rust function implements a retail one. It says nothing about whether anything ever calls that Rust function.</p>
+  <p><code>--live</code> adds the missing column. It builds a call graph over every Rust file in the workspace and asks, per tag, whether its symbol is reachable from a host entry point (a <em>root</em>). The pass is markedly slower and stays opt-in.</p>
+  <p>Three families of function count as roots:</p>
   <table>
     <thead><tr><th>Root family</th><th>What it covers</th></tr></thead>
     <tbody>
@@ -179,10 +223,39 @@
     </tbody>
   </table>
   <p>Nothing else is a root: a <code>pub fn</code> no host reaches is exactly the inert-port case the axis exists to find. Test code is excluded on purpose - "called only by a unit test" is precisely the condition a <code>NOT WIRED:</code> tag reports.</p>
-  <p>The graph resolves calls by <strong>name</strong>, not by type, and every ambiguity resolves <em>toward</em> reachability. The asymmetry is what makes the axis usable: false positives on <code>live</code> are expected (method-name collisions like <code>.tick()</code> link callers to every same-named method), false negatives are rare. So read <code>live</code> as an upper bound on what runs and <code>--not-live</code> as a hard floor on what does not. Two things the axis structurally cannot see make a <em>live</em> verdict weaker than it looks: <strong>runtime gates</strong> (a function called every frame behind a flag never set) and <strong>partial ports</strong> (reachability is a property of the entry symbol, not its body).</p>
-  <p><code>--live-audit</code> writes <code>live-audit.md</code>, comparing the reachability verdict against the class markers written in the source: <em>tagged NOT WIRED / REPLACED-BY but analysed live</em> (tag and analysis disagree - needs a human), <em>undisclosed inert ports</em> (a wiring gap or a missing disclosure - the reason this mode exists), <em>disclosed inert ports</em> (the declared wiring worklist, working as intended), and <em>infra-replaced ports</em> (below).</p>
-  <p>A ported routine is not always either wired or waiting. Some of them the engine <strong>replaces by construction</strong>: the libcd sector DMA, the PSX kernel's memory-card device, the MDEC channel status registers, the GPU packet queues, retail's fixed-arena node pools. The port reads its disc image synchronously, decodes MDEC in software, draws from typed draw lists and allocates with <code>Vec</code>, so no host will ever call those ports and none is owed. Counting them as "implemented but not yet hosted" states a gap that can never close - a lie pointing the opposite way from the disclosure gap.</p>
-  <p><code>REPLACED-BY: &lt;mechanism&gt;</code> opening a comment line moves an anchor into a third column, <code>replaced</code>, reported in its own audit section and excluded from the wiring denominator. The mechanism text is required and is printed beside the row, so the exemption is auditable. It is <em>not</em> for "nothing calls this yet": anything whose retail behaviour is still missing from the port keeps <code>NOT WIRED:</code>, and files carry both markers item by item.</p>
+  <h3 id="live-reading">How to read a <code>live</code> verdict</h3>
+  <p>The graph resolves calls by <strong>name</strong>, not by type, and every ambiguity resolves <em>toward</em> reachability. The asymmetry is what makes the axis usable: false positives on <code>live</code> are expected (method-name collisions like <code>.tick()</code> link callers to every same-named method), and false negatives are rare.</p>
+  <p>So read <code>live</code> as an upper bound on what runs and <code>--not-live</code> as a hard floor on what does not.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What the axis cannot see</p>
+    <p>Two things it structurally cannot see make a <em>live</em> verdict weaker than it looks:</p>
+    <ul>
+      <li><strong>runtime gates</strong> (a function called every frame behind a flag never set);</li>
+      <li><strong>partial ports</strong> (reachability is a property of the entry symbol, not its body).</li>
+    </ul>
+    <p>The <a href="#runtime-denominator">runtime denominator</a> below measures what a run actually entered.</p>
+  </aside>
+  <h3 id="live-audit">The audit: reachability against what the source discloses</h3>
+  <p><code>--live-audit</code> writes <code>live-audit.md</code>, comparing the reachability verdict against the class markers written in the source. It sorts every port that is not plainly live into one of five sections, in the order they want acting on:</p>
+  <dl class="kv terms">
+    <dt>Tagged NOT WIRED / REPLACED-BY but analysed live</dt><dd>Tag and analysis disagree. Needs a human.</dd>
+    <dt>Undisclosed inert ports</dt><dd>A wiring gap or a missing disclosure. This set is the reason the mode exists.</dd>
+    <dt>Disclosed inert ports</dt><dd>The declared wiring worklist, working as intended.</dd>
+    <dt>Infra-replaced ports</dt><dd>Unreachable, <code>REPLACED-BY:</code> present: ports the engine replaces by construction (below). Not a worklist; each row prints the mechanism it names, so the exemption can be argued with.</dd>
+    <dt>Tagged, live only on the permissive graph</dt><dd>A <code>NOT WIRED:</code> or <code>REPLACED-BY:</code> port that the permissive call graph reaches and the stricter, receiver-gated one does not. The graphs disagree, so the tag is neither confirmed nor stale; the permissive edge is usually a name collision.</dd>
+  </dl>
+  <h3 id="replaced-by">Ports no host will ever call: <code>REPLACED-BY</code></h3>
+  <p>A ported routine is not always either wired or waiting. Some of them the engine <strong>replaces by construction</strong>:</p>
+  <ul class="bullets">
+    <li>the libcd sector DMA;</li>
+    <li>the PSX kernel's memory-card device;</li>
+    <li>the MDEC channel status registers;</li>
+    <li>the GPU packet queues;</li>
+    <li>retail's fixed-arena node pools.</li>
+  </ul>
+  <p>The port reads its disc image synchronously, decodes MDEC in software, draws from typed draw lists and allocates with <code>Vec</code>, so no host will ever call those ports and none is owed. Counting them as "implemented but not yet hosted" states a gap that can never close: a lie pointing the opposite way from the disclosure gap.</p>
+  <p><code>REPLACED-BY: &lt;mechanism&gt;</code> opening a comment line moves an anchor into a third column, <code>replaced</code>, reported in its own audit section and excluded from the wiring denominator. The mechanism text is required and is printed beside the row, so the exemption is auditable.</p>
+  <p>It is <em>not</em> for "nothing calls this yet". Anything whose retail behaviour is still missing from the port keeps <code>NOT WIRED:</code>, and files carry both markers item by item.</p>
   <details class="disclosure">
     <summary>Anchor resolution: which symbol a tag binds to</summary>
     <div class="disclosure-body">
@@ -196,16 +269,25 @@
           <tr><td><code>//! PORT:</code> (module doc)</td><td>the file, widened to its submodule subtree when the file declares no functions of its own</td><td>any non-test function in scope is reachable</td></tr>
         </tbody>
       </table>
-      <p>A <code>///</code> doc block resolves to the item it documents. Module-level tags are the coarse case and the main source of over-reporting: a <code>//!</code> block on a crate root claims the whole crate. Disclosure resolves per anchor: the tag's own block saying <code>NOT WIRED</code> discloses it; failing that, a <code>//! NOT WIRED</code> module doc discloses every anchor in the file; an anchor whose own doc block opens a line with <code>WIRED:</code> opts out of the blanket. <code>--selftest</code> runs the anchor-kind and disclosure-precedence cases on a synthetic corpus.</p>
-      <p>The audit compares per <strong>anchor</strong>, not per address: a formula ported into both <code>engine-vm</code> and <code>engine-core</code> has two anchors and can legitimately be wired in one and not the other. The stale-<code>NOT WIRED</code> test reads off a <em>second</em>, receiver-gated graph so a name collision does not fire on unambiguous names, while <code>live</code> / <code>--not-live</code> stay on the permissive graph - sharpening the shared one would trade the hard floor away.</p>
+      <p>A <code>///</code> doc block resolves to the item it documents. Module-level tags are the coarse case and the main source of over-reporting: a <code>//!</code> block on a crate root claims the whole crate.</p>
+      <p>Disclosure resolves per anchor, in this order:</p>
+      <ol>
+        <li>the tag's own block saying <code>NOT WIRED</code> discloses it;</li>
+        <li>failing that, a <code>//! NOT WIRED</code> module doc discloses every anchor in the file;</li>
+        <li>an anchor whose own doc block opens a line with <code>WIRED:</code> opts out of the blanket.</li>
+      </ol>
+      <p><code>--selftest</code> runs the anchor-kind and disclosure-precedence cases on a synthetic corpus.</p>
+      <p>The audit compares per <strong>anchor</strong>, not per address: a formula ported into both <code>engine-vm</code> and <code>engine-core</code> has two anchors and can legitimately be wired in one and not the other.</p>
+      <p>The stale-<code>NOT WIRED</code> test reads off a <em>second</em>, receiver-gated graph so a name collision does not fire on unambiguous names, while <code>live</code> / <code>--not-live</code> stay on the permissive graph. Sharpening the shared one would trade the hard floor away.</p>
     </div>
   </details>
   <p class="hint">Two dispatch shapes the call graph has to model explicitly: trait default methods and winit's <code>ApplicationHandler</code> callbacks. A <code>#[cfg(test)]</code> helper is still a caller node, so give test helpers distinctive names - a helper called <code>step</code> or <code>new</code> collects every same-named edge.</p>
 </section>
 
 <section class="doc-section" id="ratchet">
-  <h2>The ratchet</h2>
-  <p>The catalog's figures reach this site's landing page through <code>scripts/ci/progress-metrics.json</code>, so a run that could silently move a published number needed a failure mode. <code>--check</code> compares against the committed baseline and is a hard pre-commit gate (CI reports <code>SKIPPED</code> there, because the <code>dumped</code> column reads the gitignored Ghidra corpus - the hook is the only place these figures are compared).</p>
+  <h2>The ratchet: six figures that may not get worse</h2>
+  <p>The catalog's figures reach this site's landing page through <code>scripts/ci/progress-metrics.json</code>, so a run that could silently move a published number needed a failure mode.</p>
+  <p><code>--check</code> compares against the committed baseline and is a hard pre-commit gate. CI reports <code>SKIPPED</code> there, because the <code>dumped</code> column reads the gitignored Ghidra corpus, so the hook is the only place these figures are compared.</p>
   <table>
     <thead><tr><th>Figure</th><th>Direction</th></tr></thead>
     <tbody>
@@ -217,34 +299,55 @@
       <tr><td><code>totals/ported</code></td><td>may not shrink</td></tr>
     </tbody>
   </table>
-  <p>Everything ratcheted is a property of the tags, the docs and the dump corpus; nothing read off the receiver-gated graph is baselined, because its numbers move with graph resolution rather than with the work. Three rules protect figures that need <code>--live</code>: <code>--check</code> fails on an uncompared figure unless the caller says <code>--allow-uncompared</code>; the hook spends the slow pass when the commit stages <code>crates/</code>; and <code>--update-baseline</code> carries forward figures its run did not compute rather than dropping them. <strong>Validate a surprise against rows, never against the count</strong> - a regression report is a prompt to open <code>--missing-ports</code> and <code>--live-audit</code>.</p>
-  <p class="hint">Printing a figure is not comparing it: a run that says <code>NOT COMPARED THIS RUN</code> and exits 0 has checked nothing, which is why live figures need <code>--live</code> on both <code>--check</code> and <code>--update-baseline</code>. Per-address companions: <a href="port-provenance.html">port provenance</a> (whether a <code>// PORT:</code> address names the routine the Rust implements: a ratchet on unwaived findings, and a <a href="retail-kernel-differential.html#declaring-what-a-test-runs">differential</a> as the proof for the addresses it runs).</p>
+  <p>Everything ratcheted is a property of the tags, the docs and the dump corpus; nothing read off the receiver-gated graph is baselined, because its numbers move with graph resolution rather than with the work. </p>
+  <p>Three rules protect figures that need <code>--live</code>:</p>
+  <ul class="bullets">
+    <li><code>--check</code> fails on an uncompared figure unless the caller says <code>--allow-uncompared</code>;</li>
+    <li>the hook spends the slow pass when the commit stages <code>crates/</code>;</li>
+    <li><code>--update-baseline</code> carries forward figures its run did not compute rather than dropping them.</li>
+  </ul>
+  <p><strong>Validate a surprise against rows, never against the count</strong> - a regression report is a prompt to open <code>--missing-ports</code> and <code>--live-audit</code>.</p>
+  <p class="hint">Printing a figure is not comparing it: a run that says <code>NOT COMPARED THIS RUN</code> and exits 0 has checked nothing, which is why live figures need <code>--live</code> on both <code>--check</code> and <code>--update-baseline</code>.</p>
+  <p>The per-address companion is <a href="port-provenance.html">port provenance</a>: whether a <code>// PORT:</code> address names the routine the Rust implements. It is a ratchet on unwaived findings, with a <a href="retail-kernel-differential.html#declaring-what-a-test-runs">differential</a> as the proof for the addresses it runs.</p>
 </section>
 
 <section class="doc-section" id="ignore-list">
-  <h2>Ignore list</h2>
-  <p><code>scripts/ci/port-catalog-ignore.toml</code> lists addresses out-of-scope for engine porting - statically-linked PsyQ kernel / runtime / SDK code the from-scratch port maps to native equivalents (Rust stdlib, wgpu, cpal). Categories are organisational (one TOML table per cluster: <code>bios</code>, <code>libgte</code>, <code>libsnd</code>, ...); each entry is an address plus a one-line factual reason naming the PsyQ function.</p>
+  <h2>The ignore list: addresses the port will never implement</h2>
+  <p><code>scripts/ci/port-catalog-ignore.toml</code> lists addresses out of scope for engine porting: statically-linked PsyQ kernel / runtime / SDK code the from-scratch port maps to native equivalents (Rust stdlib, wgpu, cpal).</p>
+  <p>Categories are organisational, one TOML table per cluster (<code>bios</code>, <code>libgte</code>, <code>libsnd</code>, ...). Each entry is an address plus a one-line factual reason naming the PsyQ function:</p>
 <pre><code>[libgte]
 "8005ba1c" = "GTE sqrt / normalise (mtc2 0xF000 / mfc2 0xF800)"
 
 [libsnd]
 "80062340" = "SsSeqOpen (slot-bitmap walk + load)"</code></pre>
+  <p>Three rules govern what belongs on it:</p>
   <ul class="bullets">
     <li>One section is not PsyQ infrastructure: <code>unreferenced</code> holds <strong>retail-unreachable entry points</strong> - real routines nothing on the disc reaches in any reference form, per the <a href="address-reference-scan.html">address-reference scan</a>. A row moves there on its subject matter, never on its reference count alone.</li>
     <li><strong>A hand port leaves the list.</strong> Once a routine gains a Rust body under a <code>// PORT:</code> tag its row is deleted - the address counts as ported either way, but the row would go on claiming it is out of scope. A row that keeps a tag says why: the tag is incidental (the address named on another routine's tag line, or a subsumption marker with no body), or the VA is aliased and the tag ports a different image's routine.</li>
-    <li>The port worklist is not zero and should not be: <a href="disc-coverage.html">disc coverage</a> keeps surfacing routines no citation-denominated worklist could list, and documenting one <em>raises</em> the worklist. That is the two measurements composing correctly - never hold the number down by declining to document a function, and never park one in the ignore list to hide it.</li>
+    <li>The port worklist is not zero and should not be: <a href="disc-coverage.html#per-image-port-status">disc coverage</a> keeps surfacing routines no citation-denominated worklist could list, and documenting one <em>raises</em> the worklist. That is the two measurements composing correctly - never hold the number down by declining to document a function, and never park one in the ignore list to hide it.</li>
   </ul>
   <details class="disclosure">
     <summary>Settling a row whose blocker is "no caller"</summary>
     <div class="disclosure-body">
-      <p>Two of the ways this engine reaches code are invisible to a call-graph sweep - a function-pointer table or actor-template word, and a <code>lui</code>+<code>addiu</code> address pair Ghidra's reference manager does not resolve - so "no <code>jal</code> targets it" is not yet a finding, and "no SCUS caller" is never "dead". Run the address through the <a href="address-reference-scan.html">address-reference scan</a> first: a table or template word means the row is real work; nothing anywhere means the address is linked but unreached (document the negative and file it under <code>unreferenced</code>); branch sites but no call sites means an intra-function label, not an entry.</p>
+      <p>Two of the ways the game reaches code are invisible to a call-graph sweep:</p>
+      <ul>
+        <li>a function-pointer table or actor-template word;</li>
+        <li>a <code>lui</code>+<code>addiu</code> address pair Ghidra's reference manager does not resolve.</li>
+      </ul>
+      <p>So "no <code>jal</code> targets it" is not yet a finding, and "no SCUS caller" is never "dead". Run the address through the <a href="address-reference-scan.html">address-reference scan</a> first, and read its answer:</p>
+      <ul>
+        <li>a table or template word means the row is real work;</li>
+        <li>nothing anywhere means the address is linked but unreached (document the negative and file it under <code>unreferenced</code>);</li>
+        <li>branch sites but no call sites means an intra-function label, not an entry.</li>
+      </ul>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="runtime-denominator">
-  <h2>The runtime denominator</h2>
-  <p>Everything above is a static graph answering <em>could this be reached</em>. It cannot answer <em>was it reached</em>. <code>scripts/ci/replay-port-coverage.py</code> supplies the missing denominator by joining <code>cargo llvm-cov</code> output for the pad-only replay ladders against the catalog's address &rarr; <code>(file, line)</code> anchors.</p>
+  <h2>The runtime denominator: what a run actually entered</h2>
+  <p>Everything above is a static graph answering <em>could this be reached</em>. It cannot answer <em>was it reached</em>.</p>
+  <p><code>scripts/ci/replay-port-coverage.py</code> supplies the missing denominator. It takes code-coverage output (<code>cargo llvm-cov</code>) from the pad-only replay ladders, the automated runs that play the game on controller input alone, and joins it against the catalog's address &rarr; <code>(file, line)</code> anchors. Each port lands in one of four sets:</p>
   <table>
     <thead><tr><th>Set</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -264,19 +367,26 @@ scripts/ci/replay-port-coverage.py --list-ladders | while read -r t pkg; do
     cargo llvm-cov report --json --output-path "target/cov-$t.json"
 done
 scripts/ci/replay-port-coverage.py</code></pre>
-      <p>The denominator is a <strong>union of ladders</strong>, not one binary - the world spine, the pause menu + save UI, the minigame doors, the cold-boot field anchor, the browser draw-composition ladder and the native-window ladder each reach content the others do not; canonical membership is <code>CANONICAL_LADDERS</code> in <code>scripts/ci/replay_port_coverage/ladders.py</code>. A bare invocation globs <code>target/cov-*.json</code> and names any member whose export is absent. No <code>--release</code>: an optimised build inlines small functions and leaves their coverage record at zero, indistinguishable from never-called. The headless <code>BootSession</code> ladders construct no draw list, so the browser composition ladder (<code>web-play/tests/play_compose_ladder.rs</code>) and the spawned-<code>play-window</code> ladder (<code>engine-shell/tests/native_minigame_ladder.rs</code>) are what execute the draw-list builders. Each export is an instrumented build plus a full disc-gated run, so this stays a manual step. Per-address verdicts for the live-but-never-entered set are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/reach-triage.md">reach-triage</a>.</p>
+      <p>The denominator is a <strong>union of ladders</strong>, not one binary - the world spine, the pause menu + save UI, the minigame doors, the cold-boot field anchor, the browser draw-composition ladder and the native-window ladder each reach content the others do not; canonical membership is <code>CANONICAL_LADDERS</code> in <code>scripts/ci/replay_port_coverage/ladders.py</code>.</p>
+      <p>A bare invocation globs <code>target/cov-*.json</code> and names any member whose export is absent.</p>
+      <p>No <code>--release</code>: an optimised build inlines small functions and leaves their coverage record at zero, indistinguishable from never-called.</p>
+      <p>The headless <code>BootSession</code> ladders construct no draw list, so the browser composition ladder (<code>web-play/tests/play_compose_ladder.rs</code>) and the spawned-<code>play-window</code> ladder (<code>engine-shell/tests/native_minigame_ladder.rs</code>) are what execute the draw-list builders.</p>
+      <p>Each export is an instrumented build plus a full disc-gated run, so this stays a manual step. Per-address verdicts for the live-but-never-entered set are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/reach-triage.md">reach-triage</a>.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="caveats">
-  <h2>Caveats</h2>
-  <ul class="bullets">
+  <h2>What the catalog does not prove</h2>
+  <aside class="callout callout-limit">
+  <p class="callout-title">Limits of the measurement</p>
+  <ul>
     <li><strong>The citation graph is dump-local.</strong> An undumped helper has no outgoing edges; the frontier widens only as dumps land.</li>
     <li><strong><code>documented</code> is broader than the curated <a href="../reference/functions.html">functions</a> directory.</strong> Any doc page that mentions the address counts.</li>
     <li><strong>One <code>// PORT:</code> tag does not guarantee semantic equivalence.</strong> The tag is a provenance link, not a correctness proof; the <a href="retail-kernel-differential.html">kernel differential</a>, tests and retail comparison do that job (<a href="verification-ladder.html">the verification ladder</a>).</li>
     <li><strong>The ignore-list is curated, not exhaustive.</strong> Newly-dumped PsyQ helpers surface in <code>--missing-ports</code> until added; treat unfamiliar 16-byte thunks in <code>0x8005xxxx</code> / <code>0x8006xxxx</code> as likely candidates.</li>
   </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="more-docs">

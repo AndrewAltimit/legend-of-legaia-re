@@ -47,9 +47,19 @@ impl SceneHost {
             let dt = self.world.clock.script_frame_delta();
             (dt > 0).then(|| dt.clamp(1, u16::from(u8::MAX)) as u8)
         };
+        // State 0 holds while the drive word `_DAT_8007BC20` is non-zero
+        // (`0x80021990`, `beq` at `0x800219AC`): a field voice clip still
+        // reading (`2`, `FUN_8003D53C` at `0x8003D65C`, cleared at the clip's
+        // end by `FUN_8003EE00`) or a seek-ahead's park (`1`,
+        // `FUN_8003EAE4` at `0x8003EB78`, cleared by the next clip start).
+        // Every shipped seek-ahead reaches its clip before a departure
+        // (`engine-core/tests/seek_ahead_departure_disc.rs`), so the park
+        // cannot hold a scripted departure for good.
+        let start_gate = self.world.field_xa_busy();
         let Some(hold) = self.world.scene_transition_hold.as_mut() else {
             return false;
         };
+        hold.start_gate = start_gate;
         if !hold.tick_vsync(frame) {
             return true;
         }

@@ -28,6 +28,7 @@
 "801de648" = ["subsumed_glue", "Sized store, 80 B at 0x801DE648..0x801DE698: value a0 -> *a1 as byte / half / word for a2 = 1 / 2 / 4, any other size a no-op. Its only references disc-wide are sixteen `jal`s from PROT 0900's move-VM extension handlers (FUN_801F7A9C, FUN_801F811C, FUN_801F849C - all ported), where it stores a tween result; the ports write the typed field directly."]
 
 [battle_action]
+"801e4138" = ["worklist_interior", "Not an entry in PROT 0898: interior to FUN_801E295C, the `addiu a3,a3,-1` delay slot of the item-applier call at 0x801E4134. The empty routine at this VA is PROT 0899's."]
 "801de4c8" = ["worklist_interior", "Not an entry in PROT 0898: a loop body (`lui v0,0x8008; addiu a2,a2,1; sltiu v0,a2,0x20; bnez v0,0x801DE4B8`) entered from the `beq` at 0x801DE4C4. The interpolator ported at this VA is PROT 0897's (16 `jal`s from the co-resident PROT 0900)."]
 "801de648" = ["worklist_interior", "Jump-table case inside FUN_801DDB30 (0898): the word before it is the switch's `jr v0` delay slot (0x801DE63C/0x801DE640) and the block opens `lhu t1,0x15c(s1)` on a register the parent set up - no prologue, no caller of any form."]
 
@@ -99,3 +100,6 @@
 
 [cast_cross_beam]
 "801f726c" = ["prim_builder", "Cross Beam's beam packet builder in PROT 0948 (0x801F726C..0x801F8504, a prologue head in 0948's own bytes). Its one reference of any form in 0948 or 0898 is the jal at 0x801F6EF4 in the tick body's arm 3 (FUN_801F69F0, ported as cast_module_ticks::CROSS_BEAM_CHAIN). It takes primitives from the scratchpad packet cursor 0x1F8003A0, fills them and links them with FUN_8003D2C4 (x12) and FUN_80059010 (x2); it writes no actor or battle-context state. The engine draws the cast through the effect pool and does not reproduce this beam's packets - a presentation gap, not a simulation one."]
+
+[menu]
+"801e4138" = ["noop_stubs", "Empty routine in PROT 0899: `jr ra; nop`, 8 B at 0x801E4138, with one `jal` at 0x801DD5B8 in FUN_801DD4C4. Nothing to port. The battle image holds different bytes at this VA (interior to FUN_801E295C)."]

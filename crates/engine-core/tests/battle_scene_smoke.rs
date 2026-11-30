@@ -148,6 +148,7 @@ fn battle_turn_emits_events_into_pending_queue() {
                 BattleEvent::ApplyDamage { .. } => "ApplyDamage",
                 BattleEvent::ApplyArtStrike { .. } => "ApplyArtStrike",
                 BattleEvent::DuckAudioLevel { .. } => "DuckAudioLevel",
+                BattleEvent::RestAudioLevel => "RestAudioLevel",
                 BattleEvent::BattleEnd { .. } => "BattleEnd",
                 BattleEvent::TacticalArtLearned { .. } => "TacticalArtLearned",
                 BattleEvent::LevelUp { .. } => "LevelUp",

@@ -1,76 +1,234 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; attack-camera table</div>
   <h1>Battle attack-camera track table <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When a party member swings a Tactical Art, the camera cuts in close and from an angle that differs from art to art - and from turn to turn. The angles are a small table in the battle overlay: twenty rows of two signed halfwords. The two columns are not two phases of a swing; they are <strong>two alternative offsets, and the game flips a coin between them</strong>.</p>
+  <p class="lede">When a party member swings a Tactical Art, the camera cuts in close and from an angle that differs from art to art - and from turn to turn. The angles are a small table in the battle overlay: twenty rows of two signed halfwords, each a camera offset that the per-art camera routine adds into the pose it hands the tween builder. The two columns are not two phases of a swing; they are <strong>two alternative offsets, and the game flips a coin between them</strong>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Battle overlay (PROT entry 0898) data tail, file offset <code>0x265F8</code>; runtime address <code>0x801F4E10</code></dd>
-    <dt>Shape</dt><dd>20 rows &times; 2 signed little-endian halfwords, <code>0x50</code> bytes</dd>
+    <dt>Where</dt><dd>Data tail of the battle-action overlay, PROT entry <code>0898</code>, file offset <code>0x265F8</code> (<code>VA &minus; 0x801CE818</code>)</dd>
+    <dt>Size / stride</dt><dd>20 rows of 4 bytes (<code>u16[2]</code>), <code>0x50</code> bytes total; each element a signed little-endian halfword</dd>
+    <dt>In RAM</dt><dd><code>0x801F4E10</code></dd>
     <dt>Addressing</dt><dd><code>value(row, column) = base[row &times; 4 + column &times; 2]</code></dd>
     <dt>Column select</dt><dd><code>ctx[+0x26D]</code>, written only as <code>rand() % 2</code></dd>
-    <dt>Reader</dt><dd>The per-art attack camera <code>FUN_801D71B8</code></dd>
-    <dt>Parser / engine</dt><dd><code>legaia_game_tables::battle_attack_camera_table</code>, <code>engine-battle-vm::battle_attack_camera</code></dd>
+    <dt>Per-row meaning</dt><dd>Per arm of the reader; see the <a href="#row-map">row map</a></dd>
+    <dt>Retail reader</dt><dd>The per-art attack camera <code>FUN_801D71B8</code>, while a party member's swing animation plays</dd>
+    <dt>Parser</dt><dd><code>legaia_game_tables::battle_attack_camera_table</code>; engine side <code>legaia-engine-battle-vm::battle_attack_camera</code></dd>
+    <dt>Confidence</dt><dd>Confirmed for every property above: address, entry, file offset, stride, row count, element type and the per-row meaning</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="coin-flip">
   <h2>The column is a coin flip</h2>
-  <p>The byte that selects the column has exactly one writer on the disc, a routine in the executable that stores <code>rand() % 2</code> on every call. It is called from the animation commit whenever the committed clip's header marks it as a camera-relevant clip. So a row holds two alternatives and retail picks one at each such commit - which is why the same swing is framed from two visibly different angles on successive turns. One character is the exception: for Gala the column is forced to zero.</p>
+  <p>The second halfword of a row is <strong>not</strong> a later phase of the same swing. The byte that selects the column, <code>ctx[+0x26D]</code> in the battle context, has exactly one writer in the corpus: <code>FUN_8004E13C</code> in <code>SCUS_942.54</code> (<code>0x8004E2DC</code>), which stores <code>rand() % 2</code> on every call.</p>
   <div class="byte-map" role="img" aria-label="One table row, four bytes: column 0 halfword and column 1 halfword">
     <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">+0</span><span class="bm-name">column 0</span><span class="bm-size">s16</span></div>
     <div class="bm-cell" style="--w:2"><span class="bm-off">+2</span><span class="bm-name">column 1</span><span class="bm-size">s16</span></div>
   </div>
   <p class="dg-note">One of twenty rows. An arm forms <code>base + column &times; 2</code> once, then reads fixed 4-byte steps off it.</p>
+  <ul class="bullets">
+    <li><strong>When the coin is flipped.</strong> The writer is called from the animation commit <code>FUN_8004AD80</code> (<code>0x8004BE28</code>) with the committed clip's header byte <code>+0x87</code> as its argument, whenever that byte is non-zero.</li>
+    <li><strong>What that means for a row.</strong> A row holds two alternative offsets and retail coin-flips between them at each such commit, which is why the same swing frames from two visibly different angles on successive turns.</li>
+    <li><strong>The exception.</strong> <code>FUN_801D5854</code> forces the column to <code>0</code> when the acting character id is <code>3</code>, Gala (<code>0x801D6A5C</code>).</li>
+  </ul>
+  <p>The writer has a second store, <code>ctx[+0x6DA] = (rand() % 2) * 0x800 + 0x280</code> with <code>ctx[+0xD] = 0</code>. It is gated harder (<code>0x8004E25C..0x8004E280</code>): the argument byte is <code>2</code>, the previous commit's <code>ctx[+0x243]</code> was not, and <code>ctx[+0x13] &lt; 3</code>. That is the party attacker's first swing-clip commit.</p>
+</section>
+
+<section class="doc-section" id="addressing">
+  <h2>How an arm addresses the table</h2>
+  <p>An <em>arm</em> is one branch of the camera routine, the code for one art's camera move. An arm forms one base from the column cursor and then reads fixed displacements off it:</p>
+<pre><code>801d731c  sll   a0,t2,0x1        ; t2 = ctx[+0x26D], the phase cursor
+801d7324  lui   v0,0x801f
+801d7328  addiu v0,v0,0x4e10     ; table base
+801d732c  addu  a0,a0,v0         ; base + cursor * 2
+801d7338  lhu   v1,0x0(a0)       ; row 0 at this cursor
+801d734c  lhu   v0,0x4(a0)       ; row 1 at this cursor</code></pre>
+  <p>So <code>value(row, column) = base[row * 4 + column * 2]</code>. The cursor <code>ctx[+0x26D]</code> is binary everywhere it is used (<code>beq t2,zero,&hellip;</code> at <code>0x801D7398</code> and its siblings), which agrees with its writer storing <code>rand() % 2</code>.</p>
+  <p>One read escapes the cursor entirely: <code>0x801D7F94</code> reads <code>0x801F4E58</code> directly - row 18, column 0. So Gala's <code>0x1D</code> arm folds a fixed column in its <code>cursor == 0</code> branch rather than the one the coin flip picked.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">An out-of-range cursor would read the next row</p>
+    <p>Retail indexes with a <strong>fixed</strong> displacement off a cursor-shifted base, so an out-of-range cursor would silently read the next row's first halfword. That cannot happen in the dumped arms; the parser refuses it rather than reproducing the over-read.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="extent">
+  <h2>Why the table is twenty rows</h2>
+  <p>Two independent measurements agree on twenty rows, and neither depends on where the data appears to stop:</p>
+  <ul class="bullets">
+    <li><strong>Which rows the code reads.</strong> Sweeping every <code>0x801F4E10</code> base computation in <code>overlay_battle_action_801d71b8.txt</code> and collecting the <code>lhu</code> displacements off the pointer each one forms yields <code>0x00, 0x04, &hellip;, 0x4C</code> - dense, twenty rows, nothing above <code>0x4C</code>.</li>
+    <li><strong>Where the values stop.</strong> <code>0x801F4E10..0x801F4E5F</code> reads as camera offsets; the halfword pair at <code>0x801F4E60</code> is <code>(0, 0)</code> and no arm addresses it.</li>
+  </ul>
+  <p>The neighbours pin it from both sides: the per-character camera-height table is at <code>0x801F4D2C</code>, with its trailing pointer list above, and the <a href="move-power.html">move-power table</a> is at <code>0x801F4F5C</code> below.</p>
 </section>
 
 <section class="doc-section" id="row-map">
-  <h2>Row map</h2>
-  <p>Each arm of the camera routine picks its own rows <em>and</em> its own destination, so the table is not a column-typed record. Most rows fold into the yaw; a few into pitch or an eye-space axis.</p>
+  <h2>Row map: what each row is folded into</h2>
+  <p>Each arm picks its own rows <em>and</em> its own destination, so the table is not a column-typed record. Row 3 is an eye-space depth wherever it appears, but only because the three arms that read it happen to agree. The map is taken site by site from the disassembly; the pose components are the arm's stack triple (<code>sp+0x10</code> rotation, <code>sp+0x18</code> translation, <code>sp+0x20</code> look-at).</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Rows</th><th>Folded into</th></tr></thead>
+    <thead><tr><th>Row</th><th>Folded into</th><th>Read by (arm entry)</th></tr></thead>
     <tbody>
-      <tr><td>0</td><td>pitch</td></tr>
-      <tr><td>1, 2, 4..8, 10..14, 17, 18</td><td>yaw</td></tr>
-      <tr><td>9</td><td>yaw, <strong>subtracted</strong> (summed with a ramp accumulator first)</td></tr>
-      <tr><td>3</td><td>eye-space Z</td></tr>
-      <tr><td>15, 16</td><td>eye-space X</td></tr>
-      <tr><td>19</td><td>eye-space Z, <strong>subtracted</strong></td></tr>
+      <tr><td>0</td><td>pitch</td><td><code>0x801D7308</code>, <code>0x801D76EC</code>, <code>0x801D7B4C</code></td></tr>
+      <tr><td>1</td><td>yaw</td><td><code>0x801D7308</code></td></tr>
+      <tr><td>2</td><td>yaw</td><td><code>0x801D7308</code>, <code>0x801D76EC</code>, <code>0x801D7B4C</code></td></tr>
+      <tr><td>3</td><td>eye-space Z</td><td><code>0x801D7308</code>, <code>0x801D76EC</code>, <code>0x801D7B4C</code></td></tr>
+      <tr><td>4</td><td>yaw</td><td><code>0x801D7B4C</code></td></tr>
+      <tr><td>5</td><td>yaw</td><td><code>0x801D74A8</code></td></tr>
+      <tr><td>6</td><td>yaw</td><td><code>0x801D7568</code></td></tr>
+      <tr><td>7</td><td>yaw</td><td><code>0x801D7650</code></td></tr>
+      <tr><td>8</td><td>yaw</td><td><code>0x801D76EC</code>, <code>0x801D7870</code></td></tr>
+      <tr><td>9</td><td>yaw (<strong>subtracted</strong>)</td><td><code>0x801D78F0</code></td></tr>
+      <tr><td>10</td><td>yaw</td><td><code>0x801D797C</code></td></tr>
+      <tr><td>11</td><td>yaw</td><td><code>0x801D79F8</code></td></tr>
+      <tr><td>12</td><td>yaw</td><td><code>0x801D79F8</code></td></tr>
+      <tr><td>13</td><td>yaw</td><td><code>0x801D76EC</code></td></tr>
+      <tr><td>14</td><td>yaw</td><td><code>0x801D76EC</code></td></tr>
+      <tr><td>15</td><td>eye-space X</td><td><code>0x801D79F8</code></td></tr>
+      <tr><td>16</td><td>eye-space X</td><td><code>0x801D79F8</code></td></tr>
+      <tr><td>17</td><td>yaw</td><td><code>0x801D7B4C</code></td></tr>
+      <tr><td>18</td><td>yaw</td><td><code>0x801D7EA0</code></td></tr>
+      <tr><td>19</td><td>eye-space Z (<strong>subtracted</strong>)</td><td><code>0x801D7B4C</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>Two dispatched arms read no row at all and are built from literals and multiples of a ramp counter. One read escapes the coin flip entirely: one of Gala's arms reads row 18, column 0, at a fixed address.</p>
-  <p>The extent is measured two ways that agree on twenty rows: sweeping every base computation in the reader yields a dense set of displacements with nothing past row 19, and the halfword pair after the last row is zero and addressed by no arm.</p>
+  <p>Two folds subtract rather than add:</p>
+  <ul class="bullets">
+    <li>row 19 at <code>0x801D7B84</code> (<code>subu v1,v1,v0</code> at <code>0x801D7B90</code>);</li>
+    <li>row 9 at <code>0x801D7934</code>, where the row and the <code>ctx[+0x87C]</code> accumulator are summed first and the <strong>sum</strong> is subtracted from the yaw (<code>subu v0,v0,v1</code> at <code>0x801D794C</code>).</li>
+  </ul>
+  <p>Two dispatched arms - <code>0x801D7D7C</code> and <code>0x801D81FC</code> - read no row at all and are built from literals and multiples of the <code>ctx[+0x26E]</code> ramp (<a href="#ramp-counters">below</a>).</p>
 </section>
 
 <section class="doc-section" id="dispatch">
-  <h2>Who reads which rows: three jump tables</h2>
-  <p>The reader dispatches on the acting character and then on the <strong>latched battle-animation id</strong> minus <code>0x1A</code>, through a table that is per character. The latched id is the clip that is playing, not a Tactical-Arts constant: the arm that runs is chosen by the animation, and the band <code>0x1A..=0x2D</code> is art-animation bank records <code>0x0A..=0x1D</code>.</p>
+  <h2>Who reads which rows: three jump tables, not one</h2>
+  <p><code>FUN_801D71B8</code> dispatches on the character id <code>DAT_8007BD10[ctx[+0x13]]</code> and then on <code>actor[+0x1DB] - 0x1A</code>, through a table that is <strong>per character</strong>.</p>
+  <p><code>actor[+0x1DB]</code> is the <strong>latched battle-animation id</strong>, not a Tactical-Arts <code>ActionConstant</code>. <code>FUN_8004AD80</code> copies the staged id <code>actor[+0x1DA]</code> into it each animation tick (<code>0x8004AEB0..0x8004AEB8</code>), before an id <code>&gt;= 0x10</code> is rewritten to the dynamic art-bank slot it materialises into. So the arm that runs is chosen by the clip that is playing, and the band <code>0x1A..=0x2D</code> is art-bank records <code>0x0A..=0x1D</code>.</p>
+  <p>The character id is the per-slot active-member id (<code>1</code> Vahn, <code>2</code> Noa, <code>3</code> Gala - see <a href="character-mesh.html#battle-form">character mesh</a>), and each table's file offset is its VA less the overlay base <code>0x801CE818</code>.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Character</th><th>Bound</th><th>Jump table</th><th>Live arms</th></tr></thead>
+    <thead><tr><th>Character id</th><th>Bound</th><th>Jump table</th><th>File offset</th><th>Live arms</th></tr></thead>
     <tbody>
-      <tr><td>Vahn</td><td><code>0x11</code></td><td><code>0x801CEA88</code></td><td><code>0x1A</code>, <code>0x1C</code>, <code>0x1D</code>, <code>0x1E</code> / <code>0x2A</code></td></tr>
-      <tr><td>Noa</td><td><code>0x14</code></td><td><code>0x801CEAD0</code></td><td><code>0x1A</code>, <code>0x1D</code> / <code>0x2C</code>, <code>0x1E</code> / <code>0x2D</code>, <code>0x1F</code>, <code>0x20</code></td></tr>
-      <tr><td>Gala</td><td><code>0x11</code></td><td><code>0x801CEB20</code></td><td><code>0x1A</code>, <code>0x1C</code>, <code>0x1D</code>, <code>0x1E</code> / <code>0x2A</code></td></tr>
+      <tr><td><code>1</code> Vahn</td><td><code>0x11</code></td><td><code>0x801CEA88</code></td><td><code>0x0270</code></td><td><code>0x1A</code>, <code>0x1C</code>, <code>0x1D</code>, <code>0x1E</code> / <code>0x2A</code></td></tr>
+      <tr><td><code>2</code> Noa</td><td><code>0x14</code></td><td><code>0x801CEAD0</code></td><td><code>0x02B8</code></td><td><code>0x1A</code>, <code>0x1D</code> / <code>0x2C</code>, <code>0x1E</code> / <code>0x2D</code>, <code>0x1F</code>, <code>0x20</code></td></tr>
+      <tr><td><code>3</code> Gala</td><td><code>0x11</code></td><td><code>0x801CEB20</code></td><td><code>0x0308</code></td><td><code>0x1A</code>, <code>0x1C</code>, <code>0x1D</code>, <code>0x1E</code> / <code>0x2A</code></td></tr>
     </tbody>
   </table>
   </div>
-  <p>Most slots in every table are the shared epilogue: an art with no arm keeps the ordinary framing. Thirteen distinct arm bodies exist and they cover the live slots exactly - no arm is reached from two different characters' tables, and there is no spare arm. &ldquo;Seventeen per-art arms&rdquo; is one character's table bound, not a property of all three.</p>
-  <p>Because the dispatch byte only ever falls in this band when an art constant was staged, an action made of plain direction swings never reaches the table - see <a href="../subsystems/battle-action-queue.html#consume">the action queue</a>. How the override sits over the ordinary framings is on the <a href="../subsystems/battle-stage-camera.html#camera">battle camera</a> page.</p>
+  <p>Character <code>2</code> therefore accepts three art ids the other two reject, and most slots in every table are the shared epilogue <code>0x801D828C</code>: an art with no arm keeps the ordinary framing. Thirteen distinct arm bodies exist.</p>
+  <p>&ldquo;Seventeen per-art arms&rdquo; is character <code>1</code>'s table bound, not a property of all three: the bounds are <code>sltiu v0,v1,0x11</code> / <code>0x14</code> / <code>0x11</code> at <code>0x801D72E0</code> / <code>0x801D76C4</code> / <code>0x801D7B24</code>.</p>
+
+  <h3 id="no-spare-arm">There is no spare arm</h3>
+  <p>The thirteen arm bodies and the seventeen live slots cover each other exactly: every arm is some slot's target, and <strong>no arm is reached from two different characters' tables</strong>. Four arms take a second slot inside their own character's table:</p>
+  <ul class="bullets">
+    <li><code>0x801D74A8</code> from <code>0x1E</code> and <code>0x2A</code>;</li>
+    <li><code>0x801D78F0</code> from <code>0x1D</code> and <code>0x2C</code>;</li>
+    <li><code>0x801D797C</code> from <code>0x1E</code> and <code>0x2D</code>;</li>
+    <li><code>0x801D81FC</code> from <code>0x1E</code> and <code>0x2A</code>.</li>
+  </ul>
+  <p>The other nine are single-slot, and the remaining 37 slots hold the epilogue.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: retargeting a slot aliases an arm another art still uses</p>
+    <p>Nothing in the overlay is an unclaimed arm. Pointing a slot at a different arm necessarily aliases one that another art still dispatches to, and any edit to that arm - a moved <code>slti</code> threshold, a changed row fold - follows the alias into that other art. <strong>Exchanging</strong> two slots' targets keeps the live set and every arm's slot count unchanged; retargeting one does not.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="cursor-cascade">
+  <h2>The cursor cascade: each arm's thresholds are clip-sized literals</h2>
+  <p>One swing gets several shots instead of one framing because most arms test how far the swing animation has played and switch framing at fixed points. Nine of the thirteen arms load the animation cursor <code>actor[+0x22C][+0x68]</code> and run a cascade of <code>slti</code> tests on it. Each band the cascade selects writes a different set of literals, ramp folds and table rows into the pose triple.</p>
+  <p>The cascade is the arm's first act in eight of the nine. <code>0x801D76EC</code> first branches on <code>actor[+0x21B] == 2</code> to a framing that reads no cursor at all, and reaches its own cascade on the other path.</p>
+  <p>The thresholds are immediates in the instruction stream, not data anywhere:</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Arm</th><th>Char</th><th>Art constants</th><th>Cursor thresholds</th><th>Framings</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801D7308</code></td><td>1</td><td><code>0x1A</code></td><td><code>0x61</code></td><td>2</td></tr>
+      <tr><td><code>0x801D74A8</code></td><td>1</td><td><code>0x1E</code>, <code>0x2A</code></td><td><code>0xE0</code></td><td>2</td></tr>
+      <tr><td><code>0x801D7568</code></td><td>1</td><td><code>0x1D</code></td><td><code>0xF0</code></td><td>2</td></tr>
+      <tr><td><code>0x801D7650</code></td><td>1</td><td><code>0x1C</code></td><td>none</td><td>1</td></tr>
+      <tr><td><code>0x801D76EC</code></td><td>2</td><td><code>0x1A</code></td><td><code>0x90</code></td><td>2</td></tr>
+      <tr><td><code>0x801D7870</code></td><td>2</td><td><code>0x20</code></td><td>none</td><td>1</td></tr>
+      <tr><td><code>0x801D78F0</code></td><td>2</td><td><code>0x1D</code>, <code>0x2C</code></td><td>none</td><td>1</td></tr>
+      <tr><td><code>0x801D797C</code></td><td>2</td><td><code>0x1E</code>, <code>0x2D</code></td><td>none</td><td>1</td></tr>
+      <tr><td><code>0x801D79F8</code></td><td>2</td><td><code>0x1F</code></td><td><code>0xE0</code></td><td>2</td></tr>
+      <tr><td><code>0x801D7B4C</code></td><td>3</td><td><code>0x1A</code></td><td><code>0x70</code>, <code>0xA0</code></td><td>3</td></tr>
+      <tr><td><code>0x801D7D7C</code></td><td>3</td><td><code>0x1C</code></td><td><code>0x40</code>, <code>0x70</code>, <code>0xA0</code></td><td>4</td></tr>
+      <tr><td><code>0x801D7EA0</code></td><td>3</td><td><code>0x1D</code></td><td><code>0xB0</code>, <code>0x110</code></td><td>3</td></tr>
+      <tr><td><code>0x801D81FC</code></td><td>3</td><td><code>0x1E</code>, <code>0x2A</code></td><td><code>0xC0</code></td><td>2</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Thresholds are in the cursor's own units - <strong>sixteenths of a keyframe</strong> - so <code>0xE0</code> is keyframe 14 and <code>0x110</code> keyframe 17. <code>FUN_80047430</code> clamps the cursor against <code>clip[+0x85] &lt;&lt; 4</code> and <code>clip[+0x86] &lt;&lt; 4</code> (<code>0x800477D4</code> / <code>0x8004781C</code>), so a threshold of <code>0xB0</code> is keyframe 11.</p>
+  <p><code>0x61</code> is the one threshold that is not a whole keyframe (<code>0x61 &gt;&gt; 4</code> = 6, remainder 1). Its arm immediately re-uses <code>cursor &minus; 0x60</code> as a ramp, clamped to <code>0x100</code> by the <code>sltiu</code> at <code>0x801D737C</code>, which is a magnitude clamp rather than a second band.</p>
+  <p>Named by the arts-table index the constant carries (<code>constant &minus; 0x1B</code>):</p>
+  <ul class="bullets">
+    <li><code>0x801D7D7C</code> is Gala's Explosive Fist, changing shot three times across keyframes 4 / 7 / 10 - the most band-rich arm in the dispatcher;</li>
+    <li><code>0x801D79F8</code> is Noa's Vulture Blade and <code>0x801D74A8</code> Vahn's Tornado Flame, both switching once at keyframe 14;</li>
+    <li><code>0x801D7650</code> is Vahn's Burning Flare, one of the four arms that never reads the cursor at all.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Trap: a threshold is sized for the retail clip, and nothing rescales it</p>
+    <p>An arm reads no frame count and has no other notion of where it is in the swing. Against a longer clip the whole cascade completes inside the opening and the last framing then holds for the remainder; against a shorter one the later bands are never reached.</p>
+    <p>The highest threshold in the dispatcher is <code>0x110</code>, keyframe 17, so <strong>every arm has spent its whole choreography by keyframe 17 of whatever clip is playing</strong> - which is a proportion of the swing only for clips of about the length the literals were cut against. The four cursor-blind arms are the flat case: one framing for the entire clip, immune to its length and with no choreography to re-time.</p>
+  </aside>
+  <p>Every row of the table above is read site by site out of <code>ghidra/scripts/funcs/overlay_battle_action_801d71b8.txt</code>; the art constants come from the three jump tables at PROT 0898 file <code>0x0270</code> / <code>0x02B8</code> / <code>0x0308</code>.</p>
+  <p>The <code>slti</code> shape is what identifies a threshold. The dispatcher's own bounds checks are <code>sltiu</code>, a different opcode, and the arms are branch cascades, so a straight-line liveness read of the cursor register calls it dead on the very paths that jump over its reuse.</p>
+</section>
+
+<section class="doc-section" id="ramp-counters">
+  <h2>The two ramp counters the arms fold beside the rows</h2>
+  <p>A table row is only part of an arm's pose. Per band of the <a href="#cursor-cascade">cursor cascade</a>, each arm also adds its own literals and multiples of two battle-context counters:</p>
+  <ul class="bullets">
+    <li><code>ctx[+0x26E]</code> - a <code>0..=0xC8</code> ramp advanced by <code>8 * frame_step</code> and clamped in <code>FUN_801D5854</code>'s prologue (<code>0x801D58F8..0x801D5960</code>), which runs on <strong>every</strong> call to that function.</li>
+    <li><code>ctx[+0x87C]</code> - a 32-bit accumulator taking the same increment, read either whole (<code>lw</code> + shift) or truncated (<code>lhu</code>). It does not saturate.</li>
+  </ul>
+  <p>Seven arms re-zero one or both through the latch <code>ctx[+0x26F]</code> when the swing crosses an animation-frame threshold, so the reset fires once per crossing. In every such arm the ramp is read <strong>after</strong> the reset, so the crossing frame contributes nothing.</p>
+  <p>Both counters and the latch are ported (<code>legaia-engine-battle-vm::battle_attack_camera::AttackCamCtx</code>), so the port's arms carry their literals and ramps rather than only their table folds.</p>
+</section>
+
+<section class="doc-section" id="arm-preconditions">
+  <h2>What has to be true for an arm to run at all</h2>
+  <p>The arms are keyed on <code>actor[+0x1DB]</code>, the <strong>latched</strong> staged anim id. That byte only enters the <code>0x1A..=0x2D</code> band when the action-parameter stream the attack band walks carries an art action constant. The chain is short and every link is load-bearing:</p>
+  <ol class="bullets">
+    <li>the queue builder inserts <code>art_id + 0x1B</code> into <code>actor[+0x1DF..]</code> (<code>FUN_801EED1C</code> at <code>0x801EF7A0</code>);</li>
+    <li>the strike loop stages that byte into <code>actor[+0x1DA]</code> (<code>FUN_801E295C</code> case <code>0x1E</code> at <code>0x801E3764</code>);</li>
+    <li>the anim commit copies it verbatim to <code>actor[+0x1DB]</code> (<code>FUN_8004AD80</code> at <code>0x8004AEB0</code> / <code>0x8004AEB8</code> - unconditional, every path converges there);</li>
+    <li><code>FUN_801D71B8</code>'s outer gate passes (real target slot, category <code>3</code>, party seat) and <code>character_arm</code> resolves the participant id.</li>
+  </ol>
+  <p>Steps 1-3 are documented on <a href="../subsystems/battle-action-queue.html#art">the action queue</a> page, under how a Tactical Art is an ordinary attack-band action.</p>
+  <aside class="callout callout-warn">
+    <p class="callout-title">A plain Attack reaches no arm, and that is retail behaviour</p>
+    <p>An action whose stream holds only direction swings <code>0x0C..0x0F</code> reaches no arm. A plain physical Attack is exactly that action: the port's <code>basic_attack_queue</code> (<code>FUN_801EED1C</code>'s no-directional-input arm) writes two <code>0x0C</code> / <code>0x0D</code> swings and nothing else, so <code>art_arm</code> answering <code>None</code> for it is correct.</p>
+    <p>The band the table serves is reached by an <strong>arts chain</strong>. In the port that is the Arts path routed through the attack band (<code>engine-core</code>'s <code>World::run_battle_art</code>); without a constant in that range the whole per-art channel measures as dead code while being correctly ported.</p>
+  </aside>
+  <p><code>0x1B</code> is the one art constant with no arm in any of the three tables (index <code>0x1B - 0x1A = 1</code> is <code>None</code> for characters 1, 2 and 3), so a turn whose art is <code>Art1B</code> still frames from the case-6 action pose. That too is retail.</p>
+  <p>How the override sits over the ordinary framings is on the <a href="../subsystems/battle-stage-camera.html#camera">battle camera</a> page; why an action made of plain swings never stages an art constant is under <a href="../subsystems/battle-action-queue.html#consume">the action queue</a>.</p>
+</section>
+
+<section class="doc-section" id="how-we-know">
+  <h2>How we know</h2>
+  <p>Every property in the summary is confirmed from the disassembly of the reader and of the column's single writer.</p>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Claim</th><th>Evidence</th><th>Dump</th></tr></thead>
+    <tbody>
+      <tr><td>Table base and addressing</td><td>Base computation at <code>0x801D731C..0x801D734C</code> in <code>FUN_801D71B8</code></td><td><code>ghidra/scripts/funcs/overlay_battle_action_801d71b8.txt</code></td></tr>
+      <tr><td>Column is a coin flip</td><td><code>FUN_8004E13C</code> stores <code>rand() % 2</code> at <code>0x8004E2DC</code>; called from <code>FUN_8004AD80</code> at <code>0x8004BE28</code></td><td><code>SCUS_942.54</code></td></tr>
+      <tr><td>Twenty rows</td><td><code>lhu</code> displacements <code>0x00..0x4C</code>; <code>(0, 0)</code> at <code>0x801F4E60</code></td><td>same overlay dump</td></tr>
+      <tr><td>Per-character dispatch</td><td>Bounds at <code>0x801D72E0</code> / <code>0x801D76C4</code> / <code>0x801D7B24</code>; jump tables at PROT 0898 file <code>0x0270</code> / <code>0x02B8</code> / <code>0x0308</code></td><td>same overlay dump</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/battle-attack-camera-table.md" target="_blank" rel="noopener"><code>docs/formats/battle-attack-camera-table.md</code></a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
   <h2>See also</h2>
-  <p>Source of record, with every arm's entry address and fold site: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/formats/battle-attack-camera-table.md" target="_blank" rel="noopener"><code>docs/formats/battle-attack-camera-table.md</code></a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
+    <a href="move-power.html">Move-power table</a>
     <a href="../subsystems/battle-stage-camera.html">Battle stage and camera</a>
     <a href="../subsystems/battle-action-queue.html">Action queue</a>
-    <a href="move-power.html">Move-power table</a>
     <a href="art-data.html">Art records</a>
     <a href="character-mesh.html">Character meshes</a>
     <a href="../arts.html">Arts browser</a>

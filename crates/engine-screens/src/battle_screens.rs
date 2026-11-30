@@ -242,6 +242,7 @@ pub fn battle_hud_frame_draws(
     // carry retail's sub-draw script + action-SM rule).
     let plaque = bh::battle_active_actor(w);
     let third_tab = bh::battle_breadcrumb_third_tab(w);
+    let third_tab_glide = bh::battle_third_tab_glide(w, inputs.font);
     let target_plaque = bh::battle_target_plaque(w);
     let multi_plates = bh::battle_multi_readout_plates(w, inputs.hud, inputs.font);
     let target_select = bh::battle_target_select_plate(w);
@@ -253,6 +254,17 @@ pub fn battle_hud_frame_draws(
             .as_ref()
             .is_some_and(|p| p.key == s.incoming.key)
     });
+    // A step that sends the plaque off (`29/1`) leaves no cursor to name:
+    // the plaque the cursor last stood on walks back out on the step's
+    // glide (`BattleHud::sync_target_select_leaving`).
+    let target_select_leaving = match (&target_select, w.battle.surface_glide()) {
+        (None, Some((_, e, t))) if bh::surface_record_leaving(w, 0x29) => inputs
+            .hud
+            .target_select
+            .as_ref()
+            .map(|s| (s.incoming.clone(), (e, t))),
+        _ => None,
+    };
     let move_name = bh::battle_move_name(w);
     let message_bar = bh::battle_message_bar(w);
     let commit_log = bh::battle_commit_log(w);
@@ -308,6 +320,22 @@ pub fn battle_hud_frame_draws(
             run_tab: bh::battle_run_tab_alone(w),
             begin_tab_offset: bh::battle_begin_tab_offset(w),
             third_tab: third_tab.as_deref(),
+            third_tab_glide: third_tab_glide
+                .as_ref()
+                .map(|g| (g.from, g.elapsed, g.total)),
+            third_tab_measured: matches!(
+                bh::battle_command_surface(w),
+                Some(
+                    bh::CommandSurface::ItemTarget(_)
+                        | bh::CommandSurface::ItemAllAllies
+                        | bh::CommandSurface::ItemAllEnemies
+                        | bh::CommandSurface::SpellTarget(_)
+                )
+            ),
+            third_tab_outgoing: third_tab_glide
+                .as_ref()
+                .and_then(|g| g.outgoing.as_ref())
+                .map(|(l, dy)| (l.as_str(), *dy)),
             move_name: move_name.as_deref(),
             move_name_module_line: bh::battle_move_name_is_module_line(w),
             move_name_pen: match bh::battle_move_name_module_pen(w) {
@@ -325,8 +353,14 @@ pub fn battle_hud_frame_draws(
             multi_plates: &multi_plates,
             bar_dy: bh::battle_readout_bar_dy(w),
             panels_dy: bh::battle_round_prompt_panels_dy(w),
-            target_select: target_select.as_ref().map(|p| (p.name.as_str(), p.badge)),
-            target_select_glide: target_select_slide.map(|s| (s.elapsed, s.total)),
+            target_select: target_select
+                .as_ref()
+                .or(target_select_leaving.as_ref().map(|(p, _)| p))
+                .map(|p| (p.name.as_str(), p.badge)),
+            target_select_glide: target_select_slide
+                .map(|s| (s.elapsed, s.total))
+                .or(target_select_leaving.as_ref().map(|(_, g)| *g)),
+            target_select_leaving: target_select_leaving.is_some(),
             target_select_outgoing: target_select_slide
                 .and_then(|s| s.outgoing.as_ref())
                 .map(|p| (p.name.as_str(), p.badge)),
@@ -396,11 +430,15 @@ pub fn battle_chrome_sprite_draws(
         inputs.chrome,
         legaia_engine_battle_hud::battle_item_menu_model(w),
     ) {
-        out.extend(crate::with_battle_item_frame(&model, |frame| {
-            legaia_engine_ui::battle_item_ui::battle_item_window_sprites(
-                rects, frame, origin, scale,
-            )
-        }));
+        out.extend(crate::with_battle_item_frame_at(
+            &model,
+            crate::battle_item_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_item_window_sprites(
+                    rects, frame, origin, scale,
+                )
+            },
+        ));
     }
     // The magic window (`0x46`): the item window's two windows, the `Lv` /
     // `MP` tabs and the hand; its breadcrumb trail is the HUD's.
@@ -408,11 +446,15 @@ pub fn battle_chrome_sprite_draws(
         inputs.chrome,
         legaia_engine_battle_hud::battle_spell_menu_model(w),
     ) {
-        out.extend(crate::with_battle_spell_frame(&model, |frame| {
-            legaia_engine_ui::battle_item_ui::battle_spell_window_sprites(
-                rects, frame, origin, scale,
-            )
-        }));
+        out.extend(crate::with_battle_spell_frame_at(
+            &model,
+            crate::battle_spell_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_spell_window_sprites(
+                    rects, frame, origin, scale,
+                )
+            },
+        ));
     }
     // The command chips sample the same blue plate 3-slice the party bar
     // does, so they ride this list rather than a second one.
@@ -435,10 +477,36 @@ pub fn battle_chrome_sprite_draws(
                 chips: &views,
                 cursor,
                 phase,
-                offsets: bh::battle_chip_offsets(w),
+                offsets: ring_chip_offsets(w, inputs.font),
+                hidden: [false; 4],
                 dpad: bh::battle_chip_dpad_visible(w),
             },
             bh::battle_ring_marks(w),
+            origin,
+            scale,
+        ));
+    }
+    // The cluster the sub-draw step is sending off beside it.
+    if let (Some(battle), Some((chips, gold, phase, offsets, hidden))) = (
+        inputs.chrome.and_then(|r| r.battle),
+        crate::battle_command::battle_leaving_menu_chips(w),
+    ) {
+        use legaia_engine_ui::battle_command_ui as bcu;
+        let views = bcu::command_chip_views(&chips);
+        out.extend(bcu::battle_command_menu_sprites(
+            &battle,
+            inputs
+                .chrome
+                .map(|r| [r.tab_cap_l, r.tab_body, r.tab_cap_r]),
+            &bcu::BattleCommandMenuFrame {
+                chips: &views,
+                cursor: gold,
+                phase,
+                offsets,
+                hidden,
+                dpad: false,
+            },
+            Default::default(),
             origin,
             scale,
         ));
@@ -495,19 +563,31 @@ pub fn arts_input_chrome_draws(
         }
         _ => Vec::new(),
     };
-    let entry = world.arts_input_view();
-    // A Spirit turn's bar and plate glide in on their raise; the entry
-    // session's draw at rest.
+    // An aborted entry's chips and bar still leave under the next surface.
+    let entry = world
+        .arts_input_view()
+        .or_else(|| world.arts_input_closing_view());
+    // A Spirit turn's bar and plate glide in on their raise; the entry's AP
+    // bar (record `0x0F`) rises with the step that opens the entry (`0F/0`
+    // in steps 9 and `0x2C`) and sinks with the abort's (`0F/1` in `0xA` /
+    // `0x2F`).
     let (bar_dy, plate_dx) = if entry.is_none() {
         world.battle.spirit_gauge_glide_offsets()
     } else {
-        (0, 0)
+        (
+            bh::surface_record_offset(
+                world,
+                legaia_engine_battle::battle_hud_state::placement_record::AP_BAR,
+            )
+            .map_or(0, |o| o.1),
+            0,
+        )
     };
     let Some(view) = entry.or_else(|| world.spirit_gauge_view()) else {
         return list_frame;
     };
     let s = scale.max(1) as i32;
-    let bar_origin = (origin.0, origin.1 + bar_dy * s);
+    let plate_dx = plate_dx + view.plate_dx;
     let plate_origin = (origin.0 + plate_dx * s, origin.1);
     let glides: Vec<(usize, u8, u8)> = view
         .pennant_glides
@@ -521,6 +601,7 @@ pub fn arts_input_chrome_draws(
         })
         .collect();
     let frame = ai::ArtsInputFrame {
+        bar_dy,
         glides: &glides,
         retreat: view.pennant_retreat.map(|r| ai::PennantRetreatFrame {
             commands: &r.commands,
@@ -529,6 +610,12 @@ pub fn arts_input_chrome_draws(
             total: legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
         }),
         chip_slide: view.chip_slide.map(|e| {
+            (
+                e,
+                legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
+            )
+        }),
+        chip_exit: view.chip_exit.map(|e| {
             (
                 e,
                 legaia_engine_battle::arts_command_input::CHIP_SLIDE_FRAMES,
@@ -551,7 +638,7 @@ pub fn arts_input_chrome_draws(
             && (world.mode != SceneMode::Battle || bh::battle_chip_dpad_visible(world)),
     };
     let mut out =
-        ai::arts_input_chrome_draws(&ai::ArtsInputAtlasRects::BAKED, &frame, bar_origin, scale);
+        ai::arts_input_chrome_draws(&ai::ArtsInputAtlasRects::BAKED, &frame, origin, scale);
     // The Rot stamp over each direction the caster's rotted limbs refuse, on
     // top of the chips (retail draws it right after the D-pad glyph).
     if let Some(rot) = chrome.and_then(|r| r.battle).and_then(|b| b.rot_stamp) {
@@ -565,7 +652,11 @@ pub fn arts_input_chrome_draws(
     }
     // The AP plate is the status screen's own AP-gauge widget, so it reuses
     // the pieces the atlas already carries.
-    if let Some(r) = chrome {
+    // The plate the entry's end sent off the right edge draws nothing.
+    let plate_gone = view.plate_dx
+        >= legaia_engine_battle::arts_command_input::AP_PLATE_SEAT_A_X
+            - legaia_engine_battle::arts_command_input::AP_PLATE_SEAT_B_X;
+    if let Some(r) = chrome.filter(|_| !plate_gone) {
         out.extend(ai::arts_input_ap_plate_draws(
             &ai::ApPlateRects {
                 cap: r.gauge_cap,
@@ -621,9 +712,11 @@ fn arts_list_caption_draws(
         return out;
     };
     let frame = ai::ArtsInputFrame {
+        bar_dy: 0,
         glides: &[],
         retreat: None,
         chip_slide: None,
+        chip_exit: None,
         dpad: false,
         buffer: view.pennants,
         spent: view.pennant_spent,
@@ -716,8 +809,101 @@ fn command_chip_text(
             chips: &views,
             cursor,
             phase,
-            offsets: bh::battle_chip_offsets(world),
+            offsets: ring_chip_offsets(world, font),
+            hidden: [false; 4],
             dpad: bh::battle_chip_dpad_visible(world),
+        },
+        origin,
+        scale,
+    )
+}
+
+/// Each chip of the cluster up this frame offset from its seat
+/// ([`bh::battle_chip_offsets`]), the chosen arm's chip flying back from the
+/// trail onto the ring among them ([`bh::battle_trail_return_offset`]).
+fn ring_chip_offsets(w: &World, font: &legaia_font::Font) -> [(i32, i32); 4] {
+    let mut out = bh::battle_chip_offsets(w);
+    if let Some((chip, o)) = bh::battle_trail_return_offset(w, font)
+        && let Some(slot) = out.get_mut(chip)
+    {
+        *slot = o;
+    }
+    out
+}
+
+/// The rows of an item or magic window a sub-draw step is sending off while
+/// the surface after it reads the pad: the magic window under its target
+/// steps (`0x19` / `0x1B` / `0x1F`), either window under the cancel back to
+/// the ring (steps 6 / 8). The surfaces' own arms draw the browsing windows
+/// and the item window under its target steps.
+fn leaving_window_text(
+    w: &World,
+    font: &legaia_font::Font,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<TextDraw> {
+    use legaia_engine_battle::battle_magic::SpellPhase;
+    let blink = crate::pause_screens::list_arrows_blink(Some(w));
+    let mut out = Vec::new();
+    let spell_browsing = w
+        .battle
+        .spell_menu
+        .as_ref()
+        .is_some_and(|m| matches!(m.phase, SpellPhase::Select { .. }));
+    if !spell_browsing
+        && bh::surface_record_leaving(w, 0x18)
+        && let Some(model) = legaia_engine_battle_hud::battle_spell_menu_model(w)
+    {
+        out.extend(crate::with_battle_spell_frame_at(
+            &model,
+            crate::battle_spell_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_spell_window_text(
+                    font, frame, blink, origin, scale,
+                )
+            },
+        ));
+    }
+    if w.battle.item_menu.is_none()
+        && bh::surface_record_leaving(w, 0x16)
+        && let Some(model) = legaia_engine_battle_hud::battle_item_menu_model(w)
+    {
+        out.extend(crate::with_battle_item_frame_at(
+            &model,
+            crate::battle_item_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_item_window_text(
+                    font, frame, blink, origin, scale,
+                )
+            },
+        ));
+    }
+    out
+}
+
+/// The leaving cluster's labels ([`crate::battle_command::battle_leaving_menu_chips`]).
+fn leaving_chip_text(
+    world: &World,
+    font: &legaia_font::Font,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<TextDraw> {
+    use legaia_engine_ui::battle_command_ui as bcu;
+    let Some((chips, gold, phase, offsets, hidden)) =
+        crate::battle_command::battle_leaving_menu_chips(world)
+    else {
+        return Vec::new();
+    };
+    let views = bcu::command_chip_views(&chips);
+    bcu::battle_command_chip_text(
+        font,
+        &bcu::BattleCommandMenuFrame {
+            chips: &views,
+            cursor: gold,
+            phase,
+            offsets,
+            hidden,
+            dpad: false,
         },
         origin,
         scale,
@@ -816,6 +1002,11 @@ pub fn battle_text_draws(
     // The Triangle list's rows, and with an entry open its help caption.
     // The rows outlive the entry while its window slides out.
     out.extend(arts_list_caption_draws(w, font, origin, scale));
+    // The cluster a sub-draw step is sending off, under every surface.
+    out.extend(leaving_chip_text(w, font, origin, scale));
+    // So is a window: the magic window under its target steps, either
+    // window under the cancel back to the ring.
+    out.extend(leaving_window_text(w, font, origin, scale));
     if w.arts_input_view().is_some() {
         // Retail-model arts entry: the chips, bar and pennants are baked
         // art, drawn in the sprite layer by `arts_input_chrome_draws`; the
@@ -877,15 +1068,19 @@ pub fn battle_text_draws(
                 // description and `Lv` / `MP` tabs, not a text column. The
                 // window chrome rides `battle_chrome_sprite_draws`.
                 if let Some(model) = legaia_engine_battle_hud::battle_spell_menu_model(w) {
-                    out.extend(crate::with_battle_spell_frame(&model, |frame| {
-                        legaia_engine_ui::battle_item_ui::battle_spell_window_text(
-                            font,
-                            frame,
-                            crate::pause_screens::list_arrows_blink(Some(w)),
-                            origin,
-                            scale,
-                        )
-                    }));
+                    out.extend(crate::with_battle_spell_frame_at(
+                        &model,
+                        crate::battle_spell_window_slide(w),
+                        |frame| {
+                            legaia_engine_ui::battle_item_ui::battle_spell_window_text(
+                                font,
+                                frame,
+                                crate::pause_screens::list_arrows_blink(Some(w)),
+                                origin,
+                                scale,
+                            )
+                        },
+                    ));
                 }
             }
             SpellPhase::Targeting { picker, .. } => {
@@ -914,15 +1109,19 @@ pub fn battle_text_draws(
         // description windows and the hand cursor. Text half
         // here; the window chrome + hand ride `battle_chrome_sprite_draws`.
         if let Some(model) = legaia_engine_battle_hud::battle_item_menu_model(w) {
-            out.extend(crate::with_battle_item_frame(&model, |frame| {
-                legaia_engine_ui::battle_item_ui::battle_item_window_text(
-                    font,
-                    frame,
-                    crate::pause_screens::list_arrows_blink(Some(w)),
-                    origin,
-                    scale,
-                )
-            }));
+            out.extend(crate::with_battle_item_frame_at(
+                &model,
+                crate::battle_item_window_slide(w),
+                |frame| {
+                    legaia_engine_ui::battle_item_ui::battle_item_window_text(
+                        font,
+                        frame,
+                        crate::pause_screens::list_arrows_blink(Some(w)),
+                        origin,
+                        scale,
+                    )
+                },
+            ));
         }
     } else if let Some(cmd) = &w.battle.command {
         use legaia_engine_battle_menus::battle_input::CommandPhase;

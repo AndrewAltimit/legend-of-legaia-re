@@ -132,6 +132,7 @@ impl World {
             capture_drift_after_shot: false,
             capture_drift_rest: None,
             tr_z_store: None,
+            roll_store: None,
             capture_pose_set: None,
             capture_focus_z: 0,
             capture_drift_first: false,
@@ -170,6 +171,13 @@ impl World {
         use legaia_engine_battle_vm::battle_damage_wrappers::{WrapperAttacker, WrapperDefender};
         use legaia_engine_cast::cast_module_ticks::{CastWrapper, roll_module_hit};
 
+        // A capture differential's scripted wrapper return stands in for the
+        // whole wrapper here, as retail's stubbed wrapper does (no draws, no
+        // finisher), so the body's own clamp is compared on equal rolls.
+        #[cfg(feature = "test-drivers")]
+        if let Some(roll) = crate::world::summon_roll_override::take(target) {
+            return Some(roll as i32);
+        }
         let element_affinity_pct = self.enemy_affinity_pct(attacker, target);
         let attacker_hp = self.actors.get(attacker as usize)?.battle.hp;
         let defender = self.summon_roll_defender(target)?;

@@ -33,7 +33,7 @@
 //! native shell drives against its on-disk LGSF slots.
 //!
 //! Retail is two-stage: the pills are the console's **two memory-card
-//! slots** (the libcd channel's `port`, see
+//! slots** (the libcard channel's `port`, see
 //! `docs/subsystems/save-screen.md`), and the 5x3 preview grid is the
 //! chosen card's fifteen blocks. A host declares which of the two it has by
 //! building a [`SaveRack`] and calling [`SaveSelectSession::for_rack`];

@@ -8,10 +8,10 @@ use legaia_engine_battle::tactical_arts::{ArtLearnedBanner, TacticalArtsTracker}
 
 /// Party + save-game state: roster, active party and leader, money, inventory, ability masks, tactical arts, level-up tracking, banners, per-character save extensions and name entry.
 pub struct PartyState {
-    /// Party-member actor slots - `party_actor_slots[i] = Some(actor_slot)`
-    /// resolves move-VM ext sub-op 0x3B (`ext_party_member_lookup`) to the
-    /// world-coords of the actor at that slot. Default empty (the lookup
-    /// returns `None`, which forces sub-op 0x3B's "skip" path).
+    /// Party-member actor slots - `party_actor_slots[i] = Some(actor_slot)`.
+    /// Move-VM ext sub-op 0x3B (`ext_party_member_lookup`) reads it only in
+    /// battle; outside battle the sub-op names a scene placement. Default
+    /// empty (the lookup returns `None`, sub-op 0x3B's "skip" path).
     pub party_actor_slots: Vec<Option<u8>>,
     /// The field party ops emptied the list (retail `DAT_80084594 == 0`):
     /// every member removed and none added back yet. An empty

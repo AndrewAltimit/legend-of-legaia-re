@@ -398,14 +398,12 @@ pub(super) fn wanted_mp_item(
         .max()
         .unwrap_or(1)
         .max(1);
-    let wanted = if racing_a_finisher(w) {
-        !finisher_round(w) && race_spell_gain(w, actor, true).is_some()
-    } else {
-        (n..w.actors.len()).any(|i| {
+    // A race's drinks are its planner's ([`race_choice`]).
+    let wanted = !racing_a_finisher(w)
+        && (n..w.actors.len()).any(|i| {
             let a = &w.actors[i].battle;
             a.hp > 0 && u32::from(a.max_hp) >= ours * 20
-        })
-    };
+        });
     if !wanted {
         return None;
     }
@@ -421,10 +419,6 @@ pub(super) fn wanted_mp_item(
             _ => None,
         }
     });
-    // A race's drink is the turn's only one: the largest.
-    if racing_a_finisher(w) {
-        return drinks.max().map(|(_, id)| (id, actor));
-    }
     // The smallest drink that pays for the spell, else the largest.
     drinks
         .filter(|&(a, _)| mp + u32::from(a) >= cost)
@@ -433,7 +427,7 @@ pub(super) fn wanted_mp_item(
 }
 
 /// The Point Card's id, and the aim that takes wherever the cursor opens.
-const POINT_CARD_ID: u8 = 0xFE;
+pub(super) const POINT_CARD_ID: u8 = 0xFE;
 pub(super) const ANY_TARGET: u8 = u8::MAX;
 
 /// The Point Card, when its strike beats what `actor` deals with the turn: in a
@@ -503,12 +497,9 @@ pub(super) fn wanted_fury_item(
     if !miracle_armed(w, actor) {
         return None;
     }
-    // In a race the boost is the opening turn's, and it competes with casting
-    // from that turn on: four rounds of nine presses, with a Miracle among them
-    // for a member within a race's income of the price, against five casts.
-    if racing_a_finisher(w)
-        && (w.battle.monster_ai_state.mode_flags != 0 || !race_fury_pays(w, actor))
-    {
+    // A race's boosts are its planner's ([`race_choice`]): a boost pays at
+    // whichever turn the rounds it leaves repay it.
+    if racing_a_finisher(w) {
         return None;
     }
     let roster = w.party_roster_slot(i);
@@ -645,8 +636,9 @@ pub(super) fn wanted_power_item(
         .max()
         .unwrap_or(1)
         .max(1);
-    if !racing_a_finisher(w)
-        && !(n..w.actors.len()).any(|k| {
+    // A race's ramps are its planner's ([`race_choice`]).
+    if racing_a_finisher(w)
+        || !(n..w.actors.len()).any(|k| {
             let a = &w.actors[k].battle;
             a.hp > 0 && u32::from(a.max_hp) >= ours * 10
         })
@@ -665,32 +657,14 @@ pub(super) fn wanted_power_item(
                 .is_some()
                 || miracle_ready(w, m)
                 || fury_pending(w, m))
-            && if racing_a_finisher(w) {
-                race_ramp_pays(w, actor, m)
-            } else {
-                !w.battle
-                    .buffs
-                    .iter()
-                    .any(|b| b.slot == m && b.stat == BuffStat::Attack)
-            }
+            && !w
+                .battle
+                .buffs
+                .iter()
+                .any(|b| b.slot == m && b.stat == BuffStat::Attack)
     })?;
     let mut ids = ids;
     attack_elixir(&mut ids).map(|id| (id, target))
-}
-
-/// Whether a ramp on typist `m` beats what `giver` deals with the turn. Each use
-/// ramps the scalars again ([`legaia_engine_battle_vm::battle_formulas::buff_ramp`]),
-/// worth a fifth of what `m` still has to deal: nine presses a round, or its best
-/// measured Arts hit for about half the rounds left.
-fn race_ramp_pays(w: &legaia_engine_core::world::World, giver: u8, m: u8) -> bool {
-    const FINISHER_MODE: u32 = 4;
-    let mode = u32::from(w.battle.monster_ai_state.mode_flags);
-    let rounds_left = (FINISHER_MODE + 1).saturating_sub(mode);
-    let best = DEALT.with(|d| d.borrow().get(&(m, ART_KIND)).copied().unwrap_or(0));
-    let gain = (best * rounds_left / 2).max(9 * race_press(w, m) * rounds_left) / 5;
-    let own = race_spell_gain(w, giver, false)
-        .unwrap_or_else(|| race_presses(w, giver) * race_press(w, giver));
-    gain > own
 }
 
 /// Whether member `m` has committed a Fury Boost this round: a Miracle typist
@@ -860,44 +834,6 @@ pub(super) fn race_spell(
         .max()
 }
 
-/// Whether a Fury Boost on the opening turn beats casting from it. See
-/// [`wanted_fury_item`].
-fn race_fury_pays(w: &legaia_engine_core::world::World, actor: u8) -> bool {
-    /// Rounds a boost leaves, and rounds a member casts in without one.
-    const BOOSTED_ROUNDS: u32 = 4;
-    const CAST_ROUNDS: u32 = 5;
-    /// What a member earns over a race, and a Miracle in presses.
-    const RACE_INCOME: u32 = 60;
-    const MIRACLE_PRESSES: u32 = 30;
-    let press = race_press(w, actor);
-    let gauge = u32::from(w.actors[usize::from(actor)].battle.spirit_gauge);
-    let price = u32::from(miracle_spirit_price(w, actor)).max(1);
-    let miracles = (gauge + RACE_INCOME) / price;
-    // What the MP in hand pays for now: a better summon a drink would have to
-    // buy costs that drink's turn, and the cast the hand then settles for is this.
-    BOOSTED_ROUNDS * 9 * press + miracles * (MIRACLE_PRESSES - 9) * press
-        > CAST_ROUNDS * race_spell(w, actor, false).unwrap_or(0)
-}
-
-/// What a race's best spell of `actor` should deal, where that beats its swings
-/// and any Arts hit measured this battle. `None` for a member about to type its
-/// Miracle.
-fn race_spell_gain(w: &legaia_engine_core::world::World, actor: u8, any: bool) -> Option<u32> {
-    let a = w.actors.get(usize::from(actor))?;
-    if miracle_ready(w, actor) && a.battle.spirit_gauge >= miracle_spirit_price(w, actor) {
-        return None;
-    }
-    let best = race_spell(w, actor, any)?;
-    let swings = race_presses(w, actor) * race_press(w, actor);
-    let measured = DEALT.with(|d| d.borrow().get(&(actor, ART_KIND)).copied().unwrap_or(0));
-    (best > swings.max(measured)).then_some(best)
-}
-
-/// Whether a race's turn goes to Magic: [`race_spell_gain`] on what the MP pays.
-pub(super) fn race_cast(w: &legaia_engine_core::world::World, actor: u8) -> bool {
-    race_spell_gain(w, actor, false).is_some()
-}
-
 /// Whether `actor`'s Miracle marker is armed (a Ra-Seru equipped): the queue
 /// builder replaces a typed Miracle string with the Miracle row only then.
 pub(super) fn miracle_armed(w: &legaia_engine_core::world::World, actor: u8) -> bool {
@@ -932,6 +868,15 @@ pub(super) fn wanted_spell(
             })
             .max_by_key(|&(_, p)| p)
             .map(|(i, _)| i);
+    }
+    // A race's cast is the planner's ([`race_choice`]), unless a heal is
+    // worth the turn ([`race_heal`]).
+    if racing_a_finisher(w)
+        && !race_heal(w, m.actor)
+        && let Some((RaceAct::Cast(id), _)) = race_choice(w, m.actor)
+        && let Some(i) = m.spells.iter().position(|r| r.id == id && r.affordable)
+    {
+        return Some(i);
     }
     // A heal spell worth casting ([`spell_heal`]) comes before any damage.
     if let Some(heal) = spell_heal(w, m.actor) {

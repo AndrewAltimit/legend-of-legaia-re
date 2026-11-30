@@ -9,7 +9,7 @@
   <dl class="kv">
     <dt>Naming</dt><dd><code>FUN_8003E4E8</code> = the function whose first instruction sits at RAM <code>0x8003E4E8</code>; <code>DAT_</code> / <code>PTR_</code> mark data and pointer tables the same way. "JT" is a jump table.</dd>
     <dt>Resident code</dt><dd><code>0x80010000..0x8007B800</code> - the executable <code>SCUS_942.54</code>, always loaded</dd>
-    <dt>Overlay code</dt><dd>Two RAM windows: slot A based at <code>0x801CE818</code> (one game-mode overlay at a time - field, battle, menu, title, minigame) and slot B at <code>0x801F69D8</code> (per-cast Seru-magic and summon modules, boss-stage modules). No overlay function lives below <code>0x801CE818</code>.</dd>
+    <dt>Overlay code</dt><dd>Two RAM windows: slot A based at <code>0x801CE818</code> (one game-mode overlay at a time - field, battle, menu, title, minigame) and slot B at <code>0x801F69D8</code> (one small module at a time: a per-cast Seru-magic or summon module, the world-map renderer, or a boss-stage module). No overlay function lives below <code>0x801CE818</code>.</dd>
     <dt>Dumps</dt><dd><code>ghidra/scripts/funcs/&lt;addr&gt;.txt</code>, overlays as <code>overlay_&lt;label&gt;_&lt;addr&gt;.txt</code> (gitignored: Sony-derived; regenerable via <a href="../tooling/ghidra.html">Ghidra tooling</a>)</dd>
     <dt>Full directory</dt><dd>One Markdown page per subsystem under <code>docs/reference/functions/</code> - <a href="#full-reference">list below</a></dd>
   </dl>
@@ -32,10 +32,10 @@
   <h2>How to read an entry</h2>
   <p>The game shipped with no symbol names, so the address <em>is</em> the name and it is stable across every doc and probe in this project. Four things catch people out:</p>
   <figure class="diagram">
-    <div class="byte-map" role="img" aria-label="Three code regions: the always-resident SCUS executable from 0x80010000, overlay slot A based at 0x801CE818 holding one game-mode overlay at a time, and overlay slot B based at 0x801F69D8 holding one cast or stage module">
+    <div class="byte-map" role="img" aria-label="Three code regions: the always-resident SCUS executable from 0x80010000, overlay slot A based at 0x801CE818 holding one game-mode overlay at a time, and overlay slot B based at 0x801F69D8 holding one cast, world-map or stage module">
       <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">from 0x80010000</span><span class="bm-name">SCUS_942.54</span><span class="bm-size">always loaded</span></div>
       <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">base 0x801CE818</span><span class="bm-name">overlay slot A</span><span class="bm-size">one game mode at a time</span></div>
-      <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">base 0x801F69D8</span><span class="bm-name">overlay slot B</span><span class="bm-size">one cast / stage module</span></div>
+      <div class="bm-cell bm-accent" style="--w:2"><span class="bm-off">base 0x801F69D8</span><span class="bm-name">overlay slot B</span><span class="bm-size">one cast, world-map or stage module</span></div>
     </div>
     <figcaption>One address inside an overlay slot can name a <em>different</em> function depending on which image was resident when the dump was taken.</figcaption>
   </figure>

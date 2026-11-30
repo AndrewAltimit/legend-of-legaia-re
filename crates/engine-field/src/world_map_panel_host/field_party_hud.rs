@@ -96,6 +96,16 @@ impl FieldPartyHud {
         self.last = None;
     }
 
+    /// Stand the kernel on a retail state's own countdown: the idle count
+    /// `_DAT_801F348C` and the position pair `_DAT_801F3488` / `_DAT_801F348A`
+    /// it compares the player's against. A harness seat for a film standing
+    /// on a capture, so the readout comes up on retail's vsync.
+    pub fn seat(&mut self, timer: i16, cached: (i16, i16)) {
+        self.timer = timer;
+        self.cached = Some(cached);
+        self.last = None;
+    }
+
     /// Clamp a running idle countdown to at most `max` frames. A no-op while
     /// the kernel is rearming (no cached position): the capture harness's
     /// phase alignment ([`hud_countdown_cap`]) uses it where the idle is longer

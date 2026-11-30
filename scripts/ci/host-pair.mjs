@@ -221,6 +221,13 @@ const MODES = {
    * lamps, lit windows and halos `auto` leaves off in a daylight scene. */
   dusk: { native: [], options: 'lighting_time_of_day = "dusk"\n', boxes: [], selects: { 'play-time-of-day': 'dusk' } },
   night: { native: [], options: 'lighting_time_of_day = "night"\n', boxes: [], selects: { 'play-time-of-day': 'night' } },
+  /* Widescreen at a fixed shape: a scripted window and an automated page both draw 4:3 unless
+   * told otherwise, so both are told (`--aspect` / `?aspect=`). The fixed 3x render scale gives
+   * both a 720-line target of the view's shape, whatever the native window's own size. */
+  wide169: { native: ['--aspect', '16:9', '--render-scale', '3x'], query: 'aspect=16:9&render-scale=3x', boxes: [] },
+  wide219: { native: ['--aspect', '21:9', '--render-scale', '3x'], query: 'aspect=21:9&render-scale=3x', boxes: [] },
+  /* 16:9 with *Pillarbox cutscenes* on, for a scene a script frames (`door_beat`, the endings). */
+  wide169_pillar: { native: ['--aspect', '16:9', '--render-scale', '3x', '--pillarbox-cutscenes'], query: 'aspect=16:9&render-scale=3x', boxes: ['play-pillarbox-cutscenes'] },
 };
 
 /* The `asset` CLI that bundles a pack's `.lxpack` for the page: beside the engine, else the
@@ -517,7 +524,7 @@ async function main() {
         return get.call(this, kind, /^webgl/.test(kind) ? { ...attrs, preserveDrawingBuffer: true, ...(noMsaa ? { antialias: false } : {}) } : (kind === '2d' ? { ...attrs, willReadFrequently: true } : attrs));
       };
     }, !!arg('no-msaa'));
-    await page.goto(`http://127.0.0.1:${port}/play.html`);
+    await page.goto(`http://127.0.0.1:${port}/play.html${MODES[mode].query ? '?' + MODES[mode].query : ''}`);
     await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
     await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });
     await page.waitForFunction(() => window.__playDisc && (window.__playDisc.fillMs !== undefined || !window.__playDisc.startFill), null, { timeout: 120000 });
@@ -547,9 +554,10 @@ async function main() {
       const nt = fs.readFileSync(path.join(dir, 'native', `tick_${String(f.tick).padStart(5, '0')}.trace`), 'utf8');
       if (sc.reach) reached = [reached[0] || sc.reach.re.test(nt), reached[1] || sc.reach.re.test(f.trace)];
       /* A card landing, or a scene the picker does not list, enters from the page's
-       * running scene first, so the audio record starts a command apart; both fields
-       * say only that. */
-      const d = traceDiff(nt, f.trace).filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
+       * running scene first, so the audio record starts a command apart and the pad
+       * pump's vsync count and repeat phase run on from that scene; those fields say
+       * only that. */
+      const d = traceDiff(nt, f.trace).filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
       fs.writeFileSync(path.join(dir, `${String(f.tick).padStart(5, '0')}-page.trace`), f.trace);
       if (d.length) { traceOff++; if (!firstTrace) firstTrace = { tick: f.tick, d }; }
       sum += f.score;

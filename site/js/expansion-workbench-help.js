@@ -33,7 +33,7 @@ export const TAB_HELP = {
 };
 
 /** The object palette's "?": what its names and categories are. */
-export const PALETTE_HELP = [`${F}expansion-pack-maps.html#meshes-from-other-scenes`, 'meshes off the disc'];
+export const PALETTE_HELP = [`${F}expansion-pack-map-dressing.html#meshes-from-other-scenes`, 'meshes off the disc'];
 
 /** Per section heading (`tab:heading text`): the reference section. */
 const SECTION_HELP = {

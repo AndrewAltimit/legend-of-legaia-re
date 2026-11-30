@@ -1,0 +1,292 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="rom-patcher.html">ROM patcher</a> &middot; options</div>
+  <h1>ROM patcher: every option</h1>
+  <p class="lede">The <a href="rom-patcher.html">ROM patcher</a> is a form: you pick options, press a button and download a changed copy of your own Legend of Legaia disc. In the form, what an option does is behind its <strong>?</strong> and behind the hints that appear when a mouse rests on a choice. This page is the same text laid out to be read: every option of the form, group by group in the form's order, with its description and its choices. Nothing here patches anything; go back to the patcher to use an option.</p>
+</header>
+
+<section class="doc-section" id="reading">
+  <h2>How to read this page</h2>
+  <p>Each heading below is one group of the form, and each entry under it is one option. An entry gives the option's name as the form shows it, the short note printed beside it, the text of its <strong>?</strong>, and then its choices as a list. An option that the form indents under another one is marked <em>Under</em> that option: it only matters once the option above it is switched on.</p>
+  <p>Two words recur in the choices, and the form defines them once in its legend:</p>
+  <dl class="kv terms">
+    <dt>Shuffle</dt>
+    <dd>Rebalanced: the same set, in new places. It permutes what is already on the disc, so totals and difficulty are preserved.</dd>
+    <dt>Randomize</dt>
+    <dd>Wild: fresh draws from the whole pool, so anything can land anywhere.</dd>
+    <dt>Off</dt>
+    <dd>The option leaves that part of the game as the disc shipped it.</dd>
+  </dl>
+  <p>A <em>Details</em> link in a description goes to the long form on the <a href="randomizer.html">randomizer reference</a>, which is written for the command-line tool and explains the mechanism. The <a href="rom-patcher.html#presets">four presets</a>, the list of <a href="rom-patcher.html#arena">features that cannot be combined</a> and <a href="rom-patcher.html#trouble">what the error messages mean</a> are on the patcher page.</p>
+  <ul class="bullets cols-2">
+    <li><a href="#opt-language">Language</a></li>
+    <li><a href="#opt-items-rewards">Items &amp; rewards</a></li>
+    <li><a href="#opt-exploration">Exploration</a></li>
+    <li><a href="#opt-new-game-start">New game start</a></li>
+    <li><a href="#opt-unused-content">Unused content</a></li>
+    <li><a href="#opt-equipment">Equipment</a></li>
+    <li><a href="#opt-prices-names">Prices &amp; names</a></li>
+    <li><a href="#opt-gameplay">Gameplay</a></li>
+    <li><a href="#opt-tactical-art-overrides">Tactical-Art overrides</a></li>
+    <li><a href="#opt-texture-replacement">Texture replacement</a></li>
+  </ul>
+</section>
+
+<!--OPTIONS:BEGIN-->
+<section class="doc-section" id="opt-language">
+  <h2>Language</h2>
+  <p>In the form this group is labelled <em>translation patch (optional)</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-language-off-by-default-composes-with-every-option-below">Off by default; composes with every option below.</dt>
+    <dd><p>The shipped packs cover the item / magic / arts / menu tables, system messages and most of the story dialog; a line whose scene has no room left stays English, and the coverage report says which. The retail font is plain ASCII, so the packs are accent-folded.</p><p>Packs are community-authored YAML; you can import your own or export a starter pack from your disc to begin one - the <a href="../guides/translating.html#browser">translating guide</a> walks through export, edit, check and share, and explains <a href="../guides/translating.html#stayed-english">why a line stays English</a>. The Brazilian Portuguese pack is <strong>somentedan</strong>'s fan translation (published by joao13traducoes), lifted from their patch onto the USA disc; nearly all of its dialogue lands on the USA disc in place (a line longer or shorter than the English is relocated inside its own scene), and the few lines a scene's footprint cannot hold stay English - the coverage report says which. Lines the patch itself left in Spanish stay English here. Full details: <a href="translation.html">translation packs</a>.</p></dd>
+    <dt id="opt-language-language">Language</dt>
+    <dd><ul><li>None (English - no patch)</li><li>Spanish / Espanol</li><li>French / Francais</li><li>German / Deutsch</li><li>Italian / Italiano</li><li>Polish / Polski</li><li>Brazilian Portuguese / Portugues do Brasil (by somentedan)</li><li>Import my own pack (.yaml) ...</li><li>Translation from another disc I own (official PAL, or fan-patched) ...</li></ul></dd>
+    <dt id="opt-language-transfers-the-text-of-another-disc-you-own-onto-">Transfers the text of another disc you own onto your USA disc - read here, never uploaded.</dt>
+    <dd><p>Both discs are read in your browser; the text is yours, from your own disc, and is never bundled with this site.</p><p>The other disc can be an official European release (French, German, Italian, Spanish or English) or a <strong>fan-translated</strong> disc: apply the community patch to the disc it was made for, then hand the result in here and it becomes an editable pack for the USA disc. Japanese discs are not readable this way.</p><p><strong>Not all of it will fit.</strong> The USA disc's scenes are packed to the sector with no spare room, so the shorter lines transfer and the rest stay English. The coverage report after patching says how many landed and why the others did not.</p><p>Full details: <a href="translation.html#official-pal">translations from another disc</a>; what may be shared afterwards: <a href="../guides/translating.html#faq">translating FAQ</a>.</p></dd>
+    <dt id="opt-language-language-code">Language code</dt>
+    <dd><p>Stamps the pack (<code>pt-BR</code>, <code>es</code>, ...). Leave empty for an official disc - its own language is used. A fan patch's language is not on the disc, so name it here.</p></dd>
+    <dt id="opt-language-fold-accents-to-plain-ascii">Fold accents to plain ASCII</dt>
+    <dd><p><code>Epee</code> for <code>&Eacute;p&eacute;e</code>. The USA font has no accent glyphs, so unfolded accents draw blank - untick only if you are also patching the font.</p></dd>
+    <dt id="opt-language-give-translated-dialog-more-room-makes-the-disc-">Give translated dialog more room (makes the disc image slightly larger)</dt>
+    <dd><p>Each scene's dialog is stored compressed, and on the USA disc those blocks have no spare room. Without this option, a scene whose translation doesn't fit gets some of its longest lines put back in English.</p><p>With it on, those scenes get extra 2048-byte sectors and the rest of the disc shifts along, so every line fits at full length. The official European discs were mastered with extra room added the same way. Usually only a few scenes grow, by a few KB in total.</p><p>Only affects dialog. Names don't need it: a translated item, spell, art, accessory or monster name that outgrows its slot is moved or given room automatically. Menu labels keep fixed sizes. Test the result from a fresh boot or a memory-card save. An emulator save state made on another disc points at the old layout and will break. Details: <a href="../guides/translating.html#more-room">giving dialog more room</a>.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-items-rewards">
+  <h2>Items &amp; rewards</h2>
+  <dl class="kv stack terms">
+    <dt id="opt-items-rewards-monster-drops">Monster drops</dt>
+    <dd><p>Reassigns the item each monster drops and its chance. <a href="randomizer.html#equipment">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-items-rewards-treasure-chests">Treasure chests</dt>
+    <dd><p>Reassigns what each chest holds - and the message that announces it. Quest, key and story items stay where they are so progression never breaks. <a href="randomizer.html#chests">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-items-rewards-town-shops">Town shops</dt>
+    <dd><p>Reassigns what each town store sells. Quest items never appear; chest-only gear gets a price so it can. <a href="randomizer.html#shops">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-items-rewards-casino-prizes">Casino prizes</dt>
+    <dd><p>Reassigns the prize-exchange items; each prize keeps its coin price and its progression gate. <a href="randomizer.html#casino">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-items-rewards-steal-items">Steal items</dt>
+    <dd><p>chance kept; only the item changes</p><p>Reassigns what each monster yields to the Evil God Icon; the steal chance is always preserved. <a href="randomizer.html#steals">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-exploration">
+  <h2>Exploration</h2>
+  <p>In the form this group is labelled <em>doors &amp; warps</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-exploration-doors-exits">Doors / exits</dt>
+    <dd><p>Reassigns where each scene-transition door leads. A few big overworld hubs whose data cannot grow in place keep their original doors. <a href="randomizer.html#doors">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-exploration-connectivity">Connectivity</dt>
+    <dd><p class="provenance">Under <em>Doors / exits</em>.</p><ul><li><strong>Two-way</strong>: You can walk back the way you came</li><li><strong>One-way</strong>: Going back leads somewhere else</li></ul></dd>
+    <dt id="opt-exploration-house-doors-experimental">House doors (experimental)</dt>
+    <dd><p>shuffle doors inside a town</p><p>Shuffles the interior / exit door warps inside a town, plus the map-data teleports most house exits use. Entries stay entries and exits stay exits, so you can never be trapped indoors.</p><p>The script op is shared with NPC movement, so some actor positions scramble too. <a href="randomizer.html#house-doors">Details</a>.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-new-game-start">
+  <h2>New game start</h2>
+  <p>In the form this group is labelled <em>starting bag &amp; warps</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-new-game-start-starting-items">Starting items</dt>
+    <dd><p>Replaces the new game's Healing Leaf &times;5 with that many distinct random consumables. <a href="randomizer.html#starting-items">Details</a>.</p><ul><li>Leave alone (Healing Leaf &times;5)</li><li>1 random item</li><li>2 random items</li><li>3 random items</li><li>4 random items</li><li>5 random items</li><li>6 random items</li><li>7 random items</li></ul></dd>
+    <dt id="opt-new-game-start-starting-level">Starting level</dt>
+    <dd><p>Starts the whole party at the chosen level, with stats and XP thresholds recomputed from the disc's own growth curves - real level-N stats, not a relabel. <a href="randomizer.html#starting-items">Details</a>.</p><ul><li>Level 1 (vanilla)</li><li>Level 2</li><li>Level 3</li><li>Level 4</li><li>Level 5</li><li>Level 6</li><li>Level 7</li><li>Level 8</li><li>Level 9</li><li>Level 10</li><li>Level 11</li><li>Level 12</li><li>Level 13</li><li>Level 14</li></ul></dd>
+    <dt id="opt-new-game-start-door-of-wind-in-the-starting-bag-count">Door of Wind in the starting bag - count</dt>
+    <dd><p>The warp consumable: teleports the party to any town already visited (or any town at all, with the unlock below).</p></dd>
+    <dt id="opt-new-game-start-incense-in-the-starting-bag-count">Incense in the starting bag - count</dt>
+    <dd><p>A consumable that lowers the random-encounter rate for a while.</p></dd>
+    <dt id="opt-new-game-start-speed-chain-accessory-in-the-starting-bag">Speed Chain accessory in the starting bag</dt>
+    <dd><p>Its wearer always acts first in battle.</p></dd>
+    <dt id="opt-new-game-start-chicken-heart-accessory-in-the-starting-bag">Chicken Heart accessory in the starting bag</dt>
+    <dd><p>Raises the chance that running away succeeds.</p></dd>
+    <dt id="opt-new-game-start-good-luck-bell-accessory-in-the-starting-bag">Good Luck Bell accessory in the starting bag</dt>
+    <dd><p>Equip it and its Low Encounter passive halves the encounter rate. Nothing to do with item drops, despite the name.</p></dd>
+    <dt id="opt-new-game-start-unlock-every-door-of-wind-destination-from-the-s">Unlock every Door-of-Wind destination from the start</dt>
+    <dd><p>Teleport to any town before you have been there. Off in every preset - it reveals the town list ahead of the story.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-unused-content">
+  <h2>Unused content</h2>
+  <p>In the form this group is labelled <em>cut enemies &amp; items</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-unused-content-cut-enemies-in-random-encounters">Cut enemies in random encounters</dt>
+    <dd><p>(needs Randomize encounters)</p><p>Brings back two monsters the shipped game never places: &ldquo;Comm&rdquo; and the Evil Bat. Only a Randomize encounter roll can introduce a new monster, so Shuffle leaves them out. <a href="randomizer.html#unused-content">Details</a>.</p></dd>
+    <dt id="opt-unused-content-cut-items-in-random-fills">Cut items in random fills</dt>
+    <dd><p>Adds &ldquo;Something Good&rdquo; and the nameless accessory (named &ldquo;Seru Bell&rdquo; by the patch) to the pool that Randomize drops / chests / steals draw from. <a href="randomizer.html#unused-content">Details</a>.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-equipment">
+  <h2>Equipment</h2>
+  <p>In the form this group is labelled <em>Arts-bar command costs, who can equip what</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-equipment-arts-bar-command-costs-owners">Arts-bar command costs &amp; owners</dt>
+    <dd><p>Values are read from <strong>your</strong> disc. Each Arts-bar command is priced by the gear that fills it: <em>Left</em> and <em>Right</em> by the weapon and the Ra-Seru arm, <em>Down</em> and <em>Up</em> by the footwear. The number is the AP one press charges and also sets how wide the pennant draws, so 24 is the floor and 30 the lowest that reads cleanly. Retail prices weapons at 30 favored / 42 off-class / 54 far off-class.</p><p>A column is that character's price; a dash means they cannot equip the item. The <em>V / N / G</em> boxes set who can.</p><p>Tick a weapon on for someone whose file lacks it and the patcher carries the model over from the file that has it (highlighted cell). Ra-Seru forms, body, head and footwear cannot be carried - they use the slot's <em>Default</em> record (top rows) instead.</p><p><a href="randomizer.html#equipment-editor">Full details</a> &middot; mechanism: <a href="../subsystems/arts-command-gauge.html">Arts command gauge</a>.</p></dd>
+    <dt>Table tools</dt>
+    <dd><ul><li>Weapons &amp; Ra-Seru</li><li>Body</li><li>Head</li><li>Footwear</li><li>All equipment</li><li><strong>Astral Sword = 30</strong> (button): Set the Astral Sword&#x27;s swing to the favored 30</li><li><strong>All commands 30</strong> (button): Every command of every item and default record at 30, for every character</li><li><strong>Anyone can equip</strong> (button): Every item in the slot shown above becomes equippable by all three</li><li><strong>Reset</strong> (button): Drop every edit in this table</li></ul></dd>
+  </dl>
+  <h3>Advanced: raw token lists (CLI syntax)</h3>
+  <dl class="kv stack terms">
+    <dt id="opt-equipment-command-costs">Command costs</dt>
+    <dd><p>comma-separated <code>CHAR:ITEM[:up]=COST</code></p><p><code>CHAR:ITEM[:up]=COST</code>, comma-separated (the CLI's <code>--swing-cost</code>) - e.g. <code>Vahn:0xBA=30</code>, <code>Gala:0x5E:up=42</code>, <code>Noa:default=42</code>. <code>ITEM</code> may be <code>default</code>, <code>raseru</code> or <code>feet</code>. Merged with the table.</p></dd>
+    <dt id="opt-equipment-equip-owners">Equip owners</dt>
+    <dd><p>comma-separated <code>ITEM=OWNERS</code></p><p><code>ITEM=OWNERS</code> with <code>V</code>/<code>N</code>/<code>G</code>, <code>any</code> or <code>none</code> (the CLI's <code>--equip-owner</code>) - e.g. <code>0xBA=any</code>. A weapon the new owner's file lacks gets its model carried over; armour, headgear, footwear and Ra-Seru forms keep the default look. Merged with the table.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-prices-names">
+  <h2>Prices &amp; names</h2>
+  <p>In the form this group is labelled <em>fishing prizes, location names, Earth Egg</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-prices-names-fishing-prize-prices">Fishing prize prices</dt>
+    <dd><p>The fishing exchanges at Buma and Vidna sell these prizes for fishing points. The price is also the &ldquo;appears once you can afford it&rdquo; gate, so a cheaper prize shows up sooner.</p><p>The prize list itself is fixed on the disc - rows can be repriced, not added, removed or swapped. A prize sold at both venues is one row; the new price applies to both.</p></dd>
+    <dt id="opt-prices-names-location-names">Location names</dt>
+    <dd><p>Renames a place <strong>everywhere the game shows it</strong>: the Door-of-Wind list, the label over the world map, and the banner on entering the scene (which is also the save-screen location row).</p><p>Plain ASCII, up to 23 characters. The list covers the 16 quick-travel destinations plus the places that only have a world-map label. Matching is exact, so renaming &ldquo;Conkram&rdquo; leaves &ldquo;Conkram (Past)&rdquo; alone. <a href="randomizer.html#location-names">Details</a>.</p></dd>
+    <dt id="opt-prices-names-earth-egg-coin-threshold">Earth Egg coin threshold</dt>
+    <dd><p>The Sol Tower Prize Counter offers the Earth Ra-Seru Egg once you hold this many casino coins (retail <code>100000</code>) and debits exactly that many. It is a hidden scripted exchange, not a casino prize row, so the casino options cannot reach it. Range 1 - 8388608.</p></dd>
+  </dl>
+  <h3>Advanced: raw <code>id=value</code> lists (CLI syntax)</h3>
+  <dl class="kv stack terms">
+    <dt id="opt-prices-names-fishing-prize-prices-2">Fishing prize prices</dt>
+    <dd><p>comma-separated <code>item=points</code></p><p><code>item=points</code> pairs, comma-separated; the item id in decimal or <code>0xHH</code> (e.g. <code>0x6F=500</code>). The CLI <code>legaia-patcher fishing</code> lists ids and current prices (also on the <a href="../reference/gamedata.html">gamedata page</a>). Merged with the rows above.</p></dd>
+    <dt id="opt-prices-names-location-names-2">Location names</dt>
+    <dd><p>one <code>target=name</code> per line</p><p>One <code>target=name</code> per line (ASCII, up to 23 chars); <code>target</code> is a quick-travel slot index or the place's current name - <code>3=Ancient Fire Cave</code>, <code>Sol Tower=Helios Spire</code>. The CLI <code>legaia-patcher locations</code> lists every target. Merged with the rows above.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-gameplay">
+  <h2>Gameplay</h2>
+  <dl class="kv stack terms">
+    <dt id="opt-gameplay-random-encounters">Random encounters</dt>
+    <dd><p>Reassigns the monsters in each area's random formations. Boss and scripted fights are never touched. <a href="randomizer.html#encounters">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-monster-pool">Monster pool</dt>
+    <dd><p class="provenance">Under <em>Random encounters</em>.</p><p>how far afield enemies come from</p><ul><li><strong>Scene</strong>: Each area&#x27;s own monsters</li><li><strong>Kingdom</strong>: Any monster from the same kingdom (Drake / Sebucus / Karisto)</li><li><strong>World</strong>: Any monster on the disc - late-game monsters can appear at the start</li></ul></dd>
+    <dt id="opt-gameplay-solo-strong-fights">Solo strong fights</dt>
+    <dd><p class="provenance">Under <em>Random encounters</em>.</p><p>a too-strong enemy arrives alone</p><p>When a randomized encounter would field a monster much stronger than the area's natives, it becomes a lone enemy instead of a pack of 2+.</p></dd>
+    <dt id="opt-gameplay-experience-on-the-run">Experience on the run</dt>
+    <dd><p>fleeing banks 5% of the fight's XP</p><p>Successfully running away banks 5% of the fight's experience into the party. Vanilla gives nothing for fleeing. <a href="randomizer.html#flee-exp">Details</a>.</p></dd>
+    <dt id="opt-gameplay-enemy-ally">Enemy ally</dt>
+    <dd><p>20% chance one enemy fights for you</p><p>A 20% chance per battle that one enemy starts charmed and turns on its own side - an existing enemy flipped for that battle, not a controllable party member. Multi-enemy fights only, so tutorials and solo bosses are skipped. <a href="randomizer.html#enemy-ally">Details</a>.</p></dd>
+    <dt id="opt-gameplay-enemy-hp-bars">Enemy HP bars</dt>
+    <dd><p>a red HP gauge over every enemy in battle</p><p>Retail never shows a monster's HP. With this on, every living enemy gets a gauge built from the game's own HUD parts - an <strong>HP</strong> label, a red meter and the remaining percentage, no frame - on its own row along the top of the screen, following the enemy left and right as the camera moves, and stepping down hit by hit inside a combo.</p><p>The code lives in four routines the game never calls, so it takes no injected-code arena bytes and combines with every other option, including Shiny Seru and the Super Arts Pack. <a href="randomizer.html#enemy-hp-bars">Details</a>.</p></dd>
+    <dt id="opt-gameplay-shiny-seru">Shiny Seru</dt>
+    <dd><p>2% chance of a +35% shiny; its Seru keeps the boost</p><p>A 2% chance per battle that a capturable enemy spawns as a translucent shiny with +35% stats. The Seru captured from it keeps a +35% damage boost on every future cast; the flag lives in the save and the Seru levels normally. <a href="randomizer.html#shiny-seru">Details</a>.</p></dd>
+    <dt id="opt-gameplay-show-super-arts-on-the-in-battle-move-list">Show Super Arts on the in-battle move list</dt>
+    <dd><p>once you have performed one</p><p>Retail never lists a Super Art anywhere. With this on, a Super Art you have <strong>performed</strong> appears on the Triangle arts list in battle and on the pause menu's Moves page, sorted by AP among the regular arts.</p><p>Each row shows its name, the AP its chain costs (a Super Art charges nothing of its own) and the arrows you actually type, coloured the way a chain reads. The performed flag saves with the character, so an older save starts with none.</p><p>Shares the injected-code arena with Shiny Seru, the per-art AP overrides, the Super Arts Pack and the Delilas Challenge - only one of those can be on at a time. <a href="randomizer.html#show-super-arts">Details</a>.</p></dd>
+    <dt id="opt-gameplay-super-arts-pack">Super Arts Pack</dt>
+    <dd><p>Mod authorZetaPhoenix. Community mod: credit and questions go to ZetaPhoenix.</p><p>fifteen extra Super Arts, five per character</p><p>A community mod by <strong>ZetaPhoenix</strong>, installed here as a disc patch. Each character gains five new Super Arts on top of the retail five, each with its own name banner, hit count and animation, triggered by its own arts chain.</p><p>The mod's block and its hook words are installed byte-for-byte, parked in unused disc space and streamed into memory at the start of every battle. The retail Super Arts keep their triggers and results, and the author's fix for retail's mis-centred art name banner is part of the install.</p><p>Shares the injected-code arena with Shiny Seru, the Super Arts move list, the per-art AP overrides and the Delilas Challenge - only one at a time. <a href="randomizer.html#super-arts-pack">Details</a>.</p></dd>
+    <dt id="opt-gameplay-arts-button-combos">Arts button combos</dt>
+    <dd><p>input count kept; Miracle Arts left alone</p><p>Reassigns the arrow combo that fires each Tactical Art. A 4-input art stays 4 inputs, each character's combos stay unique, and the menu arrows update to match. <a href="randomizer.html#arts-combos">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-monster-stats">Monster stats</dt>
+    <dd><p>HP / MP / ATK / DEF / INT / SPD</p><p>Redistributes each combat stat across the whole roster, so <em>which</em> monster is tanky changes while the total difficulty budget stays. Tutorial enemies and story bosses keep their own stats. <a href="randomizer.html#monster-stats">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-special-attack-power">Special-attack power</dt>
+    <dd><p>enemy specials &amp; Seru magic</p><p>Redistributes how hard enemy specials and Seru magic hit; party Tactical Arts are not in this table. Animations, effects and sound stay put. <a href="randomizer.html#move-power">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-element-affinity">Element affinity</dt>
+    <dd><p>which element beats which</p><p>Scrambles the 8&times;8 element matrix. Shuffle keeps the same number of weaknesses and resistances, just between different pairs. <a href="randomizer.html#element-affinity">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-spell-mp-costs">Spell MP costs</dt>
+    <dd><p>Redistributes the MP costs of the named, costed spells; free enemy-only entries never gain a cost. <a href="randomizer.html#spell-cost">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-equipment-stat-bonuses">Equipment stat bonuses</dt>
+    <dd><p>Redistributes gear stat bonuses within each slot type - a weapon's stats only ever land on another weapon. Who can equip what, and accessory passives, never move. <a href="randomizer.html#equip-bonus">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-who-can-equip-what">Who can equip what</dt>
+    <dd><p>Reassigns which characters can wear each piece of gear, within each slot type: Shuffle keeps every character's count of equippable weapons, body, head and footwear pieces and only changes which ones; Randomize draws each item's owners from its slot's pool. Gear stats never move, so this composes with the stat-bonus option above and runs after the equipment editor's owner rows. <a href="randomizer.html#equip-mask">Details</a>.</p><p>Choices: <strong>Off</strong>, <strong>Shuffle</strong>, <strong>Randomize</strong>.</p></dd>
+    <dt id="opt-gameplay-equipment-drops">Equipment drops</dt>
+    <dd><p>a low chance of one extra random gear drop</p><p>A low per-battle chance (default 5%) to win one extra random weapon / armor / accessory on top of the untouched normal drop. <a href="randomizer.html#equipment">Details</a>.</p></dd>
+    <dt id="opt-gameplay-seru-trading">Seru trading</dt>
+    <dd><p>a shop vendor swaps learned Seru-magic</p><p>Every shop gains a Trade row where a party member swaps a learned Seru-magic for a different one at a set level. Offers rotate over play time, deterministic from the seed. <a href="randomizer.html#seru-trade">Details</a>.</p></dd>
+    <dt id="opt-gameplay-weapon-specialty">Weapon specialty</dt>
+    <dd><p>reassign each character's favored weapon class</p><p>Permutes which weapon class each character favors (Vahn blades / Noa claws / Gala clubs by default). An off-class weapon widens the Arms command in an arts combo; the Astral Sword stays always-wide. <a href="randomizer.html#weapon-specialty">Details</a>.</p></dd>
+    <dt id="opt-gameplay-jewel-fix">Jewel fix</dt>
+    <dd><p>boss cinematic casts respect elemental guards (bug fix)</p><p>In retail, Xain's Bloody Horns / Terio Punch, Cort's Guilty Cross and the Delilas trio's signature moves skip the defense check, so Jewels and All Guard do nothing against them. This makes those casts respect elemental guards like every ordinary attack. Unaffected by the seed.</p></dd>
+    <dt id="opt-gameplay-approach-softlock-fix">Approach-softlock fix</dt>
+    <dd><p>stop the endless camera orbit (bug fix)</p><p>When a monster's approach animation dies mid-walk (Kemaro cast on it right before its melee, in practice on Gaza 2), retail waits forever while the camera circles the party. With the fix the boss simply resumes walking; healthy fights are untouched. Unaffected by the seed; <a href="../writeups/gaza-orbit-softlock.html">full write-up</a>.</p></dd>
+    <dt id="opt-gameplay-fortress-encounter-fix">Fortress encounter fix</dt>
+    <dd><p>random battles return to Jette's Absolute Fortress (bug fix)</p><p>Leaving Zora's Floating Castle with under a minute on the escape clock leaves a "no battles" flag set for good, and retail's Absolute Fortress still obeys it: no random battles anywhere inside, and the Door of Light greyed out. With the fix the Fortress ignores that flag, which also heals a save that already has it. Unaffected saves and the castle itself play as retail. Unaffected by the seed; <a href="../writeups/glitches/field-oddities.html#fortress-no-encounters">full write-up</a>.</p></dd>
+    <dt id="opt-gameplay-conkram-freeze-fix">Conkram freeze fix</dt>
+    <dd><p>no lock-up at the Room of Mirrors on fast emulators (bug fix)</p><p>On an emulator that runs the CPU faster than a console (PCSX-ReARMed's default for this game, or an overclock), the mirror scene in present-day Conkram runs out of memory and the effect code overwrites the CPU's exception vector, freezing the game. With the fix a failed allocation drops one effect particle or gives it a spare node, and no PRG ERR text appears. Console-speed play is unchanged. Unaffected by the seed; <a href="../writeups/glitches/field-oddities.html#conkram-mirror-freeze">full write-up</a>.</p></dd>
+    <dt id="opt-gameplay-delilas-challenge">Delilas Challenge</dt>
+    <dd><p>a new Delilas dome course at the Muscle Dome</p><p>The Muscle Dome clerk gains a fourth option: a new course where Che and Lu Delilas fight you <strong>together</strong>, then Gi finishes the gauntlet. Unlocks after the Koru event in Nivora Ravine; a full clear pays 5,000 coins plus a Honey (or the three custom items, below). Repeatable, and a loss just returns you to Sol.</p><p>Gi brings two borrowed moves - Spore Gas, and Divide once his health drops below half (he splits in two, at the cost of Blazing Slash).</p><p>Unaffected by the seed. <a href="randomizer.html#delilas-challenge">Details</a>.</p></dd>
+    <dt id="opt-gameplay-custom-items">Custom items</dt>
+    <dd><p>three brand-new items join the game</p><p>Adds Nature's Elixir (full HP and MP in one use), the Ra-Seru Tear (a free cast of the user's own Ra-Seru summon) and the Fury Bloom (a party-wide Fury Boost) into cut item slots.</p><p>They reach you through a Randomize drop / chest / steal fill, or as the Delilas Challenge's clear reward. With neither source on, the items exist but nothing hands them out. Unaffected by the seed.</p></dd>
+    <dt id="opt-gameplay-delilas-party-swap-early-preview">Delilas party swap early preview</dt>
+    <dd><p>Play as the Delilas siblings: Gi, Lu and Che take the party's place in battle and in the field, and the story's Nivora Ravine duels (plus the Muscle Dome Master legs) field Vahn, Noa and Gala instead. Pick which sibling replaces which hero.</p><p>The swap covers battle and field models, names, battle grunts, save-file faces and the dialog lines that name a sibling. Stats, arts, magic and the story beats are untouched; party names change on a New Game only. Cannot be combined with the Delilas Challenge.</p><p>Each sibling also brings their signature special (Blazing Slash, Megaton Press, Plasma Strike) in place of that hero's 50-AP Hyper Art. Unaffected by the seed. <a href="randomizer.html#delilas-party-swap">Full details</a>.</p><ul><li>Off</li><li>Gi as Vahn, Lu as Noa, Che as Gala</li><li>Gi as Vahn, Che as Noa, Lu as Gala</li><li>Lu as Vahn, Gi as Noa, Che as Gala</li><li>Lu as Vahn, Che as Noa, Gi as Gala</li><li>Che as Vahn, Gi as Noa, Lu as Gala</li><li>Che as Vahn, Lu as Noa, Gi as Gala</li></ul></dd>
+    <dt id="opt-gameplay-arts-voices">Arts voices</dt>
+    <dd><p class="provenance">Under <em>Delilas party swap early preview</em>.</p><p>What the Tactical Arts shouts sound like once the siblings take the heroes' place. <em>Original</em> keeps Vahn, Noa and Gala's own shouts; <em>Adjusted</em> re-voices them toward each sibling with a pitch and formant map; <em>Removed</em> silences the shouts, leaving the siblings' own attack grunts.</p><p>Unaffected by the seed. <a href="randomizer.html#delilas-arts-voice">Details</a>.</p><ul><li>Original - keep the Vahn / Noa / Gala voices</li><li>Adjusted - hero voices re-voiced toward the siblings</li><li>Removed - arts silent, attack grunts remain</li></ul></dd>
+    <dt id="opt-gameplay-move-set">Move set</dt>
+    <dd><p class="provenance">Under <em>Delilas party swap early preview</em>.</p><p>Which animations the swapped hero's Tactical Arts play. <em>Hybrid</em> keeps every art as retail authored it and only reskins one Hyper Art into the sibling's signature special. <em>Delilas</em> rebuilds the whole kit from the sibling's own clips, renames each surviving art after the motion it plays, and hides the arts no Super or Miracle Art needs.</p><p>Super and Miracle Arts stay reachable either way. Unaffected by the seed. <a href="randomizer.html#delilas-move-set">Details</a>.</p><ul><li>Hybrid - host arts keep their own animations</li><li>Delilas - every art plays a sibling motion</li></ul></dd>
+    <dt id="opt-gameplay-spirit-ap">Spirit AP</dt>
+    <dd><p>how much AP the Spirit command charges (retail 32)</p><p>At <code>0</code> Spirit becomes a pure defensive stance (guard boost, no AP); at <code>100</code> one press fills the whole gauge. The on-screen gauge animation stays in sync.</p><p><strong>Negative values invert it</strong>: Spirit then <em>spends</em> AP, floored at empty, and AP-Boost accessories go inert. Unaffected by the seed. <a href="randomizer.html#ap-gauge-tuning">Details</a>.</p></dd>
+    <dt id="opt-gameplay-ap-per-spirit-32">AP per Spirit: 32</dt>
+    <dd><p class="provenance">Under <em>Spirit AP</em>.</p></dd>
+    <dt id="opt-gameplay-ap-from-taking-damage">AP from taking damage</dt>
+    <dd><p>gauge gain per hit taken (retail 100)</p><p>Measured per 100% of max HP lost: at retail <code>100</code> a hit that would empty your HP bar fills the whole gauge, and every hit grants at least 1. At <code>0</code> being hit never feeds the gauge; at <code>200</code> it fills twice as fast.</p><p><strong>Negative values invert it</strong>: taking damage <em>drains</em> AP, floored at empty, and AP-Boost accessories go inert. Unaffected by the seed. <a href="randomizer.html#ap-gauge-tuning">Details</a>.</p></dd>
+    <dt id="opt-gameplay-ap-per-100-max-hp-damage-100">AP per 100% max-HP damage: 100</dt>
+    <dd><p class="provenance">Under <em>AP from taking damage</em>.</p></dd>
+    <dt id="opt-gameplay-oscillating-ap-costs">Oscillating AP costs</dt>
+    <dd><p>each battle deals every art onto a cost side or a grant side</p><p>At the start of every battle each Tactical Art lands at random on one of two sides. <strong>Cost side</strong>: exactly retail - pays its AP, full damage. <strong>Grant side</strong>: castable at any AP level, <em>gives back</em> the AP it would have cost, and deals only the slider's percent of its damage. The deal is fresh every battle and per art, so a fight is a mix of both and the next fight a different mix.</p><p>The in-battle arts list (Triangle) shows a grant-side art as <code>0</code> AP for that battle, so the deal is readable before you commit a combo. Enemies are untouched. Unaffected by the seed. Shares the injected-code arena with Shiny Seru, the arts AP overrides, Show Super Arts, the Super Arts Pack and the Delilas Challenge, so it cannot be combined with them. <a href="randomizer.html#oscillating-ap-costs">Details</a>.</p></dd>
+    <dt id="opt-gameplay-grant-side-damage-20">Grant-side damage%: 20</dt>
+    <dd><p class="provenance">Under <em>Oscillating AP costs</em>.</p></dd>
+    <dt id="opt-gameplay-enemy-difficulty-scale">Enemy difficulty scale</dt>
+    <dd><p>multiply enemy stats 0.1x-5x</p><p>Multiplies every enemy's combat stats (HP, MP, attack, both defenses, INT, speed) by one factor. Nothing moves between monsters, so each keeps its own profile. EXP, gold and drops are untouched: a hard run is harder, not richer.</p><p>Random encounters and bosses get their own sliders; <em>Advanced</em> gives each stat its own. The enemy action gauge and the unwinnable Rim Elm sparring match are left alone. Unaffected by the seed. <a href="randomizer.html#enemy-stat-scale">Details</a>.</p></dd>
+    <dt id="opt-gameplay-control">Control</dt>
+    <dd><p class="provenance">Under <em>Enemy difficulty scale</em>.</p><p>One multiplier per stat, per group; <code>1.0x</code> keeps the disc value. <span>?<span><code>HP 3.0x</code> on its own makes enemies spongy without making them lethal; a high attack against a low defense makes glass cannons. Legaia splits defense by attack height - <em>upper</em> resists high attacks, <em>lower</em> resists low ones.</span></span></p><p>Which enemies count as <strong>bosses</strong> is read off your disc's own encounter tables: a fight the field script starts by name, that no random-encounter roll can produce. Everything that can jump you on a step is a <strong>random encounter</strong> - including the opening Rim Elm fights, on purpose.</p><p>Choices: <strong>Simple</strong>, <strong>Advanced</strong>.</p></dd>
+    <dt id="opt-gameplay-experience-multiplier">Experience multiplier</dt>
+    <dd><p>scale every battle's EXP payout 0.1x-5x</p><p>Multiplies every monster's EXP reward. Wins, the party split and the flee-EXP grant all read the same value; gold and drops are untouched. Never below 1 EXP, capped at 65535.</p><p>Pairs with the difficulty scale - a hard run can pay better, a breezy one less. Unaffected by the seed. <a href="randomizer.html#exp-scale">Details</a>.</p></dd>
+    <dt id="opt-gameplay-exp-scale-1-0x">EXP scale: 1.0x</dt>
+    <dd><p class="provenance">Under <em>Experience multiplier</em>.</p></dd>
+    <dt id="opt-gameplay-seru-catch-rate">Seru catch rate</dt>
+    <dd><p>one flat absorb chance for every Seru monster</p><p>Replaces the per-monster retail rates (80% on an early Gimard down to 1% on the rarest late Seru) with one flat percent. <code>100</code> absorbs on every eligible kill; <code>0</code> disables absorption - a challenge run without Seru magic.</p><p>Only the game's own capturable monsters are affected, and the Ivory Book's bonus still applies on top. Unaffected by the seed. <a href="randomizer.html#seru-catch-rate">Details</a>.</p></dd>
+    <dt id="opt-gameplay-catch-chance-100">Catch chance: 100%</dt>
+    <dd><p class="provenance">Under <em>Seru catch rate</em>.</p></dd>
+    <dt id="opt-gameplay-enemy-attack-count">Enemy attack count</dt>
+    <dd><p>scale how many hits standard attacks land 0.1x-5x</p><p>At <code>2x</code> a two-hit enemy swings about four times; at <code>0.5x</code> about once. Damage per hit, spell casts and every stat stay retail, so it composes with the difficulty scale.</p><p>An enemy that attacks in retail always keeps at least one hit per turn. Unaffected by the seed. <a href="randomizer.html#enemy-attack-count">Details</a>.</p></dd>
+    <dt id="opt-gameplay-attack-count-1-0x">Attack count: 1.0x</dt>
+    <dd><p class="provenance">Under <em>Enemy attack count</em>.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-tactical-art-overrides">
+  <h2>Tactical-Art overrides</h2>
+  <p>In the form this group is labelled <em>AP cost, AP refund, damage per art</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-tactical-art-overrides-pick-any-art-and-change-its-ap-cost-make-it-give">Pick any art and change its AP cost, make it <em>give</em> AP back, or change its damage.</dt>
+    <dd><p>Set an art's AP cost per character, or flip it to give AP back (1..100) - the pause menu updates to match. Damage tiers are keyed by the button combo, so combo-sharing characters change together; Super Arts are in the same picker. <a href="randomizer.html#arts-damage-power">Details</a>.</p></dd>
+  </dl>
+  <h3>Advanced: raw <code>combo=value</code> lists (CLI syntax)</h3>
+  <dl class="kv stack terms">
+    <dt id="opt-tactical-art-overrides-tactical-art-power">Tactical-Art power</dt>
+    <dd><p>comma-separated <code>combo=tier</code></p><p><code>combo=value</code> pairs, comma-separated. The combo is the art's input in <code>L/R/D/U</code> (<code>RDLDL</code> = Vahn's Burning Flare); <code>value</code> is a power tier <code>0x0C..0x1F</code> (lower = weaker) or <code>0</code> to disable the hits. Every per-strike power byte of the art is set to it.</p><p><code>legaia-patcher arts</code> lists every art's combo and current tiers. Merged with the picker rows; listing the same art both ways is an error.</p></dd>
+    <dt id="opt-tactical-art-overrides-super-art-power">Super Art power</dt>
+    <dd><p>comma-separated <code>name=tier</code></p><p><code>name=value</code> pairs, <strong>comma-separated</strong> (names contain spaces). Same power byte as above: <code>0x0C..0x1F</code> a tier, <code>0</code> disables the hits; the hit count is kept. Names match ignoring case, spaces and punctuation.</p><p>A Super Art has no button combo of its own, so its name is its only key. <strong>Vahn</strong>: Tri-Somersault, Maximum Blow, Fire Tackle, Power Slash, Rolling Combo. <strong>Noa</strong>: Triple Lizard, Super Javelin, Super Tempest, Love You, Dragon Fangs. <strong>Gala</strong>: Back Punch x3, Super Ironhead, Rushing Crush, Heaven's Drop, Neo Static Raising.</p><p>Merged with the picker's Super Arts rows.</p></dd>
+    <dt id="opt-tactical-art-overrides-tactical-art-ap-grant">Tactical-Art AP-grant</dt>
+    <dd><p>comma-separated <code>[character:]combo=amount</code></p><p><code>[character:]combo=amount</code> pairs, comma-separated (<code>Vahn:RDLDL=10</code>). <code>amount</code> (1..100) is the AP the art grants per use instead of costing; it becomes castable at any AP level and its menu number reads <code>0</code>.</p><p>Keyed by (character, art), so nothing spills onto another character; leave the prefix off to hit every character holding that combo. Use the picker rows for the matching <em>cost</em> side. Shares the injected-code arena with Shiny Seru.</p></dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opt-texture-replacement">
+  <h2>Texture replacement</h2>
+  <p>In the form this group is labelled <em>swap any texture for your own PNG</em>.</p>
+  <dl class="kv stack terms">
+    <dt id="opt-texture-replacement-scan-your-disc-download-any-texture-as-a-png-edi">Scan your disc, download any texture as a PNG, edit it, and upload your edit.</dt>
+    <dd><p>Keep the exact pixel size and palette (or tick fold-colors); alpha becomes transparency. A texture with several palettes can also be downloaded with every palette, or as its palettes alone. Textures inside compressed data apply only when the edit re-compresses into the original footprint - the preview says so before anything is written. <a href="randomizer.html#texture-replacement">Details</a>.</p></dd>
+    <dt id="opt-texture-replacement-show-colors-through">Show colors through</dt>
+    <dd><p>A texture with several palettes stores one set of color numbers, and the game picks a palette for each sprite it cuts out of it - so seen through one palette, most regions show the wrong colors. "In-game colors" draws every region through the palette the game uses for it (known for the menu / battle UI sheet, from the game's own sprite table). Every download below comes back through "Your edited PNG" as-is: the page recognises which one it is. <a href="randomizer.html#multi-palette-textures">Details</a>.</p></dd>
+    <dt id="opt-texture-replacement-download-with-every-palette-download-the-palette">Download with every palette / Download the palettes only / Download as indexed PNG</dt>
+    <dd><p><b>Every palette</b>: the texture as shown above, with each palette as a row of color cells below it - repaint pixels, recolor cells, or both, in one file. <b>Palettes only</b>: one row of 16 cells per palette; recolor a cell to change that color everywhere the game uses it, without touching a pixel. <b>Indexed PNG</b>: the stored color numbers, for editors that paint in palette indices (Aseprite, GIMP indexed mode). Keep the size, paint cells flat, and only the palettes you changed are rewritten.</p></dd>
+    <dt id="opt-texture-replacement-fold-extra-colors-to-the-nearest-palette-color-i">Fold extra colors to the nearest palette color instead of failing</dt>
+    <dd><p>For when the image has more colors than the texture's palette allows.</p></dd>
+    <dt id="opt-texture-replacement-share-your-edits-as-one-json-file-or-import-some">Share your edits as one JSON file, or import someone else's.</dt>
+    <dd><p>A pack holds your images plus a fingerprint of each retail texture - none of the game's own pixels, so it is safe to share. Importing checks each entry against your disc and reports any mismatch instead of applying it. Your queue is kept in this browser; nothing is uploaded.</p></dd>
+    <dt id="opt-texture-replacement-import-entries-whose-fingerprint-does-not-match-">Import entries whose fingerprint does not match my disc</dt>
+    <dd><p>Use when you have already patched that texture yourself.</p></dd>
+  </dl>
+</section>
+
+<!--OPTIONS:END-->
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="rom-patcher.html">ROM patcher (the form)</a>
+    <a href="randomizer.html">Randomizer / disc patcher</a>
+    <a href="translation.html">Translation packs</a>
+  </div>
+</section>

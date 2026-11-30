@@ -63,7 +63,7 @@ impl PlayWindowApp {
         };
         let generation = self.muscle_surface.generation();
         let (sw, sh) = r.surface_size();
-        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh);
+        let (_, aspect) = super::super::geometry::scene_viewport_for(sw, sh, self.view_aspect());
         let mvp = Mat4::from_cols_array(&scene.camera.vp_raw(aspect));
         let stale = generation != generation_before
             || self

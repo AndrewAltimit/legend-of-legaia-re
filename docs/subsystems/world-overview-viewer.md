@@ -66,8 +66,12 @@ has in hand (`legaia_web_viewer::build_walk_ground`), mirroring
 
 - **Walk `.MAP`** is slot 0 of the kingdom's scene block, identified by its
   `0x12000` extended footprint ([`field-map.md`](../formats/field-map.md#numbering)).
-  The bundle the viewer is handed is slot 2 of the same block, so the map is
-  `prot_base - 2`. The first `0x12000` entry at or after the bundle is the
+  The `prot_base` the viewer is handed (85 / 244 / 391) is the kingdom's CDNAME
+  `#define` number read as an extraction index. CDNAME numbers are raw-TOC
+  indices, two ahead of extraction indices, so that entry is slot 2 of the
+  block (the prescript, one below the bundle at PROT 0086 / 0245 / 0392) and
+  the map is `prot_base - 2`, three entries below the bundle. The first
+  `0x12000` entry at or after `prot_base` is the
   *next* scene's map; for a kingdom it reads as the wrong continent with only
   a handful of `0x1000` cells.
 - **Floor-height LUT** is `man[+0x02..+0x22]` (16 `s16` LE) from the

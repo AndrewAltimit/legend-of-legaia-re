@@ -275,6 +275,11 @@ pub struct Renderer {
     /// target, as `(x, y, w, h)` in target pixels; `None` = the whole target.
     /// Set with [`Renderer::set_scene_viewport`].
     pub(super) scene_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
+    /// The 2D stage rect inside a widened [`Self::scene_viewport`]
+    /// (widescreen): the screen-primitive pass keeps its 320x240 coordinates
+    /// in this column. `None` = the stage is the scene viewport. Set with
+    /// [`Renderer::set_stage_viewport`].
+    pub(super) stage_viewport: std::cell::Cell<Option<(u32, u32, u32, u32)>>,
     /// Opt-in dynamic-lighting enhancement, staged into
     /// `MeshUniforms.light_dir[3]`. `false` (the default) keeps every mesh
     /// path pixel-identical to the faithful baked-shading render - retail's
@@ -528,6 +533,29 @@ impl Renderer {
     /// aspect, not the target's.
     pub fn set_scene_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
         self.scene_viewport.set(rect);
+    }
+
+    /// The 2D stage rect when the [`scene viewport`](Self::set_scene_viewport)
+    /// is widened past it (widescreen, `legaia_engine_camera::widescreen`):
+    /// the screen primitives stay in this centred 4:3 column, and an
+    /// untextured full-display quad (a fade, a wash, a tint) stretches to the
+    /// widened rect's edges
+    /// (`legaia_render_kernels::screen_prim::build_geometry_widened`).
+    /// `None`, or a rect as wide as the scene viewport, draws them as
+    /// before.
+    pub fn set_stage_viewport(&self, rect: Option<(u32, u32, u32, u32)>) {
+        self.stage_viewport.set(rect);
+    }
+
+    /// How many times wider than the stage the scene viewport is (`1.0`
+    /// without widescreen).
+    pub fn screen_widen(&self) -> f32 {
+        match (self.scene_viewport.get(), self.stage_viewport.get()) {
+            (Some((_, _, sw, _)), Some((_, _, tw, _))) if sw > tw && tw > 0 => {
+                sw as f32 / tw as f32
+            }
+            _ => 1.0,
+        }
     }
 
     /// Read the current semi-transparency-blend flag.

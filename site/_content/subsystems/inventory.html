@@ -97,26 +97,77 @@
   </div>
   <p>Chests and scripts (the field VM&rsquo;s <code>GIVE_ITEM</code> op), battle rewards, shops and the equip swap-back all change the bag through one small helper family, passing item ids or helper-returned slot numbers. The field, battle and menu overlays also read slots directly. There is no raw-index sort or swap primitive anywhere in retail.</p>
   <ul class="bullets">
-    <li><strong>One direct write.</strong> The pause menu&rsquo;s Throw Out confirm (<code>FUN_801D8734</code> in PROT 0899) zeroes the selected slot&rsquo;s id and count with two <code>sb</code> of its own (<code>0x801D88FC</code> / <code>0x801D8910</code>).</li>
+    <li><strong>One direct write.</strong> The pause menu&rsquo;s Throw Out confirm (<code>FUN_801D8734</code> in PROT 0899, state <code>3</code>) zeroes the selected slot&rsquo;s id and count itself: <code>sb zero,0x1818(v0)</code> / <code>sb zero,0x1819(v0)</code> at <code>0x801D88FC</code> / <code>0x801D8910</code>, over <code>0x80084140 + _DAT_8007BB88 * 2</code>. It does so after sound cue <code>0x37</code>, and before it walks the window for any slot still occupied.</li>
     <li><strong>Two readers ignore the window.</strong> Both are capture-class cast modules: PROT 0941 (Steal / Stone Circle) draws over the whole array and tests its pick only against the window-start halfword (<code>0x801F7828</code>; full rules <a href="#slot-order">below</a>); PROT 0954 (Fatal Decision) has no such test and samples all 256 slots, accepting the first whose id, count and item price are all non-zero within <code>0x400</code> tries - the only reader that reaches the key-item band without going through the menu window.</li>
     <li><strong>The census is closed, not sampled.</strong> The array sits <code>0xA640</code> above <code>gp</code>, so no <code>gp</code>-relative instruction can reach it; neither its base nor the block base appears as a literal word anywhere on the disc; and every one of the 125 accesses materialises the block base inline. Only two are absolute (the new-game seed&rsquo;s slot-0 write); no instruction on the disc names an address inside the key-item band.</li>
   </ul>
+  <h3 id="accessors">The helper family</h3>
+  <p>Every helper scans and bound-checks only inside the window that the last call to window setup installed. All six live in <code>SCUS_942.54</code>, the main executable; thirteen of its functions touch the array in all.</p>
   <table class="data-table">
-    <thead><tr><th>Helper</th><th>What it does</th></tr></thead>
+    <thead><tr><th>Helper</th><th>Routine</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td>add</td><td>find a matching id, else the first free slot in the window</td></tr>
-      <tr><td>consume</td><td>decrement by id; zeroes an emptied id in place, never compacts</td></tr>
-      <tr><td>find / consume by slot</td><td>find a stack's slot by item id; decrement a stack addressed by slot index, freeing the slot at zero</td></tr>
-      <tr><td>normalize</td><td>re-installs the window, merges duplicate stacks (cap 99), pulls occupied slots down into holes; one pass of two cursors, so a call can leave a hole behind</td></tr>
-      <tr><td>window setup</td><td>the sole writer of the three window halfwords</td></tr>
+      <tr><td>add</td><td><code>FUN_800421D4</code></td><td>find a matching id, else the first free slot in the window</td></tr>
+      <tr><td>consume by id</td><td><code>FUN_80042310</code></td><td>decrement by id; zeroes an emptied id in place and returns, never compacts on its own</td></tr>
+      <tr><td>find</td><td><code>FUN_80042EE0</code></td><td>linear scan of the window for an item id; returns the slot index or none</td></tr>
+      <tr><td>consume by slot</td><td><code>FUN_80043048</code></td><td><code>count = max(count - qty, 0)</code> at a slot index, id zeroed in place at 0; a no-op on an out-of-range or empty slot</td></tr>
+      <tr><td>normalize</td><td><code>FUN_800423E0</code></td><td>calls window setup first, merges duplicate stacks (cap 99), pulls occupied slots down into holes; one pass of two cursors, so a call can leave a hole behind</td></tr>
+      <tr><td>window setup</td><td><code>FUN_8004313C</code></td><td>the sole writer in the executable of the three window halfwords</td></tr>
     </tbody>
   </table>
-  <p>A new game seeds exactly one slot - five Healing Leaves - after pre-zeroing the whole range. Occupancy keys on the id alone, so a live id with a zero count survives compaction.</p>
+  <p>A new game seeds exactly one slot - five Healing Leaves, <code>(0x77, x5)</code>, written by <code>FUN_80034A6C</code> - and both of its callers zero the whole range first. Occupancy keys on the id alone, so a live id with a zero count survives compaction.</p>
+
+  <h3 id="memory-layout">Addresses</h3>
+  <p>One slot is two bytes; nothing reads a slot as a halfword or a word. The array ends exactly where the live game-state block ends.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Address</th><th>Save block offset</th><th>Size</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x80084140</code></td><td><code>+0x0000</code></td><td><code>0x1A18</code></td><td>live game-state block the save is composed from</td></tr>
+      <tr><td><code>0x80085958 + slot*2</code></td><td><code>+0x1818 + slot*2</code></td><td>u8</td><td>item id; <code>0</code> = free slot</td></tr>
+      <tr><td><code>0x80085959 + slot*2</code></td><td><code>+0x1819 + slot*2</code></td><td>u8</td><td>count; stacks cap at 99</td></tr>
+      <tr><td><code>0x80085958..0x80085A58</code></td><td><code>+0x1818..+0x1918</code></td><td>128 slots</td><td>lower half: Vahn's solo window</td></tr>
+      <tr><td><code>0x80085A58..0x80085B58</code></td><td><code>+0x1918..+0x1A18</code></td><td>128 slots</td><td>upper half: any other lone character's window</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The window and what it is computed from (<a href="../reference/glossary.html#t-gp"><code>gp</code></a> <code>= 0x8007B318</code>):</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Address</th><th>Form</th><th>Type</th><th>Contents</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x8007B5EA</code></td><td><code>gp[+0x2D2]</code></td><td>i16</td><td>window start slot: <code>0</code> or <code>128</code></td></tr>
+      <tr><td><code>0x8007B5EC</code></td><td><code>gp[+0x2D4]</code></td><td>i16</td><td>window end slot (exclusive): <code>128</code> or <code>256</code></td></tr>
+      <tr><td><code>0x8007B5EE</code></td><td><code>gp[+0x2D6]</code></td><td>i16</td><td>window span</td></tr>
+      <tr><td><code>0x80084594</code></td><td>block <code>+0x454</code></td><td>u8</td><td>party member count</td></tr>
+      <tr><td><code>0x80084598</code></td><td>block <code>+0x458</code></td><td>u8[]</td><td>roster id bytes</td></tr>
+      <tr><td><code>0x8007BB88</code></td><td><code>_DAT_8007BB88</code></td><td>-</td><td>the menu's selected payload: a bag <strong>slot index</strong></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="every-reference">Every reference to the array, counted</h3>
+  <p>Decoding every instruction of the based images for the id / count displacement pair (<code>lui rX,0x8008</code> / <code>addiu rX,rX,0x4140</code>, then <code>sll slot,1</code> / <code>addu</code> / <code>lbu|lb|sb rW,0x1818(rZ)</code> for the id or <code>0x1819</code> for the count) gives <strong>125 sites across six images</strong>:</p>
+  <table class="data-table compact">
+    <thead><tr><th>Image</th><th class="num">Sites</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>SCUS_942.54</code></td><td class="num">51</td><td>13 functions, <code>0x8003004C..0x800430A0</code></td></tr>
+      <tr><td>PROT 0899, menu</td><td class="num">55</td><td>19 functions; four sit behind a <code>lui</code> in a branch delay slot, which a linear scan misses</td></tr>
+      <tr><td>PROT 0897, field</td><td class="num">5</td><td></td></tr>
+      <tr><td>PROT 0898, battle</td><td class="num">2</td><td></td></tr>
+      <tr><td>PROT 0941 + PROT 0954, cast modules</td><td class="num">12</td><td>the two readers no window bounds</td></tr>
+      <tr><td>every other based overlay and PROT entry</td><td class="num">0</td><td></td></tr>
+    </tbody>
+  </table>
+  <p>Two details of the census:</p>
+  <ul class="bullets">
+    <li><strong>Why the other addressing forms are impossible.</strong> <code>0x80085958 - gp</code> is <code>0xA640</code> and the array ends at <code>gp + 0xA840</code>, while a signed 16-bit displacement reaches only <code>gp + 0x7FFF</code>. Neither <code>0x80085958</code> nor the block base <code>0x80084140</code> appears as a 32-bit word anywhere in the executable or the 1233 PROT entries, so no pointer table offers an indirect route in.</li>
+    <li><strong>The <code>&amp; 0x3ff</code> slot mask belongs to 4 sites only:</strong> the executable's packed-handle decoders <code>FUN_8002FF8C</code> / <code>FUN_800302E4</code> / <code>FUN_80032A44</code>, where the handle's low bits carry the slot and its high nibble carries a tag (<code>0x800302F4 andi v1,a1,0xf000</code>). The mask is not a 256-slot bound: <code>0x3FF</code> admits slot 1023, <code>0x5FE</code> bytes past the array's end. What confines those reads is whoever builds the handle.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="window">
   <h2>The active window</h2>
-  <p>The helpers never see &ldquo;256 slots&rdquo;; they see <code>[start, end)</code>. Window setup picks the bounds from the party roster - member count and the first roster id - every time normalize runs.</p>
+  <p>The helpers never see &ldquo;256 slots&rdquo;; they see <code>[start, end)</code>. Window setup (<code>FUN_8004313C</code>) picks the bounds from the party roster: the member count and the first roster id. It is the only function in the executable that writes the three halfwords, from 11 call sites; a writer in an overlay has not been excluded.</p>
   <table class="data-table">
     <thead><tr><th>Party members</th><th>Story flag 20</th><th>First roster member</th><th>Window installed</th></tr></thead>
     <tbody>
@@ -130,7 +181,13 @@
   <ul class="bullets">
     <li><strong>Consequence.</strong> A solo character has an isolated pocket of the bag: they can neither see nor spend the party&rsquo;s items, and what they pick up alone never reaches the party inventory.</li>
     <li><strong>Design intent.</strong> Vahn owns the lower half because the game opens with Vahn alone - the early-game bag simply <em>is</em> <code>[0, 128)</code> until the party forms. Once two members are present the full 256 opens.</li>
-    <li><strong>Bounds.</strong> <code>end</code> is only ever 128 or 256. Slots outside the window exist in RAM but are invisible to add, consume, capacity and normalize alike.</li>
+    <li><strong>Bounds.</strong> <code>end</code> is only ever 128 or 256, and the span lands in <code>gp[+0x2D6]</code>. Slots outside the window exist in RAM but are out of bounds to add, find, consume and normalize alike.</li>
+  </ul>
+  <h3 id="window-live">The window, read live</h3>
+  <ul class="bullets">
+    <li><strong>A full party.</strong> A mid-game battle state with a party of three reads the window <code>(0, 256, 256)</code> over 160 contiguous occupied slots.</li>
+    <li><strong>Noa alone.</strong> The <code>terra_party_battle</code> state (Noa's opening chapter, Noa alone in the field list) reads member count <code>1</code>, roster byte <code>1</code>, story flag 20 clear and the window <code>(128, 256, 128)</code>. Her own stack sits in the upper half and Vahn's Healing Leaves stay in the lower, out of her reach. A lone Noa's Items screen and battle Item window therefore list her half only.</li>
+    <li><strong>Vahn alone.</strong> The <code>cave01</code> and <code>rikuroa</code> battle states read <code>(0, 128, 128)</code>.</li>
   </ul>
 </section>
 
@@ -141,17 +198,23 @@
     <li><strong>The pause item list.</strong> The selected row&rsquo;s payload is a bag slot index. The list hides empty slots, and nothing compacts the bag when the menu opens (the normalize helper has one call site: the party-add op, when the party becomes Vahn and Noa), so the row number and the slot number part ways as soon as a hole sits above the selection. Throw Out zeroes the slot the row names.</li>
     <li><strong>The enemy Steal.</strong> PROT 0941 is a rejection sampler over the physical array, with four rules (below). The price test is the field a shop prices a purchase from, so quest and found-only items - 96 of the 256 ids are unpriced - can never be stolen. The removal goes through the windowed consume helper: a steal that lands in the half the window does not cover announces an item the party keeps. That asymmetry is retail&rsquo;s.</li>
   </ul>
+  <p>The Steal opens with a gate and then applies its four rules. The port's <code>World::roll_cast_steal</code> reproduces all five rows:</p>
+  <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Steal rule</th><th>Retail</th></tr></thead>
+    <thead><tr><th>Steal rule</th><th>Retail</th><th>In the port</th></tr></thead>
     <tbody>
-      <tr><td>uniform draw over 256 slots, budget <code>0x400</code>, one <code>rand()</code> per rejection</td><td><code>0x801F77C4</code> loop</td></tr>
-      <tr><td>accept only <code>id &ne; 0</code>, <code>count &ne; 0</code> and a non-zero shop price</td><td><code>0x801F7884..0x801F78A4</code></td></tr>
-      <tr><td>re-draw while <code>slot &lt; window start</code> when the second party member is character 4</td><td><code>0x801F77E8</code>, floor <code>*(i16*)0x8007B5EA</code></td></tr>
-      <tr><td>the removal scans only the window and misses outside it</td><td><code>FUN_80042310</code>, miss arm <code>0x80042374</code></td></tr>
+      <tr><td>the gate: one <code>rand()</code> first, and a zero draw takes nothing</td><td><code>0x801F779C..0x801F77A4</code></td><td><code>cast_arm_ticks::steal_party_draw</code></td></tr>
+      <tr><td>uniform draw over 256 slots, budget <code>0x400</code>, one <code>rand()</code> per rejection</td><td><code>0x801F77C4</code> loop</td><td><code>cast_arm_ticks::steal_pick_bag_slot</code></td></tr>
+      <tr><td>accept only <code>id &ne; 0</code>, <code>count &ne; 0</code> and a non-zero shop price</td><td><code>0x801F7884..0x801F78A4</code></td><td>the price mask <code>roll_cast_steal</code> builds from <code>ShopItemData</code></td></tr>
+      <tr><td>re-draw while <code>slot &lt; window start</code> when the second party member is character 4</td><td><code>0x801F77E8</code> arms on <code>DAT_8007BD10[1]</code>, floor <code>*(i16*)0x8007B5EA</code></td><td>the <code>min_slot</code> argument</td></tr>
+      <tr><td>the removal scans only the window and returns <code>0x100</code> outside it</td><td><code>FUN_80042310</code>, miss arm <code>0x80042374</code></td><td><code>ItemBag::consume_returning_slot</code></td></tr>
     </tbody>
   </table>
-  <p><strong>When the bag is normalized.</strong> Once, at the join that makes the party Vahn and Noa (field op <code>0x3C</code>, member count 2, roster Vahn then Noa). That is where the two halves meet: Noa&rsquo;s solo stretch filled the upper half, and her join on Mt. Rikuroa, just before the Caruban fight, folds a Healing Leaf stack she shares with Vahn into his and closes her items up behind his.</p>
-  <p>Measured on a bag holed at slots 1, 3 and 6: the pause-list cursor stepped <code>0, 2, 4, 5, 7, 8</code> across six displayed rows and the normalize helper ran zero times. So removing by row ordinal is wrong as soon as a hole sits above the selection, and removing by item id is wrong as soon as one id occupies two slots.</p>
+  </div>
+  <p>The price is the halfword at <code>0x80074368 + id*0xC + 2</code>, the field the shop prices a purchase from. It is a shop price, not an "item table knows this id" test.</p>
+  <p><strong>When the bag is normalized.</strong> Once, at the join that makes the party Vahn and Noa. The normalize helper has exactly one call site in the dump corpus, the tail of field-VM op <code>0x3C</code> (party add) at <code>0x801E05D0</code> in PROT 0897, and two equality tests guard it: the member count <code>0x80084594</code> must read <code>2</code> (<code>0x801E05B0..0x801E05B8</code>) and the roster halfword <code>0x80084598</code> must read <code>0x0100</code>, Vahn then Noa (<code>0x801E05C0..0x801E05C8</code>). Either mismatch jumps past the call. The port's field host runs the same tail in <code>party_add</code> (<code>World::refresh_bag_window</code>, then <code>ItemBag::normalize</code>).</p>
+  <p> That is where the two halves meet: Noa&rsquo;s solo stretch filled the upper half, and her join on Mt. Rikuroa, just before the Caruban fight, folds a Healing Leaf stack she shares with Vahn into his and closes her items up behind his.</p>
+  <p>Measured on a bag holed at slots 1, 3 and 6: the pause-list cursor stepped <code>0, 2, 4, 5, 7, 8</code> across six displayed rows, never rested on a zero-id slot, and the normalize helper ran zero times. The Throw Out confirm then zeroes <code>bag[cursor*2]</code>, the pair at the slot the row named. So removing by row ordinal is wrong as soon as a hole sits above the selection, and removing by item id is wrong as soon as one id occupies two slots.</p>
 </section>
 
 <section class="doc-section" id="adjacent-divisions">
@@ -172,7 +235,14 @@
   <details class="disclosure">
     <summary>Details: reaching the leak, and the probe trap</summary>
     <div class="disclosure-body">
-      <p>The stray id lands at <code>0x80085958 + end&middot;2</code>: <code>0x80085A58</code> when <code>end = 128</code>, <code>0x80085B58</code> when <code>end = 256</code>. Demonstrating it needs a bag genuinely filled to <code>end</code> (256 slots with a multi-member party) with the hit shown to land past the guard. An execution probe at <code>pc = 0x800422BC</code> fires on <strong>every</strong> successful add, before the guard, so a hit there is not out-of-bounds evidence by itself. The two windows fail differently: the merge pass keys on the id byte, so at most 255 distinct ids can be live and the <strong>full</strong> 256-slot window always keeps a hole. The <strong>half</strong> windows are 128 slots, and the id space does not save them - the <a href="../formats/item-table.html">item-name table</a> carries 250 non-empty names over its 256 ids, so 128 distinct live ids is arithmetically reachable; what bounds the half-window case is how much of that population is obtainable while a character travels alone - a progress bound, not a capacity one, and not measured.</p>
+  <p>The stray id lands at <code>0x80085958 + end&middot;2</code>: <code>0x80085A58</code> when <code>end = 128</code>, <code>0x80085B58</code> when <code>end = 256</code>.</p>
+  <p><code>0x800859E8</code> (save block <code>+0x18A8</code>) is not "the first key-item slot"; that reading assumed the 72-slot page was the window.</p>
+  <p>Demonstrating it needs a bag genuinely filled to <code>end</code> (256 slots with a multi-member party) with the hit shown to land past the guard. An execution probe at <code>pc = 0x800422BC</code> fires on <strong>every</strong> successful add, before the guard, so a hit there is not out-of-bounds evidence by itself.</p>
+  <p>The two windows fail differently:</p>
+  <ul class="bullets">
+    <li><strong>The full 256-slot window always keeps a hole.</strong> The merge pass keys on the id byte, so at most 255 distinct ids can be live.</li>
+    <li><strong>The half windows are 128 slots, and the id space does not save them.</strong> The <a href="../formats/item-table.html">item-name table</a> <code>PTR_DAT_8007436C</code> carries 250 non-empty names over its 256 ids (only <code>0x00</code>, <code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code> and <code>0xFD</code> are blank), so 128 distinct live ids is arithmetically reachable. What bounds the half-window case is how much of that population is obtainable while a character travels alone - a progress bound, not a capacity one, and not measured.</li>
+  </ul>
     </div>
   </details>
   <details class="disclosure">
@@ -185,19 +255,46 @@
   <h2>Two use legs that are not a heal</h2>
   <p>The item-use applier <code>FUN_800402F4</code> dispatches on the effect descriptor&rsquo;s <strong>class</strong> byte, and two of its arms are not target effects.</p>
   <ul class="bullets">
-    <li><strong>The Hyper-Art books</strong> (classes 11 / 12 / 13, the Fire / Wind / Thunder Books I..III, arm <code>0x80041FB4</code>) write a character record&rsquo;s displayed-skill list. The record written is <code>class &minus; 11</code> - roster slot 0, 1 or 2 from the descriptor alone - so the picked target is never read: a Fire Book used on Noa still teaches Vahn. The descriptor&rsquo;s <code>tier</code> byte is the art id, not a book level, and the insert keeps the list ascending by id. The books are field-usable, not battle-usable. Neither the arm nor the menu validator checks whether the art is already listed, so in retail a second copy of a book lists its art twice; the engine keeps the list a set, and a save that already lists an art twice loads with the repeat dropped.</li>
-    <li><strong>The Point Card strike</strong> (class 14, arm <code>0x8004209C</code>) spends <code>min(bank, 9999)</code> of the Point Card counter as HP damage. No item row resolves to class 14; the arm is reached by id instead - battle action state <code>0x3E</code> tests for item <code>0xFE</code> (<code>0x801E4080</code>) and forces the selector to <code>0x0E</code> (<code>0x801E40C0</code>). The purse is the one a <a href="shop.html">shop</a> buy credits.</li>
+    <li><strong>The Hyper-Art books</strong> (classes 11 / 12 / 13, the Fire / Wind / Thunder Books I..III, arm <code>0x80041FB4</code>) write a character record&rsquo;s displayed-skill list.
+      <ul class="bullets">
+        <li>The record written is <code>class &minus; 11</code> - roster slot 0, 1 or 2 from the descriptor alone - so the picked target is never read: a Fire Book used on Noa still teaches Vahn.</li>
+        <li>The books are item ids <code>0x8F..=0x97</code>, and the list they write is the record&rsquo;s <code>+0x185</code> (count) / <code>+0x186</code> (ids), not any live battle field. The roster slot comes from <code>addiu v1,v1,-0xb</code> at <code>0x80041FC0</code>.</li>
+        <li>The descriptor&rsquo;s <code>tier</code> byte is the art id, not a book level, so the three lines do not share a tier space: Fire and Thunder I / II carry <code>3</code> / <code>2</code>, Wind I / II carry <code>5</code> / <code>4</code>, and all three line IIIs carry <code>1</code>. Reading <code>tier</code> as a level inverts the numbering.</li>
+        <li>The insert keeps the list ascending by id: the loop at <code>0x80041FFC..0x8004202C</code> moves an entry up only while the new id compares lower.</li>
+        <li>The books are field-usable, not battle-usable: the shipped descriptors carry flag byte <code>0x83</code>.</li>
+        <li>Out of battle the arm raises a "learned" notification (<code>jal 0x80035C00</code>), skipped when the game-mode word <code>0x8007B83C</code> reads <code>0x15</code>. The engine surfaces it as the <code>ItemOutcome::ArtLearned</code> that <code>World::use_item</code> returns; the Items screen opens menu window 8 on it, framed like every menu window (<code>legaia_engine_ui::pause_menu::menu_notice_chrome</code>, which both hosts draw under the text).</li>
+        <li>Neither the arm nor the menu validator <code>FUN_8003FB10</code> (whose class <code>0x0B..0x0D</code> arm tests only that the target is roster slot <code>class - 0x0B</code>) checks whether the art is already listed, so in retail a second copy of a book lists its art twice. The scripted grants avoid this by asking <code>4C 8D</code> first. The engine keeps the list a set: a book whose art is already listed reports it at its position and inserts nothing, and a save that already lists an art twice loads with the repeat dropped (<code>DisplayedSkillList::dedup</code>, in <code>World::load_party</code>).</li>
+        <li>Ports: <code>legaia_engine_battle_vm::battle_action::selector_insert_displayed_skill</code> for the insert, <code>World::use_item</code> for the seat. The record-side capture and the menu reader are on <a href="level-up.html#arts-book-skill-list">level-up</a>.</li>
+      </ul>
+    </li>
+    <li><strong>The Point Card strike</strong> (class 14, arm <code>0x8004209C</code>) spends <code>min(bank, 0x270F)</code> (9999) of the Point Card counter <code>_DAT_800845B4</code> and applies it as HP damage, with the cast band&rsquo;s usual kill-capable clamp.
+      <ul class="bullets">
+        <li>No retail item row resolves to class 14: decoding all 256 static item rows through the effect descriptors finds zero class-14 descriptors. A catalog sweep keyed on the descriptor therefore finds no carrier.</li>
+        <li>The arm is reached by id instead. Battle action state <code>0x3E</code> tests <code>actor[+0x1DF] == 0xFE</code> (<code>0x801E4080</code>) and forces the selector <code>actor[+0x1E8] = 0x0E</code> (<code>0x801E40C0</code>), so the Point Card - item <code>0xFE</code>, descriptor <code>01 00 C4 41</code>, one enemy, battle-only - runs it.</li>
+        <li>Port: <code>legaia_engine_battle_vm::battle_action::selector_point_card</code> against <code>World::minigames.point_card</code>, the same purse a <a href="shop.html">shop</a> buy credits.</li>
+      </ul>
+    </li>
   </ul>
 </section>
 
 <section class="doc-section" id="engine-port">
   <h2>In the port</h2>
-  <p>The engine keeps the bag as an <code>ItemBag</code> over retail&rsquo;s own 256-slot array: <code>(id, count)</code> pairs in slot order, holes included, with the active window installed over them. The slot arithmetic lives once in <code>legaia_save::retail_inventory</code>, so the preservation tooling and the running engine share each routine. Id-addressed consumers (menu pages, <code>GIVE_ITEM</code>, buy / sell, the battle Item arm) use a map-shaped adapter over the array.</p>
+  <p>The engine keeps the bag as <code>PartyState::inventory</code>, an <code>ItemBag</code> (<code>crates/engine-menus/src/item_bag.rs</code>) over retail&rsquo;s own 256-slot array: <code>(id, count)</code> pairs in slot order, holes included, with the active window installed over them. <code>World::tick</code> reselects the window off the party each frame by window setup&rsquo;s rule, so a lone character before story flag 20 sees their half.</p>
+  <p>The slot arithmetic is not implemented a second time there. It lives once in <code>legaia_save::retail_inventory</code>, so the preservation tooling (<code>save-tool items</code>) and the running engine share one copy of each routine.</p>
+  <p>Most consumers address the bag by <strong>id</strong>: the pause menu&rsquo;s filtered pages, <code>GIVE_ITEM</code>, buy / sell, the battle Item arm. <code>ItemBag</code> keeps a map-shaped adapter (<code>get</code> / <code>insert</code> / <code>entry</code> / <code>remove</code> / <code>len</code>) over the array for them. What the array gives underneath:</p>
   <ul class="bullets">
-    <li><strong>Rows carry slots.</strong> The pause list and bag rows carry their slot, and Use, Throw Out and the shop&rsquo;s sell list remove through the by-slot consume, which zeroes the id in place and leaves the hole.</li>
-    <li><strong>Steal reproduces all four rules</strong>, including the draw-vs-removal asymmetry.</li>
-    <li><strong>Saves keep slot order.</strong> The engine save carries the whole array, holes intact, as an optional block beside the compact item list; a file without it seeds densely from the list. Lifting a retail save reads the whole <code>0x200</code>-byte span, not the 72-slot page.</li>
+    <li><strong>Iteration is slot order</strong>, the order the menu pages and the sell list walk.</li>
+    <li><strong>A hole is expressible.</strong> <code>id == 0</code> is the free sentinel and a live id with a zero count survives, which is retail&rsquo;s occupancy rule.</li>
+    <li><strong>The window is expressible.</strong> <code>find</code> / <code>add</code> / <code>consume</code> / <code>normalize</code> all scan <code>[gp[+0x2D2], gp[+0x2D4])</code>, so a solo character&rsquo;s half-bag behaves as the selector makes it behave.</li>
   </ul>
+  <h3>Rows carry slots</h3>
+  <p>The port carries the slot on the row (<code>engine-core::world::BagRow::slot</code>, and <code>PauseItemRow::slot</code> on the pause screen) and removes through the by-slot consume helper (<code>ItemBag::consume_slot</code>, the port of <code>FUN_80043048</code>), which zeroes the id byte in place and leaves the hole. Use, Throw Out and the shop&rsquo;s sell list all take that path. A host that built its rows without a slot-indexed bag keeps the id-addressed fallback.</p>
+  <p>The enemy Steal is the reason the array shape matters: <code>World::roll_cast_steal</code> reproduces its gate and all four rules (<a href="#slot-order">table above</a>), including the draw-vs-removal asymmetry.</p>
+  <h3 id="expansion-pack-items">Expansion-pack items live beside the bag</h3>
+  <p>An <a href="../reference/glossary.html#t-expansion-pack">expansion pack</a>&rsquo;s items never enter this array. The id space is full, so pack items live in the pack&rsquo;s own store beside it and save with the pack&rsquo;s progress (<a href="../formats/expansion-pack-items.html">pack items</a>). During a fight, a pack drop, steal or Item row borrows one of the five unnamed ids (<code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code>, <code>0xFD</code>) as an alias, and a grant or consume of an alias goes to the pack store, never to a slot here.</p>
+  <h3 id="slot-order-in-a-save">Saves keep slot order</h3>
+  <p><code>SaveExt::item_slots</code> carries the array itself - 256 <code>(id, count)</code> pairs, slot order, holes intact - beside the compact <code>inventory</code> list that the v1 prelude carries. The engine save format writes it as the optional <code>LGX6</code> block; a file without one seeds densely from the list.</p>
+  <p>On the retail side, <code>SaveFile::from_retail_sc_block</code> lifts the <strong>whole</strong> <code>0x200</code>-byte span, not the 72-slot consumable page. A played-through bag runs well past slot 71: a three-member mid-game card reads 160 occupied slots.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -217,7 +314,8 @@
       <tr><td>live read</td><td>three-member mid-game state</td><td>window <code>(0, 256, 256)</code>, 160 contiguous occupied slots - more than any 72-slot model allows</td></tr>
     </tbody>
   </table>
-  <p>Cheat-device names (<em>Have 99 Items</em>, <em>Item Modifier</em>) are third-party anchors on the same region; the <em>Have 99 Items</em> range covers 72 slots because that is the page it targeted. Per-cell detail: <a href="../reference/memory-map.html">memory map</a>.</p>
+  <p>The live cross-checks sit beside a menu-overlay sweep of all 129 functions (<code>dump_menu_inventory_refs.py</code>); the Throw Out pair sits inside PROT 0899&rsquo;s clean-copy prefix (<code>ghidra/scripts/funcs/overlay_menu_801d8734.txt</code>).</p>
+  <p>Cheat-device names (<em>Have 99 Items</em>, <em>Item Modifier</em>) are third-party anchors on the same region, not engine facts; the <em>Have 99 Items</em> code covers <code>0x80085958..0x800859E8</code>, 72 slots, because that is the general-items display page it targeted. Per-cell detail: <a href="../reference/memory-map.html#0x80085958---item-inventory">memory map</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">

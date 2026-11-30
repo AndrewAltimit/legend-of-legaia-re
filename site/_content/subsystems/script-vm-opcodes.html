@@ -1,0 +1,937 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">script-vm</a> &middot; script-vm-opcodes</div>
+  <h1>Field VM opcode reference: <code>0x21</code> to <code>0x42</code></h1>
+  <p class="lede">The entry-by-entry reference for the opcodes of Legend of Legaia&rsquo;s field script interpreter, the bytecode machine that runs every NPC, door, chest and cutscene outside battle. Each opcode from <code>0x21</code> to <code>0x4F</code> is listed with its operand bytes, what it does in the retail game, the mistakes its bytes invite, the addresses the reading rests on and the Rust symbol that ports it. The reference is in two halves: this page carries how to read an entry and opcodes <code>0x21</code> to <code>0x42</code>; <a href="script-vm-opcodes-2.html">the second half</a> carries <code>0x43</code> to <code>0x4F</code> and closes with the table of every branch encoding. Read the <a href="script-vm.html">field script VM tour</a> first: it explains what a script, a context and a slice are, and this page uses those words without rebuilding them.</p>
+</header>
+
+<section class="doc-section" id="pages">
+  <h2>Where this page sits</h2>
+  <p>The field script VM is documented on these pages. The first is the tour and stands alone; the others are reference.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><a href="script-vm.html">Field / event script VM</a></td><td>The tour: what a script is, where scripts live on the disc, how a touch starts one, the opcode table at a glance, how dialogue works without an opcode.</td></tr>
+      <tr><td><a href="script-vm-internals.html">Script VM internals</a></td><td>Scheduling, the dispatcher&rsquo;s prelude, the context struct, the BGM id table, helper functions and how to read the dump.</td></tr>
+      <tr><td><a href="script-vm-dialogue.html">Dialogue</a></td><td>How a talk runs without a dialogue opcode: the interaction pipeline and its cursor.</td></tr>
+      <tr><td><strong>Opcode reference</strong> (this page)</td><td>Every opcode <code>0x21</code>..<code>0x4F</code> with its operands, sub-ops, traps and provenance, and the branch encodings.</td></tr>
+      <tr><td><a href="script-vm-opcodes-2.html">Opcodes <code>0x43</code> to <code>0x4F</code></a></td><td>The second half of the opcode reference, and the branch encodings.</td></tr>
+      <tr><td><a href="script-vm-menuctrl.html">Op <code>0x4C</code> dispatchers</a></td><td>The one opcode too large for this page: sixteen sub-dispatchers selected by a nibble.</td></tr>
+      <tr><td><a href="script-vm-flag-bank.html">The story-flag bank</a></td><td>Bytes <code>0x50</code>..<code>0x7F</code>: the persistent flag bank&rsquo;s SET / CLEAR / TEST ops and what the shipped scripts do with them.</td></tr>
+      <tr><td><a href="script-vm-overlay-0897.html">Field overlay support functions</a></td><td>The routines of the field overlay that the opcodes call into: sub-screens, command loops, panel renderers.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="reading">
+  <h2>How to read an entry</h2>
+  <p>The interpreter is one retail function, <code>FUN_801DE840</code>, in the field code overlay (PROT entry 0897; an overlay is code the game loads into RAM instead of keeping it in the main executable <code>SCUS_942.54</code>). One call to it executes one instruction and returns the new program counter. Everything on this page is a description of one branch of that function. The entries use the following conventions.</p>
+  <dl class="kv terms">
+    <dt>Encoding</dt>
+    <dd>The instruction&rsquo;s bytes in stream order, opcode first: <code>23 x z</code> is three bytes. A <code>lo hi</code> pair is a little-endian halfword (<code>lo + hi * 0x100</code>). A typed operand such as <code>d:u16</code>, <code>v:s16</code> or <code>idx:i16</code> is an unsigned or signed halfword; the signed ones are read through the unaligned signed-16 reader <code>FUN_8003CE9C</code>. The widths given are for the plain encoding.</dd>
+    <dt>Cross-context form</dt>
+    <dd>An opcode byte with bit <code>0x80</code> set acts on another actor. One extra byte follows the opcode and names the target; the operands come after it, so the instruction is one byte longer. <code>A2</code> is op <code>0x22</code> in this form, <code>B1</code> is <code>0x31</code>, <code>C7</code> is <code>0x47</code>. Target <code>F8</code> is the player and <code>FB</code> is the scene&rsquo;s system script; any other value is a script id. The page also calls this the <em>extended</em> form. The lookup and its refusals are on <a href="script-vm-internals.html">the internals page</a>.</dd>
+    <dt>PC, entry PC, PC delta</dt>
+    <dd>The PC is a byte offset into the script. Every arm leaves through a shared epilogue after adding its own width to the PC register <code>s8</code>, usually in a branch-delay slot; &ldquo;PC += 3&rdquo; and &ldquo;exits with <code>addiu s8,s8,3</code>&rdquo; are that width. Register <code>s4</code> keeps the PC the call was entered with.</dd>
+    <dt>Halts at PC, waits, spins</dt>
+    <dd>An arm that cannot complete restores the entry PC (the idiom is <code>move s8,s4</code> at <code>0x801DEE4C</code>) and returns. The same instruction then runs again on the next frame. There is no separate blocked state: a wait is an instruction that keeps returning its own offset.</dd>
+    <dt>Arm</dt>
+    <dd>One branch of the dispatcher&rsquo;s switch: the code that handles one opcode, or one case inside an opcode that switches again.</dd>
+    <dt>Sub-op</dt>
+    <dd>The case an operand selects inside such an opcode. Depending on the opcode the selector is a whole operand byte (<code>0x43</code>, <code>0x49</code>, <code>0x4E</code>), a nibble of one (<code>0x34</code>, <code>0x4C</code>) or a bit field (<code>0x45</code>, <code>0x36</code>). &ldquo;Sub-1&rdquo; is sub-op 1.</dd>
+    <dt>Context, <code>ctx[+0x10]</code></dt>
+    <dd>The per-script state record the instruction runs on, and a field of it at that byte offset. The fields are listed under <a href="script-vm-internals.html#context-struct">the context struct</a>. Two pointers recur: <code>_DAT_8007C364</code> is the player&rsquo;s context, which many arms compare against to pick a player path, and <code>_DAT_801C6EA4</code> is the current scene record.</dd>
+    <dt>Halt bit</dt>
+    <dd>Bit <code>0x400</code> of the context flag word <code>+0x10</code>. An actor carrying it is in the middle of a walk, turn or jump, and cross-context instructions aimed at it wait.</dd>
+    <dt><code>P1[7]</code>, <code>+0x93</code></dt>
+    <dd>Record 7 of partition 1 of a scene&rsquo;s script asset (the MAN). Partition 0 holds object records such as doors, partition 1 the placed actors (record 0 is the scene&rsquo;s system script), partition 2 the cutscene records. A <code>+0x93</code> after a record is a byte offset into that record. Scene names in code font (<code>town01</code>, <code>cave01</code>) are the disc&rsquo;s own scene labels.</dd>
+    <dt>Addresses</dt>
+    <dd>An address in <code>0x801D....</code> / <code>0x801E....</code> given for an arm is inside <code>FUN_801DE840</code>. In its dump, <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>, a <code>func_0x80xxxxxx</code> name is a call into <code>SCUS_942.54</code> and a <code>FUN_801xxxxx</code> name is a sister function inside the overlay.</dd>
+    <dt>Clean site</dt>
+    <dd>An occurrence of an instruction that a decode of the shipped scripts reaches at a real opcode boundary. The counts come from the census tool <code>asset field-op-census</code>.</dd>
+    <dt>Grade</dt>
+    <dd>How a statement is known: <em>disassembly</em> (read off the instructions) or <em>capture</em> (measured in a running retail game under an emulator).</dd>
+    <dt>Port</dt>
+    <dd>The Rust symbol in this project&rsquo;s engine that implements the behaviour.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="opcode-reference">
+  <h2>Opcode ranges</h2>
+  <p>The opcodes are grouped as the dispatcher groups them. Each group below opens with a table of its opcodes; an opcode whose behaviour needs more than a row has its own heading under the group.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Opcodes</th><th>Group</th><th>What is in it</th></tr></thead>
+    <tbody>
+      <tr><td><code>21</code> <code>24</code> <code>25</code> <code>48</code></td><td><a href="#shared-nop-cluster">Markers</a></td><td>Four bytes that share one do-nothing handler.</td></tr>
+      <tr><td><code>22</code> <code>23</code> <code>26</code></td><td><a href="#0x22-0x26-action--control-flow">Action and control flow</a></td><td>Play a clip, teleport to a tile, jump.</td></tr>
+      <tr><td><code>2B</code>..<code>33</code></td><td><a href="#0x2b-0x33-flag-manipulation-triplets">Flag triplets</a></td><td>Set, clear and wait on a bit, in three flag words.</td></tr>
+      <tr><td><code>34</code> <code>35</code> <code>36</code></td><td><a href="#0x34-0x36-effects-music-scene-transitions">Effects, music, sound</a></td><td><a href="#0x34-effect-nibble-dispatched">EFFECT</a>, <a href="#0x35-bgm">BGM</a>, <a href="#0x36-sound_cue">SOUND_CUE</a>.</td></tr>
+      <tr><td><code>37</code>..<code>42</code></td><td><a href="#0x37-0x42-yield-sound-rpg-state-dialog-jump">Motion, party state, warps, jumps</a></td><td>The <a href="#0x37--0x41--0x47-yield-family-motion-ops">motion ops</a>, <a href="#0x39-give_item">GIVE_ITEM</a>, <a href="#0x3e-scripted-battle-op0--100">scripted battle</a>, <a href="#0x3e-warp-mode-24-minigame-door-warp">minigame warp</a>, <a href="#0x3f-scene_change-named-warp">SCENE_CHANGE</a>, COND_JMP.</td></tr>
+      <tr><td><code>43</code></td><td><a href="script-vm-opcodes-2.html#0x43-actor_ctrl---sub-dispatcher">ACTOR_CTRL</a></td><td>Arc jumps, camera-register ramps, the break-up deformation, screen widgets, a VRAM copy.</td></tr>
+      <tr><td><code>44</code>..<code>4F</code></td><td><a href="script-vm-opcodes-2.html#0x44-0x4f-record-spawn--camera--render--state--move-block">Spawn, camera, state</a></td><td><a href="script-vm-opcodes-2.html#0x44-spawn_record">SPAWN_RECORD</a>, <a href="script-vm-opcodes-2.html#0x49-state_resume">STATE_RESUME</a>, <a href="script-vm-opcodes-2.html#0x4e-inventory_cmp">INVENTORY_CMP</a> and the single-row ops.</td></tr>
+      <tr><td><code>45</code></td><td><a href="script-vm-opcodes-2.html#0x45-camera-arm-widths">CAMERA</a></td><td>The four arms, their widths, and how a scripted shot is released.</td></tr>
+      <tr><td><code>4C</code></td><td><a href="script-vm-opcodes-2.html#0x4c-menu_ctrl---outer-nibble-dispatch">MENU_CTRL</a></td><td>An outline; the bodies are on their own page.</td></tr>
+      <tr><td>-</td><td><a href="script-vm-opcodes-2.html#branch-encodings">Branch encodings</a></td><td>Every arm that moves the PC anywhere but past itself, and every arm that waits.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Bytes <code>0x50</code>..<code>0x7F</code> are the story-flag ops and are on <a href="script-vm-flag-bank.html">the flag-bank page</a>. Any other opcode value, after the <code>0x80</code> bit is masked off, has no arm and halts at PC.</p>
+  <p>Two stream elements are not opcodes at all: a <code>0x1F</code> text segment and a <code>0x27</code>..<code>0x2A</code> picker sit between instructions, and <a href="script-vm.html#dialogue">field dialogue</a> is built from them.</p>
+</section>
+
+<section class="doc-section" id="shared-nop-cluster">
+  <h2>Markers: four opcodes with one empty handler</h2>
+  <p>Four opcode bytes share one handler, and it does nothing but step the PC by one. The dispatcher gives them no meaning. The <em>runners</em>, the loops that call the dispatcher, read three of the four as markers.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Encoding</th><th>Dispatcher</th><th>Marker role for the runner</th></tr></thead>
+    <tbody>
+      <tr id="op-0x21"><td><code>0x21</code></td><td>1 byte</td><td>PC += 1</td><td>An executed <code>0x21</code> ends the slice and the engagement.</td></tr>
+      <tr id="op-0x24"><td><code>0x24</code></td><td>1 byte</td><td>PC += 1</td><td>A record whose first opcode is <code>0x24</code> gets its spawn section pre-run at scene load.</td></tr>
+      <tr id="op-0x25"><td><code>0x25</code></td><td>1 byte</td><td>PC += 1</td><td>The same as <code>0x24</code>.</td></tr>
+      <tr id="op-0x48"><td><code>0x48</code></td><td>1 byte</td><td>PC += 1</td><td>None on this page&rsquo;s evidence.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The slice, the engagement and the spawn-section pre-run are explained under <a href="script-vm.html#how-it-works">per-frame scheduling</a> on the tour. The routine that classifies where a dialogue ends steps over <code>0x48</code> the way it steps over <code>0x24</code> and <code>0x25</code>.</p>
+</section>
+
+<section class="doc-section" id="0x22-0x26-action--control-flow">
+  <h2><code>0x22</code>-<code>0x26</code>: action and control flow</h2>
+  <p>Three opcodes: start an animation clip, put the actor on a tile, and jump.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Mnemonic</th><th>Encoding</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x22</code></td><td><code>EXEC_MOVE</code></td><td><code>[22, move_id]</code></td><td>Start clip <code>move_id</code> on the context. <a href="#op-0x22">Detail</a>.</td></tr>
+      <tr><td><code>0x23</code></td><td><code>MOVE_TO</code></td><td><code>[23, x_byte, z_byte]</code></td><td>Teleport the context to a grid position. PC += 3. <a href="#op-0x23">Detail</a>.</td></tr>
+      <tr><td><code>0x26</code></td><td><code>JMP_REL</code></td><td><code>[26, lo, hi]</code></td><td>Unconditional relative jump. <a href="#op-0x26">Detail</a>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="op-0x22"><code>0x22</code> EXEC_MOVE: play a clip</h3>
+  <p>The op schedules move-table playback on the current context. Despite the name, what it starts is an animation clip, not move-VM bytecode.</p>
+  <ol class="seq">
+    <li>It sets <code>ctx[+0x5C] = move_id</code> and <code>ctx[+0x5E] = 0xFFFE</code>.</li>
+    <li>It calls <code>func_0x800204F8(ctx)</code>, the <strong>clip driver</strong>, which binds clip <code>move_id</code> from the scene&rsquo;s ANM clip bank. The bank is <code>_DAT_8007B888</code>, the buffer retail calls &ldquo;MOVE&rdquo;; see <a href="../formats/mdt.html">MDT</a> and <a href="../formats/anm.html#binding-a-clip">binding a clip</a>.</li>
+  </ol>
+  <p>The player path has two special cases: bit <code>0x1000000</code> of <code>+0x10</code> (move chaining), and <code>move_id == 99</code> (auto-cancel).</p>
+
+  <h3 id="op-0x23"><code>0x23</code> MOVE_TO: teleport to a tile</h3>
+  <p>Each operand byte is a tile index with a half-tile flag. The world coordinate is <code>(b &amp; 0x7F) * 0x80 + 0x40</code>, plus <code>0x40</code> more if the byte&rsquo;s high bit is set.</p>
+  <p>Any context, the player&rsquo;s included, may then take its height from the floor: the floor sample <code>FUN_80019278</code> is stored into <code>+0x16</code>. The sample never runs when <code>+0x10</code> carries <code>0x20000000</code>. Otherwise it runs when <code>+0x10</code> carries either bit of <code>0x20200</code>, or when the per-scene MAN flag <code>_DAT_8007B6A8</code> is set.</p>
+  <p class="provenance"><code>0x801DEC28..0x801DEC68</code>. Port: <code>dispatch_leaves::op23_refloors</code>.</p>
+  <p>After that the two paths differ:</p>
+  <ul class="bullets">
+    <li><strong>Player path.</strong> The context is the one the player pointer <code>_DAT_8007C364</code> names; the test is an identity compare at <code>0x801DEC7C</code>. It calls <code>func_0x80017EC8</code> (camera / scroll) and writes no tile bytes.</li>
+    <li><strong>NPC path.</strong> It stores the two tile bytes (<code>&amp; 0x7F</code>) at <code>+0x8C</code> / <code>+0x8D</code>, zeroes <code>+0x8B</code>, and calls <code>FUN_801D81E0</code> and <code>FUN_801D79E8</code>. The second is the per-actor visibility cull (<a href="motion-vm.html">motion VM</a>).</li>
+  </ul>
+
+  <h3 id="op-0x26"><code>0x26</code> JMP_REL: relative jump</h3>
+  <p><code>PC = pc_offset + 1 + (lo + hi * 0x100)</code>, always taken. The sum wraps at 16 bits, so <code>26 FF FF</code> lands on itself; records park on it.</p>
+</section>
+
+<section class="doc-section" id="0x2b-0x33-flag-manipulation-triplets">
+  <h2><code>0x2B</code>-<code>0x33</code>: three flag words, each with set, clear and wait</h2>
+  <p>This is the cleanest group. Three separate banks of one-bit flags each have a set op, a clear op and a test op. The test never branches: it holds the script on the instruction until the bit has the value it wants.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Bank</th><th>Word</th><th>Width</th><th>Conventional role</th></tr></thead>
+    <tbody>
+      <tr><td>Local (<code>LFLAG</code>)</td><td><code>ctx[+0x62]</code></td><td>16 bits</td><td>Per-script local flags: sub-routine state, conditional dialogue branches. Also the clip-control word (below).</td></tr>
+      <tr><td>Global (<code>GFLAG</code>)</td><td><code>_DAT_1F800394</code></td><td>32 bits</td><td>Global story flags that persist across script runs. The word is in the PlayStation scratchpad, which makes it cheap to access.</td></tr>
+      <tr><td>Context (<code>CFLAG</code>)</td><td><code>ctx[+0x10]</code></td><td>32 bits</td><td>Script context flags: halt state, move-chain state, render-gate state.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The scratchpad word is transient: it is not part of a save, and some of its bits are engine state rather than script state (bit 22, for one, enables the per-frame camera-zone re-query).</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Mnemonic</th><th>Encoding</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr id="op-0x2b"><td><span id="op-0x2B"></span><code>0x2B</code></td><td><code>LFLAG_SET</code></td><td><code>[2B, bit]</code></td><td><code>ctx[+0x62] |= 1 &lt;&lt; (bit &amp; 0x1F)</code></td></tr>
+      <tr id="op-0x2c"><td><span id="op-0x2C"></span><code>0x2C</code></td><td><code>LFLAG_CLR</code></td><td><code>[2C, bit]</code></td><td><code>ctx[+0x62] &amp;= ~(1 &lt;&lt; (bit &amp; 0x1F))</code></td></tr>
+      <tr id="op-0x2d"><td><span id="op-0x2D"></span><code>0x2D</code></td><td><code>LFLAG_TST</code></td><td><code>[2D, bit]</code></td><td>If <code>ctx[+0x62] &amp; (1 &lt;&lt; bit)</code> is 0, return <code>pc_offset</code> (halt); else continue.</td></tr>
+      <tr id="op-0x2e"><td><span id="op-0x2E"></span><code>0x2E</code></td><td><code>GFLAG_SET</code></td><td><code>[2E, bit]</code></td><td><code>_DAT_1F800394 |= 1 &lt;&lt; (bit &amp; 0x1F)</code></td></tr>
+      <tr id="op-0x2f"><td><span id="op-0x2F"></span><code>0x2F</code></td><td><code>GFLAG_CLR</code></td><td><code>[2F, bit]</code></td><td><code>_DAT_1F800394 &amp;= ~(1 &lt;&lt; (bit &amp; 0x1F))</code></td></tr>
+      <tr id="op-0x30"><td><code>0x30</code></td><td><code>GFLAG_TST</code></td><td><code>[30, bit]</code></td><td>Hold the PC while <code>_DAT_1F800394 &amp; (1 &lt;&lt; bit)</code> is set; advance once it is clear.</td></tr>
+      <tr id="op-0x31"><td><code>0x31</code></td><td><code>CFLAG_SET</code></td><td><code>[31, bit]</code></td><td><code>ctx[+0x10] |= 1 &lt;&lt; (bit &amp; 0x1F)</code></td></tr>
+      <tr id="op-0x32"><td><code>0x32</code></td><td><code>CFLAG_CLR</code></td><td><code>[32, bit]</code></td><td><code>ctx[+0x10] &amp;= ~(1 &lt;&lt; (bit &amp; 0x1F))</code></td></tr>
+      <tr id="op-0x33"><td><code>0x33</code></td><td><code>CFLAG_TST</code></td><td><code>[33, bit]</code></td><td>Hold the PC while <code>ctx[+0x10] &amp; (1 &lt;&lt; bit)</code> is set; advance once it is clear.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Six details sit behind those rows:</p>
+  <ul class="bullets">
+    <li><strong>The local bank ignores bits 16 and up.</strong> The shift is a 32-bit <code>sllv</code> but the store is a 16-bit <code>sh</code>. A bit of 16 or more sets nothing with <code>0x2B</code>, clears nothing with <code>0x2C</code>, and always reads clear with <code>0x2D</code>.</li>
+    <li><strong>The three tests do not share a polarity.</strong> <code>0x2D</code> waits for its bit to be <em>set</em>. <code>0x30</code> and <code>0x33</code> wait for theirs to be <em>clear</em>.</li>
+    <li><strong><code>0x30</code> borrows <code>0x33</code>&rsquo;s code.</strong> It is a busy-wait with <code>0x33</code>&rsquo;s polarity: <code>0x801DEE14</code> loads the scratchpad word and joins <code>0x33</code>&rsquo;s test at <code>0x801DEE3C</code>.</li>
+    <li><strong><code>0x33</code>&rsquo;s wait</strong> is at <code>0x801DEE2C..0x801DEE54</code>: <code>s8 += 2</code>, a <code>beq</code> on a zero mask takes the advance, and a set bit restores the entry PC <code>s4</code>.</li>
+    <li><strong><code>0x31</code> with bit 8 does not set a bit.</strong> It copies <code>ctx[+0x26]</code> to <code>ctx[+0x5A]</code> and returns immediately.</li>
+    <li><strong><code>0x32</code> with bit <code>0x400</code></strong> (clearing the halt bit) is the only opcode that bypasses the halt check the dispatcher&rsquo;s prelude applies to cross-context instructions. It is how a script un-halts an actor that is halted.</li>
+  </ul>
+
+  <h3 id="lflag-spin"><code>0x2D</code> is a spin, not an end</h3>
+  <p>The local word <code>ctx[+0x62]</code> has a second reader. It is also the <strong>clip-control word</strong> that the actor tick <code>FUN_800204F8</code> reads, with bits for hold, clamp, reverse, end and restart; the bit table is on the <a href="field-locomotion.html">field locomotion</a> page, in its account of how a bind script drives a door&rsquo;s swing. Bit <code>8</code> (<code>0x0100</code>) is the &ldquo;end&rdquo; flag, and that tick <em>latches</em> it when a clip cursor reaches an end.</p>
+  <p>So one triple of cross-context instructions recurs throughout the shipped scripts:</p>
+<pre><code>A2 &lt;target&gt; &lt;clip&gt;   ; SET_ANIM on the target actor
+AC &lt;target&gt; 08       ; clear the end latch
+AD &lt;target&gt; 08       ; spin here until the tick sets it again</code></pre>
+  <p>It means &ldquo;play it, and wait for it&rdquo;. The dispatcher returns at that PC every frame and the caller re-enters until the latch lands. The caller is <code>FUN_80039B7C</code> for a dialogue record and <code>FUN_80021DF4</code>&rsquo;s list walk for a live actor.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The return is a yield</p>
+    <p>A host that reads the unchanged PC as &ldquo;this script is finished&rdquo; truncates every scripted gesture beat at its first wait.</p>
+  </aside>
+  <p>Who raises the latch depends on the target:</p>
+  <ul class="bullets">
+    <li>Doors and cupboards reach the latch through the prop&rsquo;s own <code>PropAnim</code> tick.</li>
+    <li>An NPC conversation that pokes the <strong>player</strong> channel (<code>0xF8</code>) needs the player&rsquo;s clip player to be the one that latches. Port: <code>engine-field::inline_dialogue</code>. The flow this gates is the inn&rsquo;s, described under <a href="inn.html#trigger">the trigger</a> on the inn page.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="0x34-0x36-effects-music-scene-transitions">
+  <h2><code>0x34</code>-<code>0x36</code>: effects, music and sound</h2>
+  <p>These three opcodes are sub-dispatchers: an operand selects a sub-command, and the sub-commands have little in common beyond their subject. <code>0x34</code> spawns visual effects, <code>0x35</code> controls the background music, and <code>0x36</code> is sound in every arm despite an old label that called it a scene fade.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Mnemonic</th><th>Encoding</th><th>Selector</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x34</code></td><td><a href="#0x34-effect-nibble-dispatched"><code>EFFECT</code></a></td><td>2 to 13 bytes, plus a data block</td><td><code>op0 &gt;&gt; 4</code></td></tr>
+      <tr><td><code>0x35</code></td><td><a href="#0x35-bgm"><code>BGM</code></a></td><td><code>[35, lo, hi, sub]</code></td><td>the third operand byte</td></tr>
+      <tr><td><code>0x36</code></td><td><a href="#0x36-sound_cue"><code>SOUND_CUE</code></a></td><td><code>[36, lo0, hi0, lo1, hi1]</code></td><td>bit 15 of the first halfword, then a sub-op</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="0x34-effect-nibble-dispatched"><span id="op-0x34"></span><code>0x34</code> EFFECT: four sub-ops on the high nibble</h3>
+  <p>The high nibble of the first operand, <code>op0 &gt;&gt; 4</code>, selects the sub-op.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Sub</th><th>Encoding</th><th>Width</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>[34, op0, r, g, b, intensity_lo, intensity_hi]</code></td><td>7 bytes</td><td>Effect-global colour and intensity setup.</td></tr>
+      <tr><td>1</td><td><code>[34, 1x, r, g, b, ext_w: s16, ext_h: s16, lift: s16, 2 unread]</code></td><td>13 bytes, 14 extended</td><td><strong>Attached light</strong> spawn. A spawn also consumes a following <code>0x40</code> block.</td></tr>
+      <tr><td>2</td><td><code>[34, 2N]</code></td><td>2 bytes</td><td><strong>Re-script the attached light.</strong> The byte after is peeked, not consumed.</td></tr>
+      <tr><td>3</td><td>-</td><td>4 bytes</td><td>Play a 3D animation at the actor.</td></tr>
+      <tr><td>4..=15</td><td>-</td><td>-</td><td>No arm; halts at PC.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h4 id="op-34-sub-0">Sub-0: the colour fade setup</h4>
+  <p>Sub-0 rewrites the colour-mode globals <code>_DAT_8007BCCC..BCE0</code> with a colour and an intensity. The fade pipeline that consumes them is gated on <code>_DAT_1F800394 &amp; 0x800000</code>.</p>
+
+  <h4 id="op-34-sub-2">Sub-2: give an existing light a new script</h4>
+  <p>The arm at <code>0x801E001C..0x801E0098</code> walks the actor list <code>_DAT_8007C354</code> for a light (an actor whose handler is <code>FUN_801E4470</code>) whose <code>+0x90</code> is the context&rsquo;s actor.</p>
+  <ul class="bullets">
+    <li><strong>A light is found and the next byte is a <code>0x40</code> block header.</strong> The light&rsquo;s <code>+0x94</code> is pointed at the block body, <code>+0x9E</code> and <code>+0x9C</code> are zeroed, and the PC steps past the block (<code>pc + 4 + len</code>).</li>
+    <li><strong>No light is found.</strong> The op advances by its own two bytes and the block then runs as op <code>0x40</code>, which skips itself.</li>
+  </ul>
+  <p>There is no yield either way: both arms leave through <code>0x801DF098</code> (<code>s8 += 2</code>). The disc carries 465 clean sites in 43 scenes, and <code>B4 F8 20</code>, on the player&rsquo;s light, is the commonest of them.</p>
+  <p class="provenance">Port: <code>World::rescript_field_attached_light</code>.</p>
+
+  <h4 id="op-34-sub-3">Sub-3: spawn a scene-local 3D animation</h4>
+  <p>Sub-3 calls <code>func_0x800252EC(operand1+1, ctx+0x14, ctx+0x24)</code>. That routine looks up an offset in the buffer at <code>_DAT_8007B8D0</code> using <code>*(u16*)(buf + 2 + idx*2)</code>, then spawns an actor through <code>FUN_80021B04(pos, ?, buf+ofs, 0x1000)</code>. The buffer&rsquo;s layout matches the <a href="../formats/anm.html">ANM container shape</a>.</p>
+  <p>In the field that buffer is the scene&rsquo;s <code>efect.dat</code> prescript window, <code>*(0x1F8003EC) + 0x12800</code>. The <code>bse.dat</code> battle bank is the <em>other</em> occupant of the same pointer; see <a href="../formats/bse-dat.html">bse.dat</a>.</p>
+
+  <h4 id="op-34-other">Sub-4 and above</h4>
+  <p>There is no <code>case</code> arm in <code>FUN_801de840</code> for nibbles 4 to 15. The code falls through <code>if (bVar35 != 2) { if (bVar35 != 3) { return param_2; } }</code>, which returns the entry PC, so the op halts.</p>
+
+  <h3 id="0x34-sub-1-is-an-attached-light"><code>0x34</code> sub-1 is an attached light</h3>
+  <p>Sub-1 hangs a pool of light, or a mask of darkness with a lit hole, on an actor. It is what lights a town&rsquo;s lamps at night and what darkens a cave around the player.</p>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">34</span><span class="bm-size">op</span></div>
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">1x</span><span class="bm-size">op0</span></div>
+    <div class="bm-cell" style="--w:3"><span class="bm-off">+2</span><span class="bm-name">r g b</span><span class="bm-size">3 B</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+5</span><span class="bm-name">ext_w</span><span class="bm-size">s16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+7</span><span class="bm-name">ext_h</span><span class="bm-size">s16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+9</span><span class="bm-name">lift</span><span class="bm-size">s16</span></div>
+    <div class="bm-cell bm-pad" style="--w:2"><span class="bm-off">+11</span><span class="bm-name">unread</span><span class="bm-size">2 B</span></div>
+  </div>
+  <p class="dg-note">The plain form, 13 bytes. Bit 0 of <code>op0</code> picks the blend mode.</p>
+
+  <h4 id="light-spawn">What the arm does</h4>
+  <ol class="seq">
+    <li>The arm (<code>0x801DFEFC..0x801E0018</code>) walks the actor list at <code>_DAT_8007C354</code> for an actor ticked by <code>FUN_801E4470</code> whose <code>+0x90</code> is already the target (the search is <code>FUN_8003CF04</code>). When one exists it skips the spawn.</li>
+    <li>Otherwise <code>jal 0x801E5668</code> at <code>0x801DFFE0</code> allocates a light from template <code>0x801F28B8</code>, with <code>+0x90</code> = the target, the offset <code>(0, -lift, 0)</code>, and <code>+0x3C</code> / <code>+0x3E</code> = the two extents.</li>
+    <li>The packed colour goes to one of two places:
+      <ul class="bullets">
+        <li><code>op0</code> bit 0 clear: into <code>+0x74</code>, with <code>+0x88 = 0</code> and <code>+0x5A = 1</code>;</li>
+        <li><code>op0</code> bit 0 set: into <code>+0x88</code>, with <code>+0x74 = 0</code> and <code>+0x5A = 2</code>.</li>
+      </ul>
+    </li>
+    <li>A following <code>0x40</code> byte makes <code>+0x94</code> point past the block header, and the instruction grows by <code>2 + len</code>. On the skip path of step 1 the block stays in the stream as its own <code>0x40</code> op.</li>
+  </ol>
+  <p>The exit adds <code>0xD</code> to an <code>s8</code> that the prologue has already moved past any cross-context target byte, so the extended form is fourteen bytes.</p>
+
+  <h4 id="light-draw">What the light draws</h4>
+  <p>The tick <code>FUN_801E4470</code> projects the parent-plus-offset point, with the two extents as view-space half sizes (<code>FUN_800195A8</code>), and hands the rectangle to <code>FUN_801E3984</code>. That routine draws <strong>no sprite</strong>. It draws an untextured, semi-transparent ellipse:</p>
+  <ul class="bullets">
+    <li>a gouraud fan from <code>+0x74</code> at the centre to a quarter mix at half radius;</li>
+    <li>a ring out to <code>+0x88</code> at the rim;</li>
+    <li>when <code>+0x88</code> is non-zero, flat <code>+0x88</code> fills from the rim to both screen edges and across the bands above and below.</li>
+  </ul>
+  <p>All of it is drawn at blend mode <code>+0x5A</code>, and the two modes are two different effects:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Mode</th><th>Effect</th><th>Example</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>An additive glow.</td><td>The night-time lamp pools a <code>town01</code> placement script lights on flag <code>0x147</code>.</td></tr>
+      <tr><td>2</td><td>A subtractive darkness mask with a lit hole.</td><td><code>cave01</code>&rsquo;s <code>B4 F8 11 80 80 20 ...</code> round the player.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h4 id="light-script">The light&rsquo;s keyframe script</h4>
+  <p><code>+0x94</code>, when set, is a keyframe script that <code>FUN_801E3E00</code> steps once per drawn frame. It is how the lamp pools breathe.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Byte</th><th>Record</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x02</code></td><td><code>[dur][ext_w][ext_h][A rgb][B rgb][lift]</code>, interpolated by <code>t / dur</code></td></tr>
+      <tr><td><code>0x40</code></td><td>A block header, stepped over</td></tr>
+      <tr><td><code>0x01</code></td><td>Restart</td></tr>
+      <tr><td><code>0x00</code></td><td>Retire</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h4 id="light-parent">What the light reads of its parent</h4>
+  <p>The tick reads two bits of the parent&rsquo;s <code>+0x10</code> and nothing else of its state (<code>0x801E4490..0x801E44B8</code>). Mask <code>8</code> retires the light. Mask <code>2</code>, the bit of the visibility cull <code>FUN_801D79E8</code>, skips the light&rsquo;s frame.</p>
+  <p>A parent&rsquo;s zero render scale is not a test, so a light may hang on an invisible marker. In <code>dream</code>, Noa&rsquo;s first dream, <code>P2[1]</code> hangs her mother&rsquo;s voice, the light she follows, on <code>P1[2]</code> (<code>B4 08 10 ..</code>), whose prologue zeroes its scale (<code>4C 40 00 00</code>).</p>
+
+  <h4 id="light-port">Port</h4>
+  <p>The engine seats the light on the op&rsquo;s target, which is the player for channel <code>0xF8</code> and otherwise the running placement&rsquo;s NPC, in <code>World::script_actors</code> (<code>engine-core::world::field_script_actors</code>). Both play hosts draw it through <code>legaia_render_kernels::screen_prim::light_pool_prims</code>. The ports of the retail routines are in <code>legaia_engine_vm::field_actor_billboard</code>.</p>
+  <p><code>34 10</code> has 415 clean sites in 43 scenes (<code>asset field-op-census</code>).</p>
+
+  <h4 id="the-extents-are-view-space-units-retail-capture">The extents are view-space units (retail capture)</h4>
+  <p>The two extents are not world units. <code>FUN_800195A8</code> adds them to the parent point <strong>after</strong> <code>FUN_8003D344</code> has transformed it through the field view matrix (the GTE&rsquo;s MVMVA operation), then projects the four corners through an identity rotation (<code>FUN_8003D178</code>, <code>FUN_8005BAC8</code>).</p>
+  <p>The view matrix that <code>FUN_800172C0</code> composes at <code>0x1F8003C8</code> carries the base-matrix scale <code>_DAT_8007BF10</code>, which is <code>24576 * I</code>: six times world scale (<a href="renderer.html">renderer</a>). So the rim radius on screen is</p>
+<pre class="formula">rim = H * ext / vz</pre>
+  <p>with <code>vz</code> the eye depth in that scaled space. An extent of <code>0x1000</code> is therefore a sixth of <code>0x1000</code> world units.</p>
+  <p><code>FUN_801E4470</code> then passes the full projected span, and <code>FUN_801E3984</code> halves it through the <code>0x1000</code> entry of its cosine table (<code>0x801F2904</code>). The radius is the extent itself, not half of it.</p>
+  <p>Two retail save states pin the law. Each holds one <code>FUN_801E4470</code> actor (callback word <code>+0x0C</code>) on the player with <code>+0x74 = 0</code>, <code>+0x5A = 2</code>, offset <code>(0, -0x60, 0)</code> and no keyframe script. In both, the engine&rsquo;s spawn of the same op matches every field.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State (scene)</th><th>Extents</th><th><code>+0x88</code></th><th>Rim in the frame&rsquo;s packets</th><th><code>H</code>, <code>vz</code></th></tr></thead>
+    <tbody>
+      <tr><td><code>drake_castle_to_worldmap</code> (<code>dolk</code>)</td><td><code>(0x1000, 0x1000)</code></td><td><code>0x909060</code></td><td><code>201</code> px round <code>(153, 93)</code></td><td><code>768</code>, <code>15635</code></td></tr>
+      <tr><td><code>cave01_attached_light</code> (<code>cave01</code>)</td><td><code>(0xC00, 0xC00)</code></td><td><code>0x808020</code></td><td><code>180</code> px round <code>(155, 116)</code></td><td><code>512</code>, <code>8710</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The <code>cave01</code> light is <code>P1[0]</code>&rsquo;s <code>B4 F8 11 80 80 20 00 0C 00 0C 60 00 00 00</code>.</p>
+  <p>Both rims equal <code>H * ext / vz</code> exactly: <code>512 * 0xC00 / 8710 = 180</code>, where a world-unit reading of the extents would give <code>1080</code> px. In <code>dolk</code> the ring reaches the screen corners and the rim-colour fills darken everything beyond it.</p>
+  <p><code>FUN_801E4470</code> rebuilds the field view matrix (<code>FUN_800172C0</code>) immediately before the call. So <code>vz</code> is the parent point&rsquo;s eye depth in the scaled view, and <code>H</code> is the live GTE <code>H</code> (<code>_DAT_8007B6F4</code>).</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd><code>World::field_light_draws</code> projects the same way. The engine&rsquo;s eye space is the <code>1x</code> reduction of retail&rsquo;s (<code>tr_eye / S</code>), so the extents divide by the same <code>S</code> before the <code>H / z</code> scale. Fed the <code>dolk</code> state&rsquo;s own camera globals with the player at the state&rsquo;s position, the engine puts the rim at <code>201</code> px round <code>(154, 94)</code>, within a pixel of the packets.</dd>
+    <dd>Both hosts draw the pool beneath the party HUD, as the capture&rsquo;s frame shows it. It is sorted in one ordering-table list with the fog sheets and move strips: the browser page&rsquo;s single screen-prim pass, and the native window&rsquo;s <code>under_overlay</code> list.</dd>
+    <dt class="rpe-evidence">Evidence</dt>
+    <dd>Pinned, retail side and engine side, by <code>crates/parity/tests/attached_light_retail_capture_disc.rs</code> and <code>crates/parity/tests/attached_light_cave01_retail_capture_disc.rs</code>.</dd>
+  </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">One site is unpinned</p>
+    <p><code>jiji</code>&rsquo;s one attached-light site (<code>P1[0]</code> <code>+0x73</code>, a white <code>B4 F8 11 FF FF FF ...</code>) did not spawn on two retail entries from <code>map02</code>: once with story flag <code>0x2AD</code> set as the memory card left it, and once with it cleared by a poke. No <code>FUN_801E4470</code> actor sat in the lists either time.</p>
+  </aside>
+
+  <h3 id="0x35-bgm"><span id="op-0x35"></span><code>0x35</code> BGM: music control</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">35</span><span class="bm-size">op</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">lo hi</span><span class="bm-size">s16 value</span></div>
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+3</span><span class="bm-name">sub</span><span class="bm-size">u8</span></div>
+  </div>
+  <p>Operand 2, the last byte, selects the sub-op; the first two form a signed halfword that some sub-ops use. Every sub-op advances the PC by 4. Several sub-ops act on one word of sound flags, <code>_DAT_8007B750</code>, whose bits the table names as they come up.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Sub</th><th>Name</th><th>Effect</th><th>Arm and port</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Start</td><td>Start field BGM: <code>_DAT_8007BAC8 = signed16(operand0, operand1)</code>, clear flag bit 1, then debug-print <code>"Field BGM %d"</code>.</td><td><code>0x801E0104</code></td></tr>
+      <tr><td>2</td><td>Stop</td><td>Set flag bit 1 and hand slot <code>0x8007052C</code> to <code>FUN_800266E0</code>: the notes are killed and the read cursor goes back to the sequence start.</td><td>Arm <code>0x801E0138</code>, <code>jal</code> at <code>0x801E014C</code></td></tr>
+      <tr><td>3</td><td>Pause</td><td>Set flag bit 1 and call <code>FUN_80026740</code>: the next calc keys the notes off and the cursor is left where it is.</td><td>Arm <code>0x801E015C</code>, <code>jal</code> at <code>0x801E0170</code></td></tr>
+      <tr><td>4</td><td>Replay</td><td>Clear flag bit 1 and call <code>FUN_80026478</code>, whose libsnd leaf resets the read cursor to the sequence start before raising the play flag.</td><td>Arm <code>0x801E0180</code>; <code>li v1,-0x3; and</code> at <code>0x801E0190</code>; <code>jal</code> at <code>0x801E0198</code></td></tr>
+      <tr><td>5</td><td>Timed release</td><td>Arm the timed sound-source auto-release for <code>signed16(operand0, operand1)</code> vsyncs: <code>func_0x800267A8(0, operand)</code>.</td><td><code>0x801E01B4</code>. Port: <code>engine-core::World::arm_sound_release</code></td></tr>
+      <tr><td>6</td><td>Keep audio</td><td>Keep the audio across the next field init: raise sound-flag bit 2.</td><td><code>0x801E01D8</code>. Port: <code>World::release_field_init_voices</code></td></tr>
+      <tr><td>7</td><td>Target set</td><td>Target-sound-set (<code>_DAT_8007B880</code>).</td><td>-</td></tr>
+      <tr><td>8</td><td>Re-attach</td><td>Re-attach the BGM slot&rsquo;s sound source and re-apply the field volume (<code>func_0x80019898</code>).</td><td>Port: <code>engine-scene-host::scene_host::bgm_reattach_volume</code></td></tr>
+      <tr><td>9</td><td>Select</td><td>Select a track behind a load barrier and hold it off until the commit.</td><td><a href="#sub-op-9-selects-its-commit-starts-the-track">Detail</a></td></tr>
+      <tr><td>10</td><td>Swap-commit</td><td>Wait for the load to settle, release the paused BGM slot, acknowledge.</td><td><a href="#sub-op-0xa-is-the-swap-commit">Detail</a>. Port: <code>BgmDirector::unhalt_pause</code> via <code>SceneHost::route_bgm_events</code></td></tr>
+      <tr><td>11</td><td>Arm barrier</td><td><code>_DAT_8007BA9C = -1</code>, which arms sub-op 9&rsquo;s barrier.</td><td>-</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Notes on the rows that need more than a cell:</p>
+  <ul class="bullets">
+    <li><strong>Sub-1, start.</strong> The op only stores the id. Turning a BGM id into a PROT entry is asynchronous, in <code>FUN_800243F0</code>; see the <a href="script-vm-internals.html#bgm-table">BGM lookup table</a>.</li>
+    <li><strong>Sub-4, replay, is not a mid-phrase resume.</strong> The track plays again from its first event. See <a href="audio.html#the-control-words-stop-pause-replay">the control words</a> on the audio page.</li>
+    <li><strong>Sub-5 is not a volume set.</strong> The operand is a deadline. The volume the arm applies is a <em>side effect</em> of the libsnd wrapper it tail-calls. The tick half, <code>FUN_800267FC</code>, runs from the frame-begin driver.</li>
+    <li><strong>Sub-6.</strong> Sound-flag bit 2 makes the field initialiser <code>FUN_801D6704</code> skip its BGM level ramp and its key-off of voices <code>0x10..0x17</code>. The init clears the bit.</li>
+    <li><strong>Sub-8.</strong> It re-attaches the BGM slot&rsquo;s sound source (<code>FUN_80026478(0x8007057C)</code>), then re-applies the field volume global <code>DAT_8007B6EC</code>, at level <code>(raw &lt;&lt; 15) &gt;&gt; 16</code>, to both channels of the slot&rsquo;s voice via <code>FUN_80064890</code>.</li>
+    <li><strong>Sub-9.</strong> It stalls the script until the previous BGM load has settled, then makes sub-op 1&rsquo;s own track select and raises sound-flag bit 0, which holds the selected track off until the <code>0xA</code> commit.</li>
+    <li><strong>Sub-10.</strong> It waits on flag bit 3 (the resolver&rsquo;s load-settle bit), releases the paused BGM slot (<code>FUN_800266E0</code> + <code>FUN_80026520</code>), sets acknowledge bit 4 and clears pause bit 1.</li>
+    <li><strong>Sub-11.</strong> No resolved index equals <code>-1</code>, so the store guarantees a mismatch.</li>
+  </ul>
+
+  <h4 id="sub-op-9-selects-its-commit-starts-the-track">Sub-op 9 selects, its commit starts the track</h4>
+  <p>Sub-op 9 is the op a <strong>cutscene</strong> changes music with part-way through a scene. The scene&rsquo;s <em>entry</em> track is sub-op 1. Its arm at <code>0x801E0224</code> is two halves, a wait and a select:</p>
+<pre><code>801e022c  lw a0,-0x4548(v0)     ; a0 = *0x8007BAB8  (index the resolver produced)
+801e0230  lw v0,-0x4564(v1)     ; v0 = *0x8007BA9C  (index actually loaded)
+801e0238  bne a0,v0,0x801dee4c  ; not settled -&gt; `move s8,s4`, i.e. re-run this same PC
+801e0240  jal 0x8003ce9c        ; read the u16 operand
+801e024c  lw a0,-0x48b0(v1)     ; flag word 0x8007B750
+801e0254  sw v0,-0x4538(a1)     ; *0x8007BAC8 = id
+801e0258  ori a0,a0,0x1         ; ... | 1</code></pre>
+  <p><strong>The wait.</strong> <code>0x801DEE4C</code> is <code>move s8,s4</code>, the dispatcher&rsquo;s restore-PC idiom, so the mismatch arm re-executes this instruction next frame instead of advancing. That is a <strong>wait barrier</strong> on the asynchronous asset load, not a hand-off to some later trigger.</p>
+  <p><strong>The select.</strong> Once the barrier clears, <code>sw v0,-0x4538(a1)</code> is byte-for-byte the store sub-op 1 makes: the track is selected there and then.</p>
+  <p><strong>What differs from sub-op 1</strong> is the flag word. Sub-op 1 clears bit 1 (the pause bit); sub-op 9 sets bit 0, and bit 0 decides when the selected track is heard. The swap poller <code>FUN_800243F0</code> leaves the field-BGM source alone while bit 0 is up (<code>0x80024630..0x80024640</code>). Once the load has settled it returns without installing until the commit&rsquo;s release-acknowledge bit 4 arrives (<code>0x800246D4..0x800246FC</code>).</p>
+  <p>So the outgoing track keeps the slot from the select to the <a href="#sub-op-0xa-is-the-swap-commit">commit</a>, and the incoming one sounds from the commit.</p>
+  <p>The disc bears the pairing out. 204 of its 205 sub-op 9 starts are committed later in their own record, 91 of them after a sub-op 5 timed release that fades the outgoing score out (<code>engine-scene-host/tests/bgm_swap_commit_disc.rs</code>).</p>
+  <p>Sub-op 11 is the barrier&rsquo;s arming half: <code>_DAT_8007BA9C = -1</code> can never equal a resolved index, so a following sub-op 9 blocks until a load completes.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd>The engine resolves BGM bytes synchronously (<code>SceneHost::music_bank_entry_bytes</code> is a plain PROT read), so the barrier is satisfied on arrival. <code>route_bgm_events</code> resolves the selected track at sub-op 9 and holds it. The commit releases the occupant and starts it. A select whose window a scene load ends (the MAN loader clears bit 0) is attached then.</dd>
+    <dt class="rpe-evidence">Evidence</dt>
+    <dd>Two retail states sit inside such a window: <code>chapter2_garmel_pre_songi</code> and <code>chapter2_garmel_pre_zeto</code>, with sound flags <code>0x9</code>, the slot holding <code>2043</code> stopped and <code>2033</code> / <code>2052</code> pending.</dd>
+  </dl>
+  <aside class="callout callout-trap">
+    <p class="callout-title">Two wrong readings of sub-op 9</p>
+    <p>Reading it as &ldquo;queue for the next scene entry&rdquo; leaves a committed cutscene score silent in its own scene and starts it over whichever scene the player enters next.</p>
+    <p>Starting the track at the select is wrong the other way: it plays the track over the beat the script keeps for the outgoing one.</p>
+  </aside>
+
+  <h4 id="sub-op-0xa-is-the-swap-commit">Sub-op 0xA is the swap-commit</h4>
+  <p>Sub-op 9 selects; sub-op <code>0xA</code> commits. Its arm at <code>0x801E0264</code>:</p>
+<pre><code>801e0268  lw v0,-18328(v0)      ; _DAT_8007B868 != 0 -&gt; whole op is a no-op
+801e027c  lw v0,-18608(s1)      ; flag word _DAT_8007B750
+801e0284  andi v0,v0,0x8        ; bit 3 clear -&gt;
+801e0288  beq v0,zero,0x801dee4c ;   restore-PC: re-run this op next frame
+801e0294  jal 0x800266e0        ; detach the BGM slot 0x8007052C
+801e029c  jal 0x80026520        ; close it (SsSeqClose the handle)
+801e02ac  ori v0,v0,0x0010      ; set bit 4  (release-ack)
+801e02b0  and v0,v0,v1          ; clear bit 1 (the pause bit sub-op 2 set)
+801e02b8  sw v0,-18608(s1)</code></pre>
+  <p><strong>Bit 3 has exactly one setter</strong> in the whole static corpus: <code>0x800246D0</code> inside <code>FUN_800243F0</code>, the BGM resolver and poller. It fires when a track swap&rsquo;s payload is staged and the settle delay has elapsed.</p>
+  <p>After setting it, the poller <strong>stalls its own install</strong> while bit 0 (set by sub-op 9) is up and bit 4 is not (<code>0x800246E0..E8</code>). So under a scripted swap the old, paused track holds the slot until this op releases it. That is the whole design: the cutscene decides the exact beat the outgoing score dies on.</p>
+  <p>The full protocol, the flag word&rsquo;s bit map and the split between <code>FUN_800266E0</code> and <code>FUN_80026520</code> are under <a href="audio.html#track-swap">the track-swap handshake</a> on the audio page.</p>
+  <p><strong>The early return on <code>_DAT_8007B868</code></strong> mirrors the callees: the entire actor-sound family no-ops behind the same gate. No static writer ever sets that word non-zero (its lone store, in <code>FUN_8001DCF8</code>, clears a bit). It is the dev / dual-mode flag, zero in retail play.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd>The host is synchronous, so the bit-3 wait is satisfied on arrival and <code>route_bgm_events</code> routes the op to <code>BgmDirector::unhalt_pause</code>: release the source only if the pause latch is still set (no start intervened), then clear the latch unconditionally.</dd>
+    <dd>Dropping the op instead leaves the score paused after every cutscene that pairs sub-op 2 with a later sub-op <code>0xA</code>. <code>town01</code>&rsquo;s opening records carry the op.</dd>
+    <dt class="rpe-evidence">Evidence</dt>
+    <dd><code>crates/engine-scene-host/tests/bgm_midscene_change_disc.rs</code> pins the pairing.</dd>
+  </dl>
+
+  <h3 id="0x36-sound_cue"><span id="op-0x36"></span><code>0x36</code> SOUND_CUE: voice clips, sound effects and the side-band bank</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">36</span><span class="bm-size">op</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">sel (lo0 hi0)</span><span class="bm-size">s16</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+3</span><span class="bm-name">arg (lo1 hi1)</span><span class="bm-size">s16</span></div>
+  </div>
+  <p>The op is <code>[36, lo0, hi0, lo1, hi1]</code>, PC += 5. It reads two signed-16 operands through <code>FUN_8003CE9C</code>: <code>sel</code> first and <code>arg</code> second.</p>
+  <p>The op carries a historical <code>SCENE_FADE</code> label, and the engine&rsquo;s <code>FieldScreenHost::scene_fade</code> hook still carries it. <strong>Every arm of this op is sound.</strong> The reading is off the disassembly at <code>0x801E02CC..0x801E0444</code> in <code>FUN_801DE840</code>.</p>
+  <p><code>sel == 0xFFFF</code> waits on the load flag <code>_DAT_8007BC20</code>: zero falls through, non-zero halts at PC. Otherwise bit 15 of <code>sel</code> picks the arm, and with bit 15 set a sub-op picks again.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th><code>sel</code></th><th>Call</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>bit 15 clear, <code>sel &amp; 0x7FFF != 0</code></td><td><code>func_0x8003D53C(arg &gt;&gt; 3, arg &amp; 7, sel)</code></td><td>Start a CD-XA voice clip <code>(clip, channel)</code> out of the <code>0x801C6ED8</code> clip table.</td></tr>
+      <tr><td>bit 15 clear, <code>sel &amp; 0x7FFF == 0</code></td><td><code>func_0x80019794(arg &gt;&gt; 3)</code></td><td>The seek-ahead starter; a non-zero answer halts at PC (<a href="#the-seek-ahead-holds-the-script">below</a>).</td></tr>
+      <tr><td>bit 15 set, sub <code>0</code></td><td><code>func_0x80035B50(arg)</code></td><td>Enqueue SFX cue <code>arg</code> into the four-slot pending ring, parking its slot at <code>gp+0x15A</code>.</td></tr>
+      <tr><td>bit 15 set, sub <code>1</code></td><td><code>_DAT_8007BABC = arg</code></td><td>Request a side-band bank. <strong>Guarded</strong>; see <a href="#the-stream-gates-on-op-0x36">the gates</a>.</td></tr>
+      <tr><td>bit 15 set, sub <code>2</code></td><td>-</td><td>Gate only: halt unless <code>_DAT_8007BABC == _DAT_8007BAA0</code>.</td></tr>
+      <tr><td>bit 15 set, sub <code>3</code></td><td><code>FUN_801D8450()</code></td><td>The side-band stream <strong>teardown</strong>. Ungated.</td></tr>
+      <tr><td>bit 15 set, sub <code>4</code></td><td><code>func_0x80035BAC(arg)</code></td><td>Store <code>arg</code> as the parked slot&rsquo;s delay, scheduling the cue instead of firing it. Ungated.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="provenance">Sub-4 port: <code>engine-system::scus_leaf_kernels::SfxCueDelays</code>.</p>
+  <p><strong>The teardown, sub-3</strong>, runs these steps and then <em>yields the frame</em> instead of falling through:</p>
+  <ol class="seq">
+    <li><code>FUN_800653C8(0x17)</code>, then <code>FUN_800653C8(0x16)</code>.</li>
+    <li><code>FUN_8001FF58(6)</code>: close VAB slot 6, which is the field sound bank or a side-band bank streamed over it.</li>
+    <li><code>_DAT_8007BA88 = 0</code>, and the field-bank latch <code>_DAT_8007BAFC = 0</code>, so the next field init reloads PROT 0876 (<a href="../formats/sfx-table.html#one-region-per-mode">SFX table</a>).</li>
+  </ol>
+
+  <h4 id="the-seek-ahead-holds-the-script">The seek-ahead holds the script</h4>
+  <p>A voice line is read off the disc, and the head has to be there first. The <code>sel &amp; 0x7FFF == 0</code> arm is the script moving the head ahead of the line: <code>FUN_80019794</code> is a five-stage starter on the state word <code>0x8007B9C8</code>, stepped once per call through the jump table at <code>0x800103E4</code>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Stage</th><th>Work</th><th>Answer</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>Arm the busy byte <code>0x8007B648</code> (<code>0x80</code>)</td><td><code>1</code>, steps on</td></tr>
+      <tr><td><code>1</code></td><td>Wait out a read in flight (<code>FUN_8003DE7C(1)</code>)</td><td><code>1</code>, steps on</td></tr>
+      <tr><td><code>2</code></td><td>Issue the seek (<code>FUN_8003EAE4</code>)</td><td><code>1</code>, steps on</td></tr>
+      <tr><td><code>3</code></td><td>Wait for the seek to settle (<code>FUN_8003F2B8(1)</code>)</td><td><code>1</code>, steps on</td></tr>
+      <tr><td><code>4</code></td><td>-</td><td><code>0</code>, stays</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>On entry, a busy byte that is not <code>0x80</code> restarts the starter at stage <code>0</code> (<code>0x800197A8..0x800197BC</code>).</p>
+  <p>So a seek holds its script at the op for at least four passes and runs on with the fifth, and a second seek with nothing between runs straight through. The one-shot clip starter zeroes the state word (<code>0x8003D5C0</code>), and a field entry clears the busy byte (<code>0x80025D18</code>, the mode-init core reset), so the next seek after a voice line or a scene change holds again.</p>
+  <p>The shipped field scripts carry the seek at about forty sites, each ahead of the line it names.</p>
+
+  <h4 id="seek-port">How the port holds the seek</h4>
+  <p>The port has no drive. <code>World::field_xa_seek_ahead</code> keeps the stage count, with stage <code>1</code>&rsquo;s wait met on arrival.</p>
+  <p>Stage <code>3</code> holds for the seek under PCSX-Redux&rsquo;s CD timing (<code>WorldToggles::field_cd_timing</code>, which is what every film and comparison child runs). In that emulator a <code>CdlSetloc</code> more than <code>16</code> sectors from the head marks the seek pending, and <code>CdlSeekL</code> then completes four 1x sector times later (<code>cdReadTime * 4</code>, <code>3.2</code> vsyncs; <code>cdrom.cc</code>). So stage <code>3</code> reads the seek as running on the visit two vsyncs on, and as settled on the one four on (<code>FIELD_XA_SEEK_SETTLE_VSYNCS</code>).</p>
+  <p>A breakpoint film of <code>rugi</code>&rsquo;s arrival record <code>P2[72]</code>, spawned from the first mode-<code>3</code> walk, issues its seek on the third walk, reads it running on the fourth and seats the party on the sixth. Under a console&rsquo;s timing the port holds the four passes.</p>
+  <p>The port restarts the starter on a clip start and at field entry, but not on the busy byte&rsquo;s other writers: the side-band loader and two field-VM arms clear it too.</p>
+  <p><code>retail-exec</code>&rsquo;s <code>a_seek_ahead_holds_the_script_as_retail_holds_it</code> runs the op against the executable&rsquo;s starter, pass by pass.</p>
+  <p>A cutscene timeline holds the op too, as it holds op <code>0x35</code>. Its release is a clock, not a flag a sub-context raises, so the timeline does not step past it by width.</p>
+
+  <h4 id="seek-measured">Measured against retail</h4>
+  <p>On PCSX-Redux (<code>autorun_seek_ahead_hold.lua</code> from <code>chapter2_garmel_pre_zeto</code>), <code>garmel</code> <code>P2[12]</code>&rsquo;s seek at <code>+0x3EE</code> holds five passes at frame step <code>2</code>: the four stepping passes and one more where stage 3&rsquo;s settle wait answered <code>1</code>.</p>
+  <p>The engine holds four. The beat&rsquo;s voice line (<code>36 16 02 39 00</code> at <code>+0x43F</code>) therefore lands two vsyncs early, where it landed ten early before. The film&rsquo;s <code>cues</code> column tags the stage (<code>seek&lt;n&gt;</code>) and a one-shot&rsquo;s start (<code>xa</code>).</p>
+  <p>The seek also drives the word that <code>36 FF FF</code> waits on:</p>
+  <ul class="bullets">
+    <li>The seek raises the drive word <code>0x8007BC20</code> to <code>1</code> (<code>FUN_8003EAE4</code>, <code>0x8003EB78</code>).</li>
+    <li>The one-shot zeroes it and raises it to <code>2</code> for the clip&rsquo;s read (<code>0x8003D5D8</code>, <code>0x8003D65C</code>): <code>554</code> vsyncs for that line&rsquo;s <code>0x216</code>.</li>
+    <li>A mode init clears it as well (<code>0x8001DD9C</code>).</li>
+  </ul>
+  <p>The engine holds the <code>1</code> from the seek stage until a clip start or a field entry (<code>World::field_xa_busy</code>). A <code>36 FF FF</code> between a seek and its line therefore waits as retail&rsquo;s does; no poll runs behind it.</p>
+
+  <h4 id="the-stream-gates-on-op-0x36">The stream gates on op 0x36</h4>
+  <p>Two globals ride on top of the sub-switch, and both the bit-15-set and the bit-15-clear arms consult them (disassembly <code>0x801E030C..0x801E0444</code>). The gate covers subs <code>0</code> / <code>1</code> / <code>2</code>, leaves sub <code>3</code> ungated, and also sits on the bit-15-<strong>clear</strong> arm.</p>
+  <p><code>_DAT_8007BABC</code> / <code>_DAT_8007BAA0</code> are a <strong>request / acknowledge pair</strong> for the variable <code>vab_01</code> side-band bank: sound-bank slot <code>3</code> on the <a href="audio.html">audio page</a>&rsquo;s table of VAB slots, installed by <code>FUN_800243F0</code>. That is also the routine that latches the acknowledge cell from the request, at <code>0x8002448C</code> / <code>0x800244F0</code>.</p>
+  <ul class="bullets">
+    <li><code>-1</code> on the acknowledge cell is the <em>idle</em> sentinel. The field overlay seeds the pair <code>(8, -1)</code> at <code>0x801D6880..0x801D688C</code> and tears it down to <code>(-1, -1)</code> at <code>0x801D74AC..0x801D74B8</code>.</li>
+    <li>A busy-wait around a direct <code>FUN_800243F0</code> call at <code>0x801D72E4..0x801D7300</code> spins on the same equality.</li>
+    <li>Sub <code>3</code>&rsquo;s teardown clears <code>_DAT_8007BA88</code>, the cell <code>FUN_800243F0</code> reads at <code>0x800244C0</code> to force the latch.</li>
+  </ul>
+  <p>So the three subs are one small protocol: request, wait, tear down.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Arm</th><th>Gate</th><th>Site</th></tr></thead>
+    <tbody>
+      <tr><td>bit 15 set, <code>_DAT_8007B868 != 0</code></td><td>The whole sub-switch is skipped and the op advances.</td><td><code>bnez v0,0x801DF898</code> at <code>0x801E031C</code></td></tr>
+      <tr><td>bit 15 set, sub <code>0</code></td><td>Halt at PC unless <code>_DAT_8007BABC == _DAT_8007BAA0</code>.</td><td><code>0x801E0340</code></td></tr>
+      <tr><td>bit 15 set, sub <code>1</code></td><td>Store only when the pair is equal <strong>or</strong> <code>_DAT_8007BAA0 == -1</code>; otherwise halt at PC.</td><td><code>0x801E0374..0x801E037C</code></td></tr>
+      <tr><td>bit 15 set, sub <code>2</code></td><td>Halt at PC unless the pair is equal.</td><td><code>0x801E03A8</code></td></tr>
+      <tr><td>bit 15 clear</td><td>Halt at PC unless the pair is equal, <strong>unless</strong> <code>_DAT_8007B868 != 0</code>, which bypasses the test.</td><td><code>0x801E03E8..0x801E0410</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>So <code>_DAT_8007B868</code> points the two halves in opposite directions: it removes the bit-15-set arm and it opens the bit-15-clear one. Retail boots that word <code>0</code> and no static writer ever sets it non-zero (it is the dev / dual-mode flag; see the <a href="#sub-op-0xa-is-the-swap-commit">op-<code>0x35</code> sub-op <code>0xA</code></a> note above). In play, then, the sub-switch always runs and the XA arm always waits on the bank.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd>The pair is <code>engine-system::scus_leaf_kernels::SoundStreamRequest</code> on <code>World::audio.sound_stream</code>, with <code>World::audio.dual_mode_gate</code> pinned at <code>0</code>. The arms live in the field host&rsquo;s op-<code>0x36</code> handler.</dd>
+    <dd>Because the engine&rsquo;s bank loads are synchronous, the pair is born settled and a sub-<code>1</code> settles in the same call. No script parks: the same &ldquo;satisfied on arrival&rdquo; shape the BGM barrier has.</dd>
+    <dt class="rpe-evidence">Evidence</dt>
+    <dd>The gates are covered by <code>engine-core::world::tests::sound_stream_gates</code>.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="0x37-0x42-yield-sound-rpg-state-dialog-jump">
+  <h2><code>0x37</code>-<code>0x42</code>: motion, party state, battles, warps and the conditional jump</h2>
+  <p>This range holds the ops that move an actor over several frames, the ops that change what the party owns, the two ways a script leaves the scene, and the general conditional jump.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Mnemonic</th><th>Encoding</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x37</code> / <code>0x41</code> / <code>0x47</code></td><td><code>YIELD</code> family (<strong>motion ops</strong>)</td><td><code>[op, b0, b1]</code> (resume pc+3); <code>[47, xb, zb, b2]</code> (pc+4)</td><td>Park the script and hand the op to the walk kernel. <a href="#0x37--0x41--0x47-yield-family-motion-ops">Detail</a>.</td></tr>
+      <tr><td><code>0x38</code></td><td><code>CAM_CFG</code></td><td><code>[38, op0, op1]</code></td><td>Set an actor&rsquo;s facing. <a href="#op-0x38">Detail</a>.</td></tr>
+      <tr><td><code>0x39</code></td><td><code>GIVE_ITEM</code></td><td><code>[39, item_id]</code></td><td>Add one item to the inventory. <a href="#0x39-give_item">Detail</a>.</td></tr>
+      <tr><td><code>0x3A</code></td><td><code>ADD_MONEY</code></td><td><code>[3A, b0, b1, b2]</code></td><td>Signed 24-bit gold delta. <a href="#op-0x3a">Detail</a>.</td></tr>
+      <tr><td><code>0x3B</code></td><td><code>SET_EQUIP_SLOT</code></td><td><code>[3B, sel, item]</code></td><td>Write one equipment slot. <a href="#op-0x3b">Detail</a>.</td></tr>
+      <tr><td><code>0x3C</code></td><td><code>PARTY_ADD</code></td><td><code>[3C, char_id]</code></td><td>Add a character to the party. <a href="#op-0x3c">Detail</a>.</td></tr>
+      <tr><td><code>0x3D</code></td><td><code>PARTY_REMOVE</code></td><td><code>[3D, char_id]</code></td><td>Remove a character. <a href="#op-0x3d">Detail</a>.</td></tr>
+      <tr><td><code>0x3E</code></td><td><code>SCRIPTED_BATTLE / WARP</code></td><td><code>[3E, op0, op1, &hellip;]</code></td><td>Start a <a href="#0x3e-scripted-battle-op0--100">scripted battle</a> or enter a <a href="#0x3e-warp-mode-24-minigame-door-warp">minigame</a>.</td></tr>
+      <tr><td><code>0x3F</code></td><td><code>SCENE_CHANGE</code> (named warp)</td><td><code>[3F, idx_lo, idx_hi, name_len, [name_len name bytes], entry_x, entry_z, dir]</code></td><td>Change scene by name. <a href="#0x3f-scene_change-named-warp">Detail</a>.</td></tr>
+      <tr><td><code>0x40</code></td><td><code>DATA_BLOCK</code></td><td><code>[40, len, ...len bytes]</code></td><td>Skip inline data. <a href="#op-0x40">Detail</a>.</td></tr>
+      <tr><td><code>0x42</code></td><td><code>COND_JMP</code></td><td><code>[42, mode, op1, op2, op3]</code></td><td>Jump on a flag bit or the held pad. <a href="#op-0x42">Detail</a>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="0x37--0x41--0x47-yield-family-motion-ops"><span id="op-0x37"></span><span id="op-0x41"></span><span id="op-0x47"></span><code>0x37</code> / <code>0x41</code> / <code>0x47</code>: the motion ops (YIELD family)</h3>
+  <p>These three ops walk an actor. They do it by parking: the script stops on the op, and a separate routine, the walk kernel, reads the op&rsquo;s own bytes each frame and moves the actor until the walk lands.</p>
+
+  <h4 id="yield-whose-actor">Which actor a plain motion op moves</h4>
+  <p>A touched record runs on the touched actor&rsquo;s own context, however the touch arrived: a player&rsquo;s Cross press, or another record&rsquo;s <code>B1 &lt;id&gt; 08</code>. Its plain actor ops (<code>22</code>, <code>23</code>, <code>37</code>, <code>38</code>, <code>41</code>, <code>47</code>) therefore move that actor, and <code>33 0A</code> waits on the leg it armed.</p>
+  <p><code>cave01</code> <code>P1[2]</code> is the worked case: the walk-on record <code>P2[9]</code> engages Terra, and each quiz stop ends with her own <code>22 09</code>, <code>37</code>, <code>23</code>, <code>22 0A</code>.</p>
+
+  <h4 id="yield-park">How the park works</h4>
+  <p>All three ops park the running script the same way:</p>
+  <ol class="seq">
+    <li>They save the op&rsquo;s own PC into <code>ctx[+0x94]</code>.</li>
+    <li>They clear the cursor <code>ctx[+0x54]</code>.</li>
+    <li>They set <code>ctx[+0x10]</code> bit <code>0x400</code> (HALT).</li>
+    <li>A player context propagates the halt to the caller.</li>
+  </ol>
+  <p>The parked op is then interpreted <strong>in place, each frame, by the walk kernel <code>FUN_8003774C</code></strong>, which resolves the <code>0x80</code> cross-context convention itself. The operand decode differs per op:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Op</th><th>Kind</th><th>Decode</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x37</code> / <code>0x41</code></td><td>Glide step</td><td>Axis <code>DAT_80073F14[b0 &amp; 7]</code>; base step <code>4 &lt;&lt; ((b0&gt;&gt;5 &amp; 4) | (b1&gt;&gt;6))</code>; distance <code>(b1 &amp; 0x3F) * base</code>.</td></tr>
+      <tr><td><code>0x47</code></td><td>Walk to tile</td><td>Base step <code>4 &lt;&lt; (b2 &amp; 7)</code>; approach mode <code>b2 &gt;&gt; 4</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <aside class="callout callout-trap">
+    <p class="callout-title">No synthesised motion bytecode exists</p>
+    <p>The record bytes <em>are</em> the stream the walk kernel reads. Nothing is translated into a second program. See the <a href="motion-vm.html">motion VM</a> page.</p>
+  </aside>
+
+  <h4 id="yield-landing">The landing frame resets the caller&rsquo;s wait counter</h4>
+  <p>The landing frame clears the walked actor&rsquo;s cursor <code>+0x54</code> and its halt bit. When that actor is the player it clears the <strong>caller&rsquo;s</strong> too (<code>0x80037FF8..0x80038028</code>).</p>
+  <p>The caller&rsquo;s <code>+0x54</code> is also the accumulator op <code>0x4A</code> counts in. The kernel runs after the record&rsquo;s slice in the caller&rsquo;s tick (<code>FUN_8003BC08</code>: runner at <code>0x8003BD34</code>, kernel at <code>0x8003BD50</code>). So a record that runs on past a player leg into a <code>4A</code> loses what it counted while the player walked, and counts its whole span again from the landing.</p>
+  <p><code>tower</code>&rsquo;s lift (<code>P0[17]</code>) shows it. The record runs <code>B7 F8 04 C1</code>, fades to white and waits <code>4A 3C</code> before <code>A3 F8 1F 2B</code> moves the player. Retail&rsquo;s move lands <code>60</code> vsyncs after the glide, <code>90</code> after the fade began.</p>
+  <p class="provenance">Capture: <code>autorun_field_walk_film.lua</code>, the record&rsquo;s <code>+0x9E</code> holding <code>+0x147</code> from the glide&rsquo;s first frame to the move. Port: the prop runner and the timeline slices zero <code>wait_accum</code> after the slice a player leg lands on.</p>
+  <p>For the same reason the record&rsquo;s next cross-context op on the player runs on the pass after the landing, not on the landing pass: the slice that pass had already found the leg in flight. In <code>tower</code>&rsquo;s lift, the later legs had each started a pass early without this.</p>
+
+  <h4 id="yield-cross-context">The cross-context form walks another actor while the record runs on</h4>
+  <p>The cross-context form, an <code>0x80</code>-flagged op plus a target byte such as <code>C7 &lt;id&gt; &lt;tx&gt; &lt;tz&gt; &lt;mode&gt;</code>, hands the walk to the <strong>target</strong> actor. The dispatcher saves the yield-op pointer into the target&rsquo;s <code>+0x94</code> and sets its <code>0x400</code> walk bit (<code>0x801DEFC0..0x801DF054</code>).</p>
+  <p>Whether the <em>poking record</em> waits depends on the target, but it advances in every case:</p>
+  <ul class="bullets">
+    <li><code>li s7,4</code> sits in the delay slot at <code>0x801DF030</code>, so the record advances past the op for every target.</li>
+    <li>A <strong>player</strong> target also raises the caller&rsquo;s halt and seats the op on it (<code>0x801DF034..0x801DF044</code>). But the runner keeps stepping a halted caller.</li>
+  </ul>
+  <p class="provenance">Grade: capture, <code>town01</code> <code>s3_rimelm_freeroam</code>. The record runs past <code>C7 F8 12 1A 33</code> in the frame the walk starts at vsync 460, and sits on its next player op until the walk lands at 553.</p>
+  <p>So a record that walks the player runs on like one that walks an NPC. Its next cross-context op on that target waits at the dispatcher&rsquo;s halted-target refusal until the leg lands. Walks on different targets overlap: <code>opurud</code>&rsquo;s Seru-tamer beat starts four channel walks back to back.</p>
+  <p>The refusal holds from the op right after the walk, in the same frame. <code>dolk2</code>&rsquo;s market beat (<code>P2[11]</code>) runs <code>C7 1F 46 5B 32</code> and then the <code>B3 1F 0A</code> halt-bit verify, which keeps Noa&rsquo;s &ldquo;Vahn...&rdquo; line back until she has reached her tile beside Vahn.</p>
+  <p>This is how a partition-2 beat choreographs its cast. The <code>town01</code> post-naming Mei beat (<code>P2[4]</code>) drives:</p>
+  <ul class="bullets">
+    <li><code>C7 46 11 1B 33</code> / <code>C7 46 11 1A 33</code> to walk Mei (channel <code>0x46</code>, placement 34) from her door seat to the conversation tile <code>(17,26)</code>;</li>
+    <li><code>C7 F8 12 1A 33</code> to walk the player to the beat&rsquo;s camera-focus tile <code>(18,26)</code>.</li>
+  </ul>
+  <p><strong>The walk cycle comes from a paired op.</strong> The cross-context <code>A2 &lt;id&gt; &lt;move_id&gt;</code> ExecMove (<code>0x801DE998</code>) selects the clip the animation clock (<code>FUN_800204F8</code>) plays while the kernel moves the actor. For Mei that is clip 61 walking and clip 60 idle. The op stores <code>+0x5E = 0xFFFE</code> ahead of the bind (<code>0x801DEAAC</code>), so the clip restarts at frame <code>0</code> even when it is the one already playing. The port restarts it the same way (<code>World::restart_npc_clip</code>).</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd><code>CutsceneTimeline::npc_walks</code> for an NPC (the record runs on) and <code>CutsceneTimeline::walk_wait</code> for the player (the record parks), over the motion-VM glide (<code>engine-core</code>), with the NPC animation cue surfaced from <code>exec_move</code>.</dd>
+    <dd>A talk record&rsquo;s <code>B7</code> / <code>C1 &lt;id&gt;</code> compass walk on a placement runs the same way outside a timeline (<code>FieldNpcState::glide_legs</code>): the talk advances past the op, and a later cross-context op on the walking placement waits for the landing. <code>town0c</code> <code>P1[21]</code>&rsquo;s two <code>C1 3B</code> legs in the queen-bee beat are the case.</dd>
+  </dl>
+
+  <h4 id="yield-outlives">The walk outlives the record that armed it</h4>
+  <p>The leg belongs to the target. Its <code>+0x94</code> and <code>0x400</code> drive the kernel from the target&rsquo;s own tick (<code>FUN_8003BC08</code>), whatever the poking record does next.</p>
+  <p>So a record that ends while its NPC legs are in flight hands them to <code>FieldNpcState::glide_legs</code> (<code>World::hand_npc_glides_to_kernel</code>), which the field tick steps from the next game frame.</p>
+  <p><code>juui1</code>&rsquo;s vortex exit (<code>P2[0]</code>) glides flats <code>9..=11</code> toward the player under its closing flash, then runs <code>3F</code> to <code>rugi</code> and parks on <code>26 FF FF</code>. The port ends the record there. With the legs left on the record, the three flats stood four passes short of retail&rsquo;s seats for the rest of the scene.</p>
+
+  <h4 id="yield-routes">A talk reaches another actor only through a route</h4>
+  <p>The talk runner keeps one stand-in context for the record. A cross-context op reaches the target only where the runner routes it there, so each op the dispatcher prologue swaps onto another actor needs a route. The routes are:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Route</th><th>Ops</th><th>What reaches the target</th></tr></thead>
+    <tbody>
+      <tr><td>Walk</td><td><code>C7 &lt;id&gt;</code></td><td>The leg. <code>rayman</code> and <code>doman</code> stage helpers with it.</td></tr>
+      <tr><td>Seat</td><td><code>A3 &lt;id&gt; x z</code></td><td>The tile, including the <code>7F 7F</code> hide tile.</td></tr>
+      <tr><td>Flag word</td><td><code>B1</code> / <code>B2 &lt;id&gt; &lt;bit&gt;</code></td><td>The context flag word. It shares <code>World::poke_channel_cflag</code> with the system script, so bit 8 engages the target and a placed object&rsquo;s word is written too.</td></tr>
+      <tr><td>Flag read</td><td><code>CC &lt;id&gt; A0</code> / <code>A1</code></td><td>The target&rsquo;s words, read for the same reason.</td></tr>
+      <tr><td>Morph word</td><td><code>CB &lt;id&gt; ..</code>; <code>AB</code> / <code>AC</code> / <code>AD &lt;id&gt;</code> on bits <code>10..=15</code></td><td><code>CB</code> arms the target&rsquo;s VDF lanes; the flag ops reach its envelope word.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Flag read.</strong> <code>retock</code> <code>P1[46]</code> raises bit 0 with <code>B1 0D 00</code> and tests it with <code>CC 0D A0 00 05 00</code>.</li>
+    <li><strong>Limits of the flag route.</strong> A talker naming its own id keeps its own context. Bit 3 (the retire) and bit 10 (halt) stay off this route.</li>
+    <li><strong>Morph word.</strong> It is the last route. A talk&rsquo;s <code>AD &lt;id&gt; 0B</code> waits on the ADVANCE the target&rsquo;s envelope raises (<a href="field-ambient-fx.html#a-record-that-drives-its-own-objects-morph">a record that drives its own object&rsquo;s morph</a>).</li>
+    <li><strong>Every placement leg holds later cross-context ops on that actor</strong>, a walk-kernel <code>motions</code> leg included. <code>B2 &lt;id&gt; 0A</code> is the one carve-out (<code>0x801DE90C..0x801DE944</code>).</li>
+  </ul>
+
+  <h4 id="yield-engage-ends-talk">A talk that engages another context has done its work</h4>
+  <p>The raw <code>0x21</code> after such an engagement ends the talk, and no first text segment is shown in its place. <code>uru</code>&rsquo;s sleepers (<code>P1[7..=14]</code>) tick a counter, run <code>B1 2E 08</code> and end, and the spirit <code>P1[25]</code> speaks, one block per engagement.</p>
+  <p>The press that closes a script box is spent for the tick (<code>DialogState::input_consumed</code>), as a talk box&rsquo;s is. It does not read as a new talk with whoever the player faces.</p>
+
+  <h4 id="yield-exclusive">A walk is exclusive</h4>
+  <p>The park leaves the target&rsquo;s halt bit <code>0x400</code> set until the kernel lands it. The dispatcher prologue (<code>0x801DE90C..0x801DE944</code>) returns with the PC still on any cross-context op whose target carries <code>0x400</code> while the scene word <code>*(_DAT_801C6EA4) + 8</code> is zero, unless the caller&rsquo;s <code>+0x50</code> is <code>0xFB</code> (the system script).</p>
+  <p>A spawned record&rsquo;s <code>+0x50</code> never is <code>0xFB</code>: <code>FUN_8003BDE0</code> stamps its global record index there (<code>0x8003C094</code>). So a second record that pokes an actor another record is walking, turning or gliding waits at that op until the first leg ends.</p>
+  <p><code>dolk2</code>&rsquo;s post-Caruban beat runs <code>P2[12]</code> to <code>P2[15]</code> at once, and both <code>P2[12]</code> (<code>C7 F8 48 53 23</code>) and <code>P2[15]</code> (<code>C7 F8 46 4C 33</code>) walk the player. The second walk starts only when the first lands.</p>
+  <p class="provenance">Port: the engine keeps the same rule for the modal timeline and the helper contexts (<code>FieldVmState::halted_elsewhere</code>).</p>
+
+  <h4 id="yield-acquire">The acquiring arms test the target a second time</h4>
+  <p>That prologue test exempts the system script. The arms that acquire the halt bit test the target again themselves, and that second test reads no caller. The arms are:</p>
+  <ul class="bullets">
+    <li><code>38</code> (with <code>op1 &amp; 0x7F</code>);</li>
+    <li><code>37</code> / <code>41</code>, and <code>47</code>;</li>
+    <li>the <code>43</code> arcs;</li>
+    <li>the extended <code>4C 61</code> with a count;</li>
+    <li><code>4C 80</code>, and <code>4C 85</code> / <code>8E</code> / <code>8F</code>.</li>
+  </ul>
+  <p>Each keeps the PC when the target holds <code>0x400</code> while the bracket word is zero, or when the target runs no script and is not the player. So the system script waits too, on a leg already running.</p>
+  <p>The second clause reaches nothing: every addressable context is created with <code>+0x94 = -1</code>.</p>
+  <p class="provenance">Sites: <code>0x801DEE90</code>, <code>0x801DEF28</code>, <code>0x801DEFC0</code>, <code>0x801DF384</code>, <code>0x801E1BC0</code>, <code>0x801E1ECC</code>, <code>0x801E2148</code>. Port: the first clause runs in <code>FieldHaltHost::field_halt_acquire_predicate</code> and, for the system script&rsquo;s facing ops, in <code>World::facing_acquire_refused</code>.</p>
+  <p>A zero-budget face lands within its own call and holds the target only for the rest of that game frame, because retail clears the bit on the target&rsquo;s own tick after the system node. So <code>town0e</code>&rsquo;s and <code>geremi</code>&rsquo;s per-frame snaps acquire on every pass.</p>
+
+  <h4 id="yield-object">A placed object takes the same compass arm</h4>
+  <p><code>taiku2</code>&rsquo;s arrival <code>P2[0]</code> walks its sky dome, partition-0 record <code>0x14</code>, with <code>C1 14 84 4A</code> as the shot starts. The leg spends the frame step once a game frame, so at step <code>2</code> the <code>64 * 2 / 128</code> step moves one unit a game frame.</p>
+  <p class="provenance">Port: <code>World::arm_object_glide_leg</code>.</p>
+
+  <h4 id="yield-player-compass">Compass walks against the player</h4>
+  <p>The same park holds for the compass-walk ops against the <strong>player</strong>. <code>B7 F8 b0 b1</code> is op <code>0x37</code>, at rate <code>0x80</code>; <code>0x41</code> is its <code>0x40</code> twin, at half the rate. It moves the player along the direction <code>b0 &amp; 7</code> names in the axis table at <code>0x80073F14</code>, for <code>(b1 &amp; 0x3F) * (4 &lt;&lt; sel)</code> speed units spent one per vsync.</p>
+  <p>The arm does not park the record on a player target. It seats the op on the player&rsquo;s <code>+0x94</code>, raises the player&rsquo;s <code>0x400</code> and returns past the op (<code>s7 = 3</code> at <code>0x801DEEFC</code>). The record runs on, and its next cross-context op on the player waits in the prologue until the leg lands.</p>
+  <p><code>map01</code>&rsquo;s credits record (<code>P2[40]</code>) shows it. Retail sits on <code>B8 F8 82 08</code> at <code>+0x97</code> while the <code>C1 F8 03 C4</code> leg at <code>+0x93</code> still walks Vahn, and the <code>45 0B</code> camera glide after <code>+0x6E</code> starts with that leg, not after it. <code>map01</code>&rsquo;s cave-mouth record walks the player out of the cave this way.</p>
+  <p>The disassembler prints the op as <code>Yield (Standard)</code>. That is its dispatch class, not what it does.</p>
+
+  <h4 id="yield-clip-wait">Waiting on a player gesture</h4>
+  <p>A record that waits for a player gesture pokes the clip and spins on its end latch: <code>A2 F8 &lt;clip&gt;</code> / <code>AC F8 08</code> / <code>AD F8 08</code> (the <a href="#lflag-spin">triple above</a>). The spin lasts the clip&rsquo;s frames whichever bank the clip binds from.</p>
+  <ul class="bullets">
+    <li><code>FUN_800204F8</code> raises the latch at the end of a pass for a clamped clip and a looping one alike (<code>0x800206E4..0x8002072C</code>, grade: disassembly).</li>
+    <li>The bank only picks the pointer (<code>0x80020524..0x800205A8</code>).</li>
+    <li><code>town01</code>&rsquo;s Tetsu scene waits 14 vsyncs on <code>A2 F8 04</code> under the party-bank bit, a 7-frame clip at rate 8 (grade: capture).</li>
+  </ul>
+  <p>A talk&rsquo;s lead waits on the talker&rsquo;s <strong>own</strong> latch the same way (<code>2C 08</code> / <code>2D 08</code>). Where the port holds no clip cursor for that talker, the wait is a clip of no length and the record runs on from the op behind it. That matters because the grant and the flag a chest or a giver writes sit between the wait and the first box: <code>vozz</code> <code>P1[1]</code> has <code>39 AA</code>, <code>50 79</code> there.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd><code>CutsceneTimeline::player_glide</code> and <code>player_clip_wait</code>, on the modal timeline and on concurrent helpers alike.</dd>
+    <dd><code>InlineDialogue::player_glide</code> for a touched object&rsquo;s record. <code>tower</code>&rsquo;s floor doors glide the player into the doorway before the <code>A3 F8</code> jump and out of the far doorway after it, which the walls seal on every side. <code>balden</code>&rsquo;s elevator cars walk the player out of the upper car with <code>C1 F8 00 43</code>.</dd>
+    <dd>Both hold the pad, as retail&rsquo;s engaged bit does. The length accounting and the pad rule are on the <a href="field-locomotion.html">field locomotion</a> page, in its account of where the 294 vsyncs go.</dd>
+  </dl>
+
+  <h4 id="yield-npc-compass">An NPC target takes the same arm</h4>
+  <p>The run-on exit is not a player special case. <code>0x801DEEDC..0x801DEF00</code> seats the op on whatever context the target byte resolved to and leaves <code>s7 = 3</code> for every target. Only the extra halt on the caller (<code>0x801DEF04..0x801DEF14</code>) is player-only.</p>
+  <p>So <code>B7 &lt;id&gt; b0 b1</code> glides a placement while the record runs on, and the record&rsquo;s next cross-context op on that actor waits for the leg.</p>
+  <p><code>bylon</code>&rsquo;s first Maya meeting (<code>P2[9]</code>) opens this way: <code>A3 3F 53 32</code> seats Maya (channel <code>0x3F</code>, placement 28) at the top of the shrine stairs, and <code>B7 3F 00 84</code> walks her 512 units down into the room before her first line.</p>
+  <p class="provenance">Port: <code>CutsceneTimeline::npc_glides</code>.</p>
+
+  <h3 id="op-0x38"><code>0x38</code> CAM_CFG: set an actor&rsquo;s facing</h3>
+  <p>Despite the legacy name this is not a camera op. It sets an actor&rsquo;s facing from the compass table, and it has two paths, chosen by <code>op1 &amp; 0x7F</code>.</p>
+  <ul class="bullets">
+    <li><strong>Simple path</strong> (<code>op1 &amp; 0x7F == 0</code>). Copy <code>*(short*)(0x80073F04 + (op0 &amp; 0xF) * 2)</code> into the resolved actor&rsquo;s <code>+0x26</code>. Target <code>0xF8</code> is the player. Port hook: <code>FieldActorHost::face_compass</code>.</li>
+    <li><strong>Halt-acquire path</strong> (otherwise). The predicate is the same one op <code>0x43</code> sub-0/1/A/B uses: (<code>saved_pc != 0 || ctx==player</code>) AND (<code>!(flags &amp; 0x400) || scene_busy</code>).
+      <ul class="bullets">
+        <li>On success: set HALT, <code>saved_pc</code> and <code>wait_accum=0</code> (mirrored to the caller when the context is the player), and advance by 3 for every target (<code>li s7,3</code> in the delay slot at <code>0x801DEEFC</code>). Only a player target parks the record; an NPC turns while the record runs on.</li>
+        <li>On failure: the PC stays on the op.</li>
+      </ul>
+    </li>
+  </ul>
+
+  <h3 id="0x39-give_item"><span id="op-0x39"></span><code>0x39</code> GIVE_ITEM: the treasure-chest grant</h3>
+  <p><code>[39, item_id]</code> adds one of the item <code>item_id</code> to the inventory. It is the <strong>treasure-chest item-give</strong> path. The granted item is this single inline operand byte, not a per-scene table, and the op is not a sound op.</p>
+  <ol class="seq">
+    <li><code>func_0x8004313C()</code> selects the active inventory window / page bounds.</li>
+    <li><code>func_0x800421D4(item_id, 1)</code>, the capacity-checked add-item-by-id primitive, adds it.</li>
+    <li>The PC advances by 2.</li>
+  </ol>
+  <p class="provenance"><code>addiu s8,s8,0x2</code> at <code>0x801E044C</code>; <code>lbu a0,0(s6)</code> reads the inline id at <code>0x801E0450</code>.</p>
+  <p><strong>Two record shapes carry it.</strong></p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Shape</th><th>Order</th><th>Bytes</th></tr></thead>
+    <tbody>
+      <tr><td>Chest</td><td>Grants after its &ldquo;now has&rdquo; box</td><td><code>48</code>, <code>39 &lt;item&gt;</code>, <code>50 &lt;flag&gt;</code>, <code>21</code></td></tr>
+      <tr><td>Pickup spot</td><td>Grants before its box</td><td><code>51 &lt;flag&gt;</code>, <code>39 &lt;item&gt;</code>, <code>36 00 80 2C 00</code>, box</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Both sound the item-get SFX cue <code>0x2C</code> through op <code>0x36</code>. Both rely on the talk resuming the record&rsquo;s cursor, so that a second touch reaches the &ldquo;empty&rdquo; / silent tail and the grant runs once; see <a href="script-vm.html#dialogue">the interaction cursor</a> on the tour.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The text names the item separately</p>
+    <p>The chest&rsquo;s announcement <em>text</em> (&ldquo;There is a {item}...&rdquo;) names the item from a <strong>separate</strong> <code>0xC2 &lt;id&gt;</code> MES item-name token, which is display only. Editing one without the other makes the on-screen message disagree with what lands in the bag (see the <a href="../tooling/randomizer.html">randomizer</a>).</p>
+  </aside>
+  <p><code>FUN_801D71F0</code> is not a second add-item site. That address is a mis-based print of the equip applier <code>FUN_801E5A08</code> (the manual equip applier on the <a href="field-menu.html">field menu</a> page), whose <code>FUN_800421D4</code> call is a refund.</p>
+
+  <h3 id="op-0x3a"><span id="op-0x3A"></span><code>0x3A</code> ADD_MONEY: a signed gold delta</h3>
+  <p>The three operand bytes form a 24-bit signed delta: <code>_DAT_8008459C += sext24(operand)</code>. The result is clamped to <code>[0, 9999999]</code>.</p>
+
+  <h3 id="op-0x3b"><span id="op-0x3B"></span><code>0x3B</code> SET_EQUIP_SLOT: write one equipment slot</h3>
+  <p>The op stores <code>item</code> into one equipment-slot byte of a character record, then rebuilds that record&rsquo;s derived state.</p>
+<pre class="formula">*(byte*)(0x80084140 + 0x75E + (sel &amp; 0xF) + (sel &gt;&gt; 4) * 0x414) = item</pre>
+  <p>That is character record <code>sel &gt;&gt; 4</code>, slot byte <code>+0x196 + (sel &amp; 0xF)</code>. The op then calls <code>FUN_80042558</code> to rebuild that record&rsquo;s ability bits and live stats.</p>
+  <p>Shipped scripts use it for Ra-Seru stage changes: <code>3B 03 xx</code> is Vahn slot 3, <code>3B 12 xx</code> Noa slot 2, <code>3B 23 xx</code> Gala slot 3.</p>
+  <p>The store is in the delay slot of the <code>FUN_80042558</code> call (<code>0x801E0810</code> / <code>0x801E0814</code>). So the op that writes a final form (<code>3B 03 09</code> in <code>korb3</code>, <code>3B 12 11</code> in <code>rikuroa</code>, <code>3B 23 19</code> in <code>vozz</code>) is also the one that inserts Meta / Terra / Ozma through the grant scan; the consequences are on the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/glitches/summons-and-jette.md">summons and Jette glitch page</a>.</p>
+
+  <h3 id="op-0x3c"><span id="op-0x3C"></span><code>0x3C</code> PARTY_ADD: add a party member</h3>
+  <ul class="bullets">
+    <li>Sorted insertion into the <code>_DAT_80084598..</code> array, with the count at <code>DAT_80084594</code>. The party caps at 4 members.</li>
+    <li>Updates <code>_DAT_8007B8F8</code> (the party leader) when the count was 0.</li>
+    <li>Calls <code>FUN_801DE190()</code> to refresh the display.</li>
+    <li>Special case: if the count becomes 2 with <code>_DAT_80084598 == 0x100</code>, it calls <code>func_0x800423E0()</code> and returns.</li>
+  </ul>
+
+  <h3 id="op-0x3d"><span id="op-0x3D"></span><code>0x3D</code> PARTY_REMOVE: remove a party member</h3>
+  <p>A linear search, a shift and <code>count--</code>. It updates the leader if affected and refreshes through <code>FUN_801DE190()</code>.</p>
+
+  <h3 id="0x3e-scripted-battle-op0--100"><span id="op-0x3e"></span><span id="op-0x3E"></span><code>0x3E</code> with <code>op0 &lt; 100</code>: the scripted battle</h3>
+  <p>Op <code>0x3E</code> is two unrelated ops sharing a byte, split on its first operand. With <code>op0 == 0xFF</code> or <code>op0 &lt; 100</code> it starts a battle against a formation the script names; with <code>op0 &gt;= 100</code> it <a href="#0x3e-warp-mode-24-minigame-door-warp">enters a minigame</a>.</p>
+  <p>Both <code>op0 == 0xFF</code> and every <code>op0 &lt; 100</code> run one body, the <strong>scripted-battle install</strong> of formation-table row <code>op1</code> on the system context (<code>func_0x8003C83C(0xFB)</code>; in short, <code>sys_ctx[+0x94] = formation_table + op1 * stride + 1</code>, a step-counter reroll and <code>func_0x8003CE08(0xE)</code>). It is not a field interaction, and not a dialogue opener.</p>
+  <p>The arm (<code>FUN_801DE840</code>, field overlay PROT 0897, from <code>0x801E06D4</code>) reads <code>op0</code> exactly twice: <code>beq v1,0xFF</code> at <code>0x801E06FC</code>, and <code>sltiu v0,v1,0x64</code> in its delay slot feeding <code>beqz</code> at <code>0x801E0704</code>, which sends <code>op0 &gt;= 100</code> to the door-warp. Nothing after that reads the byte, so <code>3E 00 02</code> installs row 2 exactly as <code>3E FF 02</code> would.</p>
+  <p>The body, in order:</p>
+  <ol class="seq">
+    <li>Both arms first store <code>0xFF</code> to <code>player[+0x8E]</code> and <code>player[+0x8F]</code> (<code>0x801E06E4</code> / <code>0x801E06F0</code>; player = <code>*(0x8007C348 + 0x1C)</code>). That is the region reader&rsquo;s cached tile, forced stale.</li>
+    <li><code>FUN_801D9E1C(player, 0)</code>. With <code>a1 = 0</code> the region reader re-derives the player&rsquo;s region and re-seats its battle setup, then returns at <code>beqz fp</code> (<code>0x801DA16C</code>) before the step roll. See <a href="#the-region-battle-setup">the region battle setup</a>.</li>
+    <li><code>_DAT_8007B868 != 0</code> (the dev word) skips the rest; so does a missing system entity (<code>FUN_8003C83C(0xFB)</code> returning null). Either way the PC still advances by 3 (<code>0x801E00B8</code>).</li>
+    <li><code>sys[+0x8A] = 1</code>; <code>sys[+0x94] = *(ctrl+0x20) + op1 * ctrl[+0x5D] + 1</code> with <code>ctrl = *0x801C6EA4</code>. That is the formation-table row, <code>formation_table + op1 * stride + 1</code>, in the same table <code>FUN_801D9E1C</code> rolls into (<code>*(ctrl+0x20)</code> leads with the row count).</li>
+    <li><code>_DAT_8007B5FC = FUN_801DDF48()</code> (the step-counter reroll), then <code>FUN_8003CE08(0xE)</code> (the battle mode request); PC += 3.</li>
+  </ol>
+  <p>The disc carries ten clean non-<code>0xFF</code> sites (<code>asset field-op-census --only 3E</code>):</p>
+  <ul class="bullets">
+    <li><code>town0b</code>: <code>3E 00 02</code> five times;</li>
+    <li><code>stone</code>: <code>3E 00 03</code> four times;</li>
+    <li><code>jagaroom</code>: <code>3E 01 00</code> once.</li>
+  </ul>
+  <p>Each sits behind a flag SET and a wait or a battle BGM cue, which is the shape of every <code>3E FF</code> boss entry.</p>
+  <p class="provenance">Port: <code>FieldSceneHost::scripted_battle</code> &rarr; <code>World::trigger_scripted_battle</code> for every <code>op0</code>. <code>engine-scene-host/tests/scripted_battle_low_op0_disc.rs</code> steps one site per scene into <code>SceneMode::Battle</code> against the named MAN row.</p>
+
+  <h4 id="the-region-battle-setup">The region battle setup</h4>
+  <p>A scene&rsquo;s floor is divided into encounter regions, and each region record says which backdrop a battle there uses and where the world map should return the party. This is the half of the region reader <code>FUN_801D9E1C</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/functions/world-map.md#fun_801d9e1c-world_map-overlay">function entry</a>) that runs on every region hit, whether or not the call then rolls for an encounter (<code>0x801DA058..0x801DA12C</code>).</p>
+  <p>Three callers reach it:</p>
+  <ul class="bullets">
+    <li>the random-roll path, on each player tile step;</li>
+    <li>op <code>0x3E</code>, with <code>a1 = 0</code>, after presetting the player&rsquo;s <code>+0x8E</code> / <code>+0x8F</code> to <code>0xFF</code> so the same-tile early-out cannot fire;</li>
+    <li><code>0x801F12F8</code>.</li>
+  </ul>
+  <p>Every shipped region record is 12 bytes. What the setup stores, and who reads each store:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Store</th><th>From</th><th>Reader</th></tr></thead>
+    <tbody>
+      <tr><td><code>_DAT_8007BD60</code></td><td><code>region[+8] &amp; 0x1F</code></td><td>Battle init <code>FUN_800513F0</code> loads the backdrop from entry <code>0x80084540 + variant</code> via <code>FUN_8001FA88</code>, raw TOC <code>+5</code> = extraction <code>+3</code>.</td></tr>
+      <tr><td><code>0x1F800394 |= 0x300000</code></td><td>every hit</td><td>The item list dims Door of Light (<code>0x100000</code>) / Door of Wind (<code>0x200000</code>) (<code>0x8003093C..0x80030970</code>).</td></tr>
+      <tr><td>clear <code>0x100000</code> / <code>0x200000</code></td><td><code>region[+8]</code> bit 7 / bit 6</td><td>The same two rows, re-opened.</td></tr>
+      <tr><td><code>_DAT_8007B64B</code></td><td><code>(region[+8] &gt;&gt; 5) &amp; 1</code></td><td><code>FUN_800513F0</code> keeps the backdrop&rsquo;s object 1 when set (<code>0x80051ABC</code>).</td></tr>
+      <tr><td><code>0x80084628</code> / <code>0x80084624</code> / <code>0x8008462C</code></td><td><code>region[+9] | (region[+5] &amp; 0x7F) &lt;&lt; 8</code>, <code>region[+0xA]</code>, <code>region[+0xB]</code></td><td>The world-map return point: the map word is the overworld scene&rsquo;s CDNAME index, the pair its tile.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The disc bears the reading out:</p>
+  <ul class="bullets">
+    <li>every <code>map01</code> region carries <code>0x40</code> (Door of Wind only);</li>
+    <li>every <code>cave01</code> region carries <code>0x80</code> or <code>0xA0</code> (Door of Light) with a return point on <code>map01</code> (<code>0x55</code>);</li>
+    <li><code>town01</code> carries neither.</li>
+  </ul>
+  <p>The pinned per-scene backdrops are this arithmetic. <code>town01</code>&rsquo;s village regions carry variant <code>1</code> (CDNAME <code>3</code> + 1 + 3 = entry 7), and <code>map01</code>&rsquo;s carry variant <code>0</code> (<code>85 + 0 + 3 = 88</code>).</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd><code>region_encounter::region_battle_setup</code> over the bytes <code>region_encounter_table_from_man</code> keeps per region. <code>World::on_field_step</code> and <code>World::trigger_scripted_battle</code> store it in <code>World::encounters.region_setup</code>. A short record would leave <code>_DAT_8007B64B</code> and the return triple as they were, and the store does too.</dd>
+    <dd><code>SceneHost::battle_stage_entry</code> and <code>battle_stage_keeps_object_1</code> are what both play hosts build the battle backdrop from. <code>WorldBagRows::bag_use_rows</code> reads the Door gates.</dd>
+    <dd>Not modelled: the world-map return triple&rsquo;s consumer (the world map keeps its own visit table) and the world-map region tracker&rsquo;s setup half.</dd>
+    <dt class="rpe-evidence">Evidence</dt>
+    <dd>Tests: <code>engine-scene-host/tests/region_battle_setup_disc.rs</code>.</dd>
+  </dl>
+
+  <h3 id="0x3e-warp-mode-24-minigame-door-warp"><code>0x3E</code> with <code>op0 &gt;= 100</code>: the minigame door-warp (mode 24)</h3>
+  <p>The <code>op0 &gt;= 100</code> arm of op <code>0x3E</code> is the <strong>minigame entry warp</strong>. Unlike the named <code>0x3F</code> scene change, it carries <strong>no destination scene name</strong>. The destination is a code overlay selected by <code>sub_id = op0 - 100</code>, and the &ldquo;destination-name handling&rdquo; is a backup and restore of the <em>current</em> scene so the minigame can warp back.</p>
+  <p>The whole chain is <strong>resident in <code>SCUS_942.54</code></strong>, so reading it needs no overlay capture.</p>
+  <ol class="seq">
+    <li><strong>VM arm</strong> (<code>case 0x3e</code> in <code>FUN_801DE840</code>, field overlay PROT 0897):
+      <ul class="bullets">
+        <li><code>_DAT_8007BA34 = op0 - 100</code> (the sub-id);</li>
+        <li><code>_DAT_8007B83C = 0x18</code> (game mode 24, OTHER INIT);</li>
+        <li><code>_DAT_80084440 = 0</code> (the session-winnings accumulator), and <code>_DAT_8007BAC0 = 0</code> (the word at <code>0x8007BAC0</code>);</li>
+        <li>clear <code>player[+0x10]</code> bit <code>0x80000</code> (<code>player[+0x10] &amp; 0x80000</code>);</li>
+        <li>call <code>func_0x8003CE08(0xE)</code>.</li>
+      </ul>
+      <p class="provenance">See <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</p>
+    </li>
+    <li><strong>Mode-24 OTHER INIT</strong>, <code>FUN_80025980</code> (static <code>SCUS_942.54</code>):
+      <ul class="bullets">
+        <li>it <strong>backs up the active scene name</strong>, <code>memcpy(0x8007BAE8, 0x80084548, 8)</code>, and the companion scene-id word <code>_DAT_80084540</code> into the gp-pool slot <code>0x8007BAC4</code> (<code>gp+0x7ac</code>, <code>gp = 0x8007B318</code>);</li>
+        <li>it loads the per-sub-id minigame overlay into slot A via <code>FUN_8003EBE4(sub_id + 0x4D)</code> (<code>sub_id &gt;= 6</code> adds 2 first);</li>
+        <li>it calls the sub-id&rsquo;s init entry in the freshly loaded overlay (a switch on <code>_DAT_8007BA34</code>, bracketed by the <code>"other init"</code> / <code>"other init end"</code> debug prints);</li>
+        <li>it hands off to mode <code>0x19</code> (OTHER MODE run).</li>
+      </ul>
+      <p class="provenance">See <code>ghidra/scripts/funcs/80025980.txt</code>.</p>
+    </li>
+    <li><strong>Return warp</strong>, <code>FUN_80026018</code> (static SCUS; the minigame overlays call it on exit):
+      <ul class="bullets">
+        <li>it <strong>restores the scene name</strong>, <code>memcpy(0x80084548, 0x8007BAE8, 8)</code>, and <code>_DAT_80084540</code> from <code>0x8007BAC4</code>;</li>
+        <li>it commits the session winnings into the casino-coin bank (<code>_DAT_800845A4 += _DAT_80084440</code>, saturating at 9,999,999);</li>
+        <li>it sets <code>_DAT_8007B83C = 2</code> (mode 2, MAIN INIT), whose per-scene initializer <code>FUN_801D6704</code> reloads the restored scene, completing the round trip.</li>
+      </ul>
+      <p class="provenance">See <code>ghidra/scripts/funcs/80026018.txt</code>.</p>
+    </li>
+  </ol>
+
+  <h4 id="warp-return-rerun">The return re-runs the scene&rsquo;s entry script</h4>
+  <p>The return also latches the field-entry word <code>_DAT_8007B8B8 = 2</code> (<code>0x80026094</code>), which is the warp arm a battle&rsquo;s return takes (<a href="field-locomotion.html">field locomotion</a>, on what the initializer does with that word). Under it the actor lists are re-hydrated, not respawned, so placements stand where the departing record left them, and the MAN loader re-runs the scene-entry script <code>P1[0]</code>.</p>
+  <p>That re-run is how a minigame&rsquo;s outcome reaches the field. <code>koin3</code>&rsquo;s how-to record <code>P2[5]</code> stages Noa, raises <code>0x59B</code> and warps (<code>3E 6A</code>). On the return the entry script tests <code>0x59B</code> at <code>+0x16C</code>, clears it and spawns <code>44 56</code> = <code>P2[8]</code>, the Disco King&rsquo;s points line, while Noa still stands where <code>P2[5]</code> put her (<code>koin3_disco_king_points_box</code>). The contest&rsquo;s markers <code>0x59C</code> / <code>0x59D</code> spawn the judging the same way.</p>
+  <p>The return makes no scene-kind test of its own: it stores mode <code>2</code> at <code>0x80026038</code> when the word was up. So an overworld departure, such as the fishing doors on <code>map02</code> / <code>map03</code>, comes back to the overworld.</p>
+  <dl class="rpe">
+    <dt class="rpe-port">Port</dt>
+    <dd>The return warp restores <code>SceneMode::WorldMap</code> for a kingdom-map label (<code>engine-session/tests/overworld_fishing_return_disc.rs</code>).</dd>
+    <dd>The port raises <code>MinigameState::entry_rerun_pending</code> in <code>World::minigame_return_warp</code>, and <code>SceneHost::tick</code> reloads <code>P1[0]</code> over the resident field, the same reload a battle&rsquo;s return gets (<code>engine-session/tests/koin3_dance_return_disc.rs</code>).</dd>
+  </dl>
+
+  <h4 id="warp-overlays">Which overlay each sub-id loads</h4>
+  <p>The init addresses are entries in the loaded overlay at the slot-A base <code>0x801CE818</code>. Each row is verified by its init address landing on a function prologue in exactly that PROT entry.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>sub_id</th><th>Init VA</th><th>PROT entry</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td><code>0x801CF070</code></td><td>0972</td><td>Fishing minigame (dev <code>other1</code>)</td></tr>
+      <tr><td>1</td><td><code>0x801CE8A0</code></td><td>0973</td><td>1-sector dev module <code>OTHER2</code>; identity open</td></tr>
+      <tr><td>2</td><td><code>0x801CEE80</code></td><td>0974</td><td>Dev module <code>OTHER3</code>; identity open</td></tr>
+      <tr><td>3</td><td><code>0x801CEC94</code></td><td>0975</td><td><strong>Casino slot machine</strong> (dev <code>other4</code>)</td></tr>
+      <tr><td>4</td><td><code>0x801CF00C</code></td><td>0976</td><td>Baka Fighter (dev <code>other5</code>)</td></tr>
+      <tr><td>5</td><td><code>0x801CEA6C</code></td><td>0977</td><td>Monster-roster minigame (dev <code>other6</code>)</td></tr>
+      <tr><td>6</td><td><code>0x801CEF54</code></td><td>0980</td><td>Noa dance rhythm minigame (Disco King)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong>Sub-id 1.</strong> The runtime slice is a single sector. Its leading strings are <code>OTHER2 / CICLE1 / SPRITE1 / SPREAD / GT4 DIV16</code>.</li>
+    <li><strong>Sub-id 2.</strong> A 7-sector slice. Its leading strings are <code>OTHER3 / SELECT NO %d DEPTH %d</code>.</li>
+    <li><strong>Sub-id 3.</strong> This is the documented reel state-machine overlay: <code>FUN_801CF0D8</code> / <code>FUN_801D13E8</code> land on prologues in this entry, and the <code>"insert 3 coins"</code> / <code>"game_coin %d"</code> help text sits inside the runtime slice. See the <a href="minigame-slot-machine.html">slot machine</a> page.</li>
+    <li><strong>Sub-id 4.</strong> Live-confirmed: the mode-24 entry capture holds <code>_DAT_8007BA34 = 4</code> (<code>autorun_minigame_overlay_capture.lua</code>).</li>
+    <li><strong>Sub-id 5.</strong> It holds the arena monster-name table. It is NOT the Muscle Dome state machine, whose <code>FUN_801D0748</code> does not land in this image.</li>
+  </ul>
+  <aside class="callout callout-trap">
+    <p class="callout-title">These addresses alias</p>
+    <p>Every sub-id loads into the <em>same</em> slot-A base <code>0x801CE818</code>, so a single init VA names a different function in each overlay image. In the field overlay it usually names no function at all, only bytes inside an unrelated one.</p>
+    <p>A <code>ghidra/scripts/funcs/</code> dump filed under one of these addresses is the minigame&rsquo;s code only if it was produced against that sub-id&rsquo;s PROT entry. A dump taken from the field image decompiles to a fragment with uninitialised <code>in_v0</code>-style inputs. Check the dump header&rsquo;s overlay tag before reading one as the minigame init, and see the <a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a> for extracting the right image.</p>
+  </aside>
+  <p><strong>Where the PROT indices come from.</strong> They follow the corrected overlay-loader arithmetic, <code>prot_index = param + 0x37F</code> in extraction index space (see the game-mode state machine on the <a href="boot.html#game-mode">boot</a> page). The in-RAM TOC at <code>0x801C70F0</code> is raw <code>PROT.DAT</code> from byte 0 (byte-verified against the <code>door_warp_town01_to_map01</code> save state), so the resolver&rsquo;s <code>toc[idx+2]</code> start-LBA read sits 2 entries above the extraction&rsquo;s per-entry indexing.</p>
+  <p>The runtime image for each sub-id is the slice <code>[entry_start, next_entry_start)</code>, the resolver&rsquo;s size return. That is why the minigame entries&rsquo; larger extraction footprints over-read into their neighbours.</p>
+
+  <h3 id="0x3f-scene_change-named-warp"><span id="op-0x3f"></span><span id="op-0x3F"></span><code>0x3F</code> SCENE_CHANGE: warp to a scene by name</h3>
+  <div class="byte-map">
+    <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">3F</span><span class="bm-size">op</span></div>
+    <div class="bm-cell" style="--w:2"><span class="bm-off">+1</span><span class="bm-name">idx (lo hi)</span><span class="bm-size">i16</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">+3</span><span class="bm-name">name_len</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell bm-var" style="--w:4"><span class="bm-off">+4</span><span class="bm-name">name</span><span class="bm-size">name_len B</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">&hellip;</span><span class="bm-name">entry_x</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">&hellip;</span><span class="bm-name">entry_z</span><span class="bm-size">u8</span></div>
+    <div class="bm-cell" style="--w:1"><span class="bm-off">&hellip;</span><span class="bm-name">dir</span><span class="bm-size">u8</span></div>
+  </div>
+  <p><code>[3F, idx_lo, idx_hi, name_len, [name_len name bytes], entry_x, entry_z, dir]</code> is a <strong>named scene change (&ldquo;warp by name&rdquo;), NOT a dialogue op.</strong> PC += 7 + name_len.</p>
+  <ul class="bullets">
+    <li><strong>The name.</strong> The op copies the <code>name_len</code>-byte destination scene NAME from operand+3 into a local buffer (null-terminated) and calls <code>func_0x8001FD44(name, idx)</code>, the <strong>scene-change packet</strong>. It writes the name into the active scene-name buffers <code>0x8007050C</code> / <code>0x80084548</code> and sets the transition flag <code>_DAT_1F800394 |= 0x40</code>.</li>
+    <li><strong>The index.</strong> <code>idx</code> is the sign-extended <code>i16</code> at operand[0..2]: a story / entry id, distinct from the <code>0x3E</code> 7-id <code>map_id</code>.</li>
+    <li><strong>The entry tile.</strong> Written via <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code> with the formula <code>(b &amp; 0x7F) * 0x80 + 0x40</code>, and <code>+0x80</code> if the high bit is set (the far half of the tile).</li>
+    <li><strong>The arrival facing.</strong> Written into <code>_DAT_80073EFC</code> from <code>dir &amp; 7</code> through the 8-entry i16 compass table at SCUS <code>0x80073F04</code> (<code>[0, 0x200, .. 0xE00]</code>): facing = <code>(dir &amp; 7) * 0x200</code> in the 12-bit angle space. The destination&rsquo;s entry script copies it onto the player with <code>4C 3A</code> (<a href="script-vm-menuctrl.html#0x4c-nibble-0x380x3e---the-camera-zone-arms">the camera-zone arms</a>).</li>
+  </ul>
+  <p class="provenance">Port: <code>World::seat_player_at_tile</code> + <code>World::face_player_sector</code> apply the tile and the facing on warp arrival, the heading a half-turn round in <code>render_26</code>.</p>
+  <p>A scene&rsquo;s controller script lists every reachable destination as one of these ops; see scene destinations on the <a href="world-map.html">world map</a> page.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">A question mark is <code>0x3F</code></p>
+    <p>This op only <em>looks</em> like dialogue when an over-approximating linear walk desyncs on a literal <code>?</code> = <code>0x3F</code> inside message text and &ldquo;sees&rdquo; a scene change there. Field <strong>dialogue</strong> has no dedicated opcode; see <a href="script-vm.html#dialogue">field dialogue</a> on the tour.</p>
+  </aside>
+
+  <h3 id="op-0x40"><code>0x40</code> DATA_BLOCK: inline data the VM steps over</h3>
+  <p><code>[40, len, ...len bytes]</code> skips <code>len</code> bytes after its two-byte header, so PC += 2 + len. It embeds raw inline data in the stream: the payloads that other ops capture, such as the attached light&rsquo;s keyframe script and a sprite widget&rsquo;s script.</p>
+
+  <h3 id="op-0x42"><code>0x42</code> COND_JMP: jump on a flag bit or a held button</h3>
+  <p><code>[42, mode, op1, op2, op3]</code> is a multi-mode conditional. A successful jump goes to <code>pc + 3 + LE_u16(op2,op3)</code>; the skip target is <code>pc + 5</code>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th><code>mode</code></th><th>Test</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><code>mode == 0</code></td><td><code>_DAT_8007B8F4 &amp; (1 &lt;&lt; (op1 &amp; 0x1F))</code></td><td>If clear, return <code>pc + 5</code> (skip).</td></tr>
+      <tr><td><code>mode == 1</code></td><td>The <strong>held pad</strong>, <code>_DAT_8007B850</code></td><td>The jump is taken on a match (table below).</td></tr>
+      <tr><td><code>mode &gt;= 2</code></td><td>-</td><td>Hits the dispatcher&rsquo;s default arm: halts at PC.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The held-pad word is packed: the d-pad in <code>0xF000</code>, the face buttons in <code>0x10..0x80</code>. In mode 1, <code>op1</code> names what must be held:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th><code>op1</code></th><th>Matches</th></tr></thead>
+    <tbody>
+      <tr><td><code>op1 &lt; 8</code></td><td><code>pad &amp; 0xF000</code> equal to the compass entry <code>_DAT_801F28D0[op1*4]</code>: Down, Down+Left, Left, Left+Up, Up, Up+Right, Right, Right+Down</td></tr>
+      <tr><td><code>op1 == 8</code></td><td>Circle, <code>0x20</code></td></tr>
+      <tr><td><code>9</code></td><td>Cross, <code>0x40</code></td></tr>
+      <tr><td><code>10</code></td><td>Square, <code>0x80</code></td></tr>
+      <tr><td><code>11</code></td><td>Triangle, <code>0x10</code></td></tr>
+      <tr><td><code>op1 &gt;= 0xC</code></td><td><strong>No test</strong>: falls through to the unconditional take-jump path</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+
+
+
+

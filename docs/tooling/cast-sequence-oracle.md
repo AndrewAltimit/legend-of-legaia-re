@@ -894,14 +894,22 @@ module's CD-seek hold.
 
 ### An arts film's sparks
 
-The party arts films deal their hit words (`--strike-deal`) and nothing else, and an art's
-effect-pool children take their spawn points from `rand()`. Thunder Punch
+The party arts films deal their hit words (`--strike-deal`) over the state's own word at
+the gate, and an art's effect-pool children take their spawn points from `rand()`. Thunder Punch
 (`garmel_gala_thunder_punch_open`) spawns `241` children in state `0x20` on both sides,
 on the same frames and with the same lifetimes, and their spawn points spread the same way
 (retail x `-60 ± 207`, y `-260 ± 146`, z `61 ± 377`; the port `-52 ± 199`, `-250 ± 148`,
 `48 ± 372`), but no one child stands where retail's does. The lightning its worst frames
 part on is that stream, not a placement rule: a harness seat (`--rand-track` reads only a
 module band's words). Grade `capture`.
+
+The gate's word does not reach them. Seated at the gate on top of the hit words, the arts
+and strike sets move by at most `.0001` but on two films (Thunder Punch `.9162` to `.9130`,
+Tornado Flame `.9455` to `.9471`), every cue score unchanged: each hit re-seats the stream,
+the strings draw little between the gate and the first hit, and the children past the last
+hit draw on the words the engine's own frames reach. Seating those needs the per-frame track
+through the strike band (`0x1E..=0x20`), which `RetailRandTrack` keys only inside the module
+bands.
 
 ### The cast-begin seat
 
@@ -912,8 +920,9 @@ the engine recording opens on) and passes retail's word there as `--rand-at` wou
 without it the stream enters the cast on another word and a module that draws its
 look, Earthquake's rocks or a ray fan, plays another pattern every time.
 `--no-cast-rand` leaves the replay's stream, and `--rand-at` / `--rand-track`
-replace the seat. A `--physical` film keeps the state's own word
-(`LEGAIA_FILM_RAND`) or its strike deal. A harness seat.
+replace the seat. A `--physical` film takes the state's own word at its gate
+(`LEGAIA_FILM_RAND`), a dealt strike too, whose hit words then re-seat the stream on
+each hit. A harness seat.
 
 The key counts the module phase only inside the module bands (`0x35`, `0x36`,
 `0x70`), as the step and rand tracks key a frame. Retail's `ctx[+0x279]` keeps the
@@ -2277,6 +2286,13 @@ hits rolled `425` / `401` / `444` / `435` for retail's `409` / `376` / `419` / `
 costed by the drawn objects every one of the ten hits reads retail's juggle and rolls retail's
 numeral on the engine's own steps (`LEGAIA_DIAG_DAMAGE=1`), as it did on `--retail-steps` only.
 
+The weapon fold reads the input cursor the hit was admitted on. The kernel's head refuses a cursor
+`+0x1F4` of `4` or more (`sltiu v0,v1,0x4` at `0x801EC480`) and bumps the cursor only in its epilogue
+(`0x801EECDC..0x801EECE8`), after the body. The port bumped it ahead of the body, so a clip's fourth hit
+read cursor `4` and took no fold: `battle_jou_party_noa_dragon_fangs_super_open`'s ninth hit rolled ATK
+`477` for retail's `618`, `266` for `420`. Bumped after the body, every one of the nine hits reads
+retail's folded ATK and rolls retail's numeral on `--retail-steps`.
+
 The damage.csv `in` row is read at the attacker draw's delay slot, not at the `jal`: the LDF arm loads
 `s1` in the `jal`'s load-delay slot (`lhu s1,0x160(v0)` at `0x801ECE74`), and a breakpoint on
 `0x801ECE78` reads the register before the load lands.
@@ -2330,6 +2346,23 @@ states read the same, and the engine stops after the state's own. The channel's
 number is `2 * matched / (retail cues + engine cues)`, once each id's pairs are put back
 in time order (repeats play in order, and the nearest-free pick can cross them); `id score` is the same
 over the id multisets alone, whatever the time.
+
+**A cue's offset on the plain seat is the frame step.** A matched cue may sit up to the tolerance
+off retail's tick, and on the engine's own clock many do: the arts films' finisher swing and hit
+(`0x19`, `0x4C`, `0x2CC`) four to six ticks late, the enemy films' hit and reaction cues (`0x15` to
+`0x17`) up to eight. Run on `--retail-steps`, every cue of the arts set pairs at `dt 0`, and so does
+every cue of the enemy films with the widest offsets but two; the engine keys each one on
+retail's pass, and what moved it was the pass's step. Of the two, Theeder's Thunder Blast
+(`jou_theeder_v3_thunder_blast`, state `0x2B`) keys the second cue of three same-frame pairs one
+frame (four ticks) late on retail's steps too, and Neo Star Slash's offsets are its dealt kill (a
+`0x10` retail plays where its roll knocks a seat out).
+
+**A cast whose only sound is a CD-XA clip scores nothing here.** These films of the four sets
+carry no ring cue on either side (Mystic Shield, Lapis Wave, Paralyzing Wave, Clone, Spoon's Hyper
+Heal and White Shield, Call Wave, Curse All, Divide, Power Charge, Ultra Charge, Power Up, Element
+Change, Terror Scream, Void Accessories, Bull Charge, and the Frost Breath and Tornado Flame arts
+openers); each plays one clip, which the engine's `xa.csv` lists, and their cue score of `1.000` is
+`0` of `0`. Only a `--sfx-callers` recording scores the clip (**CD-XA clips**).
 
 `--calc-clock` (retail only) writes `calc.csv`: every entry of the libsnd calc `FUN_80062F98` and every
 KON write `FUN_8006B854(1, mask)` with the CPU cycle, the action state and the module phase, so a calc
@@ -2566,6 +2599,45 @@ row is a measurement on that build with that film's recording and seats: a film
 re-recorded or re-seated since reads as a move with no engine change behind it, which
 is what the cue channel's recording digest is for.
 
+### A low part shared by many films is the step's
+
+The table's worst enemy films share their low part more often than their casts would
+suggest: `State=0x2B` (the sustained cast clip), `State=0x51` (the Done band's fade-down)
+and, on the arts, `State=0x20` (the return). The states draw nothing of their own that
+would explain it. `0x2B`'s arm (`0x801E4800..0x801E4868`) calls the cast-effect driver
+`FUN_801DC0A0` on the shot byte every pass and leaves when the clip latch `+0x1FA` reads
+clear; `0x51` frames from the yaw counter `ctx[+0x6DA]`, which drifts `max(1, 4 * step / 3)`
+a pass, so its whole-band offset is the steps' rounding. The camera rows show the parting:
+Zeto's Poisonous Bubbles runs retail's step `2` for eight vsyncs where the engine stays on
+`3`, after which every shot cut and the orbit land one pass off. Filmed on the recording's
+own steps (`--retail-steps`) the shared parts close:
+
+| Film | Part | Plain | `--retail-steps` |
+|---|---|---|---|
+| `garmel_zeto_pre_poisonous_bubbles__28` | `0x2B` | `.844` | `.994` |
+| `garmel_zenoir_fire_claw` | `0x2B` | `.862` | `.990` |
+| `jou_nighto_v3_eye_beam` | `0x2B` | `.870` | `.972` |
+| `jou_viguro_v3_thunder_burst` | `0x2D` | `.790` | `.964` |
+| `retona_king_frog_strike` | `0x51` | `.893` | `.984` |
+| `rikuroa_caruban_pre_fire_breath__25` | `0x51` | `.848` | `.972` |
+| `ropeway_curry_devil_pre_cross_beam__58` | `0x51` | `.787` | `.998` |
+| `vozz_gizam_water_column` | `0x51` | `.773` | `.949` |
+| `jou_noa_dragon_fangs_super_open` | `0x20` | `.788` | `.928` |
+
+Dragon Fangs' part is the step-`4` edge the frame cost meets there: retail runs one more
+pass of the dash clip `14` before clip `17` commits, so Noa faces `3851` where the engine's
+`3836`, and the dragon's knockback carries the Theeder `120` units further on the engine's
+side. What stays low on the recording's steps is the film's own content: Orb's Heal and
+Jewel Beam (the Done band's turn and the opening frames' step), Devil Pump's `0x2E`
+(`.892` to `.895`: the far shot at `TR.z 13715`, where retail's dark green shell panel covers
+the top of the frame and the engine's stops at a diagonal), Doomsday's `0x51` (`.608` to
+`.638`: Cort walks `+5` / `+5` a pass back to `(-117, 698)` after the capture band, the engine's
+stands) and the rand stream's sparks (Thunder Punch, Tornado Flame). Two shared content
+causes were found this way: the Spirit / Item band's exit framing
+([battle-stage-camera](../subsystems/battle-stage-camera.md#the-done-band-0x500x52)) and the
+`DAMAGE` cluster's open two battle frames after a cast's hit
+([battle-hud](../subsystems/battle-hud.md)).
+
 ## The step agreement table
 
 The image and cue channels say what a film looks and sounds like; neither says which
@@ -2654,6 +2726,90 @@ close-up shot that one vsync is the whole loss: the camera, the bodies and the
 module's parts agree on the game clock, and the pairs that score `.45` are the
 ones where the engine has flipped and retail has not. The rows that stay low under
 the seat are where to look for drawn content (grade `capture`).
+
+### The cost model on retail's trajectory
+
+The table above reads two runs that part on their first differing step, so it cannot say
+whether a part is the cost model's or the trajectory's. [`film-step-model.py`](../../scripts/ci/film-step-model.py)
+reads `--retail-steps` films instead: the engine runs every pass on the recording's step and
+still prices each pass under both pricings (`p_leaf`, `p_derived`, the raw push `p_raw` and
+what priced it, `p_kind`), so the step law can be replayed over the engine's prices on the one
+trajectory both sides ran. Only census-priced passes take the engine's price; a pass a clip's
+polls load, an arm table or a state table prices, and a frame retail's ring clamped keep
+retail's own entry.
+
+```bash
+scripts/ci/film-step-model.py captures/films-rs/arts captures/films-rs/strike captures/films-rs/enemy
+scripts/ci/film-step-model.py captures/films-rs/enemy --edges   # each pass off retail's step, by its knife edge
+scripts/ci/film-step-model.py captures/films/enemy --plain      # a plain run, frame by frame
+```
+
+Three pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the
+pass that opened on the push row before it: the scene host closes a pass at the head of the next
+tick ([the census](../subsystems/battle-stage-camera.md#the-census)). The step on the push row
+(`cam.csv`) is already the next pass's, the one the push decided, so a pass's own step is the one
+on the row it opened on. And a pass pairs with the retail frame that ran its step and left its
+state (a frame's last row): engine pass `arm + i` runs the track's frame `i`, `arm` the offset
+where both keys meet. Matched on the step alone, a run of equal steps left the offset free and it
+settled a pass off, so each frame's cost stood against the price of the pass before (the camera
+pose the pair drew agreed on `.44` of pairs, against `.80` on both keys). That read the strike
+set's Done band as a body the engine draws one pass too long: on `chitei2_gilium_strike` the pass
+whose camera stands at TR z `4300` links five bodies on both sides (retail `635`, the engine
+`647`) and the next, at `3838`, four on both (`497` and `504`), where the pairing a pass off set
+retail's `497` against the engine's `647`. The same law replayed over retail's own entries
+(`retail_ring`) reads retail's step on `.999` of the arts, strike and enemy passes: the ceiling
+the pairing allows.
+
+On those sets (`27756` passes) the census line reads retail's step on `.995` of passes and the
+derived pricing on `.996`, the Seru set's census-priced passes `.995` on both. Of the line's
+`116` passes off retail's step, retail's own deciding entry stands within `10` hblanks of the
+edge on `60` and within `20` on `75`; of the derived pricing's `88`, on `41` and `52`. Two
+PCSX-Redux recordings of the same arts films agree on `.9993` of steps and their frame costs on
+`1.3` hblanks rms, so a frame within a few hblanks of an edge is the cost model's to read, but
+only to the interpreter's precision (`4.6` hblanks rms with the interrupts,
+[the derived pricing](../subsystems/battle-stage-camera.md#the-derived-pricing)). What the rest
+miss by is larger. Zenoir's Fire Claw prices its first nineteen `0x2B` frames `15` to `22` over
+retail's `495..510`, a level offset through the opening shot, and the step-`2` frames among them
+read `3`; Caruban's Fire Breath carries the same offset over its `0x28..0x2B` opening (`+13` to
+`+26`) and runs `15` to `58` under through the flame. Doomsday's Done band holds nine `0x51`
+frames at `531..538` where the engine prices `484..493`, then both settle near `495`.
+
+A plain run pairs by key instead, the `n`-th engine pass under an action state and arm with
+retail's `n`-th frame under it, and the key is the state each side's **own pass left**. A
+recording's row is sampled at the vblank, so a frame's first row holds the state from before its
+SM ran: a `--cd-trace` recording places the SM's state store some `15` hblanks after the frame's
+`VSync` return (`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
+therefore keyed on its last row. Keyed on its first, every engine pass paired with the retail frame
+after it, so every step change read as a pass of disagreement and a clip's first loaded frame read
+one pass late: on eight capture-band casts with `--cd-trace` recordings (Call Wave, Lapis Wave, Death
+Game, Thunder Needle, Rogue Wind, Spore Gas, Neo Star Slash, Megaton Press) the module's
+`CdlReadS` goes out `22` to `43` hblanks into the frame that runs the cueing arm, which the polls
+load (`300` to `926` `GetlocL` / `GetStat` pairs), and the engine loads the same pass, the one its
+cue is raised on.
+
+Keyed that way, the first pass off retail's step on each of the enemy casts is an arm table's on
+`41` films, a loaded frame's price on `27`, the census's on `19`, and `21` never part. The arm
+tables' misses are of two kinds. A line-clamped arm runs `4` a few passes past retail's drop
+(White Shield's arm 2 `54` passes against `50`, Mystic Shield's arm 5 `35` against `34`): the
+engine's window holds the line's vsyncs (`500` against Call Wave's `497` from `CdlReadS` to
+`Pause`) but its loaded frames run shorter than retail's, so more passes fit inside it (Megaton
+Press `304` against `254`). And an arm that sits on the `0x2D1` edge splits by fight: Big Wave's
+arm 8 costs `670..693` on Zeto's recording, step `3`, and the clamp on Slippery's, step `4` for
+`39` frames; the census prices it near `900` on both, so neither a table step nor the census reads
+it. No arm the recordings run off its table runs one step on every fight
+that casts it: Scythe Wind's arm 5 runs `3` on Dohaty's and Tunnel B's Nova (`25` of `28`, `29`
+of `32`) and `4` on Jou's (`20` of `34`), Cross Beam's arm 5 mostly `2` on Curry Devil's, `3` on
+Verial's and `3` / `4` on Lucifer's, and the single-fight arms (Element Change's arm 1, Megaton
+Press's arm 15, Void Accessories' arm 4) change step inside the arm. So no table entry moves. The battle frames do not carry the score's note-on bursts the field's do: on a
+`--calc-clock` recording of Caruban's Fire Breath, `38` of `379` vsyncs key notes, and the `10`
+frames whose work spans a vblank keying two to eight cost `-5` to `+20` hblanks against their
+neighbours, `+1` on the mean, where the field term would add `5` to `18`.
+
+So the census pricing is not where a plain film's step parts from retail's: a plain film reads
+retail's step frame by frame on `.971` of the arts frames, `.991` of the strikes', `.942` of the
+enemy casts' and `.983` of the Seru films', and those losses sit in what the census does not price (an arts shout's polled
+frames, the capture band's and the summons' arm tables) and in the passes after one differing
+step, which the sixteen-entry ring carries for sixteen frames and the trajectory carries after.
 
 ## Reading the report
 

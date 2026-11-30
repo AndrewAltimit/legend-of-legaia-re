@@ -1,26 +1,19 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; spine flag-writers capture</div>
   <h1>Capturing the chapter-1 spine story-flag writers</h1>
-  <p class="lede">Legaia records story progress as <em>story flags</em> - single bits in a RAM bitmap that scene scripts check to decide what happens next: whether a door opens, whether a boss is beaten, whether the mist walls around Drake Castle have fallen. The "spine" is the chain of mandatory chapter-1 beats, and this runbook answers <em>which code sets each spine flag</em>: one PCSX-Redux play-forward session with a human at the controls, a breakpoint on the game's own flag-setter, and a log of every caller. Kept as the worked example of a live writer hunt.</p>
+  <p class="lede">Legaia records story progress as <em>story flags</em>: single bits in a RAM bitmap that scene scripts check to decide what happens next. Whether a door opens, whether a boss is beaten, whether the mist walls around Drake Castle have fallen. The "spine" is the chain of mandatory chapter-1 story steps, and this runbook answers one question about it: <em>which code sets each spine flag?</em></p>
+  <p class="lede">The method is one play-forward session in the PCSX-Redux emulator with a human at the controls, a breakpoint on the game's own flag-setter, and a log of every caller. The page is kept as the worked example of a live writer hunt.</p>
 </header>
-
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Emulator</dt><dd>PCSX-Redux, interpreter + debugger (<code>run_probe.sh</code> default). Never <code>--fast</code>: Lua breakpoints do not fire under the recompiler</dd>
-    <dt>Probe</dt><dd><code>scripts/pcsx-redux/autorun_spine_flag_writers.lua</code> (spine targets) or <code>autorun_flag_firehose.lua</code> (every flag write). Neither self-quits - wrap in <code>timeout</code></dd>
-    <dt>Watched</dt><dd>Execution breakpoint on the flag setter, filtered by the flag index in its first argument; the hit's return address names the caller</dd>
-    <dt>Flag bank</dt><dd>SCUS-resident bitmap at <code>0x80085758</code>; <code>byte = base + (idx &gt;&gt; 3)</code>, <code>mask = 0x80 &gt;&gt; (idx &amp; 7)</code></dd>
-    <dt>Start point</dt><dd>Chapter-1 ladder card <code>saves/library/cards/playthrough-ladder-pro00-14.mcr</code>, slot loaded <strong>by name</strong> on the in-game load screen</dd>
-    <dt>Output</dt><dd><code>captures/spine_flag_writers/&lt;run-ts&gt;/</code> - CSV rows <code>tick,label,addr,pc,ra,value</code>; a caught write has a non-zero <code>ra</code></dd>
-    <dt>Used by</dt><dd><a href="../subsystems/script-vm.html">script VM</a> flag-op census, <a href="../reference/open-rev-eng-threads.html">open RE threads</a></dd>
-  </dl>
-</section>
 
 <section class="doc-section" id="overview">
   <h2>What this solves</h2>
-  <p>A story flag is set by one line of one script somewhere on the disc, and a save-state diff only says the bit flipped - not who flipped it. The writes happen inside overlays (code paged into RAM on demand), so the static executable cannot name them either. The trick: break on the game's flag-<em>setter</em> function filtered by flag index. Every hit names the calling code directly, and that return address is attributed to an overlay and then to a script carrier.</p>
-  <figure class="diagram">
+  <p>A story flag is set by one line of one script somewhere on the disc. Two obvious ways to find that line both fail:</p>
+  <ul class="bullets">
+    <li>A save-state diff only says the bit flipped, not who flipped it.</li>
+    <li>The writes happen inside <a href="../reference/glossary.html#t-overlay">overlays</a> (code paged into RAM on demand), so the static executable cannot name them either.</li>
+  </ul>
+  <p>The trick is to break on the game's flag-<em>setter</em> function, filtered by flag index. Every hit names the calling code directly through its return address (the <code>ra</code> register: where the setter will return to). That address is attributed to an overlay, and then to the script bytes that asked for the flag, in the scene's <a href="../reference/glossary.html#t-man">MAN</a> file.</p>
+  <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 860 200" role="img" aria-label="Flow: a field-VM script op calls the SCUS flag setter; an execution breakpoint filtered on the flag index fires and logs the return address; attribute_overlay_hits.py maps that address to an overlay and then to the script bytes in the scene MAN">
       <defs><marker id="sp-head" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect x="20" y="40" width="160" height="56" class="dg-node"/>
@@ -49,20 +42,49 @@
     </svg>
     <figcaption>The breakpoint sits on the setter, so the return address is the script dispatcher arm that requested the flag.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="seq">
+      <li><strong>A scene script op.</strong> A field-VM <code>0x5x</code> SET op asks for a flag.</li>
+      <li><strong>The flag setter.</strong> The op calls <code>FUN_8003CE08</code> with the flag index in <code>a0</code>.</li>
+      <li><strong>An execution breakpoint.</strong> Filtered on <code>a0 == 322</code> or <code>1154</code>, it fires and logs the return address.</li>
+      <li><strong>A CSV row.</strong> <code>tick,label,pc,ra,value</code>.</li>
+      <li><strong>Attribute <code>ra</code>.</strong> <code>attribute_overlay_hits.py</code> maps the return address to an overlay, then to the script bytes in the scene MAN (<code>51 42</code>).</li>
+    </ol>
+    <p class="caption">The breakpoint sits on the setter, so the return address is the script dispatcher arm that requested the flag.</p>
+  </div>
+</section>
+
+<section class="doc-section" id="at-a-glance">
+  <h2>At a glance</h2>
+  <dl class="kv">
+    <dt>Emulator</dt><dd>PCSX-Redux, interpreter + debugger (<code>run_probe.sh</code> default). Never <code>--fast</code>: Lua breakpoints do not fire under the recompiler</dd>
+    <dt>Probe</dt><dd><code>scripts/pcsx-redux/autorun_spine_flag_writers.lua</code> (spine targets) or <code>autorun_flag_firehose.lua</code> (every flag write). Neither self-quits - wrap in <code>timeout</code></dd>
+    <dt>Watched</dt><dd>Execution breakpoint on the flag setter, filtered by the flag index in its first argument; the hit's return address names the caller</dd>
+    <dt>Flag bank</dt><dd>SCUS-resident bitmap at <code>0x80085758</code>; <code>byte = base + (idx &gt;&gt; 3)</code>, <code>mask = 0x80 &gt;&gt; (idx &amp; 7)</code></dd>
+    <dt>Start point</dt><dd>Chapter-1 ladder card <code>saves/library/cards/playthrough-ladder-pro00-14.mcr</code>, slot loaded <strong>by name</strong> on the in-game load screen</dd>
+    <dt>Output</dt><dd><code>captures/spine_flag_writers/&lt;run-ts&gt;/</code> - CSV rows <code>tick,label,addr,pc,ra,value</code>; a caught write has a non-zero <code>ra</code></dd>
+    <dt>Used by</dt><dd><a href="../subsystems/script-vm.html">script VM</a> flag-op census, <a href="../reference/open-rev-eng-threads.html">open RE threads</a></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="quick-start">
-  <h2>Quick start</h2>
-  <p>Localise first, then hunt. The breakpoints force the interpreter (~10 fps), so a <code>--fast</code> run of <code>autorun_state_poll.lua</code> (the <a href="pcsx-redux-automation.html#two-tier-capture">two-tier model</a>) first logs <em>which scene</em> each flag changes in at full speed; then point the interpreter session there.</p>
-  <div class="cli"><code>LEGAIA_NO_SSTATE=1 xvfb-run -a timeout --kill-after=15s 1800s bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_spine_flag_writers.lua</code></div>
-  <p>Card-save play is the primary mode: configure the ladder <code>.mcr</code> as memory card 1, cold-boot, load the slot from the in-game load screen, play forward. Drop <code>xvfb-run -a</code> to see and drive the window; raise the budget for a long run. Holding a <code>.sstate</code> near a beat, seed from it instead:</p>
-  <div class="cli"><code>LEGAIA_SSTATE=/path/to/pre-zeto.sstate xvfb-run -a timeout --kill-after=15s 900s bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_spine_flag_writers.lua</code></div>
-  <p>The <code>[spine] HIT ...</code> lines in <code>pcsx.log</code> mirror each CSV row live.</p>
+  <h2>Quick start: localise first, then hunt</h2>
+  <p>The breakpoints force the emulator's interpreter, which runs at about 10 fps. So the work is split in two (the <a href="pcsx-redux-automation.html#two-tier-capture">two-tier model</a>):</p>
+  <ol class="steps steps-vertical">
+    <li><b>Localise at full speed</b><span>A <code>--fast</code> run of <code>autorun_state_poll.lua</code> logs <em>which scene</em> each flag changes in.</span></li>
+    <li><b>Hunt in the interpreter</b><span>Point the breakpoint session at that scene. Card-save play is the primary mode: configure the ladder <code>.mcr</code> as memory card 1, cold-boot, load the slot from the in-game load screen, play forward.
+      <div class="cli"><code>LEGAIA_NO_SSTATE=1 xvfb-run -a timeout --kill-after=15s 1800s bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_spine_flag_writers.lua</code></div>
+      Drop <code>xvfb-run -a</code> to see and drive the window; raise the budget for a long run.</span></li>
+    <li><b>Or seed from a save state</b><span>Holding a <code>.sstate</code> near a story step, start from it instead:
+      <div class="cli"><code>LEGAIA_SSTATE=/path/to/pre-zeto.sstate xvfb-run -a timeout --kill-after=15s 900s bash scripts/pcsx-redux/run_probe.sh --lua scripts/pcsx-redux/autorun_spine_flag_writers.lua</code></div></span></li>
+    <li><b>Watch the log</b><span>The <code>[spine] HIT ...</code> lines in <code>pcsx.log</code> mirror each CSV row live.</span></li>
+  </ol>
 </section>
 
 <section class="doc-section" id="targets">
   <h2>What gets watched</h2>
-  <table>
+  <p>Four targets are armed. Three are flags, caught by an execution breakpoint (exec-bp) on the setter with the flag index in its first argument register <code>a0</code>; the fourth is a memory write-watch.</p>
+  <table class="stack">
     <thead><tr><th>Target</th><th>What it gates</th><th>Watch</th><th>Bank byte / mask</th><th>Status</th></tr></thead>
     <tbody>
       <tr><td>flag <code>0x142</code> (322)</td><td>rikuroa post-Caruban beat (probe label <code>flag_0x142_dolk_clear</code>)</td><td>exec-bp, <code>a0 == 322</code></td><td><code>0x80085780</code> / <code>0x20</code></td><td>caught, closed statically</td></tr>
@@ -71,14 +93,16 @@
       <tr><td><code>DAT_8007b7fc = 0x4B</code></td><td>Zeto battle-id</td><td>write-watch, width 1 (<code>LEGAIA_ZETO_WIDTH=4</code>)</td><td>-</td><td>falsified - armed, never fires</td></tr>
     </tbody>
   </table>
-  <p>The setter breakpoint isolates the exact flag <em>and</em> names the caller; a raw byte watch cannot, because eight flags share one bank byte. <code>LEGAIA_FLAG_FALLBACK=1</code> additionally arms the byte watches in the table as a safety net.</p>
-  <p>Zeto fights in scene <code>garmel</code>, and its formation is installed by the encounter <strong>record path</strong>, not the battle-id global - which reads 0 everywhere and may be vestigial. Detail: <a href="../formats/encounter.html#battle-id-path">encounter - battle-id path</a>.</p>
+  <ul class="bullets">
+    <li><strong>Why the setter and not the byte.</strong> The setter breakpoint isolates the exact flag <em>and</em> names the caller. A raw byte watch cannot, because eight flags share one bank byte. <code>LEGAIA_FLAG_FALLBACK=1</code> additionally arms the byte watches in the table as a safety net.</li>
+    <li><strong>Why the Zeto watch never fires.</strong> Zeto fights in scene <code>garmel</code>, and its <a href="../reference/glossary.html#t-formation">formation</a> is installed by the encounter <strong>record path</strong>, not the battle-id global, which reads 0 everywhere and may be vestigial. Detail: <a href="../formats/encounter.html#battle-id-path">encounter - battle-id path</a>.</li>
+  </ul>
 </section>
 
 <section class="doc-section" id="card-slots">
-  <h2>Which save for which beat</h2>
-  <p>The ladder card holds 15 active slots (PRO-00..14). Load the slot nearest the beat, then play forward; the flags fall in story order so one armed session sweeps several.</p>
-  <table>
+  <h2>Which save to load for which story step</h2>
+  <p>A <em>beat</em> here is one mandatory story step. The ladder card is a memory-card file holding 15 active save slots, named PRO-00 to PRO-14, taken at successive points of chapter 1. Load the slot nearest the beat, then play forward; the flags fall in story order, so one armed session sweeps several.</p>
+  <table class="stack">
     <thead><tr><th>Beat</th><th>Load</th><th>Why</th><th>Then</th></tr></thead>
     <tbody>
       <tr><td>keikoku (Kikoku Cliff)</td><td>PRO-00</td><td>everything unset</td><td>sets <code>0x193</code> - not watched, but the marker that you are on the spine</td></tr>
@@ -95,11 +119,19 @@
 
 <section class="doc-section" id="firehose">
   <h2>The firehose variant</h2>
-  <p><code>autorun_flag_firehose.lua</code> logs <strong>every</strong> story-flag SET and CLEAR with the caller, every battle-id staging write, and every scene / mode transition as a timeline - one CSV (<code>flag_firehose.csv</code>: <code>tick,kind,value,pc,ra,mode,scene,count</code>). Per-key repeat suppression (first 8 of each <code>(kind,flag,ra)</code>, then every 64th) keeps hot callers from flooding it. Prefer it for any play-forward longer than one beat: the same session banks the whole flag-provenance stream. Same launch shape, same post-pass.</p>
+  <p><code>autorun_flag_firehose.lua</code> watches everything instead of four targets. It logs, as one timeline:</p>
+  <ul class="bullets">
+    <li><strong>every</strong> story-flag SET and CLEAR, with the caller;</li>
+    <li>every battle-id staging write;</li>
+    <li>every scene and mode transition.</li>
+  </ul>
+  <p>The output is one CSV, <code>flag_firehose.csv</code>, with the columns <code>tick,kind,value,pc,ra,mode,scene,count</code>. Per-key repeat suppression (the first 8 of each <code>(kind,flag,ra)</code>, then every 64th) keeps hot callers from flooding it.</p>
+  <p>Prefer it for any play-forward longer than one beat: the same session banks the whole flag-provenance stream. It has the same launch shape and the same post-pass.</p>
 </section>
 
 <section class="doc-section" id="caught">
   <h2>Reading a hit</h2>
+  <p>A run writes two files under <code>captures/spine_flag_writers/&lt;run-ts&gt;/</code>:</p>
   <table>
     <thead><tr><th>File</th><th>Contents</th></tr></thead>
     <tbody>
@@ -111,14 +143,22 @@
     <span class="notice-title">Attribute from resident bytes, not static dumps</span>
     The static field-overlay image is wrong at the writer addresses (previous-occupant strata and aliasing - <a href="static-overlay-pipeline.html#a-small-overlay-does-not-clear-the-slot">a small overlay does not clear the slot</a>). Disassemble the bytes resident in a same-mode save state.
   </aside>
-  <p>Each beat boundary is also a chance to close a gap in the state library: save a PCSX-Redux state at pre-Zeto and pre/post-mist, then <code>scripts/manage-states.py fingerprint</code> and <code>library</code> so the bracket is catalogued. Load states by fingerprint, not slot.</p>
+  <h3 id="bank-states">Bank a save state at each beat boundary</h3>
+  <p>Each beat boundary is also a chance to close a gap in the state library. Save a PCSX-Redux state at pre-Zeto and pre/post-mist, then run <code>scripts/manage-states.py fingerprint</code> and <code>library</code> so the bracket is catalogued. Load states by fingerprint, not slot.</p>
 </section>
 
 <section class="doc-section" id="settled">
   <h2>What the captures settled</h2>
   <ul class="bullets">
-    <li><strong>Flag <code>0x142</code>.</strong> The SET fires at the rikuroa post-Caruban beat from the field-VM dispatcher's own SET arm; the source is script bytes in the scene's streaming-variant MAN - the self-latching post-victory record <code>P2[50]</code>. The same carrier's <code>P1[10..12]</code> hold the identical op as developer flag-menu arms, not as the beat. Bracket catalogued as <code>rikuroa_pre_caruban</code> / <code>rikuroa_post_caruban</code>.</li>
-    <li><strong>Provenance model.</strong> Across every chapter-1 scene traversed, story flags are written exclusively by the field VM's <code>0x5x</code>/<code>0x6x</code> script ops. Every other setter caller is an engine system touching low indices - entity-SM staging, battle-end victory, interaction locks, spawn ops.</li>
+    <li><strong>Flag <code>0x142</code>.</strong>
+      <ul>
+        <li>The SET fires at the rikuroa post-Caruban beat from the <a href="../reference/glossary.html#t-field-vm">field VM</a> dispatcher's own SET arm (the branch of the script interpreter that handles the set-flag op).</li>
+        <li>The source is script bytes in the scene's streaming-variant MAN: the self-latching post-victory record <code>P2[50]</code>.</li>
+        <li>The same MAN's <code>P1[10..12]</code> hold the identical op as developer flag-menu arms, not as the beat.</li>
+        <li>The bracket is catalogued as <code>rikuroa_pre_caruban</code> / <code>rikuroa_post_caruban</code>.</li>
+      </ul>
+    </li>
+    <li><strong>Provenance model.</strong> Across every chapter-1 scene traversed, story flags are written exclusively by the field VM's <code>0x5x</code>/<code>0x6x</code> script ops. Every other setter caller is an engine system touching low indices: entity-SM staging, battle-end victory, interaction locks, spawn ops.</li>
     <li><strong>Standing targets:</strong> flags <code>0x225</code> and <code>0x482</code>, both direct code paths.</li>
   </ul>
   <p class="hint">Readings this runbook once targeted and that turned out wrong (the Zeto battle-id write, the "dolk-dungeon clear" label on <code>0x142</code>, <code>0x1BE</code> as a Zeto gate) are on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
@@ -126,17 +166,27 @@
 
 <section class="doc-section" id="how-we-know">
   <h2>How we know</h2>
-  <table>
-    <thead><tr><th>Item</th><th>Address / function</th><th>What it proves</th><th>Source</th></tr></thead>
-    <tbody>
-      <tr><td>Flag setter / clearer</td><td><code>FUN_8003CE08</code> / <code>FUN_8003CE34</code>, SCUS-resident</td><td>Every story-flag write passes through one function; breaking on it names the caller</td><td><code>ghidra/scripts/funcs/8003CE08.txt</code></td></tr>
-      <tr><td>Flag bank</td><td><code>0x80085758</code>, bit <code>0x80 &gt;&gt; (idx &amp; 7)</code></td><td>Byte / mask for a fallback write-watch</td><td><a href="../reference/memory-map.html">memory map</a></td></tr>
-      <tr><td><code>0x142</code> writer</td><td><code>ra 0x801E3598</code> in the field-VM dispatcher; script bytes <code>51 42</code> in PROT <code>0157_rikuroa</code></td><td>Flag set by script op, not engine code</td><td>capture <code>rikuroa_post_caruban</code>; <a href="../subsystems/script-vm.html">script VM</a></td></tr>
-      <tr><td>Zeto formation</td><td><code>FUN_801DA51C</code>, <code>actor[+0x94]</code> record</td><td>The battle-id global is not the Zeto path</td><td><a href="../formats/encounter.html">encounter</a></td></tr>
-      <tr><td>Battle-end victory flag</td><td><code>FUN_8004E568</code> sets index <code>0x35</code></td><td>An engine-side setter caller outside the script ops</td><td>firehose capture</td></tr>
-      <tr><td>Slot bitmap in a save block</td><td>block offset <code>0x14C0</code> (mirrors RAM <code>0x80085600</code>)</td><td>Which ladder slot has which flags set</td><td><a href="../formats/save-record.html">save record</a></td></tr>
-    </tbody>
-  </table>
+  <p>Each entry is one fact the runbook rests on, with the address or function behind it and where to check it.</p>
+  <dl class="kv terms stack">
+    <dt>Flag setter / clearer</dt>
+    <dd><p>Every story-flag write passes through one function; breaking on it names the caller.</p>
+      <p class="provenance"><code>FUN_8003CE08</code> / <code>FUN_8003CE34</code>, SCUS-resident. Source: <code>ghidra/scripts/funcs/8003CE08.txt</code>.</p></dd>
+    <dt>Flag bank</dt>
+    <dd><p>Byte / mask for a fallback write-watch.</p>
+      <p class="provenance"><code>0x80085758</code>, bit <code>0x80 &gt;&gt; (idx &amp; 7)</code>. Source: <a href="../reference/memory-map.html">memory map</a>.</p></dd>
+    <dt><code>0x142</code> writer</dt>
+    <dd><p>Flag set by script op, not engine code.</p>
+      <p class="provenance"><code>ra 0x801E3598</code> in the field-VM dispatcher; script bytes <code>51 42</code> in PROT <code>0157_rikuroa</code>. Source: capture <code>rikuroa_post_caruban</code>; <a href="../subsystems/script-vm.html">script VM</a>.</p></dd>
+    <dt>Zeto formation</dt>
+    <dd><p>The battle-id global is not the Zeto path.</p>
+      <p class="provenance"><code>FUN_801DA51C</code>, <code>actor[+0x94]</code> record. Source: <a href="../formats/encounter.html">encounter</a>.</p></dd>
+    <dt>Battle-end victory flag</dt>
+    <dd><p>An engine-side setter caller outside the script ops.</p>
+      <p class="provenance"><code>FUN_8004E568</code> sets index <code>0x35</code>. Source: firehose capture.</p></dd>
+    <dt>Slot bitmap in a save block</dt>
+    <dd><p>Which ladder slot has which flags set.</p>
+      <p class="provenance">Block offset <code>0x14C0</code> (mirrors RAM <code>0x80085600</code>). Source: <a href="../formats/save-record.html">save record</a>.</p></dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="see-also">

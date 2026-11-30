@@ -239,6 +239,12 @@ A downed party member's chain is knockdown, entry `7`, entry `8`; entry `8` re-c
 
 The fade's lane gate (`FUN_80050120` arm 2) holds while `+0x1D9` reads that get-up, so the risen body stays lit until the get-up ends on idle; its natural ends there raise the absorb puff ([the film](../tooling/cast-sequence-oracle.md#the-seru-absorb-puff)).
 
+**The idle commit re-raises the fade.** Past the death arm and around it, every commit tests the staged id once more (`0x8004B6A4..0x8004B6DC`): a staged `0` on a seat at HP `0` while `ctx[+0x269]` holds a Seru stores `+0x21C = 2`. The get-up's natural end is such a commit, so the risen monster goes back into the fade whatever a pass wrote over `+0x21C` while it stood; a party seat at HP `0` takes the same store. The port runs it on the action channel's commits and on the reaction channel's two hand-offs to idle (`World::raise_absorb_idle_fade`).
+
+**A re-commit is a whole commit.** When `+0x1DA` already equals `+0x1D9`, the routine still latches `+0x1DB = +0x1DA` ahead of everything and re-installs the entry at `0x8004BDD8`, so its `+0x87` solo byte reaches `FUN_8004E13C` again: the bystanders dim, `ctx[+0x243]` is set and the track coin draws a `rand()` each time a solo clip re-commits at its natural end. The idle commit hands over the idle entry's byte the same way. An art re-committing on its dynamic slot latches the slot number, not the art id. The World-driven differential `anim_commit::a_transition_commit_is_the_worlds` holds these, the labels, the sustained-cue release and the rate decay.
+
+**The acting seat's XA park.** In action states `0x1E..0x20` the acting seat's commit of a staged id below `0x1B` copies `gp+0x9F0` (`0x8007BD08`, the vsync stamp an XA clip start leaves) into `gp+0xA20` with `gp+0xA2C = 0xB4` and zeroes `gp+0x9F0` and `gp+0xA08` (`0x8004AE04..0x8004AE50`). No image reads `0x8007BD38`, `0x8007BD44` or `0x8007BD20`, and `0x8007BD08`'s only other readers are the PC file-shim preambles that park it the same way, so nothing is deferred: the arm has no effect a player can see.
+
 **Engine.** `engine-core::world::battle::clip_ladder` ports the ladder as a pure kernel (`commit_tag_ladder`) and runs it on the reaction channel:
 
 - A hit commits the `+0x1EF` / `+0x1F1` entry (the `FUN_80054CB0` map: last match wins, a missing knockdown takes the flinch entry).
@@ -504,6 +510,10 @@ The action SM's `0x5A` end-of-action sweep clears the bits on every slot (`0x801
 
 `battle_tunnelc_xain_bloody_horns_mid_cast` shows Noa ghosted where the engine draws her solid. A breakpoint probe on the pass (entry `0x8004DC68`, and `0x8004712C` after it) holds her `+0x8` clear in the state's RAM and sets it on the first pass after the state, which reads the RAM's own pose (yaw `2986`), and on every pass after that as the cast camera swings on. She stands within a few units of the `dist / 4` radius there, so one pass's pose decides her.
 The displayed frame is older than both and shows her ghosted, so the pose its bits were computed on is one the RAM no longer holds; the image channel's walk-back puts it at yaw `2578`, where she clears. Ghosting her on the RAM's pose moves the state's `image` only `.787` to `.793`; Vahn's displayed pose is the larger part of the residual. Grade `capture`.
+
+The draw is not what parts there: the engine's frame ghosts the body its pass flags, Vahn (pool slot `0`, `+0x08 = 0x83000000` in the RAM and in the engine), as retail's ordering table does (his packets on CLUT row `481`, texpage `0x79`, ABR `3`, flat codes `0x2E` / `0x26`), and Noa's are on row `482` (slot `1`), ghosted in the displayed table (`0x7A` / `0x7B`, flat) and opaque in the one the CPU is still building (`0x3A`, `0x34`).
+Her bit flips across passes because the walk-arm follow is re-armed every pass with a new endpoint, so the yaw does not run one way: a retail film of the same cast (`tunnelc_xain_strike__5C`, `cam.csv`) steps it `3331`, `2974`, `3226`. Walking the RAM's table back (the image channel's `2578`) is a pose that follow never stood on; a re-armed pose near `3070` puts her `43` units inside the radius, as the displayed table has her.
+The overlay code holds no other writer of the mode word: every resident and on-disc image stores `0x83000000` only from `FUN_8004DC68`. Grade `capture`.
 
 **The party-art "beam".** In the party Tactical Arts captures a large translucent purple band sweeps across the frame, in a different place in each of the two framebuffers. It is this pass, not an effect: a body standing beside the camera drawn ghosted. Rasterising the state's ordering tables (`scripts/mednafen/ot-raster.py`) puts the band in them, as textured packets of the body's own mesh on texpage `0x75` / `0x7C` (ABR `3`):
 

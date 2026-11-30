@@ -324,7 +324,10 @@ impl World {
 
         // The battle template's tick runs in the actor pool on every battle
         // frame, whoever owns the rest of it, and ends in the passive sweep.
+        // Its head is the seek-ahead selector, the sweep its tail call
+        // (`jal 0x8004CE2C` at `0x8004DC4C`).
         // REF: FUN_8004DA00
+        let _ = self.tick_voice_seek_selector();
         self.tick_battle_passive_sweep();
 
         // The side-band pass: the frame driver runs it first on every battle
@@ -750,6 +753,7 @@ impl World {
         if sm_pass && self.battle.separation_frame != Some(frame) {
             self.battle.separation_frame = Some(frame);
             self.tick_battle_separation();
+            self.latch_battle_tint_words();
         }
 
         // Apply this step's damage events (art strikes carry a damage value;
@@ -1079,6 +1083,7 @@ impl World {
         self.audio.battle_xa_poll_load = true;
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id());
         self.audio.battle_xa_poll_wait = None;
+        self.stand_voice_seek_head_on_clip(cue.clip);
         self.audio.battle_xa_cues.push(cue);
     }
 

@@ -201,7 +201,9 @@ The crate's remaining modules are leaf kernels; by family:
   "No effect." banner).
 - **Casts** - `battle_cast_census`, `battle_cast_cue`,
   `battle_cast_dispatch` (the action SM's side of a cast), `battle_cd_drive`
-  (how long the CD drive holds a summon module before its voice); the module tick
+  (how long the CD drive holds a summon module before its voice, and the seek
+  law state `0x0A` waits on), `battle_voice` (`FUN_8004DA00`, the seek-ahead
+  selector: which voice file a battle action parks the drive on); the module tick
   bodies and their camera are
   [`legaia-engine-cast`](../engine-cast/README.md)'s. See
   [`cast-module.md`](../../docs/subsystems/cast-module.md).

@@ -297,7 +297,7 @@ Everything from the image's end to the heap base is uninitialised global storage
 
 ### Save block (`0x80084140-0x80085B57`)
 
-The live game state a save is composed from: the save write copies `0x1A18` bytes from `0x80084140` (`FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)` at `0x801DFA98`), so a save-block offset is `VA - 0x80084140`. It holds the four character records, party and money, the fishing and arena records, the fourth flag bank (`+0x1618`) and the item bag (`+0x1818`) - [`save-screen.md`](../subsystems/save-screen.md), [`save-record.md`](../formats/save-record.md).
+The live game state a save is composed from: the save composer `FUN_801E1934` copies `0x1A18` bytes from `0x80084140` to the front of the `0x2000`-byte card block (`jal 0x8001A8B0` at `0x801E1BD4`, `a2 = 0x1A18`), and a card load copies the same span back (`FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)` at `0x801DFA98`, destination first), so a save-block offset is `VA - 0x80084140`. It holds the four character records, party and money, the fishing and arena records, the fourth flag bank (`+0x1618`) and the item bag (`+0x1818`) - [`save-screen.md`](../subsystems/save-screen.md), [`save-record.md`](../formats/save-record.md).
 
 | Address | Type | Purpose |
 |---|---|---|
@@ -993,6 +993,8 @@ The **lower 16 bits** are re-seeded on every mode switch from `mode_table[_DAT_8
 | Bit | Meaning |
 |---|---|
 | bit 0 | kingdom-overworld flag (own row in the scratchpad table) |
+| bit 1 (`0x2`) | the frame's full-screen fill: the frame-begin driver `FUN_8001698C` latches it into `gp+0x3B4` (`0x800169E0..0x800169F8`), and while that word is set the frame-end driver `FUN_80016B6C` links one `GP0 0x60` rectangle at `(0, 0)` the size of the screen words `0x1F80038C` / `0x1F80038E`, in the colour bytes `0x80083F5D..0x80083F5F`, into the ordering table's last slot (`0x80016FA8..0x80017030`). Set in every play state the execution census runs; it is a mode `param` bit, not a debug switch |
+| `0x800` | the play-time counter's gate: the frame-end driver adds the frame step to `0x80084570` while it is set (`0x80016ED0..0x80016EFC`; `GameMode::play_counter_runs`) |
 | `0x40` | scene-transition pending, set by the scene-change packet `FUN_8001FD44`. Not a "dialog active" lock |
 | bit 22 (`0x400000`) | the [camera re-query gate](#the-camera-re-query-gate) |
 | bit 23 | forks op `0x34` sub-0 (own row in the scratchpad table) |

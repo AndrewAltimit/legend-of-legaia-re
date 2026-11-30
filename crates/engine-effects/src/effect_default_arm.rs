@@ -1063,8 +1063,10 @@ pub fn default_arm_draw_row(
         rot: crate::effect_ribbon::node_rotation(s),
         flags_52: s.field_52,
         // The case falls into the model draw (`0x8001B160`) and the prim
-        // dispatcher with the node's own colour word.
-        single_sided: !ColourWord::of(s).double_sided,
+        // dispatcher with the node's own colour word; a shattering node
+        // leaves for the shatter renderer, which tests no winding.
+        single_sided: !ColourWord::of(s).double_sided
+            && crate::part_shatter::part_shatter_word(s) == 0,
         tessellated: ColourWord::of(s).split_quads
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
@@ -1072,6 +1074,7 @@ pub fn default_arm_draw_row(
         object_effect_kind: s.field_42,
         object_effect_scale: f32::from(s.field_72) / 4096.0,
         near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
+        shattered: crate::part_shatter::part_shatter_word(s) != 0,
     })
 }
 

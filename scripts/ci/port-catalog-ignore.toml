@@ -33,6 +33,7 @@
 # glue. Engine maps the surrounding logic to native equivalents (kernel events
 # -> std::sync, FlushCache -> no-op on a non-MIPS host, etc.).
 [bios]
+"8005db9c" = "puts (BIOS B0 0x3F) - li t2,0xB0; jr t2; li t1,0x3F. Ten `jal` sites in SCUS, the libcd timeout and error prints (0x8005C9FC..0x8005E824) and VSync's timeout (0x8005FD1C)."
 "8006efd0" = "BIOS handler installer via B(0x56) = GetC0Table. Reads C0[6] (the kernel ExceptionHandler), reconstructs a second address from the lui+addiu immediate pair at ExceptionHandler+0x70/+0x74, then copies the 5-word trampoline 0x8006EF78..0x8006EF8C over that address +0x28 and stores the resume point at 0x8007BE04 before FlushCache. Runs inside EnterCriticalSection (syscall 1 via 0x80056678). Pure PsyQ libapi kernel patching"
 "8006ef78" = "The 5-word trampoline payload FUN_8006EFD0 copies into the patched BIOS routine at +0x28: `lui v0,0x8007 / addiu v0,-0x1074 / jr v0 / nop / nop` = an absolute jump to FUN_8006EF8C. Not called in place - it is data until the installer relocates it, which is why the auto-analyser had the window as undefined4 words. Kernel glue, nothing to port. see ghidra/scripts/funcs/8006ef78.txt"
 "8006ef8c" = "The pad / memory-card IRQ pre-hook FUN_8006EFD0's trampoline lands on. Returns immediately when I_MASK (`v1+0x1074`, v1 = 0x1F800000) bit 7 - the SIO0 controller+card line - is clear; otherwise spins while JOY_STAT (`v1+0x1044`) bit 7 is set, then tail-jumps through the resume pointer at 0x8007BE04 back into the BIOS body. A transfer-settle wait around the kernel's own handler; the engine reads pads through winit, not through an IRQ. see ghidra/scripts/funcs/8006ef8c.txt"
@@ -679,7 +680,6 @@
 "801db0f0" = "MIPS signed-division overflow guard emitted inline after a `div` (`li at,-0x1; bne v0,at,...`), promoted to a fake entry - the 0897 dump resolves the enclosing entry to 801daba4. Zero `jal` sites; five `j 0x801db0f0` targets inside the enclosing functions. see ghidra/scripts/funcs/overlay_0897_801db0f0.txt"
 "801e0b40" = "Tail fragment, not an entry: the 0896 dump opens `lw a0,0x20(sp)` with no `addiu sp,sp,-N` prologue and closes the epilogue of a 0x60-byte frame, decompiling entirely to unaff_s0/s1/s2/s5 plus in_stack_ slots. The number-formatter and text-draw calls it contains belong to the parent. see ghidra/scripts/funcs/overlay_0896_801e0b40.txt"
 [ghidra_phantoms]
-"80034b6c" = "One-instruction tail fragment before FUN_80034B78: Ghidra split a `sw param_1, gp[+0x14c]` store (text-row state byte the text-actor tick FUN_80031D00 writes) into a phantom leaf. Not a real call target; an earlier engine REF mis-guessed it a GPU-packet allocator. See docs/reference/functions.md row `80034B6C`."
 "8005da40" = "`lui v1, 0x8008` instruction inside FUN_8005D9A0 (the CD-DMA-channel-3 read primitive, itself ignore-listed under [libcd]); Ghidra promotes the intra-function label to a fake FUN_8005DA40. No real function, no `_DAT_800795B4` table. See docs/reference/functions.md row `FUN_8005DA40`."
 
 
@@ -703,6 +703,7 @@
 "801f7000" = "Interior code, not an entry: the region dump's first word is 0x00561021 = `addu v0,v0,s6`, mid-computation with no prologue. docs/tooling/playthrough-coverage.md independently flags this VA as an alias mismatch whose magic_level_up dump stem is the wrong identity for the resident overlay. see ghidra/scripts/funcs/overlay_magic_level_up_data_0x801f7000.txt"
 "801f74f4" = "Ghidra-promoted switch case inside FUN_801F747C: the dump is named `caseD_0` by Ghidra itself and its body is `j 0x801f7518` into the shared tail plus that function's own epilogue. Already described as the switch case 0x801F74F4 in the 801F747C row of docs/reference/functions.md. see ghidra/scripts/funcs/overlay_effect_0967_801f74f4.txt"
 [global_accessors]
+"80034b6c" = "Window-skin setter: `sw a0, 0x14c(gp); jr ra; nop` right after the previous routine's epilogue, storing the box skin / widget kind that the box writer FUN_8002C69C reads from gp[+0x14C] (the frame-end finalize FUN_80031D00 rewrites the same word from each drawn window's +0x1D byte). A real call target: `jal` sites in the field overlay 0897 (7), the menu 0899 (9), fishing, slot machine, Baka Fighter and monster-test overlays, none in SCUS. The port passes the skin to each box draw as an argument (engine-ui text_balloon_box, title_save panel, engine-fishing fishing_chrome), so the global has no port of its own. docs/subsystems/field-menu.md, docs/formats/mes.md."
 "80019788" = "Global-buffer base getter: `lui v0, 0x8009; jr ra; ...` returns the fixed RAM pointer 0x80088758 (callers scan it as a char* for '_'-separator CDNAME names). Engine carries scene/name state as typed Rust fields (active_scene_label etc.); no body to port. See docs/reference/functions.md row 80019788."
 "8004695c" = "Request-latch setter: clears DAT_8007b6cc, arms gp[0x9d4]=1 with payload gp[0x9d0]=a0. A three-store one-shot 'arm this action' latch with no body of its own; the semantic lives in whichever consumer reads the latch. The engine's battle-intro washes push their colour directly each frame (render-kernels battle_intro particles / swirl), so the latch has no port of its own. see ghidra/scripts/funcs/8004695c.txt"
 "8003d064" = "Packed 3-vector unpack leaf: reads three consecutive LE s16 from a0[0..6] into out-pointers, sign-extended. Callers (op-0x44 seat coords, cutscene/world-map overlays) inline this in Rust as 3x i16::from_le_bytes at each use site; no port artifact warranted. see ghidra/scripts/funcs/8003d064.txt"
@@ -726,6 +727,7 @@
 # behavior to port. (The 8002b9xx cluster is the stripped per-tile sprite-emit
 # leaf family; cf. FUN_8002B96C, also `jr ra; nop`.)
 [noop_stubs]
+"801d6300" = "Empty routine (`addiu sp,sp,-0x10; addiu sp,sp,0x10; jr ra; nop`), the same bytes in Baka Fighter 0976 and dance 0980. Baka Fighter calls it from 0x801D0610 in FUN_801D0604, a disabled hook (docs/subsystems/minigame-baka-fighter.md)."
 "80017b84" = "Empty body (`jr ra; nop`) between the render-pipeline and libc bands. No reference of any form reaches it on the disc (find-address-word-refs.py --prot: no word, jal, j, branch or lui pair in SCUS, any overlay or any PROT entry)."
 "8002b95c" = "Empty body (`jr ra; nop`) between two listed no-op stubs (8002b954 / 8002b96c)."
 "8003c42c" = "Empty body (`jr ra; nop`). No reference of any form reaches it on the disc (find-address-word-refs.py --prot: no word, jal, j, branch or lui pair in SCUS, any overlay or any PROT entry)."
@@ -836,6 +838,7 @@
 # a VA that happens to have several dumps of the SAME function (one overlay
 # captured under different scenario labels) does not qualify.
 [va_aliased_overlay_local]
+"801e4138" = "VA-aliased, not one function. In the menu overlay 0899 it is an empty routine (`jr ra; nop`) with one `jal`, at 0x801DD5B8 in FUN_801DD4C4, nothing to port; in battle_action 0898 the VA is interior to FUN_801E295C (the `addiu a3,a3,-1` delay slot of the item-applier call at 0x801E4134, ported in engine-core battle_applier). Neither reading is a routine the port owes."
 "801f69d8" = "VA-aliased across the slot-B residents, not one function: every image loaded at the slot-B base 0x801F69D8 opens its own routine here. PROT 0901's is the world-map top-view per-tile terrain dispatcher (643 instructions emitting each visible tile through 80043390; docs/formats/world-map-overlay.md), which the engine resolves through resolve_world_map_terrain_draws and draws with wgpu; PROT 0969's is the battle form-transition stage module's four-phase machine on ctx[+0x289] (docs/subsystems/battle.md); and most cast / summon modules (PROT 0903..0966) put their tick body here, each ported under its own image (`// PORT: FUN_801F69D8 (PROT NNNN ...)` in engine-cast). The bare VA names none of them; per-image verdicts are in scripts/ci/image-scoped-verdicts.toml."
 "801f69ec" = "VA-aliased across the slot-B residents, not one function. PROT 0900's routine here is the field ground-plane tile rasteriser: per visible tile (attribute bit 0x1000) of the scene map at _DAT_1F8003EC+0x8000 it runs the inline GTE RTPT + depth cue and links a textured POLY_GT into the OT at _DAT_1F8003A0 - 215 instructions, zero `jal`, drawn by the engine's wgpu pipeline instead. PROT 0910 (Swordie) and PROT 0938 (Chaos Breath / Mystic Circle) enter their cast tick bodies at this VA, and those are ported under their own images in engine-cast (`swordie_tick`, `mystic_circle_tick`). Per-image verdicts are in scripts/ci/image-scoped-verdicts.toml."
 "801f7644" = "VA-aliased across slot-B residents, not one function. In PROT 0901 it is the slot-12 per-prim emit leaf of the replaced prim-dispatch table (F3 untextured flat triangle, docs/subsystems/world-map.md): it opens after the predecessor's `jr ra`, loads vertex indices, runs the GTE and tail-jumps into the shared SCUS emit loop at 0x80043580 - the port draws world-map primitives through its own renderer. In PROT 0949 (Water Crystals) it is one of the seven frameless ramp arms of the stager 0x801F75BC, ported as legaia_engine_cast::cast_module_ticks::stagers::water_crystals_stager. Per-image verdicts are in scripts/ci/image-scoped-verdicts.toml."
@@ -1032,7 +1035,6 @@
 "801dcf24" = "INTERIOR: no `addiu sp,sp,-N` prologue; body reads s0/s1/s2/s5 and a caller stack slot it never writes - a tail fragment reaching the parent's epilogue"
 "801dd690" = "INTERIOR: no `addiu sp,sp,-N` prologue; body reads s0/s1/s2/s3/s5/s6/s8 and a caller stack slot it never writes - a tail fragment reaching the parent's epilogue"
 "801de268" = "INTERIOR: no `addiu sp,sp,-N` prologue; body reads s0/s2/s3 and a caller stack slot it never writes - a tail fragment reaching the parent's epilogue"
-"801e4138" = "INTERIOR: dump is a citation stub for 801e295c"
 "801f07ac" = "INTERIOR: no `addiu sp,sp,-N` prologue; body reads s1/s7 and a caller stack slot it never writes - a tail fragment reaching the parent's epilogue"
 
 # Added by the port-wiring wave.
@@ -1311,14 +1313,12 @@
 "8005bd30" = "PHANTOM: only dump body is a 3-instruction stub"
 "8005bd40" = "PHANTOM: only dump body is a 4-instruction stub"
 "8005bd50" = "PHANTOM: only dump body is a 4-instruction stub"
-"8005db9c" = "PHANTOM: only dump body is a 3-instruction stub"
 "8006d794" = "PHANTOM: only dump body is a 3-instruction stub"
 "8006ef48" = "PHANTOM: only dump body is a 3-instruction stub"
 "8006ef58" = "PHANTOM: only dump body is a 3-instruction stub"
 "801d0338" = "PHANTOM: only dump body is a 3-instruction stub"
 "801d2774" = "PHANTOM: only dump body is a 4-instruction stub"
 "801d2968" = "PHANTOM: only dump body is a 1-instruction stub"
-"801d6300" = "PHANTOM: only dump body is a 4-instruction stub"
 "801db2fc" = "PHANTOM: only dump body is a 2-instruction stub"
 "801db4e8" = "PHANTOM: only dump body is a 3-instruction stub"
 "801dd094" = "PHANTOM: only dump body is a 4-instruction stub"

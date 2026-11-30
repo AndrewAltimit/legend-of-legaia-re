@@ -89,14 +89,14 @@ impl PartCameraPose {
     }
 
     /// The stage-dome battle camera (`battle_cam_script::battle_vp`'s pose):
-    /// 12-bit angles, no roll, the eye translation in retail units under the
-    /// 4x base.
+    /// 12-bit angles (the roll `0` but for PROT 0928's sweep), the eye
+    /// translation in retail units under the 4x base.
     pub fn from_battle(pose: &BattleCamPose) -> Self {
         let to_rad = |u: f32| u / 4096.0 * std::f32::consts::TAU;
         Self {
             pitch: to_rad(pose.pitch),
             yaw: to_rad(pose.yaw),
-            roll: 0.0,
+            roll: to_rad(pose.roll),
             focus: pose.focus,
             tr_unit: pose.tr.map(|c| c / BATTLE_BASE_SCALE),
             base_scale: BATTLE_BASE_SCALE,
@@ -501,6 +501,7 @@ mod tests {
             yaw: 224.0,
             tr: [0.0, 1280.0, 7680.0],
             focus,
+            roll: 0.0,
         })
     }
 

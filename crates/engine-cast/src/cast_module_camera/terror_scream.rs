@@ -147,7 +147,7 @@ pub fn terror_scream_camera(
         }
         4 => {
             arm.drift = Some(push);
-            if st.countdown.drain_above(0) || !st.victim_settled {
+            if st.countdown.drain_above_or_unsettled(0, st.victim_settled) {
                 arm.hold = true;
             }
         }

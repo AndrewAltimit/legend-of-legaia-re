@@ -87,6 +87,7 @@ impl Sequencer {
                 if velocity == 0 {
                     self.note_off(spu, ch as u8, key);
                 } else {
+                    self.vsync_note_ons += 1;
                     self.note_on(spu, ch as u8, key, velocity);
                 }
             }

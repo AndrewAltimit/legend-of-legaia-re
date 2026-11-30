@@ -2197,3 +2197,39 @@ changes = [
   ["counts/native/world_map/retail/alloc_kb_per_frame", 1243.3, 1243.4],
   ["counts/native/world_map/retail/allocs_per_frame", 1760.2, 1760.4],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "No leaf moved: this records a room the gate now gives. cost-ratchet.py looked a count's room up by the key's last part alone, so bundle/play_gzip_bytes found no `tolerance` row and ran at 0% while bundle/gzip_bytes (the tool bundle, the same kind of count) had its documented 0.5%; every change that added a byte to the play bundle failed the gate. The lookup now takes the longest row the last part ends on after a `_` (`play_gzip_bytes` is a `gzip_bytes`) and fails on a count no row covers, so the play bundle has the 0.5% frame-bench.md gives bundle gzip bytes."
+changes = [
+  ["tolerance/play_gzip_bytes", 0.0, 0.005],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The pre-action drive wait (state 0x0A waiting on the modelled CD seek, FUN_8004DA00's selector) runs in the Mednafen-timed image child of this state, while the parent's seed search runs PCSX-Redux timing, which has no wait. The child's replay therefore ends on a different rand word than the one the parent searched for, and the hit spark (a 28 x 13 px rand-shaped sprite) is drawn in another shape. Neither stream is retail's word, so .957 was the score of one mismatched seat, not of a closer engine; camera and every flag channel are unchanged. Harness-only, capture- and engine-trace-grounded; no first-action over-wait was found in the trace."
+changes = [
+  ["states/battle_melee_hit_spark/image", 0.957, 0.955],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The bundles carry the behaviour this tree adds: the widescreen view and its options (aspect, render scale, cutscene pillarbox; widened draw culls, sky band, margin tiles and fog sheets, the shared canvas-size rule), quick save and load, pause when the window loses focus, the battle command HUD's glide mechanism from retail's 50-step table, the voice seek-ahead selector and the pre-action drive wait, the execution-census and frame-cost terms (field party HUD, per-vblank interrupts, sprite parts, world-map pricing), the shatter draw-run merge, and the module and battle fixes. The play bundle grows 43,270 bytes gzip (+0.81%) to 5,362,164 and the tool bundle 40,187 (+0.54%) to 7,513,225; 15 new play exports. No browser or native per-frame count rose: the shatter draw-run merge takes the battle and cast GL draws down by 31-39%, and the falls are taken in with this write. Measured on two identical runs of the final tree."
+changes = [
+  ["counts/bundle/gzip_bytes", 7473038, 7513225],
+  ["counts/bundle/play_gzip_bytes", 5318894, 5362164],
+]
+
+[[loosening]]
+file = "scripts/ci/walk-film-rand-baseline.json"
+reason = "The field frame-cost model now prices the party HUD panel, the per-vblank interrupts and sprite parts by what the draw walk does (drawn, behind the camera, per sheet), which brings the per-frame price error over the field films from mean -11.4 / rms 21.4 to -7.4 / 18.7. On this film the anchored price now crosses the 510 threshold at vsyncs 208-215, where retail crosses at 235 on a burst of music note-ons (the vblank sequencer, FUN_80062F98, about 4k cycles per note-on) that the model does not price, so the frame step and the rand() calls after it shift from vsync 205. 118 was held by a model that under-priced these frames, not one that priced the note burst. The note-burst term exists (LEGAIA_FIELD_COST_SCORE_NOTES) and ships off: it lowers kor4_field_route_walk 97 -> 57 and leaves this film at 92. Capture-grounded (retail frame-cost films and the sequencer trace); the 92 other retail-disc films hold their rows."
+changes = [
+  ["films/doman_field_card_boot/agree", 118, 102],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Measured on the integration tree, the same count on two trees. Seed 14 walked box_face 2 -> 5: four of the five fall in run 16 (sky_gardens -> fire_path). The anim commit's track-coin draw, the turn pick's re-roll over the seated count and the Thunder Needle ring word now draw rand() in retail's order, which re-deals this stream's encounters, and the run's box stands are reached on steps that roll a fight; the hand leans through the lead-in, gives the stand up and places the talk, as the fallback's own note describes for jouinc. The run reaches 35/35 with no reload, and the stream's examine_face, examine_far, examine_seat and restore_xz counts all fell. No other stream's shortcut row rose."
+changes = [
+  ["shortcuts/walked/seed_14/box_face", 2, 5],
+]

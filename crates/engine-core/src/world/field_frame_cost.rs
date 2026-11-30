@@ -163,6 +163,13 @@ pub struct FieldCostTable {
     /// The decoration draws' pack meshes as their leaves walk them, one per
     /// distinct mesh ([`CostCell::geom`]).
     pub decoration_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    /// A kingdom overworld's table (`map01..map03`): its decoration cells
+    /// are the field sweep's, run by PROT 0901's clone of it
+    /// (`FUN_801F69D8`), and its ground is the overworld emitter
+    /// `FUN_801F89B8`'s, which walks every cell of the window
+    /// ([`FieldFrameFeatures::overworld_ground_cells`]); [`Self::ground`] is
+    /// empty.
+    pub overworld: bool,
 }
 
 impl FieldCostTable {
@@ -557,6 +564,22 @@ pub struct FieldFrameFeatures {
     /// clear), and the packets their builds write
     /// (`effect_default_arm::default_arm_packet_count`).
     pub default_arm_parts: u32,
+    /// Of [`Self::sprite_parts`]: sprite-arm parts the draw walk builds and
+    /// then drops at its near reject (`0x8001B160..0x8001B1DC`, the view
+    /// depth under `0xA0`, or `0xA1` on a keyframe-sheet part), whose model
+    /// draw never runs. Counted under
+    /// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near).
+    pub sprite_near_parts: u32,
+    /// Of [`Self::sprite_parts`]: keyframe-sheet parts (`+0x5A == 6`, the
+    /// animated renderer `FUN_8001B964` draws one sheet a keyframe entry)
+    /// past the near reject, and the sheets they draw.
+    pub sprite_sheet_parts: u32,
+    pub sprite_sheets: u32,
+    /// Of [`Self::sprite_near_parts`]: the keyframe-sheet ones.
+    pub sprite_sheet_near_parts: u32,
+    /// The sprite parts are priced by what the walk does with each (the
+    /// three counts above) rather than at one mixed price.
+    pub sprite_split: bool,
     pub default_arm_packets: u32,
     /// Of [`Self::default_arm_packets`]: those built under a texture mode.
     pub default_arm_textured_packets: u32,
@@ -587,6 +610,30 @@ pub struct FieldFrameFeatures {
     pub player_near_rejected: bool,
     /// The raised player's anchor stands inside its row's slab.
     pub player_clip_kept: bool,
+    /// The field party HUD's panel the player's tick builds this frame
+    /// (`FUN_801D0D38`): its members, and the digits of the five numbers
+    /// each column prints (level, HP, HP max, MP, MP max). Zero members when
+    /// the panel is not built.
+    pub hud_members: u32,
+    pub hud_digits: u32,
+    /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
+    /// restores its group's rest pose and blends its deltas every frame,
+    /// whatever its weight. Their count, the rest-pose vertices they copy
+    /// and the deltas they blend.
+    pub morph_weight_actors: u32,
+    pub morph_weight_rest_vertices: u32,
+    pub morph_weight_deltas: u32,
+    /// A kingdom overworld's frame: the sweep's draws take PROT 0901's leaf
+    /// bank, and its ground is the overworld emitter's.
+    pub overworld: bool,
+    /// A kingdom overworld's ground: the window rows and cells the
+    /// overworld emitter `FUN_801F89B8` walks.
+    pub overworld_ground_rows: u32,
+    pub overworld_ground_cells: u32,
+    /// Charge the frame the interrupts of the vblanks its time spans
+    /// ([`WorldToggles::field_cost_irq_count`](super::WorldToggles::field_cost_irq_count))
+    /// rather than a share per hblank of work.
+    pub irq_by_vblank: bool,
 }
 
 impl World {
@@ -604,6 +651,10 @@ impl World {
         self.field_cost_reprice_due = false;
         self.field_cost_event_cycles = 0;
         self.field_cost_vsync_wait = false;
+        // The readout the departing scene built is not the new scene's:
+        // `FUN_801D0D38` rearms its idle countdown on the scene change, so
+        // the new scene's first frames build no panel until a host says so.
+        self.field_cost_hud_drawn = false;
         if table.is_some() {
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -697,6 +748,50 @@ impl World {
         }
     }
 
+    /// The host built the field party HUD's panel on the game frame in flight,
+    /// or did not. `FUN_801D0D38` runs inside the player's tick
+    /// (`jal 0x801D0D38` at `0x801D1660`) and, once its idle countdown runs
+    /// out, prints a column per party member: `214` cycles a frame on its
+    /// suppress or countdown arm, `12688` with one member and `33107..38239`
+    /// with three (`retail-exec frame-cost --funcs 801D0D38` over the
+    /// library's field states). The frame-cost model prices it under
+    /// [`WorldToggles::field_cost_hud`](super::WorldToggles::field_cost_hud)
+    /// ([`FieldFrameFeatures::hud_members`]); a host calls this once a frame
+    /// with what its own HUD decided.
+    ///
+    /// REF: FUN_801D0D38
+    pub fn note_field_hud_drawn(&mut self, drawn: bool) {
+        self.field_cost_hud_drawn = drawn;
+    }
+
+    /// The members and printed digits of the party HUD's panel
+    /// ([`FieldFrameFeatures::hud_members`]): the party count `0x80084594`
+    /// the column loop walks (`0x801D1010..0x801D1174`), each column's level
+    /// and HP / MP pairs. `(0, 0)` while no panel is built.
+    fn field_cost_hud_panel(&self) -> (u32, u32) {
+        if !self.field_cost_hud_drawn || !self.toggles.field_cost_hud {
+            return (0, 0);
+        }
+        let digits = |v: u32| v.max(1).ilog10() + 1;
+        let count = usize::from(self.party.party_count).min(3);
+        let mut n = 0;
+        let mut d = 0;
+        for ordinal in 0..count {
+            let slot = self.party_roster_slot(ordinal);
+            let Some(rec) = self.party.roster.members.get(slot) else {
+                continue;
+            };
+            let h = rec.hp_mp_sp();
+            n += 1;
+            d += digits(u32::from(rec.magic_rank()))
+                + [h.hp_cur, h.hp_max, h.mp_cur, h.mp_max]
+                    .into_iter()
+                    .map(|v| digits(u32::from(v)))
+                    .sum::<u32>();
+        }
+        (n, d)
+    }
+
     /// The model's price of what the field draws now, CD-XA load included,
     /// recording its work and load ([`Self::field_cost_work`],
     /// [`Self::field_cost_xa_loaded`]). `None` with no published view.
@@ -764,6 +859,79 @@ impl World {
         }
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
+        self.clock.pass_wait =
+            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        let floor = self.clock.frame_step_floor;
+        self.clock.next_frame_step = Some(
+            self.clock
+                .frame_step_telemetry
+                .revise_last(cost, true, floor)
+                .vsyncs_per_tick(),
+        );
+    }
+
+    /// The host's sequencer keyed `note_ons` notes in the vblank that opens
+    /// the vsync about to tick (`legaia_engine_audio`'s
+    /// `Sequencer::vsync_note_ons`, stepped in lockstep with the world).
+    /// Hosts call it once a vsync, before [`Self::tick`]; the field model
+    /// charges it to the frame whose time spans that vblank
+    /// ([`Self::charge_score_vblank`]), and the battle model can read the
+    /// same count ([`Self::score_vsync_note_ons`]).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308
+    pub fn note_score_vsync(&mut self, note_ons: u32) {
+        self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
+    }
+
+    /// The note-ons of the vblank that opened the vsync in progress, as
+    /// [`Self::note_score_vsync`] handed them over before the tick (`0` when
+    /// the host handed none). A frame model prices them with
+    /// [`super::field_frame_units::score_note_ons_x100`]; the battle model's
+    /// frame clock can read the same count, since both modes' frames run on
+    /// the one vblank handler.
+    pub fn score_vsync_note_ons(&self) -> u8 {
+        self.score_vsync_note_ons
+    }
+
+    /// Charge the game frame in flight the score's note-ons of the vblank
+    /// this vsync opens on, when the frame's time spans it, under
+    /// [`WorldToggles::field_cost_score_notes`](super::WorldToggles::field_cost_score_notes).
+    ///
+    /// A frame's work starts on the vblank its pacer's wait returns on, so
+    /// the `k`-th vblank after lands inside its time when the time reaches
+    /// `263 k` hblanks. That vblank's handler runs the score calc
+    /// `FUN_80062F98`, and every note the calc keys costs the frame
+    /// [`SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)
+    /// more. `korout_field_door_hop`'s frame over a ten-note vsync measures
+    /// `535` hblanks against `489` around it, and the ring holds step `3`
+    /// for sixteen frames after.
+    ///
+    /// The frame's length and its ring sample both take the new price, as
+    /// [`Self::reprice_field_frame_in_flight`]'s do.
+    ///
+    /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
+    pub(in crate::world) fn charge_score_vblank(&mut self) {
+        let n = self.score_vsync_note_ons;
+        if n == 0
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.toggles.derived_frame_cost
+            || !self.toggles.field_cost_score_notes
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let (Some(cost), k) = (self.clock.frame_cost, self.clock.actor_vsync_accum) else {
+            return;
+        };
+        if k == 0 || i64::from(cost) < 263 * i64::from(k) {
+            return;
+        }
+        let add = super::field_frame_units::score_note_ons_x100(u32::from(n)) / 100;
+        let cost = (i64::from(cost) + add).clamp(0, 0x7FFF) as i32;
+        self.clock.frame_cost = Some(cost);
+        let step = self.clock.frame_step;
+        let wait = u8::from(self.field_cost_vsync_wait);
         self.clock.pass_wait =
             Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
         let floor = self.clock.frame_step_floor;
@@ -931,13 +1099,19 @@ impl World {
     }
 
     /// Whether the field model prices this mode's frames: a field or a
-    /// cutscene.
+    /// cutscene, and a kingdom overworld under
+    /// [`WorldToggles::world_map_frame_cost`](super::WorldToggles::world_map_frame_cost).
     pub fn field_frame_priced_mode(&self) -> bool {
-        matches!(
-            self.mode,
+        match self.mode {
             legaia_engine_mode::mode::SceneMode::Field
-                | legaia_engine_mode::mode::SceneMode::Cutscene
-        )
+            | legaia_engine_mode::mode::SceneMode::Cutscene => true,
+            // A kingdom overworld's frames, once its table is installed.
+            legaia_engine_mode::mode::SceneMode::WorldMap => {
+                self.toggles.world_map_frame_cost
+                    && self.field_cost_table.as_ref().is_some_and(|t| t.overworld)
+            }
+            _ => false,
+        }
     }
 
     /// Drop the model's price once the world has left the modes it prices
@@ -948,6 +1122,10 @@ impl World {
     pub(in crate::world) fn release_field_frame_cost(&mut self) {
         if self.field_cost_priced && !self.field_frame_priced_mode() {
             self.field_cost_priced = false;
+            // Nor does a panel the field built outlive the mode it left (a
+            // battle, a minigame screen): the field it comes back to rearms
+            // the readout's countdown.
+            self.field_cost_hud_drawn = false;
             self.clock.clear_frame_cost();
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -1022,8 +1200,32 @@ impl World {
         let table = self.field_cost_table.as_ref()?;
         let view = self.npcs.cull_view.as_ref()?;
         let cells: ViewCells = view_cells(view);
+        let (hud_members, hud_digits) = self.field_cost_hud_panel();
+        let mut morph_weights = [0u32; 3];
+        for m in self
+            .actors
+            .iter()
+            .filter(|a| a.active)
+            .filter_map(|a| a.morph_weights.as_ref())
+        {
+            // Every shipped block is one record: `[count][group][first]
+            // [delta_count]`, the deltas after.
+            let deltas = m
+                .block
+                .get(12..16)
+                .map_or(0, |w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]));
+            morph_weights[0] += 1;
+            morph_weights[1] += (m.rest_pose.len() / 8) as u32;
+            morph_weights[2] += deltas.min(0xFFFF);
+        }
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
+            hud_members,
+            hud_digits,
+            morph_weight_actors: morph_weights[0],
+            morph_weight_rest_vertices: morph_weights[1],
+            morph_weight_deltas: morph_weights[2],
+            irq_by_vblank: self.toggles.field_cost_irq_count,
             ..FieldFrameFeatures::default()
         };
         let outcome_gte = (self.toggles.derived_frame_cost
@@ -1072,6 +1274,17 @@ impl World {
             let rows = (w0.max(r1 - 1)..(w0 + cells.span[1].max(0)).min(r3)).len() as u32;
             f.decoration_box_cells = cols * rows;
             f.decoration_rows = cells.span[1].max(0) as u32;
+        }
+        if table.overworld {
+            f.overworld = true;
+            // The overworld emitter walks the window's columns by its rows
+            // (`0x801F89FC..0x801F8A24`, the row loop at `0x801F8A48`, the
+            // cell loop at `0x801F8B28`), every cell an `RTPT` of its two
+            // new corners whatever it then links.
+            let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
+            let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
+            f.overworld_ground_rows = rows as u32;
+            f.overworld_ground_cells = (cols * rows) as u32;
         }
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
@@ -1355,6 +1568,45 @@ impl World {
                     && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
             })
             .count() as u32;
+        // The sprite arm's tail: the walk builds the part's quad, then its
+        // model draw takes the near reject on the view depth the walk
+        // measured (`FUN_8001ADA4`, `0x8001B160..0x8001B1DC`), and a
+        // keyframe-sheet part hands each sheet to the animated renderer
+        // `FUN_8001B964`. `map03_field_door_hop`'s `41` smoke parts stand
+        // behind the camera for the film's first frames and cost `705` cycles
+        // each on retail's walk, against `3432` drawn later in the walk.
+        f.sprite_split = self.toggles.field_cost_sprite_near;
+        if f.sprite_split {
+            for p in self.ambient.fx.iter().filter(|p| {
+                !p.finished
+                    && p.state.move_substate == 4
+                    && p.state.flags & 0xA == 0
+                    && legaia_engine_effects::effect_sprite_arm::is_sprite_arm(&p.state)
+            }) {
+                let st = &p.state;
+                let sheet = st.move_submode == 6;
+                // The test the hosts' draw makes
+                // (`effect_ribbon::node_near_reject_depth`), on the part's
+                // origin through the camera the cull view publishes.
+                let near = legaia_engine_effects::effect_ribbon::node_near_reject_depth(st)
+                    .zip(gte.as_ref())
+                    .is_some_and(|(floor, g)| {
+                        (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
+                    });
+                match (sheet, near) {
+                    (false, true) => f.sprite_near_parts += 1,
+                    (true, true) => {
+                        f.sprite_near_parts += 1;
+                        f.sprite_sheet_near_parts += 1;
+                    }
+                    (true, false) => {
+                        f.sprite_sheet_parts += 1;
+                        f.sprite_sheets += st.keyframe_pose.len() as u32;
+                    }
+                    (false, false) => {}
+                }
+            }
+        }
         for p in self
             .ambient
             .fx
@@ -1507,6 +1759,7 @@ mod tests {
             player: None,
             part_meshes: Vec::new(),
             decoration_geoms: Vec::new(),
+            overworld: false,
         }));
         assert_eq!(w.field_frame_features(), None, "no view published");
         w.npcs.cull_view = Some(FieldCullView {
@@ -1705,6 +1958,56 @@ mod tests {
         assert_eq!(w.clock.frame_cost, Some(model));
     }
 
+    /// The readout decision a host handed the world is the scene's and the
+    /// mode's: a scene install and a mode the model leaves drop it, so no
+    /// frame after a scene change or a battle prices the departed panel.
+    #[test]
+    fn the_readout_decision_does_not_outlive_its_scene_or_mode() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.note_field_hud_drawn(true);
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        assert!(!w.field_cost_hud_drawn, "a scene install drops it");
+        w.note_field_hud_drawn(true);
+        w.price_field_frame();
+        assert!(w.field_cost_priced);
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.release_field_frame_cost();
+        assert!(!w.field_cost_hud_drawn, "leaving the priced modes drops it");
+    }
+
+    /// A note burst in a vblank the frame spans goes into its price; one in
+    /// a vblank past its time, or with the knob off, does not.
+    #[test]
+    fn a_note_burst_lands_in_the_frame_that_spans_its_vblank() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_score_notes = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        w.clock.frame_cost = Some(489);
+        w.clock.actor_vsync_accum = 1;
+        w.note_score_vsync(10);
+        assert_eq!(w.score_vsync_note_ons(), 0, "the count is the next tick's");
+        w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
+        w.charge_score_vblank();
+        let burst = w.clock.frame_cost.unwrap();
+        assert!((511..=513).contains(&burst), "{burst}");
+        // The second vblank lies past a `513`-hblank frame's time.
+        w.clock.actor_vsync_accum = 2;
+        w.charge_score_vblank();
+        assert_eq!(w.clock.frame_cost, Some(burst));
+        w.toggles.field_cost_score_notes = false;
+        w.clock.actor_vsync_accum = 1;
+        w.charge_score_vblank();
+        assert_eq!(w.clock.frame_cost, Some(burst));
+    }
+
     /// A mid-scene re-centre the frame's scripts run goes into its re-price
     /// and no later frame's, priced by the sweep's paths.
     #[test]
@@ -1754,6 +2057,38 @@ mod tests {
         assert_eq!(w.clock.pass_wait, Some(wall + 1));
         w.price_field_frame();
         assert!(!w.field_cost_vsync_wait, "the next frame opens without it");
+    }
+
+    /// A track install the swap poller runs while the model is off owes no
+    /// frame its price once the model comes on (a retail-compare seed replays
+    /// the install with the model off and films with it on); with the model
+    /// on, the frame after the walk leaves stage 4 pays it.
+    #[test]
+    fn an_install_while_the_model_is_off_prices_no_later_frame() {
+        let run = |model_on: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Field;
+            w.install_field_cost_table(Some(FieldCostTable::default()));
+            w.npcs.cull_view = Some(town01_view());
+            w.toggles.field_frame_cost = model_on;
+            w.set_bgm_install_cycles(400_000);
+            w.audio.bgm_swap.start(1);
+            for _ in 0..80 {
+                w.tick_bgm_swap(1);
+            }
+            assert!(!w.audio.bgm_swap.in_flight(), "the walk installed");
+            w.toggles.field_frame_cost = true;
+            let mut costs = Vec::new();
+            for _ in 0..3 {
+                w.price_field_frame();
+                costs.push(w.clock.frame_cost.unwrap());
+            }
+            costs
+        };
+        let off = run(false);
+        assert!(off.iter().all(|&c| c == off[0]), "{off:?}");
+        let on = run(true);
+        assert!(on.iter().any(|&c| c > off[0] + 100), "{on:?}");
     }
 
     /// The derived per-unit table prices the frame under its toggle (the

@@ -30,10 +30,13 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 47] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 51] = [
     OptionRow::Preset,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
+    OptionRow::Aspect,
+    OptionRow::RenderScale,
+    OptionRow::PillarboxCutscenes,
     OptionRow::Theme,
     OptionRow::CameraDistance,
     OptionRow::PsxRender,
@@ -54,6 +57,7 @@ pub(super) const SETTINGS_ROWS: [OptionRow; 47] = [
     OptionRow::SmartMonsters,
     OptionRow::ArtsSavedList,
     OptionRow::ReduceFlashing,
+    OptionRow::PauseOnFocusLoss,
     OptionRow::StickDeadZone,
     OptionRow::ShinySeru,
     OptionRow::FleeExp,
@@ -555,6 +559,7 @@ impl PlayWindowApp {
             PanelInput::Move(d) if page == PanelPage::Tools => self.tools_page.move_cursor(d),
             PanelInput::Change(dir) if page == PanelPage::Tools => self.tools_change(dir),
             PanelInput::Confirm if page == PanelPage::Tools => self.tools_apply(),
+            PanelInput::Reset if page == PanelPage::Tools => self.tools_square(),
             PanelInput::Confirm if page == PanelPage::Keys => self.keys_reset_press(),
             // Any other press on the Keys page takes the armed reset back.
             _ if page == PanelPage::Keys => self.keys_reset = Default::default(),
@@ -681,7 +686,9 @@ impl PlayWindowApp {
         edit(row, &mut self.options_state, &mut switches);
         match row {
             OptionRow::Fullscreen => self.win.set_fullscreen(self.options_state.fullscreen),
-            OptionRow::WholeStepScale => self.fit_frame_target(),
+            OptionRow::WholeStepScale | OptionRow::Aspect | OptionRow::RenderScale => {
+                self.fit_frame_target()
+            }
             OptionRow::Theme => self.resolve_chrome_theme(),
             OptionRow::PsxRender => {
                 self.set_psx_render(switches.switches.psx_render);
@@ -806,13 +813,8 @@ impl PlayWindowApp {
         self.psx_render = on;
         if let Some(r) = self.win.renderer.as_mut() {
             r.set_psx_mode(on);
-            if on {
-                r.set_native_resolution(Some(legaia_engine_render::PSX_DISPLAY_SIZE));
-            }
         }
-        if !on {
-            self.fit_frame_target();
-        }
+        self.fit_frame_target();
         self.remember_switch(|s| s.psx_render = on);
     }
 
@@ -827,23 +829,17 @@ impl PlayWindowApp {
     /// (`legaia_engine_ui::pause_menu::stage_transform`) is already the
     /// largest whole step that fits, black around it.
     pub(super) fn fit_frame_target(&mut self) {
-        if self.psx_render {
-            return;
-        }
-        let integer = self.options_state.integer_scale;
-        let Some(r) = self.win.renderer.as_mut() else {
+        let Some((w, h)) = self.win.renderer.as_ref().map(|r| r.presented_size()) else {
             return;
         };
-        let (w, h) = r.presented_size();
-        let want = if integer {
-            None
-        } else {
-            legaia_engine_render::fill_target_for(w, h)
+        let want = self.wanted_frame_target((w, h));
+        let Some(r) = self.win.renderer.as_mut() else {
+            return;
         };
         if r.native_resolution() != want {
             r.set_native_resolution(want);
             if let Some((tw, th)) = want {
-                log::info!("play-window: {w}x{h} window draws at {tw}x{th}, shrunk to fit");
+                log::info!("play-window: {w}x{h} window draws at {tw}x{th}");
             }
         }
     }

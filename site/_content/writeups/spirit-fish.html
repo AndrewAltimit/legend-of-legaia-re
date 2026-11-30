@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the spirit fish gate</div>
   <h1>The Spirit fish gate</h1>
-  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players have never caught it as often as the published tables say they should: the accepted model (Normal Lure at Buma, a &ldquo;Good!&rdquo; bait, 1 in 32) predicts one inside a long session, while hundreds of catches without one are routine. This page reads the species-selection code out of the fishing overlay and shows why - the rare column is not on the dice at all.</p>
+  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players have never caught it as often as the published tables say they should: the accepted model (Normal Lure at Buma, a &ldquo;Good!&rdquo; bait, 1 in 32) predicts one inside a long session, while hundreds of catches without one are routine. This page reads the species-selection code out of the fishing <a href="../reference/glossary.html#t-overlay">overlay</a> (the block of code the game loads into RAM while the minigame runs) and shows why - the rare column is not on the dice at all.</p>
 </header>
 
 <div class="notice">
@@ -12,9 +12,9 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Where</dt><dd>Fishing overlay, PROT entry 0972 (load base <code>0x801CE818</code>)</dd>
+    <dt>Where</dt><dd>Fishing overlay, <a href="../reference/glossary.html#t-prot-dat">PROT</a> entry 0972 (load base <code>0x801CE818</code>)</dd>
     <dt>Species table</dt><dd>Per venue, 3 lure rows &times; 5 band columns; parser <code>legaia_minigame_formats::fishing_species</code></dd>
-    <dt>Saved state</dt><dd>Lifetime cast counter in the save block - the gate's hidden precondition</dd>
+    <dt>Saved state</dt><dd>Lifetime cast counter in the <a href="../reference/glossary.html#t-save-block">save block</a> (the game state a memory-card save stores) - the gate's hidden precondition</dd>
     <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - MIPS disassembly, checked against a retail USA disc</dd>
     <dt>Used by</dt><dd><a href="../minigames.html">Playable fishing demo</a> &middot; <a href="../reference/gamedata.html">curated fishing tables</a></dd>
   </dl>
@@ -48,6 +48,7 @@
 <section class="doc-section" id="pipeline">
   <h2>How the band is chosen</h2>
   <p>Band assignment has two phases. While the lure is in the water, the band is re-derived every frame: a cadence match pins it for a ~64-frame hold window, otherwise the frame's random roll replaces it. At the instant a fish strikes, the venue's gate may upgrade band 0 to band 4. Everything after the strike is deterministic.</p>
+  <p>The waiting phase runs only on a deep cast. The game measures the lure's distance from the point the cast released it on every frame - the <em>line record</em> the figure names - and re-derives the band only while that distance is over 500 units.</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 250" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Band selection pipeline: while waiting, a cadence match or the per-frame roll sets band 0 to 3; at the strike the gate may upgrade band 0 to band 4; the species lookup reads the result">
@@ -331,8 +332,8 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Setup</th><th>Per catch</th><th>Derivation</th></tr></thead>
     <tbody>
-      <tr><td>Third rod, Normal Lure, 50+ lifetime casts, template-0 cadence held at the strike</td><td><strong>&asymp; 1/32</strong></td><td>1/16 gate roll &times; &frac12; counter parity; the cadence pins band 0 and boosts the bite ~20&times; for its hold window</td></tr>
-      <tr><td>Third rod, Normal Lure, 50+ lifetime casts, no cadence</td><td><strong>&asymp; 1/660</strong></td><td>199/4096 band-0 roll &times; &frac12; parity &times; 1/16 gate roll</td></tr>
+      <tr><td>Third rod, Normal Lure, over 50 lifetime casts, template-0 cadence held at the strike</td><td><strong>&asymp; 1/32</strong></td><td>1/16 gate roll &times; &frac12; counter parity; the cadence pins band 0 and boosts the bite ~20&times; for its hold window</td></tr>
+      <tr><td>Third rod, Normal Lure, over 50 lifetime casts, no cadence</td><td><strong>&asymp; 1/660</strong></td><td>199/4096 band-0 roll &times; &frac12; parity &times; 1/16 gate roll</td></tr>
       <tr><td>Either other rod, or under 51 lifetime casts</td><td><strong>0</strong></td><td>The gate fails before the random roll</td></tr>
     </tbody>
   </table></div>

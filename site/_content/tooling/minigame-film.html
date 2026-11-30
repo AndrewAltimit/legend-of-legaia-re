@@ -6,6 +6,17 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>A film here is two recordings of the same stretch of a minigame, one from retail in an emulator and one from the port, written as tables of numbers and compared row by row. No pictures are compared.</p>
+  <dl class="kv terms">
+    <dt>Word</dt><dd>One named value read from memory each frame: a counter, a score, a camera angle. A film compares a chosen set of them.</dd>
+    <dt>Game frame</dt><dd>One step of the minigame's own logic. It can span more than one screen refresh (vsync), so the two sides are paired by game frame, not by vsync.</dd>
+    <dt>Pad schedule</dt><dd>The buttons to press and the vsyncs to press them on, the same on both sides. <em>Hands off</em> means an empty schedule.</dd>
+    <dt>Harness seat</dt><dd>A value the test copies from the retail capture into the port before comparing, so both start from the same place. It is disclosed wherever it is used.</dd>
+  </dl>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>Anything outside the set of words it films. No pictures are compared, and the film reports and asserts nothing: a difference is read by a person.</p>
+  </aside>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A retail minigame state and a pad schedule feed two sides. Retail: a PCSX-Redux probe writes one row per vsync of the words the set names. Engine: the retail comparison corpus seeds the same state and writes the same names off the session, one row per tick. The film cuts both sides into game frames, pairs them on the minigame's own key, and writes each column's agreement and first diverging frame.">
       <defs><marker id="mf-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -30,10 +41,14 @@
     </svg>
     <figcaption>The engine side takes the seeded state's warp and starts writing on the tick the session stands where the capture does; it runs the venue step after every tick, as both play hosts do, so the camera track moves.</figcaption>
   </figure>
+  <h3 id="running">Running it</h3>
+  <p>The driver takes the name of a retail save state, the set of words to film and a length. The three lines below film Noa's dance hands off, film it with three presses, and film the port's side alone.</p>
 <pre><code>scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --frames 3300
 scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --frames 2000 --shift 3 \
     --pad 130-133:SQUARE,144-147:CIRCLE,407-410:TRIANGLE
 scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail   # engine side only</code></pre>
+  <p>Each side is recorded by its own piece:</p>
+  <div class="table-wrap">
   <table>
     <thead><tr><th>Side</th><th>Piece</th><th>Writes</th></tr></thead>
     <tbody>
@@ -41,11 +56,12 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
       <tr><td>Engine</td><td><code>LEGAIA_RC_MINIGAME_FILM_OUT</code> on <code>legaia-engine retail-compare</code></td><td><code>engine.csv</code>, the same names off the session, one row a tick</td></tr>
     </tbody>
   </table>
+  </div>
   <p>A word is <code>name=ADDR:KIND</code>, or <code>name=*PTR+OFF:KIND</code> through a pointer. The driver writes <code>film-score.tsv</code> beside the two films: each column's agreement and its first diverging frame. The engine side's seed is the corpus's <a href="retail-compare.html#minigame">minigame state</a> warp.</p>
 </section>
 
 <section class="doc-section" id="reading-it" data-doc="reading-it">
-  <h2>Reading it</h2>
+  <h2>Reading it: how frames pair, and what an offset means</h2>
   <ul class="bullets">
     <li><strong>Pairing.</strong> Both sides are cut into game frames and paired on the minigame's own key. For the dance that is the READY counter through state 3, the <code>GO!</code> accumulator through states 4 and 5, the lead-in count through states 6 and 7, then the song's game frames by their ordinal from the first. A vsync of entry latency on either side therefore does not read as a divergence.</li>
     <li><strong>The offset.</strong> The driver prints the vsync offset of every pair; a constant offset is the save state's own vsync phase.</li>
@@ -55,6 +71,7 @@ scripts/ci/minigame-film.py minigame_dance_retail_ready --set dance --no-retail 
 
 <section class="doc-section" id="what-the-dance-film-pins" data-doc="what-the-dance-film-pins">
   <h2>What the dance film pins</h2>
+  <p>To <em>pin</em> a word is to show that it agrees on every game frame of the film.</p>
   <p>Hands off, from <code>minigame_dance_retail_ready</code> to the results: the count-in states, the beat phase and song timer, both rivals' scores, gauges, triangle stock, chain cursors and banked combo slots, and the camera key, segment timer, angles and eye, on every game frame of the song. With a press schedule, the human's score, gauge, stock, chain, latch and miss counter too. The words the engine does not keep past their phase (the READY counter after state 3, the song timer past its limit) are the columns that stay apart. The minigame itself: <a href="../subsystems/minigame-dance.html#timing">Noa's dance</a>.</p>
 </section>
 

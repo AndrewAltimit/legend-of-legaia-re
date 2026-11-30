@@ -51,7 +51,12 @@ impl PlayWindowApp {
         let aspect = if sh == 0 {
             4.0 / 3.0
         } else {
-            scene_viewport_for(sw, sh).1
+            scene_viewport_for(
+                sw,
+                sh,
+                legaia_engine_camera::widescreen::ViewAspect::Original,
+            )
+            .1
         };
         let in_world_map = world.mode == SceneMode::WorldMap;
         let cam = self.compute_scene_camera(aspect, in_world_map, None);
@@ -119,6 +124,11 @@ impl PlayWindowApp {
             &self.session.host.world,
             suppressed,
             projected_y,
+        );
+        legaia_engine_screens::field_screens::field_party_hud_note_cost(
+            &self.field_party_hud,
+            &mut self.session.host.world,
+            suppressed,
         );
         // The overworld's idle (`0xA0`) outlasts the run before the capture
         // tick, so the rearm hold above cannot reach a short retail

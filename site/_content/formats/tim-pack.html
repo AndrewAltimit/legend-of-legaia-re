@@ -8,11 +8,11 @@
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>What it really is</dt><dd>chunk header <code>(0x01 &lt;&lt; 24) | payload_len</code> + an <a href="pack.html">container-formats::pack</a> of TIMs</dd>
-    <dt>Where on disc</dt><dd>each scene's texture pack at raw-TOC <code>+4</code> of its CDNAME block; raw TOC entries 0 and 1 (boot system UI, GAME OVER page)</dd>
+    <dt>Where</dt><dd>each scene's texture pack at raw-TOC <code>+4</code> of its CDNAME block; raw TOC entries 0 and 1 (boot system UI, GAME OVER page)</dd>
     <dt>Offset math</dt><dd><code>byte_offset = word_index * 4 + 4</code></dd>
     <dt>Parser</dt><dd><code>legaia_prot::timpack</code> (<code>is_tim_pack</code>, <code>detected_ext</code>); boot bundle <code>legaia_ui_formats::system_ui_bundle</code></dd>
     <dt>Confidence</dt><dd>Confirmed - retail uploader traced, layout pinned on the real disc</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/boot.html">boot sequence</a>, <a href="../subsystems/field-menu.html">pause menu</a> glyphs, <a href="../viewer.html">asset viewer</a></dd>
+    <dt>Used by</dt><dd><a href="../subsystems/boot-internals.html#the-loader-fun_801cecd0">boot sequence</a>, <a href="../subsystems/field-menu.html">pause menu</a> glyphs, <a href="../viewer.html">asset viewer</a></dd>
   </dl>
 </section>
 
@@ -23,21 +23,39 @@
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+0x00</span><span class="bm-name">payload_len (low 24 bits)</span><span class="bm-size">u8 &times; 3</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0x03</span><span class="bm-name">0x01</span><span class="bm-size">type</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">tim_num</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell" style="--w:8"><span class="bm-off">+0x08</span><span class="bm-name">word_index[tim_num]</span><span class="bm-size">u32 each</span></div>
-    <div class="bm-cell bm-dim" style="--w:8"><span class="bm-off">&hellip;</span><span class="bm-name">members back to back</span><span class="bm-size">TIMs</span></div>
+    <div class="bm-cell bm-var" style="--w:8"><span class="bm-off">+0x08</span><span class="bm-name">word_index[tim_num]</span><span class="bm-size">4 &times; tim_num</span></div>
+    <div class="bm-cell bm-dim bm-var" style="--w:8"><span class="bm-off">word_index[0] &times; 4 + 4</span><span class="bm-name">members back to back</span><span class="bm-size">payload_len &minus; 4 &minus; 4 &times; tim_num</span></div>
   </div>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Reader's name</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td><code>+0x00</code></td><td>u8</td><td><code>magic_lo</code></td><td>Chunk payload length, bits 0..7</td></tr>
+      <tr><td><code>+0x01</code></td><td>u8</td><td><code>magic_hi</code></td><td>Chunk payload length, bits 8..15</td></tr>
+      <tr><td><code>+0x02</code></td><td>u8</td><td><code>disc</code> (must be <code>&lt; 0x10</code>)</td><td>Chunk payload length, bits 16..23 - a discriminator, not the count</td></tr>
+      <tr><td><code>+0x03</code></td><td>u8</td><td><code>marker</code> (must be <code>0x01</code>)</td><td>The chunk's type byte, <code>TIM_LIST</code></td></tr>
+      <tr><td><code>+0x04</code></td><td>u32</td><td><code>tim_num</code></td><td>The pack's member count; the offset table follows at <code>+0x08</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>Every row is Confirmed.</p>
   <ul class="bullets">
     <li><strong>Detection</strong> (<code>is_tim_pack</code>): <code>byte[3] == 0x01</code> and <code>byte[2] &lt; 0x10</code> (the type byte, and the top of a payload length under 1&nbsp;MB), <code>tim_num</code> positive, and the offset table inside the blob. <code>byte[2]</code> is <em>not</em> the count.</li>
     <li><strong>Offsets</strong> are word indices relative to the pack, which starts four bytes in - hence <code>byte_offset = word_index * 4 + 4</code>. The <a href="pack.html">pack</a> reader computes the same offsets from the pack's own start.</li>
-    <li><strong>Member typing</strong> (<code>detected_ext</code>): first byte <code>0x10</code> (TIM magic) &rarr; <code>"TIM"</code>, else <code>"BIN"</code>. The boot bundle below is why the &ldquo;else&rdquo; branch exists.</li>
+    <li id="item-type-detection"><strong>Member typing</strong> (<code>detected_ext(item)</code>): first byte <code>0x10</code> (TIM magic) &rarr; <code>"TIM"</code>, else <code>"BIN"</code>. The boot bundle below is why the &ldquo;else&rdquo; branch exists.</li>
   </ul>
+  <p>The disc-audit classifier <code>categorize</code> classes the same carriers <code>data_field_streaming</code> (chunk-headered) or <code>pack</code> (bare), not <code>tim_pack</code>. The reader stays correct, and this page records its header math because that is what the code in <code>crates/prot/src/timpack.rs</code> (<code>is_tim_pack</code>, <code>unpack</code>, <code>detected_ext</code>) does.</p>
 </section>
 
 <section class="doc-section" id="boot-resident-system-ui-instance-raw-toc-entries-0-and-1">
   <h2>Raw TOC entries 0 and 1: the boot system UI and the GAME OVER page</h2>
-  <p>The two entries at the head of <code>PROT.DAT</code>'s TOC are both TIM-packs. They sit in the region the extraction index space skips - the game's own TOC counts entries 2 higher than this project's extraction, so raw entry <code>p + 2</code> = extraction entry <code>p</code> (see <a href="prot.html#in-ram-toc">PROT TOC</a>). They are CDNAME's two head names, and they have different loaders. Raw entry 0 (<code>init_data</code>) is the <strong>system UI</strong>: the cursors, menu glyphs and sprite sheets that the boot image <code>init.pak</code> (PROT 0895) uploads once and never evicts, resident in video memory from the title screen through every scene and mode. Raw entry 1 (<code>gameover_data</code>) belongs to the GAME OVER screen and only that overlay loads it (<a href="../subsystems/boot-internals.html#system-ui-gap">loaders</a>).</p>
+  <p>The two entries at the head of <code>PROT.DAT</code>'s TOC are both TIM-packs. They sit in the region the extraction index space skips - the game's own TOC counts entries 2 higher than this project's extraction, so raw entry <code>p + 2</code> = extraction entry <code>p</code> (see <a href="prot.html#in-ram-toc">PROT TOC</a>).</p>
+  <p>They are CDNAME's two head names, and they have different loaders:</p>
+  <ul class="bullets">
+    <li><strong>Raw entry 0 (<code>init_data</code>)</strong> is the <strong>system UI</strong>: the cursors, menu glyphs and sprite sheets that the boot image <code>init.pak</code> (PROT 0895) uploads once and never evicts, resident in video memory from the title screen through every scene and mode.</li>
+    <li><strong>Raw entry 1 (<code>gameover_data</code>)</strong> belongs to the GAME OVER screen and only that overlay loads it (<a href="../subsystems/boot-internals.html#system-ui-gap">loaders</a>).</li>
+  </ul>
   <p class="hint">The coordinates below are framebuffer positions in the PSX's 1024&times;512 video memory (VRAM), where images and palettes both live as pixels. A CLUT is such a palette: a 16- or 256-colour lookup table stored as a row of framebuffer pixels.</p>
-  <p>Raw entry 0 (sectors 3..55) declares 20 members:</p>
+  <p>The parser is <code>legaia_ui_formats::system_ui_bundle</code>, with disc pins in <code>crates/ui-formats/tests/system_ui_bundle_real.rs</code>.</p>
+  <p>Raw entry 0 (sectors 3..55) declares 20 members, listed here in table order:</p>
   <table>
     <thead><tr><th><code>PROT.DAT</code> offset</th><th>Member</th><th>VRAM placement</th></tr></thead>
     <tbody>
@@ -51,13 +69,15 @@
       <tr><td><code>0x1AC90..0x1AED0</code></td><td>four cursor-part TIMs</td><td>images at <code>(976,256..)</code></td></tr>
     </tbody>
   </table>
-  <p>Raw entry 1's single TIM is the GAME OVER page at image <code>(640,0)</code> with a 256-entry CLUT declared <code>(0,480,256,1)</code>, followed by a pack of 29 TMDs. No retail field, battle or menu save state holds its palette.</p>
-  <p>Because the bundle never leaves VRAM, field environment meshes can reference palette cells on row 510 that no scene TIM ever uploads (<code>town01</code> env slots 21/26/74, <code>rikuroa</code> slots 50/51/63). In the port, the scene VRAM pre-pass uploads raw entry 0 the same way (<code>SceneResources</code> with <code>BuildOptions::system_ui</code>, through <code>upload_boot_resident_to_vram</code>), byte-exact against retail VRAM, and leaves raw entry 1 out.</p>
+  <p>Raw entry 1 (sectors 55..121) declares one member. Its single TIM is the GAME OVER page at image <code>(640,0)</code> with a 256-entry CLUT declared <code>(0,480,256,1)</code>, followed by a pack of 29 TMDs. No retail field, battle or menu save state holds its palette.</p>
+  <p>Raw entry 0 is uploaded once at boot by <code>FUN_801CECD0</code> (PROT 0895) and never evicted. Because the bundle never leaves VRAM, field environment meshes can reference palette cells on row 510 that no scene TIM ever uploads: <code>town01</code> env slots 21/26/74 and <code>rikuroa</code> slots 50/51/63 use CBA (the primitive's CLUT address) <code>(64,510)</code> with texture page <code>(960,256)</code>.</p>
+  <p>In the port, the scene VRAM pre-pass uploads raw entry 0 the same way (<code>SceneResources::build_targeted_with_options</code> with <code>BuildOptions::system_ui</code>, through <code>SystemUiBundle::upload_boot_resident_to_vram</code>), byte-exact under the VRAM static-mask parity oracle. It leaves raw entry 1 out: the boot loader never reads that entry.</p>
   <details class="disclosure" id="deviating-shapes">
     <summary>Two member shapes that deviate from a plain TIM list</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>Flat-strip CLUT upload.</strong> The retail per-TIM uploader writes every member TIM's CLUT block as a flattened <code>(clut_x, clut_y, w*h, 1)</code> strip, NOT the declared <code>w &times; h</code> rect - which for the row-510/511 banks would overflow VRAM at <code>y &gt;= 512</code>. The bundle's strips populate CLUT rows 510/511 (<code>fb_x</code> 0..320) plus the <code>(896, 498..=501)</code> / <code>(976, 304..=307)</code> side cells; raw entry 1's row-480 strip lands only when the GAME OVER overlay loads it. See <a href="npc-palette.html">npc-palette</a> for the row layout and capture evidence.</li>
+        <li><strong>Flat-strip CLUT upload.</strong> The retail per-TIM uploader <code>FUN_800198E0</code> writes every member TIM's CLUT block as a flattened <code>(clut_x, clut_y, w*h, 1)</code> strip, NOT the declared <code>w &times; h</code> rect - which for the row-510/511 banks would overflow VRAM at <code>y &gt;= 512</code>.
+      <br>The bundle's strips populate CLUT rows 510/511 (<code>fb_x</code> 0..320) plus the <code>(896, 498..=501)</code> / <code>(976, 304..=307)</code> side cells; raw entry 1's row-480 strip lands only when the GAME OVER overlay loads it. See <a href="npc-palette.html#row510-band">npc-palette</a> for the row layout and capture evidence.</li>
         <li><strong>Row-patch members.</strong> Six members carry no TIM magic: an 8-byte preamble followed by a bare TIM-style image block <code>[u32 bnum][u16 x][u16 y][u16 w][u16 h]</code> + halfword data (<code>bnum = 12 + w*h*2</code>). All six declare <code>(960, y, 256, 1)</code> for <code>y &isin; {456, 457, 458, 460, 461, 462}</code> - single rows patched over the atlas image, VRAM-edge-clipped to the visible 64 words. Live captures hold exactly these bytes over the disc atlas at those rows, in every phase.</li>
       </ul>
     </div>

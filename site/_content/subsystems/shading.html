@@ -11,7 +11,7 @@
     <dt>Palette</dt><dd>16 (or 256) 15-bit colours plus an STP bit, read from the VRAM cell the primitive names <em>at draw time</em> - not from the texture's own file.</dd>
     <dt>Transparency</dt><dd><code>0x0000</code> is never drawn; <code>0x8000</code> is opaque black.</dd>
     <dt>Shading</dt><dd><code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; most field surfaces sit below it, so they draw darker than their texture.</dd>
-    <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the depth cue.</dd>
+    <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>.</dd>
     <dt>Blending</dt><dd>Per texel: STP colours of a semi-transparent primitive blend with the screen in one of four modes.</dd>
     <dt>Output</dt><dd>15-bit framebuffer, dithered by retail (on at boot, script-controlled).</dd>
     <dt>In the port</dt><dd>Shading defaults to retail; rasterisation (vertex snap, dither) defaults to clean, one switch away.</dd>
@@ -67,8 +67,8 @@
     <li><b>Key</b><span>A <code>0x0000</code> entry skips the texel, opaque primitive or not.</span></li>
     <li><b>Colour word</b><span>One per primitive (flat) or per corner (gouraud), baked by the artists.</span></li>
     <li><b>Depth cue</b><span><code>c + (far &minus; c) &times; IR0 / 4096</code>; unfogged field scenes use <code>IR0 = 0</code>.</span></li>
-    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated - the console averages <code>(B+F)&gt;&gt;1</code>; PCSX-Redux does too on textured polygons but halves each side first on sprites and untextured flats. PSX mode blends the same way on both hosts.</span></li>
-    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one has no page: it blends in the mode the GPU's draw-mode register holds when it is reached, which the last <code>E1</code> packet or the last textured polygon in the ordering table set. A census of every drawn table in the retail save-state library finds that carried mode is <code>B/2+F/2</code> everywhere but inside a battle body under a translucent colour word, where its untextured prims take the body's own texture mode (<code>B+F</code> or <code>B+F/4</code>); the port draws those prims as a second mesh of the body, in that mode.</span></li>
+    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated - the console averages <code>(B+F)&gt;&gt;1</code>; PCSX-Redux does too on textured polygons but halves each side first on sprites and untextured flats. PSX mode blends the same way on <a href="../reference/glossary.html#t-host">both hosts</a>.</span></li>
+    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one has no page: it blends in the mode the GPU's draw-mode register holds when it is reached, which the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> set. A census of every drawn table in the retail save-state library finds that carried mode is <code>B/2+F/2</code> everywhere but inside a battle body under a translucent colour word, where its untextured prims take the body's own texture mode (<code>B+F</code> or <code>B+F/4</code>); the port draws those prims as a second mesh of the body, in that mode.</span></li>
     <li><b>Dither</b><span>4&times;4 ordered offset, then each channel cut to 5 bits.</span></li>
   </ol>
 </section>
@@ -85,11 +85,16 @@
   <p>The <a href="../viewer.html#tim-catalog">asset viewer's TIM catalog</a> resolves these from your disc: its <strong>Palette</strong> list offers <strong>As the game draws it</strong> for the menu / battle UI sheet (every sprite through the palette the game uses for it, taken from the widget-class table), lists the palettes video memory really holds on the texture's row, and notes when a texture's own palette is never used or is all zeros. The ROM patcher's texture editor reads the same map.</p>
 </section>
 
-<section class="doc-section" id="brightness">
+<section class="doc-section" id="brightness" data-doc-sub="step-4-the-colour-word---why-raw-textures-look-darker-or-brighter">
   <h2>Why the game looks darker (or brighter) than the texture</h2>
   <p>Every mesh polygon carries a colour painted by the artists, one per corner on smooth-shaded polygons. The GPU multiplies the texture by it, with <code>0x80</code> meaning "unchanged". A texel of <code>(200, 100, 50)</code> under <code>0x60</code> shows as <code>(150, 75, 37)</code>; under <code>0xC0</code> it clamps to <code>(255, 150, 75)</code>. Roughly four in five colour components in the field scenes sit below <code>0x80</code>. Menu and HUD sprites are drawn at exactly <code>0x80</code>, which is why a UI sheet decoded through the right palette matches the screen and a field texture does not.</p>
   <p id="light-rows"><strong>The light-source rows</strong> are the exception. They carry a normal instead of a colour word, and the GTE computes their colour from the scene light: the back colour (<code>0x20</code> a channel unless a script changes it) plus the light's intensity against the face, times the object colour. A face turned away from the light keeps about an eighth of its texel. <code>cave01</code>'s rock walls are built entirely from such rows; most scenes hold few or none (<a href="renderer-internals.html#light-rows">formula</a>).</p>
   <p>Battles add two runtime terms: an ambient that the ground grid is shaded from (it dims while a summon is on screen and fades in at the start of every fight), and a per-actor tint that darkens distant bodies, colours status ailments and draws a rotted limb dark.</p>
+</section>
+
+<section class="doc-section" id="cue-before-multiply">
+  <h2>The cue dims the colour, not the pixel</h2>
+  <p>The depth cue works on the packet's colour word, and the GPU multiplies the texel by the result afterwards. So a textured primitive's far colour is <code>texel * FC / 128</code>, not <code>FC</code>. The order also decides what clips. The multiply saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour: an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
 </section>
 
 <section class="doc-section" id="animated">
@@ -118,11 +123,6 @@
     <li><strong>Animated palettes overwrite the file's colours</strong> in the cells they walk.</li>
   </ul>
   <p>Replacing a texture on your disc is done in the <a href="../tooling/rom-patcher.html">ROM patcher</a>; the byte-level rules are on the <a href="../formats/tim.html">TIM page</a>.</p>
-</section>
-
-<section class="doc-section" id="cue-before-multiply">
-  <h2>The cue dims the colour, not the pixel</h2>
-  <p>The depth cue works on the packet's colour word, and the GPU multiplies the texel by the result afterwards. So a textured primitive's far colour is <code>texel * FC / 128</code>, not <code>FC</code>. The order also decides what clips. The multiply saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour: an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
 </section>
 
 <section class="doc-section" id="port">

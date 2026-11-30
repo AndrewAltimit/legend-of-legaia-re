@@ -563,11 +563,19 @@ pub struct ActorDraw {
 /// What each actor the five render lists walk draws on the first whole
 /// frame after `state`: one row per list entry, in walk order.
 pub fn actor_draws(state: &PcsxState) -> Result<Vec<ActorDraw>> {
+    actor_draws_after(state, 0)
+}
+
+/// [`actor_draws`] on the whole frame after `skip` more whole frames.
+pub fn actor_draws_after(state: &PcsxState, skip: u32) -> Result<Vec<ActorDraw>> {
     const HEAD: u32 = 0x8001_ADF4;
     const EXIT: u32 = 0x8001_B70C;
     const S6: usize = 22;
     let mut run = FrameRunner::with_routines(state, &[]);
     run.settle()?;
+    for _ in 0..skip {
+        run.frame()?;
+    }
     const MORPH_VERTEX: u32 = 0x8005_B044;
     let mut m: BTreeSet<u32> = [HEAD, EXIT, DISP, GROUP, MORPH_VERTEX]
         .into_iter()
@@ -637,11 +645,19 @@ pub struct ActorTick {
 /// Every entry the five actor tick passes walk on the first whole frame,
 /// in walk order.
 pub fn actor_ticks(state: &PcsxState) -> Result<Vec<ActorTick>> {
+    actor_ticks_after(state, 0)
+}
+
+/// [`actor_ticks`] on the whole frame after `skip` more whole frames.
+pub fn actor_ticks_after(state: &PcsxState, skip: u32) -> Result<Vec<ActorTick>> {
     const HEAD: u32 = 0x8002_51D4;
     const EXIT: u32 = 0x8002_52C4;
     const S0: usize = 16;
     let mut run = FrameRunner::with_routines(state, &[]);
     run.settle()?;
+    for _ in 0..skip {
+        run.frame()?;
+    }
     run.cpu.marks = [HEAD, EXIT].into_iter().collect();
     run.cpu.mark_reg = S0;
     run.frame()?;

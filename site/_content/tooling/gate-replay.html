@@ -13,12 +13,24 @@
     <dt>Report</dt><dd><code>scripts/ci/gate-replay.py</code> cuts the beats, runs the probe and prints the table. It gates nothing, like the <a href="walk-film.html">walk film</a></dd>
     <dt>Output</dt><dd><code>captures/gate-replay/</code>. It is read from retail RAM and stays out of the repository</dd>
   </dl>
+  <h3 id="terms">Words this page uses</h3>
+  <dl class="kv terms">
+    <dt>Pad</dt><dd>The controller. A <em>pad recording</em> is the list of buttons held on each frame of a run.</dd>
+    <dt>Tick, vsync</dt><dd>The port advances in ticks and retail is sampled once per screen refresh (a vsync). The table compares a beat's length in each.</dd>
+    <dt>Gate, beat</dt><dd>A gate is a change of state both sides can see in their own memory; a beat runs from one gate to the next (<a href="#beats-and-gates">below</a>).</dd>
+    <dt>Digest</dt><dd>The port's side of the comparison: a text file with one line per tick, written while a full-game ladder segment plays.</dd>
+    <dt>Probe</dt><dd>The script that drives the retail game inside the PCSX-Redux emulator and logs what it does.</dd>
+    <dt>Synthetic input</dt><dd>A press the probe adds because the recording ran out before retail reached the gate. Every one is counted.</dd>
+  </dl>
+  <h3 id="running">Running it</h3>
+  <p>A run is two commands. The first plays a ladder segment on the port and writes the digest; the second cuts the digest into beats, replays them on retail and prints the table.</p>
 <pre><code>LEGAIA_FGL_ONLY=tetsu_spar LEGAIA_FGL_TRACE=1 LEGAIA_FGL_PIN_RETAIL=1 \
 LEGAIA_FGL_RNG_SEED=0x1a1193df LEGAIA_DIAG_TICK_DIGEST=/path/digest.txt \
 XMODIFIERS=@im=none cargo test -p legaia-engine-shell --profile release-test \
   --test integration full_game_ladder::part_b_ -- --nocapture --test-threads 1
 
 scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3700</code></pre>
+  <p>Three things have to be set up for the two sides to be comparable:</p>
   <ul>
     <li><strong>Start both on one random stream.</strong> Read the state's seed word at <code>0x80009010</code> and pass it as <code>LEGAIA_FGL_RNG_SEED</code>, or the draw columns compare two different deals.</li>
     <li><strong>Run the ladder as <code>full_game_ladder::part_b_</code>.</strong> The digest then holds the seated and pad passes of the one segment, and its last session is the pad pass. The unfiltered name also runs part C and leaves gigabytes of sessions ahead of it.</li>
@@ -27,7 +39,7 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
 </section>
 
 <section class="doc-section" id="beats-and-gates" data-doc="beats-and-gates">
-  <h2>Beats and gates</h2>
+  <h2>Beats and gates: where the two runs are lined back up</h2>
   <p>A <em>gate</em> is a change of state both sides can see in their own memory: a script taking hold of the player, a battle opening, a dialogue page finishing its typing. A <em>beat</em> runs from one gate to the next. The engine's run is cut into beats first; retail then plays each beat's pad and the probe waits for the same gate before the next beat starts.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines. The engine's run is cut into four beats at three gates: engaged, page 1, battle. Retail plays the same beats. Beat one ends on retail a few vsyncs later than on the engine: the gap. Beat two reaches its gate early on retail, so the rest of its pad rows are dropped. Beat three's gate does not come when the pad runs out, so retail waits, and after a while a synthetic Cross is pressed and counted. At every gate the next beat's pad starts from where retail really is, so each beat's gap is its own.">
@@ -90,7 +102,7 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
 </section>
 
 <section class="doc-section" id="replaying-a-beat" data-doc="replaying-a-beat">
-  <h2>Replaying a beat</h2>
+  <h2>Replaying a beat: what happens at the closing gate</h2>
   <p>Each beat's pad rows are timed from its opening gate. A press is held at least two ticks (<code>--min-press</code>), because a one-vsync press can fall between two of retail's game passes and be lost, and a widened press keeps one released tick after it so a run of pulses stays separate edges. What happens at the closing gate depends on who got there first:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Case</th><th>What the probe does</th><th>Where it shows</th></tr></thead>
@@ -108,6 +120,7 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
 
 <section class="doc-section" id="reading-the-table" data-doc="reading-the-table">
   <h2>Reading the table</h2>
+  <p>The report has one row per beat.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -118,6 +131,10 @@ scripts/ci/gate-replay.py s3_rimelm_freeroam --digest /path/digest.txt --until 3
     </tbody>
   </table></div>
   <p>A beat with a small gap and a matching position says the two sides agree <em>there</em>, whatever came before it. That is what the resynchronisation buys. A second table, <code>page waits</code>, has a row per page gate: when each side's pager finished the page, their difference (which carries the drift of the beats before it) and the part this page added.</p>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>What a player on retail would have pressed instead. The replay plays the port's own pad, so each row says how retail answers those presses over one beat. It gates nothing.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="what-the-town01-run-shows" data-doc="what-the-town01-run-shows">

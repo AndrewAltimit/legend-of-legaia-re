@@ -14,7 +14,7 @@
 
 use crate::common::{Rng, scus_cpu};
 use legaia_engine_battle_loop::frame_clock::{FrameCostRing, FramePace};
-use psx_retail_exec::{A0, RA, RETURN_SENTINEL, Stop, V0};
+use psx_retail_exec::{A0, A1, RA, RETURN_SENTINEL, Stop, V0};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -135,4 +135,222 @@ fn the_frame_step_law_matches_retail() {
     }
     assert!(reached.iter().all(|&n| n > 20), "{reached:?}");
     assert_eq!(steps.into_iter().collect::<Vec<_>>(), vec![1, 2, 3, 4]);
+}
+
+/// The play-time counter `0x80084570`, after the ring loop: with the scratch
+/// frame-flag word's bit `0x800` set (`0x80016EDC` falling through) the
+/// driver adds the frame step `0x1F800393` to it (`0x80016EE4..0x80016EFC`),
+/// and with the debug word `gp+0x3B8` zero, retail's value in every state,
+/// it skips both debug prints (`0x80016EAC` / `0x80016EF8` taken). Play
+/// takes those three directions every frame; the step-law test steps over
+/// this stretch. The flag word's low half is the mode's INIT-row `param`
+/// (`FUN_8001DCF8`), so each round seats a mode's word and holds the
+/// counter's move to `GameMode::play_counter_runs` times the step, the gate
+/// the engine's play clock (`World::count_play_tick`) counts under. A
+/// non-zero `gp+0x3B8` (the debug menu's) prints through `0x8001A068`,
+/// hooked, and moves nothing else.
+#[test]
+fn the_play_counter_counts_under_the_modes_flag_as_the_port_does() {
+    use legaia_engine_mode::mode::{GameMode, TABLE};
+    const PLAY_COUNTER: u32 = 0x8008_4570;
+    const FLAGS: u32 = 0x1F80_0394;
+    const DEBUG_PRINT_GATE: u32 = GP + 0x3B8;
+    const DEBUG_MIRROR: u32 = GP + 0x3B4;
+    const DEBUG_PRINT: u32 = 0x8001_A068;
+    const COUNTER_END: u32 = 0x8001_6F98;
+    differential!(scus(DRAIN));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let prints = Rc::new(RefCell::new(0u32));
+    let p = prints.clone();
+    cpu.hook(DEBUG_PRINT, move |_, _| *p.borrow_mut() += 1);
+    cpu.hook(COUNTER_END, |r, _| r.r[RA] = RETURN_SENTINEL);
+    let mut rng = Rng(0x504C_4159);
+    let (mut counted, mut stood) = (0, 0);
+    for round in 0..4000 {
+        let mode = GameMode::from_index(rng.below(TABLE.len() as u32) as usize).expect("mode");
+        // The map display keeps the field's word (its init runs no
+        // `FUN_8001DCF8`).
+        let row = if matches!(mode, GameMode::MapdispInit | GameMode::MapdispMode) {
+            GameMode::MainInit.as_index()
+        } else {
+            mode.as_index() & !1
+        };
+        let flags = (rng.next() & 0xFFFF_0000) | (TABLE[row].param & 0xFFFF);
+        let step = 1 + rng.below(4) as u8;
+        let before = rng.next() & 0x00FF_FFFF;
+        let debug = rng.below(8) == 0;
+        cpu.mem.wr32(RING_HOLD, 1);
+        cpu.mem.wr32(FLAGS, flags);
+        cpu.mem.wr8(STEP, step);
+        cpu.mem.wr32(PLAY_COUNTER, before);
+        cpu.mem.wr32(DEBUG_PRINT_GATE, u32::from(debug));
+        cpu.mem.wr32(DEBUG_MIRROR, 0);
+        *prints.borrow_mut() = 0;
+        assert_eq!(cpu.call(DRAIN, &[]), Stop::Returned, "round {round}");
+        let runs = mode.play_counter_runs();
+        let want = before + if runs { u32::from(step) } else { 0 };
+        assert_eq!(
+            cpu.mem.rd32(PLAY_COUNTER),
+            want,
+            "round {round}: {mode:?} flags {flags:#x} step {step}"
+        );
+        // The time print needs the counter's arm too.
+        let want_prints = if debug { 1 + u32::from(runs) } else { 0 };
+        assert_eq!(
+            *prints.borrow(),
+            want_prints,
+            "round {round}: {mode:?} debug {debug}"
+        );
+        if runs {
+            counted += 1;
+        } else {
+            stood += 1;
+        }
+    }
+    assert!(
+        counted > 1000 && stood > 300,
+        "counted {counted} stood {stood}"
+    );
+}
+
+/// libetc's `VSync` (`0x8005FB84`) run whole, against the span
+/// `frame_clock::frame_span` gives a frame. Every other differential hooks
+/// it; play runs its body every frame. Its pointers (`0x800797C8` GPUSTAT,
+/// `0x800797CC` the hblank root counter) are pointed at RAM words the test
+/// holds, and its wait helper `0x8005FCCC(target, timeout)` is stood in for
+/// by a vblank counter (`0x8007A894`) that runs on to the target.
+///
+/// - `VSync(-1)` returns the counter and stores nothing (`0x8005FBBC`
+///   falling through); `VSync(1)` returns the hblanks since the last return,
+///   `& 0xFFFF`, and stores nothing (`0x8005FBD8` taken).
+/// - `VSync(0)` waits for the counter at the last return (`0x8005FBE0`
+///   taken), `VSync(n)` for `n - 1` past it (`0x8005FBE8..`), then each for
+///   the next blank: the span from the last return is `frame_span(raw,
+///   step)` for a frame whose work ran `(raw + FRAME_END_HBLANKS) / 263`
+///   blanks past it - the law the frame clock prices a frame by.
+/// - With GPUSTAT's interlace bit (`0x400000`, the publisher logos) it then
+///   waits for the field bit 31 to flip against the word read before the
+///   blank (`0x8005FC48`, `0x8005FC68`, `0x8005FC84`), which moves no count.
+#[test]
+fn vsync_spans_a_frame_as_frame_span_does() {
+    use legaia_engine_battle_loop::frame_clock::{
+        FRAME_END_HBLANKS, HBLANKS_PER_VSYNC, frame_span,
+    };
+    const GPUSTAT_PTR: u32 = 0x8007_97C8;
+    const HBLANK_PTR: u32 = 0x8007_97CC;
+    const HBLANK_BASE: u32 = 0x8007_97D0;
+    const LAST_COUNT: u32 = 0x8007_97D4;
+    const COUNTER: u32 = 0x8007_A894;
+    const WAIT: u32 = 0x8005_FCCC;
+    const FIELD_SPIN: u32 = 0x8005_FC74;
+    const GPUSTAT: u32 = 0x8013_0000;
+    const HBLANKS: u32 = 0x8013_0004;
+    differential!(scus(VSYNC));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem.wr32(GPUSTAT_PTR, GPUSTAT);
+    cpu.mem.wr32(HBLANK_PTR, HBLANKS);
+    // Waits retail asked for: (target, timeout argument).
+    let waits: Rc<RefCell<Vec<(u32, u32)>>> = Rc::default();
+    // Whether the second wait flips the field bit, else how many spins of
+    // the field loop before it flips.
+    let flip_at_blank = Rc::new(RefCell::new(true));
+    let spins = Rc::new(RefCell::new(0u32));
+    {
+        let (w, f) = (waits.clone(), flip_at_blank.clone());
+        cpu.hook(WAIT, move |r, m| {
+            let target = r.r[A0] as i32;
+            let now = m.rd32(COUNTER) as i32;
+            m.wr32(COUNTER, now.max(target) as u32);
+            w.borrow_mut().push((r.r[A0], r.r[A1]));
+            if w.borrow().len() == 2 && *f.borrow() {
+                let g = m.rd32(GPUSTAT);
+                m.wr32(GPUSTAT, g ^ 0x8000_0000);
+            }
+        });
+    }
+    {
+        let s = spins.clone();
+        cpu.probe(FIELD_SPIN, move |_, m, _| {
+            *s.borrow_mut() += 1;
+            if *s.borrow() == 3 {
+                let g = m.rd32(GPUSTAT);
+                m.wr32(GPUSTAT, g ^ 0x8000_0000);
+            }
+        });
+    }
+    let mut rng = Rng(0x5653_594E);
+    let mut seen = [0u32; 6];
+    for round in 0..6000 {
+        let last = rng.below(0x10_0000);
+        let base = rng.next() & 0xFFFF;
+        let now_h = rng.next() & 0xFFFF;
+        let interlaced = rng.below(4) == 0;
+        let gpustat = (rng.next() & !0x0040_0000) | if interlaced { 0x0040_0000 } else { 0 };
+        let raw = rng.below(3000) as u16;
+        let ahead = (u32::from(raw) + FRAME_END_HBLANKS) / HBLANKS_PER_VSYNC;
+        cpu.mem.wr32(LAST_COUNT, last);
+        cpu.mem.wr32(HBLANK_BASE, base);
+        cpu.mem.wr32(HBLANKS, now_h);
+        cpu.mem.wr32(COUNTER, last + ahead);
+        cpu.mem.wr32(GPUSTAT, gpustat);
+        waits.borrow_mut().clear();
+        *spins.borrow_mut() = 0;
+        *flip_at_blank.borrow_mut() = rng.below(2) == 0;
+        let n: i32 = [-1, 1, 0, 2, 3, 4][rng.below(6) as usize];
+        let at =
+            format!("round {round}: VSync({n}) last {last} ahead {ahead} gpustat {gpustat:#x}");
+        assert_eq!(cpu.call(VSYNC, &[n as u32]), Stop::Returned, "{at}");
+        let ret = cpu.regs.r[V0];
+        let hblanks = now_h.wrapping_sub(base) & 0xFFFF;
+        match n {
+            -1 => {
+                assert_eq!(ret, last + ahead, "{at}: the counter");
+                assert!(waits.borrow().is_empty(), "{at}");
+                assert_eq!(cpu.mem.rd32(LAST_COUNT), last, "{at}: nothing stored");
+                seen[0] += 1;
+            }
+            1 => {
+                assert_eq!(ret, hblanks, "{at}: the hblanks since the last return");
+                assert!(waits.borrow().is_empty(), "{at}");
+                assert_eq!(cpu.mem.rd32(HBLANK_BASE), base, "{at}: nothing stored");
+                seen[1] += 1;
+            }
+            _ => {
+                let step = n.max(1) as u8;
+                let span = cpu.mem.rd32(COUNTER) - last;
+                assert_eq!(span, u32::from(frame_span(raw, step)), "{at}: the span");
+                assert_eq!(
+                    cpu.mem.rd32(LAST_COUNT),
+                    cpu.mem.rd32(COUNTER),
+                    "{at}: the count stored"
+                );
+                assert_eq!(cpu.mem.rd32(HBLANK_BASE), now_h, "{at}: the base stored");
+                assert_eq!(ret, hblanks, "{at}: the return");
+                let first = waits.borrow()[0];
+                let want_first = if n > 0 { last + n as u32 - 1 } else { last };
+                assert_eq!(
+                    first,
+                    (want_first, (n.max(1) - 1) as u32),
+                    "{at}: the first wait"
+                );
+                assert_eq!(waits.borrow().len(), 2, "{at}");
+                seen[2 + usize::from(n > 0)] += 1;
+                if interlaced {
+                    seen[4 + usize::from(!*flip_at_blank.borrow())] += 1;
+                    if !*flip_at_blank.borrow() {
+                        assert_eq!(*spins.borrow(), 3, "{at}: the field loop");
+                    }
+                } else {
+                    assert_eq!(*spins.borrow(), 0, "{at}");
+                }
+            }
+        }
+    }
+    assert!(seen.iter().all(|&s| s > 100), "{seen:?}");
 }

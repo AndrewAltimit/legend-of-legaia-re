@@ -208,6 +208,9 @@ pub struct BakaFight {
     /// tick to answer, `-1` when there is none. Seeded `-1` by the round setup
     /// (`0x801D015C`).
     pub(super) player_commit: i32,
+    /// The duel's pause gate `DAT_801DBEC4`, as the last combat ticks that
+    /// ran their logic half left it ([`Self::pause_ready`]).
+    pub(super) pause_gate: bool,
     /// The attack each seat's pad asks for on the next combat tick.
     pub(super) pad_attack: [Option<BakaAttack>; 2],
     /// `DAT_801DBEA0` / `DAT_801DBEA4`: the two motor levels the damage arms
@@ -326,6 +329,10 @@ impl BakaFight {
             impact: crate::baka_impact_fx::ImpactFx::default(),
             pause_text: None,
             player_commit: -1,
+            // A fight stands as the duel state's entry frame leaves it: the
+            // cabinet zeroes the gate on the way in (`0x801D05E4`) and that
+            // frame's combat ticks raise it again on the idle clip.
+            pause_gate: true,
             pad_attack: [None; 2],
             rumble: [0; 2],
             push_ease: 0,
@@ -768,6 +775,24 @@ impl BakaFight {
     /// Whether a seat took the finisher's last strike (block `+0x2C`).
     pub fn knocked_down(&self, slot: usize) -> bool {
         self.f[slot].committed
+    }
+
+    /// Seat `slot`'s held-type timer, block `+0x8C`: the frames its chosen
+    /// attack (types `1..=3`) has stood, zero otherwise (`0x801D4438..
+    /// 0x801D446C`). The HUD's lit type icon flashes off it.
+    pub fn type_hold(&self, slot: usize) -> i32 {
+        self.f[slot & 1].hold
+    }
+
+    /// The duel's pause gate `DAT_801DBEC4` as the frame's combat ticks
+    /// leave it. Only a tick that runs its logic half touches it
+    /// ([`Self::combat_tick`]): the player's raises or drops it on whether
+    /// the player stands on the idle clip, and either drops it while a
+    /// knockdown latch `+0x2C` is up. A tick that takes the draw-only exit
+    /// (the cabinet off the duel state, or its own latch up) leaves it as it
+    /// stood, so it outlives the round that set it.
+    pub fn pause_ready(&self) -> bool {
+        self.pause_gate
     }
 
     /// `DAT_801DC124`, for the differential.

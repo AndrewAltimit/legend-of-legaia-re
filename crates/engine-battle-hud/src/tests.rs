@@ -1139,3 +1139,319 @@ fn evil_seru_magic_names_its_creature_after_the_label_closes() {
     w.casting.module_caption = Some(ModuleCaption::Cleared);
     assert_eq!(battle_move_name(&w), None, "arm 27 took it down");
 }
+
+/// The next member's ring (step `0x0E`, a target confirm walking on) opens
+/// on the step table's glide like the first ring: the arms `168` right of
+/// their seats, the bar under the bottom edge, the plaque above the top
+/// one, the AP plate off the right edge.
+#[test]
+fn the_next_members_ring_slides_in_off_the_step_table() {
+    use legaia_engine_battle_menus::battle_input::BattleCommandSession;
+    let mut w = battle_world(2);
+    w.battle.command = Some(BattleCommandSession::new(1, 1));
+    w.battle.start_surface_glide(0x0E);
+    assert_eq!(battle_chip_offsets(&w), [(168, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 42);
+    assert_eq!(battle_action_plaque_dy(&w), -38);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 120);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_chip_offsets(&w), [(84, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 21);
+    assert_eq!(battle_action_plaque_dy(&w), -19);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 60);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_chip_offsets(&w), [(0, 0); 4]);
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 0);
+    assert_eq!(battle_leaving_command_chips(&w), None);
+}
+
+/// The ring's Attack arm into the attack-mode prompt (step `0x2A`): `Auto` /
+/// `Command` slide in on the Attack and magic arms' seats while the Item,
+/// magic and Spirit arms (`08/1 0A/1 0B/1`) slide off the right edge; the
+/// Attack arm itself is not re-raised (record `0x0D` takes it to the
+/// trail), and the bar and the plate stand (`07/3`, `52/3`).
+#[test]
+fn the_attack_mode_prompt_sends_the_ring_off_as_its_chips_come_in() {
+    use legaia_engine_battle_menus::battle_input::{BattleCommandSession, CommandPhase};
+    let mut w = battle_world(1);
+    let mut s = BattleCommandSession::new(0, 0);
+    s.phase = CommandPhase::AttackMode { cursor: 0 };
+    w.battle.command = Some(s);
+    w.battle.start_surface_glide(0x2A);
+    assert_eq!(battle_chip_offsets(&w)[..2], [(168, 0), (168, 0)]);
+    let l = battle_leaving_command_chips(&w).expect("the ring leaves");
+    assert_eq!(l.chips.phase, CommandChipPhase::CommandRing);
+    assert_eq!(l.hidden, [false, true, false, false]);
+    assert_eq!(l.offsets[0], (0, 0));
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 0);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    let l = battle_leaving_command_chips(&w).expect("the ring leaves");
+    assert_eq!(l.offsets[0], (84, 0));
+    assert_eq!(l.offsets[2], (84, 0));
+    assert_eq!(battle_chip_offsets(&w)[..2], [(84, 0), (84, 0)]);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_leaving_command_chips(&w), None);
+}
+
+/// `Auto` into the target cursor (step `0x2D`): the prompt's chips, the bar
+/// and the AP plate all leave - the bar sinking off the bottom edge with
+/// the acting member's name, the plate off the right edge with its value.
+#[test]
+fn auto_sends_the_prompt_the_bar_and_the_plate_off() {
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    use legaia_engine_battle_menus::battle_input::{
+        BattleCommand, BattleCommandSession, CommandPhase,
+    };
+    let mut w = battle_world(1);
+    let mut s = BattleCommandSession::new(0, 0);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    s.phase = CommandPhase::Targeting {
+        command: BattleCommand::Attack,
+        picker: TargetPickerSession::new(
+            TargetKind::SingleEnemy,
+            0,
+            [live, empty, empty],
+            [live, empty, empty, empty, empty],
+        ),
+    };
+    w.battle.command = Some(s);
+    assert_eq!(battle_readout_bar_slot(&w), None, "the cursor parks it");
+    w.battle.start_surface_glide(0x2D);
+    assert_eq!(battle_readout_bar_slot(&w), Some(0));
+    assert_eq!(battle_readout_bar_dy(&w), 0);
+    assert!(battle_ring_ap_plate_value(&w).is_some());
+    let l = battle_leaving_command_chips(&w).expect("Auto / Command leave");
+    assert_eq!(l.chips.phase, CommandChipPhase::AttackMode);
+    assert_eq!(&l.hidden[..2], &[false, false]);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_readout_bar_dy(&w), 21);
+    assert_eq!(battle_ring_ap_plate_dx(&w), 60);
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_readout_bar_slot(&w), None);
+    assert_eq!(battle_ring_ap_plate_value(&w), None);
+}
+
+/// A commit names its step (`0x0E`, the target cursor walking on to the
+/// next member's ring) and the ring's next tick records the flow byte's
+/// move: the edge keeps the commit's step rather than reading the cursor's
+/// cancel (`0x31`) off the two states, while its records still glide.
+#[test]
+fn a_commits_step_stands_against_the_edge_that_follows_it() {
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
+    let mut w = battle_world(2);
+    w.battle.flow = Flow::TargetSelect;
+    w.battle.start_surface_glide(0x0E);
+    w.battle.step_action_plate_glides();
+    w.battle.set_battle_flow(Flow::CategoryMenu);
+    assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(0x0E));
+    // The edge restarts the hold, as it always has.
+    assert_eq!(w.battle.surface_glide().map(|g| g.1), Some(0));
+    // Landed, the next edge names its own step.
+    for _ in 0..0x11 {
+        w.battle.step_action_plate_glides();
+    }
+    w.battle.set_battle_flow(Flow::ItemWindow);
+    assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(5));
+}
+
+/// The item window's cancel back to the ring (step 6): the Item chip
+/// (record `0x0C`, mode `1`) rises on the trail - `width(name) + 0x54`, the
+/// seat step 5 wrote - and glides back onto the Item arm's ring seat
+/// `(204, 34)`, standing in for the arm the step leaves out; the other arms
+/// slide in from the right as before.
+#[test]
+fn the_chosen_arm_flies_back_from_the_trail_onto_the_ring() {
+    use legaia_engine_battle_menus::battle_input::BattleCommandSession;
+    let font = legaia_font::synthetic_for_tests();
+    let mut w = battle_world(1);
+    w.battle.command = Some(BattleCommandSession::new(0, 0));
+    w.battle.start_surface_glide(6);
+    let (_, name) = battle_active_actor(&w).expect("the ring's plaque");
+    let trail = (font.layout_ascii(&name).advance_x as i32 + 0x54, 14);
+    let start = (trail.0 - 204, trail.1 - 34);
+    assert_eq!(battle_trail_return_offset(&w, &font), Some((0, start)));
+    // The arm the chip stands in for draws nowhere else.
+    assert_eq!(battle_chip_offsets(&w)[0], (0, 0));
+    assert_eq!(battle_chip_offsets(&w)[1], (168, 0));
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(
+        battle_trail_return_offset(&w, &font),
+        Some((0, (start.0 - start.0 / 2, start.1 - start.1 / 2)))
+    );
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_trail_return_offset(&w, &font), None, "landed");
+    // A step that sends the chip onto the trail is not a return.
+    w.battle.start_surface_glide(5);
+    assert_eq!(battle_trail_return_offset(&w, &font), None);
+}
+
+/// The magic window's target steps (`0x19` / `0x1B` / `0x1F`) re-raise its
+/// list, description and tabs in mode `1`: the window draws on its way off
+/// with the hand on the chosen spell, and not once it has left.
+#[test]
+fn the_magic_window_leaves_under_its_target_step() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase, SpellRow};
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    let mut w = battle_world(1);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    let row = |id: u8, name: &str| SpellRow {
+        id,
+        name: name.to_string(),
+        mp_cost: 4,
+        affordable: true,
+    };
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: vec![row(0x81, "Gimard"), row(0x82, "Theeder")],
+        phase: SpellPhase::Targeting {
+            spell_id: 0x82,
+            picker: TargetPickerSession::new(
+                TargetKind::SingleEnemy,
+                0,
+                [live, empty, empty],
+                [live, empty, empty, empty, empty],
+            ),
+        },
+    });
+    assert!(
+        battle_spell_menu_model(&w).is_none(),
+        "at rest, the cursor's"
+    );
+    w.battle.start_surface_glide(0x19);
+    let m = battle_spell_menu_model(&w).expect("leaving");
+    assert_eq!(m.cursor, Some(1), "the hand on the chosen spell");
+    assert!(surface_record_leaving(&w, 0x18));
+    for _ in 0..16 {
+        w.battle.step_action_plate_glides();
+    }
+    assert!(battle_spell_menu_model(&w).is_none(), "gone once off");
+}
+
+/// The magic window's target step (`0x19`) raises the spell's name plate
+/// (record `0x3B`) on the window's hand row and glides it onto the trail
+/// while the magic arm's tab (`0x32`) leaves off the top; the cancel back
+/// to the list (`0x1A`) brings the tab down from `y = -24` and sends the
+/// name (`0x3C`) off the top.
+#[test]
+fn a_target_step_swaps_the_trails_third_tab_on_a_glide() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase, SpellRow};
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    use legaia_engine_battle_loop::battle_state::TargetStepPick;
+    let font = legaia_font::synthetic_for_tests();
+    let mut w = battle_world(1);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    let row = |id: u8, name: &str| SpellRow {
+        id,
+        name: name.to_string(),
+        mp_cost: 4,
+        affordable: true,
+    };
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: vec![row(0x81, "Gimard"), row(0x82, "Theeder")],
+        phase: SpellPhase::Targeting {
+            spell_id: 0x82,
+            picker: TargetPickerSession::new(
+                TargetKind::SingleEnemy,
+                0,
+                [live, empty, empty],
+                [live, empty, empty, empty, empty],
+            ),
+        },
+    });
+    assert_eq!(battle_third_tab_glide(&w, &font), None, "at rest");
+    w.battle.start_surface_glide(0x19);
+    let g = battle_third_tab_glide(&w, &font).expect("the swap");
+    assert_eq!(g.from, (188, 45 + 14), "the hand's row, row 1");
+    let (tab, dy) = g.outgoing.clone().expect("the magic tab leaves");
+    assert_eq!(dy, 0);
+    assert!(!tab.is_empty());
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    let g = battle_third_tab_glide(&w, &font).expect("the swap");
+    assert_eq!(g.outgoing.map(|o| o.1), Some(-19));
+    // The cancel back to the list.
+    if let Some(m) = w.battle.spell_menu.as_mut() {
+        m.phase = SpellPhase::Select { cursor: 1 };
+    }
+    w.battle.target_step_pick = Some(TargetStepPick::Spell(0x82));
+    w.battle.start_surface_glide(0x1A);
+    let g = battle_third_tab_glide(&w, &font).expect("the swap back");
+    assert_eq!(g.from.1, -24, "the tab comes back down");
+    assert_eq!(
+        g.outgoing,
+        Some(("Magic".to_string(), 0)),
+        "a Seru spell's plate"
+    );
+    for _ in 0..16 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_third_tab_glide(&w, &font), None, "landed");
+    assert!(w.battle.target_step_pick.is_none());
+}
+
+/// The all-allies confirms' cancels run their own steps
+/// (`0x801D2DE4` / `0x801D2F24`): the item window's `0x1E`, the magic
+/// window's `0x1C`, which bring the window and the panels back in; and the
+/// magic window's all-allies confirm (`0x67`, step `0x1F`: `06/3`) keeps
+/// the roster panels up.
+#[test]
+fn the_all_allies_confirms_cancel_on_their_steps_and_keep_the_panels() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase};
+    use legaia_engine_battle::target_picker::CursorRow;
+    use legaia_engine_battle_loop::hud_glides::surface_step_for_edge;
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as F;
+    assert_eq!(
+        surface_step_for_edge(F::ItemAllAllies, F::ItemWindow),
+        Some(0x1E)
+    );
+    assert_eq!(
+        surface_step_for_edge(F::SpellAllAllies, F::MagicWindow),
+        Some(0x1C)
+    );
+    let mut w = battle_world(1);
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: Vec::new(),
+        phase: SpellPhase::SweepConfirm {
+            spell_id: 0x81,
+            row: CursorRow::Ally,
+        },
+    });
+    assert!(battle_panels_visible(&w));
+    if let Some(m) = w.battle.spell_menu.as_mut() {
+        m.phase = SpellPhase::SweepConfirm {
+            spell_id: 0x81,
+            row: CursorRow::Enemy,
+        };
+    }
+    assert!(
+        !battle_panels_visible(&w),
+        "the all-enemies confirm parks them"
+    );
+}

@@ -4,7 +4,7 @@
 //! `0x800111C4` in `extracted/SCUS_942.54`. The ring is installed only by the
 //! one-shot starter `FUN_8003D53C` (`FUN_8005BECC(0x8003D764)` at
 //! `0x8003D714` / `0x8003D72C`). The battle seek-ahead
-//! ([`crate::battle_voice`], `FUN_8003EAE4`) installs no callback and issues
+//! (`legaia_engine_battle_vm::battle_voice`, `FUN_8003EAE4`) installs no callback and issues
 //! no read, so no clip it names ever reaches this machine.
 //!
 //! **No `PORT:` marker, deliberately.**

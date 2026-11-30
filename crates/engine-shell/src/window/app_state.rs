@@ -648,6 +648,10 @@ pub(super) struct PlayWindowApp {
     /// orbit vantage (`camera_mvp`) instead of the retail follow camera
     /// (`camera_view::field_follow_view`). Defaults to the retail view.
     pub(super) field_debug_camera: bool,
+    /// *Pillarbox cutscenes*' ease, `0` widened .. `1` held at 4:3: the 3D
+    /// rect narrows to the stage over a few frames when a scripted shot
+    /// takes the frame and widens back after (`view_frame`).
+    pub(super) pillarbox_blend: f32,
     /// The pause menu is up because the title's Options row opened it, not
     /// because Start did: its sub-screen's exit closes the whole menu and
     /// returns to the title (retail's title reaches the options screen and
@@ -1139,6 +1143,10 @@ pub(super) struct PlayWindowApp {
     /// `Print Screen` is down: its release then takes no second shot. A
     /// platform that delivers only the release (Windows) shoots on it.
     pub(super) player_shot_key_down: bool,
+    /// The window lost the focus with the *Pause when not focused* option
+    /// on (`OptionsState::pause_on_focus_loss`): the world's ticks are held
+    /// until it is focused again.
+    pub(super) focus_paused: bool,
     /// The `F12` / `?` panel is up (`window::settings_panel`).
     pub(super) hotkey_help: bool,
     /// Which page of that panel is up.

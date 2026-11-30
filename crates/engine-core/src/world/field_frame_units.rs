@@ -225,6 +225,21 @@ const MORPH_VERTEX_CYCLES: i64 = 61;
 /// actor pass: `3300` drawn, `705` off screen, `3071` at
 /// `uru2_field_door_hop`'s `62` drawn of `68`.
 const SPRITE_PART_CYCLES: i64 = 3071;
+/// The sprite arm split by what the walk does with the part, under
+/// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near)
+/// (`retail-exec actor-draws`, one row a list entry): a plain quad drawn
+/// `3294` (`uru2_field_door_hop`'s `62`), `3432` (`map03_field_door_hop`'s
+/// smoke, and `field_walled_collision_pin`'s `32`) and `3465`
+/// (`map02_field_door_hop`'s `18`), `3300` taken; built and dropped at the
+/// near reject `705` (`map03_field_door_hop`'s `39` behind the camera). A
+/// keyframe-sheet part (`+0x5A == 6`) dropped there `832`, and drawn `9446..9458`
+/// with eight sheets on `map01_field_door_hop` and `11596..11718` on
+/// `overworld_into_town_man_load`: `832` and `1215` a sheet, the two states'
+/// mean.
+const SPRITE_PART_DRAWN_CYCLES: i64 = 3_300;
+const SPRITE_PART_NEAR_CYCLES: i64 = 705;
+const SHEET_PART_CYCLES: i64 = 832;
+const SHEET_CYCLES: i64 = 1_215;
 /// A move-VM part on the static-mesh draw kind `5`, its walk entry, box
 /// test and object set-up beside its groups and primitives: `rugi`
 /// `P2[72]`'s ten model-45 parts (one object, one group of twelve kind-`18`
@@ -293,6 +308,106 @@ const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
 /// (`retail-exec actor-ticks`).
 const TICK_DEFAULT_ARM_PART_CYCLES: i64 = 870;
 const TICK_PART_CYCLES: i64 = 2_243;
+
+/// A morph-weight actor's tick `FUN_8002174C` (`4C D8`): its own path and
+/// the blend's call (`230` cycles), the rest-pose copy (`38` a vertex,
+/// `lwl` / `lwr` + `swl` / `swr` at `0x80021794..0x8002180C`) and each
+/// delta through the GTE blend `FUN_8005B038` (`61`, the morph stage's
+/// figure). Counted off `jagaroom_field_door_hop`'s six flesh-wall actors on
+/// the interpreter (`retail-exec frame-cost --hist 8002174C`: `580`
+/// vertices, `58800` cycles against the `59010` the tick pass spends on
+/// them), which the model priced as plain parts.
+const MORPH_WEIGHT_ACTOR_CYCLES: i64 = 230;
+const MORPH_WEIGHT_COPY_CYCLES: i64 = 38;
+
+/// The field party HUD's panel (`FUN_801D0D38`) on a frame it is built:
+/// the routine's own path, a column per member and each digit the column's
+/// number draws print (`FUN_80034B78`, five numbers a column: level, HP,
+/// HP max, MP, MP max). Measured on the interpreter
+/// (`retail-exec frame-cost --funcs 801D0D38`) over the `41` library field
+/// states that build it: one member `12688` cycles, three `33107..38239`,
+/// each state within `200` cycles of the three terms. The suppress and
+/// countdown arms (`214` cycles) stay in the player's tick.
+const HUD_PANEL_CYCLES: i64 = 2_501;
+const HUD_MEMBER_CYCLES: i64 = 6_565;
+const HUD_DIGIT_CYCLES: i64 = 330;
+
+/// A cell of the kingdom overworld's ground window (`FUN_801F89B8`): the
+/// cell loop's `RTPT` of the cell's two new corners and its screen tests
+/// (`0x801F8B28..0x801F8C60`, `79` instructions), then the link or the drop
+/// each cell's projection takes. Measured on the interpreter
+/// (`retail-exec frame-cost --funcs 801F89B8`) over the library's
+/// overworld states: `292.4..315.7` cycles a cell (`map01` `216.1` hblanks
+/// over its `1584`-cell window, `map03` `224.7`, the credits' walk-away
+/// `388.3` over `2850`), mean `300`.
+const OVERWORLD_GROUND_CELL_CYCLES: i64 = 300;
+
+/// A kingdom overworld's decoration draw (`FUN_801F69D8`): a drawn cell's own
+/// path past the loop's test (`363` cycles, `0x801F6ED8..0x801F7230`), and
+/// its dispatcher draw and primitives through PROT 0901's leaf bank, which
+/// cost more than the field's: `1115` a draw and `224` a primitive over the
+/// library's six overworld states (`retail-exec frame-cost --hist 801F69D8`,
+/// each within `10` hblanks).
+const OVERWORLD_DRAWN_CELL_CYCLES: i64 = 363;
+const OVERWORLD_DRAW_CYCLES: i64 = 1_115;
+const OVERWORLD_PRIM_CYCLES: i64 = 224;
+/// A model's primitive through PROT 0901's leaf bank on a kingdom overworld
+/// (the actor draw walk `FUN_8001ADA4`): the player's `380`-primitive model
+/// costs `109071..110612` cycles on the walked overworld states
+/// (`retail-exec actor-draws`), its draw, objects and groups at the field's
+/// prices and `244` a primitive.
+const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
+
+/// The interrupts a field frame's time takes on PCSX-Redux, in hblanks x
+/// 100, by the vblanks the time spans: none, one, two. A vblank lands in
+/// the frame's time whole or not at all, so the time steps by the
+/// interrupt's cost as it crosses each `263` hblanks, rather than growing a
+/// share of one per hblank of work. Read off the PCSX-Redux walk films of
+/// the frame-cost set (`12,740` frames under the `0x2D0` rung): each
+/// frame's measured time against the interpreter's work for the same frame
+/// with no interrupt taken (`retail-exec frame-cost`), `2.2` hblanks a
+/// frame inside one vblank (DMA and CD-ROM completions), `13.8` across one,
+/// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
+const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
+const VBLANK_HANDLER_X100: i64 = 1100;
+
+/// The score calc's price of one note-on, on PCSX-Redux's scale: the
+/// vblank handler runs `FUN_80062F98` every vsync (`8068` cycles a call
+/// over its sequence slots and volume slides), and each note the vsync keys
+/// adds a call of the note trigger `FUN_80066308` (`3413` cycles inclusive,
+/// its voice scan `FUN_80066B00` among them) and the calc's own event path
+/// and the flush's key-on (`FUN_80065BAC`): `4935` a note-on in all.
+/// `retail-exec frame-cost --interrupts --calls` over sixteen field states,
+/// `1805` frames, `786` note-ons: calc cycles `= 8068` a vsync `+ 4935` a
+/// note-on, residual rms `1711` cycles a frame. The vsync's base is already
+/// in [`FRAME_INTERRUPT_X100`] (the films' mean is `0.17` note-ons a
+/// vsync, `0.39` hblanks); a burst is not: `korout`'s ten at once take a
+/// `489`-hblank frame past the `0x1FE` rung.
+///
+/// Shared by the field and battle models: both frames run on the same
+/// vblank handler.
+pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
+
+/// What `n` note-ons in one vblank add to the frame that spans it, in
+/// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`]).
+pub fn score_note_ons_x100(n: u32) -> i64 {
+    i64::from(n) * SCORE_NOTE_ON_CYCLES * 10_000 / CYCLES_PER_HBLANK_X100
+}
+
+/// The interrupt time, in hblanks x 100, of a frame whose work is
+/// `work_x100`: the count of vblanks its time `work + interrupts` spans,
+/// solved upward from none.
+pub fn frame_interrupt_x100(work_x100: i64) -> i64 {
+    let irq = |n: i64| match n {
+        0..=2 => FRAME_INTERRUPT_X100[n as usize],
+        _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
+    };
+    let mut n = 0;
+    while n < 8 && work_x100 + irq(n) >= 263 * 100 * (n + 1) {
+        n += 1;
+    }
+    irq(n)
+}
 
 /// Fitted, not derived: the frame driver's work outside the priced passes
 /// and the pacer's measure past it (`2..6` hblanks over the ten states).
@@ -378,8 +493,14 @@ const fn clip_prim(kept: bool) -> i64 {
 /// (the tick passes, the cyclers and the fitted other work), and the whole price
 /// with the interrupt term.
 pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
+    // On a kingdom overworld every mesh primitive the actor passes and the
+    // sweep draw goes through PROT 0901's leaf bank.
     let kinds = |k: &[u32; 12], w: &[i64; 12]| -> i64 {
-        k.iter().zip(w).map(|(n, c)| i64::from(*n) * c).sum()
+        if f.overworld {
+            k.iter().map(|&n| i64::from(n)).sum::<i64>() * OVERWORLD_ACTOR_PRIM_CYCLES
+        } else {
+            k.iter().zip(w).map(|(n, c)| i64::from(*n) * c).sum()
+        }
     };
     let n = |v: u32| i64::from(v);
     let outside = n(f.decoration_loop_cells)
@@ -403,6 +524,19 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
             &DECORATION_PRIM_CYCLES,
         )
         + (f.decoration_outcome_cycles_x10 / 10) as i64;
+    // A kingdom overworld's sweep (`FUN_801F69D8`, PROT 0901): the field
+    // pass's loop, every cell of the span on its `99`-cycle test and a drawn
+    // cell `363` more, and its draws through the dispatcher into PROT 0901's
+    // leaf bank (`0x801F7644..0x801F8690`).
+    let decoration = if f.overworld {
+        790 + n(f.decoration_rows) * 24
+            + n(f.decoration_box_cells) * 99
+            + outside * 54
+            + n(f.decoration_draws) * (OVERWORLD_DRAWN_CELL_CYCLES + OVERWORLD_DRAW_CYCLES)
+            + n(f.decoration_prims) * OVERWORLD_PRIM_CYCLES
+    } else {
+        decoration
+    };
     let ground = 129
         + n(f.ground_rows) * 24
         + (n(f.ground_window_cells) - n(f.ground_cells)).max(0) * 35
@@ -410,6 +544,10 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.ground_sorted_cells) * GROUND_SORTED_CELL_CYCLES
         + (n(f.ground_cells) - n(f.ground_far_cells) - n(f.ground_sorted_cells)).max(0)
             * GROUND_WALK_CELL_CYCLES;
+    // A kingdom overworld's ground (`FUN_801F89B8`): a cell of the window
+    // costs its two corners' `RTPT` and the link or the early drop that
+    // follows.
+    let ground = ground + n(f.overworld_ground_cells) * OVERWORLD_GROUND_CELL_CYCLES;
     let actors = 5 * 120
         + (n(f.tick_actors) + n(f.parts) + LIST_FIXED_ENTRIES) * LIST_ENTRY_CYCLES
         + match (f.player, f.player_clipped) {
@@ -451,10 +589,23 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
-        + n(f.sprite_parts)
-            .saturating_sub(n(f.default_arm_parts))
-            .saturating_sub(n(f.sprite_skipped_parts))
-            * SPRITE_PART_CYCLES
+        + if !f.sprite_split {
+            n(f.sprite_parts)
+                .saturating_sub(n(f.default_arm_parts))
+                .saturating_sub(n(f.sprite_skipped_parts))
+                * SPRITE_PART_CYCLES
+        } else {
+            n(f.sprite_parts)
+                .saturating_sub(n(f.default_arm_parts))
+                .saturating_sub(n(f.sprite_skipped_parts))
+                .saturating_sub(n(f.sprite_near_parts))
+                .saturating_sub(n(f.sprite_sheet_parts))
+                * SPRITE_PART_DRAWN_CYCLES
+                + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
+                    * SPRITE_PART_NEAR_CYCLES
+                + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
+                + n(f.sprite_sheets) * SHEET_CYCLES
+        }
         + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
@@ -488,6 +639,20 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
+    // The morph-weight actors' apply pass.
+    let tick = tick
+        + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
+        + n(f.morph_weight_rest_vertices) * MORPH_WEIGHT_COPY_CYCLES
+        + n(f.morph_weight_deltas) * MORPH_VERTEX_CYCLES;
+    // The party HUD's panel, built inside the player's tick.
+    let tick = tick
+        + if f.hud_members > 0 {
+            HUD_PANEL_CYCLES
+                + n(f.hud_members) * HUD_MEMBER_CYCLES
+                + n(f.hud_digits) * HUD_DIGIT_CYCLES
+        } else {
+            0
+        };
     let cycles = decoration + ground + actors + fog + tick;
     // The cyclers' measured terms, in 1/1024 hblank.
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
@@ -498,7 +663,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
-    let total_x100 = work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100);
+    let total_x100 = if f.irq_by_vblank {
+        work_x100 + frame_interrupt_x100(work_x100)
+    } else {
+        work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
+    };
     let hb = |c: i64| (c * 100 / CYCLES_PER_HBLANK_X100) as i32;
     [
         hb(decoration),
@@ -664,6 +833,52 @@ mod tests {
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
     }
 
+    /// A sprite part the walk drops at its near reject costs its build
+    /// (`705` cycles on `map03_field_door_hop`), not a drawn quad's `3300`;
+    /// a keyframe-sheet part its sheets.
+    #[test]
+    fn sprite_parts_price_by_what_the_walk_does() {
+        let drawn = FieldFrameFeatures {
+            sprite_parts: 41,
+            sprite_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let behind = FieldFrameFeatures {
+            sprite_near_parts: 41,
+            ..drawn
+        };
+        let cycles = (derived_field_frame_cost(&drawn) - derived_field_frame_cost(&behind)) * 2146;
+        let want = 41 * (SPRITE_PART_DRAWN_CYCLES - SPRITE_PART_NEAR_CYCLES) as i32;
+        // The frame's interrupts and the rounding move it by a few hblanks.
+        assert!((cycles - want).abs() < 4 * 2146, "{cycles} {want}");
+        let sheets = FieldFrameFeatures {
+            sprite_parts: 1,
+            sprite_sheet_parts: 1,
+            sprite_sheets: 8,
+            sprite_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let one = (derived_field_frame_cost(&sheets)
+            - derived_field_frame_cost(&FieldFrameFeatures {
+                sprite_split: true,
+                ..FieldFrameFeatures::default()
+            }))
+            * 2146;
+        // `map01`'s eight-sheet puffs `9446..9458`, `overworld_into_town`'s
+        // `11596..11718`, beside a sprite part's tick.
+        let tick = TICK_SPRITE_PART_CYCLES as i32;
+        assert!((9_000..=12_500).contains(&(one - tick)), "{one}");
+    }
+
+    /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
+    /// `23` hblanks of score calc on the interpreter's scale.
+    #[test]
+    fn a_note_burst_prices_its_note_ons() {
+        assert_eq!(score_note_ons_x100(0), 0);
+        let ten = score_note_ons_x100(10);
+        assert!((2_250..=2_350).contains(&ten), "{ten}");
+    }
+
     /// A player behind the near reject draws nothing: `garmel`'s Zeto
     /// rising holds Vahn (`10` objects, `380` primitives) at view depth
     /// `-3943`, and retail's draw walk spends `111` cycles on his entry.
@@ -705,5 +920,87 @@ mod tests {
         let d = derived_field_frame_parts(&drawn)[2] - derived_field_frame_parts(&gated)[2];
         // Twelve sprite draws at `3071` cycles.
         assert!((16..=18).contains(&d), "{d}");
+    }
+
+    /// A frame's interrupts step with the vblanks its time spans: none
+    /// inside one vblank, a vblank's handler and the vsync's others across
+    /// each boundary.
+    #[test]
+    fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
+        assert_eq!(frame_interrupt_x100(200 * 100), 215);
+        // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
+        assert_eq!(frame_interrupt_x100(260 * 100), 215);
+        assert_eq!(frame_interrupt_x100(261 * 100), 1376);
+        assert_eq!(frame_interrupt_x100(480 * 100), 1376);
+        assert_eq!(frame_interrupt_x100(662 * 100), 2262);
+        assert_eq!(frame_interrupt_x100(780 * 100), 2262 + 1100);
+    }
+
+    /// The party HUD's panel costs its column per member and each printed
+    /// digit, in the player's tick.
+    #[test]
+    fn the_party_hud_panel_prices_its_columns() {
+        let off = FieldFrameFeatures::default();
+        let three = FieldFrameFeatures {
+            hud_members: 3,
+            hud_digits: 48,
+            ..off
+        };
+        let one = FieldFrameFeatures {
+            hud_members: 1,
+            hud_digits: 11,
+            ..off
+        };
+        let tick = |f: &FieldFrameFeatures| derived_field_frame_parts(f)[4];
+        // `bubu1`'s three columns measure `38207` cycles (`17.8` hblanks),
+        // `bubu2`'s one `12688` (`5.9`).
+        assert!(
+            (17..=18).contains(&(tick(&three) - tick(&off))),
+            "{}",
+            tick(&three)
+        );
+        assert!(
+            (5..=6).contains(&(tick(&one) - tick(&off))),
+            "{}",
+            tick(&one)
+        );
+    }
+
+    /// A kingdom overworld prices its ground by the window and its draws
+    /// through PROT 0901's leaves.
+    #[test]
+    fn an_overworld_frame_prices_its_window_and_its_leaf_bank() {
+        let f = FieldFrameFeatures {
+            overworld: true,
+            overworld_ground_rows: 44,
+            overworld_ground_cells: 1584,
+            decoration_rows: 54,
+            decoration_box_cells: 2484,
+            decoration_loop_cells: 2484,
+            decoration_draws: 90,
+            decoration_prims: 899,
+            ..FieldFrameFeatures::default()
+        };
+        let p = derived_field_frame_parts(&f);
+        // `field_walled_collision_pin` (`map03`): the ground `224.3`
+        // hblanks, the sweep less its ground `262.2`.
+        assert!((218..=226).contains(&p[1]), "{}", p[1]);
+        assert!((255..=275).contains(&p[0]), "{}", p[0]);
+    }
+
+    /// A morph-weight actor's apply pass costs its rest-pose copy and its
+    /// blend every frame.
+    #[test]
+    fn morph_weight_actors_price_their_apply_pass() {
+        let off = FieldFrameFeatures::default();
+        let six = FieldFrameFeatures {
+            morph_weight_actors: 6,
+            morph_weight_rest_vertices: 580,
+            morph_weight_deltas: 580,
+            ..off
+        };
+        let d = derived_field_frame_parts(&six)[4] - derived_field_frame_parts(&off)[4];
+        // `jagaroom`'s six flesh-wall actors: `58800` cycles, `27.4` hblanks.
+        assert!((26..=28).contains(&d), "{d}");
     }
 }

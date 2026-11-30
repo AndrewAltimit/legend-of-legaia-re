@@ -6,6 +6,13 @@
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
   <h2>At a glance</h2>
+  <p>The benchmark answers what the engine costs a player: how long a frame takes, how much memory it allocates, and how long it takes to get into a scene. It is run before and after a change, on the same machine, and the two sets of tables are compared.</p>
+  <dl class="kv terms">
+    <dt>Tick-locked</dt><dd>The engine advances exactly one simulation step per drawn frame, whatever the wall clock did, so every run draws the same frames and only their cost varies.</dd>
+    <dt>Stage</dt><dd>One named part of a frame's work, as the <a href="../subsystems/renderer-port.html#profiler">frame profiler</a> divides it.</dd>
+    <dt>p99</dt><dd>The frame time that 99 frames in 100 come in under: a measure of the slow frames, where the average hides them.</dd>
+    <dt>Fidelity</dt><dd>Which rendering mode is measured: retail-faithful or enhanced.</dd>
+  </dl>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The two benchmark drivers and their readings. The native driver runs play-window tick-locked and reads frame time, allocations by stage and startup steps. Its entry mode runs entry-bench with no window, optionally paired against a base build. The browser driver serves a site directory, loads the disc through the page's file input and reads the frame function's main-thread cost, each wasm export, GL calls and long tasks.">
       <rect class="dg-group" x="10" y="10" width="425" height="280" rx="6"/>
@@ -39,10 +46,15 @@
     </svg>
     <figcaption>Both drivers walk the same frames on every run and vary only in the time those frames take, so two runs on one machine compare directly.</figcaption>
   </figure>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <p>A regression, on its own. The drivers print tables and assert nothing, because a frame-time gate on a shared machine can only flake. A number means something only beside the same run from before the change, on the same machine.</p>
+    <p>The costs that can be gated are counts, not times: the <a href="#cost-ratchet">cost ratchet</a> holds those.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="native" data-doc="native">
-  <h2>Native</h2>
+  <h2>On the native window</h2>
   <div class="cli"><code>scripts/ci/frame-bench.py                                  # every scene, both fidelities
 scripts/ci/frame-bench.py --scene town01 --mode enhanced --repeat 5
 scripts/ci/frame-bench.py --json before.json               # raw rows for a diff
@@ -59,14 +71,14 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5   # the two builds
   </table>
   </div>
   <p>The stages are the <a href="../subsystems/renderer-port.html#profiler">frame profiler&rsquo;s</a>. The worst frame&rsquo;s own stage breakdown goes to stderr beside each row, which is how a hitch gets a name. <code>LEGAIA_PROFILE_ALLOC_SITES=1</code> on a <code>bench-alloc</code> binary samples allocation call stacks and prints the heaviest at the end, as <code>[alloc-site]</code> lines.</p>
-  <h3>Entry</h3>
+  <h3 id="entry">Scene entry</h3>
   <div class="cli"><code>scripts/ci/frame-bench.py --entry --base-exe old --repeat 7   # paired against another build
 scripts/ci/frame-bench.py --entry --entry-scenes town01,koin1</code></div>
   <p><code>legaia-engine entry-bench</code> enters each scene and forces a fight from it with no window and no GPU, one <code>[entry] &lt;scene&gt; &lt;step&gt; &lt;ms&gt;</code> line per step. The first round enters through the scene picker and carries the once-per-process caches; the second, labelled <code>scene+</code>, is what a door back into the scene costs. What a window adds past these steps (surface, pipelines, mesh upload, draw lists) is the frame table&rsquo;s startup row.</p>
 </section>
 
 <section class="doc-section" id="browser" data-doc="browser">
-  <h2>Browser</h2>
+  <h2>In the browser</h2>
   <div class="cli"><code>scripts/ci/build-wasm.sh                                      # or point --site at a scratch copy
 scripts/ci/frame-bench-web.mjs --scene town01,battle --profile
 scripts/ci/frame-bench-web.mjs --site /path/to/other/site --json out.json
@@ -148,7 +160,7 @@ scripts/ci/cost-ratchet.py --write-baseline       # after a real change, with it
   <table>
     <thead><tr><th>Count</th><th>Read from</th><th>Spread over ten runs of one tree</th><th>Room</th></tr></thead>
     <tbody>
-      <tr><td>Bundle gzip bytes</td><td>The shipped wasm</td><td>None</td><td>0.5%</td></tr>
+      <tr><td>Bundle gzip bytes</td><td>The shipped wasm, tool and play bundles</td><td>None</td><td>0.5%</td></tr>
       <tr><td>Browser GL draws per frame</td><td><code>frame-hash-web.mjs --counts</code></td><td>None</td><td>None</td></tr>
       <tr><td>Browser wasm bytes returned per frame</td><td>The same</td><td>None</td><td>0.5%</td></tr>
       <tr><td>Native draws per frame</td><td><code>play-window</code>&rsquo;s <code>[bench]</code> line</td><td>None</td><td>None</td></tr>
@@ -157,6 +169,7 @@ scripts/ci/cost-ratchet.py --write-baseline       # after a real change, with it
     </tbody>
   </table>
   </div>
+  <p>A count takes the room of its kind: the tolerance row named by the key's last part, or the longest row that part ends on after a <code>_</code>, so <code>bundle/play_gzip_bytes</code> is a <code>gzip_bytes</code>. A count no row covers fails the gate.</p>
   <p>None of the room covers a wobble. It is the size of rise not worth a ledger entry; a draw always gets one. The bundle is read only off the shipped build: a <code>--fast</code> bundle is a <code>[skip]</code>, and a skip is not a pass.</p>
 </section>
 

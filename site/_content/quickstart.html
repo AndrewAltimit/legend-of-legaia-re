@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · quick start</div>
   <h1>Quick start</h1>
-  <p class="lede">The fastest route to the game takes no terminal: the site runs in your browser, and the desktop release starts with a double-click. This page shows those routes first, then the command-line tools under them: pull the assets off your disc, run the engine with every option, patch a copy, or open the game's code in Ghidra.</p>
+  <p class="lede">Legend of Legaia is a 1998 PlayStation RPG, and this project is a from-scratch Rust port of it together with the tools that extract and patch the retail disc. The fastest route to the game takes no terminal: the site runs in your browser, and the desktop release starts with a double-click. This page shows those routes first, then the command-line tools under them: pull the assets off your disc, run the engine with every option, patch a copy, or open the game's code in Ghidra.</p>
 </header>
 
 <section class="doc-section" id="pick-a-route">
@@ -99,13 +99,35 @@ cargo test --workspace --profile release-test</code></pre>
   <p>Nothing needs extracting to play: every <code>legaia-engine</code> subcommand accepts the disc directly with <code>--disc</code>. The desktop asset viewer below is the exception - it reads an <code>extracted/</code> tree.</p>
   <h3>Boot the engine</h3>
 <pre><code>./legaia-engine play-window --disc "/path/to/Legend of Legaia (USA).bin"</code></pre>
-  <p>This opens Rim Elm in a 960&times;720 window with field rendering, music, NPC scripts, dialog and the gameplay loop: walking rolls the scene's own random encounters, a battle opens the command menu, and a win returns you to the field with XP, gold and drops. Arrows are the D-pad; <kbd>Z</kbd> is Cross, and <kbd>Esc</kbd> pressed twice quits (the first press only asks). Add <code>--boot-ui</code> to start at the title screen and its New Game / save-select flow instead, or <code>--scene &lt;name&gt;</code> to enter any other scene directly. The full key table, save/load, the scene list and the enhancement toggles are in the <a href="guides/playing-and-viewing.html">playing-and-viewing guide</a>.</p>
+  <p>This opens Rim Elm, the town the game opens in (scene <code>town01</code>), in a 960&times;720 window with field rendering, music, NPC scripts, dialog and the gameplay loop: walking rolls the scene's own random encounters, a battle opens the command menu, and a win returns you to the field with XP, gold and drops.</p>
+  <p>The keys you need first:</p>
+  <ul>
+    <li>The arrow keys are the D-pad.</li>
+    <li><kbd>Z</kbd> is Cross.</li>
+    <li><kbd>Esc</kbd> pressed twice quits (the first press only asks).</li>
+  </ul>
+  <p>Two flags change where the engine starts:</p>
+  <ul>
+    <li><code>--boot-ui</code> starts at the title screen and its New Game / save-select flow instead.</li>
+    <li><code>--scene &lt;name&gt;</code> enters any other scene directly.</li>
+  </ul>
+  <p>The full key table, save/load, the scene list and the enhancement toggles are in the <a href="guides/playing-and-viewing.html">playing-and-viewing guide</a>.</p>
   <h3>Open the desktop asset viewer</h3>
-  <p><code>asset-viewer</code> has a subcommand per asset class - <code>prot</code> (archive browser), <code>tim</code>, <code>tmd</code>, <code>stage</code>, <code>vab</code>, <code>seq</code>, <code>field</code> (scene runner), <code>dialog</code>, <code>battle-scene</code>, <code>world</code>, <code>save-icons</code> (the save-slot portrait sheet). The <a href="viewer.html">browser build</a> covers most of the same ground.</p>
+  <p><code>asset-viewer</code> has one subcommand per asset class: <code>prot</code> (archive browser), <code>tim</code>, <code>tmd</code>, <code>stage</code>, <code>vab</code>, <code>seq</code>, <code>field</code> (scene runner), <code>dialog</code>, <code>battle-scene</code>, <code>world</code> and <code>save-icons</code> (the save-slot portrait sheet). The <a href="viewer.html">browser build</a> covers most of the same ground.</p>
 <pre><code>./asset-viewer prot extracted/PROT.DAT
 ./asset-viewer tmd extracted/.../foo.tmd
 ./asset-viewer vab extracted/.../bank.vab</code></pre>
-  <p>Inside the PROT browser: <kbd>N</kbd> / <kbd>P</kbd> (or the arrows) = next/prev entry; <kbd>PgDn</kbd> / <kbd>PgUp</kbd> = jump 10; <kbd>Home</kbd> / <kbd>End</kbd> = first/last; type a number and press <kbd>Enter</kbd> to jump to that PROT index; <kbd>Esc</kbd> = quit. It detects the format and shows the first viewable sub-asset.</p>
+  <p>The first command opens the PROT browser, which steps through the archive one entry at a time. For each entry it detects the format and shows the first viewable sub-asset.</p>
+  <table class="narrow">
+    <thead><tr><th>Key</th><th>In the PROT browser</th></tr></thead>
+    <tbody>
+      <tr><td><kbd>N</kbd> / <kbd>P</kbd> (or the arrows)</td><td>Next / previous entry</td></tr>
+      <tr><td><kbd>PgDn</kbd> / <kbd>PgUp</kbd></td><td>Jump 10 entries</td></tr>
+      <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last entry</td></tr>
+      <tr><td>A number, then <kbd>Enter</kbd></td><td>Jump to that PROT index</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Quit</td></tr>
+    </tbody>
+  </table>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/engine.html">Engine reimplementation</a>
@@ -115,7 +137,9 @@ cargo test --workspace --profile release-test</code></pre>
 
 <section class="doc-section" id="mod">
   <h2>4 · Mod your copy</h2>
-  <p>The patcher writes a patched copy of your disc and a shareable PPF patch that carries none of the game's bytes. Nothing is randomized unless asked - each family has its own flag (<code>--drops shuffle</code>, encounters, chests, steals, arts, doors, shops, the casino, monster stats, spell costs, equipment, and code-hook extras), and the same seed over the same disc is byte-deterministic, so two people get identical patches - the <a href="tooling/rom-patcher.html">ROM patcher page</a> included, which writes the same image for the same seed and settings.</p>
+  <p>The patcher writes two things: a patched copy of your disc, and a PPF patch file you can share, because a PPF carries none of the game's bytes.</p>
+  <p>Nothing is randomized unless asked. Each family of game data has its own flag: <code>--drops shuffle</code>, encounters, chests, steals, arts, doors, shops, the casino, monster stats, spell costs, equipment, and code-hook extras.</p>
+  <p>The same seed over the same disc is byte-deterministic, so two people get identical patches. That includes the <a href="tooling/rom-patcher.html">ROM patcher page</a>, which writes the same image for the same seed and settings.</p>
 <pre><code>./legaia-patcher randomize \
     --input "/path/to/Legend of Legaia (USA).bin" \
     --seed 12345 --drops shuffle \
@@ -132,7 +156,7 @@ cargo test --workspace --profile release-test</code></pre>
 
 <section class="doc-section" id="ghidra">
   <h2>5 · Stand up Ghidra in Docker</h2>
-  <p>This is the reverse-engineer's step. Static analysis of the executable and the runtime overlays runs through a <code>blacktop/ghidra</code> container; the compose file mounts the extracted disc read-only and the project and scripts directories read-write, so dumps land back on the host.</p>
+  <p>This is the reverse-engineer's step. Ghidra is the open-source disassembler and decompiler the project reads the game's machine code with. Static analysis of the executable and of the runtime overlays (code the game loads into RAM as it runs) goes through a <code>blacktop/ghidra</code> container. The compose file mounts the extracted disc read-only and the project and scripts directories read-write, so dumps land back on the host.</p>
 <pre><code>docker compose build ghidra        # one-time, sets UID/GID matching the host user
 docker compose up -d ghidra
 
@@ -145,7 +169,7 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
     /projects legaia -process SCUS_942.54 \
     -postScript /scripts/dump/dump_funcs.py -noanalysis</code></pre>
   <p class="hint">The one-time <code>docker compose build ghidra</code> wraps the base image with a user matching your host UID/GID, so script output lands in <code>ghidra/scripts/</code> owned by you.</p>
-  <p>Most of the game's logic is not in the executable at all - it lives in code overlays the game loads into RAM as it runs. Capturing those is its own pipeline: <a href="tooling/overlay-capture.html">overlay capture</a> (from an emulator save state) and the <a href="tooling/static-overlay-pipeline.html">static overlay pipeline</a> (straight from the disc).</p>
+  <p>Most of the game's logic is not in the executable at all: it lives in those overlays. Capturing them is its own pipeline: <a href="tooling/overlay-capture.html">overlay capture</a> (from an emulator save state) and the <a href="tooling/static-overlay-pipeline.html">static overlay pipeline</a> (straight from the disc).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="tooling/ghidra.html">Ghidra workflow</a>

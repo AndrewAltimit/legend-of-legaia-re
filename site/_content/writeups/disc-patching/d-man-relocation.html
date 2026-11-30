@@ -12,7 +12,11 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Target</dt><dd>A MAN record whose length changes - the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
+    <dt>Ladder</dt><dd>Rung 4 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Lets you change</dt><dd>Anything whose edit changes a script record's length: a scene-transition door's destination, whose name is stored inline, or a block of new instructions inserted into a script</dd>
+    <dt>Costs first</dt><dd>The scene script container's full layout - every table, length and jump delta that encodes a position - and an engine that rebuilds them all. The result is still bounded by the original compressed footprint; a scene that does not fit stays unedited</dd>
+    <dt>Beyond tier C</dt><dd><a href="c-field-vm-operands.html">Tier C</a> overwrites an operand with one of the same size. It cannot re-point a door at a destination with a longer name, and it cannot add an instruction</dd>
+    <dt>Target</dt><dd>A record of a scene's <a href="../../reference/glossary.html#t-man">MAN</a> (its script-and-data bundle) whose length changes - the <code>0x3F</code> scene-transition's inline destination name, or an inserted block of instructions</dd>
     <dt>Engine</dt><dd><code>legaia_scene_formats::man_edit</code> - rebuild, resize, fix every disturbed offset</dd>
     <dt>Fix-ups</dt><dd>Partition tables &middot; partition-2 record-offset table &middot; the <code>u24</code> length at <code>+0x28</code> &middot; intra-record jump deltas &middot; the external descriptor size word</dd>
     <dt>Bound</dt><dd>Recompressed stream must fit the asset footprint; otherwise the scene is skipped</dd>
@@ -73,7 +77,7 @@
   <h2>Two shapes of edit</h2>
   <ul>
     <li><strong>Re-point a record (<code>--doors</code>).</strong> The canonical relocation: the inline name resizes the record, the engine fixes the offsets, the MAN recompresses within footprint. Coupling is bidirectional (a door and its return both move) or one-way, by flag.</li>
-    <li><strong>Insert a block (<code>--starting-items</code>, the <em>splice</em> variant).</strong> The high-capacity starting bag inserts a guarded grant block into the opening scene's script - a story-flag test, a run of give-item ops, and a flag set so it fires once. <code>man_edit::apply_insertions</code> relocates it like any other length change, lifting the seven-slot cap of the same-size new-game seed path.</li>
+    <li><strong>Insert a block (<code>--starting-items</code>, the <em>splice</em> variant).</strong> The high-capacity starting bag inserts a guarded grant block into the opening scene's script - a <a href="../../reference/glossary.html#t-story-flag">story-flag</a> test, a run of give-item ops, and a flag set so it fires once. <code>man_edit::apply_insertions</code> relocates it like any other length change, lifting the seven-slot cap of the same-size new-game seed path.</li>
   </ul>
   <p>Relocation composes with the same-size tiers because they leave descriptor offsets fixed: a relocation pass runs on the stable footprint the <a href="c-field-vm-operands.html#budget">tier-C budget</a> is read from.</p>
 </section>
@@ -98,7 +102,7 @@
       <li>Enumerate every offset, table and delta the resize disturbs from the container layout.</li>
       <li>Fix them in one rebuild through <code>man_edit</code>.</li>
       <li>Keep the recompressed stream within the asset footprint; skip on overflow.</li>
-      <li>Add a disc-gated oracle that re-decodes the patched image and walks the scripts.</li>
+      <li>Add a <a href="../../reference/glossary.html#t-disc-gated-test">disc-gated</a> oracle (a test that needs the user's own disc image and skips without it) that re-decodes the patched image and walks the scripts.</li>
     </ol>
   </div>
 </details>

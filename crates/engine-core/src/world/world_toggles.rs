@@ -339,6 +339,52 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_H_DECO_OUTCOMES=0` / `=1` over the default.
     pub field_cost_prim_outcomes: bool,
+    /// Under [`Self::derived_frame_cost`], price the field party HUD's panel
+    /// into the frame whose player tick builds it (`FUN_801D0D38`, a host's
+    /// [`World::note_field_hud_drawn`](super::World::note_field_hud_drawn)).
+    /// On by default; a timing model like [`Self::field_cost_placed_walk`],
+    /// so [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_HUD=0` / `=1` over the default.
+    pub field_cost_hud: bool,
+    /// Under [`Self::derived_frame_cost`], charge a field frame the
+    /// interrupts of the vblanks its time spans, a whole vblank's or none
+    /// ([`field_frame_units::frame_interrupt_x100`](super::field_frame_units::frame_interrupt_x100)),
+    /// rather than a share of one per hblank of work. On by default; a
+    /// timing model like [`Self::field_cost_placed_walk`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_IRQ_COUNT=0` / `=1` over the default.
+    pub field_cost_irq_count: bool,
+    /// Under [`Self::derived_frame_cost`], charge a field frame the score's
+    /// note-ons in the vblanks its time spans: the vblank handler runs the
+    /// score calc `FUN_80062F98`, and each note it keys costs the note
+    /// trigger `FUN_80066308`, so a burst lands whole in the frame that spans
+    /// it ([`World::note_score_vsync`](super::World::note_score_vsync),
+    /// [`field_frame_units::SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)).
+    /// Off by default: the bursts land on retail's vsyncs, but the frames
+    /// around them price above retail's on the films that cross a rung on
+    /// one (`doman_field_card_boot`, `field_walled_collision_pin`), so a
+    /// burst steps them early. A timing model like
+    /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
+    /// `=0` over the default.
+    pub field_cost_score_notes: bool,
+    /// Under [`Self::derived_frame_cost`], price each sprite-arm part by
+    /// what the draw walk does with it: built and dropped at the near reject
+    /// on its view depth, drawn as one quad, or drawn as a keyframe part's
+    /// sheets (`FUN_8001ADA4`, `0x8001B160..0x8001B1DC`), rather than at one
+    /// mixed price. On by default; a timing model like
+    /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
+    /// `=1` over the default.
+    pub field_cost_sprite_near: bool,
+    /// Price a kingdom overworld's frames (`map01..map03`) under the field
+    /// model's law, off the overworld's own cost table: PROT 0901's sweep
+    /// and ground emitter, the actor passes and the fog walk. On by default;
+    /// off, the overworld runs at the pin of `3` its walked frames measure.
+    /// A timing model like [`Self::field_cost_placed_walk`], so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_WORLD_MAP_FRAME_COST=0` / `=1` over the default.
+    pub world_map_frame_cost: bool,
     /// Step each fishing-venue frame by the frame time its phase prices it at
     /// (`legaia_engine_fishing::fishing::PondPacer`) under retail's own law,
     /// `FUN_80016B6C`'s longest-of-sixteen over the venue's floor of `2`: the
@@ -789,6 +835,11 @@ impl WorldToggles {
             field_cost_placed_walk: true,
             field_cost_own_draw: true,
             field_cost_prim_outcomes: true,
+            field_cost_hud: true,
+            field_cost_irq_count: true,
+            field_cost_score_notes: false,
+            field_cost_sprite_near: true,
+            world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,
             arts_saved_list: false,

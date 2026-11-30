@@ -229,10 +229,16 @@ pub fn thunder_needle_camera(
             }
         }
         4 => {
-            // The word climbs by the frame step a pass (`lbu 0x393` / `addu`
-            // at `0x801F796C..0x801F7978`), one a tick on the engine's
-            // vsync clock, and the ring draws ahead of the cursor gate.
-            let w = st.module_words[0] + 1;
+            // The word climbs by the frame step once a pass (`lbu 0x393` /
+            // `addu` at `0x801F796C..0x801F7978`), ahead of the ring the pass
+            // draws and of the cursor gate. Stepped one a tick, a pass's ring
+            // stood on the word its first tick held, `step - 1` short of
+            // retail's: at step `4` every streak ran shorter by three
+            // 128ths of the radius and drew fewer `rand()` words.
+            let mut w = st.module_words[0];
+            if st.opens_pass || st.frame_step <= 1 {
+                w += i32::from(st.frame_step.max(1));
+            }
             st.module_words[0] = w;
             if w <= THUNDER_NEEDLE_RING_SPAN {
                 arm.ribbons = Some(CastRibbonRing {
@@ -268,7 +274,7 @@ pub fn gigaton_press_jump_height(w: i32) -> i16 {
 /// |---|---|---|---|
 /// | 0, 1 | the walk-in ([`blade_breath_camera`]) | - | - |
 /// | 2 (`0x801F6FA0`) | - | - | cue `0x18D`; caster faces `h + 0x800`, clip `7` staged with the bump, rate `4`; shot pitch `0x20`, yaw `0x800 - facing`, TR `(0, 0x400, 0x800)` on the victim; the jump word `0x801F89B0 = 0` |
-/// | 3 (`0x801F706C`) | caster rate `4`; TR z `+2s`; the jump word `+ d`, caster height `-sin(16 w) / 8` | caster cursor `0x100` | pool flush; five records on the caster; caster height `0`; the `0x200` hit; victim rate `4`; the shake word `0x801F89B0 = 0x100` |
+/// | 3 (`0x801F706C`) | caster rate `4`; TR z `+2s`; the jump word `+ d`, caster height `-sin(16 w) / 8` | caster cursor `0x100` | pool flush; five records on the caster at the pass's jump height; then caster height `0`; the `0x200` hit; victim rate `4`; the shake word `0x801F89B0 = 0x100` |
 /// | 4 (`0x801F738C`) | TR z `+2s`; TR y `+-` the shake word, the sign flipping a pass; the word `- s d / 2` (floor `0`); victim rate `4`; case 8 is **not** called | the victim's `+0x1D9` at `0` or `8` | pool flush |
 ///
 /// Arm 3's sixteen debris records (`rand() % 4` of four, on a ring of
@@ -310,6 +316,14 @@ pub fn gigaton_press_camera(
                 .caster_frame
                 .is_some_and(|f| f < GIGATON_PRESS_STRIKE_CURSOR);
             if !arm.hold {
+                // The five caster records read the jump height before the
+                // zero lands (`0x801F70E0`, `0x801F70FC`, `0x801F72AC`), on
+                // the word the passing pass stepped by its whole frame step
+                // ahead of the cursor gate: the port's pass hands over on
+                // its first tick, the rest of the step still owed
+                // (`countdown.1`). Read on the first tick's word, the records
+                // stood `12` deep where retail's stood `50` (step `4`).
+                arm.spawn_caster_y = Some(gigaton_press_jump_height(w + i32::from(st.countdown.1)));
                 arm.caster_write.y = Some(0);
                 arm.victim_write.rate = Some(4);
                 arm.folds_hit = true;
@@ -346,9 +360,8 @@ pub fn gigaton_press_camera(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureVictimSettle {
     /// A standing victim back on clip `0`, a fallen one on the down clip `8`
-    /// (PROT 0955's Terror Scream, Kiss of Death and Melt Spray, PROT 0952's
-    /// Bloody Horns, PROT 0950's Rolling Flare: `lhu +0x14C`, then `lbu
-    /// +0x1D9` against `0` or `8`). PROT 0951's Scythe Wind also lets a
+    /// (PROT 0952's Bloody Horns, PROT 0950's Rolling Flare: `lhu +0x14C`,
+    /// then `lbu +0x1D9` against `0` or `8`). PROT 0951's Scythe Wind also lets a
     /// fallen victim through once its prim word `+0x04` is `0`
     /// (`0x801F8110..0x801F8128`); a party seat's word is `0` only while a
     /// cast hides it, which nothing does under Scythe Wind's settle, and the
@@ -364,6 +377,14 @@ pub enum CaptureVictimSettle {
     /// while its arm 0 has the whole field hidden (`sw zero,0x4`), so a victim
     /// the crystals fell settles at once.
     RestOrFaded,
+    /// A standing victim back on clip `0`; a fallen party seat on the down
+    /// clip `8`, a fallen monster seat once its prim word `+0x04` reads `0`
+    /// and never on a clip. PROT 0955's three bodies fork on the victim's
+    /// seat first (`sltiu v0,s1,0x3`): Terror Scream's arm 4
+    /// (`0x801F7EB0..0x801F7F18`), Melt Spray's (`0x801F85F8..0x801F8660`)
+    /// and Kiss of Death's (`0x801F8E14..0x801F8E7C`). A monster the cast
+    /// felled holds the arm until its defeat fade has walked the word out.
+    PartyRestMonsterFaded,
 }
 
 /// The [`CaptureVictimSettle`] rule of capture body `body` in PROT `entry`.
@@ -371,6 +392,7 @@ pub fn capture_victim_settle(entry: u32, body: Option<u32>) -> CaptureVictimSett
     match (entry, body) {
         (962, Some(BLADE_BREATH_BODY | GIGATON_PRESS_BODY)) => CaptureVictimSettle::EitherRestClip,
         (949, _) => CaptureVictimSettle::RestOrFaded,
+        (955, _) => CaptureVictimSettle::PartyRestMonsterFaded,
         _ => CaptureVictimSettle::Rest,
     }
 }
@@ -542,7 +564,11 @@ mod tests {
     #[test]
     fn thunder_needle_arm_four_draws_the_ring_for_its_span_only() {
         let seats = ModuleCamSeats::default();
-        let mut st = ModuleCamState::default();
+        let mut st = ModuleCamState {
+            opens_pass: true,
+            frame_step: 1,
+            ..Default::default()
+        };
         thunder_needle_camera(&mut st, 2, seats);
         let drawn = (0..100)
             .filter(|_| thunder_needle_camera(&mut st, 4, seats).ribbons.is_some())
@@ -603,12 +629,33 @@ mod tests {
         let a = gigaton_press_camera(&mut st, 3, seats);
         assert!(!a.hold && a.folds_hit);
         assert_eq!(a.caster_write.y, Some(0));
+        // The strike's records stand on the pass's jump height, `w = 1`.
+        assert_eq!(a.spawn_caster_y, Some(gigaton_press_jump_height(1)));
         assert_eq!(st.module_words, [0x100, 0]);
         let a = gigaton_press_camera(&mut st, 4, seats);
         assert!(a.hold);
         assert_eq!(a.drift.unwrap().tr_y, -0x100);
         let a = gigaton_press_camera(&mut st, 4, seats);
         assert_eq!(a.drift.unwrap().tr_y, 0x100 - 4);
+    }
+
+    /// A step-`4` pass that hands over on its first tick seats the strike's
+    /// records on the word the whole pass reached (`w = 128 + 4`, retail's
+    /// `50` on `nilboa_koru_pre_gigaton_press`), not on the first tick's.
+    #[test]
+    fn gigaton_press_records_read_the_whole_pass_word() {
+        let mut st = ModuleCamState {
+            caster_frame: Some(0x100),
+            module_words: [128, 0],
+            opens_pass: true,
+            frame_step: 4,
+            ..Default::default()
+        };
+        st.countdown.1 = 3;
+        let a = gigaton_press_camera(&mut st, 3, ModuleCamSeats::default());
+        assert!(!a.hold);
+        assert_eq!(a.spawn_caster_y, Some(50));
+        assert_eq!(a.spawn_caster_y, Some(gigaton_press_jump_height(132)));
     }
 
     /// The sixteen rocks sit on a `0x400` ring round the victim, one record

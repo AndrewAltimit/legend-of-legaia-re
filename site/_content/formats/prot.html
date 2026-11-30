@@ -17,7 +17,7 @@
     <dt>In RAM</dt><dd>Raw copy of the first 3 sectors at <code>0x801C70F0</code></dd>
     <dt>Parser</dt><dd><code>crates/prot</code> (<code>Archive</code>, <code>runtime_toc</code>, <code>tiling</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - retail's own resolver does the same subtraction, and the entries tile the archive exactly</dd>
-    <dt>Used by</dt><dd><a href="../subsystems/asset-loader.html">asset loader</a>, <a href="../subsystems/boot.html">boot sequence</a>, <a href="../tooling/extraction.html">extraction pipeline</a>, <a href="../viewer.html">asset viewer</a></dd>
+    <dt>Used by</dt><dd><a href="../subsystems/asset-loader.html">asset loader</a>, <a href="../subsystems/boot-internals.html#title-source-detail">boot sequence</a>, <a href="../tooling/extraction.html">extraction pipeline</a>, <a href="../viewer.html">asset viewer</a></dd>
   </dl>
 </section>
 
@@ -79,17 +79,25 @@
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">unused (0)</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-dim" style="--w:4"><span class="bm-off">+0x04</span><span class="bm-name">rows &minus; 1</span><span class="bm-size">u32</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x08</span><span class="bm-name">toc[0] = 3</span><span class="bm-size">u32</span></div>
-    <div class="bm-cell bm-accent" style="--w:12"><span class="bm-off">+0x0C</span><span class="bm-name">toc[1..] start LBAs</span><span class="bm-size">4 &times; rows</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0C</span><span class="bm-name">toc[1]</span><span class="bm-size">u32</span></div>
+    <div class="bm-cell bm-accent bm-var" style="--w:12"><span class="bm-off">+0x10</span><span class="bm-name">toc[p+2] entry starts</span><span class="bm-size">4 &times; entries</span></div>
+    <div class="bm-cell" style="--w:4"><span class="bm-off">after last</span><span class="bm-name">end LBA</span><span class="bm-size">u32</span></div>
   </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+  <div class="table-wrap"><table class="byte-layout">
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><code>rows &minus; 1</code></td><td>TOC row count minus one: <code>PROT.DAT</code> 1235, <code>DMY.DAT</code> 15</td></tr>
-      <tr><td><code>toc[0]</code></td><td>Header + TOC size in sectors (3), which is also the first content LBA</td></tr>
-      <tr><td><code>toc[1..]</code></td><td>Start LBAs; <code>toc[1235] = 59206</code> is the end terminator (the archive's sector count)</td></tr>
+      <tr><td><code>+0x00</code></td><td>u32</td><td>unused</td><td>Zero in both retail archives</td></tr>
+      <tr><td><code>+0x04</code></td><td>u32</td><td><code>lba_row_count &minus; 1</code></td><td>TOC row count minus one: <code>PROT.DAT</code> 1235, <code>DMY.DAT</code> 15</td></tr>
+      <tr><td><code>+0x08</code></td><td>u32</td><td><code>toc[0]</code> = <code>header_sectors</code></td><td>Header + TOC size in sectors (3), which is also the first content LBA</td></tr>
+      <tr><td><code>+0x0C</code></td><td>u32</td><td><code>toc[1]</code></td><td>Start LBA of the second boot-UI region</td></tr>
+      <tr><td><code>+0x10 + p&times;4</code></td><td>u32</td><td><code>toc[p+2]</code></td><td>Start LBA of entry <code>p</code>, relative to <code>PROT.DAT</code></td></tr>
+      <tr><td>after the last entry</td><td>u32</td><td>end terminator</td><td>The archive's sector count (<code>toc[1235] = 59206</code>)</td></tr>
     </tbody>
   </table></div>
-  <p>The 1236 rows are <code>toc[0]</code> and <code>toc[1]</code> (two boot-UI regions), 1233 entry starts, and one terminator. For extraction entry <code>p</code>:</p>
+  <p>Every field in this table is Confirmed.</p>
+  <p><code>toc[]</code> is the <code>u32</code> array that starts at <code>+0x08</code>, so the <code>header_sectors</code> word doubles as <code>toc[0]</code>. Both readings hold by construction: the first LBA row is the first content sector, which is the sector right after the TOC. The parser's <code>detect_header</code> uses the word as a sector count to size its TOC read; retail's resolver indexes from <code>toc[2]</code> upwards and never reads it as a size.</p>
+  <p><code>lba_row_count</code> counts TOC rows, not entries. The 1236 rows of <code>PROT.DAT</code> are <code>toc[0]</code> and <code>toc[1]</code> (two boot-UI regions), 1233 entry starts, and one terminator. The 16 rows of <code>DMY.DAT</code> resolve to 13 entries the same way.</p>
+  <p><code>p</code> is the 0-based entry index: the extraction index, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>. For entry <code>p</code>:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Quantity</th><th>Formula</th></tr></thead>
     <tbody>
@@ -98,12 +106,37 @@
       <tr><td>byte offset / size</td><td><code>start_lba &times; 0x800</code> / <code>size_sectors &times; 0x800</code></td></tr>
     </tbody>
   </table></div>
-  <p>The LBAs are <code>PROT.DAT</code>-relative, so they are identical on the USA and PAL discs even though <code>PROT.DAT</code> sits at a different disc LBA per region. That is what makes whole-sector entry growth tractable: shift the later start-LBA words, no disc-wide cascade (<a href="disc.html#full-iso-relayout">disc &sect; full-ISO relayout</a>). The detector tries the header at offset <code>0x000</code> first, then <code>0x800</code>; both retail archives use <code>0x000</code>.</p>
+  <p>That subtraction is retail's own leaf routine, <code>FUN_8003E68C</code>, and the loader passes the same quantity straight to the sector read. In the port it is <code>legaia_prot::runtime_toc</code>, called once by <code>Archive</code> so the arithmetic exists in one place.</p>
+  <p><code>Archive</code> skips a row whose start LBA is zero, or whose span is zero, wraps negative, or runs past the file. Those rows are the zero-padded tail of the TOC.</p>
+  <p>The header sits at file offset <code>0x000</code> in both retail archives. <code>detect_header</code> also tries <code>0x800</code> and accepts whichever offset yields plausible values.</p>
+
+  <h3 id="lbas-are-prot-relative">The LBAs are relative to PROT.DAT, not to the disc</h3>
+  <p>The byte offset above is an offset <em>into</em> <code>PROT.DAT</code>, and the in-RAM TOC is raw <code>PROT.DAT</code> bytes, so the values do not depend on where the file sits on the disc. Entry 0's start LBA is identical on the USA and PAL discs even though <code>PROT.DAT</code> lives at a different disc LBA per region.</p>
+  <p>That is what makes whole-sector entry growth tractable. Growing an interior entry needs only a shift of the later entries' start-LBA words (entry <code>j</code>'s word is at <code>PROT.DAT</code> byte <code>8 + (j+2)&times;4</code>), not a disc-wide cascade (<a href="disc.html#full-iso-relayout">disc &sect; full-ISO relayout</a>).</p>
+
+  <h3 id="the-entries-tile-the-archive">The entries tile the archive</h3>
+  <p>The sizes above partition <code>PROT.DAT</code>. Start LBAs ascend strictly, every entry ends where the next begins, and the sizes sum to exactly the span from entry 0's start (LBA 121) to the archive's last sector (LBA 59206), with no gaps and no overlaps.</p>
+  <p>The two words below entry 0, <code>toc[0]</code> and <code>toc[1]</code>, tile the rest: the boot-resident system-UI region runs from LBA 3, immediately after the 3-sector TOC.</p>
+  <p>A partition with that property <em>is</em> the entry layout, which is what makes the reading self-defending and not only plausible. <code>legaia_prot::tiling</code> states it as a checkable measurement, and <code>crates/prot/tests/archive_tiling_real.rs</code> runs it against a real disc.</p>
 </section>
 
 <section class="doc-section" id="in-ram-toc">
   <h2>In-RAM TOC and the two index spaces</h2>
-  <p>At boot the game copies the first three sectors of <code>PROT.DAT</code> into RAM, header words included, and resolves every later asset request against that copy. There is no transformation - but the extraction builds its <code>toc[]</code> after the two header words, so the two sides count from different origins.</p>
+  <p>At boot the game copies the first three sectors of <code>PROT.DAT</code> into RAM at <code>0x801C70F0</code>, header words included, and resolves every later asset request against that copy (<code>FUN_8003E4E8</code>; byte-verified against a live save state's RAM). There is no transformation - but the extraction builds its <code>toc[]</code> after the two header words, so the two sides count from different origins.</p>
+  <p>The TOC resolver <code>FUN_8003E8A8</code> reads the copy like this:</p>
+  <pre><code>start_lba    = TABLE[(idx + 2) * 4 + 0x801C70F0]
+end_lba      = TABLE[(idx + 3) * 4 + 0x801C70F0]
+size_sectors = end_lba - start_lba</code></pre>
+  <p>The routine returns the span, not the LBA. It stores <code>start_lba</code> at <code>gp+0x8f0</code> and folds it into the CD position the read consumes (<code>msf_to_lba(base) + start_lba</code>, back through <code>lba_to_msf</code>), leaving <code>size_sectors</code> in <code>v0</code>. That is why <code>FUN_8003EB98</code> can hand its return value straight to <code>FUN_8003E800</code> as a sector count.</p>
+  <h3 id="two-index-spaces">The two index spaces differ by 2</h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Index space</th><th>Entry's start LBA is at</th><th>Used by</th></tr></thead>
+    <tbody>
+      <tr><td>Extraction index <code>p</code></td><td><code>toc[p + 2]</code> = file word <code>p + 4</code></td><td><code>crates/prot</code>, the <code>NNNN</code> in <code>extracted/PROT/NNNN_*.BIN</code>, these docs</td></tr>
+      <tr><td>Resolver / raw-TOC index <code>idx</code></td><td><code>TABLE[idx + 2]</code> = file word <code>idx + 2</code></td><td><code>FUN_8003E8A8</code> / <code>FUN_8003E68C</code> arguments, <a href="cdname.html">CDNAME.TXT</a> <code>#define</code> numbers</td></tr>
+    </tbody>
+  </table></div>
+  <p>Word by word, the start of the file reads:</p>
   <table>
     <thead><tr><th>File word</th><th>Raw TOC index (game)</th><th>Extraction index</th><th>Holds</th></tr></thead>
     <tbody>
@@ -114,18 +147,31 @@
       <tr><td><code>p + 4</code></td><td><code>p + 2</code></td><td><code>p</code></td><td>start LBA of extraction entry <code>p</code></td></tr>
     </tbody>
   </table>
-  <p class="hint"><strong>Raw TOC index = extraction index + 2.</strong> Any PROT index recovered from a resolver argument must subtract 2 to land in extraction space (the battle side-band files: raw <code>0x37F</code> / <code>0x380</code> = extraction 893 / 894). <a href="cdname.html">CDNAME.TXT</a>'s <code>#define</code> numbers are raw-space, so extraction filename labels are shifted +2 from the content the defines name.</p>
-  <p>Raw entries 0 and 1 (LBA 3..120) are two TIM-packs holding the boot-resident system-UI bundle - glyph atlas, sprite sheets, cursor parts (<a href="tim-pack.html#boot-resident-system-ui-instance-raw-toc-entries-0-and-1">tim-pack</a>).</p>
+  <p class="hint"><strong>Raw TOC index = extraction index + 2.</strong> Any PROT index recovered from a resolver argument must subtract 2 to land in extraction space (the battle side-band files byte-verify it: raw <code>0x37F</code> / <code>0x380</code> = extraction 893 / 894, see <a href="summon-readef.html">summon / readef</a>).</p>
+  <p><code>CDNAME.TXT</code> is authored in raw-TOC space, so the extractor's filename labels are shifted +2 relative to the content the defines name. <a href="cdname.html#numbering-space">CDNAME &sect; numbering space</a> has the evidence and the relabelings that follow.</p>
+  <p>Raw entries 0 and 1 cover the boot-UI region (LBA 3..120) that extraction indexing leaves unindexed. They are two TIM packs holding the boot-resident system-UI bundle: the menu-glyph atlas, sprite sheets and cursor parts. <code>FUN_800198E0</code> uploads them once at boot with flat-strip CLUT semantics; the parser is <code>legaia_ui_formats::system_ui_bundle</code>, and the layout is on <a href="tim-pack.html#boot-resident-system-ui-instance-raw-toc-entries-0-and-1">tim-pack</a>.</p>
 </section>
 
 <section class="doc-section" id="resolving-entries-by-name-vs-by-index">
   <h2>How the game asks for an entry</h2>
+  <p>There are two entry points, one by index and one by path, plus a pair of overlay loaders built on the first.</p>
   <ul class="bullets">
-    <li><strong>By index</strong> - the streaming loader and the dev-build sound branch call the resolver with a raw TOC index.</li>
-    <li><strong>By path</strong> - dev paths like <code>data\battle\efect.dat</code> or <code>h:\PROT\FIELD\&lt;scene&gt;\&hellip;</code> resolve through the CDNAME name map to an index, then to the resolver. Most retail code lands here.</li>
-    <li><strong>Overlays</strong> - the field, battle and menu engines are code entries loaded on mode switch. Two paired loaders manage two independently swappable RAM slots, each calling the resolver with <code>param + 0x381</code> = extraction entry <code>param + 0x37F</code> (2 = 0897 field, 3 = 0898 battle, 4 = 0899 menu). Two overlays can be resident at once.</li>
+    <li><strong>By index</strong> - <code>FUN_8003E8A8</code>. The streaming loader and the dev-build sound branch call the resolver with a raw TOC index.</li>
+    <li><strong>By path</strong> - <code>FUN_8003E6BC</code>. Dev paths like <code>data\battle\efect.dat</code> or <code>h:\PROT\FIELD\&lt;scene&gt;\&hellip;</code> resolve through the CDNAME-driven name map to an index, then delegate to the LBA resolver. Most retail code lands here. The names come from <a href="cdname.html">CDNAME.TXT</a>, a file at the top level of the disc.</li>
   </ul>
-  <p>A dual-mode loader chooses between the TOC index (retail, the boot-time value of <code>_DAT_8007B8C2</code>) and an <code>h:\</code> dev-station path through a <code>break 0x103</code> host trap. Only the retail branch runs on a real disc. The CD-read API stack behind these is on <a href="../subsystems/boot.html">boot</a>.</p>
+  <h3 id="overlay-loaders-parallel-slots">Overlay loaders: two parallel slots</h3>
+  <p>The field, battle and menu engines are code entries loaded on mode switch. Two paired wrappers on top of <code>FUN_8003E8A8</code> and <code>FUN_8003E800</code> (the async LBA-based loader) manage two independently swappable overlay slots.</p>
+  <p>Both call <code>FUN_8003E8A8(param + 0x381)</code>, which by the index-space rule above is extraction entry <code>param + 0x37F</code>: param 2 = 0897 field, 3 = 0898 battle, 4 = 0899 menu.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Loader</th><th>Destination buffer pointer</th><th>Current-id tracker</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_8003EBE4</code></td><td><code>*DAT_8001038C</code></td><td><code>gp+0x924</code></td></tr>
+      <tr><td><code>FUN_8003EC70</code></td><td><code>*DAT_80010390</code></td><td><code>gp+0x934</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>So two overlays can be resident in RAM at once, for example a title-overlay code blob in slot A and a sister asset blob in slot B. Mode-init handlers use one or the other depending on what they load. The CD-read API stack behind these is on <a href="../subsystems/boot-internals.html#cd-read-stack">boot &sect; CD-read API stack</a>.</p>
+  <h3 id="dual-mode-loader">The dual-mode loader: retail index or dev path</h3>
+  <p><code>FUN_8003E360</code> chooses between two sources. In retail (<code>_DAT_8007B8C2 != 0</code>, the value retail boots with) it loads through the PROT TOC index (<code>FUN_8003E8A8</code> / <code>FUN_8003E800</code>). In dev (<code>_DAT_8007B8C2 == 0</code>) it opens an <code>h:\</code> path through <code>FUN_800608F0</code> / <code>FUN_80060944</code>, where <code>FUN_800608F0</code> is a <code>break 0x103</code> dev-station host trap. Only the retail branch runs on a real disc.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -144,8 +190,17 @@
       <tr><td>Dual-mode loader</td><td><code>FUN_8003E360</code>; <code>FUN_800608F0</code> / <code>FUN_80060944</code></td><td>Retail TOC branch vs dev <code>h:\</code> trap</td><td><code>funcs/8003e360.txt</code></td></tr>
     </tbody>
   </table></div>
-  <p>Further evidence that the gap is the size, independent of the definition: known-length files agree with it (<code>readef.DAT</code> = 78 &times; <code>0x10800</code>, <code>summon.dat</code> = 103 &times; <code>0x10800</code>, every <code>.MAP</code> = <code>0x12000</code>, <code>bse.dat</code> = 2 sectors); every scene-asset table lands at offset 0 of its entry; mid-cast save states hold a stager byte-resident up to the sector gap and stale bytes after it; and PROT 899 is 74 sectors, all its own.</p>
   </div></details>
+  <h3 id="six-lines-of-evidence">Six independent lines of evidence for the gap reading</h3>
+  <p>None of these relies on defining an entry as "the gap to the next entry". Under that definition "entry <code>p</code> ends where <code>p+1</code> starts" is a tautology, so it is not cited.</p>
+  <ol class="bullets">
+    <li><strong>The tiling.</strong> The spans of the competing expression <code>toc[p+5] - toc[p+3] + 4</code> (<a href="#a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry">below</a>) total about 2.5&times; the archive. No partition of a file can exceed the file.</li>
+    <li><strong>The runtime uses the gap.</strong> <code>FUN_8003E8A8</code> returns <code>TABLE[idx+3] - TABLE[idx+2]</code>, and the by-index loader <code>FUN_8003EB98</code> passes that straight to the sector read.</li>
+    <li><strong>Known-length files agree with it.</strong> <code>readef.DAT</code> is exactly 78 &times; <code>0x10800</code> and <code>summon.dat</code> exactly 103 &times; <code>0x10800</code> (<a href="summon-readef.html">summon / readef</a>). Every <a href="field-map.html">field map</a> (<code>.MAP</code>) is exactly <code>0x12000</code>, the sum of its four regions. <code>bse.dat</code> is 2 sectors, which is what makes it fit the <code>0x1800</code>-byte buffer its loader allocates. The competing expression gives a non-multiple, a truncation that stops inside the object table, and a 43&times; buffer overrun respectively.</li>
+    <li><strong>A capture-pinned boundary.</strong> Each of the six Cort mid-cast save states holds a summon stager byte-resident in the slot-B buffer, matching its file exactly up to the sector gap and diverging after it (stale bytes of the previous occupant). The battle-action overlay's RAM-verified clean-copy prefix, <code>0x28800</code>, is likewise exactly PROT 0898's 81 sectors.</li>
+    <li><strong>Every asset table lands at offset 0.</strong> Reading each entry's own sectors, all 88 scene-asset tables sit at offset 0 of their entry with every descriptor payload inside it.</li>
+    <li><strong>PROT 899 is not a counter-example.</strong> The competing expression gives it 14 sectors against 74 real ones; the last 60 are the title-screen overlay code (<a href="../subsystems/boot.html#title-overlay-source">boot &sect; title overlay source on disc</a>).</li>
+  </ol>
 </section>
 
 <section class="doc-section" id="deep-dive">
@@ -153,17 +208,37 @@
   <details class="disclosure" id="a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry">
     <summary>Reading older coordinates: the over-read entry size</summary>
     <div class="disclosure-body">
-      <p>The expression <code>toc[p+5] - toc[p+3] + 4</code> is not an entry's size: it expands to <code>size(p+1) + size(p+2) + 4</code>, the two entries that <em>follow</em> <code>p</code>. It overshoots for 931 of 1233 entries and falls short for the rest. Parsing over that window ran into neighbours' sectors. <code>Entry::declared_span_sectors</code> keeps the value for diagnostics only (<code>prot-extract list</code>, column <code>decl_span</code>, flag <code>OVR</code>).</p>
-      <p>Every constant of the form "asset X at PROT <code>N</code> offset <code>K</code>" measured inside that window names real bytes but, when <code>K</code> ran past entry <code>N</code>'s end, the wrong owner. Re-keying changes no byte:</p>
-      <table>
-        <thead><tr><th>Was</th><th>Is</th><th>Why</th></tr></thead>
+      <h3 id="toc-p5-is-not-an-entry-size"><code>toc[p+5] - toc[p+3] + 4</code> is not an entry's size</h3>
+      <p>That expression does not measure entry <code>p</code> at all. <code>toc[p+3]</code> is entry <code>p+1</code>'s start LBA and <code>toc[p+5]</code> is entry <code>p+3</code>'s, so it expands to <code>size(p+1) + size(p+2) + 4</code>: the two entries that <em>follow</em> <code>p</code>. It exceeds the real size for 931 of the 1233 entries and falls short for the rest.</p>
+      <p><code>Entry::declared_span_sectors</code> keeps the value for diagnostics, <code>prot-extract list</code> prints it in the <code>decl_span</code> column with an <code>OVR</code> flag where it overshoots, and <code>Archive::read_entry_declared_span</code> reproduces the window. Nothing parses against it: <code>Entry::size_sectors</code> / <code>size_bytes</code>, read by <code>Archive::read_entry</code>, is the one view that parses.</p>
+      <aside class="callout callout-trap"><p class="callout-title">Trap: <code>toc[p+5] - toc[p+2]</code> is not a start LBA</p><p>That subtraction is a size in sectors. Used as a start LBA it collapses to a small offset inside the file's first block, and about 80% of entries read the same few low-LBA byte ranges.</p></aside>
+
+      <h3 id="readings-that-only-exist-in-an-over-read-window">Readings that only exist in an over-read window</h3>
+      <p>A window that runs past an entry appends its neighbours, and a parser pointed at it finds structure that belongs to them. These four readings are artifacts of that and do not hold on an entry's own sectors.</p>
+      <ul class="bullets">
+        <li id="the-prescript-prefixed-asset-table-was-an-over-read"><strong>The prescript-prefixed asset table.</strong> A <code>scene_scripted_asset_table</code> was a descriptor table at a <code>0x800</code>-aligned offset inside an entry that led with an event prescript. Each such offset is a sector boundary that is the next entry's start LBA, so the table is the neighbour's ordinary offset-0 table. On their own sectors there are 88 bare tables and zero scripted ones; the carriers classify as event-script prescripts. The <code>0x1000</code> variant aliases the entry two rows later (<a href="scene-v12-table.html#embedded-man-over-read">scene v12 table</a>).</li>
+        <li><strong>Overlay identity by pointer resolution.</strong> The static-overlay map cross-checks a base by how many of an image's own LUI+ADDIU self-pointers resolve inside it. A longer window widens the acceptance range <em>and</em> adds a neighbour's code. On its own sectors PROT 0901 carries three such pairs, not nine.</li>
+        <li><strong>"Shifted copy" between adjacent entries.</strong> <code>0900[0x2800:0x5000] == 0901[0x0:0x2800]</code> does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is <code>0x2800</code> bytes and 0901 begins exactly <code>0x2800</code> past its start, so the equality compares entry 0901 with itself.</li>
+        <li><strong>A length floor calibrated on the window.</strong> PROT 0895 (<code>init.pak</code>) is 75 sectors (<code>0x25800</code>), not <code>0x30000</code>; all four publisher-logo TIMs sit inside it.</li>
+      </ul>
+
+      <h3 id="re-keying-over-read-coordinates">An (entry, offset) pair is a coordinate only if the offset is inside the entry</h3>
+      <p>This is the family to check first when an asset stops resolving. A constant of the form "asset X lives at PROT <code>N</code> offset <code>K</code>" that was measured inside an over-read window can have <code>K</code> past entry <code>N</code>'s real end. The pair still names a real place on the disc, but not the entry it says. Re-keying it to the entry whose own sectors hold those bytes changes no byte and fixes the read.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Over-read coordinate</th><th>Real coordinate</th><th>Parser</th></tr></thead>
         <tbody>
-          <tr><td>Kingdom bundle at PROT <code>0085</code> / <code>0244</code> / <code>0391</code></td><td><code>0086</code> / <code>0245</code> / <code>0392</code></td><td>The 7-asset table is at offset 0 of the next entry, not "at <code>0x1800</code> of the prescript entry"</td></tr>
-          <tr><td>Battle-form atlases at PROT <code>1204</code> <code>0x25804 + k&times;0x8224</code>, seven, last truncated</td><td>PROT <code>1205</code> <code>4 + k&times;0x8224</code>, <strong>eight</strong></td><td><code>0x25800</code> is 1204's exact length; the window stopped between atlases 6 and 7</td></tr>
-          <tr><td>Title TIM at PROT <code>0888</code> <code>0x1AA28</code> with "duplicates" in 0889 / 0890</td><td>PROT <code>0890</code> <code>0x14228</code>, one copy</td><td>All three resolve to the same absolute offset</td></tr>
+          <tr><td>World-map kingdom bundle at PROT <code>0085</code> / <code>0244</code> / <code>0391</code></td><td><code>0086</code> / <code>0245</code> / <code>0392</code></td><td><code>kingdom_bundle</code> (<code>crates/scene-formats</code>)</td></tr>
+          <tr><td>Battle-form character atlases at PROT <code>1204</code> offset <code>0x25804 + k&times;0x8224</code>, seven, the last truncated</td><td>PROT <code>1205</code> offset <code>4 + k&times;0x8224</code>, <strong>eight</strong>, none truncated</td><td><code>battle_char_pack</code> (<code>crates/actor-formats</code>)</td></tr>
+          <tr><td>Title TIM at PROT <code>0888</code> <code>0x1AA28</code>, with duplicates at <code>0889</code> <code>0x19A28</code> and <code>0890</code> <code>0x14228</code></td><td>PROT <code>0890</code> <code>0x14228</code>, one copy</td><td><code>title_pak</code> (<code>crates/ui-formats</code>)</td></tr>
         </tbody>
-      </table>
-      <p>Other artefacts of the over-read: the "prescript-prefixed asset table" (a neighbour's offset-0 table), inflated overlay self-pointer ratios (PROT 0901 has three, not nine), "shifted copy" claims between 0900 and 0901, and an <code>init.pak</code> detector that demanded <code>0x30000</code> bytes of a 75-sector entry. Two checks make a coordinate trustworthy: offset + length fits inside the entry, and the payload's own framing terminates inside it.</p>
+      </table></div>
+      <p>What each over-read looked like:</p>
+      <ul class="bullets">
+        <li><strong>Kingdom bundle.</strong> The bundle's 7-asset table appeared to be "at <code>0x1800</code> of the prescript entry". It is at offset 0 of the next entry.</li>
+        <li><strong>Battle-form atlases.</strong> <code>0x25800</code> is 1204's exact length, so <code>0x25804</code> is 1205 offset <code>4</code>. The window ended between atlas 6 and 7, so the eighth atlas was invisible and its CLUT row (496) read as "intentionally skipped".</li>
+        <li><strong>Title TIM.</strong> All three expressions resolve to the same absolute offset. A whole-archive byte scan for the TIM header finds one hit.</li>
+      </ul>
+      <p>Two properties make the corrected form checkable, and the disc-gated tests for those modules assert both. The offset plus the asset's length must fit inside the entry. A payload's own framing (a streaming chunk chain, a descriptor count in the header) must terminate inside the entry and not run to the buffer end. A constant that needs a wider buffer than its entry is naming the wrong entry.</p>
       <p>The falsified readings themselves are catalogued on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
     </div>
   </details>

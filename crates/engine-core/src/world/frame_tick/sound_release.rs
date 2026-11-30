@@ -65,7 +65,13 @@ impl World {
         // (`113` hblanks) and the re-attach `FUN_80026478` on four frames in
         // a row.
         // REF: FUN_800243F0, FUN_8001E54C
-        if !was_installing && self.audio.bgm_swap.installing() {
+        // Only a frame the model prices pays it: an install while the model
+        // is off (a retail-compare seed's replay, which turns the model on
+        // for the film after it) is no later frame's, so it arms nothing.
+        // Armed anyway, the replayed `nilboa` `P2[7]` install of `2028` was
+        // paid on the film's second frame (`630` hblanks, step `3`), beside
+        // the `0xA` commit's own install that retail pays at vsync `32`.
+        if !was_installing && self.audio.bgm_swap.installing() && self.toggles.field_frame_cost {
             self.audio.bgm_install_price_frames = if was_stalled { 2 } else { 1 };
         }
         if tick == legaia_engine_system::sound_state::BgmSwapTick::Install {

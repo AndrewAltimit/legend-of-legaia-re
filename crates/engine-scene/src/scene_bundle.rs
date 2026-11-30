@@ -41,15 +41,18 @@ use crate::scene::{Scene, SceneEntry};
 /// with the prescript and the table sits at a 0x800-aligned offset past
 /// the records.
 ///
-/// `V12Embedded` = a `Class::SceneV12Table` entry whose v12 runtime-fixup
-/// header wins the classifier at offset 0, but which carries a MAN-bearing
-/// `scene_asset_table` embedded at a 0x800-aligned offset (canonically
-/// `0x1000`) inside the same entry. This is how the v12-family dungeon
-/// bundles (`rikuroa`, `dolk2`) ship their MAN - they have no first-class
-/// `SceneAssetTable` / `SceneScriptedAssetTable` sibling. Descriptor
-/// offsets remain file-relative against the entry's EXTENDED footprint, so
-/// `table_offset` + `data_offset` addresses the payload the same way the
-/// scripted variant does. See [`docs/formats/scene-v12-table.md`].
+/// `V12Embedded` = a `Class::SceneV12Table` (`.PCH`) entry whose bytes,
+/// past the v12 header that wins the classifier at offset 0, hold a
+/// MAN-bearing `scene_asset_table` at a 0x800-aligned offset; its descriptor
+/// offsets are relative to that table, so `table_offset + data_offset`
+/// addresses a payload as in the scripted variant. A `.PCH` embeds no such
+/// table: the ones the superseded entry size showed at `0x1000` in
+/// extraction `0076` / `0164` are the next scene's own base+3 bundle
+/// (`0078` / `0166`) over-read, and `dolk2` / `rikuroa`, whose base+3
+/// bundle carries no MAN, take theirs from a streaming entry
+/// ([`streaming_man_payloads`]). The variant stays as a last resort for an
+/// entry read with its over-reading footprint (`docs/formats/scene-v12-table.md`,
+/// "The embedded MAN at `0x1000` is an extended-footprint over-read").
 #[derive(Debug, Clone)]
 pub enum BundleSource<'a> {
     Plain {

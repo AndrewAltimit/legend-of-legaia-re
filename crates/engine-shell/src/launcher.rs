@@ -1426,6 +1426,12 @@ pub enum OptionRow {
     WindowSize,
     /// Show the picture at a whole multiple of 320x240 only.
     WholeStepScale,
+    /// Widescreen: the 3D view's shape (`OptionsState::view_aspect`).
+    Aspect,
+    /// The internal render resolution (`OptionsState::render_scale`).
+    RenderScale,
+    /// Scripted scenes at 4:3 while the rest is widened.
+    PillarboxCutscenes,
     Theme,
     EnhancedLighting,
     TimeOfDay,
@@ -1443,6 +1449,8 @@ pub enum OptionRow {
     MusicVolume,
     SfxVolume,
     MonoDownmix,
+    /// Hold the game still while its window is not focused.
+    PauseOnFocusLoss,
     /// How far the controller's stick goes before it holds a direction.
     StickDeadZone,
     EntryPulse,
@@ -1475,11 +1483,14 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 48] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 52] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
     (None, OptionRow::WholeStepScale),
+    (None, OptionRow::Aspect),
+    (None, OptionRow::RenderScale),
+    (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::Theme),
     (None, OptionRow::CameraDistance),
     (None, OptionRow::PsxRender),
@@ -1500,6 +1511,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 48] = [
     (None, OptionRow::SmartMonsters),
     (None, OptionRow::ArtsSavedList),
     (None, OptionRow::ReduceFlashing),
+    (None, OptionRow::PauseOnFocusLoss),
     (None, OptionRow::StickDeadZone),
     (Some("Gameplay tweaks"), OptionRow::ShinySeru),
     (None, OptionRow::FleeExp),
@@ -1599,6 +1611,24 @@ fn preset_of(
     legaia_engine_session::look_and_feel::look_and_feel(opts, &s.switches).label()
 }
 
+/// The *Aspect* row's value as shown.
+fn aspect_label(a: legaia_engine_camera::widescreen::ViewAspect) -> &'static str {
+    match a {
+        legaia_engine_camera::widescreen::ViewAspect::MatchWindow => "Match window",
+        legaia_engine_camera::widescreen::ViewAspect::Original => "4:3 (original)",
+        other => other.label(),
+    }
+}
+
+/// The *Resolution* row's value as shown.
+fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'static str {
+    match r {
+        legaia_engine_camera::widescreen::RenderScale::Window => "Window",
+        legaia_engine_camera::widescreen::RenderScale::Native => "Native 240p",
+        other => other.label(),
+    }
+}
+
 impl OptionRow {
     /// Whether the preset speaks for the row: everything but the window and
     /// the sound levels, which are the player's machine and not a look.
@@ -1614,6 +1644,9 @@ impl OptionRow {
             Self::Fullscreen => "Fullscreen",
             Self::WindowSize => "Window size",
             Self::WholeStepScale => "Pixel-exact scaling",
+            Self::Aspect => "Aspect",
+            Self::RenderScale => "Resolution",
+            Self::PillarboxCutscenes => "Pillarbox cutscenes",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
             Self::TimeOfDay => "Time of day",
@@ -1631,6 +1664,7 @@ impl OptionRow {
             Self::MusicVolume => "Music volume",
             Self::SfxVolume => "Sound effects volume",
             Self::MonoDownmix => "Mono output",
+            Self::PauseOnFocusLoss => "Pause when not focused",
             Self::StickDeadZone => "Stick dead zone",
             Self::EntryPulse => "Living ground pulse",
             Self::SmoothMotion => "Smooth motion",
@@ -1678,6 +1712,18 @@ impl OptionRow {
                 "Keep the picture at a whole multiple of 320x240, so every pixel is one \
                  size. Off: a window just short of a step shows that step shrunk to fit."
             }
+            Self::Aspect => {
+                "Widescreen: more of the world at the sides, menus and text kept 4:3. \
+                 Match window fills the window."
+            }
+            Self::RenderScale => {
+                "Pixels the picture is drawn with: the window's size, or the \
+                 PlayStation's 240 lines (Native) and whole steps of it."
+            }
+            Self::PillarboxCutscenes => {
+                "Play scripted scenes at 4:3 with black bars while the rest of the game \
+                 stays widened. The bars ease in as a scene starts and out after."
+            }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
                  follow your desktop, or always light or dark."
@@ -1723,6 +1769,10 @@ impl OptionRow {
             Self::StickDeadZone => {
                 "How far a controller's stick moves before it walks or moves a cursor. \
                  Higher ignores a worn stick's drift; lower answers a lighter push."
+            }
+            Self::PauseOnFocusLoss => {
+                "Hold the game still while you are in another window. Off (the \
+                 default) keeps it running, for streaming."
             }
             Self::MonoDownmix => {
                 "Mix everything, voices and movies included, down to one channel for \
@@ -1883,10 +1933,12 @@ impl OptionRow {
                 | Self::MusicVolume
                 | Self::SfxVolume
                 | Self::MonoDownmix
+                | Self::PauseOnFocusLoss
                 | Self::StickDeadZone
                 | Self::Fullscreen
                 | Self::WindowSize
                 | Self::WholeStepScale
+                | Self::RenderScale
                 | Self::Theme
         )
     }
@@ -1906,6 +1958,9 @@ impl OptionRow {
                 format!("{}x{}", 320 * k, 240 * k)
             }
             Self::WholeStepScale => on_off(opts.integer_scale),
+            Self::Aspect => aspect_label(opts.view_aspect).to_string(),
+            Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
+            Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
             Self::LampShadows => on_off(opts.light_shadows),
@@ -1921,6 +1976,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume.to_string(),
             Self::SfxVolume => opts.sfx_volume.to_string(),
             Self::MonoDownmix => on_off(opts.downmix_mono),
+            Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
             Self::EntryPulse => on_off(!s.switches.no_entry_pulse),
             Self::SmoothMotion => on_off(!s.switches.no_smooth_motion),
@@ -1972,12 +2028,14 @@ impl OptionRow {
             | Self::Fullscreen
             | Self::WindowSize
             | Self::WholeStepScale
+            | Self::RenderScale
             | Self::Theme
             | Self::TimeOfDay
             | Self::MasterVolume
             | Self::MusicVolume
             | Self::SfxVolume
             | Self::MonoDownmix
+            | Self::PauseOnFocusLoss
             | Self::StickDeadZone
             | Self::Retail => None,
             _ => {
@@ -2008,7 +2066,9 @@ impl OptionRow {
             | H::CheatMaxAp
             | H::CheatEncounters
             | H::ReloadPack
-            | H::Screenshot => {
+            | H::Screenshot
+            | H::QuickSave
+            | H::QuickLoad => {
                 return None;
             }
         })
@@ -2076,6 +2136,9 @@ impl OptionRow {
             Self::Theme => opts.ui_theme = o.ui_theme,
             Self::WindowSize => opts.window_scale = o.window_scale,
             Self::WholeStepScale => opts.integer_scale = o.integer_scale,
+            Self::Aspect => opts.view_aspect = o.view_aspect,
+            Self::RenderScale => opts.render_scale = o.render_scale,
+            Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
             Self::LampShadows => opts.light_shadows = o.light_shadows,
@@ -2091,6 +2154,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume = o.bgm_volume,
             Self::SfxVolume => opts.sfx_volume = o.sfx_volume,
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
+            Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::EntryPulse => w.no_entry_pulse = d.no_entry_pulse,
             Self::SmoothMotion => w.no_smooth_motion = d.no_smooth_motion,
@@ -2146,6 +2210,9 @@ impl OptionRow {
             }
             Self::Fullscreen => opts.fullscreen ^= true,
             Self::WholeStepScale => opts.integer_scale ^= true,
+            Self::Aspect => opts.view_aspect = opts.view_aspect.stepped(dir),
+            Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
+            Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -2198,6 +2265,7 @@ impl OptionRow {
             Self::MusicVolume => opts.bgm_volume = step(opts.bgm_volume),
             Self::SfxVolume => opts.sfx_volume = step(opts.sfx_volume),
             Self::MonoDownmix => opts.downmix_mono ^= true,
+            Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::EntryPulse => s.switches.no_entry_pulse ^= true,
             Self::SmoothMotion => s.switches.no_smooth_motion ^= true,
@@ -3272,6 +3340,9 @@ mod tests {
             SkipLoadPauses => "play-skip-load-pauses",
             InstantControls => "play-instant-controls",
             WholeStepScale => "play-integer-scale",
+            Aspect => "play-view-aspect",
+            RenderScale => "play-render-scale",
+            PillarboxCutscenes => "play-pillarbox-cutscenes",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
             Fullscreen => "play-fullscreen",
@@ -3290,6 +3361,7 @@ mod tests {
             MusicVolume => "play-bgm-volume",
             SfxVolume => "play-sfx-volume",
             MonoDownmix => "play-downmix-mono",
+            PauseOnFocusLoss => "play-pause-on-blur",
             StickDeadZone => "play-stick-dead-zone",
             EntryPulse => "play-entry-pulse",
             SmartMonsters => "play-smart-monsters",

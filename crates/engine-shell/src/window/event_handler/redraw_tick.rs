@@ -159,7 +159,12 @@ impl PlayWindowApp {
             self.panel_pad_edge(edge);
             self.prev_pad = held_pad;
         }
-        let run_ticks = if self.cutscene.is_some() || panel_holds {
+        // *Pause when not focused* holds the world as the panel does, and
+        // keeps saying so on the notice line (a stream shows the window).
+        if self.focus_paused {
+            self.show_notice("Paused: click the window to play".to_string());
+        }
+        let run_ticks = if self.cutscene.is_some() || panel_holds || self.focus_paused {
             0
         } else {
             ticks

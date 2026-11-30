@@ -141,6 +141,27 @@
   </div>
 </section>
 
+<section class="doc-section" id="using">
+  <h2>How to use the workbench</h2>
+  <p>An <a href="../guides/expansion-packs.html">expansion pack</a> is new content for the port: battles, quests, dialogue, maps and game modes, described in text files and bundled as one <code>.lxpack</code>. The workbench edits such a pack with forms, a tile painter and a 3D preview. You need your own disc image, because the pickers list the disc's monsters, items, scenes and music.</p>
+  <ol class="steps steps-vertical">
+    <li><b>Pick your disc.</b><span>The workbench reads its monsters, items, scenes and music for the pickers. Nothing is uploaded, and no name from the disc is written into the pack: a picker writes the coordinate (<code>{ kind = "monster", id = 109 }</code>), never the name beside it.</span></li>
+    <li><b>Start from something.</b><span>Load the sample pack (the project's example pack, written to learn from), a <code>.lxpack</code>, a pack folder of your own, or start a new pack: empty, from the minimal template, or as a clone of the sample pack.</span></li>
+    <li><b>Edit section by section.</b><span>There is one tab per file of the pack. Undo and redo cover the whole pack, and <strong>Find</strong> lists every place an id or a retail coordinate is used.</span></li>
+    <li><b>Lay out a map.</b><span>Paint tiles, place spawns, exits, trigger and encounter zones, props and NPCs, and turn on <strong>Heights</strong> to see which cells the floor slopes across. The detail layer under the painter dresses the floor: decorations, scatter brushes, edge runs, decals, animated materials, lights, fog and particles. For an outdoor map, the <strong>Terrain</strong> box and the <strong>Sculpt</strong> tool shape hills, ridges and a shoreline.</span></li>
+    <li><b>See it in 3D.</b><span>The 3D preview rebuilds a moment after each edit, with walls, zones, triggers, spawns and NPCs as see-through volumes; a click in 3D selects the tile in the painter.</span></li>
+    <li><b>Play it.</b><span><strong>Play this map</strong> opens the map you are editing in a play tab, with the game's own controls. With <strong>Live</strong> ticked every edit goes to the open play tab as it is made.</span></li>
+    <li><b>Share it.</b><span><strong>Share</strong> opens a panel over the pack: its identity, a comparison with an older <code>.lxpack</code>, a download of the editable sources as a <code>.zip</code>, and <strong>Add to play library</strong>, which installs the pack for the play page.</span></li>
+  </ol>
+  <h3 id="using-safety">What you can rely on</h3>
+  <ul class="bullets">
+    <li><strong>Nothing is lost when the tab closes.</strong> The working pack autosaves in the browser.</li>
+    <li><strong>Untouched files stay untouched.</strong> A file you did not edit exports as the bytes it was loaded from, comments included.</li>
+    <li><strong>A pack you open is checked first.</strong> Opening an <code>.lxpack</code>, or dropping one or a pack folder anywhere on the page, runs the <a href="../formats/expansion-pack.html#sharing-and-trust">import gates</a> before anything is parsed. A refusal names its gate and what it means (&ldquo;It needs a newer engine than this one&rdquo;, &ldquo;Packs are data only: ...&rdquo;), and the session keeps the pack it had.</li>
+  </ul>
+  <p>The step-by-step walkthrough is <a href="../guides/making-expansion-packs.html">making an expansion pack</a>; each tab and section heading of the workbench also carries a <strong>?</strong> with help for that part.</p>
+</section>
+
 <style>
   .wb { max-width: none; }
   .wb-header { margin-bottom: 0.6rem; }
