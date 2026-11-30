@@ -119,3 +119,53 @@ fn the_range_metric_is_the_retail_metric() {
     }
     assert!(inside > 2000 && outside > 2000, "{inside} {outside}");
 }
+
+/// The metric's head (`0x8004E2F4..0x8004E340`): the battle-end byte
+/// `0x8007BD71` anything but `0xFF` (a wipe or an escape stored `0xFE`, or
+/// the reset `0` of a battle being torn down), or either slot `>= 8` (the
+/// all-target sentinel `8` among them), answers out of range (`1`) ahead of
+/// every read. Held to `World::battle_range_metric`, whose end signal is
+/// `battle.end`.
+#[test]
+fn the_range_metric_head_is_the_worlds() {
+    use legaia_engine_battle_vm::battle_action::BattleEndCause;
+    use legaia_engine_core::world::World;
+    use legaia_save::Party;
+    differential!(scus(METRIC));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.stub_outside = Some((METRIC, 0x8004_E568));
+    let mut w = World::new();
+    w.load_party(Party::zeroed(3));
+    w.enter_battle(3, 5);
+    let mut rng = Rng(0x5241_4E47);
+    let (mut ended, mut far) = (0, 0);
+    for round in 0..4000 {
+        let signal = [0xFFu8, 0xFE, 0, 1][rng.below(4) as usize];
+        let (a, t) = match rng.below(3) {
+            0 => (8 + rng.below(0xF8) as u8, rng.below(8) as u8),
+            1 => (rng.below(8) as u8, 8 + rng.below(0xF8) as u8),
+            _ => (rng.below(8) as u8, rng.below(8) as u8),
+        };
+        if signal == 0xFF && a < 8 && t < 8 {
+            continue;
+        }
+        cpu.mem.wr8(BATTLE_END, signal);
+        assert_eq!(
+            cpu.call(METRIC, &[u32::from(a), u32::from(t)]),
+            Stop::Returned,
+            "round {round}"
+        );
+        w.battle.end = (signal != 0xFF).then_some(BattleEndCause::MonsterWipe);
+        assert_eq!(
+            cpu.regs.r[V0] as u16,
+            w.drive_battle_range_metric(a, t),
+            "round {round}: signal {signal:#x} slots {a} {t}"
+        );
+        ended += usize::from(signal != 0xFF);
+        far += usize::from(signal == 0xFF);
+    }
+    assert!(ended > 1000 && far > 300, "{ended} {far}");
+}

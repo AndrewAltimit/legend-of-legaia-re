@@ -1496,6 +1496,11 @@ impl World {
     pub fn drive_battle_separation_radius(&self, slot: usize) -> i16 {
         self.battle_separation_radius(slot)
     }
+
+    /// [`Self::battle_range_metric`], for the range metric's differential.
+    pub fn drive_battle_range_metric(&self, attacker: u8, target: u8) -> u16 {
+        self.battle_range_metric(attacker, target)
+    }
 }
 
 #[cfg(test)]
