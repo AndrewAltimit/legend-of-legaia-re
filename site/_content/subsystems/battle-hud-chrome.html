@@ -6,13 +6,14 @@
 
 <section class="doc-section" id="pages">
   <h2>Where this page sits</h2>
-  <p>The battle HUD is documented on two pages. The first is the tour and stands alone; this one is reference.</p>
+  <p>The battle HUD is documented on these pages. The first is the tour and stands alone; the others are reference.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td><a href="battle-hud.html">Battle HUD</a></td><td>The tour: what the HUD is, the screen layout, the draw pipeline, the placement-record and widget-class table layouts, the message and intro banners, the item and magic windows, the Arts banner and the port&rsquo;s HUD model.</td></tr>
       <tr><td><strong>Screen chrome</strong> (this page)</td><td>The plates, plaques, readouts and chips piece by piece; the per-phase rule and every sub-draw step&rsquo;s glide; the action phase&rsquo;s plates and combo cluster; the target-select plaque and the enemy target strip.</td></tr>
+      <tr><td><a href="battle-hud-tables.html">Tables, banners and windows</a></td><td>The placement and widget-class tables, the banners, the item and magic windows and the Arts banner.</td></tr>
     </tbody>
   </table>
   </div>
@@ -250,7 +251,7 @@ plate     = (rec.x - 8, rec.y - 6),  size (rec.w + 16, 20)</code></pre>
 <p>A boss special is such an action: <code>cort_mystic_circle_mid_cast</code>, <code>cort_evil_seru_magic_mid_cast</code> and <code>zeto_big_wave_mid_cast</code> hold <code>0x70</code> / <code>0x6F</code> with Cort&rsquo;s or Zeto&rsquo;s <code>+0x1DD</code> at <code>8</code> and all three panels up.</p>
 <p class="provenance">Port: <code>battle_panels_visible</code> keeps them open below <code>0x52</code> and across <code>0x68..=0x71</code>.</p>
 <p>So a party member&rsquo;s magic cast on the whole party keeps them parked at the seed: <code>orb_summon_mid_cast</code> holds <code>ctx[+0x18] = 0</code> with Orb&rsquo;s <code>+0x1DD</code> at <code>8</code>.</p>
-<p>A cast module can raise them itself. PROT 0911 (Orb) arm 9&rsquo;s pass calls <code>FUN_801D8DE8(6, 0)</code>, then <code>(0x4E + i, 0)</code> for each further member, and stores <code>ctx[+0x18] = 6</code> (<code>0x801F7E64..0x801F7ED4</code>): the panels glide up under the heal, in place of the readout bar, and the HP readout counts up in them; the Done hold closes them like the openers&rsquo; (<a href="cast-module.html#stagers">cast-module.md</a>).</p>
+<p>A cast module can raise them itself. PROT 0911 (Orb) arm 9&rsquo;s pass calls <code>FUN_801D8DE8(6, 0)</code>, then <code>(0x4E + i, 0)</code> for each further member, and stores <code>ctx[+0x18] = 6</code> (<code>0x801F7E64..0x801F7ED4</code>): the panels glide up under the heal, in place of the readout bar, and the HP readout counts up in them; the Done hold closes them like the openers&rsquo; (<a href="cast-module-internals.html#stagers">cast-module.md</a>).</p>
 <p>PROT 0919 (Spoon) and PROT 0930 (Horn) make the same calls on their heal arms (<code>0x801F83E4..0x801F8450</code>, Horn&rsquo;s arm <code>0xA</code> at <code>0x801F7BF0..0x801F7C5C</code>): Horn&rsquo;s film holds the panel through arm <code>0xB</code>, its HP tally counting up.</p>
 <p>The seed&rsquo;s plate routine <code>FUN_801E6D84</code> also opens the target plaque (record 81) for a monster target, except for Theeder, Zenoir and Mushura (<code>0x82</code> / <code>0x86</code> / <code>0x8D</code>), which it sends down its row arm whatever their target byte (<code>0x801E6E4C..0x801E6E68</code>).</p>
 <p>An every-enemy code <code>9</code> opens it on the census&rsquo;s lone survivor <code>ctx[+0x24B]</code>, the record&rsquo;s name pointer that seat&rsquo;s <code>+0x1BC</code> (<code>0x801E6FC8..0x801E7008</code>), and the record keeps that name whatever the target byte reads later: Viguro&rsquo;s arm 10 writes the code back, and retail&rsquo;s film holds <code>Gobu Gobu</code> to the Done band.</p>
