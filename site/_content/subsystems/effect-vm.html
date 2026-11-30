@@ -242,6 +242,7 @@
   <ul class="bullets">
     <li><strong>Waits drain at retail's per-frame rate.</strong> The part tick subtracts the frame factor times the rate byte from the wait each frame, so a wait of <code>v</code> holds <code>v</code> frames.</li>
     <li><strong>Lanes grow from the frame after the spawn.</strong> The ramp envelope runs from the part tick's tail, which the spawn's own first VM step does not reach. Captures read the lane at exactly <code>0x66</code> per elapsed frame, so the cone takes <code>0x28</code> frames to open.</li>
+    <li><strong>The tail waits on the draw kind.</strong> The part tick runs it only for a part with a non-zero draw kind, so a transform node that runs op <code>0x0A</code> grows nothing.</li>
     <li><strong>The model draw applies the part's scale and colour word.</strong> The aura's op <code>0x0C</code> writes an additive colour word at full level; op <code>0x0D</code>'s level rate takes the level to 0 over <code>0x20</code> frames and back to full over the last <code>0x0B</code>.</li>
   </ul>
 </section>

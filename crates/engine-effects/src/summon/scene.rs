@@ -733,6 +733,16 @@ fn seed_part(p: &SummonPart, record_bytes: &[u8], origin: [i16; 3]) -> Option<Su
     if let Some(mode) = RenderMode::from_model_sel(p.model_sel) {
         state.move_submode = mode.raw();
     }
+    // The draw kind `+0x56`: the seater leaves a library mesh on the spawn
+    // descriptor's kind `5` and clears it for a transform node and the two
+    // special records (`sh zero,0x56` at `0x80021BE4` / `0x80021CE8` /
+    // `0x80021D0C`). The part tick's clip tail waits on it
+    // (`vdf_morph::part_clip_tick`). Retail's envelope-running battle parts
+    // read kind `5` on mode `1` when the interpreter resumes a strike state
+    // (`battle_jou_gimard_v3_strike`).
+    state.move_substate = legaia_engine_vm::move_vm::SpawnSubmode::classify(p.model_sel as u16)
+        .draw_kind_and_mode()
+        .0;
     Some(SummonPartRuntime {
         model_sel: p.model_sel,
         reserved: p.reserved,

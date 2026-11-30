@@ -478,10 +478,8 @@ impl World {
                 };
                 for i in seated {
                     let part = &mut scene.parts[i];
-                    if !part.finished
-                        && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                    {
-                        vm::vdf_morph::envelope_tick_actor(&mut part.state, ratio * fx_pass);
+                    if !part.finished {
+                        vm::vdf_morph::part_clip_tick(&mut part.state, ratio * fx_pass);
                     }
                     self.integrate_battle_part_cycler(part, ratio * fx_pass);
                 }
@@ -676,10 +674,8 @@ impl World {
             // `FUN_800204F8` (`jal` at `0x80022EF4`) like any other.
             for i in seated {
                 let part = &mut scene.parts[i];
-                if !part.finished
-                    && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                {
-                    vm::vdf_morph::envelope_tick_actor(&mut part.state, step);
+                if !part.finished {
+                    vm::vdf_morph::part_clip_tick(&mut part.state, step);
                 }
                 // And the mode-3 arm, on the rates the seater's run stored,
                 // by the battle pass's own step.
@@ -772,10 +768,8 @@ impl World {
             // step - grows nothing: the captures read `0x66 * N` at wait
             // `0x278 - 8 * N`.
             for part in &mut scene.parts {
-                if !part.finished
-                    && part.state.flags & vm::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE != 0
-                {
-                    vm::vdf_morph::envelope_tick_actor(&mut part.state, fx_step);
+                if !part.finished {
+                    vm::vdf_morph::part_clip_tick(&mut part.state, fx_step);
                 }
             }
         }

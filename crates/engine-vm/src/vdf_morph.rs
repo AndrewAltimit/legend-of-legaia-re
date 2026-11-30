@@ -116,6 +116,33 @@ pub fn actor_morph_lanes(state: &crate::move_vm::ActorState) -> Vec<(u8, u16)> {
         .collect()
 }
 
+/// The part tick's clip tail for a move-VM part: what `FUN_80021DF4` runs
+/// after the VM call and the mode arms (`0x80022EE4..0x80022EF8`).
+///
+/// The tail is gated on the draw kind: `lhu v0,0x56(s5)` / `beq v0,zero`
+/// skips `FUN_800204F8` for a part whose `+0x56` is zero - a transform node
+/// (the seat `FUN_80021B04` clears it, `0x80021BE4`) or a body the battle
+/// maintenance pass hid (`0x8004D670`). Inside, `FUN_800204F8` runs the ramp
+/// envelope `FUN_80020740` on the `+0x10` bit `0x1000` (`0x80020508..
+/// 0x8002051C`) and then the clip cursor on `+0x5C > 0` (`0x80020524..`).
+/// No move-VM op sets a clip (op `0x3C` only clears `+0x5C`, `0x80023CCC`),
+/// so the cursor half is the actor tick's
+/// ([`crate::move_buffer::cursor_advance`]).
+///
+/// So op `0x0A`'s bit alone does not grow a part's lanes: a part on draw
+/// kind `0` keeps them where they stand.
+///
+/// PORT: FUN_80021DF4 (the clip tail gate, `0x80022EE4..0x80022EF8`)
+/// PORT: FUN_800204F8 (the envelope arm, `0x80020508..0x8002051C`)
+pub fn part_clip_tick(state: &mut crate::move_vm::ActorState, frame_delta: u8) {
+    if state.move_substate == 0
+        || state.flags & crate::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE == 0
+    {
+        return;
+    }
+    envelope_tick_actor(state, frame_delta);
+}
+
 /// Run the retail ramp envelope (`FUN_80020740`,
 /// [`crate::move_buffer::envelope_tick`]) over a move-VM part's morph
 /// lanes, bridging the [`crate::move_vm::ActorState`] overlap storage into
@@ -245,6 +272,42 @@ mod tests {
         assert!(
             weights.windows(2).any(|w| w[0].0 == 0 && w[1].0 > 0),
             "LANE0_SNAP_DOWN recycles the pulse: {weights:x?}"
+        );
+    }
+
+    /// The part tick's clip tail runs the envelope only on a non-zero draw
+    /// kind `+0x56` (`0x80022EE4..0x80022EF8`): op `0x0A`'s bit alone grows
+    /// nothing on a transform node.
+    #[test]
+    fn the_part_clip_tail_waits_on_the_draw_kind() {
+        use crate::move_buffer::STATUS_FLAG_ENVELOPE_ACTIVE;
+        use crate::move_vm::{ActorState, StepResult};
+
+        struct NullHost;
+        impl crate::move_vm::MoveHost for NullHost {}
+
+        let bc: Vec<u16> = vec![0x0A, 0x0000, 0x0001, 0x000A, 0x0800, 0x0800, 0x08];
+        let mut st = ActorState::new();
+        let mut host = NullHost;
+        while let StepResult::Advance = crate::move_vm::step(&mut host, &mut st, &bc) {}
+        assert_ne!(st.flags & STATUS_FLAG_ENVELOPE_ACTIVE, 0);
+        st.move_substate = 0;
+        part_clip_tick(&mut st, 1);
+        assert_eq!(keyframe_weight(&st, 0), 0, "draw kind 0: no tail");
+        st.move_substate = 5;
+        part_clip_tick(&mut st, 1);
+        assert!(
+            keyframe_weight(&st, 0) > 0,
+            "draw kind 5: the envelope runs"
+        );
+        let mut off = st.clone();
+        off.flags &= !STATUS_FLAG_ENVELOPE_ACTIVE;
+        let before = keyframe_weight(&off, 0);
+        part_clip_tick(&mut off, 1);
+        assert_eq!(
+            keyframe_weight(&off, 0),
+            before,
+            "bit 0x1000 clear: no envelope"
         );
     }
 
