@@ -252,8 +252,9 @@ file that owns no Incense.
 The port reproduces the carry-over within a running session. The window is
 `FieldLocomotion::walk_regen_window`, outside anything a save restores: the card load
 (`resume_card_load`, then `load_full`) does not touch it, and `World::begin_new_game` leaves it off
-its reset list. What was left keeps draining after a load or a New Game until the engine is
-restarted, and the wear-off notice still comes.
+its reset list on purpose. What was left keeps draining after a load or a New Game until the engine
+is restarted, and the wear-off notice still comes (`engine-save-state/tests/incense_window.rs` pins
+all three: a card load, a New Game, a fresh engine).
 
 ### Addresses
 

@@ -773,10 +773,19 @@ const PICK_SEATS: usize = 7;
 ///   taken as the maximum and then never equals itself, so it is not
 ///   appended, and the next seat walked beats it.
 /// - The draw `rand % (count + 1)` is taken whatever the keys hold
-///   (`jal 0x80056798` at `0x801DAD0C`), and the pick dispatches only when
-///   the seat it lands on holds a live key (`lhu v0,0x16c(v0); beq v0,zero`
-///   at `0x801DAEEC`). With every key spent the list is every seat and the
-///   draw lands on a spent one: `None`, the round's end.
+///   (`jal 0x80056798` at `0x801DAD0C`), and the result is stored into
+///   `ctx[+0x274]` with `ctx[+0x276] = 1` unconditionally
+///   (`0x801DAD60` / `0x801DAD6C`). The live-key test at `0x801DAEEC`
+///   (`lhu v0,0x16c(v0); beq v0,zero,0x801DB108`) only skips the pick's
+///   tail - the monster AI pick and the camera-variant word - and the action
+///   SM's turn start takes `ctx[+0x274]` without a key test
+///   (`0x801E2C50`). Retail ends a round on the turn count instead
+///   (`ctx[+0x1A]` against `ctx[+0x00] + ctx[+0x01] - ctx[+0x25]` at
+///   `0x801E679C..0x801E67C8`), so a draw that lands on a spent seat while
+///   turns remain is a turn: a second action, or a void turn on an empty
+///   seat (the Speed-overflow glitch). The engine returns `None` there and
+///   ends the round on it - see `docs/reference/glitches/items-and-equipment.md`
+///   for where the two part.
 fn initiative_tie_pick(key: impl Fn(usize) -> u16, mut rand: impl FnMut() -> u32) -> Option<u8> {
     let mut best = key(0);
     let mut list = [0u8; PICK_SEATS + 1];

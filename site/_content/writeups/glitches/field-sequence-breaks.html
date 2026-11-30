@@ -161,7 +161,7 @@
   <li><b>FUN_8001DCF8</b><span>The mode-entry reset writes a fixed list of globals; the Incense window is not on it.</span></li>
 </ol>
   <h3>What the port does</h3>
-  <p>The port reproduces the carry-over within a running session. The window is <code>FieldLocomotion::walk_regen_window</code>, outside anything a save restores: the card load (<code>resume_card_load</code>, then <code>load_full</code>) does not touch it, and <code>World::begin_new_game</code> leaves it off its reset list. What was left keeps draining after a load or a New Game until the engine is restarted, and the wear-off notice still comes.</p>
+  <p>The port reproduces the carry-over within a running session. The window is <code>FieldLocomotion::walk_regen_window</code>, outside anything a save restores: the card load (<code>resume_card_load</code>, then <code>load_full</code>) does not touch it, and <code>World::begin_new_game</code> leaves it off its reset list on purpose. What was left keeps draining after a load or a New Game until the engine is restarted, and the wear-off notice still comes (<code>engine-save-state/tests/incense_window.rs</code> pins all three: a card load, a New Game, a fresh engine).</p>
   <h3>Addresses</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>

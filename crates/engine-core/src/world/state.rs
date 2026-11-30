@@ -818,6 +818,11 @@ impl World {
         // The records tallies live in the window the New Game slate zeroes
         // (`FUN_8001DCF8`).
         self.party.record_tally = Default::default();
+        // Not reset: the Incense window `locomotion.walk_regen_window`.
+        // Retail's lives at `0x8007B600`, outside the saved window, and
+        // `FUN_8001DCF8`'s reset list leaves it, so the steps left carry into
+        // the new file (the "Incense file transfer"); only a console reset
+        // clears it. Pinned in `engine-save-state/tests/incense_window.rs`.
         // Retail's New Game party is Vahn alone (`0x80084594 = 1`, member
         // list `[0]`). A composition left by an earlier session - the scene
         // picker seats Vahn / Noa / Gala before the title's New Game on both
