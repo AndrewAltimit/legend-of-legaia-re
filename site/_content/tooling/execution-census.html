@@ -1,80 +1,385 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; execution census</div>
   <h1>Execution census: what retail actually runs</h1>
-  <p class="lede">The <a href="port-catalog.html">port catalog</a> counts the addresses someone has cited, and the <a href="retail-kernel-differential.html">differential</a> says which ported routines a test runs. Neither says what retail executes. The execution census resumes every retail save state in the R3000 interpreter, records each routine entry with its hit count and the branch directions it took, and ranks the result against what the project has cited, ported and compared.</p>
+  <p class="lede">The execution census answers one question: which routines of the original game ("retail") does play actually run, how often, and from how many situations? It resumes every retail save state in a CPU interpreter, counts each routine the game enters and each way its branches go, and sets the result against what the project has cited, ported and compared. The output is a set of ranked lists that say where the next piece of reverse engineering or testing should aim.</p>
 </header>
 
-<section class="doc-section" id="question" data-doc="contents,the-question">
-  <h2>The question</h2>
-  <p>For each routine retail enters during play, the census records its calls over the whole corpus (<code>hits</code>), how many distinct save states reached it (<code>states</code>), which code image it lives in (<code>scus</code>, an overlay <code>label:prot</code>, <code>kernel</code>, <code>bios</code>) and how many branch directions play takes there that no differential takes (<code>play_only</code>). Ranking by hits finds what runs every frame; ranking by states finds what every scene runs.</p>
+<section class="doc-section" id="at-a-glance" data-doc="-">
+  <h2>What it is for</h2>
+  <p>Two other instruments already count the project's coverage, and both count from the project's side:</p>
+  <ul class="bullets">
+    <li>The <a href="port-catalog.html">port catalog</a> is a census of the addresses someone has <em>cited</em>: dumped, documented, ported, live, compared.</li>
+    <li><a href="retail-kernel-differential.html#branch-coverage"><code>differential-coverage.py</code></a> says which ported routines a <a href="retail-kernel-differential.html">differential</a> test runs.</li>
+  </ul>
+  <p>Neither says what retail executes. A routine nobody has cited is absent from every list, and a routine that runs every frame ranks with one that runs once at boot. The execution census closes that gap: it runs retail from the save-state corpus and records every routine entry with a hit count, so the coverage work can aim at what play runs.</p>
+
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The save-state corpus feeds the retail-exec census, an R3000 interpreter with a scripted pad and a CD-ROM stand-in. It writes two raw tables per data directory, census.tsv and play-branches.tsv. The write-summary step folds them into four committed tables. The report joins those with the port catalog's collectors and the differential's branch table, and prints the lists (a), (a2), (a3), (a4), (b) and (c).">
+      <defs><marker id="xc-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="10" y="24" width="170" height="78" rx="4"/>
+      <text class="dg-label" x="95" y="50">Save-state corpus</text>
+      <text class="dg-sub" x="95" y="68">scenarios.toml rows</text>
+      <text class="dg-sub" x="95" y="84">that are retail truth</text>
+      <path class="dg-edge" d="M180 63 L226 63" marker-end="url(#xc-ah)"/>
+      <rect class="dg-node-accent" x="230" y="14" width="220" height="98" rx="4"/>
+      <text class="dg-label" x="340" y="38">retail-exec census</text>
+      <text class="dg-sub" x="340" y="56">R3000 interpreter, resumed</text>
+      <text class="dg-sub" x="340" y="72">at the saved pc; scripted pad,</text>
+      <text class="dg-sub" x="340" y="88">CD-ROM stand-in on the disc</text>
+      <path class="dg-edge" d="M450 63 L496 63" marker-end="url(#xc-ah)"/>
+      <rect class="dg-node" x="500" y="24" width="170" height="78" rx="4"/>
+      <text class="dg-label" x="585" y="50">Raw tables</text>
+      <text class="dg-sub" x="585" y="68">census.tsv</text>
+      <text class="dg-sub" x="585" y="84">play-branches.tsv</text>
+      <path class="dg-edge" d="M670 63 L706 63" marker-end="url(#xc-ah)"/>
+      <rect class="dg-node" x="710" y="14" width="160" height="98" rx="4"/>
+      <text class="dg-label" x="790" y="38">Committed summary</text>
+      <text class="dg-sub" x="790" y="56">routines, runs,</text>
+      <text class="dg-sub" x="790" y="72">arms, callers</text>
+      <text class="dg-sub" x="790" y="88">(--write-summary)</text>
+      <path class="dg-edge" d="M790 112 L790 160 L602 160 L602 206" marker-end="url(#xc-ah)"/>
+      <rect class="dg-node" x="10" y="210" width="220" height="98" rx="4"/>
+      <text class="dg-label" x="120" y="234">Port catalog collectors</text>
+      <text class="dg-sub" x="120" y="252">dumps, doc citations,</text>
+      <text class="dg-sub" x="120" y="268">PORT tags, ignore list,</text>
+      <text class="dg-sub" x="120" y="284">differential! declarations</text>
+      <rect class="dg-node" x="270" y="220" width="190" height="78" rx="4"/>
+      <text class="dg-label" x="365" y="246">Differential's</text>
+      <text class="dg-label" x="365" y="264">branch table</text>
+      <text class="dg-sub" x="365" y="282">branch-coverage.py --record</text>
+      <path class="dg-edge" d="M230 259 L266 259"/>
+      <path class="dg-edge" d="M460 259 L506 259" marker-end="url(#xc-ah)"/>
+      <rect class="dg-node-ok" x="510" y="210" width="360" height="98" rx="4"/>
+      <text class="dg-label" x="690" y="234">The lists</text>
+      <text class="dg-sub" x="690" y="252">(a) executed, never cited &middot; (a2) &middot; (a3) &middot; (a4)</text>
+      <text class="dg-sub" x="690" y="268">(b) executed and ported, driven narrowly</text>
+      <text class="dg-sub" x="690" y="284">(c) ported or documented, never executed</text>
+    </svg>
+    <figcaption>The top row needs a disc and the save states and writes its raw tables outside git. The bottom row reads only committed files, so the lists print without a disc. The interpreter is <code>retail-exec census</code> (<code>crates/retail-exec/src/census.rs</code>); the join and the report are <code>scripts/ci/execution-census.py</code>.</figcaption>
+  </figure>
+  <div class="dg-alt-narrow">
+    <ol class="bullets">
+      <li><strong>Save-state corpus.</strong> The <code>scripts/scenarios.toml</code> rows whose state is retail ground truth.</li>
+      <li><strong><code>retail-exec census</code>.</strong> The R3000 interpreter resumed at each state's saved <code>pc</code>, with a scripted pad and a CD-ROM stand-in reading the disc.</li>
+      <li><strong>Raw tables.</strong> <code>census.tsv</code> and <code>play-branches.tsv</code>, outside git.</li>
+      <li><strong>Committed summary.</strong> <code>--write-summary</code> folds the raw tables into four tables: routines, runs, arms, callers.</li>
+      <li><strong>The join.</strong> The report sets the summary against the port catalog's collectors (dumps, doc citations, PORT tags, the ignore list, <code>differential!</code> declarations) and the differential's branch table.</li>
+      <li><strong>The lists.</strong> (a), (a2), (a3), (a4), (b) and (c).</li>
+    </ol>
+  </div>
+
+  <h3 id="terms">Words this page uses</h3>
+  <dl class="kv terms">
+    <dt>Routine entry</dt><dd>An address a call instruction lands on. On the console's MIPS CPU a call is <code>jal</code> (to a fixed address) or <code>jalr</code> (through a register), and the census counts the targets of the calls that execute.</dd>
+    <dt>Code image</dt><dd>One block of the game's machine code: the executable <code>SCUS_942.54</code>, or an <a href="../reference/glossary.html#t-overlay">overlay</a> loaded into RAM when a mode needs it. Different overlays load at the same addresses, so an address alone does not name a routine (<a href="../reference/glossary.html#t-code-image">glossary</a>).</dd>
+    <dt>Corpus</dt><dd>The save states the census runs from: the scenarios in <code>scripts/scenarios.toml</code> whose PCSX-Redux state is on disk and is retail ground truth.</dd>
+    <dt>Differential</dt><dd>A test that runs one of retail's own routines in the interpreter beside the Rust that ports it and compares the results (<a href="retail-kernel-differential.html">retail kernel differential</a>).</dd>
+    <dt>Branch direction</dt><dd>One of the two ways a conditional branch can go: taken, or fall-through. The census and the differential both record directions, so the two can be subtracted.</dd>
+    <dt>Dispatch arm</dt><dd>A piece of code reached through a jump table instead of a call: one opcode's handler in a script VM, one case of a state machine. It is the target of a <code>jr</code> through a register.</dd>
+    <dt>PORT tag</dt><dd>A <code>// PORT:</code> comment in the Rust that names the retail routine a function ports (<a href="port-catalog.html#port-tag">port catalog</a>).</dd>
+    <dt>Ignore row</dt><dd>A row of the port catalog's <a href="port-catalog.html#ignore-list">ignore list</a>: an address the catalog deliberately does not expect a port for, such as library code or an address where no routine begins.</dd>
+  </dl>
 </section>
 
-<section class="doc-section" id="method" data-doc="method">
-  <h2>Method</h2>
-  <ul>
-    <li><strong>Entries are executed <code>jal</code> / <code>jalr</code> targets</strong>, not the Ghidra function list, so a routine nobody has named counts as readily as a cited one.</li>
-    <li><strong>Keyed by address and image hash</strong> (FNV-1a over the 32 bytes at the entry, the differential's own branch-coverage key): two overlays at one address never merge, and the census joins the differential's branch record directly.</li>
-    <li><strong>Frames cut at the master loop's per-frame call</strong> <code>FUN_8003D254</code>, before every mode dispatch, so field, battle, world map, menu and minigame modes all run under one cut. The vblank interrupt is taken, so the kernel's dispatch and libetc's callbacks run too.</li>
-    <li><strong>A scripted pad</strong> written into the SIO receive buffer before each read by the pad packer <code>FUN_8001822C</code>: idle for 60 vsyncs, then a walk, Cross taps or cursor moves by phase.</li>
-    <li><strong>The CD-ROM answers from the disc</strong>: a drive stand-in behind the controller's registers reads the image, so a scene load, a module stream or an XA start completes and the run goes on past it.</li>
-    <li><strong>A frame that never ends is a stall</strong>: a wait on something nothing answers ends the run once its frame passes a budget (long enough for a whole scene load), and the stalled frame's routines count once each.</li>
+<section class="doc-section" id="question" data-doc="contents,the-question">
+  <h2>What the census counts for each routine</h2>
+  <p>For each routine retail enters during play, the census answers four things:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>hits</code></td><td>Calls over the whole corpus</td></tr>
+      <tr><td><code>states</code></td><td>Distinct save states whose run reached it</td></tr>
+      <tr><td><code>where</code></td><td>The code image it lives in: <code>scus</code>, an overlay <code>label:prot</code>, <code>kernel</code>, <code>bios</code></td></tr>
+      <tr><td><code>play_only</code></td><td>Branch directions play takes there that no differential takes</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The two counts rank differently, and each ranking finds something:</p>
+  <ul class="bullets">
+    <li>Ranking by <code>hits</code> finds the routines that run every frame.</li>
+    <li>Ranking by <code>states</code> finds the ones every scene runs, which a single test seat is least likely to stand for.</li>
   </ul>
 </section>
 
+<section class="doc-section" id="method" data-doc="method">
+  <h2>How a run is taken</h2>
+  <p><code>retail-exec census</code> stands the R3000 interpreter on a PCSX-Redux state and resumes it at the saved <code>pc</code>, the way the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#the-frame-runner" target="_blank" rel="noopener">frame runner</a> does, with the vblank interrupt taken. So the master loop, every mode's per-frame handler, the kernel's syscalls and dispatch, and libetc's vblank callbacks all run as retail runs them. Seven rules define what a run records.</p>
+  <p class="provenance">Source: <code>crates/retail-exec/src/census.rs</code>.</p>
+
+  <h3 id="method-entries">An entry is an executed call target</h3>
+  <p>Routine entries are executed <code>jal</code> / <code>jalr</code> targets. The function list in the Ghidra dumps is incomplete by construction, so the census does not consult it: whatever a call lands on is an entry, cited or not.</p>
+
+  <h3 id="method-key">An entry is keyed by its address and its image hash</h3>
+  <p>The hash is FNV-1a over the 32 bytes at the entry, which is the key <a href="retail-kernel-differential.html#branch-coverage"><code>branch_cov</code></a> names routine images by. The key does two jobs:</p>
+  <ul class="bullets">
+    <li>Two overlays that put different routines at one address never merge.</li>
+    <li>A census row joins the differential's own branch record on the same key.</li>
+  </ul>
+  <p><code>execution-census.py</code> names the image by hashing the extracted overlays (<code>extracted/overlays/</code>, bases from <code>crates/asset/data/static-overlays.toml</code>) and <code>SCUS_942.54</code> at that address. A <code>where</code> of <code>scus?</code> or <code>overlay?</code> means no extracted image matches.</p>
+
+  <h3 id="method-frames">Frames are cut at the master loop's per-frame call</h3>
+  <p>That call is <code>FUN_8003D254</code>, which runs before every dispatch through the mode table (<a href="../subsystems/boot-internals.html#mode-table">boot</a>), so one cut serves the field, battle, world map, menu and minigame modes alike. A run ends when it has taken the vsyncs asked for.</p>
+
+  <h3 id="method-pad">The pad is scripted</h3>
+  <p>The SIO exchange (the serial port the controller talks over) is stubbed: nothing answers the port. So the census writes the exchange's receive buffer <code>0x800840F8</code> before each read by the pad packer <code>FUN_8001822C</code>. Each phase has a script (<code>PadScript</code>). In every script the first 60 vsyncs hold nothing; after that:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Phase</th><th>What the script presses</th></tr></thead>
+    <tbody>
+      <tr><td>Field</td><td>Walks a square, with a Cross tap every 30 vsyncs</td></tr>
+      <tr><td>Battle</td><td>Taps Cross, with a direction between</td></tr>
+      <tr><td>Menu</td><td>Cycles Down, Cross, Right and Circle</td></tr>
+      <tr><td>Anything else</td><td>Taps Cross every 20 vsyncs</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="method-cd">The CD-ROM answers from the disc</h3>
+  <p>With <code>LEGAIA_DISC_BIN</code> set (or <code>--disc</code>), a <a href="#cd-rom">drive stand-in</a> behind the controller's registers reads the image, so a scene load, a module stream or an XA start completes and the run goes on past it.</p>
+
+  <h3 id="method-stall">A frame that does not end is a stall</h3>
+  <p>A frame that waits on something nothing answers spins. Past its budget the run ends as <code>stalled@&lt;pc&gt;</code>, and the routines that frame reached count once each rather than once per spin of the wait. The budget is about twelve hundred vsyncs of instructions with a drive, enough for a whole scene load, and a hundred without. <code>PSX_RETAIL_EXEC_CENSUS_TAIL</code> prints a stalled frame's last calls and the return addresses on its stack.</p>
+
+  <h3 id="method-branches">Branch directions come free</h3>
+  <p>Built with the <code>branch-cov</code> feature, the interpreter walks each entered routine image's control flow and notes which way each conditional branch went. It writes the table format <code>branch-coverage.py --record</code> writes, under the state's label. <code>execution-census.py</code> sets that against the differential's table, with scope rows and divide guards left out.</p>
+</section>
+
 <section class="doc-section" id="why" data-doc="why-the-interpreter">
-  <h2>Why the interpreter</h2>
-  <p>A PCSX-Redux probe could break on every known function start, but only the known ones, at the cost of a Lua callback per call, and no PCSX-Redux recording repeats exactly. Sampling the PC once a vsync is cheap and blind to anything short. The interpreter sees every call, counts it exactly, runs the same way twice, and costs a few seconds a state for a few hundred vsyncs. What it gives up is the devices outside the CPU: the census stands in for the CD-ROM, the SPU's handshake and the pad, and leaves out the GPU's time.</p>
+  <h2>Why the census runs in the interpreter</h2>
+  <p>Three mechanisms could take the census. The table compares them on what they see, what they cost and whether a second run gives the same table.</p>
+  <div class="table-wrap">
+  <table class="compact stack">
+    <thead><tr><th>Mechanism</th><th>Entries</th><th>Cost</th><th>Repeatable</th></tr></thead>
+    <tbody>
+      <tr><td>PCSX-Redux Lua, an exec breakpoint per known function start</td><td>Only the functions already known</td><td>A Lua callback per call; thousands of breakpoints</td><td>No: the SPU thread moves the frame step (<a href="pcsx-redux-automation.html#a-recording-is-not-byte-repeatable-at-any-speed">headless runs</a>)</td></tr>
+      <tr><td>PCSX-Redux PC sampling on the vsync callback</td><td>One PC a vsync</td><td>Cheap, and blind to anything short</td><td>No</td></tr>
+      <tr><td>The <code>retail-exec</code> interpreter resumed from the state</td><td>Every <code>jal</code> / <code>jalr</code> target, exactly counted</td><td>A few seconds a state for a few hundred vsyncs</td><td>Yes: same state, same table</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The interpreter is the only one that sees every call, counts it exactly and runs the same way twice, and it records branch directions in the format the differential already joins.</p>
+  <p>What it gives up is the devices outside the CPU: the census stands in for the CD-ROM, the SPU's handshake and the pad, and leaves out the GPU's time (see <a href="#limits">limits</a>).</p>
 </section>
 
 <section class="doc-section" id="cd-rom" data-doc="the-cd-rom-stand-in">
   <h2>The CD-ROM stand-in</h2>
-  <p>Every read the game makes goes through three libcd routines (the command writer, the interrupt-cause reader and the sector fetch), whatever sits above them: the chunk reader, the overlay loaders, the XA clip player. So the stand-in is the hardware those three talk to, the controller's four registers at <code>0x1F801800</code>, its interrupt and DMA channel 3, answered from the disc image.</p>
-  <ul>
-    <li><strong>Commands</strong> answer <code>INT3</code> with the status byte, and the ones that finish later (pause, init, the seeks) answer <code>INT2</code> after a delay; the next response appears only after the previous one is acknowledged.</li>
-    <li><strong>Reads</strong> run at the mode's 75 or 150 sectors a second, one <code>INT1</code> each. A second request for the same sector keeps the data FIFO where it was, because the game's callback takes a sector's header and body in two DMA reads. An XA audio sector moves the head and raises nothing.</li>
-    <li><strong>The head is where the state left it</strong>: the drive takes up the save state's CD-ROM record (mode, filter, status, a pending response, the sector after the one in the transfer buffer).</li>
-  </ul>
-  <p>The same runs needed smaller stand-ins: the SPU's registers hold what is written so libspu's transfer handshake completes, the SPU DMA raises its completion interrupt, the interlaced field bit flips each vblank, a transfer saved mid-flight completes, and RAM repeats through the 8 MiB window. None of it is a timing model; it lets loads finish.</p>
-</section>
-
-<section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
-  <h2>The corpus and its denominator</h2>
-  <p>Every scenario whose PCSX-Redux state is on disk, less every state that is not retail ground truth (patched or poked states, the mod families). A committed runs table states, per state, the vsyncs asked for and run, the game frames and how the run ended, so every ranked figure has its denominator beside it.</p>
-</section>
-
-<section class="doc-section" id="lists" data-doc="the-three-lists">
-  <h2>The three lists</h2>
+  <p>A save state taken on the field holds the field's code, and the battle or the next scene is still on the disc. Without a drive, a run stops at the first load. The stand-in lets loads finish.</p>
+  <p>Every read the game makes goes through three libcd routines, whatever sits above them (<a href="../subsystems/boot-internals.html#cd-read-stack">CD-read API stack</a>):</p>
   <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>List</th><th>What it holds</th></tr></thead>
+  <table class="compact narrow">
+    <thead><tr><th>Routine</th><th>Role</th></tr></thead>
     <tbody>
-      <tr><td>(a) executed, never cited</td><td>no doc, code mention, PORT tag or ignore row: logic nobody has looked at</td></tr>
-      <tr><td>(a2) executed, not ported</td><td>the ignore rows play reaches; a "no routine begins here" row a call lands on is contradicted</td></tr>
-      <tr><td>(b) executed and ported, driven narrowly</td><td>branch directions play takes that no differential takes, or a differential that runs another image at the address</td></tr>
-      <tr><td>(a3) dispatch arms, never cited</td><td>executed jump-table arms outside ported and library code whose address no doc, code or script cites</td></tr>
-      <tr><td>(a4) arms no test enters</td><td>arms of ported dispatchers whose conditional branches play takes and no differential does</td></tr>
-      <tr><td>(c) ported or documented, never executed</td><td>grouped by image: an image that ran means a rare path or dead code; one that never ran is a corpus hole</td></tr>
+      <tr><td><code>FUN_8005CF80</code></td><td>Command writer</td></tr>
+      <tr><td><code>FUN_8005C4AC</code></td><td>Interrupt-cause reader</td></tr>
+      <tr><td><code>FUN_8005D9A0</code></td><td>Sector fetch</td></tr>
     </tbody>
   </table>
   </div>
+  <p>Legaia's own chunk reader, the overlay loaders, the XA clip player and the head-position polls all sit above them. So the seam is the hardware those three talk to, not any one loader: <code>cdrom::Drive</code> models the controller's four registers at <code>0x1F80_1800</code>, its interrupt (<code>I_STAT</code> bit 2) and DMA channel 3.</p>
+  <p class="provenance">Source: <code>crates/retail-exec/src/cdrom.rs</code>.</p>
+
+  <h3 id="cd-commands">Commands answer as the drive does</h3>
+  <p>A command at index 0 of <code>0x1F80_1801</code> answers <code>INT3</code> with the status byte. The ones that finish later (<code>Pause</code>, <code>Init</code>, the seeks, <code>GetID</code>, <code>MotorOn</code>, <code>Stop</code>) answer <code>INT2</code> after a delay.</p>
+  <p>Responses queue, and the next is presented a few thousand cycles after the previous one is acknowledged, so the interrupt handler that acknowledged it has returned before the line rises again.</p>
+
+  <h3 id="cd-reads">Reads run at the mode's speed</h3>
+  <p><code>ReadN</code> / <code>ReadS</code> read on from the <code>Setloc</code> target, 75 or 150 sectors a second, one <code>INT1</code> a sector.</p>
+  <p>A request write with bit 7 loads the sector into the data FIFO (2048 bytes, or 2340 with mode bit <code>0x20</code>). A second request with bit 7 set does not reload it. That matters because the game's data-ready callback <code>FUN_8003EF14</code> takes a sector's 12-byte header and its 2048-byte body in two DMA reads, each behind its own request.</p>
+  <p>With the XA-ADPCM mode bit an audio sector goes to the SPU and raises nothing, so an XA stream moves the head without data.</p>
+
+  <h3 id="cd-head">The head is where the state left it</h3>
+  <p>The drive takes up the save state's <code>CDRom</code> message: mode, filter, status, the pending interrupt and its unread result bytes, and the head from the transfer buffer's header. The next sector is the one after it, which the message's binary <code>SetSectorPlay</code> agrees with.</p>
+  <p>A command response scheduled at the save (<code>PSXINT_CDR</code> in the registers message's <code>interrupt</code> mask) is delivered as the run starts.</p>
+
+  <h3 id="cd-getloc">Head-position queries answer from the last sector read</h3>
+  <p><code>GetlocL</code> / <code>GetlocP</code> answer from the last sector the head read, an XA audio sector included, so a clip player that waits for the head to pass its end sector sees it pass.</p>
+
+  <h3 id="stand-ins">Four smaller stand-ins</h3>
+  <p>The same runs needed four smaller stand-ins (<code>Memory::stand_ins</code>, census only):</p>
+  <ul class="bullets">
+    <li><strong>The SPU's transfer handshake.</strong> libspu reads <code>SPUCNT</code>'s mode bits back through <code>SPUSTAT</code> and then waits on the event the SPU DMA's completion interrupt delivers. So the SPU's registers hold what is written, and channel 4 raises the DMA interrupt through a modelled <code>DICR</code>.</li>
+    <li><strong>The interlaced field bit.</strong> An interlaced <code>VSync</code> (the publisher logos) waits for <code>GPUSTAT</code> bit 31 to flip, so it flips each vblank.</li>
+    <li><strong>A transfer saved mid-flight.</strong> Its busy bit is dropped, since every transfer here completes at once.</li>
+    <li><strong>RAM mirroring.</strong> RAM repeats through the 8 MiB window the memory controller maps, as on the console, so a read just past its end does not stop the run.</li>
+  </ul>
+
+  <aside class="callout callout-limit">
+    <div class="callout-title">What the drive leaves out</div>
+    <p>Seek time by distance, CD-DA play, a sector lost when the host is slow to acknowledge (the drive waits instead), and the audio. It is a stand-in that lets loads finish, not a timing model. The runs table counts the sectors each run read.</p>
+  </aside>
+</section>
+
+<section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
+  <h2>The corpus, and the denominator beside every figure</h2>
+  <p><code>--record</code> takes every scenario in <code>scripts/scenarios.toml</code> whose PCSX-Redux state is on disk, less every state that is not retail ground truth:</p>
+  <ul class="bullets">
+    <li>a <code>resident_patch</code> or <code>resident_disc</code> row;</li>
+    <li>a <code>ram_poked</code> row (unless <code>--include-poked</code>);</li>
+    <li>the <code>delilas_</code> and <code>shiny_refactor_</code> families;</li>
+    <li><code>cort_evolved_pre_battle</code>.</li>
+  </ul>
+  <p>The runs table (<code>scripts/ci/execution-census-runs.tsv</code>) states, for each run, its state fingerprint, phase, pad script, vsyncs asked for and run, game frames and instructions, and how the run ended. So every figure the report prints has its denominator beside it.</p>
+  <p>A run tells the corpus's saturation too. Tripling the field, menu and minigame runs adds few routines and few branch directions, so a hole in <a href="#list-c">list (c)</a> wants a new state, not a longer run.</p>
+</section>
+
+<section class="doc-section" id="lists" data-doc="the-three-lists">
+  <h2>The lists, and how each joins the port catalog</h2>
+  <p><code>execution-census.py</code> builds the lists from three inputs, all committed, so the report needs no disc:</p>
+  <ul class="bullets">
+    <li>the committed summary, <code>scripts/ci/execution-census.tsv</code>: what play ran;</li>
+    <li>the <a href="port-catalog.html">port catalog</a>'s collectors: the dumps, the doc citations, the <code>// PORT:</code> tags, the ignore list and the <code>differential!</code> declarations;</li>
+    <li>a scan of every address that committed code and scripts mention.</li>
+  </ul>
+  <p>The join is by address, with the image hash telling overlays at one address apart. Each routine in a table carries a flag string that says which of the project's records name it:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Flag</th><th>The address is</th></tr></thead>
+    <tbody>
+      <tr><td><code>d</code></td><td>documented</td></tr>
+      <tr><td><code>c</code></td><td>mentioned in code</td></tr>
+      <tr><td><code>P</code></td><td>ported (a PORT tag names it)</td></tr>
+      <tr><td><code>X</code></td><td>run by a differential</td></tr>
+      <tr><td><code>D</code></td><td>dumped</td></tr>
+      <tr><td><code>I</code></td><td>an ignore row</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three questions sort the routines into the three main lists, and each has a companion list or two:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>List</th><th>Executed</th><th>Cited</th><th>What a row is</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#list-a">(a)</a></td><td>yes</td><td>no</td><td>Logic the project has not looked at</td></tr>
+      <tr><td><a href="#list-a">(a2)</a></td><td>yes</td><td>ignore row only</td><td>Ignored code that play reaches</td></tr>
+      <tr><td><a href="#arms">(a3)</a></td><td>yes</td><td>no</td><td>A dispatch arm nobody has looked at</td></tr>
+      <tr><td><a href="#arms">(a4)</a></td><td>yes</td><td>ported</td><td>An arm of a ported dispatcher no differential enters</td></tr>
+      <tr><td><a href="#list-b">(b)</a></td><td>yes</td><td>ported</td><td>A ported routine play drives harder than its tests</td></tr>
+      <tr><td><a href="#list-c">(c)</a></td><td>no</td><td>ported, or dumped and documented</td><td>A rare path, dead code, or a hole in the corpus</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="list-a">(a) Executed, never cited</h3>
+  <p>A routine with no doc, no code mention, no PORT tag and no ignore row. This is logic the project has not looked at.</p>
+  <p>Beside it sits <strong>(a2) executed, not ported and not library</strong>: the ignore rows play reaches. Some ignore-list sections say that no routine begins at the address (<code>ghidra_phantoms</code>, <code>worklist_phantom</code>, <code>worklist_interior</code>, <code>worklist_shared_tail</code>). A row in one of those is marked <code>CONTRADICTED</code> when a call lands there, since an executed call target is a routine entry.</p>
+
+  <h3 id="list-b">(b) Executed and ported, driven narrowly</h3>
+  <p>A ported routine lands here for one of three reasons:</p>
+  <ul class="bullets">
+    <li>its differential takes fewer branch directions than play does;</li>
+    <li>no differential declares it;</li>
+    <li>its recorded differential image is not the image play runs. The table shows this as <code>tested</code> = <code>other</code>: the test runs another overlay's routine at that address, which is how a PORT tag naming the wrong image shows.</li>
+  </ul>
+  <p>The detail section lists, for the top routines by hits, each branch with the direction play takes and no test takes. A direction is written as the branch's address and a letter: <code>801CFCC8T</code> is the taken arm, <code>F</code> the fall-through.</p>
+
+  <h3 id="list-a3-a4">(a3) and (a4): dispatch arms</h3>
+  <p><strong>(a3) Dispatch arms executed, never cited</strong> and <strong>(a4) arms no differential enters</strong> are the same two questions asked of jump-table targets instead of call targets. They are described with the tables that feed them, <a href="#arms">below</a>.</p>
+
+  <h3 id="list-c">(c) Ported, or dumped and documented, never executed</h3>
+  <p>The rows are grouped by the overlay the routine's dump names, else the crate its PORT tag lives in, else its first subsystem page. The grouping is what tells the two readings of a row apart:</p>
+  <ul class="bullets">
+    <li>A group whose image ran somewhere in the corpus is a rare path or dead code.</li>
+    <li>A group whose image never ran is a corpus hole first.</li>
+  </ul>
+  <p>An overlay that loads only behind a CD read is a hole the interpreter cannot fill from the states as they stand: a summon or cast module before its cast, the FMV decoder, a shop or save overlay entered from the field. A state saved after the load is the fix.</p>
 </section>
 
 <section class="doc-section" id="arms" data-doc="dispatch-arms-and-pointer-callers">
   <h2>Dispatch arms and pointer callers</h2>
-  <p>A field-VM op arm, a battle state-machine case or a cast module's phase arm is reached by a jump table, not a call, so no routine-entry list sees it. The census also records every <code>jr</code> through a register (the dispatch site, the arm it lands on and the arm's image) and every <code>jalr</code> call site. Two more committed tables hold them: the arms, each with the dispatcher it sits in, and the pointer callers, so a routine reached only through a function table still has a call site to seat a test from.</p>
+  <p>A routine reached only through a jump table is no call's target, so the routine-entry lists cannot see it: a field-VM op arm, a battle state-machine case, a cast module's phase arm. So the census records two more things:</p>
+  <ul class="bullets">
+    <li>every <code>jr</code> through a register other than <code>ra</code>, as <code>(site, target, target image hash)</code>;</li>
+    <li>every <code>jalr</code>, as <code>(site, target)</code>.</li>
+  </ul>
+  <p><code>execution-census.py --write-summary</code> folds them into two more committed tables.</p>
+
+  <h3 id="arms-table">The arms table</h3>
+  <p><code>scripts/ci/execution-census-arms.tsv</code> holds one row per game-code dispatch site and target image. Its <code>kind</code> column is one of two values:</p>
+  <dl class="kv terms">
+    <dt><code>arm</code></dt><dd>A jump-table or computed target.</dd>
+    <dt><code>tail</code></dt><dd>The target is a routine entry the census saw called: a tail call through a pointer.</dd>
+  </dl>
+  <p>Each arm is joined to the dispatcher it sits in, which is the census entry of the same image closest below the <code>jr</code>. An arm is called <em>cited</em> when its address appears in the docs, code or scripts, or when a cited range holds it (<code>0x801E4108..0x801E4138</code> in a doc or a PORT tag).</p>
+  <p>An uncited arm then falls one of three ways:</p>
+  <ul class="bullets">
+    <li>An uncited arm of a ported dispatcher is the port's.</li>
+    <li>An uncited arm of ignore-listed library code is the library's.</li>
+    <li>List <strong>(a3)</strong> is the rest: the arms nobody has looked at.</li>
+  </ul>
+  <aside class="callout callout-warn">
+    <div class="callout-title">Citation is by address</div>
+    <p>An opcode VM whose docs name its arms by opcode number shows its arms uncited, because no doc states the arm's address. The report counts them apart.</p>
+  </aside>
+
+  <h3 id="list-a4">(a4) Arms no differential enters</h3>
+  <p>List <strong>(a4)</strong> is the arms of ported dispatchers that no differential enters. An arm's span runs to the next arm the same <code>jr</code> reaches. The arm is listed when that span holds conditional branches the walk found and no test takes any of them.</p>
+  <p>An arm with no conditional branch cannot be judged this way and is counted apart.</p>
+
+  <h3 id="callers-table">The pointer-callers table</h3>
+  <p><code>scripts/ci/execution-census-callers.tsv</code> holds one row per <code>jalr</code> site and target. List (b)'s detail names the pointer callers of each routine, so a routine reached through a function table has a call site to seat a test from.</p>
 </section>
 
 <section class="doc-section" id="running" data-doc="running-it">
   <h2>Running it</h2>
-<pre><code>python3 scripts/ci/execution-census.py --record --data captures/&lt;dir&gt; --vsyncs 300
-python3 scripts/ci/execution-census.py --data captures/&lt;dir&gt; --write-summary
-python3 scripts/ci/execution-census.py --top 40</code></pre>
-  <p>The raw tables stay outside git; the committed summary holds addresses, image hashes, counts and labels only.</p>
+  <p>The work splits in two. Recording needs the disc and the save states and takes a few seconds a state, four at a time. Printing the lists reads the committed summary and needs neither.</p>
+
+  <h3 id="running-record">Record the corpus</h3>
+  <div class="table-wrap">
+  <table class="compact cmd">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/execution-census.py --record --data captures/&lt;dir&gt; --vsyncs 300</code></td><td>Runs the whole corpus into the raw tables under <code>--data</code>.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --record --limit 5</code></td><td>Runs the first five states only.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --record --data captures/&lt;dir&gt;/long --vsyncs 900 --phase field,menu,minigame,title,boot</code></td><td>A longer pass over the phases where a scripted pad keeps finding new paths.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --merge captures/&lt;dir&gt;/merged captures/&lt;dir&gt; captures/&lt;dir&gt;/long</code></td><td>Merges the two passes, the longer pass's states replacing the first pass's.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --data captures/&lt;dir&gt;/merged --write-summary</code></td><td>Folds the raw tables into the committed summary. Run it after <code>branch-coverage.py --record</code>, so the differential's directions are current.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Three flags change how a recording behaves:</p>
+  <ul class="bullets">
+    <li><code>--record</code> resumes into the tables it finds, so a run cut short continues.</li>
+    <li><code>--fresh</code> starts over.</li>
+    <li><code>--record --no-cd</code> runs without the drive, which is how a load stalled the run before the stand-in.</li>
+  </ul>
+
+  <h3 id="running-read">Read the lists</h3>
+  <div class="table-wrap">
+  <table class="compact cmd">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/execution-census.py --top 40</code></td><td>Prints the lists from the committed summary. No disc is needed.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --data captures/&lt;dir&gt; --worklist out.md</code></td><td>Writes the lists as markdown.</td></tr>
+      <tr><td><code>python3 scripts/ci/execution-census.py --data captures/&lt;dir&gt; --addr 801CFC40</code></td><td>Prints one routine's rows.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="running-one">Run one state by hand</h3>
+  <p>The drive reads <code>LEGAIA_DISC_BIN</code>; <code>--no-cd</code> runs without it.</p>
+<pre><code>cargo run --release -p psx-retail-exec --features branch-cov -- census \
+    --scenario son_field_door_hop --vsyncs 300 --pad field --out /tmp/census.tsv</code></pre>
+  <p>Two environment variables print what a run is doing: <code>PSX_RETAIL_EXEC_CD_TRACE=1</code> the drive's commands, responses and sectors, and <code>PSX_RETAIL_EXEC_CENSUS_TAIL=1</code> a stalled frame's stack.</p>
+<pre><code>PSX_RETAIL_EXEC_CD_TRACE=1 PSX_RETAIL_EXEC_CENSUS_TAIL=1 target/release-test/retail-exec census ...</code></pre>
+
+  <h3 id="running-files">Where the tables live</h3>
+  <p>The raw tables stay in the <code>--data</code> directory, outside git: <code>census.tsv</code> holds every call by state, and <code>play-branches.tsv</code> every branch by state. The committed summary holds addresses, image hashes, counts and labels only.</p>
 </section>
 
 <section class="doc-section" id="limits" data-doc="limits">
-  <h2>Limits</h2>
-  <p>The census is bounded by its corpus, so rare content under-counts. The drive is a stand-in, so a load-bound frame's length differs from the console's, XA audio is never decoded, and the MDEC has no stand-in, so the FMV decoder stays unrun. A routine reached only by a plain jump is in neither table. The pad script walks and moves cursors but does not play. Citations are matched by address, so an overlay address cited for one overlay can stand for another overlay's routine at the same VA.</p>
+  <h2>What the census cannot see</h2>
+  <aside class="callout callout-limit">
+    <div class="callout-title">Limits</div>
+    <ul class="bullets">
+      <li><strong>Corpus-bounded.</strong> A routine the corpus never enters is absent, and rare content under-counts: an encounter, a cast or a dialogue branch weighs as much as the states that hold it. List (c) is where that shows.</li>
+      <li><strong>The drive is a stand-in.</strong> Loads complete at the mode's sector rate with fixed command delays and no seek model, so a load-bound frame's length differs from the console's, and XA audio is never decoded. The MDEC (the console's video decoder) has no stand-in, and no state in the corpus reaches an FMV, so the decoder stays in list (c).</li>
+      <li><strong>Entries are calls; arms are <code>jr</code> targets.</strong> A routine reached only by <code>j</code> (not through a register) is in neither table; its branches still count toward the routine that holds it. An arm is keyed by its target address, so two dispatchers that share a target merge there; the dispatch site column tells them apart.</li>
+      <li><strong>The pad is a script, not play.</strong> It moves cursors and walks; it does not pick an art or solve a puzzle. (The <code>newgame</code> script, Start and Cross in turn, takes the boot and title states into the opening.) The branch directions it reaches are a floor of what play takes.</li>
+      <li><strong>No GPU time, no DMA window, no SPU.</strong> The frame pacing a state sees can differ from the emulator's by a vsync on frames that cross one (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#limits" target="_blank" rel="noopener">frame runner</a>), which moves <code>hits</code> but not which routines run.</li>
+      <li><strong>Citations are by address.</strong> An overlay address cited in a doc may be another overlay's routine at the same virtual address (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md" target="_blank" rel="noopener">VA aliases</a>); <code>tested</code> = <code>other</code> in list (b) is the census's evidence of that for ported code.</li>
+    </ul>
+  </aside>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
