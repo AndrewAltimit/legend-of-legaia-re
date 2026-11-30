@@ -10,6 +10,14 @@
 //! point. So the two halves end up apart, side by side, both facing the
 //! party, and neither carries the jiggle's render flag.
 //!
+//! The shake stores the caster's live pair only (`sh` to `+0x34` / `+0x38`,
+//! `0x801F7BDC` / `0x801F7CB4`), so on the split pass the caster's body pair
+//! still reads its previous shake, on the clone's side, and that pass's
+//! separation (`FUN_80050BB8`) nudges the two bodies apart: retail's film
+//! `map01_green_slime_divide` (`body.csv`, vsync 321 -> 323) has the caster's
+//! live pair go from `(533, -178)` to `(-492, -171)`, the split point being
+//! `(26, -178)` - `518` to the far side and `7` back along z.
+//!
 //! Skip-passes without `LEGAIA_DISC_BIN` or the extracted archive.
 
 use std::path::PathBuf;
@@ -206,15 +214,21 @@ fn a_divide_clone_stands_beside_its_caster() {
     // side axis is `-x`: the cosine view reads `-4095` there, so the push is
     // `4095 / 8 = 511` units along x and nothing along z.
     assert_eq!(s.caster_facing, 0x800, "{s:?}");
-    assert_eq!(s.clone_seated.1, s.start.1, "{s:?}");
-    assert_eq!((s.clone_seated.0 - s.start.0).abs(), 511, "{s:?}");
-    // The caster is left on its last shake, at the far side of its old seat.
+    // The caster is left on its last shake, at the far side of its old seat,
+    // and the split pass's separation pushes it off the clone's fresh body
+    // pair as retail's does: `518` from the split point, `7` back along z.
     let (caster_dx, clone_dx) = (s.caster.0 - s.start.0, s.clone.0 - s.start.0);
     assert!(
         caster_dx.signum() == -clone_dx.signum() && caster_dx.abs() >= 0x1F0,
         "the halves stand apart across the old seat: {s:?}"
     );
-    assert_eq!(s.caster.1, s.start.1, "{s:?}");
+    assert_eq!(caster_dx.abs(), 518, "{s:?}");
+    assert_eq!(s.caster.1 - s.start.1, 7, "{s:?}");
+    // The clone, seated on the point (`511` out), takes the separation's
+    // opposite push on the same pass (the film records only the caster; the
+    // clone's half is the pass's equal and opposite nudge).
+    assert_eq!((s.clone_seated.0 - s.start.0).abs(), 511 + 5, "{s:?}");
+    assert_eq!(s.clone_seated.1 - s.start.1, -7, "{s:?}");
     assert_eq!(s.clone_facing, s.caster_facing, "{s:?}");
     assert_eq!(s.clone_render_flag, 0, "{s:?}");
     assert_eq!(s.caster_render_flag, 0, "{s:?}");
