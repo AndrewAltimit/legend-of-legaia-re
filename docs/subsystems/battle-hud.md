@@ -1016,10 +1016,14 @@ before the cancel), the magic window under its target steps (`18/1 19/1 1F/1
 64/1`), the target-select plaque on a cancel (`29/1`, back to the seat it slid
 in from, `BattleHud::sync_target_select_leaving`).
 
-Not drawn as retail yet: the flee confirm's `Run` tab walking back (`04/1`,
-step 4) is drawn as the round prompt's `Run` chip on its blue plate, where
-record `0x04` keeps the tab's frame style `2`; the logged members' launched
-rows steps `0x21` / `0x24` raise (`0x2E..`) are the commit log's own launch.
+The flee confirm's `Run` tab walking back (`04/1`, step 4) leaves the tab seat
+as the round prompt's blue `Run` chip, not as the gold tab it stood as: a
+PCSX-Redux film of `gaza2_card_first_menu` (Right, Cross, then Circle under
+`autorun_hud_glide_film.lua`) shows the record blue from its first frame at
+`(16, 12)` to its landing at `(180, 86)`, which is what the port draws.
+
+Not drawn as retail yet: the logged members' launched rows steps `0x21` /
+`0x24` raise (`0x2E..`) are the commit log's own launch.
 
 #### The leaving arm stores the flow byte on its own pass
 
