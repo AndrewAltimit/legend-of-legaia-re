@@ -381,6 +381,27 @@ fn arts_pad(session: &NativeSession) -> u16 {
 /// typing an arts string: the ordinary walk to the monster, the chain and
 /// the walk back. Returns each party slot's samples.
 fn run_field_battle(smooth: bool) -> Option<Vec<Vec<Sample>>> {
+    run_map02(smooth, &mut |s| arts_pad(s), 4)
+}
+
+/// The scene and formation [`run_map02`] fights: `LEGAIA_PROBE_FIGHT=<scene>:<row>`
+/// for the survey, map02's formation 21 otherwise.
+fn probe_fight() -> (String, u16) {
+    std::env::var("LEGAIA_PROBE_FIGHT")
+        .ok()
+        .and_then(|v| {
+            let (s, r) = v.split_once(':')?;
+            Some((s.to_string(), r.parse().ok()?))
+        })
+        .unwrap_or(("map02".to_string(), 21))
+}
+
+/// [`run_field_battle`]'s fight under any hand, recording `slots` bodies.
+fn run_map02(
+    smooth: bool,
+    hand: &mut dyn FnMut(&NativeSession) -> u16,
+    slots: usize,
+) -> Option<Vec<Vec<Sample>>> {
     if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
         return None;
@@ -409,17 +430,21 @@ fn run_field_battle(smooth: bool) -> Option<Vec<Vec<Sample>>> {
         .expect("lift the SC block");
     session.host.world.load_full(sf.clone());
     assert!(session.resume_save(sf, "dohaty", &opts).entered_scene());
+    let (scene, row) = probe_fight();
     session
-        .enter_scene_live("map02", &opts)
-        .expect("enter map02");
+        .enter_scene_live(&scene, &opts)
+        .expect("enter the fight's scene");
     session.host.world.toggles.smooth_camera = smooth;
-    assert!(session.host.world.force_encounter(21));
+    assert!(
+        session.host.world.force_encounter(row),
+        "{scene} formation {row}"
+    );
     let mut prev = 0u16;
     let mut in_battle = false;
-    let mut out: Vec<Vec<Sample>> = vec![Vec::new(); 4];
+    let mut out: Vec<Vec<Sample>> = vec![Vec::new(); slots];
     for _ in 0..30_000 {
         let want = if session.host.world.mode == SceneMode::Battle {
-            arts_pad(&session)
+            hand(&session)
         } else {
             0
         };
@@ -686,4 +711,144 @@ fn a_field_battle_art_chain_draws_smooth() {
         return;
     };
     check("map02", &on, &off);
+}
+
+/// A hand that plays every command in turn: each member's ring press cycles
+/// Spirit, Item, magic, Attack (Auto), so a fight holds guards, item uses,
+/// casts, strikes and the enemies' own turns; from round `run_from` on the
+/// round prompt takes Run.
+struct SurveyHand {
+    turns: usize,
+    in_menu: bool,
+    rounds: usize,
+    in_prompt: bool,
+    run_from: usize,
+    /// Run presses on the current prompt: a prompt that refuses the run
+    /// takes Begin after a few.
+    run_presses: usize,
+}
+
+impl SurveyHand {
+    fn press(&mut self, session: &NativeSession) -> u16 {
+        let w = &session.host.world;
+        if let Some(menu) = w.battle.item_menu.as_ref() {
+            return match &menu.state {
+                InventoryUseState::Browsing { .. } if !menu.filtered_items.is_empty() => {
+                    PadButton::Cross.mask()
+                }
+                InventoryUseState::Browsing { .. } => PadButton::Circle.mask(),
+                _ => PadButton::Cross.mask(),
+            };
+        }
+        if w.battle.spell_menu.is_some() || w.battle.arts_input.is_some() {
+            return PadButton::Cross.mask();
+        }
+        let phase = w.battle.command.as_ref().map(|c| &c.phase);
+        let menu = matches!(phase, Some(CommandPhase::Menu { .. }));
+        if menu && !self.in_menu {
+            self.turns += 1;
+        }
+        self.in_menu = menu;
+        let prompt = matches!(phase, Some(CommandPhase::RoundPrompt { .. }));
+        if prompt && !self.in_prompt {
+            self.rounds += 1;
+            self.run_presses = 0;
+        }
+        self.in_prompt = prompt;
+        match phase {
+            Some(CommandPhase::RoundPrompt { cursor })
+                if self.rounds >= self.run_from && self.run_presses < 12 =>
+            {
+                self.run_presses += 1;
+                if *cursor == 1 {
+                    PadButton::Cross.mask()
+                } else {
+                    PadButton::Right.mask()
+                }
+            }
+            Some(CommandPhase::RunConfirm { .. }) => PadButton::Cross.mask(),
+            Some(CommandPhase::Menu { .. }) => [
+                PadButton::Down,
+                PadButton::Up,
+                PadButton::Right,
+                PadButton::Left,
+            ][(self.turns - 1) % 4]
+                .mask(),
+            Some(CommandPhase::AttackMode { .. }) => PadButton::Left.mask(),
+            Some(CommandPhase::RoundPrompt { .. } | CommandPhase::CommitConfirm { .. }) => {
+                PadButton::Left.mask()
+            }
+            Some(CommandPhase::Targeting { .. }) | None => PadButton::Cross.mask(),
+            Some(_) => 0,
+        }
+    }
+}
+
+/// `LEGAIA_PROBE_SURVEY=1`: the on-screen jitter of every body over each
+/// action state of map02's formation 21 under [`SurveyHand`] (and a second
+/// fight that runs from round two), stored against drawn, worst first.
+#[test]
+fn probe_action_survey() {
+    if std::env::var_os("LEGAIA_PROBE_SURVEY").is_none() {
+        return;
+    }
+    for run_from in [usize::MAX, 2] {
+        let mut runs = Vec::new();
+        for smooth in [true, false] {
+            let mut h = SurveyHand {
+                turns: 0,
+                in_menu: false,
+                rounds: 0,
+                in_prompt: false,
+                run_from,
+                run_presses: 0,
+            };
+            let Some(r) = run_map02(smooth, &mut |s| h.press(s), 8) else {
+                return;
+            };
+            runs.push(r);
+        }
+        let (on, off) = (&runs[0], &runs[1]);
+        if let Ok(prefix) = std::env::var("LEGAIA_PROBE_OUT") {
+            for (slot, (a, b)) in on.iter().zip(off).enumerate() {
+                dump(&format!("{prefix}.survey{run_from}.{slot}.on.csv"), a);
+                dump(&format!("{prefix}.survey{run_from}.{slot}.off.csv"), b);
+            }
+        }
+        // Per action state: every body's samples while the fight stood in it.
+        let mut states: Vec<u8> = on[0].iter().map(|s| s.state).collect();
+        states.sort_unstable();
+        states.dedup();
+        let mut rows = Vec::new();
+        for st in states {
+            for (slot, (a, b)) in on.iter().zip(off).enumerate() {
+                let keep = |v: &[Sample]| -> Vec<Sample> {
+                    v.iter()
+                        .map(|s| {
+                            let mut s = s.clone();
+                            // The metric's own state window takes `0x14..0x28`;
+                            // fold this state onto it.
+                            s.state = if s.state == st { 0x14 } else { 0xFF };
+                            s
+                        })
+                        .collect()
+                };
+                let (ka, kb) = (keep(a), keep(b));
+                let (d, dp, n) = screen_jitter(&ka, true);
+                let (r, rp, _) = screen_jitter(&kb, false);
+                if n >= 8 {
+                    rows.push((dp, d, r, rp, n, st, slot));
+                }
+            }
+        }
+        rows.sort_by(|x, y| y.0.total_cmp(&x.0));
+        eprintln!(
+            "[survey run_from {run_from}] state slot vsyncs drawn(mean p95) stored(mean p95)"
+        );
+        for (dp, d, r, rp, n, st, slot) in rows.iter().take(25) {
+            eprintln!(
+                "  {st:#04x} slot {slot} n {n:4}  drawn {d:6.2} {dp:6.1}  stored {r:6.2} {rp:6.1}"
+            );
+        }
+    }
 }
