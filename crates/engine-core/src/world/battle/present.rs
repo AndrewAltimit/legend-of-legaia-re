@@ -772,6 +772,34 @@ impl World {
         [-lag * d[0], -lag * d[1], -lag * d[2]]
     }
 
+    /// Where battle body `slot`'s ground shadow sits off its drawn root this
+    /// vsync: [`battle_shadow_offset`] over the pose and facing the body
+    /// **draws** ([`Self::battle_draw_pose_frame`], [`Self::battle_draw_root`]),
+    /// so the disc stays under the drawn body. Retail's draw takes the
+    /// centroid of the pose it has just decoded for the body
+    /// (`FUN_80048A08` `0x80049034..0x8004914C`), the pose it draws; under
+    /// the smooth camera that pose is the carried one. Taken off the live
+    /// pose instead, a clip that re-centres its body on the node (a
+    /// knocked-down monster standing back up: the root steps one way, the
+    /// pose's centroid the other, the body stays put) threw the disc off
+    /// the body by the whole step on the vsync the frame opened and walked
+    /// it back across the frame. The live offset, bit for bit, when the
+    /// body draws live.
+    pub fn battle_draw_shadow_offset(&self, slot: usize) -> Option<(i16, i16)> {
+        let a = self.actors.get(slot)?;
+        let Some(drawn) = self.battle_draw_pose_frame(slot) else {
+            if self.battle_present.lag().is_none() || self.battle_present.root_delta(slot).is_none()
+            {
+                return Some(battle_shadow_offset(a));
+            }
+            // The pose draws live but the facing is carried.
+            let (_, facing) = self.battle_draw_root(slot)?;
+            return Some(shadow_offset_of(a, a.pose_frame.as_ref(), facing));
+        };
+        let (_, facing) = self.battle_draw_root(slot)?;
+        Some(shadow_offset_of(a, Some(drawn), facing))
+    }
+
     /// Slot `slot`'s drawn root on the integer grid the retail-arithmetic
     /// passes take: `([x, z], facing)`, rounded. The live record's own
     /// values when it draws live.
@@ -789,6 +817,25 @@ impl World {
             (f.round() as i32).rem_euclid(4096) as u16,
         ))
     }
+}
+
+/// [`battle_shadow_offset`] over `pose` and a drawn `facing` (12-bit units,
+/// fractional): the centroid of the playing stream's own parts
+/// ([`super::locomotion::stream_pose`]'s cut), turned onto the ground.
+fn shadow_offset_of(a: &Actor, pose: Option<&legaia_anm::PoseFrame>, facing: f32) -> (i16, i16) {
+    let (Some(player), Some(pose)) = (a.battle_animation.as_ref(), pose) else {
+        return (0, 0);
+    };
+    let parts = &pose.bone_outputs;
+    let n = usize::from(player.variant_track().stream_parts);
+    let parts = if n != 0 && n < parts.len() {
+        &parts[..n]
+    } else {
+        &parts[..]
+    };
+    let (cx, cz) = super::locomotion::pose_centroid_xz(parts);
+    let facing = (facing.round() as i32).rem_euclid(4096) as u16;
+    super::locomotion::body_offset(facing, cx, cz, 0x1000)
 }
 
 #[cfg(test)]
@@ -1246,5 +1293,18 @@ mod tests {
             vsync(&mut w);
             assert_eq!(w.battle_draw_pose(), w.battle_cam_pose());
         }
+    }
+
+    /// Off, the shadow offset is the live one.
+    #[test]
+    fn the_shadow_offset_is_live_off() {
+        let mut w = battle_world();
+        w.toggles.smooth_camera = false;
+        w.actors[0].active = true;
+        open_frame(&mut w);
+        assert_eq!(
+            w.battle_draw_shadow_offset(0),
+            Some(battle_shadow_offset(&w.actors[0]))
+        );
     }
 }

@@ -119,8 +119,11 @@ pub fn battle_ground_shadow(
         shadow.outer,
         shadow.radius,
     );
-    let (dx, dz) = legaia_engine_core::world::battle_shadow_offset(actor);
-    // The disc rides the drawn body (`World::battle_draw_shift`).
+    // The disc rides the drawn body: its root (`World::battle_draw_shift`)
+    // and the centroid of the pose it draws (`World::battle_draw_shadow_offset`).
+    let (dx, dz) = world
+        .battle_draw_shadow_offset(actor_idx)
+        .unwrap_or_else(|| legaia_engine_core::world::battle_shadow_offset(actor));
     let shift = world.battle_draw_shift(actor_idx);
     Some(legaia_engine_effects::effect_ribbon::RibbonDraw {
         builder: legaia_engine_effects::effect_ribbon::Kind4Builder::Ring,
