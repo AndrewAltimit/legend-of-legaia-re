@@ -812,6 +812,13 @@
       const ctx = out.getContext('2d');
       ctx.imageSmoothingEnabled = false;
       try {
+        /* A multisampled canvas copied straight after its draws comes back
+         * all black on a share of frames on a real GPU (ANGLE over an NVIDIA
+         * driver: a fight with anti-aliasing on). A one-pixel read first
+         * settles the frame, and the copy is the picture
+         * (docs/tooling/host-drift.md#black-copies-of-a-multisampled-canvas). */
+        const gl = this.renderer && this.renderer.gl;
+        if (gl) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         ctx.drawImage(src, 0, 0);
         for (const c of src.parentNode ? src.parentNode.querySelectorAll('canvas') : []) {
           if (c !== src && !c.hidden && c.style.visibility !== 'hidden'

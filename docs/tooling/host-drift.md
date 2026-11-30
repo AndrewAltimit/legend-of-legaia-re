@@ -1589,6 +1589,14 @@ multisampling back to the SwiftShader figures, short of one black copy in a
 few hundred frames that still gets through (`results`, one frame of 61 on each
 of two runs). `--no-msaa` has none.
 
+The player's `Print Screen` on the page copies the canvas the same way, straight
+after the frame's draws, so it reads one pixel ahead of the copy too. Over
+about 1,600 shots taken every frame of a fight's entry and first seconds at
+4:3, 16:9 and 21:9 (multisampled, `--gl egl`), no copy came back black where
+the drawing buffer was not, with or without the read: the black shots were the
+transition's own black frames. A browser automation's element screenshot is a
+third copy path, and the black frames a gate sees there are that path's.
+
 ### What it has found
 
 Each of these had every drift tier green and the frame-body trace agreeing, because
