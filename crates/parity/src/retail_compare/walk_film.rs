@@ -492,8 +492,14 @@ impl WalkFilm {
         // `s2_rimelm_town01` (countdown `30`) left `map01` forty vsyncs after
         // retail. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the
         // engine's.
+        // Only with the actor live: the screen byte stays `0x80` past an
+        // arrival, so `drake_castle_to_worldmap` (no departure in flight,
+        // the byte up and `gp+0x710` reading in range) handed its countdown
+        // to the hold its own exit opened three ticks in and left Drake
+        // Castle on the crossing frame where retail runs `74` vsyncs on.
         let mut depart_seat = retail
             .departure_countdown
+            .filter(|_| retail.departure_state.is_some())
             .filter(|_| std::env::var_os("LEGAIA_RC_NO_DEPART_SEAT").is_none());
         let mut depart_spent = 0i32;
         // The pad the state's last frame latched: the frame after the save
