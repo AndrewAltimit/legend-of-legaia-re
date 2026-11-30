@@ -647,6 +647,12 @@ fn the_combo_cluster_counts_landed_damage_of_one_action_and_drops_with_it() {
     let mut past = h.clone();
     past.close_combo_on_fade_down(0x52, false);
     assert!(past.combo.unwrap().closing);
+    // A banner skip tears down on the pass that stores `0x5A`.
+    let mut skipped = h.clone();
+    skipped.close_combo_on_fade_down(0x5A, false);
+    assert!(!skipped.combo.unwrap().closing, "no teardown, no close");
+    skipped.close_combo_on_fade_down(0x5A, true);
+    assert!(skipped.combo.unwrap().closing);
     // Same actor, same style: the cluster keeps counting.
     h.arm_combo(Some(ComboStyle::HitTotal), 0);
     assert!(h.combo.is_some());

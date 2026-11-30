@@ -333,7 +333,7 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
     }
     let mut rng = Rng(0x444F_4E45);
     let (mut left, mut torn, mut skipped, mut granted) = (0, 0, 0, 0);
-    let (mut clamped, mut rising) = (0, 0);
+    let (mut clamped, mut rising, mut closes) = (0, 0, 0);
     for round in 0..20000 {
         let slot = rng.below(8) as u8;
         let target = [0u8, 2, 3, 5, 7, 8, 9][rng.below(7) as usize];
@@ -354,10 +354,17 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
         // the port reads it off the target's shown HP.
         let target_hp = [0u16, 30][rng.below(2) as usize];
         let ramping = (target < 3 || target == 8) && rng.below(4) == 0;
+        // The string's total `_DAT_8007BD14`: the teardown re-spawns the
+        // combo cluster (`FUN_801D8DE8(0x50, 1)` at `0x801E6360`) only on a
+        // non-zero total. The readout pass opens the cluster only on one
+        // (`0x801E80A0`), and the action's seed clears it (`0x801E2C4C`), so
+        // the port's cluster being up stands for it.
+        let total = [0u32, 0, 29, rng.next() | 1][rng.below(4) as usize];
 
         r.reset();
         r.cpu.stub(HP_SETTLE, u32::from(ramping));
         let m = &mut r.cpu.mem;
+        m.wr32(0x8007_BD14, total);
         m.wr8(FRAME_STEP, dt);
         m.wr8(CTX + 7, 0x51);
         m.wr8(CTX + 0x13, slot);
@@ -439,7 +446,37 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
              latch {latch} element {element:#x} spirit {spirit}"
         );
         assert_eq!(retail, port, "{at}");
-        assert_eq!(*r.ui.borrow(), h.ui, "elements, {at}");
+        // The cluster's re-spawn is the HUD's: `BattleHud` closes the cluster
+        // it holds once the teardown latch is up, on the state the pass left.
+        type Calls = Vec<(u8, u8)>;
+        let (respawn, others): (Calls, Calls) =
+            r.ui.borrow().iter().partition(|&&(id, _)| id == 0x50);
+        assert_eq!(others, h.ui, "elements, {at}");
+        let mut hud = legaia_engine_battle::battle_hud_state::BattleHud::new();
+        if total != 0 {
+            hud.arm_combo(
+                Some(legaia_engine_battle_vm::battle_value_readout::ComboStyle::HitTotal),
+                slot,
+            );
+            hud.push_damage(3, (total as u16).max(1));
+            hud.land_combo_total(slot);
+        }
+        hud.close_combo_on_fade_down(ctx.action_state, ctx.done_ui_torn_down != 0);
+        // A pass into the Seru band `0x52` (a capture byte up) re-seeds the
+        // countdown past the teardown's gate (`0x801E6138`); the HUD closes
+        // the cluster on that band whatever the latch reads, which this pass
+        // does not decide.
+        if ctx.action_state != 0x52 {
+            let port_closed = hud.combo.is_some_and(|c| c.closing) && latch == 0;
+            assert_eq!(
+                respawn == [(0x50, 1)],
+                port_closed,
+                "cluster {respawn:?}, total {total:#x}, {at}"
+            );
+            closes += i32::from(port_closed);
+        } else {
+            assert!(respawn.is_empty(), "cluster {respawn:?}, {at}");
+        }
         let learned: Vec<u8> = h.learned.iter().map(|&(_, s)| s).collect();
         assert_eq!(*r.learned.borrow(), learned, "grant, {at}");
         // The port hands the ramp to the audio director, which steps the
@@ -477,8 +514,9 @@ fn the_done_band_counts_down_and_tears_down_as_retail_does() {
             && skipped > 100
             && granted > 100
             && clamped > 1000
-            && rising > 1000,
-        "{left} {torn} {skipped} {granted} {clamped} {rising}"
+            && rising > 1000
+            && closes > 500,
+        "{left} {torn} {skipped} {granted} {clamped} {rising} {closes}"
     );
 }
 

@@ -1324,8 +1324,14 @@ list (`FUN_801D99BC` at `0x801E6170`) and, when the action landed damage
 (`FUN_801D8DE8(0x50, 1)` at `0x801E6360`), which places it at seat B and glides
 it out to seat A. A `0x51` capture taken before the teardown still shows the
 cluster at rest (`noa_levelup_fight_pre`); the continuation band `0x52` shows
-none (`rim_elm_gimard_seru_capture_after`). Port:
-`BattleHud::close_combo_on_fade_down`, keyed on the action SM's teardown latch.
+none (`rim_elm_gimard_seru_capture_after`). The teardown can run on the pass
+that leaves the band: a level-up banner's pad skip snaps the countdown to `-1`
+from above `0xC`, so one pass stores `0x5A` and falls into the teardown, and the
+cluster glides out from there. Port: `BattleHud::close_combo_on_fade_down`,
+keyed on the action SM's teardown latch in `0x51` and `0x5A`. The re-spawn's
+`_DAT_8007BD14` gate stands for the cluster being up: the action's seed clears
+the total (`0x801E2C4C`) and the readout pass opens the cluster only on a
+non-zero one (`0x801E80A0`); `action_sm.rs` holds the two to the same pass.
 
 **Every element the teardown re-spawns leaves on a glide.** Mode `1` places a
 record at seat B and glides it to seat A, so each `FUN_801D8DE8(id, 1)` of the

@@ -728,9 +728,19 @@ impl BattleHud {
     /// (`BattleActionCtx::done_ui_torn_down`); the continuation band `0x52`
     /// lies past it, so the cluster is closed there whatever the latch reads.
     /// `rim_elm_gimard_seru_capture_after` (`0x52`) shows no cluster.
+    ///
+    /// The teardown can run on the pass that leaves the band: a level-up
+    /// banner's pad skip snaps the countdown to `-1` from above `0xC`
+    /// (`0x801E6078..0x801E60B4`), so one pass both stores `0x5A` and falls
+    /// into the teardown at `0x801E6158`. The state the pass leaves is then
+    /// `0x5A` with the latch up, and the cluster leaves on its glide all the
+    /// same; the latch stays up until the next action's `0x50` re-arms it
+    /// (`0x801E5F60`), so `0x5A` is the only later state it is read in.
     pub fn close_combo_on_fade_down(&mut self, action_state: u8, torn_down: bool) {
         use legaia_engine_battle_vm::battle_action::ActionState as S;
-        let closed = (action_state == S::DoneFadeDown.as_byte() && torn_down)
+        let closed = ((action_state == S::DoneFadeDown.as_byte()
+            || action_state == S::EndOfAction.as_byte())
+            && torn_down)
             || action_state == S::DoneSeruAbsorb.as_byte();
         if closed && let Some(c) = self.combo.as_mut().filter(|c| !c.closing) {
             c.closing = true;
