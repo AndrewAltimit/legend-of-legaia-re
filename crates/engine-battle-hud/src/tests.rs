@@ -1413,3 +1413,45 @@ fn a_target_step_swaps_the_trails_third_tab_on_a_glide() {
     assert_eq!(battle_third_tab_glide(&w, &font), None, "landed");
     assert!(w.battle.target_step_pick.is_none());
 }
+
+/// The all-allies confirms' cancels run their own steps
+/// (`0x801D2DE4` / `0x801D2F24`): the item window's `0x1E`, the magic
+/// window's `0x1C`, which bring the window and the panels back in; and the
+/// magic window's all-allies confirm (`0x67`, step `0x1F`: `06/3`) keeps
+/// the roster panels up.
+#[test]
+fn the_all_allies_confirms_cancel_on_their_steps_and_keep_the_panels() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase};
+    use legaia_engine_battle::target_picker::CursorRow;
+    use legaia_engine_battle_loop::hud_glides::surface_step_for_edge;
+    use legaia_engine_battle_menus::battle_flow::BattleFlowState as F;
+    assert_eq!(
+        surface_step_for_edge(F::ItemAllAllies, F::ItemWindow),
+        Some(0x1E)
+    );
+    assert_eq!(
+        surface_step_for_edge(F::SpellAllAllies, F::MagicWindow),
+        Some(0x1C)
+    );
+    let mut w = battle_world(1);
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: Vec::new(),
+        phase: SpellPhase::SweepConfirm {
+            spell_id: 0x81,
+            row: CursorRow::Ally,
+        },
+    });
+    assert!(battle_panels_visible(&w));
+    if let Some(m) = w.battle.spell_menu.as_mut() {
+        m.phase = SpellPhase::SweepConfirm {
+            spell_id: 0x81,
+            row: CursorRow::Enemy,
+        };
+    }
+    assert!(
+        !battle_panels_visible(&w),
+        "the all-enemies confirm parks them"
+    );
+}

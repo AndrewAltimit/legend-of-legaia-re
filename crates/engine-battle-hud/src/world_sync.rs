@@ -158,7 +158,10 @@ pub fn sync_battle_hud_rows(hud: &mut BattleHud, world: &legaia_engine_core::wor
     for slot in cleared {
         hud.clear_slot(slot);
     }
-    hud.sync_target_select(crate::battle_target_select_plate(world));
+    hud.sync_target_select_leaving(
+        crate::battle_target_select_plate(world),
+        crate::surface_record_leaving(world, TARGET_SELECT_RECORD),
+    );
     hud.arm_combo(battle_combo_style(world), world.battle_ctx.active_actor);
     hud.arm_multi_readout(
         world.battle_ctx.active_actor,
@@ -475,3 +478,6 @@ pub fn battle_stage_banner(
         ARRIVAL_BANNER_Y,
     ))
 }
+
+/// The target-select plaque's placement record (`0x29`).
+const TARGET_SELECT_RECORD: u8 = 0x29;

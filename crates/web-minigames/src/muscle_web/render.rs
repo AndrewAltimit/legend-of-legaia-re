@@ -241,6 +241,7 @@ impl LegaiaMinigames {
             PENNANT_GLIDE_FRAMES,
         )];
         let frame = legaia_engine_ui::arts_input::ArtsInputFrame {
+            bar_dy: 0,
             buffer: view.buffer,
             spent: view.spent,
             chip_costs: view.costs,
@@ -278,6 +279,7 @@ impl LegaiaMinigames {
             return "null".to_string();
         };
         let frame = ArtsInputFrame {
+            bar_dy: 0,
             buffer: view.buffer,
             spent: view.spent,
             chip_costs: view.costs,

@@ -438,6 +438,12 @@ pub struct ArtsInputFrame<'a> {
     /// Wiped pennants sliding off the bar after a restart or a review
     /// cancel ([`PennantRetreatFrame`]); `None` draws none.
     pub retreat: Option<PennantRetreatFrame<'a>>,
+    /// How far below its seat the input bar and its pennants stand this
+    /// frame: record `0x0F` rising with the step that opens the entry (`0F/0`
+    /// in steps 9 / `0x2C`), sinking with an abort's (`0F/1` in `0xA` /
+    /// `0x2F`), or a Spirit turn's raise. The chips are other records and
+    /// slide along their own row only.
+    pub bar_dy: i32,
     /// The direction chips' slide-in, `(elapsed, total)` frames, while it
     /// runs ([`Self::chip_anchor`]); `None` draws them on seat B.
     pub chip_slide: Option<(u8, u8)>,
@@ -673,7 +679,7 @@ pub fn arts_input_chrome_draws(
     push(
         rects.bar_end_l,
         BAR_X,
-        BAR_Y,
+        BAR_Y + frame.bar_dy,
         rects.bar_end_l.2,
         rects.bar_end_l.3,
     );
@@ -685,13 +691,19 @@ pub fn arts_input_chrome_draws(
     while x < body_end {
         let w = body_w.min(body_end - x);
         let (sx, sy, _, sh) = rects.bar_body;
-        push((sx, sy, w as u32, sh), x, BAR_Y, w as u32, sh);
+        push(
+            (sx, sy, w as u32, sh),
+            x,
+            BAR_Y + frame.bar_dy,
+            w as u32,
+            sh,
+        );
         x += w;
     }
     push(
         rects.bar_arrow,
         arrow_x,
-        BAR_Y,
+        BAR_Y + frame.bar_dy,
         rects.bar_arrow.2,
         rects.bar_arrow.3,
     );
@@ -718,6 +730,7 @@ pub fn arts_input_chrome_draws(
         .rev()
         .map(|(slot, &b)| (b, frame.pennant_seat(slot), frame.pennant_w(slot)));
     for (b, (px, py), strip_w) in retreating.chain(committed) {
+        let py = py + frame.bar_dy;
         let Some(dir) = ChipDirection::from_command_byte(b) else {
             continue;
         };
@@ -1382,6 +1395,7 @@ mod tests {
 
     fn frame<'a>(buffer: &'a [u8], spent: &'a [u16]) -> ArtsInputFrame<'a> {
         ArtsInputFrame {
+            bar_dy: 0,
             buffer,
             spent,
             chip_costs: ArtsInputFrame::FAVORED_CHIP_COSTS,
@@ -1862,6 +1876,7 @@ mod tests {
         assert_eq!(r.dpad, title_pak::OVERLAY_SYSTEM_UI_ARTS_DPAD);
         // No state arm runs while the chips slide in: no glyph.
         let held = ArtsInputFrame {
+            bar_dy: 0,
             dpad: false,
             ..frame(&[], &[])
         };

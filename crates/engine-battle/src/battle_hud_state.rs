@@ -296,6 +296,17 @@ impl BattleHud {
     /// plaque it replaces going out; the same one leaves the glide running;
     /// `None` (no cursor) drops both, as the next step's handle-list reset
     /// does.
+    /// [`Self::sync_target_select`] on a step that sends the plaque off
+    /// (`29/1`: a target step's cancel back to its surface, the cursor's
+    /// cancel to the ring or the prompt): with no cursor left to point at,
+    /// the plaque the cursor last stood on stays while its record leaves.
+    pub fn sync_target_select_leaving(&mut self, plate: Option<TargetSelectPlate>, leaving: bool) {
+        if plate.is_none() && leaving && self.target_select.is_some() {
+            return;
+        }
+        self.sync_target_select(plate);
+    }
+
     pub fn sync_target_select(&mut self, plate: Option<TargetSelectPlate>) {
         let Some(plate) = plate else {
             self.target_select = None;

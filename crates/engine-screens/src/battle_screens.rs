@@ -254,6 +254,17 @@ pub fn battle_hud_frame_draws(
             .as_ref()
             .is_some_and(|p| p.key == s.incoming.key)
     });
+    // A step that sends the plaque off (`29/1`) leaves no cursor to name:
+    // the plaque the cursor last stood on walks back out on the step's
+    // glide (`BattleHud::sync_target_select_leaving`).
+    let target_select_leaving = match (&target_select, w.battle.surface_glide()) {
+        (None, Some((_, e, t))) if bh::surface_record_leaving(w, 0x29) => inputs
+            .hud
+            .target_select
+            .as_ref()
+            .map(|s| (s.incoming.clone(), (e, t))),
+        _ => None,
+    };
     let move_name = bh::battle_move_name(w);
     let message_bar = bh::battle_message_bar(w);
     let commit_log = bh::battle_commit_log(w);
@@ -312,6 +323,15 @@ pub fn battle_hud_frame_draws(
             third_tab_glide: third_tab_glide
                 .as_ref()
                 .map(|g| (g.from, g.elapsed, g.total)),
+            third_tab_measured: matches!(
+                bh::battle_command_surface(w),
+                Some(
+                    bh::CommandSurface::ItemTarget(_)
+                        | bh::CommandSurface::ItemAllAllies
+                        | bh::CommandSurface::ItemAllEnemies
+                        | bh::CommandSurface::SpellTarget(_)
+                )
+            ),
             third_tab_outgoing: third_tab_glide
                 .as_ref()
                 .and_then(|g| g.outgoing.as_ref())
@@ -333,8 +353,14 @@ pub fn battle_hud_frame_draws(
             multi_plates: &multi_plates,
             bar_dy: bh::battle_readout_bar_dy(w),
             panels_dy: bh::battle_round_prompt_panels_dy(w),
-            target_select: target_select.as_ref().map(|p| (p.name.as_str(), p.badge)),
-            target_select_glide: target_select_slide.map(|s| (s.elapsed, s.total)),
+            target_select: target_select
+                .as_ref()
+                .or(target_select_leaving.as_ref().map(|(p, _)| p))
+                .map(|p| (p.name.as_str(), p.badge)),
+            target_select_glide: target_select_slide
+                .map(|s| (s.elapsed, s.total))
+                .or(target_select_leaving.as_ref().map(|(_, g)| *g)),
+            target_select_leaving: target_select_leaving.is_some(),
             target_select_outgoing: target_select_slide
                 .and_then(|s| s.outgoing.as_ref())
                 .map(|p| (p.name.as_str(), p.badge)),
@@ -561,7 +587,6 @@ pub fn arts_input_chrome_draws(
         return list_frame;
     };
     let s = scale.max(1) as i32;
-    let bar_origin = (origin.0, origin.1 + bar_dy * s);
     let plate_dx = plate_dx + view.plate_dx;
     let plate_origin = (origin.0 + plate_dx * s, origin.1);
     let glides: Vec<(usize, u8, u8)> = view
@@ -576,6 +601,7 @@ pub fn arts_input_chrome_draws(
         })
         .collect();
     let frame = ai::ArtsInputFrame {
+        bar_dy,
         glides: &glides,
         retreat: view.pennant_retreat.map(|r| ai::PennantRetreatFrame {
             commands: &r.commands,
@@ -612,7 +638,7 @@ pub fn arts_input_chrome_draws(
             && (world.mode != SceneMode::Battle || bh::battle_chip_dpad_visible(world)),
     };
     let mut out =
-        ai::arts_input_chrome_draws(&ai::ArtsInputAtlasRects::BAKED, &frame, bar_origin, scale);
+        ai::arts_input_chrome_draws(&ai::ArtsInputAtlasRects::BAKED, &frame, origin, scale);
     // The Rot stamp over each direction the caster's rotted limbs refuse, on
     // top of the chips (retail draws it right after the D-pad glyph).
     if let Some(rot) = chrome.and_then(|r| r.battle).and_then(|b| b.rot_stamp) {
@@ -686,6 +712,7 @@ fn arts_list_caption_draws(
         return out;
     };
     let frame = ai::ArtsInputFrame {
+        bar_dy: 0,
         glides: &[],
         retreat: None,
         chip_slide: None,

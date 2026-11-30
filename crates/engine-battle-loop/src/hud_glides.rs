@@ -548,8 +548,9 @@ impl BattleState {
 /// | `0x5B` / `0x5D` -> `0x3C` | `0x13` | `0x801D257C` |
 /// | `0x64` -> `0x3C` | `0x17` | the `0x64` cancel |
 /// | `0x46` -> `0x5C` / `0x5E` / `0x65` / `0x67` | `0x19` / `0x19` / `0x1B` / `0x1F` | `0x801D1CCC`, `0x801D1D74`, the shared `0x801D2D1C` |
-/// | `0x5C` / `0x5E` -> `0x46` | `0x1A` | `0x801D2710` |
-/// | `0x65` -> `0x46` | `0x1C` | `0x801D2B74` |
+/// | `0x5C` / `0x5E` -> `0x46` | `0x1A` | `0x801D2710`, `0x801D28E4` |
+/// | `0x65` / `0x67` -> `0x46` | `0x1C` | `0x801D2B74`, `0x801D2F24` |
+/// | `0x66` -> `0x3C` | `0x1E` | `0x801D2DE4` |
 /// | `0x6E` -> `0x28` / `0x1E` | `0x21` / `0x28` | `0x801D3088` / `0x801D30DC` |
 /// | `0x1E` -> `0x6E` | `0x27` | `0x801D10AC` |
 ///
@@ -584,11 +585,12 @@ pub fn surface_step_for_edge(
         (F::ItemWindow, F::ItemAllAllies) => 0x1D,
         (F::ItemEnemyTarget | F::ItemAllEnemies, F::ItemWindow) => 0x13,
         (F::TargetConfirm, F::ItemWindow) => 0x17,
+        (F::ItemAllAllies, F::ItemWindow) => 0x1E,
         (F::MagicWindow, F::SpellEnemyTarget | F::SpellAllEnemies) => 0x19,
         (F::MagicWindow, F::SpellAllyTarget) => 0x1B,
         (F::MagicWindow, F::SpellAllAllies) => 0x1F,
         (F::SpellEnemyTarget | F::SpellAllEnemies, F::MagicWindow) => 0x1A,
-        (F::SpellAllyTarget, F::MagicWindow) => 0x1C,
+        (F::SpellAllyTarget | F::SpellAllAllies, F::MagicWindow) => 0x1C,
         (F::CommitBegin, F::CategoryMenu) => 0x21,
         (F::CommitBegin, F::TurnPrompt) => 0x28,
         (F::TurnPrompt, F::CommitBegin) => 0x27,

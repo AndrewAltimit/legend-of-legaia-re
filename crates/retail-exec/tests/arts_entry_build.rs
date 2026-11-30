@@ -104,6 +104,7 @@ fn the_arts_entry_seats_its_chips_as_retail() {
             chip_costs[d.command_index()] = u16::from(costs[seat]);
         }
         let frame = |slide| ArtsInputFrame {
+            bar_dy: 0,
             buffer: &[],
             spent: &[],
             chip_costs,
@@ -227,6 +228,7 @@ fn a_staged_string_seats_its_pennants_as_retail() {
             chip_costs[d.command_index()] = u16::from(costs[seat]);
         }
         let frame = ArtsInputFrame {
+            bar_dy: 0,
             buffer: s.bar_commands(),
             spent: s.bar_spent(),
             chip_costs,
@@ -409,6 +411,7 @@ fn the_entry_end_sends_the_chips_and_the_plate_out_as_retail() {
             chip_costs[d.command_index()] = u16::from(costs[seat]);
         }
         let frame = |slide, exit| ArtsInputFrame {
+            bar_dy: 0,
             buffer: &[],
             spent: &[],
             chip_costs,

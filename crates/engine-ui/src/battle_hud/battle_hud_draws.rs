@@ -878,7 +878,9 @@ pub fn battle_hud_draws_for(
             let (dx, dy) = match frame.third_tab_glide {
                 Some(((fx, fy), e, t)) if e < t && t > 0 => {
                     let (e, t) = (i32::from(e), i32::from(t));
-                    let rest = (tab_x, THIRD_TAB_RECORD_Y);
+                    // The glide runs in record coordinates: the record's
+                    // pen sits one cap right of the plate's left edge.
+                    let rest = (tab_x + PLATE_CAP_W, THIRD_TAB_RECORD_Y);
                     (
                         fx + (rest.0 - fx) * e / t - rest.0,
                         fy + (rest.1 - fy) * e / t - rest.1,
@@ -887,6 +889,17 @@ pub fn battle_hud_draws_for(
                 _ => (0, 0),
             };
             // The tab the step sends off the top, on the trail's seat.
+            // A target step's name plates (records `0x3B` / `0x3C`) take the
+            // label's measure as their width (`sh v0,0x5a6(s0)` /
+            // `0x58e(s0)` at `0x801D4198`); the arm's tab and its copies
+            // (`0x0C..0x0E`, `0x32` / `0x33`) keep the record's `0x30`.
+            let interior = |label_w: i32, measured: bool| {
+                if measured {
+                    label_w
+                } else {
+                    THIRD_TAB_INTERIOR_W.max(label_w)
+                }
+            };
             if let Some((out, out_dy)) = frame.third_tab_outgoing.filter(|(l, _)| !l.is_empty()) {
                 let out_w = font.layout_ascii(out).advance_x as i32;
                 plate_run(
@@ -894,7 +907,7 @@ pub fn battle_hud_draws_for(
                     &mut sprites,
                     tab_x,
                     PLAQUE_Y + out_dy,
-                    THIRD_TAB_INTERIOR_W.max(out_w),
+                    interior(out_w, !frame.third_tab_measured),
                     true,
                 );
                 stage_text(
@@ -912,7 +925,7 @@ pub fn battle_hud_draws_for(
                 &mut sprites,
                 tab_x + dx,
                 PLAQUE_Y + dy,
-                THIRD_TAB_INTERIOR_W.max(label_w),
+                interior(label_w, frame.third_tab_measured),
                 true,
             );
             stage_text(
@@ -1106,7 +1119,7 @@ pub fn battle_hud_draws_for(
             } else {
                 0
             };
-            let interior = lead + name_w;
+            let interior = chrome::target_select_preset_width(name).unwrap_or(lead + name_w);
             // A whole-side label adopts its preset record's seats
             // (`FUN_801D57E8`); an actor's name is measured and seated.
             let preset = chrome::target_select_preset_seat(name);
@@ -1121,7 +1134,9 @@ pub fn battle_hud_draws_for(
                     )
                 }
             };
-            let x = if incoming {
+            let x = if incoming && frame.target_select_leaving {
+                seat(i32::from(rest), i32::from(start))
+            } else if incoming {
                 seat(i32::from(start), i32::from(rest))
             } else {
                 seat(i32::from(rest), i32::from(chrome::TARGET_SELECT_OUT_X))

@@ -245,14 +245,26 @@ pub fn battle_panels_visible(world: &legaia_engine_core::world::World) -> bool {
         {
             true
         }
-        BattleHudPhase::CommandEntry => matches!(
-            battle_command_surface(world),
-            Some(
-                CommandSurface::ItemBrowse
-                    | CommandSurface::ItemAllAllies
-                    | CommandSurface::SpellBrowse
-            )
-        ),
+        // The all-allies confirms snap them where they stand (`06/3` in
+        // steps `0x1D` / `0x1F`): the party the sweep lands on.
+        BattleHudPhase::CommandEntry => {
+            matches!(
+                battle_command_surface(world),
+                Some(
+                    CommandSurface::ItemBrowse
+                        | CommandSurface::ItemAllAllies
+                        | CommandSurface::SpellBrowse
+                )
+            ) || world.battle.spell_menu.as_ref().is_some_and(|m| {
+                matches!(
+                    m.phase,
+                    legaia_engine_battle::battle_magic::SpellPhase::SweepConfirm {
+                        row: legaia_engine_battle::target_picker::CursorRow::Ally,
+                        ..
+                    }
+                )
+            })
+        }
         // The two `t2 == 8` openers (see above); either keeps the panels up
         // until the Done band's `0x51` hold ends.
         BattleHudPhase::Action if world.mode == legaia_engine_mode::mode::SceneMode::MuscleDome => {
