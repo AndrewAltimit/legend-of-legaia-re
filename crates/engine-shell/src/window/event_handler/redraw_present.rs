@@ -117,6 +117,42 @@ pub(super) fn write_sweep_trace(
     }
 }
 
+/// `LEGAIA_DIAG_HUD_GLIDE=1`: beside each `--screenshot-every` PNG, the
+/// battle command flow's surface step and its glide clock as one line,
+/// `tick flow step elapsed total pass_step gate_held` (hex flow byte, `-`
+/// for no step): the engine half of a frame-by-frame film of the command
+/// HUD against a PCSX-Redux recording of the glide table, which pairs each
+/// record's seat off `SUBDRAW_TABLE` on these clocks.
+pub(super) fn write_sweep_hud_glide(
+    screenshot: Option<&ScreenshotConfig>,
+    tick_no: u64,
+    sweep_next_tick: u64,
+    session: &legaia_engine_session::native::NativeSession,
+) {
+    let Some(sw) = screenshot.and_then(|sc| sc.sweep.as_ref()) else {
+        return;
+    };
+    if tick_no < sweep_next_tick || std::env::var_os("LEGAIA_DIAG_HUD_GLIDE").is_none() {
+        return;
+    }
+    let b = &session.host.world.battle;
+    let (step, elapsed, total) = match (b.surface_step, b.surface_hold_glide.as_ref()) {
+        (Some(s), Some(g)) => (format!("{s:#x}"), g.elapsed, g.total),
+        (None, Some(g)) => ("-".to_string(), g.elapsed, g.total),
+        _ => ("-".to_string(), 0, 0),
+    };
+    let line = format!(
+        "{tick_no} {:#x} {step} {elapsed} {total} {} {}\n",
+        b.flow.raw(),
+        b.pass_step(),
+        u8::from(b.menu_gate_held),
+    );
+    let path = sw.dir.join(format!("tick_{tick_no:05}.glide"));
+    if let Err(e) = std::fs::write(&path, line) {
+        eprintln!("hud glide trace {}: {e}", path.display());
+    }
+}
+
 /// The `--screenshot-every` sweep: capture this frame into the sweep dir
 /// when its tick is due, and exit after the last one.
 pub(super) fn capture_sweep_frame<'a>(
