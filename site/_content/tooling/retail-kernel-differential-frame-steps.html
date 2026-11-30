@@ -1133,4 +1133,32 @@
 
   <h3 id="genocidal-cannon-rate">Genocidal Cannon's rate store sits past the skip label</h3>
   <p>A walk of PROT 0963's Genocidal Cannon at a party row with a fallen and a stoned seat showed its sweep's rate store sitting past the skip label, so every party seat takes rate <code>2</code>, not only the struck ones.</p>
+
+  <h3 id="effect-script-terminator">The effect-script stepper <code>FUN_801DEA50</code> through its terminator</h3>
+  <p>The stepper runs from a seated <code>World</code> through its terminator: party and monster seats live and felled, every scope band, the caster and the context's active actor apart. It found two things.</p>
+  <ul class="bullets">
+    <li>The direct-form terminator <code>0xFF</code> ran the move record's <code>+0x0E</code> launch run, which retail runs for the table form <code>0x7F</code> alone. Nine shipped monster clips end on <code>0xFF</code>, so their moves drew a burst of launch-list effects retail never spawns.</li>
+    <li>The homing seed left out the caster where retail leaves out the active actor <code>ctx[+0x13]</code>.</li>
+  </ul>
+
+  <h3 id="done-band-audio-duck">The Done band's audio duck, the cast camera's case <code>7</code>, and the runs that agree</h3>
+  <ul class="bullets">
+    <li>The Done band's audio-duck arm, compared with the director's ramp, found the battle theme coming back from a summon or capture duck at one unit a vsync where retail adds two and then stores the configured level at the band's exit.</li>
+    <li>The cast camera's case <code>7</code> asked the first live magic slot where retail reads the record's raw <code>+0x21</code> (no shipped record tells the two apart).</li>
+  </ul>
+  <p>These agree with the port: the monaural fold of libsnd's three volume paths, compared as sound; the floor part's pad jolt; the bystander sweep's swing re-seed and track coin; the per-art camera's gates; and the Mystic Shield arm with no shield up.</p>
+
+  <h3 id="sound-source-close">The sound-source close <code>FUN_80026520</code>: a track change silences the outgoing score</h3>
+  <p>The game's sound-source close, run over random voice files against the sequencer's close, found that a track change silences the outgoing score. After the stop keys the notes off, <code>SsSeqClose</code> <code>FUN_80061D18</code> opens with the sequence-volume walk at level <code>0</code> (<code>0x80061D38</code>), so every voice the score owns, a release tail included, is at <code>(0, 0)</code> by the next flush. The port only keyed off and let the tails ring under the next track.</p>
+  <p>The sequence-volume walk's closed-bank case re-volumes through the bank last selected (<code>FUN_80068B98</code>'s <code>-1</code> is ignored). Every such voice the save-state corpus holds sits in the Muscle Dome with its envelope at zero.</p>
+
+  <h3 id="turn-picker-whole">The whole turn picker <code>FUN_801DABA4</code>: the re-aim and the monster roll's modulus</h3>
+  <p>The picker is seated in the execution band (flow byte <code>0xFF</code>) with committed strikes on the party seats. It found two differences, and both moved the battle's random stream:</p>
+  <ul class="bullets">
+    <li>The party arm's re-aim ran at the dispatch, a Done band of frames after retail's pick, and only for a member able to act.</li>
+    <li>The monster roll's modulus was taken over the actor table's preallocated rows rather than the formation's seated count <code>ctx[+1]</code>. This one also moved which monster a re-aimed strike lands on.</li>
+  </ul>
+
+  <h3 id="combo-cluster-band-leaving-close">The combo cluster's close on the pass that leaves the Done band</h3>
+  <p>The Done band, seated with the string total <code>_DAT_8007BD14</code>, found the combo cluster's re-spawn (<code>0x801E6360</code>) on the pass a level-up banner's pad skip leaves the band, which the HUD did not close (<a href="../subsystems/battle-hud-chrome.html#how-an-actions-elements-close">how an action's elements close</a>).</p>
 </section>
