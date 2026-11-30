@@ -554,6 +554,14 @@ What the "real" Jette carries after an odd roll:
 | Attack, defences, intelligence, speed, action gauge | Record values plus the battle-load boost. Stat changes made during the fight stay on the decoy. |
 | Seat | From its old seat to `3 + old ctx[+1]`: seat 3 to seat 4 on the first Clone, to seat 5 on the second. |
 
+### What the port does
+
+The port reproduces the coin and the seat move but not the refill. `glare_divide_split_tick` throws
+the same `rand() & 1` and weakens the caster on an odd roll, but `World::apply_glare_divide_split`
+builds the newcomer by cloning the caster's actor instead of running the monster initialiser, so the
+real Jette in the new seat keeps the caster's current MP, stats and ailments, and its maximum HP is
+set to the copied current HP.
+
 ### Addresses
 
 | Address | Image | What | Evidence |

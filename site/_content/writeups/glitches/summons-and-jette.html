@@ -374,6 +374,9 @@
     <li>Each Clone has an even chance of refilling MP and shedding stat changes and ailments. Over the two possible casts, the chance of at least one refill is three in four.</li>
   </ul>
 
+  <h3>What the port does</h3>
+  <p>The port reproduces the coin and the seat move but not the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the caster on an odd roll, but <code>World::apply_glare_divide_split</code> builds the newcomer by cloning the caster&rsquo;s actor instead of running the monster initialiser, so the real Jette in the new seat keeps the caster&rsquo;s current MP, stats and ailments, and its maximum HP is set to the copied current HP.</p>
+
   <h3>Verifying it</h3>
   <ul>
     <li>In the Jette fight, break at <code>0x801F8134</code> and step to <code>0x801F8140</code>: <code>v0 = 0</code> makes the new seat the decoy, <code>v0 = 1</code> the caster.</li>

@@ -217,6 +217,15 @@ not with a signed load. And the enemy self-buff Jugger Power (cast `0xBA`, PROT 
 halfwords at `0x801F6DA0..0x801F6E34` with no compare at all, which would shrink the caster's own stats after enough
 casts; it is an enemy move and has nothing to do with Elixirs.
 
+### What the port does
+
+The port carries the overflow up to the pick. `World::apply_buff_item` ramps both Speed halfwords through `buff_ramp`
+with its `0xFFFF` ceiling, `seed_initiative` builds the key with 16-bit `wrapping_add`, and `initiative_tie_pick`
+keeps the mixed-sign compare (pinned by `a_key_of_0x8000_or_more_never_wins`), so the over-boosted character and the
+seats before it lose their turns as in retail. It does not reproduce the void turn: a draw that lands on a spent key
+makes `World::next_combatant_by_initiative` return `None`, and the battle loop closes the round there instead of
+dispatching the seat, so no empty slot, fallen enemy or fighter who has already acted is handed a turn.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -341,6 +350,15 @@ certain to do it.
 5. **Readers of the stale copy.** The battle damage kernels read the record's ability words directly, battle load
    copies the live stat block, and party-wide passives are tested through the global mask
    ([`battle-formulas.md`](../../subsystems/battle-formulas.md)).
+
+### What the port does
+
+The port reproduces the skipped re-check. Its `4C 52` arm (`FieldHostImpl::take_item`) falls back to
+`party_unequip_accessory_by_id` and calls no rebuild, while op `0x3B` (`set_equip_slot`) calls
+`World::refresh_party_ability_bits`. The stale state ends at different points from retail's: the port re-derives the
+bits at every battle entry (`World::seed_party_battle_stats`), so a stale passive never reaches a battle, but no field
+scene entry rebuilds them, so a field reader such as the encounter-rate modifiers keeps the stale bit across scene
+changes until the next rebuild (an equipment change, op `0x3B`, a save-state load or a battle entry).
 
 ### Addresses
 
@@ -614,6 +632,14 @@ The redirect is called from the turn picker `FUN_801DABA4`, and for a party seat
 `FUN_801DA780`, which the command-flow machine `FUN_801D0748` calls (`0x801D0E8C`, `0x801D0ED8`) while that byte
 still holds a menu state: in the capture the first fighter is already chosen on the Begin / Run screen.
 The first fighter of a round is therefore never redirected, and every later one is.
+
+### What the port does
+
+The port avoids it by construction. Its battle Item window (`InventoryUseSession`) steps the cursor only over rows on
+the item's side (`step_target_cursor` with `target_on_effect_side`, which puts `PointCardStrike` and `SummonFlute` on
+the enemy row) and confirms only a living enemy (`target_valid_for_effect`), so there is no stale ally at the head of
+a ring for Left to step back onto; `offensive_item_cursor_never_reaches_an_ally_row` pins it. Neither the Point Card
+hang nor the ally left standing at 0 HP can be reached this way, and no toggle restores the retail cursor.
 
 ### Addresses
 
@@ -907,6 +933,13 @@ defeating Jette" comes from.
    looks at the round count.
 6. **Together.** A Master contest won at 8, 11 or 12 fights sets `0x50A`, gives nothing, and the lobby sets `0x6CB`.
    Every later settlement fails the test at `0x801D1134`. No instruction on the disc clears `0x6CB`.
+
+### What the port does
+
+The port reproduces it. `course_length` applies the three story-flag cuts to the Master course in retail's order,
+`settle_contest` grants the Icon only at round 13 or later with flag `0x6CB` clear, and `World::settle_muscle_contest`
+leaves `0x6CB` for the lobby's winner's scene to set, as retail's arena does. A shortened Master win therefore sets
+the flag and pays nothing, and every later full run pays no Icon.
 
 ### Addresses
 

@@ -177,6 +177,15 @@ a certainty. Its resist test is skipped when the flag is clear (`0x801F6BF0`), t
 per cast. Lapis's record carries the resist byte `+0x20 = 1`, so a flagged fight would have forced
 the resist.
 
+### What the port does
+
+The port reproduces the route. Lapis's arm of the AI pick (case `0xa7` in `engine-battle`'s
+`monster_ai`) casts `0xB5` only while `allies_with_mp`, counted in `World`'s action pick from each
+party seat's current MP, is non-zero and Lapis holds more than `0xFE` MP; `curse_mp_drain_tick`
+zeroes both `+0x150` and `+0x152`; and `World::persist_battle_party_hp` writes only current MP back
+to the record. The port's count does skip a fallen member (it requires `liveness != 0`), where
+retail's has no liveness test.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -305,6 +314,13 @@ No other actor acts between the pick and the spend.
    word (`+0xF4`, which the spend addresses as `0x80084140 + n * 0x414 + 0x6BC`), so the passives
    cannot open a gap between the two.
 
+### What the port does
+
+The port reproduces the wrap. The state-`0x28` debit in `magic_cast_begin` (`engine-battle-vm`)
+subtracts the price with `wrapping_sub` and no second test, pinned by
+`magic_cast_begin_debit_wraps_past_the_casters_mp`, and the battle HUD's numeral draw runs a
+five-digit value past the MP field as retail's does.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -403,6 +419,14 @@ lower defence 1726 and INT 1248, not the 850 / 1950 / 1974 / 1123 that stat list
 
    The clear block has no ATK write. The two shifts truncate separately, so the result is not
    `x * 7 / 4` for every value: Lapis's 975 becomes `975 + 487 + 243 = 1705`.
+
+### What the port does
+
+The port derives the flag the same way. `World::enter_battle_from_formation` sets `scripted_fight`
+from the formation row's header byte (`per_battle_flags() != 0`), and the scripted-battle op writes
+no flag of its own, so Lapis's zero-header row gives an escapable fight that
+`World::roll_battle_escape` lets the party flee. The same flag goes to `seed_monster_seat_stats`, so
+Lapis gets the random-encounter stat block here too.
 
 ### Addresses
 
@@ -648,6 +672,15 @@ How far the counts carry:
 - Mushura's 28 is a property of that run. The cast ran at a frame delta of 3 to 4 with one
   character on screen. A heavier frame gives a larger delta and fewer contact ticks, a lighter one
   more, so the 28 : 4 ratio is a measurement and not a constant.
+
+### What the port does
+
+The port reproduces both cases. Mystic Shield's arm (`glare_divide_blind_tick`) blanks the first
+monster seat's reaction ids, and the summon rolls halve under `BattleState::mystic_shield_up`. The
+only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a seat whose
+`battle_current_anim` is non-zero) and in Theeder's sweep (`theeder_tick`'s arm 12,
+`playing_anim != 0`) is the playing clip, with no shield test, while Mule's wave
+(`World::mule_wave_hit`) skips its hit while the shield is up.
 
 ### Addresses
 
