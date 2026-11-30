@@ -51,6 +51,10 @@ const HEAD: u32 = 0x8007_B460;
 const SCREEN: u32 = 0x1F80_0388;
 const PROGRAM: u32 = 0x8014_0000;
 const HEAP: u32 = 0x8015_0000;
+/// A node with no motion sub-record (`+0x24 = 0`), as the battle HUD's
+/// element nodes are: the walker steps past it (`0x80031B0C`). Kept above
+/// the bump heap, which never reuses an address.
+const BARE: u32 = 0x801B_F000;
 
 /// One node as both sides hold it: id, pos, style, motion, progress, and the
 /// sub-object's duration, source and target.
@@ -124,6 +128,10 @@ impl Rig {
         let mut n = m.rd32(head);
         while n != head {
             assert!(out.len() < 64, "list loops");
+            if n == BARE {
+                n = m.rd32(n);
+                continue;
+            }
             let sub = m.rd32(n + 0x24);
             let pair =
                 |m: &mut psx_retail_exec::Memory, a: u32| (m.rd16(a) as i16, m.rd16(a + 2) as i16);
@@ -407,15 +415,36 @@ fn the_motion_walker_matches_its_port() {
         .expect("programs")
         .programs;
     let mut rng = Rng(0x4D4F_5645);
-    let (mut moved, mut idle, mut landed) = (0u32, 0u32, 0u32);
+    let (mut moved, mut idle, mut landed, mut bare) = (0u32, 0u32, 0u32, 0u32);
     for chain in 0..300 {
         r.seat_screen(screens(&mut rng));
         r.clear();
+        let mut seated = false;
         for step in 0..60 {
             if rng.below(8) == 0 {
                 let (va, bytes) = &programs[rng.below(programs.len() as u32) as usize];
                 r.run(bytes);
                 r.compare(&format!("chain {chain} step {step} program {va:#x}"));
+            }
+            // On half the chains, a motionless node in the list once it
+            // exists: the port holds no such window, and the walk and its
+            // latch are unchanged.
+            let head = r.cpu.mem.rd32(HEAD);
+            if !seated && head != 0 && chain % 2 == 0 {
+                for o in (0..0x40).step_by(4) {
+                    r.cpu.mem.wr32(BARE + o, 0);
+                }
+                r.cpu.mem.wr16(BARE + 8, 0xFFFF);
+                // Linked both ways (`+0` next, `+4` previous) at the
+                // list's tail, so the creator's ordered insert never stops
+                // on it.
+                let last = r.cpu.mem.rd32(head + 4);
+                r.cpu.mem.wr32(BARE, head);
+                r.cpu.mem.wr32(BARE + 4, last);
+                r.cpu.mem.wr32(last, BARE);
+                r.cpu.mem.wr32(head + 4, BARE);
+                seated = true;
+                bare += 1;
             }
             let delta = [1u8, 1, 1, 2, 3][rng.below(5) as usize];
             r.cpu.mem.wr8(FRAME_DELTA, delta);
@@ -440,8 +469,8 @@ fn the_motion_walker_matches_its_port() {
         }
     }
     assert!(
-        moved > 2000 && idle > 2000 && landed > 500,
-        "{moved} {idle} {landed}"
+        moved > 2000 && idle > 2000 && landed > 500 && bare > 100,
+        "{moved} {idle} {landed} {bare}"
     );
 }
 
