@@ -354,8 +354,9 @@ fn the_bank3_leaf_rejects_whole_quads_as_the_port_does() {
 /// and its column with corner 2, so the scattered rectangles above never
 /// decide on corner 1 or 2; play's partly off-screen primitives do on
 /// every frame. Here every quad has corner 0 just past one edge and the
-/// rest turned about it, so one later corner after another is the first
-/// on-screen one, and the verdict is held to the port's.
+/// later corners each on-screen or past the edge on their own coin, so each
+/// is now the first on-screen one and now the only one - the case where its
+/// test alone keeps the quad - and the verdict is held to the port's.
 #[test]
 fn the_off_screen_reject_reads_every_later_corner_as_the_port_does() {
     differential!(scus(DISPATCH), scus(LEAF), scus(OFF_SCREEN));
@@ -369,6 +370,7 @@ fn the_off_screen_reject_reads_every_later_corner_as_the_port_does() {
     let px = TZ / H as i32;
     // Per corner k = 1..3 and edge, a quad whose first on-screen corner is k.
     let mut first_on = [[0usize; 4]; 4];
+    let mut only_on = [[0usize; 4]; 4];
     let (mut kept, mut dropped) = (0, 0);
     for case in 0..2400 {
         let edge = case % 4;
@@ -381,12 +383,13 @@ fn the_off_screen_reject_reads_every_later_corner_as_the_port_does() {
             2 => (1 - past, along.min(230)),
             _ => (320 + past - 1, along.min(230)),
         };
-        // Each later corner either stays past the edge or comes on-screen.
-        let k_on = 1 + rng.below(4) as usize; // 4: none comes on
+        // Each later corner stays past the edge or comes on-screen, each on
+        // its own coin, so a corner is now and then the only one on-screen:
+        // the case where its test alone decides the edge.
         let mut screen = [[0i32; 2]; 4];
         screen[0] = [sx0, sy0];
-        for (k, c) in screen.iter_mut().enumerate().skip(1) {
-            let inside = k >= k_on;
+        for c in screen.iter_mut().skip(1) {
+            let inside = rng.below(2) == 0;
             let depth = if inside {
                 1 + rng.below(60) as i32
             } else {
@@ -420,17 +423,25 @@ fn the_off_screen_reject_reads_every_later_corner_as_the_port_does() {
         if let Some(k) = (0..4).find(|&k| on(sxy[k])) {
             first_on[edge][k] += 1;
         }
+        // Exactly one corner on-screen for this edge: its test decides.
+        let ons: Vec<usize> = (0..4).filter(|&k| on(sxy[k])).collect();
+        if let [k] = ons[..] {
+            only_on[edge][k] += 1;
+        }
         if rejected {
             dropped += 1;
         } else {
             kept += 1;
         }
     }
-    for (edge, row) in first_on.iter().enumerate() {
-        for (k, &n) in row.iter().enumerate().skip(1) {
+    for edge in 0..4 {
+        for k in 1..4 {
             assert!(
-                n > 20,
-                "edge {edge}: corner {k} first on-screen {n} times ({first_on:?})"
+                first_on[edge][k] > 20 && only_on[edge][k] > 20,
+                "edge {edge}: corner {k} first on-screen {} times, alone {} \
+                 ({first_on:?} {only_on:?})",
+                first_on[edge][k],
+                only_on[edge][k]
             );
         }
     }
