@@ -1128,7 +1128,7 @@ the same program moves it too (`FUN_8006861C`). The swap poller's CD read and
 settle put about `60` vsyncs between the close and the attach, which most
 releases do not outlast; a slow one does. A retail run from
 `retock_field_card_boot` that pokes track `2020` and then `2001` into the track
-word (`autorun_bgm_swap_latency.lua`'s store, with the voice records logged)
+word ([`autorun_bgm_swap_voices.lua`](../../scripts/pcsx-redux/autorun_bgm_swap_voices.lua), the latency probe's store with the voice records logged)
 shows two of `2020`'s notes (program `0`, keys `60` / `61`) cut to `(0, 0)` by
 the close, their envelopes near `27000` at the attach `61` vsyncs later, at
 `2150` a side three vsyncs on and audible for about `80` more vsyncs; the same
