@@ -367,13 +367,13 @@
   <p>From that instant the engine&rsquo;s random stream is the state&rsquo;s own. A pick the cast makes afterwards, such as which shout Vahn calls on a strike, is therefore retail&rsquo;s pick rather than the replay&rsquo;s.</p>
   <p>Zeto&rsquo;s Call Wave plays its own voice and lands on its targets, not on Zeto, as the module&rsquo;s disassembly reads and the recording sounds. The cast reads correlation <code>0.999</code> at <code>+0.01</code>&nbsp;dB.</p>
 
-  <h4>Summon voices wait on the CD drive</h4>
+  <h4 id="summon-voices-wait-on-the-cd-drive">Summon voices wait on the CD drive</h4>
   <p>On the summons the drive sets the voice. A summon module seeks the CD to its voice&rsquo;s file and waits for the seek before it speaks, and that seek queues behind one the battle has just issued for the caster&rsquo;s fanfare.</p>
   <p>The port runs that drive on the seek law mednafen&rsquo;s controller follows. Orb&rsquo;s and Swordie&rsquo;s voices land within <code>64</code> and <code>6</code>&nbsp;ms of retail&rsquo;s, at retail&rsquo;s level: the summon&rsquo;s audio duck, still ramping when the voice starts, lifts the CD input to full.</p>
   <p>A drive&rsquo;s seek time varies across drives and emulators, and the port keeps one model of it. So the channel accepts the voice anywhere in a seek window: the part of the engine&rsquo;s recording after the drive wait is aligned on its own, from the engine&rsquo;s whole wait earlier to <code>max(8, wait / 2)</code> vsyncs later. The shift and window are printed per state.</p>
   <p>A monster&rsquo;s special and a boss cast take the same kind of wait. The capture band seeks the drive to the monster&rsquo;s voice file and polls the seek before the module&rsquo;s first arm. The port takes the same drive law for that poll: about half a second for Zora&rsquo;s Glare, not the few vsyncs PCSX-Redux answers any seek in. A state saved inside that seek is seated with what the emulator&rsquo;s controller says is left of it, and Glare and Cort&rsquo;s Evil Seru Magic read <code>0.947</code> and <code>0.996</code>.</p>
 
-  <h4>Aligning the cast to the recording</h4>
+  <h4 id="aligning-the-cast-to-the-recording">Aligning the cast to the recording</h4>
   <p>The cast&rsquo;s own offset reaches as far as the fight&rsquo;s frame step (the number of vsyncs one battle frame lasts). The engine&rsquo;s gate is a game-frame boundary, and a step-<code>3</code> fight puts the state&rsquo;s instant up to three vsyncs from one. On that offset Cort&rsquo;s Guilty Cross reads <code>0.981</code>, Mystic Shield <code>0.995</code> and Gilium <code>0.991</code>.</p>
   <p>The offset is searched at every sample of that reach. A cue&rsquo;s waveform has lobes a few samples apart, and a coarser grid moved a cast&rsquo;s score by up to <code>0.05</code> when the engine&rsquo;s recording started one sample later.</p>
   <p>Five of the summon states were saved with the options screen&rsquo;s Sound row on Monaural, where libsnd plays every voice at its louder side on both; the oracle renders them that way.</p>

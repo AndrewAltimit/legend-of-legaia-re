@@ -699,7 +699,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   </ul>
   <p>A copy that runs past 64 KiB, or touches an address outside RAM and its mirrors (a bus error on hardware), is called a freeze. It needs a battle RAM image as a backdrop for the tables it dereferences; two different backdrops give identical results. The script agrees with all eight captured outcomes, among them the three Barra Lv3 and Aluru + Orb Lv2 freezes, which were predicted before those runs.</p>
 
-  <h4>Predicted freezes</h4>
+  <h4 id="predicted-freezes">Predicted freezes</h4>
   <p>The script was run over every random formation row (encounter regions with a non-zero rate) of the bundle MAN of every scene in the scene table: 406 rows in 51 scenes. It predicts a freeze for 14 rows; every other row survives:</p>
   <table>
     <thead><tr><th>Scene</th><th>Formation</th><th>Sectors</th><th>Failure</th></tr></thead>

@@ -142,27 +142,27 @@
   </figure>
 
   <h3>The three exits</h3>
-  <h4>Auto-end</h4>
+  <h4 id="auto-end">Auto-end</h4>
   <p>The arm walks the four costs at <code>ctx+0x14</code> against the pool; when none is affordable it writes <code>0x5A</code>.</p>
   <p>The walk runs only on a pass with no direction pressed, so the entry ends on the pass after the exhausting press - and stays open while a direction is held.</p>
-  <h4>Confirm</h4>
+  <h4 id="confirm">Confirm</h4>
   <p>Confirm uses the configurable confirm mask <code>_DAT_800846D0</code> - the same one the round prompt and every menu read - and is only tested once something is committed.</p>
-  <h4>Cancel</h4>
+  <h4 id="cancel">Cancel</h4>
   <p>Cancel uses the sibling mask <code>_DAT_800846D4</code> and forks on the count.</p>
   <p>With nothing typed it leaves to the attack-mode prompt <code>0x78</code> (<code>0x28</code> instead when <code>_DAT_800846C4</code> is set).</p>
   <p>With a typed buffer it restarts the entry: the gauge handler's case <code>0x26</code> wipes all sixteen queue bytes, re-seeds the pool from AGL and zeros the count, and the flow byte stays at <code>0x50</code>.</p>
 
   <h3>What the player sees around an exit</h3>
-  <h4>A gliding pennant holds the cancel</h4>
+  <h4 id="a-gliding-pennant-holds-the-cancel">A gliding pennant holds the cancel</h4>
   <p>Each committed pennant slides from its chip to the bar over 24 frames, and a restart slides the pennants back off over 16.</p>
   <p>Their glides do not hold the pass the way a window's do, but while one is still moving the entry and its review do not read the cancel at all: a Circle pressed straight after a direction is dropped. Directions and the confirm still go through.</p>
-  <h4>The target cursor is up before you press anything</h4>
+  <h4 id="the-target-cursor-is-up-before-you-press-anything">The target cursor is up before you press anything</h4>
   <p>Every way out of the entry - the auto-end, the confirm, the replay - raises the cursor on the same pass, standing on the member's current target: the camera swings onto that monster, its name plaque slides in and the other monsters dim.</p>
   <p>Left and Right step it; a bare Cross strikes the monster it already shows.</p>
   <p>A retail capture on the Barra fight shows the camera on Barra A, under its plaque, before any press.</p>
-  <h4>One cancel leaves the target cursor</h4>
+  <h4 id="one-cancel-leaves-the-target-cursor">One cancel leaves the target cursor</h4>
   <p>After the entry ends you pick the target; a single Circle there, even after moving the cursor, wipes the string and goes back to the entry.</p>
-  <h4>A restart's pennants drop off the bottom</h4>
+  <h4 id="a-restarts-pennants-drop-off-the-bottom">A restart's pennants drop off the bottom</h4>
   <p>When a cancel wipes the typed string, the pennants do not vanish: each slides straight down from its place on the bar and out below the screen over 16 frames.</p>
 
   <h3>Which pad word the entry reads</h3>

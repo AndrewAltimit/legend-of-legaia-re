@@ -82,7 +82,7 @@
     <tr><td><code>0x02</code></td><td>usable from the <strong>field</strong> item menu</td></tr>
   </tbody>
   </table>
-  <h4>Target bits <code>0x40</code> / <code>0x20</code>: four target modes</h4>
+  <h4 id="target-bits-0x40--0x20-four-target-modes">Target bits <code>0x40</code> / <code>0x20</code>: four target modes</h4>
   <p>Paired with <code>0x20</code>, bit <code>0x40</code> selects one of four target modes. The pair is read in exactly one place: the battle Item command in <code>FUN_801D0748</code> (PROT 0898) loads the flag byte at <code>0x801D18D8</code> and forks on <code>andi 0x40</code> / <code>andi 0x20</code> at <code>0x801D18E0</code>/<code>0x801D18E8</code>.</p>
   <p>Each combination writes a different phase byte and enters a different target picker:</p>
   <table>
@@ -135,7 +135,7 @@
     <li><code>0x800308D8</code> / <code>0x80030BB4</code> - the bag-list builder, gating a consumable into the third menu list at <code>0x801C6420</code>;</li>
     <li><code>0x801D1164</code> - the sell / info panel, selecting between two glyph ids.</li>
   </ul>
-  <h4>Usability bits <code>0x04</code> / <code>0x02</code>: where an item may be used</h4>
+  <h4 id="usability-bits-0x04--0x02-where-an-item-may-be-used">Usability bits <code>0x04</code> / <code>0x02</code>: where an item may be used</h4>
   <ul class="bullets">
     <li>Healers carry <code>0x04 | 0x02</code>.</li>
     <li>Permanent stat-ups and field-utility items carry <code>0x02</code> only.</li>
@@ -230,7 +230,7 @@
   <details class="disclosure">
     <summary>Full magnitude tables (Waters, Elixirs, Fury Boost)</summary>
     <div class="disclosure-body">
-      <h4>Class 6 - permanent stat-up (field-use, flag <code>0x82</code>)</h4>
+      <h4 id="class-6---permanent-stat-up-field-use-flag-0x82">Class 6 - permanent stat-up (field-use, flag <code>0x82</code>)</h4>
       <p>Adds a flat increment to the <a href="save-record.html">character record</a> (<code>0x80084708 + slot*0x414</code>), <code>tier</code> selecting the stat:</p>
       <table>
       <thead><tr><th>Tier</th><th>Stat</th><th>Record offset</th><th>Delta</th><th>Cap</th><th>Item</th></tr></thead>
@@ -255,7 +255,7 @@
       <p>So a raised maximum is the base plus whatever boost is worn, and the gain is not refilled: current HP / MP stay where they were.</p>
       <p>Port: <code>World::apply_stat_up_item</code> raises the base window and <code>World::rebuild_record_live_hp_mp</code> rebuilds the live window from it. That is the same rebuild <code>World::refresh_party_ability_bits</code> runs for every party member, since the aggregator is one pass, so an equipment change (the equip screen, a shop's equip-now, the field VM's <code>0x3B</code>) moves the live stats with the accessory.</p>
       <p>A library save shows the rebuild on its own: a record with base Max HP 521 under a +10% accessory carries a live maximum of 573.</p>
-      <h4>Class 7 - one-battle buff (battle-use, flag <code>0x84</code>)</h4>
+      <h4 id="class-7---one-battle-buff-battle-use-flag-0x84">Class 7 - one-battle buff (battle-use, flag <code>0x84</code>)</h4>
       <p>Multiplies the <strong>battle-actor</strong> stat halfwords by <code>6/5</code> (the handler's <code>uVar + uVar/5</code>), clamped to <code>0xFFFF</code>, for the rest of the battle:</p>
       <table>
       <thead><tr><th>Tier</th><th>Stat(s)</th><th>Item</th></tr></thead>
@@ -268,7 +268,7 @@
       </table>
       <p>The tier arrives as the handler's <code>param_2</code>. Each arm is an unconditional <code>lhu</code> / multiply / <code>sh</code> on both halves of each listed pair, gated on nothing but the target's HP (<code>lhu v0,0(v0)</code> / <code>beq v0,zero</code> ahead of the arm; Power Elixir at <code>0x8004175C..0x800417EC</code>).</p>
       <p>No record of an earlier Elixir is kept, so a repeat compounds (two Power Elixirs are &times;36/25). The clamp is unsigned (<code>sltu</code> against <code>0xFFFF</code>), not a signed wrap. The port applies the same arithmetic, SPD included.</p>
-      <h4>Class 5 - Fury Boost</h4>
+      <h4 id="class-5---fury-boost">Class 5 - Fury Boost</h4>
       <p>Fury Boost (<code>0x81</code>) extends the action gauge for one battle and has no stat target. It sets the actor <code>+0x1F9</code> gauge flag; the action-SM gauge-build phase (<code>case 4</code>, <code>overlay_0898_801e295c.txt</code> line ~4294) then sizes the gauge as <code>gauge_stat * 7 / 5 + 8</code> (clamped to <code>0x120</code>) instead of the base length. See the buff-selector table on the <a href="../subsystems/battle-formulas.html#stat-buff">battle-formulas page</a>.</p>
     </div>
   </details>

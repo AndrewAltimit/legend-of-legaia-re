@@ -229,9 +229,9 @@
       <tr><td>Poker, Grid Duel</td><td>Host-authoritative view stream</td><td>Turn-based; poker hides hole cards.</td></tr>
     </tbody>
   </table>
-  <h4>Lockstep modes</h4>
+  <h4 id="lockstep-modes">Lockstep modes</h4>
   <p><code>ModeSim</code> is the <code>Simulation</code>: the real session lives in the world's seat and is swapped into the lockstep core around each advance, so the screens draw the simulated state. A desync ends the game for everyone with the frame and seat on the room screen; a dropped player's seat goes to the AI on the same frame everywhere.</p>
-  <h4>View-stream modes</h4>
+  <h4 id="view-stream-modes">View-stream modes</h4>
   <p>Only the host runs the session.</p>
   <ul class="bullets">
     <li><strong>Guest to host.</strong> A guest sends its pad word when it changes. The host feeds one change per tick to that seat, so a press and its release arriving together still give the session a pressed frame.</li>
@@ -239,7 +239,7 @@
     <li><strong>Hidden information.</strong> This is the trade-off that puts poker on the view stream. Under lockstep every peer holds the whole deal, so a modified client could read every hole card. Under the view stream a poker guest never receives another seat's hole cards before the showdown, and then only the live hands. Grid Duel is played with open hands and passes through unredacted.</li>
   </ul>
   <p>The price is a round trip of input latency, which a turn-based table does not notice, and that the session ends if its host leaves (diagram on <a href="expansion-modes.html#session-contract">expansion game modes</a>).</p>
-  <h4>Rules common to a table</h4>
+  <h4 id="rules-common-to-a-table">Rules common to a table</h4>
   <ul class="bullets">
     <li><strong>Turn clock.</strong> The host runs a clock over the seat a table waits on (<code>ActiveMode::waiting_on</code>: the poker seat to bet, the Grid Duel seat to pick or take its spoils). A player seat that sits 30 seconds with no new press (<code>view_stream::TURN_LIMIT_FRAMES</code>) is warned at 20 and then handed to the AI for that one turn; the seat is the player's again once the turn moves on. Every viewer's log says so in its own words ("Noa ran out of time", "Out of time - the AI moves for you"). An away player therefore cannot stall a table; a dropped one is the AI's for the rest of the session, as under lockstep.</li>
     <li><strong>Seat names.</strong> Every peer names a session's seats after the room members in them (<code>ActiveMode::seat_names</code>), so the screens and log lines read "Noa" rather than "Seat 2"; only the viewer's own seat reads "You". A member who holds no seat (a party night's players outside a Grid Duel match, a late joiner) watches with <code>ActiveMode::watching</code> set: no seat is "You", the duel prompt names whose turn it is, and the results highlight nobody.</li>
@@ -263,21 +263,21 @@
 
   <h3 id="prop-hunt-in-the-field">Prop hunt in the field: the scene the host stands in becomes the arena</h3>
   <p>Prop hunt is hide-and-seek in disguise: hiders take the shape of a scene object and stand among real ones, and a hunter has to tell which is which. The host's room screen offers <strong>Prop hunt here</strong> while the host stands in a field scene that has props to hide as.</p>
-  <h4>What counts as a prop</h4>
+  <h4 id="what-counts-as-a-prop">What counts as a prop</h4>
   <p>The scene is the arena. Its placed objects small enough to hide as are both the disguises and the decoys:</p>
   <ul class="bullets">
     <li><strong>Size.</strong> A prop has a horizontal half-extent of 24 to 200 world units - a barrel or a cart, not a house.</li>
     <li><strong>Naming.</strong> There is one prop kind per environment-pack slot, so a prop names its mesh by the slot that every peer which loaded the scene from the same disc agrees on.</li>
     <li><strong>Framing.</strong> The arena is framed around those props and the players.</li>
   </ul>
-  <h4>Who runs it</h4>
+  <h4 id="who-runs-it">Who runs it</h4>
   <p>Only the host runs the session (<code>legaia_engine_modes::prop_hunt</code> through <code>ActiveMode::tick_with_positions</code>). It runs from every player's real field position - the host's own player and each guest's avatar report - scaled four world units to a session unit. The session alone decides roles, timers and tags, and its view rides the view stream to the guests.</p>
   <p>Nothing else changes in a world. It stays in the field, with its own collision, camera and movement model (action movement too, when that toggle is on). What a hunt does take away is everything the pad does besides walking:</p>
   <ul class="bullets">
     <li>While a hunt runs the world sees only movement. Cross tags, so it must not also open a door or talk to a villager.</li>
     <li>The world sees no movement at all while everyone picks a prop, or while a hunter waits out the hiding time.</li>
   </ul>
-  <h4>Controls and presentation</h4>
+  <h4 id="controls-and-presentation">Controls and presentation</h4>
   <table>
     <thead><tr><th>Player</th><th>Controls</th></tr></thead>
     <tbody>

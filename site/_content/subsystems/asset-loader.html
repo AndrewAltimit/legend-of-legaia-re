@@ -173,7 +173,7 @@
   <details class="disclosure">
     <summary>Deep dive: the packet routine and the transition actor's five states</summary>
     <div class="disclosure-body">
-      <h4>The packet: <code>FUN_8001FD44</code></h4>
+      <h4 id="the-packet-fun_8001fd44">The packet: <code>FUN_8001FD44</code></h4>
       <ul class="bullets">
         <li>It copies the target CDNAME string into <code>0x8007050C</code> and syncs it to the active buffer <code>0x80084548</code> (<code>FUN_8001D7F8</code>).</li>
         <li>It stages the destination index from the resolved halfword at <code>0x80084540</code>. Which word receives it depends on the flag <code>_DAT_8007B8C2</code>: set, which is what retail boots with, it goes directly into <code>DAT_8007B768</code>; clear, the development arm, it goes into <code>_DAT_8007B9A0</code> (<code>gp+0x688</code>).</li>
@@ -181,9 +181,9 @@
         <li>It spawns the actor into the system pool through <code>FUN_80020DE0(&amp;DAT_80070734, _DAT_8007C34C)</code>.</li>
       </ul>
       <p>This is also the path the opening's intro-skip packet uses (<a href="boot.html#new-game-chain">boot</a>); the skip's <code>"town01"</code> is the overlay literal at <code>0x801CE82C</code>.</p>
-      <h4>The spawn descriptor</h4>
+      <h4 id="the-spawn-descriptor">The spawn descriptor</h4>
       <p>Descriptor <code>0x80070734</code> is one of the 24-byte spawn-descriptor family at <code>0x800705FC..0x80070763</code>, which sits just below the mode table at <code>0x8007078C</code> and is phase-misaligned with it. Its layout is <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>; the spawner copies <code>+8</code> into <code>actor+0x0C</code> and zeroes the state counter <code>actor+0x1A</code>. Sibling descriptors in the same family are <code>0x800705FC</code> (handler <code>FUN_801D1344</code>, the intro-skip dialog actor) and <code>0x8007065C</code> (the op-<code>0x49</code> name-entry setup record), both on the <a href="boot.html#new-game-chain">boot page</a>.</p>
-      <h4>The actor: <code>FUN_80021934</code></h4>
+      <h4 id="the-actor-fun_80021934">The actor: <code>FUN_80021934</code></h4>
       <p>The handler's real entry is three instructions before the <code>0x80021940</code> prologue. It is a five-state machine over <code>actor+0x1A</code> (jump table <code>0x80010760</code>):</p>
       <table class="data-table">
         <thead><tr><th>State</th><th>Does</th></tr></thead>
@@ -194,7 +194,7 @@
           <tr><td>4 (retail)</td><td>Once the countdown lapses: rotate the name buffers (<code>0x80084558</code> &larr; <code>0x80084548</code> &larr; <code>0x800915C8</code>), set <code>DAT_8007B768 = _DAT_8007B9A0</code>, build the literal path <code>DATA_FIELD\&lt;scene&gt;.LZS</code> (base string <code>0x800106C4</code>, suffix <code>0x8007B3CC</code>), stream it by name, then hand off with <code>_DAT_8007B9EC = 1</code> and <code>_DAT_8007B83C = 2</code> (mode 2, MAIN INIT).</td></tr>
         </tbody>
       </table>
-      <h4>The index stream returns sectors, not bytes</h4>
+      <h4 id="the-index-stream-returns-sectors-not-bytes">The index stream returns sectors, not bytes</h4>
       <p><code>FUN_8001EEF0</code> returns a <strong>sector</strong> count. It biases its byte result by <code>0x7FF</code> and arithmetic-shifts right by 11, but first re-biases by a further <code>0x7FF</code> when the sum went negative. That second bias makes the shift truncate toward zero instead of flooring, so a negative error return stays an error rather than becoming <code>-1</code> sectors of apparent payload. In a retail build the development and index branches are unreachable, and the whole routine collapses to the path-based resolver plus that rounding. Port: <code>legaia_overlay_images::boot_overlay::bytes_to_sectors</code>.</p>
       <p class="provenance"><code>ghidra/scripts/funcs/8001fd44.txt</code>, <code>80020de0.txt</code>, <code>80021940.txt</code>.</p>
     </div>
@@ -307,7 +307,7 @@ handler =  table[type_size &gt;&gt; 24]</pre>
         <li><strong>The return.</strong> It returns <code>param_1 + 1</code>: a pointer to the word just past the terminating header, the start of the next region. The <code>FUN_80026B4C</code> register call that follows hooks the parsed TMD into the per-scene mesh pointer table at <code>0x8007C018 + idx*4</code>.</li>
       </ol>
       <p>This is the path that uploads the field NPC palettes to VRAM row 479. They are plain PlayStation TIMs wrapped in type-<code>0x01</code> chunks, dispatched only during battle init (<a href="../formats/npc-palette.html">npc-palette</a>, which has the cross-save corroboration; the type-byte table is on <a href="../formats/scene-bundles.html#streaming-tail-walker">scene bundles</a>).</p>
-      <h4>One entry, one sub-stream</h4>
+      <h4 id="one-entry-one-sub-stream">One entry, one sub-stream</h4>
       <p>A <code>scene_tmd_stream</code> entry holds <strong>exactly one</strong> complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it <strong>once</strong>; the <code>s3 &lt; 4</code> loop above the call is the setup for the four party members, not a loop over sub-streams.</p>
       <p>In the port, <code>legaia_scene_formats::scene_tmd_stream::sub_streams</code> returns one block per entry and <code>battle_tim_chunks</code> reports every chunk as <code>Tail</code>. Both keep their post-terminator scan as a regression detector for a buffer that spans more than one entry. The engine's field-mode loader uses <code>battle_tim_chunks</code> to <strong>skip</strong> these battle-only TIMs: row-479 palettes are not resident in the field, which matches retail.</p>
     </div>
