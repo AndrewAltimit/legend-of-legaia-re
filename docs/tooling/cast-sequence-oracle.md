@@ -284,7 +284,10 @@ total `+0x00` (seat 3's live HP), then the battle camera: the live pitch, yaw,
 TR trio and focus trio, the depth word `ctx[+0x6D0]` and the tween table's nine
 `step:end` records. `LEGAIA_PRE_SHOTS=1` adds a frame (`pre_NNNNN.raw`, named in
 the row) on each vsync of a strike, return or Done state (`0x1E..0x20`,
-`0x50..0x5A`). A monster-pick run from a `*_first_menu`
+`0x50..0x5A`). `LEGAIA_PRE_SHOTS=2` also shoots the action seed and the walk-in
+(`0x0C..0x1D`), before the inject and, ahead of the cast, after it: the frame an
+earlier seat's seed recentre lands on and its approach run, every vsync
+(`r_NNNNN.raw`). A monster-pick run from a `*_first_menu`
 state therefore records every party turn on the way to the cast - the retail
 timeline of a combo the capture only holds the end of, and the camera through
 its Done tail (`koru_strip_forced` with `--monster-pick --retail-only` films
