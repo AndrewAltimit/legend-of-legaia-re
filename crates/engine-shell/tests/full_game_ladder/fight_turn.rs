@@ -932,6 +932,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     CHARGE_SEEN.with(|c| c.set(false));
     AOE_GUARDED.with(|g| g.set([None; 3]));
     DEALT.with(|d| d.borrow_mut().clear());
+    ART_DEALT.with(|d| d.borrow_mut().clear());
     AOE_STREAK.with(|r| r.set(0));
     // What each member's latest commit deals damage as ([`dealt_kind`]), and
     // the action whose damage is being summed (member, kind, total).
@@ -941,24 +942,38 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     // ([`race_kind`]), and the roster member on each seat.
     let racing = racing_a_finisher(&session.host.world);
     let mut act_race: [Option<(RaceKind, u32)>; 3] = [None; 3];
+    // Each member's last committed Arts entry, for [`ART_DEALT`].
+    let mut act_seq: [Option<Vec<u8>>; 3] = Default::default();
     let rosters: [u8; 3] = std::array::from_fn(|i| session.host.world.party_roster_slot(i) as u8);
     // A kill's damage is capped at what the foe held: not a measure.
-    let flush =
-        |acting: &mut Option<(u8, u16, u32)>, race: &[Option<(RaceKind, u32)>; 3], killed: bool| {
-            if let Some((a, k, d)) = acting.take() {
-                DEALT.with(|m| {
+    let flush = |acting: &mut Option<(u8, u16, u32)>,
+                 race: &[Option<(RaceKind, u32)>; 3],
+                 seqs: &[Option<Vec<u8>>; 3],
+                 killed: bool| {
+        if let Some((a, k, d)) = acting.take() {
+            if k == ART_KIND
+                && !killed
+                && let Some(Some(seq)) = seqs.get(usize::from(a))
+            {
+                ART_DEALT.with(|m| {
                     let mut m = m.borrow_mut();
-                    let e = m.entry((a, k)).or_insert(d);
+                    let e = m.entry((a, seq.clone())).or_insert(d);
                     *e = (*e).min(d);
                 });
-                if racing
-                    && !killed
-                    && let Some(&Some((kind, count))) = race.get(usize::from(a))
-                {
-                    race_record(rosters[usize::from(a)], kind, count, d);
-                }
             }
-        };
+            DEALT.with(|m| {
+                let mut m = m.borrow_mut();
+                let e = m.entry((a, k)).or_insert(d);
+                *e = (*e).min(d);
+            });
+            if racing
+                && !killed
+                && let Some(&Some((kind, count))) = race.get(usize::from(a))
+            {
+                race_record(rosters[usize::from(a)], kind, count, d);
+            }
+        }
+    };
     // Per member: whether a foe lost HP while it was the one acting this
     // round, and its MP at the round's command window ([`unlanded_cast`]).
     let mut landed = [false; 3];
@@ -1112,6 +1127,13 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             for (i, p) in w.battle.round_flow.pending.iter().enumerate().take(3) {
                 if let Some(p) = p {
                     act_kind[i] = dealt_kind(p);
+                    act_seq[i] = match p {
+                        legaia_engine_battle_loop::round_flow::PendingPartyAction::Art {
+                            sequence,
+                            ..
+                        } => Some(sequence.to_vec()),
+                        _ => None,
+                    };
                     if racing {
                         act_race[i] = race_kind(w, i as u8, p);
                     }
@@ -1123,7 +1145,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
         // hits; a change of actor closes the sum.
         let who = session.host.world.battle_ctx.active_actor;
         if acting.is_some_and(|(a, _, _)| a != who) {
-            flush(&mut acting, &act_race, foe_now == 0);
+            flush(&mut acting, &act_race, &act_seq, foe_now == 0);
         }
         if foe_now < foe_prev
             && let Some(kind) = act_kind.get(usize::from(who)).copied().flatten()
@@ -1132,7 +1154,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             match &mut acting {
                 Some((_, k, d)) if *k == kind => *d += foe_prev - foe_now,
                 _ => {
-                    flush(&mut acting, &act_race, foe_now == 0);
+                    flush(&mut acting, &act_race, &act_seq, foe_now == 0);
                     acting = Some((who, kind, foe_prev - foe_now));
                 }
             }
@@ -1174,7 +1196,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             }
         }
         if window && !was_window {
-            flush(&mut acting, &act_race, foe_now == 0);
+            flush(&mut acting, &act_race, &act_seq, foe_now == 0);
             // A cast that spent its MP and took nothing off the foes is a
             // measured zero, not an unmeasured spell.
             let mp_now = mp_of(session);

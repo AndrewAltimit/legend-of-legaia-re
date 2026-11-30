@@ -1278,8 +1278,14 @@ out unresolved, which ends an attempt without the reload a wipe gets. And in
 a fight down to one foe, a member whose next attack takes off at least what
 the foe still holds swings ahead of every heal, revive, item and stance,
 reckoned from the least each of its attack kinds (a spell it can still pay
-for, or Arts) dealt this battle: a lone Gala at full HP revived Vahn into
-Songi's next strike round after round with Songi at 366 HP. Together they
+for, or an Arts entry its gauge pays for now) dealt this battle: a lone Gala at
+full HP revived Vahn into Songi's next strike round after round with Songi at
+366 HP. An Arts entry is counted only while the gauge pays for it (`ART_DEALT`),
+since the entry a member types is the longest its gauge pays for: Gala's
+eight-press entry took 1000..2000 off Che Delilas at a full gauge, and read off
+that measure at a gauge of 58 she swung for the kill into Che's special
+unguarded, typed the five-press string the gauge allowed for 135, and fell with
+Che at 274 of 12000. Together they
 take the guarded hand from about two Songi wins in five to about three in
 five.
 

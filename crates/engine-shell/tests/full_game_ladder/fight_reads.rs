@@ -70,6 +70,11 @@ thread_local! {
     /// foes this battle - what the member can count on its next one dealing
     /// ([`finishing_damage`]). The kind is a spell id, or [`ART_KIND`].
     pub(super) static DEALT: std::cell::RefCell<HashMap<(u8, u16), u32>> = Default::default();
+    /// Per (member, typed entry), the least that Arts entry took off the foes
+    /// this battle. Which entry a member types is the gauge's call, so the
+    /// finishing blow counts only the entries the gauge pays for now
+    /// ([`finishing_damage`]).
+    pub(super) static ART_DEALT: std::cell::RefCell<BTreeMap<(u8, Vec<u8>), u32>> = Default::default();
     /// Finished rounds in a row in which two or more members lost HP: a foe
     /// whose party-wide hit has become its every turn ([`spell_heal`]'s
     /// cover).
@@ -142,18 +147,42 @@ pub(super) fn finishing_damage(
     actor: u8,
 ) -> Option<(u32, bool)> {
     let mp = u32::from(w.actors.get(usize::from(actor))?.battle.mp);
+    let gauge = w.actors.get(usize::from(actor))?.battle.spirit_gauge;
+    // An Arts entry counts only while the gauge pays for it: the entry a
+    // member types is the longest the gauge pays for, and one it cannot is
+    // typed as a shorter string. Gala's eight-press entry took 1000..2000 off
+    // Che Delilas at a full gauge; at 58 she typed a five-press string that
+    // took 135, so a kill read off the eight-press measure swung into Che's
+    // special unguarded at 362 HP with the foe at 409, and fell.
+    let art = ART_DEALT.with(|d| {
+        d.borrow()
+            .iter()
+            .filter(|((a, _), _)| *a == actor)
+            .filter(|((_, seq), _)| {
+                let cmds: Vec<legaia_art::Command> = seq
+                    .iter()
+                    .filter_map(|&b| legaia_art::Command::from_byte(b))
+                    .collect();
+                cmds.len() == seq.len() && spirit_pays(w, actor, &cmds, gauge)
+            })
+            .map(|(_, &dmg)| dmg)
+            .max()
+    });
     DEALT.with(|d| {
         d.borrow()
             .iter()
             .filter(|((a, _), _)| *a == actor)
-            .filter(|((_, kind), _)| {
-                *kind == ART_KIND
-                    || w.tables
+            .filter_map(|((_, kind), &dmg)| {
+                if *kind == ART_KIND {
+                    art.map(|a| (a, false))
+                } else {
+                    w.tables
                         .spell_catalog
                         .get(*kind as u8)
                         .is_some_and(|s| mp >= u32::from(s.mp_cost))
+                        .then_some((dmg, true))
+                }
             })
-            .map(|((_, kind), &dmg)| (dmg, *kind != ART_KIND))
             .max()
     })
 }
