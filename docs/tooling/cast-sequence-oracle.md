@@ -168,6 +168,8 @@ Flags worth knowing:
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
 | `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>` (engine child) | Every seek of the cast drive takes this many vsyncs in place of the modelled law; the driver passes `2` ([the drive seek seat](#the-drive-seek-seat)) |
 | `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
+| `LEGAIA_SEAT_VRAM_RECTS_LEAD=<vsyncs>` (engine child) | The vsyncs from the state's instant to the recording's first row, where the seeded VRAM rects land: each seeded rect a live every-pass stage scroller animates is rolled on by them ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
+| `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,..` (engine child) | A `--physical` film's body pairs `+0x3C` / `+0x40` as the state's RAM holds them, on engine slots, seated on the gate: the pass the gate opens reads them before the draw decodes the seated poses ([the Ogre's shot](#a-capture-modules-arm-frames-on-the-states-body-pair)) |
 | `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels][,..]` (engine child) | The mode-3 HSV cyclers the state holds armed, read off the nine move-VM lists at `0x8007C34C`: rect, adds, rates, gate, the program's place, the vsyncs to the cast begin and the inline capture ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([below](#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
@@ -2670,10 +2672,33 @@ retail's part on entering each capture phase (`68`, `68`, `196`, `64`, `224`, `2
 `88`, `192`, `192`, `40`, `36`, `36`, `44`, `44`, `232`) part by about a pass, both holding
 still through phase `5` and from phase `8`. The state's row recoloured at its own adds
 reproduces the state's VRAM halfword for halfword, so the capture and the kernel are
-retail's. The film still scores below the black arena (`.965` to `.961` on retail's steps,
-plain `.9485` to `.941`; B4 plain `.9719` to `.971`): with the right colours drawn, the
-engine's streaks light wider and brighter than retail's (yellow-green highlights where
-retail's are dark), a draw difference of the stage's backdrop the seat does not reach.
+retail's.
+
+The streaks' shape is the arena's scroller's. A mode-4 stage part rolls the streak texture
+`(832, 0, 63, 191)` up a row a vsync (`+0xCE = 1` on a period `+0xC4` of `1`, which the
+countdown underflows on every pass), and the seeded VRAM rects are the state's instant
+while they land on the recording's first row. The probe injects the cast `87` vsyncs into
+the state, so retail's texture stood `87` rows on from the rects the engine landed, and its
+streaks crossed the frame elsewhere: wider and brighter where the engine's texture rows fell
+on the streak bodies. The landing now rolls each seeded rect a live every-pass scroller
+animates by the vsyncs from the state to the first row (`LEGAIA_SEAT_VRAM_RECTS_LEAD`,
+`vram_scroll::rolled_over`). With both seats Doomsday B6 reads `.990` on retail's steps
+(`.961` with the cycler alone, `.965` on the old black arena), `.966` plain (baseline
+`.9485`), and B4 `.973` plain (baseline `.9719`).
+
+<a id="a-capture-modules-arm-frames-on-the-states-body-pair"></a>
+
+A capture module's arm frames its shot on the caster's body pair as the state holds it.
+`battle_map02_ogre_power_charge_mid_cast` stands in Power Charge's arm 0, and the arm that
+opens phase 1 builds its shot's focus on the Ogre's pair `+0x3C` / `+0x40`: `(-801, -681)`
+in the state's RAM, stored by the draw callback's pose decode a pass behind the pose. The
+replay's decode of its own pose had put the pair on `(-821, -703)`, so the film's focus
+walked there where retail's walks to `(-801, -681)`, and the Ogre stood higher and smaller
+in the frame through the arm. A `--physical` film now seats every body's pair off the
+state's RAM on the gate (`LEGAIA_SEAT_BODY_PAIRS`, `state_body_pairs`); the focus walks
+`(-783, -567)`, `(-795, -619)`, `(-801, -671)`, `(-801, -681)` on both sides and the film
+reads `.989` on retail's steps where it read `.953`. The two pairs left low are the film's
+first, the state's displayed frame against the gate's.
 
 The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`, at
 `(6, -359, 177)`, `(-291, -324, 50)`, `(296, -402, 195)`) are not missing: the engine spawns

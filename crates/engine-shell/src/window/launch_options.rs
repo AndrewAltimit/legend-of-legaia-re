@@ -728,6 +728,10 @@ pub struct ScreenshotConfig {
     /// frame, which a film never reaches), a spell film's from retail's cast
     /// begin on the engine's (the replay's fresh fight idled them on its own
     /// phases). Loops only. Taken once.
+    /// `LEGAIA_SEAT_BODY_PAIRS=slot:x:z,...` (a `--physical` film): every
+    /// body's pair `+0x3C` / `+0x40` as the state's RAM holds it, on engine
+    /// slots, seated on the gate with the clips. Taken once.
+    pub seat_body_pairs: std::cell::Cell<Option<Vec<(usize, i16, i16)>>>,
     pub cast_seq_seat_clips:
         std::cell::Cell<Option<Vec<legaia_engine_capture::clip_cursors::ClipCursorSeed>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
@@ -1623,6 +1627,20 @@ impl ScreenshotConfig {
                         let (c, k) = v.split_once(',')?;
                         Some((c.trim().parse().ok()?, k.trim().parse().ok()?))
                     }),
+            ),
+            seat_body_pairs: std::cell::Cell::new(
+                std::env::var("LEGAIA_SEAT_BODY_PAIRS").ok().map(|v| {
+                    v.split(',')
+                        .filter_map(|t| {
+                            let mut f = t.split(':').map(str::trim);
+                            Some((
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                                f.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                }),
             ),
             cast_seq_seat_clips: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")

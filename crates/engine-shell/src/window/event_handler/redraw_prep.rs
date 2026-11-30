@@ -1037,6 +1037,20 @@ impl PlayWindowApp {
                     world.refresh_battle_body_pairs_now();
                 }
             }
+            // A gate film's body pairs as the state's RAM holds them
+            // (`LEGAIA_SEAT_BODY_PAIRS`): the pass the gate opens reads them
+            // before the draw decodes the seated poses. A capture module's
+            // arm frames its shot on the caster's pair: the replay's own
+            // decode had `battle_map02_ogre_power_charge_mid_cast`'s Ogre on
+            // `(-821, -703)` where the state's reads `(-801, -681)`.
+            // The strike band re-derives its pairs off the seated poses above
+            // (its attacker re-faces on them every pass), so it keeps those.
+            if seat_now
+                && let Some(pairs) = sc.seat_body_pairs.take()
+                && !(0x14..=0x20).contains(&world.battle_ctx.action_state)
+            {
+                world.seat_battle_body_pairs(&pairs);
+            }
         }
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.

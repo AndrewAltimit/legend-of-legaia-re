@@ -704,6 +704,36 @@ def state_body_cursors(out: Path) -> str | None:
     return ",".join(seeds) or None
 
 
+def state_body_pairs(out: Path) -> str | None:
+    """Every body's pair `+0x3C` / `+0x40` in the state's own RAM, on engine
+    slots, for a `--physical` film's `LEGAIA_SEAT_BODY_PAIRS`. The draw
+    callback's pose decode stores the pair a pass behind the pose, and the
+    replay's decode of its own pose stood elsewhere: a capture module's arm
+    frames its shot on the caster's pair as the state holds it
+    (`battle_map02_ogre_power_charge_mid_cast`: `(-801, -681)` where the
+    replay's read `(-821, -703)`). A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+
+    def s16(va: int) -> int:
+        v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
+        return v - 0x10000 if v >= 0x8000 else v
+
+    pairs = {}
+    for seat in range(8):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        if not RAM_BASE <= a < RAM_TOP - 0x300:
+            continue
+        if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
+            continue
+        pairs[seat] = (s16(a + 0x3C), s16(a + 0x40))
+    pc = max(1, sum(1 for s in pairs if s < 3))
+    # A seat no pose has decoded holds a zero pair (an empty monster slot).
+    pairs = {s: p for s, p in pairs.items() if p != (0, 0)}
+    return ",".join(f"{s if s < 3 else pc + s - 3}:{x}:{z}" for s, (x, z) in sorted(pairs.items())) or None
+
+
 def state_rand_word(out: Path) -> int | None:
     """The BIOS `rand()` seed word `0x80009010` in the state's own RAM, for a
     `--physical` film's `LEGAIA_FILM_RAND`. The film's gate tick is the
@@ -1526,6 +1556,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR"] = cursor
     if a.physical and (bodies := state_body_cursors(out)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS"] = bodies
+    if a.physical and (pairs := state_body_pairs(out)):
+        env["LEGAIA_SEAT_BODY_PAIRS"] = pairs
     elif not a.physical and not a.no_body_seat:
         party = max(1, sum(1 for g in done.get("ground", "").split(",")[:3] if g not in ("", "-")))
         if (bodies := retail_begin_body_cursors(out, party)):

@@ -551,6 +551,19 @@ impl World {
         self.refresh_battle_body_pairs();
     }
 
+    /// Stand each listed seat's body pair `+0x3C` / `+0x40` on a capture's
+    /// value, `(slot, x, z)`, until the next pose decode stores its own. A
+    /// harness seat (`LEGAIA_SEAT_BODY_PAIRS`).
+    pub fn seat_battle_body_pairs(&mut self, pairs: &[(usize, i16, i16)]) {
+        for &(slot, x, z) in pairs {
+            if let Some(a) = self.actors.get_mut(slot)
+                && a.battle.seat.is_some()
+            {
+                a.battle.seat = Some((x, z));
+            }
+        }
+    }
+
     /// The translations of `slot`'s playing pose, one per stream part - the
     /// object table `ctx+0x6F4` the decode `FUN_8004998C` leaves and the
     /// burning-body emitter draws from. A diagnostic read for the cast
