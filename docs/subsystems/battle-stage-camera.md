@@ -3882,13 +3882,20 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   and all: the new shot opens on the bodies where they stand.
 - A body moved `1024` units or turned `1024` in a frame was placed, not
   moved, and lands, pose and all; so does a body with any part that moved
-  `512` units, root and pose together. So does every body the formation
-  recentre moved: the action seed's `FUN_801EFE44` puts an Attack's target
-  on the stage origin and adds one vector to every combatant in one pass
-  (`867` units on map02's three-on-one), and a step of at least `64` units
-  that two bodies share to the unit is that recentre (`present::formation_shift`).
-  Drawn on the line, the whole formation slid across the floor for a frame
-  as the attacker's turn opened. The first frames of a battle draw live.
+  `512` units, root and pose together. The first frames of a battle draw
+  live.
+- The formation recentre is a cut. The action seed's `FUN_801EFE44` puts
+  an Attack's target on the stage origin, adds one vector to every
+  combatant in one pass (`867` units on map02's three-on-one) and adds the
+  same shift onto the camera's focus pair, so the picture holds its
+  composition while the world under it moves
+  ([the seed recentre](battle-action-helpers.md#fun_801efe44---the-action-seeds-formation-recentre)).
+  A step of at least `64` units that two bodies share to the unit is that
+  recentre (`present::formation_shift`), and the camera and every body land
+  on it. Drawn on the line, the formation slid across the floor for a frame
+  while the camera stepped on the line between two focuses `800` units
+  apart; landing the bodies alone drew the new ground under the old camera,
+  the attacker off the edge of the shot.
 - A part's rotation steps along the short arc between the two orientations
   (`present::slerp_pose_back`: quaternion interpolation of the `Rz·Ry·Rx`
   turn, written back on the 12-bit grid); its translation steps on the line.
@@ -3933,7 +3940,9 @@ points every vsync, the jitter the mean length of their per-vsync second
 difference while the body moves through states `0x14..0x28`, cuts and
 placements left out), the stored poses read `26` to `40`; the drawn bodies
 read `8.5` to `12`, with the 95th percentile at `35` to `50` against the
-stored `124` to `169`. What remains is the clips' own motion: a strike's
+stored `124` to `169`. On the 320x240 screen, through the camera each vsync
+draws with, the stepped draw reads `7` to `10` pixels (95th percentile `24`
+to `33`) and the drawn bodies `0.7` to `1.7` (`3` to `8`). What remains is the clips' own motion: a strike's
 keyframes change speed from one frame to the next, and a frame the cost model
 stretches past its step (a span of `5` to `9` vsyncs on a heavy frame) draws
 its step over more vsyncs. The chain's clip boundaries are a property of the

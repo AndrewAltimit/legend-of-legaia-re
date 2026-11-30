@@ -19,10 +19,15 @@
 //! - Map02's formation 21 with the `PRO-08` party, every member typing an
 //!   arts string: the ordinary walk to the monster and the chain.
 //!
+//! The same jitter is taken on the 320x240 screen, the probe points through
+//! the camera each vsync draws with, so the camera's own glide counts and a
+//! body the camera follows reads still.
+//!
 //! The simulation must match vsync for vsync (presentation only), off must
 //! draw the stored roots and poses bit for bit, and on must at least halve
 //! the stored motion's jitter and hold its 95th percentile under
-//! [`P95_BOUND`]. `LEGAIA_PROBE_OUT=<prefix>` dumps each trace as CSV.
+//! [`P95_BOUND`], and on screen hold a quarter of the stepped jitter with its
+//! 95th percentile under [`SCREEN_P95_BOUND`]. `LEGAIA_PROBE_OUT=<prefix>` dumps each trace as CSV.
 //!
 //! Skip-passes without `LEGAIA_DISC_BIN`, `extracted/` or (map02 only) the
 //! save library.
@@ -163,6 +168,34 @@ struct Sample {
     live_bones: Vec<([i16; 3], [i16; 3])>,
     /// Live and drawn camera: focus `[x, y, z]` and yaw.
     cam: [f32; 8],
+    /// The stored and the drawn probe points on the 320x240 screen, through
+    /// the live and the drawn camera.
+    screen_live: Vec<[f32; 3]>,
+    screen_drawn: Vec<[f32; 3]>,
+}
+
+/// Probe points `pts` (the placement frame, [`probe_points`]) on the
+/// 320x240 screen under `pose`, as the hosts draw a battle body: the model
+/// under the world scale, through [`battle_vp`](legaia_engine_camera::projection::battle_vp).
+fn on_screen(
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+    pts: &[[f32; 3]],
+) -> Vec<[f32; 3]> {
+    use legaia_engine_camera::projection::{BATTLE_WORLD_SCALE, battle_vp};
+    let m = battle_vp(pose, BATTLE_WORLD_SCALE, 4.0 / 3.0);
+    pts.iter()
+        .map(|p| {
+            let v = [
+                p[0] * BATTLE_WORLD_SCALE,
+                p[1] * BATTLE_WORLD_SCALE,
+                p[2] * BATTLE_WORLD_SCALE,
+                1.0,
+            ];
+            let row = |r: usize| (0..4).map(|c| m[c * 4 + r] * v[c]).sum::<f32>();
+            let w = row(3).max(1.0);
+            [row(0) / w * 160.0, row(1) / w * 120.0, 0.0]
+        })
+        .collect()
 }
 
 fn sample(w: &legaia_engine_core::world::World, slot: usize) -> Sample {
@@ -184,6 +217,13 @@ fn sample(w: &legaia_engine_core::world::World, slot: usize) -> Sample {
     let (clip, cursor) = a.battle_animation.as_ref().map_or((-1, -1), |p| {
         (i32::from(p.action_id()), i32::from(p.cursor_sixteenths()))
     });
+    let live_bones: Vec<([i16; 3], [i16; 3])> = a
+        .pose_frame
+        .as_ref()
+        .map(|p| p.bone_outputs.clone())
+        .unwrap_or_default();
+    let screen_live = on_screen(&w.battle_cam_pose(), &probe_points(live, &live_bones));
+    let screen_drawn = on_screen(&w.battle_draw_pose(), &probe_points(drawn, &bones));
     Sample {
         tick: w.clock.display_frames,
         frame: w.battle_frame_id(),
@@ -194,11 +234,9 @@ fn sample(w: &legaia_engine_core::world::World, slot: usize) -> Sample {
         live,
         drawn,
         bones,
-        live_bones: a
-            .pose_frame
-            .as_ref()
-            .map(|p| p.bone_outputs.clone())
-            .unwrap_or_default(),
+        live_bones: live_bones.clone(),
+        screen_live,
+        screen_drawn,
         cam: {
             let (l, d) = (w.battle_cam_pose(), w.battle_draw_pose());
             [
@@ -448,6 +486,13 @@ const CUT_STEP: f32 = 480.0;
 const TELEPORT_STEP: f32 = 400.0;
 /// Below this mean step a body is standing, not moving.
 const MOVING_STEP: f32 = 3.0;
+/// The bound on the drawn motion's 95th-percentile jitter on the 320x240
+/// screen, pixels. Retail's stepped draw reads `24` to `33`.
+const SCREEN_P95_BOUND: f32 = 10.0;
+/// [`TELEPORT_STEP`] on the screen, pixels.
+const TELEPORT_PIXELS: f32 = 40.0;
+/// [`MOVING_STEP`] on the screen, pixels.
+const MOVING_PIXELS: f32 = 0.3;
 /// The bound on the drawn motion's 95th-percentile jitter (probe-point
 /// units per vsync squared). Retail's stepped draw reads `120` to `170`.
 const P95_BOUND: f32 = 80.0;
@@ -455,6 +500,22 @@ const P95_BOUND: f32 = 80.0;
 /// `(mean, 95th percentile, samples)` of a trace's jitter: the drawn
 /// (`drawn = true`) or the stored body.
 fn jitter(samples: &[Sample], drawn: bool) -> (f32, f32, usize) {
+    jitter_of(samples, drawn, false)
+}
+
+/// [`jitter`] in screen pixels: the probe points through the camera each
+/// vsync draws with, so a body the camera follows reads still.
+fn screen_jitter(samples: &[Sample], drawn: bool) -> (f32, f32, usize) {
+    jitter_of(samples, drawn, true)
+}
+
+fn jitter_of(samples: &[Sample], drawn: bool, screen: bool) -> (f32, f32, usize) {
+    // Placement and standing thresholds: world units, or pixels.
+    let (teleport, moving) = if screen {
+        (TELEPORT_PIXELS, MOVING_PIXELS)
+    } else {
+        (TELEPORT_STEP, MOVING_STEP)
+    };
     let cam = |s: &Sample| {
         if drawn {
             [s.cam[4], s.cam[5], s.cam[6], s.cam[7]]
@@ -466,6 +527,13 @@ fn jitter(samples: &[Sample], drawn: bool) -> (f32, f32, usize) {
         .iter()
         .map(|s| {
             ((0x14..0x28).contains(&s.state) && !s.bones.is_empty()).then(|| {
+                if screen {
+                    return if drawn {
+                        s.screen_drawn.clone()
+                    } else {
+                        s.screen_live.clone()
+                    };
+                }
                 let root = if drawn { s.drawn } else { s.live };
                 let bones = if drawn { &s.bones } else { &s.live_bones };
                 probe_points(root, bones)
@@ -488,7 +556,7 @@ fn jitter(samples: &[Sample], drawn: bool) -> (f32, f32, usize) {
             continue;
         }
         let v = p.iter().zip(c).map(|(p, c)| dist(*p, *c)).sum::<f32>() / c.len() as f32;
-        if v >= TELEPORT_STEP {
+        if v >= teleport {
             pts[i - 1] = None;
             continue;
         }
@@ -499,7 +567,7 @@ fn jitter(samples: &[Sample], drawn: bool) -> (f32, f32, usize) {
         let (Some(v0), Some(v1)) = (step[i - 1], step[i]) else {
             continue;
         };
-        if v0.max(v1) < MOVING_STEP {
+        if v0.max(v1) < moving {
             continue;
         }
         let (Some(a), Some(b), Some(c)) = (&pts[i - 2], &pts[i - 1], &pts[i]) else {
@@ -575,6 +643,12 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
             "[{name} slot {slot}] stored jitter {stored:.2} (p95 {stored_p95:.1}, {n} vsyncs), \
              drawn {smooth:.2} (p95 {smooth_p95:.1}, {m} vsyncs)"
         );
+        let (sstored, sstored_p95, sn) = screen_jitter(off, false);
+        let (ssmooth, ssmooth_p95, sm) = screen_jitter(on, true);
+        eprintln!(
+            "[{name} slot {slot}] on screen: stored {sstored:.2} px (p95 {sstored_p95:.1}, \
+             {sn} vsyncs), drawn {ssmooth:.2} px (p95 {ssmooth_p95:.1}, {sm} vsyncs)"
+        );
         if n < 100 {
             continue;
         }
@@ -583,6 +657,12 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
             smooth * 2.0 <= stored,
             "{name} slot {slot}: the smooth draw must at least halve the jitter \
              ({smooth:.2} against {stored:.2})"
+        );
+        assert!(
+            ssmooth * 4.0 <= sstored && ssmooth_p95 <= SCREEN_P95_BOUND,
+            "{name} slot {slot}: on screen the drawn body must hold a quarter of the \
+             stepped jitter with p95 under {SCREEN_P95_BOUND} px ({ssmooth:.2} px, p95 \
+             {ssmooth_p95:.1}, against {sstored:.2} px)"
         );
         assert!(
             smooth_p95 <= P95_BOUND,

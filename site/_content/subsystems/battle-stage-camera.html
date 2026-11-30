@@ -377,7 +377,8 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <h3>What lands at once instead of gliding</h3>
   <ul class="bullets">
     <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). Every body lands with it, so the new shot opens on the bodies where they stand.</li>
-    <li><strong>A body placed rather than moved</strong>, and every body the formation recentre moves: as an attack opens, the game puts the target on the stage origin and shifts every combatant by one vector in one frame. Drawn on the line, the whole formation slid across the floor.</li>
+    <li><strong>A body placed rather than moved.</strong></li>
+    <li><strong>The formation recentre:</strong> as an attack opens, the game puts the target on the stage origin, shifts every combatant by one vector in one frame and moves the camera&rsquo;s focus by the same shift, so the picture keeps its composition. The camera and every body land on it together; drawn on the line, the whole formation slid across the floor.</li>
     <li><strong>A body with a limb that jumps</strong> (a part moved <code>512</code> units in a frame) lands whole, root and pose together.</li>
     <li><strong>An effect born this frame</strong> draws where it spawned, and one that has ended is gone at once.</li>
   </ul>

@@ -398,24 +398,29 @@ impl World {
             bp.prev.clone_from(&bp.cur);
             bp.pprev_fx.clear();
         } else {
-            // A cut, or a change of owner, draws its landing at once.
+            // A cut, or a change of owner, draws its landing at once. So
+            // does the formation recentre ([`formation_shift`]): it moves
+            // the camera's focus with the bodies (`FUN_801EFE44` adds the
+            // shift onto the focus pair), and the action framing's yaw seed
+            // turns the camera in the same pass, so the camera lands with
+            // the bodies it moved.
+            let shifted = formation_shift(&bp.prev.roots, &bp.cur.roots);
             let cut = bp.prev.source != bp.cur.source
-                || bp.prev.pose.is_none_or(|p| is_camera_cut(&p, &pose));
+                || bp.prev.pose.is_none_or(|p| is_camera_cut(&p, &pose))
+                || shifted.iter().any(|&s| s);
             if cut {
                 bp.prev.source = bp.cur.source;
                 bp.prev.pose = bp.cur.pose;
             }
             // So does a body placed rather than moved, or turned about, and
             // its pose with it; a pose whose skeleton changed lands too. A
-            // cut lands every body, and so does the formation recentre: the
+            // cut lands every body, the formation recentre's among them: the
             // action seed's `FUN_801EFE44` puts an Attack's target on the
             // stage origin and moves every combatant by the same vector in
-            // one pass, often in the frame the camera cuts to the attack's
-            // framing. Drawn on the line, the whole formation would slide
+            // one pass. Drawn on the line, the whole formation would slide
             // hundreds of units across the floor for a frame.
             bp.prev.roots.resize(bp.cur.roots.len(), None);
             bp.prev.poses.resize_with(bp.cur.poses.len(), Vec::new);
-            let shifted = formation_shift(&bp.prev.roots, &bp.cur.roots);
             // A readout anchor that jumped lands where it landed, as does
             // the anchor of a body placed (below).
             bp.prev.readout.resize(bp.cur.readout.len(), None);
@@ -436,8 +441,7 @@ impl World {
                 // A part that jumped rather than moved places the body too,
                 // root with it: the pose and the root it rides land together,
                 // or the drawn body is the new pose at the old spot.
-                let placed =
-                    cut || placed || shifted[i] || pose_jumped(&bp.prev.poses[i], &bp.cur.poses[i]);
+                let placed = cut || placed || pose_jumped(&bp.prev.poses[i], &bp.cur.poses[i]);
                 if placed {
                     bp.prev.roots[i] = c;
                     bp.prev.readout[i] = bp.cur.readout[i];
@@ -1047,8 +1051,8 @@ mod tests {
     }
 
     /// The formation recentre moves every combatant by one vector in one
-    /// pass: the bodies it moved land; a body that walked its own step the
-    /// same frame still steps.
+    /// pass, and the camera's focus with them: the camera and every body
+    /// land, as on a cut.
     #[test]
     fn the_formation_recentre_lands() {
         let mut w = battle_world();
@@ -1073,7 +1077,7 @@ mod tests {
         vsync(&mut w);
         assert_eq!(w.battle_draw_root(0).unwrap().0, [300.0, 0.0, -813.0]);
         assert_eq!(w.battle_draw_root(1).unwrap().0, [900.0, 0.0, -813.0]);
-        assert!((w.battle_draw_root(2).unwrap().0[2] - 830.0).abs() < 1e-3);
+        assert_eq!(w.battle_draw_root(2).unwrap().0[2], 890.0);
         assert_eq!(
             formation_shift(
                 &[Some([0.0; 4]), Some([5.0, 0.0, 0.0, 0.0])],
