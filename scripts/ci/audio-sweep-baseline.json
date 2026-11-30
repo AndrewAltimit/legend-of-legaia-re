@@ -1232,21 +1232,18 @@
       "track": 1.0
     },
     "conc3_ceremony_lab": {
-      "ambient": 0.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "conc3_ceremony_mist_monsters": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "conc3_ceremony_mist_pillar": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -1482,14 +1479,12 @@
       "track": 1.0
     },
     "doman_mrs_usha_quiz_picker_open": {
-      "ambient": 0.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "doman_mrs_usha_quiz_picker_slide": {
-      "ambient": 0.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -1771,7 +1766,6 @@
       "track": 1.0
     },
     "juui1_vortex_exit_flash": {
-      "ambient": 1.0,
       "playing": 1.0,
       "track": 1.0
     },
@@ -1844,7 +1838,6 @@
       "track": 1.0
     },
     "koin3_disco_king_talk_open": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -2202,12 +2195,10 @@
       "track": 1.0
     },
     "minigame_dance_retail_go_in": {
-      "ambient": 1.0,
       "playing": 1.0,
       "track": 0.0
     },
     "minigame_dance_retail_go_out": {
-      "ambient": 0.0,
       "playing": 1.0,
       "track": 0.0
     },
@@ -2218,7 +2209,6 @@
       "track": 1.0
     },
     "minigame_dance_retail_ready": {
-      "ambient": 1.0,
       "playing": 1.0,
       "track": 0.0
     },
@@ -2265,7 +2255,6 @@
       "track": 1.0
     },
     "minigame_fishing_retail_shore": {
-      "ambient": 0.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -2415,7 +2404,6 @@
       "battle_track": 1.0
     },
     "nivora_cutscene_delilas_intro": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -2527,7 +2515,6 @@
       "track": 1.0
     },
     "retock_innkeeper_talk_open": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -2780,7 +2767,6 @@
       "track": 1.0
     },
     "son_field_door_hop": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -2901,7 +2887,6 @@
       "track": 1.0
     },
     "tower_field_walk": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -3039,7 +3024,6 @@
       "track": 1.0
     },
     "urudre2_dark_floor": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -3070,7 +3054,6 @@
       "track": 1.0
     },
     "urudre2_rampart_flyer": {
-      "ambient": 0.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -3211,21 +3194,18 @@
       "track": 1.0
     },
     "vozz_tree_burst": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "vozz_tree_closeup_noa_vahn": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "vozz_tree_grown": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
@@ -3238,14 +3218,12 @@
       "track": 1.0
     },
     "vozz_tree_rings": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
       "track": 1.0
     },
     "vozz_tree_vahn_touch_box": {
-      "ambient": 1.0,
       "playing": 1.0,
       "seq_vol": 1.0,
       "tempo": 1.0,
