@@ -1278,17 +1278,19 @@ SIM_PAIRS: list[dict[str, object]] = [
         "mode, no cutscene, a focus the region box holds, and the framing). "
         "Both hosts ask the one `field_view_window::field_view_cells_under` "
         "entry, on the session's draw mode (the field's under the pause wipe), "
-        "with `crop_framing`'s three cases: retail's window at retail framing "
-        "(or a scripted shot), the window widened by the distance preset under "
-        "Far / Farther with the knobs at identity, the whole map under a "
-        "re-aimed view or the debug vantage - so a host that cropped under its "
-        "own rule would black out cells, or draw scenery, the other does not",
+        "with `crop_framing_at`'s three cases: retail's window at retail "
+        "framing (or a scripted shot), the window widened by the distance "
+        "preset under Far / Farther with the knobs at identity, the whole map "
+        "under a re-aimed view or the debug vantage, each widened with the "
+        "widescreen view by the same quantised factor (`cull_widen`) - so a "
+        "host that cropped under its own rule would black out cells, or draw "
+        "scenery, the other does not",
         "sites": {
             "native": (NATIVE_REDRAW, "handle_redraw"),
             "web": (WEB_PLAY_TERRAIN_GROUND, "field_view_cells_now"),
         },
         "mode": "symbols_all",
-        "symbols": ["field_view_cells_under", "frame_draw_mode", "crop_framing"],
+        "symbols": ["field_view_cells_under", "frame_draw_mode", "crop_framing_at"],
     },
     {
         "what": "visible-tile crop of the terrain list, native vs play page - "
