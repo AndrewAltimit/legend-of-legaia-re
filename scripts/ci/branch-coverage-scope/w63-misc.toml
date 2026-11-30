@@ -162,3 +162,9 @@ entry = "0x8004AD80"
 range = "0x8004AE28..0x8004AE38"
 verdict = "unported"
 reason = "battle anim commit: the acting seat's commit of a staged id < 0x1B in action states 0x1E..0x20 copies gp+0x9F0 (0x8007BD08, the XA start's vsync stamp) to gp+0xA20 with gp+0xA2C = 0xB4 and zeroes gp+0x9F0 / gp+0xA08; no image reads 0x8007BD38, 0x8007BD44 or 0x8007BD20 (find-gp-relative-refs.py --prot: stores only), and 0x8007BD08's only other readers are the PC file-shim preambles that park it the same way, so the arm has no reader and nothing to port: no voice line is deferred"
+
+[[arm]]
+entry = "0x80021DF4"
+range = "0x80022EEC..0x80022EEC"
+verdict = "unported"
+reason = "part tick: a part whose +0x56 is non-zero calls the clip driver FUN_800204F8 (0x80022EF4). The port has no +0x56 gate on the move-VM part tick: it runs the driver's two halves under their own gates, the morph envelope FUN_80020740 on +0x10 & 0x1000 (World::step_ambient_fx) and clip binding on the field prop / actor paths that bind clips. Walking the five actor lists 0x8007C34C.. of 700 retail states finds no FUN_80021DF4 node with a clip id (+0x5C > 0) and none with the envelope bit and +0x56 clear, so the gate never separates the two in shipped play"
