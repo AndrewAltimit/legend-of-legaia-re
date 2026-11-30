@@ -221,6 +221,11 @@ const MODES = {
    * lamps, lit windows and halos `auto` leaves off in a daylight scene. */
   dusk: { native: [], options: 'lighting_time_of_day = "dusk"\n', boxes: [], selects: { 'play-time-of-day': 'dusk' } },
   night: { native: [], options: 'lighting_time_of_day = "night"\n', boxes: [], selects: { 'play-time-of-day': 'night' } },
+  /* Widescreen at a fixed shape: a scripted window and an automated page both draw 4:3 unless
+   * told otherwise, so both are told (`--aspect` / `?aspect=`). The fixed 3x render scale gives
+   * both a 720-line target of the view's shape, whatever the native window's own size. */
+  wide169: { native: ['--aspect', '16:9', '--render-scale', '3x'], query: 'aspect=16:9&render-scale=3x', boxes: [] },
+  wide219: { native: ['--aspect', '21:9', '--render-scale', '3x'], query: 'aspect=21:9&render-scale=3x', boxes: [] },
 };
 
 /* The `asset` CLI that bundles a pack's `.lxpack` for the page: beside the engine, else the
@@ -517,7 +522,7 @@ async function main() {
         return get.call(this, kind, /^webgl/.test(kind) ? { ...attrs, preserveDrawingBuffer: true, ...(noMsaa ? { antialias: false } : {}) } : (kind === '2d' ? { ...attrs, willReadFrequently: true } : attrs));
       };
     }, !!arg('no-msaa'));
-    await page.goto(`http://127.0.0.1:${port}/play.html`);
+    await page.goto(`http://127.0.0.1:${port}/play.html${MODES[mode].query ? '?' + MODES[mode].query : ''}`);
     await (await page.$('input[type=file]')).setInputFiles(process.env.LEGAIA_DISC_BIN);
     await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000 });
     await page.waitForFunction(() => window.__playDisc && (window.__playDisc.fillMs !== undefined || !window.__playDisc.startFill), null, { timeout: 120000 });

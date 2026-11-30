@@ -1440,7 +1440,11 @@ that run writes them into the options file of its own working directory; the
 `fog_walk` scene (the Ravine) carries a fog bank for it. `dusk` and `night` force
 enhanced lighting's time of day the same way (the page's selector on the other
 side), which lights the lamps, windows and halos a daylight scene's `auto` leaves
-off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides.
+off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
+`wide219` draw the enhanced defaults widened: a scripted window and an automated
+page both hold 4:3 unless told, so the window takes `--aspect` and the page
+`?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
+of the view's shape whatever the window's own size.
 
 | Side | How it runs |
 |---|---|
