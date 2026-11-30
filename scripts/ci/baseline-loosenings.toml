@@ -2219,3 +2219,10 @@ changes = [
   ["counts/bundle/gzip_bytes", 7473038, 7513225],
   ["counts/bundle/play_gzip_bytes", 5318894, 5362164],
 ]
+
+[[loosening]]
+file = "scripts/ci/walk-film-rand-baseline.json"
+reason = "The field frame-cost model now prices the party HUD panel, the per-vblank interrupts and sprite parts by what the draw walk does (drawn, behind the camera, per sheet), which brings the per-frame price error over the field films from mean -11.4 / rms 21.4 to -7.4 / 18.7. On this film the anchored price now crosses the 510 threshold at vsyncs 208-215, where retail crosses at 235 on a burst of music note-ons (the vblank sequencer, FUN_80062F98, about 4k cycles per note-on) that the model does not price, so the frame step and the rand() calls after it shift from vsync 205. 118 was held by a model that under-priced these frames, not one that priced the note burst. The note-burst term exists (LEGAIA_FIELD_COST_SCORE_NOTES) and ships off: it lowers kor4_field_route_walk 97 -> 57 and leaves this film at 92. Capture-grounded (retail frame-cost films and the sequencer trace); the 92 other retail-disc films hold their rows."
+changes = [
+  ["films/doman_field_card_boot/agree", 118, 102],
+]
