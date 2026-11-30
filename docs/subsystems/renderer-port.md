@@ -377,6 +377,25 @@ common, and it splits. `noaru_field_card_walk`'s ice floor shows it largest: a
 raster of the state's own table reads `.921` against its frame by triangles and
 `.996` by the walk, and the port's frame reads `.998` by the walk (`.913` by triangles).
 
+The walk also decides which pixels the quad covers. Its chains bound the
+polygon from the top corner down the right chain to the bottom corner and back
+up the left; the console's triangles cover the outline `0 -> 1 -> 3 -> 2`. The
+two agree until the GTE's `SX` / `SY` clamp folds a quad: two corners pinned at
+the screen limits can twist the outline into a bow-tie, whose triangles overlap
+where the walk fills the corners' hull. `balden_devil_pump_pre_multi_cutter`'s
+far shot (state `0x2E`, the camera's `TR.z` `13715`) holds the stage's grass
+panel as a `POLY_FT4` with corners `(-1024, -146)`, `(1023, 147)`, `(291, 66)`
+and `(636, 46)` in both buffers' tables. Raster by triangles, the table draws
+the panel's top edge from the first corner to the second with sky above it,
+which is the port's frame to the pixel; the capture's walk fills `0 -> 3 -> 1 ->
+2` and the grass covers the top tenth of the screen. Under the rule each corner
+of a flat quad stands in for the one whose slot it takes in the walk's outline,
+wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
+two triangles cover the walk's polygon and the fragment reads the walk's UV.
+The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk. The
+console draws neither: its first triangle spans `2047` columns and the
+polygon-size limit skips it.
+
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands
 a hair either side of it, and truncated, the outside value reads the texel row

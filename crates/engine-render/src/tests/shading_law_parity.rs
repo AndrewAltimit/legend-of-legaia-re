@@ -1633,3 +1633,48 @@ fn a_flat_quad_takes_the_pcsx_redux_outline_walk() {
     assert!(near(at(0.0, 50.0), [0.0, 50.0]), "{:?}", at(0.0, 50.0));
     assert!(near(at(100.0, 50.0), [50.0, 0.0]), "{:?}", at(100.0, 50.0));
 }
+
+/// The walk fills the polygon its chains bound, so a quad whose outline the
+/// GTE's screen clamp twisted covers the corners' hull there, where the
+/// console's two triangles overlap. `balden_devil_pump_pre_multi_cutter`'s
+/// backdrop panel (a retail `POLY_FT4`, corners as its packet holds them):
+/// the triangles take the outline `0 -> 3 -> 1 -> 2`, slot 1 standing at corner
+/// 3 and slot 3 at corner 1. An untwisted quad keeps its corners.
+#[test]
+fn a_twisted_flat_quad_covers_the_pcsx_redux_walks_outline() {
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let no_fetch = || -> Box<shader_eval::ImageFetch> { Box::new(|_, _, _| [0, 0, 0, 1]) };
+    let mut m = Machine::new(&native, no_fetch());
+    let f = m.function("quad_walk_outline_corner");
+    let mut slots = |qx: [f32; 4], qy: [f32; 4]| -> [i32; 4] {
+        [0, 1, 2, 3].map(|k| {
+            match m
+                .call(f, vec![Val::I(vec![k]), Val::f(&qx), Val::f(&qy)])
+                .ok()
+                .flatten()
+                .expect("outline corner")
+            {
+                Val::I(v) => v[0],
+                other => panic!("{other:?}"),
+            }
+        })
+    };
+    assert_eq!(
+        slots([-1024.0, 1023.0, 291.0, 636.0], [-146.0, 147.0, 66.0, 46.0]),
+        [0, 3, 2, 1]
+    );
+    assert_eq!(
+        slots([0.0, 100.0, 0.0, 100.0], [0.0, 0.0, 100.0, 100.0]),
+        [0, 1, 2, 3]
+    );
+    // A convex quad listed the other way round keeps its corners too.
+    assert_eq!(
+        slots([100.0, 0.0, 100.0, 0.0], [0.0, 0.0, 100.0, 100.0]),
+        [0, 1, 2, 3]
+    );
+    // So does a simple but bent one (corner 3 pulled in past the diagonal).
+    assert_eq!(
+        slots([0.0, 100.0, 0.0, 30.0], [0.0, 0.0, 100.0, 30.0]),
+        [0, 1, 2, 3]
+    );
+}

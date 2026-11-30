@@ -2762,7 +2762,12 @@ rule in place of the console's, beside its texel rule
 the WGSL). The sign tests read the packet's own screen frame, Y down; the
 vertex stage's offsets are Y up and are flipped first. Read in the Y-up
 frame, the floor quad's `y = 887` corner tested as negative and the wedge
-dropped. On the field the console rule keeps `rim_elm_queen_bee_battle`'s frame
+dropped. The same emulator fills a flat quad by walking its outline, so a quad
+the GTE's screen clamp twisted covers a different shape there than the
+console's triangles do: the backdrop panel of `balden_devil_pump_pre_multi_cutter`'s
+far shot is the case, and a raster of retail's own table by triangles matches
+the port's frame where the capture shows grass across the sky
+([renderer-port](renderer-port.md#the-native-target)). On the field the console rule keeps `rim_elm_queen_bee_battle`'s frame
 clear: its camera stands beside a decoration rock whose near face projects
 past the span. The dance hall applies the same rule to its baked hall on the
 CPU ([`minigame-dance.md`](minigame-dance.md#the-camera-keyframe-track)).
