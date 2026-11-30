@@ -2438,3 +2438,18 @@ cast camera's case `7` asked the first live magic slot where retail reads the re
 (no shipped record tells the two apart). The monaural fold of libsnd's three volume paths, compared as
 sound, the floor part's pad jolt, the bystander sweep's swing re-seed and track coin, the per-art
 camera's gates and the Mystic Shield arm with no shield up all agree with the port.
+
+The game's sound-source close `FUN_80026520`, run over random voice files against the sequencer's
+close, found that a track change silences the outgoing score: after the stop keys the notes off,
+`SsSeqClose` `FUN_80061D18` opens with the sequence-volume walk at level `0` (`0x80061D38`), so every
+voice the score owns, a release tail included, is at `(0, 0)` by the next flush, where the port only
+keyed off and let the tails ring under the next track. The whole turn picker `FUN_801DABA4`, seated
+in the execution band (flow byte `0xFF`) with committed strikes on the party seats, found the party
+arm's re-aim run at the dispatch, a Done band of frames after retail's pick and only for a member able
+to act, and the monster roll's modulus taken over the actor table's preallocated rows rather than the
+formation's seated count `ctx[+1]`; both moved the battle's random stream and the second moved which
+monster a re-aimed strike lands on. The Done band, seated with the string total `_DAT_8007BD14`, found
+the combo cluster's re-spawn (`0x801E6360`) on the pass a level-up banner's pad skip leaves the band,
+which the HUD did not close. The sequence-volume walk's closed-bank case re-volumes through the bank
+last selected (`FUN_80068B98`'s `-1` is ignored); every such voice the save-state corpus holds sits
+in the Muscle Dome with its envelope at zero.
