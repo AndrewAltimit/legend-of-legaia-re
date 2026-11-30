@@ -259,6 +259,17 @@ pub fn widen_factor(stage_w: u32, rect_w: u32) -> f32 {
     }
 }
 
+/// The stage pixels a view `widen` times the stage's width shows past each
+/// side of the 320-pixel display, rounded up: how far a screen-space
+/// emitter that clips to the display (the overworld sky band) has to reach.
+pub fn stage_extra(widen: f32) -> i16 {
+    if widen <= 1.0 {
+        0
+    } else {
+        (160.0 * (widen - 1.0)).ceil().min(i16::MAX as f32) as i16
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -825,7 +825,9 @@ impl PlayWindowApp {
         if self.boot_ui.is_active() {
             return Vec::new();
         }
-        self.host_view().world_map_sky_prims()
+        let widen = self.win.renderer.as_ref().map_or(1.0, |r| r.screen_widen());
+        self.host_view()
+            .world_map_sky_prims_spanning(legaia_engine_camera::widescreen::stage_extra(widen))
     }
 
     /// The live effect layer's 3D draws, uploaded: the `etmd` effect

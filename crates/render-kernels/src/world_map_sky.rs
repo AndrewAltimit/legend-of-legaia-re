@@ -142,6 +142,15 @@ pub fn far_point_screen(globals: &[i32; 10]) -> (i32, i32) {
 /// wraps to a tall garbage sprite in the farthest bucket under the terrain.
 /// No overworld camera pitches that far.
 pub fn sky_band_sprites(globals: &[i32; 10], dim: bool) -> Vec<SkySprite> {
+    sky_band_sprites_spanning(globals, dim, 0)
+}
+
+/// [`sky_band_sprites`] over a view `extra` stage pixels wider than the
+/// 320-pixel display on each side (widescreen): the same 256-pixel tile
+/// period continued past both edges, each sprite clipped against
+/// `[-extra, 320 + extra)` by retail's own rules. `extra = 0` is
+/// [`sky_band_sprites`] exactly - the retail packets.
+pub fn sky_band_sprites_spanning(globals: &[i32; 10], dim: bool, extra: i16) -> Vec<SkySprite> {
     let (sx, sy) = far_point_screen(globals);
     let yaw = globals[1] as i16;
     // `_DAT_80089118` / 64, rounded toward zero (`bgez` / `addiu 0x3f` /
@@ -150,21 +159,28 @@ pub fn sky_band_sprites(globals: &[i32; 10], dim: bool) -> Vec<SkySprite> {
     let x0 = ((sx + focus + i32::from(yaw)) & 0xFF) - 0xFF;
     let y0 = (sy + 0x10) as i16;
     let color = if dim { SKY_COLOR_DIM } else { SKY_COLOR };
-    let mut out = Vec::with_capacity(5);
-    for n in 0..5i32 {
-        let mut x = (n * 0x80 + x0) as i16;
-        if i32::from(x) + 0x80 <= 0 || x >= 0x140 {
+    let extra = i32::from(extra.max(0));
+    let (left, right) = (-extra, 0x140 + extra);
+    // Retail's five sprites are `n = 0..5`; a widened view adds whole tile
+    // pairs on each side so the 256-pixel period (and each sprite's tile
+    // `n & 1`) is unchanged.
+    let pairs = (extra + 0xFF) / 0x100;
+    let mut out = Vec::with_capacity(5 + 4 * pairs as usize);
+    for n in (-2 * pairs)..(5 + 2 * pairs) {
+        let xi = n * 0x80 + x0;
+        if xi + 0x80 <= left || xi >= right {
             continue;
         }
+        let mut x = xi as i16;
         let tile_v = ((n & 1) << 7) as u8;
         let (u, w);
-        if x < 0 {
-            u = (-x) as u8;
-            w = 0x80 + x;
-            x = 0;
-        } else if i32::from(x) + 0x80 > 0x140 {
+        if xi < left {
+            u = (left - xi) as u8;
+            w = (0x80 + xi - left) as i16;
+            x = left as i16;
+        } else if xi + 0x80 > right {
             u = 0;
-            w = 0x80 - (x - 0x140);
+            w = (0x80 - (xi - right)) as i16;
         } else {
             u = 0;
             w = 0x80;
@@ -269,5 +285,29 @@ mod tests {
         let s = sky_band_sprites(&g, false);
         assert!(!s.is_empty());
         assert!(s.iter().all(|p| p.h == 128 && p.y > 0));
+    }
+    #[test]
+    fn a_widened_band_keeps_the_retail_sprites_inside_the_display() {
+        let g = globals(360, 0, [-71, 536, 9139], -7616, 368);
+        assert_eq!(
+            sky_band_sprites_spanning(&g, false, 0),
+            sky_band_sprites(&g, false)
+        );
+        let wide = sky_band_sprites_spanning(&g, false, 54);
+        // Coverage runs from the widened left edge without a gap.
+        let mut edge = -54i16;
+        let mut sorted = wide.clone();
+        sorted.sort_by_key(|p| p.x);
+        for p in &sorted {
+            assert_eq!(p.x, edge, "no gap in the band");
+            edge = p.x + p.w;
+        }
+        assert!(edge >= 320 + 54);
+        // The retail sprites that sit wholly inside the display are kept.
+        for p in sky_band_sprites(&g, false) {
+            if p.x > 0 && p.x + p.w < 320 {
+                assert!(wide.contains(&p), "{p:?}");
+            }
+        }
     }
 }

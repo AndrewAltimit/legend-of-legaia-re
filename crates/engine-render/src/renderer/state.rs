@@ -549,7 +549,7 @@ impl Renderer {
 
     /// How many times wider than the stage the scene viewport is (`1.0`
     /// without widescreen).
-    pub(crate) fn screen_widen(&self) -> f32 {
+    pub fn screen_widen(&self) -> f32 {
         match (self.scene_viewport.get(), self.stage_viewport.get()) {
             (Some((_, _, sw, _)), Some((_, _, tw, _))) if sw > tw && tw > 0 => {
                 sw as f32 / tw as f32

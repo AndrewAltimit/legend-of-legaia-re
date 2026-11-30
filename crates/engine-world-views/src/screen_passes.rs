@@ -309,13 +309,21 @@ impl<'a> HostView<'a> {
     /// depth-tested at the far plane, so it fills only what the terrain left
     /// clear - retail's farthest-bucket draw order.
     pub fn world_map_sky_prims(&self) -> Vec<ScreenPrim> {
+        self.world_map_sky_prims_spanning(0)
+    }
+
+    /// [`Self::world_map_sky_prims`] for a widescreen view `extra` stage
+    /// pixels wider than the display on each side: the band continues past
+    /// both edges so the widened sky has no bare strip.
+    pub fn world_map_sky_prims_spanning(&self, extra: i16) -> Vec<ScreenPrim> {
         if !self.world.shows_overworld() {
             return Vec::new();
         }
-        sky_band_prims(&crate::world_map_sky::sky_band(
+        sky_band_prims(&crate::world_map_sky::sky_band_spanning(
             self.world,
             self.camera,
             &self.follow_frame(),
+            extra,
         ))
     }
 }
