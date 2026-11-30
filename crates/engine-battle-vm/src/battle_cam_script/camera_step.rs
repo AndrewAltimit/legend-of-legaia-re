@@ -370,6 +370,15 @@ impl BattleCamera {
         self.pending_yaw_seed = None;
     }
 
+    /// Store `ctx[+0x6DA]` from a module arm the action SM reaches after this
+    /// pass's drift: the counter advances once a pass outside the state switch
+    /// (`0x801E29E4..0x801E2A24`) and ahead of it, so a store from inside the
+    /// switch stands the pass undrifted. The store lands after the next drift
+    /// this camera takes ([`Self::set_action_yaw_base`] lands before it).
+    pub fn set_action_yaw_base_after_drift(&mut self, yaw: i32) {
+        self.pending_yaw_seed = Some(yaw & 0xFFFF);
+    }
+
     /// How far the prologue drift has carried the yaw counter since it was
     /// last stored outright ([`Self::action_yaw_base`] less this is the rung
     /// it stands on).

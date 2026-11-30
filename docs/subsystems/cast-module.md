@@ -5771,7 +5771,13 @@ that returns zero (`0x801E50C8..0x801E50E8`). The camera holds the pose
 `0x6F`'s last case-6 pass left and moves only where the module moves it. Port:
 `cast_module_camera::capture_camera_director`, keyed on `(entry, body)`. The
 finishing arm's yaw store `ctx[+0x6DA] = 0x780` is applied as the module finishes
-(`capture_exit_yaw_base`, which lists the bodies and their store sites). So is the
+(`capture_exit_yaw_base`, which lists the bodies and their store sites). The action SM
+advances the counter once a pass ahead of its state switch (`0x801E29E4..0x801E2A24`),
+so the store from inside `0x70`'s arm stands that pass undrifted: `0x71` reads `0x780`
+and the first Done pass `0x784` (`cort_evolved_card_pre_doomsday`). Stored ahead of the
+pass's drift, the port stood one step on, and Doomsday's `0x50` / `0x51` camera ran three
+to six units of yaw off retail's (`0x51` `.809` to `.943`;
+`BattleCamera::set_action_yaw_base_after_drift`). So is the
 style clear beside it: `0x70` stores style `1` each pass and the finishing arm's
 `sb zero,0xd` undoes it, so the Done band's case 6 frames from the default side, not
 half a turn round (`rugi_rogue__rogue_flame`'s `0x71` and `0x51` track retail's yaw to

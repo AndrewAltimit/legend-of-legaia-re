@@ -2241,7 +2241,11 @@ impl World {
             }
         }
         // The finishing arm's `ctx[+0x6DA] = 0x780`, which the Done band's
-        // case 6 frames from.
+        // case 6 frames from. The arm runs inside `0x70`'s switch arm, after
+        // the pass's yaw drift, so `0x71` reads the store undrifted
+        // (`cort_evolved_card_pre_doomsday`: `0x780` on `0x71`, `0x784` on
+        // the first Done pass; the engine stood a drift ahead, three units of
+        // camera yaw through `0x50` and `0x51`).
         if run.tick_ported
             && !run.busy
             && let Some(yaw) = legaia_engine_cast::cast_module_camera::capture_exit_yaw_base(
@@ -2254,7 +2258,7 @@ impl World {
             )
             && let Some(cam) = self.battle.camera.as_mut()
         {
-            cam.set_action_yaw_base(yaw);
+            cam.set_action_yaw_base_after_drift(yaw);
         }
 
         // Each view writes back only what the tick changed in it, folded onto
