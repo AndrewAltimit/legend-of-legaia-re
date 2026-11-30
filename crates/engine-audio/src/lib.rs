@@ -595,7 +595,7 @@ impl StreamResampler {
                 // give the SFX voices their master back.
                 self.detach_at_silence = false;
                 if let Some(mut old) = self.sequencer.take() {
-                    old.stop(&mut self.spu);
+                    old.close(&mut self.spu);
                 }
                 self.master_fade = 1.0;
                 self.fade_target = 1.0;
@@ -603,7 +603,7 @@ impl StreamResampler {
             } else if self.master_fade == 0.0 {
                 // Fade-out done: swap in pending sequencer if present.
                 if let Some(mut old) = self.sequencer.take() {
-                    old.stop(&mut self.spu);
+                    old.close(&mut self.spu);
                 }
                 if let Some(seq) = self.pending_seq.take() {
                     self.sequencer = Some(seq);
@@ -678,10 +678,11 @@ impl StreamResampler {
     }
 
     /// Swap the active sequencer for `new_seq` **immediately**. The outgoing
-    /// sequencer is key-offed (its notes release naturally through their ADSR
-    /// envelopes, so nothing hard-cuts to a discontinuity) and `new_seq` is
-    /// installed to tick from its own first event this same instant - its
-    /// intro is never held silent behind a fade-out.
+    /// sequencer is closed ([`Sequencer::close`]: its notes keyed off and every
+    /// voice it owns put to `(0, 0)`, as retail's source close cuts the old
+    /// score's release tails) and `new_seq` is installed to tick from its own
+    /// first event this same instant - its intro is never held silent behind
+    /// a fade-out.
     ///
     /// `fade_in_samples` is a short click-guard ramp on the SPU master applied
     /// as the swap lands (a couple of frames at most): the master rises from
@@ -692,7 +693,7 @@ impl StreamResampler {
         self.finish_silence();
         self.detach_at_silence = false;
         if let Some(mut prev) = self.sequencer.take() {
-            prev.stop(&mut self.spu);
+            prev.close(&mut self.spu);
         }
         self.pending_seq = None;
         self.sequencer = Some(new_seq);
@@ -710,13 +711,13 @@ impl StreamResampler {
         }
     }
 
-    /// Install `seq` immediately, key-offing whatever the previous sequencer
+    /// Install `seq` immediately, closing whatever the previous sequencer
     /// had running and cancelling any in-progress crossfade.
     fn attach_sequencer(&mut self, seq: Sequencer) {
         self.finish_silence();
         self.detach_at_silence = false;
         if let Some(mut prev) = self.sequencer.take() {
-            prev.stop(&mut self.spu);
+            prev.close(&mut self.spu);
         }
         self.pending_seq = None;
         self.master_fade = 1.0;
@@ -764,12 +765,12 @@ impl StreamResampler {
         self.fade_step = self.master_fade.max(1e-3) / samples as f32;
     }
 
-    /// Drop the active sequencer and key-off its notes.
+    /// Drop the active sequencer, closed ([`Sequencer::close`]).
     fn detach_sequencer(&mut self) {
         self.finish_silence();
         self.detach_at_silence = false;
         if let Some(mut seq) = self.sequencer.take() {
-            seq.stop(&mut self.spu);
+            seq.close(&mut self.spu);
         }
         self.pending_seq = None;
         self.master_fade = 1.0;

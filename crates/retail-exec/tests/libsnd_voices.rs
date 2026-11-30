@@ -3,8 +3,9 @@
 //! `FUN_80067C1C`, the CC7 / CC10 re-volume `FUN_8006861C`, the
 //! sequence-volume walk `FUN_80067E9C`, the envelope read and silent history
 //! at the top of the flush `FUN_80065BAC`, the explicit cue key-on
-//! `FUN_80065034`, and the game's BGM pause `FUN_80026740`, whose zero level
-//! reaches the voices through `FUN_80067E9C`.
+//! `FUN_80065034`, the game's BGM pause `FUN_80026740`, whose zero level
+//! reaches the voices through `FUN_80067E9C`, and the game's source close
+//! `FUN_80026520`, whose `SsSeqClose` runs that walk at level zero.
 //!
 //! Retail keeps one driver record per voice (`0x801CDB50`, stride `0x36`):
 //! owner `+0x10`, VAB `+0x18`, program `+0x14` (and its tone page `+0x12`),
@@ -882,4 +883,90 @@ fn the_bgm_pause_silences_the_voices_retail_does() {
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
     assert!(silenced > 20_000, "{silenced}");
+}
+
+/// The game's sound-source close `FUN_80026520` (a track change's teardown:
+/// the poller's stage 1, op `0x35` sub-op `0xA`'s commit) against
+/// `Sequencer::close`: the stop `FUN_80064370` keys the sequence's notes off,
+/// then `SsSeqClose` `FUN_80061D18` runs the sequence-volume walk at level
+/// `0` (`0x80061D38`), so every voice the sequence owns, a release tail
+/// included, goes to `(0, 0)`. A port that only keyed off let the outgoing
+/// score's tails ring under the next track.
+#[test]
+fn the_source_close_cuts_the_tails_retail_does() {
+    differential!(scus(0x8002_6520));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem.wr32(SPU_BASE_WORD, MIRROR);
+    cpu.mem.wr32(SPU_BUSY_WORD, 0);
+    cpu.mem.wr32(PAUSE_GATE, 0);
+    // `VSync(0)` at `0x8002654C`: the wait for the next vblank.
+    cpu.hook(0x8005_FB84, |r, _| r.r[2] = 0);
+    let mut rng = Rng(0x434C_4F53);
+    let (mut fails, mut silenced, mut tails, mut keyed) = (Vec::new(), 0u32, 0u32, 0u32);
+    for run in 0..5_000 {
+        let bank = seat_bank(&mut cpu, &mut rng);
+        let mut seq = sequencer(&mut cpu, &bank, 0x6B);
+        let mut spu = Spu::new();
+        for v in &mut spu.voices {
+            (v.vol_left, v.vol_right) = (0x1234, 0x2345);
+        }
+        let file = gen_file(&mut rng);
+        let chans = gen_chans(&mut rng);
+        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        // An attached source on the slot, its sequence playing.
+        cpu.mem.load(SOURCE, &[0u8; 0x10]);
+        cpu.mem.wr16(SOURCE + 6, 0xD7);
+        cpu.mem.wr16(SOURCE + 8, 1);
+        cpu.mem.wr16(SOURCE + 10, SLOT);
+        cpu.mem.wr32(SEQ_RECORD + 0x98, 1);
+        assert_eq!(cpu.call(0x8002_6520, &[SOURCE]), Stop::Returned);
+        let retail_mask = dirty(&mut cpu, 3);
+        let zeroed: Vec<usize> = (0..VOICES)
+            .filter(|&v| retail_mask & 1 << v != 0)
+            .filter(|&v| retail_vol(&mut cpu, v) != (0, 0))
+            .collect();
+        // Retail keys off every record the sequence names, a tail already
+        // released again (a KOFF that moves nothing); the port the notes
+        // still sounding.
+        let koff = cpu.mem.rd32(KOFF_ACC) & 0xFF_FFFF;
+        let sounding = file.iter().enumerate().fold(0u32, |m, (v, s)| {
+            if s.ours() && s.rec.sounding && !s.rec.cue_owned {
+                m | 1 << v
+            } else {
+                m
+            }
+        });
+        seq.close(&mut spu);
+        let port_mask = spu.voices.iter().enumerate().fold(0u32, |m, (v, voice)| {
+            if (voice.vol_left, voice.vol_right) == (0, 0) {
+                m | 1 << v
+            } else {
+                m
+            }
+        });
+        let source_active = cpu.mem.rd16(SOURCE + 8);
+        silenced += retail_mask.count_ones();
+        tails += (retail_mask & !sounding).count_ones();
+        keyed += (koff & sounding).count_ones();
+        if (retail_mask != port_mask
+            || !zeroed.is_empty()
+            || koff & sounding != sounding
+            || source_active != 0
+            || !seq.is_finished())
+            && fails.len() < 6
+        {
+            fails.push(format!(
+                "run {run}: retail {retail_mask:#x} (not zero {zeroed:?}) koff {koff:#x} \
+                 sounding {sounding:#x}, port {port_mask:#x}"
+            ));
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+    assert!(
+        silenced > 20_000 && tails > 5_000 && keyed > 5_000,
+        "{silenced} {tails} {keyed}"
+    );
 }

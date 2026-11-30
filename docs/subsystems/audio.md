@@ -1106,9 +1106,15 @@ the record's own sound set: `-1` for the Lu duel, `4` for the Gi duel.
 
 **Track changes are hard cuts.** Retail BGM changes cut (or run a short
 `SsSeqSetVol` ramp), so `start_inner` calls `AudioOut::swap_bgm` when a track
-is already playing: it keys off the outgoing sequencer - its notes release
-through their own ADSR envelopes, so nothing cuts to a discontinuity - and
-installs the new sequencer to tick from its first event that same instant.
+is already playing: it closes the outgoing sequencer and installs the new one
+to tick from its first event that same instant. The close is retail's source
+close `FUN_80026520`: the stop `FUN_80064370` keys the notes off, then
+`SsSeqClose` `FUN_80061D18` opens with the sequence-volume walk at level `0`
+(`FUN_80067E9C(slot, 0, 0)`, `0x80061D38`), so every voice the sequence owns,
+a release tail included, is at `(0, 0)` by the next flush. The outgoing score's
+tails do not ring under the next track (`Sequencer::close`; a detach and every
+other track replacement close the same way, where a bare stop, `FUN_800266E0`,
+only keys off).
 Only a click-guard fade-in on the SPU master (a couple of frames) softens the
 onset. `AudioOut::crossfade_to`, a symmetric fade-out-then-swap, remains for
 callers that want one; BGM transitions do not use it, because it holds the
@@ -1633,7 +1639,8 @@ seats one random record file on both sides (notes of the sequence sounding or re
 took, records another sequence or bank owns; `Sequencer::seat_voice_record`) over a synthetic bank,
 runs the note-off `FUN_8006688C`, the bend `FUN_80067C1C`, the re-volume `FUN_8006861C`, the
 sequence-volume walk `FUN_80067E9C`, the flush's envelope read and silent history `FUN_80065BAC`,
-the explicit cue key-on `FUN_80065034` and the BGM pause `FUN_80026740` off the disc, and compares
+the explicit cue key-on `FUN_80065034`, the BGM pause `FUN_80026740` and the source close
+`FUN_80026520` off the disc, and compares
 the shadow registers and dirty bits each writes with the port's voices. They agree. Two differences
 are folded and inaudible: retail's note-off keys off again a released voice whose record still
 matches (a KOFF on a voice already in release), and the pause keys the notes off at once where retail's
