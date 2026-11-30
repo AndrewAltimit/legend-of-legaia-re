@@ -1036,9 +1036,11 @@ pub fn build_geometry_widened(
     } else {
         &[prims, &extended[..]].concat()
     };
-    let mut geo = build_geometry_ordered(prims, surf_w, surf_h);
+    // One ordering-table walk serves the build and the widening.
+    let order = order_primitives(prims);
+    let mut geo = build_geometry_in_order(prims, &order, surf_w, surf_h);
     let span = surf_w as i32;
-    for (k, &pi) in order_primitives(prims).iter().enumerate() {
+    for (k, &pi) in order.iter().enumerate() {
         let edge = reaches_display_edge(&prims[pi], span);
         let xs = prims[pi].corners().map(|c| c.0 as i32);
         for (i, v) in geo.vertices.iter_mut().skip(k * 4).take(4).enumerate() {
@@ -1202,15 +1204,25 @@ pub(crate) fn build_geometry_ordered(
     surf_w: u32,
     surf_h: u32,
 ) -> OverlayGeometry {
+    build_geometry_in_order(prims, &order_primitives(prims), surf_w, surf_h)
+}
+
+/// [`build_geometry_ordered`] over an [`order_primitives`] order the caller
+/// already holds.
+fn build_geometry_in_order(
+    prims: &[ScreenPrim],
+    order: &[usize],
+    surf_w: u32,
+    surf_h: u32,
+) -> OverlayGeometry {
     let sw = surf_w.max(1) as f32;
     let sh = surf_h.max(1) as f32;
-    let order = order_primitives(prims);
 
     let mut verts: Vec<ScreenVertex> = Vec::with_capacity(order.len() * 4);
     let mut idx: Vec<u32> = Vec::with_capacity(order.len() * 6);
     let mut runs: Vec<DrawRun> = Vec::new();
 
-    for &pi in &order {
+    for &pi in order {
         let class = prims[pi].blend_class();
         let run_start = idx.len() as u32;
         match &prims[pi] {
