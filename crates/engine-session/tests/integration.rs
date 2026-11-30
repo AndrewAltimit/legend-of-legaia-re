@@ -7,6 +7,7 @@
 //! Run a single file's tests with
 //! `cargo test -p legaia-engine-session --lib integration::<name>::`.
 
+mod art_end_jitter_disc;
 mod arts_shout_battle;
 mod arts_voice_spar_disc;
 mod attack_arm_arts_entry;

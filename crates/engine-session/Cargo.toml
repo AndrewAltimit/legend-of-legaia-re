@@ -58,6 +58,8 @@ legaia-game-tables.workspace = true
 legaia-engine-core = { workspace = true, features = ["test-drivers"] }
 legaia-engine-battle-menus.workspace = true
 legaia-engine-cheats.workspace = true
+# `art_end_jitter_disc`: the value readout's layout, as both hosts run it.
+legaia-engine-screens.workspace = true
 psx-lzs.workspace = true
 legaia-mes.workspace = true
 legaia-prot.workspace = true
