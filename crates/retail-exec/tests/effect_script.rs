@@ -68,8 +68,20 @@ fn the_effect_stepper_is_retails() {
         cpu.mem.wr32(ACTOR + s * 0x400 + 0x22C, NODE + s * 0x100);
         cpu.mem.wr16(ACTOR + s * 0x400 + 0x14C, 0);
     }
-    cpu.stub(APPROACH, 0);
-    cpu.stub(BEARING, 0);
+    // The approach clamp `FUN_801DF570` runs live for the `0x93` / `0x84`
+    // records (its own differential is `approach_clamp`); the bearing it
+    // takes is the port's `bearing_12bit_approx`, as everywhere it is
+    // compared.
+    cpu.hook(BEARING, |r, _| {
+        r.r[2] = u32::from(
+            legaia_engine_battle_vm::battle_action::bearing_12bit_approx(
+                r.r[4] as i16,
+                r.r[5] as i16,
+                r.r[6] as i16,
+                r.r[7] as i16,
+            ),
+        );
+    });
     let calls: Rc<RefCell<Vec<Call>>> = Rc::default();
     {
         let c = calls.clone();
@@ -100,9 +112,12 @@ fn the_effect_stepper_is_retails() {
     }
     let mut rng = Rng(0x4546_4658);
     let (mut spawned, mut terminators, mut failures) = (0u32, 0u32, Vec::new());
-    let mut substituted = 0u32;
+    let (mut substituted, mut clamped) = (0u32, 0u32);
     for round in 0..50_000 {
         let n = 1 + rng.below(8) as usize;
+        // The scope byte first: a single target (`3`) lets the clamped
+        // records run against its seat pair.
+        let scope = [3u8, 8, 9, 0xFF][rng.below(4) as usize];
         let mut block = vec![0u8; RECORD_BASE + 8 * RECORD_STRIDE];
         for i in 0..n {
             let o = RECORD_BASE + i * RECORD_STRIDE;
@@ -113,11 +128,12 @@ fn the_effect_stepper_is_retails() {
                 2 => 0x80 | rng.below(0x70) as u8,
                 _ => rng.below(0x40) as u8,
             };
-            let (effect, frame) = if matches!(effect, 0x84 | 0x93) {
-                (0x85, frame)
-            } else {
-                (effect, frame)
+            let effect = match rng.below(10) {
+                0 if scope == 3 => [0x84, 0x93][rng.below(2) as usize],
+                _ if matches!(effect, 0x84 | 0x93) && scope != 3 => 0x85,
+                _ => effect,
             };
+            clamped += u32::from(matches!(effect, 0x84 | 0x93));
             let mut c = || (rng.below(0x801) as i32 - 0x400) as i16;
             let (x, y, z) = (c(), c(), c());
             block[o] = frame;
@@ -137,7 +153,11 @@ fn the_effect_stepper_is_retails() {
             rng.below(0x801) as i16 - 0x400,
         );
         let action = 1 + rng.below(0x60) as u8;
-        let scope = [3u8, 8, 9, 0xFF][rng.below(4) as usize];
+        let target = ACTOR + 3 * 0x400;
+        let seat = (
+            rng.below(0x801) as i16 - 0x400,
+            rng.below(0x801) as i16 - 0x400,
+        );
         cpu.mem.wr8(CTX + 0x13, slot as u8);
         cpu.mem.wr32(CTX + 0x1028, 0);
         for slot in 0..4u32 {
@@ -148,7 +168,10 @@ fn the_effect_stepper_is_retails() {
         }
         let a = ACTOR + slot * 0x400;
         cpu.mem.wr8(a + 0x1F5, cursor);
-        cpu.mem.wr8(a + 0x1DC, 0);
+        // `+0x1DC` bit `0x8` (the death arm's latch) on one round in
+        // sixteen: the walk leaves at its first record (`0x801DECDC`).
+        let suppressed = rng.below(16) == 0;
+        cpu.mem.wr8(a + 0x1DC, if suppressed { 0x08 } else { 0 });
         // The committed anim: now and then the art slot, which turns a
         // table-form code `0` into `9`.
         let anim = if rng.below(4) == 0 { TABLE_ART_SLOT } else { 1 };
@@ -157,6 +180,8 @@ fn the_effect_stepper_is_retails() {
         cpu.mem.wr16(a + 0x36, world.1 as u16);
         cpu.mem.wr16(a + 0x38, world.2 as u16);
         cpu.mem.wr16(a + 0x46, facing);
+        cpu.mem.wr16(target + 0x3C, seat.0 as u16);
+        cpu.mem.wr16(target + 0x40, seat.1 as u16);
         cpu.mem.wr8(a + 0x1DF, action);
         cpu.mem.wr8(a + 0x1DD, scope);
         cpu.mem.wr16(NODE + slot * 0x100 + 0x72, scale);
@@ -177,8 +202,18 @@ fn the_effect_stepper_is_retails() {
             scale,
             scope,
             action,
-            suppressed: false,
-            approach: None,
+            suppressed,
+            approach: (scope == 3).then(|| {
+                // The target's seat pair, read after the attacker's live
+                // pair is written (slot 3 is its own target).
+                let mut t = |o| cpu.mem.rd16(target + o) as i16;
+                legaia_engine_battle_vm::battle_approach::ApproachPose {
+                    x: world.0,
+                    z: world.2,
+                    ref_x: t(0x3C),
+                    ref_z: t(0x40),
+                }
+            }),
         };
         let step = step_effect_script(lut, &block, actor, frame, &map);
         let retail_cursor = cpu.mem.rd8(a + 0x1F5);
@@ -327,8 +362,8 @@ fn the_effect_stepper_is_retails() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(
-        spawned > 30_000 && terminators > 3000 && substituted > 100,
-        "{spawned} {terminators} {substituted}"
+        spawned > 30_000 && terminators > 3000 && substituted > 100 && clamped > 3000,
+        "{spawned} {terminators} {substituted} {clamped}"
     );
 }
 
