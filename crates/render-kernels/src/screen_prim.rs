@@ -1010,10 +1010,12 @@ impl OverlayGeometry {
 /// (widescreen, `legaia_engine_camera::widescreen::widen_factor`): the host
 /// draws the overlay in the widened viewport, and every primitive keeps its
 /// 4:3 place in the centred stage column - its NDC `x` divided by `widen` -
-/// except an untextured quad that spans the whole display width (a fade, a
-/// wash, a flash, a screen tint, a backdrop gradient), which stretches to
-/// the widened frame's edges so it covers the whole picture. A textured
-/// full-width quad (a captured frame, a 2D backdrop) stays in the column:
+/// except where an untextured primitive is drawn *to the display's edge*,
+/// which reaches the widened frame's edge instead ([`reaches_display_edge`]):
+/// a fade, a wash, a flash, a screen tint, a backdrop gradient spanning the
+/// display, and a fill that runs from a shape out to one edge (the darkness
+/// mask round a lantern's lit hole, `FUN_801E3894`'s side fill). The shape
+/// itself keeps its stage place. A textured quad stays in the column:
 /// stretching its texels would distort them. `widen <= 1` is
 /// [`build_geometry`] exactly.
 pub fn build_geometry_widened(
@@ -1022,25 +1024,61 @@ pub fn build_geometry_widened(
     surf_h: u32,
     widen: f32,
 ) -> OverlayGeometry {
-    let mut geo = build_geometry(prims, surf_w, surf_h);
     if widen <= 1.0 {
-        return geo;
+        return build_geometry(prims, surf_w, surf_h);
     }
+    // A backdrop that repeats across the display (the cast wash's scanline
+    // strips) continues its pattern into the margins.
+    let extra = (surf_w as f32 * (widen - 1.0) / 2.0).ceil() as i16;
+    let extended = crate::cast_colour_wash::scanline_margin_strips(prims, extra, surf_w as i16);
+    let prims: &[ScreenPrim] = if extended.is_empty() {
+        prims
+    } else {
+        &[prims, &extended[..]].concat()
+    };
+    let mut geo = build_geometry(prims, surf_w, surf_h);
     let span = surf_w as i32;
     for (k, &pi) in order_primitives(prims).iter().enumerate() {
-        let p = &prims[pi];
-        let xs = p.corners().map(|c| c.0 as i32);
-        let full_width = matches!(p, ScreenPrim::Flat(_))
-            && xs.iter().copied().min().unwrap_or(0) <= 0
-            && xs.iter().copied().max().unwrap_or(0) >= span;
-        for v in geo.vertices.iter_mut().skip(k * 4).take(4) {
-            let x = v.pos[0];
-            if !(full_width && (x <= -1.0 || x >= 1.0)) {
-                v.pos[0] = x / widen;
+        let edge = reaches_display_edge(&prims[pi], span);
+        let xs = prims[pi].corners().map(|c| c.0 as i32);
+        for (i, v) in geo.vertices.iter_mut().skip(k * 4).take(4).enumerate() {
+            if !edge[i] {
+                v.pos[0] /= widen;
+            } else if xs[i] <= 0 {
+                v.pos[0] = v.pos[0].min(-1.0);
+            } else {
+                v.pos[0] = v.pos[0].max(1.0);
             }
         }
     }
     geo
+}
+
+/// Which of an untextured primitive's corners are drawn to the display's
+/// edge, so a widened view carries them to its own edge
+/// ([`build_geometry_widened`]): the edge corners of a quad spanning the
+/// whole display width (`0` to `319` or `320`), and otherwise a corner exactly on column `0` or column
+/// `span` - the clamp a fill runs out to. A projected shape's corner lands
+/// on those columns only by chance, so moving geometry keeps its place; a
+/// depth-tagged primitive (a scene marker, not an overlay) and every
+/// textured one keep theirs (a repeating textured backdrop continues its
+/// pattern instead: `cast_colour_wash::scanline_margin_strips`).
+pub fn reaches_display_edge(p: &ScreenPrim, span: i32) -> [bool; 4] {
+    let ScreenPrim::Flat(q) = p else {
+        return [false; 4];
+    };
+    let xs = q.xy.map(|c| i32::from(c.0));
+    // Retail spans the display as `0..=319` as often as `0..=320` (the cast
+    // wash's bands end at `0x13F`).
+    let full_width = xs.iter().copied().min().unwrap_or(0) <= 0
+        && xs.iter().copied().max().unwrap_or(0) >= span - 1;
+    if full_width {
+        return xs.map(|x| x <= 0 || x >= span - 1);
+    }
+    if q.depth.is_some() {
+        return [false; 4];
+    }
+    xs.map(|x| x == 0 || x == span)
 }
 
 fn to_ndc(x: i16, y: i16, surf_w: f32, surf_h: f32) -> [f32; 2] {
@@ -1890,6 +1928,36 @@ mod tests {
         assert_eq!(q.depth.map(|d| d.get()), Some([1.0; 4]));
         assert_eq!(q.ot_index, WORLD_MAP_SKY_OT);
     }
+    /// A fill run out to one display edge (the darkness mask's side fill)
+    /// reaches the widened frame's edge on that side; its inner edge, and a
+    /// quad that only crosses the edge, keep their stage place.
+    #[test]
+    fn widened_geometry_carries_an_edge_fill_to_the_widened_edge() {
+        let mut fill = display_rect_flat_quad([0, 0, 0, 128], true, 0, 0);
+        if let ScreenPrim::Flat(q) = &mut fill {
+            q.xy = [(200, 60), (320, 60), (200, 180), (320, 180)];
+        }
+        let mut crossing = fill;
+        if let ScreenPrim::Flat(q) = &mut crossing {
+            q.xy = [(-12, 60), (40, 60), (-12, 180), (40, 180)];
+            q.ot_index = 1;
+        }
+        let prims = [fill, crossing];
+        let base = build_geometry(&prims, 320, 240);
+        let wide = build_geometry_widened(&prims, 320, 240, 2.0);
+        let order = order_primitives(&prims);
+        for (k, &pi) in order.iter().enumerate() {
+            for i in 0..4 {
+                let (b, w) = (base.vertices[k * 4 + i].pos, wide.vertices[k * 4 + i].pos);
+                if pi == 0 && b[0] >= 1.0 {
+                    assert_eq!(w[0], 1.0, "the fill's outer edge");
+                } else {
+                    assert!((w[0] - b[0] / 2.0).abs() < 1e-6, "stage place");
+                }
+            }
+        }
+    }
+
     #[test]
     fn widened_geometry_keeps_the_column_and_stretches_full_width_washes() {
         let wash = display_rect_flat_quad([0, 0, 0, 128], true, 0, 0);
