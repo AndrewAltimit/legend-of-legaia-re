@@ -366,6 +366,14 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   </ul>
   <p>Because of that, a body the camera follows holds still on screen as it does in the original, and an effect riding a body stays on it. The screen shake stays live. A looping particle that drops back to its start lands there at once rather than sweeping back across its path.</p>
 
+  <h3>What hangs off a body follows the drawn body</h3>
+  <p>A body's shadow, its damage numbers and its after-images are placed from the body itself, and each reads the body as it is <em>drawn</em>, not as the fight last stored it. Read from the stored body, each stood still for a frame and then jumped while the body glided, which at the end of an art, where all of them move at once, looked like the meshes and the damage number jittering.</p>
+  <ul class="bullets">
+    <li><strong>The shadow</strong> sits under the middle of the pose the body draws, as the original&rsquo;s does under the pose it draws. Taken from the stored pose, a monster standing up after a knockdown threw its shadow off its body for a moment.</li>
+    <li><strong>A damage number</strong> keeps its place a frame behind its body, as in the original, and climbs a little every vsync instead of a step every frame; a new number appears where it was thrown.</li>
+    <li><strong>An after-image</strong> trails the drawn body at the same distance it trails the stored one.</li>
+  </ul>
+
   <h3>What lands at once instead of gliding</h3>
   <ul class="bullets">
     <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). Every body lands with it, so the new shot opens on the bodies where they stand.</li>
@@ -382,7 +390,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>Over a Tactical Art, the jitter of the drawn bodies (the per-vsync second difference of points on every part, in the disc-gated <code>battle_art_walk_smooth_disc</code> test) is about a third of the stepped original&rsquo;s, with its worst five percent about a third as large. What remains is the clips&rsquo; own motion: a strike&rsquo;s keyframes change speed frame to frame, and a heavy frame the cost model stretches draws its step over more vsyncs.</p>
 
   <h3>What it costs and what it cannot change</h3>
-  <p>Nothing the fight reads takes the drawn values - the rules, the frame cost and the <code>rand()</code> stream run on the stored state - and off, the frame is the original&rsquo;s, bit for bit.</p>
+  <p>Nothing the fight reads takes the drawn values - the rules, the frame cost and the <code>rand()</code> stream run on the stored state - and off, the frame is the original&rsquo;s, bit for bit. The frame cost counts the after-images at their stored places: counted where they are drawn, they changed how long frames lasted, and with that the fight.</p>
   <p>The cost is a battle frame of delay on the 3D picture; the HUD, the menus and the controller are not delayed. The see-through ghost a body turns into as the camera closes on it is decided on the live camera, so it can come a frame early.</p>
 </section>
 

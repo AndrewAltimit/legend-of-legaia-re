@@ -3815,6 +3815,44 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   ground shadows, the weapon trails, the ghost push, the value readout's
   anchor, the grid cull and the screen-FX projection draw through the same
   drawn camera and roots. The shake stays the live one, so it keeps its bite.
+- The passes that hang off a body read the body's drawn state, not its live
+  one, so each moves with the body vsync by vsync. Read live, each stood
+  still for a frame and jumped while the body glided, and at the end of an
+  art, where the last strike's reaction, the numerals, the after-images and
+  the return all move at once, that read as the meshes and the damage number
+  jittering:
+  - The **ground shadow** sits off the drawn root by the centroid of the pose
+    the body draws, turned by the drawn facing
+    (`World::battle_draw_shadow_offset`). Retail's draw takes the centroid of
+    the pose it has just decoded, the one it draws (`FUN_80048A08`
+    `0x80049034..0x8004914C`). Off the live pose, a clip that re-centres its
+    body on the node (a knocked-down monster standing up: the root steps one
+    way and the centroid the other while the body stays put) threw the disc
+    off the body by the whole step on the vsync the frame opened, and walked
+    it back across the frame.
+  - The **value readout's anchor** is the readout trio carried back toward
+    the frame before's (`World::battle_draw_readout_trio`). Retail anchors a
+    numeral on the trio the previous pass stored, a frame behind its body; the
+    carried trio keeps that frame's distance from the drawn body. Its height
+    is the pose centroid's, so a hit reaction bobbed a numeral by up to `160`
+    units in one vsync and held it there for the frame.
+  - The **numeral's rise** is carried back too: a numeral climbs its timer's
+    step once a frame (`FUN_801DF6B8`), and the climb into the current draw
+    (`DamagePopup::rise_step`, the step of the draw before) is taken back by
+    the share of the frame still to show (`World::battle_draw_lag`), so it
+    rises in a line rather than in stairs. A numeral on its first draw has no
+    climb and stands where it spawned. The square's growth still steps once
+    a frame.
+  - Each **after-image ghost** is its ring slot carried back toward the slot
+    one frame further back (`World::battle_ghost_carry`), so a ghost `depth`
+    frames behind the live body trails the drawn one at the same distance. A
+    ghost whose pose has a limb that jumped draws its slot's pose at the
+    carried position; a ghost placed rather than moved draws its slot.
+
+  The disc-gated `engine-session` test `art_end_jitter_disc` holds all
+  three: it fights a card save's formations with every member typing an
+  art and checks every battle vsync for a shadow off the drawn body and a
+  numeral or ghost that jumps for one vsync.
 - An effect node is known by a handle the draw lists carry
   (`SummonPartDraw::node` / `RibbonDraw::node`: the part's index under its
   scene's key, `present::fx_node`; `EffectSprite::slot`: the pool slot). A
@@ -3874,13 +3912,17 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   up to `67` degrees in one vsync followed by a hold.
 - It is presentation-only. The draw-side reads are `World::battle_draw_pose`,
   `battle_draw_root`, `battle_draw_shift`, `battle_draw_root_i16`,
-  `battle_draw_pose_frame`, `battle_fx_shift`, `battle_sprite_shift` and
-  `battle_ribbon_point_shift`, and
-  only the two hosts' draw paths and the shared draw kernels' `_drawn` entries
-  take them (`effect_model_draws_drawn`, `weapon_trail_prims_drawn`,
-  `cast_ribbon_prims_drawn`). The frame census counts what retail links from
-  the live entries (`effect_model_draws`, `weapon_trail_prims`,
-  `cast_ribbon_prims`), and the camera ghost pass, the tint pass's latch, the
+  `battle_draw_pose_frame`, `battle_draw_shadow_offset`,
+  `battle_draw_readout_trio`, `battle_draw_lag`, `battle_ghost_carry`,
+  `battle_fx_shift`, `battle_sprite_shift` and `battle_ribbon_point_shift`,
+  and only the two hosts' draw paths and the shared draw kernels' `_drawn`
+  entries take them (`effect_model_draws_drawn`, `weapon_trail_prims_drawn`,
+  `cast_ribbon_prims_drawn`, `battle_ghost_draws`). The frame census counts
+  what retail links from the live entries (`effect_model_draws`,
+  `weapon_trail_prims`, `cast_ribbon_prims`, `battle_ghost_draws_live`): a
+  ghost carried off its slot culls differently, and counted from the drawn
+  list it re-dealt the frame steps and so the fight. The camera ghost pass,
+  the tint pass's latch, the
   cast ribbon's `rand` deal and every rule keep `World::battle_cam_pose` and
   the actor records, so the fight, the frame cost and the `rand()` stream are
   unchanged. Off, every accessor returns the live value, bit for bit.
