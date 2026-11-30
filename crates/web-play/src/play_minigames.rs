@@ -636,10 +636,39 @@ impl LegaiaRuntime {
         }
         true
     }
+
+    /// The dance's how-to tutorial (retail's setumei floor, the Disco King
+    /// actor beside the run), entered straight off the hall's overlay as
+    /// the native window's `U` key enters it
+    /// (`SceneHost::start_dance_mode`). The door warp
+    /// ([`Self::play_mg_debug_warp`]`(6)`) opens the floor the story flags
+    /// name instead, which is never the how-to outside the hall's own
+    /// script. `false` before a scene is loaded, during a dance already, or
+    /// when the overlay does not read.
+    pub fn play_mg_dance_how_to(&mut self) -> bool {
+        let Some(host) = self.scene_host.host_mut() else {
+            return false;
+        };
+        if host.world.mode == legaia_engine_mode::mode::SceneMode::Dance {
+            return false;
+        }
+        host.start_dance_mode(legaia_engine_minigames::dance::DanceMode::HowTo)
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    /// The page's picker offers the how-to dance the native `U` key opens,
+    /// through its own export.
+    #[test]
+    fn the_page_picker_offers_the_how_to_dance() {
+        let page = include_str!("../../../site/_content/play.html");
+        let start = page.find("id=\"play-mg-warp\"").expect("the picker");
+        let end = start + page[start..].find("</select>").expect("its end");
+        assert!(page[start..end].contains("<option value=\"howto\">"));
+        assert!(page.contains("rt.play_mg_dance_how_to()"));
+    }
+
     /// The page's minigame picker offers every playable mode-24 slot - the
     /// set the native window's minigame keys enter (`L` fishing, `O` slots,
     /// `B` Baka Fighter, `M` Muscle Dome, `K` dance). Fishing was missing, so

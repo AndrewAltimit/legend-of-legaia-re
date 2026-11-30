@@ -636,6 +636,29 @@ impl SceneHost {
         let mode = legaia_engine_minigames::dance::dance_mode_from_flags(|f| {
             self.world.system_flag_test(f)
         });
+        self.enter_dance_in_mode(loaded, mode)
+    }
+
+    /// Start the dance in `mode` straight off the hall's overlay, without a
+    /// door warp or a story-flag read: the how-to tutorial (retail's setumei
+    /// floor, with the Disco King actor `World::enter_dance` installs) that
+    /// the native window's `U` key and the play page's minigame picker
+    /// open. `false` when the overlay does not read or its chart does not
+    /// parse; the world is then untouched.
+    pub fn start_dance_mode(&mut self, mode: legaia_engine_minigames::dance::DanceMode) -> bool {
+        let Some(loaded) = self.minigame_overlay_bytes(MinigameSubId::Dance) else {
+            return false;
+        };
+        self.enter_dance_in_mode(&loaded, mode)
+    }
+
+    /// The shared tail of every dance entry: the chart for `mode`, the
+    /// hall's clip bank, the SFX bundle, then `World::enter_dance`.
+    fn enter_dance_in_mode(
+        &mut self,
+        loaded: &[u8],
+        mode: legaia_engine_minigames::dance::DanceMode,
+    ) -> bool {
         let Some(mut game) =
             legaia_engine_minigames::dance::DanceGame::from_overlay_for_mode(loaded, mode)
         else {

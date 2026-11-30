@@ -664,9 +664,11 @@ system, scene, settings and the end of the log, no game data - on the
 clipboard, or in `legaia-report.txt` in the saves folder where there is no
 clipboard), *Start a
 battle here*, the scene's first encounter formation through the normal
-transition (`--battle first`, the page's button of the same name), and last one
-press for each minigame (fishing, slots, Baka Fighter, Muscle Dome, dance), the
-game-mode picker and the trading-card menu. The list scrolls
+transition (`--battle first`, the page's button of the same name), *Back to
+title* (two presses, as `Esc` takes two to quit; refused in a fight, a movie, a
+menu or a room, as a dropped save is - the page's button of the same name), and
+last one press for each minigame (fishing, slots, Baka Fighter, Muscle Dome,
+dance, the dance tutorial), the game-mode picker and the trading-card menu. The list scrolls
 under the cursor, with a bar on the plate's edge showing where the view is, as
 the settings page has. The play page has the debug camera and the diagnostics bar as
 boxes as well as `F3` and `F1`. **Keys** lists every toggle key with its current state (`F11`

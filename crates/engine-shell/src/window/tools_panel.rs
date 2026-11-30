@@ -63,12 +63,15 @@ pub(super) enum ToolRow {
     CopyReport,
     /// Arm a fight from the scene's own encounter table (`--battle first`).
     StartBattle,
+    /// Leave the running game for the title card: the page's *Back to
+    /// title*. Two presses, as Esc takes two to quit.
+    BackToTitle,
     /// A press of the window key that enters a minigame or a mode.
     Enter(KeyCode),
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 27] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -160,6 +163,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
         "Cross: the scene's first encounter formation, through the normal transition.",
     ),
     (
+        ToolRow::BackToTitle,
+        "Back to title",
+        "Cross twice: leave for the title card. Progress since your last save is lost.",
+    ),
+    (
         ToolRow::Enter(KeyCode::KeyL),
         "Fishing",
         "Start fishing from this scene. Key: L.",
@@ -183,6 +191,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 25] = [
         ToolRow::Enter(KeyCode::KeyK),
         "Dance",
         "Start the dance minigame from this scene. Key: K.",
+    ),
+    (
+        ToolRow::Enter(KeyCode::KeyU),
+        "Dance how-to",
+        "The dance tutorial, with the Disco King showing each step. Key: U.",
     ),
     (
         ToolRow::Enter(KeyCode::Backquote),
@@ -216,7 +229,10 @@ const STORY_FLAG_COUNT: usize = 0x1000;
 const STORY_FLAG_STEP: usize = 0x40;
 
 /// How many rows the plate shows at once; the list scrolls under the cursor.
-const SHOWN: usize = 13;
+/// As many as the Scenes page, so with its two note lines the plate is the
+/// panel's one [`LIST_PLATE`](super::settings_panel::LIST_PLATE) and does
+/// not shrink under the reader when Tab flips to it.
+const SHOWN: usize = super::settings_panel::SHOWN_ROWS;
 
 /// The party rows' picks, in the `--party` spec form.
 ///
@@ -464,6 +480,9 @@ const PAD_CONTROLS: &str = "D-pad pick  {cross} use  {circle} close";
 const FLIP_TO: &str = "keys";
 /// What a refused minigame press says.
 const REFUSED: &str = "Not from here: stand in a town, a field or on the world map.";
+/// The note the first *Back to title* press leaves; a second press with it
+/// still up leaves the game.
+const TITLE_ARMED: &str = "Cross again to leave for the title. Unsaved progress is lost.";
 
 /// A row's value column.
 enum ToolValue {
@@ -519,6 +538,7 @@ impl PlayWindowApp {
             ToolRow::ExportSession => return ToolValue::Press("Cross: write"),
             ToolRow::CopyReport => return ToolValue::Press("Cross: copy"),
             ToolRow::StartBattle => return ToolValue::Press("Cross: start"),
+            ToolRow::BackToTitle => return ToolValue::Press("Cross: leave"),
             ToolRow::Enter(_) => return ToolValue::Press("Cross: start"),
         })
     }
@@ -546,6 +566,7 @@ impl PlayWindowApp {
             ToolRow::Enter(_)
                 | ToolRow::GameShark
                 | ToolRow::StartBattle
+                | ToolRow::BackToTitle
                 | ToolRow::MemoryCard
                 | ToolRow::ExportSession
                 | ToolRow::CopyReport
@@ -569,6 +590,7 @@ impl PlayWindowApp {
     /// Cross / Enter on the focused row.
     pub(super) fn tools_apply(&mut self) {
         let (row, _, _) = TOOL_ROWS[self.tools_page.cursor];
+        let title_armed = self.tools_page.note.as_deref() == Some(TITLE_ARMED);
         self.tools_page.note = None;
         match row {
             ToolRow::DevMenu => self.set_dev_menu(!self.dev_menu_on),
@@ -708,6 +730,27 @@ impl PlayWindowApp {
                 } else {
                     self.tools_page.note =
                         Some("This scene registers no encounter formation to start.".into());
+                }
+            }
+            ToolRow::BackToTitle => {
+                // Where a dropped save would be refused (a fight, a movie, an
+                // open menu, a room) the title is refused too: the title is
+                // where a save is picked, and a room's peers would part.
+                let situation = self.quick_save_situation();
+                if let Some(why) =
+                    legaia_engine_session::quick_save::dropped_save_refusal(&situation)
+                {
+                    let mut c = why.chars();
+                    let first = c.next().map(|f| f.to_uppercase().collect::<String>());
+                    self.tools_page.note =
+                        Some(format!("{}{}.", first.unwrap_or_default(), c.as_str()));
+                } else if !matches!(self.boot_ui, BootUiState::Inactive) {
+                    self.tools_page.note = Some("The title is already up.".into());
+                } else if !title_armed {
+                    self.tools_page.note = Some(TITLE_ARMED.into());
+                } else {
+                    self.hotkey_help = false;
+                    self.reopen_title();
                 }
             }
             ToolRow::Enter(key) => {
@@ -1155,6 +1198,8 @@ mod tests {
     fn the_plate_fits_the_stage() {
         let h = super::super::settings_panel::plate_height(SHOWN, NOTE_LINES);
         assert!(Y0 + h <= legaia_engine_ui::BOOT_UI_STAGE_H as i32, "{h}");
+        // The panel's one plate: Tab between pages does not resize it.
+        assert_eq!(h, super::super::settings_panel::LIST_PLATE.3);
     }
 
     /// A pick steps inside its list and leaves other rows alone.
@@ -1173,6 +1218,15 @@ mod tests {
         assert_eq!(p.bgm, 1);
         assert_eq!(bgm_pick(p.bgm), Some(0));
         assert!(!p.pick(ToolRow::AutoBattle, 1));
+    }
+
+    /// The title row sits among the press rows, and the U key's how-to
+    /// dance has a row as the other minigame keys do.
+    #[test]
+    fn the_title_and_how_to_rows_are_listed() {
+        let rows: Vec<ToolRow> = TOOL_ROWS.iter().map(|r| r.0).collect();
+        assert!(rows.contains(&ToolRow::BackToTitle));
+        assert!(rows.contains(&ToolRow::Enter(KeyCode::KeyU)));
     }
 
     /// The window of shown rows always holds the cursor.
