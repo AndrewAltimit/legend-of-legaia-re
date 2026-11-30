@@ -1255,7 +1255,8 @@
     "camera_rel_glide",
     "projection",
     "psx_camera",
-    "retail_cam"
+    "retail_cam",
+    "widescreen"
    ],
    "band": "kernels",
    "track": "engine",
@@ -2618,6 +2619,7 @@
     "field_frame",
     "field_messages",
     "run_rules",
+    "view_frame",
     "field_occlusion",
     "world_map_labels",
     "minigame_hud",
@@ -5008,6 +5010,7 @@
     "play_ssao",
     "play_tile_board",
     "play_toggles",
+    "play_view_frame",
     "play_world_map_markers",
     "play_xa",
     "resume",
