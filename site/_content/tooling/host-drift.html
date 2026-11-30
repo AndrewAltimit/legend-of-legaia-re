@@ -107,14 +107,16 @@
     <li>the native play window's app, assembled headless;</li>
     <li>the real page runtime, driven the way the page's frame loop drives it.</li>
   </ul>
-  <p>It samples each display frame and reports the first frame each channel parts on. The channels are scene, mode, pad edges, world frame, <code>rand()</code> state, script cursor, actors, NPCs, camera, flags, bag, dialogue, battle, menus and audio.</p>
+  <p>It samples each display frame and reports the first frame each channel parts on. The channels are scene, mode, pad edges, the pad pump with its cursor auto-repeat, world frame, <code>rand()</code> state, script cursor, actors, NPCs, camera, flags, bag, dialogue, battle, menus, audio, the fog pool, the frame-step sequence and every term the frame-cost model prices.</p>
+  <p>The frame-step and cost channels exist because a frame priced apart on two hosts runs a different number of game frames from then on: the first place that shows is the step, long before an actor or a sound parts.</p>
   <p>Each scenario runs at three cadences, because a clock split between the redraw and the tick is invisible at 60&nbsp;Hz:</p>
   <ul class="bullets">
     <li>one tick per display frame;</li>
     <li>two ticks per display frame (a 30&nbsp;Hz display);</li>
     <li>one tick every other frame (120&nbsp;Hz).</li>
   </ul>
-  <p>Each scenario also asserts what it exercised (a menu opened and closed, a battle was won through to the overworld, each minigame entered and left), so agreement on a world that never moved fails.</p>
+  <p>The world map, the party readout, the fogged field and the encounter scenarios also run the page on a 21:9 canvas against the same native run, because the world is the 4:3 game whatever shape the page draws it at.</p>
+  <p>Each scenario also asserts what it exercised (a menu opened and closed, a battle was won through to the overworld, each minigame entered and left, the readout's panel built, an overworld frame priced), so agreement on a world that never moved fails.</p>
 </section>
 
 <section class="doc-section" id="field-image" data-doc="output-level-the-field-image">

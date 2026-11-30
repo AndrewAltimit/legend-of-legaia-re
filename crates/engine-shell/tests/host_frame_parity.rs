@@ -91,6 +91,21 @@ struct Scenario {
     /// (`WorldCheats::cheat_set_coins`, the page's `cheat_apply("coins")`);
     /// `0` seats none.
     coins: u64,
+    /// What the native run must also have reached, beyond [`Self::exercised`]
+    /// (a scene state the trace folds away).
+    requires: &'static [Require],
+}
+
+/// A state a scenario must reach for its comparison to cover what it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Require {
+    /// The field party readout's panel built (`HudDecision::Draw`), and the
+    /// frame-cost model told so (`World::field_cost_hud_drawn`).
+    HudPanel,
+    /// Live fog sheets on the field (`World::fog`: a raised gate and quads).
+    Fog,
+    /// A kingdom overworld frame the frame-cost model priced.
+    PricedWorldMap,
 }
 
 /// [`Scenario::warps`] id: open the game-mode picker.
@@ -198,6 +213,29 @@ struct NativeRun {
     key_frames: Vec<(u32, &'static str)>,
     /// `(display frame, sub_id)` for every minigame launched.
     warp_frames: Vec<(u32, u8)>,
+    /// The [`Require`] states the run reached.
+    reached: Vec<Require>,
+}
+
+/// The [`Require`] states `world` stands in after a display frame.
+fn reached_now(world: &legaia_engine_core::world::World, out: &mut Vec<Require>) {
+    let mut note = |r| {
+        if !out.contains(&r) {
+            out.push(r);
+        }
+    };
+    if world.field_cost_hud_drawn {
+        note(Require::HudPanel);
+    }
+    if world.fog.gate && !world.fog_quads().is_empty() {
+        note(Require::Fog);
+    }
+    if world.mode == legaia_engine_mode::mode::SceneMode::WorldMap
+        && world.field_frame_priced_mode()
+        && world.clock.frame_cost.is_some()
+    {
+        note(Require::PricedWorldMap);
+    }
 }
 
 fn native_trace(disc: &str, sc: &Scenario, cadence: Cadence) -> NativeRun {
@@ -217,6 +255,7 @@ fn native_trace(disc: &str, sc: &Scenario, cadence: Cadence) -> NativeRun {
     let mut next_key = 0usize;
     let mut warp_frames = Vec::new();
     let mut next_warp = 0usize;
+    let mut reached = Vec::new();
     let (mut t, mut f) = (0u32, 0u32);
     while t < sc.ticks {
         let n = cadence.ticks(f).min(sc.ticks - t);
@@ -269,8 +308,10 @@ fn native_trace(disc: &str, sc: &Scenario, cadence: Cadence) -> NativeRun {
             w.menu_runtime(),
         ));
         hud.push(format!("{:?}", w.field_party_hud()));
+        reached_now(&w.session().host.world, &mut reached);
     }
     NativeRun {
+        reached,
         audio_recent: audio_recent(w.session()),
         trace: out,
         hud,
@@ -296,6 +337,9 @@ struct PageDriver {
     pulse: u16,
     /// The page's "No encounters" checkbox.
     no_encounters: bool,
+    /// The canvas the page draws into, `(w, h)`: the camera read and the
+    /// readout's projection take its shape, which nothing in the world may.
+    view: (f32, f32),
 }
 
 impl PageDriver {
@@ -330,11 +374,11 @@ impl PageDriver {
         }
         // The draw: the engine camera the page draws through, which advances
         // the cutscene glide.
-        let _ = self.rt.play_camera_vp(320.0, 240.0);
+        let _ = self.rt.play_camera_vp(self.view.0, self.view.1);
         // The party readout's band test: the lead projected through the
         // follow camera (`play_field_hud_project`, which `_frame` calls on
         // every drawn frame).
-        self.rt.play_field_hud_project(320.0, 240.0);
+        self.rt.play_field_hud_project(self.view.0, self.view.1);
     }
 }
 
@@ -353,6 +397,7 @@ fn page_trace(
     sc: &Scenario,
     cadence: Cadence,
     run: &NativeRun,
+    view: (f32, f32),
 ) -> (Vec<HostTraceFrame>, Vec<String>, Vec<String>) {
     let mut rt = LegaiaRuntime::new();
     rt.load_disc(disc, String::new()).expect("load_disc");
@@ -368,6 +413,7 @@ fn page_trace(
         prev: 0,
         pulse: 0,
         no_encounters: false,
+        view,
     };
     let mut out = vec![host_trace::sample_with_overlay(
         d.rt.debug_session().expect("session"),
@@ -416,6 +462,18 @@ fn page_trace(
 /// Run `sc` at each cadence on both hosts; the lines name every channel that
 /// parted, with the frame it parted on.
 fn run(sc: &Scenario, cadences: &[Cadence]) -> Vec<String> {
+    run_views(sc, cadences, &[STAGE])
+}
+
+/// The 4:3 stage canvas.
+const STAGE: (f32, f32) = (320.0, 240.0);
+/// A 21:9 canvas at the stage's height.
+const WIDE_21_9: (f32, f32) = (560.0, 240.0);
+
+/// [`run`], with the page drawing into each canvas of `views` against the
+/// one native run: the world is the retail 4:3 game whatever shape the page
+/// draws it at, so every channel must hold at every shape.
+fn run_views(sc: &Scenario, cadences: &[Cadence], views: &[(f32, f32)]) -> Vec<String> {
     let Some(disc) = std::env::var("LEGAIA_DISC_BIN")
         .ok()
         .filter(|d| std::path::Path::new(d).is_file())
@@ -427,50 +485,64 @@ fn run(sc: &Scenario, cadences: &[Cadence]) -> Vec<String> {
     let mut all = Vec::new();
     for &c in cadences {
         let run = native_trace(&disc, sc, c);
-        let (p, page_audio, page_hud) = page_trace(bytes.clone(), sc, c, &run);
-        let label = format!("{} {:?}", sc.scene, c);
-        assert_eq!(run.hud.len(), page_hud.len());
-        if let Some(i) = run.hud.iter().zip(&page_hud).position(|(a, b)| a != b) {
-            eprintln!(
-                "[host-frame] {label}: party readout parts at frame {i}\n  native = {}\n  page   = {}",
-                run.hud[i], page_hud[i]
-            );
-            all.push(format!("{label}: `party_hud` parts at frame {i}"));
-        }
-        let n = run.trace;
-        assert_eq!(n.len(), p.len());
-        if let Err(e) = (sc.exercised)(&n) {
-            eprintln!(
-                "[host-frame] {label}: vacuous ({e}); last native sample {:?}",
-                n.last()
-            );
-            all.push(format!("{label}: native run is vacuous: {e}"));
-        }
-        let divs = host_trace::first_divergences(&n, &p);
-        for (ch, at) in &divs {
-            if let Some(i) = at {
-                all.push(format!("{label}: `{ch}` parts at frame {i}"));
+        for need in sc.requires {
+            if !run.reached.contains(need) {
+                all.push(format!(
+                    "{} {c:?}: native run never reached {need:?}",
+                    sc.scene
+                ));
             }
         }
-        match divs.iter().filter_map(|(_, at)| *at).min() {
-            None => eprintln!(
-                "[host-frame] {label}: {} frames, every channel equal",
-                n.len()
-            ),
-            Some(i) => {
-                eprintln!("[host-frame] {label}: first divergence at frame {i}");
-                for (ch, at) in &divs {
-                    if let Some(j) = at {
-                        eprintln!("  `{ch}` from frame {j}");
+        for &view in views {
+            let (p, page_audio, page_hud) = page_trace(bytes.clone(), sc, c, &run, view);
+            let label = if view == STAGE {
+                format!("{} {:?}", sc.scene, c)
+            } else {
+                format!("{} {:?} page {}x{}", sc.scene, c, view.0, view.1)
+            };
+            assert_eq!(run.hud.len(), page_hud.len());
+            if let Some(i) = run.hud.iter().zip(&page_hud).position(|(a, b)| a != b) {
+                eprintln!(
+                    "[host-frame] {label}: party readout parts at frame {i}\n  native = {}\n  page   = {}",
+                    run.hud[i], page_hud[i]
+                );
+                all.push(format!("{label}: `party_hud` parts at frame {i}"));
+            }
+            let n = &run.trace;
+            assert_eq!(n.len(), p.len());
+            if let Err(e) = (sc.exercised)(n) {
+                eprintln!(
+                    "[host-frame] {label}: vacuous ({e}); last native sample {:?}",
+                    n.last()
+                );
+                all.push(format!("{label}: native run is vacuous: {e}"));
+            }
+            let divs = host_trace::first_divergences(n, &p);
+            for (ch, at) in &divs {
+                if let Some(i) = at {
+                    all.push(format!("{label}: `{ch}` parts at frame {i}"));
+                }
+            }
+            match divs.iter().filter_map(|(_, at)| *at).min() {
+                None => eprintln!(
+                    "[host-frame] {label}: {} frames, every channel equal",
+                    n.len()
+                ),
+                Some(i) => {
+                    eprintln!("[host-frame] {label}: first divergence at frame {i}");
+                    for (ch, at) in &divs {
+                        if let Some(j) = at {
+                            eprintln!("  `{ch}` from frame {j}");
+                        }
                     }
-                }
-                if divs.iter().any(|(ch, at)| *ch == "audio" && at.is_some()) {
-                    eprintln!("  native audio (last): {:?}", run.audio_recent);
-                    eprintln!("  page audio (last):   {page_audio:?}");
-                }
-                let lo = i.saturating_sub(1);
-                for k in lo..=(i + 1).min(n.len() - 1) {
-                    eprintln!("  native[{k}] = {:?}\n  page[{k}]   = {:?}", n[k], p[k]);
+                    if divs.iter().any(|(ch, at)| *ch == "audio" && at.is_some()) {
+                        eprintln!("  native audio (last): {:?}", run.audio_recent);
+                        eprintln!("  page audio (last):   {page_audio:?}");
+                    }
+                    let lo = i.saturating_sub(1);
+                    for k in lo..=(i + 1).min(n.len() - 1) {
+                        eprintln!("  native[{k}] = {:?}\n  page[{k}]   = {:?}", n[k], p[k]);
+                    }
                 }
             }
         }
@@ -492,6 +564,7 @@ fn town01_walk_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -509,6 +582,7 @@ fn town01_pause_menu_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -526,8 +600,79 @@ fn fogged_field_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[Require::Fog],
     };
-    let parted = run(&sc, ALL);
+    let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
+    assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
+}
+
+/// Walk the kingdom overworld and stand: every frame the overworld cost
+/// table prices (`WorldToggles::world_map_frame_cost`), on the window and on
+/// a 4:3 and a 21:9 page, steps alike.
+fn world_map_pad(t: u32, f: &HostTraceFrame) -> u16 {
+    if (300..420).contains(&t) {
+        0
+    } else {
+        walk_pad(t % 300, f)
+    }
+}
+
+#[test]
+fn world_map_frames_match_across_hosts() {
+    let sc = Scenario {
+        scene: "map01",
+        pad: world_map_pad,
+        ticks: 720,
+        exercised: moved,
+        arm_shop: None,
+        hotkeys: &[],
+        battle_pad: None,
+        warps: &[],
+        coins: 0,
+        requires: &[Require::PricedWorldMap],
+    };
+    let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
+    assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
+}
+
+/// A short walk, then the lead stands until the party readout's idle
+/// countdown runs out and its panel builds.
+fn stand_for_hud_pad(t: u32, _: &HostTraceFrame) -> u16 {
+    if (20..60).contains(&t) { UP } else { 0 }
+}
+
+fn stood(tr: &[HostTraceFrame]) -> Result<(), String> {
+    let first = tr
+        .first()
+        .and_then(|f| f.actors.first())
+        .map(|a| (a.x, a.z));
+    let last = tr.last().and_then(|f| f.actors.first()).map(|a| (a.x, a.z));
+    if first.is_some() && first != last {
+        Ok(())
+    } else {
+        Err(format!("the player never walked ({first:?} -> {last:?})"))
+    }
+}
+
+/// The field party readout's panel up: the frame-cost model prices it
+/// (`WorldToggles::field_cost_hud`) off the decision each host hands the
+/// world, so the two decisions, and the steps they price, must agree at
+/// every cadence and every page shape.
+#[test]
+fn field_party_hud_panel_frames_match_across_hosts() {
+    let sc = Scenario {
+        scene: "town01",
+        pad: stand_for_hud_pad,
+        ticks: 480,
+        exercised: stood,
+        arm_shop: None,
+        hotkeys: &[],
+        battle_pad: None,
+        warps: &[],
+        coins: 0,
+        requires: &[Require::HudPanel],
+    };
+    let parted = run_views(&sc, ALL, &[STAGE, WIDE_21_9]);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
 }
 
@@ -543,8 +688,9 @@ fn encounter_and_battle_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
-    let parted = run(&sc, &[Cadence::Hz60, Cadence::Hz30]);
+    let parted = run_views(&sc, &[Cadence::Hz60, Cadence::Hz30], &[STAGE, WIDE_21_9]);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
 }
 
@@ -637,6 +783,7 @@ fn prologue_skip_and_naming_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -690,6 +837,7 @@ fn naming_grid_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -707,6 +855,7 @@ fn village_dialogue_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -748,6 +897,7 @@ fn shop_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -793,6 +943,7 @@ fn shop_list_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -839,6 +990,7 @@ fn pause_menu_auto_repeat_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -888,6 +1040,7 @@ fn option_hotkey_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -944,6 +1097,7 @@ fn battle_to_exit_frames_match_across_hosts() {
         battle_pad: Some(fight_pad),
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1014,6 +1168,7 @@ fn minigame_scenario(
         battle_pad: None,
         warps: warp,
         coins: 300,
+        requires: &[],
     }
 }
 
@@ -1083,6 +1238,7 @@ fn game_mode_seat_frames_match_across_hosts() {
             (680, MODE_LEAVE, "Backquote"),
         ],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");
@@ -1126,6 +1282,7 @@ fn pause_menu_start_close_frames_match_across_hosts() {
         battle_pad: None,
         warps: &[],
         coins: 0,
+        requires: &[],
     };
     let parted = run(&sc, ALL);
     assert!(parted.is_empty(), "hosts diverge: {parted:#?}");

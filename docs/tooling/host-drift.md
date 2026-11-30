@@ -1246,12 +1246,17 @@ runs both hosts and compares what they leave.
 
 Each scenario runs at three cadences - one tick per display frame, two (a
 30 Hz display) and one every other frame (120 Hz) - because a clock split
-between the redraw and the tick is invisible at 60 Hz. Each also asserts what
+between the redraw and the tick is invisible at 60 Hz. The world map, the
+party readout's panel, the fogged field and the encounter scenarios also run
+the page on a 21:9 canvas against the same native run: the page's camera read
+and readout projection take the canvas shape, and the world is the 4:3 game
+at any shape. Each also asserts what
 it exercised (the lead moved, a menu opened and closed, a battle opened, a
 fight was won through to the overworld, the naming prompt came up, a dialogue
 opened, each of the five minigames was entered from its launcher and left on
 Start, the game-mode seat was opened and left, the pause menu closed on Start
-and stayed closed), so agreement on a world that never moved fails. A
+and stayed closed, the readout's panel built, fog sheets drew, an overworld
+frame was priced), so agreement on a world that never moved fails. A
 minigame launch is the window's own key natively (`O`, `B`, `K`, `L`, `M`,
 backquote for the mode picker) and the picker's export on the page
 (`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). A pad that steers off
@@ -1267,6 +1272,10 @@ prompt for good.
 | `audio` | the director's command record (`AudioCommandLog`): what the routing asked for, not what an output sounded | the first menu or shop press: the window queued a screen's blip, the page fired it at once, and the page's open blip lived in JS |
 | `switches` | the world toggles, locomotion rules, NPC switches, frame grab and camera distance a launch sets | frame 0: the window pushed its options into the world only from its first tick |
 | `pad` | the world's published pad word and the one before it, and the pad pump's held word | a shop's ticks: the window published and pumped a neutral word under it, the page neither |
+| `pad_pump` | the pad pump's whole state, folded: edge words, the 32-vsync ring, the window kernel's repeat chord and count | every field tick: the window's closed menu runtime zeroed the repeat chord each tick and the page skipped the step, so a held direction auto-repeated in a battle item list on the page only |
+| `steps` | the frame step, its floor, the frame-cost price, the wall wait owed, the next step, whether the vsync opened a game frame | - |
+| `cost` | every term the frame-cost model prices the next field frame from (`World::field_frame_features`), with the readout decision and drawn-table time hosts report | - |
+| `fog` | the field fog pool, folded: its render step runs in each host's draw path and the price reads its quads | - |
 
 World state does not hang off the renderer. The steps that bind it are
 session steps both hosts call before building any mesh:
