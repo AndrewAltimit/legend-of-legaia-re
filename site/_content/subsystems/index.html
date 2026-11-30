@@ -261,6 +261,21 @@
       <div class="card-title">Field VM: op 0x4C</div>
       <div class="card-body">The grab-bag opcode: sixteen sub-dispatchers that paint walls, steer the camera, heal the party, wobble the floor and schedule escape timers.</div>
     </a>
+    <a class="card" href="script-vm-opcodes.html">
+      <span class="card-kicker">Companion to Field / event VM</span>
+      <div class="card-title">Field VM: opcode reference</div>
+      <div class="card-body">Every opcode group in order, with operand bytes, sub-ops, branch encodings and the traps in each handler.</div>
+    </a>
+    <a class="card" href="script-vm-flag-bank.html">
+      <span class="card-kicker">Companion to Field / event VM</span>
+      <div class="card-title">Field VM: the fourth flag bank</div>
+      <div class="card-body">The default-case extension opcodes and the system flags they reach: position tests, door choreography, battle-entry flags and per-scene beat bands.</div>
+    </a>
+    <a class="card" href="script-vm-overlay-0897.html">
+      <span class="card-kicker">Companion to Field / event VM</span>
+      <div class="card-title">Field VM: overlay 0897 support functions</div>
+      <div class="card-body">The field overlay routines catalogued with the VM: the op 0x49 subsystem actor, the actor-band command loops, roster panels and the passive-ability indicator.</div>
+    </a>
     <a class="card" href="motion-vm.html">
       <div class="card-title">Motion VMs</div>
       <div class="card-body">How NPCs wander, follow and turn to face you, and how scripted walks write story flags.</div>
@@ -349,6 +364,41 @@
       <div class="card-title">Cast modules</div>
       <div class="card-body">The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</div>
     </a>
+    <a class="card" href="cast-module-damage.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: damage</div>
+      <div class="card-body">How a module deals damage: the wrapper, the shapes, the per-cast formulas and the result lines.</div>
+    </a>
+    <a class="card" href="cast-module-routines.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: routine catalogue</div>
+      <div class="card-body">The routines the module images share, by role, with addresses and callers.</div>
+    </a>
+    <a class="card" href="cast-module-notes.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: module notes</div>
+      <div class="card-body">Module by module: the party-side summons from Theeder to Swordie, body-paced directors, the shatter effect, instant kills and the summon countdown holds.</div>
+    </a>
+    <a class="card" href="cast-module-summons.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: summon directors</div>
+      <div class="card-body">The directors that stage a summoned creature, arm by arm.</div>
+    </a>
+    <a class="card" href="cast-module-enemy-casts.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: enemy casts</div>
+      <div class="card-body">The enemy-side modules from Power Up to Evil Seru Magic and the stagers of the enemy cells.</div>
+    </a>
+    <a class="card" href="cast-module-camera.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: the camera</div>
+      <div class="card-body">How a module takes the battle camera for the length of its cast, and what each one does with it.</div>
+    </a>
+    <a class="card" href="cast-module-port.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: what the port runs</div>
+      <div class="card-body">What the engine executes for a cast in place of a loaded code image, and the measured arm timing it is held to.</div>
+    </a>
   </div>
   <h3>The numbers and the spoils</h3>
   <div class="card-grid">
@@ -382,6 +432,11 @@
     <a class="card" href="battle-hud.html">
       <div class="card-title">Battle HUD</div>
       <div class="card-body">Plaques, panels, chips and banners: two static tables and a per-phase script derive every seat, plate and palette on the battle screen.</div>
+    </a>
+    <a class="card" href="battle-hud-chrome.html">
+      <span class="card-kicker">Companion to Battle HUD</span>
+      <div class="card-title">Battle HUD: screen chrome</div>
+      <div class="card-body">The plates, plaques, readouts and command chips in full, and the per-phase rule that glides each one in and out.</div>
     </a>
   </div>
 </section>
@@ -506,6 +561,11 @@
     <a class="card card-primary" href="engine.html">
       <div class="card-title">Engine reimplementation</div>
       <div class="card-body">Bring your own disc, ScummVM-style. Retail is the measured ground truth; enhancements are toggles that leave it bit-identical when off.</div>
+    </a>
+    <a class="card" href="engine-internals.html">
+      <span class="card-kicker">Companion to Engine reimplementation</span>
+      <div class="card-title">Engine: crates and runtime architecture</div>
+      <div class="card-body">How the crates layer and how a frame runs: the tick, the hosts around it and the frame-step accounting.</div>
     </a>
     <a class="card" href="gameplay-tweaks.html">
       <div class="card-title">Gameplay tweaks</div>
