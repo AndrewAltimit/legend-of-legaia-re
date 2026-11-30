@@ -3841,18 +3841,24 @@ lead to. The battle draw therefore runs **one battle frame behind**:
     (`DamagePopup::rise_step`, the step of the draw before) is taken back by
     the share of the frame still to show (`World::battle_draw_lag`), so it
     rises in a line rather than in stairs. A numeral on its first draw has no
-    climb and stands where it spawned. The square's growth still steps once
-    a frame.
+    climb and stands where it spawned. The square grows on the same phase:
+    its half-extent and the minimum width the timer sets both read the
+    carried timer (`battle_numerals::popup_value_cells_carried`).
   - Each **after-image ghost** is its ring slot carried back toward the slot
     one frame further back (`World::battle_ghost_carry`), so a ghost `depth`
     frames behind the live body trails the drawn one at the same distance. A
     ghost whose pose has a limb that jumped draws its slot's pose at the
-    carried position; a ghost placed rather than moved draws its slot.
+    carried position; a ghost placed rather than moved draws its slot, and
+    so do a body's ghosts on a frame the body lands
+    (`World::battle_draw_landed`). Both hosts turn a ghost by its body's
+    drawn facing.
 
   The disc-gated `engine-session` test `art_end_jitter_disc` holds all
   three: it fights a card save's formations with every member typing an
-  art and checks every battle vsync for a shadow off the drawn body and a
-  numeral or ghost that jumps for one vsync.
+  art and checks every battle vsync for a shadow off the drawn body, a
+  numeral or ghost that jumps for one vsync (a track starts over where its
+  body lands, and a numeral reaching its resting row ends a climb), and an
+  effect still carried on a vsync every body lands with a cut.
 - An effect node is known by a handle the draw lists carry
   (`SummonPartDraw::node` / `RibbonDraw::node`: the part's index under its
   scene's key, `present::fx_node`; `EffectSprite::slot`: the pool slot). A
@@ -3879,7 +3885,16 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   `480` focus units in one frame (`present::CUT_*`). Across the film sets the
   ease-out's opening steps run under about `450` angle units, and the cast
   modules' cuts from `512` up. A cut lands every body with the camera, pose
-  and all: the new shot opens on the bodies where they stand.
+  and all, and every effect node: the new shot opens on the bodies where
+  they stand, with what rides them.
+- A step under those sizes glides. The retail film set's camera recordings
+  bear this out: of `133` retail steps between half and all of the cut
+  size, `122` carry on as a glide on the next pass (same direction, at
+  least a third the length); in arts fights the engine's own such steps
+  are all ease-out openings or a linear walk's steps, none a jump to a
+  camera at rest. The `11` retail steps that stop dead after them cannot
+  be told from a glide's first step on the pass they are drawn, so they
+  glide for a frame.
 - A body moved `1024` units or turned `1024` in a frame was placed, not
   moved, and lands, pose and all; so does a body with any part that moved
   `512` units, root and pose together. The first frames of a battle draw

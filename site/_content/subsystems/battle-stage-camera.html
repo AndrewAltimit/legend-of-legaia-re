@@ -370,13 +370,13 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <p>A body's shadow, its damage numbers and its after-images are placed from the body itself, and each reads the body as it is <em>drawn</em>, not as the fight last stored it. Read from the stored body, each stood still for a frame and then jumped while the body glided, which at the end of an art, where all of them move at once, looked like the meshes and the damage number jittering.</p>
   <ul class="bullets">
     <li><strong>The shadow</strong> sits under the middle of the pose the body draws, as the original&rsquo;s does under the pose it draws. Taken from the stored pose, a monster standing up after a knockdown threw its shadow off its body for a moment.</li>
-    <li><strong>A damage number</strong> keeps its place a frame behind its body, as in the original, and climbs a little every vsync instead of a step every frame; a new number appears where it was thrown.</li>
-    <li><strong>An after-image</strong> trails the drawn body at the same distance it trails the stored one.</li>
+    <li><strong>A damage number</strong> keeps its place a frame behind its body, as in the original, and climbs and grows a little every vsync instead of a step every frame; a new number appears where it was thrown.</li>
+    <li><strong>An after-image</strong> trails the drawn body at the same distance it trails the stored one, turned the way the body is drawn.</li>
   </ul>
 
   <h3>What lands at once instead of gliding</h3>
   <ul class="bullets">
-    <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). Every body lands with it, so the new shot opens on the bodies where they stand.</li>
+    <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). Every body lands with it, and every effect, so the new shot opens on the bodies where they stand with what rides them. Smaller steps glide: in the original&rsquo;s own camera recordings almost all of them are the first step of a glide.</li>
     <li><strong>A body placed rather than moved.</strong></li>
     <li><strong>The formation recentre:</strong> as an attack opens, the game puts the target on the stage origin, shifts every combatant by one vector in one frame and moves the camera&rsquo;s focus by the same shift, so the picture keeps its composition. The camera and every body land on it together; drawn on the line, the whole formation slid across the floor.</li>
     <li><strong>A body with a limb that jumps</strong> (a part moved <code>512</code> units in a frame) lands whole, root and pose together.</li>

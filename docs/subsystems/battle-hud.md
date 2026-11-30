@@ -1097,6 +1097,14 @@ all three are battles with no stage module. The level-up banner's press skip
 launching pass itself, so a press there holds the next round's `0x14` for
 the glides' remaining passes: `ceil(16 / step) - 2` of them.
 
+Between the teardown and the next action's seed the band holds no actor
+plaque: the teardown's list wipe (`FUN_801D99BC` at `0x801E6170`) leaves
+only the closing glides it re-spawns, and the next seed raises `0x44` from
+the top edge (`FUN_801E6D84`). The port keeps the wipe
+(`BattleState::action_hud_wiped`) until that raise, and the plaque draws
+nothing under it once its closing glide has landed
+(`legaia_engine_battle_hud::battle_active_actor`), as the move label does.
+
 Port: the stepper counts the closing launch in its return
 (`BattleState::step_action_plate_glides`), and
 `BattleState::step_pass_glide_gate` reads the gate on the pass grid - a
