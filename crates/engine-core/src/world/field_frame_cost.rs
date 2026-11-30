@@ -600,6 +600,13 @@ pub struct FieldFrameFeatures {
     /// the panel is not built.
     pub hud_members: u32,
     pub hud_digits: u32,
+    /// The morph-weight actors (`4C D8`, tick handler `FUN_8002174C`): each
+    /// restores its group's rest pose and blends its deltas every frame,
+    /// whatever its weight. Their count, the rest-pose vertices they copy
+    /// and the deltas they blend.
+    pub morph_weight_actors: u32,
+    pub morph_weight_rest_vertices: u32,
+    pub morph_weight_deltas: u32,
     /// A kingdom overworld's frame: the sweep's draws take PROT 0901's leaf
     /// bank, and its ground is the overworld emitter's.
     pub overworld: bool,
@@ -1097,10 +1104,30 @@ impl World {
         let view = self.npcs.cull_view.as_ref()?;
         let cells: ViewCells = view_cells(view);
         let (hud_members, hud_digits) = self.field_cost_hud_panel();
+        let mut morph_weights = [0u32; 3];
+        for m in self
+            .actors
+            .iter()
+            .filter(|a| a.active)
+            .filter_map(|a| a.morph_weights.as_ref())
+        {
+            // Every shipped block is one record: `[count][group][first]
+            // [delta_count]`, the deltas after.
+            let deltas = m
+                .block
+                .get(12..16)
+                .map_or(0, |w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]));
+            morph_weights[0] += 1;
+            morph_weights[1] += (m.rest_pose.len() / 8) as u32;
+            morph_weights[2] += deltas.min(0xFFFF);
+        }
         let mut f = FieldFrameFeatures {
             event_cycles: self.field_cost_event_cycles,
             hud_members,
             hud_digits,
+            morph_weight_actors: morph_weights[0],
+            morph_weight_rest_vertices: morph_weights[1],
+            morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
             ..FieldFrameFeatures::default()
         };

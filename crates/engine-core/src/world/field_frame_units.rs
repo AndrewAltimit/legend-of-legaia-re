@@ -294,6 +294,17 @@ const TICK_SPRITE_PART_CYCLES: i64 = 1_475;
 const TICK_DEFAULT_ARM_PART_CYCLES: i64 = 870;
 const TICK_PART_CYCLES: i64 = 2_243;
 
+/// A morph-weight actor's tick `FUN_8002174C` (`4C D8`): its own path and
+/// the blend's call (`230` cycles), the rest-pose copy (`38` a vertex,
+/// `lwl` / `lwr` + `swl` / `swr` at `0x80021794..0x8002180C`) and each
+/// delta through the GTE blend `FUN_8005B038` (`61`, the morph stage's
+/// figure). Counted off `jagaroom_field_door_hop`'s six flesh-wall actors on
+/// the interpreter (`retail-exec frame-cost --hist 8002174C`: `580`
+/// vertices, `58800` cycles against the `59010` the tick pass spends on
+/// them), which the model priced as plain parts.
+const MORPH_WEIGHT_ACTOR_CYCLES: i64 = 230;
+const MORPH_WEIGHT_COPY_CYCLES: i64 = 38;
+
 /// The field party HUD's panel (`FUN_801D0D38`) on a frame it is built:
 /// the routine's own path, a column per member and each digit the column's
 /// number draws print (`FUN_80034B78`, five numbers a column: level, HP,
@@ -577,6 +588,11 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);
+    // The morph-weight actors' apply pass.
+    let tick = tick
+        + n(f.morph_weight_actors) * MORPH_WEIGHT_ACTOR_CYCLES
+        + n(f.morph_weight_rest_vertices) * MORPH_WEIGHT_COPY_CYCLES
+        + n(f.morph_weight_deltas) * MORPH_VERTEX_CYCLES;
     // The party HUD's panel, built inside the player's tick.
     let tick = tick
         + if f.hud_members > 0 {
@@ -873,5 +889,21 @@ mod tests {
         // hblanks, the sweep less its ground `262.2`.
         assert!((218..=226).contains(&p[1]), "{}", p[1]);
         assert!((255..=275).contains(&p[0]), "{}", p[0]);
+    }
+
+    /// A morph-weight actor's apply pass costs its rest-pose copy and its
+    /// blend every frame.
+    #[test]
+    fn morph_weight_actors_price_their_apply_pass() {
+        let off = FieldFrameFeatures::default();
+        let six = FieldFrameFeatures {
+            morph_weight_actors: 6,
+            morph_weight_rest_vertices: 580,
+            morph_weight_deltas: 580,
+            ..off
+        };
+        let d = derived_field_frame_parts(&six)[4] - derived_field_frame_parts(&off)[4];
+        // `jagaroom`'s six flesh-wall actors: `58800` cycles, `27.4` hblanks.
+        assert!((26..=28).contains(&d), "{d}");
     }
 }
