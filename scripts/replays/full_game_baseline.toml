@@ -206,7 +206,7 @@ touch_far = 2
 touch_seat = 9
 
 [shortcuts.walked.seed_14]
-box_face = 2
+box_face = 5
 examine_face = 32
 examine_far = 40
 examine_seat = 6

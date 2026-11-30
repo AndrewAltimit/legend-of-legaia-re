@@ -2226,3 +2226,10 @@ reason = "The field frame-cost model now prices the party HUD panel, the per-vbl
 changes = [
   ["films/doman_field_card_boot/agree", 118, 102],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "Measured on the integration tree, the same count on two trees. Seed 14 walked box_face 2 -> 5: four of the five fall in run 16 (sky_gardens -> fire_path). The anim commit's track-coin draw, the turn pick's re-roll over the seated count and the Thunder Needle ring word now draw rand() in retail's order, which re-deals this stream's encounters, and the run's box stands are reached on steps that roll a fight; the hand leans through the lead-in, gives the stand up and places the talk, as the fallback's own note describes for jouinc. The run reaches 35/35 with no reload, and the stream's examine_face, examine_far, examine_seat and restore_xz counts all fell. No other stream's shortcut row rose."
+changes = [
+  ["shortcuts/walked/seed_14/box_face", 2, 5],
+]
