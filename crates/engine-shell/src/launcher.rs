@@ -1713,9 +1713,8 @@ impl OptionRow {
                  size. Off: a window just short of a step shows that step shrunk to fit."
             }
             Self::Aspect => {
-                "Widescreen: more of the world at the sides, with menus, the HUD and text \
-                 kept 4:3 in the middle. Match window fills the window's shape; 4:3 is the \
-                 original picture."
+                "Widescreen: more of the world at the sides, menus and text kept 4:3. \
+                 Match window fills the window's shape; 4:3 is the original."
             }
             Self::RenderScale => {
                 "How many pixels the picture is drawn with: the window's own size, or the \
