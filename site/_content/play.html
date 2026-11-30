@@ -433,6 +433,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   color: var(--text-dim); padding: 0.45rem 0.2rem 0.2rem; font-family: var(--font-mono);
 }
 .play-btn-row { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+/* With the readout bar hidden the buttons would sit against the picture:
+   keep the gap the bar gives when it shows. */
+.play-hud[style*="display: none"] + .play-btn-row { margin-top: 0.7rem; }
 .play-btn-row button {
   background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
   padding: 0.28rem 0.55rem; font-family: var(--font-mono); font-size: 0.74rem; cursor: pointer;
@@ -715,7 +718,8 @@ div.play-vis-head { cursor: default; }
                game's own chrome draws over the text layer. -->
           <div class="play-mg-caption" id="play-mg-caption" hidden></div>
         </div>
-        <div class="play-hud">
+        <!-- Off by default; the Diagnostics box and F1 show it. -->
+        <div class="play-hud" style="display: none">
           <span><b>Scene</b> <span id="hud-scene">-</span></span>
           <span><b>Mode</b> <span id="hud-mode">-</span></span>
           <span><b>FPS</b> <span id="hud-fps">0</span></span>
@@ -744,7 +748,7 @@ div.play-vis-head { cursor: default; }
           </label>
           <label class="play-dev-menu"
                  title="The readout bar under the picture (the native F1 and its diagnostic rows, on its Tools page).">
-            <input type="checkbox" id="play-diag-rows" checked> Diagnostics
+            <input type="checkbox" id="play-diag-rows"> Diagnostics
           </label>
           <label class="play-dev-menu"
                  title="Free-angle movement (on by default): the movement vector follows the camera azimuth at full angular resolution instead of retail's quantised 8-way remap (the native window's R toggle, persisted like its other options). Simulation knob - off keeps the retail decode, and Retail-faithful forces it off.">
