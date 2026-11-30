@@ -153,6 +153,13 @@ pub struct BattleLinkGeometry {
     /// every frame, so a fight whose backdrop drops or rebinds an object
     /// (`World::battle.backdrop_rebound`) rebuilds the stage from them.
     pub stage_objects: Option<Vec<usize>>,
+    /// The two inputs besides the shell's object count that
+    /// [`Self::stage_objects`] is a function of: the object-1 keep bit
+    /// (`SceneHost::battle_stage_keeps_object_1`) and the slot-0 rebind
+    /// (`World::battle.backdrop_rebound`). A frame whose pair matches reuses
+    /// the held set without rebuilding the list or reading the stage
+    /// resources, so the per-frame check allocates nothing.
+    pub stage_gate: (bool, bool),
     /// Per actor slot: the body's identity key and its mesh.
     pub bodies: Vec<Option<(u32, Arc<LinkMesh>)>>,
     /// The effect-model library's meshes the parts have drawn, by pool index,
@@ -975,16 +982,34 @@ impl crate::scene_host::SceneHost {
         // counts: a stage built on the fight's first frame kept a rebound
         // object set it no longer draws (`jou_cort_181_strike` linked `104`
         // stage primitives at its gate where retail's dispatcher links `8`).
-        let res = self.battle_stage_resources();
+        // The set is a function of the shell's object count and `gate`, so a
+        // held stage whose gate is unchanged is current without listing it.
+        let gate = (
+            self.battle_stage_keeps_object_1(),
+            self.world.battle.backdrop_rebound,
+        );
+        let fresh = self.battle_link.as_ref().is_none_or(|g| g.serial != serial);
+        let held = !fresh
+            && self
+                .battle_link
+                .as_ref()
+                .is_some_and(|g| g.stage_objects.is_some() && g.stage_gate == gate);
+        let res = (!held).then(|| self.battle_stage_resources()).flatten();
         let stage_objects = res
             .as_ref()
             .map(|r| self.battle_stage_object_indices(r.dome.0.objects.len()));
-        let fresh = self.battle_link.as_ref().is_none_or(|g| g.serial != serial);
-        let restage = fresh
-            || self
-                .battle_link
-                .as_ref()
-                .is_some_and(|g| g.stage_objects != stage_objects);
+        let restage = !held
+            && (fresh
+                || self
+                    .battle_link
+                    .as_ref()
+                    .is_some_and(|g| g.stage_objects != stage_objects));
+        if !held
+            && !restage
+            && let Some(g) = self.battle_link.as_mut()
+        {
+            g.stage_gate = gate;
+        }
         if restage {
             let stage = res.map(|res| {
                 let (tmd, raw) = &res.dome;
@@ -1002,12 +1027,14 @@ impl crate::scene_host::SceneHost {
                 Some(g) => {
                     g.stage = stage;
                     g.stage_objects = stage_objects;
+                    g.stage_gate = gate;
                 }
                 None => {
                     self.battle_link = Some(BattleLinkGeometry {
                         serial,
                         stage,
                         stage_objects,
+                        stage_gate: gate,
                         bodies: Vec::new(),
                         parts: Default::default(),
                     });
