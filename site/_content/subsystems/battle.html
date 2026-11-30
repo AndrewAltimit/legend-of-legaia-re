@@ -114,7 +114,7 @@
   <ul class="bullets">
     <li><strong>The VRAM slot follows the monster's id, not its place in the formation.</strong> The loader uploads one pool per distinct id in ascending id order, and a repeated species shares the first one&rsquo;s slot.</li>
     <li><strong>Slot 2 is shared with summons.</strong> It is the one every summoned Seru creature&rsquo;s texture overwrites, so only a fight with three or more distinct species has a monster under it.</li>
-    <li id="the-boss-effect-page"><strong>One upload breaks the pattern.</strong> For the late boss formations the monster loader reads one more archive slot after the block, a bare TIM, and uploads it into the slot-1 column and the next palette row whatever its own header says. Cort&rsquo;s two forms are the fights that sample it; the Mystic Shield&rsquo;s sphere draws from it (<a href="cast-module.html#waits">cast modules</a>). Both hosts upload it beside the monster mesh.</li>
+    <li id="the-boss-effect-page"><strong>One upload breaks the pattern.</strong> For the late boss formations the monster loader reads one more archive slot after the block, a bare TIM, and uploads it into the slot-1 column and the next palette row whatever its own header says. Cort&rsquo;s two forms are the fights that sample it; the Mystic Shield&rsquo;s sphere draws from it (<a href="cast-module-internals.html#waits">cast modules</a>). Both hosts upload it beside the monster mesh.</li>
   </ul>
 
   <h3>A stage overlay takes the fight over</h3>

@@ -185,7 +185,7 @@
     <li><a href="retail-kernel-differential.html#branch-coverage">Branch coverage</a> says how much of each routine the tests drive. It is a report over the ported arms, in which every arm left out carries a scope row and its reason.</li>
     <li><a href="retail-kernel-differential.html#checked-arms">Checked arms</a> says whether a test then compares what a taken arm did. It is a mutation measurement (not a gate) that flips one branch on retail's side and asks whether a test fails.</li>
   </ul>
-  <p>One form of the rung reaches further up. The shadow walks (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-kernel-differential.md#the-tick-body-walk" target="_blank" rel="noopener">the summon and tick-body walks</a>) run a whole cast module beside the engine's own <code>World</code> and compare every pass, which sees the engine's call order inside that module.</p>
+  <p>One form of the rung reaches further up. The shadow walks (<a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the summon and tick-body walks</a>) run a whole cast module beside the engine's own <code>World</code> and compare every pass, which sees the engine's call order inside that module.</p>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
     <p>Outside the modules a shadow walks, when and with what the engine calls the kernel. A routine that matches here can still be wired a frame late, fed the wrong record, or never called.</p>

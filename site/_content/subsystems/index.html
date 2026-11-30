@@ -256,6 +256,11 @@
       <div class="card-title">Field VM: internals</div>
       <div class="card-body">The context record, every opcode with its byte width, the sub-op tables, and the traps that catch anyone reading the dump.</div>
     </a>
+    <a class="card" href="script-vm-dialogue.html">
+      <span class="card-kicker">Companion to Field / event VM</span>
+      <div class="card-title">Field VM: dialogue</div>
+      <div class="card-body">How talking to an NPC works without a dialogue opcode: the interaction pipeline and the cursor that runs one record as two scripts.</div>
+    </a>
     <a class="card" href="script-vm-menuctrl.html">
       <span class="card-kicker">Companion to Field / event VM</span>
       <div class="card-title">Field VM: op 0x4C</div>
@@ -265,6 +270,11 @@
       <span class="card-kicker">Companion to Field / event VM</span>
       <div class="card-title">Field VM: opcode reference</div>
       <div class="card-body">Every opcode group in order, with operand bytes, sub-ops, branch encodings and the traps in each handler.</div>
+    </a>
+    <a class="card" href="script-vm-opcodes-2.html">
+      <span class="card-kicker">Companion to Field / event VM</span>
+      <div class="card-title">Field VM: opcodes 0x43 to 0x4F</div>
+      <div class="card-body">The actor-control sub-dispatcher, record spawn, camera, sub-screens, waits and compares, and every arm that moves the program counter.</div>
     </a>
     <a class="card" href="script-vm-flag-bank.html">
       <span class="card-kicker">Companion to Field / event VM</span>
@@ -364,6 +374,11 @@
       <div class="card-title">Cast modules</div>
       <div class="card-body">The 64 small overlay programs behind every summon and capture-class special: how an action reaches one, its phase machine, damage shapes and camera.</div>
     </a>
+    <a class="card" href="cast-module-internals.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: image, tick ABI, voice</div>
+      <div class="card-body">The module image's layout, what the tick routine is handed, the CD-XA cast voice, and the port's model in brief.</div>
+    </a>
     <a class="card" href="cast-module-damage.html">
       <span class="card-kicker">Companion to Cast modules</span>
       <div class="card-title">Cast modules: damage</div>
@@ -378,6 +393,11 @@
       <span class="card-kicker">Companion to Cast modules</span>
       <div class="card-title">Cast modules: module notes</div>
       <div class="card-body">Module by module: the party-side summons from Theeder to Swordie, body-paced directors, the shatter effect, instant kills and the summon countdown holds.</div>
+    </a>
+    <a class="card" href="cast-module-notes-later.html">
+      <span class="card-kicker">Companion to Cast modules</span>
+      <div class="card-title">Cast modules: later summons and the flute</div>
+      <div class="card-body">Aluru, the summon countdown holds, the PROT 0918, 0922 and 0927 directors, Slippery and the Spikefish flute.</div>
     </a>
     <a class="card" href="cast-module-summons.html">
       <span class="card-kicker">Companion to Cast modules</span>
@@ -437,6 +457,11 @@
       <span class="card-kicker">Companion to Battle HUD</span>
       <div class="card-title">Battle HUD: screen chrome</div>
       <div class="card-body">The plates, plaques, readouts and command chips in full, and the per-phase rule that glides each one in and out.</div>
+    </a>
+    <a class="card" href="battle-hud-tables.html">
+      <span class="card-kicker">Companion to Battle HUD</span>
+      <div class="card-title">Battle HUD: tables, banners and windows</div>
+      <div class="card-body">The placement and widget-class tables, the message and intro banners, the item and magic windows and the Arts banner.</div>
     </a>
   </div>
 </section>
@@ -562,10 +587,20 @@
       <div class="card-title">Engine reimplementation</div>
       <div class="card-body">Bring your own disc, ScummVM-style. Retail is the measured ground truth; enhancements are toggles that leave it bit-identical when off.</div>
     </a>
+    <a class="card" href="engine-knobs.html">
+      <span class="card-kicker">Companion to Engine reimplementation</span>
+      <div class="card-title">Engine: every knob in full</div>
+      <div class="card-body">The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</div>
+    </a>
     <a class="card" href="engine-internals.html">
       <span class="card-kicker">Companion to Engine reimplementation</span>
-      <div class="card-title">Engine: crates and runtime architecture</div>
-      <div class="card-body">How the crates layer and how a frame runs: the tick, the hosts around it and the frame-step accounting.</div>
+      <div class="card-title">Engine: crates and layering</div>
+      <div class="card-body">How the crates layer: the nine layers, the dependency table, the layering gate and the split lines.</div>
+    </a>
+    <a class="card" href="engine-runtime.html">
+      <span class="card-kicker">Companion to Engine reimplementation</span>
+      <div class="card-title">Engine: runtime architecture</div>
+      <div class="card-body">What a tick does, the frame model, and the field frame-cost model that decides how many refreshes a game frame spans.</div>
     </a>
     <a class="card" href="gameplay-tweaks.html">
       <div class="card-title">Gameplay tweaks</div>

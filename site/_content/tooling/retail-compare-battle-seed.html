@@ -506,7 +506,7 @@
 
 <section class="doc-section" id="the-mystic-shield-a-capture-already-holds">
   <h2>The Mystic Shield a capture already holds</h2>
-  <p>Cort raises his Mystic Shield on an earlier turn (PROT 0940&rsquo;s arm 4), and the sphere it seats stays on him for the rest of the fight (<a href="../subsystems/cast-module.html#waits">cast module</a>). A capture whose shield word <code>_DAT_8007BD84</code> is non-null holds it; the replayed fight casts no shield before the captured phase.</p>
+  <p>Cort raises his Mystic Shield on an earlier turn (PROT 0940&rsquo;s arm 4), and the sphere it seats stays on him for the rest of the fight (<a href="../subsystems/cast-module-internals.html#waits">cast module</a>). A capture whose shield word <code>_DAT_8007BD84</code> is non-null holds it; the replayed fight casts no shield before the captured phase.</p>
   <p><code>RetailBattle::mystic_shield</code> reads the word and the seed raises the shield on the first battle tick, beside the bars - the headless seed directly, the image child through <code>LEGAIA_BATTLE_MYSTIC_SHIELD=1</code>. <code>cort_guilty_cross_mid_cast</code> and <code>cort_mystic_circle_mid_cast</code> are the two.</p>
   <h3 id="ba-shield-scroller">The sphere&rsquo;s texture page is a clock</h3>
   <p>The sphere&rsquo;s texture is a page its second part, the render-mode-4 scroller <code>0x80078720</code>, rolls one row at a time, so where the page stands is time since the shield went up - the earlier turn the replay never runs.</p>

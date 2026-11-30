@@ -152,7 +152,7 @@
   <table class="compact stack">
     <thead><tr><th>Mechanism</th><th>Entries</th><th>Cost</th><th>Repeatable</th></tr></thead>
     <tbody>
-      <tr><td>PCSX-Redux Lua, an exec breakpoint per known function start</td><td>Only the functions already known</td><td>A Lua callback per call; thousands of breakpoints</td><td>No: the SPU thread moves the frame step (<a href="pcsx-redux-automation.html#a-recording-is-not-byte-repeatable-at-any-speed">headless runs</a>)</td></tr>
+      <tr><td>PCSX-Redux Lua, an exec breakpoint per known function start</td><td>Only the functions already known</td><td>A Lua callback per call; thousands of breakpoints</td><td>No: the SPU thread moves the frame step (<a href="pcsx-redux-automation.html#headless-runs">headless runs</a>)</td></tr>
       <tr><td>PCSX-Redux PC sampling on the vsync callback</td><td>One PC a vsync</td><td>Cheap, and blind to anything short</td><td>No</td></tr>
       <tr><td>The <code>retail-exec</code> interpreter resumed from the state</td><td>Every <code>jal</code> / <code>jalr</code> target, exactly counted</td><td>A few seconds a state for a few hundred vsyncs</td><td>Yes: same state, same table</td></tr>
     </tbody>

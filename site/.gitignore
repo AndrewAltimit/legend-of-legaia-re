@@ -135,6 +135,7 @@
 /subsystems/battle-formulas.html
 /subsystems/battle-frame.html
 /subsystems/battle-hud-chrome.html
+/subsystems/battle-hud-tables.html
 /subsystems/battle-hud.html
 /subsystems/battle-internals.html
 /subsystems/battle-round-loop.html
@@ -146,6 +147,8 @@
 /subsystems/cast-module-camera.html
 /subsystems/cast-module-damage.html
 /subsystems/cast-module-enemy-casts.html
+/subsystems/cast-module-internals.html
+/subsystems/cast-module-notes-later.html
 /subsystems/cast-module-notes.html
 /subsystems/cast-module-port.html
 /subsystems/cast-module-routines.html
@@ -156,6 +159,8 @@
 /subsystems/cutscene.html
 /subsystems/effect-vm.html
 /subsystems/engine-internals.html
+/subsystems/engine-knobs.html
+/subsystems/engine-runtime.html
 /subsystems/engine.html
 /subsystems/expansion-modes.html
 /subsystems/field-ambient-fx.html
@@ -183,9 +188,11 @@
 /subsystems/renderer.html
 /subsystems/run-rules.html
 /subsystems/save-screen.html
+/subsystems/script-vm-dialogue.html
 /subsystems/script-vm-flag-bank.html
 /subsystems/script-vm-internals.html
 /subsystems/script-vm-menuctrl.html
+/subsystems/script-vm-opcodes-2.html
 /subsystems/script-vm-opcodes.html
 /subsystems/script-vm-overlay-0897.html
 /subsystems/script-vm.html

@@ -263,7 +263,7 @@
       <tr><td>Done band <code>0x51</code> / <code>0x52</code></td><td><code>SpanGate::DoneHold</code></td><td>countdown <code>ctx[+0x6D8]</code></td></tr>
       <tr><td>Capture band <code>0x6E</code> / <code>0x6F</code> / <code>0x70</code></td><td><code>SpanGate::CaptureFade</code>, <code>BattleDrive::steer</code></td><td><code>ctx[+0x87C]</code>, <code>ctx[+0x6D0]</code>, <code>ctx[+0x6DA]</code></td></tr>
       <tr><td><code>0x00</code> / <code>0x0A</code> / <code>0x0B</code></td><td><code>SpanGate::Landed</code></td><td>tween table <code>ctx[+0x118C]</code>, seat from <code>ctx[+0x274]</code></td></tr>
-      <tr><td><code>0x70</code> under a directed module</td><td>module arm + countdown, or the arm alone (<code>PHASE_ONLY</code>)</td><td><code>ctx[+0x279]</code>, <a href="../subsystems/cast-module.html#directors"><code>capture_countdown_va</code></a></td></tr>
+      <tr><td><code>0x70</code> under a directed module</td><td>module arm + countdown, or the arm alone (<code>PHASE_ONLY</code>)</td><td><code>ctx[+0x279]</code>, <a href="../subsystems/cast-module-internals.html#directors"><code>capture_countdown_va</code></a></td></tr>
     </tbody>
   </table>
   </div>
@@ -387,7 +387,7 @@
     <li><code>battle_map01_lippian_kiss_of_death_mid_cast</code> (PROT 0955 arm 1, the arm-0 shot one pass in) reads camera <code>.916</code> to <code>1.000</code>, image <code>.704</code> to <code>.886</code>.</li>
     <li><code>zeto_call_wave_mid_cast</code> (PROT 0946 arm 2, on arm 1&rsquo;s <code>0x100</code>-frame pan) reads <code>.998</code> to <code>.996</code> on the table&rsquo;s walk.</li>
   </ul>
-  <p><strong>An arm that builds its shot on every pass is the exception.</strong> Where the build sits ahead of the arm&rsquo;s countdown gate, the table the RAM holds was built on the RAM&rsquo;s own pass, so each pass before it stood the re-arm&rsquo;s wider share back, as a framing re-armed every pass does (<code>capture_shot_rearms_every_pass</code>: Scythe Wind&rsquo;s arms 3 to 5, Bloody Horns&rsquo; 3 to 6, each with its <code>FUN_801D829C</code> call ahead of the hold; see <a href="../subsystems/cast-module.html#seating">cast module</a>, PROT 0951 Scythe Wind).</p>
+  <p><strong>An arm that builds its shot on every pass is the exception.</strong> Where the build sits ahead of the arm&rsquo;s countdown gate, the table the RAM holds was built on the RAM&rsquo;s own pass, so each pass before it stood the re-arm&rsquo;s wider share back, as a framing re-armed every pass does (<code>capture_shot_rearms_every_pass</code>: Scythe Wind&rsquo;s arms 3 to 5, Bloody Horns&rsquo; 3 to 6, each with its <code>FUN_801D829C</code> call ahead of the hold; see <a href="../subsystems/cast-module-internals.html#seating">cast module</a>, PROT 0951 Scythe Wind).</p>
   <p><code>battle_dohaty_nova_v2_scythe_wind_mid_cast</code> sits in arm 4 at step <code>4</code>, TR z <code>2940</code> with <code>80</code> to go at <code>10</code> a unit. Two passes back on the table&rsquo;s own increments it stands at <code>2860</code>, on the re-arm&rsquo;s share at <code>2840</code>, and the image reads <code>.860</code> and <code>.982</code>. A scan of the displayed pose along the table puts the best frame there (<code>.997</code> at ten units back, <code>.860</code> at eight).</p>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
   <div class="callout callout-limit">

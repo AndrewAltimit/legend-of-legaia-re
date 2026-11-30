@@ -27,7 +27,7 @@
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
   <h2>Getting there</h2>
   <p>Every dome door on the disc is in one record of the <code>koin1</code> scene: the <strong>course menu</strong>. Each of its three arms (one branch per course) takes its entry fee, sets its own course flag and clears the other two, then runs the mode-24 minigame door warp (field-VM op <code>0x3E</code>, sub-id 5), which loads the arena overlay. So exactly one course flag is set when the arena starts, and that flag is the course pick. The <code>taiku</code> scene, despite its label, carries no arena door.</p>
-  <p>The warp is the ordinary minigame round trip: the field is backed up, the overlay runs, and the game returns to the exact field state it left. The mechanism is on the <a href="script-vm-internals.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
+  <p>The warp is the ordinary minigame round trip: the field is backed up, the overlay runs, and the game returns to the exact field state it left. The mechanism is on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
   <p>Two pieces of code run the contest, one inside the other:</p>
   <ul class="bullets">
     <li>The <strong>contest hub</strong> owns the ladder: which course, which round, the intro / INTERVAL / ROUND screens, the tally and the payout.</li>
