@@ -1771,7 +1771,13 @@ good (`taiku`'s escape, [route notes](#overworld-and-dungeon-joins)). The
 continuous hand commits to a plan that crosses two or more jumps: off the
 route it plans only to the route's next jump and rides the rest as planned,
 and a jump aimed at three times without landing on the route drops the
-commitment.
+commitment. A jump counts as ridden once the walker stands within two
+tiles of its landing, whether or not on the cell the plan named: a ride's
+walk-off can leave it a cell or two off the plan, and aimed at again the
+jump is behind the walker. `tower`'s lift at (32, 41) lands on (32, 14),
+and the leg back to (32, 41) took the rapid lift down to (14, 70) and the
+circuit of lifts round to (32, 41) again, lap after lap, until the
+stretch's budget ran out on the way to Sky Gardens.
 
 The follower keeps the plain rejoin, and the remedy sits in the beats pass
 instead, scoped to the one shape: when the walk onto a band whose record
@@ -2379,6 +2385,7 @@ as well as the fidelity toggles.
 | `LEGAIA_FGL_HEAL_DEBUG=1` | Each pad edge of the field heal with the Items screen's focus, list rows, usable rows and target rows. |
 | `LEGAIA_FGL_WALK_DEBUG` | A stalled walk's wall map, the scene's teleports, tile triggers and door colliders. With `LEGAIA_FGL_STALL_PRESSES=1` as well, it holds each of the eight presses for 20 ticks from the stall and prints where each leaves the player (the walk is disturbed from then on: a diagnosis, not a run). |
 | `LEGAIA_FGL_PLAN_DEBUG` | Each object-door edge the planner adds. |
+| `LEGAIA_FGL_ROUTE_DEBUG` | Each fresh pad-walk route as tiles, jumps marked `=>`, and each leg of a committed teleport-maze route with its position in the route. |
 | `LEGAIA_FGL_COMP_DEBUG` | The tile map of every walk component a plan failed inside (`o` reached, `A` avoided door tile, `b` actor box, `G` the goal), with the overworld's installed entities, the live NPCs, the solid props with their bind records, and the self-opening doors. Beside it, a sub-cell flood of the wall bits alone. |
 | `LEGAIA_FGL_FRAME_DEBUG=<scene>` | Every pad-walk frame in that scene: where the player stood and went, the pad, the stall count, the route head, the pad holder and the player's `+0x10` word. How a walk that presses and does not move is read. |
 | `LEGAIA_FGL_JUMP_DEBUG` | Every pad-walk frame that moves the player more than 64 units (a door or lift ride), with the live arrival bracket. |
