@@ -1249,6 +1249,13 @@ for two rounds while Typhoon took Vahn and Noa from 791 and 717. From the
 seed-5 run's own `zora_castle` checkpoint the stretch clears on 9 of 9
 dealt streams (14 reloads) where it cleared on 6 of 9 (32 reloads) before.
 
+Part C does not wait to lose to her: the stretch to `conkram_past` wears the
+Stone guard from its first attempt (`ZORA_STRETCH`), as a player who has met
+her does, and a reload there deals a new hand as any other. Met without it,
+seed 7's party wiped with `595` of `22422` left and seven members downed; its
+guard retry on the same deal won in nine rounds, and worn from the start the
+fight is won first time on seed 7 and on the default deal (ten rounds each).
+
 Guarded, the hand still beats Songi only about half the time. The losses
 are the cannon phase: below half HP Songi arms its party-wide cast
 (`monster_ai`'s `0xB3` arm, on a physical-strike turn) and every turn after
