@@ -8,6 +8,8 @@
 
 use crate::common::{Rng, scus_cpu};
 use legaia_engine_dialog::cursor_sprite::{CURSOR_RECORDS, CursorPose, CursorSprites};
+// Mode 4 is `CursorSprites::call_clocked` over `cursor_sprite::clocked_pose`,
+// the pose the pause menus' hands bob by.
 use psx_retail_exec::{A0, A1, Stop};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -22,6 +24,7 @@ const FRAME_STEP: u32 = 0x1F80_0393;
 const FRAMES: u32 = 0x801C_6000;
 const TIMERS: u32 = 0x801C_6010;
 const RECORDS: u32 = 0x8007_3D18;
+const PLAY_COUNTER: u32 = 0x8008_4570;
 
 #[test]
 fn the_cursor_sprite_animates_as_retail_animates_it() {
@@ -53,7 +56,7 @@ fn the_cursor_sprite_animates_as_retail_animates_it() {
     let mut rng = Rng(0x4355_5253);
     // Each kind sits at a spot for a while, then moves.
     let mut at = [(0xD2i16, 0x4Ai16); 4];
-    let (mut bobbed, mut flipped, mut moved, mut still) = (0, 0, 0, 0);
+    let (mut bobbed, mut flipped, mut moved, mut still, mut clocked) = (0, 0, 0, 0, 0);
     for call in 0..40_000 {
         let kind = rng.below(4) as usize;
         if rng.below(60) == 0 {
@@ -65,8 +68,15 @@ fn the_cursor_sprite_animates_as_retail_animates_it() {
         cpu.mem.wr8(FRAME_STEP, step);
         cpu.mem.wr32(PACKET_CURSOR, PACKETS);
         linked.borrow_mut().clear();
-        // One call in eight is the still draw, which leaves the state alone.
-        let mode = if rng.below(8) == 0 { 0 } else { 1 };
+        // One call in eight is the still draw, which leaves the state alone;
+        // one in eight the clocked draw, off the play clock.
+        let mode = match rng.below(8) {
+            0 => 0,
+            1 => 4,
+            _ => 1,
+        };
+        let counter = rng.next() & 0x00FF_FFFF;
+        cpu.mem.wr32(PLAY_COUNTER, counter);
         let before = (
             cpu.mem.rd32(FRAMES + kind as u32 * 4),
             cpu.mem.rd32(TIMERS + kind as u32 * 4),
@@ -77,6 +87,18 @@ fn the_cursor_sprite_animates_as_retail_animates_it() {
         );
         let pose = if mode == 1 {
             port.call(kind, x, y, step)
+        } else if mode == 4 {
+            clocked += 1;
+            let after = (
+                cpu.mem.rd32(FRAMES + kind as u32 * 4),
+                cpu.mem.rd32(TIMERS + kind as u32 * 4),
+            );
+            assert_eq!(
+                after,
+                (before.0, counter),
+                "call {call}: mode 4 clocks the timer alone"
+            );
+            port.call_clocked(kind, counter)
         } else {
             still += 1;
             let after = (
@@ -123,8 +145,8 @@ fn the_cursor_sprite_animates_as_retail_animates_it() {
         flipped += u32::from(pose.frame != 0);
     }
     assert!(
-        bobbed > 5000 && flipped > 1000 && moved > 300 && still > 3000,
-        "{bobbed} {flipped} {moved} {still}"
+        bobbed > 5000 && flipped > 1000 && moved > 300 && still > 3000 && clocked > 3000,
+        "{bobbed} {flipped} {moved} {still} {clocked}"
     );
     // A kind past the table draws nothing.
     linked.borrow_mut().clear();

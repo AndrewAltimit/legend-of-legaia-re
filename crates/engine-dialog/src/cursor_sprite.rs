@@ -161,6 +161,44 @@ impl CursorSprites {
     }
 }
 
+impl CursorSprites {
+    /// One clocked (`mode 4`) call for `kind`: the kind's timer takes the
+    /// play clock's vsync counter `0x80084570` (`0x8002BAB4..0x8002BAD0`),
+    /// and the call draws frame `0` with the bob that timer selects. The
+    /// frame word and the last position are left alone, so a later mode-`1`
+    /// call at the same spot runs on from the clocked timer.
+    pub fn call_clocked(&mut self, kind: usize, counter: u32) -> CursorPose {
+        let Some(st) = self.kinds.get_mut(kind) else {
+            return CursorPose::default();
+        };
+        if kind >= CURSOR_RECORDS.len() {
+            return CursorPose::default();
+        }
+        st.timer = counter as i32;
+        clocked_pose(kind, counter)
+    }
+}
+
+/// What a clocked (`mode 4`) call of `FUN_8002B994` draws for `kind` with
+/// the play clock at `counter`: frame `0` (the mode never reads the frame
+/// word) and the idle bob `0x80073D78[(counter * 2) & 0x38]`, mirrored for
+/// kind `3` and none for kind `1`. Every hand drawn this way bobs in step.
+/// A `kind` past the table draws nothing.
+///
+/// PORT: FUN_8002B994 (mode 4, the clocked timer and its bob, `0x8002BAB4..0x8002BAD0`)
+pub fn clocked_pose(kind: usize, counter: u32) -> CursorPose {
+    if kind >= CURSOR_RECORDS.len() {
+        return CursorPose::default();
+    }
+    let (bx, by) = CURSOR_BOB[((counter << 1) & 0x38) as usize >> 3];
+    let (dx, dy) = match kind {
+        0 | 2 => (bx, by),
+        3 => (-bx, by),
+        _ => (0, 0),
+    };
+    CursorPose { frame: 0, dx, dy }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
