@@ -143,6 +143,8 @@ The field VM reaches this packet through **opcode `0x3F`** (named scene-change),
 
 The port keeps the actor's timing and drops its streaming. `SceneHost::tick` parks a named transition or an overworld-portal crossing in `scene_transition_actor::SceneTransitionHold`, ticks the state machine once per world tick while the departing scene keeps running (its player engaged, as the parked door record holds it), and commits the `Scene` load on the tick state 4 writes the mode-2 hand-off - 72 ticks at a frame step of 1. Most doors issue a `0x41`-frame exit fade (`34 05 FF FF FF 41 00`) just before their `0x3F`, and it lands inside that hold.
 
+A request a walk-on record posts on its first slice is parked the same way. The tile compare steps the record it spawns in place, after the tick's hold has looked, so an exit record that opens on its `0x3F` (`dolk` `P2[0]`, Drake Castle's gate to `map01`) parks on the crossing tick rather than entering the destination there. A walk film of `drake_castle_to_worldmap` (`--pad 0-30:UP`) crosses at vsync `3` on both sides; retail stays in mode `3` to vsync `76`, and the engine enters `map01` at tick `75`.
+
 #### The drive word holds a departure
 
 `_DAT_8007BC20` has two raised values and no other writer of a non-zero one:
