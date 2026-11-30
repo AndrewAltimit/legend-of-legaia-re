@@ -75,7 +75,7 @@
     <p>That gap has its own measurement, a third denominator rather than a refinement of this one. <a href="byte-accounting.html">Byte accounting</a> reports, per entry, which bytes a parser actually claims, and <code>scripts/ci/byte-account-coverage.py --check</code> ratchets it the way this page's gate ratchets the code figure.</p>
   </aside>
   <h3 id="shares-not-totals">Quote the shares, not the totals</h3>
-  <p>The data denominator counts some disc bytes more than once. Entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html">PROT TOC</a>), so the totals run to roughly 2.5&times; the archive's real size.</p>
+  <p>The data denominator counts some disc bytes more than once. Entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html#toc-p5-is-not-an-entry-size">PROT TOC</a>), so the totals run to roughly 2.5&times; the archive's real size.</p>
   <p>So <strong>quote the shares, not the totals</strong>. When a single entry's weight makes a residue look significant, check its footprint first.</p>
   <h3 id="statistical-class">A statistical class is not a verdict</h3>
   <p><code>asset categorize</code> ends in a statistical fallback that buckets unclaimed entries by zero fraction and entropy (<code>mostly_zeros</code>, <code>unknown_low_entropy</code>, ...). When reading the per-class table:</p>
