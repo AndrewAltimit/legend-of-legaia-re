@@ -477,7 +477,23 @@ impl SceneHost {
         if self.advance_scene_transition_hold() {
             return Ok(SceneTickEvent::Stepped);
         }
+        // A request still pending here is the one the hold just released.
+        let released = self.world.pending_named_scene_transition.is_some();
         self.dispatch_walk_on_trigger();
+        // The walk-on record takes its first slice inside the dispatch, so
+        // an exit record that opens on its `0x3F` (`dolk` `P2[0]`, Drake
+        // Castle's gate to `map01`) posts the scene change after the hold
+        // above ran. Retail's packet spawns the streaming actor all the same
+        // and the castle keeps running under its countdown: park it now
+        // rather than letting the drain below enter the world map on the
+        // crossing frame.
+        // REF: FUN_8001FD44, FUN_80021934
+        if !released
+            && self.world.pending_named_scene_transition.is_some()
+            && self.advance_scene_transition_hold()
+        {
+            return Ok(SceneTickEvent::Stepped);
+        }
         // Named scene-change (field-VM op 0x3F) takes precedence over the
         // map-id door-warp: its destination name is carried inline by the op,
         // so it loads directly without the map-id resolver. This is the live
