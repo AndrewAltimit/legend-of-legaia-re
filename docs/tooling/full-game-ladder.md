@@ -1771,10 +1771,13 @@ good (`taiku`'s escape, [route notes](#overworld-and-dungeon-joins)). The
 continuous hand commits to a plan that crosses two or more jumps: off the
 route it plans only to the route's next jump and rides the rest as planned,
 and a jump aimed at three times without landing on the route drops the
-commitment. A jump counts as ridden once the walker stands within two
-tiles of its landing, whether or not on the cell the plan named: a ride's
-walk-off can leave it a cell or two off the plan, and aimed at again the
-jump is behind the walker. `tower`'s lift at (32, 41) lands on (32, 14),
+commitment. A ride through an object door counts as taken once the walker
+stands within two tiles of its landing, whether or not on the cell the plan
+named: the ride's walk-off can leave it a cell or two off the plan, and
+aimed at again the ride is behind the walker. A band teleport does not
+count that way, since it sets the walker where its record says, and one
+that set it elsewhere refused the route (`nilboa`'s split-party bands send
+the wrong member back). `tower`'s lift at (32, 41) lands on (32, 14),
 and the leg back to (32, 41) took the rapid lift down to (14, 70) and the
 circuit of lifts round to (32, 41) again, lap after lap, until the
 stretch's budget ran out on the way to Sky Gardens.
