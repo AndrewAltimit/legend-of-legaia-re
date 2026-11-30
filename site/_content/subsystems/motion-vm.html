@@ -78,7 +78,7 @@
   <p>The <strong>dispatch arm</strong> then fires the routines in the figure, unless the global suppress bit (<code>_DAT_1F800394 &amp; 0x400</code>) skips it wholesale.</p>
 </section>
 
-<section class="doc-section" id="how-it-works">
+<section class="doc-section" id="how-it-works" data-doc-sub="opcodes">
   <h2>The pursue VM: scripted walks and turns</h2>
   <p>This is the walk kernel the <a href="script-vm.html">field VM</a> (the interpreter for a scene&rsquo;s event scripts) hands its motion ops to. One scripted movement - a walk to a tile, a turn to an angle - is a <strong>leg</strong>.</p>
   <ol class="seq">
@@ -272,6 +272,26 @@
     <li><code>engine-motion-vm::ambient_motion</code> runs the whole ambient op table.</li>
     <li>NPC pacing is decoded, not guessed: each placement's glide speed comes from its real walk operands (<a href="field-locomotion.html#npc-glide-speed">field locomotion</a>).</li>
   </ul>
+  <h3 id="what-the-host-does-with-each-op">What the host does with each op</h3>
+  <p>Several arms write state the engine does not consume yet. That is a <em>consumer</em> gap, not a port gap - the ops run, and their writes are observable on the channel - but it is the thing to check before filing "op X does nothing".</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>op</th><th>engine mechanism</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x18</code> / <code>0x06</code></td><td>the world <code>rand()</code> stream, lent to the channel for the tick (<a href="#world-stream">The draws are the world's stream</a>)</td></tr>
+      <tr><td><code>0x07</code> / <code>0x08</code></td><td><code>World::system_flag_set</code> / <code>system_flag_clear</code> - the same bank the variant preamble re-selects against, so a stream can swap its own variant</td></tr>
+      <tr><td><code>0x0F</code></td><td><code>World::npcs.positions</code>, ungated by the liveliness toggle</td></tr>
+      <tr><td><code>0x10</code> / <code>0x11</code> / <code>0x12</code></td><td>the actor flag word and clip-control word on the channel; the global halves are seeded from and written back to <code>World::flags.story_flags</code> each tick</td></tr>
+      <tr><td><code>0x14</code></td><td>published into the field-VM channel's <code>+0x72</code> so <code>World::field_npc_render_scale</code> - the accessor both hosts consult before drawing an NPC - sees it</td></tr>
+      <tr><td><code>0x02</code> / <code>0x0A</code> / <code>0x0B</code></td><td>the requested-move pair reaches <code>carry_npc_run_anim</code>; the translucency bit has no consumer</td></tr>
+      <tr><td><code>0x09</code></td><td>runs the same enqueue the field VM's op <code>0x36</code> sub-<code>0</code> runs - <code>World::audio.sfx_cue_cursor</code> / <code>sfx_parked_slot</code> / <code>sfx_cue_delays</code> - so a following delay write lands on the slot this op parked; the cue <strong>id</strong> crosses to the hosts as <code>SfxRingOp::Push</code>, which both replay into their SFX ring and play</td></tr>
+      <tr><td><code>0x0C</code></td><td>the channel's <code>+0x74</code> / <code>+0x78</code> pair, published on every tick that changes it (<code>World::publish_ambient_tint</code>) into the tables both hosts stage as a per-draw cue: <code>World::field_npc_draw_tint</code> for an NPC, <code>World::object_draw_tints</code> for a placed object</td></tr>
+      <tr><td><code>0x0E</code></td><td><code>World::npcs.models</code>, keyed by placement slot, read back through <code>World::field_npc_live_model</code>; each host resolves the bytes through <code>SceneHost::model_bank</code> (<code>model_bank::SceneModelBank::tmd_bytes</code>, all 215 authored sites) and re-uploads that slot's mesh</td></tr>
+      <tr><td><code>0x13</code></td><td>queued on <code>World::queue_script_vram_move</code>, the field VM's <code>4C 60</code> blit queue, which both hosts drain into their software VRAM</td></tr>
+      <tr><td><code>0x15</code> / <code>0x16</code></td><td><code>World::field_npc_tilt</code>, published per slot beside the heading; both hosts compose the full <code>Rx * Ry * Rz</code> when it is non-zero (<a href="../tooling/host-drift.html"><code>host-drift.md</code></a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
 </section>
 
 <section class="doc-section" id="how-we-know">
