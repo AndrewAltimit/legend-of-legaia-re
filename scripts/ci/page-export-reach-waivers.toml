@@ -115,7 +115,6 @@ names = [
     "debug_talk_to_placement",
     "play_debug_seat",
     "play_fmv_trigger",
-    "begin_new_game",
 ]
 
 [[waiver]]
