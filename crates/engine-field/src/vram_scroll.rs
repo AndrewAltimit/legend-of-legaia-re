@@ -104,6 +104,35 @@ impl VramScrollFx {
     }
 }
 
+/// What `vsyncs` of a mode-4 part's rolling move its rect by, for a part
+/// that fires on every pass (period `+0xC4` under `2`, which the countdown
+/// underflows on any battle step): `+0xCC` halfwords left and `+0xCE` rows
+/// up a vsync, wrapped into the rect. `None` for a part on a longer period,
+/// whose firing depends on the pass split, or one that does not move.
+pub fn rolled_over(state: &ActorState, vsyncs: u32) -> Option<VramScrollFx> {
+    if state.anim_block_u16(OFF_PERIOD) as i16 >= 2 {
+        return None;
+    }
+    let rect = (
+        state.anim_block_u16(OFF_RECT),
+        state.anim_block_u16(OFF_RECT + 2),
+        state.anim_block_u16(OFF_RECT + 4),
+        state.anim_block_u16(OFF_RECT + 6),
+    );
+    let wrap = |raw: u16, extent: u16| -> u16 {
+        if extent == 0 {
+            return 0;
+        }
+        (i64::from(raw as i16) * i64::from(vsyncs)).rem_euclid(i64::from(extent)) as u16
+    };
+    let fx = VramScrollFx {
+        rect,
+        strip_w: wrap(state.anim_block_u16(OFF_H_STEP), rect.2),
+        strip_h: wrap(state.anim_block_u16(OFF_V_STEP), rect.3),
+    };
+    (!fx.is_identity()).then_some(fx)
+}
+
 /// The `FUN_80021DF4` mode-4 per-tick integrator: drain `+0xC6` by the frame
 /// step and, on the tick it underflows, reload the period and return this
 /// tick's strip widths. `None` on every tick the period has not elapsed, and

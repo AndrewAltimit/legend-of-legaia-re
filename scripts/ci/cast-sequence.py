@@ -1293,6 +1293,17 @@ def recording_first_state(out: Path) -> int | None:
         return None
 
 
+def recording_first_vsync(out: Path) -> int | None:
+    """The vsync of the retail recording's first row, counted from the state's
+    instant (the probe's inject)."""
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            row = next(csv.DictReader(f), None)
+        return int(row["vsync"]) if row else None
+    except (OSError, KeyError, ValueError):
+        return None
+
+
 def recording_cast_backdrop_yaw(out: Path) -> int | None:
     """The backdrop's slot-1 angle retail's screen showed at the cast begin.
 
@@ -1400,6 +1411,12 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # (`AmbientFxState::vram_rect_seed_until_state`).
         if (st := recording_first_state(out)) is not None:
             env["LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE"] = str(st)
+        # The probe injects into the state some vsyncs after its instant and
+        # the recording's first row is that vsync: every one of them rolled
+        # retail's scrollers, which the landing rolls the seeded rects on by
+        # (`AmbientFxState::vram_rect_seed_lead`). A harness seat.
+        if (lead := recording_first_vsync(out)) is not None and lead > 0:
+            env["LEGAIA_SEAT_VRAM_RECTS_LEAD"] = str(lead)
     # A `--physical` film opens on the state's own instant, so the frame
     # driver's burning-puff accumulator `ctx[+0x328]` is the state's: its low
     # nibble is the phase of the one or two puffs a step-3 pass sheds, which

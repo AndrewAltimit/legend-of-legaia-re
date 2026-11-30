@@ -66,6 +66,7 @@ impl World {
         let mut seeded = false;
         if self.ambient.vram_rect_seed_until_state == Some(self.battle_ctx.action_state) {
             seeded = self.apply_vram_rect_seed(vram);
+            seeded |= self.roll_seeded_rects_on(vram);
             self.ambient.vram_rect_seed.clear();
             self.ambient.vram_rect_seed_until_state = None;
             self.ambient.vram_rect_seed_until_action = false;
@@ -91,6 +92,43 @@ impl World {
             self.ambient.vram_rect_seed_until_action = false;
         }
         moved || loaded || scrolled || recoloured || seeded
+    }
+
+    /// Roll each seeded rect a live every-pass stage scroller animates by the
+    /// vsyncs between the state's instant and the landing
+    /// ([`crate::world::AmbientFxState::vram_rect_seed_lead`]). A harness
+    /// seat: `cort_evolved_card_pre_doomsday`'s probe injects at vsync `87`,
+    /// and the arena's flame-streak rect `(832, 0, 63, 191)` rolls a row a
+    /// vsync.
+    fn roll_seeded_rects_on(&mut self, vram: &mut psx_tim::Vram) -> bool {
+        let lead = std::mem::take(&mut self.ambient.vram_rect_seed_lead);
+        if lead == 0 {
+            return false;
+        }
+        let seeded: Vec<(u16, u16, u16, u16)> = self
+            .ambient
+            .vram_rect_seed
+            .iter()
+            .map(|(r, _)| *r)
+            .collect();
+        let Some(scene) = self.casting.stage_fx.as_ref() else {
+            return false;
+        };
+        let rolls: Vec<_> = scene
+            .parts
+            .iter()
+            .filter(|p| {
+                !p.finished
+                    && p.state.move_submode == legaia_engine_field::vram_scroll::RENDER_MODE_SCROLL
+            })
+            .filter_map(|p| legaia_engine_field::vram_scroll::rolled_over(&p.state, lead))
+            .filter(|fx| seeded.contains(&fx.rect))
+            .collect();
+        let mut wrote = false;
+        for fx in rolls {
+            wrote |= super::super::ambient::apply_scroll_fx(vram, &fx);
+        }
+        wrote
     }
 
     /// The mode-3 recolours the battle parts queued this frame

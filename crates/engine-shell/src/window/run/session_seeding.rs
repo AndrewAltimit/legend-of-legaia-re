@@ -748,6 +748,15 @@ pub(super) fn apply_capture_palette_seeds(session: &mut NativeSession) {
             std::env::var("LEGAIA_SEAT_VRAM_RECTS_UNTIL_STATE")
                 .ok()
                 .and_then(|v| v.trim().parse::<u8>().ok());
+        // `LEGAIA_SEAT_VRAM_RECTS_LEAD=<vsyncs>` (the cast-sequence child):
+        // the recording's first row stands this many vsyncs past the state's
+        // instant, so the landing rolls the seeded scroller rects on by them
+        // (`AmbientFxState::vram_rect_seed_lead`).
+        session.host.world.ambient.vram_rect_seed_lead =
+            std::env::var("LEGAIA_SEAT_VRAM_RECTS_LEAD")
+                .ok()
+                .and_then(|v| v.trim().parse::<u32>().ok())
+                .unwrap_or(0);
     }
 
     // `LEGAIA_SEAT_CELL_SOURCES=<file>` (the retail-compare image channel): the
