@@ -13,8 +13,11 @@ beside this file; edit a row and re-run to re-shoot it.
     scripts/site-media/site-media.py --build              # cargo build the two binaries first
 
 Output: `site/assets/hero-montage.{webm,mp4,webp}`, `site/img/tiles/hero.jpg`,
-every `[[tile]]` file and every `[[compare]]` image (one run per aspect,
-the same frame side by side: the widescreen comparison). Frames and previews go under `--work` (default
+every `[[tile]]` file, every `[[compare]]` image (one run per aspect,
+the same frame side by side) and the `[wipe]` widescreen footage (one 16:9
+run per clip: `site/assets/widescreen-wipe.{webm,mp4}` with its poster for
+the site's comparison slider, and `site/img/widescreen-wipe.webp`, the
+README's 4:3-to-16:9 reveal). Frames and previews go under `--work` (default
 `captures/site-media/`, gitignored: they are rendered from the disc).
 Needs `LEGAIA_DISC_BIN` or an `extracted/` tree, ffmpeg (libvpx-vp9, libx264,
 libwebp_anim) and Pillow. Each clip's frames are cached under a hash of its
@@ -23,6 +26,7 @@ row and the binary, so an unchanged clip is not re-shot.
 import argparse
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -30,7 +34,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -224,32 +228,171 @@ def assemble(clips, work, defaults, outputs):
     fps = defaults["fps"]
     log(f"montage: {len(frames)} frames, {len(frames) / fps:.1f} s")
     pattern = str(seq / "%05d.png")
-    v = defaults["video"]
-    run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
-         "-c:v", "libvpx-vp9", "-b:v", v["webm_bitrate"], "-pass", "1", "-row-mt", "1",
-         "-pix_fmt", "yuv420p", "-an", "-f", "null", "-passlogfile", str(work / "vp9"), "/dev/null"])
-    run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
-         "-c:v", "libvpx-vp9", "-b:v", v["webm_bitrate"], "-pass", "2", "-row-mt", "1",
-         "-pix_fmt", "yuv420p", "-an", "-passlogfile", str(work / "vp9"), str(outputs["webm"])])
-    for p in (1, 2):
-        run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
-             "-c:v", "libx264", "-preset", "slow", "-b:v", v["mp4_bitrate"], "-pass", str(p),
-             "-passlogfile", str(work / "x264"), "-pix_fmt", "yuv420p", "-profile:v", "high",
-             "-movflags", "+faststart", "-an",
-             *(["-f", "null", "/dev/null"] if p == 1 else [str(outputs["mp4"])])])
+    encode_videos(pattern, fps, defaults["video"], outputs, work / "montage-pass")
     wp = defaults["webp"]
     scale = f"scale={wp['width']}:{wp['height']}:flags=lanczos"
-    for q in wp["quality"]:
-        run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
-             "-vf", f"fps={wp['fps']},{scale}", "-c:v", "libwebp_anim", "-lossless", "0",
-             "-q:v", str(q), "-compression_level", "6", "-loop", "0", "-an", str(outputs["webp"])])
-        size = outputs["webp"].stat().st_size
-        log(f"webp q{q}: {size / 1e6:.2f} MB")
-        if size <= wp["max_bytes"]:
-            break
+    encode_webp(pattern, fps, f"fps={wp['fps']},{scale}", wp, outputs["webp"])
     for k in ("webm", "mp4", "webp"):
         log(f"{outputs[k]}: {outputs[k].stat().st_size / 1e6:.2f} MB")
     return frames
+
+
+def encode_videos(pattern, fps, v, outputs, passlog):
+    """Two-pass VP9 webm and H.264 mp4 of a numbered PNG sequence, silent."""
+    run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
+         "-c:v", "libvpx-vp9", "-b:v", v["webm_bitrate"], "-pass", "1", "-row-mt", "1",
+         "-pix_fmt", "yuv420p", "-an", "-f", "null", "-passlogfile", f"{passlog}-vp9", "/dev/null"])
+    run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
+         "-c:v", "libvpx-vp9", "-b:v", v["webm_bitrate"], "-pass", "2", "-row-mt", "1",
+         "-pix_fmt", "yuv420p", "-an", "-passlogfile", f"{passlog}-vp9", str(outputs["webm"])])
+    for p in (1, 2):
+        run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
+             "-c:v", "libx264", "-preset", "slow", "-b:v", v["mp4_bitrate"], "-pass", str(p),
+             "-passlogfile", f"{passlog}-x264", "-pix_fmt", "yuv420p", "-profile:v", "high",
+             "-movflags", "+faststart", "-an",
+             *(["-f", "null", "/dev/null"] if p == 1 else [str(outputs["mp4"])])])
+
+
+def encode_webp(pattern, fps, vf, wp, dest):
+    """An animated webp of a numbered PNG sequence, stepping the quality down
+    until it fits `max_bytes` (the README embeds it)."""
+    for q in wp["quality"]:
+        run(["ffmpeg", "-loglevel", "error", "-y", "-framerate", str(fps), "-i", pattern,
+             "-vf", vf, "-c:v", "libwebp_anim", "-lossless", "0",
+             "-q:v", str(q), "-compression_level", "6", "-loop", "0", "-an", str(dest)])
+        size = dest.stat().st_size
+        log(f"webp q{q}: {size / 1e6:.2f} MB")
+        if size <= wp["max_bytes"]:
+            break
+
+
+def wipe_runs(wipe):
+    """The `[wipe]` clips as runs: every one at the wipe's aspect and scale."""
+    runs = []
+    for c in wipe.get("clip", []):
+        r = dict(c)
+        r["name"] = f"{wipe['name']}@{c['name']}"
+        r["every"] = wipe["every"]
+        r["args"] = [*c.get("args", []), "--aspect", wipe["aspect"],
+                     "--render-scale", wipe.get("scale", "3x")]
+        runs.append(r)
+    return runs
+
+
+def label_font(size):
+    for path in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "/Library/Fonts/Arial Bold.ttf", "C:/Windows/Fonts/arialbd.ttf"):
+        if Path(path).exists():
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default(size=size)
+
+
+def wipe_reveal(t, rd):
+    """How far the sides are revealed at `t` seconds into the README cut:
+    0 the 4:3 picture, 1 the full width, eased between the holds."""
+    ho, e, hw = rd["hold_original"], rd["ease"], rd["hold_wide"]
+    t %= ho + e + hw + e
+    if t < ho:
+        return 0.0
+    t -= ho
+    if t < e:
+        return 0.5 - 0.5 * math.cos(math.pi * t / e)
+    t -= e
+    if t < hw:
+        return 1.0
+    t -= hw
+    return 0.5 + 0.5 * math.cos(math.pi * t / e)
+
+
+def readme_frame(img, reveal, font):
+    """One README frame: the 16:9 picture with its sides masked down to the
+    centre 4:3 column, the mask drawn back by `reveal`, guide lines on the old
+    edges and a label naming the shape on screen."""
+    w, h = img.size
+    col = round(h * 4 / 3)
+    side = (w - col) // 2
+    bar = round(side * (1 - reveal))
+    im = img.convert("RGBA")
+    over = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    if bar:
+        d.rectangle((0, 0, bar - 1, h), fill=(0, 0, 0, 255))
+        d.rectangle((w - bar, 0, w, h), fill=(0, 0, 0, 255))
+    # The original picture's edges, dashed, fading in as the sides open.
+    a = round(200 * reveal)
+    if a:
+        for x in (side, w - side - 1):
+            for y in range(0, h, 12):
+                d.line((x, y, x, y + 6), fill=(255, 255, 255, a), width=2)
+    text = "16:9 widescreen" if reveal >= 0.5 else "4:3 original"
+    tb = d.textbbox((0, 0), text, font=font)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    pad = 7
+    x0, y0 = (w - tw) // 2 - pad, h - th - 3 * pad
+    d.rounded_rectangle((x0, y0, x0 + tw + 2 * pad, y0 + th + 2 * pad), radius=6,
+                        fill=(10, 12, 18, 190))
+    d.text((x0 + pad - tb[0], y0 + pad - tb[1]), text, font=font, fill=(235, 238, 245, 255))
+    return Image.alpha_composite(im, over).convert("RGB")
+
+
+def assemble_wipe(wipe, work, defaults, site):
+    """Cross-fade the wipe's clips into one 16:9 sequence; encode the site's
+    two videos and poster from it, and the README's masked cut."""
+    seq = work / "wipe"
+    shutil.rmtree(seq, ignore_errors=True)
+    seq.mkdir(parents=True)
+    size = tuple(wipe["size"])
+    fade = defaults["crossfade_frames"]
+    frames = []
+    for row in wipe_runs(wipe):
+        imgs = [fit(Image.open(p), size) for p in clip_frames(row, work / "clips" / row["name"])]
+        if not imgs:
+            sys.exit(f"site-media: {row['name']}: no frames in its from..to window")
+        if frames:
+            n = min(fade, len(imgs), len(frames))
+            tail = frames[-n:]
+            frames = frames[:-n]
+            frames += [Image.blend(tail[i], imgs[i], (i + 1) / (n + 1)) for i in range(n)]
+            imgs = imgs[n:]
+        frames.extend(imgs)
+    for i, f in enumerate(frames):
+        f.save(seq / f"{i:05d}.png")
+    fps = wipe["fps"]
+    log(f"wipe: {len(frames)} frames, {len(frames) / fps:.1f} s")
+    stem = wipe["file"]
+    outputs = {k: site / "assets" / f"{stem}.{k}" for k in ("webm", "mp4")}
+    encode_videos(str(seq / "%05d.png"), fps, wipe, outputs, work / "wipe-pass")
+    pc = wipe["poster"]
+    src_row = next(r for r in wipe_runs(wipe) if r["name"].endswith("@" + pc["clip"]))
+    poster = site / "img" / f"{stem}.jpg"
+    fit(Image.open(frame_at(work / "clips" / src_row["name"], pc["tick"])), size).save(
+        poster, quality=86, optimize=True)
+
+    # The README cut: smaller, slower, masked, its reveals stretched to a
+    # whole number over the footage so the loop restarts on the 4:3 picture
+    # it opened on.
+    rd = dict(wipe["readme"])
+    cycle = rd["hold_original"] + 2 * rd["ease"] + rd["hold_wide"]
+    secs = len(frames) / fps
+    stretch = secs / (max(1, round(secs / cycle)) * cycle)
+    for k in ("hold_original", "ease", "hold_wide"):
+        rd[k] *= stretch
+    n_out = int(secs * rd["fps"])
+    rseq = work / "wipe-readme"
+    shutil.rmtree(rseq, ignore_errors=True)
+    rseq.mkdir(parents=True)
+    font = label_font(max(12, rd["height"] // 22))
+    for i in range(n_out):
+        t = i / rd["fps"]
+        src = frames[min(len(frames) - 1, round(t * fps)) % len(frames)]
+        img = src.resize((rd["width"], rd["height"]), Image.LANCZOS)
+        readme_frame(img, wipe_reveal(t, rd), font).save(rseq / f"{i:05d}.png")
+    webp = site / "img" / f"{stem}.webp"
+    encode_webp(str(rseq / "%05d.png"), rd["fps"], "null", rd, webp)
+    sheet([rseq / f"{i:05d}.png" for i in range(0, n_out, max(1, n_out // 24))],
+          work / "sheet-wipe-readme.png", cols=6, cell=(320, 180))
+    for p in (*outputs.values(), poster, webp):
+        log(f"{p}: {p.stat().st_size / 1e6:.2f} MB")
 
 
 def main():
@@ -261,6 +404,7 @@ def main():
     ap.add_argument("--no-shoot", action="store_true", help="use cached frames only")
     ap.add_argument("--no-assemble", action="store_true", help="skip the montage")
     ap.add_argument("--no-tiles", action="store_true", help="skip the tiles")
+    ap.add_argument("--no-wipe", action="store_true", help="skip the widescreen wipe")
     ap.add_argument("--sheet", action="store_true", help="write a preview sheet per shot clip")
     ap.add_argument("--build", action="store_true", help="cargo build legaia-engine and mdec first")
     a = ap.parse_args()
@@ -280,7 +424,9 @@ def main():
     # Clips and the tiles that are runs of their own shoot alike.
     shots = clips + [t for t in tiles if "to" in t]
     compare_shots = [r for c in compares for r in compare_runs(c)]
-    for row in shots + compare_shots:
+    wipe = m.get("wipe")
+    wipe_shots = wipe_runs(wipe) if wipe else []
+    for row in shots + compare_shots + wipe_shots:
         name = row["name"]
         if only and name not in only and name.split("@")[0] in only:
             only.add(name)
@@ -335,6 +481,9 @@ def main():
         if only and c["name"] not in only:
             continue
         compose_compare(c, a.work, site / "img" / c["file"])
+
+    if wipe and not a.no_wipe and (not only or wipe["name"] in only):
+        assemble_wipe(wipe, a.work, defaults, site)
 
 
 if __name__ == "__main__":

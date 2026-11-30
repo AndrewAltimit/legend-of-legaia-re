@@ -25,7 +25,7 @@
 # Compare fields: the clip fields above, `aspects` (one run each, `--aspect`),
 # `labels` (one per aspect), `scale` (`--render-scale`, default 2x), `tick`
 # (the frame), `height` (each picture's height in the image), and `file`
-# under site/img/. The README and the home page show these.
+# under site/img/: one picture per aspect, side by side.
 
 [defaults]
 fps = 20
@@ -215,18 +215,56 @@ size = [640, 480]
 clip = "fishing"
 tick = 205
 
-# The widescreen comparison: Rim Elm's square at 4:3 beside 16:9, the same
-# tick of the same walk - the 16:9 view is the 4:3 one with more world at
-# the sides (horizontal-plus).
-[[compare]]
-name = "widescreen"
-file = "widescreen-compare.jpg"
-caption = "Rim Elm at 4:3 and at 16:9"
+# The widescreen wipe: one 16:9 run per clip, the same frames behind both
+# views. The site's comparison slider masks the sides of the video to show
+# the 4:3 picture (horizontal-plus: the 4:3 view is the 16:9 frame's centre
+# three quarters, HUD included), and the README's animated webp draws the
+# same mask easing out to the full width and back. Writes
+# `site/assets/<file>.{webm,mp4}`, the poster `site/img/<file>.jpg` and the
+# README cut `site/img/<file>.webp`. `--only widescreen-wipe` re-shoots it.
+[wipe]
+name = "widescreen-wipe"
+file = "widescreen-wipe"
+aspect = "16:9"
+scale = "3x"
+every = 3
+fps = 20
+size = [1280, 720]
+webm_bitrate = "1500k"
+mp4_bitrate = "1600k"
+poster = { clip = "rimelm", tick = 300 }
+
+[wipe.readme]
+width = 640
+height = 360
+fps = 12
+# One reveal: the 4:3 picture held, the sides easing in, the 16:9 picture
+# held, the sides easing out (seconds; stretched to fit a whole number of
+# reveals into the footage).
+hold_original = 1.2
+ease = 0.8
+hold_wide = 1.8
+max_bytes = 3800000
+quality = [70, 62, 55, 48, 40]
+
+[[wipe.clip]]
+name = "rimelm"
 scene = "town01"
-pad = "40-140:Up"
-to = 250
-tick = 250
-aspects = ["4:3", "16:9"]
-labels = ["4:3 (original)", "16:9 (horizontal-plus)"]
-scale = "2x"
-height = 480
+pad = "40-400:Up,40-400:Right"
+from = 120
+to = 420
+
+[[wipe.clip]]
+name = "worldmap"
+scene = "map01"
+pad = "20-400:Up"
+from = 60
+to = 300
+
+[[wipe.clip]]
+name = "gimard"
+scene = "map03"
+args = ["--battle", "first", "--party", "vahn", "--learn-spell", "0x81", "--cheat-level", "30", "--cheat-restore"]
+pad = "370:Cross,400:Right,440:Cross,480:Cross,520:Cross,560:Cross"
+from = 1040
+to = 1300
