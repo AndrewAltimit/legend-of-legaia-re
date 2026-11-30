@@ -192,7 +192,7 @@ impl<'a> HostView<'a> {
             let fx = world.field_fx_view(&view);
             out.extend(
                 world
-                    .expansion_particle_quads(&fx, enhanced_lighting)
+                    .expansion_particle_quads(&fx, enhanced_lighting, extra)
                     .iter()
                     .map(|q| {
                         fog_puff_prim(q.xy, q.uv, q.clut, q.tpage, q.rgb, q.ot_index, q.depth)
@@ -208,6 +208,12 @@ impl<'a> HostView<'a> {
     /// is empty and the frame stays retail-faithful. Both hosts append it to
     /// the field screen-effect pass beside [`Self::fog_prims`].
     pub fn beam_prims(&self, enhanced_lighting: bool) -> Vec<ScreenPrim> {
+        self.beam_prims_spanning(enhanced_lighting, 0)
+    }
+
+    /// [`Self::beam_prims`] for a widescreen view `extra` stage pixels wider
+    /// than the display each side.
+    pub fn beam_prims_spanning(&self, enhanced_lighting: bool, extra: i16) -> Vec<ScreenPrim> {
         let world = self.world;
         if !enhanced_lighting || world.expansion.map.is_none() {
             return Vec::new();
@@ -215,7 +221,7 @@ impl<'a> HostView<'a> {
         let Some(view) = self.follow_frame().field_view() else {
             return Vec::new();
         };
-        world.expansion_beam_prims(&world.field_fx_view(&view))
+        world.expansion_beam_prims(&world.field_fx_view(&view), extra)
     }
 
     /// This frame's actor drop shadows (`legaia_render_kernels::drop_shadow`,

@@ -155,6 +155,8 @@ impl PlayWindowApp {
             None
         };
         let generation_before = self.baka_surface.generation();
+        let extra = legaia_engine_camera::widescreen::stage_extra(self.view_widen());
+        self.baka_surface.set_view_extra(extra);
         if self.baka_surface.frame(read, fight).is_none() {
             self.baka_gpu = None;
             return;

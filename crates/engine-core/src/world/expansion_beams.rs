@@ -87,18 +87,21 @@ fn additive(xy: [(i16, i16); 4], colors: [[u8; 4]; 4], ot: u32, depth: [f32; 4])
     })
 }
 
-fn on_screen(xy: &[(i16, i16)]) -> bool {
+/// The draw-side screen box, `extra` stage pixels wider each side in a
+/// widescreen view.
+fn on_screen(xy: &[(i16, i16)], extra: i16) -> bool {
     let (x0, x1) = xy
         .iter()
         .fold((i16::MAX, i16::MIN), |(a, b), p| (a.min(p.0), b.max(p.0)));
     let (y0, y1) = xy
         .iter()
         .fold((i16::MAX, i16::MIN), |(a, b), p| (a.min(p.1), b.max(p.1)));
-    x1 >= -16 && x0 <= 336 && y1 >= -16 && y0 <= 256
+    x1 >= -16 - extra && x0 <= 336 + extra && y1 >= -16 && y0 <= 256
 }
 
 /// One beam's primitives through `view`; `floor` is the Y-down floor under
-/// its tile.
+/// its tile. `extra` widens the draw-side screen box by that many stage
+/// pixels each side (widescreen; `0` at 4:3).
 pub fn beam_prims(
     b: &BeamDef,
     frame: u64,
@@ -106,6 +109,7 @@ pub fn beam_prims(
     floor: i32,
     view: &FogView,
     sheet: Option<ParticleSheet>,
+    extra: i16,
 ) -> Vec<ScreenPrim> {
     let mut out = Vec::new();
     if b.intensity == 0 || b.color == [0, 0, 0] {
@@ -162,7 +166,7 @@ pub fn beam_prims(
                 continue;
             };
             let xy = [a.0, bb.0, c.0, d.0];
-            if !on_screen(&xy) || [a.1, bb.1, c.1, d.1].iter().all(|k| k[..3] == [0, 0, 0]) {
+            if !on_screen(&xy, extra) || [a.1, bb.1, c.1, d.1].iter().all(|k| k[..3] == [0, 0, 0]) {
                 continue;
             }
             let sz = a.3.max(c.3).max(0) as u32;
@@ -206,7 +210,7 @@ pub fn beam_prims(
                 continue;
             };
             let xy = [c.0, a.0, n.0, d.0];
-            if !on_screen(&xy) {
+            if !on_screen(&xy, extra) {
                 continue;
             }
             let sz = c.2.max(0) as u32;
@@ -246,7 +250,7 @@ pub fn beam_prims(
                 (px(cx - rad), px(cy + rad)),
                 (px(cx + rad), px(cy + rad)),
             ];
-            if !on_screen(&xy) {
+            if !on_screen(&xy, extra) {
                 continue;
             }
             out.push(fog_puff_prim(
@@ -271,8 +275,9 @@ pub fn beam_prims(
 impl World {
     /// This frame's pack-map light beams through `view`. Empty off a map,
     /// outside the field, or on a map with no `[[beams]]`. The hosts call
-    /// it only with enhanced lighting on.
-    pub fn expansion_beam_prims(&self, view: &FogView) -> Vec<ScreenPrim> {
+    /// it only with enhanced lighting on. `extra` widens the screen box by
+    /// that many stage pixels each side (a widescreen view).
+    pub fn expansion_beam_prims(&self, view: &FogView, extra: i16) -> Vec<ScreenPrim> {
         let Some(map) = self.expansion.map.as_ref() else {
             return Vec::new();
         };
@@ -290,6 +295,7 @@ impl World {
                 floor,
                 view,
                 map.particle_sheet,
+                extra,
             ));
         }
         out

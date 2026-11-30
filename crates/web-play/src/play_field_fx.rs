@@ -90,7 +90,10 @@ impl LegaiaRuntime {
                     lit,
                     legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
                 );
-                prims.extend(v.beam_prims(lit));
+                prims.extend(v.beam_prims_spanning(
+                    lit,
+                    legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
+                ));
                 prims
             })
             .unwrap_or_default()

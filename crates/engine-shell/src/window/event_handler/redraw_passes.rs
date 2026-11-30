@@ -1040,7 +1040,10 @@ impl PlayWindowApp {
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
         );
-        prims.extend(view.beam_prims(self.dynamic_lighting));
+        prims.extend(view.beam_prims_spanning(
+            self.dynamic_lighting,
+            legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
+        ));
         prims
     }
 

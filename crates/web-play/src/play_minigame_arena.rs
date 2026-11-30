@@ -854,6 +854,9 @@ impl LegaiaRuntime {
         let read =
             |i: usize| host.and_then(|h| h.index.entry_bytes(i as u32).ok().map(|b| b.to_vec()));
         let surface = &mut self.minigame_ui.baka_surface;
+        surface.set_view_extra(legaia_engine_camera::widescreen::stage_extra(
+            self.page_toggles.view_widen,
+        ));
         match surface.frame(read, fight) {
             Some(_) => surface.generation() as i32,
             None => -1,
