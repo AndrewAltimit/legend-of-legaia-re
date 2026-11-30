@@ -329,6 +329,70 @@ impl Sequencer {
         self.stop(spu);
     }
 
+    /// The voice records this sequence still owns, for the sequence that
+    /// opens on its slot next ([`Self::adopt_tail_records`]). Take them after
+    /// [`Self::close`]: a closed sequence's records are not cleared.
+    pub fn tail_records(&self, spu: &Spu) -> TailRecords {
+        let mut out = [None; crate::spu::NUM_VOICES];
+        for (voice, slot) in self.voice_note.iter().enumerate() {
+            if let Some(n) = slot
+                && let Some(stamp) = n.stamp
+                && spu
+                    .voices
+                    .get(voice)
+                    .is_some_and(|v| v.key_on_count() == stamp)
+            {
+                out[voice] = Some(VoiceNote {
+                    staged_wheel: None,
+                    staged_mix: None,
+                    ..*n
+                });
+            }
+        }
+        TailRecords(out)
+    }
+
+    /// Open on the slot a closed sequence left: its voice records become this
+    /// sequence's, and the attach's sequence-volume walk rebuilds them.
+    ///
+    /// Retail's records are per voice, not per sequence. `SsSeqClose`
+    /// (`FUN_80061D18`) puts the owned voices to `(0, 0)` and keys them off
+    /// (`FUN_800684CC`) but leaves each record's owner halfword (`+0x10`) as
+    /// it stands, and `SsSeqOpen` (`FUN_80062340`) hands the next BGM the
+    /// first free slot - the one just closed, so the same owner key. The
+    /// re-attach `FUN_80026478` sets the sequence volume (`FUN_8002657C`),
+    /// whose walk `FUN_80067E9C` matches records by owner alone and rebuilds
+    /// their volume from the record's velocity, keyed pan and tone through
+    /// the bank now open on the record's VAB id: the new song's. So an old
+    /// note's release still running at the attach sounds again, and the new
+    /// song's CC7 / CC10 on the same program moves it (`FUN_8006861C`). A
+    /// retail run that pokes track `2020` and then `2001` from
+    /// `retock_field_card_boot` shows two of `2020`'s notes (program `0`,
+    /// keys `60` / `61`) at `(0, 0)` from the close, their envelopes near
+    /// `27000` at the attach `61` vsyncs later, then at `2150` a side three
+    /// vsyncs on and ringing about `80` vsyncs into the new song.
+    ///
+    /// PORT: FUN_80067E9C (its owner match across a close and an open)
+    /// REF: FUN_80061D18, FUN_80062340, FUN_80026478
+    pub fn adopt_tail_records(&mut self, tails: &TailRecords, spu: &Spu) {
+        let mut adopted = false;
+        for (voice, rec) in tails.0.iter().enumerate() {
+            let Some(n) = rec else { continue };
+            if self.voice_note[voice].is_some()
+                || !n
+                    .stamp
+                    .is_some_and(|s| spu.voices.get(voice).is_some_and(|v| v.key_on_count() == s))
+            {
+                continue;
+            }
+            self.voice_note[voice] = Some(*n);
+            adopted = true;
+        }
+        if adopted {
+            self.master_vol_dirty = true;
+        }
+    }
+
     /// Every voice the sequence's records still own to `(0, 0)`: the walk goes
     /// by the voice records, so a tail already releasing goes silent with the
     /// held notes.

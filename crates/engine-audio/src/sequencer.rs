@@ -137,6 +137,28 @@ struct VoiceNote {
     staged_mix: Option<(i16, i16)>,
 }
 
+/// The voice records a closed sequence leaves on its slot
+/// ([`Sequencer::tail_records`], [`Sequencer::adopt_tail_records`]).
+#[derive(Debug, Clone, Copy)]
+pub struct TailRecords([Option<VoiceNote>; crate::spu::NUM_VOICES]);
+
+impl TailRecords {
+    /// No record left.
+    pub const fn none() -> Self {
+        Self([None; crate::spu::NUM_VOICES])
+    }
+
+    /// How many voices hold a record.
+    pub fn len(&self) -> usize {
+        self.0.iter().flatten().count()
+    }
+
+    /// No voice holds a record.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 /// Active note tracker: `(channel, key, voice)` so a NoteOff can find the
 /// voice that was started for the matching NoteOn.
 #[derive(Debug, Clone, Copy)]
