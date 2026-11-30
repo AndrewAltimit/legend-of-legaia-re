@@ -1,0 +1,461 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; runtime architecture</div>
+  <h1>Engine runtime architecture: the tick, the frame model and what a frame costs</h1>
+  <p class="lede">The reference depth on how the port runs a frame: who owns what, what a tick does, how <code>World</code> is laid out, the frame model, and the field frame-cost model that decides how many display refreshes a game frame spans. Read the <a href="engine.html">engine tour</a> first; it explains the frame model in plain words and carries the <a href="engine.html#fidelity-and-enhancements">fidelity and enhancements</a> table. The crates and their layering are on <a href="engine-internals.html">engine internals</a>.</p>
+</header>
+
+<section class="doc-section" id="runtime-architecture">
+  <h2>The engine at runtime</h2>
+  <p>This part follows data and control through a running engine: who owns the simulation, what one step of it does, how a host gets from its display&rsquo;s refresh to those steps, and how the port decides which of them advance the game. The tour&rsquo;s <a href="engine.html#runtime-architecture">runtime figure</a> draws the ownership chain; the tables here name what it leaves out.</p>
+  <h3 id="who-owns-what">Who owns what</h3>
+  <ol class="seq">
+    <li><p>The <code>legaia-engine</code> binary (or a browser page) owns one <code>BootSession</code> (<code>engine-session</code>), which holds the scene host, the per-frame order around its tick and the BGM director <code>AudioDirector</code>.</p></li>
+    <li><p><code>BootSession</code> drives the <code>ModeSeat</code> (<code>engine-mode</code>), the port&rsquo;s copy of the game&rsquo;s mode word. The mode and its sub-id resolve to the <code>SceneMode</code> the world runs under.</p></li>
+    <li><p><code>BootSession</code> ticks the <code>SceneHost</code> (<code>engine-scene-host</code>), which owns the <code>World</code> and the scene&rsquo;s decoded assets, <code>SceneResources</code> (<code>engine-scene</code>).</p></li>
+    <li><p><code>SceneHost</code> ticks <code>World</code> (<code>engine-core</code>). <code>World</code> drives each VM through the host trait <code>engine-core</code> implements over it for that VM.</p></li>
+    <li><p>Presentation hangs off the side. <code>SceneResources</code> feeds the <code>Renderer</code> (<code>engine-render</code>: wgpu plus a software PSX VRAM) with a per-frame upload; the <code>AudioDirector</code> hands sequences to the SsAPI <code>Sequencer</code>, which hands samples to the SPU mixer (both <code>engine-audio</code>).</p></li>
+  </ol>
+  <p>A <strong>VM</strong> here is an interpreter for one of the game&rsquo;s bytecode languages, or a state machine ported from one of its dispatch routines. Each sees the game only through a trait, so the VM crates carry no GPU, audio or <code>World</code> dependency:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>VM</th><th>Crate</th><th>Size</th><th>Host trait over <code>World</code></th></tr></thead>
+    <tbody>
+      <tr><td>Window-widget VM</td><td><code>engine-vm</code></td><td>13 ops</td><td><code>Host</code></td></tr>
+      <tr><td>Field VM</td><td><code>engine-vm</code></td><td>43 ops</td><td><code>FieldHost</code></td></tr>
+      <tr><td>Move VM</td><td><code>engine-vm</code></td><td>71+61 ops</td><td><code>MoveHost</code></td></tr>
+      <tr><td>Effect VM</td><td><code>engine-vm</code></td><td>&ndash;</td><td><code>EffectHost</code></td></tr>
+      <tr><td>Motion VMs</td><td><code>engine-motion-vm</code></td><td>two per-actor VMs</td><td>&ndash;</td></tr>
+      <tr><td>Battle action SM</td><td><code>engine-battle-vm</code></td><td>state machine</td><td><code>BattleActionHost</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>World</code> (<code>crates/engine-core/src/world.rs</code>) owns the actor table, battle context, effect pool, field-VM context + bytecode + PC, per-actor move-VM bytecode buffers and RNG state; <code>engine-core</code> implements each VM&rsquo;s host trait over it.</p>
+  <p>The field VM&rsquo;s <code>FieldHost</code> declares no method of its own: it is the umbrella over fourteen supertraits, one per concern (<code>engine-vm/src/field/host/</code>).</p>
+  <h3 id="what-a-tick-does">What one tick does</h3>
+  <p>A <strong>tick</strong> is one call of <code>World::tick</code>, and it stands for one retail vsync: one sixtieth of a second, the interval at which the console&rsquo;s display starts a new picture. It runs three things in order:</p>
+  <ol class="seq">
+    <li><p><strong>The effect pool.</strong></p></li>
+    <li><p><strong>The per-actor move-VM ticks,</strong> for active actors with bytecode loaded.</p></li>
+    <li><p><strong>The mode-specific top-level VM:</strong> the battle-action state machine in <code>Battle</code>, a field-VM step in <code>Field</code> / <code>Cutscene</code>.</p></li>
+  </ol>
+  <p>Under <code>SceneMode::Menu</code> the effect pool and the move-VM pass are skipped as well: retail&rsquo;s CARD mode runs no master frame driver, so nothing on the actor lists advances while the pause menu owns the frame (<code>legaia_engine_mode::mode::runs_master_frame_driver</code>).</p>
+
+  <h3 id="how-world-is-laid-out">How <code>World</code> is laid out</h3>
+  <p><code>World</code> keeps the VM contexts, the actor table and the scene-flow latches as direct fields. Everything else is one plain-data sub-struct per subsystem, reached as <code>world.&lt;group&gt;.&lt;field&gt;</code> (<code>world.party.money</code>, <code>world.battle.command</code>):</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Group</th><th>Holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>party</code></td><td>Roster, active party and leader, money, the item bag (retail&rsquo;s 256-slot array and its active window), ability masks, tactical arts, level-up tracking, save extensions, name entry.</td></tr>
+      <tr><td><code>battle</code></td><td>Per-seat stat arrays, command and submenu sessions, flow and round state, tutorial, intro transition, buffs, hit and effect queues, end-of-battle latches.</td></tr>
+      <tr><td><code>encounters</code>, <code>seru</code>, <code>casting</code></td><td>Encounter session and scripted arms; capture log, registry and shiny rolls; the summon / cast-module / move-FX scene graph.</td></tr>
+      <tr><td><code>terrain</code>, <code>locomotion</code>, <code>props</code>, <code>npcs</code></td><td>Walkability, zones and floor heights; player movement gates and deltas; prop colliders and walk-touch; NPC positions, routes, motions and dialog bindings.</td></tr>
+      <tr><td><code>field_vm</code>, <code>dialog</code>, <code>cutscene</code></td><td>Per-record script channels and helper contexts; the dialog panel and inline runner; narration, timeline, caption overlays, the FMV hand-off.</td></tr>
+      <tr><td><code>world_map</code>, <code>carriers</code></td><td>The overworld controller and entity state machines; field-scene carriers.</td></tr>
+      <tr><td><code>minigames</code>, <code>shops</code>, <code>menu</code>, <code>board</code></td><td>Minigame sessions and wallet; shop and prize-exchange sessions; pause-menu tables and warp requests; the op-<code>0x49</code> tile board.</td></tr>
+      <tr><td><code>camera</code>, <code>presentation</code>, <code>ambient</code></td><td>Camera snapshot, ease and register file; fades, tints and cinematic bars; CLUT cyclers, the VDF pulse, VRAM moves.</td></tr>
+      <tr><td><code>audio</code>, <code>move_vm</code>, <code>clock</code></td><td>BGM and SFX cue slots and battle cue queues; move-VM pools and globals; the frame-step factor, vsync accumulators and tick counters.</td></tr>
+      <tr><td><code>tables</code>, <code>flags</code>, <code>toggles</code></td><td>Disc-parsed static tables; story and system flag words; engine behaviour toggles.</td></tr>
+      <tr><td><code>script_actors</code>, <code>fog</code>, <code>fog_volume</code></td><td>Scripted arcs, the NPC height channel and attached lights; the fog-particle pool; the volumetric-fog enhancement.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>An engine that wants a different storage layout implements the per-VM host traits itself; <code>World</code> is the default implementation, not a requirement of the VMs.</p>
+
+  <h3 id="the-mode-seat">The mode seat</h3>
+  <p>The game is always in exactly one <strong>mode</strong> (field, battle, the pause menu, a movie), and the mode decides which handler runs each frame. The port keeps that word where retail keeps it.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The outermost dispatch level is the 28-entry mode table at <code>0x8007078C</code>, indexed by <code>_DAT_8007B83C</code>.</dd>
+    <dt class="rpe-port">Port</dt><dd><code>ModeSeat</code> is the port of that level. <code>SceneMode</code> stays the scene sessions&rsquo; state and is reconciled with the word once per frame.</dd>
+  </dl>
+  <p>It is a seat rather than a mirror because the session writes it where retail&rsquo;s code stores that word - field entry through <code>MAIN INIT</code>, the pause menu through <code>CARD INIT</code> - and each entry returns the INIT column&rsquo;s staging plan before the seat performs the mode&rsquo;s own hand-off store.</p>
+  <p>It also runs the transition edge, whose observable half is the pad-edge swallow.</p>
+  <p>The reconciliation from the word to <code>SceneMode</code> has a lossy direction (five minigames share <code>OTHER MODE</code>), which is closed by staging the warp sub-id beside it.</p>
+  <p>The <a href="boot.html">boot</a> page describes the mode table itself and the port&rsquo;s seat at it.</p>
+
+  <h3 id="the-frame-model">The frame model: from a display frame to a tick</h3>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>One <code>World::tick</code> is one retail vsync, and retail runs one sim step per vsync without ever catching up: a slow frame makes a slow game.</dd>
+    <dt class="rpe-port">Port</dt><dd>The hosts render at the display&rsquo;s refresh instead, so the engine owns the rules that turn display frames into ticks, in <code>engine-field::frame_step</code> (over the <code>FrameStepWorld</code> seat <code>World</code> implements, so the rules name no <code>World</code>), and every host calls them rather than spelling them out.</dd>
+  </dl>
+  <p>The rules live in the engine because each host owns a display loop of its own (winit&rsquo;s redraw natively, <code>requestAnimationFrame</code> on a page), and two spellings of one rule drift without a diff showing it. One display frame runs in this order:</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 700 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One display frame. The host hands the wall time since its last frame to SimStepper::drain, which returns zero to four ticks. For each tick the host runs camera_before_world_tick, then World::tick through SceneHost::tick, then camera_after_world_tick. World::tick runs the effect pool, then the move-VM tick of each active actor, then the mode's top-level VM. After the ticks the host draws, reading the latest tick's move-VM strips from MoveVmGlobals::strip_frame.">
+      <defs><marker id="ei-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="10" y="20" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="110" y="44">host display frame</text><text class="dg-sub" x="110" y="62">wall time since the last one</text>
+      <rect class="dg-node" x="250" y="20" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="350" y="44">SimStepper::drain</text><text class="dg-sub" x="350" y="62">whole 1/60 s ticks, 0 to 4</text>
+      <rect class="dg-node-accent" x="490" y="20" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="590" y="44">draw</text><text class="dg-sub" x="590" y="62">MoveVmGlobals::strip_frame</text>
+      <rect class="dg-group" x="4" y="124" width="692" height="250" rx="6"/>
+      <text class="dg-edge-label" x="16" y="362">run once for each tick the drain returns</text>
+      <rect class="dg-node" x="10" y="150" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="110" y="174">camera_before_world_tick</text><text class="dg-sub" x="110" y="192">publish the compass azimuth</text>
+      <rect class="dg-node-ok" x="250" y="150" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="350" y="174">World::tick</text><text class="dg-sub" x="350" y="192">through SceneHost::tick</text>
+      <rect class="dg-node" x="490" y="150" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="590" y="174">camera_after_world_tick</text><text class="dg-sub" x="590" y="192">op 0x45, globals, entry reset</text>
+      <rect class="dg-node" x="250" y="224" width="200" height="30" rx="4"/><text class="dg-sub" x="350" y="244">1  effect pool</text>
+      <rect class="dg-node" x="250" y="262" width="200" height="30" rx="4"/><text class="dg-sub" x="350" y="282">2  move-VM ticks</text>
+      <rect class="dg-node" x="250" y="300" width="200" height="30" rx="4"/><text class="dg-sub" x="350" y="320">3  the mode&#39;s top-level VM</text>
+      <path class="dg-edge" d="M210 48 L248 48" marker-end="url(#ei-arrow)"/>
+      <path class="dg-edge" d="M350 76 L350 100 L110 100 L110 148" marker-end="url(#ei-arrow)"/>
+      <path class="dg-edge" d="M210 178 L248 178" marker-end="url(#ei-arrow)"/>
+      <path class="dg-edge" d="M450 178 L488 178" marker-end="url(#ei-arrow)"/>
+      <path class="dg-edge" d="M590 150 L590 78" marker-end="url(#ei-arrow)"/>
+      <path class="dg-edge-dim" d="M350 206 L350 224"/>
+      <text class="dg-edge-label" x="230" y="94" text-anchor="middle">0 to 4 ticks</text>
+      <text class="dg-edge-label" x="580" y="108" text-anchor="end">after the last tick</text>
+    </svg>
+    <figcaption>The host owns the top row; the engine owns the rules in it and everything in the band. A display frame on which the drain returns no tick redraws the previous tick&rsquo;s state.</figcaption>
+  </figure>
+  <ol class="seq">
+    <li><p><strong>Drain wall time into ticks.</strong> The host hands <code>SimStepper::drain</code> the wall time since its previous display frame. The stepper returns the whole 1/60 s ticks that have elapsed and carries the remainder, so a 120 or 144 Hz display runs the world at retail speed and a 30 Hz one runs two ticks a frame.</p>
+    <p>It returns at most four ticks a frame (<code>MAX_BACKLOG_TICKS</code>), and a backlog past four is dropped, not carried. A stall (a hidden tab, a shader compile, a debugger break) therefore costs wall time instead of returning as a burst of catch-up ticks: the nearest a host can come to retail&rsquo;s &ldquo;a slow frame is a slow game&rdquo;.</p></li>
+    <li><p><strong>Before each tick, publish the camera.</strong> <code>camera_before_world_tick</code> publishes the compass azimuth that the d-pad remap reads, before the tick that reads it. A host with a heading the engine camera cannot know (VR first-person gaze, the page&rsquo;s debug orbit) passes its own.</p></li>
+    <li><p><strong>Tick the world.</strong> <code>SceneHost::tick</code> calls <code>World::tick</code>, which runs <a href="#what-a-tick-does">the effect pool, the move-VM pass and the mode&rsquo;s top-level VM</a>.</p></li>
+    <li><p><strong>After each tick, settle the camera.</strong> <code>camera_after_world_tick</code> routes the tick&rsquo;s op-<code>0x45</code> camera events into the controller, advances the camera globals, and on a scene entry runs the reset (<code>FUN_80025C24</code>) so the departing scene&rsquo;s shot cannot leak into the next.</p></li>
+    <li><p><strong>Draw.</strong> The host renders the state the last tick left. The move-VM&rsquo;s <code>0x2C</code> strips it draws come from <code>MoveVmGlobals::strip_frame</code>: the latest tick&rsquo;s, held across idle redraws and replaced when the next tick starts.</p></li>
+  </ol>
+  <p>Everything that advances in retail-frame time counts ticks, never redraws.</p>
+  <p>The three rules, with the kernel each lives in:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Rule</th><th>Kernel</th><th>What it pins</th></tr></thead>
+    <tbody>
+      <tr><td>Ticks per display frame</td><td><code>SimStepper::drain</code></td><td>Whole 1/60 s ticks with the remainder carried, at most four a frame; a backlog past four is dropped, not carried.</td></tr>
+      <tr><td>Camera around the world tick</td><td><code>camera_before_world_tick</code> / <code>camera_after_world_tick</code></td><td>The compass azimuth the d-pad remap reads is published before the tick that reads it; op-<code>0x45</code> routing, the globals advance and the scene-entry reset (<code>FUN_80025C24</code>) follow it.</td></tr>
+      <tr><td>Move-VM strips on screen</td><td><code>MoveVmGlobals::strip_frame</code></td><td>The latest tick&rsquo;s <code>0x2C</code> strips, held across idle redraws and replaced when the next tick starts.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="provenance">Kernels: <code>crates/engine-field/src/frame_step.rs</code> (<code>SimStepper</code>, <code>FrameStepWorld</code>, <code>camera_before_world_tick</code>, <code>camera_after_world_tick</code>); <code>MoveVmGlobals::strip_frame</code> in <code>engine-field</code>. Scene-entry reset: <code>FUN_80025C24</code>.</p>
+  <h4 id="frames-that-do-not-tick-the-world">Frames that do not tick the world</h4>
+  <p>The pause menu, the name-entry prompt and a movie consume a frame&rsquo;s ticks without ticking the world; under the pause menu that is retail&rsquo;s own shape, since the CARD mode handler runs no master frame driver.</p>
+  <p>Under a shop both hosts skip the whole tick tail as well - the field overlay is swapped out in retail - and keep only the menu session and the SFX scheduler step, as retail&rsquo;s mode-<code>0x17</code> handler does; see <a href="../tooling/host-drift.html">host-drift</a>.</p>
+  <h4 id="the-adaptive-frame-step">The adaptive frame step is a different quantity</h4>
+  <p>Retail&rsquo;s adaptive frame step (<code>DAT_1F800393</code>) is a different quantity: the number of vsyncs per <em>game</em> tick.</p>
+  <p>The tick of the sections above is a vsync. A <strong>game tick</strong> is slower: retail runs its per-actor passes once every few vsyncs, and how many is the <strong>frame step</strong>. A scene whose frames take longer runs at a larger step. The rest of Part 2 is about reproducing that number.</p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd><p>Retail measures it - <code>FUN_80016B6C</code> steps by the longest of its last sixteen frame times over the floor <code>DAT_8007B9D8</code>, which the field init stores as <code>2</code> for a field scene and a world map alike.</p><p>A world map, whose walked frames cost more than two fields, runs at <code>3</code> on cost alone, and the engine prices its frames as it prices a field&rsquo;s (<a href="#a-kingdom-overworlds-frame">below</a>).</p><p>A field scene costs what it draws, and about a quarter of the library&rsquo;s field states run at <code>3</code> on cost alone (<code>son</code>, <code>stone</code>, <code>kor3</code>, <code>uru2</code>, <code>concnow</code>, <code>jou</code>, <code>teien</code>, <code>bubu2</code>, <code>koin1</code>).</p></dd>
+    <dt class="rpe-port">Port</dt><dd><p>The engine has no frame time to measure, so it prices each field frame off engine state (<a href="#the-field-frame-cost-model">the field frame-cost model</a>) and runs the ported law on that price.</p><p>A harness standing the engine on a capture hands it the capture&rsquo;s step, or its whole frame-time ring (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>).</p></dd>
+  </dl>
+  <p>Three terms from here on. An <strong>hblank</strong> is the unit retail measures a frame&rsquo;s time in: one scanline of the display, 263 to a vsync. The <strong>pacer</strong> is retail&rsquo;s routine <code>FUN_80016B6C</code>, which keeps the last sixteen frame times in a <strong>ring</strong> and picks the step from the longest. A <strong>rung</strong> is a threshold of that law: a frame time past <code>0x1FE</code> hblanks steps at <code>3</code>, and one past <code>0x2D0</code> at <code>4</code>.</p>
+  <p>The step changes how often the per-actor passes run, never how many vsyncs a second of play contains, so it does not enter the host frame loop.</p>
+  <h4 id="minigame-floors">The minigame screens&rsquo; own floors</h4>
+  <p>Three minigame screens install a floor of their own:</p>
+  <ul class="bullets">
+    <li>The Muscle Dome hub runs at its <code>2</code> (<a href="minigame-muscle-dome.html">Muscle Dome</a>) in the port.</li>
+    <li>The dance hall runs at its <code>3</code> (<a href="minigame-dance.html">dance</a>) in the port.</li>
+    <li>The fishing pond runs the resolver&rsquo;s law over its <code>2</code> on a per-phase price of each frame, <code>3</code> on the shore and through a reeled wait and the fight, <code>2</code> with the line idle (<a href="minigame-fishing.html">fishing</a>). A roll made once a game tick comes as often as retail&rsquo;s.</li>
+    <li>The Baka Fighter cabinet&rsquo;s floor is <code>1</code>, and its step is the law over each frame&rsquo;s price: a duel frame&rsquo;s work holds <code>1</code>, and the announcer&rsquo;s lines, whose CD polls take two thirds of PCSX-Redux&rsquo;s CPU, take the round&rsquo;s intro and the duel&rsquo;s opening to <code>3</code> and the KO to <code>4</code> (<a href="minigame-baka-fighter.html">Baka Fighter</a>). The polls follow the battle&rsquo;s CD timing knob.</li>
+  </ul>
+
+  <h3 id="the-field-frame-cost-model">The field frame-cost model</h3>
+  <p>Retail&rsquo;s frame step follows how long a frame took, and the port has no retail frame time to read. So the port counts what a field frame draws and ticks, turns the counts into a price in hblanks, and runs retail&rsquo;s step law on the price. This entry covers the counts, the fitted pricing, how it scores against retail captures, and the cases the price has to get right: objects the draw never reaches, the opening&rsquo;s long frames, and a frame priced off its own draw.</p>
+  <p>The measurements below come from two kinds of capture. A <strong>state</strong> is an emulator save state of retail, named for its scene (<code>son</code>, <code>stone</code>, <code>town01</code>); a <strong>film</strong> is a frame-by-frame recording of retail playing on from a state (<a href="../tooling/walk-film.html">walk film</a>). Scene names such as <code>son</code> are the disc&rsquo;s own labels.</p>
+  <h4 id="what-the-model-counts">What the model counts</h4>
+  <p><code>World::field_frame_features</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-core/src/world/field_frame_cost.rs"><code>field_frame_cost</code></a>) counts what the frame&rsquo;s render passes walk, through the ported retail gates and the cull view the follow camera publishes:</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Count</th><th>Gate</th></tr></thead>
+    <tbody>
+      <tr><td>Decoration primitives</td><td>the decoration pass <code>FUN_801F7088</code>&rsquo;s per-cell gate (<code>ViewCells::decoration_visible</code>) over the scene&rsquo;s terrain draws</td></tr>
+      <tr><td>Ground cells</td><td>the ground emitter <code>FUN_801F6D48</code>&rsquo;s window over the <code>.MAP</code> grid&rsquo;s walk-visible (<code>0x1000</code>) cells</td></tr>
+      <tr><td>Placed-object primitives</td><td>the placed objects retail&rsquo;s draw walk reaches (<a href="#the-placed-objects-the-draw-walk-reaches">below</a>): an actor holds it, the actor cull <code>FUN_801D79E8</code> passes it at its base, and its origin clears the walk&rsquo;s near reject</td></tr>
+      <tr><td>Placement NPCs</td><td>the same cull at each NPC&rsquo;s position</td></tr>
+      <tr><td>Decoration loop cells</td><td>the cells the decoration pass&rsquo;s loop visits over its pre-clamp span (<code>ViewCells::span</code>), each a gate test whether it draws or not</td></tr>
+      <tr><td>Fog records, fog half-sheets, ambient parts</td><td>the live counts of the fog pool and the ambient move-VM parts, and the half-sheets the last fog walk emitted past its screen cull (<code>FUN_8003F86C</code>)</td></tr>
+      <tr><td>Cycler uploads and texels</td><td>the mode-3 parts whose gate <code>+0x9C</code> already reads past <code>1</code>, so the arm runs <code>FUN_80019D50</code> on the frame&rsquo;s tick, with the non-zero and zero texels of each part&rsquo;s capture</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="the-fitted-prices">The fitted prices</h4>
+  <p>Two models price these counts: the derived per-unit table, the default (<a href="#the-derived-field-frame-cost-model">below</a>), and the fitted <code>field_frame_cost</code>, which <code>LEGAIA_DERIVED_FRAME_COST=0</code> restores.</p>
+  <p><code>field_frame_cost</code> prices the frame as <code>33</code> hblanks plus about:</p>
+  <ul class="bullets cols-2">
+    <li><code>0.091</code> a decoration primitive</li>
+    <li><code>0.054</code> a decoration loop cell</li>
+    <li><code>0.158</code> a ground cell</li>
+    <li><code>0.118</code> a placed-object primitive</li>
+    <li><code>24.8</code> an NPC</li>
+    <li><code>0.2</code> a fog record</li>
+    <li><code>0.006</code> a fog half-sheet</li>
+    <li><code>1.39</code> an ambient part</li>
+  </ul>
+  <p>To those it adds each CLUT-cell cycler that uploads on the frame&rsquo;s tick at the recolour&rsquo;s measured cost (below). The price is computed in integer arithmetic so every host prices alike.</p>
+  <p>Every other weight is fitted, starting from the frame profile (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_frame_profile.lua"><code>autorun_field_frame_profile.lua</code></a>, inclusive cycles per routine).</p>
+  <p>Over <code>son</code>, <code>retock</code>, <code>kor3</code>, <code>stone</code>, <code>bubu2</code>, <code>jou</code>, <code>doman</code>, <code>korb2</code> and <code>town01</code> the decoration pass <code>FUN_801F7088</code> less its ground emitter spends <code>0.10</code> hblanks a primitive and <code>0.069</code> a loop cell (within <code>20</code> hblanks on every state), the actor draw pass <code>FUN_8001D140</code> about <code>23</code> an NPC and <code>0.125</code> a placed-object primitive, the ground emitter <code>FUN_801F6D48</code> about <code>0.16</code> a cell, and the fog walk <code>FUN_8003F3FC</code> <code>10..15</code> hblanks a frame whatever the pool holds.</p>
+  <p>The weights then climb from there on how many measured frames land on retail&rsquo;s rung of the step law: the frames of the PCSX-Redux walk films (their <code>frame_cost</code> and <code>step</code> columns) and the sixteen-sample ring of every retail library field state.</p>
+  <aside class="callout callout-trap">
+    <p class="callout-title">The price is not capped</p>
+    <p>A frame priced past the <code>0x2D0</code> rung is a spike: the pacer stores <code>0x2BC</code> for it and steps that frame at <code>4</code> (<code>0x8001709C</code>, <code>0x800170F8</code>), as retail runs <code>concend</code> on every frame of its film.</p>
+  </aside>
+  <h4 id="how-the-fitted-model-scores">How the fitted model scores</h4>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ci/field-cost-films.py"><code>field-cost-films.py</code></a> scores it (<a href="../tooling/walk-film.html#the-frame-cost-gates">walk film</a>). Over the fit films the step agrees with retail on <code>11107</code> of <code>11164</code> measured frames, over the held-out films on <code>1586</code> of <code>1602</code>, and on <code>133</code> of the <code>139</code> field states&rsquo; rings.</p>
+  <p>In play (a film with no anchor) the engine&rsquo;s own step agrees on <code>29878</code> of <code>30131</code> film vsyncs: <code>son</code> runs at <code>3</code> as retail does (<code>613</code> hblanks, priced <code>524</code>), and so does <code>korb3_field_walk</code>.</p>
+  <p>Most of the film misses are <code>doman_field_card_boot</code>&rsquo;s (<code>88</code> of <code>139</code>). Retail&rsquo;s frames there climb from <code>447</code> to <code>510</code> hblanks and cross the <code>0x1FE</code> rung <code>240</code> vsyncs in; the model prices them <code>493..534</code>, <code>14</code> of it the scene&rsquo;s CLUT-cell cycler uploads, and crosses <code>133</code> vsyncs in.</p>
+  <p>Two Mednafen states read worse, and on one of them the emulators part.</p>
+  <p><code>rim_elm_zoom_intro</code> (the New Game opening&rsquo;s town01 shot) holds <code>694</code> hblanks at step <code>3</code> on Mednafen; the same shot played forward on PCSX-Redux from <code>s2_rimelm_town01</code> (<code>autorun_story_forward.lua</code> checkpoints at its eye <code>-164..1735, 74..116, 31751..32100</code>) costs <code>805</code> to <code>815</code> on every frame over <code>500</code> vsyncs and steps <code>4</code>, which is what the model prices (<code>794</code>).</p>
+  <p>The profile parts agree with the counts there: the decoration pass <code>334</code> against the law&rsquo;s <code>308</code>, the ground emitter <code>145</code> against <code>150</code>, the draw pass <code>305</code> against <code>349</code>.</p>
+  <p>Mednafen reads heavy field frames cheaper than PCSX-Redux in general, <code>.86..0.90</code> of it (<code>vahn_walks_out</code>&rsquo;s shot <code>426</code> against PCSX-Redux&rsquo;s <code>471..480</code>, <code>ending_vignette_fullscreen</code> <code>503</code>), and light ones level (<code>mei_house_inside</code> <code>171</code> on both), the CPU split of <a href="battle-stage-camera.html">battle-stage-camera</a>.</p>
+  <p>The fit&rsquo;s films are PCSX-Redux&rsquo;s, so its prices sit on that scale.</p>
+  <p>The two CPUs&rsquo; rules and where they part are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/emulator-timing.md#where-the-two-cpus-part">emulator timing</a>; a field GPU term (<code>WorldToggles::field_gpu_cost_step</code>, off by default) takes <code>max(price, gpu of the table the window drew last)</code> for a Mednafen- or hardware-scale run.</p>
+  <p><code>vahn_walks_out</code> priced <code>579</code> on the tile cull alone, where PCSX-Redux steps it at <code>2</code> (<code>471..480</code>): the decoration and ground terms land on the profile (<code>196</code> and <code>85</code> against the law&rsquo;s <code>197</code> and <code>94</code>), and the <code>1895</code> placed-object primitives the cull passed held <code>616</code> the draw walk never reaches.</p>
+  <p>Counted as retail&rsquo;s walk decides them, the shot holds <code>1279</code> and prices <code>506</code>, at step <code>2</code>.</p>
+
+  <h4 id="the-placed-objects-the-draw-walk-reaches">The placed objects the draw walk reaches</h4>
+  <p>A placed object past the tile cull costs its primitives only if the actor-list draw walk <code>FUN_8001ADA4</code> reaches them. Two things stop it before any primitive is transformed:</p>
+  <ul class="bullets">
+    <li><strong>No actor.</strong> A bound placement whose spawn prologue parked its actor at the off-map hide box (<code>0x3FC0, 0x3FC0</code>) or retired it, and a window-owned placement the window list the last re-centre planned (<code>FUN_801D7B50</code>) does not hold. The <code>.MAP</code> table says where an object can stand; the actor lists say where one does.</li>
+    <li><p><strong>The near reject.</strong> The walk transforms every actor&rsquo;s origin (<code>RTPS</code> at <code>0x8001AE20</code>, view-space result into <code>+0x2C..+0x34</code>), and the static arm (draw kind <code>5</code>, <code>0x8001B1A8</code>) skips an object whose depth is under <code>0xA0</code> unless <code>+0x52 &amp; 0x20</code>; the posed arm (kind <code>1</code>, <code>0x8001AE94</code>) under <code>0xA1</code>.</p><p>A skipped object costs its origin&rsquo;s transform and nothing else. The screen-box probe <code>FUN_8001B73C</code> that follows decides nothing for a placed object, since no window placement carries the flag (<code>+0x10 &amp; 4</code>) that acts on its result.</p></li>
+  </ul>
+  <p>A Mednafen capture of <code>vahn_walks_out</code> lists the <code>town01</code> actors: the four cliff sections at <code>(1408..5632, 0, 960)</code> stand at depths <code>-9999..-3731</code> and are dropped, the house at <code>7305</code> draws, and four bound props the table places at <code>(2752..4288, 5568..6080)</code> have no actor at all; the engine&rsquo;s integer camera (<code>field_frame_cost::placed_cull_gte</code>, the matrix <code>FUN_800172C0</code> builds from the published camera globals) reproduces each depth exactly.</p>
+  <p><code>WorldToggles::field_cost_placed_walk</code> (on; <code>LEGAIA_FIELD_COST_PLACED_WALK=0</code> counts the tile cull alone) holds it.</p>
+  <p>Over the fitted model&rsquo;s films the step agrees on the same frames, the state rings on <code>133</code> of <code>139</code> (<code>vahn_walks_out</code> joins), the state prices sit closer to their rings (rms <code>64.9</code> to <code>62.8</code> hblanks), and the engine&rsquo;s own step moves on one of <code>37500</code> film vsyncs; no weight moved.</p>
+  <p>What the walk then spends per primitive still varies with the view, since retail rejects primitive by primitive in the GTE.</p>
+  <p>The scene entry builds the static half (<code>field_cost_table</code> in <code>engine-scene-host</code>&rsquo;s field entry: every terrain draw and placed object with its pack mesh&rsquo;s primitive count, each placement slot&rsquo;s spawn mesh size, and the ground bits).</p>
+  <p>The pacer&rsquo;s ring starts every scene empty, and so does a field the world comes back to: the mode transition <code>FUN_80016230</code> zeroes all sixteen entries on every mode change (<code>0x80016234..0x80016274</code>).</p>
+  <h4 id="overworlds-and-what-the-model-prices">Overworlds, and which frames are priced at all</h4>
+  <p>A kingdom overworld (<code>map01..map03</code>) has a table of its own (<a href="#a-kingdom-overworlds-frame">below</a>).</p>
+  <p>Retail&rsquo;s step there follows the same law over a world-map frame&rsquo;s own time: the walked <code>map01..map03</code> frames cost <code>562..719</code> and run at <code>3</code>, <code>map03</code>&rsquo;s heaviest spill past <code>0x2D0</code> on about one frame in six, a scripted pan over <code>map01</code> (<code>s2_rimelm_town01</code>, <code>416</code>) runs at <code>2</code>, and the Genesis Tree&rsquo;s revival rings (<code>map01_tree_revival_cutscene</code>) push every frame past <code>0x2D0</code> and run at <code>4</code>.</p>
+  <p>The model prices a field or cutscene frame, and a kingdom overworld&rsquo;s under <code>WorldToggles::world_map_frame_cost</code> (on; <code>LEGAIA_WORLD_MAP_FRAME_COST=0</code> keeps the overworld at the pin of <code>3</code>); a minigame screen or a battle drops its price.</p>
+  <p><code>WorldToggles::field_frame_cost</code> holds it, on by default on both hosts; <code>LEGAIA_FIELD_FRAME_COST=0</code> runs the native session on the floor. A timing model, not a fidelity knob, so <code>pin_retail</code> leaves it alone.</p>
+  <h4 id="there-is-no-load-frame-to-model">There is no load frame to model</h4>
+  <p>There is no load frame to model.</p>
+  <p>A PCSX-Redux film across each load reads the cleared ring and then the scene&rsquo;s own cost: <code>doman_arrival_from_korb2</code>&rsquo;s first frames cost <code>326..360</code> and run at <code>2</code>, <code>son_arrival_from_doman</code>&rsquo;s first costs one long frame (<code>700</code> at step <code>4</code>) and then son&rsquo;s <code>605..620</code>, the excess (<code>1005</code> hblanks against <code>616</code> on the interpreter) the camera re-centre <code>FUN_80017EC8</code> a scripted player move calls from the field VM (<code>378</code> hblanks), which the model prices (<a href="#one-off-work-a-frames-tick-runs">below</a>).</p>
+  <p>The <code>700</code> frames of <code>s2_rimelm_town01</code> are not a load&rsquo;s but the town01 opening shot&rsquo;s own: every frame of it runs past the <code>0x2D0</code> rung, at step <code>4</code> for as long as the film runs. The model prices that shot (<code>rim_elm_zoom_intro</code>) at <code>794</code>, past the rung, and runs it at <code>4</code> (above).</p>
+  <h4 id="the-openings-long-frames">The opening&rsquo;s long frames</h4>
+  <p>The New Game opening&rsquo;s field scenes do open on long frames, and the step law is not what makes them long.</p>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_audio_timeline.lua"><code>autorun_audio_timeline.lua</code></a> off <code>s1_newgame_field</code> logs the game frame counter beside the step byte and the frame-time words <code>0x8007B6C0</code> / <code>0x8007B6C4</code>: <code>opstati</code>&rsquo;s first frames last <code>2, 8, 3, 9, 8, 3, 4</code> vsyncs at steps <code>3, 3, 4, 3, 4, 4, 3</code> and measure <code>633, 1940, 616, 1868, 1853, 615, 624</code> hblanks, <code>opurud</code>&rsquo;s <code>9, 7, 2, 9, 7, 2, 4</code> measure <code>1925, 1796, 401, 1714, 1706, 418, 398</code>.</p>
+  <p>A frame lasts its work when its work outlasts its step.</p>
+  <p>The pacer ends each frame with libetc <code>VSync(step)</code> (<code>jal 0x8005FB84</code> at <code>0x800171C0</code>), which waits for the count its last call returned on plus <code>step - 1</code> (<code>0x8005FC14</code>) and then for one more vblank past wherever the count stands (<code>0x8005FC38</code>), so a frame lasts <code>max(step, cost / 263 + 1)</code> vsyncs and credits only its step; every wait it holds runs that much longer on the clock (<code>opstati</code>&rsquo;s first <code>4A 5A</code>: <code>101</code> vsyncs against <code>90</code>).</p>
+  <p><code>FrameClock::open_costed_game_frame</code> waits that length (<code>frame_wall_vsyncs</code>), and the vsyncs past the step credit nothing to the clocks retail steps once a frame: the camera mover (<code>FrameClock::credited_frames</code>, which <code>FUN_801DC0BC</code>&rsquo;s port diffs, and which takes the whole step on the vsync that opens the frame, as the mover adds <code>DAT_1F800393</code> once a frame), the script-side glide count a <code>4C CD</code> waits on, and the dialog pager <code>FUN_801D84D0</code>, which runs once a game frame: <code>opurud</code>&rsquo;s title card, typed over the scene&rsquo;s long frames, holds its record <code>61</code> vsyncs on retail and <code>54</code> in the port (<code>42</code> while the pager ran on the extra vsyncs).</p>
+  <p>What those frames spend is the CLUT-cell recolour.</p>
+  <p>A cycle-stamped profile (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_frame_profile.lua"><code>autorun_field_frame_profile.lua</code></a> with a breakpoint on each part tick&rsquo;s <code>jalr</code> in <code>FUN_8002519C</code>) puts <code>1150..1316</code> hblanks of each long frame inside one mode-3 part&rsquo;s <code>FUN_80019D50</code>: each scene seats two parts that grey its CLUT rows <code>(0, 473, 320, 2)</code> and <code>(0, 476, 320, 34)</code> and halt into two that tint the grey rows (<a href="field-ambient-fx.html">the opening&rsquo;s sepia</a>).</p>
+  <p>The model prices a cycler&rsquo;s upload at what the kernel was measured to cost: <code>1.28</code> hblanks a call, <code>0.229</code> a non-zero texel and <code>0.037</code> a zero one, which the kernel copies through (<code>0x80019DF4</code>) - <code>1185</code> hblanks for the wide strip, <code>74</code> for the narrow one, <code>5</code> for one of <code>jou</code>&rsquo;s sixteen-texel rows.</p>
+  <p>The port&rsquo;s long frames land on retail&rsquo;s frames (<code>opstati</code>&rsquo;s game frames 1, 3 and 4, <code>opurud</code>&rsquo;s 1, 2, 4 and 5) but last <code>6</code> vsyncs to retail&rsquo;s <code>7..9</code>, because the wide strip&rsquo;s capture holds <code>2276</code> non-zero texels to retail&rsquo;s <code>4066</code>.</p>
+  <p><strong>Retail&rsquo;s VRAM survives a scene load and the port&rsquo;s does not.</strong></p>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd><p>A PCSX-Redux breakpoint on <code>LoadImage</code> (<code>FUN_800583C8</code>) and <code>MoveImage</code> from <code>title_attract</code> through New Game puts every write to rows <code>480</code> and <code>500..507</code> in <code>opdeene</code>&rsquo;s field init (mode <code>2</code>, the per-TIM uploader <code>FUN_800198E0</code>, return <code>0x800199F8</code>).</p><p><code>opstati</code> and <code>opurud</code> upload none of them, so retail&rsquo;s capture there reads <code>opdeene</code>&rsquo;s rows, greyed and tinted twice.</p><p>Row <code>491</code> is resident from the title screen (<code>title_attract</code> holds it).</p></dd>
+    <dt class="rpe-port">Port</dt><dd><p>The port&rsquo;s <code>opdeene</code> holds those rows as retail&rsquo;s does.</p><p>In <code>opstati</code> and <code>opurud</code> the port&rsquo;s scene build starts from an empty VRAM.</p></dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>No <code>opstati</code> or <code>opurud</code> mesh primitive samples those rows (<code>legaia-engine clut-trace</code>), so the leftovers change the recolour&rsquo;s price and nothing drawn.</dd>
+  </dl>
+  <p>The same term moves every scene with a cycler.</p>
+  <p>Over the PCSX-Redux walk films with no cost anchor, <code>casino_ticket_counter</code> steps as retail does on every frame (<code>49</code> to <code>300</code> of <code>300</code>), <code>jou</code>&rsquo;s and <code>kor3</code>&rsquo;s prices rise toward their measured <code>642</code>, and <code>korb3_field_walk</code>, priced over retail before (<code>468</code> against <code>448</code>), now crosses the <code>0x1FE</code> rung on <code>63</code> frames where retail does not.</p>
+  <h4 id="a-frame-is-priced-off-its-own-draw">A frame is priced off its own draw</h4>
+  <p>A frame is priced off its own draw.</p>
+  <p>The engine prices it as it opens and re-prices it on the vsync after, once its scripts have run (<code>World::reprice_field_frame_in_flight</code>, <code>WorldToggles::field_cost_own_draw</code>, on; <code>LEGAIA_FIELD_COST_OWN_DRAW=0</code> off), and the new price sets the wait still to run and replaces the frame&rsquo;s ring sample: retail&rsquo;s ring holds the time of the frame whose draw walk <code>FUN_8001ADA4</code> runs after its actor ticks, so what a frame&rsquo;s scripts stage, that frame pays for.</p>
+  <p><code>garmel</code>&rsquo;s Zeto&rsquo;s-defeat record arms the op-<code>0x4B</code> lanes on placement flat <code>30</code> (<code>2637</code> morph vertices) on the frame retail&rsquo;s work steps from <code>317</code> to <code>435</code> hblanks, and that frame runs <code>6</code> vsyncs to the <code>5</code> before it; priced off the frame before, the port ran it at <code>5</code> and every later frame of the line a vsync behind.</p>
+  <p>Re-priced, the line&rsquo;s <code>545</code> vsyncs run on retail&rsquo;s grid end to end, and the frame-cost gates hold (unanchored step <code>30000</code> of <code>30188</code>, rungs and rings unchanged).</p>
+  <p>A field entered from a priced field opens on the departing scene&rsquo;s step: the field init stores only the floor (<code>0x801D6990</code>) and the load&rsquo;s mode-<code>2</code> frames run no pacer, so <code>opstati</code> opens at <code>opdeene</code>&rsquo;s <code>3</code> and <code>opurud</code> at <code>opstati</code>&rsquo;s <code>2</code>.</p>
+
+  <h3 id="one-off-work-a-frames-tick-runs">One-off work a frame&rsquo;s tick runs</h3>
+  <p>Three things a field frame&rsquo;s tick runs once cost what no count of the frame&rsquo;s draw sees, and a cycle-stamped PCSX-Redux profile (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_frame_profile.lua"><code>autorun_field_frame_profile.lua</code></a>) reads each off the frame it lands on.</p>
+  <p>The model prices them into that frame&rsquo;s re-price (<code>FieldFrameFeatures::event_cycles</code>), so they set its length and its ring sample both.</p>
+  <h4 id="one-off-a-mid-scene-camera-re-centre">A mid-scene camera re-centre</h4>
+  <p><code>FUN_80017EC8</code> (the player arms of <code>0x23</code> and <code>4C 51</code>, the kind-<code>0</code> warp landing, the leader swap) runs the region latch, a <code>32 x 32</code> emit through an empty stub (<code>39721</code> cycles every call) and the window sweep <code>FUN_801D7B50</code>, whose cell loop walks every cell of the region box.</p>
+  <p>The model prices the sweep by the path each cell takes, counted off the disassembly (<code>46</code> cycles a cell without the spawn bit, <code>89</code> one the init sweep owns, <code>273</code> and the spawn call one that spawns, <code>31</code> a row; <code>World::note_field_recentre</code>, <code>field_regions::window_sweep_paths</code>).</p>
+  <p>On <code>son_arrival_from_doman</code>&rsquo;s first frame the arrival record&rsquo;s player move re-centres: the profile reads <code>746045</code> cycles in the sweep, and the path count prices <code>746045</code>.</p>
+  <p>That frame costs <code>1005</code> hblanks, past the <code>0x2D0</code> rung, so it runs <code>4</code> vsyncs and the clamped sample steps the next at <code>4</code>, as retail&rsquo;s first two <code>son</code> frames run; priced without it the port ran both at <code>3</code>.</p>
+  <p>The scene-entry install <code>FUN_80017DD4</code> runs inside the field init, which no frame pays for.</p>
+  <h4 id="one-off-a-sound-sources-close">A sound source&rsquo;s close</h4>
+  <p><code>FUN_80026520</code> calls <code>VSync(0)</code> before <code>SsSeqClose</code> (<code>0x8002654C</code>), and libetc&rsquo;s <code>VSync</code> stores the root counter and the vblank count on its return (<code>0x8005FC9C..0x8005FCB0</code>): the pacer&rsquo;s <code>VSync(1)</code> measures the frame&rsquo;s time from that vblank, and its <code>VSync(step)</code> counts the step from it.</p>
+  <p>The frame runs one vsync longer than its step law, and its ring sample leaves out what ran before the wait (<code>World::note_field_frame_vsync_wait</code>).</p>
+  <p>Op <code>0x35</code>&rsquo;s swap commit (sub-op <code>0xA</code>, the close at <code>0x801E029C</code>) is the field VM&rsquo;s; on <code>kor5</code> it runs <code>4</code> vsyncs at step <code>3</code> on a sample of <code>562</code>, the field VM&rsquo;s own work <code>25</code> hblanks before the wait.</p>
+  <h4 id="one-off-the-bgm-swaps-install">The BGM swap&rsquo;s install</h4>
+  <p>The poller <code>FUN_800243F0</code> steps one stage a game frame, and stage 5 (<code>FUN_8001E54C</code> at <code>0x80024788</code>) copies the stream&rsquo;s VAB header and score byte by byte (<code>FUN_8001A8B0</code>, <code>14</code> cycles a byte), opens the VAB and the SEQ, on the frame after the walk leaves stage 4, or the second after a commit (<code>World::tick_bgm_swap</code>).</p>
+  <p>The host hands the world the stream&rsquo;s price with the start (<code>chunk_install::install_cycles</code>): <code>242266</code> cycles against the profile&rsquo;s <code>242339</code> on <code>kor5</code>&rsquo;s swap, <code>233250</code> against <code>231661</code> on <code>garmel</code>&rsquo;s. <code>kor5</code>&rsquo;s install frame then costs <code>745</code> hblanks as retail&rsquo;s does and steps the next at <code>4</code>.</p>
+  <h4 id="one-off-costs-left-unpriced">Two one-off costs stay unpriced</h4>
+  <p>Two one-off costs stay unpriced, and each moves a film&rsquo;s step at a rung:</p>
+  <ul class="bullets">
+    <li><p><strong>A record&rsquo;s op burst.</strong> <code>kor5_p2_5_pre_raise</code>&rsquo;s first frame with the two raised models costs past the <code>0x2D0</code> rung on retail (the clamped <code>700</code> at step <code>4</code>) and the next <code>718</code>; the model prices both <code>717</code>.</p><p>An interpreter profile of the beat (<code>LEGAIA_PRESS_AT</code> on the film&rsquo;s presses) puts the difference in the tick pass: the record that raises the models runs <code>17</code> field-VM dispatcher calls (<code>FUN_801DE840</code>) on that frame against <code>1</code> on the frames around it, <code>8</code> hblanks more in <code>FUN_8002519C</code>, and the draw walk spends what it spends on the next frame.</p><p>The model prices a script actor&rsquo;s tick at its mean and no op it runs.</p></li>
+    <li><p><strong>The swap&rsquo;s install near a rung.</strong> <code>garmel_zeto_appears_rising</code> installs Zeto&rsquo;s track on the frame retail measures <code>508</code> hblanks, under the <code>0x1FE</code> rung, so retail falls to step <code>2</code> once the state&rsquo;s clamped samples leave the ring.</p><p>The model prices that frame <code>520</code> (the install <code>108</code> hblanks of it, against the spike of about <code>105</code> over its neighbours), and the sample holds step <code>3</code> for sixteen more frames: from there every clip and walk runs a game frame behind retail&rsquo;s.</p><p>The commit&rsquo;s close before it (op <code>0x35</code> sub-op <code>0xA</code>, <code>jal 0x80026520</code> at <code>0x801E029C</code>, whose <code>VSync(0)</code> holds that frame a vblank) lands on the same frame on both sides.</p></li>
+  </ul>
+
+  <h3 id="the-derived-field-frame-cost-model">The derived field frame-cost model</h3>
+  <p>The fitted model above prices a frame from a handful of weights tuned against measurements. The derived model, which is the default, prices it from the bottom up: the cycles each retail routine spends per unit of work, read off its instructions, times how many units the frame holds.</p>
+  <p><code>WorldToggles::derived_frame_cost</code> (on; <code>LEGAIA_DERIVED_FRAME_COST=0</code> runs the fitted <code>field_frame_cost</code> instead) prices a field frame from the per-unit cycle table <code>world::field_frame_units</code> derives off the retail passes&rsquo; instruction counts (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#per-unit-costs">retail frame cost</a>), on PCSX-Redux&rsquo;s scale.</p>
+  <p>It prices, pass by pass:</p>
+  <ul class="bullets">
+    <li>the decoration pass&rsquo;s rows, box and out-of-box cells, draws, groups and primitives by leaf kind</li>
+    <li>the ground emitter&rsquo;s window and walk cells</li>
+    <li>the placed actors and the models (the player&rsquo;s among them, which the placement counts leave out) with their objects, groups and primitives</li>
+    <li>the morph stage</li>
+    <li>the move-VM parts&rsquo; sprite draws</li>
+    <li>the fog records and half-sheets</li>
+    <li>the tick passes</li>
+    <li>the CLUT-cell cyclers&rsquo; measured terms</li>
+    <li>the interrupts of the vblanks the frame&rsquo;s time spans (<a href="#a-frames-interrupts">below</a>)</li>
+  </ul>
+  <p>The scene&rsquo;s cost table carries each mesh&rsquo;s dispatcher view for it (<code>MeshCost</code>: objects, vertices, groups, primitives by <code>flags &gt;&gt; 1</code>).</p>
+  <p>A placed or model primitive is priced at its kind&rsquo;s mix of outcomes over the profiled states.</p>
+  <p>A <strong>decoration</strong> primitive is priced by the path its leaf takes under the frame&rsquo;s camera (<code>world::field_deco_outcomes</code>, <code>WorldToggles::field_cost_prim_outcomes</code>, on; <code>LEGAIA_H_DECO_OUTCOMES=0</code> keeps the mix): each drawn cell&rsquo;s pack mesh is projected through the cull view&rsquo;s GTE matrix times the record&rsquo;s angles, and each primitive is rejected by its winding or the near floor, rejected by the off-screen test, or linked, in its leaf&rsquo;s order.</p>
+  <p>The cell&rsquo;s colour word picks the leaf bank: a cull radius or <code>+0x12 &amp; 0x800</code> the depth-cued leaves, the radius alone their off-screen test (<code>FUN_801F7088</code> at <code>0x801F7898..0x801F78C8</code>). Each path costs its <code>prim k&lt;kind&gt; &lt;bank&gt; &lt;outcome&gt;</code> row (<code>96</code> cycles rejected by winding against <code>331</code> linked for a <code>k19</code> quad).</p>
+  <p>A camera-facing cell keeps the mix.</p>
+  <p>The mix is what a view that rejects far more than the ten states did overprices.</p>
+  <p><code>conc3_ceremony_mist_pillar</code> (the Conkram ceremony, forty-odd actors) drops <code>224</code> of its <code>240</code> kind-15 quads; its decoration pass priced <code>205</code> hblanks at the mix and <code>187</code> per primitive, against retail&rsquo;s <code>190</code> (<code>retail-exec field-units</code>), and the frame <code>735</code> to <code>716</code>, under the <code>0x2D0</code> rung, so it steps <code>3</code> as retail does.</p>
+  <p>On the profiled states the decoration pass moves onto retail&rsquo;s, in hblanks:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>State</th><th>At the mix</th><th>Per primitive</th><th>Retail</th></tr></thead>
+    <tbody>
+      <tr><td><code>son</code></td><td class="num"><code>342</code></td><td class="num"><code>336</code></td><td class="num"><code>338</code></td></tr>
+      <tr><td><code>stone</code></td><td class="num"><code>250</code></td><td class="num"><code>254</code></td><td class="num"><code>257</code></td></tr>
+      <tr><td><code>retona</code></td><td class="num"><code>317</code></td><td class="num"><code>304</code></td><td class="num"><code>299</code></td></tr>
+      <tr><td><code>bubu2</code></td><td class="num"><code>208</code></td><td class="num"><code>202</code></td><td class="num"><code>202</code></td></tr>
+      <tr><td><code>rim_elm_zoom_intro_pcsx</code></td><td class="num"><code>278</code></td><td class="num"><code>310</code></td><td class="num"><code>323</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>What the frame&rsquo;s state decides is counted per frame, one entry per term:</p>
+  <h4 id="term-the-leaf-bank-of-a-placed-mesh">The leaf bank of a placed mesh</h4>
+  <p>A placement with a cull radius raises its colour word&rsquo;s off-screen-test bit, so its primitives take the depth-cued leaves&rsquo; test and price at that bank&rsquo;s pool (<code>190..210</code> cycles a gouraud primitive, against <code>104..152</code> on the opaque bank).</p>
+  <p>On <code>rim_elm_zoom_intro_pcsx</code> <code>1992</code> of the <code>2022</code> placed primitives are on it, as retail&rsquo;s actor lists hold them.</p>
+  <h4 id="term-the-morph-stage">The morph stage</h4>
+  <p>A placed object&rsquo;s bind record or an NPC&rsquo;s placement slot that holds armed op-<code>0x4B</code> lanes stages every object of its mesh (<code>FUN_8001C604</code>, the copy) and blends every record of every armed lane, whatever the weights (<code>FUN_8005B038</code>).</p>
+  <p>The engine&rsquo;s counts land on retail&rsquo;s: <code>1344</code> blended vertices on the zoom shot, <code>2055</code> on <code>jou</code>, <code>120</code> on <code>son</code>.</p>
+  <h4 id="term-the-ground-near-test">The ground near test</h4>
+  <p>Each walk cell&rsquo;s <code>(col, row + 1)</code> corner goes through the camera the cull view publishes (<code>placed_cull_gte</code>) at the live floor ladder&rsquo;s height; one nearer than <code>SZ 0x40</code> takes the emitter&rsquo;s short path, and a cell past it with the depth-sorted bit (<code>0x8000</code>) the sorted one.</p>
+  <p><code>concnow_field_door_hop_settled</code> drops <code>257</code> of <code>1038</code> against retail&rsquo;s <code>256</code> and sorts <code>181</code> (retail <code>181</code>); <code>stone</code> sorts all <code>2075</code>.</p>
+  <h4 id="term-the-models-drawn">The models drawn</h4>
+  <p>Every placement the hosts draw a mesh for counts, at its live anchor or its spawn (<code>World::field_npc_live_anchor</code>), so a placement with no talk text and no <code>npcs.positions</code> anchor draws too: <code>teien</code>&rsquo;s withered Genesis tree <code>P1[1]</code>, whose <code>4B 07 00</code> lanes stage <code>2128</code> vertices a frame.</p>
+  <p>A model behind the near reject (view depth under <code>0xA1</code>), or one whose <code>+0x10 &amp; 4</code> is up and whose box lands wholly off screen (<code>FUN_8001B73C</code>, <code>actor_box_on_screen</code>), is not drawn; one whose clip binds fewer bones than its mesh holds objects (<code>World::npcs.clip_bones</code>) draws that many (<code>MeshCost::cut_to</code>).</p>
+  <p>A model whose colour word (the channel&rsquo;s <code>field_74</code>) has a non-zero mode byte takes the depth-cued bank (<code>koin1b</code>&rsquo;s <code>0x10808080</code> pair).</p>
+  <h4 id="term-the-clip-arm">The clip arm</h4>
+  <p>A model whose actor <code>+0x42</code> is raised (field-VM <code>4C C2</code>; <code>lhu s2,0x42(s0)</code> at <code>0x8001B9E0</code>) sends every object through <code>FUN_8001C204</code> and the TMD renderer <code>FUN_8002735C</code> instead of the dispatcher (<code>0x8001BC34..0x8001BD88</code>), and the model prices that way: <code>3129</code> cycles an object (its own path, the matrix call, the renderer&rsquo;s set-up) and <code>462</code> a primitive the renderer walks, with no group or leaf term, plus <code>236</code> a primitive of a model the slab keeps.</p>
+  <p>The slab decides most of the price.</p>
+  <p><code>FUN_8001C204</code> reads row <code>+0x42 - 1</code> of the object-effect table <code>0x80083FF8</code> and stores its two bounds at <code>0x1F800380</code> / <code>0x1F800382</code>; <code>FUN_80027F00</code> drops each corner whose effect-space <code>Y</code> lies past them (<code>0x80027F60..0x80028098</code>), and a primitive left with none never reaches the projection and link (<code>0x80027C6C..0x80027EFC</code>).</p>
+  <p>The model asks it of each raised model&rsquo;s anchor (<code>World::effect_clip_keeps_anchor</code>): on <code>rugi</code> <code>P2[72]</code> each flyer links nothing while its anchor is short of the slab and most of its primitives from the frame it crosses in (<code>214</code> of Vahn&rsquo;s on the crossing frame, <code>258</code> a frame after).</p>
+  <p>The figures are fitted on that flight: <code>retail-exec frame-cost</code> on states a retail film kept puts the three flyers&rsquo; renderer at <code>499526</code> cycles a frame while all three are short of the slab and <code>745087</code> once all are through it.</p>
+  <p><code>garmel</code>&rsquo;s Zeto, raised while he rises out of the teleport pad and kept (<code>112..118</code> of his <code>145</code> primitives linked), prices at <code>104800</code> against retail&rsquo;s <code>107301..111747</code>.</p>
+  <p>The renderer reads the word off whichever actor it draws, so a raised player (<code>CC F8 C2</code>) prices the same way: raising Vahn&rsquo;s <code>+0x42</code> on <code>rugi_field_card_boot</code> (<code>retail-exec frame-cost --poke</code>) takes retail&rsquo;s actor passes from <code>150.7</code> to <code>274.0</code> hblanks.</p>
+  <p><code>rugi</code> <code>P2[72]</code> flies Vahn, Noa and Gala in raised under a CD-XA one-shot&rsquo;s read, whose interrupts take <code>167</code> hblanks of every vsync.</p>
+  <p>A PCSX-Redux film of the beat (<code>juui1_vortex_exit_flash</code> run on into <code>rugi</code>) holds Vahn on clip <code>7</code> for <code>712</code> vsyncs, his first leg starting <code>398</code> in, at step <code>4</code> with frames of <code>8..9</code> vsyncs while the party is short of the slab and <code>10..11</code> once through it; the engine holds the clip <code>709</code> vsyncs and starts the leg at <code>399</code>, with the read priced per vsync (<a href="cutscene.html"><code>cutscene.md</code></a>).</p>
+  <p>Priced at one figure for every clip-arm primitive the flight held <code>734</code> and started the leg at <code>457</code> (<code>rugi_arrival_player_clip_disc.rs</code>).</p>
+  <p>A second film holds the rule away from rugi: <code>kor5</code> <code>P2[5]</code> (<code>kor5_p2_5_pre_raise</code>, after Gaza&rsquo;s first fight) walks two raised models along <code>x</code> into a slab the row turns onto <code>-x</code> (<code>x</code> from <code>2368</code> to <code>6464</code>).</p>
+  <p>Retail&rsquo;s renderer links nothing while their anchors stand at <code>x 2156</code> (<code>170211</code> cycles over their <code>11</code> objects; the model <code>154000</code>), part of them with the anchors <code>12</code> units short (<code>143</code> linked) and most once through (<code>221</code>); the engine&rsquo;s keep switches as the anchors cross, on the same frame.</p>
+  <p>The beat&rsquo;s frames step <code>4</code> on both sides: the rest of the actor pass is the scene&rsquo;s five portal rings, draw-kind-<code>4</code> parts on the default arm whose build <code>FUN_80028158</code> writes one packet a column, four under a texture mode.</p>
+  <p>Retail&rsquo;s draw walk prices each by its packets (<code>95072..95215</code> cycles for a textured 32-column ring, <code>21914..22057</code> for a plain one), so the model takes <code>2450</code> a ring plus <code>609</code> a plain packet and <code>724</code> a textured one, where the flat sprite-part price would put the five at <code>15355</code> against retail&rsquo;s <code>258139</code>.</p>
+  <p>The same per-actor split found the party heads overpriced: <code>FUN_8001E890</code> caps an active-party slot&rsquo;s group count at <code>10</code> (<code>character_pack::PARTY_LIVE_GROUPS</code>), so the two equipment templates past it are never drawn, and the cost table walks only the live objects (rugi&rsquo;s Vahn <code>388</code> primitives, not <code>432</code>).</p>
+  <h4 id="term-the-tick-passes">The tick passes</h4>
+  <p>Each class&rsquo;s mean over the cost states&rsquo; <code>retail-exec actor-ticks</code> entries: a script actor through <code>FUN_8003BC08</code> (<code>350</code> on draw kind <code>5</code>, <code>551</code> on a model&rsquo;s kind <code>1</code>), the player&rsquo;s tick (<code>5071</code> standing, <code>31115</code> walking), the system actors (<code>12063</code>, each one&rsquo;s own mean summed), and a move-VM part by its tick arm (mode <code>0</code> <code>1303</code>, the scroller&rsquo;s <code>4</code> <code>4120</code>, the emitter&rsquo;s <code>5</code> <code>1023</code>, a library mesh on draw kind <code>5</code> <code>1437</code>, a sprite part <code>1475</code> and <code>870</code> on the default arm, a cycler <code>2243</code> beside its upload terms).</p>
+  <p>The render lists walk the same entries (<code>59</code> cycles each).</p>
+  <h4 id="term-move-vm-mesh-parts">Move-VM mesh parts</h4>
+  <p>A part whose record names a library mesh (<code>record[+0] &gt;= 0</code>, outside <code>0x4000</code> / <code>0x4001</code>) keeps the spawn descriptor&rsquo;s draw kind <code>5</code> (<code>0x8007062C + 0x14</code>, which <code>FUN_80020DE0</code> copies to <code>+0x56</code>) on mode <code>1</code>, and the walk&rsquo;s case <code>5</code> draws it through the placed statics&rsquo; arm: rugi&rsquo;s model-<code>45</code> parts cost <code>5143</code> cycles each, the model <code>3565</code> a draw beside its group and primitives.</p>
+  <h4 id="term-scale-0-static-placements">Scale-0 static placements</h4>
+  <p>The animated renderer refuses a zero render scale (<code>0x8001B9A0</code>), but the walk&rsquo;s case <code>5</code> does not: a static placement (draw kind <code>5</code>, which both seaters&rsquo; spawn descriptors carry at <code>+0x14</code>, <code>field_channels::SEATED_DRAW_KIND</code>, until op <code>0x22</code> hands it a move id) at <code>+0x72 = 0</code> takes the box test and dispatches its primitives at scale <code>0</code>, skipping the near reject (<code>0x8001B1B0</code>).</p>
+  <p><code>koin1</code>&rsquo;s ten model-162 interaction triggers cost <code>3172..3879</code> cycles each that way, and the model prices them as drawn.</p>
+  <h4 id="term-the-players-near-reject">The player&rsquo;s near reject</h4>
+  <p>The player&rsquo;s model takes the kind-<code>1</code> arm&rsquo;s near reject as every walker&rsquo;s does (<code>slti v0,v0,0xa1</code> at <code>0x8001AE9C</code>, unless <code>+0x52 &amp; 0x20</code>), so a cutscene camera turned past Vahn draws none of him (<code>FieldFrameFeatures::player_near_rejected</code>).</p>
+  <p><code>garmel_zeto_appears_rising</code> holds him at view depth <code>-3943</code>, his entry <code>111</code> cycles on retail&rsquo;s walk, where the model priced his <code>380</code> primitives at <code>28</code> hblanks a frame; <code>kor5_post_43a_checkpoint</code>, <code>s1_newgame_field</code>, <code>nilboa_delilas_family_pose</code> and <code>nivora_cutscene_delilas_intro</code> stand him behind the camera too (<code>s1_newgame_field</code> prices <code>65</code> against its ring&rsquo;s <code>64</code>).</p>
+  <h4 id="term-the-sprite-parts-first-gate">The sprite parts&rsquo; first gate</h4>
+  <p>The walk passes over an entry whose <code>+0x10</code> holds <code>0x2</code> or <code>0x8</code> before its kind&rsquo;s arm (<code>andi v0,v0,0xa</code> at <code>0x8001AE54</code>), so such a sprite part costs its list entry and no draw (<code>sprite_skipped_parts</code>): <code>jagaroom</code>&rsquo;s twelve kind-<code>4</code> parts (<code>+0x10 = 0x00044882</code>) cost <code>61</code> cycles each on retail&rsquo;s walk.</p>
+  <h4 id="term-the-sprite-arms-tail">The sprite arm&rsquo;s tail</h4>
+  <p>A sprite part the first gate lets through has its quad built, then falls into the static arm&rsquo;s model draw (<code>0x8001B160..0x8001B1DC</code>), which drops it at the near reject on the view depth the walk measured (under <code>0xA0</code>, or <code>0xA1</code> on a keyframe-sheet part, unless <code>+0x52 &amp; 0x20</code>); a keyframe-sheet part (<code>+0x5A == 6</code>) past it hands the quad to the animated renderer once a keyframe entry.</p>
+  <p>Per entry on retail&rsquo;s walk (<code>retail-exec actor-draws</code>): a quad drawn <code>3294..3465</code> cycles (<code>uru2</code>, <code>map03</code>, <code>map02</code>, <code>field_walled_collision_pin</code>), built and dropped <code>705</code> (<code>map03_field_door_hop</code>&rsquo;s <code>39</code> behind the camera), a sheet part dropped <code>832</code>, and drawn with eight sheets <code>9446..9458</code> (<code>map01_field_door_hop</code>) and <code>11596..11718</code> (<code>overworld_into_town_man_load</code>).</p>
+  <p>The model prices each sprite part by which it is (<code>3300</code>, <code>705</code>, <code>832</code> and <code>1215</code> a sheet; <code>WorldToggles::field_cost_sprite_near</code>, on; <code>LEGAIA_FIELD_COST_SPRITE_NEAR=0</code> keeps the one mixed price, <code>3071</code>), testing the part&rsquo;s origin through the camera the cull view publishes, as the hosts&rsquo; draw does (<code>effect_ribbon::node_near_reject_depth</code>).</p>
+  <h4 id="term-the-morph-weight-actors">The morph-weight actors</h4>
+  <p>A <code>4C D8</code> actor (tick handler <code>FUN_8002174C</code>) restores its group&rsquo;s rest pose and blends its deltas through the GTE blend <code>FUN_8005B038</code> on every frame, whatever its weight: <code>230</code> cycles an actor, <code>38</code> a rest-pose vertex copied (<code>0x80021794..0x8002180C</code>) and <code>61</code> a delta blended (<code>retail-exec frame-cost --hist 8002174C</code> on <code>jagaroom_field_door_hop</code>&rsquo;s six flesh-wall actors: <code>580</code> vertices, <code>58800</code> cycles against the <code>59010</code> the tick pass spends on them).</p>
+  <p>The model counts them off the world&rsquo;s actors (<code>FieldFrameFeatures::morph_weight_actors</code>); priced as nothing, they left <code>jagaroom</code>&rsquo;s tick pass <code>27</code> hblanks under retail&rsquo;s.</p>
+  <h4 id="term-the-party-huds-panel">The party HUD&rsquo;s panel</h4>
+  <p><code>FUN_801D0D38</code> runs in the player&rsquo;s tick (<code>jal 0x801D0D38</code> at <code>0x801D1660</code>), and once its idle countdown runs out it prints a column per party member: the party count <code>0x80084594</code> the column loop walks (<code>0x801D1010..0x801D1174</code>), each column&rsquo;s name, level and HP / MP pairs.</p>
+  <p>On the interpreter (<code>retail-exec frame-cost --funcs 801D0D38</code>) the panel costs <code>12688</code> cycles with one member and <code>33107..38239</code> with three over the <code>41</code> library field states that build it, <code>2501</code> cycles, <code>6565</code> a column and <code>330</code> a digit of the five numbers each column prints, every state within <code>200</code> cycles; its suppress and countdown arms cost <code>214</code>.</p>
+  <p>The hosts hand the world what their own HUD decided each frame (<code>World::note_field_hud_drawn</code>, <code>legaia_engine_screens::field_screens::field_party_hud_note_cost</code>), and the model prices the panel off the world&rsquo;s party (<code>FieldFrameFeatures::hud_members</code> / <code>hud_digits</code>, <code>WorldToggles::field_cost_hud</code>, on; <code>LEGAIA_FIELD_COST_HUD=0</code> off).</p>
+  <p>Unpriced, every state that shows the readout read its tick pass <code>15.6</code> hblanks under retail&rsquo;s (<code>2.8</code> with it, against <code>1.8</code> on the states without one).</p>
+
+  <h4 id="a-frames-interrupts">A frame&rsquo;s interrupts</h4>
+  <p>A vblank lands in a frame&rsquo;s time whole or not at all, so the interrupts a frame pays step with the vblanks its time spans rather than growing a share of one per hblank of work (<code>field_frame_units::frame_interrupt_x100</code>, <code>WorldToggles::field_cost_irq_count</code>, on; <code>LEGAIA_FIELD_COST_IRQ_COUNT=0</code> keeps the share).</p>
+  <p>Each PCSX-Redux walk film&rsquo;s frame time against the interpreter&rsquo;s work for the same frame with no interrupt taken (<code>retail-exec frame-cost</code>, the <code>12,740</code> frames of the frame-cost set under the <code>0x2D0</code> rung) reads <code>2.2</code> hblanks inside one vblank (DMA and CD-ROM completions), <code>13.8</code> across one and <code>22.6</code> across two; the share priced <code>stone</code>&rsquo;s <code>662</code> hblanks of work at <code>697</code> against the <code>684</code> it measures, and every frame between the rungs high by up to <code>14</code>.</p>
+  <p>The vblank&rsquo;s own handler is not a constant either: it runs the score&rsquo;s calc <code>FUN_80062F98</code>, and each note a vsync keys adds a call of the note trigger <code>FUN_80066308</code> (its voice scan <code>FUN_80066B00</code> among it) and the flush&rsquo;s key-on.</p>
+  <p>Over <code>1805</code> frames of sixteen field states (<code>retail-exec frame-cost --interrupts --calls</code>, <code>786</code> note-ons) the calc costs <code>8068</code> cycles a vsync and <code>4935</code> a note-on, a residual of <code>1711</code> cycles a frame (<code>field_frame_units::SCORE_NOTE_ON_CYCLES</code>).</p>
+  <p>The films&rsquo; mean is <code>0.17</code> note-ons a vsync, so the interrupt figures above already hold the vsync&rsquo;s base; a burst they do not: <code>korout_field_door_hop</code>&rsquo;s one frame past the <code>0x1FE</code> rung spans a nine-note vblank, which takes a <code>491</code>-hblank frame to <code>535</code>, and the ring then holds step <code>3</code> for sixteen frames.</p>
+  <p>The interpreter puts that burst at <code>24</code> hblanks (the frame&rsquo;s work <code>482</code> to <code>507</code>); PCSX-Redux&rsquo;s frame measures <code>44</code>, and <code>doman_field_card_boot</code>&rsquo;s four- and five-note vblanks <code>10..22</code>, so a note-on costs PCSX-Redux about <code>3.5..4.9</code> hblanks where the interpreter&rsquo;s count is <code>2.3</code>.</p>
+  <p><code>WorldToggles::field_cost_score_notes</code> (off; <code>LEGAIA_FIELD_COST_SCORE_NOTES=1</code>) charges a frame the note-ons of each vblank its time spans (<code>World::note_score_vsync</code>, <code>World::charge_score_vblank</code>), at the interpreter&rsquo;s price.</p>
+  <p>A host hands the world its sequencer&rsquo;s count each vsync (<code>Sequencer::vsync_note_ons</code>); the walk film plays the state&rsquo;s own score from its libsnd position (<a href="../tooling/walk-film.html#the-game-frames-phase">walk film</a>), and its bursts land on retail&rsquo;s vsyncs.</p>
+  <p>It stays off because the frames around the bursts price above retail&rsquo;s on the two films that cross a rung on one: <code>doman_field_card_boot</code>&rsquo;s frames price <code>503..509</code> hblanks unanchored where retail&rsquo;s measure <code>491..505</code>, so its <code>208</code> burst crosses <code>0x1FE</code> there where retail&rsquo;s <code>235</code> one does, and the film&rsquo;s <code>rand()</code> agreement falls from <code>107</code> to <code>92</code> (<code>field_walled_collision_pin</code> <code>42</code> to <code>41</code>).</p>
+  <p>The play hosts do not feed it yet: a count in lockstep with the world needs a sequencer stepped by the world&rsquo;s vsyncs, not the audio device&rsquo;s callback.</p>
+  <h4 id="a-kingdom-overworlds-frame">A kingdom overworld&rsquo;s frame</h4>
+  <p>A kingdom overworld runs the field&rsquo;s frame chain (<a href="world-map.html">world map</a>) with PROT 0901&rsquo;s sweep <code>FUN_801F69D8</code> in place of the field&rsquo;s decoration pass: the same per-cell gates over the same scratchpad window (<code>0x1F8003E8..EB</code>), and at its end the overworld ground emitter <code>FUN_801F89B8</code> (<code>jal</code> at <code>0x801F733C</code>).</p>
+  <p>The scene entry builds the overworld a table too (<code>FieldCostTable::overworld</code>): its decoration cells as the field&rsquo;s, no field ground.</p>
+  <ul class="bullets">
+    <li><strong>The sweep&rsquo;s loop</strong> costs the field pass&rsquo;s per unit (<code>99</code> cycles a cell of the span and <code>24</code> a row, <code>retail-exec frame-cost --hist 801F69D8</code>), and a drawn cell <code>363</code> cycles of its own path. On <code>field_walled_collision_pin</code> the engine&rsquo;s counts land on retail&rsquo;s: <code>2484</code> cells visited, <code>90</code> drawn.</li>
+    <li><p><strong>The draws</strong> take PROT 0901&rsquo;s leaf bank (<code>0x801F7644..0x801F8690</code>), dearer than the field&rsquo;s: <code>1115</code> cycles a draw and <code>224</code> a primitive over the six library overworld states, each within <code>10</code> hblanks.</p><p>Every model the actor passes draw on an overworld takes the same bank: the player&rsquo;s <code>380</code> primitives cost <code>109071..110612</code> cycles there, <code>244</code> a primitive past its draw, objects and groups.</p></li>
+    <li><strong>The ground</strong> walks every cell of the window, an <code>RTPT</code> of the cell&rsquo;s two new corners and its screen tests before it links or drops the quad (<code>0x801F8B28..0x801F8C60</code>): <code>292..316</code> cycles a cell over the same states, priced at their mean <code>300</code> (<code>map01</code>&rsquo;s <code>1584</code>-cell window <code>216.1</code> hblanks, <code>map03</code>&rsquo;s <code>224.7</code>).</li>
+  </ul>
+  <p>On the walked states the parts then land within <code>10</code> hblanks of retail&rsquo;s per pass, but the actor pass.</p>
+  <p><code>map03_field_door_hop</code>&rsquo;s smoke is not an excess of parts: retail&rsquo;s draw walk holds <code>41</code> of them through the film as the engine&rsquo;s emitter comes to (<code>20</code> at the seat, <code>39</code> by its fourth second), and they stand near <code>x 8256</code> and <code>z 1500..3600</code> at <code>y -354..-678</code>, behind the camera for the film&rsquo;s first hundred frames: the spawner stands on placement <code>26</code>, the object crossing the map, through move-VM sub-op <code>0x3B</code> (<a href="move-vm-overlay-ext.html">the scene-actor lookup</a>), which the port had read as a party seat and stood on the player&rsquo;s tile.</p>
+  <p>The engine&rsquo;s frames there price <code>700</code> against retail&rsquo;s <code>651</code>.</p>
+  <p>The overworld&rsquo;s eight-draw kind-<code>4</code> parts (<code>+0x10 = 0x00244880</code>) are keyframe-sheet parts (<code>+0x5A == 6</code>): the walk builds one quad and the animated renderer <code>FUN_8001B964</code> draws it once a keyframe entry, which the engine draws as retail does (<code>effect_sprite_arm::sprite_arm_draws</code>), and which the model now prices by its sheets (<a href="#the-derived-field-frame-cost-model">the sprite arm&rsquo;s tail</a>).</p>
+  <p>The overworld&rsquo;s frames run on the model&rsquo;s step from there: every walked frame stays at <code>3</code> on both sides, and <code>field_walled_collision_pin</code>, which retail spills past <code>0x2D0</code> on <code>15</code> of its <code>94</code> frames on a score&rsquo;s note-ons, spills on others.</p>
+  <p>Only the frame driver&rsquo;s other work (<code>4</code> hblanks) stays fitted.</p>
+  <p>The models&rsquo; counts are the scene&rsquo;s: each placement&rsquo;s spawn mesh, a party or savepoint head (<code>model &gt;= 0xF0</code>) out of the PROT 0874 §0 pool the field keeps (<code>World::field_head_pool</code>), and the player&rsquo;s own head (<code>0</code>), which the actor passes draw every frame and no placement holds.</p>
+  <p>On the ten profiled states the engine&rsquo;s model primitives then land on what retail&rsquo;s actor lists draw (<code>retail-exec actor-draws</code>, one row per list entry): <code>son</code> <code>2284</code> against <code>2142</code>, <code>kor3</code> <code>1779</code> against <code>1743</code>, <code>stone</code> <code>424</code> against <code>388</code>.</p>
+  <h4 id="derived-against-fitted">The derived model against the fitted one</h4>
+  <p>Against the fitted model on the frame-cost gates (<code>scripts/ci/field-cost-films.py</code>, the fitted column under <code>LEGAIA_DERIVED_FRAME_COST=0</code> on the same tree), which is why it is the default:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Gate</th><th>Fitted</th><th>Derived (default)</th></tr></thead>
+    <tbody>
+      <tr><td>films, fit set: rung</td><td class="num"><code>11372</code> / <code>11923</code></td><td class="num"><code>11900</code> / <code>11923</code></td></tr>
+      <tr><td>films, held out: rung</td><td class="num"><code>1602</code> / <code>1602</code></td><td class="num"><code>1602</code> / <code>1602</code></td></tr>
+      <tr><td>unanchored step</td><td class="num"><code>28470</code> / <code>30188</code></td><td class="num"><code>30071</code> / <code>30188</code></td></tr>
+      <tr><td>state rings</td><td class="num"><code>122</code> / <code>125</code></td><td class="num"><code>122</code> / <code>125</code></td></tr>
+      <tr><td>state price rms (bias)</td><td class="num"><code>60.7</code> (<code>+5.7</code>) hblanks</td><td class="num"><code>42.9</code> (<code>-0.6</code>) hblanks</td></tr>
+      <tr><td>film frame price error, rms (mean)</td><td class="num"><code>86.7</code> (<code>-24.2</code>) hblanks</td><td class="num"><code>18.3</code> (<code>-7.7</code>) hblanks</td></tr>
+      <tr><td>film frames priced within <code>10</code> hblanks</td><td class="num"><code>14.4%</code></td><td class="num"><code>48.1%</code></td></tr>
+      <tr><td>walk-film <code>rand()</code></td><td class="num"><code>8303</code> / <code>8914</code></td><td class="num"><code>8282</code> / <code>8914</code></td></tr>
+      <tr><td><code>son_field_door_hop</code> (film median <code>613</code>, step <code>3</code>)</td><td class="num"><code>524</code>, <code>3</code></td><td class="num"><code>612</code>, <code>3</code></td></tr>
+      <tr><td><code>doman_field_card_boot</code> film rung</td><td class="num"><code>88</code> / <code>139</code></td><td class="num"><code>138</code> / <code>139</code></td></tr>
+      <tr><td><code>kor5_post_43a_checkpoint</code> (ring <code>220</code>)</td><td class="num"><code>286</code></td><td class="num"><code>232</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The film frame price error is each retail film frame&rsquo;s measured time against the engine&rsquo;s price at that vsync, the price held to the ring&rsquo;s <code>0x2BC</code> clamp as the pacer stores it.</p>
+  <p>The walk-film <code>rand()</code> row is the one gate the fitted model holds better: the derived model&rsquo;s step over <code>doman_field_card_boot</code> crosses the <code>0x1FE</code> rung before retail&rsquo;s (<code>102</code> of its <code>139</code> entries agree, the fitted model&rsquo;s <code>118</code>), and <code>field_walled_collision_pin</code>&rsquo;s spills past <code>0x2D0</code> land on other frames than retail&rsquo;s (<code>41</code> of <code>96</code>, the fitted model&rsquo;s <code>46</code>); both cross on a score&rsquo;s note burst on retail (<a href="#a-frames-interrupts">a frame&rsquo;s interrupts</a>).</p>
+  <h4 id="films-the-derived-model-still-loses-frames-on">Where the derived model still misses</h4>
+  <p>The films the derived model still loses frames on:</p>
+  <ul class="bullets">
+    <li><strong><code>field_walled_collision_pin</code></strong> (<code>16</code> frames): retail spills past <code>0x2D0</code> on <code>15</code> of its <code>94</code> frames, each on a note burst; the price sits at <code>716</code> against a median <code>711</code>, and spills on others.</li>
+    <li><p><strong><code>garmel_zeto_appears_rising</code></strong> (<code>6</code>): the price sits at <code>342</code> against retail&rsquo;s <code>312</code>, the excess in the actor pass.</p><p>Per entry on retail&rsquo;s draw walk (<code>retail-exec actor-draws</code> on the library state), the pass costs <code>284</code> hblanks on the first frame: the placements <code>72</code>, Zeto under the clip arm <code>57</code>, eight one-packet default-arm arcs <code>77</code>, seven rings <code>42</code> and <code>26</code> drawn sparks <code>34</code>.</p><p>The arcs cost their columns, not their packets: <code>FUN_80028158</code>&rsquo;s vertex loop runs over every column of the ring an arc is cut from (<code>0x800285E8..0x8002886C</code>), while its packet loop writes only the arc&rsquo;s (<code>0x800282E4..0x800282F4</code>), so arcs of <code>65..95</code> columns cost <code>17799..24793</code> cycles where the packet price puts each at <code>3059</code>.</p><p><code>2260</code> a part, <code>233</code> a column and <code>381</code> a packet land every arc and ring of this film and every plain ring of <code>rugi</code> <code>P2[72]</code> within a few cycles.</p><p>The model keeps the packet price because the engine&rsquo;s parts are not the state&rsquo;s: its arcs all hold <code>83..84</code> columns where retail&rsquo;s hold <code>64..95</code>, and its spark emitter holds <code>6..9</code> more drawn sparks than retail&rsquo;s through the film.</p><p>Priced by their columns, the arcs land the price on retail&rsquo;s on the film&rsquo;s later frames and past it on the frames they are drawn, which steps the zeto-pre cutscene beat off retail&rsquo;s.</p></li>
+  </ul>
+  <p>Three rings miss under both: <code>ending_vignette_fullscreen</code>, <code>garmel_zeto_appears_rising</code> and <code>rim_elm_zoom_intro</code>, whose library state holds a lighter moment of the shot than the PCSX-Redux state (<code>774</code> hblanks of work, which the model prices at <code>771</code>).</p>
+  <p>The state set leaves out states captured on a patched disc (<code>resident_patch</code>), whose executable is not retail&rsquo;s (their resident <code>SCUS</code> code words differ from the disc&rsquo;s where a retail state&rsquo;s all match), and the scorer refuses one.</p>
+  <p>A ring sampled soon after scene entry can also catch the engine short of retail&rsquo;s steady state: <code>uru2_field_door_hop</code>&rsquo;s mist emitter holds <code>33</code> sprite parts on the engine&rsquo;s ring frame against retail&rsquo;s <code>68</code>, and reaches <code>62..68</code> within <code>130</code> frames.</p>
+  <p><code>jouinc_field_door_hop</code> prices <code>471</code> against its ring&rsquo;s <code>424</code> with retail&rsquo;s draws: the four kind-<code>5</code> statics retail&rsquo;s walk draws (<code>3024</code> primitives, <code>499581</code> cycles) are the four the engine counts, all on the depth-cued bank, which prices them <code>190..210</code> cycles a primitive against the <code>165</code> they cost there.</p>
+  <p>The fitted model stays one toggle away. The battle side has its own switch (<code>battle_derived_frame_cost</code>, off).</p>
+
+  <h3 id="where-a-field-frames-time-goes">Where a field frame&rsquo;s time goes</h3>
+  <p><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_field_frame_profile.lua"><code>autorun_field_frame_profile.lua</code></a> stamps the CPU cycle counter on entry to and return from a list of routines and sums each over a game frame; at <code>2152</code> cycles an hblank, the master frame driver <code>FUN_80016444</code>&rsquo;s total comes within a few hblanks of the pacer&rsquo;s stored frame time on every library field state, so the frame time is CPU time.</p>
+  <p>Over the film states the parts fit as:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Part</th><th>Routine</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>Ground</td><td>the ground emitter <code>FUN_801F6D48</code></td><td><code>5 + 0.148</code> a walk-visible cell in the window</td></tr>
+      <tr><td>Decoration</td><td>the decoration pass <code>FUN_801F7088</code> less its ground call</td><td>about <code>51 + 0.099</code> a primitive <code>+ 0.86</code> a draw, plus the cells its loop visits</td></tr>
+      <tr><td>Actors</td><td>the render passes <code>FUN_8001D140</code></td><td>about <code>41 + 0.091</code> a placed-object primitive <code>+ 15</code> an NPC; an NPC&rsquo;s cost follows its mesh</td></tr>
+      <tr><td>Tick</td><td>the tick passes <code>FUN_8002519C</code></td><td>about <code>37 + 1.2</code> an ambient part</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Those times include the interrupts that land inside each pass: on PCSX-Redux the vblank handler (the pad exchange over SIO among it) costs <code>11.6</code> hblanks a vblank and a DMA or CD-ROM interrupt about one, so <code>son</code>&rsquo;s frame driver spends <code>580</code> hblanks of its own work and <code>610</code> with them.</p>
+  <p><code>retail-exec frame-cost</code> prices each pass&rsquo;s own work off a library state, to the cycle of the profile with the interrupt time taken out (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md">retail frame cost</a>).</p>
+  <p>Retail transforms every primitive of a drawn mesh and links only what faces the camera and lands on screen: <code>son</code>&rsquo;s decoration pass transforms <code>2480</code> primitives (the engine&rsquo;s count) and links <code>139</code>, so the price follows the transformed count.</p>
+  <p>The per-unit cycles, derived from instruction counts, are tabled in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#per-unit-costs">retail frame cost</a>.</p>
+  <p><code>son</code>&rsquo;s frames, which the counts priced at <code>450</code>, cost <code>610</code>: its decoration pass is the counts&rsquo; (<code>382</code> hblanks for <code>2480</code> primitives) and its six NPCs draw <code>210</code> hblanks where six of an ordinary size draw <code>130</code>.</p>
+  <p>Pricing each NPC by its spawn mesh&rsquo;s primitives (<code>FieldFrameFeatures::npc_prims</code>) and the decoration loop&rsquo;s cells (<code>decoration_loop_cells</code>) moves <code>son</code> to <code>550</code> and <code>3</code>, but it also steps <code>ending_vignette_fullscreen</code> (<code>502</code>, eight hblanks under the rung) to <code>3</code>, so the price keeps the counts above.</p>
+  <p>The two counts are computed and written by the walk film for the next fit.</p>
+  <p><code>teien</code> (<code>589</code>, priced <code>471</code>) spends its excess in the ground emitter (<code>84</code> hblanks for <code>370</code> cells, <code>0.23</code> a cell) and the render passes (<code>182</code> for three placed objects and four NPCs); <code>jou</code> (<code>643</code>, priced <code>462</code>) in the tick passes (<code>116</code>, nineteen ambient parts) and the render passes (<code>224</code> for <code>1015</code> placed primitives and one NPC).</p>
+
+  <h3 id="architectural-principles">Architectural principles</h3>
+  <p>Five commitments the runtime above is built to keep.</p>
+  <ul class="bullets">
+    <li><strong>Deterministic gameplay.</strong> RNG is seeded from a known value and the simulation ticks on a fixed timestep; the same input file produces bit-identical state traces.</li>
+    <li><strong>Fixed-timestep tick, display-rate render.</strong> The window presents with <code>wgpu::PresentMode::AutoVsync</code>; <code>SimStepper</code> keeps game logic at 60 Hz whatever the display refresh.</li>
+    <li><strong>Mockable I/O.</strong> The disc read path is abstracted behind <code>psx_iso::raw::RawDisc</code>, so tests run without a disc.</li>
+    <li><strong>Quirks are preserved in the faithful mode, fixable outside it.</strong> Quirky damage rounding and oddly-timed cutscenes are replicated where the oracles measure. Changing them lands as a toggle over the faithful path, never a silent edit to it.</li>
+    <li><strong>Behaviour is tested against runtime captures.</strong> Inputs, RNG and frame outputs captured from the original replay through the engine and diff against it.</li>
+  </ul>
+</section>
