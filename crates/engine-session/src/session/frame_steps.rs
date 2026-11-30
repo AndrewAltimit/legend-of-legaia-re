@@ -332,8 +332,10 @@ impl<S: AudioSink> BootSession<S> {
             return queued;
         };
         for ev in events {
-            if let BattleEvent::DuckAudioLevel { target_pct } = ev {
-                bgm.set_duck_pct(*target_pct);
+            match ev {
+                BattleEvent::DuckAudioLevel { target_pct } => bgm.set_duck_pct(*target_pct),
+                BattleEvent::RestAudioLevel => bgm.rest_audio_level(),
+                _ => {}
             }
         }
         for xa in &xa_prestage {

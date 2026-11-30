@@ -973,6 +973,12 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
             .pending_battle_events
             .push(BattleEvent::DuckAudioLevel { target_pct });
     }
+
+    fn rest_audio_level(&mut self) {
+        self.world
+            .pending_battle_events
+            .push(BattleEvent::RestAudioLevel);
+    }
 }
 
 impl World {

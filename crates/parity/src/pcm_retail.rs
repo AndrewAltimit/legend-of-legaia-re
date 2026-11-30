@@ -339,9 +339,10 @@ pub fn render_aligned(
 /// the track render. `levels` is the engine child's applied audio level per tick
 /// (`<cast>.duck`); `start` is the state's own level `_DAT_8007B910`, which the
 /// child's seed does not carry (a state taken mid-ramp, `zenoir_summon_mid_cast`
-/// at `192`, seeds at `215`). The level walks from `start` one unit a vsync
-/// toward where the engine's level is heading - the next value it rests on -
-/// as retail's ramp does (`legaia_engine_audio::duck::step_duck`), and plays
+/// at `192`, seeds at `215`). The level walks from `start` a vsync at a time
+/// (one unit down, two up) toward where the engine's level is heading - the
+/// next value it rests on - as retail's ramp does
+/// (`legaia_engine_audio::duck::step_duck`), and plays
 /// halved, as every level-to-volume site halves it. Vsync `k` of the render
 /// stands on recording sample `k * vsync - lag`.
 pub fn duck_schedule(levels: &[u8], start: u8, lag: i64, vsync_samples: f64) -> Vec<u8> {

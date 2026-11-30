@@ -667,6 +667,11 @@ pub trait BattleActionHost {
     /// Default no-op.
     fn duck_audio_level(&mut self, _target_pct: u8) {}
 
+    /// The Done band's exit stores the configured level `_DAT_8008457C` in
+    /// the live cell `_DAT_8007B910` outright (`0x801E6118..0x801E6124`),
+    /// wherever the ramp back had got to. Default no-op.
+    fn rest_audio_level(&mut self) {}
+
     /// The escape roll `FUN_801E791C`, which `0x64` calls first thing
     /// (`jal 0x801E791C` at `0x801E57C8`): on success it counts the flee,
     /// stages the party's run and cuts the camera to the escape shot.
