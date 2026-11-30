@@ -482,7 +482,9 @@ the fight does not fire again until the player touches Nene again.
 
 A touch engages a placement whether or not its interaction carries text.
 Nothing on the path reads the script. The probe `FUN_801CF9F4` walks the
-actor list, skips an actor whose `+0x10 & 3` is non-zero, box-tests the rest
+actor list, skips an actor whose `+0x10 & 3` is non-zero (a record's `31 00`
+makes its placement touch-exempt: `vell` `P1[4]` on `P1[3]`'s seat neither
+answers nor shadows it), box-tests the rest
 and stores the hit in the player's `+0x98`. It stores every hit
 (`0x801CFB40`) and never leaves the walk early (`0x801CFB64`), so where two
 boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)

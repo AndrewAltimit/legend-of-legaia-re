@@ -490,11 +490,24 @@ impl World {
         // `(list rank, answering slot, the hit's position)`: the last hit in
         // list order wins, the list ranked by placement index.
         let mut best: Option<(u8, u8, (i16, i16))> = None;
+        // The walk skips an actor whose `+0x10 & 3` is up before its box test
+        // (`0x801CFA4C..0x801CFA50`): a placement its record made
+        // touch-exempt with `31 00` / `31 01` neither answers nor shadows the
+        // one beside it. `vell` `P1[4]` (`.. 31 00 31 1D ..`) stands on
+        // `P1[3]`'s seat, and ranked above it would take every press meant
+        // for `P1[3]`.
+        let exempt: Vec<u8> = self
+            .channel_view()
+            .iter()
+            .filter(|c| !c.object_bind && c.ctx.flags & 3 != 0)
+            .filter_map(|c| u8::try_from(c.placement_index).ok())
+            .collect();
         let consider =
             |rank: u8, slot: u8, ax: i16, az: i16, best: &mut Option<(u8, u8, (i16, i16))>| {
                 let (ex, ez) = ((px - ax as i32).abs(), (pz - az as i32).abs());
                 if ex < FIELD_INTERACT_BOX_HALF
                     && ez < FIELD_INTERACT_BOX_HALF
+                    && !exempt.contains(&rank)
                     && best.is_none_or(|(br, _, _)| rank >= br)
                 {
                     *best = Some((rank, slot, (ax, az)));
