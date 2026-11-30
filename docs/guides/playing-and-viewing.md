@@ -737,10 +737,18 @@ PlayStation pixel look always draws its native 240 lines, widened too.
 *Pillarbox cutscenes* (off by default) plays scripted field scenes at 4:3,
 the black bars easing in as a scene starts and out after.
 
-Some scenes were laid out for a 4:3 screen and show it at the sides: a
-moment of black beside the battle-entry shatter (the shattered picture is
-the 4:3 frame), and drifting fog sheets that vanish as they cross the old
-screen edge. *Original game only* (`--retail`) draws 4:3.
+![Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides](../../site/img/widescreen-compare.jpg)
+
+The battle-entry shatter breaks up the whole widened picture, fog sheets
+drift on past the old screen edge, and darkness and tint overlays cover the
+sides. Some scenes still show their 4:3 roots: a few interiors end just past
+the old edge, so the sides show the darkness beyond the room, and the battle
+entries a few fights take instead of the shatter (the curtain, the swirl
+and the two particle bursts, chosen by the battle and its first monster)
+play in the middle with black beside them.
+On a window narrower than a fixed shape the desktop window stops the view at
+its edges where the browser page letterboxes it. *Original game only*
+(`--retail`) draws 4:3.
 
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`

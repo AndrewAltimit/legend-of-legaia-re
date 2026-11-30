@@ -196,11 +196,16 @@
 
   <h3 id="widescreen">Widescreen</h3>
   <p>The view is widescreen by default: <em>Aspect</em> starts on <em>Match window</em>, so the picture fills the window's own shape, and a 4:3 window looks as it always did. <code>4:3</code> is the original picture; <code>16:9</code>, <code>16:10</code> and <code>21:9</code> fix the shape (<code>--aspect</code>, <code>--no-widescreen</code>). It is horizontal-plus - the same height of the world, more of it at the sides - in the field, in battle, on the world map and in the 3D minigames, cutscenes included.</p>
+  <figure class="screenshot">
+    <img src="../img/widescreen-compare.jpg" width="1732" height="508" alt="Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides" loading="lazy">
+    <figcaption>The same moment at <strong>4:3</strong> (left) and <strong>16:9</strong> (right).</figcaption>
+  </figure>
   <ul class="bullets">
     <li>Menus, the HUD, dialog boxes and text keep their 4:3 shape in the middle; fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>
     <li><em>Pillarbox cutscenes</em> (off by default) plays scripted field scenes at 4:3, the bars easing in and out.</li>
-    <li>Scenes laid out for 4:3 can show it at the sides: black beside the battle-entry shatter for a moment, and fog sheets that vanish as they cross the old screen edge.</li>
+    <li>The battle-entry shatter breaks up the whole widened picture, fog sheets drift on past the old screen edge, and darkness and tint overlays cover the sides.</li>
+    <li>Some scenes still show their 4:3 roots: a few interiors end just past the old edge, so the sides show the darkness beyond the room, and the battle entries a few fights take instead of the shatter (the curtain, the swirl and the two particle bursts) play in the middle with black beside them. On a window narrower than a fixed shape the desktop window stops the view at its edges where the browser page letterboxes it.</li>
     <li><em>Original game only</em> (<code>--retail</code>) draws 4:3.</li>
   </ul>
 </section>
