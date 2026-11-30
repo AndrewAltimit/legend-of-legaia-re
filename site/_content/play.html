@@ -107,6 +107,17 @@
 @media (max-width: 980px) {
   .play-viewport .play-canvas-wrap { max-width: none; margin-inline: 0; }
 }
+/* A phone on its side is under 980px wide too, and a full-width picture
+   there is taller than the screen at any aspect (an 844 x 390 screen drew a
+   16:9 picture 449px tall). The picture keeps the screen's height under the
+   top bar instead, centred, with the touch pad over it as in fullscreen. */
+@media (max-width: 980px) and (orientation: landscape) {
+  .play-viewport .play-canvas-wrap {
+    max-width: calc((100vh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3));
+    max-width: calc((100dvh - var(--topbar-h) - 0.5rem) * var(--play-aspect, 4 / 3));
+    margin-inline: auto;
+  }
+}
 
 .play-canvas-wrap { position: relative; }
 .play-canvas-wrap .play-rules-seed { position: absolute; z-index: 5; margin: 0; }
