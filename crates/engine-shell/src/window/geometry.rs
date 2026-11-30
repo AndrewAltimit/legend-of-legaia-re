@@ -5,6 +5,7 @@
 //! and the battle ground grid builder.
 
 use super::*;
+use legaia_engine_camera::widescreen::ViewAspect;
 
 /// Raw `LineList` geometry: `(positions, per-vertex colours, line indices)`.
 /// The geometry helpers (`world_map_*_line_geometry`) emit this shape; it is
@@ -244,19 +245,43 @@ pub(crate) fn world_map_slot4_line_geometry(
 ///
 /// `None` (whole surface, surface aspect) only when the window is smaller
 /// than one stage and the rect would not fit.
+///
+/// Widescreen (`view` wider than 4:3) widens the rect about the stage's
+/// centre at the stage's height (`legaia_engine_camera::widescreen::
+/// widened_scene_rect`), horizontal-plus: the projection aspect grows with
+/// it, so a world point keeps its stage pixel and the extra width shows
+/// more of the world. [`ViewAspect::Original`] is the stage rect exactly.
 pub(crate) fn scene_viewport_for(
     surface_w: u32,
     surface_h: u32,
+    view: ViewAspect,
 ) -> (Option<(u32, u32, u32, u32)>, f32) {
+    match stage_viewport_for(surface_w, surface_h) {
+        None => (None, surface_w as f32 / surface_h.max(1) as f32),
+        Some(stage) => {
+            let (rect, aspect) = legaia_engine_camera::widescreen::widened_scene_rect(
+                stage,
+                (surface_w, surface_h),
+                view,
+            );
+            (Some(rect), aspect)
+        }
+    }
+}
+
+/// The 2D stage rect (`pause_menu::stage_transform`) as a viewport, `None`
+/// when the window is smaller than one stage. The screen-primitive pass
+/// keeps its 320x240 coordinates in this rect inside a widened 3D view.
+pub(crate) fn stage_viewport_for(surface_w: u32, surface_h: u32) -> Option<(u32, u32, u32, u32)> {
     let ((x0, y0), scale) = legaia_engine_ui::pause_menu::stage_transform(surface_w, surface_h);
     let (w, h) = (
         legaia_engine_ui::BOOT_UI_STAGE_W * scale,
         legaia_engine_ui::BOOT_UI_STAGE_H * scale,
     );
     if x0 < 0 || y0 < 0 || x0 as u32 + w > surface_w || y0 as u32 + h > surface_h {
-        return (None, surface_w as f32 / surface_h.max(1) as f32);
+        return None;
     }
-    (Some((x0 as u32, y0 as u32, w, h)), w as f32 / h as f32)
+    Some((x0 as u32, y0 as u32, w, h))
 }
 
 #[cfg(test)]

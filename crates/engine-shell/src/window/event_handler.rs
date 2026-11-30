@@ -85,7 +85,6 @@ impl ApplicationHandler for PlayWindowApp {
             && let Some(r) = self.win.renderer.as_mut()
         {
             r.set_psx_mode(true);
-            r.set_native_resolution(Some(legaia_engine_render::PSX_DISPLAY_SIZE));
             // Instrument: a retail-compare child scoring a PCSX-Redux capture
             // samples that emulator's texel rule, not the console's.
             if std::env::var("LEGAIA_PSX_CAPTURE_RASTER").as_deref() == Ok("pcsx-redux") {

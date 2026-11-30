@@ -319,6 +319,22 @@ pub struct OptionsState {
     /// window, and PSX mode's native target, is whole-step either way.
     /// Window chrome like [`Self::fullscreen`].
     pub integer_scale: bool,
+    /// The 3D view's shape: 4:3, a fixed widescreen ratio, or the window's
+    /// own (`legaia_engine_camera::widescreen::ViewAspect`; the *Aspect*
+    /// row, `--aspect`). Horizontal-plus: the HUD and every 2D screen stay
+    /// in the centred 4:3 column. Default *Match window*; `pin_retail`
+    /// pins 4:3.
+    pub view_aspect: legaia_engine_camera::widescreen::ViewAspect,
+    /// The internal render resolution (`widescreen::RenderScale`; the
+    /// *Resolution* row, `--render-scale`): the window's size (default), or
+    /// a whole number of 240-line steps at the view's aspect, magnified to
+    /// the window. PSX mode always draws its native 240 lines.
+    pub render_scale: legaia_engine_camera::widescreen::RenderScale,
+    /// Draw scripted scenes (the field's scripted-control state and the
+    /// battle intro) at 4:3 with black bars while the rest of the game is
+    /// widened (the *Pillarbox cutscenes* row). Off by default: widened
+    /// everywhere.
+    pub pillarbox_cutscenes: bool,
     /// How far, in percent of full deflection, a controller's left stick
     /// travels before it holds a d-pad direction (engine-only input choice,
     /// [`STICK_DEAD_ZONE_STEPS`]; default [`STICK_DEAD_ZONE_DEFAULT`], the
@@ -393,6 +409,9 @@ impl Default for OptionsState {
             ui_theme: UiTheme::System,
             window_scale: 3,
             integer_scale: false,
+            view_aspect: legaia_engine_camera::widescreen::ViewAspect::MatchWindow,
+            render_scale: legaia_engine_camera::widescreen::RenderScale::Window,
+            pillarbox_cutscenes: false,
         }
     }
 }
@@ -418,6 +437,8 @@ impl OptionsState {
         self.occlusion_fade = false;
         self.bloom = false;
         self.ssao = false;
+        self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
+        self.render_scale = legaia_engine_camera::widescreen::RenderScale::Window;
     }
 
     // --- lane Q ---
@@ -440,6 +461,9 @@ impl OptionsState {
         self.occlusion_fade = d.occlusion_fade;
         self.bloom = d.bloom;
         self.ssao = d.ssao;
+        self.view_aspect = d.view_aspect;
+        self.render_scale = d.render_scale;
+        self.pillarbox_cutscenes = d.pillarbox_cutscenes;
     }
 
     /// The options screen's rows as the config words a save block carries.
@@ -492,6 +516,10 @@ impl OptionsState {
         if knobs & SSAO != 0 {
             self.ssao = from.ssao;
         }
+        if knobs & WIDESCREEN != 0 {
+            self.view_aspect = from.view_aspect;
+            self.render_scale = from.render_scale;
+        }
     }
 
     /// The engine-only knobs currently off their retail value, by field
@@ -530,6 +558,12 @@ impl OptionsState {
         }
         if self.ssao {
             out.push("ssao");
+        }
+        if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
+            out.push("view_aspect");
+        }
+        if self.render_scale != legaia_engine_camera::widescreen::RenderScale::Window {
+            out.push("render_scale");
         }
         out
     }
@@ -1389,6 +1423,8 @@ pub mod options_pin {
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
     pub const SSAO: u32 = 1 << 25;
+    /// `view_aspect` and `render_scale` (widescreen).
+    pub const WIDESCREEN: u32 = 1 << 26;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
         | PRECISE_MOVEMENT
@@ -1400,7 +1436,8 @@ pub mod options_pin {
         | LIGHT_SHADOWS
         | OCCLUSION_FADE
         | BLOOM
-        | SSAO;
+        | SSAO
+        | WIDESCREEN;
 }
 
 /// Session-only overrides of persisted options, and what to persist under
@@ -1617,15 +1654,18 @@ mod tests {
                 "enhanced_lighting",
                 "light_shadows",
                 "occlusion_fade",
-                "ssao"
+                "ssao",
+                "view_aspect"
             ]
         );
         o.retail_static_window = false;
         o.retail_view_window = false;
         o.volumetric_fog = true;
-        assert_eq!(o.retail_deviations().len(), 10);
-        o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 11);
+        o.bloom = true;
+        assert_eq!(o.retail_deviations().len(), 12);
+        o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
+        assert_eq!(o.retail_deviations().len(), 13);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());

@@ -63,6 +63,11 @@ pub struct LaunchFidelity {
 pub struct WindowLaunch {
     pub fullscreen: Option<bool>,
     pub scale: Option<u8>,
+    /// `--aspect` / `--no-widescreen`: the 3D view's shape for the session
+    /// (`OptionsState::view_aspect` otherwise; a scripted run's is 4:3).
+    pub aspect: Option<legaia_engine_camera::widescreen::ViewAspect>,
+    /// `--render-scale`: the internal resolution for the session.
+    pub render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
 }
 
 impl WindowLaunch {
@@ -77,6 +82,21 @@ impl WindowLaunch {
                 None
             },
             scale,
+            aspect: None,
+            render_scale: None,
+        }
+    }
+
+    /// With the `--aspect` / `--render-scale` overrides.
+    pub fn with_view(
+        self,
+        aspect: Option<legaia_engine_camera::widescreen::ViewAspect>,
+        render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
+    ) -> Self {
+        Self {
+            aspect,
+            render_scale,
+            ..self
         }
     }
 }

@@ -78,8 +78,12 @@ impl PlayWindowApp {
         // The 3D pass draws into the 2D stage rect at the stage's 4:3,
         // so it lines up with every stage-anchored draw at any window
         // size (`scene_viewport_for`); the browser canvas is a stage.
-        let (scene_viewport, aspect) = scene_viewport_for(w, h);
+        // Widescreen widens the 3D rect about the stage, horizontal-plus
+        // (`view_frame`); the screen primitives keep the stage column.
+        let view = self.frame_view_aspect(cutscene_cam.is_some());
+        let (scene_viewport, aspect) = scene_viewport_for(w, h, view);
         r.set_scene_viewport(scene_viewport);
+        r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
         // Upload (or drop) the opdeene "It was the Seru." caption sprite
         // atlas to track World state. The caption image is present only
         // while opdeene is loaded and never changes, so upload it once on

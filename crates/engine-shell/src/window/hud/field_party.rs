@@ -51,7 +51,12 @@ impl PlayWindowApp {
         let aspect = if sh == 0 {
             4.0 / 3.0
         } else {
-            scene_viewport_for(sw, sh).1
+            scene_viewport_for(
+                sw,
+                sh,
+                legaia_engine_camera::widescreen::ViewAspect::Original,
+            )
+            .1
         };
         let in_world_map = world.mode == SceneMode::WorldMap;
         let cam = self.compute_scene_camera(aspect, in_world_map, None);

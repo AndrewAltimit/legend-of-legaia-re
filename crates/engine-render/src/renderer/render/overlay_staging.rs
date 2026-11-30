@@ -153,7 +153,13 @@ impl Renderer {
             legaia_render_kernels::vram_capture::PSX_SCREEN_WIDTH as u32,
             legaia_render_kernels::vram_capture::PSX_SCREEN_HEIGHT as u32,
         );
-        use legaia_render_kernels::screen_prim::{OverlayGeometry, build_geometry, split_backdrop};
+        use legaia_render_kernels::screen_prim::{
+            OverlayGeometry, build_geometry_widened, split_backdrop,
+        };
+        let widen = self.screen_widen();
+        let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
+            build_geometry_widened(list, w, h, widen)
+        };
         let append =
             |geo: &mut OverlayGeometry, list: &[legaia_render_kernels::screen_prim::ScreenPrim]| {
                 if list.is_empty() {

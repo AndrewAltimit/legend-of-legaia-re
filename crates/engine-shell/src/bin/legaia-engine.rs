@@ -528,6 +528,9 @@ fn main() -> Result<()> {
             fullscreen,
             windowed,
             window_scale,
+            aspect,
+            no_widescreen,
+            render_scale,
             retail,
             learn_spell,
             set_flag,
@@ -597,7 +600,15 @@ fn main() -> Result<()> {
                     // corpus's enhanced smoke tier.
                     dynamic_lighting: Some(dynamic_lighting),
                     psx_render,
-                    window: window::WindowLaunch::from_flags(fullscreen, windowed, window_scale),
+                    window: window::WindowLaunch::from_flags(fullscreen, windowed, window_scale)
+                        .with_view(
+                            if no_widescreen {
+                                Some(legaia_engine_camera::widescreen::ViewAspect::Original)
+                            } else {
+                                aspect
+                            },
+                            render_scale,
+                        ),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -648,7 +659,15 @@ fn main() -> Result<()> {
                     volumetric_fog: !no_volumetric_fog,
                     retail: false,
                     psx_render,
-                    window: window::WindowLaunch::from_flags(fullscreen, windowed, window_scale),
+                    window: window::WindowLaunch::from_flags(fullscreen, windowed, window_scale)
+                        .with_view(
+                            if no_widescreen {
+                                Some(legaia_engine_camera::widescreen::ViewAspect::Original)
+                            } else {
+                                aspect
+                            },
+                            render_scale,
+                        ),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

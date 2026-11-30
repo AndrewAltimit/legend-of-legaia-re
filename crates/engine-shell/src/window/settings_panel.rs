@@ -808,13 +808,8 @@ impl PlayWindowApp {
         self.psx_render = on;
         if let Some(r) = self.win.renderer.as_mut() {
             r.set_psx_mode(on);
-            if on {
-                r.set_native_resolution(Some(legaia_engine_render::PSX_DISPLAY_SIZE));
-            }
         }
-        if !on {
-            self.fit_frame_target();
-        }
+        self.fit_frame_target();
         self.remember_switch(|s| s.psx_render = on);
     }
 
@@ -829,23 +824,17 @@ impl PlayWindowApp {
     /// (`legaia_engine_ui::pause_menu::stage_transform`) is already the
     /// largest whole step that fits, black around it.
     pub(super) fn fit_frame_target(&mut self) {
-        if self.psx_render {
-            return;
-        }
-        let integer = self.options_state.integer_scale;
-        let Some(r) = self.win.renderer.as_mut() else {
+        let Some((w, h)) = self.win.renderer.as_ref().map(|r| r.presented_size()) else {
             return;
         };
-        let (w, h) = r.presented_size();
-        let want = if integer {
-            None
-        } else {
-            legaia_engine_render::fill_target_for(w, h)
+        let want = self.wanted_frame_target((w, h));
+        let Some(r) = self.win.renderer.as_mut() else {
+            return;
         };
         if r.native_resolution() != want {
             r.set_native_resolution(want);
             if let Some((tw, th)) = want {
-                log::info!("play-window: {w}x{h} window draws at {tw}x{th}, shrunk to fit");
+                log::info!("play-window: {w}x{h} window draws at {tw}x{th}");
             }
         }
     }

@@ -1006,6 +1006,43 @@ impl OverlayGeometry {
     }
 }
 
+/// [`build_geometry`] for a 3D viewport `widen` times wider than the stage
+/// (widescreen, `legaia_engine_camera::widescreen::widen_factor`): the host
+/// draws the overlay in the widened viewport, and every primitive keeps its
+/// 4:3 place in the centred stage column - its NDC `x` divided by `widen` -
+/// except an untextured quad that spans the whole display width (a fade, a
+/// wash, a flash, a screen tint, a backdrop gradient), which stretches to
+/// the widened frame's edges so it covers the whole picture. A textured
+/// full-width quad (a captured frame, a 2D backdrop) stays in the column:
+/// stretching its texels would distort them. `widen <= 1` is
+/// [`build_geometry`] exactly.
+pub fn build_geometry_widened(
+    prims: &[ScreenPrim],
+    surf_w: u32,
+    surf_h: u32,
+    widen: f32,
+) -> OverlayGeometry {
+    let mut geo = build_geometry(prims, surf_w, surf_h);
+    if widen <= 1.0 {
+        return geo;
+    }
+    let span = surf_w as i32;
+    for (k, &pi) in order_primitives(prims).iter().enumerate() {
+        let p = &prims[pi];
+        let xs = p.corners().map(|c| c.0 as i32);
+        let full_width = matches!(p, ScreenPrim::Flat(_))
+            && xs.iter().copied().min().unwrap_or(0) <= 0
+            && xs.iter().copied().max().unwrap_or(0) >= span;
+        for v in geo.vertices.iter_mut().skip(k * 4).take(4) {
+            let x = v.pos[0];
+            if !(full_width && (x <= -1.0 || x >= 1.0)) {
+                v.pos[0] = x / widen;
+            }
+        }
+    }
+    geo
+}
+
 fn to_ndc(x: i16, y: i16, surf_w: f32, surf_h: f32) -> [f32; 2] {
     [
         (x as f32 / surf_w) * 2.0 - 1.0,
@@ -1852,5 +1889,33 @@ mod tests {
         assert!(!q.semi_transparent);
         assert_eq!(q.depth.map(|d| d.get()), Some([1.0; 4]));
         assert_eq!(q.ot_index, WORLD_MAP_SKY_OT);
+    }
+    #[test]
+    fn widened_geometry_keeps_the_column_and_stretches_full_width_washes() {
+        let wash = display_rect_flat_quad([0, 0, 0, 128], true, 0, 0);
+        let mut boxq = wash;
+        if let ScreenPrim::Flat(q) = &mut boxq {
+            q.xy = [(80, 40), (240, 40), (80, 200), (240, 200)];
+            q.ot_index = 1;
+        }
+        let prims = [wash, boxq];
+        let base = build_geometry(&prims, 320, 240);
+        assert_eq!(build_geometry_widened(&prims, 320, 240, 1.0), base);
+        let wide = build_geometry_widened(&prims, 320, 240, 1.5);
+        let order = order_primitives(&prims);
+        for (k, &pi) in order.iter().enumerate() {
+            for i in 0..4 {
+                let (b, w) = (base.vertices[k * 4 + i].pos, wide.vertices[k * 4 + i].pos);
+                assert_eq!(b[1], w[1]);
+                if pi == 0 {
+                    assert_eq!(w[0], b[0], "the wash spans the widened frame");
+                } else {
+                    assert!(
+                        (w[0] - b[0] / 1.5).abs() < 1e-6,
+                        "the box keeps its stage place"
+                    );
+                }
+            }
+        }
     }
 }

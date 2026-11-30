@@ -1,0 +1,69 @@
+//! The widescreen view (`legaia_engine_camera::widescreen`): which aspect
+//! this frame's 3D pass draws at and which frame target the window draws
+//! every pass into.
+
+use super::*;
+use legaia_engine_camera::widescreen::{self, RenderScale, ViewAspect};
+
+impl PlayWindowApp {
+    /// The session's view aspect: `--aspect` / `--no-widescreen`, else the
+    /// persisted option (4:3 while `--retail` pins it). A scripted run
+    /// (`--screenshot`, a capture child) draws 4:3 unless `--aspect` names
+    /// one, so every comparison and film frame keeps the original view.
+    pub(super) fn view_aspect(&self) -> ViewAspect {
+        if let Some(a) = self.window_launch.aspect {
+            return a;
+        }
+        if self.scripted_run() {
+            return ViewAspect::Original;
+        }
+        self.options_state.view_aspect
+    }
+
+    /// The session's render scale: `--render-scale`, else the persisted
+    /// option; a scripted run draws at the window unless the flag names one.
+    pub(super) fn render_scale(&self) -> RenderScale {
+        if let Some(s) = self.window_launch.render_scale {
+            return s;
+        }
+        if self.scripted_run() {
+            return RenderScale::Window;
+        }
+        self.options_state.render_scale
+    }
+
+    /// This frame's aspect: [`Self::view_aspect`], or 4:3 while *Pillarbox
+    /// cutscenes* holds a scripted shot
+    /// (`legaia_engine_screens::view_frame::cutscene_pillarboxed`).
+    pub(super) fn frame_view_aspect(&self, cutscene_camera_owns_frame: bool) -> ViewAspect {
+        let aspect = self.view_aspect();
+        if self.options_state.pillarbox_cutscenes
+            && legaia_engine_screens::view_frame::cutscene_pillarboxed(
+                &self.session.host.world,
+                cutscene_camera_owns_frame,
+            )
+        {
+            return ViewAspect::Original;
+        }
+        aspect
+    }
+
+    /// The frame target for this window: PSX mode's native 240 lines at the
+    /// view's aspect (`320 x 240` at 4:3), a fixed render scale's
+    /// `240 n`-line frame, or - at the *Window* scale - the window itself or
+    /// the next whole step of the stage when the window is just short of it
+    /// (`legaia_engine_render::fill_target_for`, 4:3 only).
+    pub(super) fn wanted_frame_target(&self, window: (u32, u32)) -> Option<(u32, u32)> {
+        let aspect = self.view_aspect();
+        if self.psx_render {
+            return Some(widescreen::psx_target(aspect, window));
+        }
+        if let Some(t) = widescreen::frame_target(self.render_scale(), aspect, window) {
+            return Some(t);
+        }
+        if self.options_state.integer_scale {
+            return None;
+        }
+        legaia_engine_render::fill_target_for(window.0, window.1)
+    }
+}

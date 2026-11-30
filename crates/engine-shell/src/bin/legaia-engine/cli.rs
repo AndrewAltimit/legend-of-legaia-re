@@ -1554,6 +1554,23 @@ pub(crate) enum Cmd {
         /// Window size row stores it.
         #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(2..=6))]
         window_scale: Option<u8>,
+        /// The 3D view's shape for this session: `4:3` (the original),
+        /// `16:9`, `16:10`, `21:9`, or `window` (fill the window at its own
+        /// shape, the default). Widescreen is horizontal-plus - more of the
+        /// world at the sides, the HUD and every 2D screen kept in the
+        /// centred 4:3 column. The launcher's Aspect row stores it. A
+        /// scripted run (`--screenshot`) draws 4:3 unless this is given.
+        #[arg(long, value_name = "RATIO", value_parser = parse_view_aspect, conflicts_with = "no_widescreen")]
+        aspect: Option<legaia_engine_camera::widescreen::ViewAspect>,
+        /// Draw the original 4:3 view for this session (`--aspect 4:3`).
+        #[arg(long, default_value_t = false)]
+        no_widescreen: bool,
+        /// The internal render resolution for this session: `window` (the
+        /// window's own size, the default), `native` (the PlayStation's 240
+        /// lines at the view's aspect), `2x`, `3x` or `4x`, magnified to the
+        /// window. PSX rasterisation always draws its native 240 lines.
+        #[arg(long, value_name = "SCALE", value_parser = parse_render_scale)]
+        render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held
@@ -2103,4 +2120,14 @@ mod launch_switch_table_tests {
             "rows naming no play-window switch: {stale:?}"
         );
     }
+}
+
+fn parse_view_aspect(s: &str) -> Result<legaia_engine_camera::widescreen::ViewAspect, String> {
+    legaia_engine_camera::widescreen::ViewAspect::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected 4:3, 16:9, 16:10, 21:9 or window"))
+}
+
+fn parse_render_scale(s: &str) -> Result<legaia_engine_camera::widescreen::RenderScale, String> {
+    legaia_engine_camera::widescreen::RenderScale::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected window, native, 2x, 3x or 4x"))
 }
