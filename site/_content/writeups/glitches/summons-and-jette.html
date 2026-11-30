@@ -375,7 +375,7 @@
   </ul>
 
   <h3>What the port does</h3>
-  <p>The port reproduces the coin and the seat move but not the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the caster on an odd roll, but <code>World::apply_glare_divide_split</code> builds the newcomer by cloning the caster&rsquo;s actor instead of running the monster initialiser, so the real Jette in the new seat keeps the caster&rsquo;s current MP, stats and ailments, and its maximum HP is set to the copied current HP.</p>
+  <p>The port reproduces the coin, the seat move and the refill. <code>glare_divide_split_tick</code> throws the same <code>rand() &amp; 1</code> and weakens the loser, and <code>World::apply_glare_divide_split</code> keeps the caster&#x27;s display state for the newcomer but rebuilds its simulation from the monster record through the seat seed battle entry runs (<code>World::seed_monster_seat_stats</code>, the port of <code>FUN_80054CB0</code>&#x27;s stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then the caster&#x27;s current HP. On an odd roll the real Jette in the new seat therefore has his MP back, as on retail.</p>
 
   <h3>Verifying it</h3>
   <ul>

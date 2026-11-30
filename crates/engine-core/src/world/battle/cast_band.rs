@@ -496,4 +496,42 @@ mod divide_split_tests {
             "a sixth monster has no seat"
         );
     }
+
+    /// Clone's newcomer is a fresh monster: `FUN_80054CB0` (`jal` at
+    /// `0x801F7F18`) builds it from the record, and the arm carries only the
+    /// caster's current HP (`0x801F8090..0x801F809C`). So the caster's spent
+    /// MP, its ailments and its maximum HP do not reach the new seat - the
+    /// "Jette refills his MP" report when the coin makes the newcomer the
+    /// real one.
+    #[test]
+    fn a_split_seat_is_built_from_the_record_not_the_caster() {
+        use legaia_engine_battle::monster_catalog::{MonsterCatalog, MonsterDef};
+        use legaia_engine_battle_vm::status_effects::StatusKind;
+        let mut world = World::default();
+        let mut cat = MonsterCatalog::new();
+        let mut def = MonsterDef::new(0xAA, "Jette", 34567, 300);
+        def.mp = 1000;
+        cat.insert(def);
+        world.set_monster_catalog(cat);
+        world.enter_battle(3, 1);
+        world.actors[3].battle_monster_id = Some(0xAA);
+        world.actors[3].battle.max_hp = 34567;
+        world.actors[3].battle.hp = 20000;
+        world.actors[3].battle.mp = 120;
+        world.actors[3].battle.field_flags = 0x0100;
+        world.actors[3].battle.atk_working = 7;
+        world.battle.status_effects.apply(3, StatusKind::Venom);
+        let mut sp = split();
+        sp.clone_hp = 20000;
+        assert!(world.apply_glare_divide_split(3, &sp));
+        let c = &world.actors[4];
+        assert_eq!(c.battle_monster_id, Some(0xAA));
+        assert_eq!(c.battle.hp, 20000, "current HP is the caster's");
+        assert_eq!(c.battle.max_hp, 34567, "maximum HP is the record's");
+        assert_eq!(c.battle.mp, 1000, "MP is the record's, not the caster's");
+        assert_eq!(c.battle.field_flags, 0);
+        assert_eq!(c.battle.atk_working, 0);
+        assert!(world.battle.status_effects.statuses(4).is_empty());
+        assert_eq!(world.actors[3].battle.mp, 120, "the caster is untouched");
+    }
 }

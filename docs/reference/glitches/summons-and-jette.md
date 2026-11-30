@@ -556,11 +556,13 @@ What the "real" Jette carries after an odd roll:
 
 ### What the port does
 
-The port reproduces the coin and the seat move but not the refill. `glare_divide_split_tick` throws
-the same `rand() & 1` and weakens the caster on an odd roll, but `World::apply_glare_divide_split`
-builds the newcomer by cloning the caster's actor instead of running the monster initialiser, so the
-real Jette in the new seat keeps the caster's current MP, stats and ailments, and its maximum HP is
-set to the copied current HP.
+The port reproduces the coin, the seat move and the refill. `glare_divide_split_tick` throws the
+same `rand() & 1` and weakens the loser, and `World::apply_glare_divide_split` keeps the caster's
+display state for the newcomer but rebuilds its simulation from the monster record through the
+seat seed battle entry runs (`World::seed_monster_seat_stats`, the port of `FUN_80054CB0`'s
+stat block): record HP maximum, MP, action gauge and stats, no ailments and no stat changes, then
+the caster's current HP. On an odd roll the real Jette in the new seat therefore has his MP back,
+as on retail.
 
 ### Addresses
 
