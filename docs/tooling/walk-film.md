@@ -17,6 +17,8 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 
 Output goes under `captures/`: it reads retail RAM and stays out of the repository.
 
+Both sides write headings in retail's space: retail's `+0x26` raw, the engine's player and placements half a turn round from the engine's own `0` = `+Z` word. The player's row once carried the engine's word, so every film's player read `2048` off retail's while standing on retail's facing. Compare headings modulo `4096`: retail keeps an unwrapped word (`5958`, `-1024`) where the engine's is the same angle.
+
 The retail side records on PCSX-Redux's recompiler (`--fast`). The recompiler can wedge on a state: `rim_elm_queen_bee_battle` parks the CPU in a BIOS handler on its first vsync, and the film read as a game frozen for 700 vsyncs. A film whose frame-pacer ring cursor (`0x8007B758`) never moves over its last 60 vsyncs is re-recorded on the interpreter, which runs the state on into its fight; `--interp` forces the interpreter.
 
 The engine side seeds as the corpus does, stands the camera on the state's pose,

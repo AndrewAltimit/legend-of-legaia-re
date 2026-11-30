@@ -894,7 +894,10 @@ impl WalkFilm {
                 ms.world_x,
                 ms.world_y,
                 ms.world_z,
-                ms.render_26,
+                // Retail's heading space, as the placements' rows below: the
+                // engine's `0` faces `+Z`, retail's `+0x26` is half a turn
+                // round, so the raw word read `2048` off retail's on every film.
+                ms.render_26.wrapping_sub(0x800),
                 0,
                 g[0] as i16,
                 g[1] as i16,
