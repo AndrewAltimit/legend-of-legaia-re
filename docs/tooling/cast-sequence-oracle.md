@@ -2744,27 +2744,35 @@ scripts/ci/film-step-model.py captures/films-rs/enemy --edges   # each pass off 
 scripts/ci/film-step-model.py captures/films/enemy --plain      # a plain run, frame by frame
 ```
 
-Two pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the
-pass running on that row: the scene host closes the pass a tick opened at the head of the next
-tick ([the census](../subsystems/battle-stage-camera.md#the-census)), so the push lands on the
-tick after the pass opened, with the pass's own step still in `cam.csv`; read as the pass
-before's, every price sits one pass early and the law applies it one pass late. And engine pass
-`arm + i` runs the track's frame `i`, the index where the two step sequences meet; keying the
-pairs by action state instead mislabels every pass at a state change. The same law replayed over
-retail's own entries (`retail_ring`) reads retail's step on `.999` of the arts, strike and enemy
-passes: the ceiling the pairing allows.
+Three pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the
+pass that opened on the push row before it: the scene host closes a pass at the head of the next
+tick ([the census](../subsystems/battle-stage-camera.md#the-census)). The step on the push row
+(`cam.csv`) is already the next pass's, the one the push decided, so a pass's own step is the one
+on the row it opened on. And a pass pairs with the retail frame that ran its step and left its
+state (a frame's last row): engine pass `arm + i` runs the track's frame `i`, `arm` the offset
+where both keys meet. Matched on the step alone, a run of equal steps left the offset free and it
+settled a pass off, so each frame's cost stood against the price of the pass before (the camera
+pose the pair drew agreed on `.44` of pairs, against `.80` on both keys). That read the strike
+set's Done band as a body the engine draws one pass too long: on `chitei2_gilium_strike` the pass
+whose camera stands at TR z `4300` links five bodies on both sides (retail `635`, the engine
+`647`) and the next, at `3838`, four on both (`497` and `504`), where the pairing a pass off set
+retail's `497` against the engine's `647`. The same law replayed over retail's own entries
+(`retail_ring`) reads retail's step on `.999` of the arts, strike and enemy passes: the ceiling
+the pairing allows.
 
-On those sets (`27885` passes) the census line reads retail's step on `.993` of passes and the
-derived pricing on `.994`, the Seru set's census-priced passes `.995` on both. Of the line's
-`171` passes off retail's step, retail's own deciding entry stands within `10` hblanks of the
-edge on `69` and within `20` on `84`; of the derived pricing's `149`, on `50` and `61`. Two
+On those sets (`27756` passes) the census line reads retail's step on `.995` of passes and the
+derived pricing on `.996`, the Seru set's census-priced passes `.995` on both. Of the line's
+`116` passes off retail's step, retail's own deciding entry stands within `10` hblanks of the
+edge on `60` and within `20` on `75`; of the derived pricing's `88`, on `41` and `52`. Two
 PCSX-Redux recordings of the same arts films agree on `.9993` of steps and their frame costs on
 `1.3` hblanks rms, so a frame within a few hblanks of an edge is the cost model's to read, but
 only to the interpreter's precision (`4.6` hblanks rms with the interrupts,
 [the derived pricing](../subsystems/battle-stage-camera.md#the-derived-pricing)). What the rest
-miss by is larger: Zenoir's Fire Claw and Caruban's Fire Breath price their `0x2B` frames `15`
-to `20` over retail's `500` against the `0x1FF` edge on both pricings, and Doomsday's Done band
-`30` to `40` under.
+miss by is larger. Zenoir's Fire Claw prices its first nineteen `0x2B` frames `15` to `22` over
+retail's `495..510`, a level offset through the opening shot, and the step-`2` frames among them
+read `3`; Caruban's Fire Breath carries the same offset over its `0x28..0x2B` opening (`+13` to
+`+26`) and runs `15` to `58` under through the flame. Doomsday's Done band holds nine `0x51`
+frames at `531..538` where the engine prices `484..493`, then both settle near `495`.
 
 A plain run pairs by key instead, the `n`-th engine pass under an action state and arm with
 retail's `n`-th frame under it, and the key is the state each side's **own pass left**. A

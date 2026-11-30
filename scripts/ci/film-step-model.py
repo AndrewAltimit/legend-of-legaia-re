@@ -14,11 +14,12 @@ against the step retail ran each pass at. Only census-priced passes take the eng
 a pass a clip's polls load, an arm table or a state table prices, and a frame retail's ring
 clamped, keep retail's own entry, so what is left is the census pricing's error alone.
 
-A push row (where `meta.csv`'s `pushes` changes) holds the push of the pass running on it:
-the scene host closes the pass a tick opened at the head of the next tick, so the change
-lands on the tick after the pass opened, with that pass's step still in `cam.csv`. Engine
-pass `arm + i` runs track frame `i`'s step; `arm` is where the two step sequences meet.
-Retail frame `k`'s cost is the ring entry on frame `k + 1`'s first row.
+A push row (where `meta.csv`'s `pushes` changes) holds the push of the pass that opened on
+the push row before it: the scene host closes a pass at the head of the next tick. The step on
+the push row (`cam.csv`) is the next pass's, the one the push decided; a pass's own step is the
+one on the row it opened on. Engine pass `arm + i` runs track frame `i`'s step and leaves its
+state; `arm` is where both keys meet. Retail frame `k`'s cost is the ring entry on frame
+`k + 1`'s first row.
 
 `retail_ring` is the same law replayed over retail's own entries: the ceiling the pairing
 allows. `--edges` lists every disagreeing pass whose retail ring reproduces retail's step,
@@ -104,18 +105,27 @@ def retail_frames(film: Path):
 
 
 def engine_passes(film: Path):
+    """One entry a priced pass: the state it left, the step it ran, its prices.
+
+    The push row closes the pass that opened on the push row before it, so the step at the
+    push row (`cam.csv`) is already the next pass's: the pass's own step is the one on the
+    row it opened on. `next_step` keeps the push row's, the step the push decided, which is
+    what a plain run's keyed pairing compares."""
     cam = {r["tick"]: int(r["step"]) for r in csv.DictReader(open(film / "engine/cam.csv"))}
-    out, prev, last = [], None, None
+    out, prev, last, opened = [], None, None, None
     for r in csv.DictReader(open(film / "engine/meta.csv")):
         if r["pushes"] != prev:
             prev = r["pushes"]
             if r["pushes"] not in ("-1", ""):
                 o = last or r
                 raw = int(r.get("p_raw") or -1)
-                out.append(dict(st=int(o["st7"]), ph=int(o["phase"]), step=cam.get(r["tick"], 0),
+                out.append(dict(st=int(o["st7"]), ph=int(o["phase"]),
+                                step=cam.get(opened, 0) if opened is not None else 0,
+                                next_step=cam.get(r["tick"], 0),
                                 leaf=int(r["p_leaf"]), der=int(r["p_derived"]),
                                 raw=raw if raw >= 0 else int(r["cost"]), kind=int(r.get("p_kind") or 0),
                                 extra=int(r["d_extra"])))
+                opened = r["tick"]
         last = r
     return out
 
@@ -145,8 +155,13 @@ def rs_rows(film: Path):
         if len(seq) == len(lines) and all((r["st"], r["step"]) == (t[0], t[2]) for r, t in zip(seq, lines)):
             rf = seq
             break
-    best = max(range(8), key=lambda a: sum(1 for i in range(min(30, len(rf), max(0, len(E) - a)))
-                                           if E[a + i]["step"] == rf[i]["step"]))
+    # A pass pairs with the frame that drew what it drew: its own step and the state its own
+    # pass left (a retail frame's last row). Matched on the step alone, a run of equal steps
+    # left the offset free, and the pass before's price stood against each frame's cost (the
+    # camera pose the pair drew agreed on `.44` of pairs, against `.80` on both keys).
+    best = max(range(8), key=lambda a: (sum(1 for i in range(min(len(rf), max(0, len(E) - a)))
+                                            if E[a + i]["step"] == rf[i]["step"]
+                                            and E[a + i]["st"] == rf[i]["post_st"]), -a))
     pairs = [(E[best + i], rf[i]) for i in range(len(rf)) if best + i < len(E)]
     if not pairs:
         return []
@@ -199,10 +214,10 @@ def plain_rows(film: Path):
                 if k in byk and n[k] < len(byk[k]):
                     prs.append((e, byk[k][n[k]]))
                 n[k] += 1
-            lead = next((i for i, (e, r) in enumerate(prs) if e["step"] != r["step"]), len(prs))
+            lead = next((i for i, (e, r) in enumerate(prs) if e["next_step"] != r["step"]), len(prs))
             if not best or lead > best[0]:
                 best = [lead, prs]
-    return [dict(film=film.name, band=band(r["post_st"]), agree=e["step"] == r["step"]) for e, r in best[1]] if best else []
+    return [dict(film=film.name, band=band(r["post_st"]), agree=e["next_step"] == r["step"]) for e, r in best[1]] if best else []
 
 
 def main() -> int:
