@@ -142,6 +142,7 @@ impl BattleIntro {
                 let particles_from = out.prims.len();
                 // The spin-up tail's ring phase uses the pre-increment clock.
                 let ring_phase = i32::from(self.clock) * SPINUP_RING_PHASE_STEP;
+                let clock = self.clock;
                 let drawn = emit_particle_field_in_view(
                     grid,
                     style,
@@ -160,6 +161,23 @@ impl BattleIntro {
                     self.pending_particles.clear();
                     self.pending_particles
                         .extend_from_slice(&out.prims[particles_from..]);
+                }
+                // Widescreen: the margin columns ride the same clock and draw
+                // only in a view wider than the display. They come after the
+                // display model's share: that model is the 320-pixel page.
+                let extra = self.view_extra;
+                for margin in &mut self.margin_particles {
+                    let mut c = clock;
+                    let shown = emit && extra > 0;
+                    emit_particle_field_in_view(
+                        margin,
+                        style,
+                        &mut c,
+                        frame_step,
+                        shown,
+                        extra,
+                        &mut out.prims,
+                    );
                 }
             }
             WorkingSet::Tiles(grid) => {

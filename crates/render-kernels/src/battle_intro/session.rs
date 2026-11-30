@@ -159,6 +159,12 @@ pub struct BattleIntro {
     /// other style. They tick beside the retail grid on the same clock and
     /// draw only while [`Self::view_extra`] is non-zero.
     pub(super) margin_tiles: Vec<TileGrid>,
+    /// Widescreen (draw-only, not retail): the particle styles' extra
+    /// columns past each side of the retail grid
+    /// ([`crate::battle_intro_particles::seed_margin_particles`]), left then
+    /// right. Empty for every other style; they tick on the retail grid's
+    /// clock and draw only while [`Self::view_extra`] is non-zero.
+    pub(super) margin_particles: Vec<Vec<crate::battle_intro_particles::IntroParticle>>,
     /// Widescreen: the stage pixels the host's view shows past each side of
     /// the 320-pixel display ([`BattleIntro::set_view_widen`]). `0` (4:3)
     /// draws exactly retail's frame; a wider view widens the draw-side
@@ -259,6 +265,7 @@ impl BattleIntro {
             last_frame: None,
             parts: None,
             margin_tiles: Vec::new(),
+            margin_particles: Vec::new(),
             view_extra: 0,
         }
     }
@@ -293,6 +300,32 @@ impl BattleIntro {
                     side,
                     tiles::MARGIN_MAX_COLS,
                     corner_offsets,
+                    &mut env,
+                )
+            })
+            .into();
+        self
+    }
+
+    /// Seed the particle styles' widescreen margin columns
+    /// ([`crate::battle_intro_particles::seed_margin_particles`], draw-only,
+    /// not retail) from their own stream `seed`, as
+    /// [`Self::with_margin_tiles`] seeds the shatter's. A no-op for every
+    /// other style.
+    pub fn with_margin_particles(mut self, seed: u32) -> Self {
+        use crate::battle_intro_particles as particles;
+        let style = match self.style {
+            IntroStyle::ScatterParticles => &particles::STYLE_CFBB4,
+            IntroStyle::SpinUpParticles => &particles::STYLE_D0164,
+            _ => return self,
+        };
+        let mut env = particles::IntroEnv::new(seed);
+        self.margin_particles = [tiles::MarginSide::Left, tiles::MarginSide::Right]
+            .map(|side| {
+                particles::seed_margin_particles(
+                    style,
+                    side,
+                    particles::MARGIN_PARTICLE_COLS,
                     &mut env,
                 )
             })
@@ -359,6 +392,7 @@ impl BattleIntro {
         // A stream of its own for the widescreen margins: the world word
         // with its bits turned over, so each fight's margins differ.
         .with_margin_tiles(corners, rng_seed.rotate_left(16) ^ 0x5A5A_A5A5)
+        .with_margin_particles(rng_seed.rotate_left(16) ^ 0x5A5A_A5A5)
     }
 
     /// `DAT_801D2464`, the sub-style the emitter was armed with.
@@ -524,7 +558,7 @@ impl BattleIntro {
             column.extend_from_slice(&rgba[at..at + col_w as usize * 4]);
         }
         self.land_capture_rgba(&column, col_w, height, base);
-        if self.margin_tiles.is_empty() {
+        if self.margin_tiles.is_empty() && self.margin_particles.is_empty() {
             return;
         }
         let flip = self.capture_flip_y;
@@ -862,6 +896,45 @@ mod capture_landing_tests {
         let mut one = bare_intro(IntroStyle::TileShatter);
         one.land_capture_rgba_widened(&column, 320, 240, &Vram::new(), 1.0);
         assert_eq!(one.captured_vram().unwrap().as_u16(), a.as_u16());
+    }
+
+    /// Widescreen: both particle styles emit exactly retail's primitives at
+    /// 4:3 with their margin columns seeded; a widened view adds patches
+    /// that sample the two margin pages and keeps every retail one.
+    #[test]
+    fn the_margin_particles_draw_only_in_a_widened_view() {
+        use crate::battle_intro_tiles::{MarginSide, margin_tpage};
+        use crate::screen_prim::ScreenPrim;
+        for style in [IntroStyle::ScatterParticles, IntroStyle::SpinUpParticles] {
+            let mut retail = bare_intro(style);
+            let mut narrow = bare_intro(style).with_margin_particles(7);
+            let mut wide = bare_intro(style).with_margin_particles(7);
+            wide.set_view_widen(1.75);
+            let (mut left, mut right) = (0, 0);
+            for e in 0..90 {
+                let a = retail.advance_to(e).prims;
+                assert_eq!(narrow.advance_to(e).prims, a, "{style:?} clock {e}");
+                let b = wide.advance_to(e).prims;
+                for p in &b[..] {
+                    if let ScreenPrim::Textured(q) = p {
+                        let page = (q.tpage & 0x1FF) as i16;
+                        left += usize::from(
+                            page >= margin_tpage(MarginSide::Left)
+                                && page < margin_tpage(MarginSide::Left) + 4,
+                        );
+                        right += usize::from(
+                            page >= margin_tpage(MarginSide::Right)
+                                && page < margin_tpage(MarginSide::Right) + 4,
+                        );
+                    }
+                }
+                assert!(b.len() >= a.len(), "{style:?} clock {e}");
+            }
+            assert!(
+                left > 0 && right > 0,
+                "{style:?}: margins drew {left} / {right}"
+            );
+        }
     }
 
     /// Widescreen: at 4:3 the shatter emits exactly retail's primitives

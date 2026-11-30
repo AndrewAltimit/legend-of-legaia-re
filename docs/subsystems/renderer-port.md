@@ -1085,8 +1085,15 @@ transition's draw count are untouched; they sample two pages of the
 transition's private VRAM clone the shatter never reads
 (`margin_tpage`: `(704, 256)` and `(704, 0)`) and draw only in a widened
 view. The depth-cue off-screen reject and the particle styles' corner bound
-take the view's edges. The other styles (the curtain, the swirl, the two
-particle fields) draw over the 4:3 column only.
+take the view's edges. The two particle fields (the scatter of a fight whose
+first monster is `0x4C`, `0x88` or `0xB3`, and the spin-up of a flags-`0x80`
+fight) seed up to thirty margin columns each side the same way
+(`battle_intro_particles::seed_margin_particles`: each cell's heading,
+velocity, delay and `v` by the retail grid's rules, its `texel_page` word
+pointing into the same two margin pages), integrate them on the retail
+grid's clock and draw them only in a widened view; they stay out of the
+display model the trails draw from, which is the 320-pixel page. The curtain
+and the swirl draw over the 4:3 column only.
 
 **The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
 `16:10`, `21:9`, *Match window*) and the internal resolution (*Window*,
