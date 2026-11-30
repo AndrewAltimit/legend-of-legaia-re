@@ -316,7 +316,7 @@ impl WalkFilm {
             if world.toggles.field_frame_cost
                 && std::env::var_os("LEGAIA_RC_NO_COST_ANCHOR").is_none()
             {
-                anchor_cost = Some(cost);
+                anchor_cost = Some(anchor_level(&history, cursor, cost));
             }
         }
         let hold_first = seat_frame_phase(&mut session.host.world, retail.vsync_phase);
@@ -1136,6 +1136,42 @@ fn seat_npc_clip_ids(session: &mut NativeSession, retail: &RetailObs) {
     }
 }
 
+/// The level a walk film anchors the frame-cost model on
+/// (`World::anchor_field_frame_cost`): the median of the ring's newest
+/// [`ANCHOR_SAMPLES`] samples under the `0x2BC` clamp, not the newest alone.
+/// One frame's time carries its own interrupts - a score's note burst, a CD
+/// completion - which the model prices as they come
+/// (`World::charge_score_vblank`), so a level taken off one sample counts a
+/// burst twice: `kor4_field_route_walk`'s newest reads `485` and the
+/// frames after the save `471..480`, `doman_field_card_boot`'s `449` and
+/// `438..449`. On the median the model stands on the scene's level:
+/// `doman`'s `rand()` run reads `118` of `139` where the newest sample's
+/// read `102`, and no other film of the ratchet moves. A harness seat;
+/// `LEGAIA_RC_ANCHOR_SAMPLES=1` takes the newest sample.
+fn anchor_level(history: &[i16; 16], cursor: usize, newest: i32) -> i32 {
+    let n: usize = std::env::var("LEGAIA_RC_ANCHOR_SAMPLES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(ANCHOR_SAMPLES)
+        .clamp(1, 16);
+    if n == 1 {
+        return newest;
+    }
+    let mut v: Vec<i32> = (1..=n)
+        .map(|k| i32::from(history[(cursor + 16 - k) & 0xF]))
+        .filter(|&c| c > 0 && c < 0x2BC)
+        .collect();
+    if v.is_empty() {
+        return newest;
+    }
+    v.sort_unstable();
+    v[v.len() / 2]
+}
+
+/// How many of the ring's newest samples [`anchor_level`] takes the median
+/// of.
+const ANCHOR_SAMPLES: usize = 8;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1189,5 +1225,18 @@ mod tests {
         w.clock.actor_vsync_accum = 1;
         assert!(!seat_frame_phase(&mut w, 7));
         assert_eq!(w.clock.actor_vsync_accum, 1);
+    }
+
+    /// The anchor takes the median of the ring's newest eight samples
+    /// under the clamp, not the newest alone.
+    #[test]
+    fn the_anchor_is_the_rings_recent_median() {
+        let history = [
+            473, 465, 474, 471, 478, 483, 473, 483, 474, 480, 479, 483, 485, 480, 486, 480,
+        ];
+        assert_eq!(super::anchor_level(&history, 13, 485), 483);
+        let mut clamped = history;
+        clamped[12] = 0x2BC;
+        assert_eq!(super::anchor_level(&clamped, 13, 0x2BC), 480);
     }
 }
