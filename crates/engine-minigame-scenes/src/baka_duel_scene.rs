@@ -1273,8 +1273,8 @@ impl BakaDuelScene {
 /// without them laid the far rows - fully cued to black - over the walls'
 /// base in the player select, where retail leaves them out.
 ///
-/// PORT: FUN_801D02C0 (pass 1's depth bracket and pass 2's screen reject, on the duel camera)
-/// REF: FUN_801CEB84 (the same emitter relocated into PROT 0976)
+/// The live path is [`floor_cell_mask_spanning`], which carries the port
+/// (this is it at `extra = 0`).
 pub fn floor_cell_mask(
     camera: &legaia_engine_minigames::baka_duel::DuelCamera,
     width: i16,
@@ -1287,6 +1287,9 @@ pub fn floor_cell_mask(
 /// than the display each side: the screen reject's column edges move out by
 /// `extra`, so the margins draw the floor cells the 320-wide reject drops.
 /// The depth bracket is unchanged; `extra = 0` is [`floor_cell_mask`].
+///
+/// PORT: FUN_801D02C0 (pass 1's depth bracket and pass 2's screen reject, on the duel camera)
+/// REF: FUN_801CEB84 (the same emitter relocated into PROT 0976)
 pub fn floor_cell_mask_spanning(
     camera: &legaia_engine_minigames::baka_duel::DuelCamera,
     width: i16,
