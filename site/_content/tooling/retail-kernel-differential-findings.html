@@ -462,6 +462,20 @@
 <p>The sound driver runs through <a href="../subsystems/audio.html">its own harness</a>, because a track takes minutes of vsyncs and the SPU has to feed <code>ENVX</code> back: libsnd's <code>FUN_80062F98</code> over a state's RAM, its registers applied to the port's <code>Spu</code>.</p>
 <p>It found the note-off keyed on channel where <code>FUN_8006688C</code> keys on program, a pan or volume event missing voices already released, the sequence volume re-reading a moved pan, a pause leaving tails sounding, and the allocation scan reading live voices where retail reads the flush's own record, which had voice numbers apart in every score.</p>
 
+  <h3 id="libsnd-per-voice-walks">libsnd's per-voice walks: note-off, bend, re-volume, flush, cue key-on, BGM pause</h3>
+<p>libsnd's per-voice walks run too, stood on one voice file with the port's sequencer:</p>
+<ul class="bullets">
+  <li>the note-off <code>FUN_8006688C</code>;</li>
+  <li>the bend <code>FUN_80067C1C</code>;</li>
+  <li>the CC7 / CC10 re-volume <code>FUN_8006861C</code>;</li>
+  <li>the sequence-volume walk <code>FUN_80067E9C</code>;</li>
+  <li>the flush's envelope read and silent history <code>FUN_80065BAC</code>;</li>
+  <li>the explicit cue key-on <code>FUN_80065034</code>;</li>
+  <li>the game's BGM pause <code>FUN_80026740</code>.</li>
+</ul>
+<p>Each run seats a random record file on both sides (notes of the sequence sounding or released, voices a cue took, records another sequence owns) and compares the shadow registers and dirty bits each walk writes with the port's voices.</p>
+<p>They agree. The two differences left are a second key-off of a voice already releasing and a pause that keys off a vsync sooner under a level already zero, neither audible.</p>
+
   <h3 id="sfx-cue-ring">SFX cue ring and drainer <code>FUN_80016B6C</code>: a sustained row with no voices</h3>
 <p>The SFX cue ring, run frame by frame - the enqueue trio <code>FUN_80035B50</code> / <code>FUN_80035BAC</code> / <code>FUN_80035BD0</code>, the aging loop of <code>FUN_8001698C</code> (<code>0x80016AF4..0x80016B58</code>) and the drainer <code>FUN_80016B6C</code> up to its loop's exit, with the libsnd key calls logged - against <code>SfxScheduler</code> and the <code>SfxBank</code> voice choice, found one defect: a sustained runtime row with no voices keyed nothing in the port, where the drainer releases the held run before it tests the count (<code>0x80016DC4..0x80016E00</code>).</p>
 <p>The ring, the one-shot cursor, the sustained run and its latch match. The drainer goes on past the ring into the frame's vsync pacing, which rewrites the frame step, so the test stops it at <code>0x80016EA4</code>.</p>
