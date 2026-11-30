@@ -2058,3 +2058,12 @@ impl World {
         self.route_battle_cue(MELEE_IMPACT_CUE as u16, target_category);
     }
 }
+
+#[cfg(feature = "test-drivers")]
+impl World {
+    /// Consume the effect-record skip strobe on `slot`
+    /// ([`Self::consume_effect_skip_strobe`], `FUN_801DEA50`'s skip arm).
+    pub fn drive_consume_effect_skip_strobe(&mut self, slot: usize) {
+        self.consume_effect_skip_strobe(slot);
+    }
+}

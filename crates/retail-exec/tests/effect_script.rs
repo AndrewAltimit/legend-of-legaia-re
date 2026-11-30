@@ -902,3 +902,77 @@ fn the_floor_part_jolts_the_pad_as_the_world_does() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     assert!(jolted > 1000 && held_off > 1000, "{jolted} {held_off}");
 }
+
+/// The skip arm (`0x801DEBF4..0x801DEC48`): with the strobe `ctx[+0x263]`
+/// up, the stepper clears it, bumps the stepped actor's effect cursor
+/// `+0x1F5` and cue cursor `+0x1F6` and walks nothing. The port consumes the
+/// strobe on the struck actor at the hit (`World::consume_effect_skip_strobe`,
+/// the actor whose step follows the kernel's in retail's anim tick); run
+/// from a seated `World` on the same seat, the two leave the same cursors.
+#[test]
+fn the_skip_strobe_steps_the_cursors_as_the_world_does() {
+    use legaia_engine_core::world::World;
+    differential!(prot(898, STEP));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &overlay);
+    cpu.mem.wr32(CTX_PTR, CTX);
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + s * 4, ACTOR + s * 0x400);
+        cpu.mem.wr32(ACTOR + s * 0x400 + 0x22C, NODE + s * 0x100);
+    }
+    cpu.stub(DIRECT, 0);
+    cpu.stub(TABLE, 0);
+    cpu.stub(MOVE_IMAGE, 0);
+    let mut rng = Rng(0x534B_4950);
+    let (mut failures, mut skipped) = (Vec::new(), 0u32);
+    for round in 0..4000 {
+        let seat = rng.below(7);
+        let strobe = rng.below(2) as u8;
+        let (cursor, cue) = (rng.below(7) as u8, rng.below(0x20) as u8);
+        let a = ACTOR + seat * 0x400;
+        cpu.mem.wr8(CTX + 0x13, seat as u8);
+        cpu.mem.wr8(CTX + 0x263, strobe);
+        cpu.mem.wr32(CTX + 0x1028, 0);
+        cpu.mem.wr8(a + 0x1F5, cursor);
+        cpu.mem.wr8(a + 0x1F6, cue);
+        cpu.mem.wr8(a + 0x1DC, 0);
+        // An empty script: with the strobe down the walk ends at once.
+        cpu.mem
+            .load(SCRIPT, &[0u8; RECORD_BASE + 2 * RECORD_STRIDE]);
+        assert_eq!(
+            cpu.call(STEP, &[seat, SCRIPT, 2]),
+            Stop::Returned,
+            "round {round}"
+        );
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(3, 4);
+        w.battle_ctx.effect_skip_strobe = strobe;
+        let e = seat as usize;
+        w.actors[e].battle_effect_cursor = cursor;
+        w.actors[e].battle_anim_cue_cursor = cue;
+        w.drive_consume_effect_skip_strobe(e);
+        let retail = (
+            cpu.mem.rd8(CTX + 0x263),
+            cpu.mem.rd8(a + 0x1F5),
+            cpu.mem.rd8(a + 0x1F6),
+        );
+        let port = (
+            w.battle_ctx.effect_skip_strobe,
+            w.actors[e].battle_effect_cursor,
+            w.actors[e].battle_anim_cue_cursor,
+        );
+        if retail != port && failures.len() < 8 {
+            failures.push(format!(
+                "round {round} seat {seat} strobe {strobe}: retail {retail:?} port {port:?}"
+            ));
+        }
+        skipped += u32::from(strobe != 0);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(skipped > 1000, "{skipped}");
+}
