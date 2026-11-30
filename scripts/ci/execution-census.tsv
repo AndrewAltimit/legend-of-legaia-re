@@ -155,7 +155,7 @@ entry	image	where	hits	states	phases	branches	play_dirs	test_dirs	play_only	test
 8002630c	eea4229cadcc746a	scus	232	90	-:2,battle:21,boot:1,field:55,menu:2,minigame:8,title:1	6	8	0	8	none
 80026410	7e6b278f7bb61eb2	scus	98	65	-:1,battle:13,boot:1,field:43,menu:2,minigame:4,title:1	2	3	0	3	none
 80026478	f3a622979996f9ac	scus	80	66	-:1,battle:10,boot:1,field:43,menu:2,minigame:8,title:1	3	3	0	3	none
-80026520	89a6925053849b93	scus	221	65	-:1,battle:13,boot:1,field:43,menu:2,minigame:4,title:1	2	3	0	3	none
+80026520	89a6925053849b93	scus	221	65	-:1,battle:13,boot:1,field:43,menu:2,minigame:4,title:1	2	3	3	0	same
 8002657c	f73e6055814fb3ff	scus	362	74	-:1,battle:13,boot:1,field:48,menu:2,minigame:8,title:1	1	2	0	2	none
 800266e0	fa08bd3eb03a748a	scus	241	66	-:1,battle:13,boot:1,field:44,menu:2,minigame:4,title:1	2	3	0	3	none
 80026740	2a243591b036394b	scus	108	16	field:16	2	2	2	0	same
@@ -879,7 +879,7 @@ entry	image	where	hits	states	phases	branches	play_dirs	test_dirs	play_only	test
 801da9f8	d9be7f582fd07b4b	menu:0899	252	7	menu:7	17	12	32	1	same
 801daa50	1a75fd2e0135d7e7	field:0897	28531	138	-:1,battle:7,boot:1,field:114,menu:14,title:1	9	16	18	0	same
 801dab90	acff536552d5c829	field:0897	17265	127	-:1,battle:8,boot:1,field:105,menu:11,title:1	29	42	58	0	same
-801daba4	0e374a65b1406561	battle_action:0898	1136	393	-:3,battle:383,field:3,minigame:4	28	47	52	1	same
+801daba4	0e374a65b1406561	battle_action:0898	1136	393	-:3,battle:383,field:3,minigame:4	28	47	53	0	same
 801dae24	289dcee95c7e38d1	menu:0899	706	8	menu:8	7	12	12	0	same
 801daef4	289dcee95c7e38d1	menu:0899	8090	12	field:12	8	8	13	0	same
 801dafd4	a5330bbc0a0196db	menu:0899	1056	5	menu:5	16	23	29	0	same
@@ -965,7 +965,7 @@ entry	image	where	hits	states	phases	branches	play_dirs	test_dirs	play_only	test
 801e22c8	84ab2dbf5ca72484	battle_action:0898	145	70	battle:70	6	9	11	0	same
 801e2524	25eee3aec1424688	battle_action:0898	144091	437	-:7,battle:423,field:3,minigame:4	7	13	14	0	same
 801e2650	2a0aff2a0985643e	battle_action:0898	1377	19	battle:19	7	8	12	0	same
-801e295c	a8a82e8a86e31fdb	battle_action:0898	129912	436	-:7,battle:423,field:2,minigame:4	298	428	593	1	same
+801e295c	a8a82e8a86e31fdb	battle_action:0898	129912	436	-:7,battle:423,field:2,minigame:4	298	428	594	0	same
 801e2dc4	00066ecea52703da	menu:0899	1	1	menu:1	2	2	0	2	none
 801e2ee4	13f991988fa12de5	menu:0899	18010	7	boot:1,menu:4,title:2	19	19	0	19	none
 801e3294	316fd7607fc4b8bf	menu:0899	13424	19	field:12,menu:6,title:1	24	18	43	0	same
