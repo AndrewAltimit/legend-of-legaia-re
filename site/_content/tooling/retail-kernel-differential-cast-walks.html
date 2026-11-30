@@ -1,5 +1,728 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="retail-kernel-differential.html">retail-kernel-differential</a> &middot; retail-kernel-differential-cast-walks</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; <a href="retail-kernel-differential.html">retail kernel differential</a> &middot; the cast walks</div>
   <h1>Kernel differential: the cast walks</h1>
-  <p class="lede">Reference page; content pending.</p>
+  <p class="lede">The <a href="retail-kernel-differential.html">retail kernel differential</a> runs one of the original game's routines off the disc in an interpreter, beside the Rust function that ports it, on the same inputs, and compares everything each side wrote. This page is the reference record of one stretch of what those comparisons found. It opens with battle, field and camera routines compared one at a time, then turns to the <em>cast walks</em>: tests that run a whole summon or special attack, pass by pass, through the small program that choreographs it, with an engine world stepped beside it. Each entry names the routine, the test, what matched and what the port had wrong. Read the tour first for what the instrument is and how a test is written; this page records results.</p>
 </header>
+
+<section class="doc-section" id="pages">
+  <h2>Where this page sits</h2>
+  <p>The kernel differential is documented on four pages. The first is the tour and stands alone. The other three are reference, and together they hold the record of what the comparisons found, in the order the source document keeps it.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><a href="retail-kernel-differential.html">Retail kernel differential</a></td><td>The tour: what the interpreter can run, how to add a routine, how a test declares what it runs, branch coverage, checked arms.</td></tr>
+      <tr><td><a href="retail-kernel-differential-findings.html">Findings by routine</a></td><td>What each routine&rsquo;s comparison found, up to the cast arms that draw random numbers and the field&rsquo;s walk-on and object sweeps.</td></tr>
+      <tr><td><strong>The cast walks</strong> (this page)</td><td>More single-routine findings (battle records, field script stores, cameras, the GTE kernels), then the cast modules: their stagers, the capture walk, the summon walk and the band shadow.</td></tr>
+      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td><a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">The tick-body walk</a>, and <a href="retail-kernel-differential-frame-steps.html#both-walks-at-frame-steps-above-1">both walks at frame steps above 1</a>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="terms">
+  <h2>Words this page uses</h2>
+  <p>The entries are written in the battle code&rsquo;s vocabulary. The tour has <a href="retail-kernel-differential.html#terms">a terms box</a> for the instrument&rsquo;s own words and the <a href="../reference/glossary.html">glossary</a> has the full list; these are the ones the entries below cannot be read without.</p>
+  <dl class="kv terms">
+    <dt>Retail, port</dt><dd>Retail is the original game as shipped: the executable <code>SCUS_942.54</code> and the overlays on the disc. The port is the Rust engine. An address such as <code>0x801F779C</code> is a retail address; a name in code font without <code>FUN_</code> is a Rust item or a test.</dd>
+    <dt>Test names</dt><dd>A name in parentheses after a routine, such as (<code>sfx_cue_route</code>), is the differential test that runs it, in <code>crates/retail-exec/tests/</code>.</dd>
+    <dt>PROT entry</dt><dd>One numbered file of the disc&rsquo;s archive. <code>PROT 0898</code> is the battle overlay; <code>PROT 0903</code> to <code>0966</code> are the cast modules.</dd>
+    <dt>Cast module</dt><dd>One of 64 small overlay programs, each the choreography of one summon or special attack: its phases, camera, particle spawns and damage constants. The battle overlay loads one into a RAM window called <em>slot B</em> (at <code>0x801F69D8</code>) for the length of the cast, so a slot-B address means different code in each module and is always given with its PROT entry. The page that owns them is <a href="../subsystems/cast-module.html">cast modules</a>.</dd>
+    <dt>Summon class, capture class</dt><dd>The two halves of the module band. <code>0903..0934</code> are the player&rsquo;s Seru magic, the summons and the item casts; a summon brings a creature on stage. <code>0935..0966</code> are the capture class: monster specials and boss cinematics.</dd>
+    <dt>Tick, stager, tick body</dt><dd>A module has two callable routines. The <em>tick</em> is re-entered every pass until it returns zero; its code is the <em>tick body</em>, or body. The <em>stager</em> is called by the module&rsquo;s effect parts, through opcode <code>0x20</code> of the move VM (the interpreter for effect programs).</dd>
+    <dt>Arm</dt><dd>One case of a dispatcher. A module&rsquo;s tick is a state machine over a phase byte, <code>ctx[+0x279]</code>, and &ldquo;Palma&rsquo;s arm 3&rdquo; is phase 3 of that summon&rsquo;s module. A stager has arms too, and so does any jump table. On the tour, the same word also means one direction of a conditional branch.</dd>
+    <dt>Pass, frame step, tick</dt><dd>A pass is one run of the game&rsquo;s per-frame logic. The frame step is how many screen refreshes (vsyncs) a pass spans, from 1 to 4; timers inside a pass drain by the whole step. A tick in the port is one vsync.</dd>
+    <dt>Battle context, <code>ctx</code></dt><dd>The block of memory a battle allocates for itself (pointer at <code>0x8007BD24</code>). <code>ctx[+0x6D8]</code> is a field at that offset.</dd>
+    <dt>Seat</dt><dd>One of the eight slots of the battle actor table. Seats <code>0..2</code> are the party, monsters sit from seat <code>3</code>, and a summoned creature is installed at seat <code>7</code>, which is also where a fifth monster sits. An offset such as <code>+0x04</code> with no base is a field of a seat&rsquo;s actor record. &ldquo;To seat&rdquo; a value is to place it: a test seats its inputs, a module seats its creature.</dd>
+    <dt>Row</dt><dd>The party seats or the monster seats, taken together.</dd>
+    <dt>Band</dt><dd>A run of values of the battle&rsquo;s action state machine that belongs to one kind of action: <code>0x34..0x36</code> is the summon band and <code>0x70</code> the capture band, the states that re-enter a module&rsquo;s tick. On this page &ldquo;the band&rdquo; is usually the port&rsquo;s driver for those states, the <code>World</code> code that runs a module and makes the seat writes its director hands over.</dd>
+    <dt>Director</dt><dd>A module&rsquo;s arms as the port runs them (<code>cast_module_camera</code>): per arm its gate, its camera shots and its seat writes, read off the module&rsquo;s disassembly.</dd>
+    <dt>Host</dt><dd>The engine code around a ported kernel: the <code>World</code> (the engine&rsquo;s whole game state) that calls it and stores what the kernel leaves to its caller.</dd>
+    <dt>Damage wrapper, finisher</dt><dd>The wrapper <code>FUN_801DD0AC</code> in the battle overlay is the routine a module calls to roll a hit. Its finisher <code>FUN_801DDB30</code> banks the spell XP and fills the spirit gauge.</dd>
+    <dt>Fold</dt><dd>The band&rsquo;s roll of the cast&rsquo;s damage with the module&rsquo;s baked power, landed on the pass that leaves the director&rsquo;s hit arm. A <em>pre-hit</em> is a smaller hit a module lands in an earlier arm.</dd>
+    <dt>Side band</dt><dd>The creature and texture data a summon streams off the disc during the cast. The stage byte <code>ctx[+0x276]</code> stands while a transfer is in flight, and a module&rsquo;s <em>poll arm</em> waits on it.</dd>
+    <dt>Stone, Venom, Numb</dt><dd>Status ailments. A seat in Stone is &ldquo;Stoned&rdquo;; many hit loops skip it.</dd>
+    <dt>Walk</dt><dd>Two senses. A <em>seat walk</em> is a loop over seats, and which seats a loop reaches is a recurring finding. A <em>cast walk</em> is a test that runs a module from arm 0 to its end; the <a href="#cast-walks">section below</a> describes it.</dd>
+  </dl>
+</section>
+
+<section class="doc-section" id="cast-walks">
+  <h2>What a cast walk is, and what the band shadow checks</h2>
+  <p>Most differentials call one routine once per generated input. A cast module&rsquo;s tick cannot be tested that way, because it is a state machine that runs for hundreds of passes and depends on what the rest of the battle does between them. A <strong>cast walk</strong> therefore plays the cast out: the interpreter enters the module&rsquo;s tick pass after pass, from arm 0 until the tick reports done, and between passes the test harness does what the battle would have done (drains a countdown, answers the disc poll, fades a defeated monster). There are three walks.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Walk</th><th>Test</th><th>What it runs</th></tr></thead>
+    <tbody>
+      <tr><td>The capture walk</td><td><code>capture_cameras</code></td><td>Every capture-class body a camera director ports, and the phase-chain bodies that carry one.</td></tr>
+      <tr><td>The summon walk</td><td><code>summon_cameras</code></td><td>The summon images, on retail&rsquo;s stage seats.</td></tr>
+      <tr><td>The tick-body walk</td><td>on <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the next page</a></td><td>Ported tick bodies, walked whole.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A walk compares the camera: on each pass the port&rsquo;s director is fed what the engine would feed it, and the shot it asks for is held against the one retail builds. The camera alone leaves out everything else a cast writes, and in the port those writes are split across several layers (the director, the tick body, the band and a table of hit tints).</p>
+  <p>The <strong>band shadow</strong> closes that gap. Beside the retail run, the test builds an engine <code>World</code> from the same actor records and steps it through the same cast, one module pass for each retail pass. After each pass, fields of every seat&rsquo;s record must agree between retail&rsquo;s RAM and the shadow world. Whatever layer of the port owns a write, the shadow sees its result.</p>
+  <p>The shadow compares these fields of a seat&rsquo;s actor record. Which of them a given run compares is stated in its entry.</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Offset</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td class="hex"><code>+0x04</code></td><td>Colour word. Zero means the body is not drawn; a seat rests on <code>0x20080200</code>.</td></tr>
+      <tr><td class="hex"><code>+0x0C</code></td><td>Blend word of a hit tint</td></tr>
+      <tr><td class="hex"><code>+0x10</code></td><td>HP bar delta</td></tr>
+      <tr><td class="hex"><code>+0x14C</code></td><td>HP</td></tr>
+      <tr><td class="hex"><code>+0x16E</code></td><td>Status word</td></tr>
+      <tr><td class="hex"><code>+0x170</code></td><td>Spirit gauge</td></tr>
+      <tr><td class="hex"><code>+0x1DA</code></td><td>Staged reaction (a flinch, a knockdown)</td></tr>
+      <tr><td class="hex"><code>+0x21C</code></td><td>Tint state</td></tr>
+      <tr><td class="hex"><code>+0x21D</code></td><td>Animation rate</td></tr>
+      <tr><td class="hex"><code>+0x21F</code></td><td>Impact selector</td></tr>
+      <tr><td class="hex"><code>+0x72</code></td><td>Render node scale</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The ground trio is a seat&rsquo;s three position words, and its facing is its heading.</p>
+</section>
+
+<section class="doc-section" id="battle-records">
+  <h2>Battle sound cues, the records page and two counters</h2>
+  <p>These entries are single routines of the battle and of the casino. Three of them are the writers of the status screen&rsquo;s records page (Knockouts, Monsters Defeated, Max Damage, Max Hits), none of which the port had.</p>
+
+  <h3 id="battle-cue-router">The battle cue router <code>FUN_8004FE5C</code></h3>
+  <p>The router (<code>sfx_cue_route</code>) matches <code>route_sfx_cue</code> over the ring, the dedupe word, both tinted legs&rsquo; category byte and the CD-XA voice leg.</p>
+
+  <h3 id="anim-cue-walk">The animation cue walker <code>FUN_800508DC</code> and the Knockouts word</h3>
+  <p>The walker (<code>anim_cue_walk</code>) matches <code>walk_anim_cues</code>, and its tally showed what the host dropped.</p>
+  <p>Each character cry the walk reaches bumps the seat&rsquo;s record <code>+0x98</code> before the mute and CD gates (<code>0x800509BC..0x800509EC</code>). That is the word the records page prints as Knockouts. Nothing in the port wrote it, so the page read <code>0</code> for ever.</p>
+
+  <h3 id="defeat-credit">The death arm&rsquo;s credit, Monsters Defeated</h3>
+  <p>The death arm&rsquo;s credit <code>0x8004B184..0x8004B29C</code> (<code>defeat_credit</code>) had no port either. A monster&rsquo;s death bumps the record <code>+0x9C</code> of the party seat holding the action, once, behind the arm&rsquo;s own <code>+0x1DC</code> bit 3.</p>
+  <p>That word is the records page&rsquo;s Monsters Defeated, not the magic-rank counter it was once read as.</p>
+
+  <h3 id="combo-records">The combo readout&rsquo;s fold, Max Damage and Max Hits</h3>
+  <p>The combo readout&rsquo;s fold <code>0x801E88D4..0x801E89D8</code> (<code>combo_records</code>) completes the records page. While the cluster is up and a party seat holds an Attack, the member&rsquo;s Max Damage and Max Hits words keep the larger of themselves and, respectively, the string total <code>DAT_8007BD14</code> and the push count <code>ctx[+0x273]</code>.</p>
+  <p>Neither word had a port. Nor did the push count and the total, which the action seed zeroes (<code>0x801E2C3C..0x801E2C4C</code>) together with the cast readout cursor <code>ctx[+0x262]</code>; the port also carried that cursor on across actions.</p>
+
+  <h3 id="escape-timer">The escape timer&rsquo;s HUD actor <code>FUN_801D2EBC</code></h3>
+  <p>The actor (<code>escape_timer</code>), run over whole countdowns with random clock deltas, frame steps and busy frames, matches <code>EscapeTimer::tick</code> and <code>EscapeTimerHud::step</code>: the counter, the flags it fires, the phase machine and its kill bit, the digits and the ink.</p>
+
+  <h3 id="coin-counter">The casino coin counter <code>FUN_801F0ADC</code></h3>
+  <p>The counter (<code>coin_counter</code>), driven frame by frame with generated pad words over every purse and bank shape, matches <code>coin_exchange</code> on the cells, the cursor, the hold, the ceiling, the sale and the stings, and on the two flag calls:</p>
+  <ul class="bullets">
+    <li>Opening raises system flag <code>8</code> and clears the flag the opening script names (<code>FUN_8003CE9C(_DAT_8007B450 + 2)</code>, <code>0x801F0B74..0x801F0B8C</code>).</li>
+    <li>A sale raises that flag (<code>0x801F1000..0x801F1010</code>), which is how the script that opened the counter tells a sale from a walk-off.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="field-and-fades">
+  <h2>The field: follow camera, fades and the script VM&rsquo;s stores</h2>
+  <p>These entries are routines of the field (the walk-around mode): its camera, its screen fades, and the field VM, the interpreter that runs scene scripts. A <em>context</em> is the record the VM keeps for one running script and its actor; an op is written by its opcode byte, and <code>4C 51</code> is opcode <code>0x4C</code> with sub-op <code>0x51</code>.</p>
+
+  <h3 id="camera-follow">The follow camera&rsquo;s per-frame kernels</h3>
+  <p>The test <code>camera_follow</code> runs three routines: the ease <code>FUN_801DB510</code>, with the composer <code>FUN_801DAB90</code> beneath it and the focus edge clamp <code>FUN_801DAA50</code> after it. They match <code>compose</code>, <code>ease_step</code> and <code>clamp_focus</code> over generated parameter blocks of every mode and sweep nibble, attribute boxes, floors, live poses, the hold and force-ease bits and the script focus override.</p>
+  <p>A mode-1 or mode-2 block over a box with no width, or a sweep over one with no depth, reaches the composer&rsquo;s <code>break</code> guards; the port reads that divide as <code>0</code>.</p>
+
+  <h3 id="colour-tween">The overlay colour tween <code>FUN_801DDC20</code></h3>
+  <p>The tween (<code>colour_tween</code>) found the port taking the ramp&rsquo;s progress as a word, where the bytes take <code>clock - delay</code> as a halfword (<code>0x801DDCC4..0x801DDCD8</code>). A negative delay with the clock past <code>0x7FFF</code> lerped from a progress <code>0x10000</code> too large.</p>
+  <p>The field VM&rsquo;s screen-effect arm seats delay <code>0</code>, so no shipped script reaches it.</p>
+
+  <h3 id="fade-ramp">The fade actor&rsquo;s tick <code>FUN_80025000</code></h3>
+  <p>The SCUS fade actor&rsquo;s tick <code>FUN_80025000</code>, over its step <code>FUN_80020C14</code>, matches <code>tick_fade_ramp</code> at every phase.</p>
+  <p>Loaded from a template through <code>FUN_80020B00</code> and played out, a fade shows on every vsync what <code>FadeState</code> shows. That includes some 40000 vsyncs past its ramp, where retail&rsquo;s halfword duration count wraps positive and the port&rsquo;s stays at its end: the channels sit on the target either way.</p>
+  <p>A zero duration differed. The loader&rsquo;s <code>div</code> (<code>0x80020B84</code>) has no <code>break</code> guard, so the R3000&rsquo;s quotient ships: <code>-1</code> for a non-negative difference and <code>1</code> for a negative one, and the first tick clamps onto the target. The port takes the same quotient, where dividing by one would overflow the channel on a frame step above one. No shipped template has a zero duration.</p>
+
+  <h3 id="field-ctx">The field VM&rsquo;s context stores</h3>
+  <p>The test <code>field_ctx</code> runs every distinct instruction on the disc on a context of generated bytes, with the port&rsquo;s <code>step</code> beside it. It found three defects.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Op</th><th>The port</th><th>Retail</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x4B</code></td><td>Wrote its keyframe count over <code>+0x6D</code>, the face-rotation byte.</td><td>Stores <code>+0x6C</code> (<code>0x801E08AC</code>).</td></tr>
+      <tr><td><code>0x23</code></td><td>Kept the half-tile bit in its two tile bytes <code>+0x8C</code> / <code>+0x8D</code>.</td><td>Masks them with <code>0x7F</code>.</td></tr>
+      <tr><td><code>0x3E</code>, the minigame warp</td><td>Cleared <code>0x80000</code> on the context running the script, so a door&rsquo;s warp left the player&rsquo;s walk lock up.</td><td>Clears it on the player object (<code>0x801E07BC..0x801E07D8</code>).</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>A field the port leaves to its host is counted rather than compared, since the host there is inert. What the test holds is every store <code>step</code> makes itself.</p>
+  <h4 id="field-ctx-host-globals">The host-globals pass and the scene-change entry byte</h4>
+  <p>The test&rsquo;s host-globals pass holds op <code>0x3F</code>&rsquo;s scene-change packet name, entry words <code>0x80073EF4</code> / <code>0x80073EF8</code> and arrival facing <code>0x80073EFC</code> against the scene host&rsquo;s own conversion.</p>
+  <p>It found the entry operand, which the scene host arms before the destination&rsquo;s initialiser, taking the whole entry byte as the tile. On the 25 shipped scene changes whose entry byte asks for the far half of the tile (bit 7), the operand stood <code>0x3FC0</code> off the map until the player&rsquo;s re-seat after the initialiser.</p>
+  <h4 id="field-ctx-tile-warp">The tile warp <code>0x23</code> on the real <code>World</code></h4>
+  <p>The real World&rsquo;s op <code>0x23</code> (<code>a_tile_warp_lands_on_the_context_it_names</code>), with the player pointer and the per-scene MAN flag dealt, found two defects:</p>
+  <ul class="bullets">
+    <li>Its floor gate was unported: a seated context kept its old <code>+0x16</code> where retail re-floors it. This does not show on screen, since the actor driver&rsquo;s height arm re-floors every placement every tick (<code>field_npc_height</code>).</li>
+    <li>The player context took the NPC arm&rsquo;s tile bytes: the player&rsquo;s <code>+0x8C</code> / <code>+0x8D</code> moved where retail leaves them. This only reaches a script op that reads the player context&rsquo;s <code>+0x8C</code> / <code>+0x8D</code> after a <code>0x23</code>.</li>
+  </ul>
+
+  <h3 id="seat-4c-51">The seat op <code>4C 51</code>, stepped on the real <code>World</code></h3>
+  <p>The seat <code>4C 51</code> is the op the port hands its host whole. A second pass therefore steps it on the real <code>World</code>, as a live placement channel&rsquo;s op, and compares the tile on the context and on the drawn seat, the party-bank bit, <code>+0x62</code>, <code>+0x5C</code> and the stored heading.</p>
+  <p>Every seat matches, the hide box included. The host takes tile <code>(127, 127)</code> with no early return, as the arm writes it like any tile (<code>0x801E1880</code>, <code>0x801E1898</code>) and the cull hides the actor.</p>
+  <p><code>town01</code>&rsquo;s blackboard tour parks the villagers round the map that way and re-seats them with <code>CC &lt;id&gt; C3</code>, which the talk runner runs on the placement, not the talker&rsquo;s own context.</p>
+  <p>The player arm keeps the guard, unmeasured against the follow camera.</p>
+
+  <h3 id="tint-4c-81">The tint <code>4C 81</code> and its tweens</h3>
+  <p>Two more host-handed ops are stepped on the real <code>World</code> against where it keeps their writes: the tint <code>4C 81</code> and the tile warp <code>0x23</code>.</p>
+  <p>The tint lands in <code>actor_tints</code> in all three forms, as retail leaves <code>+0x74</code> / <code>+0x78</code>:</p>
+  <ul class="bullets">
+    <li>on the running placement;</li>
+    <li><code>CC &lt;id&gt; 81</code>, on another placement;</li>
+    <li><code>CC F8 81</code>, on the player.</li>
+  </ul>
+  <p>Its tweens are replayed through the real ramp pool: <code>FUN_8003C5F0</code> installs and <code>FUN_80036D80</code> ticks, at frame steps 1 to 3. That found two defects in the port:</p>
+  <ul class="bullets">
+    <li>It lerped <code>start + (end - start) * elapsed / total</code> where the pool lands <code>end + (start - end) * remaining / total</code>. That is a unit off on most frames, and the colour lanes are off by kind 3&rsquo;s scaled-lane rule.</li>
+    <li>It read the ticks word unsigned, so a <code>0x8000..</code> count tweened for minutes instead of landing at once.</li>
+  </ul>
+  <p>The tile warp <code>0x23</code> lands its tile, world pair and walk byte on the context it names.</p>
+
+  <h3 id="intro-skip">The field player tick <code>FUN_801D1344</code> and the intro skip</h3>
+  <p>Driving the field player tick down its intro-skip arm found that the skip&rsquo;s press is a held Select (<code>_DAT_8007B850 &amp; 0x100</code>, the packed held word). Both play hosts took a Cross edge, so a player pressing Cross to hurry the opening&rsquo;s narration skipped the whole opening.</p>
+
+  <h3 id="field-ctx-left-to-host">What the first pass still counts as left to the host</h3>
+  <ul class="bullets">
+    <li>The floor sample and the cull a warp calls.</li>
+    <li>The cross-context ops whose target state the port keeps off the context: the rotate <code>B8</code> and arc <code>C3</code> legs&rsquo; halt bit and ramps, <code>4C C3</code>&rsquo;s re-seat on the placement, and the player-aimed <code>3E</code> / <code>4C DA</code> / <code>4C E3</code> stores.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="battle-actors-cameras">
+  <h2>Battle actors, the action state machine and the battle cameras</h2>
+  <p>These entries are routines of a fight in progress. The action state machine (action SM) is the battle code that plays a chosen action out. Two of its findings are the same mistake: retail walks its own seven seats, party <code>0..=2</code> and monsters from <code>3</code>, and the port walked its own compacted slots.</p>
+
+  <h3 id="spell-list-scans">The two scans of a caster&rsquo;s learned-spell list</h3>
+  <p>The battle overlay scans a caster&rsquo;s learned-spell list in two places (<code>spell_list_scans</code>): the killing blow&rsquo;s already-known Seru test <code>FUN_801E91E8</code>, and the summon return&rsquo;s &ldquo;No effect.&rdquo; pass <code>FUN_801F3C34</code>. Both match over lists of every length and every gate, once the first compares as the bytes do.</p>
+  <p><code>id - 0x80</code> is a word (<code>0x801E92B0</code>), so an id below <code>0x80</code> goes negative and matches no token. The port&rsquo;s byte subtract wrapped it onto a token of <code>0x80</code> or more. A Seru id is small and a list holds spell ids, so no game reaches it.</p>
+
+  <h3 id="separation">The separation driver <code>FUN_80051078</code></h3>
+  <p>The driver, run over the actor table against <code>World::tick_battle_separation</code> (<code>separation</code>), found two defects.</p>
+  <ul class="bullets">
+    <li><strong>The gate.</strong> Its gate is each seat&rsquo;s colour word <code>+0x04</code> (<code>0x800510B4..0x800510DC</code>), where the port read HP. A fallen member lying on the stage and a monster still in its defeat fade push and are pushed, and a body a cast has hidden is not.</li>
+    <li><strong>The seat walk.</strong> It walks retail&rsquo;s seven seats, party <code>0..=2</code> and monsters from <code>3</code>, so a fifth monster at seat <code>7</code> is never separated. The port walked its own compacted slots and took it in behind a smaller party.</li>
+  </ul>
+
+  <h3 id="anim-rate-restore">The action SM&rsquo;s anim-rate restore <code>FUN_801E93C8</code></h3>
+  <p>The restore (<code>anim_rate_restore</code>) runs over every party size and formation, with the acting seat on a plain or an art clip, or a monster whose staged record&rsquo;s <code>+0x87</code> is up or down. It matches the gate and the <code>+0x21C</code> latch clear.</p>
+  <p>It found the same seat walk: it restores retail&rsquo;s seven seats, so a fifth monster at seat <code>7</code> keeps its rate, where the port restored its own compacted slots.</p>
+  <p>The arts slow-motion arms of <code>FUN_8004AD80</code> that the restore undoes walk the same seven (<code>0x8004B740</code>, <code>0x8004BB74</code>), and the port slowed every actor. Both now walk the table&rsquo;s seats.</p>
+  <p>The monster arm&rsquo;s record table is <code>0x801C9348</code>, ten words ahead of the actor table.</p>
+
+  <h3 id="hp-bar-settle">The HP-bar settle check, the capture takedown and the side-band sequencer</h3>
+  <p>Three routines match over every formation, target code and stage:</p>
+  <ul class="bullets">
+    <li>the action SM&rsquo;s HP-bar settle check <code>FUN_801E7250</code> (<code>hp_bar_settle</code>);</li>
+    <li>the capture takedown <code>FUN_801E7824</code> (<code>capture_takedown</code>);</li>
+    <li>the side-band transfer sequencer <code>FUN_801F17F8</code> (<code>stream_slot</code>), its libcd calls logged against the steps <code>StreamSlotSm</code> hands its host.</li>
+  </ul>
+
+  <h3 id="spell-cam">The cast camera script <code>FUN_801DC0A0</code></h3>
+  <p>The script (<code>spell_cam</code>) runs case by case with the tween builder hooked and the group aim <code>FUN_801DCEAC</code> live, against <code>spell_cam_inputs</code> and <code>spell_cam_case</code>. It found two defects in the input builder.</p>
+  <ul class="bullets">
+    <li>It sized a slot target with the party radius. Retail reads the target&rsquo;s node <code>+0x58</code> (<code>0x801DC35C</code>, <code>0x801DC4B8</code>), so a monster or Terra framed at the wrong depth on cases <code>2</code> and <code>4</code>.</li>
+    <li>It built the group from the monsters not hidden, where the aim counts a monster by its colour word <code>+0x04</code> (<code>0x801DCF54</code>). One faded out after its death left the centroid, and one frozen in the ice stayed in it.</li>
+  </ul>
+  <p>The nineteen cases&rsquo; shots and hand-offs match. A group with no drawn member, or a slot code on cases <code>9</code> / <code>0xB</code> naming a seat not drawn, stops on the aim&rsquo;s <code>break</code>.</p>
+
+  <h3 id="auto-command">The auto-command preseed and the effect-placement clamp</h3>
+  <p>The auto-command preseed <code>FUN_801DA34C</code> and its write-back <code>FUN_801DA59C</code> (<code>auto_command</code>), over every seat, roster order and gauge pair, match. So does the effect-placement clamp <code>FUN_801DF570</code> (<code>approach_clamp</code>).</p>
+
+  <h3 id="attack-camera">The per-art attack camera <code>FUN_801D71B8</code></h3>
+  <p>The camera (<code>attack_camera</code>), over every character, art id, selector and animation cursor, matches <code>attack_camera_framing</code>.</p>
+  <p>It found the art <code>0x1A</code> arms&rsquo; writes to the target&rsquo;s additive fade <code>+0x226</code> with no port (<code>0x801D7BCC..0x801D7C2C</code>, cleared at <code>0x801D7408</code> / <code>0x801D7768</code> / <code>0x801D7C4C</code>). The target of a Super Art&rsquo;s opening window never dimmed under it, and the tint pass&rsquo;s <code>+0x226</code> arm read <code>0</code> for ever.</p>
+
+  <h3 id="battle-framing">The framing cases of <code>FUN_801D5854</code></h3>
+  <p>The framing cases run against <code>framing_case_pose</code> and the pure poses (<code>battle_framing</code>). The defects found, by case:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Case</th><th>What the port had wrong</th><th>Retail address</th></tr></thead>
+    <tbody>
+      <tr><td>7</td><td>Its midpoint truncated where the bytes floor.</td><td><code>0x801D662C</code></td></tr>
+      <tr><td>7</td><td>Its pull-in missed the staged id <code>0x11</code>.</td><td></td></tr>
+      <tr><td>8, off Close</td><td>It skipped its target arms even in a scripted fight once the results word <code>_DAT_8007BD2C</code> is up, where retail runs them.</td><td><code>0x801D69CC..0x801D69EC</code></td></tr>
+      <tr><td>8, Normal</td><td>It did not walk the live yaw on by <code>4 * step / 3</code> at the battle-over signal.</td><td><code>0x801D6978..0x801D69A4</code></td></tr>
+      <tr><td>8, the scripted tail off Close</td><td>Unported: live pitch and height over a fixed depth <code>0x600</code>.</td><td><code>0x801D6E84..0x801D6EDC</code></td></tr>
+      <tr><td>The far framing&rsquo;s box</td><td>Its midpoint floors, and it was built over fallen seats where the walk gates on live HP.</td><td><code>0x801D7000</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>These match:</p>
+  <ul class="bullets">
+    <li>cases 0, 1 and 3;</li>
+    <li>the prologue&rsquo;s three counters over every case and frame step (<code>AttackCamCtx::advance</code>, the byte wrap past step <code>0x20</code> included);</li>
+    <li>case 2&rsquo;s fixed shot;</li>
+    <li>cases 4 and 5 arming nothing;</li>
+    <li>the redirect of a seat past the table to case 9, behind the flag-word scrub.</li>
+  </ul>
+  <p>That redirect hands case 9 a selector no arm names, so the far framing&rsquo;s walk then runs between whatever <code>s0</code> / <code>s8</code> its caller left. No caller passes such a seat.</p>
+
+  <h3 id="anim-cursor">The per-frame anim-node cursor <code>FUN_80047430</code></h3>
+  <p>The cursor (<code>anim_cursor</code>), over every rate, frame step, Slowed-idle gate and loop window, found the port&rsquo;s step keeping a fraction retail drops. The cursor is in sixteenths of a keyframe, so a Slowed idle at rate <code>2</code> on a rate-<code>1</code> clip does not advance (<code>sra v1,t1,0x2</code> at <code>0x8004772C</code>).</p>
+
+  <h3 id="battle-matches">Battle and field routines that match</h3>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Routine</th><th>What it is</th><th>Test</th></tr></thead>
+    <tbody>
+      <tr><td><code>FUN_801D9BBC</code></td><td>The HUD glide stepper</td><td><code>sprite_glide</code></td></tr>
+      <tr><td><code>FUN_801D1878</code></td><td>The ledge-hop probe</td><td><code>ledge_hop</code></td></tr>
+      <tr><td><code>FUN_80036044</code></td><td>The typewriter count</td><td><code>glyph_count</code></td></tr>
+      <tr><td><code>FUN_801F1ED4</code> / <code>FUN_801F2160</code></td><td>The cast dispatchers</td><td><code>cast_dispatch</code></td></tr>
+      <tr><td><code>FUN_80047430</code></td><td>The HP and MP readout ramps of the anim-cursor pass</td><td></td></tr>
+      <tr><td><code>FUN_8004E13C</code></td><td>The bystander sweep, and the tint machine&rsquo;s arms</td><td><code>tint_sm</code></td></tr>
+      <tr><td><code>FUN_8004998C</code></td><td>The pose decoder&rsquo;s blend, centroid and body pair</td><td><code>pose_decoder</code></td></tr>
+      <tr><td><code>FUN_801CFC40</code></td><td>A held pad among seated moving and static actors</td><td><code>walk_step</code></td></tr>
+      <tr><td><code>FUN_801D5C08</code></td><td>The hop arc&rsquo;s tick, over the Bezier <code>FUN_801E45BC</code></td><td><code>hop_arc</code></td></tr>
+      <tr><td><code>FUN_801DEA50</code></td><td>The action effect stepper</td><td><code>effect_script</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="gte-kernels">
+  <h2>Camera and projection kernels the GTE opened</h2>
+  <p>The GTE is the PlayStation&rsquo;s geometry coprocessor. Once the interpreter could run its commands, the routines that rotate and project through it could be compared too. Angles here are 12-bit (4096 to the turn) and matrix entries are 4.12 fixed point.</p>
+
+  <h3 id="camera-view-rotation">The camera-relative rotation <code>FUN_8001CF50</code></h3>
+  <p>The rotation showed the port building its axis factors from rounded <code>f32</code> trigonometry, where retail&rsquo;s <code>FUN_800461A4</code> / <code>FUN_8004629C</code> / <code>FUN_8004638C</code> read the truncated sine LUT and post-multiply through MVMVA.</p>
+  <p>The rounded factor misses the LUT on three angles in four, and the composed rotation was off retail on three cases in four, by up to four units of 4.12.</p>
+  <p><code>camera_view_rotation</code> now quantises the hosts&rsquo; radians back to the 12-bit angle and builds from the LUT (<code>GteMat3::rot_x_psx</code> and its siblings), and matches.</p>
+
+  <h3 id="register-file-gte">The register-file <code>Gte</code></h3>
+  <p>The engine&rsquo;s register-file <code>Gte</code> differed from the hardware in three ways:</p>
+  <ul class="bullets">
+    <li>It read <code>H</code>, <code>DQA</code>, <code>ZSF3</code> and <code>ZSF4</code> back as raw words, where <code>cfc2</code> sign-extends the halfword.</li>
+    <li>It clamped <code>MAC0</code> on <code>NCLIP</code> / <code>AVSZ</code>, where the register keeps the low 32 bits.</li>
+    <li>It raised <code>FLAG</code> bit 31 for an <code>IR3</code> saturation, which the hardware leaves out of it.</li>
+  </ul>
+
+  <h3 id="gte-matches">Matrix, shadow and billboard routines that match</h3>
+  <ul class="bullets">
+    <li><code>MulMatrix</code> <code>FUN_8005B3A8</code>.</li>
+    <li>The Euler builder <code>FUN_80026988</code> (both its ports).</li>
+    <li>The overworld curvature table <code>FUN_800271A8</code> (scene-load, rebuilt and flat).</li>
+    <li>The drop shadow&rsquo;s grid <code>FUN_800460AC</code> and packets <code>FUN_8001C394</code>.</li>
+    <li>The billboard projector <code>FUN_800195A8</code>.</li>
+  </ul>
+  <p>One arm of the shadow differs by choice. A near actor whose blob sorts within ten slots of the front links below the ordering table&rsquo;s base in retail, where the port floors the slot at <code>0</code>; field depths keep the blob far from it.</p>
+
+  <h3 id="scale-stage">Three kernels that differ only out of a fight&rsquo;s reach</h3>
+  <p>Three routines compute something the port computed differently, on inputs no staged fight produces. The ports now compute what the bytes compute.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Routine</th><th>Retail</th><th>The port</th></tr></thead>
+    <tbody>
+      <tr><td>The cast roll&rsquo;s scale stage <code>FUN_801DD864</code> (<code>scale_stage</code>)</td><td>Its products wrap at the word (<code>mult</code> / <code>mflo</code> at <code>0x801DD954</code>, and the weaken&rsquo;s <code>sll</code> / <code>addu</code>).</td><td>Saturated. No roll the game builds is large enough to tell them apart.</td></tr>
+      <tr><td>The group aim <code>FUN_801DCEAC</code> (<code>group_aim</code>)</td><td>Reads its extent back as a halfword before the <code>0x400</code> floor (<code>0x801DD084..0x801DD08C</code>), so a spread past <code>0x7FFF</code> takes the floor.</td><td>Floored the word.</td></tr>
+      <tr><td>The body colour pass <code>FUN_8004A908</code> (<code>actor_tint</code>), its view transform hooked</td><td>Scales each depth-cue channel with a signed <code>mult</code> over whole words and a <code>divu</code> (<code>0x8004AAC8</code>).</td><td>Truncated both operands to 16 bits, so a negative radius or a depth past <code>0xFFFF</code> sixteenths coloured differently.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The scale stage is run on its own against the kernels its port splits it into, over the affinity tables PROT 0898 carries. It matches on every seat pairing, both weaken bits, the Spirit stance and the summon body&rsquo;s magic-level arm, the unlearned spell&rsquo;s slot <code>0x20</code> included.</p>
+</section>
+
+<section class="doc-section" id="module-arms">
+  <h2>The cast modules, arm by arm</h2>
+  <p>From here on the subject is the <a href="../subsystems/cast-module.html">cast modules</a>, PROT <code>0903..0966</code>. A module is named by its PROT entry or by the summon or attack it stages. All of them load at one address, so every address in this half of the page belongs to the module its sentence names.</p>
+
+  <h3 id="slot-b-stagers">The slot-B stagers</h3>
+  <p>A stager is the routine a module&rsquo;s parts reach through move-VM op <code>0x20</code>. The test <code>stager_spawns</code> runs each one arm by arm off its image and compares:</p>
+  <ul class="bullets">
+    <li>every seat call whole;</li>
+    <li>each seated part&rsquo;s buffer;</li>
+    <li>the module image;</li>
+    <li>the fades and the <code>efect.dat</code> pool spawns;</li>
+    <li>the context, the actor records and the caller, held otherwise untouched.</li>
+  </ul>
+  <p>Forty-seven stagers matched but three.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Module</th><th>Arm</th><th>What the port left off</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0959</td><td>1</td><td>The arm reaches arm 5&rsquo;s tail by <code>j 0x801F87A4</code> and seats two more records.</td></tr>
+      <tr><td>PROT 0919 (Spoon)</td><td>1</td><td>A spawn into the pool: effect <code>0x14</code>. No port carried it.</td></tr>
+      <tr><td>PROT 0941 (Steal)</td><td>1</td><td>A spawn into the pool: the 2D puff. No port carried it.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The stager arms that move state run in a second test, <code>stager_states</code>. It found two things:</p>
+  <ul class="bullets">
+    <li>PROT 0906&rsquo;s arm 1 stores the summon seat&rsquo;s tint word <code>+0x04 = 0x3FF00000</code>, which the port dropped.</li>
+    <li>PROT 0966&rsquo;s stager arm 4 opens on Juggernaut&rsquo;s salmon flash and shake word, which the host never raised for Evil Seru Magic. The body&rsquo;s epilogue runs that word down every tick, the code PROT 0927&rsquo;s has.</li>
+  </ul>
+
+  <h3 id="capture-cameras">The capture-class cameras</h3>
+  <p>The capture walk (<code>capture_cameras</code>) runs every body a camera director ports, pass by pass from arm 0 to its end, with the director fed what the host feeds it. Three things are compared: the tween builder call <code>FUN_801D829C</code> each pass makes, the countdown word and every hold.</p>
+  <p>Five arms framed something else.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Cast</th><th>Arm</th><th>What retail does</th></tr></thead>
+    <tbody>
+      <tr><td>Water Hazard and Mystic Circle</td><td>0</td><td>Turns the caster onto its target before the shot (a seat&rsquo;s live pair, or the party&rsquo;s centroid for group code <code>8</code>) and frames the new heading. The port framed the stale one.</td></tr>
+      <tr><td>Melt Spray and Chaos Flare</td><td>2</td><td>Turns on the victim&rsquo;s display pair <code>+0x3C</code> / <code>+0x40</code>, not its live pair.</td></tr>
+      <tr><td>Stone Circle</td><td>1</td><td>Writes no focus, so its cut is on the origin the prologue zeroed.</td></tr>
+      <tr><td>Dead End Crisis</td><td>0</td><td>Lines the party up off <code>0x80077628</code> and stands seat 3 opposite before it frames, which the port did not carry.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="capture-seat-writes">What three capture bodies write to their seats</h3>
+  <p>The same walk compares what three bodies write to their seats.</p>
+  <ul class="bullets">
+    <li><strong>Death Game.</strong> Its picked card (<code>0x801F922C..0x801F9794</code>) runs on seats at full, short and wounded HP against <code>death_game_outcome</code> and the arm&rsquo;s seat writes, and agrees.</li>
+    <li><strong>Melt Spray.</strong> Its debuff, on the pass arm 3&rsquo;s countdown runs out, did not agree. Retail cuts each of the ten halfwords by <code>(x + 9) / 10</code>, where the port cut a fifth and turned a stat of <code>0</code> or <code>1</code> into <code>0xFFFF</code>.</li>
+    <li><strong>Terror Scream.</strong> Its caster bands are held against a census of the AI picker&rsquo;s jump table, the monster records and every formation on the disc.</li>
+  </ul>
+
+  <h3 id="summon-cameras">The summon cameras on retail&rsquo;s stage seats</h3>
+  <p>The summon cameras run on retail&rsquo;s stage seats as well as the walk&rsquo;s own row, and hold the side-band stage up on each image&rsquo;s poll arm. That found two defects:</p>
+  <ul class="bullets">
+    <li>Palma&rsquo;s arm 3 framed a lift its first monster does not make once that monster is down.</li>
+    <li>The band&rsquo;s poll dropped the TR z push Slippery&rsquo;s arm 1 makes while it waits. (TR is the camera&rsquo;s translation vector.)</li>
+  </ul>
+
+  <h3 id="constant-scale-arms">The arms that scale a stat or HP by a constant</h3>
+  <p>The arms that scale a stat or HP by a constant all run against their kernels, since a magic-number divide is the easy one to misread.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Arm</th><th>Test</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Fatal Decision&rsquo;s outcome arm, on every outcome but the item theft</td><td><code>fatal_outcomes</code></td><td>Agrees.</td></tr>
+      <tr><td>White Shield, Power Charge, Power Up and the surge, on the pass that leaves their arm</td><td></td><td>Agree.</td></tr>
+      <tr><td>The split hits of Hyper Lightning and Spore Gas, on varied rolls</td><td><code>chain_ticks</code></td><td>Agree.</td></tr>
+      <tr><td>Terror Scream&rsquo;s turn steal, arm 3</td><td></td><td>Differed: the arm tests the Item category alone, where the port ran Kiss of Death&rsquo;s idiom, which also needs the initiative key.</td></tr>
+      <tr><td>Kemaro&rsquo;s arm 17, on every formation byte</td><td><code>kemaro_spear</code></td><td>Its per-species jump table takes every case.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="fatal-decision-body">Fatal Decision&rsquo;s whole body</h4>
+  <p>Fatal Decision&rsquo;s whole body also runs pass by pass against <code>fatal_decision_tick</code> (<code>fatal_outcomes</code>). The comparison covers every arm&rsquo;s shot, records, cues, message raises, wheel words, icon offsets and seat stores, the steal against <code>steal_party_draw</code>, and the Numb and Stone refund. It found two defects:</p>
+  <ul class="bullets">
+    <li>Arm 0 zeroes the wheel tick&rsquo;s remainder <code>0x801F9014</code> beside the angle.</li>
+    <li>Arm 2 shows the victim before it hides the caster, so a cast on the caster&rsquo;s own seat leaves it hidden.</li>
+  </ul>
+
+  <h3 id="primitive-cursor">The walk resets the frame&rsquo;s primitive cursor every pass</h3>
+  <p>The walk resets the frame&rsquo;s primitive cursor <code>0x1F8003A0</code> every pass, as the frame does. A body&rsquo;s sprites advance it by their size (Death Game&rsquo;s digit and pointer, <code>0x801F8828..0x801F8834</code>).</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">A cursor left to run rewrites the walk&rsquo;s own inputs</p>
+    <p>Left to run, the cursor walked up through RAM until, past Death Game&rsquo;s sixty-third round, it rewrote the spell table at <code>0x800754C8</code>, and with it the target shape the walk seats the cast by.</p>
+  </div>
+  <p>With that fixed, the walk reaches further:</p>
+  <ul class="bullets">
+    <li>Death Game runs enough rounds for its heal to land capped and uncapped on both seats. Its odd rounds walk a frame step of 4, 3 so the pick timer&rsquo;s last drain goes below zero and is clamped (<code>0x801F880C</code>).</li>
+    <li>Water Hazard&rsquo;s <code>0xFF</code> arm shows seats <code>0..6</code> with HP (<code>sltiu 7</code> at <code>0x801F7E08</code>), where the port showed the caster whatever its seat, so a seat-7 caster lost arm 0&rsquo;s <code>+0x21C = 9</code>.</li>
+    <li>Stone Circle&rsquo;s sweep matches <code>steal_sweep_tick</code> on a Stoned seat and on rolls past the seat&rsquo;s HP.</li>
+    <li>Steal&rsquo;s thief voices match <code>steal_voice</code>.</li>
+    <li>Water Column&rsquo;s hit clamp and its arm 7 settle tail, on a live victim&rsquo;s clip and a fallen one&rsquo;s down clip or fade, match the band.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="band-shadow">
+  <h2>The band shadow: an engine world stepped beside each cast</h2>
+  <p>The entries below are the shadow runs described <a href="#cast-walks">above</a>: what each one seats, what it compares after every pass, what it leaves out, and what it found. The seat loops the findings keep returning to are described in the &ldquo;seat walks&rdquo; section of <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cast-module.md#the-seat-walks"><code>docs/subsystems/cast-module.md</code></a>.</p>
+
+  <h3 id="the-band-shadow">The band shadow</h3>
+  <p>Each capture cast also runs on an engine <code>World</code> seated off the same actor records (<code>World::drive_arm_capture_cast_module</code>). The world is stepped through <code>World::run_cast_module_code</code> while the band walks retail&rsquo;s phase, so every layer that writes a seat (director, tick body, band, impact table) is in the comparison.</p>
+  <dl class="kv stack">
+    <dt>What reaches the shadow</dt><dd>Retail&rsquo;s HP as each pass opens, and the colour words the harness stages between passes (a defeat fade, a settle), reach the shadow as they reach retail.</dd>
+    <dt>What must agree</dt><dd>Every seat <code>0..7</code>&rsquo;s <code>+0x04</code> and <code>+0x21C</code>.</dd>
+    <dt>How the seats stand</dt><dd>Seats rest on <code>0x20080200</code>. On one round in four a party member lies fallen on clip <code>8</code> and a monster is faded to <code>0</code>.</dd>
+  </dl>
+  <p>It found:</p>
+  <ul class="bullets">
+    <li>the seven-seat walk the band did not keep;</li>
+    <li>the roster-byte and HP-less walks;</li>
+    <li>Guilty Cross&rsquo;s and Mystic Circle&rsquo;s hides;</li>
+    <li>Void Accessories&rsquo; show a pass early;</li>
+    <li>the hit tints of Chaos Breath, Mystic Circle and Element Strike&rsquo;s Wind loop;</li>
+    <li>party-row tints that missed a seat the hit felled.</li>
+  </ul>
+  <div class="callout callout-limit">
+    <p class="callout-title">What stays outside the capture shadow</p>
+    <p>Two things stay outside it, each named in the test:</p>
+    <ul>
+      <li>the creature seat of PROT 0964 and 0966, which a stubbed <code>FUN_801F19EC</code> seats;</li>
+      <li>Death Game past its spin, whose pad reaches retail alone.</li>
+    </ul>
+    <p>A cast whose band leaves retail&rsquo;s phase walk stops being compared at that pass. Most of those are a band holding an arm one pass longer on a clip settle the harness does not stage.</p>
+  </div>
+  <h4 id="band-shadow-status-word">The status word</h4>
+  <p>The shadow also compares each seat&rsquo;s status word <code>+0x16E</code> against <code>World::raw_status_word</code>. For the rolled bits to be comparable, the shadow:</p>
+  <ul class="bullets">
+    <li>draws from retail&rsquo;s <code>rand()</code> stream as each pass opens;</li>
+    <li>carries every seat&rsquo;s AGL <code>+0x168</code>;</li>
+    <li>gives Glare its one victim;</li>
+    <li>runs the band&rsquo;s after-pass seam that folds Glare&rsquo;s roll on the pass its arm 2 counts out (<code>World::drive_fold_glare_on_its_arm</code>).</li>
+  </ul>
+  <p>A seat the band&rsquo;s own damage roll leaves on other HP than retail&rsquo;s stubbed wrapper stops being compared for the cast: PROT 0956&rsquo;s arm 2 marks only a living victim.</p>
+  <p>All of Glare&rsquo;s Stone, Paralyzing Wave&rsquo;s Numb, Kiss of Death&rsquo;s bits and Curse All&rsquo;s mark agree.</p>
+
+  <h3 id="the-summon-band-shadow">The summon band shadow</h3>
+  <p>The summon walk (<code>summon_cameras</code>) runs the same shadow beside each summon image. A <code>World</code> seated off the records, its summon stager armed, runs the band&rsquo;s module half on retail&rsquo;s phase. The module half is <code>World::drive_summon_module_pass</code>: the creature feeds, the module&rsquo;s pass, the creature and seat writes. Every seated seat&rsquo;s <code>+0x04</code>, <code>+0x21C</code> and <code>+0x16E</code> must agree after each pass.</p>
+  <p>The summon band&rsquo;s shown word is the engine&rsquo;s resting <code>0</code> under a lowered marker, where retail writes <code>0x20080200</code>.</p>
+  <p>Every run opens on state <code>0x34</code>&rsquo;s hide loop (<code>0x801E4B30..0x801E4B6C</code>, every party seat and living monster hidden), which the module&rsquo;s first pass finds. The fallen runs also stand the last monster in Stone, so each module&rsquo;s Stone skip is driven.</p>
+  <p>It found:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Summon</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Gilium</td><td>Arm <code>0x11</code> left the row hidden, and its row strike came an arm early.</td></tr>
+      <tr><td>Slippery</td><td>Arm 8 framed the victim of a row the band had hidden, and its hit tint relit dead and Stoned seats.</td></tr>
+      <tr><td>Jedo</td><td>Its kill arms missed the dissolve state, the defeat fade and the spell XP.</td></tr>
+      <tr><td>Aluru</td><td>Its last arm hid only a dead victim.</td></tr>
+      <tr><td>Ultimate Rave</td><td>Its row loop: it tests <code>actor_table[3 + i]</code> and stores through <code>actor_table[i]</code>.</td></tr>
+      <tr><td>Viguro, Gola Gola, Gilium, Palma and Mule</td><td>Their row hits lit a Stoned seat.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="summon-shadow-hp">HP and the staged reaction</h4>
+  <p>The shadow also compares HP and each monster&rsquo;s staged reaction <code>+0x1DA</code>.</p>
+  <p>The damage wrapper <code>FUN_801DD0AC</code> answers each seat&rsquo;s calls with a scripted run of rolls (small, middling, past HP), and the shadow&rsquo;s module rolls take the same (<code>summon_roll_override</code>, behind <code>test-drivers</code>). Every pre-hit&rsquo;s quartering, floor, <code>HP - 1</code> clamp and kill is therefore compared. The hit arm&rsquo;s own pass runs the band&rsquo;s fold (<a href="#the-fold-on-the-hit-arm">below</a>).</p>
+  <p>Between passes the walk stages what the battle would:</p>
+  <ul class="bullets">
+    <li>it seeds the group list <code>0x801F6978</code> with the living row;</li>
+    <li>it fades a felled monster&rsquo;s word out six passes after the kill;</li>
+    <li>it gates the settle arms on retail&rsquo;s rule: a dead seat once its word is zero, a living one once its clip is.</li>
+  </ul>
+  <p>The restage byte <code>+0x1DC</code> stays outside. The engine carries its commit bit as the reaction channel, which a seat with no clips does not run.</p>
+  <p>Every cast walks retail&rsquo;s phase to its end, the paced bodies included. The shadow reads Nighto&rsquo;s verdict off retail&rsquo;s fork and resist words <code>0x801F8534</code> / <code>0x801F853C</code>, and stands Zenoir&rsquo;s creature on its victim for arm 8&rsquo;s range poll.</p>
+  <p>It found:</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Summon</th><th>Finding</th></tr></thead>
+    <tbody>
+      <tr><td>Palma and Meta</td><td>Their pre-hits knocked a monster down where retail stages a flinch.</td></tr>
+      <tr><td>Aluru</td><td>Arms <code>0x11..0x13</code> relit a felled victim.</td></tr>
+      <tr><td>Nighto and Zenoir</td><td>Their side-band arm missed its step over arm 3 when the band word is out.</td></tr>
+      <tr><td>Zenoir</td><td>Its hits tinted a Stoned victim, and its splash lit hidden seats.</td></tr>
+      <tr><td>Vera</td><td>Its fade arm stepped to 11 where it stores <code>0xFF</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="summon-shadow-side-band-arm">Seat 3 off the group list, and the side-band arm on its own</h4>
+  <p>The walk leaves seat 3 off the group list on its fallen runs, on both sides. That drives Mule&rsquo;s undivided roll for a seat the list does not hold.</p>
+  <p>Theeder&rsquo;s and Gizam&rsquo;s side-band arms, which their tick bodies pace and the walk does not, run in a test of their own (<code>the_side_band_arm_steps_over_the_band_word_poll_as_retail_does</code>). Each arm runs once with the band word <code>ctx[+0x6D8]</code> out and once with it standing, beside a shadow world&rsquo;s module pass. It found Theeder&rsquo;s arm 1 stepping to 2 where retail stores 3.</p>
+
+  <h3 id="the-fold-on-the-hit-arm">The fold on the hit arm</h3>
+  <p>The shadow arms the cast the way the Magic submenu arms it (the spell record off the executable, on the targets its shape names). It runs the stager&rsquo;s strike (<code>World::drive_summon_strike</code>) on the pass that leaves each director&rsquo;s hit arm, the pass retail&rsquo;s module lands the same hit in.</p>
+  <p>That pass compares HP, the staged reaction, the bar delta <code>+0x10</code>, <code>+0x0C</code>, <code>+0x21F</code> and each struck seat&rsquo;s facing as well.</p>
+  <p>The scripted wrapper roll answers the fold too, and reads <code>0</code> for a Stoned defender on both sides. The wrapper returns <code>[sp+0x18] - [sp+0x1C]</code> (<code>0x801DD4A4</code>), and its finisher sets the first to the second for a defender in Stone (<code>0x801DE2DC..0x801DE2F8</code>).</p>
+  <p>PROT 0927 arrives at its arm 26 with the fold spent, since its stager sweeps (the part calls the walk does not make) spend it.</p>
+  <p>It found:</p>
+  <ul class="bullets">
+    <li><strong>A flinch on a Stoned monster.</strong> The fold staged one for the eight summons whose hit loop skips Stone whole (<code>cast_module_camera::STONE_SKIPPING_HITS</code>).</li>
+    <li><strong>No turn on the struck row.</strong> Retail turns each struck seat, and the port did not, for the summons in the table below.</li>
+    <li><strong>Iota.</strong> Its arm <code>0xA</code> re-seating a Stoned monster.</li>
+    <li><strong>Ozma.</strong> Its ladder quartered the roll of a seat off the group list, which retail quarters only for a listed seat on a whole-row cast (<code>0x801F8E6C..0x801F8E90</code>).</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Summon</th><th>The struck seat turns</th></tr></thead>
+    <tbody>
+      <tr><td>Slippery</td><td>from the camera focus</td></tr>
+      <tr><td>Gilium and Mule</td><td>from the origin</td></tr>
+      <tr><td>Meta</td><td>from <code>(0, 0x200)</code></td></tr>
+      <tr><td>Zenoir&rsquo;s splash</td><td>from the creature</td></tr>
+      <tr><td>Aluru&rsquo;s victim</td><td>onto the creature</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Mushura&rsquo;s chase.</strong> PROT 0915&rsquo;s arm <code>0xC</code> runs its reach poll live (<code>jal 0x8004E2F0</code> at <code>0x801F7844</code>). The battle outcome byte <code>0x8007BD71</code> is seeded <code>0xFF</code> so the poll does not answer out of reach, and the creature is stood on each monster seat in turn, since the walk plays none of the root motion that walks it. Its chase hits agree.</p>
+  <h4 id="fold-ground-rate-scale">Ground, animation rate and scale</h4>
+  <p>The shadow also compares each seated seat&rsquo;s ground trio, animation rate <code>+0x21D</code> and render node scale <code>+0x72</code>, on dead seats too.</p>
+  <p>It found Terra&rsquo;s arm <code>0x14</code> turning and slowing a felled seat whose fade had run out. Retail tests the colour word (<code>lw v0,4(v1)</code> / <code>beqz</code>), and the engine&rsquo;s resting shown word is <code>0</code> under a lowered marker. The port therefore reads a seat as drawn on its word, or, alive, on its marker.</p>
+  <p>The shadow runs the retail mode (<code>WorldToggles::pin_retail</code>), which matters on one pass. PROT 0921&rsquo;s exit (arm <code>0xB</code>) restores each seat&rsquo;s trio, facing, body radius <code>+0x58</code> and size byte <code>+0x1F</code> (<code>0x801F7F40..0x801F7F98</code>) but no scale. A Stoned seat, which arm 9 shrank and arm <code>0xA</code>&rsquo;s hit loop skips, therefore keeps the shrunken scale; the player default stands it back at unity (<a href="../subsystems/gameplay-tweaks.html#stone-scale-fix">the switch</a>).</p>
+  <div class="callout callout-limit">
+    <p class="callout-title">The spirit gauge and spell XP stay out of these runs</p>
+    <p>Retail&rsquo;s stubbed wrapper never runs the finisher (<code>FUN_801DDB30</code>) that fills them, and the per-hit call pattern that drives them is what the scripted rolls already pin through HP. The <a href="#the-live-wrapper-runs">live-wrapper runs</a> compare both.</p>
+  </div>
+
+  <h3 id="the-creatures-seat-7">The creature&rsquo;s seat 7</h3>
+  <p>A summon module seats its creature itself: one arm of its tick calls the installer <code>FUN_801F19EC</code>, which installs the streamed creature at seat 7. The walk once stubbed the installer, so retail&rsquo;s creature never moved onto the caster.</p>
+  <p>The walk now runs the installer&rsquo;s creature stores when a seat arm calls it: the caster&rsquo;s ground trio and facing, colour word <code>-1</code>, mode word, target, clip, rate <code>2</code>, tint state, impact selector, shatter word and the committed-id ring, the node aside.</p>
+  <p>The shadow seats its own creature when the host does:</p>
+  <ul class="bullets">
+    <li>on a module with a seat arm (<code>ModuleProfile::seat_arm</code>), once the band&rsquo;s pass reaches it (<code>module_seat_arm::seat_due</code>), with the seat pass&rsquo;s held stores landed behind the installer&rsquo;s resets;</li>
+    <li>on every other module, before its first pass.</li>
+  </ul>
+  <p>A side that seats on another pass is a mismatch of its own.</p>
+  <p>From the seat on, seat 7&rsquo;s colour word, tint state, status, HP, staged clip, ground trio, rate and scale are compared on every summon module, but for four arm ranges (<code>CREATURE_GAPS</code> in the test).</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Module</th><th>Arms not compared</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>PROT 0905</td><td>arm <code>0xA</code>, the rise</td><td>It lands through the camera nudge on the next tick&rsquo;s seam.</td></tr>
+      <tr><td>PROT 0908</td><td>arm 8</td><td>The walk stands the creature on the victim.</td></tr>
+      <tr><td>PROT 0922</td><td>arm 7</td><td>Its rate stores wait on the clip cursor <code>+0x68</code>, which a clip-less seat does not carry.</td></tr>
+      <tr><td>PROT 0927</td><td>arms 12 to 18</td><td>The same: the rate stores wait on the clip cursor <code>+0x68</code>.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="creature-findings-row">What it found on the row</h4>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Summon</th><th>Arm</th><th>What the port had wrong</th></tr></thead>
+    <tbody>
+      <tr><td>Palma</td><td>3</td><td>Never lifted the row. Retail takes <code>+0x36 -= 2 p</code> a pass while its sweep word is under <code>160 * scalar</code>, then sets the row down (<code>0x801F70E8..0x801F7144</code>, <code>0x801F6FC0..0x801F6FF8</code>).</td></tr>
+      <tr><td>Juggernaut</td><td>27 and 28</td><td>Stored no rate on the live row. Retail stores <code>2</code>, and <code>0</code> on arm 27 for a monster on its get-up entry.</td></tr>
+      <tr><td>Ultimate Rave</td><td>8 and <code>0xA</code></td><td>Stored no rate on the victim.</td></tr>
+      <tr><td>Jedo</td><td>30</td><td>Slowed the row on every fight, where retail does it only on a scripted one (<code>bnez</code> at <code>0x801F86F4</code>).</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="creature-findings-creature">What it found over the creature</h4>
+  <p>Each item is a point where the shadow&rsquo;s creature and retail&rsquo;s parted.</p>
+  <ul class="bullets">
+    <li><strong>Palma.</strong> Its defeat fade six arms late: it belongs on arm <code>0xB</code>&rsquo;s exit at <code>0x801F7CA4</code>, with the word zeroed on arm <code>0xC</code>&rsquo;s at <code>0x801F7D70</code>, not on arms <code>0x11</code> / <code>0x12</code>.</li>
+    <li><strong>Jedo.</strong> Its creature seated in the open, where retail hides it on the dim word <code>0x401004</code> until arm 6&rsquo;s pass, then slows it to rate <code>3</code> on arm 7 and <code>2</code> on arm 10, and hides it on arm 26.</li>
+    <li><strong>The seat-arm colour words</strong> of six summons, in the table below.</li>
+    <li><strong>Horn and Terra.</strong> Their seat arms storing no blend word, and Terra&rsquo;s arm 4 its <code>0x1000</code>.</li>
+    <li><strong>Vera.</strong> Its arm 9 fade.</li>
+    <li><strong>Nighto.</strong> Its arm 7 staging clip <code>1</code> on every pass, not on its exit.</li>
+    <li><strong>Gola Gola.</strong> Its exit stepping the clip back with the bump.</li>
+    <li><strong>Meta.</strong> Its exit staging idle clip <code>1</code>.</li>
+    <li><strong>Puera.</strong> Its wake run off the phase the pass left on (a whole arm early), and its clip steps doubled with the director&rsquo;s.</li>
+    <li><strong>Juggernaut and Spikefish.</strong> Seating on arm 2&rsquo;s entry, where retail seats on its pass, behind the stream poll.</li>
+    <li><strong>Mushura.</strong> Its arms 7 and 8 taking their quarter term every fourth tick, where retail takes it on each battle frame&rsquo;s closing tick.</li>
+  </ul>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Summon</th><th>Seat-arm colour word</th></tr></thead>
+    <tbody>
+      <tr><td>Iota and Ultimate Rave</td><td><code>0</code>, the fade-in</td></tr>
+      <tr><td>Zenoir</td><td><code>0x20080200</code></td></tr>
+      <tr><td>Vera</td><td><code>0x3FFFFFFF</code> at blend <code>0x1000</code>, rate <code>8</code></td></tr>
+      <tr><td>Aluru</td><td><code>0x3FFFFFFF</code>, hidden</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="the-drive-poll">The drive poll</h3>
+  <p>A summon waits for the disc. Each image&rsquo;s poll arm calls <code>FUN_8003F2B8(1)</code> behind its seek <code>FUN_8003EAE4(0, slot)</code>; the test reads which arm that is off the bytes, with <code>battle_cast_cue::module_drive_arms</code>.</p>
+  <p>The walk answers the poll busy for its first three passes, and the shadow world stands its drive in flight for them. The host&rsquo;s hold (<code>World::module_drive_holds</code>) therefore runs against retail&rsquo;s busy return. Every module holds as retail does.</p>
+  <h4 id="drive-poll-countdown">An arm that drains its countdown ahead of the poll</h4>
+  <p>Arm 2 of PROT 0920 to 0924 drains its own countdown ahead of the poll (PROT 0923&rsquo;s <code>bgtz a1</code> at <code>0x801F6CAC</code>). The poll&rsquo;s first call therefore comes once that countdown is out, and its busy return needs a seek that outlasts the countdown.</p>
+  <p>The walk answers the poll busy on its first calls, not its first passes, so those arms are held past their countdown too.</p>
+  <p>Held there, the host had kept the drain the director&rsquo;s would-pass reports, which includes the exit&rsquo;s re-arm, and held the arm for a second countdown once the poll let go. It now keeps the gate&rsquo;s drain alone (<code>cast_module_camera::polled_countdown</code>).</p>
+  <h4 id="drive-poll-tr-z">The TR z push behind a spent word</h4>
+  <p>Arms 1 and 2 of PROT 0919 to 0924 make their TR z push behind a <code>blez</code> on the module word that branches straight to the poll, so a held pass whose word is spent pushes nothing (<code>polled_hold</code>&rsquo;s table).</p>
+  <p>A scan of every summon image&rsquo;s poll sites, each <code>jal 0x8003F2B8</code> and each <code>lbu 0x276</code>, for a branch that lands on the poll finds no other camera store a gate skips.</p>
+  <p>The walk raises the side-band stage again for the first passes the wait arm opens on its word spent, so the held spent pass runs on every wait arm.</p>
+  <h4 id="drive-poll-findings">Two arms the scan and the walk corrected</h4>
+  <ul class="bullets">
+    <li><strong>PROT 0924&rsquo;s arm 1</strong> waits on the side-band stage (<code>0x801F6C6C..0x801F6C74</code>), which the port had left out. The same scan found it.</li>
+    <li><strong>PROT 0927&rsquo;s arm 2</strong> branches busy to the arm&rsquo;s tail (<code>0x801F6D8C</code> to <code>0x801F6F74</code>), where the passing pass falls too, so every pass of the arm hides the party and shows the live row. The port had stored both on the passing pass only, which left the monsters hidden for as long as the drive sought.</li>
+  </ul>
+
+  <h3 id="host-owned-summon-arms" data-doc-sub="host-owned-summon-arms">What the host owns, and what the shadow checks of it</h3>
+  <p>A summon image&rsquo;s arms split between two owners in the port. One is its director (<code>cast_module_camera</code>, compared pass by pass in the walk above). The other is the host: the band&rsquo;s stores the director hands over.</p>
+  <p>Branch coverage of an image credits only the arms the walk drives retail down. An arm whose effect is the host&rsquo;s therefore shows as covered on retail&rsquo;s side whether or not the port&rsquo;s half agrees. The shadow is where the host&rsquo;s half is checked.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>The host&rsquo;s half</th><th>Where it runs</th><th>What the shadow compares</th></tr></thead>
+    <tbody>
+      <tr><td>The seat-write tables of the walked images</td><td><code>World::apply_&lt;module&gt;_writes</code>, <code>apply_aluru_seat_writes</code></td><td><code>+0x04</code>, <code>+0x21C</code>, <code>+0x16E</code>, <code>+0x14C</code> on every seated seat; facing on the hit arm&rsquo;s pass</td></tr>
+      <tr><td>PROT 0922&rsquo;s seat writes</td><td><code>World::apply_puera_writes</code></td><td>trio, facing, <code>+0x21C</code>, <code>+0x04</code> of the row and the creature, every arm it carries</td></tr>
+      <tr><td>The pre-hits, Mule&rsquo;s wave, Ozma&rsquo;s ladder</td><td><code>World::apply_summon_pre_hits</code>, <code>mule_wave_hit</code>, <code>ozma_hit_ladder</code></td><td>HP and the staged reaction <code>+0x1DA</code></td></tr>
+      <tr><td>The fold</td><td><code>World::summon_strike</code></td><td>HP, <code>+0x1DA</code>, <code>+0x10</code>, <code>+0x0C</code>, <code>+0x21F</code>, facing</td></tr>
+      <tr><td>The row&rsquo;s ground trio and animation rate</td><td>the seat-write tables</td><td>compared, dead seats included</td></tr>
+      <tr><td>The hit tints</td><td><code>cast_module_impact::MODULE_IMPACTS</code></td><td><code>+0x04</code> on each seat</td></tr>
+      <tr><td>The side-band and drive polls</td><td><code>module_code</code>&rsquo;s polling hold, <code>World::module_drive_holds</code></td><td>the hold, against retail&rsquo;s phase walk</td></tr>
+      <tr><td>Mushura&rsquo;s chase</td><td><code>World::mushura_chase</code></td><td>everything above, its reach poll live</td></tr>
+      <tr><td>The creature&rsquo;s placement, walk and clips</td><td><code>World::apply_module_creature_writes</code>, <code>summon_walk_to_victim</code>, <code>module_seat_arm</code></td><td>seat 7&rsquo;s seat pass, word, tint state, staged clip, ground trio, rate and scale on every module; ground and facing synced ahead of each pass</td></tr>
+      <tr><td>Scales of the row</td><td>the seat-write tables</td><td>the node scale <code>+0x72</code> of every seat, the creature&rsquo;s included</td></tr>
+      <tr><td>The part-driven stager calls</td><td>PROT 0927&rsquo;s sweeps, <code>run_juggernaut_stager_calls</code></td><td>not compared: the walk runs no part</td></tr>
+      <tr><td>The spell XP and spirit gauge</td><td><code>World::summon_module_roll</code>, the fold&rsquo;s tail</td><td>on the <a href="#the-live-wrapper-runs">live-wrapper runs</a>: every seat&rsquo;s <code>+0x170</code> each pass, the caster record&rsquo;s first spell XP slot at the cast&rsquo;s end</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="the-band-word">The band word</h3>
+  <p>The band word <code>ctx[+0x6D8]</code> is the action SM&rsquo;s timer for the summon band. The fallen runs stand in for it on both sides, as a cast meets it:</p>
+  <ol class="seq">
+    <li>State <code>0x34</code> arms it to <code>0x78</code> ahead of the module&rsquo;s first pass.</li>
+    <li>State <code>0x35</code> drains it by the frame step ahead of each pass, clamping a spent word to <code>1</code> while the side-band stage <code>ctx[+0x276]</code> stands.</li>
+    <li>Once a pass leaves it negative, <code>0x35</code> leaves for <code>0x36</code>, zeroing it.</li>
+  </ol>
+  <p>PROT 0904, 0907, 0908 and 0916 keep their arm countdown in that word. The shadow takes it through the World&rsquo;s own seam (<code>World::summon_band_word_in</code> / <code>_out</code>), so the side-band arms run as in a cast: PROT 0916&rsquo;s arm 1 steps to its wait arm 2 on a standing word (<code>0x801F6EF8</code>).</p>
+  <p>Draining retail&rsquo;s word without the shadow&rsquo;s had put 36 casts off retail&rsquo;s phase walk. With both drained it found Mule&rsquo;s arm 1 anchor push short above step 1: retail pushes <code>scalar * delta / 2</code> once a pass ahead of its stage test (<code>0x801F6D60..0x801F6D90</code>).</p>
+  <p>PROT 0931&rsquo;s fallen runs are also a scripted fight (<code>ctx[+0x287]</code>), which takes arm 29&rsquo;s hit loop (<code>0x801F833C..0x801F8548</code>). It found two defects:</p>
+  <ul class="bullets">
+    <li>the loop&rsquo;s stores on each struck monster (shown, rate <code>2</code>, word <code>0x00401004</code>) were missing;</li>
+    <li>arm 30&rsquo;s rate loop (<code>0x801F8774</code>, the colour word alone) slowed a dead seat whose cleared word the engine reads as its resting shown <code>0</code>.</li>
+  </ul>
+
+  <h3 id="the-live-wrapper-runs">The live-wrapper runs</h3>
+  <p>Everywhere else the walk stubs the damage wrapper <code>FUN_801DD0AC</code> with scripted rolls, so its finisher never runs on retail&rsquo;s side. A third run of every body, layout and step on the full row takes the wrapper live on both sides.</p>
+  <dl class="kv stack">
+    <dt>Retail&rsquo;s side</dt><dd>The kernel and finisher off PROT 0898.</dd>
+    <dt>The shadow&rsquo;s side</dt><dd><code>World::summon_module_roll</code> and the fold.</dd>
+    <dt>Shared inputs</dt><dd>One spread of seat stats; the caster&rsquo;s record carrying the spell at level 2 (under the level-3 side effect, whose stager the walk stubs); and one <code>rand()</code> stream, re-seated on retail&rsquo;s as the fold opens. The re-seat is needed because the band&rsquo;s module half draws for the spawns it stages, where this walk&rsquo;s retail runs no part.</dd>
+    <dt>Compared</dt><dd>Each pass, every seat&rsquo;s spirit gauge beside its HP; at the cast&rsquo;s end, the spell XP the finisher banked.</dd>
+  </dl>
+  <p>The runs found two defects.</p>
+  <ul class="bullets">
+    <li><strong>The XP tail&rsquo;s group unit.</strong> It reads the summon seat&rsquo;s target byte <code>+0x1DD</code> (<code>0x801DE51C..0x801DE524</code>), not the spell&rsquo;s table shape. Mushura&rsquo;s chase raises it to <code>9</code> mid-cast, and the port&rsquo;s single-target unit of <code>12</code> tripled its XP.</li>
+    <li><strong>Tick bodies that roll inside their tick.</strong> Theeder, Zenoir, Swordie and Juggernaut&rsquo;s last hits wrote their seat row back whole over the live seats, undoing each roll&rsquo;s spirit fill and status strip. The row now folds back only what the tick changed (<code>World::fold_cast_seat_row</code>).</li>
+  </ul>
+
+  <h3 id="empty-seats-and-the-wider-seeds">Empty seats and the wider seeds</h3>
+  <p>A monster seat the formation leaves empty holds a null record pointer <code>0x801C9348[seat - 3]</code> and a body pair of <code>(0, 0)</code>. A read off its record therefore lands in the kernel&rsquo;s low RAM (byte <code>0x1F</code> reads <code>0x81</code> in a cast&rsquo;s RAM image).</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">A seeded empty seat gave Mushura a target retail never sees</p>
+    <p>The walk once seeded a record and a ground pair on every seat, and copied the scatter PROT 0915&rsquo;s arm 0 puts on an empty seat&rsquo;s ground pair into its body pair. Mushura&rsquo;s chase then traded its target onto such a seat and aimed by a reach and a bearing retail never sees.</p>
+    <p>With the seats as retail leaves them, its creature&rsquo;s bank <code>+0x48</code> is compared on every pass.</p>
+  </div>
+  <p>The seeds are wider in these ways:</p>
+  <ul class="bullets">
+    <li>The scripted rolls add <code>2</code>, which PROT 0915 quarters to its floor of <code>1</code>, and <code>0x500</code>, past the walk&rsquo;s HP when quartered or taken by two thirds.</li>
+    <li>The cycle turns with the frame step.</li>
+    <li>The fallen runs hold the side band until PROT 0921&rsquo;s and 0923&rsquo;s arm 1 has spent its word.</li>
+    <li>They start PROT 0908&rsquo;s and 0928&rsquo;s creature clips two passes late and reach a park a pass late.</li>
+    <li>PROT 0930&rsquo;s fallen runs seed an unhurt Venomed member and a Stoned one.</li>
+  </ul>
+  <p>These found two defects:</p>
+  <ul class="bullets">
+    <li>Mushura&rsquo;s arm <code>0xD</code> levelled the bank one tick&rsquo;s share on the tick that hands over.</li>
+    <li>Horn&rsquo;s heal arm cleared no status (<code>sh zero,0x16e</code> at <code>0x801F7ACC</code>), so a Venomed or Stoned member kept the ailment through the summon.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="other-runs">
+  <h2>Other bodies the walks take, and the images they do not run</h2>
+  <p>The last entries of this stretch are the remaining bodies the capture walk covers, one summon image tested arm by arm, two routines outside the modules, and the list of images neither walk runs.</p>
+
+  <h3 id="phase-chain-directors">The phase-chain bodies that carry a director</h3>
+  <p>The capture-camera walk takes the phase-chain bodies that carry a director too (PROT 0935..0937, 0947, 0948 among them). It found:</p>
+  <ul class="bullets">
+    <li>V-Windhash&rsquo;s and Cross Beam&rsquo;s directors stopping short of seat 7, where both images hide and show the monster row by its count. A fifth monster stayed drawn through their close-ups.</li>
+    <li>Hyper Lightning&rsquo;s arm 6 not re-arming its countdown.</li>
+    <li>Hyper Lightning&rsquo;s arm 7 cutting to the victim a pass early at frame steps above 1.</li>
+  </ul>
+
+  <h3 id="object-sweep-draw-kind">The object sweep&rsquo;s spawn template</h3>
+  <p>The object sweep <code>FUN_8003A55C</code>, its spawn template now compared, showed the port drawing placed records retail spawns on draw kind <code>0</code> (<code>jiji</code>&rsquo;s five counter records).</p>
+
+  <h3 id="spikefish-flute">PROT 0925, the Spikefish flute</h3>
+  <p>PROT 0925&rsquo;s arm 8 flee, run over random party rows, found the port staging it with the run band&rsquo;s floor shifts where the flute divides toward zero. A member at a negative odd <code>x</code>, or a negative <code>z</code> off a multiple of four, ran from a spot one unit off.</p>
+  <p>Two of the image&rsquo;s arms run on their own:</p>
+  <ul class="bullets">
+    <li>arm 7&rsquo;s ring halt, bounded by the stager&rsquo;s count;</li>
+    <li>arm 1&rsquo;s kill of the band&rsquo;s flash-out, against the presentation decoder&rsquo;s every-pass site.</li>
+  </ul>
+  <p>Two of its unchecked directions (branch directions no test fails on when flipped; see <a href="retail-kernel-differential.html#checked-arms">checked arms</a>) are equivalent mutants:</p>
+  <ul class="bullets">
+    <li>arm 1&rsquo;s party hide repeats arm 0&rsquo;s on the same seats (<code>0x801F6CC4</code>);</li>
+    <li>the spacing push&rsquo;s self-pair skip (<code>0x801F77C4</code>) would push a seat against itself and store it back unmoved.</li>
+  </ul>
+
+  <h3 id="tmd-renderer-clip">The TMD renderer <code>FUN_8002735C</code> with its clip live</h3>
+  <p>The TMD renderer (TMD is the game&rsquo;s mesh format) runs a second time with its clip live and its packet call hooked, each ring it hands on held against <code>far_arm_mesh</code>.</p>
+  <p>Its shape arms looked unchecked because a flat object is one colour throughout, and the triangles drawn before its quads leave that colour in the corner records. The test poisons the records ahead of the arms.</p>
+
+  <h3 id="auto-assembler-noa">The Auto assembler&rsquo;s Noa tier floor</h3>
+  <p>The Auto assembler&rsquo;s Noa tier floor (<code>0x801F1184</code>) bars a pick only on gauges past <code>140</code>: Noa&rsquo;s low arts take too many arrows for a second one to fit before.</p>
+  <p>Those rounds run on one command cost, since mixed costs hang the spend loop on some rounds and a mutant&rsquo;s run counts each hang as an abnormal stop.</p>
+
+  <h3 id="images-not-walked">The images the walk does not run</h3>
+  <p>The images the walk does not run (PROT 0903, 0904, 0906, 0909..0913, 0918, 0919) have ported tick bodies, which their own tick differentials compare.</p>
+  <p>Of their host&rsquo;s half, only Theeder&rsquo;s and Gizam&rsquo;s side-band arm runs beside retail (<a href="#summon-shadow-side-band-arm">above</a>). <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">The tick-body walk</a> walks both bodies whole.</p>
+</section>
