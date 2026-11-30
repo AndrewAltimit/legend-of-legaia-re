@@ -375,6 +375,10 @@ impl World {
         // The seats are seated afresh, their words lit (`FUN_800513F0`).
         self.battle.separation_tint_zero = [false; 7];
         self.battle.separation_nudges.clear();
+        // The cast recorder's read-out of the last ring push: the new fight
+        // has pushed nothing yet, so its frames before the first push log no
+        // cost rather than the last fight's.
+        self.battle.push_diag = (0, 0);
         self.battle.vram_moves.clear();
         self.battle.vram_scrolls.clear();
         self.battle.cell_fx.clear();
