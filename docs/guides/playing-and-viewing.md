@@ -252,6 +252,9 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Display | Fullscreen (borderless) | `legaia-options.toml` | `F11`, `Alt+Enter` | off |
 | Display | Window size (640x480 .. 1920x1440, steps of 320x240) | `legaia-options.toml` | - | 960x720 |
 | Display | Pixel-exact scaling: whole steps of 320x240 only | `legaia-options.toml` | - | off |
+| Display | Aspect: 4:3, 16:9, 16:10, 21:9, Match window (`--aspect`) | `legaia-options.toml` | - | Match window |
+| Display | Resolution: Window, Native 240p, 2x, 3x, 4x (`--render-scale`) | `legaia-options.toml` | - | Window |
+| Display | Pillarbox cutscenes (`--pillarbox-cutscenes`) | `legaia-options.toml` | - | off |
 | Display | Menu colours (System, Light, Dark) | `legaia-options.toml` | - | System |
 | Display | Camera distance (retail, far, farther) | `legaia-options.toml` | `T` | far |
 | Display | PlayStation pixel look: the native 320x240 picture, magnified (`--psx-render`) | `launcher.toml` | - | off |
@@ -714,6 +717,30 @@ does the browser play page under PSX rasterisation, and under its own
 picture takes the largest whole multiple of 320x240 device pixels the page
 offers, and the rest of the column, or of the screen in fullscreen, stays
 black.
+
+### Widescreen
+
+The view is widescreen by default: *Aspect* starts on *Match window*, so the
+picture fills the window's (or the browser window's) own shape, and a 4:3
+window looks as it always did. `4:3` is the original picture; `16:9`,
+`16:10` and `21:9` fix the shape. The widening is horizontal-plus - the same
+height of the world, more of it at the sides - in the field, in battle, on
+the world map and in the 3D minigames, cutscenes included. Menus, the HUD,
+dialog boxes and text keep their 4:3 shape in the middle of the screen;
+fades, flashes and tints cover the whole picture; the title, movies and the
+menu backdrops sit in the middle with black at the sides.
+
+*Resolution* is separate: *Window* draws at the window's size, *Native 240p*
+at the PlayStation's 240 lines at the chosen shape (426x240 at 16:9), and
+2x, 3x and 4x at whole steps of it, magnified to the window. The
+PlayStation pixel look always draws its native 240 lines, widened too.
+*Pillarbox cutscenes* (off by default) plays scripted field scenes at 4:3,
+the black bars easing in as a scene starts and out after.
+
+Some scenes were laid out for a 4:3 screen and show it at the sides: a
+moment of black beside the battle-entry shatter (the shattered picture is
+the 4:3 frame), and drifting fog sheets that vanish as they cross the old
+screen edge. *Original game only* (`--retail`) draws 4:3.
 
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`

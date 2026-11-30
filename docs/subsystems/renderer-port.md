@@ -1039,6 +1039,85 @@ full-screen passes over the AO target (the AO pass reading twelve samples
 plus eight march steps per texel); the frame profiler banks their encoding
 as `ssao`. Nothing reaches the simulation.
 
+## Widescreen (enhancement, NOT retail)
+
+The PlayStation projects onto a 320x240 display. The port keeps that display
+as the **stage** - the integer-scaled, centred 4:3 rect every 2D surface is
+laid out in (`engine-ui::pause_menu::stage_transform`) - and widens only the
+3D view around it (`legaia_engine_camera::widescreen`).
+
+**Horizontal-plus.** `widened_scene_rect` grows the stage rect about its
+centre at the stage's own height, to the chosen ratio or (*Match window*) to
+the surface's whole width. The projection is the one retail-shaped
+`psx_camera::psx_projection` at the rect's aspect: it scales clip X by
+`(4/3) / aspect`, so the pixel scale is the stage's and a world point lands on
+the same surface pixel at every aspect. That is what keeps every
+stage-anchored overlay - a damage number, a name plate, the HUD's projected
+row - on what it points at, and why a 4:3 view is the original matrix
+element for element (`the_widened_projection_keeps_every_points_pixel`).
+
+**The 2D layer stays 4:3.** Text and sprite overlays are already in surface
+pixels on the stage. The screen-primitive pass draws in the widened viewport
+through `screen_prim::build_geometry_widened`: every primitive keeps its 4:3
+place (NDC `x` divided by the widening) except an untextured quad that spans
+the whole display width - a fade, a wash, a flash, a screen tint, a backdrop
+gradient - which stretches to the widened edges so it covers the whole
+picture. A textured full-width quad (a captured frame, a 2D backdrop) stays
+in the column. The scene viewport's clear-colour fill covers the widened
+rect. A frame grab into VRAM reads the 4:3 column, which under
+horizontal-plus is the display.
+
+**The view, the resolution and the target.** The aspect (`4:3`, `16:9`,
+`16:10`, `21:9`, *Match window*) and the internal resolution (*Window*,
+*Native* 240 lines, `2x`, `3x`, `4x`) are separate settings. A fixed scale
+draws a `240 n`-line frame at the view's ratio (`widescreen::frame_target`:
+`426 x 240` at 16:9) and magnifies it to the window; *Window* draws at the
+window's size. PSX mode draws its native 240 lines at the view's ratio
+(`psx_target`): the vertex snap, the fill rule and the dither are retail's
+at stage scale 1, and the GTE register limits clamp at `-1024..1023`, wider
+than any widened display, so PSX mode and widescreen compose rather than one
+forcing the other off.
+
+**Culls.** Retail rejects what falls outside the 4:3 screen. A cull that
+only decides what is drawn widens with the view; one that feeds game state,
+rand order or the frame-cost model keeps its 4:3 answer:
+
+- **Widened (draw only):** the visible-tile window's draw copy
+  (`field_view_window::crop_framing_at`: terrain, decorations, the ground
+  crop, placed objects, NPC draws, occluders, lamp glows), the battle
+  move-FX whole-quad reject (`QuadView::rejects`, the draw copy of
+  `FUN_80044798`), the PSX-mode ground-grid mask (`cell_mask_spanning`) and
+  the overworld sky band (`sky_band_sprites_spanning`, which continues the
+  band's 256-pixel tile period past both display edges).
+- **Kept at 4:3:** the published visible-tile window the NPC cull, the
+  collision candidates and the height hold read (`World::field_npc_culled`),
+  `quad_off_screen` itself, the battle link census and `visible_cell_count`
+  the frame-cost model prices, the field frame-cost culls, and the fog
+  particles' retire rule (its live count gates `rand()` in the spawner).
+- **Not widened yet:** the fog particles' draw (a sheet is freed as it
+  crosses the 4:3 edge), the battle intro's tile and particle culls (the
+  intro samples a 320-column capture of the field frame), the expansion
+  maps' particle and beam screen boxes, and the Baka duel floor mask.
+
+**Pillarbox cutscenes** (off by default): while a script owns the field shot
+(`engine-screens::view_frame::cutscene_pillarboxed`, the occlusion fade's
+script terms) the 3D rect eases to the stage over ten frames
+(`widescreen::pillarbox_rect`) and back after. The play page eases black
+bars over the canvas's side margins instead; under horizontal-plus the
+column between them is the same 4:3 view.
+
+**Where it is off.** `OptionsState::pin_retail` (`--retail`, the page's
+Retail-faithful box) pins 4:3, and a scripted run (`--screenshot`, every
+retail-compare, film and capture child) draws 4:3 unless `--aspect` names
+one; an automated browser holds the page at 4:3 unless its URL names
+`?aspect=`. The simulation never reads the view: the same pad script yields
+the same world traces at 4:3 and 21:9.
+
+**Cost.** One wider viewport: more fragments, and the widened culls draw the
+geometry that falls in the margins. Per frame on the host, the rect and the
+widening are a few float operations; the screen-primitive pass divides each
+vertex's `x` once.
+
 ## Screen-space overlay pass
 
 **One stage for every window size.** Every 2D draw and the 3D pass's
