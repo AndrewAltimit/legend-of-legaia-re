@@ -585,3 +585,317 @@ fn retail_range_was_out(live: &[(i16, i16)], seat: &[(i16, i16)], slot: u32, tar
     }
     retail_range(&mut m, slot, target) != 0
 }
+
+const SUSTAIN_RELEASE: u32 = 0x8001_7910;
+const WIDGET_DESTROY: u32 = 0x8003_19A8;
+const ELEMENT_OPEN: u32 = 0x801D_8DE8;
+const SOLO: u32 = 0x8004_E13C;
+/// The element-`0x4C` label's text pointer (`sw v0,0x74c(a2)`, `a2 =
+/// 0x80076C10`) and the spell-name table it reads (`0x800754C8 + id * 12`).
+const LABEL_TEXT: u32 = 0x8007_735C;
+const SPELL_NAMES: u32 = 0x8007_54C8;
+
+/// A transition commit - the staged id differs from the latched one, the
+/// outgoing clip from the incoming one - run from the commit's entry for a
+/// party or a monster seat of a seated `World`, against
+/// `World::drive_commit_staged_battle_anim`. Compared: the sustained-cue
+/// teardown (`jal 0x80017910` when `+0x1DB != +0x1DA`), the latch `+0x1DB`,
+/// the party art label's close and the monster move label's close and open
+/// (widget `0x21`, element `0x4C` on the incoming entry's `+0x77` spell
+/// name), the rate decay `+0x21D` (`8` kept, anything else `4`), the
+/// committed and staged ids `+0x1D9` / `+0x1DA`, the solo byte `+0x87`
+/// handed to `FUN_8004E13C` and the idle commit's fade re-raise `+0x21C`
+/// (`0x8004B6A4..0x8004B6DC`: staged `0`, HP `0`, a Seru absorb staged).
+/// Kept off the monster death arm (its own differential) and the tag
+/// ladder's rows (the incoming entry's tag is never `2`, `4`, `5`, `7` or
+/// `8`; the outgoing one may be `4`, which with a party seat or a live HP
+/// skips the death arm). No acting seat (`ctx[+0x13] = 0xFF`).
+#[test]
+fn a_transition_commit_is_the_worlds() {
+    use legaia_actor_formats::monster_archive::MonsterAnimation;
+    use legaia_engine_battle_vm::battle_anim_rate::AnimRate;
+    use legaia_engine_battle_vm::battle_slot::SeatMap;
+    use legaia_engine_core::world::World;
+    use legaia_engine_system::sound_state::SfxRingOp;
+    use legaia_save::Party;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    differential!(scus(COMMIT));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.stub_outside = Some((COMMIT, COMMIT_END));
+    let calls = Rc::new(RefCell::new(Vec::<(u32, u32)>::new()));
+    for va in [SUSTAIN_RELEASE, WIDGET_DESTROY, ELEMENT_OPEN, SOLO] {
+        let sink = calls.clone();
+        cpu.hook(va, move |r, _| sink.borrow_mut().push((va, r.r[4])));
+    }
+    let mut rng = Rng(0x5452_414E);
+    let mut failures = Vec::new();
+    let (mut released, mut closed, mut opened, mut kept8, mut solos, mut faded, mut recommits) =
+        (0, 0, 0, 0, 0, 0, 0);
+    for round in 0..20000 {
+        let party = 1 + rng.below(3) as u8;
+        let monsters = 1 + rng.below(4) as u8;
+        let seats = SeatMap::new(party);
+        let e = rng.below(u32::from(party + monsters)) as u8;
+        let is_party = e < party;
+        let r = u32::from(seats.retail(e).get());
+        for o in (0..0x400).step_by(4) {
+            cpu.mem.wr32(CTX + o, 0);
+        }
+        cpu.mem.wr32(CTX_PTR, CTX);
+        cpu.mem.wr8(CTX + 0x13, 0xFF);
+        let seru = u8::from(rng.below(2) == 0);
+        cpu.mem.wr8(CTX + 0x269, seru);
+        cpu.mem.wr8(FIRST_MONSTER, 0x12);
+        for s in 0..8 {
+            cpu.mem.wr32(ACTORS + 4 * s, ACTOR);
+        }
+        for o in (0..0x400).step_by(4) {
+            cpu.mem.wr32(ACTOR + o, 0);
+        }
+        // Party files: entries 0..0x11 (slot 0x11 is the art slot the label
+        // close names); the staged id stays a direct entry (< 0x10).
+        let count: u32 = if is_party { 0x12 } else { 0x20 };
+        let mut clips = Vec::new();
+        let mut tags = Vec::new();
+        let mut keys = Vec::new();
+        for k in 0..count {
+            let ent = ENTRIES + k * 0x100;
+            for o in (0..0x100).step_by(4) {
+                cpu.mem.wr32(ent + o, 0);
+            }
+            let tag = [0u8, 1, 3, 4, 6, 9][rng.below(6) as usize];
+            let key = if is_party {
+                0
+            } else {
+                [0u8, 0, 5, 0x20][rng.below(4) as usize]
+            };
+            let solo = [0u8, 0, 0, 1, 2][rng.below(5) as usize];
+            let lp = rng.below(0x20) as u8;
+            cpu.mem.wr8(ent, tag);
+            cpu.mem.wr8(ent + 0x77, key);
+            cpu.mem.wr8(ent + 0x84, lp);
+            cpu.mem.wr8(ent + 0x87, solo);
+            tags.push(tag);
+            keys.push(key);
+            if is_party {
+                cpu.mem.wr32(TABLE + 4 * k, ent);
+            } else {
+                cpu.mem.wr32(TABLE + 0x4C + 4 * k, ent);
+            }
+        }
+        let current = if is_party && rng.below(3) == 0 {
+            0x11
+        } else {
+            rng.below(count) as u8
+        };
+        // A party seat re-committing its art slot `0x11` goes down the
+        // bank arm (`+0x1DA >= 0x10`), which this test leaves alone.
+        let staged = match rng.below(6) {
+            0 if !(is_party && current >= 0x10) => current,
+            1 => 0,
+            _ => rng.below(if is_party { 0x10 } else { count }) as u8,
+        };
+        // The incoming entry stays off the tag ladder.
+        if tags[usize::from(staged)] == 4 {
+            tags[usize::from(staged)] = 3;
+            cpu.mem.wr8(ENTRIES + u32::from(staged) * 0x100, 3);
+        }
+        let mut hp = if rng.below(3) == 0 {
+            0
+        } else {
+            1 + rng.below(999) as u16
+        };
+        if !is_party && hp == 0 && tags[usize::from(current)] == 4 {
+            hp = 1;
+        }
+        for k in 0..count as usize {
+            let ent = ENTRIES + k as u32 * 0x100;
+            let script: Vec<u8> = (0..0x88).map(|o| cpu.mem.rd8(ent + o)).collect();
+            clips.push(Some(MonsterAnimation {
+                variant_track: Default::default(),
+                action_id: tags[k],
+                rate: 2,
+                attach_key: keys[k],
+                solo_flag: script[0x87],
+                impact_class: 0,
+                effect_script: script,
+                part_count: 1,
+                frame_count: 1,
+                frames: vec![vec![Default::default()]],
+            }));
+        }
+        if is_party {
+            cpu.mem.wr32(PARTY_RECORDS + 4 * r, TABLE);
+        } else {
+            cpu.mem.wr32(MONSTER_TABLES + 4 * (r - 3), TABLE);
+        }
+        cpu.mem.wr32(MONSTER_TABLES, TABLE);
+        let latched = match rng.below(4) {
+            0 => staged,
+            1 => 0x1A,
+            _ => rng.below(0x20) as u8,
+        };
+        let category = [3u8, 3, 1, 2, 4][rng.below(5) as usize];
+        let rate = [0u8, 2, 4, 8, 8, 0x10][rng.below(6) as usize];
+        let flag = [0u8, 0, 1, 2, 0xFF][rng.below(5) as usize];
+        cpu.mem.wr8(ACTOR + 0x1D9, current);
+        cpu.mem.wr8(ACTOR + 0x1DA, staged);
+        cpu.mem.wr8(ACTOR + 0x1DB, latched);
+        cpu.mem.wr8(ACTOR + 0x1DE, category);
+        cpu.mem.wr16(ACTOR + 0x14C, hp);
+        cpu.mem.wr8(ACTOR + 0x21D, rate);
+        cpu.mem.wr8(ACTOR + 0x21C, flag);
+        for o in (0..0x100).step_by(4) {
+            cpu.mem.wr32(NODE + o, 0);
+        }
+        cpu.mem.wr16(NODE + 0x5A, r as u16);
+        cpu.mem
+            .wr32(NODE + 0x4C, ENTRIES + u32::from(current) * 0x100);
+        cpu.mem.wr32(LABEL_TEXT, 0);
+        calls.borrow_mut().clear();
+
+        let mut w = World::new();
+        w.load_party(Party::zeroed(3));
+        w.enter_battle(party, monsters);
+        let i = usize::from(e);
+        w.battle_ctx.active_actor = 0xFF;
+        w.battle_ctx.absorbed_seru = seru;
+        w.battle_ctx.gauge_rearm_latch = 0;
+        w.battle.move_label_closed = false;
+        w.battle.monster_move_label = Some(0xEE);
+        // The playing entry's player, whose solo byte a re-commit reads.
+        let playing = clips[usize::from(current)]
+            .as_ref()
+            .and_then(legaia_engine_battle::battle_anim::MonsterAnimPlayer::new_one_shot);
+        w.set_actor_battle_action_clips(i, std::sync::Arc::new(clips));
+        {
+            let a = &mut w.actors[i];
+            a.battle_animation = playing;
+            if !is_party {
+                a.battle_monster_id = Some(1);
+            }
+            let b = &mut a.battle;
+            b.current_anim = current;
+            b.queued_anim = staged;
+            b.latched_anim = latched;
+            b.action_category = category;
+            b.hp = hp;
+            b.anim_rate = AnimRate(rate);
+            b.render_flag = flag;
+            b.render_color = 0x0010_0401;
+        }
+
+        assert_eq!(cpu.call(COMMIT, &[NODE]), Stop::Returned, "round {round}");
+        w.drive_commit_staged_battle_anim(i);
+
+        let at = format!(
+            "round {round} party {is_party} cur {current:#x} staged {staged:#x} latched {latched:#x} \
+             cat {category} hp {hp} seru {seru} rate {rate} flag {flag}"
+        );
+        let c = calls.borrow();
+        let retail_release = c.iter().any(|&(va, _)| va == SUSTAIN_RELEASE);
+        let retail_close = c.iter().any(|&(va, a0)| va == WIDGET_DESTROY && a0 == 0x21);
+        let retail_open = c.iter().any(|&(va, a0)| va == ELEMENT_OPEN && a0 == 0x4C);
+        let retail_solo = c
+            .iter()
+            .find(|&&(va, _)| va == SOLO)
+            .map(|&(_, a0)| a0 as u8);
+        let port_release = w
+            .take_sfx_ring_ops()
+            .iter()
+            .any(|op| matches!(op, SfxRingOp::ReleaseSustained));
+        let mut check = |what: &str, retail: String, port: String| {
+            if retail != port && failures.len() < 12 {
+                failures.push(format!("{what}: retail {retail} port {port}, {at}"));
+            }
+        };
+        check(
+            "sustained release",
+            retail_release.to_string(),
+            port_release.to_string(),
+        );
+        let b = &w.actors[i].battle;
+        check(
+            "latch +0x1DB",
+            format!("{:#x}", cpu.mem.rd8(ACTOR + 0x1DB)),
+            format!("{:#x}", b.latched_anim),
+        );
+        check(
+            "rate +0x21D",
+            cpu.mem.rd8(ACTOR + 0x21D).to_string(),
+            b.anim_rate.get().to_string(),
+        );
+        // `FUN_8004E13C` (stubbed) dims the bystanders, this seat among
+        // them with no acting seat: the fade is compared where it is not
+        // called.
+        if retail_solo.is_none() {
+            check(
+                "fade +0x21C",
+                cpu.mem.rd8(ACTOR + 0x21C).to_string(),
+                b.render_flag.to_string(),
+            );
+        }
+        check(
+            "ids +0x1D9/+0x1DA",
+            format!(
+                "{:?}",
+                (cpu.mem.rd8(ACTOR + 0x1D9), cpu.mem.rd8(ACTOR + 0x1DA))
+            ),
+            format!("{:?}", (b.current_anim, b.queued_anim)),
+        );
+        if is_party {
+            check(
+                "art label close",
+                retail_close.to_string(),
+                w.battle.move_label_closed.to_string(),
+            );
+        } else {
+            // The label as the two calls leave it: opened on the incoming
+            // entry's spell name, else closed, else as it stood.
+            let incoming = keys[usize::from(staged)];
+            let want = if retail_open {
+                let name = cpu.mem.rd32(SPELL_NAMES + u32::from(incoming) * 12 + 8);
+                assert_eq!(cpu.mem.rd32(LABEL_TEXT), name, "label text, {at}");
+                Some(incoming)
+            } else if retail_close {
+                None
+            } else {
+                Some(0xEE)
+            };
+            check(
+                "monster label",
+                format!("{want:?}"),
+                format!("{:?}", w.battle.monster_move_label),
+            );
+        }
+        check(
+            "solo byte",
+            format!("{:?}", retail_solo.unwrap_or(0)),
+            format!("{:?}", w.battle_ctx.gauge_rearm_latch),
+        );
+        released += usize::from(retail_release);
+        closed += usize::from(retail_close);
+        opened += usize::from(retail_open);
+        kept8 += usize::from(rate == 8);
+        solos += usize::from(retail_solo.is_some());
+        faded += usize::from(staged == 0 && hp == 0 && seru != 0 && flag != 2);
+        recommits += usize::from(staged == current);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        released > 5000
+            && closed > 500
+            && opened > 500
+            && kept8 > 2000
+            && solos > 2000
+            && faded > 100
+            && recommits > 2000,
+        "released {released} closed {closed} opened {opened} kept8 {kept8} solos {solos} \
+         faded {faded} recommits {recommits}"
+    );
+}

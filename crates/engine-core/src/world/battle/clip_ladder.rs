@@ -513,12 +513,7 @@ impl World {
             // black reads the same `0`: re-stamping it there restarted the
             // fade, so the body never went and state `0x20`'s reaction hold
             // never let go.
-            let first_pass =
-                a.battle.render_flag != legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE;
-            if first_pass && a.battle.render_color == 0 {
-                a.battle.render_color = legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
-            }
-            a.battle.render_flag = legaia_engine_battle_vm::battle_formulas::STATE_DEFEAT_FADE;
+            Self::enter_defeat_fade(a);
             // The defeat cue: static `0x0D` stored straight into ring slot
             // `ctx[+0x09]` (`li v1,0xd` / `sh v1,0x0(v0)` at `0x8004B27C`,
             // cursor `+1` mod 4 at `0x8004B25C..0x8004B298`), once - the arm
@@ -577,14 +572,22 @@ impl World {
             // Otherwise the knockdown holds its final keyframe.
             return;
         }
+        // Both hand-offs to idle are retail commits of a staged `0`, so each
+        // runs the commit's idle fade re-raise (`0x8004B6A4..0x8004B6DC`):
+        // the monster that rose for a Seru absorb goes back into the fade
+        // when its get-up ends.
         if idle {
             Self::release_battle_reaction_to_idle(&mut self.actors[slot]);
+            self.raise_absorb_idle_fade(slot, 0);
             return;
         }
         match self.actors[slot].battle_reaction_next.take() {
             // `+0x1DA = 0` is the idle loop (an actor whose `+0x1F2` names
             // no get-up entry): the reaction channel lets go.
-            Some(0) => Self::release_battle_reaction_to_idle(&mut self.actors[slot]),
+            Some(0) => {
+                Self::release_battle_reaction_to_idle(&mut self.actors[slot]);
+                self.raise_absorb_idle_fade(slot, 0);
+            }
             Some(next) => {
                 if !self.commit_battle_reaction_entry(slot, next) {
                     // No playable clip (Terra's empty `7` / `8` streams): the

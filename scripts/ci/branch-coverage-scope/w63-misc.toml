@@ -156,3 +156,9 @@ entry = "0x8002519C"
 range = "0x80025200..0x80025200"
 verdict = "unported"
 reason = "the release arm of a retiring node (+0x10 & 8 and & 0x02000000): with +0x10 & 0x800 the node owns a heap buffer at +0x44 and frees it through 0x80017B94 before the unlink (0x80025208..0x8002520C); the engine keeps no PSX heap, so the free has no counterpart, and the unlink and frees after it are the arm the tests take"
+
+[[arm]]
+entry = "0x8004AD80"
+range = "0x8004AE28..0x8004AE38"
+verdict = "unported"
+reason = "battle anim commit: the acting seat's commit of a staged id < 0x1B in action states 0x1E..0x20 copies gp+0x9F0 (0x8007BD08, the XA start's vsync stamp) to gp+0xA20 with gp+0xA2C = 0xB4 and zeroes gp+0x9F0 / gp+0xA08; no image reads 0x8007BD38, 0x8007BD44 or 0x8007BD20 (find-gp-relative-refs.py --prot: stores only), and 0x8007BD08's only other readers are the PC file-shim preambles that park it the same way, so the arm has no reader and nothing to port: no voice line is deferred"
