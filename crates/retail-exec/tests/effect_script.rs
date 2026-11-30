@@ -778,3 +778,127 @@ fn the_terminator_seeds_the_worlds_homing_slots() {
         "seeded {seeded} aimed {aimed} dead {skipped_dead} active {skipped_active} runs {runs}"
     );
 }
+
+/// The direct arm's floor part (codes `0x81..=0x83`) and the controller
+/// jolt after it (`0x801DEF10..0x801DEF54`), from a seated `World`, with the
+/// Battles vibration row both ways (`0x800845C8`, `0` = On): retail stores
+/// both motor words `0x80`, both decay rates `0xC` and a zero hold only
+/// while the row is On. Compared: the motor words `0x8007B92C` /
+/// `0x8007B930`, the rates `gp+0xA30` / `gp+0xA34` and the hold `gp+0xA1C`
+/// against the World's rumble block after
+/// `World::drive_step_actor_effect_script`.
+#[test]
+fn the_floor_part_jolts_the_pad_as_the_world_does() {
+    use legaia_engine_core::world::World;
+    differential!(prot(898, STEP));
+    let (Some(mut cpu), Some(disc)) = (scus_cpu(), disc()) else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    const OPTION: u32 = 0x8008_45C8;
+    const MOTORS: u32 = 0x8007_B92C;
+    const RATES: u32 = 0x8007_BD48;
+    const HOLD: u32 = 0x8007_BD34;
+    let lut = retail_rotation_lut();
+    let overlay = disc.read_entry(898).expect("PROT 0898");
+    cpu.mem.load(OVERLAY_BASE, &overlay);
+    cpu.mem.wr32(CTX_PTR, CTX);
+    cpu.mem.wr32(SIN_PTR, SIN);
+    cpu.mem.wr32(COS_PTR, COS);
+    use legaia_engine_system::rotation_lut::RotationLut;
+    for a in 0..0x1000 {
+        cpu.mem.wr16(SIN + a as u32 * 2, lut.b(a) as u16);
+        cpu.mem.wr16(COS + a as u32 * 2, lut.a(a) as u16);
+    }
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + s * 4, ACTOR + s * 0x400);
+        cpu.mem.wr32(ACTOR + s * 0x400 + 0x22C, NODE + s * 0x100);
+        cpu.mem.wr16(NODE + s * 0x100 + 0x72, 0x1000);
+        cpu.mem.wr16(NODE + s * 0x100 + 0x58, 0x80);
+    }
+    cpu.stub(MOVE_IMAGE, 0);
+    cpu.stub(DIRECT, 0);
+    cpu.hook(TABLE, |r, _| r.r[2] = 0);
+    let mut rng = Rng(0x4A4F_4C54);
+    let (mut failures, mut jolted, mut held_off) = (Vec::new(), 0u32, 0u32);
+    for round in 0..4000 {
+        let party = 1 + rng.below(3) as u8;
+        let monsters = 1 + rng.below(4) as u8;
+        let seats = legaia_engine_battle_vm::battle_slot::SeatMap::new(party);
+        let e = rng.below(u32::from(party + monsters)) as u8;
+        let r = u32::from(seats.retail(e).get());
+        let off = u32::from(rng.below(2) == 0);
+        let code = 0x81 + rng.below(4) as u8;
+        let mut block = vec![0u8; RECORD_BASE + 2 * RECORD_STRIDE];
+        block[RECORD_BASE] = 1;
+        block[RECORD_BASE + 1] = code;
+        let before = (
+            rng.below(0x100) as i32,
+            rng.below(0x100) as i32,
+            rng.below(0x20) as i32,
+            rng.below(0x20) as i32,
+            rng.below(3) as i32,
+        );
+        cpu.mem.wr32(OPTION, off);
+        cpu.mem.wr32(MOTORS, before.0 as u32);
+        cpu.mem.wr32(MOTORS + 4, before.1 as u32);
+        cpu.mem.wr32(RATES, before.2 as u32);
+        cpu.mem.wr32(RATES + 4, before.3 as u32);
+        cpu.mem.wr32(HOLD, before.4 as u32);
+        let a = ACTOR + r * 0x400;
+        cpu.mem.wr8(a + 0x1F5, 0);
+        cpu.mem.wr8(a + 0x1DC, 0);
+        cpu.mem.wr8(a + 0x1D9, 1);
+        cpu.mem.wr8(a + 0x1DD, 9);
+        cpu.mem.wr8(CTX + 0x13, r as u8);
+        cpu.mem.wr32(CTX + 0x1028, 0);
+        cpu.mem.load(SCRIPT, &block);
+        assert_eq!(
+            cpu.call(STEP, &[r, SCRIPT, 2]),
+            Stop::Returned,
+            "round {round}"
+        );
+
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(party, monsters);
+        w.battle_ctx.active_actor = e;
+        w.toggles.retail_options.vibration_battles = off as u8;
+        w.rumble.motors.pulse = before.0;
+        w.rumble.motors.level = before.1;
+        w.rumble.battle_decay.pulse_rate = before.2;
+        w.rumble.battle_decay.level_rate = before.3;
+        w.rumble.battle_decay.hold = before.4;
+        {
+            let act = &mut w.actors[usize::from(e)];
+            act.battle_effect_script = Some(block.clone());
+            act.battle_effect_cursor = 0;
+            act.battle.active_target = 9;
+        }
+        w.drive_step_actor_effect_script(usize::from(e), 2);
+        let retail = (
+            cpu.mem.rd32(MOTORS) as i32,
+            cpu.mem.rd32(MOTORS + 4) as i32,
+            cpu.mem.rd32(RATES) as i32,
+            cpu.mem.rd32(RATES + 4) as i32,
+            cpu.mem.rd32(HOLD) as i32,
+        );
+        let d = w.rumble.battle_decay;
+        let port = (
+            w.rumble.motors.pulse,
+            w.rumble.motors.level,
+            d.pulse_rate,
+            d.level_rate,
+            d.hold,
+        );
+        jolted += u32::from(retail != before);
+        held_off += u32::from(off != 0 && code != 0x84);
+        if retail != port && failures.len() < 8 {
+            failures.push(format!(
+                "round {round} seat {e} code {code:#x} off {off}: retail {retail:?} port {port:?}"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(jolted > 1000 && held_off > 1000, "{jolted} {held_off}");
+}
