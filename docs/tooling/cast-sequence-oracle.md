@@ -2767,8 +2767,8 @@ to `20` over retail's `500` against the `0x1FF` edge on both pricings, and Dooms
 `30` to `40` under.
 
 So the census pricing is not where a plain film's step parts from retail's: a plain film reads
-retail's step frame by frame on `.96` of the arts frames, `.93` of the enemy casts' and `.97` of
-the Seru films', and those losses sit in what the census does not price (an arts shout's polled
+retail's step frame by frame on `.961` of the arts frames, `.987` of the strikes', `.933` of the
+enemy casts' and `.972` of the Seru films', and those losses sit in what the census does not price (an arts shout's polled
 frames, the capture band's and the summons' arm tables) and in the passes after one differing
 step, which the sixteen-entry ring carries for sixteen frames and the trajectory carries after.
 
