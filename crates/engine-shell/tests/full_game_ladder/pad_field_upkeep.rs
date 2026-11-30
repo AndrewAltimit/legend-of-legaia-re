@@ -410,9 +410,15 @@ pub(super) fn pad_field_restore(session: &mut NativeSession, threshold: u32, mp:
         // what the bag holds there is all the next fight will have, and
         // `cave01`'s Noa drank her stretch's 21 Healing Leaves between
         // training legs and met `rikuroa`'s row 16 with none.
+        // A member near death is the exception: the reserve is for a fight
+        // the party has to reach. `concnow` after Zora held its last nine
+        // heals while the road's fights took Vahn to 380 of 1973 and Noa to
+        // 200 of 1757, and the party wiped there with five Healing Fruits
+        // in the bag.
         if !mp
             && (continuous::SAVING_FOR_BOSS.with(std::cell::Cell::get) || !rest_works_here(session))
             && !AT_BOSS_DOOR.with(std::cell::Cell::get)
+            && gauge(session) >= NEAR_DEATH_PERMILLE
             && heals_held(w) <= HEAL_RESERVE * w.present_party_list().len().clamp(1, 3) as u32
         {
             return spells;

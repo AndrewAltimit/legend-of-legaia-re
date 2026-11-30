@@ -989,6 +989,13 @@ restoratives the bag holds beyond the boss's reserve and with no field cast
 heal that spent them before the walk traded fewer walk-in reloads for more
 of Cort's.
 
+On the road the bag spends only what it holds above that reserve, and so does
+any scene whose rests no longer work, except for a member under a quarter of
+its HP: the reserve is for a fight the party still has to reach. `concnow`
+after Zora held its last nine heals while the road's fights took Vahn to 380
+of 1973 and Noa to 200 of 1757, and the party wiped with five Healing Fruits
+in the bag.
+
 The triples' cast is Death Game, and their deal is stacked: three of the four
 cards are "the victim falls". The player steers the pick whoever cast it, and
 the fighter follows the one good card through the shuffle and walks the pointer
