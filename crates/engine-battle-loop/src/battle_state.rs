@@ -507,6 +507,10 @@ pub struct BattleState {
     /// because it needs the live inventory + party stats. Hosts read it to
     /// draw the item overlay.
     pub item_menu: Option<legaia_engine_menus::inventory_use::InventoryUseSession>,
+    /// The ring retail's single-enemy item picker walks while it is open
+    /// (`WorldToggles::enemy_item_cursor_fix` off), built as the picker
+    /// opens; `None` off the picker.
+    pub item_enemy_ring: Option<legaia_engine_menus::inventory_use::RetailEnemyRing>,
     /// Active spell submenu for the player-driven battle, opened when the
     /// player picks **Magic** from the command menu. `Some` while the player
     /// browses spells / picks a target (both the action SM and
@@ -2020,6 +2024,7 @@ impl BattleState {
             player_driven: false,
             command: None,
             item_menu: None,
+            item_enemy_ring: None,
             spell_menu: None,
             arts_menu: None,
             arts_input: None,

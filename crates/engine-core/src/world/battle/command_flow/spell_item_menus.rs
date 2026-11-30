@@ -759,6 +759,18 @@ impl World {
                 item_cursor,
                 cursor,
             } => {
+                if !self.toggles.enemy_item_cursor_fix
+                    && menu.current_item().is_some_and(|e| {
+                        legaia_engine_menus::inventory_use::single_enemy_item(&e.effect)
+                    })
+                {
+                    return Some(self.retail_enemy_item_input(
+                        menu,
+                        item_cursor,
+                        cursor,
+                        (left, right, commit, circle),
+                    ));
+                }
                 let enemy = menu.targets.get(cursor).is_some_and(|t| t.is_enemy);
                 if !enemy {
                     let seated = menu.targets.iter().filter(|t| !t.is_enemy).count();
@@ -812,7 +824,155 @@ impl World {
                     None
                 })
             }
-            _ => None,
+            _ => {
+                // Off the picker: the next entry builds its ring afresh, as
+                // retail's window does each time it opens the arm.
+                self.battle.item_enemy_ring = None;
+                None
+            }
+        }
+    }
+
+    /// Retail's single-enemy item picker (state `0x5B` of `FUN_801D0748`),
+    /// for the Point Card and the Lippian Flute when
+    /// [`crate::world::WorldToggles::enemy_item_cursor_fix`] is off.
+    ///
+    /// On entry the window builds the target ring first (`jal 0x801D8A88` at
+    /// `0x801D18F8`), whose head is the acting member's stored target taken
+    /// unchecked (`sb v0,0x245(v1)` at `0x801D8B30`), and only then moves the
+    /// cursor onto a monster when the stored target is not one
+    /// (`0x801D1918..0x801D1950`, `FUN_801DB8B4`'s first living monster).
+    /// Left / Right step the ring through the cycler `FUN_801D8D00`, so with
+    /// an ally at the head, Left from the first ringed monster lands on the
+    /// ally; the confirm (`0x801D24AC..0x801D2540`) takes the seat as it is.
+    ///
+    /// The ring is in retail pool space (party `0..=2`, monsters `3..=7`);
+    /// the engine's rows are compacted (monsters from `party_count`), so the
+    /// walk maps between the two.
+    ///
+    /// PORT: FUN_801D0748 (state `0x5B`, `0x801D18E0..0x801D1964`,
+    /// `0x801D23F0..0x801D2630`)
+    fn retail_enemy_item_input(
+        &mut self,
+        menu: &mut legaia_engine_menus::inventory_use::InventoryUseSession,
+        item_cursor: usize,
+        mut cursor: usize,
+        (left, right, commit, circle): (bool, bool, bool, bool),
+    ) -> Option<legaia_engine_menus::inventory_use::InventoryUseInput> {
+        use legaia_engine_battle_vm::battle_action::{
+            PoolActor, TargetCycle, bearing_12bit_approx, build_attack_target_queue,
+            cycle_attack_target,
+        };
+        use legaia_engine_menus::inventory_use::{
+            InventoryUseInput as In, InventoryUseState, RetailEnemyRing,
+        };
+        let pc = self.party.party_count.clamp(1, 3);
+        let to_pool = |engine_slot: u8| -> u8 {
+            if engine_slot < pc {
+                engine_slot
+            } else {
+                3 + (engine_slot - pc)
+            }
+        };
+        let row_of = |menu: &legaia_engine_menus::inventory_use::InventoryUseSession,
+                      pool: u8|
+         -> Option<usize> {
+            let engine = if pool < 3 {
+                (pool < pc).then_some(pool)?
+            } else {
+                pc + (pool - 3)
+            };
+            menu.targets.iter().position(|t| t.slot == engine)
+        };
+        if self.battle.item_enemy_ring.is_none() {
+            let (party, monsters) = self.battle_target_rows();
+            let actor = self.battle_ctx.active_actor;
+            let acting = party.get(usize::from(actor)).copied().unwrap_or(party[0]);
+            let head = self
+                .actors
+                .get(usize::from(actor))
+                .map(|a| to_pool(a.battle.active_target))
+                .unwrap_or(3);
+            let mut pool = [PoolActor::default(); 8];
+            pool[0] = PoolActor {
+                alive: true,
+                x: acting.x,
+                z: acting.z,
+                target_slot: head,
+                status: 0,
+            };
+            for (i, m) in monsters.iter().take(4).enumerate() {
+                pool[3 + i] = PoolActor {
+                    alive: m.present && m.alive,
+                    x: m.x,
+                    z: m.z,
+                    target_slot: 0,
+                    status: 0,
+                };
+            }
+            let q = build_attack_target_queue(&pool, 0, bearing_12bit_approx);
+            menu.retail_enemy_confirm = true;
+            self.battle.item_enemy_ring = Some(RetailEnemyRing {
+                ring: [
+                    q.count,
+                    q.wrap_slot,
+                    q.ordered[0],
+                    q.ordered[1],
+                    q.ordered[2],
+                ],
+            });
+            // The stored target stands when it names a monster seat;
+            // otherwise the first living monster (`FUN_801DB8B4`).
+            let start = if (3..=7).contains(&head) {
+                Some(head)
+            } else {
+                monsters
+                    .iter()
+                    .position(|m| m.present && m.alive)
+                    .map(|i| 3 + i as u8)
+            };
+            if let Some(row) = start.and_then(|p| row_of(menu, p)) {
+                menu.state = InventoryUseState::TargetSelect {
+                    item_cursor,
+                    cursor: row,
+                };
+                cursor = row;
+            }
+        }
+        let ring = self
+            .battle
+            .item_enemy_ring
+            .map(|r| r.ring)
+            .unwrap_or_default();
+        let mode = if right {
+            Some(TargetCycle::Next)
+        } else if left {
+            Some(TargetCycle::Prev)
+        } else {
+            None
+        };
+        if let Some(mode) = mode {
+            let here = menu
+                .targets
+                .get(cursor)
+                .map(|t| to_pool(t.slot))
+                .unwrap_or(3);
+            let next = cycle_attack_target(&ring, here, mode);
+            if let Some(row) = row_of(menu, next).filter(|&r| r != cursor) {
+                menu.state = InventoryUseState::TargetSelect {
+                    item_cursor,
+                    cursor: row,
+                };
+                self.push_battle_ui_cue(legaia_engine_battle_loop::ui_cues::BattleUiCue::Cursor);
+            }
+            return None;
+        }
+        if commit {
+            Some(In::Confirm)
+        } else if circle {
+            Some(In::Cancel)
+        } else {
+            None
         }
     }
 
@@ -857,6 +1017,15 @@ impl World {
             .map(|a| a.battle.hp)
             .unwrap_or(0);
         let outcome = self.use_item(item_id, target_slot);
+        // The Point Card's discharge arm (`0x8004209C`) writes HP and nothing
+        // else: no readout seed (the seeds are the heal / revive arms'), which
+        // is what parks a party target in state `0x51`.
+        if matches!(
+            outcome,
+            legaia_engine_menus::items::ItemOutcome::PointCardSpent { .. }
+        ) {
+            return outcome;
+        }
         if let Some(a) = self.actors.get_mut(target_slot as usize) {
             let delta = i32::from(a.battle.hp) - i32::from(before);
             if delta != 0 {

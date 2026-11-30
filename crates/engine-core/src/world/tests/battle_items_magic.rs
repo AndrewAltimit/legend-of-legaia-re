@@ -1038,3 +1038,90 @@ fn a_stripped_accessorys_passive_lasts_until_the_next_scene_load() {
         "the next scene load re-bakes from the slots"
     );
 }
+
+/// A one-member, one-monster world holding a Point Card with a 100-point
+/// bank, the member's stored target left on its own seat (a heal last turn).
+fn point_card_world(cursor_fix: bool) -> World {
+    let mut world = offensive_item_world(500, 7);
+    let mut cat = full_test_catalog();
+    cat.insert(legaia_engine_menus::items::ItemEntry {
+        id: 0xFE,
+        name: "Point Card",
+        effect: legaia_engine_menus::items::ItemEffect::PointCardStrike,
+        usable_in_battle: true,
+        usable_in_field: false,
+    });
+    world.set_item_catalog(cat);
+    world.party.inventory.insert(0xFE, 1);
+    world.minigames.point_card = 100;
+    world.actors[0].battle.active_target = 0;
+    world.toggles.enemy_item_cursor_fix = cursor_fix;
+    world.battle.item_menu = Some(world.build_battle_item_session());
+    world
+}
+
+fn item_press(world: &mut World, b: legaia_engine_system::input::PadButton) {
+    world.set_pad(0);
+    world.settle_battle_pad_hold();
+    world.set_pad(b.mask());
+    world.tick_battle_item_menu();
+    take_commit_begin(world);
+}
+
+fn item_cursor(world: &World) -> usize {
+    match world.battle.item_menu.as_ref().map(|m| m.state) {
+        Some(legaia_engine_menus::inventory_use::InventoryUseState::TargetSelect {
+            cursor,
+            ..
+        }) => cursor,
+        other => panic!("expected TargetSelect, got {other:?}"),
+    }
+}
+
+/// Retail's single-enemy picker (fix off): the ring's head is the stored
+/// target, the member's own seat, so Left from the monster steps onto the
+/// ally and the confirm spends the card on them - HP drops with no readout
+/// seed, which is the state-`0x51` park the Point Card softlock is.
+#[test]
+fn retail_point_card_cursor_reaches_the_ally_and_strikes_them() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = point_card_world(false);
+    item_press(&mut world, PadButton::Cross);
+    assert_eq!(item_cursor(&world), 1, "the picker opens on the monster");
+    item_press(&mut world, PadButton::Left);
+    assert_eq!(item_cursor(&world), 0, "Left steps back onto the ally");
+    let display_before = world.actors[0].battle.hp_bar_pending;
+    item_press(&mut world, PadButton::Cross);
+    assert!(
+        world.battle.item_menu.is_none(),
+        "the confirm took the ally"
+    );
+    assert_eq!(world.actors[0].battle.active_target, 0);
+    let pending = world.battle.round_flow.pending.first().cloned().flatten();
+    // The strike lands when the Item band runs; drive the applier as state
+    // `0x3F` does and read the ally's HP and readout.
+    let _ = pending;
+    world.apply_battle_item(0xFE, 0);
+    assert_eq!(world.actors[0].battle.hp, 100, "200 - the 100-point bank");
+    assert_eq!(world.actors[1].battle.hp, 500, "the monster is untouched");
+    assert_eq!(
+        world.actors[0].battle.hp_bar_pending, display_before,
+        "no readout seed: the bar is left behind live HP"
+    );
+}
+
+/// The fix (default): the picker walks the monster row only; Left from the
+/// lone monster stays on it.
+#[test]
+fn fixed_point_card_cursor_stays_on_the_monster_row() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = point_card_world(true);
+    item_press(&mut world, PadButton::Cross);
+    assert_eq!(item_cursor(&world), 1);
+    item_press(&mut world, PadButton::Left);
+    assert_eq!(item_cursor(&world), 1, "no ally row on the enemy picker");
+    assert!(
+        World::default().toggles.enemy_item_cursor_fix,
+        "on by default"
+    );
+}
