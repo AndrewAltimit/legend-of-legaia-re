@@ -34,6 +34,7 @@ Classes:
 | (no patcher flag) a Stoned monster left shrunken by Iota | (b) carried | `WorldToggles::stone_scale_fix`; the patcher has no fix for this oversight. |
 | (no patcher flag) the Bio Castle's west-only door | (b) carried | `WorldToggles::bio_castle_approach`, an enhancement: the patcher does not move the door. |
 | (no patcher flag) Tetsu spar fought before the measuring | (b) carried | `WorldToggles::tetsu_spar_fix`; the patcher has no fix for this softlock. |
+| (no patcher flag) the Point Card / Lippian Flute aimed at an ally | (b) carried | `WorldToggles::enemy_item_cursor_fix`; the patcher has no fix for this softlock. |
 | (no patcher flag) Equip preview clipping current HP / MP | (a) | The candidate preview runs on a copy of the record (`engine-menus` `aggregated_menu_block`), so hovering never lowers a current value ([glitch page](../reference/glitches/items-and-equipment.md#hovering-an-equip-candidate-clips-current-hp-or-mp)). |
 | `--equipment-drops` | (b) carried | `WorldToggles::bonus_drop`. |
 | `--spirit-ap`, `--damage-ap` | (b) carried | `WorldToggles::spirit_ap`, `damage_ap`. |
@@ -66,6 +67,7 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 | EXP rate | `--exp-rate MULT` (`0.1..=5`) | `1x` | `1x` |
 | Fortress battles fix | `--no-fortress-encounter-fix` | on | off |
 | Tetsu spar order fix | `--no-tetsu-spar-fix` | on | off |
+| Enemy items aim at enemies | `--no-enemy-item-cursor-fix` | on | off |
 | Boss casts respect jewels | `--jewel-fix` | off | off |
 | Battle freeze guard | `--no-hp-readout-guard` | on | off |
 | Stoned foes keep their size | `--no-stone-scale-fix` | on | off |
@@ -80,7 +82,7 @@ Each switch is one field of `legaia_engine_session::session_switches::GameplayTw
 
 The launcher groups the toggles under *Gameplay tweaks* and the sliders (the EXP rate with them) under *Battle tuning*; the play page has a panel for each. A slider cycles a fixed step list that starts at retail (`GameplayTweaks::SPIRIT_AP_STEPS` and its siblings); the flags take any value in range.
 
-The four fixes default on because a game the defect never touched plays identically with them on: the Fortress fix changes nothing on a save without the stale flag, the Tetsu fix changes nothing in a game that sparred after the measuring, the readout guard is an identity while retail's readout invariant holds, and the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster. Shiny Seru keeps the default it shipped with. The jewel fix, run-away EXP and the EXP rate change the game's balance and default to retail.
+The five fixes default on because a game the defect never touched plays identically with them on: the Fortress fix changes nothing on a save without the stale flag, the Tetsu fix changes nothing in a game that sparred after the measuring, the enemy-item cursor fix changes nothing for a player who never steps the Point Card or the Lippian Flute off the monster row, the readout guard is an identity while retail's readout invariant holds, and the Stoned-seat rescale changes nothing on an Iota cast with no Stoned monster. Shiny Seru keeps the default it shipped with. The jewel fix, run-away EXP and the EXP rate change the game's balance and default to retail.
 
 ### Shiny Seru
 
@@ -105,6 +107,12 @@ The encounter condition walk (`FUN_801D9E1C`, `RegionEncounterTable::select_grou
 ### Tetsu spar order fix
 
 A field script's system-flag test asks `World::script_system_flag_test` instead of the raw flag bank. In `town01` that answers flag `0x20C` (the spar counts) as set once `0x20B` (the spar was fought) and `0x227` (the measuring is done) both are, so a spar fought before the measuring lets Tetsu's next "Nothing in particular" start the hunters' return. Retail raises `0x20C` only on a spar's return after the measuring, and nothing raises it later: the player who spars first can never leave Rim Elm ([field-sequence-breaks](../reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring)). The bank itself is left as retail wrote it, so a save loads the same into either mode, and a game in retail's order reads the flag the fix would answer anyway.
+
+### Enemy items aim at enemies
+
+The battle Item window's single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only and confirms only a living monster (`InventoryUseSession::step_target_cursor`, `target_on_effect_side`). Retail's picker (state `0x5B` of `FUN_801D0748`) builds its target ring around the acting member's stored target before it checks that the target is a monster (`0x801D18F8` against `0x801D1918..0x801D1950`), so an ally that member's last heal aimed at sits one Left from the first monster, and the confirm takes it. A Point Card spent there writes the ally's HP with no readout seed and parks the action in state `0x51`; the flute's kill leaves the ally standing at 0 HP ([items-and-equipment](../reference/glitches/items-and-equipment.md#enemy-items-aimed-at-an-ally)).
+
+Off, the engine runs retail's picker (`World::retail_enemy_item_input`, the ring in `BattleState::item_enemy_ring`), and the Point Card's discharge seeds no readout, so with the battle freeze guard off too the fight parks as retail's does.
 
 ### Boss casts respect jewels
 

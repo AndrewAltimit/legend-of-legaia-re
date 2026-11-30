@@ -30,7 +30,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 51] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 52] = [
     OptionRow::Preset,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
@@ -65,6 +65,7 @@ pub(super) const SETTINGS_ROWS: [OptionRow; 51] = [
     OptionRow::SaveAnywhere,
     OptionRow::FortressFix,
     OptionRow::TetsuSparFix,
+    OptionRow::EnemyItemCursorFix,
     OptionRow::JewelFix,
     OptionRow::HpReadoutGuard,
     OptionRow::StoneScaleFix,
@@ -87,7 +88,7 @@ pub(super) const SETTINGS_ROWS: [OptionRow; 51] = [
 /// The launch switches the page changes live. Each is remembered in the
 /// launcher's settings file, where its row there reads it back.
 #[cfg(test)]
-pub(super) const LIVE_SWITCH_ROWS: [OptionRow; 26] = [
+pub(super) const LIVE_SWITCH_ROWS: [OptionRow; 27] = [
     OptionRow::PsxRender,
     OptionRow::EntryPulse,
     OptionRow::SmoothMotion,
@@ -103,6 +104,7 @@ pub(super) const LIVE_SWITCH_ROWS: [OptionRow; 26] = [
     OptionRow::SaveAnywhere,
     OptionRow::FortressFix,
     OptionRow::TetsuSparFix,
+    OptionRow::EnemyItemCursorFix,
     OptionRow::JewelFix,
     OptionRow::HpReadoutGuard,
     OptionRow::StoneScaleFix,

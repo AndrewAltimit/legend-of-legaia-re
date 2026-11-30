@@ -637,11 +637,23 @@ The first fighter of a round is therefore never redirected, and every later one 
 
 ### What the port does
 
-The port avoids it by construction. Its battle Item window (`InventoryUseSession`) steps the cursor only over rows on
-the item's side (`step_target_cursor` with `target_on_effect_side`, which puts `PointCardStrike` and `SummonFlute` on
-the enemy row) and confirms only a living enemy (`target_valid_for_effect`), so there is no stale ally at the head of
-a ring for Left to step back onto; `offensive_item_cursor_never_reaches_an_ally_row` pins it. Neither the Point Card
-hang nor the ally left standing at 0 HP can be reached this way, and no toggle restores the retail cursor.
+By default the port avoids it. Its battle Item window (`InventoryUseSession`) steps the cursor only
+over rows on the item's side (`step_target_cursor` with `target_on_effect_side`, which puts
+`PointCardStrike` and `SummonFlute` on the enemy row), so there is no stale ally at the head of a ring
+for Left to step back onto; `offensive_item_cursor_never_reaches_an_ally_row` and
+`fixed_point_card_cursor_stays_on_the_monster_row` pin it. That is the enemy-item cursor fix,
+`WorldToggles::enemy_item_cursor_fix` ([gameplay tweaks](../../subsystems/gameplay-tweaks.md#enemy-items-aim-at-enemies)).
+
+Off (`--no-enemy-item-cursor-fix`, and under the retail-faithful pin) the picker is retail's:
+`World::retail_enemy_item_input` builds the ring through the ported builder and cycler
+(`build_attack_target_queue`, `cycle_attack_target`) with the member's stored target as its head,
+then moves the cursor onto a monster; Left steps onto the ally and the confirm takes it
+(`BattleState::item_enemy_ring`). The Point Card's discharge then writes the ally's HP with
+no readout seed, so with the battle freeze guard (`hp_readout_guard`) also off the action parks in
+state `0x51` as retail's does; `retail_point_card_cursor_reaches_the_ally_and_strikes_them` pins the
+cursor walk and the unseeded strike. The flute's ally kill runs through the ported PROT 0924 module
+on whatever seat the target byte names; its revive-shaped fade on a party seat is not separately
+pinned.
 
 ### Addresses
 

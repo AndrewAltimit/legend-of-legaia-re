@@ -5034,6 +5034,7 @@ mod tests {
                 exp_rate_permille: Some(2000),
                 no_fortress_encounter_fix: true,
                 no_tetsu_spar_fix: true,
+                no_enemy_item_cursor_fix: true,
                 jewel_fix: true,
                 no_hp_readout_guard: true,
                 no_stone_scale_fix: true,
@@ -5057,6 +5058,7 @@ mod tests {
                 exp_rate,
                 no_fortress_encounter_fix,
                 no_tetsu_spar_fix,
+                no_enemy_item_cursor_fix,
                 jewel_fix,
                 no_hp_readout_guard,
                 no_stone_scale_fix,
@@ -5078,6 +5080,7 @@ mod tests {
                 assert!(equipment_drops);
                 assert!(no_shiny_seru && flee_exp && no_fortress_encounter_fix && jewel_fix);
                 assert!(no_tetsu_spar_fix);
+                assert!(no_enemy_item_cursor_fix);
                 assert!(no_hp_readout_guard);
                 assert!(no_stone_scale_fix);
                 assert!(no_bio_castle_approach);

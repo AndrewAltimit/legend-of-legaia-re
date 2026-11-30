@@ -961,6 +961,10 @@ div.play-vis-head { cursor: default; }
               <input type="checkbox" id="play-tetsu-spar-fix"> Tetsu spar order fix
             </label>
             <label class="play-dev-menu"
+                   title="The Point Card and the Lippian Flute can only be aimed at monsters; in the original one Left from the first monster can step onto the ally your last item targeted, and a Point Card spent there freezes the fight (play-window --no-enemy-item-cursor-fix turns it off). Retail-faithful holds it off. Starts on the engine's default.">
+              <input type="checkbox" id="play-enemy-item-cursor-fix"> Enemy items aim at enemies
+            </label>
+            <label class="play-dev-menu"
                    title="Elemental jewels, guards and All Guard protect against the boss cinematic casts (Xain, Cort, the Delilas trio), which retail lets through (the patcher's --jewel-fix; play-window --jewel-fix). Not retail; Retail-faithful holds it off.">
               <input type="checkbox" id="play-jewel-fix"> Boss casts respect jewels
             </label>
@@ -4169,6 +4173,7 @@ div.play-vis-head { cursor: default; }
   const expRateEl = document.getElementById('play-exp-rate');
   const fortressFixEl = document.getElementById('play-fortress-fix');
   const tetsuSparFixEl = document.getElementById('play-tetsu-spar-fix');
+  const enemyItemCursorFixEl = document.getElementById('play-enemy-item-cursor-fix');
   const jewelFixEl = document.getElementById('play-jewel-fix');
   const hpGuardEl = document.getElementById('play-hp-readout-guard');
   const stoneScaleEl = document.getElementById('play-stone-scale-fix');
@@ -4205,6 +4210,7 @@ div.play-vis-head { cursor: default; }
     expRateEl.value = String(rtCall('exp_rate_permille') || 1000);
     fortressFixEl.checked = !!rtCall('fortress_encounter_fix');
     tetsuSparFixEl.checked = !!rtCall('tetsu_spar_fix');
+    enemyItemCursorFixEl.checked = !!rtCall('enemy_item_cursor_fix');
     jewelFixEl.checked = !!rtCall('jewel_fix');
     hpGuardEl.checked = !!rtCall('hp_readout_guard');
     stoneScaleEl.checked = !!rtCall('stone_scale_fix');
@@ -4280,6 +4286,7 @@ div.play-vis-head { cursor: default; }
     rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000);
     rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked);
     rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked);
+    rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked);
     rtCall('set_jewel_fix', !!jewelFixEl.checked);
     rtCall('set_hp_readout_guard', !!hpGuardEl.checked);
     rtCall('set_stone_scale_fix', !!stoneScaleEl.checked);
@@ -4331,6 +4338,7 @@ div.play-vis-head { cursor: default; }
   expRateEl.addEventListener('change', () => { rtCall('set_exp_rate_permille', parseInt(expRateEl.value, 10) || 1000); canvas.focus(); });
   fortressFixEl.addEventListener('change', () => { rtCall('set_fortress_encounter_fix', !!fortressFixEl.checked); canvas.focus(); });
   tetsuSparFixEl.addEventListener('change', () => { rtCall('set_tetsu_spar_fix', !!tetsuSparFixEl.checked); canvas.focus(); });
+  enemyItemCursorFixEl.addEventListener('change', () => { rtCall('set_enemy_item_cursor_fix', !!enemyItemCursorFixEl.checked); canvas.focus(); });
   jewelFixEl.addEventListener('change', () => { rtCall('set_jewel_fix', !!jewelFixEl.checked); canvas.focus(); });
   hpGuardEl.addEventListener('change', () => { rtCall('set_hp_readout_guard', !!hpGuardEl.checked); canvas.focus(); });
   stoneScaleEl.addEventListener('change', () => { rtCall('set_stone_scale_fix', !!stoneScaleEl.checked); canvas.focus(); });

@@ -222,6 +222,10 @@
   <p>In <code>town01</code> a field script reads flag <code>0x20C</code> as set once the spar (<code>0x20B</code>) and the measuring (<code>0x227</code>) both are, so a spar fought before the measuring still lets the hunters return to Rim Elm (<a href="gameplay-tweaks.html#tetsu-spar-fix">gameplay tweaks: Tetsu spar order fix</a>).</p>
   <p class="provenance"><code>World::toggles.tetsu_spar_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-tetsu-spar-fix</code> disables; the launcher's Tetsu spar order fix row; the same-named box on the browser play page.</p>
 
+  <h4 id="knob-enemy-item-cursor-fix">Enemy items aim at enemies</h4>
+  <p>The battle Item window&rsquo;s single-enemy picker, which serves the Point Card and the Lippian Flute, walks the monster row only. Off, it is retail&rsquo;s ring, built around the member&rsquo;s stored target before that target is checked, so one Left can step onto the ally the member&rsquo;s last heal aimed at (<a href="gameplay-tweaks.html#enemy-item-cursor-fix">gameplay tweaks: Enemy items aim at enemies</a>).</p>
+  <p class="provenance"><code>World::toggles.enemy_item_cursor_fix</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-enemy-item-cursor-fix</code> disables; the launcher&rsquo;s Enemy items aim at enemies row; the same-named box on the browser play page.</p>
+
   <h4 id="knob-jewel-fix">Boss casts respect jewels</h4>
   <p>The boss cinematic casts roll the respecting wrapper, so elemental jewels and guards apply, the patcher's <code>--jewel-fix</code> (<a href="gameplay-tweaks.html#jewel-fix">gameplay tweaks: Boss casts respect jewels</a>). Not retail.</p>
   <p class="provenance"><code>World::toggles.jewel_fix</code>. Off; off under <code>pin_retail</code>. <code>--jewel-fix</code>; the launcher's Boss casts respect jewels row; the same-named box on the browser play page.</p>

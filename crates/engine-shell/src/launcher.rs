@@ -938,6 +938,9 @@ pub fn play_args_with(info: &DiscInfo, settings: &LauncherSettings) -> Vec<std::
     if settings.switches.no_tetsu_spar_fix {
         args.push("--no-tetsu-spar-fix".into());
     }
+    if settings.switches.no_enemy_item_cursor_fix {
+        args.push("--no-enemy-item-cursor-fix".into());
+    }
     if settings.switches.jewel_fix {
         args.push("--jewel-fix".into());
     }
@@ -1464,6 +1467,7 @@ pub enum OptionRow {
     ExpRate,
     FortressFix,
     TetsuSparFix,
+    EnemyItemCursorFix,
     JewelFix,
     HpReadoutGuard,
     StoneScaleFix,
@@ -1483,7 +1487,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 52] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 53] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1519,6 +1523,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 52] = [
     (None, OptionRow::SaveAnywhere),
     (None, OptionRow::FortressFix),
     (None, OptionRow::TetsuSparFix),
+    (None, OptionRow::EnemyItemCursorFix),
     (None, OptionRow::JewelFix),
     (None, OptionRow::HpReadoutGuard),
     (None, OptionRow::StoneScaleFix),
@@ -1558,6 +1563,7 @@ fn original_state() -> (legaia_engine_menus::options::OptionsState, LauncherSett
     w.exp_rate_permille = None;
     w.no_fortress_encounter_fix = true;
     w.no_tetsu_spar_fix = true;
+    w.no_enemy_item_cursor_fix = true;
     w.jewel_fix = false;
     w.no_hp_readout_guard = true;
     w.no_stone_scale_fix = true;
@@ -1677,6 +1683,7 @@ impl OptionRow {
             Self::ExpRate => "EXP rate",
             Self::FortressFix => "Fortress battles fix",
             Self::TetsuSparFix => "Tetsu spar order fix",
+            Self::EnemyItemCursorFix => "Enemy items aim at enemies",
             Self::JewelFix => "Boss casts respect jewels",
             Self::HpReadoutGuard => "Battle freeze guard",
             Self::StoneScaleFix => "Stoned foes keep their size",
@@ -1819,6 +1826,10 @@ impl OptionRow {
                 "Sparring with Tetsu before Mei measures you still counts, so the hunters \
                  come home. In the original the game cannot go on."
             }
+            Self::EnemyItemCursorFix => {
+                "The Point Card and Lippian Flute aim only at monsters. In the original \
+                 one press can turn them on your party."
+            }
             Self::JewelFix => {
                 "Elemental jewels and guards protect against the bosses' signature \
                  attacks too, which the original lets through."
@@ -1906,6 +1917,7 @@ impl OptionRow {
                 | Self::ExpRate
                 | Self::FortressFix
                 | Self::TetsuSparFix
+                | Self::EnemyItemCursorFix
                 | Self::JewelFix
                 | Self::HpReadoutGuard
                 | Self::StoneScaleFix
@@ -1993,6 +2005,7 @@ impl OptionRow {
             }
             Self::FortressFix => on_off(!s.switches.no_fortress_encounter_fix),
             Self::TetsuSparFix => on_off(!s.switches.no_tetsu_spar_fix),
+            Self::EnemyItemCursorFix => on_off(!s.switches.no_enemy_item_cursor_fix),
             Self::JewelFix => on_off(s.switches.jewel_fix),
             Self::HpReadoutGuard => on_off(!s.switches.no_hp_readout_guard),
             Self::StoneScaleFix => on_off(!s.switches.no_stone_scale_fix),
@@ -2167,6 +2180,7 @@ impl OptionRow {
             Self::ExpRate => w.exp_rate_permille = d.exp_rate_permille,
             Self::FortressFix => w.no_fortress_encounter_fix = d.no_fortress_encounter_fix,
             Self::TetsuSparFix => w.no_tetsu_spar_fix = d.no_tetsu_spar_fix,
+            Self::EnemyItemCursorFix => w.no_enemy_item_cursor_fix = d.no_enemy_item_cursor_fix,
             Self::JewelFix => w.jewel_fix = d.jewel_fix,
             Self::HpReadoutGuard => w.no_hp_readout_guard = d.no_hp_readout_guard,
             Self::StoneScaleFix => w.no_stone_scale_fix = d.no_stone_scale_fix,
@@ -2284,6 +2298,7 @@ impl OptionRow {
             }
             Self::FortressFix => s.switches.no_fortress_encounter_fix ^= true,
             Self::TetsuSparFix => s.switches.no_tetsu_spar_fix ^= true,
+            Self::EnemyItemCursorFix => s.switches.no_enemy_item_cursor_fix ^= true,
             Self::JewelFix => s.switches.jewel_fix ^= true,
             Self::HpReadoutGuard => s.switches.no_hp_readout_guard ^= true,
             Self::StoneScaleFix => s.switches.no_stone_scale_fix ^= true,
@@ -3371,6 +3386,7 @@ mod tests {
             ExpRate => "play-exp-rate",
             FortressFix => "play-fortress-fix",
             TetsuSparFix => "play-tetsu-spar-fix",
+            EnemyItemCursorFix => "play-enemy-item-cursor-fix",
             JewelFix => "play-jewel-fix",
             HpReadoutGuard => "play-hp-readout-guard",
             StoneScaleFix => "play-stone-scale-fix",
