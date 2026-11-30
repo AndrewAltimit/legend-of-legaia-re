@@ -1280,6 +1280,13 @@ three-row window brings its first row in from the left and the other two from th
 right. Port: `battle_value_readout::MULTI_ROW_SLIDE_SIGN`, held to the placement
 table by `value_readout::the_value_readout_tears_down_and_draws_as_retail`.
 
+A plate rises on its own seat pair, not on the value rows' glide scaled down: the HUD
+glide step `FUN_801D9BBC` sets `y = 236 + (194 - 236) * elapsed / total` (`mult`, then
+a truncating `div`, `0x801D9CB4..0x801D9CC4`), and the negative quotient truncates up, so
+a plate between two rows stands on the lower one. `theeder_summon_value_rows_rising`
+holds its three plates a row below the rows' `160`-unit glide scaled to `42` units.
+Port: `battle_value_readout::multi_plate_dy`.
+
 A row's name plate does not print the plaque's name. The seed hands each plate the
 seat's **name line** `ctx + 0x292 + (seat - 3) * 0x20` (`0x801E6EF0..0x801E6F78`),
 which the battle install cuts from the record's name (`FUN_80054CB0`,

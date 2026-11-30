@@ -355,3 +355,19 @@ fn the_value_window_seats_its_rows_on_the_records() {
         Some((244 + 0x32, 12))
     );
 }
+
+#[test]
+fn the_name_plates_rise_on_their_own_seat_pair_truncated() {
+    // Opening: `236 + (194 - 236) * e / 16`, the quotient truncated toward
+    // zero, as an offset off the rest row.
+    assert_eq!(multi_plate_dy(0, false), 42);
+    assert_eq!(multi_plate_dy(1, false), 40); // 236 - 2 (2.625 truncated)
+    assert_eq!(multi_plate_dy(5, false), 29); // 236 - 13
+    assert_eq!(multi_plate_dy(8, false), 21);
+    assert_eq!(multi_plate_dy(16, false), 0);
+    assert_eq!(multi_plate_dy(200, false), 0);
+    // Closing runs the pair the other way: `194 + 42 * e / 16`.
+    assert_eq!(multi_plate_dy(0, true), 0);
+    assert_eq!(multi_plate_dy(5, true), 13);
+    assert_eq!(multi_plate_dy(16, true), 42);
+}

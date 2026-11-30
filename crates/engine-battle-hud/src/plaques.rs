@@ -1051,7 +1051,7 @@ pub fn battle_multi_readout_plates(
     let Some(m) = hud.multi_readout.as_ref().filter(|m| m.open) else {
         return Vec::new();
     };
-    let dy = m.slide() * (236 - 194) / vr::COMBO_SLIDE_IN_X;
+    let dy = vr::multi_plate_dy(m.age, m.closing);
     let n = m.rows.len().clamp(1, vr::MULTI_ROW_X.len());
     m.rows
         .iter()
