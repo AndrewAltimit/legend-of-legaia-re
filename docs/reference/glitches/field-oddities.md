@@ -272,6 +272,15 @@ of two forced encounters the pool rests where it started. And nothing survives a
 | `READ ERR%d`, `NAME %s` | `0x80010134`, `0x80010140` | `gp+0x556`, name buffer `0x801C88F0` | read from the strings; not traced |
 | `cd err count %d`, `RETRY %d` | `0x800100D4`, `0x800100E8` | `0x8007BC00`, `0x8007BC7C` | printed only while `gp+0x3B8` is non-zero |
 
+### What the port does
+
+The port avoids this by construction: it has no single 143-slot pool and no failed-spawn counter,
+so nothing prints `WORK ERR` and no part of the collapse waits on a slot shared with the props and
+the dialogue box. The effect parts a stager record seats (op `0x34`'s install,
+`World::spawn_ambient_record_at`) have a cap of their own, `MAX_AMBIENT_PARTS` (143), and a part
+refused there is logged rather than counted on screen. `World::actor_pool_top` only estimates the
+retail free-stack top for the move VM's headroom tests.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -891,6 +900,14 @@ that far. The freeze is real, but it is not caused by the flag byte: it is a sep
 Spikefish Flute, traced in
 [its own section](#spikefish-flute-escape-can-freeze-the-game).
 
+### What the port does
+
+The port reproduces the charm. Each roll scales the rate with the same four shifts in retail order
+(`EncounterRateModifiers::apply`), reading flags `0x1D` and `0x1E` through
+`World::encounter_rate_modifiers`. Every battle end the teardown passes through runs
+`apply_battle_return_flags` (`engine-battle` `battle_return_flags`), which clears both when `0x1C`
+is set. The springs' scripts run as the disc writes them, so a drink lasts one battle, as in retail.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -1107,6 +1124,14 @@ row for the forced formations). Probe `scripts/pcsx-redux/autorun_spikefish_text
 the end of a run on the interpreter from the escape-wait checkpoint, logging the renderer calls and
 the runaway loop.
 
+### What the port does
+
+The port avoids the freeze by construction. It ports the flute's flee (`spikefish_outcome` hands
+the action state machine the run band's wait, `ActionState::RunWait`), but the caption is not a
+pointer into battle memory. `battle_move_name` builds the line every frame as an owned string from
+the decoded attack-name table (`ModuleCaption::AttackName`, `summon_attack_names`), so nothing the
+field reload writes can turn it into picture data, and there is no substitution copy to run away.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -1202,6 +1227,16 @@ The four address claims the explanation rests on, re-read from the disassembly:
 | natural end installs idle | `andi v0,v0,0x4` at `0x80047B38`, `sb zero,0x1da(s2)` at `0x80047B44`, `andi v0,v0,0xf8` at `0x80047B50`; the mid-clip path masks with `0xfc` at `0x80047A38` | yes |
 | the flinch raises bit 2 | `lbu v0,0x1ef(a0)` and `sb v0,0x1da(a0)` at `0x80042124` / `0x8004212C`; `ori v0,v0,0x4` at `0x80042140`; `ori v0,v0,0x1` at `0x8004216C` | yes |
 | the patch site is nine redundant words | `0x801E3568..0x801E3588` is the `0x19` arm's facing recompute, nine instructions ending in `sh v0,0x46(s3)`, followed at `0x801E358C` by the range poll; `0x801E3568 - 0x801CE818 = 0x14D50` | yes |
+
+### What the port does
+
+The port cannot park here, by construction. Its approach drive (`World::drive_attack_approach`,
+run in states `0x15`, `0x16` and `0x19`) steps the attacker toward its target on every frame the
+range check still fails: at the playing clip's root-motion speed, or at `FALLBACK_APPROACH`, the
+captured Gaza Move drive, when the clip carries none, idle included. An approach therefore always
+closes. This is the engine side of `--approach-softlock-fix`, class (a) in
+[gameplay tweaks](../../subsystems/gameplay-tweaks.md#classification), so there is no toggle; only
+a retail-comparison seed (`BattleState::approach_hold`) holds a walk, to replay a captured park.
 
 ### Addresses
 
@@ -1346,6 +1381,13 @@ Three other things in the English scene look odd and are not errors, because the
 has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where
 Gala and the researcher call it a bath; and Gala's "floating" place renders a Japanese phrase for
 a building up in the air.
+
+### What the port does
+
+The port shows the same text. A dialogue box carries the scene script's own inline bytes (op
+`0x3F` hands them to `open_dialog`), a monster's battle name comes from its record, and the engine
+carries no correction table, so "Van" and "Bon", "moustache" and "Whiskers", and "I'm too shy"
+read as they do on the disc.
 
 ### Addresses
 

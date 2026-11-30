@@ -185,6 +185,9 @@
   <p>The failing caller is most likely the stager creating a part of the collapse, since the dialogue box is closed when the text appears.</p>
   <p>Three sources of extra actors are tested and ruled out on the replay's set-up: finished cutscene records do not accumulate, ordinary random battles do not leak slots, and nothing survives a real scene change.</p>
 
+  <h3>What the port does</h3>
+  <p>The port avoids this by construction: it has no single 143-slot pool and no failed-spawn counter, so nothing prints <code>WORK ERR</code> and no part of the collapse waits on a slot shared with the props and the dialogue box. The effect parts a stager record seats (op <code>0x34</code>'s install, <code>World::spawn_ambient_record_at</code>) have a cap of their own, <code>MAX_AMBIENT_PARTS</code> (143), and a part refused there is logged rather than counted on screen. <code>World::actor_pool_top</code> only estimates the retail free-stack top for the move VM's headroom tests.</p>
+
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -606,6 +609,9 @@
   <p>The records are otherwise the same script: the prompt, a two-way picker, the drinking animation, the three restores, the two flag writes, a fade, &ldquo;What an amazing taste!&rdquo; and &ldquo;HP and MP are completely restored!&rdquo;, then a jump back to the prompt's entry so the spring can be used again. Answering &ldquo;No&rdquo; writes nothing. Neither record tests a flag anywhere, so nothing gates a spring and it works on every visit, any number of times.</p>
   <p>Both springs stand in the part of the tower that rolls at rate 20. The colour is taken from the script text and the record names; the water's texture was not examined.</p>
 
+  <h3>What the port does</h3>
+  <p>The port reproduces the charm. Each roll scales the rate with the same four shifts in retail order (<code>EncounterRateModifiers::apply</code>), reading flags <code>0x1D</code> and <code>0x1E</code> through <code>World::encounter_rate_modifiers</code>. Every battle end the teardown passes through runs <code>apply_battle_return_flags</code> (<code>engine-battle</code> <code>battle_return_flags</code>), which clears both when <code>0x1C</code> is set. The springs' scripts run as the disc writes them, so a drink lasts one battle, as in retail.</p>
+
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -727,6 +733,9 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <p>That fits both community reports. The three-Gillium-Lv3 freeze is first-hand. A Bio Castle flute escape that did not freeze is consistent with three Puera Lv3, the room's other formation, which survives here.</p>
   <p>The first two rows of the community table are first-hand play. The freeze rows of the captured runs are <strong>captured on a poked state</strong> (the byte, the bag slot and the step counter, plus the formation row for the forced formations). Probe <code>scripts/pcsx-redux/autorun_spikefish_text_hang.lua</code> replays the end of a run on the interpreter from the escape-wait checkpoint, logging the renderer calls and the runaway loop.</p>
 
+  <h3>What the port does</h3>
+  <p>The port avoids the freeze by construction. It ports the flute's flee (<code>spikefish_outcome</code> hands the action state machine the run band's wait, <code>ActionState::RunWait</code>), but the caption is not a pointer into battle memory. <code>battle_move_name</code> builds the line every frame as an owned string from the decoded attack-name table (<code>ModuleCaption::AttackName</code>, <code>summon_attack_names</code>), so nothing the field reload writes can turn it into picture data, and there is no substitution copy to run away.</p>
+
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -755,39 +764,59 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <h2>Gaza 2 softlock</h2>
   <dl class="kv">
     <dt>Reported as</dt><dd>In the Gaza rematch the battle stops and the camera circles the party forever (community report)</dd>
-    <dt>Cause</dt><dd>A monster walking to its target is carried only by its Move animation; a leftover flinch flag swaps that animation for idle and the wait never ends</dd>
+    <dt>Cause</dt><dd>A monster walking to its target is carried only by its Move animation; a flinch flag that Kemaro's put-back leaves standing swaps that animation for idle and the wait never ends</dd>
     <dt>Where</dt><dd>Battle <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> <code>FUN_801E295C</code>, PROT entry 0898, state <code>0x19</code></dd>
-    <dt>Affects</dt><dd>Nearly every monster, bosses included, when a melee directly follows a flinch</dd>
+    <dt>Affects</dt><dd>A walk-less monster (180 of 186 records) whose out-of-reach melee comes directly after a Kemaro that it survived; Gaza 2 is the extreme case</dd>
+    <dt>Evidence</dt><dd>Two parks caught in human play on Gaza 2 (capture, played); one park reproduced from scripted pad input with Gaza's HP and MP poked lower (capture, poked); the mechanism (disassembly)</dd>
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - traced in full on <a href="../gaza-orbit-softlock.html">its own write-up</a>; the key addresses re-read here</dd>
   </dl>
 
-  <p>This one has <a href="../gaza-orbit-softlock.html">a full write-up of its own</a>, with the evidence behind it and the patch. In short: a monster that starts a melee attack out of reach has to walk to its target. Almost no monster has a dedicated approach animation, so the game plays the ordinary Move loop and waits in a state that only re-measures the distance. That state has <strong>no movement code and no timeout</strong>.</p>
-  <p>If the monster is still flinching from a hit when its attack begins - a summon is the usual cause - a leftover &ldquo;go back to idle when this clip ends&rdquo; flag is still set. The Move loop plays one cycle, the flag swaps it for the idle pose, the monster stops short, and the wait never ends. The camera's idle sweep runs on its own, so the screen keeps orbiting.</p>
+  <p>This one has <a href="../gaza-orbit-softlock.html">a full write-up of its own</a>, with the evidence behind it and the patch; the source of record is the <a href="../../subsystems/battle-action-exit-gates.html">exit gates and softlocks</a> page. What follows is a summary and an independent re-read of its key addresses. In short: a monster that starts a melee attack out of reach has to walk to its target. Almost no monster has a dedicated approach animation, so the game plays the ordinary Move loop and waits in a state that only re-measures the distance. That state has <strong>no movement code and no timeout</strong>: the animation's own forward motion is what carries the monster in.</p>
+  <p>A hit sets a &ldquo;go back to idle when this clip ends&rdquo; flag on the monster it strikes. Normally the flinch plays out, the flag does its job and is gone before anyone else acts. The Seru spell <strong>Kemaro</strong> is the exception: it carries its target off, flinches it there, and when it puts the target back it starts the idle pose in a way that leaves the flag set. The flag then waits for the next clip on that monster to end. If that monster's next move is a melee attack from out of reach, the flag cuts the Move loop off after one cycle, the monster stops short of its target, and the wait never ends. The camera's idle sweep runs on its own, so the screen keeps orbiting.</p>
 
   <ol class="steps steps-vertical">
-    <li><b>Flinch</b><span>The hit-reaction stager in <code>FUN_800402F4</code> queues the flinch clip and raises bit 2 of <code>actor+0x1DC</code> (<code>ori v0,v0,0x4</code> at <code>0x80042140</code>).</span></li>
-    <li><b>Attack setup, state <code>0x14</code></b><span>Out of reach, no tag-<code>0x20</code> walk action (<code>jal 0x80050e2c</code> at <code>0x801E3268</code>, miss tested at <code>0x801E327C</code>): the Move clip is staged at <code>0x801E32B0</code> and state <code>0x19</code> stored at <code>0x801E32D0</code>.</span></li>
+    <li><b>Flinch</b><span>The hit-reaction stager in <code>FUN_800402F4</code> queues the flinch clip (<code>lbu v0,0x1ef(a0)</code> and <code>sb v0,0x1da(a0)</code> at <code>0x80042124</code> / <code>0x8004212C</code>) and raises bit 2 of <code>actor+0x1DC</code> (<code>ori v0,v0,0x4</code> at <code>0x80042140</code>, then bit 0 at <code>0x8004216C</code>). An ordinary reaction ends naturally before the action is over and takes the bit with it.</span></li>
+    <li><b>Kemaro keeps the bit</b><span>Kemaro (PROT 0918) stages its target's reaction with <code>+0x1DC |= 5</code> at <code>0x801F80BC</code> and pins that clip on frame 3 by zeroing the target's speed scale <code>+0x21D</code> (<code>0x801F8370..0x801F8380</code>), so it cannot end while carried. It puts the target back by storing <code>0</code> to <code>+0x1DA</code> and adding 1 to <code>+0x1DC</code> (<code>0x801F897C..0x801F8984</code>): idle is installed through the mid-clip path, bit 2 survives, and it lasts until the idle loop's first natural end.</span></li>
+    <li><b>Attack setup, state <code>0x14</code></b><span>In the action state machine <code>FUN_801E295C</code> (PROT 0898), the range check <code>FUN_8004E2F0</code> (<code>jal</code> at <code>0x801E31F4</code>) fails; out of reach, no tag-<code>0x20</code> walk action (<code>li a1,0x20</code> and <code>jal 0x80050e2c</code> at <code>0x801E3260</code> / <code>0x801E3268</code>, miss tested against <code>0xFF</code> at <code>0x801E327C</code>), so the second scan finds the tag-1 Move clip (<code>0x801E329C</code> / <code>0x801E32A4</code>), staged at <code>0x801E32B0</code>, and state <code>0x19</code> is stored at <code>0x801E32D0</code>.</span></li>
     <li><b>Mid-clip commit</b><span>The Move clip is installed by the path that clears bits 0..1 only (<code>andi v0,v0,0xfc</code> at <code>0x80047A38</code>). Bit 2 survives.</span></li>
     <li><b>First natural end</b><span><code>FUN_80047430</code> tests bit 2 (<code>0x80047B38</code>) and queues idle over the Move clip (<code>sb zero,0x1da(s2)</code> at <code>0x80047B44</code>).</span></li>
-    <li><b>Parked</b><span>State <code>0x19</code> re-checks the range every frame at <code>0x801E3594</code> and falls to the stall label <code>0x801E35D0</code>, forever.</span></li>
+    <li><b>Parked</b><span>State <code>0x19</code> re-derives facing (the nine words <code>0x801E3568..0x801E3588</code>, ending in <code>sh v0,0x46(s3)</code>), re-checks the range at <code>0x801E358C</code> and moves on to the strike only when it passes; otherwise it falls to the stall label <code>0x801E35D0</code>, which only adds to a counter - forever.</span></li>
   </ol>
+
+  <h3>What the port does</h3>
+  <p>The port cannot park here, by construction. Its approach drive (<code>World::drive_attack_approach</code>, run in states <code>0x15</code>, <code>0x16</code> and <code>0x19</code>) steps the attacker toward its target on every frame the range check still fails: at the playing clip's root-motion speed, or at <code>FALLBACK_APPROACH</code>, the captured Gaza Move drive, when the clip carries none, idle included. An approach therefore always closes. This is the engine side of <code>--approach-softlock-fix</code>, class (a) in <a href="../../subsystems/gameplay-tweaks.html#classification">gameplay tweaks</a>, so there is no toggle; only a retail-comparison seed (<code>BattleState::approach_hold</code>) holds a walk, to replay a captured park.</p>
 
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
     <tbody>
+      <tr><td><code>0x801E295C</code></td><td>PROT 0898</td><td>battle action state machine; states <code>0x14</code> / <code>0x19</code> at <code>0x801E31F4..0x801E35D0</code></td><td>disassembly</td></tr>
       <tr><td><code>0x801E31F4..0x801E32DC</code></td><td>PROT 0898</td><td>state <code>0x14</code> walk-tag fallback</td><td>disassembly</td></tr>
       <tr><td><code>0x801E3568..0x801E3588</code></td><td>PROT 0898</td><td>nine redundant facing words in state <code>0x19</code>; the patch site, overlay offset <code>+0x14D50</code></td><td>disassembly</td></tr>
       <tr><td><code>0x80047B38..0x80047B50</code></td><td>SCUS_942.54</td><td>natural-end test of bit 2 and the idle install</td><td>disassembly</td></tr>
       <tr><td><code>0x80047A38</code></td><td>SCUS_942.54</td><td>mid-clip commit mask <code>0xFC</code></td><td>disassembly</td></tr>
       <tr><td><code>0x80042124..0x80042170</code></td><td>SCUS_942.54</td><td>flinch stager: bit 2, then bit 0</td><td>disassembly</td></tr>
       <tr><td><code>0x8004E2F0</code>, <code>0x80050E2C</code></td><td>SCUS_942.54</td><td>range check; action-tag scan</td><td>repo doc</td></tr>
+      <tr><td><code>0x801F80A0..0x801F80BC</code>, <code>0x801F895C..0x801F8984</code></td><td>PROT 0918 (Kemaro)</td><td>target reaction staging; the put-back that keeps bit 2</td><td>disassembly, capture</td></tr>
       <tr><td>actor <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code></td><td>RAM</td><td>playing clip, queued clip, anim event flags</td><td>disassembly</td></tr>
+      <tr><td><code>*0x8007BD24</code>, <code>+0x07</code></td><td>RAM</td><td>battle context, action state byte</td><td>repo doc</td></tr>
     </tbody>
   </table>
 
+  <h3>Scope</h3>
+  <p>Narrower than &ldquo;any flinched monster&rdquo;. 180 of the 186 monster records lack a tag-<code>0x20</code> action, but that is only the first of four conditions, all of which have to hold:</p>
+  <ul class="bullets">
+    <li>the attacker has no tag-<code>0x20</code> action (180 records);</li>
+    <li>bit 2 is still set when its approach starts - in retail play that takes Kemaro, whose put-back is the only one that keeps the bit (a hit alone always clears it before the action ends);</li>
+    <li>its melee comes inside one idle cycle of the put-back, which in practice means directly after the Kemaro in the same round;</li>
+    <li>one Move cycle does not carry it into reach.</li>
+  </ul>
+  <p>Gaza 2 is at the extreme on both clip numbers: the shortest Move loop of the walk-less roster (five frames) and the longest idle loop (360 vsyncs at the speed Kemaro leaves him), with 15000 HP to survive Kemaro repeatedly. The next-closest candidates are Songi (179) and the Drake Ghost family (16-18), each needing a wide gap; the slimes have the short Move loop but die to Kemaro. The table and the measurements are on the <a href="../../subsystems/battle-action-exit-gates.html">exit gates</a> page, which also describes a second, separate park in state <code>0x51</code>.</p>
+  <p><strong>Reproducing it on Gaza 2:</strong> have the Kemaro caster act directly before Gaza in the round, with nobody else acting in between, and let Gaza survive. If his next action is a melee aimed at a party member well out of his reach (the formation usually does this), he walks one short step, stops and the round never ends. If he casts instead, the flag is spent harmlessly; try again next round. This recipe has been run from scripted pad input, with Gaza's HP and MP poked lower (with his MP intact he answered Kemaro with spells every time): it parked on the first Kemaro, and the patcher's guard words, poked into the parked state, unparked it.</p>
+  <p>The fix is the patcher's <code>--approach-softlock-fix</code> (<a href="../../tooling/randomizer.html">randomizer</a>): it replaces the nine facing words with a guard that sends a dead approach back to state <code>0x14</code>, so the game's own staging runs again.</p>
+
   <h3>Verifying it</h3>
-  <p>In a stalled battle the context state byte (<code>*0x8007BD24 + 0x07</code>) reads <code>0x19</code>, the attacker's <code>+0x1D9</code> and <code>+0x1DA</code> are both zero and its position does not change. To provoke it, set bit 2 of a monster's <code>+0x1DC</code> while it is in state <code>0x14</code>. The fix is the <em>Approach-softlock fix</em> toggle in the <a href="../../tooling/rom-patcher.html">ROM patcher</a>.</p>
+  <p>In a stalled battle the context state byte (<code>*0x8007BD24 + 0x07</code>) reads <code>0x19</code>, the attacker's <code>+0x1D9</code> and <code>+0x1DA</code> are both zero and its position does not change. To provoke it, set bit 2 of a monster's <code>+0x1DC</code> while it is in state <code>0x14</code>; the write of zero to <code>+0x1DA</code> then comes from <code>0x80047B44</code>. To see the natural trigger, watch the Kemaro target's <code>+0x1DC</code>: it still reads <code>0x04</code> after the put-back sets the pair to <code>0/0</code>, and it drops at the next clip end on that monster (<code>scripts/pcsx-redux/autorun_approach_hazard.lua</code> records both). The capture evidence is on the linked page. The fix is the <em>Approach-softlock fix</em> toggle in the <a href="../../tooling/rom-patcher.html">ROM patcher</a>.</p>
 </section>
 <section class="doc-section" id="dialogue-inconsistencies">
   <h2>Dialogue inconsistencies</h2>
@@ -879,6 +908,9 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box; the two face-turn ops just before the question are the evidence of who is addressed. Read from the English alone, it is tempting to conclude that the choice box speaks for the researcher. It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but it is forced by the question it answers and by Noa's reply.</p>
   <p>Three other things in the English scene look odd and are <strong>not</strong> errors, because the Japanese script has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where Gala and the researcher call it a bath; and Gala's &ldquo;floating&rdquo; place renders a Japanese phrase for a building up in the air.</p>
 
+  <h3>What the port does</h3>
+  <p>The port shows the same text. A dialogue box carries the scene script's own inline bytes (op <code>0x3F</code> hands them to <code>open_dialog</code>), a monster's battle name comes from its record, and the engine carries no correction table, so &ldquo;Van&rdquo; and &ldquo;Bon&rdquo;, &ldquo;moustache&rdquo; and &ldquo;Whiskers&rdquo;, and &ldquo;I'm too shy&rdquo; read as they do on the disc.</p>
+
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -962,46 +994,67 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
     <figcaption>Top: free heap in this room as the docs measure it, drawn to scale; the console-speed row is PCSX-Redux at console speed, which passes. The fast-CPU row is where SwanStation at 125 % and above and PCSX-ReARMed at its default end up. At 200 % SwanStation the allocation fails about 70 vsyncs into the crossing, before any text page; on PCSX-ReARMed&#x27;s default about 560 vsyncs in, around the first page. Bottom: the 0x88-byte, four-lane copy through the NULL pointer, to scale over the first 256 bytes of RAM.</figcaption>
   </figure>
 
+  <h3 id="conkram-the-scene">The scene</h3>
+  <p>Two partition-2 records of <code>concnow</code> (extraction 0363, raw define 362), read with <code>legaia-engine man-scripts --scene concnow --disasm-partition 2 --disasm-record N</code> (disc data):</p>
+  <ul class="bullets">
+    <li><strong><code>P2[17]</code></strong> is the walk-on on tiles <code>(29..32, 103)</code> (inline records 38..41 of the <code>.PCH</code>, extraction 0361). Its header gates are C1 <code>0x3E1</code> (blocks once set) and C2 <code>0x3CE</code> (King Nebular's Seru Flame scene <code>P2[16]</code> has run). The party walks to the mirror at tile <code>(31, 106)</code>, places the Seru Flame (&ldquo;Over here! Put the Seru Flame here!&rdquo;), and after a white flash one character says &ldquo;That mirror is the door to the past.&rdquo; Its tail fades the score out (<code>35 3C 00 05</code>), waits 60 frames and spawns global record <code>0x62</code> = 48 + 32 + 18, <code>P2[18]</code>.</li>
+    <li><strong><code>P2[18]</code></strong> (C1 <code>0x423</code>) is the crossing. In order: <code>35 DE 07 09</code> (start track 2014, sound-test 14, behind the load barrier); <code>CFlag</code> bit 3 on 54 actors; the three party members raised off the floor (<code>4C 42</code>, bit 29); system flags <code>0x0A</code> and <code>0x0B</code> set; <code>B4 F8 30 01</code>, which spawns record 2 of the scene's move-VM stager table (extraction 0362); a 60-frame wait; <code>35 00 00 0A</code> (the swap commit); camera moves and 400 frames of waits; <code>B4 32 10 ...</code>, a breathing green glow on actor <code>0x32</code>; <code>60 0A</code>; then <strong>three text pages</strong> spoken by Terra (&ldquo;...listen! In the world of the past, you will meet your parents when they were young.&rdquo; and two more); <code>B4 32 20</code> (the glow shrinks out); <code>60 0B</code>; 340 frames of camera moves and waits; system flag <code>0x423</code> set; a white fade; <code>3F</code> to <code>conc2</code>.</li>
+  </ul>
+  <p>The room also carries three reflection controllers installed at scene entry (<code>4C 86</code> in <code>P1[1]</code>, <code>P1[4]</code>, <code>P1[5]</code>), the mirror images of the party (<a href="../../subsystems/script-vm-menuctrl.html">op <code>0x4C</code> dispatchers</a>).</p>
+
   <h3>The chain from a full heap to the exception loop</h3>
   <ol class="steps steps-vertical">
-    <li><b>Heap nearly full</b><span>About 16.6 KB free in <code>concnow</code>; the allocator <code>FUN_8002B468</code> is best-fit over one free list.</span></li>
-    <li><b>Battle data pre-staged</b><span>After the music swap the poller <code>FUN_800243F0</code> (<code>0x80024BB0..0x80024C64</code>) reads 8 sectors through <code>FUN_8003E360</code>, then <code>FUN_80052770</code> loads the party battle files <code>PLAYER1..3</code>, about 316 KiB in twenty chunks.</span></li>
+    <li><b>Heap nearly full</b><span>About 16.6 KB free in <code>concnow</code> before the mirror, the arena from <code>0x80091800</code> being otherwise taken by the scene; the allocator <code>FUN_8002B468</code> (under the wrapper <code>FUN_80017888</code>) is best-fit over one free list. On PCSX-Redux at console speed the crossing takes the largest free block down to 3,708 bytes and the total to 5,152, the low point coming in the waits after the music commit (capture).</span></li>
+    <li><b>Battle data pre-staged</b><span>After the music swap the poller <code>FUN_800243F0</code> (<code>0x80024BB0..0x80024C64</code>) reads 8 sectors through <code>FUN_8003E360</code>, then <code>FUN_80052770</code> (<code>jal</code> at <code>0x80024C50</code>) loads the party battle files <code>PLAYER1..3</code> (raw TOC <code>0x361..0x363</code> = extraction 863..865, <a href="../../formats/battle-data-pack.html">battle data pack</a>) through the stream-file API, about 316 KiB in twenty chunks into heap buffers. The machine at <code>0x8007BA98</code> steps only once a swap has committed and the game is in field mode (<code>*(u16 *)0x8007B83C == 3</code>); in PCSX-Redux it runs for about 400 vsyncs from the commit, during the waits before the first page (capture, disassembly).</span></li>
+    <li><b>Allocations scale with the frame rate</b><span>Each effect part takes a <code>0x9C</code>-byte render node (<code>FUN_80020F88</code>, <code>jal</code> at <code>0x80021184</code>) and a keyframe-pose block for the move VM's keyframe-pose seat (op <code>0x3C</code>, jump-table entry <code>0x80023CA4</code>). At console speed the field draws 15 frames per 30 vsyncs before the scene and 10 during it; at double CPU speed it draws 20 before it. At 100 % the free heap's low point is about 6 KB; at the faster settings below it runs out (capture; why is inference).</span></li>
     <li><b>Allocation fails</b><span>An effect part's keyframe buffer (<code>FUN_80017888(0, count*32|8)</code>, 0x88 bytes for four lanes) returns NULL; the failure arm only adds <code>0x20000</code> to the <code>PRG ERR</code> counter <code>0x8007B828</code>, the sibling of the <a href="#work-err-rikuroa">WORK ERR</a> readout.</span></li>
-    <li><b>NULL write</b><span>Move-VM op <code>0x3C</code> stores the pointer with no test and copies through it (<code>sh</code> at <code>0x80023D30</code>, <code>0x80023D3C</code>); its retarget op <code>0x3D</code> writes through it too (<code>0x80023EF4</code>).</span></li>
-    <li><b>Exception loop</b><span>Cause <code>0x428</code> (reserved instruction), EPC <code>0x80000084</code>, on every interrupt.</span></li>
+    <li><b>NULL write</b><span>Move-VM op <code>0x3C</code> stores the pointer with no test and copies through it (<code>sh</code> at <code>0x80023D30</code>, <code>0x80023D3C</code>); its retarget op <code>0x3D</code> writes through it too (<code>0x80023EF4</code>). The part tick's mode-6 pack does test it (<code>beqz</code> at <code>0x80022F14</code>). <code>FUN_80020F88</code> tests its own <code>0x9C</code> allocation (<code>bne</code> at <code>0x8002118C</code>) but still stores the NULL at <code>actor+0x44</code>, and the draw path writes through it later (<code>sw</code> at <code>0x8001B098</code> in <code>FUN_8001ADA4</code>).</span></li>
+    <li><b>Exception loop</b><span>A 4-lane keyframe (<code>0x88</code> bytes) covers <code>0x80000028..0x8000008C</code>, over the vector the BIOS installs at <code>0x80000080</code> (<code>lui k0,0</code> / <code>addiu k0,k0,0xC80</code> / <code>jr k0</code>). The next interrupt executes the copied halfwords: Cause <code>0x428</code> (ExcCode <code>0x0A</code>, reserved instruction), EPC <code>0x80000084</code>, and every retry enters the same vector. If the copied data happens to decode as harmless instructions the game limps on, which one capture shows (below).</span></li>
   </ol>
+  <p>The CD waits the scene leans on are not involved: at the stop the read state words are idle (<code>gp+0x988 = 0</code>, <code>gp+0x980 = 0</code>), the music swap has finished, and the PC is the exception vector, not a CD wait loop.</p>
 
   <h3>The fix</h3>
-  <p>The patcher's <code>--conkram-freeze-fix</code> (<a href="../../tooling/randomizer.html#conkram-freeze-fix">details</a>) makes both of a particle's memory requests safe, with four same-size edits of <code>SCUS_942.54</code>.</p>
+  <p>The patcher's <code>--conkram-freeze-fix</code> (<a href="../../tooling/randomizer.html#conkram-freeze-fix">details</a>; why halting and a stand-in beat the alternatives is in <a href="../../tooling/randomizer-internals.html#conkram-freeze-fix">randomizer internals</a>) makes both of a particle's memory requests safe, with four same-size edits of <code>SCUS_942.54</code>.</p>
   <p>Nine words of the move VM's op-<code>0x3C</code> handler are rearranged so a NULL animation block branches to the VM's own halt: the particle ends the way a script ends one and its render node goes back to the heap. A failed render node, which retail leaves as a NULL pointer for later code to write through, gets a shared stand-in node kept in free RAM instead.</p>
-  <p>Both requests go through a quiet copy of the game's allocation routine that has no error counter, so a failure the fix absorbs leaves the <code>PRG ERR</code> readout off the screen. Every allocation that succeeds runs the retail instructions.</p>
+  <p>Both requests go through a quiet copy of the game's allocation routine, placed over an unreferenced thunk at <code>0x80025B10</code>, that counts the allocation and calls the allocator but has no failure arm, and the render-node block no longer ORs <code>0x4000</code> in. A failure the fix absorbs leaves the <code>PRG ERR</code> readout off the screen. The halt is op <code>0x08</code>'s arm at <code>0x800232B8</code>: the list walk releases the part and frees its render node, and <code>+0x4C</code> stays NULL, which the release path skips; the effect loses one particle. The stand-in node (at <code>0x801FAA00</code>, above the slot-B images) keeps its <code>0x800</code> flag clear, so nothing ever frees it. Every allocation that succeeds runs the retail instructions.</p>
   <p>Run on the settings that froze, the patched disc passes: both saves reach past Conkram on SwanStation at 200 % and on PCSX-ReARMed's default, with <code>PRG ERR</code> at 0. A write watch on the bottom 256 bytes of RAM in PCSX-ReARMed's interpreter sees no store at all through the scene, where the retail disc makes 72. At console speed nothing fails, and past Conkram loads on the same vsync as with the retail disc.</p>
 
   <h3>What was captured</h3>
   <p>All runs use the retail disc, staged away from the <code>.ppf</code> beside it (PCSX-Redux applies a <a href="../../reference/glossary.html#t-patcher-ppf">patch file</a> it finds next to a disc image, so the image is copied elsewhere first), entered through a poked state (PCSX-Redux) or one of two edited memory-card saves booted cold: one with a level-37 late-game party, and the played save from Zora's Castle just before Conkram (level 27), edited only to start on the mirror walk-on.</p>
+  <p>In detail: the poked state is the catalogued late-game <code>map03</code> state with flags <code>0x3E1</code>, <code>0x423</code>, <code>0x3F2</code> and <code>0x4C8</code> cleared, the player placed on the Conkram walk-on at map tile <code>(66, 101)</code> so the game's own warp loads <code>concnow</code>, then on tile <code>(30, 103)</code>. One card lifts its save body from that poked state's RAM; the other is the <strong>played</strong> save PRO-14 of the playthrough ladder, with only the scene label, the position (the <code>P2[17]</code> tile) and the five <code>concnow</code> vision flags edited. Loading either starts <code>P2[17]</code> by itself. The harness pressed Cross every 100 vsyncs unless noted. The libretro cores ran under a small headless host that injects the card, presses the pad and reads RAM; ePSXe ran under box64 on a virtual X display.</p>
   <table>
-    <thead><tr><th>Emulator</th><th>Setting</th><th>Result</th></tr></thead>
+    <thead><tr><th>Emulator</th><th>Setting</th><th>Card</th><th>Result</th></tr></thead>
     <tbody>
-      <tr><td>PCSX-Redux</td><td>interpreter or dynarec, several timing settings, Cross every 4 to 300 vsyncs</td><td>passes</td></tr>
-      <tr><td>SwanStation (DuckStation core)</td><td>100 % CPU; 50 %</td><td>passes</td></tr>
-      <tr><td>SwanStation</td><td>125 %, 150 %, 200 %, 400 % CPU</td><td>freezes (125 % already, with the played party)</td></tr>
-      <tr><td>PCSX-ReARMed</td><td>its default for this game (a faster CPU setting it applies to Legaia only)</td><td>freezes</td></tr>
-      <tr><td>PCSX-ReARMed</td><td>CPU clock 30, 45, 50</td><td>passes</td></tr>
-      <tr><td>PCSX-ReARMed</td><td>CPU clock 62, 80, 100</td><td>freezes</td></tr>
-      <tr><td>ePSXe 2.0.5 (Linux x64, under box64)</td><td>defaults</td><td>passes</td></tr>
+      <tr><td>PCSX-Redux</td><td>interpreter or dynarec, <code>SpuIrq</code>, <code>RCntFix</code>, PAL video, 8 MB, Cross every 4..300 vsyncs</td><td>poked state, late-game card</td><td>passes; no allocation fails</td></tr>
+      <tr><td>SwanStation (DuckStation core)</td><td>100 % CPU, recompiler</td><td>both</td><td>passes</td></tr>
+      <tr><td>SwanStation</td><td>50 % CPU</td><td>late-game</td><td>passes</td></tr>
+      <tr><td>SwanStation</td><td>125 %, 150 %, 200 % CPU</td><td>played</td><td>freezes: <code>PRG ERR</code> set, vector overwritten</td></tr>
+      <tr><td>SwanStation</td><td>200 %, 400 % CPU</td><td>late-game</td><td>allocation fails and the vector is overwritten; stops in <code>concnow</code></td></tr>
+      <tr><td>PCSX-ReARMed (current)</td><td>its default for this game: dynarec (both cards), interpreter (late-game)</td><td>both</td><td>freezes; exception loop at <code>0x80000080</code></td></tr>
+      <tr><td>PCSX-ReARMed</td><td><code>psxclock</code> 30, 45 (both cards), 50 (played)</td><td>both</td><td>passes</td></tr>
+      <tr><td>PCSX-ReARMed</td><td><code>psxclock</code> 62, 80, 100</td><td>late-game</td><td>freezes</td></tr>
+      <tr><td>ePSXe 2.0.5 (Linux x64, under box64)</td><td>defaults</td><td>both</td><td>passes</td></tr>
     </tbody>
   </table>
   <p>Pressing Cross faster did not rescue a freezing setting: on those the allocation fails before or around the first page. One fast-pressing run limped into past Conkram with the vector already overwritten. That fast pressing saves an emulator that is only slightly too fast is inference. ePSXe 1.6.0 and 1.9.0, pSX and the PS3 could not be run here.</p>
+  <p>PCSX-ReARMed's database sets a faster CPU for exactly this game (cycle multiplier 160 against its default 175, commented &ldquo;some attack moves lag&rdquo;), which is why its default freezes. The edge sits close to a console's speed: SwanStation passes at 100 % and freezes at 125 % with the played party. The two parties put the edge in different places, since their field data leaves different headroom. At 200 % SwanStation the allocation fails about 70 vsyncs into <code>P2[18]</code>, before any page, so text speed cannot matter there; on PCSX-ReARMed's default it fails about 560 vsyncs in, around the first page.</p>
+  <p>Of the two emulators the reports name that were not run: ePSXe 1.6.0 reaches its plugin start-up under box64's 32-bit mode with plugins written for the test, then crashes as soon as its CPU core runs (box64 cannot execute that build's generated code); ePSXe 1.9.0 needs a 32-bit GTK 2 stack that box64 cannot wrap.</p>
 
   <h3>What the port does</h3>
-  <p>The port does not freeze: the <a href="../../reference/glossary.html#t-full-game-ladder">full-game ladder</a> walks the scene, and it does not allocate from the game's heap. Its op <code>0x3C</code> keeps the pose in a Rust <code>Vec</code>, so there is no NULL block to write through.</p>
+  <p>The port does not freeze: the <a href="../../reference/glossary.html#t-full-game-ladder">full-game ladder</a> walks the scene, and it does not allocate from the game's heap. Its op <code>0x3C</code> keeps the pose in a Rust <code>Vec</code>, so there is no NULL block to write through, and an allocation failure would abort the process rather than write anywhere. The ladder's pad tier walks <code>taiku</code>, <code>map03</code>, <code>concnow</code>, <code>conc2</code> and <code>conc</code> and reaches the <code>conkram_past</code> milestone (<a href="../../tooling/full-game-ladder.html">full-game ladder</a>).</p>
 
   <h3>Addresses</h3>
   <table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
     <tbody>
-      <tr><td><code>0x80023CD0..0x80023CE0</code></td><td>SCUS_942.54</td><td>move-VM op <code>0x3C</code>: unchecked malloc</td><td>disassembly, capture</td></tr>
-      <tr><td><code>0x80017888</code>, <code>0x800178B8</code></td><td>SCUS_942.54</td><td>malloc wrapper and its failure arm</td><td>disassembly</td></tr>
+      <tr><td><code>concnow</code> <code>P2[17]</code>, <code>P2[18]</code></td><td>MAN, extraction 0363</td><td>the mirror walk-on and the crossing</td><td>disc data</td></tr>
+      <tr><td><code>0x80023CD0..0x80023CE0</code>, <code>0x80023D30</code>, <code>0x80023D3C</code></td><td>SCUS_942.54</td><td>move-VM op <code>0x3C</code>: unchecked malloc, then the pose copy through the result</td><td>disassembly, capture</td></tr>
+      <tr><td><code>0x80023EF4</code></td><td>SCUS_942.54</td><td>move-VM op <code>0x3D</code>: the retarget's store through the same block</td><td>disassembly</td></tr>
+      <tr><td><code>0x800232B8</code></td><td>SCUS_942.54</td><td>move-VM op <code>0x08</code> HALT arm, the fix's failure exit</td><td>disassembly</td></tr>
+      <tr><td><code>0x80025B10</code></td><td>SCUS_942.54</td><td>unreferenced thunk, the fix's quiet malloc entry</td><td>disassembly</td></tr>
+      <tr><td><code>0x801FAA00</code></td><td>RAM</td><td>the fix's stand-in render node</td><td>capture</td></tr>
+      <tr><td><code>0x80017888</code>, <code>0x800178B8</code></td><td>SCUS_942.54</td><td>malloc wrapper: on NULL adds <code>0x20000</code> to <code>PRG ERR</code> and returns NULL</td><td>disassembly</td></tr>
+      <tr><td><code>0x8002B468</code></td><td>SCUS_942.54</td><td>allocator: best-fit over the free list at <code>*(gp+0x840) + 0xC</code></td><td>disassembly</td></tr>
       <tr><td><code>0x80021184..0x80021190</code>, <code>0x8001B098</code></td><td>SCUS_942.54</td><td>render-node malloc stores NULL; the draw path writes through it</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x80024BB0..0x80024C64</code></td><td>SCUS_942.54</td><td>post-swap battle pre-stage</td><td>disassembly, capture</td></tr>
       <tr><td><code>0x80000080</code>, <code>0x8007B828</code></td><td>RAM</td><td>exception vector; <code>PRG ERR</code> counter</td><td>capture</td></tr>
@@ -1009,7 +1062,18 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
   </table>
 
   <h3>Verifying it</h3>
-  <p>On an emulator with a CPU-speed setting, load a save in this room and raise the speed: the freeze comes back on demand, and lowering it clears the freeze. In a debugger, break at <code>0x800178B8</code> during the crossing and watch <code>0x80000080</code> change from <code>00001A3C 800C5A27 08004003</code> to animation data; <code>PRG ERR</code> (<code>0x8007B828</code>) reads <code>0x20000</code> or more.</p>
+  <p>On an emulator with a CPU-speed setting, load a save in this room and raise the speed: the freeze comes back on demand, and lowering it clears the freeze. In a debugger, break at <code>0x800178B8</code> during the crossing and watch <code>0x80000080</code> change from <code>00001A3C 800C5A27 08004003</code> to animation data, and the next interrupt ends at <code>0x80000080</code>/<code>0x80000084</code> with Cause <code>0x428</code>; <code>PRG ERR</code> (<code>0x8007B828</code>) reads <code>0x20000</code> or more.</p>
+
+  <h3>Scope</h3>
+  <p>This scene on any emulator that runs the CPU fast enough; how fast is enough depends on the party. Any other place where the free heap gets this low behaves the same way, and the unchecked keyframe-pose allocation serves every move-VM effect in the game, but no other report of this kind is known. On a console the allocation does not fail in either captured party. The <a href="#work-err-rikuroa">WORK ERR</a> entry is the sibling limit: the fixed actor pool, not the heap.</p>
+
+  <h3>Still open</h3>
+  <ul class="bullets">
+    <li>Why the frame rate changes the live part count: whether the spawner (stager record 2, <code>25 03</code> four times a pass) and the parts' lifetimes count different clocks. The rendered frame rate and the heap fall are measured; the link between them is inference.</li>
+    <li>Why the PAL release would not freeze. Its 50 Hz field gives the CPU more time per frame, which would help, but no PAL disc was run.</li>
+    <li>Which ePSXe changes the reported 1.7.0 / 1.8.0 split matches; 1.6.0 and 1.9.0 did not run here.</li>
+    <li>Whether pressing fast saves a marginal setting; none of the freezing settings tried was marginal.</li>
+  </ul>
 </section>
 <section class="doc-section" id="summon-flutes">
   <h2>Appendix: the two summon flutes</h2>

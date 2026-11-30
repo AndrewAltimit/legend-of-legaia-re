@@ -99,6 +99,8 @@
 801d2270  sw   s0,-0x4238(v0)      ; last tile = this tile</code></pre>
 <p>The walk tick itself runs only when the accumulator at <code>0x801F2274</code> holds <code>0x21</code> or more, and takes <code>0x20</code> off it. The mover adds the frame's vsync count (<code>0x1F800393</code>) at <code>0x801D08EC..0x801D0928</code> on any frame with non-zero movement.</p>
 </details>
+  <h3>What the port does</h3>
+  <p>The port keeps retail's frame order and lock test, so the skip reproduces. Past the walk gate, <code>World::step_field_locomotion</code> runs <code>tick_field_walk_regen</code>, whose zero edge raises the notice and the player's <code>0x80000</code> lock (<code>World::raise_incense_notice</code>), and then moves the player in the same frame. The scene host's <code>dispatch_walk_on_trigger</code> stores the new tile as handled before it tests the lock, and <code>walk_on_crossing</code> returns neither a record nor a teleport for a locked player.</p>
   <h3>Addresses</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -158,6 +160,8 @@
   <li><b>0x80046870</b><span>Seven instructions on the disc touch the window: the top-up, the validator, the drain and the encounter test. None stores a constant.</span></li>
   <li><b>FUN_8001DCF8</b><span>The mode-entry reset writes a fixed list of globals; the Incense window is not on it.</span></li>
 </ol>
+  <h3>What the port does</h3>
+  <p>The port reproduces the carry-over within a running session. The window is <code>FieldLocomotion::walk_regen_window</code>, outside anything a save restores: the card load (<code>resume_card_load</code>, then <code>load_full</code>) does not touch it, and <code>World::begin_new_game</code> leaves it off its reset list. What was left keeps draining after a load or a New Game until the engine is restarted, and the wear-off notice still comes.</p>
   <h3>Addresses</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -352,6 +356,8 @@
 801da0d8  andi v0,v0,0x40           ; bit 6: clear 0x200000, Door of Wind allowed</code></pre>
 <p>Region record 1 is <code>2E 3C 36 44 00 81 00 01 80 87 5D 42</code>: box 46, 60, 54, 68; rate 0; byte <code>+8 = 0x80</code>; return to <code>map03</code> tile (93, 66). Tunnel record 7 is <code>2E 24 35 55 14 81 07 0D 20 87 5D 42</code>.</p>
 </details>
+  <h3>What the port does</h3>
+  <p>The port reproduces it. Every field step (<code>World::on_field_step</code>) re-runs the region match on the live story group and stores the matched record's Door bits (<code>region_battle_setup</code>, <code>World::store_region_battle_setup</code>); the first containing record wins (<code>RegionEncounterTable::region_at_tile</code>). The Use list dims the Door of Light from that same setup (<code>World::region_door_gates</code>), so in <code>nilboa</code> the crossing's box answers before the tunnel boxes, as on the disc.</p>
   <h3>Addresses</h3>
 <div class="table-wrap"><table>
 <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>

@@ -257,7 +257,7 @@
         <li><strong>Host image:</strong> <code>deroa</code> (PROT 606) and <code>chitei2</code> (PROT 706) scene MANs.</li>
         <li><strong>Code lives at:</strong> None (data edit, LZS re-pack in place).</li>
       </ul></dd>
-    <dt>Conkram freeze fix</dt><dd><p>A quiet malloc entry without the <code>PRG ERR</code> failure arm; a NULL pose block branches into op <code>0x08</code>'s HALT arm; a failed render node gets the stand-in instead of a NULL pointer.</p>
+    <dt id="conkram-freeze-fix">Conkram freeze fix</dt><dd><p>A quiet malloc entry without the <code>PRG ERR</code> failure arm; a NULL pose block branches into op <code>0x08</code>'s HALT arm; a failed render node gets the stand-in instead of a NULL pointer.</p>
       <ul class="bullets">
         <li><strong>Hook site:</strong> Op-<code>0x3C</code> handler (9 words), render-node call <code>0x80021184</code> and failure block <code>0x80021194</code>.</li>
         <li><strong>Host image:</strong> SCUS.</li>

@@ -149,6 +149,14 @@ Two known skips match one-tile-deep triggers on the disc:
   the strips `(110..112, 35)`, `(10..12, 98)` and `(80..82, 99)`. Each is three tiles wide, one
   deep, with no header gates, and runs a scene change to `urudre1`, `urudre2` or `urudre3`.
 
+### What the port does
+
+The port keeps retail's frame order and lock test, so the skip reproduces. Past the walk gate,
+`World::step_field_locomotion` runs `tick_field_walk_regen`, whose zero edge raises the notice and
+the player's `0x80000` lock (`World::raise_incense_notice`), and then moves the player in the same
+frame. The scene host's `dispatch_walk_on_trigger` stores the new tile as handled before it tests
+the lock, and `walk_on_crossing` returns neither a record nor a teleport for a locked player.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -238,6 +246,14 @@ file that owns no Incense.
 - The mode-entry reset `FUN_8001DCF8` writes a fixed list of globals (among them `0x8007B798`,
   `0x8007BA90` and `0x1F8003A0`) and, for a new game, calls `FUN_80034A6C` at `0x8001DED8` to
   rebuild the saved window. The Incense window is not on the list.
+
+### What the port does
+
+The port reproduces the carry-over within a running session. The window is
+`FieldLocomotion::walk_regen_window`, outside anything a save restores: the card load
+(`resume_card_load`, then `load_full`) does not touch it, and `World::begin_new_game` leaves it off
+its reset list. What was left keeps draining after a load or a New Game until the engine is
+restarted, and the wear-off notice still comes.
 
 ### Addresses
 
@@ -597,6 +613,15 @@ The intended way out is a prompt at each tunnel mouth (partition-2 records 4, 5 
 `0x00D`), which chains to record 28, the record that regroups the party and clears `0x00D`. A Door
 of Light used from the crossing leaves for `map03` with `0x00D` still set. What the game does next
 in that state is not traced; that blocking the tunnels exists to force the prompt is an inference.
+
+### What the port does
+
+The port reproduces it. Every field step (`World::on_field_step`) re-runs the region match on the
+live story group and stores the matched record's Door bits (`region_battle_setup`,
+`World::store_region_battle_setup`); the first containing record wins
+(`RegionEncounterTable::region_at_tile`). The Use list dims the Door of Light from that same setup
+(`World::region_door_gates`), so in `nilboa` the crossing's box answers before the tunnel boxes,
+as on the disc.
 
 ### Addresses
 
