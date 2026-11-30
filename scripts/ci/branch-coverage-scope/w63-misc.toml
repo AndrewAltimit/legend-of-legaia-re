@@ -168,3 +168,21 @@ entry = "0x80021DF4"
 range = "0x80022EEC..0x80022EEC"
 verdict = "unported"
 reason = "part tick: a part whose +0x56 is non-zero calls the clip driver FUN_800204F8 (0x80022EF4). The port has no +0x56 gate on the move-VM part tick: it runs the driver's two halves under their own gates, the morph envelope FUN_80020740 on +0x10 & 0x1000 (World::step_ambient_fx) and clip binding on the field prop / actor paths that bind clips. Walking the five actor lists 0x8007C34C.. of 700 retail states finds no FUN_80021DF4 node with a clip id (+0x5C > 0) and none with the envelope bit and +0x56 clear, so the gate never separates the two in shipped play"
+
+[[arm]]
+entry = "0x8001698C"
+range = "0x8001699C..0x800169A4"
+verdict = "unported"
+reason = "frame-begin pass: the options Sound word 0x800846BC against its cached copy gp+0x5E8, and on a change libsnd's SsSetMono (0x80068C5C) or SsSetStereo (0x80068C70), so the mono flag follows the option one frame late. The engine has no libsnd flag to keep in step: its mixer and emitters read the Sound word itself each frame (engine-vm sfx_emitter, World ambient's mono fold)"
+
+[[arm]]
+entry = "0x8001698C"
+range = "0x800169E4..0x800169E4"
+verdict = "unported"
+reason = "frame-begin pass: latches the mode param bit 1 of 0x1F800394 into gp+0x3B4, which the frame-end driver 0x80016FA8 reads to link a GP0 0x60 full-screen fill (the background colour at 0x80083F30+0x2D..0x2F, the frame's extent) into the ordering table's last slot. The port draws no fill primitive: its hosts clear the render target every frame"
+
+[[arm]]
+entry = "0x80016B6C"
+range = "0x80016FA8..0x80016FA8"
+verdict = "unported"
+reason = "frame-end driver: links the full-screen fill (GP0 0x60 at the ordering table's last slot, colour 0x80083F30+0x2D..0x2F) while gp+0x3B4 is set, which the frame-begin pass latches from the mode param bit 1 of 0x1F800394, up in every play state. The port draws no fill primitive: its hosts clear the render target every frame"
