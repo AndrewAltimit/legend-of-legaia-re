@@ -268,6 +268,15 @@ instructions one for one.
 No regional build was run; what the Japanese game does on screen rests on its code and the
 community report.
 
+### What the port does
+
+The port reproduces the trick. `cast_module_ticks::spikefish_round_tail`, the port of PROT 0925's
+arm-8 tail, adds one to the turn cursor per living party seat, takes one off, and zeroes every
+party seat's initiative key; on a scripted fight the outcome arm stages no flee and runs that tail
+(`the_spikefish_flute_on_a_scripted_fight_skips_the_round`). Koru's AI arm (`monster_ai::decide`,
+case `0xB6`) maps round counters 0..4 to his five set pieces and returns no cast past them, so the
+generic pick takes over as it does in retail.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -542,6 +551,17 @@ would have been in reach; that is an inference from Vahn's margins, not a captur
 the wearer. Against Gaza with three attackers every start was far out of reach (range results
 of 800 to 2260). A monster can start in reach as well and skip the clear, which was seen twice.
 
+### What the port does
+
+The port reproduces the grant, the per-strike bump, the clear and the in-reach bypass on
+`BattleActionCtx::attack_x2_pass` (`attack_x2_refill`, `attack_x2_stage_bump`, the zeroing in
+`attack_short_step`, and `attack_face`'s range-0 shortcut into the strike loop). It does not
+reproduce the fourth store: the port's arts-entry gauge (`ArtsCommandInputSession`) keeps the chip
+costs in its own state and never writes the Low cost into `attack_x2_pass`, so manual command entry
+leaves the counter as it was. In the port a refusal needs a counter left non-zero by an earlier
+doubled attack with no step-up since; retail's commonest case, the 30 left by hand-typed commands,
+does not arise.
+
 ### Addresses
 
 | Address | Image | What | Evidence |
@@ -664,6 +684,14 @@ Gala's footwear in his battle file (PROT entry 0865):
 Side Kick is Gala's action constant `0x23`. Its record carries the power run `12 17` with hit
 frames 7 and 16. `0x12` is low-restricted, so the first hit misses a class-2 target; `0x17` is
 free, so the second connects.
+
+### What the port does
+
+The port reproduces it. Every party hit runs `battle_action::limb_misses`, the port of the kernel
+head `0x801EC488..0x801EC554`, in `World::melee_hit_plan` and the fallback hit loop, on the power
+byte of the committed animation entry (`HitEventSource::power_run`) against the target's
+`MonsterDef::swing_class` (record `+0x1E`). The power bytes are the battle file's own, so Side
+Kick's `0x12` misses a floater whatever boots Gala wears.
 
 ### Addresses
 
@@ -867,6 +895,15 @@ runs:
 
 The frame delta read 3 on every play frame, with three vertical blanks between game frames. The
 measured locks for the combo clips are 20, 27, 35 and 40 game frames, as in the table above.
+
+### What the port does
+
+The port reproduces the lock. `DanceGame::award`, the port of the judge `FUN_801D1AF4`, returns
+`DanceEvent::Ignored` while the dancer is `locked()`, that is while its bound move still plays, so
+a press then is not scored, not counted as a miss and not charged to the Triangle stock. Each
+move's length comes from the hall's clip bank, which the scene host attaches when it opens the hall
+(`DanceGame::attach_clip_bank` over `dance_venue::dance_clip_bank`), so a move holds the dancer for
+as long as retail's clip driver plays it. The rivals' auto-fed presses go through the same `award`.
 
 ### Addresses
 

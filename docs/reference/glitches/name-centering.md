@@ -503,6 +503,14 @@ exactly. The Japanese lookup `0x8004DE40` (table `0x80077BF4`, same stride and t
 when a row name starts with an `FF` colour escape, which counts as one character
 (`0x8004DF34..0x8004DF50`); the US `+3` at `0x8004C728` is that correction carried over.
 
+### What the port does
+
+The port avoids it by construction. Its move-name label (`battle_hud_draws_for` in `engine-ui`)
+measures the name it is about to draw and passes that width to `battle_name_banner::banner_x`,
+which returns `0xA0 - width / 2`. There is no pre-measured fixed name to inherit, so every Super
+Art and Miracle finisher is centred on its own width, in retail-faithful mode as well
+([gameplay-tweaks.md](../../subsystems/gameplay-tweaks.md#classification), class (a)).
+
 ### Addresses
 
 | Address | Image | What | Evidence |

@@ -154,6 +154,9 @@
     </div>
   </details>
 
+  <h3>What the port does</h3>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces the trick. <code>cast_module_ticks::spikefish_round_tail</code>, the port of PROT 0925&#x27;s arm-8 tail, adds one to the turn cursor per living party seat, takes one off, and zeroes every party seat&#x27;s initiative key; on a scripted fight the outcome arm stages no flee and runs that tail (<code>the_spikefish_flute_on_a_scripted_fight_skips_the_round</code>). Koru&#x27;s AI arm (<code>monster_ai::decide</code>, case <code>0xB6</code>) maps round counters 0..4 to his five set pieces and returns no cast past them, so the generic pick takes over as it does in retail.</p>
+
   <h3>Addresses</h3>
   <div class="table-wrap"><table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -271,6 +274,13 @@
     </div>
   </details>
 
+  <h3>Scope</h3>
+  <p>Every wearer, plain attack strings and Arts alike: both run through the same strike loop. The code is the same for all three characters, but the reach bias makes the in-reach start rare for Vahn and likelier for Noa and Gala, and a fight with several attackers on either side almost always has someone step up first. One-on-one fights with manual command entry and a wearer faster than the opponent are where it shows: the solo Muscle Dome courses.</p>
+  <p>A side observation from the same code: the per-strike bump has no party-seat guard. For a monster attacker it indexes the three-byte party roster at <code>0x8007BD10</code> with seat 3..6, reading past its end, and tests an unrelated character record&#x27;s bit. It can only increment a counter that is already non-zero, so it does not affect the grant.</p>
+
+  <h3>What the port does</h3>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces the grant, the per-strike bump, the clear and the in-reach bypass on <code>BattleActionCtx::attack_x2_pass</code> (<code>attack_x2_refill</code>, <code>attack_x2_stage_bump</code>, the zeroing in <code>attack_short_step</code>, and <code>attack_face</code>&#x27;s range-0 shortcut into the strike loop). It does not reproduce the fourth store: the port&#x27;s arts-entry gauge (<code>ArtsCommandInputSession</code>) keeps the chip costs in its own state and never writes the Low cost into <code>attack_x2_pass</code>, so manual command entry leaves the counter as it was. In the port a refusal needs a counter left non-zero by an earlier doubled attack with no step-up since; retail&#x27;s commonest case, the 30 left by hand-typed commands, does not arise.</p>
+
   <h3>Addresses</h3>
   <div class="table-wrap"><table>
     <thead><tr><th>Address</th><th>Image</th><th>What</th><th>Evidence</th></tr></thead>
@@ -355,6 +365,9 @@
       <tr><td>Gala</td><td>War God Boots</td><td>none, Power Shoes, Fighting Boots, Ra-Seru Thongs</td></tr>
     </tbody>
   </table></div>
+
+  <h3>What the port does</h3>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces it. Every party hit runs <code>battle_action::limb_misses</code>, the port of the kernel head <code>0x801EC488..0x801EC554</code>, in <code>World::melee_hit_plan</code> and the fallback hit loop, on the power byte of the committed animation entry (<code>HitEventSource::power_run</code>) against the target&#x27;s <code>MonsterDef::swing_class</code> (record <code>+0x1E</code>). The power bytes are the battle file&#x27;s own, so Side Kick&#x27;s <code>0x12</code> misses a floater whatever boots Gala wears.</p>
 
   <h3>Addresses</h3>
   <div class="table-wrap"><table>
@@ -454,6 +467,9 @@
       <p>The beat clock advances by the same frame delta times ten, with a beat of <code>0x119</code> units, so one beat is 28.1 delta units or 9.37 game frames. A level-2 Triangle reopens the gate 1380 beat-clock units after the press; the next slot's window has closed by 1333.</p>
     </div>
   </details>
+
+  <h3>What the port does</h3>
+  <p>The <a href="../../reference/glossary.html#t-port">port</a> reproduces the lock. <code>DanceGame::award</code>, the port of the judge <code>FUN_801D1AF4</code>, returns <code>DanceEvent::Ignored</code> while the dancer is <code>locked()</code>, that is while its bound move still plays, so a press then is not scored, not counted as a miss and not charged to the Triangle stock. Each move&#x27;s length comes from the hall&#x27;s clip bank, which the scene host attaches when it opens the hall (<code>DanceGame::attach_clip_bank</code> over <code>dance_venue::dance_clip_bank</code>), so a move holds the dancer for as long as retail&#x27;s clip driver plays it. The rivals&#x27; auto-fed presses go through the same <code>award</code>.</p>
 
   <h3>Addresses</h3>
   <div class="table-wrap"><table>
