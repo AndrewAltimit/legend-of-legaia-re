@@ -1571,6 +1571,11 @@ pub(crate) enum Cmd {
         /// window. PSX rasterisation always draws its native 240 lines.
         #[arg(long, value_name = "SCALE", value_parser = parse_render_scale)]
         render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
+        /// Draw scripted field scenes at 4:3 with black bars while the rest
+        /// of the game is widened, for this session (the launcher's
+        /// Pillarbox cutscenes row; off by default).
+        #[arg(long, default_value_t = false)]
+        pillarbox_cutscenes: bool,
         /// Run retail-faithful: every enhancement off (enhanced lighting and
         /// its shadows, bloom, ambient occlusion, the volumetric fog, the
         /// occlusion fade, the entry pulse), every gameplay tweak and fix held

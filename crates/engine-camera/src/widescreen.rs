@@ -259,6 +259,45 @@ pub fn widen_factor(stage_w: u32, rect_w: u32) -> f32 {
     }
 }
 
+/// How many frames *Pillarbox cutscenes* takes to narrow the view to 4:3
+/// (and to widen it back): a short ease rather than a cut, so the bars
+/// slide in as a scripted shot starts.
+pub const PILLARBOX_EASE_FRAMES: f32 = 10.0;
+
+/// Step a pillarbox ease `blend` (`0` widened, `1` at 4:3) one frame
+/// toward `held`.
+pub fn step_pillarbox(blend: f32, held: bool) -> f32 {
+    let step = 1.0 / PILLARBOX_EASE_FRAMES;
+    if held {
+        (blend + step).min(1.0)
+    } else {
+        (blend - step).max(0.0)
+    }
+}
+
+/// The 3D rect part-way between a widened `wide` rect (`t = 0`) and the
+/// `stage` rect (`t = 1`), smoothstepped, with its projection aspect.
+/// `t = 0` is `wide` exactly and `t = 1` is `stage` exactly.
+pub fn pillarbox_rect(
+    wide: (u32, u32, u32, u32),
+    stage: (u32, u32, u32, u32),
+    t: f32,
+) -> ((u32, u32, u32, u32), f32) {
+    let aspect_of = |r: (u32, u32, u32, u32)| r.2 as f32 / r.3.max(1) as f32;
+    if t <= 0.0 || wide == stage {
+        return (wide, aspect_of(wide));
+    }
+    if t >= 1.0 {
+        return (stage, aspect_of(stage));
+    }
+    let s = t * t * (3.0 - 2.0 * t);
+    let w = (wide.2 as f32 + (stage.2 as f32 - wide.2 as f32) * s).round() as u32;
+    let centre = stage.0 as i64 + stage.2 as i64 / 2;
+    let x = (centre - w as i64 / 2).max(0) as u32;
+    let r = (x, stage.1, w, stage.3);
+    (r, aspect_of(r))
+}
+
 /// The stage pixels a view `widen` times the stage's width shows past each
 /// side of the 320-pixel display, rounded up: how far a screen-space
 /// emitter that clips to the display (the overworld sky band) has to reach.

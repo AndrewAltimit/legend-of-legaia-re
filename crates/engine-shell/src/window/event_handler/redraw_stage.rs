@@ -69,19 +69,23 @@ impl PlayWindowApp {
         &mut self,
         cutscene_cam: Option<CutsceneCam>,
     ) -> FrameView {
-        let r = self
+        let (w, h) = self
             .win
             .renderer
             .as_ref()
-            .expect("render gate: renderer present");
-        let (w, h) = r.surface_size();
+            .expect("render gate: renderer present")
+            .surface_size();
         // The 3D pass draws into the 2D stage rect at the stage's 4:3,
         // so it lines up with every stage-anchored draw at any window
         // size (`scene_viewport_for`); the browser canvas is a stage.
         // Widescreen widens the 3D rect about the stage, horizontal-plus
         // (`view_frame`); the screen primitives keep the stage column.
-        let view = self.frame_view_aspect(cutscene_cam.is_some());
-        let (scene_viewport, aspect) = scene_viewport_for(w, h, view);
+        let (scene_viewport, aspect) = self.frame_scene_rect(w, h, cutscene_cam.is_some());
+        let r = self
+            .win
+            .renderer
+            .as_ref()
+            .expect("render gate: renderer present");
         r.set_scene_viewport(scene_viewport);
         r.set_stage_viewport(super::super::geometry::stage_viewport_for(w, h));
         // Upload (or drop) the opdeene "It was the Seru." caption sprite

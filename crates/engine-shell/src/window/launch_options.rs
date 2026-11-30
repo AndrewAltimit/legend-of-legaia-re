@@ -68,6 +68,8 @@ pub struct WindowLaunch {
     pub aspect: Option<legaia_engine_camera::widescreen::ViewAspect>,
     /// `--render-scale`: the internal resolution for the session.
     pub render_scale: Option<legaia_engine_camera::widescreen::RenderScale>,
+    /// `--pillarbox-cutscenes`: hold scripted shots at 4:3 for the session.
+    pub pillarbox_cutscenes: bool,
 }
 
 impl WindowLaunch {
@@ -84,6 +86,15 @@ impl WindowLaunch {
             scale,
             aspect: None,
             render_scale: None,
+            pillarbox_cutscenes: false,
+        }
+    }
+
+    /// With `--pillarbox-cutscenes`.
+    pub fn with_pillarbox(self, on: bool) -> Self {
+        Self {
+            pillarbox_cutscenes: on,
+            ..self
         }
     }
 

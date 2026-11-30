@@ -531,6 +531,7 @@ fn main() -> Result<()> {
             aspect,
             no_widescreen,
             render_scale,
+            pillarbox_cutscenes,
             retail,
             learn_spell,
             set_flag,
@@ -608,7 +609,8 @@ fn main() -> Result<()> {
                                 aspect
                             },
                             render_scale,
-                        ),
+                        )
+                        .with_pillarbox(pillarbox_cutscenes),
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -667,7 +669,8 @@ fn main() -> Result<()> {
                                 aspect
                             },
                             render_scale,
-                        ),
+                        )
+                        .with_pillarbox(pillarbox_cutscenes),
                 }
             },
             window::DebugSeeds::from_args(&learn_spell, &set_flag, resume_save)?

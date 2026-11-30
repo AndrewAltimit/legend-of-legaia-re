@@ -648,6 +648,10 @@ pub(super) struct PlayWindowApp {
     /// orbit vantage (`camera_mvp`) instead of the retail follow camera
     /// (`camera_view::field_follow_view`). Defaults to the retail view.
     pub(super) field_debug_camera: bool,
+    /// *Pillarbox cutscenes*' ease, `0` widened .. `1` held at 4:3: the 3D
+    /// rect narrows to the stage over a few frames when a scripted shot
+    /// takes the frame and widens back after (`view_frame`).
+    pub(super) pillarbox_blend: f32,
     /// The pause menu is up because the title's Options row opened it, not
     /// because Start did: its sub-screen's exit closes the whole menu and
     /// returns to the title (retail's title reaches the options screen and

@@ -32,20 +32,35 @@ impl PlayWindowApp {
         self.options_state.render_scale
     }
 
-    /// This frame's aspect: [`Self::view_aspect`], or 4:3 while *Pillarbox
-    /// cutscenes* holds a scripted shot
+    /// Whether *Pillarbox cutscenes* holds this frame at 4:3
     /// (`legaia_engine_screens::view_frame::cutscene_pillarboxed`).
-    pub(super) fn frame_view_aspect(&self, cutscene_camera_owns_frame: bool) -> ViewAspect {
-        let aspect = self.view_aspect();
-        if self.options_state.pillarbox_cutscenes
+    pub(super) fn pillarbox_held(&self, cutscene_camera_owns_frame: bool) -> bool {
+        (self.options_state.pillarbox_cutscenes || self.window_launch.pillarbox_cutscenes)
             && legaia_engine_screens::view_frame::cutscene_pillarboxed(
                 &self.session.host.world,
                 cutscene_camera_owns_frame,
             )
-        {
-            return ViewAspect::Original;
+    }
+
+    /// This frame's 3D rect and projection aspect on a `(w, h)` target:
+    /// the view aspect's widened rect, eased toward the stage while
+    /// *Pillarbox cutscenes* holds a scripted shot. Steps the ease.
+    pub(super) fn frame_scene_rect(
+        &mut self,
+        w: u32,
+        h: u32,
+        cutscene_camera_owns_frame: bool,
+    ) -> (Option<(u32, u32, u32, u32)>, f32) {
+        let held = self.pillarbox_held(cutscene_camera_owns_frame);
+        self.pillarbox_blend = widescreen::step_pillarbox(self.pillarbox_blend, held);
+        let (wide, aspect) = super::geometry::scene_viewport_for(w, h, self.view_aspect());
+        match (wide, super::geometry::stage_viewport_for(w, h)) {
+            (Some(wide), Some(stage)) if self.pillarbox_blend > 0.0 => {
+                let (r, a) = widescreen::pillarbox_rect(wide, stage, self.pillarbox_blend);
+                (Some(r), a)
+            }
+            _ => (wide, aspect),
         }
-        aspect
     }
 
     /// The frame target for this window: PSX mode's native 240 lines at the
