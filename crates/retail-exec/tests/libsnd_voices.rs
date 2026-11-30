@@ -248,8 +248,13 @@ fn gen_file(rng: &mut Rng) -> Vec<Seat> {
 /// walks skip them on their VAB tests (`0x8006694C`, `0x8006876C`), as the
 /// port's sequencer does. The
 /// sequence-volume walk `FUN_80067E9C` has no VAB test: it re-volumes such
-/// a voice through its own bank (a closed one leaves it at `(0, 0)`), where
-/// the port's sequencer owns only its own voices, so those walks seat none.
+/// a voice through its own bank, or, when that bank is closed, through the
+/// bank last selected (it ignores `FUN_80068B98`'s `-1`, which leaves the
+/// selected tables standing), where the port's sequencer owns only its own
+/// voices, so those walks seat none. Play holds such voices only in the
+/// Muscle Dome (an earlier sequence of slot 1 on VAB 1, the slot now on VAB
+/// 5), every one with its envelope at zero: a re-volume there moves nothing
+/// audible.
 fn gen_file_with(rng: &mut Rng, stale: bool) -> Vec<Seat> {
     (0..VOICES)
         .map(|_| {
