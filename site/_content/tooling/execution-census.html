@@ -210,6 +210,20 @@
   </aside>
 </section>
 
+<section class="doc-section" id="memory-card" data-doc="the-memory-card-stand-in">
+  <h2>The memory-card stand-in</h2>
+  <p>Nothing answers the serial port a card sits on, so the BIOS reports a timeout on every card probe and the title's Continue and the pause menu's Save and Load wait in their card check for ever. The stand-in answers one level above the port, by hooking the BIOS call vectors: the card probes, the memory-card file calls and the directory walk run against a card image, and every other BIOS call runs as it is.</p>
+  <ul class="bullets">
+    <li>A card probe reports a card present, or a timeout for an empty port.</li>
+    <li>File reads and writes complete at once and signal completion the way the BIOS does, through the card events the game polls.</li>
+    <li>Port 1 holds a blank formatted card by default; a card image can be given instead. The <code>continue</code> pad script steers onto Continue and through the load prompt.</li>
+  </ul>
+  <aside class="callout callout-limit">
+    <div class="callout-title">What the card leaves out</div>
+    <p>The card's own timing, a card pulled mid-run, and the BIOS card driver's internal state, which never runs.</p>
+  </aside>
+</section>
+
 <section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
   <h2>The corpus, and the denominator beside every figure</h2>
   <p><code>--record</code> takes every scenario in <code>scripts/scenarios.toml</code> whose PCSX-Redux state is on disk, less every state that is not retail ground truth:</p>

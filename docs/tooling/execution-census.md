@@ -10,6 +10,7 @@ The [port catalog](port-catalog.md) is a census of addresses someone has cited: 
 - [Method](#method)
 - [Why the interpreter](#why-the-interpreter)
 - [The CD-ROM stand-in](#the-cd-rom-stand-in)
+- [The memory-card stand-in](#the-memory-card-stand-in)
 - [The corpus and its denominator](#the-corpus-and-its-denominator)
 - [The three lists](#the-three-lists)
 - [Dispatch arms and pointer callers](#dispatch-arms-and-pointer-callers)
@@ -65,6 +66,21 @@ Every read the game makes goes through three libcd routines: the command writer 
 The same runs needed four smaller stand-ins (`Memory::stand_ins`, census only). libspu's transfer handshake reads `SPUCNT`'s mode bits back through `SPUSTAT` and then waits on the event the SPU DMA's completion interrupt delivers, so the SPU's registers hold what is written and channel 4 raises the DMA interrupt through a modelled `DICR`. An interlaced `VSync` (the publisher logos) waits for `GPUSTAT` bit 31 to flip, so it flips each vblank. A transfer the state saved mid-flight has its busy bit dropped, since every transfer here completes at once. RAM repeats through the 8 MiB window the memory controller maps, as on the console, so a read just past its end does not stop the run.
 
 What the drive leaves out: seek time by distance, CD-DA play, a sector lost when the host is slow to acknowledge (it waits instead), and the audio. It is a stand-in that lets loads finish, not a timing model; the runs table counts the sectors each run read.
+
+## The memory-card stand-in
+
+Nothing answers the serial port a card sits on, so the BIOS's `_card_info` (`A0:AB`) delivers `SwCARD` / `EvSpTIMOUT` on every probe and the title's Continue and the pause menu's Save / Load poll their card check for ever. `memcard::CardStandIn` ([`crates/retail-exec/src/memcard.rs`](../../crates/retail-exec/src/memcard.rs)) answers a level above the port, through a conditional hook on the `A0` / `B0` vectors (`Cpu::intercept`): every other BIOS call runs as it is.
+
+| Call | Answer |
+|---|---|
+| `A0:AB` `_card_info`, `A0:AC` `_card_load` | `SwCARD` `EvSpIOE` with a card in the port, `EvSpTIMOUT` without |
+| `B0:32..36` `open` / `lseek` / `read` / `write` / `close` on `buPS:` | the file's block chain on the image; an async open (`0x8000`) delivers `SwCARD` `EvSpIOE` per transfer |
+| `B0:41` `format`, `B0:45` `delete` | on the image; `format` delivers `HwCARD` `EvSpIOE`, the event the menu's format waits on |
+| `B0:42` `firstfile`, `B0:43` `nextfile` | the directory into the caller's 40-byte `DIRENTRY` |
+
+An event is delivered as `DeliverEvent` marks it: the enabled control block of that class and spec goes ready (`0x4000`). Port 1 holds a blank formatted card by default (`--card blank`); `--card PATH` reads a 128 KiB image (never written back) and `--card none` leaves the BIOS's timeout. The `continue` pad script taps Cross and steers onto Continue on the title menu and onto the going-on row of its load prompt (`TITLE_LOAD_PROMPT`, cursor `0x801F01FC`).
+
+What it leaves out: the card's own timing (every call completes at once), a card pulled or swapped mid-run, and the BIOS card driver's internal state, which never runs.
 
 ## The corpus and its denominator
 
