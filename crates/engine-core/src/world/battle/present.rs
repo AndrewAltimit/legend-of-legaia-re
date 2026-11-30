@@ -815,6 +815,37 @@ impl World {
         Some(std::array::from_fn(|k| live[k] - lag * (c[k] - p[k])))
     }
 
+    /// An after-image ghost's draw under the smooth battle camera: history
+    /// frame `newer` (the ring slot the walk draws) carried back toward
+    /// `older` (the slot one battle frame further back) by the share of the
+    /// current frame still to show, as its position and, when the pose
+    /// carries, its pose parts. The body draws a frame behind on that phase,
+    /// so a ghost `depth` frames behind the live body draws `depth` frames
+    /// behind the drawn one and trails it at the same distance, instead of
+    /// standing still for a frame and jumping a slot while the body glides
+    /// past. A pose with a limb that jumped ([`carry_pose_back`]) draws the
+    /// slot's own pose at the carried position, as the body does. `None`
+    /// draws the slot as it is: off, no older slot, a body placed rather
+    /// than moved ([`SNAP_ROOT`]).
+    pub fn battle_ghost_carry(
+        &self,
+        newer: &crate::world::BattleGhostFrame,
+        older: Option<&crate::world::BattleGhostFrame>,
+    ) -> Option<([i32; 3], Option<Vec<Bone>>)> {
+        let lag = self.battle_present.lag()?;
+        let older = older?;
+        let (p, c) = (older.pos.map(|v| v as f32), newer.pos.map(|v| v as f32));
+        if dist(&p, &c) >= SNAP_ROOT {
+            return None;
+        }
+        let pos = std::array::from_fn(|k| (c[k] - lag * (c[k] - p[k])).round() as i32);
+        let (pp, cp) = (&older.pose.bone_outputs, &newer.pose.bone_outputs);
+        let mut bones = Vec::with_capacity(cp.len());
+        let carried = pp.len() == cp.len()
+            && carry_pose_back(pp, cp, lag, (SNAP_PART_MOVE, SNAP_PART_ANGLE), &mut bones);
+        Some((pos, carried.then_some(bones)))
+    }
+
     /// The share of the current battle frame the smooth battle camera's
     /// draw still carries back toward the frame before, `0.0` when the draw
     /// is the live state (off, on the per-vsync cadence, outside battle).
