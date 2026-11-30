@@ -1312,13 +1312,33 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
     if !repeats {
         return;
     }
+    // The working lists live on between calls: a host builds several
+    // overlays a frame, and the pass allocates nothing once they have grown.
+    thread_local! {
+        static SCRATCH: std::cell::RefCell<BatchScratch> = std::cell::RefCell::default();
+    }
+    SCRATCH.with(|s| batch_runs_in(geo, &mut s.borrow_mut()));
+}
+
+/// [`batch_runs`]' working lists.
+#[derive(Default)]
+struct BatchScratch {
+    boxes: Vec<[f32; 4]>,
+    start: Vec<u32>,
+    fill: Vec<u32>,
+    items: Vec<u32>,
+    level: Vec<u32>,
+    stamp: Vec<u32>,
+    classes: Vec<BlendClass>,
+    slots: Vec<u32>,
+    old: Vec<ScreenVertex>,
+}
+
+fn batch_runs_in(geo: &mut OverlayGeometry, sc: &mut BatchScratch) {
     let quads = geo.vertices.len() / 4;
-    let boxes: Vec<[f32; 4]> = geo
-        .vertices
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|q| {
+    sc.boxes.clear();
+    sc.boxes
+        .extend(geo.vertices.as_chunks::<4>().0.iter().map(|q| {
             q.iter().fold(
                 [
                     f32::INFINITY,
@@ -1335,8 +1355,8 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
                     ]
                 },
             )
-        })
-        .collect();
+        }));
+    let boxes = &sc.boxes;
     let meets =
         |a: &[f32; 4], b: &[f32; 4]| a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     // A coarse grid over the quads' extent finds each unit's candidates.
@@ -1369,8 +1389,10 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
         )
     };
     // Cell lists, compressed: `start[c]..start[c + 1]` of `items`, quads in order.
-    let mut start = vec![0u32; GRID * GRID + 1];
-    for b in &boxes {
+    let start = &mut sc.start;
+    start.clear();
+    start.resize(GRID * GRID + 1, 0);
+    for b in boxes {
         let (xs, ys) = cells(b);
         for y in ys {
             for x in xs.clone() {
@@ -1381,8 +1403,12 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
     for c in 0..GRID * GRID {
         start[c + 1] += start[c];
     }
-    let mut items = vec![0u32; start[GRID * GRID] as usize];
-    let mut fill = start.clone();
+    let items = &mut sc.items;
+    items.clear();
+    items.resize(start[GRID * GRID] as usize, 0);
+    let fill = &mut sc.fill;
+    fill.clear();
+    fill.extend_from_slice(start);
     for (q, b) in boxes.iter().enumerate() {
         let (xs, ys) = cells(b);
         for y in ys {
@@ -1392,11 +1418,16 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
             }
         }
     }
-    // Per quad: its batch, and the unit that last read it as a candidate.
-    let mut level = vec![0u32; quads];
-    let mut stamp = vec![u32::MAX; quads];
-    let mut classes: Vec<BlendClass> = Vec::with_capacity(geo.runs.len());
-    let mut unit_id = 0u32;
+    // Per quad: its batch, and the quad that last read it as a candidate.
+    let level = &mut sc.level;
+    level.clear();
+    level.resize(quads, 0);
+    let stamp = &mut sc.stamp;
+    stamp.clear();
+    stamp.resize(quads, u32::MAX);
+    let classes = &mut sc.classes;
+    classes.clear();
+    let mut reader = 0u32;
     for run in &geo.runs {
         let first = run.index_start as usize / 6;
         let count = run.index_count as usize / 6;
@@ -1415,10 +1446,10 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
                             if qi >= at {
                                 break;
                             }
-                            if stamp[qi] == unit_id {
+                            if stamp[qi] == reader {
                                 continue;
                             }
-                            stamp[qi] = unit_id;
+                            stamp[qi] = reader;
                             if meets(&boxes[u], &boxes[qi]) {
                                 let shares = !semi && classes[level[qi] as usize] == run.class;
                                 lowest = lowest.max(level[qi] + u32::from(!shares));
@@ -1426,8 +1457,8 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
                         }
                     }
                 }
-                // The next quad of the unit reads every candidate again.
-                unit_id += 1;
+                // The unit's next quad reads every candidate again.
+                reader += 1;
             }
             let k = (lowest as usize..classes.len())
                 .find(|&k| classes[k] == run.class)
@@ -1446,8 +1477,10 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
     // Lay the quads out batch by batch, each in its original order. Every
     // quad's six indices are the same pattern on its slot, so the index
     // buffer stands as it is.
-    let mut slots = vec![0u32; classes.len() + 1];
-    for &l in &level {
+    let slots = &mut sc.slots;
+    slots.clear();
+    slots.resize(classes.len() + 1, 0);
+    for &l in level.iter() {
         slots[l as usize + 1] += 1;
     }
     for k in 0..classes.len() {
@@ -1461,7 +1494,9 @@ pub fn batch_runs(geo: &mut OverlayGeometry) {
             index_count: (slots[k + 1] - slots[k]) * 6,
         });
     }
-    let old = geo.vertices.clone();
+    let old = &mut sc.old;
+    old.clear();
+    old.extend_from_slice(&geo.vertices);
     for (q, &l) in level.iter().enumerate() {
         let slot = slots[l as usize] as usize;
         slots[l as usize] += 1;
