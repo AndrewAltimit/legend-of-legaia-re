@@ -19,7 +19,7 @@
 
 const THUMB = 128;
 // Bump to redraw every cached picture (a change of camera or background).
-const THUMB_V = 2;
+const THUMB_V = 3;
 const DB = 'legaia-expansion-thumbs';
 const STORE = 'thumbs';
 // A turn of the queue: this long at most, then back to the page.
@@ -29,6 +29,8 @@ const REST_MS = 12;
 const BACK = [0.2, 0.22, 0.25];
 const EXPOSE = 0.42;
 const EXPOSE_MAX = 2.4;
+// The floor a black untextured face is lifted to in a picture (0..255).
+const BLACK_LIFT = 30;
 // Whole scenes (their VRAM and meshes) kept parsed: the ghost's and the queue's.
 const KEEP_SCENES = 4;
 
@@ -116,6 +118,23 @@ export function thumbMvp(m, yaw, pitch) {
     k * R[0][2], k * R[1][2], kz * R[2][2], 0,
     ox, oy, oz, 1,
   ]);
+}
+
+/** A picture's copy of a mesh's flat-colour stream (`[r, g, b, flag]` per
+ * vertex; flag 0 = the untextured half) with its black untextured faces
+ * lifted to a dark grey. Some props carry faces whose colour word is zero -
+ * Rim Elm's hedge ring is a black-walled planter - which retail draws
+ * black too; in a 44-pixel tile from above they read as a picture that
+ * failed to draw. A picture aid only: the preview and the game keep the
+ * colour word. */
+export function liftBlack(flat) {
+  let out = null;
+  for (let i = 0; i + 3 < flat.length; i += 4) {
+    if (flat[i + 3] !== 0 || flat[i] > 8 || flat[i + 1] > 8 || flat[i + 2] > 8) continue;
+    if (!out) out = flat.slice();
+    out[i] = out[i + 1] = out[i + 2] = BLACK_LIFT;
+  }
+  return out || flat;
 }
 
 /** One exposure for every picture: the pixels that are not background, raised
@@ -211,7 +230,7 @@ export function createThumbs(env) {
     if (!box) { T.failed.add(w.key); noPicture(w); return; }
     const r = renderer();
     if (T.loadedVram !== data.vram) { r.uploadVram(data.vram); T.loadedVram = data.vram; }
-    r.uploadMesh(m.positions, m.uvs, m.cbaTsb, m.indices, m.flat.length ? m.flat : null);
+    r.uploadMesh(m.positions, m.uvs, m.cbaTsb, m.indices, m.flat.length ? liftBlack(m.flat) : null);
     r.mvpOverride = thumbMvp(m, -0.6, 0.5);
     r.render(0, 0, 1, 0, 0, box.center, box.radius);
     // Read back while the drawing buffer is valid, exposed, right way up.

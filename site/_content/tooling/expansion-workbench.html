@@ -345,7 +345,10 @@
   .xw-pal { display: flex; flex-direction: column; gap: 0.25rem; min-height: 0; }
   .xw-pal-side { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
   .wb .xw-pal-side input, .wb .xw-pal-side select { flex: 0 0 auto; width: 11rem; padding: 0.1rem 0.35rem; font-size: 0.8em; }
-  .xw-pal-tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 0.2rem; overflow-x: auto; scrollbar-width: none; }
+  /* The category chips wrap: a row that scrolled with its scroll bar hidden
+     cut the last categories off at the strip's edge with nothing to say
+     there were more. */
+  .xw-pal-tabs { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.2rem; }
   .xw-pal-tabs .wb-mini { flex: none; white-space: nowrap; font-size: 0.8em; }
   .xw-pal-items { display: flex; gap: 0.3rem; overflow-x: auto; overflow-y: hidden; padding-bottom: 0.2rem; scrollbar-width: thin; align-items: flex-start; min-height: 7.4rem; }
   .xw-pal-msg { padding: 0.5rem 0.2rem; color: var(--text-muted); }

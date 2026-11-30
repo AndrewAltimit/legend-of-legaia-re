@@ -693,15 +693,39 @@ function computeHints() {
   }, 400);
 }
 
+/* The manifest fields a pack is shared with - its cover, description,
+ * authors and licence. The validator warns about each one left empty, which
+ * is right for a pack about to go out and noise on a pack just started: a
+ * new pack opened with five warnings it had done nothing to earn. Here they
+ * are a list of their own, *Before you share*, out of the checks' counts;
+ * the validator, the export and the CLI still report them as warnings. */
+const SHARE_FIELDS = new Set(['cover', 'description', 'authors', 'license']);
+function isShareNote(i) {
+  return i && i.severity === 'warning' && i.path === 'pack.toml' && SHARE_FIELDS.has(i.field);
+}
+
+function renderShareNotes(notes) {
+  const det = h('details', { class: 'xw-hints' });
+  det.append(h('summary', {}, `Before you share: ${notes.length} to fill`,
+    h('span', { class: 'xw-hint' }, ' under Pack settings, for the library and for other players')));
+  for (const i of notes) {
+    det.append(h('button', { type: 'button', class: 'xw-issue is-hint', onclick: () => jumpTo(i) },
+      i.field ? h('code', {}, i.field + ' ') : null, i.message));
+  }
+  return det;
+}
+
 function renderIssues() {
   const box = $('xw-issues');
   box.innerHTML = '';
+  const share = S.shareNotes || [];
   const errs = S.issues.filter((i) => i.severity === 'error').length;
   const warns = S.issues.length - errs;
   const hints = S.hints || [];
   $('xw-issue-sum').textContent = S.checking && !S.issues.length ? 'checking ...'
     : `${errs} error(s), ${warns} warning(s)${hints.length ? `, ${hints.length} hint(s)` : ''}${S.cat ? '' : ' - load a disc to check coordinates'}`;
   if (hints.length) box.append(renderHints(hints));
+  if (share.length) box.append(renderShareNotes(share));
   if (!S.issues.length) {
     box.append(S.checking ? h('div', { class: 'xw-dim' }, 'Checking the pack ...') : h('div', { class: 'xw-ok' }, 'No issues: the pack loads.'));
     return;
@@ -988,8 +1012,11 @@ function applyIssues(raw) {
   V.current = true;
   S.checking = false;
   try {
-    S.issues = raw.map(placeParseError);
+    const all = raw.map(placeParseError);
+    S.shareNotes = all.filter(isShareNote);
+    S.issues = all.filter((i) => !isShareNote(i));
   } catch (e) {
+    S.shareNotes = [];
     S.issues = [{ severity: 'error', path: '(workbench)', field: '', message: errText(e) }];
   }
   computeHints();
@@ -1556,6 +1583,13 @@ function minimalPack(pack) {
     { id: 'greeting', rect: [8, 5, 8, 5], event: { kind: 'dialog', line: 'welcome' }, once: true },
     { id: 'fight', rect: [11, 3, 12, 4], event: { kind: 'battle', formation: 'first_fight' } },
   ];
+  // A way in from the game and a way back out: behind the woodpile by Rim
+  // Elm's south gate (town01 field tiles 17..18 x 43, clear of the gate's
+  // own walk-on tiles), as the sample pack's tower is entered. Without one
+  // the map is unreachable in a game, which the checks said on the first
+  // look at every new pack.
+  first.entrances = [{ id: 'from_rim_elm', scene: { kind: 'scene', name: 'town01' }, rect: [17, 43, 18, 43], spawn: 'start' }];
+  first.exits = [{ id: 'to_rim_elm', rect: [0, 5, 0, 5], to: { kind: 'retail', scene: { kind: 'scene', name: 'town01' }, tile: [20, 44], facing: 4 } }];
   pack.maps = { first_map: first };
   return pack;
 }
