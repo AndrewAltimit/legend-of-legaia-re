@@ -93,6 +93,8 @@ pub fn crop_framing_at(
 
 /// Grow a [`CropFraming`] for a view `widen` times the stage's width.
 pub fn widen_framing(framing: CropFraming, widen: f32) -> CropFraming {
+    // Quantised, so hosts whose view rects round a pixel apart crop alike.
+    let widen = legaia_engine_camera::widescreen::cull_widen(widen);
     if widen <= 1.0 {
         return framing;
     }

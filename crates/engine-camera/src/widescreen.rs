@@ -19,6 +19,10 @@ use serde::{Deserialize, Serialize};
 /// The PlayStation display's aspect: the stage every 2D surface lays out in.
 pub const ORIGINAL_ASPECT: f32 = 4.0 / 3.0;
 
+/// The widest view *Match window* takes (`32:9`, a super-ultrawide screen):
+/// past it the extra width is left black on both hosts.
+pub const MAX_MATCH_RATIO: f32 = 32.0 / 9.0;
+
 /// The 3D view's shape (the launcher's and the `F12` panel's *Aspect* row,
 /// `--aspect`, the play page's selector; persisted `OptionsState::view_aspect`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -98,7 +102,7 @@ impl ViewAspect {
     /// own. Never narrower than 4:3 - the view only ever widens.
     pub fn ratio_on(self, w: u32, h: u32) -> f32 {
         self.fixed_ratio()
-            .unwrap_or(w.max(1) as f32 / h.max(1) as f32)
+            .unwrap_or((w.max(1) as f32 / h.max(1) as f32).min(MAX_MATCH_RATIO))
             .max(ORIGINAL_ASPECT)
     }
 }
@@ -231,7 +235,7 @@ pub fn widened_scene_rect(
     let want = match aspect.fixed_ratio() {
         Some(r) if r <= ORIGINAL_ASPECT => return (stage, stage_aspect),
         Some(r) => (sh as f32 * r).round() as u32,
-        None => surf_w,
+        None => surf_w.min((sh as f32 * MAX_MATCH_RATIO).round() as u32),
     };
     let mut w = want.clamp(sw, surf_w.max(sw));
     // A frame target sized for this ratio rounds its width to an even
@@ -257,6 +261,35 @@ pub fn widen_factor(stage_w: u32, rect_w: u32) -> f32 {
     } else {
         rect_w as f32 / stage_w as f32
     }
+}
+
+/// The widening the draw-side culls take for a view `widen` times the
+/// stage's width: rounded up to a 1/64 step, so two hosts whose view rects
+/// round to a pixel differently (the window's integer stage, the page's
+/// even-width canvas) cull the same tile window and the same quads.
+pub fn cull_widen(widen: f32) -> f32 {
+    if !(widen.is_finite() && widen > 1.0) {
+        return 1.0;
+    }
+    (widen * 64.0 - 1e-3).ceil() / 64.0
+}
+
+/// The play page's canvas for the view: `lines` tall (the window's height,
+/// a fixed render scale's `240 n`, PSX mode's 240) at the view's ratio on a
+/// `window`-sized browser window, rounded to an even width (exactly
+/// `lines * 4 / 3` at 4:3), and the widening the page hands the runtime
+/// (`LegaiaRuntime::set_view_widen`). The same rules as the window's
+/// [`frame_target`] / [`widened_scene_rect`], so the two hosts frame the
+/// same view (the host-parity test pins it).
+pub fn page_canvas(aspect: ViewAspect, window: (u32, u32), lines: u32) -> ((u32, u32), f32) {
+    let ratio = aspect.ratio_on(window.0, window.1);
+    let w = frame_width(lines, ratio);
+    let widen = if ratio <= ORIGINAL_ASPECT {
+        1.0
+    } else {
+        ratio / ORIGINAL_ASPECT
+    };
+    ((w, lines), widen)
 }
 
 /// How many frames *Pillarbox cutscenes* takes to narrow the view to 4:3
@@ -302,6 +335,7 @@ pub fn pillarbox_rect(
 /// side of the 320-pixel display, rounded up: how far a screen-space
 /// emitter that clips to the display (the overworld sky band) has to reach.
 pub fn stage_extra(widen: f32) -> i16 {
+    let widen = cull_widen(widen);
     if widen <= 1.0 {
         0
     } else {

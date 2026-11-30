@@ -318,3 +318,78 @@ mod effect_billboard_tests {
         }
     }
 }
+
+/// Widescreen host parity: the window and the play page frame the same view
+/// for the same *Aspect* setting. The window draws the widened rect
+/// [`scene_viewport_for`] lays round its integer stage and widens its culls
+/// by `widen_factor` of that rect (`PlayWindowApp::view_widen`); the page
+/// sizes its canvas through `widescreen::page_canvas` (the runtime's
+/// `view_canvas_size`) and hands the runtime that widening. Same projection
+/// aspect, same cull widening, same tile-window framing, same screen-reject
+/// margin.
+#[cfg(test)]
+mod widescreen_host_parity {
+    use super::{scene_viewport_for, stage_viewport_for};
+    use legaia_engine_camera::widescreen::{self, ViewAspect};
+    use legaia_engine_world_views::field_view_window::{CropFraming, widen_framing};
+
+    /// Window sizes whose height the integer stage fills (the page's canvas
+    /// always fills its height), so *Match window* compares too.
+    const SURFACES: [(u32, u32); 6] = [
+        (1280, 720),
+        (1920, 960),
+        (2560, 1440),
+        (1680, 960),
+        (3440, 1440),
+        (960, 720),
+    ];
+
+    #[test]
+    fn both_hosts_frame_the_same_view_at_every_aspect() {
+        for aspect in ViewAspect::ALL {
+            for (w, h) in SURFACES {
+                let stage = stage_viewport_for(w, h).expect("a stage");
+                assert_eq!(stage.3, h, "{w}x{h}: the stage fills the height");
+                let (rect, native_aspect) = scene_viewport_for(w, h, aspect);
+                let rect = rect.expect("a view rect");
+                let native_widen = widescreen::widen_factor(stage.2, rect.2);
+                let ((cw, ch), page_widen) = widescreen::page_canvas(aspect, (w, h), h);
+                let page_aspect = cw as f32 / ch as f32;
+                let what = format!("{aspect:?} on {w}x{h}");
+                // A fixed shape wider than the window: the window stops the
+                // view at its own edges, the page letterboxes the canvas to
+                // keep the shape. The one framing the hosts do not share.
+                if aspect
+                    .fixed_ratio()
+                    .is_some_and(|r| r > w as f32 / h as f32 + 1e-3)
+                {
+                    assert_eq!(rect.2, w, "{what}: the window's edges stop it");
+                    continue;
+                }
+                assert!(
+                    (native_aspect - page_aspect).abs() < 0.004,
+                    "{what}: projection {native_aspect} vs {page_aspect}"
+                );
+                assert_eq!(
+                    widescreen::cull_widen(native_widen),
+                    widescreen::cull_widen(page_widen),
+                    "{what}: cull widening {native_widen} vs {page_widen}"
+                );
+                assert_eq!(
+                    widescreen::stage_extra(native_widen),
+                    widescreen::stage_extra(page_widen),
+                    "{what}: screen-reject margin"
+                );
+                assert_eq!(
+                    widen_framing(CropFraming::Retail, native_widen),
+                    widen_framing(CropFraming::Retail, page_widen),
+                    "{what}: tile window"
+                );
+                if aspect == ViewAspect::Original {
+                    assert_eq!(rect, stage, "{what}: 4:3 is the stage");
+                    assert_eq!(page_widen, 1.0);
+                }
+            }
+        }
+    }
+}

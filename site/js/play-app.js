@@ -1188,8 +1188,22 @@ void main() { o_color = texture(u_layer, v_uv); }
        * canvas always had. */
       const ratio = this._viewRatio();
       const fixedLines = { native: 240, '2x': 480, '3x': 720, '4x': 960 }[this.renderScaleLabel];
-      const widthAt = (lines) => (ratio <= 4 / 3 + 1e-6
-        ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2);
+      /* The engine's own rule (`widescreen::page_canvas`, the one the
+       * window's frame target follows and the host-parity test pins) when
+       * the bundle has it; the same arithmetic in JS otherwise. */
+      const label = this.viewAutomated && !{ '16:9': 1, '16:10': 1, '21:9': 1 }[this.viewAspectLabel]
+        ? '4:3' : (this.viewAspectLabel || 'window');
+      const engineCanvas = (lines) => {
+        if (!this.rt || typeof this.rt.view_canvas_size !== 'function') return null;
+        try {
+          return this.rt.view_canvas_size(label, window.innerWidth || 4, window.innerHeight || 3, lines);
+        } catch (e) { return null; }
+      };
+      const widthAt = (lines) => {
+        const c = engineCanvas(lines);
+        if (c && c.length >= 3) return c[0];
+        return ratio <= 4 / 3 + 1e-6 ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2;
+      };
       canvases.forEach((c, i) => {
         const [, wh] = this._windowSize[i];
         const lines = this.psxRender ? 240 : (fixedLines && c === this.canvas ? fixedLines : wh);
@@ -1199,7 +1213,9 @@ void main() { o_color = texture(u_layer, v_uv); }
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
         c.style.imageRendering = this.psxRender ? 'pixelated' : '';
       });
-      this.viewWiden = ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
+      const viewCanvas = engineCanvas(240);
+      this.viewWiden = viewCanvas && viewCanvas.length >= 3 ? viewCanvas[2]
+        : ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
       /* The canvas column takes the view's shape (`--play-aspect`, read by
        * the page's canvas and fullscreen layout rules); 4:3 clears it. */
       const shape = this.viewWiden > 1 ? String(ratio) : '';

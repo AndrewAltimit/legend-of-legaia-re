@@ -57,6 +57,23 @@ impl LegaiaRuntime {
         self.options_state.pillarbox_cutscenes
     }
 
+    /// The canvas the page draws the view into: `[width, height, widen]`
+    /// for aspect `label` on a `window_w x window_h` browser window at
+    /// `lines` lines (`legaia_engine_camera::widescreen::page_canvas`, the
+    /// rule the window's frame target follows). An unknown label is 4:3.
+    pub fn view_canvas_size(
+        &self,
+        label: &str,
+        window_w: u32,
+        window_h: u32,
+        lines: u32,
+    ) -> Vec<f32> {
+        let aspect = ViewAspect::from_label(label).unwrap_or(ViewAspect::Original);
+        let ((w, h), widen) =
+            legaia_engine_camera::widescreen::page_canvas(aspect, (window_w, window_h), lines);
+        vec![w as f32, h as f32, widen]
+    }
+
     /// How many times wider than its 4:3 stage the canvas is (`>= 1`), set
     /// by the page whenever it sizes the canvas: the screen primitives keep
     /// the stage column and the full-width washes and the overworld sky band
