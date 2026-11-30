@@ -25,7 +25,8 @@ allows. `--edges` lists every disagreeing pass whose retail ring reproduces reta
 with how far retail's deciding entry stood from the edge between the two steps: a pass
 within a few hblanks of the edge is a knife edge (two PCSX-Redux recordings of one film
 differ by about one hblank a frame). `--plain` pairs a plain run's passes with retail's
-frames by action-state key and ordinal, and reports the share of frames on retail's step.
+frames by action-state key and ordinal, a retail frame keyed on its last row (the state its
+own pass left, as an engine pass is keyed), and reports the share of frames on retail's step.
 Report-only. See `docs/tooling/cast-sequence-oracle.md` (the step agreement table).
 """
 
@@ -93,7 +94,11 @@ def retail_frames(film: Path):
             cost = int(nxt["cost"]) if nxt else -1
         except (TypeError, ValueError):
             cost = -1
-        out.append(dict(st=int(f["st7"]), ph=int(f["phase"]), step=max(1, int(last["step"])), cost=cost,
+        # `st` / `ph` are the first row's, sampled at the vblank the frame opens on, before its
+        # SM runs: the key the step track is written in. `post_st` / `post_ph` are the last
+        # row's, after it, the state the frame's own pass left.
+        out.append(dict(st=int(f["st7"]), ph=int(f["phase"]), post_st=int(last["st7"]), post_ph=int(last["phase"]),
+                        step=max(1, int(last["step"])), cost=cost,
                         span=int(nxt["vsync"]) - int(f["vsync"]) if nxt else -1))
     return out
 
@@ -182,8 +187,11 @@ def plain_rows(film: Path):
     best = []
     for off in range(3):
         byk = collections.defaultdict(list)
+        # Keyed on the state each frame's own pass left, as an engine pass is: the first row of
+        # a retail frame is sampled at its opening vblank, ahead of the SM, so it holds the
+        # pass before's state and pairs every pass with the frame after it.
         for r in rf[off:]:
-            byk[(r["st"], r["ph"] if r["st"] in BANDS else 0)].append(r)
+            byk[(r["post_st"], r["post_ph"] if r["post_st"] in BANDS else 0)].append(r)
         for a in range(min(6, len(E))):
             n, prs = collections.Counter(), []
             for e in E[a:]:
@@ -194,7 +202,7 @@ def plain_rows(film: Path):
             lead = next((i for i, (e, r) in enumerate(prs) if e["step"] != r["step"]), len(prs))
             if not best or lead > best[0]:
                 best = [lead, prs]
-    return [dict(film=film.name, band=band(r["st"]), agree=e["step"] == r["step"]) for e, r in best[1]] if best else []
+    return [dict(film=film.name, band=band(r["post_st"]), agree=e["step"] == r["step"]) for e, r in best[1]] if best else []
 
 
 def main() -> int:

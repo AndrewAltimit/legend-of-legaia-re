@@ -2766,9 +2766,22 @@ miss by is larger: Zenoir's Fire Claw and Caruban's Fire Breath price their `0x2
 to `20` over retail's `500` against the `0x1FF` edge on both pricings, and Doomsday's Done band
 `30` to `40` under.
 
+A plain run pairs by key instead, the `n`-th engine pass under an action state and arm with
+retail's `n`-th frame under it, and the key is the state each side's **own pass left**. A
+recording's row is sampled at the vblank, so a frame's first row holds the state from before its
+SM ran: a `--cd-trace` recording places the SM's state store some `15` hblanks after the frame's
+`VSync` return (`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
+therefore keyed on its last row. Keyed on its first, every engine pass paired with the retail frame
+after it, so every step change read as a pass of disagreement and a clip's first loaded frame read
+one pass late: on eight capture-band casts with `--cd-trace` recordings (Call Wave, Lapis Wave, Death
+Game, Thunder Needle, Rogue Wind, Spore Gas, Neo Star Slash, Megaton Press) the module's
+`CdlReadS` goes out `22` to `43` hblanks into the frame that runs the cueing arm, which the polls
+load (`300` to `926` `GetlocL` / `GetStat` pairs), and the engine loads the same pass, the one its
+cue is raised on.
+
 So the census pricing is not where a plain film's step parts from retail's: a plain film reads
-retail's step frame by frame on `.961` of the arts frames, `.987` of the strikes', `.933` of the
-enemy casts' and `.972` of the Seru films', and those losses sit in what the census does not price (an arts shout's polled
+retail's step frame by frame on `.971` of the arts frames, `.991` of the strikes', `.942` of the
+enemy casts' and `.983` of the Seru films', and those losses sit in what the census does not price (an arts shout's polled
 frames, the capture band's and the summons' arm tables) and in the passes after one differing
 step, which the sixteen-entry ring carries for sixteen frames and the trajectory carries after.
 
