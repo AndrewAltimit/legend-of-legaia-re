@@ -153,7 +153,7 @@
   </dd>
   <dt>Covers</dt>
   <dd>
-  <p>The whole choreography (<a href="cast-module.html#at-a-glance">phase table</a>), its spawn calls and its two caption arms; the caption shows through <code>battle_hud::battle_move_name</code> until the band's <code>0x37</code> exit</p>
+  <p>The whole choreography (<a href="cast-module.html">phase table</a>), its spawn calls and its two caption arms; the caption shows through <code>battle_hud::battle_move_name</code> until the band's <code>0x37</code> exit</p>
   </dd>
   </dl>
   <h4 id="0904-theeder">0904 Theeder</h4>
@@ -880,7 +880,7 @@
   <p>Arms 5 and 6 draw six streak ribbons (<code>FUN_801E1D98</code>, trail <code>0xB</code>) on a ring whose word gains the frame step once a battle frame (<code>0x801F73D0..0x801F73E4</code>, <code>0x801F76E4..0x801F76F0</code>; arm 6 only while the word is at most <code>0xC0</code>), <code>32</code> units of radius a word; arm 5's height is the stack word its scatter loop left, arm 6 draws ahead of its scatter and reads zero.</p>
   <p>Arm 6 climbs a fade word <code>16 * step</code> a frame into every part's level <code>+0x78</code>, then flushes and leaves for <code>0xFF</code>.</p>
   <h3 id="the-camera-reaches-the-hit-through-the-ribbons">The camera reaches the hit through the ribbons</h3>
-  <p>A ribbon draws <code>7</code> words for its bottom segment and <code>4</code> for each chained one, and how many segments it chains is where its projected anchor stands under the GTE view the pass inherits (<a href="battle-actor-rendering.html">the streak ribbon</a>), so the ring's radius, its height and the camera's TR z each move the count, and the hit at the end of arm 5 rolls on the words that leaves.</p>
+  <p>A ribbon draws <code>7</code> words for its bottom segment and <code>4</code> for each chained one, and how many segments it chains is where its projected anchor stands under the GTE view the pass inherits (<a href="battle-actor-rendering.html#trails">the streak ribbon</a>), so the ring's radius, its height and the camera's TR z each move the count, and the hit at the end of arm 5 rolls on the words that leaves.</p>
   <p>A <code>--ribbon-trace</code> recording logs each call's seed, anchor, corners and GTE view (<a href="../tooling/cast-sequence-oracle.html#rand">oracle</a>); held against it, the port's ring stood three words short at every deal (it gained one word a tick, and a step-<code>4</code> pass dealt on its first tick), its heights were the <code>% 255</code> reading's, and on a pass whose countdown opens on its first tick the hit rolled ahead of the scatter.</p>
   <p>Ported (<code>thunder_storm::ring_step</code>, <code>World::seat_storm_scatter_pairs</code>, the early deal at the arm's hit), the anchors, corners and seeds agree call for call, and on <code>--retail-steps --rand-track</code> both recordings of <code>battle_jouind_gilium_lv3_thunder_storm_mid_cast</code> deal retail's three numbers (<code>134</code> / <code>128</code> / <code>160</code> and <code>148</code> / <code>148</code> / <code>156</code>) where the port dealt <code>159</code> / <code>160</code> / <code>147</code>.</p>
   <p>The GTE view at the call is the pose the previous pass left, which is what the port reads.</p>
