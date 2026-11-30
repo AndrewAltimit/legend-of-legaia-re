@@ -1,215 +1,494 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail kernel differential</div>
   <h1>The retail kernel differential: run the game's own routine beside its port</h1>
-  <p class="lede"><code>crates/retail-exec</code> is a user-mode R3000 interpreter. Its disc-gated tests load <code>SCUS_942.54</code> and any overlay off your disc, seed RAM with generated inputs, call a retail routine, and compare what it wrote with what the Rust kernel claiming to port it produces. No decompiled C and no hand reading sit between the two sides. No Sony bytes are committed; without <code>LEGAIA_DISC_BIN</code> the tests skip.</p>
+  <p class="lede">The port is Rust written to do what the original game ("retail") does. This instrument checks one piece of that claim at a time, with nothing in between: it loads the game's own machine code off your disc, runs one routine of it in a MIPS interpreter on generated inputs, runs the Rust function that ports that routine on the same inputs, and compares what the two wrote. The interpreter is <code>crates/retail-exec</code>, a user-mode R3000 interpreter (the R3000 is the PlayStation's CPU). No decompiled C and no hand reading sit between the two sides. No Sony bytes are committed; without <code>LEGAIA_DISC_BIN</code> the tests skip.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>At a glance</h2>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Generated inputs seed two sides. The first runs the retail routine, loaded off the disc, in the R3000 interpreter. The second runs the Rust kernel. Both write to a whole region of the record, and the two regions are compared byte for byte. A scripted rand hook feeds both sides one stream.">
-      <rect class="dg-node" x="4" y="75" width="176" height="60" rx="4"/>
-      <text class="dg-label" x="92" y="100">Generated inputs</text><text class="dg-sub" x="92" y="120">caps and empty cases too</text>
-      <rect class="dg-node-accent" x="240" y="15" width="240" height="70" rx="4"/>
-      <text class="dg-label" x="360" y="43">Retail routine off the disc</text><text class="dg-sub" x="360" y="63">in the R3000 interpreter</text>
-      <rect class="dg-node" x="240" y="125" width="240" height="70" rx="4"/>
-      <text class="dg-label" x="360" y="153">Rust kernel</text><text class="dg-sub" x="360" y="173">the routine its tag names</text>
-      <rect class="dg-node" x="670" y="70" width="200" height="70" rx="4"/>
-      <text class="dg-label" x="770" y="98">Whole regions equal?</text><text class="dg-sub" x="770" y="118">not chosen fields</text>
-      <path class="dg-edge" d="M180 95 L238 55" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M180 115 L238 155" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M480 50 L668 95" marker-end="url(#rkd-arrow)"/>
-      <path class="dg-edge" d="M480 160 L668 115" marker-end="url(#rkd-arrow)"/>
-      <text class="dg-edge-label" x="360" y="110" text-anchor="middle">one scripted rand() stream</text>
+  <h2>The question it answers, and what runs against what</h2>
+  <p>A ported routine carries a <code>// PORT:</code> comment naming the retail address it ports. The project's other checks each ask something about that claim, and none of them asks whether the arithmetic is right:</p>
+  <ul class="bullets">
+    <li><a href="port-catalog.html"><code>port-catalog.py</code></a> asks whether a <code>// PORT:</code> routine has a tag and a caller.</li>
+    <li><a href="port-provenance.html"><code>check-port-provenance.py</code></a> asks whether the address names the right routine.</li>
+    <li>The <a href="retail-compare.html">retail comparison corpus</a> does ask whether the Rust computes what the game computes, but only for what a save state happens to show.</li>
+  </ul>
+  <p>The differential asks directly whether the Rust <strong>computes what the bytes compute</strong>, over inputs no capture reached. Its tests are disc-gated: they load <code>SCUS_942.54</code> (the game's executable) and any overlay off the user's disc, seed RAM with generated inputs, call the routine, and compare what it wrote with what the Rust kernel produces.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One differential test. Generated inputs go to two sides. On the retail side, inside the psx-retail-exec interpreter, the bytes of SCUS_942.54 and an overlay are loaded off the user's disc into the interpreter's memory, the inputs are written over them, and Cpu::call runs the routine's own instructions from its entry to its return. On the port side the Rust kernel whose PORT tag names that address is called natively on the same inputs. The test then compares whole regions of the interpreter's memory with the kernel's output. A Cpu::hook on rand() gives both sides one scripted stream.">
       <defs><marker id="rkd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="6" y="112" width="170" height="76" rx="4"/>
+      <text class="dg-label" x="91" y="138">Generated inputs</text>
+      <text class="dg-sub" x="91" y="156">shapes a game reaches,</text>
+      <text class="dg-sub" x="91" y="172">caps and empty cases</text>
+
+      <rect class="dg-group" x="212" y="10" width="450" height="132" rx="6"/>
+      <text class="dg-sub dg-start" x="224" y="30">Retail side: the psx-retail-exec interpreter (R3000 + GTE)</text>
+      <rect class="dg-node" x="224" y="42" width="200" height="88" rx="4"/>
+      <text class="dg-label" x="324" y="64">Interpreter memory</text>
+      <text class="dg-sub" x="324" y="82">SCUS_942.54 + an overlay,</text>
+      <text class="dg-sub" x="324" y="98">read off the user's disc,</text>
+      <text class="dg-sub" x="324" y="114">inputs written into RAM</text>
+      <rect class="dg-node-accent" x="456" y="42" width="194" height="88" rx="4"/>
+      <text class="dg-label" x="553" y="64">Cpu::call(entry, args)</text>
+      <text class="dg-sub" x="553" y="82">the routine's own</text>
+      <text class="dg-sub" x="553" y="98">instructions, from its</text>
+      <text class="dg-sub" x="553" y="114">entry to its return</text>
+      <path class="dg-edge" d="M424 86 L454 86" marker-end="url(#rkd-arrow)"/>
+
+      <text class="dg-edge-label" x="437" y="162" text-anchor="middle">Cpu::hook on rand(): both sides draw one scripted stream</text>
+
+      <rect class="dg-group" x="212" y="176" width="450" height="114" rx="6"/>
+      <text class="dg-sub dg-start" x="224" y="196">Port side: native Rust</text>
+      <rect class="dg-node-accent" x="224" y="208" width="426" height="70" rx="4"/>
+      <text class="dg-label" x="437" y="236">Rust kernel</text>
+      <text class="dg-sub" x="437" y="256">the function whose // PORT: tag names that address</text>
+
+      <rect class="dg-node-ok" x="700" y="106" width="174" height="88" rx="4"/>
+      <text class="dg-label" x="787" y="134">Compare</text>
+      <text class="dg-sub" x="787" y="154">whole regions of memory,</text>
+      <text class="dg-sub" x="787" y="170">not chosen fields</text>
+
+      <path class="dg-edge" d="M176 132 L222 96" marker-end="url(#rkd-arrow)"/>
+      <path class="dg-edge" d="M176 168 L222 230" marker-end="url(#rkd-arrow)"/>
+      <path class="dg-edge" d="M650 96 L698 130" marker-end="url(#rkd-arrow)"/>
+      <path class="dg-edge" d="M650 240 L698 172" marker-end="url(#rkd-arrow)"/>
     </svg>
-    <figcaption>The <a href="port-catalog.html">port catalog</a> asks whether a routine has a tag and a caller, and the <a href="retail-compare.html">retail comparison corpus</a> asks about what a save state happens to show. This asks whether the Rust computes what the bytes compute, over inputs no capture reached.</figcaption>
+    <figcaption>One differential test. Only the retail side runs in the interpreter; the Rust side is ordinary compiled Rust called by the test. The test passes when the bytes the routine left in memory are the bytes the kernel produced.</figcaption>
   </figure>
+  <div class="dg-alt-narrow">
+    <ol class="bullets">
+      <li><strong>Generated inputs</strong> are made in the shapes a game reaches, with the caps and the empty cases.</li>
+      <li><strong>Retail side.</strong> The bytes of <code>SCUS_942.54</code> and an overlay are read off the user's disc into the interpreter's memory, the inputs are written into its RAM, and <code>Cpu::call(entry, args)</code> runs the routine's own instructions from its entry to its return.</li>
+      <li><strong>Port side.</strong> The Rust kernel whose <code>// PORT:</code> tag names that address is called natively on the same inputs.</li>
+      <li><strong>Compare.</strong> Whole regions of the interpreter's memory are held against the kernel's output, not chosen fields.</li>
+      <li>A <code>Cpu::hook</code> on <code>rand()</code> gives both sides one scripted stream.</li>
+    </ol>
+  </div>
+  <p>The whole suite runs with one command:</p>
   <div class="cli"><code>cargo test -p psx-retail-exec --profile dev-fast --test integration</code></div>
   <!--DIFFERENTIAL_COVERAGE-->
-  <p>Where it sits among the project's other checks, and what it cannot see, is <a href="verification-ladder.html">the verification ladder</a>.</p>
+  <p>Where the differential sits among the project's other checks, and what it cannot see, is <a href="verification-ladder.html">the verification ladder</a>.</p>
+
+  <h3 id="terms">Words this page uses</h3>
+  <p>The <a href="../reference/glossary.html">glossary</a> has the project's full list; these are the terms this page and its three findings pages lean on.</p>
+  <dl class="kv terms">
+    <dt>Retail, port</dt><dd>Retail is the original game as it shipped. The port is the project's Rust engine.</dd>
+    <dt>Routine</dt><dd>One function of the game's machine code, named by its address: <code>FUN_80042558</code> is the routine that starts at <code>0x80042558</code>.</dd>
+    <dt>Image, VA</dt><dd>An image is one block of the game's code as the disc holds it: the executable <code>SCUS_942.54</code>, or an <em>overlay</em>, a block of code the game loads into RAM for one mode or one cast. A VA is the address a routine runs at. Overlays for one slot are all linked at the same base, so one VA holds different routines in different images. Slot B, the window the small paged modules load into, is where that matters most on this page.</dd>
+    <dt>PROT entry</dt><dd>A numbered file of the disc's archive <code>PROT.DAT</code>; each overlay is one. <code>PROT 0899</code> is entry 899 by extraction index.</dd>
+    <dt>Kernel</dt><dd>A Rust function that ports one retail rule. The Rust kernel of a test is the function the test calls on the port's side.</dd>
+    <dt><code>// PORT:</code> tag</dt><dd>The comment on a Rust routine that names the retail address it ports. The tagged addresses are the population every coverage figure on this page counts.</dd>
+    <dt><code>World</code></dt><dd>The engine's live game state. A test that needs more than a pure kernel steps a <code>World</code> on the port's side.</dd>
+    <dt>Differential</dt><dd>One test that runs a retail routine and the Rust that ports it on the same inputs and compares what they wrote.</dd>
+    <dt>To seed, to seat</dt><dd>To write the starting values a run needs into memory before the call. A <em>seat</em> is also a fighter's slot in the battle's actor table (seats <code>0</code>&ndash;<code>2</code> are the party, monster <code>k</code> is seat <code>3 + k</code>, a summon's creature is staged at seat <code>7</code>).</dd>
+    <dt>Hook, stub</dt><dd>A hook replaces a call the routine makes with Rust the test supplies (<code>Cpu::hook</code>). A stub is the simplest hook: the call returns a fixed value and does nothing else.</dd>
+    <dt>Ledger</dt><dd>The per-thread record of every routine entry a test asked the interpreter to run, with the bytes found there. It is how a test proves which routine it ran.</dd>
+    <dt>Arm</dt><dd>One of the ways control can go. Of a conditional branch, one of its two outcomes; of a dispatcher or state machine, the code for one case ("arm 16" of a cast module is its phase 16).</dd>
+    <dt>Direction</dt><dd>One outcome of one conditional branch: <em>taken</em> or <em>fell through</em>. Coverage is counted in directions.</dd>
+    <dt>Ported arm</dt><dd>A branch of a <code>// PORT:</code>-tagged routine that no scope row takes out of the count.</dd>
+    <dt>Scope row</dt><dd>A row of a file under <code>scripts/ci/branch-coverage-scope/</code> that takes a range of a routine out of the coverage count, with a verdict and a reason.</dd>
+    <dt>Mutant</dt><dd>A rerun of the tests with one conditional branch of the retail routine inverted. A test that still passes did not see that branch's effect.</dd>
+    <dt>Checked arm</dt><dd>A direction whose mutant makes a test fail: the comparison sees retail leave the arm.</dd>
+    <dt>Walk</dt><dd>Going through something one element at a time. Branch coverage's walk follows a routine's control flow statically. On the findings pages a walk also means running a cast's routine pass after pass from its first arm to its last.</dd>
+    <dt>Shadow</dt><dd>On the findings pages: an engine <code>World</code> seated off the same records as the retail run and stepped beside it pass by pass, so that every layer of the port that writes a fighter's record is in the comparison.</dd>
+    <dt>Frame step</dt><dd>How many vsyncs (screen refreshes) the game decides one pass of its per-frame logic spans, from one to four.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="what-it-can-run" data-doc="what-it-can-run">
   <h2>What it can run</h2>
-  <p>Integer instructions, <code>hi</code> / <code>lo</code>, unaligned loads and stores, RAM and the scratchpad. A routine with no <code>break</code> guard can run a <code>div</code> by zero as the chip does (<code>Cpu::hardware_zero_div</code>), since that result is what ships. COP0 carries its register moves and <code>rfe</code>; anything else there, or a <code>syscall</code>, stops with <code>Stop::Unsupported</code>.</p>
-  <p>The GTE is <code>psx_retail_exec::gte</code>: both register files with their quirks, every command, the 44-bit accumulator with its overflow flags, the FLAG saturation bits, the UNR divider and the MVMVA far-colour bug. It is written from the hardware documentation, not from the engine's GTE, so a defect the two shared could not cancel. Unit tests pin hand-worked spec values; <code>gte_capture</code> re-runs the RTPS / RTPT / NCLIP / AVSZ commands the PCSX-Redux state library's register files hold and lands on their outputs; <code>gte_engine</code> holds the engine's live divide and its light-source <code>NCCS</code> kernel to it with no disc.</p>
+  <p>The interpreter runs user-mode code: a routine and whatever it calls, over RAM and the scratchpad. It carries:</p>
   <ul class="bullets">
-    <li><strong><code>Cpu::hook</code></strong> replaces a call, which is how <code>rand()</code> is scripted so both sides draw one stream.</li>
-    <li><strong><code>Cpu::calls</code></strong> records the calls made, which is how a test proves it reached the arm it claims.</li>
+    <li>the integer instructions, <code>hi</code> / <code>lo</code>, and unaligned loads and stores;</li>
+    <li>RAM and the scratchpad (1 KB of separate on-chip RAM);</li>
+    <li>COP0, the system coprocessor, as far as <code>mfc0</code> / <code>mtc0</code> as register moves and <code>rfe</code> as the status-stack pop;</li>
+    <li>the GTE, the geometry coprocessor, <a href="#the-gte">in full</a>.</li>
   </ul>
+  <p>Any other COP0 operation, a <code>syscall</code> or an undefined GTE command stops the run with <code>Stop::Unsupported</code>.</p>
+  <p>Four controls on the CPU shape what a test can do with a call:</p>
+  <dl class="kv stack terms">
+    <dt><code>Cpu::hardware_zero_div</code></dt>
+    <dd>Runs a <code>div</code> by zero as the chip does. It is for a routine with no <code>break</code> guard, where that result is what ships.</dd>
+    <dt><code>Cpu::hook</code></dt>
+    <dd>Replaces a call. This is how <code>rand()</code> is scripted so that both sides draw one stream.</dd>
+    <dt><code>Cpu::calls</code></dt>
+    <dd>Records the calls made, which is how a test proves it reached the arm it claims.</dd>
+    <dt><code>Cpu::watched</code>, <code>Cpu::probe</code></dt>
+    <dd>Name an entry reached by a jump, and observe an instruction without replacing it. Both are described <a href="#leaves-reached-by-a-jump">below</a>.</dd>
+  </dl>
+
+  <h3 id="the-gte">The GTE is written from the hardware documentation</h3>
+  <p>The GTE is coprocessor 2, the fixed-point unit the game uses for rotation, projection and lighting. <code>psx_retail_exec::gte</code> implements all of it:</p>
+  <ul class="bullets">
+    <li>both register files with their read and write quirks: halfword sign and zero extension, the <code>SXYP</code> push, <code>IRGB</code> / <code>ORGB</code>, <code>LZCS</code> / <code>LZCR</code>, and <code>H</code> reading back sign-extended;</li>
+    <li>every command;</li>
+    <li>the 44-bit <code>MAC1..3</code> accumulator with its per-step overflow flags;</li>
+    <li>the <code>FLAG</code> saturation bits, with bit 31 over <code>30..23</code> and <code>18..13</code>;</li>
+    <li>the UNR divider and the MVMVA far-colour bug.</li>
+  </ul>
+  <p>It is written from the hardware documentation (nocash's psx-spx), not from the engine's GTE, so a defect the two shared could not cancel in a differential. A test seeds and reads it as <code>Cpu::gte</code>; <code>Cpu::gte_ops</code> counts the commands a call ran.</p>
+  <p>The interpreter's GTE has two kinds of evidence of its own.</p>
+  <ul class="bullets">
+    <li><strong>Unit tests pin spec values worked by hand:</strong> the divider's table and quotients, projection, saturation, the MVMVA bug.</li>
+    <li><strong><code>gte_capture</code> replays the GTE register files in the PCSX-Redux state library.</strong> Where a state's outputs are an <code>RTPS</code> / <code>RTPT</code> of the vertices still in <code>V0..V2</code>, or an <code>NCLIP</code> / <code>AVSZ</code> of its FIFOs, re-running the command from the state's own inputs lands on the captured outputs, projection and divide included. That is the emulator's GTE, not silicon, so it checks the interpreter against a second implementation of the same documentation.</li>
+  </ul>
+  <p><code>gte_engine</code> then runs the engine's GTE against the interpreter's, with no disc.</p>
+  <ul class="bullets">
+    <li>The live perspective divide <code>gte_divide</code> matches over every <code>SZ</code>.</li>
+    <li>The light-source rows' <code>field_light::nccs</code> matches <code>NCCS</code> on random matrices, colours and normals.</li>
+    <li>The register-file <code>render_kernels::gte::Gte</code> matches on <code>NCLIP</code>, <code>AVSZ3</code> / <code>AVSZ4</code>, <code>SQR</code>, <code>OP</code> and <code>MVMVA</code>.</li>
+    <li>That struct's <code>RTPS</code> / <code>RTPT</code> keep the struct's own q19.12 scale, and its colour ops do not follow the hardware's MAC, IR and FIFO steps, which the test reports. Only the <code>gte-replay</code> tool runs that struct.</li>
+  </ul>
+
+  <h3 id="leaves-reached-by-a-jump">Leaves reached by a jump, and instructions observed in place</h3>
+  <p>A dispatcher's table-driven leaf is entered by <code>jr</code>, a jump through a register, so it is never a <code>Cpu::call</code> entry. The handler banks of <code>FUN_80043390</code> are the example.</p>
+  <p><code>Cpu::watched</code> names such entries. The run notes each landing on one in the ledger, so a test that drives the dispatcher can declare the leaf it reaches, and the declaration is checked like any other.</p>
+  <p><code>Cpu::probe</code> observes any instruction without replacing it. The probe sees the registers, memory and GTE as they stand before the instruction runs, which is how a test reads what a routine hands the projector: <code>shatter_draw</code> reads the vertices at the shatter renderer's <code>RTPT</code>.</p>
 </section>
 
 <section class="doc-section" id="how-to-add-a-routine" data-doc="how-to-add-a-routine">
   <h2>How to add a routine</h2>
-  <ol class="steps">
-    <li><b>Read the disassembly</b><span>Find what it reads and writes. Seed those bytes with the shapes a game reaches, including the caps and the empty cases.</span></li>
-    <li><b>Compare whole regions</b><span>A write the port does not know about is exactly what this is for, and a field-by-field test cannot see one.</span></li>
-    <li><b>Assert the arms</b><span>Hold that the run reached the interesting arms, so a seed change cannot leave the test passing on nothing.</span></li>
-    <li><b>Declare the routine</b><span>Open the test with <code>differential!(scus(VA))</code> or <code>differential!(prot(ENTRY, VA))</code>, naming every routine it compares. A test with no declaration fails the coverage gate.</span></li>
+  <p>A new differential is a test in <code>crates/retail-exec/tests/</code>. Five steps make it one that can fail for the right reasons.</p>
+  <ol class="seq">
+    <li><strong>Read the disassembly and find what the routine reads and writes.</strong> Seed those bytes with the shapes a game reaches, including the caps and the empty cases.</li>
+    <li><strong>Compare whole regions rather than chosen fields.</strong> A write the port does not know about is exactly what this is for, and a field-by-field test cannot see one.</li>
+    <li><strong>Assert the run reached the interesting arms,</strong> so a seed change cannot leave the test passing on nothing.</li>
+    <li><strong>Open the test with its declaration,</strong> <code>differential!(scus(VA))</code> or <code>differential!(prot(ENTRY, VA))</code>, naming every routine it compares (<a href="#declaring-what-a-test-runs">below</a>). A test with no declaration fails the coverage gate.</li>
+    <li><strong>When the test needs a <code>World</code> step that is not public, expose it beside the arm it drives:</strong> a <code>#[cfg(feature = "test-drivers")] impl World { pub fn ... }</code> block in that arm's own module, not a new method on the shared <code>world::arm_drivers</code> / <code>world::field_test_drivers</code> / <code>world::test_drivers</code> traits. Those traits are closed to new methods, so tests for different arms never edit the same file.</li>
   </ol>
 </section>
 
 <section class="doc-section" id="declaring-what-a-test-runs" data-doc="declaring-what-a-test-runs">
   <h2>Declaring what a test runs</h2>
-  <p>Every test opens with <code>differential!(..)</code>, naming the routines it compares as <code>scus(VA)</code> or <code>prot(ENTRY, VA)</code>, or with <code>not_a_differential!("why")</code> when it compares a table and runs nothing. Each argument is a literal or a <code>const</code> of the test file, so the declaration reads without compiling anything.</p>
+  <p>Every <code>#[test]</code> in <code>crates/retail-exec/tests/</code> opens with one of two macros from <code>tests/common.rs</code>. <code>differential!</code> names the routines the test compares. <code>not_a_differential!</code> says, with a reason, that the test runs no routine.</p>
+<pre><code>#[test]
+fn the_passive_sweep_matches_retail() {
+    differential!(scus(0x8004_CE2C));
+    // ...
+}
+
+#[test]
+fn the_port_arctan_table_is_the_retail_one() {
+    not_a_differential!("compares the port's arctan table with the SCUS table at 0x8006F4C8; runs no routine");
+    // ...
+}</code></pre>
+
+  <h3 id="declaration-arguments">What an argument may be</h3>
+  <p><code>scus(VA)</code> names a routine of <code>SCUS_942.54</code>, and <code>prot(ENTRY, VA)</code> names one of PROT entry <code>ENTRY</code> (extraction index). Several go in one call.</p>
+  <p>Each argument is an integer literal or a <code>const</code> of the test's file (or of <code>common.rs</code>), so the declaration can be read without compiling anything. Two rules follow from reading it that way:</p>
   <ul class="bullets">
-    <li><strong>The run checks the declaration.</strong> <code>Cpu::call</code> notes every entry it runs, with the bytes there, in a thread-local ledger. When the test passes with the disc present, the macro's guard fails it unless each declared routine was entered and its bytes are the named image's. A wrong address, or the right VA in the wrong overlay, fails the test that carries it.</li>
-    <li><strong>The count needs no disc.</strong> <code>scripts/ci/differential-coverage.py</code> reads the declarations and the <code>// PORT:</code> tags and reports how many tagged addresses a differential runs; <code>--check</code> fails on a test with no declaration or on coverage below its baseline, in the pre-commit hook and in CI.</li>
-    <li><strong>Other tools read it.</strong> The <a href="port-catalog.html">port catalog</a> carries a <em>differential</em> column and a <code>--no-differential</code> worklist; the provenance checker counts a differential-run address as verified.</li>
-    <li><strong>The declaration can be derived.</strong> <code>--record</code> runs the suite with the ledger written to <code>target/</code> (it holds the executable's bytes, so it is never committed), <code>--propose</code> names each entered routine's image off <code>extracted/</code>, and <code>--apply</code> writes the missing declarations.</li>
+    <li>A <code>const</code> in the test's own body shadows the file's, as in Rust. A name the file defines with two values and the test does not define itself fails the gate, since the scan cannot tell which one it means.</li>
+    <li>An address an engine crate exports (<code>legaia_engine_cast::seru_magic_ticks::THEEDER_TICK</code>) is not an argument: write the literal. <code>--check</code> names any argument a <code>use</code> brings in, even where the file also defines a <code>const</code> of that name, since Rust resolves the import and the scan would read the file's value. It also names any <code>const</code> whose value is not a literal (an engine const, a cast, a sum).</li>
   </ul>
-  <p class="hint">The credit is per address: a passing differential proves which routine ran and that the kernel the test calls computes what it wrote, not that every tag carrying the address sits on that kernel, nor that every arm was reached.</p>
-  <div class="cli"><code>python3 scripts/ci/differential-coverage.py --check</code></div>
+  <p>The scan does not follow imports into other crates by design: that means compiling, or re-parsing the engine's const expressions, and a declaration is meant to be read as typed. The run's guard still checks the literal against the bytes.</p>
+
+  <h3 id="the-run-checks-the-declaration">The run checks the declaration</h3>
+  <p><code>Cpu::call</code> notes every entry it is asked to run in a thread-local ledger (<code>psx_retail_exec::ledger</code>), with the bytes at that entry. The macro plants a guard whose <code>Drop</code> runs when the test ends without a panic and with the disc present. The guard fails the test unless each declared routine was entered on the test's thread and the bytes entered are that image's: the <code>SCUS_942.54</code> bytes at the VA, or a run of the named PROT entry.</p>
+  <p>So a declaration naming the wrong address, or the right VA in the wrong overlay, fails the test that carries it. A test may enter more than it declares (a setup call); it may not declare what it did not run.</p>
+
+  <h3 id="the-count-needs-no-disc">The count needs no disc</h3>
+  <p><code>scripts/ci/differential-coverage.py</code> reads the declarations and the <code>// PORT:</code> tags and reports how many tagged addresses a differential runs.</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Command</th><th>What it prints</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py</code></td><td>Covered / ported, per routine.</td></tr>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py --uncovered</code></td><td>The tagged addresses no test runs.</td></tr>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py --check</code></td><td>The gate.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>--check</code> fails on any of four things:</p>
+  <ul class="bullets">
+    <li>a test with no declaration;</li>
+    <li>a test file <code>integration.rs</code> does not mount;</li>
+    <li>an argument it cannot resolve;</li>
+    <li>a figure below <code>scripts/ci/differential-coverage-baseline.json</code> (<code>ported_covered</code>, <code>routines</code>, <code>tests_declared</code>; each may only rise).</li>
+  </ul>
+  <p>It runs in the pre-commit hook and in the Repo Gates job. A fall is a loosening, and goes through the <a href="ratchet-integrity.html#loosening">ledger</a>.</p>
+  <p>The report also lists declared routines that carry no <code>PORT:</code> tag, which is either a missing tag or a helper the test runs beside the routine it compares.</p>
+
+  <h3 id="other-tools-read-the-declarations">Two other tools read the same declarations</h3>
+  <ul class="bullets">
+    <li>The <a href="port-catalog.html">port catalog</a> carries a <code>differential</code> column, a dashboard figure and a <code>--no-differential</code> filter: the ported routines no test runs, and with <code>--live</code> the live ones.</li>
+    <li>The <a href="port-provenance.html#differential">provenance checker</a> counts a differential-run address as verified.</li>
+  </ul>
+
+  <h3 id="writing-the-declaration-for-an-existing-test">Deriving the declaration from a run</h3>
+  <p>A test written before the macros, or one whose author wants the declaration derived rather than typed, can take it from a run.</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py --record</code></td><td>Runs the suite with the ledger on.</td></tr>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py --propose</code></td><td>Sets the ledger against the declarations.</td></tr>
+      <tr><td><code>python3 scripts/ci/differential-coverage.py --propose --apply</code></td><td>Writes the missing ones.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul class="bullets">
+    <li><strong><code>--record</code></strong> runs the suite with <code>PSX_RETAIL_EXEC_LEDGER</code> set to <code>target/differential-coverage/ledger.tsv</code>, one line per test and routine it entered (a libtest thread is named after its test). The ledger holds the executable's bytes, so it stays under <code>target/</code>.</li>
+    <li><strong><code>--propose</code></strong> names each routine's image by finding its entry bytes in <code>extracted/</code>: <code>SCUS_942.54</code> at the VA first, then the PROT entries the test file loads, then every PROT entry. It prints the line each undeclared test should open with.</li>
+    <li><strong><code>--apply</code></strong> inserts that line.</li>
+  </ul>
+  <p>The proposal declares everything the test entered, setup calls included; trim a routine that is only there to seed the one compared.</p>
+
+  <h3 id="what-the-credit-means">What the credit means</h3>
+  <p>The credit is per address. A passing differential proves which routine ran, and that the Rust kernel the test calls computes what it wrote.</p>
+  <p>It does not prove that every <code>PORT:</code> site carrying the address sits on that kernel, nor that every arm was reached. Step 3 of <a href="#how-to-add-a-routine">adding a routine</a> is what does the second, and <a href="#branch-coverage">branch coverage</a> measures it.</p>
+</section>
+
+<section class="doc-section" id="reading-coverage" data-doc="-">
+  <h2>How to read its coverage: four figures, each stricter than the last</h2>
+  <p>A differential that passes says less than it seems to. Four measurements, each described in a section of its own, say how much of a routine a passing test stands for.</p>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th>Figure</th><th>What it counts</th><th>What it leaves open</th><th>Gate?</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#declaring-what-a-test-runs">Differential coverage</a></td><td>Tagged addresses some test runs.</td><td>How much of each routine ran.</td><td>Yes, a ratchet.</td></tr>
+      <tr><td><a href="#branch-coverage">Branch coverage</a></td><td>Branch directions the retail routine took while the suite ran.</td><td>Whether a comparison saw what each arm did. It is an upper bound.</td><td>No, a measurement.</td></tr>
+      <tr><td><a href="#checked-arms">Checked arms</a></td><td>Taken directions whose inversion makes a test fail.</td><td>Directions no test takes at all.</td><td>No, a measurement.</td></tr>
+      <tr><td><a href="execution-census.html#lists">Play-only directions</a></td><td>Directions play takes, in the save-state corpus, that no test takes.</td><td>Play the corpus does not hold.</td><td>No, a worklist.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The first three look at the suite from the inside. The fourth comes from another instrument, the <a href="execution-census.html">execution census</a>, and orders the gaps by whether a player would meet them.</p>
 </section>
 
 <section class="doc-section" id="branch-coverage" data-doc="branch-coverage">
-  <h2>Branch coverage</h2>
-  <p>A credit says a routine ran, not how much of it. Built with the <code>branch-cov</code> feature and run with <code>PSX_RETAIL_EXEC_BRANCHES</code> set, the interpreter walks each routine the ledger records from its entry to list its own conditional branches, then notes which way each one goes while the suite runs. A branch is <em>both</em>, <em>one way</em> or <em>unreached</em>; direction coverage counts each branch's two outcomes.</p>
+  <h2>Branch coverage: how much of a routine the suite ran</h2>
+  <p>A credit says a routine ran, not how much of it. Branch coverage measures the rest.</p>
+  <p>Built with the <code>branch-cov</code> feature and run with <code>PSX_RETAIL_EXEC_BRANCHES</code> set, the interpreter (<code>crates/retail-exec/src/branch_cov.rs</code>) does two things. It walks each routine the ledger records statically from its entry, over memory as the call found it, to enumerate its conditional branches. Then it notes the direction each one takes while the suite runs.</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py --record</code></td><td>Runs the suite with recording on (needs the disc).</td></tr>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py</code></td><td>Summary over the PORT-tagged routines.</td></tr>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py --worst 30</code></td><td>The lowest-covered routines.</td></tr>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py --addr 801D0748</code></td><td>One routine, branch by branch.</td></tr>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py --worksheet 801D0748</code></td><td>The same, with tag ranges and scope rows.</td></tr>
+      <tr><td><code>python3 scripts/ci/branch-coverage.py --check-scope</code></td><td>Checks the scope file's rows.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Each branch is <strong>both</strong> (taken and fell through), <strong>one</strong> (only one way) or <strong>unreached</strong>.</p>
+  <figure class="formula">
+<pre class="formula">direction coverage = (2*both + one) / (2*branches)</pre>
+    <figcaption>Each branch has two directions; a branch seen both ways counts two, one seen one way counts one.</figcaption>
+  </figure>
+
+  <h3 id="the-static-walk">How the walk decides what belongs to a routine</h3>
+  <p>The walk follows fall-through and both arms of a branch, and does not follow calls, so a routine's branches are its own. Three kinds of jump need a rule.</p>
   <ul class="bullets">
-    <li><strong>The walk is the routine's own.</strong> It follows both arms of every branch and any <code>j</code> that stays inside the routine (one past another routine's frame setup is a tail call), and does not follow calls. A switch's case arms sit behind a jump table the walk cannot read, so a routine holding one is swept from its entry to its epilogue. Against the SCUS routines Ghidra has dumped, the counts agree wherever the dump covers the whole routine.</li>
-    <li><strong>Not every branch is a test gap.</strong> The rows under <code>scripts/ci/branch-coverage-scope/</code> take arms out of scope, each with a verdict (<code>unported</code>, <code>unreachable</code> or <code>cannot-drive</code>) and a reason read from the disassembly, split by area across files so parallel branches do not conflict. The report gives coverage over all branches and over the <em>ported arms</em>; what stays below 100% there is the worklist, arms a port claims and no test exercises.</li>
-    <li><strong>A divide guard is not an arm.</strong> The compiler wraps each <code>div</code> in two branches of its own, a trap on a zero divisor and the <code>-1</code> overflow test; no shipped state takes the first, and only a divisor of <code>-1</code> tells the second's two sides apart. The walk knows them by the <code>break 6</code> / <code>break 7</code> they guard and leaves them out of the ported arms, as a scope row would (<code>--keep-divide-guards</code> counts them again); the all-branches figure keeps them.</li>
-    <li><strong>Reaching an arm is half of it.</strong> A branch counts once the retail routine takes it; the test still has to compare that arm's output with the Rust that ports it, or the arm is exercised and not checked.</li>
+    <li><strong>A <code>j</code> stays in the routine</strong> when it lands inside the extent already reached, or further on with no other routine's frame setup (<code>addiu sp,sp,-N</code>) between. The compiler rotates loops to test at the bottom and jumps forward to the test.</li>
+    <li><strong>A <code>j</code> behind the entry or past a frame setup is a tail call.</strong></li>
+    <li><strong>A <code>jr</code> through a register other than <code>ra</code> is a jump table the walk cannot resolve.</strong> The compiler keeps tables in <code>.rdata</code> and the case arms inside the routine ahead of its epilogue. So a routine holding one takes every conditional branch from its entry to its epilogue (the first <code>jr ra</code> whose delay slot reaches the furthest address reached), stopping early at another routine's frame setup when the <code>jr</code> was a tail call through a function pointer.</li>
+  </ul>
+  <p>Against the SCUS routines with a Ghidra dump, the counts agree except where the dump itself is short of the routine.</p>
+
+  <h3 id="scope-rows">Scope rows: not every branch is a test gap</h3>
+  <p>The <code>scripts/ci/branch-coverage-scope/*.toml</code> files take arms out of scope, one row per range, each with a verdict and a disassembly-grounded reason.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Verdict</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>unported</code></td><td>No port implements the arm, by decision.</td></tr>
+      <tr><td><code>unreachable</code></td><td>No game state reaches it.</td></tr>
+      <tr><td><code>cannot-drive</code></td><td>The interpreter cannot run it.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The report gives coverage over all branches and over the <strong>ported arms</strong>, the branches no row covers. What stays below 100% there is the worklist: arms a port claims and no test exercises.</p>
+  <ul class="bullets">
+    <li><code>--worksheet</code> lists a routine's branches beside the address ranges its <code>PORT:</code> tags cite and the rows that cover them.</li>
+    <li>A slot-B VA holds different routines in different images, so a row at a VA-aliased entry also gives <code>image</code>, the image hash <code>--worksheet</code> prints. Without it a row applies to every image at its entry.</li>
+    <li>The rows are split by area across the directory's files so that branches adding rows in parallel touch different files. <code>--check-scope</code> flags a range two rows both claim.</li>
   </ul>
   <p class="hint">A routine's figure is the whole routine's. A dispatcher that several ports tag for one arm each scores low on arms nobody ported, which is why <code>--worksheet</code> lists each branch beside the address ranges its <code>PORT:</code> tags cite.</p>
-  <div class="cli"><code>python3 scripts/ci/branch-coverage.py --record</code></div>
+
+  <h3 id="play-only-directions">Which missed directions matter: the ones play takes</h3>
+  <p>Not every direction a test misses matters equally. The <a href="execution-census.html">execution census</a> resumes the save-state corpus in the interpreter and records which way play takes each branch. Its list (b) therefore names the directions play takes that no test takes: the ones where a port defect is on screen.</p>
+  <p>A coverage round works that list first and rereads the census afterwards to see it shrink.</p>
+
+  <h3 id="reached-is-not-checked">Reaching an arm is half of it</h3>
+  <p>Driving the retail side down an arm is half of it. A branch counts once the retail routine takes it; the test still has to compare that arm's output with the Rust that ports it, or the arm is exercised and not checked. <a href="#checked-arms">Checked arms</a> measures that second half.</p>
+  <p>The branch table holds addresses and hashes, no instruction bytes, and stays under <code>target/branch-coverage/</code>. It is a measurement, not a gate.</p>
 </section>
 
 <section class="doc-section" id="checked-arms" data-doc="checked-arms">
-  <h2>Checked arms</h2>
-  <p>Branch coverage counts an arm once retail takes it, not once a comparison sees what the arm did, so its figure is an upper bound. Checked arms measures the rest by mutation: built with the <code>branch-flip</code> feature, the interpreter inverts one conditional branch of one routine image on the retail side only, named by <code>PSX_RETAIL_EXEC_FLIP</code> as entry, image hash, branch address, direction and which execution. The tests that took that direction rerun with the flip, first on its first execution, then on every one.</p>
+  <h2>Checked arms: which taken directions a comparison sees</h2>
+  <p>Branch coverage is an upper bound: it counts an arm once retail takes it, not once a comparison sees what the arm did. Checked arms measures the second by mutation.</p>
+  <p>Built with the <code>branch-flip</code> feature, the interpreter (<code>crates/retail-exec/src/branch_flip.rs</code>) reads <code>PSX_RETAIL_EXEC_FLIP</code> and inverts one conditional branch of one routine image, on the retail side only:</p>
+<pre><code>PSX_RETAIL_EXEC_FLIP=&lt;entry&gt;:&lt;image-hash&gt;:&lt;branch-pc&gt;:&lt;taken|fell&gt;:&lt;n|all&gt;</code></pre>
   <ul class="bullets">
-    <li><strong>Checked.</strong> A test fails: the comparison sees retail leave the arm.</li>
-    <li><strong>Abnormal.</strong> A flipped call ran away (the step budget, a bad access) or the run timed out. Detected, but by the run aborting, and reported apart.</li>
-    <li><strong>Unchecked.</strong> Every test still passes. The arm's effect is outside what the tests compare, or both directions compute the same thing for every input the tests reach (an equivalent mutant). A test that passes after a runaway call counts here too: it tolerates the stop.</li>
+    <li>The entry and hash name the routine image as the branch table does, so a slot-B VA flips only while its overlay is resident.</li>
+    <li>Each execution of the branch that would go the named way counts; the <code>n</code>-th one, or every one, goes the other way instead.</li>
+    <li>Registers, the delay slot and the link of <code>bltzal</code> / <code>bgezal</code> are as the hardware leaves them; only the next PC changes.</li>
+    <li>The Rust side never runs in the interpreter, so nothing on it moves.</li>
   </ul>
-  <p>Read from the disassembly, an unchecked arm is an equivalent mutant (a guard made redundant by a later one, a clamp the next test cannot tell from the raw value), equivalent under the harness (the arms differ only in a call the test stubs alike, as the field VM's cross-context arms do while the stub resolver answers with the running context; a second context, an actor table behind the resolver and the reached calls logged with their arguments tell them apart), a comparison gap (a write beside the compared region, such as a draw call the test stubs instead of logging), weak inputs (no generated value makes the two directions differ, or too seldom, as a fishing strike under a random pad), or an unported effect that belongs in a scope row. The summary carries a 95% interval for a sample and a per-routine worklist. It is a measurement, not a gate.</p>
-  <div class="cli"><code>python3 scripts/ci/checked-arms.py --sample 1200 --seed 58</code></div>
+  <p>Without the feature the check compiles to nothing; with it and the variable unset it is one test per conditional branch.</p>
+  <div class="table-wrap">
+  <table class="cmd">
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>python3 scripts/ci/checked-arms.py --record</code></td><td>Builds the flip binary and its branch table (needs the disc).</td></tr>
+      <tr><td><code>python3 scripts/ci/checked-arms.py --sample 1200 --seed 58</code></td><td>Runs a seeded sample of the population.</td></tr>
+      <tr><td><code>python3 scripts/ci/checked-arms.py --addr 801D0748</code></td><td>Every direction of one routine.</td></tr>
+      <tr><td><code>python3 scripts/ci/checked-arms.py --recheck 12</code></td><td>The unchecked rows again, with more tests.</td></tr>
+      <tr><td><code>python3 scripts/ci/checked-arms.py --cost</code></td><td>The population's size and the <code>--all</code> estimate.</td></tr>
+      <tr><td><code>python3 scripts/ci/checked-arms.py</code></td><td>Summary and per-routine worklist.</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3 id="how-a-mutant-runs">How one mutant runs</h3>
+  <p>The population is the ported arms of <a href="#branch-coverage">branch coverage</a>: directions taken in a <code>PORT:</code>-tagged routine and outside every scope row. The branch table's per-test <code>B</code> lines name the tests that took each direction, and its <code>T</code> lines their run times.</p>
+  <ol class="seq">
+    <li>A mutant reruns the cheapest few of the tests that took its direction, flipping the direction's first execution.</li>
+    <li>When every test survives that, it flips every execution.</li>
+    <li>A survivor of both then tries the next cheapest few tests. The cheapest tests are often not the one that compares the arm: a step test runs the field VM's every op in seconds, and the test that holds an op's globals is slower.</li>
+  </ol>
+  <p>Each direction gets one verdict:</p>
+  <dl class="kv stack terms">
+    <dt>checked</dt>
+    <dd>A test fails. The comparison sees retail leave the arm.</dd>
+    <dt>abnormal</dt>
+    <dd>No test fails cleanly, but a flipped call stopped other than by returning (the step budget, a bad access, a divide by zero) or the run timed out. The mutant is detected, by the run aborting rather than by the comparison, and is reported apart.</dd>
+    <dt>unchecked</dt>
+    <dd>Every test that ran the flip passes. Either the arm's effect is outside what the tests compare, or the two directions compute the same thing for every input the tests reach.</dd>
+  </dl>
+  <p>A test that passes after a runaway call is unchecked too, and its row says <code>survived-abnormal</code>: the test tolerates the stop, so the comparison cannot see the arm.</p>
+  <p>The summary gives the checked share with a Wilson 95% interval for a sample, and the worklist groups the unchecked directions by routine. Results land in <code>target/checked-arms/results.tsv</code>, addresses and hashes only, and a rerun skips the rows already there.</p>
+  <p>A mutant costs about one run of its tests, so a sample of a thousand or so directions runs inside an hour, and <code>--all</code> over the whole population takes most of a day.</p>
+
+  <h3 id="paired-samples">Paired samples: comparing two trees direction by direction</h3>
+  <p>The default <code>--sample</code> draws by index (<code>random.Random(seed).sample</code>). A population that gains or loses one direction therefore reshuffles about half the sample, and two trees' seed-N samples share few directions. A move from one tree to a later one of under about three points is noise: one sample's standard deviation near 87% is about 1.7.</p>
+  <p><code>--paired</code> draws instead the <code>--sample</code> directions of lowest <code>sha256("seed:entry:image:pc:dir")</code>, a rank that does not depend on the population's size or order. Two trees' samples then share every direction both populations hold, and a scope row added removes only its own.</p>
+  <div class="cli"><code>python3 scripts/ci/checked-arms.py --sample 400 --seed 63 --paired</code></div>
+  <ul class="bullets">
+    <li>A paired run writes <code>target/checked-arms/paired-&lt;seed&gt;.tsv</code> (or <code>--results</code>).</li>
+    <li>The file's first line stamps the tree (<code>git rev-parse HEAD</code>, with <code>+dirty</code> and a diff hash for a dirty tree) and the flags that shape a verdict: <code>--tests</code>, <code>--more</code>, <code>--timeout</code>, <code>--sample</code>, <code>--seed</code>.</li>
+    <li>It refuses to add rows to a file stamped for another tree or other flags unless <code>--mix-trees</code> is given.</li>
+  </ul>
+  <p>Compare two trees' paired files direction by direction, not their two percentages.</p>
+
+  <h3 id="why-a-direction-is-unchecked">Why a direction is unchecked: eight kinds, read from the disassembly</h3>
+  <p>An unchecked direction falls in one of these. Only some are a gap in the test.</p>
+  <dl class="kv stack terms">
+    <dt>Equivalent mutant</dt>
+    <dd><p>Both directions compute the same result. The common forms:</p>
+      <ul class="bullets">
+        <li>a guard a later one makes redundant (a digit loop's count exit behind its divisor table's zero sentinel);</li>
+        <li>a clamp the next test cannot tell from the raw value;</li>
+        <li>a ramp that a clamp right after it pins either way;</li>
+        <li>a field cleared that was already zero;</li>
+        <li>a distance <code>|a - b|</code> compared with <code>|b - a|</code>;</li>
+        <li>the compiler's divide-overflow guard (<code>bne</code> on <code>-1</code> ahead of <code>break 6</code>), which only a divisor of <code>-1</code> tells apart.</li>
+      </ul></dd>
+    <dt>Equivalent on the shipped data</dt>
+    <dd>The arms differ only for a table entry the disc does not hold: a spell-0 guard ahead of a test of spell 0's description byte, which is zero.</dd>
+    <dt>Equivalent under the harness</dt>
+    <dd><p>The arms differ only in a call the test stubs or hooks alike: two file loaders answered by one hook.</p>
+      <p>The field VM's cross-context arms are the common case. The stub world's actor resolver answers with the running context, so an arm that skips the resolve when the header names the running context, or that parks the caller as well when the target is the player, writes one context either way.</p>
+      <p>Telling them apart takes a second context and an actor table behind the resolver, with the calls the arm reaches recorded with their arguments (<code>field_calls</code>). The port's side is then <code>step_with_caller</code> on two contexts, or the <code>World</code>'s own field host with the same actors seated, and what the <code>World</code> did is held against the calls retail made.</p></dd>
+    <dt>Comparison gap</dt>
+    <dd>The arm writes something the test does not compare: a global the field VM writes beside the context the test holds, a mode word a battle exit sets beside the seats it checks, a draw call the test stubs instead of logging. This is what the measurement is for; the fix is to widen the comparison.</dd>
+    <dt>Weak inputs</dt>
+    <dd>The arm is compared, but no generated input makes its two directions differ (arms that part only for an operand the generator never makes negative, or never takes past a cap), or makes them differ too seldom. The fishing lure tick's strike arms (the bite divisor by line record, the rare-band kit gate) decide the hooked fish only on the few frames a random pad lands a strike.</dd>
+    <dt>Unported effect</dt>
+    <dd>The arm's write has no counterpart in the port: the dialog border's tile rows where the port keeps only the footprint, a heap free in an engine with no PSX heap. The arm belongs in a scope row, <code>unported</code>, so the ported figure stops counting it.</dd>
+    <dt>Tolerated stop</dt>
+    <dd>The test skips a round whose call stops abnormally, and the mutant's runaway lands in that skip. The row says <code>survived-abnormal</code>.</dd>
+    <dt>Tolerated difference</dt>
+    <dd>The test sees the arm's effect and forgives it: a field the port leaves to its host is counted rather than compared, so a store retail makes and the port makes nowhere lands in the count. The fix names the pairs the host owns and fails on any other (<code>field_ctx</code>'s <code>LEFT_TO_HOST</code>).</dd>
+  </dl>
+
+  <h3 id="the-compilers-divide-guards">The compiler's divide guards are not arms</h3>
+  <p>Every <code>div</code> / <code>divu</code> the compiler emits carries two guards:</p>
+  <ul class="bullets">
+    <li><code>bnez divisor</code> over <code>break 7</code>;</li>
+    <li><code>bne divisor,-1</code> then <code>bne dividend,0x80000000</code> over <code>break 6</code>.</li>
+  </ul>
+  <p>They are real conditional branches, but no shipped game state takes the trap side of the first, and only a divisor of <code>-1</code> tells the second's two directions apart. In branch coverage they would sit at "one way" for ever, and here their taken side is an equivalent mutant.</p>
+  <p>The walk recognises them from the <code>break 6</code> / <code>break 7</code> they guard and writes a <code>G</code> line for each. <code>branch-coverage.py</code> takes them out of the ported arms the way a scope row would, so they leave both populations together (<code>--keep-divide-guards</code> counts them again). They stay in the all-branches figure.</p>
+  <p>Like branch coverage, checked arms is a measurement, not a gate.</p>
+</section>
+
+<section class="doc-section" id="limits" data-doc="-">
+  <h2>What the differential cannot see</h2>
+  <aside class="callout callout-limit">
+    <p class="callout-title">What it cannot see</p>
+    <ul class="bullets">
+      <li><strong>Code the interpreter does not carry.</strong> A <code>syscall</code>, a COP0 operation other than a register move or <code>rfe</code>, or an undefined GTE command stops the run. An arm that needs one is a <code>cannot-drive</code> scope row.</li>
+      <li><strong>Whether every tag sits on the kernel that was run.</strong> The credit is per address: it does not prove that every <code>PORT:</code> site carrying the address sits on the kernel the test calls.</li>
+      <li><strong>Arms the inputs never reach.</strong> A passing test proves nothing about a branch it did not take, which is what branch coverage counts.</li>
+      <li><strong>Writes the test does not compare, and calls it stubs alike on both sides.</strong> A reached arm can still be unchecked; checked arms counts those, and neither figure is a gate.</li>
+      <li><strong>What a jump table hides from the static walk.</strong> The walk cannot resolve a <code>jr</code> through a register, so a routine holding one is swept from entry to epilogue instead of followed.</li>
+      <li><strong>Silicon.</strong> The interpreter's GTE is checked against the hardware documentation and against the emulator's GTE, which is a second implementation of the same documentation.</li>
+    </ul>
+    <p>Where these leave the differential among the other instruments is on <a href="verification-ladder.html">the verification ladder</a>.</p>
+  </aside>
 </section>
 
 <section class="doc-section" id="what-it-has-found" data-doc="what-it-has-found">
   <h2>What it has found</h2>
-  <p>Every row was a disagreement between the bytes and a port that read as finished.</p>
+  <p>Every finding is a disagreement between the bytes and a port that read as finished, or a routine that matched on its run, which is a finding too. The catalogue is long, so it lives on three reference pages; this section says what each holds.</p>
+  <p>The first routine in the differential shows the kind of thing it turns up. The stat aggregator <code>FUN_80042558</code> showed its grant and revoke scans had no port at all, behind a module heading that tagged them ported. Nothing in the engine put a Talisman's summon or a final-form Ra-Seru's summon on a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also showed the record's live stat window was only rebuilt for HP and MP, so an accessory's percent boost never reached the status screen's ATK.</p>
   <div class="table-wrap">
-  <table>
-    <thead><tr><th>Routine</th><th>What the run showed</th></tr></thead>
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
-      <tr><td>Stat aggregator <code>FUN_80042558</code></td><td>Its grant and revoke scans had no port, behind a heading that tagged them ported: nothing put a Talisman's or a final-form Ra-Seru's summon on a spell list (<a href="../writeups/glitches/index.html">glitches</a>). The live stat window was only rebuilt for HP and MP, so an accessory's percent boost never reached the status screen's ATK.</td></tr>
-      <tr><td>Battle seed <code>FUN_80053CB8</code></td><td>The port clamped after the flat equipment bytes; retail clamps before them.</td></tr>
-      <tr><td>Level-up applier <code>FUN_801E9504</code></td><td>The stat spread was never enabled on any host, so every level-up took the curve's exact mean and drew none of retail's eight <code>rand()</code> calls a level. The six battle stats had no cap on the way up.</td></tr>
-      <tr><td>Melee resolver <code>FUN_801EC3E4</code></td><td>A clip's <code>+0x7A</code> selector inflicted nothing on a normal swing. A defender whose Stone was the raw word a cast writes still took damage. The Mystic Shield halved a plain swing where it stops it; the block breaker's quarter damage and the drain clip had no port; the shared finisher's no-damage floor was wired onto a routine that has none; the Spirit percent wraps at a byte here alone; a granted block spends the approach terms even when the verdict is overturned.</td></tr>
-      <tr><td>Spoils arm of <code>FUN_8004E568</code></td><td>The port paid EXP and gold for every seat; retail pays a seat that died and was not captured. Level-ups draw <code>rand()</code> ahead of the drop walk, and the port drew them the other way, so a level-up changed which item dropped. A Stoned member takes no EXP and leaves the split, a fallen member's Items Up still counts, and a level 99 member keeps earning up to the record's cap.</td></tr>
-      <tr><td>Monster flee roll <code>FUN_801EC0DC</code></td><td>It read the monster's INT back off its record under the scripted fight's profile, even in a random encounter.</td></tr>
-      <tr><td>The round opening (<code>FUN_801DA780</code>, <code>FUN_80051D84</code>, <code>FUN_801E752C</code>)</td><td>A fallen actor draws its initiative roll, and the port skipped it, shifting every later roll. The written turn order of Tetsu's spar and Cort's final form had no port. The formation roll's unguarded divide leaves the raw draw as the spread when the sides' levels match: the port neither drew nor added it, so an even fight had no ambush. A poison a cast wrote never drained, poison wore off on a timer retail does not have, and Life Grail and Magic Grail restored nothing in battle.</td></tr>
-      <tr><td>Action validator</td><td>The kernel matches over every arm. Its battle host read the raw word alone, so a member poisoned by a hit had nothing a cure could target.</td></tr>
-      <tr><td>Bag accessors, walk probes</td><td>Normalize <code>FUN_800423E0</code> is one pass of two cursors, not a whole compaction: a call can pass a hole by. The wall probes <code>FUN_801CFE4C</code> match, except that a negative coordinate wraps through the grid's masks where the port called it a wall.</td></tr>
-      <tr><td>Monster picker <code>FUN_801E9FD4</code></td><td>A walk matching nothing drew a target and a full swing budget the retail seat never gets; the interrupt arm of monsters <code>0x28..0x2A</code>, <code>0x7F</code>, <code>0x85</code> cast at members who had acted; monster <code>0xB6</code> cast past its five round cases; Tetsu's post-amble was missing; a pass that failed on its target forgot the cast it had stored. Compared on the stored category itself, a later cast entry failing its MP test dropped what an earlier entry of the same walk had stored, and monsters <code>0x97</code> / <code>0x98</code> under a <code>0x380</code> status ran neither of their two category arms.</td></tr>
-      <tr><td>Battle items <code>FUN_800402F4</code></td><td>Phoenix healed a flat quarter and skipped its draw, status and gauge. Medicine and Antidote missed the raw status word, MP items restored the dead, Fury Boost landed on the dead, and a heal landed at commit, not at state <code>0x3F</code>. The Point Card was not offered in battle at all.</td></tr>
-      <tr><td>Queue builder <code>FUN_801EED1C</code></td><td>An art ran with too little Spirit and an unknown art still ran. The price now comes off the gauge at the cleanup arm <code>0x801E5D74</code>, ahead of the action's own <code>+8</code>.</td></tr>
-      <tr><td>Walk step <code>FUN_801D01B0</code></td><td>A wall skid kept the held heading and full speed, the diagonal cut ignored the camera mode, and terrain slow and op <code>4C DF</code> had no port.</td></tr>
-      <tr><td>Bearing <code>FUN_80019B28</code></td><td>The computed arctan table rounded where retail's truncates, so about half of all bearings stood one unit off; the move VM's sub-op <code>0x3A</code> measured from <code>+X</code> and mirrored every angle.</td></tr>
-      <tr><td>Take-item fallback <code>FUN_800430AC</code></td><td>Walked the whole roster where retail walks the present party, so an absent member could lose a worn accessory.</td></tr>
-      <tr><td>Use-list probe <code>FUN_8003043C</code></td><td>The port answered it from the catalog's effect where retail asks the validator: an MP restore lit for a fallen member, a stat seed for a member at the cap, an arts book for a party without its reader, and the Doors ignored flags 5 and 6. The Items screen's confirm could use a row the list had greyed.</td></tr>
-      <tr><td>Floor sampler <code>FUN_80019278</code></td><td>Matches on every tile of the grid, ramps included. Off it the port called the floor zero, where retail halves the sub-cell toward zero, wraps the object cell and reads the corner block on into the neighbouring map regions.</td></tr>
-      <tr><td>Arrange <code>FUN_801D64A8</code></td><td>The sort matches. The port sorted only the screen's rows and never the bag, so the next screen, the battle window and the save kept the old order.</td></tr>
-      <tr><td>Turn picker <code>FUN_801DABA4</code></td><td>A Numbed monster acted where retail's picker tail arms nothing; an unmatched walk stored a strike, so the redirect and the Counterattack coin ran where retail's stale category does neither; a cast-written Stone did not count a side down.</td></tr>
-      <tr><td>Passive sweep <code>FUN_8004CE2C</code></td><td>The party walk had no port. Retail's melee status arms, an enemy special's poisons and a cast's raw bits land whatever the target wears, and the walk clears what the guards cover on the next pass, so a Poison, Curse or Numb Guard stopped none of them in the port. Maximum AP did nothing; the walk holds a living wearer's gauge at 100.</td></tr>
-      <tr><td>Tile board walk <code>FUN_801EF2B0</code></td><td>The cell under the player is read flat, <code>row * width + col</code>. On a board under five columns the port's bounded lookup found nothing, so it skipped the arrival and faded the event tile retail keeps.</td></tr>
-      <tr><td>List kernel <code>FUN_80032A44</code></td><td>Run on random node rects, the header and page triangles showed the battle item and magic lists drawing both a pixel low and the next-page triangle a pixel left: their seats came from a capture, not the live node <code>(174, 36, 131, 120)</code> the kernel draws from.</td></tr>
-      <tr><td>Genocidal Cannon (PROT 0963)</td><td>Walked at the party row with a fallen and a stoned seat, the sweep's rate store sits past the label those seats skip to, so every party seat takes rate 2, not only the struck ones.</td></tr>
-      <tr><td>Water Hazard <code>FUN_801F7298</code></td><td>Arm 3 waits for the seats its target code names to settle after its countdown. The port passed on the countdown alone, so the band could end while a hit seat still played its reaction.</td></tr>
-      <tr><td>Motion VM <code>FUN_8003774C</code></td><td>The tile walk took one step of the frame's whole distance where retail takes the frame step's count of steps, each re-reading the deltas, and it ended a leg on the frame that landed where retail ends it on the next, so every scripted walk resumed its script a frame early. The other five ops match.</td></tr>
-      <tr><td>Status lifetimes (<code>FUN_801E752C</code>, <code>FUN_801F45A4</code>)</td><td>Run over six rounds, the port wore Sleep and the Confuse group off after three rounds, and Numb on the same count, where retail's round tick never clears them. The round-end waker read only half of the port's status word, so a tracked Numb never drew its one-in-eight wake roll. All three now last until a hit's strip, a cure, the waker (Numb) or the battle's end.</td></tr>
-      <tr><td>Menu window painters (PROT 0899)</td><td>Logged with the ink word each leaf draw runs under: the Yes / No labels of windows 46 and 5 are teal (ink 5), not white; window 34 falls back to the item's own description past the passive bound; an open options popup greys every other row (ink 0) and marks its cursor with the hand, not a <code>&gt;</code>; the Magic info window's level is the one-glyph &ldquo;Lv&rdquo; ligature <code>$</code>.</td></tr>
-      <tr><td>Field party HUD <code>FUN_801D0D38</code></td><td>The MP pair takes the MP ink law alone, so a fallen member's MP keeps its own tier; the port painted it red.</td></tr>
-      <tr><td>Save grid <code>FUN_801E06C0</code></td><td>Each cell slides from the previous cell's park slot; only the parked row and the slide frames show it.</td></tr>
-      <tr><td>Shop sale (Confirm path)</td><td>The menu graph's Confirm sale priced per unit off the shop's stock; it now pays what the quantity stepper does, <code>(item-table price &times; qty) &gt;&gt; 1</code>.</td></tr>
-      <tr><td>Stone and Curse casts</td><td>No cast module calls the applier. Stone Circle writes no status and is a damage cast, where the port rolled Stone on every party seat; Curse and Curse All write the bit with no roll and no guard test. Glare's inline roll matched.</td></tr>
-      <tr><td>Ambient motion VM <code>FUN_80038158</code></td><td>A restamp of the requested move left the move pair an earlier op had written, where retail stores the record's byte to both words; the directional steps probed the player under the flag bit that skips the probe. Wander, home step, facing ramp, touch-woken wait and the flag, cue and bit ops match.</td></tr>
-      <tr><td>Encounter roll <code>FUN_801D9E1C</code></td><td>The anti-repeat latch was cleared on every scene entry, where retail's one global stands across them. The counter, rate shifts, story-group walk and battle setup all match.</td></tr>
-      <tr><td>Status readers (<code>+0x16E</code>)</td><td>The port holds a status word in two halves: the bits a cast writes and the tracker a hit fills. Seated the way a game reaches them, the monster picker, the turn picker and the Auto delegation went red: a Confuse the tracker held was invisible to the picker&rsquo;s arms and the Counterattack roll, a tracked Stone or Numb did not veto the Auto fill, and the seed&rsquo;s retarget ran twice for a raw Confuse. The HUD&rsquo;s gauge loop <code>FUN_80046A20</code>, the limb dimming and the cast modules&rsquo; seat view had the same split. Every reader now takes the whole word.</td></tr>
-      <tr><td>Text width <code>FUN_80035F04</code></td><td>The measurer matches <code>Font::measure</code> at both glyph pads and disagrees with the draw layout on most strings carrying an escape. The text balloons and the world-map labels sized themselves off the layout; they read the measure now. The battle-intro name banner <code>FUN_801D9D3C</code> matches; on four labels that cannot sit side by side retail&rsquo;s relax-and-clamp loop never settles, where the port stops at its bound.</td></tr>
-      <tr><td>Shop quantity steppers (<code>FUN_801DB7F4</code>, <code>FUN_801DBD94</code>)</td><td>Buy and sell match the port&rsquo;s sessions and the purse and bag writes, except one arm the port differs on by choice: at 99 held retail opens the buy stepper with a bound of 0, still buys the one copy the list started on and takes its gold while the bag add trims it. In play the shop&rsquo;s list refuses a row built at 99 before the stepper opens, so the arm is latent there; the port refuses that buy too.</td></tr>
-      <tr><td>SFX cue ring and drainer (<code>FUN_80035B50</code>, <code>FUN_8001698C</code>, <code>FUN_80016B6C</code>)</td><td>Run frame by frame with the sound library&rsquo;s key calls logged, the ring, the one-shot voice cursor and the sustained run match. A sustained row with no voices keyed nothing in the port, where the drainer releases the held run before it tests the count, so the old run kept sounding.</td></tr>
-      <tr><td>Field Magic casts (<code>FUN_801D9594</code>, <code>FUN_801D9280</code>, <code>FUN_800402F4</code>)</td><td>A heal cast from the pause Magic screen restored a catalog placeholder (MP &times; 8, or &times; 6 for the party) where the applier caps it at 0x100 / 0x200 / 0x400 plus the caster&rsquo;s level in the spell; 122 of 125 casts wrote different records. A single-target heal on a member at full HP also charged MP, where retail&rsquo;s confirm refuses it.</td></tr>
-      <tr><td>Field interact probe <code>FUN_801CF9F4</code></td><td>The port&rsquo;s interact box matches. Where boxes overlap, retail talks to the last actor in list order and the port to the nearest; a slot-order pick turned the casino&rsquo;s door into a talk with a neighbour, so the port keeps the nearest until a capture reads that scene&rsquo;s spawn order.</td></tr>
-      <tr><td>Enemy Steal <code>FUN_801F730C</code> (PROT 0941)</td><td>A party victim&rsquo;s draw opens with a <code>rand()</code> gate the port skipped, so every enemy steal shifted the battle&rsquo;s later rolls by one; a monster robbing a monster raised no line where retail composes one.</td></tr>
-      <tr><td>Divide split <code>FUN_801F78B8</code> (PROT 0940)</td><td>Only <code>0xAE</code> throws the coin, where the host drew for <code>0x50</code> too; the clone takes the caster&rsquo;s HP before the coin, so a weakened caster left both halves on 1 HP in the port; the weakened caster also loses its MP.</td></tr>
-      <tr><td>Element Change <code>FUN_801F88EC</code> (PROT 0964)</td><td>Retail draws once and again only while the draw repeats the last roll; the host pre-drew 33 <code>rand()</code>s every cast.</td></tr>
-      <tr><td>Water Hazard <code>FUN_801F7298</code> (PROT 0956)</td><td>Retail draws each seat&rsquo;s damage and then its Venom before the next seat; the host rolled the whole row&rsquo;s damage first. The attack ring <code>FUN_801D8A88</code> / <code>FUN_801D8D00</code> matches.</td></tr>
-      <tr><td>Mushura chase (PROT 0915), Nighto (PROT 0907)</td><td>The chase trades its target with <code>rand() % 4 + 3</code> redrawn on a repeat, over all four monster seats, where the port drew once from the living ones; Nighto skips its resist throw for an immune target, where the host drew it. Water Hazard&rsquo;s monster leg sweeps the whole row; the port struck one seat and rolled nothing there.</td></tr>
-      <tr><td>Ozma&rsquo;s hit ladder (PROT 0934 arm <code>0x18</code>), Mule&rsquo;s wave (PROT 0929)</td><td>The arm draws its spray&rsquo;s six <code>rand()</code>s before the ladder rolls; the port drew them after, so every ladder hit rolled off other draws. Each ladder and wave roll is a whole <code>FUN_801DD0AC</code>, finisher included, but the port rolled it bare: no spell XP, no spirit. The fold also threw away what the pre-hits had banked. Mule&rsquo;s wave also walks fallen seats and clears their staged clip; the port skipped them. Every <code>FUN_801DD0AC</code> call site in <code>0903..0966</code> is now held to an owner that runs the finisher. Kiss of Death&rsquo;s arm 4 (PROT 0955) and the encounter counter&rsquo;s scene-entry top-up match.</td></tr>
-      <tr><td>Battle records (<code>FUN_800508DC</code>, the death arm&rsquo;s credit in <code>FUN_8004AD80</code>, the combo fold of <code>FUN_801E805C</code>)</td><td>None of the four records-page words had a writer in the port, so Knockouts, Monsters Defeated, Max Damage and Max Hits read <code>0</code> for ever. The cue walker bumps Knockouts on each character cry it reaches; a monster&rsquo;s death bumps the acting member&rsquo;s Monsters Defeated, the word once read as a magic-rank counter (<a href="../formats/save-record.html">save record</a>).</td></tr>
-      <tr><td>Casino coin counter <code>FUN_801F0ADC</code></td><td>Matches on the cells, cursor, hold, ceiling and sale, and on its two flag calls, which let the script that opened the counter tell a sale from a walk-off.</td></tr>
-      <tr><td>Separation driver <code>FUN_80051078</code></td><td>Retail gates each seat on its colour word <code>+0x04</code>, not HP: a fallen member still lying on the stage and a monster in its defeat fade push and are pushed, and a hidden body is not. It walks retail&rsquo;s seven seats, so a fifth monster at seat 7 is never separated; the port walked its own compacted slots.</td></tr>
-      <tr><td>Anim-rate restore <code>FUN_801E93C8</code></td><td>The gate and the latch clear match. It restores retail&rsquo;s seven seats, so a fifth monster keeps its rate; the port restored its own compacted slots, and its arts slow-motion slowed every actor where retail&rsquo;s arms walk the same seven.</td></tr>
-      <tr><td>Cast camera <code>FUN_801DC0A0</code></td><td>The shots and hand-offs match. The input builder sized a slot target with the party radius where retail reads the target&rsquo;s own node, and built a group from the monsters not hidden where the aim counts a monster by its colour word, so one faded out after death still pulled the centroid.</td></tr>
-      <tr><td>Camera-relative rotation <code>FUN_8001CF50</code></td><td>The port built its axis factors from rounded <code>f32</code> trigonometry where retail's <code>FUN_800461A4</code> / <code>FUN_8004629C</code> / <code>FUN_8004638C</code> read the truncated sine LUT through MVMVA: three cases in four were off, by up to four units of 4.12. It now builds from the LUT and matches.</td></tr>
-      <tr><td>The engine's register-file GTE</td><td><code>H</code>, <code>DQA</code> and <code>ZSF</code> read back raw where <code>cfc2</code> sign-extends; <code>MAC0</code> clamped where it keeps the low 32 bits; an <code>IR3</code> saturation raised FLAG bit 31, which the hardware leaves out.</td></tr>
-          <tr><td>Action state machine <code>FUN_801E295C</code>, run whole per state</td><td>The end-of-action sweep cleared only the ghost bits, where retail also clears the impact selector and, on a living actor or party seat, the render flag and capture byte. The Done band recomputed the turn order with nobody standing. The strike loop skipped its terminator on a pass that held a swing, and the Attack x2 refill demoted starters past the sixteenth entry. The cast band read a sentinel two bytes behind a low cursor, and the summon route left before the cursor stepped and opened for monsters.</td></tr>
-      <tr><td>Anim commit <code>FUN_8004AD80</code>, from its entry</td><td>The defeat cue stayed silent in a scripted fight with a second monster in the formation, where retail's gate opens on that formation cell.</td></tr>
-      <tr><td>World-only battle arms, through <code>world::arm_drivers</code></td><td>The Jette count had no port: once Jette and his clones are down, retail clears the formation's second cell, which silences the defeat cue and stops the bodies sinking. The fade's lone-fight latch was skipped behind a Seru absorb or a capture. The War God Icon's pair counter was never reset at the walk's arrival, so only a battle's first pair replayed; state <code>0x40</code> left a pass early without its target hold; <code>0x3E</code> never sent the spell plate out.</td></tr>
-      <tr><td>Field VM op <code>35 .. .. 07</code>, stepped by the real <code>World</code></td><td>The battle sound set is <code>-1</code> when the operand&rsquo;s high byte is <code>0xFF</code> and the signed operand otherwise; the port tested the low byte and stored it unsigned. No shipped operand tells them apart.</td></tr>
-      <tr><td>Field VM actor-lookup arms, on a second context and a seeded actor table</td><td>Every acquiring arm parks the caller too when it aims at the player, the <code>4C</code> acquires as much as the yields; the port parked it only on a yield. <code>43 02</code> arms no talk when a talker is missing, where the World collapsed the party and raised the lock anyway. The seat <code>4C 51</code> re-floors under the overworld byte as op <code>23</code> does.</td></tr>
-      <tr><td>List-order page <code>FUN_801DA2A0</code></td><td>Right and Left in one frame page forward and then back; the port took Right alone.</td></tr>
-      <tr><td>Save-panel slide <code>FUN_801E1C1C</code></td><td>On the title&rsquo;s Continue screen the card pills fade in on the pre-roll and the hand waits for them; the port drew both at once.</td></tr>
-      <tr><td>Save confirm, mode 3 of <code>FUN_801E1C1C</code>, with its text drawer run live</td><td>The question opens with four spaces (room for the block badge) and the <code>No</code> row carries two trailing blanks, each line centred whole; the port centred the bare words, the question 10 px left of retail and <code>No</code> 5 px right.</td></tr>
-</tbody>
+      <tr><td><a href="retail-kernel-differential-findings.html">Findings by routine</a></td><td>Routines compared a call, a frame or a session at a time, from the stat aggregator through Mule's arm 16 and the scene-init sweeps.</td></tr>
+      <tr><td><a href="retail-kernel-differential-cast-walks.html">The cast walks</a></td><td>The battle cue router, the slot-B stagers, the constant-scale arms, and the capture and summon casts walked pass by pass, each with its band shadow.</td></tr>
+      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The tick-body walk, both walks at frame steps above 1, and the records the casts spawn.</td></tr>
+    </tbody>
   </table>
   </div>
-  <p>Several routines matched on their first run, which is a finding too: the Magic list's probe <code>FUN_8003053C</code> (it greys a spell row and refuses its cast), the menu stat block behind the Status page, the Equip compare and the shop preview draw (<code>FUN_801CF5D0</code> / <code>FUN_801CF650</code>), the scene record dispatcher <code>FUN_8003BDE0</code> over every such record of every scene on the disc, the camera zone ramp <code>FUN_80037018</code>, and the field walk-regen tick <code>FUN_801D0B90</code> (the step counter, the HP / MP / AP Walk bumps with their clamps, a fallen member&rsquo;s bump, and the Incense window&rsquo;s wear-off edge). The battle cue router <code>FUN_8004FE5C</code>, the escape timer&rsquo;s HUD actor <code>FUN_801D2EBC</code> over whole countdowns, the death arm of <code>FUN_8004AD80</code> and the MP-cost leaf <code>FUN_80035394</code> match. The death arm's table test leaves out row <code>0xBF</code>, which holds the neighbouring table's <code>[9, 0]</code>: retail would add item <code>0</code> there and the port refuses it, and a second test holds that no shipped monster reaches such a row. The field follow camera's ease <code>FUN_801DB510</code>, its composer <code>FUN_801DAB90</code> and the focus edge clamp <code>FUN_801DAA50</code> match over generated parameter blocks of every camera mode. The overlay colour tween <code>FUN_801DDC20</code> took its ramp progress as a word where the bytes take a halfword, which only a negative delay no shipped script seats can reach; the SCUS fade actor's tick <code>FUN_80025000</code> matches, and so does a fade loaded through <code>FUN_80020B00</code> and played tens of thousands of frames past its end, except at a zero duration, where the loader's unguarded divide lands the fade on its target at once, and the port lands it there too. The battle overlay's two scans of a caster's spell list, the already-known Seru test and the summon return's &ldquo;No effect.&rdquo; pass, match but for a byte-wrapped compare no game reaches. Run over every distinct field-VM instruction on the disc for what it stores into its context, the VM wrote op <code>0x4B</code>'s keyframe count one byte off (<code>+0x6D</code> for <code>+0x6C</code>), kept the half-tile bit in op <code>0x23</code>'s tile bytes, and cleared the minigame warp's walk lock on the context running the script instead of on the player. Stepped on the real engine rather than an inert host, the seat op <code>4C 51</code> matches on every tile, the off-map hide box included, so the Rim Elm blackboard's tour parks the villagers round the map as retail does, and its re-seat brings them back.</p>
-<p>The per-art attack camera <code>FUN_801D71B8</code> and the framing cases of <code>FUN_801D5854</code> run against their ports in <code>attack_camera</code> and <code>battle_framing</code>: they found the art <code>0x1A</code> arms' target fade unported, case 7's midpoint truncating where retail floors, case 8's Normal and scripted-fight arms missing, and the far framing's box built over fallen seats. The HUD glide stepper, the ledge-hop probe, the typewriter count and the cast dispatchers match.</p>
-<p>With the GTE in, <code>MulMatrix</code> <code>FUN_8005B3A8</code>, the Euler builder <code>FUN_80026988</code>, the overworld curvature table <code>FUN_800271A8</code>, the drop shadow's grid <code>FUN_800460AC</code> and packets <code>FUN_8001C394</code>, and the billboard projector <code>FUN_800195A8</code> match their ports.</p>
-<p>The field-to-battle transition runs off the disc packet for packet. Its particle fields (<code>FUN_801CFDA0</code>, <code>FUN_801D0370</code>) rounded every per-frame step toward zero in the port, where retail&rsquo;s shift floors. Its tile shatter (<code>FUN_801D0D24</code>, <code>FUN_801D0E54</code>, through the SCUS dispatcher <code>FUN_80043390</code>) drew every flying tile at full brightness: a tile that has started to move dispatches on the depth-cue bank, which fades it toward black by its progress and drops a quad wholly off screen. The swirl&rsquo;s early submit <code>FUN_801D1A20</code> rides the same bank, linking each quad at its deepest corner, and drops an edge-on quad even double-sided. The late swirl, which retail draws through the shatter renderer, is not carried faithfully.</p>
-<p>The field camera build <code>FUN_800172C0</code> and its single-point <code>RTPS</code> <code>FUN_8003D368</code> match an integer port of the camera matrix. The framebuffer grab and the drop shadow had projected through the hosts&rsquo; floating-point view, which missed retail&rsquo;s screen point on nearly every point by a pixel, and by far more near the eye; both now project through the integer camera. The procedural mesh builder <code>FUN_80028158</code>, the field frame blender <code>FUN_8001BE80</code>, the camera-relative glide <code>FUN_80021248</code> / <code>FUN_8002149C</code> and the field-entry camera reset match.</p>
-<p>The battle weapon trail runs whole: the band emitter <code>FUN_800485BC</code> with the billboard projector live beneath it, its sweep driver and its trigger. The emitter keeps the projector&rsquo;s last corner, a view unit right and down of the control point, through the integer battle matrix, and the port projects through it too (the hosts&rsquo; floating-point view is a pixel off on about one point in twenty).</p>
-<p>The op-<code>0x45</code> camera mover&rsquo;s tick <code>FUN_801DC0BC</code> stores nine of its ten pairs: focus Y holds through a glide, where the port walked it to the beat&rsquo;s target, and the tick re-rolls the shake about the mover&rsquo;s own pose, which the port skipped. The arming routine works on halfwords. The tween builder and the shake match.</p>
-<p>The transition&rsquo;s seeders, run with the production environment, showed its sine and cosine tables swapped, so every particle and tile tumbled about the wrong axis and the swirl&rsquo;s rings were built transposed; the heading and the root were floating-point stand-ins for retail&rsquo;s bearing and root. All four seeders now match given the same draws, and the draws are the game&rsquo;s own: its one <code>rand()</code> stream, taken where the transition&rsquo;s setup finds it.</p>
-<p>The battle monster loader <code>FUN_80055468</code> uploads a whole <code>256 x 1</code> CLUT row, whose last sixteen entries are the page&rsquo;s first halfwords; the port wrote fifteen palettes. The party battle mesh&rsquo;s splice, post-pass and texture relocation, the TMD registrar, the sprite arm and the visible-tile crop&rsquo;s decoration pass <code>FUN_801F7088</code> match. The PsyQ <code>St</code> sector ring matches over generated movies, except that a header claiming zero chunks never completes its frame in retail.</p>
-<p>The anim-node cursor <code>FUN_80047430</code>, its readout ramps, the tint machine, the pose decoder <code>FUN_8004998C</code>, the walk among seated actors, the hop arc and the action effect stepper <code>FUN_801DEA50</code> run against their ports; the cursor differential found a Slowed idle under slow motion still advancing at a fraction retail drops.</p>
-<p>The battle side's frameless kernels run on their own too. The cast roll's scale stage <code>FUN_801DD864</code> matches over every seat pairing, both weaken bits, the Spirit stance and the summon body's magic level, but its products wrap at the word where the port saturated. The group aim <code>FUN_801DCEAC</code> floors a spread read back as a halfword, so a spread past <code>0x7FFF</code> takes the floor; the body colour pass <code>FUN_8004A908</code> scales a depth-cue channel over whole words where the port truncated to 16 bits. None of the three is in a staged fight's reach. The Seru learn, the magic-level line, the swing camera height, the popup ring, the cursor step and placement copies, the Super tail replace, the learned-art check, the monster install with both boost profiles, the dead-target redirect, the arts flash ramp, the cast-start cue, the attach swap, the chip marks, the arts pager, the cue-group expander, the target banner, the bolt ribbon with its generator, the near-camera ghost pass and the clip interpolator match on their first run.</p>
-<p>The field and menu side runs too. The CLUT-cell HSV writer <code>FUN_80019D50</code>, behind jou's pulsating flesh, repacks each texel with an add where the port used an or: under a white-blend amount below zero, which op <code>0x44</code>'s signed velocity can reach, a negative channel carries into its neighbour. Everything else matched on its first run: the system flag bank and the field VM's operand loaders, the actor node pool, the MAN record resolver over every scene, the pad's camera remap and wall-slide resolver, the walkability probe and the elevation lookup over every field map, the camera height ease, the floor-ladder oscillator, the eased move and their spawners, the camera-zone loader and re-query, the property-ramp pool, the morph envelope and clip cursor, the arc hop, the fog emitter and spawner, the world map's entry fade, the L1 map display, and the menu overlay's category check and preview mode.</p>
-<p>The sound driver's per-frame tier runs in the interpreter too: libsnd's <code>SsSeqCalc</code> <code>FUN_80062F98</code> with its tempo slide, volume slides, track end, transport arms, event decoder and delta-time pump; the voice chooser <code>FUN_80066B00</code>; the key-on volume chain <code>FUN_80067550</code>; the key-on and bend pitch; the SEQ slot release. The volume slides cached their pair unclamped where retail reads it back through the set's <code>0x7F</code> clamp, and the ascending fast arm wrapped a halfword where retail sums 32 bits.</p>
-<p>So do libsnd's per-voice walks, stood on one voice file with the port's sequencer: the note-off <code>FUN_8006688C</code>, the bend <code>FUN_80067C1C</code>, the CC7 / CC10 re-volume <code>FUN_8006861C</code>, the sequence-volume walk <code>FUN_80067E9C</code>, the flush's envelope read and silent history <code>FUN_80065BAC</code>, the explicit cue key-on <code>FUN_80065034</code> and the game's BGM pause <code>FUN_80026740</code>. Each run seats a random record file on both sides (notes of the sequence sounding or released, voices a cue took, records another sequence owns) and compares the shadow registers and dirty bits each walk writes with the port's voices. They agree; the two differences left are a second key-off of a voice already releasing and a pause that keys off a vsync sooner under a level already zero, neither audible.</p>
-<p>The slot-B stagers, the routine a module&rsquo;s parts reach through move-VM op <code>0x20</code>, run arm by arm off their images (<code>stager_spawns</code>, <code>stager_states</code>): every seat call, each seated part&rsquo;s buffer, the module image, the fades and the pool spawns. PROT 0959&rsquo;s arm 1 reaches arm 5&rsquo;s tail by <code>j 0x801F87A4</code> and seats two records the port left off; Spoon&rsquo;s and Steal&rsquo;s arm 1 spawn into the <code>efect.dat</code> pool, which no port carried; Gizam&rsquo;s arm 1 stores the creature&rsquo;s tint word <code>0x3FF00000</code>, which the port dropped; and Evil Seru Magic&rsquo;s stager arm 4 opens on Juggernaut&rsquo;s salmon flash and camera shake, which its host never raised.</p>
-<p>The capture-class cameras (<code>capture_cameras</code>) run every ported director&rsquo;s body pass by pass, comparing each pass&rsquo;s tween builder call, countdown word and hold. Water Hazard&rsquo;s and Mystic Circle&rsquo;s arm 0 turn the caster onto its target before framing it; Melt Spray&rsquo;s and Chaos Flare&rsquo;s arm 2 turn on the victim&rsquo;s display pair; Stone Circle&rsquo;s arm 1 cuts to the origin. Dead End Crisis&rsquo;s arm-0 line-up and its restore now have a port and a differential of their own (<code>dead_end_crisis</code>), as does Juggernaut&rsquo;s stager arm 7, which fans the Dark Eclipse rays off three <code>rand()</code>s.</p>
-<p>The walk resets the frame&rsquo;s primitive cursor <code>0x1F8003A0</code> every pass, as the frame does; left to run, a body&rsquo;s sprites walked it through RAM until it rewrote the spell table Death Game&rsquo;s seating reads. Water Hazard&rsquo;s <code>0xFF</code> arm shows seats <code>0..6</code> with HP, where the port showed the caster on any seat, so a seat-7 caster lost its <code>+0x21C = 9</code>. Death Game&rsquo;s heal caps and pick-timer clamp, Stone Circle&rsquo;s sweep, Steal&rsquo;s thief voices and Water Column&rsquo;s hit clamp and settle tail all match.</p>
-<p>The phase-chain tick bodies (<code>chain_ticks</code>) run from arm 0 to their Done against the port&rsquo;s whole pass: the chain runner, the camera director on every pass, the caster pre-pass and the party-row and hit rates, over the whole context and all eight records less the bytes another owner writes. Dead End Crisis&rsquo;s arm 5 holds the party at rate 2 where the port froze it, which stalled the engine&rsquo;s Done band for some 1800 ticks after Final Crisis; Genocidal Cannon slows its struck seats; Megaton Press freezes a victim on its <code>+0x1F2</code> clip; Hyper Lightning&rsquo;s arm 7 left a pass late; and a replayed caster&rsquo;s return to idle belongs to the runner. The summon tick bodies&rsquo; phase walks match but for Water Crystals, whose arm 5 is terminal.</p>
-<p>The Spikefish flute&rsquo;s flee (PROT 0925, arm 8), run over random party rows, divides each member&rsquo;s <code>x</code> and <code>z</code> toward zero where the run band&rsquo;s escape shifts them down; the port shared the run band&rsquo;s shifts, so a member at a negative odd <code>x</code> ran from a spot one unit off. The TMD renderer <code>FUN_8002735C</code> runs again with its clip live and its packet call hooked, each ring held against <code>far_arm_mesh</code>: a flat object is one colour throughout, so the test poisons the corner records ahead of the shape arms that would otherwise hide a skipped store. The Auto assembler&rsquo;s Noa tier floor bars a pick only on gauges past 140, which a test of its own now draws.</p>
-<p>The summon walks run every body at frame steps 1 to 4, the steps a console&rsquo;s battle CD timing and the engine&rsquo;s own clock reach. They found Aluru and Barra letting the cast go on a dead victim&rsquo;s down clip where retail waits for its fade to end, Ozma&rsquo;s camera shake flipping once every four vsyncs where retail flips it every battle frame, and Puera sinking and placing its creature short of retail on a long frame. A third run of each body takes the damage wrapper <code>FUN_801DD0AC</code> live on both sides and compares the spirit gauge and spell XP each hit earns: Mushura&rsquo;s chase earned three times retail&rsquo;s spell XP (the XP tail reads the creature&rsquo;s target byte, not the spell&rsquo;s shape), and the bodies that roll inside their tick wrote their seats back over each roll&rsquo;s spirit fill. V-Windhash&rsquo;s hit, run beside the band&rsquo;s fold, found a Stone bit the ailment tracker did not hold letting a cast through to a petrified seat.</p>
-<p>The LZS decoder <code>FUN_8001A55C</code> matches over every container section on the disc. The SCUS root <code>FUN_8005AF0C</code> under the fishing lure counted a negative input's leading zeros where the GTE's <code>LZCR</code> counts leading ones. The field animator's sampler and angle lerp, the <code>"ME"</code> art-animation reader and codec, the VDF morph, the MAN section-0 carve and motion-script installer, the slot machine's LCG, landing search and marquee, the fishing prize gate, the coin counter's panel, the publisher-logo quads and the mode table's handlers match.</p>
-<p>The battle routines too large to run whole run arm by arm. The Triangle arts-list driver <code>FUN_801D3444</code> latches its <em>View Hyper Arts list</em> caption, and the latch keeps it up while a list closed just before the entry ended slides out, and the port draws it. The after-image walk <code>FUN_80049348</code> divides by the anim rate with no guard, so a frozen actor casts no ghost, and a monster at rate <code>1</code> samples depth <code>16</code> where the port clamped to <code>15</code>. The damage finisher <code>FUN_801DDB30</code>, called on its own with the two rolls, matches on the value, the Stone nullify, the strip, the rumble and the summon XP, but its Spirit fill caps a halfword, so a big hit on a tiny max HP can wrap the gauge under the cap. The Final Heal sweep <code>FUN_801E6968</code> keeps the ability bit when no Lost Grail was spent; the multi-cast readout <code>FUN_801E805C</code> draws a five-digit row's cells fourteen rows tall; the result build <code>FUN_801D84C0</code> publishes one buffer into two placement records. The side-band tick, the battle floor's grid with every packet, the per-actor draw, the per-hit numeral and the arts-entry chip build match.</p>
-<p>The menu side runs through a window-VM harness: the interpreter <code>FUN_801D6628</code> with its SCUS window-list helpers live, every program the menu overlay holds chained at random, the whole list compared node by node. The port's window model created windows with the wrong style byte, never computed the screen edge a window slides in from, and closed a sliding window from frame 0 where retail reverses the slide. With the helpers live, the small sub-screens that wait on them run frame by frame: the pause menu's ready check stepped on Left and Right and stopped at the ends, where retail wraps two rows on Up and Down and tests confirm before any move. The casino prize counter <code>FUN_801DC1CC</code> commits a redeem on the frame after Yes, which the port did on the press itself, and the menu's decimal writers <code>FUN_80034B78</code> / <code>FUN_80034E4C</code> print a value wider than its field digit by digit from the pen, where six copies in the port stacked the overflow on one cell or cut it to the field.</p>
-<p>A second pass over the field side. The move VM <code>FUN_80023070</code>, run over random programs, does not end a frame on an opcode past <code>0x46</code> or on <code>0x0B</code>: both land on the loop's epilogue, which skips the word by the width the previous opcode left behind, where the port stopped the frame or spun. Op <code>0x46</code> stores three words where the port wrote two halfwords. Its overlay escape <code>FUN_801D362C</code>, every sub-op against a host answering each global from the same RAM, saves and restores the 8-byte position vector, pad halfword included, where the port carried a different word in that slot; the Bezier it calls splits each weight into whole and fraction in 32-bit words, which the port now transcribes. The property-ramp ticker walks its ramps in install order, so the newer of two ramps on one value stands; the port walked slot order. The motion VM's player box and wander fan, the party-table rebuild that seats Terra, the field actor cull and the sub-area window rebuild over every field map match.</p>
-<p>The field side's leftovers. The fog pass <code>FUN_8003F348</code> / <code>FUN_8003F3FC</code> / <code>FUN_8003F86C</code>, run record for record and packet for packet, now projects through the integer camera: through the floating-point view fewer than one sheet in twenty landed on retail&rsquo;s corners, a particle behind the eye was dropped where retail draws its saturated corners, and the overworld&rsquo;s cull test bent all three corners where retail bends one; on the integer view a <code>map01</code> capture&rsquo;s 104 sheets are 103 exact, against 6 through the floating-point view. The battle effect pool (<code>FUN_801DE914</code>, <code>FUN_801DFDF0</code>, <code>FUN_801E0080</code>) writes an effect&rsquo;s random spawn offsets into the shared script, so a second spawn re-deals an earlier one&rsquo;s children, and stands still once the battle-end byte is down; the port kept the offsets per spawn and kept walking. Of the PROT 0900 screen widgets, the image panel draws its targets, so a zero-length move shows at once where the port kept the old position, and the scripted sprite tests its opcode byte only on entry. The entity tick <code>FUN_801DA51C</code> blocks the player&rsquo;s movement during an activation, not its own, and hands the encounter roll the BGM poller&rsquo;s answer. The move VM&rsquo;s sub-op <code>0x29</code> writes and ramps a rung of the floor-height ladder, which the engine had stored where nothing read it. The mask, the letterbox and the shared tween match on their first run.</p>
-<p>A pass over the menus and the save path. The shop&rsquo;s quantity spinner <code>FUN_801DBC5C</code> re-arms its list result on the frame it settles, so that frame never routes; the port routed on whatever the word held. The mode select&rsquo;s Buy row clears only the staged item, quantity and list result, not the staged slot. The sprite-descriptor dispatcher <code>FUN_800198E0</code> ends every upload by recording the texpage&rsquo;s CLUT row in the table at <code>0x8007BEC0</code>, which the port skipped, and wraps its strip width at 16 bits where the port saturated. The slot add <code>FUN_80042FE8</code> refuses a slot past the window&rsquo;s end; the first-live-monster scan <code>FUN_801DB8B4</code> falls through to the fifth monster&rsquo;s seat. The save composer <code>FUN_801E1934</code>, the equip applier <code>FUN_801E5A08</code>, the root picker, the Use list, the notify window, the Options popup, the card drivers, the list-row resolvers and the cold reset match on their first run.</p>
 
-<p>The STR overlay runs from frame bytes to the MDEC word list. Its Iki converter <code>FUN_801D0378</code> and the table&rsquo;s LZSS <code>FUN_801D0604</code> match the port word for word over frames of all six movies; the port&rsquo;s decoder now goes through that list and a separate MDEC stage, as retail does, with the pixels unchanged. The STRv2 decoder <code>FUN_801D070C</code>, one-shot and resumed in chunks, its table unpacker, the play loop&rsquo;s context, frame poll and slice callback, the stream open and frame pump over the nine retail cutscene slots, and the MDEC sync routines match.</p>
-<p>So do a set of system and render leaves: the boot SPU-base seeder, the fade ramp step, the rumble actuator, the scene-name sync, the prompt line counter, the gouraud colour spread, the display mirror, the battle intro&rsquo;s style pick and quad builder, the CLUT-walk shimmer stepper, the placement spawner&rsquo;s model-bank select, the field-load entry step, the sustained-cue teardown and the battle XA seek-ahead.</p>
-<p>The move-FX streak ribbon <code>FUN_801E1D98</code> grows its first segment above the bottom quad whatever the baseline: the chain loop is a <code>do</code>-<code>while</code>, and the port tested first, so a ribbon whose bottom quad sat at the screen top drew one segment short. Its single-quad sibling, the cast colour wash, Swordie&rsquo;s split panels and slash streak, and Deadly Rain, run frame after frame on the real GTE, match.</p>
+  <h3 id="findings-by-routine">Findings by routine</h3>
+  <p>The <a href="retail-kernel-differential-findings.html">first page</a> has one entry per routine, grouped by the part of the game the routine belongs to:</p>
+  <ul class="bullets cols-2">
+    <li><a href="retail-kernel-differential-findings.html#stats-and-rewards">Stats, level-ups and battle rewards</a></li>
+    <li><a href="retail-kernel-differential-findings.html#round-and-turn-order">The round, the turn order and the pickers</a></li>
+    <li><a href="retail-kernel-differential-findings.html#hits-and-actions">Hits, the action state machine, animation</a></li>
+    <li><a href="retail-kernel-differential-findings.html#status-and-guards">Status words, ailments and guards</a></li>
+    <li><a href="retail-kernel-differential-findings.html#casts-and-items-in-battle">Items in battle, casts, enemy specials</a></li>
+    <li><a href="retail-kernel-differential-findings.html#arts-and-auto">Arts, the queue builder and Auto</a></li>
+    <li><a href="retail-kernel-differential-findings.html#items-menus-shops">Items, the bag, menus and shops</a></li>
+    <li><a href="retail-kernel-differential-findings.html#minigames">Minigames</a></li>
+    <li><a href="retail-kernel-differential-findings.html#field">Field: movement, scripts, scene setup</a></li>
+    <li><a href="retail-kernel-differential-findings.html#sound-and-text">Sound, dialog and text</a></li>
+  </ul>
+  <p>Three of its entries show the range of what a run turns up:</p>
+  <ul class="bullets">
+    <li><strong>A rule with no port.</strong> The <a href="retail-kernel-differential-findings.html#passive-sweep-party-walk">party walk of the per-frame actor pass</a> <code>FUN_8004CE2C</code> had none, so a Poison, Curse or Numb Guard stopped nothing that reached the status word by a melee arm, an enemy special or a cast.</li>
+    <li><strong>A table one unit off.</strong> The <a href="retail-kernel-differential-findings.html#bearing-arctan-table">bearing</a> <code>FUN_80019B28</code> disagreed on about half of all inputs by one unit, because the port rounded the arctan table at <code>0x8006F4C8</code> where the retail table truncates.</li>
+    <li><strong>A draw in the wrong order.</strong> The <a href="retail-kernel-differential-findings.html#spoils-arm">spoils arm</a> of <code>FUN_8004E568</code> draws its level-ups' <code>rand()</code> ahead of the drop walk, and the port drew them in the other order, so a level-up changed which item dropped.</li>
+  </ul>
 
-<p>A pass over the format readers and the cast band. The battle-stage stream walker <code>FUN_8001FE70</code> copies its lead chunk whole and type-tests only the chunks after it, so a lead of type <code>0x02</code> does not end the walk, where the port&rsquo;s walk stopped on it. The boot loader&rsquo;s PROT TOC read, the CDNAME table loader, the scene-entry script install over every field scene, the New Game seed, the container walkers, the capture-class trampolines, the single-target Curse, the clip morph and the battle-texture upload match on their first run.</p>
-<p>The Throw Out confirm window <code>FUN_801D1B20</code> showed the port drawing the bag count and the first prompt line after the item name. Retail seats both at <code>WX + 8 + name[0] * 12</code>, the name's first byte read as a glyph count, which on this disc is hundreds of pixels right of the screen; the port keeps its visible layout on purpose and carries retail's seat as the kernel the test drives. The shop's root window <code>FUN_801D4868</code> showed the picker's hand two pixels above the pen line retail opens it on, and the text expander <code>FUN_80036514</code> showed two passes folded into one. The line renderer <code>FUN_80036888</code>, the cursor sprite <code>FUN_8002B994</code>, the save info panel <code>FUN_801E08D8</code> and the memory-card layer, its BIOS calls hooked and scripted, run against their ports.</p>
-<p>The Status page's Magic list showed the port drawing every row white while a spell is latched for an exchange, where retail greys the others, and both list pages' empty-list line sitting <code>0x13</code> px low. The dev menu's list picker <code>FUN_801ECA08</code> showed the port running its row action on cancel; retail runs it on confirm. The Moves page, the shop list hand, the sell panel and the game-over letter stager match.</p>
-<p>The Equip screen&rsquo;s candidate step <code>FUN_801D9C14</code>, run one frame per candidate row with the stat aggregator live, showed the stat-compare panel&rsquo;s trial values summed off the record as it stood, where retail runs the aggregator over the trial first: an accessory&rsquo;s HP, MP or stat boost never showed as a rise. The Remove row staged <code>0</code> where retail stages <code>-1</code>, and the last of a stack taken by an equip left an empty-count stack in the bag where retail empties the slot. Retail&rsquo;s own trial lowers a current HP or MP above the trial maximum and never raises it back, so hovering a candidate that lowers a maximum clips it; the port previews on copies and does not. The shop&rsquo;s party column <code>FUN_801D4C28</code> and the commit log&rsquo;s launch leaf match.</p>
-<p>The Items screen&rsquo;s apply screens <code>FUN_801D8308</code> and <code>FUN_801D7FF8</code>, run from the confirm through the item applier, the bag and the exit timer against the port&rsquo;s Items session, showed the port&rsquo;s target confirm testing only that the member was alive. Retail asks the action validator, so the port spent a healing item on a member at full HP, accepted any member for a Hyper-Art book, and refused a book&rsquo;s owner while down. The records, the bag and where the screen lands afterwards match.</p>
-<p>Baka Fighter&rsquo;s developer keyframe editor <code>FUN_801D4FC8</code>, run a tick at a time over its globals, both actors and an action table, showed the port&rsquo;s model of it wrong three ways: it installed or removed a keyframe whenever the frame cursor moved, where retail does so only when the edit flag changes across a dev menu that ships as an empty stub, so never; it wrapped the action cursor at the fighter cursor&rsquo;s bound; and it reset the frame cursor one step late. No shipped play reaches the editor. The run-to-next-text helper <code>FUN_8003CF7C</code>, the master frame driver <code>FUN_80016444</code>&rsquo;s pass plan, the <code>READ INIT</code> body <code>FUN_801CE9C0</code> (whose CLUT row sets two of its sixteen entries and takes the rest from the routine&rsquo;s uninitialised stack) and the animated-mesh renderer <code>FUN_8001B964</code> posing a sprite-arm node&rsquo;s parts match.</p>
-<p>The front end&rsquo;s tick <code>FUN_801DD35C</code>, run over every sub-mode with the card driver&rsquo;s words dealt at random, showed the port&rsquo;s model of its card screens wrong in most handlers: the card check&rsquo;s two arms swapped, the main menu stepping the title&rsquo;s row counter instead of its own, the grid keeping a Load on the grid, the format operation without its phases, and an epilogue that returned early on any second argument, which is how the pause menu&rsquo;s Load and Save call it. A Continue whose save has story flag <code>0x1A</code> set raises the debug-mode word <code>0x8007B98C</code>; the engine never does. The list kernel <code>FUN_80032A44</code> takes one direction a frame, where the port took every pressed bit in turn; the dev menu&rsquo;s camera row snaps every frame it holds follow on; the window emitter draws nothing for a zero-by-zero rect. The shop buy, Goods and landmark lists, the typewriter count&rsquo;s name substitutions and the dev row readouts match.</p>
-<p>The command flow <code>FUN_801D0748</code>, run a pass at a time over generated pad words for each prompt, the attack and magic target cursors, the armed round and the glide gate, showed the port testing the arms of a surface in an order of its own. A refused ring arm fell through to a diagonal&rsquo;s second arm, so a cursed member&rsquo;s Right-and-Down committed Spirit. A direction on the lit arm stopped the cross-button entry&rsquo;s highlight walk where retail passes on to the next, and a Cross on the flee confirm did nothing under that entry. Cancelling the attack target cursor went back to the ring where retail returns to the <code>Auto | Command</code> prompt. Every target cursor ignored the Up or Down that commits under the directional entry, and the magic window&rsquo;s party cursor skipped downed members where retail stops on every seat. The monster picker skipped the recent-target ring for monsters <code>0x97</code> / <code>0x98</code> under a <code>0x380</code> status and aimed Koru&rsquo;s mode-3 cast at an engine seat where retail names the first monster seat. The spoils arm showed the Crimson Book&rsquo;s EXP Boost unported: retail credits the member&rsquo;s share twice.</p>
-<p>The window content builder&rsquo;s armament and spell lists match the equip session and both Magic screens; the armament walk and its stat sort are now one kernel. The window walk <code>FUN_80031D00</code>&rsquo;s number records drop a figure&rsquo;s interior zeros above its field when it is wider than the field. The Status pager in <code>FUN_801DA2A0</code> turns Left and then Right on one frame, so pressing both changes nothing; the port took Left alone. Retail reopens Status on the page it last showed; the port opens it on the first.</p>
-<p>The dialog pager's frames between two boxes showed a box drawn at three rows on the press that ends it, where retail keeps the row count op <code>4C E0</code> set for that frame, and no box at all on the next frame, where retail draws the empty box at full height before it collapses. The battle HUD's blue and gold plate runs match the port's tiles sprite for sprite.</p>
-<p>The arts entry's end into the target cursor slides the four direction chips and the AP plate off the right edge over sixteen frames; the port dropped the chips on the confirm and kept the plate up under the cursor.</p>
-<p>The effect-script stepper <code>FUN_801DEA50</code>, run through its terminator from a seated <code>World</code>, found the direct-form terminator <code>0xFF</code> spawning the move record&rsquo;s launch list, which retail spawns for the table form <code>0x7F</code> alone: nine shipped monster clips end on <code>0xFF</code>, so their moves drew a burst of effects retail never draws. The homing seed left out the caster where retail leaves out the acting seat. The Done band&rsquo;s audio duck brought the battle theme back from a summon at one unit a vsync where retail adds two and then restores the level outright when the band ends. libsnd&rsquo;s monaural fold, compared as sound, the floor part&rsquo;s pad jolt and the per-art camera&rsquo;s gates agree with the port.</p>
-<p>The game&rsquo;s sound-source close <code>FUN_80026520</code>, run over random voice files, showed that a track change silences the outgoing score: <code>SsSeqClose</code> opens with the sequence-volume walk at level zero, so every voice the score owns goes to silence, release tails included, where the port only keyed its notes off and let the tails ring under the next track. The whole turn picker, seated in the execution band, showed a party member&rsquo;s command re-aimed off a fallen target at the pick, a Done band before the dispatch and whatever the member&rsquo;s status, and the monster roll taken over the formation&rsquo;s seated count rather than the actor table&rsquo;s rows: both had moved the battle&rsquo;s random stream. The Done band&rsquo;s teardown, seated with the string total, showed the combo cluster gliding out on the pass a level-up banner skip leaves the band, which the HUD had missed.</p>
+  <h3 id="the-cast-walks">The cast walks</h3>
+  <p>A cast module is one of the small overlays, PROT entries <code>0903..0966</code>, that each hold one summon or special attack. The <a href="retail-kernel-differential-cast-walks.html">second page</a> holds the runs that take such a module's routines arm by arm and pass by pass, together with the battle cue router and the animation cue walker. Its capture and summon walks each run a <em>band shadow</em> beside retail: an engine <code>World</code> seated off the same actor records and stepped while the walk follows retail's phase, so every layer that writes a seat is in the comparison.</p>
+
+  <h3 id="the-tick-body-walk">The tick-body walk</h3>
+  <p>A summon's tick body is the routine the battle re-enters every pass while the cast plays. <code>cast_theeder</code>'s walk runs a tick body from arm 0 to its end beside the port's module half (<code>World::drive_summon_module_pass</code>) on retail's phase, like the summon walk, and adds what that walk holds still: mirrored layouts, a group run and a single-seat run with a monster fallen and one Stoned, and waits that are made to hold.</p>
+  <p>After each pass the port's phase, the shot it builds, every seat's colour word, render flag, status word and HP, and each monster's staged reaction and facing must match. Over PROT 0904 (Theeder) and 0906 (Gizam) it found, among others, Theeder's strike word <code>0x3FF00000</code> stored as <code>0x03FF0000</code>. The entry is <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">on the third page</a>.</p>
+
+  <h3 id="both-walks-at-frame-steps-above-1">Both walks at frame steps above 1</h3>
+  <p>A console's battle CD timing runs battle frames of 2 vsyncs and more, so both walks run every body at frame steps 1, 2, 3 and 4. What only shows above step 1 are places where a port written in one-vsync ticks does per tick what retail does once a pass: a gate that tests its word once ahead of its drain, a shot aimed on the word the pass opened on, a store retail makes by the whole <code>scalar * delta</code> in one pass.</p>
+  <p>The list of what the walks found there, arm by arm, is <a href="retail-kernel-differential-frame-steps.html#both-walks-at-frame-steps-above-1">on the third page</a>, with the records the casts spawn.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
+    <a href="retail-kernel-differential-findings.html">Findings by routine</a>
+    <a href="retail-kernel-differential-cast-walks.html">The cast walks</a>
+    <a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a>
     <a href="measuring-parity.html">Measuring against retail</a>
     <a href="verification-ladder.html">The verification ladder</a>
+    <a href="execution-census.html">Execution census</a>
     <a href="retail-compare.html">Retail comparison corpus</a>
     <a href="recomp-differential.html">Recomp differential</a>
     <a href="port-catalog.html">Port catalog</a>
