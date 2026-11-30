@@ -2324,7 +2324,10 @@ frame by frame ([the cost model on retail's trajectory](../tooling/cast-sequence
 a plain film reads retail's step on `.968` of the arts frames against the line's `.971` and on
 `.990` of the strikes' against `.991`, the enemy casts' on `.943` against `.942` and the Seru films'
 on `.983` on both. So it stays opt-in: what
-blocks it now is the arts' and strikes' step, not Cort's strike.
+blocks it now is the arts' and strikes' step, not Cort's strike. On retail's own trajectory the two
+pricings miss the same passes; the plain loss is five films (Tri-Somersault, Heaven's Drop and
+Dragon Fangs, Warhalf's and Gilium's strikes) whose step parts from retail's at the same pass on
+both and stays apart longer on the derived one.
 
 **The three opt-in terms under the derived pricing.** The `"ME"` decode and the walker's
 branches are the derived pricing's own terms (`derived_cost::me_decode_cycles`,
