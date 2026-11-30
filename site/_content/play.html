@@ -4088,7 +4088,7 @@ div.play-vis-head { cursor: default; }
     try { on = rt.play_focus_loss_pauses(); } catch (e) { on = false; }
     if (!on) return;
     view.focusPaused = true;
-    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Paused: click the game to play');
+    if (typeof window.__playShowNotice === 'function') window.__playShowNotice('Paused: click the game to play', true);
   });
   window.addEventListener('focus', () => {
     if (!view || !view.focusPaused) return;
@@ -4832,12 +4832,15 @@ div.play-vis-head { cursor: default; }
   let noticeTimer = 0;
   /* Show `text` on the notice line for the native window's
    * `NOTICE_DURATION`-like span. */
-  window.__playShowNotice = (text) => {
+  /* `hold`: the notice stays up until the next one replaces it (the
+   * *Pause when not focused* line, which the native window re-shows every
+   * frame it holds the world). */
+  window.__playShowNotice = (text, hold) => {
     if (!noticeEl) return;
     noticeEl.textContent = text;
     noticeEl.classList.remove('is-hidden');
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => noticeEl.classList.add('is-hidden'), 2500);
+    if (!hold) noticeTimer = setTimeout(() => noticeEl.classList.add('is-hidden'), 2500);
   };
   /* List the host hotkeys in the Controls card from the engine's table, so
    * the page names every key the native window binds (F1 diagnostics, F2
