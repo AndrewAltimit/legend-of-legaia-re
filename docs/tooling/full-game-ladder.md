@@ -2156,6 +2156,19 @@ the bag and its own spell list give it:
   HP is: Koru's 20000 is ten times a 1891-HP Gala but not a 2080-HP one in
   a Life Ring, and a party that measured the race by HP alone typed short
   strings into it and lost six times.
+- **The duellist walks in full.** At the door of a staged fight on the
+  stretch to `nivora_late` the hand tops a party under nineteen twentieths
+  up to full from the bag, whatever reserve the walk was holding for the
+  boss: Che's duel is about thirty rounds out of one member's HP, and a Gala
+  met at 1305 of 1818 (the road had spent her HP, and the bag sat at its
+  boss reserve) fell with 470 of Che's 12000 left.
+- **A kill waits a round it might come second in.** The finishing blow
+  goes ahead of every heal and stance, except in a solo duel whose bag can
+  still heal, on a round whose Delilas special is due or with the member at
+  no more than the foe's worst round so far. The foe can act first, and a
+  duellist has nobody behind it: Gala met Che at 681 HP left with 1017 of her
+  own, swung into the special unguarded (797 off her, her string dealt
+  nothing), swung again at 220, and Che's plain hit came first.
 - **Spells before the bag.** Under three fifths of its HP it casts the
   healing spell it knows that restores the most and that it can pay for
   (Spoon, 270 HP for 45 MP, for all three duellists), and opens the bag once

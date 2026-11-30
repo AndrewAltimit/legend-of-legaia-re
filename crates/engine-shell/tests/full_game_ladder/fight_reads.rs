@@ -199,9 +199,30 @@ pub(super) fn finishing_blow(w: &legaia_engine_core::world::World, actor: u8) ->
     }
 }
 
-/// Whether `actor`'s turn goes on damage alone: the [`finishing_blow`].
+/// Whether `actor`'s turn goes on damage alone: the [`finishing_blow`],
+/// unless a lone duellist with heals in the bag would swing into a round it
+/// may not live through ([`duel_kill_unsafe`]).
 pub(super) fn going_for_the_kill(w: &legaia_engine_core::world::World, actor: u8) -> bool {
-    finishing_blow(w, actor)
+    finishing_blow(w, actor) && !duel_kill_unsafe(w, actor)
+}
+
+/// A solo duel's kill that waits a round: the bag can still heal, and either
+/// a Delilas special is due ([`delilas_special_due`]) or the member holds no
+/// more than the foe's worst round so far ([`BIGGEST_HIT`]). The foe can act
+/// first, and in a duel nobody stands behind the member: a round spent on the
+/// stance or the bag costs one round, a swing that comes second costs the
+/// fight. Gala met Che Delilas at 681 HP left on it with 1017 of her 1818,
+/// swung into the special unguarded (797 off her, her string dealt nothing),
+/// then swung again at 220 and Che's plain hit came first.
+pub(super) fn duel_kill_unsafe(w: &legaia_engine_core::world::World, actor: u8) -> bool {
+    if !solo_duel(w) || !bag_can_heal(w) {
+        return false;
+    }
+    let hp = projected_hp(w)
+        .get(usize::from(actor))
+        .copied()
+        .unwrap_or(0);
+    delilas_special_due(w) || hp <= BIGGEST_HIT.with(std::cell::Cell::get)
 }
 
 /// Whether the coming round is the foe's heavy one, read off its cadence the

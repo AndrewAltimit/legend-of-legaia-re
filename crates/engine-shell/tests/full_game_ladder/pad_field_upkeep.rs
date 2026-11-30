@@ -2118,6 +2118,16 @@ pub(super) fn pad_ready(session: &mut NativeSession) -> Result<Option<String>, S
     if party_mp_permille(session) < 600 {
         pad_field_restore(session, 900, true);
     }
+    // Nivora's duels are fought by one member out of its own HP, the
+    // first against Che Delilas for about thirty rounds: the duellist walks
+    // in full. Met at 1305 of 1818 (the road had spent Gala's HP and the bag
+    // sat at its boss reserve, so nothing topped her up), seed 8's Gala fell
+    // with 470 of 12000 left on Che; its reload, met full, won.
+    if continuous::STRETCH_TO.with(|t| t.borrow().as_str() == "nivora_late")
+        && party_hp_permille(session) < 950
+    {
+        pad_field_heal(session, 1000);
+    }
     // A rest close by is free; the bag is for the fight, and is opened
     // before it only by a party under three fifths.
     if party_hp_permille(session) < 900
