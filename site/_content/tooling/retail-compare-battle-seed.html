@@ -147,7 +147,7 @@
 
 <section class="doc-section" id="where-the-combatants-stand">
   <h2>Where the combatants stand</h2>
-  <p>Retail walks nobody home after an action (<a href="../subsystems/battle-action.html">the action state machine</a>), so a capture of a running fight stands its combatants wherever earlier rounds left them. <code>zora_glare_petrify_pre</code>&rsquo;s Zora casts from <code>(649, -47)</code>, beside the party, and the Delilas duels&rsquo; monsters stand at the party&rsquo;s row.</p>
+  <p>Retail walks nobody home after an action (<a href="../subsystems/battle-action.html#where-an-action-leaves-its-combatants">the action state machine</a>), so a capture of a running fight stands its combatants wherever earlier rounds left them. <code>zora_glare_petrify_pre</code>&rsquo;s Zora casts from <code>(649, -47)</code>, beside the party, and the Delilas duels&rsquo; monsters stand at the party&rsquo;s row.</p>
   <p>Every framing case aims at those positions - case 6 on a caster, case 0 on a member, case 9&rsquo;s formation box - so the seed has to stand the engine&rsquo;s combatants on them. The parts below take one piece of a combatant&rsquo;s standing each: its ground, the ground the displayed frame drew, its after-images, its heading and its defeat tint.</p>
   <h3 id="ba-ground">Ground</h3>
   <p>The first battle tick places every combatant on its captured live pair <code>+0x34</code> / <code>+0x38</code> (<code>RetailBattle::seeded_ground</code>, carried as the <code>:x:z</code> tail of each <code>LEGAIA_BATTLE_BARS</code> entry). This happens on every plan but an opening capture, which is sampled before any round ran.</p>
