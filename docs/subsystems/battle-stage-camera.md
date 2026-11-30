@@ -3840,13 +3840,32 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   a stage module's camera), or a step of `480` angle units, `1800` TR units or
   `480` focus units in one frame (`present::CUT_*`). Across the film sets the
   ease-out's opening steps run under about `450` angle units, and the cast
-  modules' cuts from `512` up. A body moved `1024` units or turned `1024`
-  in a frame was placed, not moved, and lands too, pose and all; so does a
-  body with any part that moved `512` units or turned `1024`, whole, so no
-  limb lands ahead of the rest. The first frames of a battle draw live.
-- A part's turn is measured from the nearer of the frame before's two Euler
-  forms (`present::carry_pose_back`). `(x, y, z)` and `(x + 0x800, 0x800 - y,
-  z + 0x800)` are the same `Rz·Ry·Rx` turn, and the pose decoder's Euler-flip
+  modules' cuts from `512` up. A cut lands every body with the camera, pose
+  and all: the new shot opens on the bodies where they stand.
+- A body moved `1024` units or turned `1024` in a frame was placed, not
+  moved, and lands, pose and all; so does a body with any part that moved
+  `512` units, root and pose together. So does every body the formation
+  recentre moved: the action seed's `FUN_801EFE44` puts an Attack's target
+  on the stage origin and adds one vector to every combatant in one pass
+  (`867` units on map02's three-on-one), and a step of at least `64` units
+  that two bodies share to the unit is that recentre (`present::formation_shift`).
+  Drawn on the line, the whole formation slid across the floor for a frame
+  as the attacker's turn opened. The first frames of a battle draw live.
+- A part's rotation steps along the short arc between the two orientations
+  (`present::slerp_pose_back`: quaternion interpolation of the `Rz·Ry·Rx`
+  turn, written back on the 12-bit grid); its translation steps on the line.
+  An art chain throws the body through a quarter turn between one clip's last
+  frame and the next clip's first (Vahn's root part turns about `1100` units
+  from clip `15` to clip `14`), and spin kicks turn a hand up to `1730` units
+  a frame inside a clip. Stepped per Euler axis, every such turn past `1024`
+  landed the whole body while its root still stepped, so the drawn body was
+  the new pose at the old spot for a vsync, `130` units off the place
+  either frame stood. Only a part turned `1792` units or more (near a half
+  turn, where the short arc may not be the turn the clip meant) draws its
+  landed orientation, alone; its translation and the rest of the body still
+  step.
+- The short arc needs no Euler bookkeeping. `(x, y, z)` and `(x + 0x800,
+  0x800 - y, z + 0x800)` are the same turn, and the pose decoder's Euler-flip
   retry (`FUN_8004998C`, `battle_pose_blend`) crosses from one form to the
   other inside a blend, so a part can read half a turn on two axes between two
   frames while it has turned a few degrees. Read per axis, Vahn's flinch
@@ -3865,6 +3884,20 @@ lead to. The battle draw therefore runs **one battle frame behind**:
   cast ribbon's `rand` deal and every rule keep `World::battle_cam_pose` and
   the actor records, so the fight, the frame cost and the `rand()` stream are
   unchanged. Off, every accessor returns the live value, bit for bit.
+
+Measured over a Tactical Art (`engine-session`'s disc-gated
+`battle_art_walk_smooth_disc`: each body's parts posed into world-space probe
+points every vsync, the jitter the mean length of their per-vsync second
+difference while the body moves through states `0x14..0x28`, cuts and
+placements left out), the stored poses read `26` to `40`; the drawn bodies
+read `8.5` to `12`, with the 95th percentile at `35` to `50` against the
+stored `124` to `169`. What remains is the clips' own motion: a strike's
+keyframes change speed from one frame to the next, and a frame the cost model
+stretches past its step (a span of `5` to `9` vsyncs on a heavy frame) draws
+its step over more vsyncs. The chain's clip boundaries are a property of the
+stored motion too: Vahn's body moves about `100` units back across clip `15`'s
+end into clip `14` in the stored poses, and the draw spreads that over the
+frame rather than removing it.
 
 The price is a battle frame of display delay on the 3D scene, two to four
 vsyncs; the HUD, the menus and the pad are not delayed. The near-camera ghost

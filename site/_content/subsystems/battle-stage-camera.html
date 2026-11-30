@@ -368,15 +368,18 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
 
   <h3>What lands at once instead of gliding</h3>
   <ul class="bullets">
-    <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame).</li>
-    <li><strong>A body placed rather than moved.</strong></li>
-    <li><strong>A body with a limb that jumps</strong> lands whole, so no limb lands ahead of the rest.</li>
+    <li><strong>A cut:</strong> a change of camera owner, or a jump larger than a glide&rsquo;s opening step (<code>480</code> angle units, <code>1800</code> translation units or <code>480</code> focus units in one frame). Every body lands with it, so the new shot opens on the bodies where they stand.</li>
+    <li><strong>A body placed rather than moved</strong>, and every body the formation recentre moves: as an attack opens, the game puts the target on the stage origin and shifts every combatant by one vector in one frame. Drawn on the line, the whole formation slid across the floor.</li>
+    <li><strong>A body with a limb that jumps</strong> (a part moved <code>512</code> units in a frame) lands whole, root and pose together.</li>
     <li><strong>An effect born this frame</strong> draws where it spawned, and one that has ended is gone at once.</li>
   </ul>
+  <h3>Limbs turn along the short arc</h3>
+  <p>Each part&rsquo;s rotation steps along the short arc between its two orientations (quaternion interpolation), and its position steps on the line. An art chain throws the body through a quarter turn from one clip&rsquo;s last frame to the next clip&rsquo;s first, and a spin kick turns a hand most of a half turn in one frame; stepped angle by angle, each of those landed the whole pose while the body&rsquo;s position still trailed, so for a vsync the new pose stood at the old spot. Only a part turned near a half turn (<code>1792</code> units), where the short arc may not be the turn the clip meant, draws its landed orientation, alone.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Trap: one turn has two angle triples</p>
-    <p>A limb&rsquo;s turn is measured from the nearer of its two equivalent angle triples. The game&rsquo;s keyframes switch between them, and read naively that switch looks like a half turn - so a limb of Vahn&rsquo;s snapped ahead of his body for a vsync when he was hit.</p>
+    <p>The game&rsquo;s keyframes switch between the two equivalent angle triples of one turn, and read angle by angle that switch looks like a half turn - so a limb of Vahn&rsquo;s snapped ahead of his body for a vsync when he was hit. Interpolating the orientation itself rather than its angles has no such case.</p>
   </aside>
+  <p>Over a Tactical Art, the jitter of the drawn bodies (the per-vsync second difference of points on every part, in the disc-gated <code>battle_art_walk_smooth_disc</code> test) is about a third of the stepped original&rsquo;s, with its worst five percent about a third as large. What remains is the clips&rsquo; own motion: a strike&rsquo;s keyframes change speed frame to frame, and a heavy frame the cost model stretches draws its step over more vsyncs.</p>
 
   <h3>What it costs and what it cannot change</h3>
   <p>Nothing the fight reads takes the drawn values - the rules, the frame cost and the <code>rand()</code> stream run on the stored state - and off, the frame is the original&rsquo;s, bit for bit.</p>
