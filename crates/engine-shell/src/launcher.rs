@@ -1800,11 +1800,11 @@ impl OptionRow {
             }
             Self::ArtsSavedList => {
                 "In battle, Arts opens a list of your saved combos to pick from, \
-                 instead of entering each press. Not in the original."
+                 instead of entering each press."
             }
             Self::ShinySeru => {
                 "Now and then a Seru appears shiny: stronger, and its magic hits harder \
-                 once caught. Not in the original."
+                 once caught."
             }
             Self::FleeExp => {
                 "Running away from a battle still earns a little experience. The \
@@ -1833,7 +1833,7 @@ impl OptionRow {
             }
             Self::ActionMovement => {
                 "A faster, platformer-style walk in towns and dungeons: Square jumps \
-                 (twice in the air), R2 dashes. Not in the original."
+                 (twice in the air), R2 dashes."
             }
             Self::SpiritAp => {
                 "How much AP the Spirit command charges; 32 is the original. Negative \

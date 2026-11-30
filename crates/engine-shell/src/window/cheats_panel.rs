@@ -184,7 +184,16 @@ impl PlayWindowApp {
         let changed = self.chrome().changed;
         let world = &self.session.host.world;
         let items = world.item_name_pairs();
-        let height = super::settings_panel::plate_height(CHEAT_ROWS, NOTE_LINES);
+        // The panel's one plate: the cheats fit without scrolling, so the
+        // plate keeps the other pages' height (Tab does not resize it) and
+        // the controls line stays at its foot.
+        let height = super::settings_panel::LIST_PLATE.3;
+        const {
+            assert!(
+                super::settings_panel::plate_height(CHEAT_ROWS, NOTE_LINES)
+                    <= super::settings_panel::LIST_PLATE.3
+            )
+        };
         let mut out = Vec::new();
         self.push_scrim(
             &mut out,

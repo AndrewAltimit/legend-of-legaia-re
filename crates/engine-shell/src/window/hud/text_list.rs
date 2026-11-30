@@ -457,11 +457,12 @@ impl PlayWindowApp {
             } else {
                 "  occl-fade off (F4)"
             };
-            // Volumetric ground fog is default-on too (`F9` toggles).
+            // Volumetric ground fog is default-off while it matures (`F9`
+            // toggles); flag it when it is on.
             let fog_str = if self.options_state.volumetric_fog {
-                ""
+                "  ground-fog on (F9)"
             } else {
-                "  ground-fog off (F9)"
+                ""
             };
             let line2 = format!(
                 "t {:.1}s  {}{}{}{}{}{}{}  arrows=dpad Z=X drag=orbit",
