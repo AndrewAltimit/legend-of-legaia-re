@@ -80,7 +80,7 @@
   <table>
     <thead><tr><th>Sub-ops</th><th>Width</th><th>Family</th></tr></thead>
     <tbody>
-      <tr><td><code>0x04</code> <code>0x05</code> <code>0x1B</code> <code>0x1E</code> <code>0x30</code> <code>0x3A</code> <code>0x3B</code></td><td>3..5</td><td><strong>Self-modifying bytecode</strong>: write a world position, a random value, a copy, an increment, the angle to the player or a party member&rsquo;s position into later operands</td></tr>
+      <tr><td><code>0x04</code> <code>0x05</code> <code>0x1B</code> <code>0x1E</code> <code>0x30</code> <code>0x3A</code> <code>0x3B</code></td><td>3..5</td><td><strong>Self-modifying bytecode</strong>: write a world position, a random value, a copy, an increment, the angle to the player or a scene placement&rsquo;s position into later operands</td></tr>
       <tr><td><code>0x06</code> / <code>0x07</code></td><td>7</td><td>Branch when the player is outside / inside a box</td></tr>
       <tr><td><code>0x38</code> / <code>0x39</code></td><td>4</td><td>Branch when the actor is outside / inside a radius of the player</td></tr>
       <tr><td><code>0x36</code> / <code>0x37</code></td><td>4</td><td>Branch on the live actor count</td></tr>
@@ -122,7 +122,7 @@
     <li>a copy;</li>
     <li>an increment;</li>
     <li>the angle to the player;</li>
-    <li>a party member&rsquo;s position.</li>
+    <li>a scene placement&rsquo;s position (the actor whose id is the MAN&rsquo;s partition-0 count plus <code>op[2] + 1</code>: <code>map03</code>&rsquo;s smoke rises off the object that crosses the map, not off the player).</li>
   </ul>
   <p>A program can therefore fly a part toward where the player <em>is</em> by writing that position into the lerp that follows it.</p>
   <aside class="callout callout-warn">

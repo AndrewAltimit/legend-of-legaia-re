@@ -586,9 +586,50 @@ impl<'a> MoveHost for MoveVmHostImpl<'a> {
         )
     }
 
-    // --- ext sub-op 0x3B party-member position lookup ------------------
+    // --- ext sub-op 0x3B scene-actor position lookup -------------------
 
+    /// The arm reads the scene MAN's partition-0 count (`FUN_8003D064` on
+    /// `_DAT_8007B898 + 0x22`, `0x801D489C..0x801D48AC`), adds `op[2] + 1`
+    /// and resolves that id through `FUN_8003C83C` (`0x801D48B4..0x801D48C8`):
+    /// `0xF8` is the player, anything else the first actor on the placement
+    /// list `*0x8007C354` whose `+0x50` holds it. The hit's `+0x14..+0x18`
+    /// land in the operand triple (`0x801D48D8..0x801D48F8`). So `op[2]`
+    /// names a partition-1 placement, not a party member: `map03`'s smoke
+    /// spawner (stager record `0xF72`) and its sound emitter (`0x103A`) look
+    /// up placement `26`, the scripted object their op `0x07` then stands
+    /// them on, where the party lookup stood them on the player. The disc's
+    /// other uses (`korout`, `town0e`) are the same shape, `op[2] = 0`.
+    ///
+    /// The `0xFB` id (the system context) has no engine actor and takes the
+    /// miss. In battle no field placement list is resident, and the lookup
+    /// keeps the party seat it read before (unverified against the battle
+    /// overlay's extension table).
+    // REF: FUN_8003C83C, FUN_8003D064, FUN_801D362C (`0x801D487C..0x801D48F8`)
     fn ext_party_member_lookup(&self, slot: i16) -> Option<[i16; 3]> {
+        if self.world.mode != SceneMode::Battle
+            && let Some(man) = self.world.field_vm.channels_man.as_ref()
+        {
+            let base = man
+                .get(0x22..0x24)
+                .map_or(0, |b| i32::from(i16::from_le_bytes([b[0], b[1]])));
+            let id = base + i32::from(slot) + 1;
+            if id == i32::from(legaia_engine_scene::field_env::PLAYER_ANCHOR_TARGET) {
+                let s = &self.world.actors[usize::from(self.world.player_actor_slot?)].move_state;
+                return Some([s.world_x, s.world_y, s.world_z]);
+            }
+            let id = u16::try_from(id).ok()?;
+            let ch = self
+                .world
+                .field_vm
+                .channels
+                .iter()
+                .find(|c| c.ctx.script_id == id)?;
+            return Some([
+                ch.ctx.world_x as i16,
+                ch.ctx.world_y as i16,
+                ch.ctx.world_z as i16,
+            ]);
+        }
         let actor_slot = *self.world.party.party_actor_slots.get(slot as usize)?;
         let actor_slot = actor_slot? as usize;
         let st = &self.world.actors[actor_slot].move_state;
