@@ -2351,11 +2351,12 @@ over the id multisets alone, whatever the time.
 off retail's tick, and on the engine's own clock many do: the arts films' finisher swing and hit
 (`0x19`, `0x4C`, `0x2CC`) four to six ticks late, the enemy films' hit and reaction cues (`0x15` to
 `0x17`) up to eight. Run on `--retail-steps`, every cue of the arts set pairs at `dt 0`, and so does
-every cue of the enemy films with the widest offsets but two; the engine keys each one on
-retail's pass, and what moved it was the pass's step. Of the two, Theeder's Thunder Blast
-(`jou_theeder_v3_thunder_blast`, state `0x2B`) keys the second cue of three same-frame pairs one
-frame (four ticks) late on retail's steps too, and Neo Star Slash's offsets are its dealt kill (a
-`0x10` retail plays where its roll knocks a seat out).
+every cue of the enemy films with the widest offsets but one; the engine keys each one on
+retail's pass, and what moved it was the pass's step. Theeder's Thunder Blast
+(`jou_theeder_v3_thunder_blast`, state `0x2B`) is one of them: plain, the second cue of three
+same-frame pairs (`0x4A`, `0x62`, `0x15`) keys four ticks early, and on retail's steps
+all fifteen cues pair at `dt 0`. Neo Star Slash's offsets are its dealt kill (a `0x10` retail plays
+where its roll knocks a seat out).
 
 **A cast whose only sound is a CD-XA clip scores nothing here.** These films of the four sets
 carry no ring cue on either side (Mystic Shield, Lapis Wave, Paralyzing Wave, Clone, Spoon's Hyper
@@ -2627,7 +2628,15 @@ own steps (`--retail-steps`) the shared parts close:
 Dragon Fangs' part is the step-`4` edge the frame cost meets there: retail runs one more
 pass of the dash clip `14` before clip `17` commits, so Noa faces `3851` where the engine's
 `3836`, and the dragon's knockback carries the Theeder `120` units further on the engine's
-side. What stays low on the recording's steps is the film's own content: Orb's Heal and
+side. On the recording's steps the return's effect parts are retail's part for part: a
+`--retail-parts` recording lists the same hit flashes (`0x801F54B4`) and the column pair
+(`0x801F59C8`, `0x801F5B28`) on the same passes, at the same points, levels and program
+timers, and a `--prim-calls` recording of the film shows the flash dispatched at
+`3072` and `3840` and never at the `4608` it halts on, which is where the port drops it. A
+flash `--retail-parts` still lists for two walks past its halt (flag `0x8`, then
+`0x2000000`) is not drawn on either. What stays low on `0x20` (`.57` to `.75` over its
+pairs `65..113`) is the spark rays the hits throw off the `rand()` stream, whose draws
+`--rand-track` does not seat outside a module band. What stays low on the recording's steps is the film's own content: Orb's Heal and
 Jewel Beam (the Done band's turn and the opening frames' step), Devil Pump's `0x2E`
 (`.892` to `.895`: the far shot at `TR.z 13715`, where retail's dark green shell panel covers
 the top of the frame and the engine's stops at a diagonal), Doomsday's `0x51` (`.608` to
