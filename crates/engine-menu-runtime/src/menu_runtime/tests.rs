@@ -1089,3 +1089,23 @@ fn load_from_missing_slot_returns_error() {
         "unexpected error: {msg}"
     );
 }
+
+/// A closed runtime's per-tick step leaves the window kernel's auto-repeat
+/// alone: the window steps it every field tick and the page skips it, and a
+/// list another owner reads (a battle item window) repeats on both. The count
+/// starts over only when a screen opens.
+#[test]
+fn a_closed_session_step_keeps_the_cursor_auto_repeat() {
+    use legaia_engine_system::input::PadButton;
+    let mut world = World::default();
+    let mut runtime = MenuRuntime::new("/tmp/legaia-doesnt-need-this-dir");
+    let up = PadButton::Up.mask();
+    let mut fired = 0;
+    for _ in 0..0x20 {
+        world.input.set_pad(up);
+        fired += u32::from(world.input.take_menu_repeat() & up != 0);
+        assert_eq!(runtime.step_field_session(&mut world, 0), None);
+    }
+    // `0x14` vsyncs to the first repeat, then one every three.
+    assert_eq!(fired, 4, "the held Up repeats through the closed steps");
+}
