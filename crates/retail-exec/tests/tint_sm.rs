@@ -438,3 +438,162 @@ fn the_defeat_fade_sinks_and_latches_as_retail_does() {
         "{sunk} {latched} {cleared}"
     );
 }
+
+/// The whole of `FUN_8004E13C` from a seated `World`: the bystander sweep,
+/// the value-2 re-seed of the swing camera (`0x8004E254..0x8004E2B4`: the
+/// byte `2`, the previous `ctx[+0x243]` not `2`, a party seat acting), the
+/// `ctx[+0x243]` store and the track coin `ctx[+0x26D]`, against
+/// `World::drive_commit_solo_handoff`. `rand()` draws the World's LCG on
+/// both sides, so the draw count shows as the stream's end state. Compared:
+/// every seat's `+0x21C`, `ctx[+0x243]`, `ctx[+0x26D]`, the framing style
+/// `ctx[+0xD]`, the yaw counter `ctx[+0x6DA]` (against the port's coin and
+/// re-seed count) and the stream.
+#[test]
+fn the_solo_handoff_is_the_worlds() {
+    use legaia_engine_battle_vm::battle_slot::SeatMap;
+    use legaia_engine_core::world::World;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    differential!(scus(SWEEP));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let stream = Rc::new(Cell::new(0u32));
+    {
+        let s = stream.clone();
+        cpu.hook(RAND, move |r, _| {
+            let mut st = s.get();
+            r.r[2] = legaia_engine_system::rand::world_rand(&mut st);
+            s.set(st);
+        });
+    }
+    cpu.mem.wr32(CTX_PTR, CTX);
+    for s in 0..8 {
+        cpu.mem.wr32(ACTORS + s * 4, actor(s));
+    }
+    let mut rng = Rng(0x534F_4C32);
+    let (mut failures, mut reseeded, mut monster_acts, mut held) = (Vec::new(), 0, 0, 0);
+    for round in 0..20_000 {
+        let party = 1 + rng.below(3) as u8;
+        let monsters = 1 + rng.below(4) as u8;
+        let seats = SeatMap::new(party);
+        let count = party + monsters;
+        let acting = rng.below(u32::from(count)) as u8;
+        let (target_e, target_r) = match rng.below(4) {
+            0 => (8, 8),
+            1 => (9, 9),
+            _ => {
+                let t = rng.below(u32::from(count)) as u8;
+                (t, seats.retail(t).get())
+            }
+        };
+        let v = [1u8, 2, 2, 2][rng.below(4) as usize];
+        let latch = [0u8, 1, 2][rng.below(3) as usize];
+        let seed = rng.next();
+        let style = rng.below(3) as u8;
+        for o in (0..0x800).step_by(4) {
+            cpu.mem.wr32(CTX + o, 0);
+        }
+        for s in 0..8 {
+            cpu.mem.wr16(actor(s) + 0x14C, 0);
+            cpu.mem.wr8(actor(s) + 0x21C, 0);
+        }
+        cpu.mem.wr8(CTX + 0x13, seats.retail(acting).get());
+        cpu.mem.wr8(CTX + 0x243, latch);
+        cpu.mem.wr8(CTX + 0xD, style);
+        cpu.mem.wr16(CTX + 0x6DA, 0x1234);
+        cpu.mem.wr8(
+            actor(u32::from(seats.retail(acting).get())) + 0x1DD,
+            target_r,
+        );
+
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(party, monsters);
+        w.battle_ctx.active_actor = acting;
+        w.battle_ctx.gauge_rearm_latch = latch;
+        w.battle_ctx.camera_variant = style;
+        w.rng_state = seed;
+        stream.set(seed);
+        let mut seeded = Vec::new();
+        for e in 0..count {
+            let hp = if rng.below(4) == 0 {
+                0
+            } else {
+                1 + rng.below(99) as u16
+            };
+            let state = [0u8, 0, 1, 2, 3, 0xC8][rng.below(6) as usize];
+            let r = u32::from(seats.retail(e).get());
+            cpu.mem.wr16(actor(r) + 0x14C, hp);
+            cpu.mem.wr8(actor(r) + 0x21C, state);
+            let b = &mut w.actors[usize::from(e)].battle;
+            b.hp = hp;
+            b.render_flag = state;
+            seeded.push((hp, state));
+        }
+        w.actors[usize::from(acting)].battle.active_target = target_e;
+        let seeds_before = w.battle_ctx.swing_yaw_seeds;
+
+        assert_eq!(cpu.call(SWEEP, &[u32::from(v)]), Stop::Returned, "{round}");
+        w.drive_commit_solo_handoff(v);
+
+        let at = format!(
+            "round {round} party {party} monsters {monsters} acting {acting} target \
+             {target_e}/{target_r} v {v} latch {latch}"
+        );
+        let mut check = |what: &str, retail: String, port: String| {
+            if retail != port && failures.len() < 12 {
+                failures.push(format!("{what}: retail {retail} port {port}, {at}"));
+            }
+        };
+        for e in 0..count {
+            let r = u32::from(seats.retail(e).get());
+            check(
+                &format!("seat {e} +0x21C"),
+                cpu.mem.rd8(actor(r) + 0x21C).to_string(),
+                w.actors[usize::from(e)].battle.render_flag.to_string(),
+            );
+        }
+        let reseed = w.battle_ctx.swing_yaw_seeds != seeds_before;
+        let port_yaw = if reseed {
+            0x280 + u16::from(w.battle_ctx.swing_yaw_coin) * 0x800
+        } else {
+            0x1234
+        };
+        check(
+            "ctx +0x243 / +0x26D / +0xD / +0x6DA",
+            format!(
+                "{:?}",
+                (
+                    cpu.mem.rd8(CTX + 0x243),
+                    cpu.mem.rd8(CTX + 0x26D),
+                    cpu.mem.rd8(CTX + 0xD),
+                    cpu.mem.rd16(CTX + 0x6DA)
+                )
+            ),
+            format!(
+                "{:?}",
+                (
+                    w.battle_ctx.gauge_rearm_latch,
+                    w.battle_ctx.track_coin,
+                    w.battle_ctx.camera_variant,
+                    port_yaw
+                )
+            ),
+        );
+        check(
+            "rand stream",
+            format!("{:#x}", stream.get()),
+            format!("{:#x}", w.rng_state),
+        );
+        reseeded += u32::from(reseed);
+        monster_acts += u32::from(v == 2 && latch != 2 && acting >= party);
+        held += u32::from(v == 2 && latch == 2);
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(
+        reseeded > 3000 && monster_acts > 1500 && held > 2000,
+        "{reseeded} {monster_acts} {held}"
+    );
+}

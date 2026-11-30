@@ -2515,4 +2515,10 @@ impl World {
     pub fn drive_commit_staged_battle_anim(&mut self, i: usize) {
         self.commit_staged_battle_anim_at_boundary(i);
     }
+
+    /// Hand a committed entry's `+0x87` solo byte `v` to the bystander sweep
+    /// (`FUN_8004E13C`, [`Self::commit_solo_handoff`]).
+    pub fn drive_commit_solo_handoff(&mut self, v: u8) {
+        self.commit_solo_handoff(v);
+    }
 }
