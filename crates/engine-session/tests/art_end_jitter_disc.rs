@@ -39,6 +39,7 @@ use legaia_engine_battle::arts_command_input::ArtsInputPhase;
 use legaia_engine_battle::battle_hud_state::BattleHud;
 use legaia_engine_battle_menus::battle_input::CommandPhase;
 use legaia_engine_battle_vm::battle_action::motion;
+use legaia_engine_battle_vm::battle_value_readout as vr;
 use legaia_engine_core::world::World;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_save_state::WorldSaveState;
@@ -148,17 +149,23 @@ fn drawn_ground_point(w: &World, i: usize) -> Option<[f32; 2]> {
     ])
 }
 
-/// One drawn track: a value per vsync, keyed by what it belongs to.
+/// One drawn track: a value per vsync, keyed by what it belongs to, and
+/// whether it has come to rest there.
 #[derive(Default)]
-struct Tracks(HashMap<String, Vec<(u32, [f32; 3])>>);
+struct Tracks(HashMap<String, Vec<(u32, [f32; 3], bool)>>);
 
 impl Tracks {
     fn push(&mut self, key: String, tick: u32, v: [f32; 3]) {
-        self.0.entry(key).or_default().push((tick, v));
+        self.push_resting(key, tick, v, false);
+    }
+
+    fn push_resting(&mut self, key: String, tick: u32, v: [f32; 3], resting: bool) {
+        self.0.entry(key).or_default().push((tick, v, resting));
     }
 
     /// Single-vsync jumps: a step longer than `thr` and `2.5x` both the step
-    /// before and the step after, on four consecutive vsyncs.
+    /// before and the step after, on four consecutive vsyncs. A step onto a
+    /// rest (the track stands still at rest after it) is an arrival.
     fn jumps(&self, thr: f32) -> Vec<(String, u32, f32)> {
         let len = |a: [f32; 3], b: [f32; 3]| {
             ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
@@ -174,13 +181,20 @@ impl Tracks {
                     len(w[2].1, w[1].1),
                     len(w[3].1, w[2].1),
                 );
-                if d1 > thr && d1 > 2.5 * d0.max(d2) {
+                let arrival = w[2].2 && w[3].2 && d2 == 0.0;
+                if d1 > thr && d1 > 2.5 * d0.max(d2) && !arrival {
                     out.push((key.clone(), w[2].0, d1));
                 }
             }
         }
         out
     }
+}
+
+/// Whether body `slot` lands on this vsync: the vsync its frame opens on,
+/// with the smooth draw landing it (`World::battle_draw_landed`).
+fn landed_now(w: &World, slot: usize) -> bool {
+    w.battle_draw_lag() == 1.0 && w.battle_draw_landed(slot)
 }
 
 /// What one run saw.
@@ -195,6 +209,24 @@ struct Seen {
     ghosts: Tracks,
     /// Faithful-mode reads that differed from the live state.
     live_mismatches: Vec<String>,
+    /// Vsyncs on which every body landed with a cut.
+    cut_landings: u32,
+    /// `(tick, nodes)` for each cut landing that still carried an effect.
+    fx_over_cut: Vec<(u32, u32)>,
+    /// Per track, how many times its body has landed so far.
+    landings: HashMap<String, u32>,
+}
+
+impl Seen {
+    /// `key` with the count of its body's landings: a body that lands
+    /// starts a new track for what rides it.
+    fn segment(&mut self, key: String, landed: bool) -> String {
+        let n = self.landings.entry(key.clone()).or_default();
+        if landed {
+            *n += 1;
+        }
+        format!("{key}#{n}")
+    }
 }
 
 /// A fixed camera for the numerals' layout, so their digits move only with
@@ -218,6 +250,43 @@ fn record(w: &World, hud: &BattleHud, tick: u32, smooth: bool, seen: &mut Seen) 
     use legaia_engine_camera::projection::BATTLE_WORLD_SCALE;
     if w.battle_draw_lag() > 0.0 {
         seen.carried_vsyncs += 1;
+    }
+    // On a vsync every body lands (a cut), every effect node lands too.
+    let active: Vec<usize> = (0..w.actors.len().min(8))
+        .filter(|&i| w.actors[i].active)
+        .collect();
+    if smooth && !active.is_empty() && active.iter().all(|&i| landed_now(w, i)) {
+        seen.cut_landings += 1;
+        let sprites = (0..w.effect_pool.children.len())
+            .filter(|&k| {
+                w.effect_pool.children[k].frame_count != 0
+                    && w.battle_sprite_shift(k as u16) != [0.0; 3]
+            })
+            .count();
+        let scenes = w
+            .casting
+            .active_move_fx
+            .iter()
+            .map(|sc| (2u32, sc))
+            .chain(
+                w.casting
+                    .active_action_fx
+                    .iter()
+                    .enumerate()
+                    .map(|(i, sc)| (0x10 + i as u32, sc)),
+            )
+            .flat_map(|(key, sc)| {
+                sc.parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| !p.finished)
+                    .map(move |(i, _)| (key << 16) | i as u32)
+            })
+            .filter(|&node| w.battle_fx_shift(node).is_some_and(|(d, _)| d != [0.0; 3]))
+            .count();
+        if sprites + scenes > 0 {
+            seen.fx_over_cut.push((tick, (sprites + scenes) as u32));
+        }
     }
     let pose = w.battle_draw_pose();
     for i in 0..w.actors.len().min(8) {
@@ -287,11 +356,19 @@ fn record(w: &World, hud: &BattleHud, tick: u32, smooth: bool, seen: &mut Seen) 
             .sum::<f32>()
             / n;
         let born = i64::from(tick) - i64::from(p.vsyncs);
-        seen.numerals.push(
+        // A numeral rides its body: on the frame the body lands (a cut, the
+        // formation recentre, a placement) it lands with it, so its track
+        // starts over there.
+        let key = seen.segment(
             format!("{}:{}:{born}", p.slot, p.amount),
-            tick,
-            [cx, cy, 0.0],
+            landed_now(w, usize::from(p.slot)),
         );
+        // The run's top on the resting row: the numeral has stopped
+        // climbing (`vr::RESTING_TOP_Y`), and the vsync it gets there ends a
+        // climb rather than jumping.
+        let resting = run.cells.iter().all(|c| c.y <= vr::RESTING_TOP_Y);
+        seen.numerals
+            .push_resting(key, tick, [cx, cy, 0.0], resting);
         let slot = usize::from(p.slot);
         if !smooth && w.battle_draw_readout_trio(slot) != w.battle_readout_trio(slot) {
             seen.live_mismatches
@@ -314,11 +391,11 @@ fn record(w: &World, hud: &BattleHud, tick: u32, smooth: bool, seen: &mut Seen) 
             .filter(|h| h.actor_slot == g.actor_slot)
             .count();
         let k = rank.entry(g.actor_slot).or_default();
-        seen.ghosts.push(
+        let key = seen.segment(
             format!("{}:{k}/{count}", g.actor_slot),
-            tick,
-            g.pos.map(|v| v as f32),
+            landed_now(w, usize::from(g.actor_slot)),
         );
+        seen.ghosts.push(key, tick, g.pos.map(|v| v as f32));
         *k += 1;
     }
 }
@@ -404,11 +481,12 @@ fn drawn_passes_ride_the_drawn_body_through_an_art() {
         return;
     };
     eprintln!(
-        "carried vsyncs {} shadows {} numeral tracks {} ghost tracks {}",
+        "carried vsyncs {} shadows {} numeral tracks {} ghost tracks {} cut landings {}",
         seen.carried_vsyncs,
         seen.shadows,
         seen.numerals.0.len(),
-        seen.ghosts.0.len()
+        seen.ghosts.0.len(),
+        seen.cut_landings
     );
     assert!(
         seen.carried_vsyncs > 1000,
@@ -417,7 +495,15 @@ fn drawn_passes_ride_the_drawn_body_through_an_art() {
     assert!(seen.shadows > 1000, "shadows were drawn");
     assert!(seen.numerals.0.len() >= 4, "numerals were thrown");
     assert!(!seen.ghosts.0.is_empty(), "the arts left ghosts");
+    assert!(seen.cut_landings > 0, "the fights cut");
     let mut failures = Vec::new();
+    if !seen.fx_over_cut.is_empty() {
+        failures.push(format!(
+            "effects carried across a cut: {} (first {:?})",
+            seen.fx_over_cut.len(),
+            &seen.fx_over_cut[..seen.fx_over_cut.len().min(5)]
+        ));
+    }
     if !seen.shadow_misses.is_empty() {
         failures.push(format!(
             "shadows off the drawn body: {} (first {:?})",
