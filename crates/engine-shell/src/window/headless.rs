@@ -53,6 +53,21 @@ impl HeadlessPlayWindow {
         self.app.insert_dropped_card(path);
     }
 
+    /// One press of the Tools row labelled `label` (Cross / Enter): the
+    /// note the press leaves, if any. `None` when no row has the label.
+    pub fn tools_press(&mut self, label: &str) -> Option<Option<String>> {
+        let row = super::tools_panel::TOOL_ROWS
+            .iter()
+            .position(|(_, l, _)| *l == label)?;
+        if self.app.tools_page.cursor != row {
+            self.app
+                .tools_page
+                .move_cursor(row as i32 - self.app.tools_page.cursor as i32);
+        }
+        self.app.tools_apply();
+        Some(self.app.tools_page.note().map(str::to_string))
+    }
+
     /// The notice line's text, while one shows.
     pub fn notice(&self) -> Option<&str> {
         self.app.notice.as_ref().map(|(t, _)| t.as_str())

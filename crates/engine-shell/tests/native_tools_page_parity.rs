@@ -207,3 +207,70 @@ fn quick_save_and_quick_load_round_trip_through_the_saves_folder() {
     let page_notice = rt.play_quick_load(bytes, 0.0).expect("the page loads it");
     assert!(page_notice.starts_with("Quick load: "), "{page_notice}");
 }
+
+/// The page's *Back to title* is the window's Tools row of the same name:
+/// refused in a fight (the rule a dropped or imported save follows on both
+/// hosts), asked twice in the field, then the title card owns the frame,
+/// where a save file lands. The page's side of the rule is
+/// `play_quick_save::tests::an_imported_save_follows_the_dropped_save_rule`.
+#[test]
+fn back_to_title_asks_twice_and_follows_the_dropped_save_rule() {
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    let exported = std::fs::read(w.export_session().expect("export")).expect("read");
+
+    let mode = w.session().host.world.mode;
+    w.session_mut().host.world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+    let refused = w.tools_press("Back to title").expect("the row");
+    assert_eq!(refused.as_deref(), Some("Not during a fight."));
+    assert!(!w.boot_ui_active());
+    w.session_mut().host.world.mode = mode;
+
+    let armed = w.tools_press("Back to title").expect("the row");
+    assert!(
+        armed.as_deref().is_some_and(|n| n.contains("again")),
+        "{armed:?}"
+    );
+    assert!(!w.boot_ui_active(), "one press only asks");
+    w.tools_press("Back to title").expect("the row");
+    assert!(
+        w.front_end().is_some(),
+        "the second press puts the title up"
+    );
+    // The title takes a save, as it does on the page.
+    let path = dir.path().join("again.lgsf");
+    std::fs::write(&path, &exported).expect("write");
+    w.drop_file(&path);
+    assert!(
+        w.notice().is_some_and(|n| n.starts_with("Save loaded")),
+        "{:?}",
+        w.notice()
+    );
+}
+
+/// The dance tutorial opens from the window's Tools row (the `U` key's
+/// entry) and from the page's picker, through `SceneHost::start_dance_mode`.
+#[test]
+fn the_how_to_dance_opens_on_both_hosts() {
+    let Some(disc) = disc() else { return };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut w = HeadlessPlayWindow::open_in(std::path::Path::new(&disc), "town01", dir.path())
+        .expect("open");
+    w.display_frame(0, 30);
+    w.tools_press("Dance how-to").expect("the row");
+    assert_eq!(
+        w.session().host.world.mode,
+        legaia_engine_mode::mode::SceneMode::Dance
+    );
+
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load_disc");
+    rt.enter_field("town01").expect("enter_field");
+    rt.frame_ticks(30, 0, 0).expect("ticks");
+    assert!(rt.play_mg_dance_how_to(), "the page's picker entry");
+    assert!(!rt.play_mg_dance_how_to(), "not again inside the dance");
+}

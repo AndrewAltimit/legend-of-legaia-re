@@ -440,6 +440,11 @@ pub(super) struct ToolsPage {
 }
 
 impl ToolsPage {
+    /// What the last press did, or why it did nothing.
+    pub(super) fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+
     /// Move the cursor by `d` rows, wrapping, and drop the last note.
     pub(super) fn move_cursor(&mut self, d: i32) {
         self.cursor = (self.cursor as i32 + d).rem_euclid(TOOL_COUNT as i32) as usize;
