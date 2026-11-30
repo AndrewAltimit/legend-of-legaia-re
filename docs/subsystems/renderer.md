@@ -580,6 +580,16 @@ reads `.577` to `.683`, the whole film `.770` to `.785` (`.838` to `.861` with t
 `default_arm_draws_with`, `sprite_arm_draws_with` and `ribbon_draws_with`,
 which `World` hands `World::shatter_row`. Grade `disassembly` + `capture`.
 
+Module code writes the table too. Palma's (PROT 0928) arm 0 writes row 1 -
+offset `(0, 0, -0x200)`, front `h3 = -0x600`, flags `0xC`, a sweep along view Y
+with the shrink (`0x801F6BBC..0x801F6BE0`) - and arm 4 points its crystal
+`0x801F9260` at it as it seats it (`sb v1,0x6d(v0)`, `v1 = 1`, in the delay slot
+at `0x801F74A4`). With the crystal on the zero row the port burst it whole,
+spinning shards spread over the screen the frame its `+0x7A` ramp began; on its
+row the front climbs the crystal from below and its first shards stay on the
+sphere's rim, as retail's table holds them (`summon_body_writes::apply_palma_writes`,
+`capture_spawn_pokes`). The film's arm 5 reads `.947` to `.993`.
+
 **Port.** `legaia_render_kernels::shatter` (`crates/render-kernels/src/shatter.rs`):
 `ShatterObject::new` is the prologue, `ShatterObject::triangle` the
 per-triangle half, integer like the GTE (q12 `RotMatrix`, the `* 0x555 >> 12`

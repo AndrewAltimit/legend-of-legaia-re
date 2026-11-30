@@ -158,6 +158,9 @@ impl SummonPartRuntime {
             0x3E => s.anim_3e = value as i16,
             0x40 => s.anim_40 = value as i16,
             0x42 => s.field_42 = value,
+            // The one byte store a seater makes: the deformation-table row
+            // `+0x6D` names (`sb`), its low byte.
+            0x6D => s.face_rotation = value as u8,
             0x54 => s.wait_timer = value as i16,
             0x72 => s.field_72 = value,
             0x78 => s.field_78 = value,

@@ -1266,6 +1266,21 @@ impl World {
             let d = (legaia_engine_cast::cast_module_camera::MODULE_DRAIN_PER_TICK >> 1) as u16;
             a.battle.render_pitch = a.battle.render_pitch.wrapping_add(d) & 0xFFF;
         }
+        // Arm 0 writes row 1 of the deformation table `0x8007BE60`: offset
+        // `(0, 0, -0x200)`, front `h3 = -0x600`, flags `0xC` (sweep along view
+        // Y, shrink) (`0x801F6BBC..0x801F6BE0`). Arm 4 points the crystal at it
+        // as it seats it ([`legaia_engine_cast::cast_module_camera::capture_spawn_pokes`]),
+        // so the crystal's `+0x7A` ramp breaks it from below, not in the
+        // default spin and push that burst it across the screen.
+        if phase_in == 0 {
+            self.npcs.face_rows.insert(
+                1,
+                crate::world::FieldFaceRow {
+                    offset: [0, 0, -0x200, -0x600],
+                    flags: 0xC,
+                },
+            );
+        }
         match (phase_in, passed) {
             (0, true) => {
                 self.casting.module_saved_poses.clear();
