@@ -1171,35 +1171,51 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
 
 /// Add this frame's idle bob to the hands a pause screen drew. Every hand in
 /// the menu overlay is kind `0` of the cursor primitive `FUN_8002B994`
-/// (`clear a0` ahead of each call in PROT 0899), and the screen marked each
-/// with the mode its call passes (`PauseMenuDraws::hands`). A mode-`1` hand
-/// bobs off kind `0`'s timer, which starts over when a hand is called
-/// somewhere new (`World::pause_hand_bob`, stepped with the frame's hands at
-/// their stage positions, in call order); a mode-`4` hand bobs off the play
-/// clock `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry.
+/// (`clear a0` ahead of each call in PROT 0899), the Status pager's
+/// triangles kinds `2` / `3`, and the screen marked each with the mode its
+/// call passes (`PauseMenuDraws::hands`). A mode-`1` call bobs off its
+/// kind's timer, which starts over when the kind is called somewhere new
+/// (`World::pause_cursor_bob`, stepped with the frame's calls at their stage
+/// positions, in call order); a mode-`4` call bobs off the play clock
+/// `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry,
+/// mirrored in X for kind `3`.
 pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> PauseMenuDraws {
+    use legaia_engine_dialog::cursor_sprite::{HandCall, clocked_pose};
     let Some(w) = world else {
         return draws;
     };
-    let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
-        legaia_engine_dialog::cursor_sprite::KIND_HAND,
-        w.play_vsync_counter(),
-    );
-    let clocked = (p.dx, p.dy);
-    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = draws
+    let calls: Vec<(usize, HandCall)> = draws
         .hands
         .iter()
-        .map(|h| legaia_engine_dialog::cursor_sprite::HandCall {
-            x: h.x as i16,
-            y: h.y as i16,
-            mode: h.mode,
+        .map(|h| {
+            (
+                h.kind,
+                HandCall {
+                    x: h.x as i16,
+                    y: h.y as i16,
+                    mode: h.mode,
+                },
+            )
         })
         .collect();
     if calls.is_empty() {
         return draws;
     }
-    let animated = w.pause_hand_bob(&calls).unwrap_or(clocked);
-    draws.bob_hands(animated, clocked);
+    let counter = w.play_vsync_counter();
+    let clocked = |kind: usize| {
+        let p = clocked_pose(kind, counter);
+        (p.dx, p.dy)
+    };
+    let animated = w.pause_cursor_bob(&calls);
+    draws.bob_marks(|h| match h.mode {
+        1 => animated
+            .get(h.kind)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| clocked(h.kind)),
+        4 => clocked(h.kind),
+        _ => (0, 0),
+    });
     draws
 }
 

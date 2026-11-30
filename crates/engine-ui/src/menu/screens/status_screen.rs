@@ -1162,8 +1162,8 @@ pub fn status_satellite_draws_for_with(
 /// 1=Noa, 2=Gala; out-of-range draws no element icon).
 ///
 /// REF: FUN_8002b994 - the animated-cursor sprite primitive behind the
-/// hand + pager triangles (frame-0 statics here; the 2-px idle bob is
-/// not reproduced).
+/// hand + pager triangles (frame-0 statics here, at the position each call
+/// passes; the pause host adds the idle bob over the marked sprites).
 #[allow(clippy::too_many_arguments)]
 pub fn status_satellite_icon_sprites_for(
     rects: &SaveMenuAtlasRects,

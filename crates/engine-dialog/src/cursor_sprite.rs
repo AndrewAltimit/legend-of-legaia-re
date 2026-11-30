@@ -147,17 +147,36 @@ impl CursorSprites {
                 }
             }
         }
-        let (bx, by) = CURSOR_BOB[((st.timer << 1) & 0x38) as usize >> 3];
-        let (dx, dy) = match kind {
-            0 | 2 => (bx, by),
-            3 => (-bx, by),
-            _ => (0, 0),
-        };
+        let (dx, dy) = kind_bob(kind, st.timer as u32);
         CursorPose {
             frame: st.frame as u8,
             dx,
             dy,
         }
+    }
+
+    /// Seat `kind`'s timer word (`0x801C6010 + kind*4`) - a retail state's
+    /// value, which the seed does not replay: it counts from the hand's
+    /// arrival. The frame word and the last position are left alone. Returns
+    /// the bob the kind now draws.
+    pub fn seat_timer(&mut self, kind: usize, timer: i32) -> (i32, i32) {
+        let Some(st) = self.kinds.get_mut(kind) else {
+            return (0, 0);
+        };
+        st.timer = timer;
+        kind_bob(kind, timer as u32)
+    }
+}
+
+/// The idle bob `kind` draws on timer `timer`: the `0x80073D78` entry
+/// `(timer * 2) & 0x38` selects, added for kinds `0` and `2`, mirrored in X
+/// for kind `3`, none for kind `1` (`0x8002BADC..0x8002BB7C`).
+fn kind_bob(kind: usize, timer: u32) -> (i32, i32) {
+    let (bx, by) = CURSOR_BOB[((timer << 1) & 0x38) as usize >> 3];
+    match kind {
+        0 | 2 => (bx, by),
+        3 => (-bx, by),
+        _ => (0, 0),
     }
 }
 
@@ -229,12 +248,7 @@ pub fn clocked_pose(kind: usize, counter: u32) -> CursorPose {
     if kind >= CURSOR_RECORDS.len() {
         return CursorPose::default();
     }
-    let (bx, by) = CURSOR_BOB[((counter << 1) & 0x38) as usize >> 3];
-    let (dx, dy) = match kind {
-        0 | 2 => (bx, by),
-        3 => (-bx, by),
-        _ => (0, 0),
-    };
+    let (dx, dy) = kind_bob(kind, counter);
     CursorPose { frame: 0, dx, dy }
 }
 

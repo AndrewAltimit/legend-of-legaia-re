@@ -133,6 +133,9 @@ pub struct PauseHands {
     pub sprites: legaia_engine_dialog::cursor_sprite::CursorSprites,
     /// The play clock's vsync count at the last step, `None` before one.
     pub stepped_at: Option<u32>,
+    /// Timers per kind to take on the next step
+    /// (`World::seat_pause_cursor_timers`).
+    pub seat: Option<[i32; 4]>,
 }
 
 impl MenuState {

@@ -283,19 +283,23 @@ pub fn stage_transform(surface_w: u32, surface_h: u32) -> ((i32, i32), u32) {
 pub struct PauseMenuDraws {
     pub texts: Vec<TextDraw>,
     pub sprites: Vec<SpriteDraw>,
-    /// The pointing hands among [`Self::sprites`], in the order retail calls
-    /// the cursor primitive for them, each with its mode. Drawn unbobbed; the
-    /// host's world adds the bob ([`Self::bob_hands`]).
+    /// The pointing hands (and the Status pager triangles) among
+    /// [`Self::sprites`], in the order retail calls the cursor primitive for
+    /// them, each with its kind and mode. Drawn unbobbed; the host's world
+    /// adds the bob ([`Self::bob_marks`]).
     pub hands: Vec<HandMark>,
 }
 
-/// One pointing hand a pause screen drew: kind `0` of the cursor primitive
-/// `FUN_8002B994`, in mode `0` (still), `1` (animated, on the hand's own
-/// timer) or `4` (clocked, every row of an all-rows list).
+/// One cursor sprite a pause screen drew through the cursor primitive
+/// `FUN_8002B994`: kind `0` (the pointing hand) or `2` / `3` (the Status
+/// pager's left / right triangle), in mode `0` (still), `1` (animated, on
+/// the kind's own timer) or `4` (clocked, every row of an all-rows list).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HandMark {
     /// Index into [`PauseMenuDraws::sprites`].
     pub sprite: usize,
+    /// The primitive's kind.
+    pub kind: usize,
     /// The hand's stage position, as retail passes it.
     pub x: i32,
     pub y: i32,
@@ -316,15 +320,21 @@ impl PauseMenuDraws {
         }));
     }
 
-    /// Move each marked hand by the bob its mode takes: `animated` for mode
-    /// `1`, `clocked` for mode `4`, nothing for mode `0`.
+    /// Move each marked hand (kind `0`) by the bob its mode takes:
+    /// `animated` for mode `1`, `clocked` for mode `4`, nothing for mode `0`.
     pub fn bob_hands(&mut self, animated: (i32, i32), clocked: (i32, i32)) {
+        self.bob_marks(|h| match (h.kind, h.mode) {
+            (0, 1) => animated,
+            (0, 4) => clocked,
+            _ => (0, 0),
+        });
+    }
+
+    /// Move each marked sprite by the stage-pixel offset `bob` answers for
+    /// it.
+    pub fn bob_marks(&mut self, bob: impl Fn(&HandMark) -> (i32, i32)) {
         for h in &self.hands {
-            let (dx, dy) = match h.mode {
-                1 => animated,
-                4 => clocked,
-                _ => (0, 0),
-            };
+            let (dx, dy) = bob(h);
             if let Some(d) = self.sprites.get_mut(h.sprite) {
                 let k = h.scale.max(1) as i32;
                 d.dst.0 += dx * k;
@@ -854,6 +864,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                let satellite = sprites.len();
                 sprites.extend(crate::status_satellite_icon_sprites_for(
                     rects,
                     v.satellite.cursor,
@@ -866,6 +877,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.scale,
                 ));
                 mark_hands(ctx, &mut hands, &sprites, from, &modes);
+                // The pager triangles (`FUN_801D30A4`, kinds 2 / 3) take the
+                // page word's mode: still once the page list has the pad
+                // (`0x1000` over `DAT_801E46C0`), animated otherwise.
+                mark_pagers(ctx, &mut hands, &sprites, satellite, u8::from(!list_hand));
             }
         }
         PauseScreen::Options(v) => {
@@ -1482,9 +1497,42 @@ fn mark_hands(
     for (n, (i, d)) in found.enumerate() {
         hands.push(HandMark {
             sprite: i,
+            kind: 0,
             x: (d.dst.0 - ctx.origin.0) / k,
             y: (d.dst.1 - ctx.origin.1) / k,
             mode: modes.get(n).copied().unwrap_or(0),
+            scale: ctx.scale,
+        });
+    }
+}
+
+/// Mark the pager triangles among `sprites[from..]` - kind `2` the left,
+/// kind `3` the right - in `mode`.
+fn mark_pagers(
+    ctx: &PauseMenuCtx,
+    hands: &mut Vec<HandMark>,
+    sprites: &[SpriteDraw],
+    from: usize,
+    mode: u8,
+) {
+    let Some(rects) = ctx.chrome else {
+        return;
+    };
+    let k = ctx.scale.max(1) as i32;
+    for (i, d) in sprites.iter().enumerate().skip(from) {
+        let kind = if d.src == rects.pager_left {
+            2
+        } else if d.src == rects.pager_right {
+            3
+        } else {
+            continue;
+        };
+        hands.push(HandMark {
+            sprite: i,
+            kind,
+            x: (d.dst.0 - ctx.origin.0) / k,
+            y: (d.dst.1 - ctx.origin.1) / k,
+            mode,
             scale: ctx.scale,
         });
     }

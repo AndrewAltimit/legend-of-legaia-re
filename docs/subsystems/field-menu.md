@@ -712,16 +712,30 @@ the throw and use confirms), Magic (caster window, spell list), the target
 panels (all-party picks clocked, a staged confirm still), Status (page list,
 latched row, party list), Options (settings list, popup) and Equip (party,
 slot and candidate lists); the shop's windows carry the mode on their marks.
-`engine-screens`' `bob_pause_hands` steps `World::pause_hand_bob` with the
-frame's hands at their stage positions, by the play clock's vsyncs since the
-last draw, and moves each by its mode's bob. Which list holds the pad (the
-`0x1000` bit's state) follows the screen's phase: the list being browsed
-animates, the one behind it stands still.
+`engine-screens`' `bob_pause_hands` steps `World::pause_cursor_bob` with the
+frame's calls at their stage positions, by the play clock's vsyncs since the
+last draw, and moves each by its mode's bob. The hands are drawn at the
+position their call passes (a list hand at `X - 6`, `0x80032FB4`); the bob is
+added only there. Which list holds the pad (the `0x1000` bit's state) follows
+the screen's phase: the list being browsed animates, the one behind it stands
+still. The Status captures bear this out: `0x1000` stands over both
+`DAT_801E46C0` and `DAT_801E46C4` while a page's list holds the pad and is
+clear while the pager does.
+
+The retail comparison seats each kind's timer from the state
+(`0x801C6010 + kind*4`, taken back by the display lag), since a timer counts
+from the call's arrival, which the seed's drive does not replay
+(`retail_cursor_timers`, `LEGAIA_SEAT_CURSOR_TIMERS`,
+`World::seat_pause_cursor_timers`).
 
 **Pager (id 27, `FUN_801D30A4`)** - the folded submenu id picks the label
 ("Condition" for the status page; Skills / Magic / Moves for ids 1..3) at
 `(WX+6, WY)` CLUT 7, flanked by the triangle cursors: kind 2 at
-`(WX-0x10, WY-2)`, kind 3 at `(WX+0x3A, WY-2)`.
+`(WX-0x10, WY-2)`, kind 3 at `(WX+0x3A, WY-2)` (`0x801D3190..0x801D31D0`).
+Both take their mode from `DAT_801E46C0`'s `0x1000` bit (still under it,
+animated without it) and bob on their own kinds' timers, kind 3 mirrored, so
+the two triangles step apart and back together while the pager has the pad.
+The port marks them with their kinds beside the hands.
 
 **Summary (id 30, `FUN_801D31EC`)** - name at `(WX, WY)`; LV icon at
 `(WX+0x1c, WY+0xf)` with the level at `(WX+0x2c, WY+0xd)`; "ATR:" at

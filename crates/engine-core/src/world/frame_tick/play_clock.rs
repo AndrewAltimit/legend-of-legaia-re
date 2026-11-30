@@ -60,21 +60,42 @@ impl World {
     /// primitive) have stepped kind `0`'s timer by the vsyncs since the last
     /// step: a hand that stands somewhere new starts its bob over, a hand
     /// that stays runs on (`0x8002BA00..0x8002BA38`). `None` with no mode-`1`
-    /// hand among them.
-    ///
-    /// Retail steps the timer once a menu frame by the frame step; the
-    /// screens step it from their draw, by the play clock's vsyncs since the
-    /// last draw, which is the same count however the host paces its draws.
-    /// A gap longer than [`PAUSE_HAND_MAX_STEP`] is the menu closed between
-    /// two draws (retail's timer stands still while nothing calls it) and
-    /// counts as one frame. A position is any key that changes when the hand
-    /// moves.
+    /// hand among them. [`Self::pause_cursor_bob`] for kind `0` alone.
     ///
     /// REF: FUN_8002B994
     pub fn pause_hand_bob(
         &self,
         hands: &[legaia_engine_dialog::cursor_sprite::HandCall],
     ) -> Option<(i32, i32)> {
+        let calls: Vec<_> = hands
+            .iter()
+            .map(|&h| (legaia_engine_dialog::cursor_sprite::KIND_HAND, h))
+            .collect();
+        self.pause_cursor_bob(&calls)[legaia_engine_dialog::cursor_sprite::KIND_HAND]
+    }
+
+    /// The bob each kind's animated (mode `1`) call draws this frame, after
+    /// the frame's `calls` - `(kind, call)` in the order the screen makes
+    /// them - have stepped each kind's timer by the vsyncs since the last
+    /// step: the hands are kind `0`, the Status pager triangles kinds `2` /
+    /// `3`. A call that stands somewhere new starts its kind's bob over, one
+    /// that stays runs on (`0x8002BA00..0x8002BA38`); a kind with no mode-`1`
+    /// call this frame answers `None`.
+    ///
+    /// Retail steps the timers once a menu frame by the frame step; the
+    /// screens step them from their draw, by the play clock's vsyncs since
+    /// the last draw, which is the same count however the host paces its
+    /// draws. A gap longer than [`PAUSE_HAND_MAX_STEP`] is the menu closed
+    /// between two draws (retail's timer stands still while nothing calls
+    /// it) and counts as one frame. A position is any key that changes when
+    /// the call moves. Timers seated since the last step
+    /// ([`Self::seat_pause_cursor_timers`]) replace the stepped ones.
+    ///
+    /// REF: FUN_8002B994
+    pub fn pause_cursor_bob(
+        &self,
+        calls: &[(usize, legaia_engine_dialog::cursor_sprite::HandCall)],
+    ) -> [Option<(i32, i32)>; 4] {
         let now = self.play_vsync_counter();
         let mut st = self.menu.pause_hands.borrow_mut();
         let step = st
@@ -82,14 +103,35 @@ impl World {
             .map(|at| now.wrapping_sub(at))
             .map_or(0, |d| if d > PAUSE_HAND_MAX_STEP { 1 } else { d as u8 });
         st.stepped_at = Some(now);
-        st.sprites
-            .hands_frame(
-                legaia_engine_dialog::cursor_sprite::KIND_HAND,
-                hands,
-                step,
-                now,
-            )
-            .map(|p| (p.dx, p.dy))
+        let seat = st.seat.take();
+        let mut out = [None; 4];
+        for (kind, slot) in out.iter_mut().enumerate() {
+            let hands: Vec<_> = calls
+                .iter()
+                .filter(|(k, _)| *k == kind)
+                .map(|(_, h)| *h)
+                .collect();
+            if hands.is_empty() {
+                continue;
+            }
+            *slot = st
+                .sprites
+                .hands_frame(kind, &hands, step, now)
+                .map(|p| (p.dx, p.dy));
+            if let Some(t) = seat {
+                let bob = st.sprites.seat_timer(kind, t[kind]);
+                *slot = slot.map(|_| bob);
+            }
+        }
+        out
+    }
+
+    /// Seat the pause cursor kinds' timers (`0x801C6010 + kind*4`) on the
+    /// next step ([`Self::pause_cursor_bob`]) - the retail comparison's
+    /// phase alignment: a timer counts vsyncs since its call arrived where
+    /// it stands, which a seed does not replay.
+    pub fn seat_pause_cursor_timers(&self, timers: [i32; 4]) {
+        self.menu.pause_hands.borrow_mut().seat = Some(timers);
     }
 }
 
@@ -132,5 +174,31 @@ mod pause_hand_tests {
             w.count_play_tick();
         }
         assert_eq!(w.pause_hand_bob(&at(1, 1)), Some((2, 0)));
+    }
+
+    /// A seated timer replaces the stepped one on the next step, and the
+    /// kinds step apart: the pager triangles run on their own timers, the
+    /// right one's bob mirrored.
+    #[test]
+    fn seated_timers_take_the_next_step() {
+        let w = World::new();
+        let call = |kind: usize, x: i16| (kind, HandCall { x, y: 90, mode: 1 });
+        let calls = [call(0, 2), call(2, -2), call(3, 72)];
+        assert_eq!(
+            w.pause_cursor_bob(&calls),
+            [Some((2, 0)), None, Some((2, 0)), Some((-2, 0))]
+        );
+        // Timer 28: entry `28 >> 2 = 7`, `(-2, 0)`.
+        w.seat_pause_cursor_timers([28, 0, 20, 24]);
+        assert_eq!(
+            w.pause_cursor_bob(&calls),
+            [Some((-2, 0)), None, Some((0, 0)), Some((1, 0))]
+        );
+        // Taken once: the next step runs on from the seat.
+        let mut w = w;
+        for _ in 0..4 {
+            w.count_play_tick();
+        }
+        assert_eq!(w.pause_cursor_bob(&calls)[0], Some((2, 0)), "28 + 4 wraps");
     }
 }
