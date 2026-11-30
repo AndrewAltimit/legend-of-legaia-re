@@ -4843,7 +4843,9 @@ ol.seq > li > p { margin: 0.4rem 0; }
 /* ---------- Sub-subheading: h4 inside a doc section ----------
    h3 and the base h4 differ by 0.1rem; inside a section the h4 reads as a
    level below: smaller, lighter, with an accent tick. */
-.doc-section h4 {
+/* Scoped off component headings (art cards and the like carry their own
+   h4 styling; the doc tick must not land on them). */
+.doc-section h4:not([class]) {
   margin: 1.5rem 0 0.45rem;
   padding-left: 0.6rem;
   border-left: 2px solid var(--accent);
