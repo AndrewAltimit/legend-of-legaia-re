@@ -2204,3 +2204,10 @@ reason = "No leaf moved: this records a room the gate now gives. cost-ratchet.py
 changes = [
   ["tolerance/play_gzip_bytes", 0.0, 0.005],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The pre-action drive wait (state 0x0A waiting on the modelled CD seek, FUN_8004DA00's selector) runs in the Mednafen-timed image child of this state, while the parent's seed search runs PCSX-Redux timing, which has no wait. The child's replay therefore ends on a different rand word than the one the parent searched for, and the hit spark (a 28 x 13 px rand-shaped sprite) is drawn in another shape. Neither stream is retail's word, so .957 was the score of one mismatched seat, not of a closer engine; camera and every flag channel are unchanged. Harness-only, capture- and engine-trace-grounded; no first-action over-wait was found in the trace."
+changes = [
+  ["states/battle_melee_hit_spark/image", 0.957, 0.955],
+]
