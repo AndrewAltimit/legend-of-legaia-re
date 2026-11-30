@@ -482,7 +482,13 @@ the fight does not fire again until the player touches Nene again.
 A touch engages a placement whether or not its interaction carries text.
 Nothing on the path reads the script. The probe `FUN_801CF9F4` walks the
 actor list, skips an actor whose `+0x10 & 3` is non-zero, box-tests the rest
-and stores the hit in the player's `+0x98`; the touch post `FUN_801D5B5C`
+and stores the hit in the player's `+0x98`. It stores every hit
+(`0x801CFB40`) and never leaves the walk early (`0x801CFB64`), so where two
+boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)
+answers; a dump of that list holds the player, then the partition-1
+placements in the spawner's index order, then the partition-0 objects, with a
+placement a script seats later linked at the tail
+(`World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`

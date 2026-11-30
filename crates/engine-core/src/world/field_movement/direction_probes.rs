@@ -449,16 +449,26 @@ impl World {
     /// The engine's field heading ([`decode_field_direction`]
     /// (Self::decode_field_direction)) stores `0` = Z+ while the retail
     /// facing byte stores `0` = Z- (a Z+ walk writes `0x800` to `+0x26`), so
-    /// the sector index adds the half-turn before quantising. On overlapping
-    /// NPC boxes retail keeps the *last* actor-list hit (the `+0x98` link is
-    /// overwritten per match); the engine's NPC set is a hash map with no
-    /// list order, so it picks the hit nearest the probe point instead
-    /// (tie-break: lowest slot) - identical whenever the boxes do not
-    /// overlap. They can: `koin1`'s probe from door `P1[56]` also boxes
-    /// `P1[63]`, where a slot-order walk would talk to `P1[63]`. Which one
-    /// retail answers turns on the scene's spawn order, which no capture has
-    /// read yet (the retail differential `interact_probe` pins the last-hit
-    /// rule itself).
+    /// the sector index adds the half-turn before quantising.
+    ///
+    /// On overlapping boxes the **last** hit in actor-list order answers:
+    /// the walk over list 2 (`_DAT_8007C354`, passed by `FUN_801D01B0` at
+    /// `0x801D0344`) stores every hit into the player's `+0x98`
+    /// (`0x801CFB40`) and never leaves the loop early (`0x801CFB64`). A dump
+    /// of that list on `retock_field_card_boot`, `koin1_field_route_walk`
+    /// and `son_field_door_hop` holds the player first, then the
+    /// partition-1 placements the spawner seated in index order
+    /// (`retock` flats `26..=84`, `P1[0..=58]`), then the partition-0
+    /// objects; a placement a script seats later is linked at the tail
+    /// (`son` flats `10`, `12`, `29`, `30`, `8`, `9`, `5` follow `35`). The
+    /// port ranks a hit by its placement index, the spawner's order, so a
+    /// probe that boxes two placements answers with the higher index:
+    /// `koin1`'s probe from door `P1[56]` that also boxes `P1[63]` talks to
+    /// `P1[63]`, and `retock`'s innkeeper `P1[26]` approached from the south
+    /// yields to `P1[29]`, as the state's capture notes. A talk proxy ranks
+    /// at its own index, where its actor sits in the list. The late-seated
+    /// tail is not modelled. The retail differential `interact_probe` pins
+    /// the last-hit rule.
     pub fn field_interact_probe_slot(&self) -> Option<u8> {
         self.field_interact_probe_hit().map(|(slot, _)| slot)
     }
@@ -477,18 +487,21 @@ impl World {
         let (dx, dz) = FIELD_FACING_PROBES[sector];
         let px = x.saturating_add(dx) as i32;
         let pz = z.saturating_sub(dz) as i32;
-        let mut best: Option<(i32, u8, (i16, i16))> = None;
-        let consider = |slot: u8, ax: i16, az: i16, best: &mut Option<(i32, u8, (i16, i16))>| {
-            let (ex, ez) = ((px - ax as i32).abs(), (pz - az as i32).abs());
-            if ex < FIELD_INTERACT_BOX_HALF && ez < FIELD_INTERACT_BOX_HALF {
-                let d = ex * ex + ez * ez;
-                if best.is_none_or(|(bd, bs, _)| d < bd || (d == bd && slot < bs)) {
-                    *best = Some((d, slot, (ax, az)));
+        // `(list rank, answering slot, the hit's position)`: the last hit in
+        // list order wins, the list ranked by placement index.
+        let mut best: Option<(u8, u8, (i16, i16))> = None;
+        let consider =
+            |rank: u8, slot: u8, ax: i16, az: i16, best: &mut Option<(u8, u8, (i16, i16))>| {
+                let (ex, ez) = ((px - ax as i32).abs(), (pz - az as i32).abs());
+                if ex < FIELD_INTERACT_BOX_HALF
+                    && ez < FIELD_INTERACT_BOX_HALF
+                    && best.is_none_or(|(br, _, _)| rank >= br)
+                {
+                    *best = Some((rank, slot, (ax, az)));
                 }
-            }
-        };
+            };
         for (&npc_slot, &(ax, az)) in &self.npcs.positions {
-            consider(npc_slot, ax, az, &mut best);
+            consider(npc_slot, npc_slot, ax, az, &mut best);
         }
         // Retail's probe walks the **actor list** and box-tests every placed
         // actor, with no "is this one a talk NPC" filter - the touched actor's
@@ -507,16 +520,16 @@ impl World {
             {
                 continue;
             }
-            consider(slot, ax, az, &mut best);
+            consider(slot, slot, ax, az, &mut best);
         }
         // A talk proxy is box-tested at its own spawn position and answers
         // with the actor whose conversation its touch runs: `concnow`
         // P1[26], one tile in front of the gate, for guard P1[13], who
         // stands in the wall line beyond the probe's reach.
         // REF: FUN_801cf9f4, FUN_801D5B5C
-        for &(target, (ax, az)) in self.npcs.talk_proxies.values() {
+        for (&proxy, &(target, (ax, az))) in &self.npcs.talk_proxies {
             if self.npcs.positions.contains_key(&target) {
-                consider(target, ax, az, &mut best);
+                consider(proxy, target, ax, az, &mut best);
             }
         }
         best.map(|(_, s, at)| (s, at))
