@@ -512,6 +512,11 @@ pub struct BattleHudFrame<'a> {
     /// chosen arm's own seat, so the chip flies from the ring to the trail
     /// (`engine-battle-hud::battle_third_tab_glide`). `None` at rest.
     pub third_tab_glide: Option<((i32, i32), u8, u8)>,
+    /// The tab a target step sends off the top beside the third tab - the
+    /// arm's tab as a target step opens, the chosen name as it cancels - as
+    /// `(label, dy)` from the third tab's rest
+    /// (`engine-battle-hud::battle_third_tab_glide`). `None` at rest.
+    pub third_tab_outgoing: Option<(&'a str, i32)>,
     /// The art / spell / item name retail draws under the action
     /// (placement records 76 / 77): centred on `x = 0xA0` by
     /// [`crate::battle_name_banner::banner_x`], pen row `148`.

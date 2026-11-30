@@ -88,6 +88,15 @@ pub struct StageCyclerSeed {
 /// (`BattleState::cell_restores`).
 pub type CellRestore = ((u16, u16, u16, u16), Option<Vec<u16>>);
 
+/// What a target step's cancel hands back ([`BattleState::target_step_pick`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TargetStepPick {
+    /// The item id the item window's target step was raised for.
+    Item(u8),
+    /// The spell id the magic window's target step was raised for.
+    Spell(u8),
+}
+
 /// Live battle session state: per-seat stat arrays, command / submenu sessions, flow + round state, tutorial, intro transition, escape timer, buffs, hit / effect queues and the end-of-battle latches.
 #[derive(Debug)]
 pub struct BattleState {
@@ -781,6 +790,12 @@ pub struct BattleState {
     /// hold whose step the port does not name. The HUD reads each record's
     /// motion off it (`legaia_engine_battle_hud::surface_record_seat`).
     pub surface_step: Option<u8>,
+    /// The item or spell a target step's cancel hands back to its window:
+    /// its name plate (record `0x3C`, raised by the target step's case code
+    /// on the trail) leaves upward while the arm's tab comes back down
+    /// (`3C/0` with `33/1` / `32/1` in steps `0x13`, `0x17`, `0x1E`, `0x1A`,
+    /// `0x1C`). Dropped once the step's records land.
+    pub target_step_pick: Option<TargetStepPick>,
     /// [`Self::surface_step`] was named by the arm that raised the glide (a
     /// commit), so the flow edge recorded after it - the ring's next tick -
     /// does not rename it. Cleared once the glide lands.
@@ -1983,6 +1998,7 @@ impl BattleState {
             ring_open_glide: None,
             surface_hold_glide: None,
             surface_step: None,
+            target_step_pick: None,
             surface_step_pinned: false,
             round_armed: false,
             widget_glide_return: 0,
@@ -2262,6 +2278,7 @@ impl BattleState {
         self.ring_open_glide = None;
         self.surface_hold_glide = None;
         self.surface_step = None;
+        self.target_step_pick = None;
         self.surface_step_pinned = false;
         self.arts_input_closing = None;
         self.item_menu_closing = None;

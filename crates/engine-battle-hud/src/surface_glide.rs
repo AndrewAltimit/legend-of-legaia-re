@@ -84,18 +84,119 @@ pub fn surface_record_leaving(world: &legaia_engine_core::world::World, record: 
     surface_record_motion(world, record).is_some_and(|(m, _, _)| seat_off_screen(m.to))
 }
 
-/// The third breadcrumb tab's glide onto the trail: the chosen arm's chip
-/// record (`0x0C` Item, `0x0D` Attack, `0x0E` the magic arm) rising on the
-/// arm's own seat and gliding to the trail (mode `0` in steps 5, 7, 9,
-/// `0x2A`, `0x30`), as `(seat it rose on, elapsed, total)`. The trail seat
-/// itself is written at run time (`width(name) + 0x54`), so the draw lands
-/// it where it rests the tab.
+/// The trail's third tab on its step's glide: the label the tab shows this
+/// frame rising on `from` (record coordinates) and gliding onto its rest,
+/// and the tab the step sends off the top beside it, as `(label, dy)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThirdTabGlide {
+    pub from: (i32, i32),
+    pub elapsed: u8,
+    pub total: u8,
+    pub outgoing: Option<(String, i32)>,
+}
+
+/// The item / magic window's hand row in record coordinates: the list
+/// kernel's cursor seat `*(0x8007BB64)` / `*(0x8007BB68)`, which the target
+/// steps' case code seats record `0x3B` on (`lhu a2,-0x4498(a2)` /
+/// `sh a2,0x58c(s0)` at `0x801D4190`, `0x801D4374`). Both window states
+/// read `(174, 45)` on row 0; a row is `14` lower
+/// (`legaia_engine_ui::battle_item_ui::ROW_PITCH`), a page `8` rows.
+fn window_hand_seat(page_row: usize) -> (i32, i32) {
+    const HAND_ROW_0: (i32, i32) = (188, 45);
+    (HAND_ROW_0.0, HAND_ROW_0.1 + 14 * (page_row % 8) as i32)
+}
+
+/// The third breadcrumb tab's glide: `None` at rest.
+///
+/// - The chosen arm's chip record (`0x0C` Item, `0x0D` Attack, `0x0E` the
+///   magic arm) rises on the arm's own seat and glides onto the trail (mode
+///   `0` in steps 5, 7, 9, `0x2A`, `0x30`).
+/// - A target step's open (`0x12`, `0x16`, `0x1D`; `0x19`, `0x1B`, `0x1F`)
+///   raises the chosen item's or spell's name (record `0x3B`, mode `0`) on
+///   the window's hand row and glides it onto the trail, while the arm's tab
+///   (`0x33` / `0x32`, landed on the trail and sent to `y = -24`) leaves off
+///   the top (`0x801D4138..0x801D41B8`, `0x801D42F0..0x801D4390`).
+/// - Its cancel (`0x13`, `0x17`, `0x1E`; `0x1A`, `0x1C`) brings the arm's tab
+///   back down (`33/1` / `32/1`) and sends the name off the top (record
+///   `0x3C`, `3C/0`).
+///
+/// The trail seat is the plaque name's measure past
+/// [`TRAIL_TAB_X_PAST_NAME`], the seat the steps that leave the ring wrote.
+///
+/// REF: FUN_801D388C, FUN_801D8DE8
 pub fn battle_third_tab_glide(
     world: &legaia_engine_core::world::World,
-) -> Option<((i32, i32), u8, u8)> {
-    [0x0C, 0x0D, 0x0E].into_iter().find_map(|r| {
-        let (m, e, t) = surface_record_motion(world, r)?;
-        (!m.leaves).then_some((m.from, e, t))
+    font: &legaia_font::Font,
+) -> Option<ThirdTabGlide> {
+    if let Some((m, e, t)) = [0x0C, 0x0D, 0x0E]
+        .into_iter()
+        .find_map(|r| surface_record_motion(world, r))
+        .filter(|(m, _, _)| !m.leaves)
+    {
+        return Some(ThirdTabGlide {
+            from: m.from,
+            elapsed: e,
+            total: t,
+            outgoing: None,
+        });
+    }
+    if world.mode != legaia_engine_mode::mode::SceneMode::Battle
+        || world.battle.battle_entry_sweeping()
+    {
+        return None;
+    }
+    let (step, e, t) = world.battle.surface_glide()?;
+    let (_, name) = crate::battle_active_actor(world)?;
+    let trail = (
+        font.layout_ascii(&name).advance_x as i32 + TRAIL_TAB_X_PAST_NAME,
+        14,
+    );
+    let above = (trail.0, -24);
+    let off_top = |e: u8| {
+        RecordMotion {
+            from: trail,
+            to: above,
+            leaves: true,
+        }
+        .at(e, t)
+        .1 - trail.1
+    };
+    let item_tab = || {
+        legaia_engine_battle_menus::battle_input::BattleCommand::Item
+            .label()
+            .to_string()
+    };
+    let magic_tab =
+        || crate::command_entry_actor(world).map(|slot| crate::battle_magic_chip(world, slot).0);
+    let pick_label = || -> Option<String> {
+        use legaia_engine_battle_loop::battle_state::TargetStepPick;
+        match world.battle.target_step_pick? {
+            TargetStepPick::Item(id) => world.battle.item_menu.as_ref().map(|m| m.item_label(id)),
+            TargetStepPick::Spell(id) => crate::chrome::spell_tab_label(world, id),
+        }
+    };
+    let (from, outgoing) = match step {
+        0x12 | 0x16 | 0x1D => {
+            let row = crate::battle_item_menu_model(world)?
+                .view
+                .cursor_row
+                .unwrap_or(0);
+            (window_hand_seat(row), (item_tab(), off_top(e)))
+        }
+        0x19 | 0x1B | 0x1F => {
+            let row = crate::battle_spell_menu_model(world)
+                .and_then(|m| m.cursor)
+                .unwrap_or(0);
+            (window_hand_seat(row), (magic_tab()?, off_top(e)))
+        }
+        0x13 | 0x17 | 0x1E | 0x1A | 0x1C => (above, (pick_label()?, off_top(e))),
+        _ => return None,
+    };
+    Some(ThirdTabGlide {
+        from,
+        elapsed: e,
+        total: t,
+        outgoing: Some(outgoing),
     })
 }
 

@@ -1347,3 +1347,69 @@ fn the_magic_window_leaves_under_its_target_step() {
     }
     assert!(battle_spell_menu_model(&w).is_none(), "gone once off");
 }
+
+/// The magic window's target step (`0x19`) raises the spell's name plate
+/// (record `0x3B`) on the window's hand row and glides it onto the trail
+/// while the magic arm's tab (`0x32`) leaves off the top; the cancel back
+/// to the list (`0x1A`) brings the tab down from `y = -24` and sends the
+/// name (`0x3C`) off the top.
+#[test]
+fn a_target_step_swaps_the_trails_third_tab_on_a_glide() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase, SpellRow};
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    use legaia_engine_battle_loop::battle_state::TargetStepPick;
+    let font = legaia_font::synthetic_for_tests();
+    let mut w = battle_world(1);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    let row = |id: u8, name: &str| SpellRow {
+        id,
+        name: name.to_string(),
+        mp_cost: 4,
+        affordable: true,
+    };
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: vec![row(0x81, "Gimard"), row(0x82, "Theeder")],
+        phase: SpellPhase::Targeting {
+            spell_id: 0x82,
+            picker: TargetPickerSession::new(
+                TargetKind::SingleEnemy,
+                0,
+                [live, empty, empty],
+                [live, empty, empty, empty, empty],
+            ),
+        },
+    });
+    assert_eq!(battle_third_tab_glide(&w, &font), None, "at rest");
+    w.battle.start_surface_glide(0x19);
+    let g = battle_third_tab_glide(&w, &font).expect("the swap");
+    assert_eq!(g.from, (188, 45 + 14), "the hand's row, row 1");
+    let (tab, dy) = g.outgoing.clone().expect("the magic tab leaves");
+    assert_eq!(dy, 0);
+    assert!(!tab.is_empty());
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    let g = battle_third_tab_glide(&w, &font).expect("the swap");
+    assert_eq!(g.outgoing.map(|o| o.1), Some(-19));
+    // The cancel back to the list.
+    if let Some(m) = w.battle.spell_menu.as_mut() {
+        m.phase = SpellPhase::Select { cursor: 1 };
+    }
+    w.battle.target_step_pick = Some(TargetStepPick::Spell(0x82));
+    w.battle.start_surface_glide(0x1A);
+    let g = battle_third_tab_glide(&w, &font).expect("the swap back");
+    assert_eq!(g.from.1, -24, "the tab comes back down");
+    assert_eq!(
+        g.outgoing,
+        Some(("Magic".to_string(), 0)),
+        "a Seru spell's plate"
+    );
+    for _ in 0..16 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_third_tab_glide(&w, &font), None, "landed");
+    assert!(w.battle.target_step_pick.is_none());
+}

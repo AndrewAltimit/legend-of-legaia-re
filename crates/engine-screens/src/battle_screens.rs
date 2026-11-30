@@ -242,6 +242,7 @@ pub fn battle_hud_frame_draws(
     // carry retail's sub-draw script + action-SM rule).
     let plaque = bh::battle_active_actor(w);
     let third_tab = bh::battle_breadcrumb_third_tab(w);
+    let third_tab_glide = bh::battle_third_tab_glide(w, inputs.font);
     let target_plaque = bh::battle_target_plaque(w);
     let multi_plates = bh::battle_multi_readout_plates(w, inputs.hud, inputs.font);
     let target_select = bh::battle_target_select_plate(w);
@@ -308,7 +309,13 @@ pub fn battle_hud_frame_draws(
             run_tab: bh::battle_run_tab_alone(w),
             begin_tab_offset: bh::battle_begin_tab_offset(w),
             third_tab: third_tab.as_deref(),
-            third_tab_glide: bh::battle_third_tab_glide(w),
+            third_tab_glide: third_tab_glide
+                .as_ref()
+                .map(|g| (g.from, g.elapsed, g.total)),
+            third_tab_outgoing: third_tab_glide
+                .as_ref()
+                .and_then(|g| g.outgoing.as_ref())
+                .map(|(l, dy)| (l.as_str(), *dy)),
             move_name: move_name.as_deref(),
             move_name_module_line: bh::battle_move_name_is_module_line(w),
             move_name_pen: match bh::battle_move_name_module_pen(w) {

@@ -130,15 +130,7 @@ pub fn battle_breadcrumb_third_tab(world: &legaia_engine_core::world::World) -> 
                 | SpellPhase::SweepConfirm { spell_id, .. } => *spell_id,
                 _ => return None,
             };
-            if spell >= SERU_SPELL_FIRST {
-                Some(SERU_SPELL_TAB.to_string())
-            } else {
-                world
-                    .tables
-                    .spell_catalog
-                    .get(spell)
-                    .map(|d| d.name.clone())
-            }
+            spell_tab_label(world, spell)
         }
         CommandSurface::SpellBrowse
             if world.mode != legaia_engine_mode::mode::SceneMode::MuscleDome =>
@@ -155,6 +147,25 @@ pub fn battle_breadcrumb_third_tab(world: &legaia_engine_core::world::World) -> 
             model.view.rows.get(row).map(|r| r.name.clone())
         }
         _ => None,
+    }
+}
+
+/// The label the spell target steps stage into records `0x3B` / `0x3C`
+/// for `spell`: the spell record's name, spell `0`'s from `0x65` up.
+///
+/// REF: FUN_801D388C (`0x801D42F0..0x801D4348`)
+pub(crate) fn spell_tab_label(
+    world: &legaia_engine_core::world::World,
+    spell: u8,
+) -> Option<String> {
+    if spell >= SERU_SPELL_FIRST {
+        Some(SERU_SPELL_TAB.to_string())
+    } else {
+        world
+            .tables
+            .spell_catalog
+            .get(spell)
+            .map(|d| d.name.clone())
     }
 }
 

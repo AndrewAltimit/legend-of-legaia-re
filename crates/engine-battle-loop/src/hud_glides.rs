@@ -298,6 +298,7 @@ impl BattleState {
         if self.surface_glide().is_none() {
             self.item_menu_closing = None;
             self.spell_menu_closing = None;
+            self.target_step_pick = None;
         }
         // The message line's record retires like the others; an unload's
         // takes the line with it.

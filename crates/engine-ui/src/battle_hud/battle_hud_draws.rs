@@ -886,6 +886,26 @@ pub fn battle_hud_draws_for(
                 }
                 _ => (0, 0),
             };
+            // The tab the step sends off the top, on the trail's seat.
+            if let Some((out, out_dy)) = frame.third_tab_outgoing.filter(|(l, _)| !l.is_empty()) {
+                let out_w = font.layout_ascii(out).advance_x as i32;
+                plate_run(
+                    &mut text,
+                    &mut sprites,
+                    tab_x,
+                    PLAQUE_Y + out_dy,
+                    THIRD_TAB_INTERIOR_W.max(out_w),
+                    true,
+                );
+                stage_text(
+                    &mut text,
+                    font,
+                    out,
+                    tab_x + PLATE_CAP_W,
+                    PLAQUE_Y + out_dy + PLAQUE_CONTENT_DY,
+                    ink,
+                );
+            }
             let label_w = font.layout_ascii(label).advance_x as i32;
             plate_run(
                 &mut text,
