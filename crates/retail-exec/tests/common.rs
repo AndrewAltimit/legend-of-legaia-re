@@ -373,3 +373,26 @@ pub fn register_flag0_glides(cpu: &mut psx_retail_exec::Cpu) {
         m.wr32(ctx + 0x1074 + 4 * slot, HANDLES + 0x10 * slot);
     });
 }
+
+/// What a held square wave sounds like through the port's `Spu` at volume
+/// pair `vol`, with libsnd's monaural mode `mono` applied at the mix: the
+/// libsnd tests compare retail's key-time fold (`0x801CE330 == 1`) with the
+/// port's mix-time one (`Spu::mono`) as sound.
+pub fn mono_sound(vol: (i16, i16), mono: bool) -> Vec<(i16, i16)> {
+    use legaia_engine_audio::spu::adsr::AdsrConfig;
+    use legaia_engine_audio::spu::ram::TransferDirection;
+    let mut spu = legaia_engine_audio::Spu::new();
+    spu.mono = mono;
+    let mut block = [0x79u8; 16];
+    block[0] = 0x04;
+    block[1] = 0x07;
+    spu.ram.set_direction(TransferDirection::CpuToSpu);
+    spu.ram.write_at(0x1000, &block);
+    let v = &mut spu.voices[0];
+    v.start_addr = 0x1000;
+    v.vol_left = vol.0;
+    v.vol_right = vol.1;
+    v.adsr_cfg = AdsrConfig::from_words(0x000F, 0x1F00);
+    spu.key_on_mask(0b1);
+    (0..48).map(|_| spu.tick()).collect()
+}

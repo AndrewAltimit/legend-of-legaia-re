@@ -24,9 +24,10 @@
 //! where `FUN_80068B98` finds them for one open VAB id, and the same numbers in
 //! a `VabBank`. Two things the port does not model are held out of the seeds:
 //! a tone whose VAG index is `0xFF` (libsnd's noise arm, which no shipped VAB
-//! uses), and the mono fold `0x801CE330` (off; the port folds at the mix).
+//! uses), and, outside the two monaural runs, the mono fold `0x801CE330` (the port
+//! folds at the mix).
 
-use crate::common::{Rng, scus_cpu};
+use crate::common::{Rng, mono_sound, scus_cpu};
 use legaia_engine_audio::Spu;
 use legaia_engine_audio::sequencer::{Sequencer, VoiceRecord};
 use legaia_engine_audio::vab_bind::{UploadedVag, VabBank, VabProgram};
@@ -271,6 +272,10 @@ fn gen_file(rng: &mut Rng) -> Vec<Seat> {
 fn seat(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans: &[(u8, u8, u8)]) {
     cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
     cpu.mem.wr16(MONO, 0);
+    seat_tail(cpu, spu, seq, file, chans);
+}
+
+fn seat_tail(cpu: &mut Cpu, spu: &Spu, seq: &mut Sequencer, file: &[Seat], chans: &[(u8, u8, u8)]) {
     cpu.mem.wr32(SLOT_TABLE + u32::from(SLOT) * 4, SEQ_RECORD);
     for (ch, &(program, volume, pan)) in chans.iter().enumerate() {
         let ch8 = ch as u8;
@@ -475,20 +480,47 @@ fn the_bend_walk_matches_retail() {
 #[test]
 fn the_channel_remix_walk_matches_retail() {
     differential!(scus(REMIX));
+    remix_walk(false);
+}
+
+/// The remix under libsnd's monaural mode: retail folds each voice's pair to
+/// its larger side (`0x80068A94..0x80068AAC`, the same `sltu` / `move` as the
+/// key-on chain), the port folds at the mix; compared as sound.
+#[test]
+fn the_channel_remix_walk_folds_mono_as_retail_does() {
+    differential!(scus(REMIX));
+    remix_walk(true);
+}
+
+/// Whether retail's staged pair and the port's voice volumes sound alike: the
+/// same pair in stereo, or under `mono` retail's folded pair against the
+/// port's, the port folding at the mix.
+fn sounds_as_retail(retail: (i16, i16), port: (i16, i16), mono: bool) -> bool {
+    if mono {
+        retail.0 == retail.1 && mono_sound(retail, false) == mono_sound(port, true)
+    } else {
+        retail == port
+    }
+}
+
+fn remix_walk(mono: bool) {
     let Some(mut cpu) = scus_cpu() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    let mut rng = Rng(0x5245_4D58);
+    let mut rng = Rng(0x5245_4D58 ^ u64::from(mono));
     let (mut fails, mut moved, mut zero) = (Vec::new(), 0u32, 0u32);
-    for run in 0..20_000 {
+    let runs = if mono { 4_000 } else { 20_000 };
+    for run in 0..runs {
         let bank = seat_bank(&mut cpu, &mut rng);
         let seq_vol = [0x7F, 0x6B, rng.below(0x80) as u8][rng.below(3) as usize];
         let mut seq = sequencer(&mut cpu, &bank, seq_vol);
         let mut spu = Spu::new();
         let file = gen_file(&mut rng);
         let chans = gen_chans(&mut rng);
-        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
+        cpu.mem.wr16(MONO, u16::from(mono));
+        seat_tail(&mut cpu, &spu, &mut seq, &file, &chans);
         let ch = rng.below(4) as u8;
         let (program, vol, pan) = chans[usize::from(ch)];
         zero += u32::from(vol == 0 || pan == 0);
@@ -514,7 +546,7 @@ fn the_channel_remix_walk_matches_retail() {
                     (spu.voices[v].vol_left, spu.voices[v].vol_right),
                 )
             })
-            .filter(|(_, r, p)| r != p)
+            .filter(|&(_, r, p)| !sounds_as_retail(r, p, mono))
             .collect();
         if (retail_mask != port_mask || !diff.is_empty()) && fails.len() < 6 {
             fails.push(format!(
@@ -524,25 +556,42 @@ fn the_channel_remix_walk_matches_retail() {
         }
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
-    assert!(moved > 30_000 && zero > 2_000, "{moved} {zero}");
+    let (m, z) = if mono { (6_000, 400) } else { (30_000, 2_000) };
+    assert!(moved > m && zero > z, "{moved} {zero}");
 }
 
 #[test]
 fn the_sequence_volume_walk_matches_retail() {
     differential!(scus(SEQ_VOL));
+    sequence_volume_walk(false);
+}
+
+/// The sequence-volume walk under libsnd's monaural mode: retail folds each
+/// re-applied pair to its larger side (`0x800682C4..0x800682E4`), the port
+/// folds at the mix; compared as sound.
+#[test]
+fn the_sequence_volume_walk_folds_mono_as_retail_does() {
+    differential!(scus(SEQ_VOL));
+    sequence_volume_walk(true);
+}
+
+fn sequence_volume_walk(mono: bool) {
     let Some(mut cpu) = scus_cpu() else {
         eprintln!("[skip] LEGAIA_DISC_BIN unset");
         return;
     };
-    let mut rng = Rng(0x5345_5156);
+    let mut rng = Rng(0x5345_5156 ^ u64::from(mono));
     let (mut fails, mut moved) = (Vec::new(), 0u32);
-    for run in 0..20_000 {
+    let runs = if mono { 4_000 } else { 20_000 };
+    for run in 0..runs {
         let bank = seat_bank(&mut cpu, &mut rng);
         let mut seq = sequencer(&mut cpu, &bank, 0x6B);
         let mut spu = Spu::new();
         let file = gen_file(&mut rng);
         let chans = gen_chans(&mut rng);
-        seat(&mut cpu, &spu, &mut seq, &file, &chans);
+        cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
+        cpu.mem.wr16(MONO, u16::from(mono));
+        seat_tail(&mut cpu, &spu, &mut seq, &file, &chans);
         let to = [0, 0x7F, 0x80, 0xFF, 0x6B, rng.below(0x100)][rng.below(6) as usize];
         assert_eq!(
             cpu.call(SEQ_VOL, &[u32::from(SLOT), to, to]),
@@ -565,7 +614,7 @@ fn the_sequence_volume_walk_matches_retail() {
                     (spu.voices[v].vol_left, spu.voices[v].vol_right),
                 )
             })
-            .filter(|(_, r, p)| r != p)
+            .filter(|&(_, r, p)| !sounds_as_retail(r, p, mono))
             .collect();
         let port_stored = u16::from(seq.master_vol());
         if (retail_mask != port_mask || !diff.is_empty() || stored != (port_stored, port_stored))
@@ -578,7 +627,7 @@ fn the_sequence_volume_walk_matches_retail() {
         }
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
-    assert!(moved > 50_000, "{moved}");
+    assert!(moved > if mono { 10_000 } else { 50_000 }, "{moved}");
 }
 
 #[test]

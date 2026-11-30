@@ -14,7 +14,7 @@
 //! The sequence volume is one value on the port (`set_master_vol`), so the
 //! record's pair is seeded equal; mono (`0x801CE330`) is off.
 
-use crate::common::{Rng, scus_cpu};
+use crate::common::{Rng, mono_sound, scus_cpu};
 use legaia_engine_audio::Spu;
 use legaia_engine_audio::sequencer::channel_tail;
 use legaia_engine_audio::vab_bind::{
@@ -191,5 +191,107 @@ fn the_key_on_volume_chain_matches_retail() {
     assert!(
         cues > 30_000 && notes > 30_000 && wet > 30_000,
         "{cues} {notes} {wet}"
+    );
+}
+
+/// The same chain under libsnd's monaural mode (`0x801CE330 == 1`, the
+/// options screen's "Sound: Monaural"). Retail folds the pair at key-on
+/// (`0x800677F4..0x80067818`: `sltu a2,a1` then `move` the larger into both
+/// sides, ahead of the square taper); the port keys the stereo pair and folds
+/// at the mix (`Spu::mono`, the louder sample on both sides). Compared as
+/// sound: retail's staged pair through a stereo `Spu` against the port's pair
+/// through a monaural one, sample for sample.
+#[test]
+fn the_monaural_fold_sounds_as_retail_folds_it() {
+    differential!(scus(CHAIN));
+    let Some(mut cpu) = scus_cpu() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    cpu.mem.wr32(BANK_PTR, BANK_HDR);
+    cpu.mem.wr16(MONO, 1);
+    for s in 0..4 {
+        cpu.mem.wr32(SLOT_TABLE + s * 4, RECORDS + s * 0x1000);
+    }
+    let mut rng = Rng(0x4D4F_4E4F);
+    let (mut fails, mut folded_l, mut folded_r, mut cues, mut notes) = (Vec::new(), 0, 0, 0, 0);
+    for run in 0..6000 {
+        let master = [0x7F, 0x40, rng.below(0x80) as u8][rng.below(3) as usize];
+        let (mvol, mpan) = (level(&mut rng), level(&mut rng));
+        let t = tone(level(&mut rng), level(&mut rng), rng.next() as u8);
+        let voice = rng.below(24) as u16;
+        let note = 24 + rng.below(80) as u8;
+        let cue = rng.below(2) == 0;
+        let bank = VabBank {
+            master_vol: master,
+            samples: vec![Some(UploadedVag {
+                addr: 0x1010,
+                size: 0x100,
+            })],
+            programs: vec![VabProgram {
+                mvol,
+                mpan,
+                tones: vec![t],
+                key_tones: 1,
+            }],
+        };
+        let (vol_l, vol_r) = (level(&mut rng) as i16, level(&mut rng) as i16);
+        let (velocity, staged_pan) = if cue {
+            let (v, p) = cue_volume_pair(vol_l, vol_r);
+            (v, p as u8)
+        } else {
+            (level(&mut rng), level(&mut rng))
+        };
+        let seq_vol = level(&mut rng);
+        let (slot, chan) = (rng.below(4) as u16, rng.below(16) as u16);
+        let handle = if cue { CUE } else { slot | chan << 8 };
+        let rec = RECORDS + u32::from(slot) * 0x1000 + u32::from(chan) * 0xB0;
+        cpu.mem.wr16(rec + 0x58, u16::from(seq_vol));
+        cpu.mem.wr16(rec + 0x5A, u16::from(seq_vol));
+        cpu.mem.wr8(BANK_HDR + 0x18, master);
+        cpu.mem.wr8(VELOCITY, velocity);
+        cpu.mem.wr8(STAGED_PAN, staged_pan);
+        cpu.mem.wr8(PROG_VOL, mvol);
+        cpu.mem.wr8(PROG_PAN, mpan);
+        cpu.mem.wr8(TONE_VOL, t.vol);
+        cpu.mem.wr8(TONE_PAN, t.pan);
+        cpu.mem.wr8(TONE_MODE, t.mode);
+        cpu.mem.wr16(HANDLE, handle);
+        cpu.mem.wr16(VOICE, voice);
+        let pitch = compute_pitch(note, &t, PitchPath::Cue);
+        assert_eq!(cpu.call(CHAIN, &[0, u32::from(pitch)]), Stop::Returned);
+        let at = STAGED + u32::from(voice) * 0x10;
+        let retail = (cpu.mem.rd16(at) as i16, cpu.mem.rd16(at + 2) as i16);
+        assert_eq!(retail.0, retail.1, "run {run}: retail folds both sides");
+
+        let port = if cue {
+            let mut spu = Spu::new();
+            assert!(bank.play_tone_pair(&mut spu, usize::from(voice), 0, 0, note, vol_l, vol_r));
+            let v = &spu.voices[usize::from(voice)];
+            cues += 1;
+            (v.vol_left, v.vol_right)
+        } else {
+            let head = bank
+                .seq_note_volume(0, 0, velocity, seq_vol)
+                .expect("tone resolves");
+            notes += 1;
+            channel_tail(head, staged_pan)
+        };
+        if port.0 > port.1 {
+            folded_l += 1;
+        } else if port.1 > port.0 {
+            folded_r += 1;
+        }
+        if mono_sound(retail, false) != mono_sound(port, true) && fails.len() < 8 {
+            fails.push(format!(
+                "run {run} {}: retail {retail:?} port {port:?}",
+                if cue { "cue" } else { "note" }
+            ));
+        }
+    }
+    assert!(fails.is_empty(), "{}", fails.join("\n"));
+    assert!(
+        cues > 2000 && notes > 2000 && folded_l > 500 && folded_r > 500,
+        "{cues} {notes} {folded_l} {folded_r}"
     );
 }
