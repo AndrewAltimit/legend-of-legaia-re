@@ -239,6 +239,12 @@ A downed party member's chain is knockdown, entry `7`, entry `8`; entry `8` re-c
 
 The fade's lane gate (`FUN_80050120` arm 2) holds while `+0x1D9` reads that get-up, so the risen body stays lit until the get-up ends on idle; its natural ends there raise the absorb puff ([the film](../tooling/cast-sequence-oracle.md#the-seru-absorb-puff)).
 
+**The idle commit re-raises the fade.** Past the death arm and around it, every commit tests the staged id once more (`0x8004B6A4..0x8004B6DC`): a staged `0` on a seat at HP `0` while `ctx[+0x269]` holds a Seru stores `+0x21C = 2`. The get-up's natural end is such a commit, so the risen monster goes back into the fade whatever a pass wrote over `+0x21C` while it stood; a party seat at HP `0` takes the same store. The port runs it on the action channel's commits and on the reaction channel's two hand-offs to idle (`World::raise_absorb_idle_fade`).
+
+**A re-commit is a whole commit.** When `+0x1DA` already equals `+0x1D9`, the routine still latches `+0x1DB = +0x1DA` ahead of everything and re-installs the entry at `0x8004BDD8`, so its `+0x87` solo byte reaches `FUN_8004E13C` again: the bystanders dim, `ctx[+0x243]` is set and the track coin draws a `rand()` each time a solo clip re-commits at its natural end. The idle commit hands over the idle entry's byte the same way. An art re-committing on its dynamic slot latches the slot number, not the art id. The World-driven differential `anim_commit::a_transition_commit_is_the_worlds` holds these, the labels, the sustained-cue release and the rate decay.
+
+**The acting seat's XA park.** In action states `0x1E..0x20` the acting seat's commit of a staged id below `0x1B` copies `gp+0x9F0` (`0x8007BD08`, the vsync stamp an XA clip start leaves) into `gp+0xA20` with `gp+0xA2C = 0xB4` and zeroes `gp+0x9F0` and `gp+0xA08` (`0x8004AE04..0x8004AE50`). No image reads `0x8007BD38`, `0x8007BD44` or `0x8007BD20`, and `0x8007BD08`'s only other readers are the PC file-shim preambles that park it the same way, so nothing is deferred: the arm has no effect a player can see.
+
 **Engine.** `engine-core::world::battle::clip_ladder` ports the ladder as a pure kernel (`commit_tag_ladder`) and runs it on the reaction channel:
 
 - A hit commits the `+0x1EF` / `+0x1F1` entry (the `FUN_80054CB0` map: last match wins, a missing knockdown takes the flinch entry).
