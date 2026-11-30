@@ -281,6 +281,7 @@
   <ul class="bullets">
     <li>A group whose image ran somewhere in the corpus is a rare path or dead code.</li>
     <li>A group whose image never ran is a corpus hole first.</li>
+    <li>A group named after a capture dump is not an image the census names. Its reading says <code>capture label</code> and asks whether any image covering its addresses ran.</li>
   </ul>
   <p>An overlay that loads only behind a CD read is a hole the interpreter cannot fill from the states as they stand: a summon or cast module before its cast, the FMV decoder, a shop or save overlay entered from the field. A state saved after the load is the fix.</p>
 </section>
@@ -375,7 +376,7 @@
       <li><strong>Corpus-bounded.</strong> A routine the corpus never enters is absent, and rare content under-counts: an encounter, a cast or a dialogue branch weighs as much as the states that hold it. List (c) is where that shows.</li>
       <li><strong>The drive is a stand-in.</strong> Loads complete at the mode's sector rate with fixed command delays and no seek model, so a load-bound frame's length differs from the console's, and XA audio is never decoded. The MDEC (the console's video decoder) has no stand-in, and no state in the corpus reaches an FMV, so the decoder stays in list (c).</li>
       <li><strong>Entries are calls; arms are <code>jr</code> targets.</strong> A routine reached only by <code>j</code> (not through a register) is in neither table; its branches still count toward the routine that holds it. An arm is keyed by its target address, so two dispatchers that share a target merge there; the dispatch site column tells them apart.</li>
-      <li><strong>The pad is a script, not play.</strong> It moves cursors and walks; it does not pick an art or solve a puzzle. (The <code>newgame</code> script, Start and Cross in turn, takes the boot and title states into the opening.) The branch directions it reaches are a floor of what play takes.</li>
+      <li><strong>The pad is a script, not play.</strong> It moves cursors and walks; it does not pick an art or solve a puzzle. (The <code>newgame</code> script, Start and Cross in turn, takes the boot and title states into the opening. With the title cursor on Continue it taps Up first: Continue leads into a card check nothing answers.) The branch directions it reaches are a floor of what play takes.</li>
       <li><strong>No GPU time, no DMA window, no SPU.</strong> The frame pacing a state sees can differ from the emulator's by a vsync on frames that cross one (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#limits" target="_blank" rel="noopener">frame runner</a>), which moves <code>hits</code> but not which routines run.</li>
       <li><strong>Citations are by address.</strong> An overlay address cited in a doc may be another overlay's routine at the same virtual address (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md" target="_blank" rel="noopener">VA aliases</a>); <code>tested</code> = <code>other</code> in list (b) is the census's evidence of that for ported code.</li>
     </ul>

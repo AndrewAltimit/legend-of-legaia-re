@@ -79,7 +79,9 @@ pub enum PadScript {
     /// Cross tapped every 20 vsyncs.
     Advance,
     /// Start and Cross tapped in turn every 30 vsyncs: through the logos
-    /// and the title's first item (New Game) into the opening.
+    /// and the title's first item (New Game) into the opening. On the title
+    /// menu with the cursor on Continue the tap is an Up instead
+    /// (`steer_to_new_game`).
     NewGame,
 }
 
@@ -332,6 +334,9 @@ pub fn run(
     loop {
         let v = cpu.vblanks - start_vblanks;
         held.set(pad.held(v));
+        if pad == PadScript::NewGame {
+            held.set(steer_to_new_game(&mut cpu.mem, held.get()));
+        }
         write_pad(&mut cpu.mem, held.get());
         let stop = cpu.resume(pc, MASTER_TICK, 1, budget);
         census.instructions += cpu.steps;
@@ -444,6 +449,32 @@ fn call_tail(calls: &[u32]) -> String {
         .join(" ")
 }
 
+/// The master game-mode word, the title's mode, its menu sub-mode word and
+/// the menu's row counter (`docs/subsystems/boot.md`, `engine-title`).
+const GAME_MODE: u32 = 0x8007_B83C;
+const MODE_TITLE: u16 = 0x17;
+const TITLE_SUB_MODE: u32 = 0x801F_0204;
+const TITLE_ATTRACT_IDLE: u32 = 0x10;
+const TITLE_ROW: u32 = 0x8007_B820;
+
+/// The `newgame` script's one look at the game: a confirm on the title
+/// menu with the cursor on Continue (row `1`, where a state saved with a
+/// card in the slot rests) becomes an Up, so the next confirm lands on New
+/// Game. Continue would take the run into the card check, which the stubbed
+/// SIO never answers.
+fn steer_to_new_game(m: &mut crate::Memory, held: u16) -> u16 {
+    use btn::*;
+    if held & (START | CROSS) != 0
+        && m.rd16(GAME_MODE) == MODE_TITLE
+        && m.rd32(TITLE_SUB_MODE) == TITLE_ATTRACT_IDLE
+        && m.rd32(TITLE_ROW) & 1 == 1
+    {
+        UP
+    } else {
+        held
+    }
+}
+
 fn write_pad(m: &mut crate::Memory, held: u16) {
     let raw = !held;
     m.wr8(PAD_BUFFER, 0);
@@ -501,6 +532,27 @@ mod tests {
             assert!((0..60).all(|v| s.held(v) == 0), "{}", s.name());
             assert_eq!(PadScript::parse(s.name()), Some(s));
         }
+    }
+
+    /// On the title menu with the cursor on Continue the confirm becomes an
+    /// Up; anywhere else, or on New Game, it stands.
+    #[test]
+    fn the_newgame_script_steers_off_continue() {
+        let mut cpu = crate::Cpu::new();
+        let m = &mut cpu.mem;
+        m.wr16(GAME_MODE, MODE_TITLE);
+        m.wr32(TITLE_SUB_MODE, TITLE_ATTRACT_IDLE);
+        m.wr32(TITLE_ROW, 1);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::UP);
+        assert_eq!(steer_to_new_game(m, 0), 0);
+        m.wr32(TITLE_ROW, 2);
+        assert_eq!(steer_to_new_game(m, btn::CROSS), btn::CROSS);
+        m.wr32(TITLE_ROW, 1);
+        m.wr32(TITLE_SUB_MODE, 0x15);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::START);
+        m.wr32(TITLE_SUB_MODE, TITLE_ATTRACT_IDLE);
+        m.wr16(GAME_MODE, 2);
+        assert_eq!(steer_to_new_game(m, btn::START), btn::START);
     }
 
     #[test]
