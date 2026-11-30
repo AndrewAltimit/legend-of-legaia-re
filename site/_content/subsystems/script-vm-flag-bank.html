@@ -46,14 +46,14 @@
   <table class="stack">
     <thead><tr><th>Bank</th><th>Where the bits are</th><th>Ops</th><th>What it holds</th></tr></thead>
     <tbody>
-      <tr><td>Per-script local</td><td><code>ctx[+0x62]</code>, 16 bits</td><td><a href="script-vm-opcodes.html#op-0x2B"><code>0x2B</code> / <code>0x2C</code> / <code>0x2D</code></a></td><td>One script's own state; also the clip-control word.</td></tr>
-      <tr><td>Scratchpad globals</td><td><code>_DAT_1F800394</code>, 32 bits</td><td><a href="script-vm-opcodes.html#op-0x2E"><code>0x2E</code> / <code>0x2F</code> / <code>0x30</code></a></td><td>Globals shared by every script.</td></tr>
+      <tr><td>Per-script local</td><td><code>ctx[+0x62]</code>, 16 bits</td><td><a href="script-vm-opcodes.html#op-0x2b"><code>0x2B</code> / <code>0x2C</code> / <code>0x2D</code></a></td><td>One script's own state; also the clip-control word.</td></tr>
+      <tr><td>Scratchpad globals</td><td><code>_DAT_1F800394</code>, 32 bits</td><td><a href="script-vm-opcodes.html#op-0x2e"><code>0x2E</code> / <code>0x2F</code> / <code>0x30</code></a></td><td>Globals that persist across script runs.</td></tr>
       <tr><td>Context flag word</td><td><code>ctx[+0x10]</code>, 32 bits</td><td><a href="script-vm-opcodes.html#op-0x31"><code>0x31</code> / <code>0x32</code> / <code>0x33</code></a></td><td>Halt, engage and collision state of one context.</td></tr>
       <tr><td><strong>System flags</strong></td><td>the array at <code>0x80085758</code></td><td><code>0x5x</code> / <code>0x6x</code> / <code>0x7x</code></td><td>Story progress, saved with the game.</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The fourth bank differs from the other three in two ways. It is far larger, and it is the only one that survives a save: it sits in the save block, so a flag set by one script is visible to every later script, to the gates of every partition-2 record and to the next play session.</p>
+  <p>The fourth bank is far larger than the other three, and it sits in the save block. A flag set by one script is visible to every later script, to the gates of every partition-2 record and, through a save, to the next play session.</p>
 
   <h3 id="default-route">How the default case decodes a flag op</h3>
   <p>When the opcode byte matches no arm, the default arm of the dispatcher checks <code>*pbVar43 &amp; 0x70</code>, where <code>pbVar43</code> is the pointer to the opcode byte. Each of the three values calls one helper in the main executable <code>SCUS_942.54</code> with the same argument, <code>(*pbVar43 &amp; 0x8F) &lt;&lt; 8 | pbVar43[1]</code>.</p>
@@ -146,7 +146,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
   <h4 id="position-test-anchor">What the port has to keep live: the anchor the box test reads</h4>
   <p>Retail resolves the cross-context target <code>0xF8</code> to the live player object on every evaluation. The engine's system context (id <code>0xFB</code>) has no position of its own, so <code>World::sync_field_ctx_player_anchor</code> re-seats it from the player actor before each frame slice.</p>
   <p>Seeding it once at scene load is not equivalent. The script buffer's install resets the context to the origin, tile <code>(-1, -1)</code> is outside every authored box, and every <code>CD F8</code> gate in every scene's per-frame body (<code>0x6DE</code> here, the camera-parameter gates elsewhere) then answers &ldquo;outside&rdquo; for the whole visit.</p>
-  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes.html#op-0x4D"><code>0x4D</code></a> arm reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
+  <p>A box test aimed at any other actor resolves that actor the same way (<code>FUN_8003C83C</code>), and the <a href="script-vm-opcodes.html#op-0x4d"><code>0x4D</code></a> arm reads <strong>its</strong> <code>+0x14</code> / <code>+0x18</code>. The engine steps such an op on the target's channel, with a placed NPC's live field position (<code>World::step_field_cross_context_bbox</code>).</p>
   <p>The case that shows why: <code>nilboa</code>'s <code>CD 31</code> (the leader <strong>or member <code>0x31</code></strong> in <code>(53..55, 62..64)</code> raises <code>0x4F2</code>, the boulders' push gate). Stepped on the player-seated system context it read the player, and the flag fell the moment the leader swapped away from the box. Pinned by engine-core's <code>system_bbox_target</code> integration test.</p>
 
   <h3 id="what-arriving-in-a-spoke-writes">What arriving in a spoke writes</h3>
@@ -469,7 +469,7 @@ return ((&amp;DAT_80085758)[(int)idx &gt;&gt; 3] &amp; (0x80 &gt;&gt; (idx &amp;
 
   <h3 id="native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative">Native flag-bank writers: the minigame result toggle <code>0x50A</code> and the <code>0x5D6</code> negative</h3>
   <p>Native callers of the helpers are statically enumerable. A decoded <code>jal</code>/<code>j</code> word is a property of the bytes, not of the load base (see <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/call-target-integrity.md">call-target integrity</a>). So a disc-wide sweep of every call word targeting <code>FUN_8003CE08</code>/<code>_CE34</code>/<code>_CE64</code> across <code>SCUS_942.54</code> and every PROT entry, with the <code>a0</code> operand classified at each site (constant <code>li</code> versus computed), enumerates every native caller.</p>
-  <p>Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays. Mode 24 is the game mode a script's <a href="script-vm-opcodes.html#op-0x3E"><code>0x3E</code></a> door-warp enters to run a minigame.</p>
+  <p>Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays. Mode 24 is the game mode a script's <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp"><code>0x3E</code></a> door-warp enters to run a minigame.</p>
   <h4 id="clock-actor-writer">One computed-operand writer sets script-chosen flags: the <code>4C D3</code> clock</h4>
   <p>The <code>4C D3</code> clock actor <code>FUN_801D2EBC</code> in PROT entry 0897 calls <code>FUN_8003CE08</code> with the expiry flag at <code>0x801D2F60</code> and with the below-threshold flag at <code>0x801D2F84</code>, both loaded from the save block (<code>+0x482</code>, <code>+0x480</code>).</p>
   <p>That is flags <code>0x396</code> and <code>0x15</code> in the Floating Castle and <code>0x4C7</code> in the Fortress collapse, and it is why flag <code>0x396</code> has a script test and clear but no script setter.</p>
