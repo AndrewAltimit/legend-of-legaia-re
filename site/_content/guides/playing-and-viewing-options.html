@@ -196,10 +196,27 @@
 
   <h3 id="widescreen">Widescreen</h3>
   <p>The view is widescreen by default: <em>Aspect</em> starts on <em>Match window</em>, so the picture fills the window's own shape, and a 4:3 window looks as it always did. <code>4:3</code> is the original picture; <code>16:9</code>, <code>16:10</code> and <code>21:9</code> fix the shape (<code>--aspect</code>, <code>--no-widescreen</code>). It is horizontal-plus - the same height of the world, more of it at the sides - in the field, in battle, on the world map and in the 3D minigames, cutscenes included.</p>
-  <figure class="screenshot">
-    <img src="../img/widescreen-compare.jpg" width="1732" height="508" alt="Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides" loading="lazy">
-    <figcaption>The same moment at <strong>4:3</strong> (left) and <strong>16:9</strong> (right).</figcaption>
+  <figure class="screenshot wipe-compare">
+    <div class="wipe-stage">
+      <video class="wipe-video" loop muted playsinline preload="none" width="1280" height="720"
+             poster="../img/widescreen-wipe.jpg" aria-hidden="true">
+        <source src="../assets/widescreen-wipe.webm" type="video/webm">
+        <source src="../assets/widescreen-wipe.mp4" type="video/mp4">
+      </video>
+      <img class="wipe-poster" src="../img/widescreen-wipe.jpg" width="1280" height="720" alt="" loading="lazy">
+      <div class="wipe-before" aria-hidden="true"></div>
+      <div class="wipe-guides" aria-hidden="true"></div>
+      <span class="wipe-label wipe-label-before">4:3 original</span>
+      <span class="wipe-label wipe-label-after">16:9 widescreen</span>
+      <div class="wipe-handle" role="slider" tabindex="0" aria-label="Comparison divider: the original 4:3 picture to its left, 16:9 widescreen to its right"></div>
+      <button class="wipe-toggle" type="button" aria-pressed="false" aria-label="Pause the video">
+        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l14-8z"/></svg>
+      </button>
+    </div>
+    <figcaption>Drag the divider: the original <strong>4:3</strong> picture to its left, <strong>16:9</strong> to its right. Both are the same frames from the port; the 4:3 picture is the middle of the 16:9 one, and the dashed lines mark its edges.</figcaption>
   </figure>
+  <script src="../js/wipe-compare.js"></script>
   <ul class="bullets">
     <li>Menus, the HUD, dialog boxes and text keep their 4:3 shape in the middle; fades, flashes and tints cover the whole picture; the title, movies and menu backdrops sit in the middle with black at the sides.</li>
     <li><em>Resolution</em> is separate: <em>Window</em>, <em>Native 240p</em> (426x240 at 16:9), 2x, 3x or 4x, magnified to the window (<code>--render-scale</code>). The PlayStation pixel look always draws its native 240 lines, widened too.</li>

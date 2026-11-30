@@ -741,7 +741,7 @@ PlayStation pixel look always draws its native 240 lines, widened too.
 *Pillarbox cutscenes* (off by default) plays scripted field scenes at 4:3,
 the black bars easing in as a scene starts and out after.
 
-![Rim Elm at 4:3 and at 16:9: the same moment, with more of the village at the sides](../../site/img/widescreen-compare.jpg)
+![Rim Elm, the world map and a Gimard summon, the picture easing from the original 4:3 out to 16:9 and back: the same frames, with more of the world at the sides](../../site/img/widescreen-wipe.webp)
 
 The battle-entry shatter breaks up the whole widened picture, fog sheets
 drift on past the old screen edge, and darkness and tint overlays cover the
