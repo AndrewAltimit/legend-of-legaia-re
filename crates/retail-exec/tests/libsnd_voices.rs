@@ -239,11 +239,25 @@ impl Seat {
 /// A random record file: most records the sequence's, programs and keys
 /// drawn narrow so the walks find several.
 fn gen_file(rng: &mut Rng) -> Vec<Seat> {
+    gen_file_with(rng, false)
+}
+
+/// [`gen_file`], with `stale` also seating voices of this slot keyed from
+/// another bank by an earlier sequence on it. The remix walk skips them on
+/// its VAB test (`0x8006876C`), as the port's sequencer does. The
+/// sequence-volume walk `FUN_80067E9C` has no VAB test: it re-volumes such
+/// a voice through its own bank (a closed one leaves it at `(0, 0)`), where
+/// the port's sequencer owns only its own voices, so those walks seat none.
+fn gen_file_with(rng: &mut Rng, stale: bool) -> Vec<Seat> {
     (0..VOICES)
         .map(|_| {
             let owner = [SLOT, SLOT, SLOT, SLOT, CUE_OWNER, 3, SLOT | 0x100][rng.below(7) as usize];
-            // A sequence plays one bank; another owner may hold another.
-            let vab = if owner != SLOT && owner != CUE_OWNER && rng.below(2) == 0 {
+            // A sequence plays one bank; another owner may hold another, and
+            // so may a voice of this slot an earlier sequence on it keyed
+            // from its own bank (the walks' VAB test, `0x8006876C`).
+            let vab = if owner != SLOT && owner != CUE_OWNER && rng.below(2) == 0
+                || stale && owner == SLOT && rng.below(10) == 0
+            {
                 5
             } else {
                 VAB
@@ -516,7 +530,7 @@ fn remix_walk(mono: bool) {
         let seq_vol = [0x7F, 0x6B, rng.below(0x80) as u8][rng.below(3) as usize];
         let mut seq = sequencer(&mut cpu, &bank, seq_vol);
         let mut spu = Spu::new();
-        let file = gen_file(&mut rng);
+        let file = gen_file_with(&mut rng, true);
         let chans = gen_chans(&mut rng);
         cpu.mem.wr8(VOICE_COUNT, VOICES as u8);
         cpu.mem.wr16(MONO, u16::from(mono));
