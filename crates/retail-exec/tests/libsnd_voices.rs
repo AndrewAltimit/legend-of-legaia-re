@@ -911,6 +911,7 @@ fn the_source_close_cuts_the_tails_retail_does() {
     cpu.hook(0x8005_FB84, |r, _| r.r[2] = 0);
     let mut rng = Rng(0x434C_4F53);
     let (mut fails, mut silenced, mut tails, mut keyed) = (Vec::new(), 0u32, 0u32, 0u32);
+    let mut released = 0u32;
     for run in 0..5_000 {
         let bank = seat_bank(&mut cpu, &mut rng);
         let mut seq = sequencer(&mut cpu, &bank, 0x6B);
@@ -921,10 +922,13 @@ fn the_source_close_cuts_the_tails_retail_does() {
         let file = gen_file(&mut rng);
         let chans = gen_chans(&mut rng);
         seat(&mut cpu, &spu, &mut seq, &file, &chans);
-        // An attached source on the slot, its sequence playing.
+        // An attached source on the slot, its sequence playing; or a source
+        // already released (`+8` clear, `0x80026544`), which closes nothing,
+        // as the director with no sequencer attached closes nothing.
+        let active = rng.below(5) != 0;
         cpu.mem.load(SOURCE, &[0u8; 0x10]);
         cpu.mem.wr16(SOURCE + 6, 0xD7);
-        cpu.mem.wr16(SOURCE + 8, 1);
+        cpu.mem.wr16(SOURCE + 8, u16::from(active));
         cpu.mem.wr16(SOURCE + 10, SLOT);
         cpu.mem.wr32(SEQ_RECORD + 0x98, 1);
         assert_eq!(cpu.call(0x8002_6520, &[SOURCE]), Stop::Returned);
@@ -938,13 +942,17 @@ fn the_source_close_cuts_the_tails_retail_does() {
         // still sounding.
         let koff = cpu.mem.rd32(KOFF_ACC) & 0xFF_FFFF;
         let sounding = file.iter().enumerate().fold(0u32, |m, (v, s)| {
-            if s.ours() && s.rec.sounding && !s.rec.cue_owned {
+            if active && s.ours() && s.rec.sounding && !s.rec.cue_owned {
                 m | 1 << v
             } else {
                 m
             }
         });
-        seq.close(&mut spu);
+        if active {
+            seq.close(&mut spu);
+        } else {
+            released += 1;
+        }
         let port_mask = spu.voices.iter().enumerate().fold(0u32, |m, (v, voice)| {
             if (voice.vol_left, voice.vol_right) == (0, 0) {
                 m | 1 << v
@@ -959,8 +967,9 @@ fn the_source_close_cuts_the_tails_retail_does() {
         if (retail_mask != port_mask
             || !zeroed.is_empty()
             || koff & sounding != sounding
+            || !active && koff != 0
             || source_active != 0
-            || !seq.is_finished())
+            || seq.is_finished() != active)
             && fails.len() < 6
         {
             fails.push(format!(
@@ -971,7 +980,7 @@ fn the_source_close_cuts_the_tails_retail_does() {
     }
     assert!(fails.is_empty(), "{}", fails.join("\n"));
     assert!(
-        silenced > 20_000 && tails > 5_000 && keyed > 5_000,
-        "{silenced} {tails} {keyed}"
+        silenced > 15_000 && tails > 4_000 && keyed > 4_000 && released > 500,
+        "{silenced} {tails} {keyed} {released}"
     );
 }
