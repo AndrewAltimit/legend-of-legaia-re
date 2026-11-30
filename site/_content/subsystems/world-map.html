@@ -21,7 +21,7 @@
     <dt>Game mode</dt><dd><code>0x03</code> - the ordinary field-run mode a town uses, with the field <a href="../reference/glossary.html#t-overlay">overlay</a> resident. The overworld is recognised by scene name, not by mode.</dd>
     <dt>Walking</dt><dd>Byte-for-byte the <a href="field-locomotion.html">field locomotion</a>, against the same kind of walkability grid.</dd>
     <dt>Camera</dt><dd>The field zone camera: per-region pitch and eye distance from the kingdom MAN, projected at a 6x world scale.</dd>
-    <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html">encounter record</a>).</dd>
+    <dt>Encounters</dt><dd>A region-keyed roll on every 128-unit tile crossing; a carrier entity installs the formation and launches the battle in one tick (<a href="../formats/encounter.html#random-engine-port-region-keyed-roll">encounter record</a>).</dd>
     <dt>Entrances</dt><dd>Walk-on tile triggers spawn scene-script records, each with its own story-flag gates and a named scene change.</dd>
     <dt>Ground</dt><dd>A heightfield from the <code>.MAP</code>'s floor nibbles, textured per cell; landmarks from the bundle's slot-1 mesh pack; the horizon bends through a curvature table; the sea shimmers by palette animation from slot 5.</dd>
     <dt>In the port</dt><dd><code>engine-field::world_map_entity</code> (carrier), <code>engine-core</code>&rsquo;s <code>World</code> (walk, regions, the L1 display), <code>engine-scene-host</code> (scene entry and portals), <code>engine-world-views</code> (camera, markers, sky gate). Both <a href="../reference/glossary.html#t-host">play hosts</a> run it; the static <a href="../world-overview.html">world overview</a> is a separate viewer.</dd>
@@ -175,7 +175,7 @@
     </tbody>
   </table>
   </div>
-  <p id="encounter-installation">The formation cells are what the <a href="battle.html">battle loader</a> reads.</p>
+  <p id="encounter-installation">The formation cells are what the <a href="battle.html#scene-loader">battle loader</a> reads.</p>
   <p>While an <strong>Incense</strong> window is open the roll is skipped and the step counter does not move; the field walk tick drains the window and shows the wear-off notice, exactly as in a town.</p>
   <p>Scene and town transitions are <em>not</em> in this machine - they are the field VM's scene-change op (<a href="#entrances">entrances</a>). Install sequence and the scripted arming ops: <a href="world-map-internals.html#install">internals</a>.</p>
 </section>
@@ -510,7 +510,7 @@
     <a href="field-locomotion.html">Field locomotion</a>
     <a href="script-vm.html">Field/event VM</a>
     <a href="world-overview-viewer.html">World-overview viewer</a>
-    <a href="renderer.html">Renderer</a>
+    <a href="renderer-internals.html#the-overworld-curvature-table-fun_800271a8">Renderer</a>
     <a href="../formats/encounter.html">Encounter record</a>
     <a href="../formats/world-map-overlay.html">World-map overlay (slot 4)</a>
     <a href="../world-overview.html">World overview (3D)</a>

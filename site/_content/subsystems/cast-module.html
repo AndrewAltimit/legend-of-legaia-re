@@ -565,7 +565,7 @@
 
 <section class="doc-section" id="camera">
   <h2>The module owns the camera</h2>
-  <p>Neither band's tick state calls a framing case of the action state machine. The camera is the module's, moved with two kernels: a <strong>shot</strong> - pitch / yaw / roll, translation and a negated focus handed to the same tween builder the <a href="battle-stage-camera.html">battle camera</a> uses - and <strong>drifts</strong>, values added straight into the pose globals on every pass an arm runs. A module with no camera arms leaves the held pose alone.</p>
+  <p>Neither band's tick state calls a framing case of the action state machine. The camera is the module's, moved with two kernels: a <strong>shot</strong> - pitch / yaw / roll, translation and a negated focus handed to the same tween builder the <a href="battle-stage-camera.html#the-frame-step">battle camera</a> uses - and <strong>drifts</strong>, values added straight into the pose globals on every pass an arm runs. A module with no camera arms leaves the held pose alone.</p>
   <h4>A shot lands each component on its own</h4>
   <p>The tween builder runs once, on the arm&rsquo;s pass, and gives every component (pitch, yaw, roll, the three translation words and the focus) a per-vsync increment of <code>ceil(|gap| / frames)</code>; the walker adds that times the pass&rsquo;s frame step and stores the endpoint once the component reaches it. So a shot is not an arrive-together glide: a gap that does not divide by its duration runs on the rounded-up increment and lands early, and a component the shot leaves alone keeps whatever the drifts give it.</p>
   <p>Vera&rsquo;s arm-1 shot turns the yaw 1000 units over <code>0x60</code> frames at 11 a vsync, which a retail recording of the cast and the summon&rsquo;s frame-step table both read. The two angle lanes count down their own shortest arc and store the endpoint when the arc runs out, never comparing the live angle, so a turn across the <code>0x1000</code> wrap ends after its own arc.</p>
@@ -728,12 +728,12 @@
     <a href="cast-pipeline.html">A cast, end to end</a>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-formulas.html">Battle formulas</a>
-    <a href="battle-stage-camera.html">Stage and camera</a>
+    <a href="battle-stage-camera.html#near-colour-and-depth-cue">Stage and camera</a>
     <a href="move-vm.html">Move-table VM</a>
     <a href="../formats/slot-b-module-layout.html">Slot-B module layout</a>
     <a href="../formats/summon-readef.html">Summon / readef slots</a>
     <a href="../formats/spell-table.html">Spell table</a>
-    <a href="../formats/monster-animation.html">Monster animation</a>
+    <a href="../formats/monster-animation.html#which-byte-a-cast-actually-plays">Monster animation</a>
     <a href="../magic.html">Magic browser</a>
   </div>
 </section>

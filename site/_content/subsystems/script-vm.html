@@ -125,7 +125,7 @@
 </section>
 
 <section class="doc-section" id="record-anatomy">
-  <h2>One record, two scripts, one cursor</h2>
+  <h2 id="the-interaction-cursor-one-record-two-consecutive-scripts">One record, two scripts, one cursor</h2>
   <p>A placement record is a single byte stream carrying two scripts back to back, and where the second begins is the thing ports get wrong.</p>
   <figure class="diagram dg-fit">
     <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A placement record drawn as a strip of bytes. First the header: a count, the locals, and the four-byte placement header. Then the spawn section, which runs once at scene load and stops at the first raw 0x21. Then the interaction section, which begins one byte past that 0x21 and holds ops, text segments led by 0x1F, picker tables, and ends at its own 0x21 before jumping back. The cursor is one stored program counter: scene load leaves it just past the first 0x21, and each talk resumes from where the previous 0x21 left it.">

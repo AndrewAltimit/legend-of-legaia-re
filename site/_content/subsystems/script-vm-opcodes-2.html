@@ -267,7 +267,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <p>Nothing counts down. Two things end a ramp, and both belong to a scene load:</p>
   <ul class="bullets">
     <li>The MAN loader&rsquo;s second retire sweep (<code>0x8003B414..0x8003B43C</code> in <code>FUN_8003AEB0</code>) ORs the kill bit into every node whose <code>+0x0C</code> is <code>0x80037018</code>.</li>
-    <li>The next scene&rsquo;s zone query (<code>FUN_801DBC20</code>, stores at <code>0x801DBD90..0x801DBE84</code>) rewrites all four registers.</li>
+    <li>The next scene&rsquo;s camera-zone record load (the loader <code>FUN_801DBC20</code>, stores at <code>0x801DBD90..0x801DBE84</code>, reached through the query <code>FUN_801DE3E0</code> at <code>0x801DE3F8</code>) rewrites all four registers.</li>
   </ul>
   <p class="provenance">Port: <code>World::man_load_actor_reset</code> does both. The records go, and the register file returns to its zone-miss set.</p>
   <aside class="callout callout-trap">

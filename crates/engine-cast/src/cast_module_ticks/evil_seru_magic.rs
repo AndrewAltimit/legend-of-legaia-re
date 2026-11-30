@@ -262,9 +262,9 @@ pub fn esm_get_up_slide(s: &CastActorState, char_id: u8, frame_step: u8) -> i16 
 /// caster seat, the arm 27 / 28 restore) are the host's, over these
 /// kernels' constants ([`esm_row_x`], [`esm_get_up_slide`],
 /// [`esm_half_end_step`]). The creature seat 7's stores are
-/// [`esm_creature_writes`]. Not carried here: the effect records and the
-/// arm-20 banner (the screen fades are the band seam's,
-/// `World::run_cast_module_code`).
+/// [`esm_creature_writes`]. Not carried here: the effect records, the
+/// arm-20 caption (the battle HUD's, over [`capture_caption_record_cast`])
+/// and the screen fades (the band seam's, `World::run_cast_module_code`).
 ///
 /// PORT: FUN_801F6A74, overlay_cast_evil_seru_magic_0966_801f6a74 (PROT 0966; the party and caster writes and the arm-26 hit)
 pub fn evil_seru_magic_seat_writes(

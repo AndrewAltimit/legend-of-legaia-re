@@ -192,7 +192,7 @@ switch (*pbVar43 &amp; 0x7f) {
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Why <code>model + 5</code>.</strong> Retail registers the party/savepoint head into <code>0x8007C018</code> slots <code>0..5</code> and then the scene's TMD list in scene order from slot 5, so the byte is pool slot <code>model + 5</code>.</li>
+    <li><strong>Why <code>model + 5</code>.</strong> Retail registers the party/savepoint head (the five PROT 0874 §0 player meshes) into <code>0x8007C018</code> slots <code>0..=4</code> and then the scene's TMD list in scene order from slot 5, so the byte is pool slot <code>model + 5</code>.</li>
     <li><strong>Where <code>anim_id</code> lands.</strong> It is installed into the actor's <code>+0x5C</code> halfword and names the actor's clip. Every live animated actor's <code>+0x5C</code> equals its <code>+0x4C</code> anim-record pointer's bundle index + 1; walkers drift &plusmn;1 as their scripts switch clips.</li>
     <li><strong>Special models use another bundle.</strong> They resolve the id against the <strong>PROT 0874 &sect;1 locomotion bundle</strong> instead. The Noa/Gala placements carry ids 9/16 = locomotion records 8/15, exactly their standing-idle bank slots (<a href="../formats/anm.html">ANM</a>).</li>
     <li><strong>Parked placements.</strong> Placements parked at world <code>(16320, 16320)</code>, which is tile <code>(127, 127)</code> plus half-tile bits, are conditional spawns the scripts place later.</li>
@@ -324,7 +324,7 @@ switch (*pbVar43 &amp; 0x7f) {
   <h3 id="three-consequences">Three consequences of running everything every frame</h3>
   <dl class="kv stack terms">
     <dt>No budget, no round-robin</dt><dd>Contexts are not time-sliced against each other; the list length is the only bound. A live capture of the opening chain shows ~30-40 nodes across the two populated lists, of which the ones carrying bit <code>0x100</code> each run their own slice every frame.</dd>
-    <dt>Presenters are contexts too</dt><dd>The narration crawl roller (<code>FUN_80037174</code>) and the cutscene camera mover (<code>FUN_801DC0BC</code>) are ordinary actors in <code>_DAT_8007C34C</code> with their own tick fns, so they advance in parallel with the script that spawned them. The script never blocks on either. See <a href="cutscene.html">cutscenes</a>.</dd>
+    <dt>Presenters are contexts too</dt><dd>The narration crawl roller (<code>FUN_80037174</code>) and the cutscene camera mover (<code>FUN_801DC0BC</code>) are ordinary actors in <code>_DAT_8007C34C</code> with their own tick fns, so they advance in parallel with the script that spawned them. The script never blocks on either. See <a href="cutscene-internals.html#record-spawn-mechanisms-live-probe-pinned">cutscenes</a>.</dd>
     <dt>Durations are display frames</dt><dd>Op <code>0x4A</code> <code>WAIT_FRAMES</code> adds <code>DAT_1F800393</code> to <code>ctx[+0x54]</code> per visit, the visit that reaches the op included, and passes on the first visit whose sum reaches the operand (<code>0x801E09CC..0x801E0A00</code>). <code>DAT_1F800393</code> is the adaptive frame-skip factor, i.e. the logic tick's <code>dt</code> in display frames.</dd>
   </dl>
   <p>A wait of <code>N</code> at step <code>s</code> therefore holds its context for this many display frames:</p>
@@ -1102,7 +1102,7 @@ asset field-disasm scan-prot --prot &lt;PROT.DAT&gt; --cdname &lt;CDNAME.TXT&gt;
     <a href="motion-vm.html">Motion VMs</a>
     <a href="move-vm.html">Move-table VM</a>
     <a href="field-locomotion.html">Field locomotion</a>
-    <a href="audio.html">Audio</a>
+    <a href="audio-internals.html#swap-handshake">Audio</a>
     <a href="cutscene.html">Cutscenes</a>
     <a href="../formats/mes.html">MES dialog</a>
     <a href="../reference/re-do-not-re-walk.html">Do-not-re-walk</a>

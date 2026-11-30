@@ -214,7 +214,7 @@
 </section>
 
 <section class="doc-section" id="dialog-window-pager-fun-801d84d0">
-  <h2>The dialog window pager: rows, pages and menus</h2>
+  <h2 id="dialog-window-pager---fun_801d84d0">The dialog window pager: rows, pages and menus</h2>
   <p>Above the byte-level interpreter sits the per-frame state machine that opens the speech box, scrolls lines in, waits for a button press, and turns the page. It is <code>FUN_801D84D0</code>, in the dialog overlay, and the control bytes that follow a page of text only mean something to it.</p>
   <ul class="bullets">
     <li><strong>States.</strong> 26 outer states (<code>_DAT_801F2734</code>, range <code>0..0x19</code>) covering load / scroll / drain / wait-for-input / done.</li>

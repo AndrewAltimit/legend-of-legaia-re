@@ -124,7 +124,7 @@
   <p class="provenance">The &ldquo;leaves to&rdquo; column is the exhaustive set of byte stores to <code>ctx+6</code> inside each handler's address range, resolved by constant propagation.</p>
 
   <h3>Three things in the table that are easy to get wrong</h3>
-  <h4>The target sub-cursors are two disjoint runs</h4>
+  <h4 id="the-window-target-sub-cursors">The target sub-cursors are two disjoint runs</h4>
   <p>The two runs are <code>0x5B..0x5E</code> and <code>0x64..0x67</code>. Nothing handles <code>0x5F..0x63</code>.</p>
   <p>The row's target flags pick one: <code>0x40</code> the enemy side, <code>0x20</code> every target on it.</p>
   <p>Raising an all-target state writes the side's group code into the member's target byte <code>+0x1DD</code> (<code>9</code> for every monster, <code>8</code> for the whole party), and backing out re-picks the first living monster.</p>
@@ -297,7 +297,7 @@
     <a href="battle-round-loop.html">Round loop</a>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-action-queue.html">Action queue</a>
-    <a href="battle-hud.html">Battle HUD</a>
+    <a href="battle-hud.html#widgets">Battle HUD</a>
     <a href="cast-module.html">Cast modules</a>
     <a href="arts-command-gauge.html">Arts command gauge</a>
   </div>

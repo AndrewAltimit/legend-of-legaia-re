@@ -23,7 +23,7 @@
     <dt>Math</dt><dd><code>fixed</code>: 20.12 fixed point, 12-bit angles, table sine, integer <code>atan2</code> and square root.</dd>
     <dt>RNG</dt><dd><code>session::ModeRng</code> (SplitMix64), one per session, seeded from the config.</dd>
     <dt>Modes</dt><dd><code>poker</code>, <code>cards</code> + <code>cards::duel</code> (with the economy in <code>cards::economy</code>, <code>cards::screen</code>, <code>cards::trade</code>), <code>golf</code>, <code>racing</code>, <code>prop_hunt</code>.</dd>
-    <dt>Pack schema</dt><dd><code>[[poker]]</code>, <code>[[card_duels]]</code>, <code>[[golf]]</code>, <code>[[races]]</code>, <code>[[prop_hunt]]</code> in <code>modes.toml</code>; <code>[[cards]]</code>, <code>starter</code>, <code>[[boosters]]</code>, <code>[[dealers]]</code>, <code>[[rewards]]</code> in <code>cards.toml</code> (<a href="../formats/expansion-pack.html">format page</a>).</dd>
+    <dt>Pack schema</dt><dd><code>[[poker]]</code>, <code>[[card_duels]]</code>, <code>[[golf]]</code>, <code>[[races]]</code>, <code>[[prop_hunt]]</code> in <code>modes.toml</code>; <code>[[cards]]</code>, <code>starter</code>, <code>[[boosters]]</code>, <code>[[dealers]]</code>, <code>[[rewards]]</code> in <code>cards.toml</code> (<a href="../formats/expansion-pack.html#seated-npcs">format page</a>).</dd>
     <dt>Example pack</dt><dd><code>packs/sample/modes.toml</code>, <code>packs/sample/cards.toml</code>.</dd>
     <dt>Built-in set</dt><dd><code>crates/engine-modes/builtin/</code>: one practice instance per mode, offered with no pack.</dd>
     <dt>Host seat</dt><dd><code>legaia_engine_expansion::modes::PackModeSeat</code> on <code>World::expansion</code>, under <code>SceneMode::Expansion</code>.</dd>

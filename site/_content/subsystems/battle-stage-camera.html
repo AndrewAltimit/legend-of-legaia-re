@@ -158,7 +158,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <ol class="seq">
     <li id="the-battle-entry-sweep"><strong>The entry sweep</strong>, run by the SCUS frame driver: the camera rises and pulls in from battle init's pose, then closes with case 2.</li>
     <li><strong>The menu driver</strong>, the <a href="battle-command-flow.html">command flow</a>: far framing on the prompt, a member close-up in the ring, a target shot on the cursor.</li>
-    <li><strong>The action SM</strong>, the <a href="battle-action.html">action state machine</a>: per-action framing, a post-strike two-shot, then the target.</li>
+    <li><strong>The action SM</strong>, the <a href="battle-action.html#ctx0xd---the-per-action-camera-angle-variant">action state machine</a>: per-action framing, a post-strike two-shot, then the target.</li>
   </ol>
   <figure class="diagram">
     <svg viewBox="0 0 880 388" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Who owns the battle camera. Three owners hand it on in order: the entry sweep, run by the SCUS frame driver, which closes with case 2; the menu driver, which arms case 9 on the round prompt, case 0 in the command ring and cases 1 and 3 on a target cursor; and the action state machine, which arms case 6 at an actor's seed state 0x0C, case 7 after the strike and case 8 at the end of the action, and whose gate state 0x5A re-arms the last shot before the next actor's seed or the next round's prompt. Every owner calls the one dispatcher FUN_801D5854, which hands a target to the tween builder FUN_801D829C; the walker FUN_8002149C then steps the live pose toward it each pass. The per-art attack camera FUN_801D71B8 is called from the dispatcher's shared tail.">
@@ -623,7 +623,7 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <a href="battle-action.html#how-it-works">Action state machine</a>
     <a href="battle-command-flow.html">Command flow</a>
     <a href="battle-hud.html">Battle HUD</a>
-    <a href="cutscene.html">Cutscene and transitions</a>
+    <a href="cutscene.html#the-fades-second-argument-is-a-blend-mode-not-a-depth">Cutscene and transitions</a>
     <a href="renderer.html">Renderer</a>
     <a href="../formats/battle-attack-camera-table.html">Attack-camera table</a>
     <a href="../formats/scene-bundles.html">Scene bundles</a>

@@ -5457,10 +5457,13 @@ close to a minute. It is ported whole.
   proportion to how far the clip got. Arm 27 copies it back. The port rewrites
   the installed entry in place (`esm_half_end_step`). Grade `disassembly`.
 
-Not carried: arm 10 seats the creature at seat 7. The arm-20 spell-name banner is
-also left out. The screen fades are carried on the engine's one fade seat; arm
-26 spawns three at once, and the seat keeps the last, the delayed white-in that
-arm 27 fades out of.
+Arm 10 seats the creature at seat 7: Juggernaut's body (`jal 0x801F19EC` at
+`0x801F70E4`), carried by `World::evil_seru_magic_creature` with the stores of
+`0x801F70E4..0x801F7148`. From arm 20's pass the creature record's name stands at
+the closed spell label's place until arm 27 takes it down (`0x801F7DDC..0x801F7E28`;
+the battle HUD's `capture_caption_record_cast`). The screen fades are carried on
+the engine's one fade seat; arm 26 spawns three at once, and the seat keeps the
+last, the delayed white-in that arm 27 fades out of.
 
 ## The module owns the camera
 
