@@ -639,9 +639,13 @@ impl World {
                 let actor = self.battle_ctx.active_actor;
                 self.battle.arts_list_window = left;
                 // The abort's step sends the chips and the bar off as the
-                // next surface opens (`arts_input_closing_view`).
+                // next surface opens (`arts_input_closing_view`): the
+                // attack-mode prompt under the `Select` option word (step
+                // `0x2F`), the ring otherwise (`0xA`).
                 self.battle.arts_input_closing = Some(session);
-                self.open_battle_command(actor);
+                let prompt = self.toggles.select_attack
+                    == legaia_engine_system::option_values::SelectAttackOpt::Select;
+                self.return_to_battle_command(actor, prompt);
             }
             None => {
                 self.battle.arts_input = Some(session);

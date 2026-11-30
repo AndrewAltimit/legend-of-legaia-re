@@ -104,7 +104,8 @@ pub fn with_battle_spell_frame_at<R>(
 /// The item window's two windows on their step's glide: records `0x16`
 /// (the list) and `0x17` (the description) slide in as the window opens or
 /// a target step hands back (steps 5, `0x13`, `0x17`, `0x1E`), and out
-/// under the target steps (`0x12`, `0x16`, `0x1D`).
+/// under the target steps (`0x12`, `0x16`, `0x1D`) and the cancel back to
+/// the ring (step 6).
 pub fn battle_item_window_slide(world: &legaia_engine_core::world::World) -> bii::WindowSlide {
     use legaia_engine_battle_hud::{surface_record_leaving, surface_record_offset};
     let at = |r| surface_record_offset(world, r).unwrap_or((0, 0));
@@ -119,14 +120,15 @@ pub fn battle_item_window_slide(world: &legaia_engine_core::world::World) -> bii
 /// The magic window's windows and tabs on their step's glide: records
 /// `0x18` / `0x19` (list, description) and `0x64` / `0x1F` (the `Lv` / `MP`
 /// tabs) come in as the window opens or a target step hands back (steps 7,
-/// `0x1A`, `0x1C`).
+/// `0x1A`, `0x1C`), and leave under the target steps (`0x19`, `0x1B`,
+/// `0x1F`) and the cancel back to the ring (step 8).
 pub fn battle_spell_window_slide(world: &legaia_engine_core::world::World) -> bii::WindowSlide {
-    use legaia_engine_battle_hud::surface_record_offset;
+    use legaia_engine_battle_hud::{surface_record_leaving, surface_record_offset};
     let at = |r| surface_record_offset(world, r).unwrap_or((0, 0));
     bii::WindowSlide {
         list: at(0x18),
         desc: at(0x19),
         tabs: [at(0x64), at(0x1F)],
-        leaving: false,
+        leaving: surface_record_leaving(world, 0x18),
     }
 }

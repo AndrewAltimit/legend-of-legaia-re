@@ -71,6 +71,36 @@ impl World {
         }
     }
 
+    /// Reopen the command surface `actor` returns to and record the flow
+    /// byte's move on the same pass: every arm that leaves a surface for the
+    /// ring (or the attack-mode prompt) stores `ctx[+0x06]` and runs its
+    /// sub-draw step in one go - the target cursor's commit (`0x0E`), the
+    /// item and magic windows' cancels (`6` / `8`), the arts entry's empty
+    /// cancel (`0xA` / `0x2F`, `0x801D218C..0x801D21AC`). Left to the ring's
+    /// next tick, the edge started the step's glide a pass late, let that
+    /// tick read the pad ungated, and after a commit (whose glide gates that
+    /// tick) ran a second, wrong step (`0x31`, the cursor's cancel) once the
+    /// first had landed.
+    ///
+    /// `attack_prompt` stands the session on the `Auto | Command` prompt
+    /// (`0x78`) instead of the ring: the entry's cancel under the `Select`
+    /// option word (`_DAT_800846C4 == 0`, `0x801D2178..0x801D21A8`).
+    ///
+    /// PORT: FUN_801D0748 (`0x801D218C..0x801D21AC`)
+    pub(in crate::world) fn return_to_battle_command(&mut self, actor: u8, attack_prompt: bool) {
+        use legaia_engine_battle_menus::battle_input::CommandPhase;
+        self.open_battle_command(actor);
+        if attack_prompt && let Some(s) = self.battle.command.as_mut() {
+            s.phase = CommandPhase::AttackMode { cursor: 0 };
+        }
+        let phase = self.battle.command.as_ref().map(|c| c.phase.clone());
+        // A rewind off this edge's hook reopens the ring, as the ring's own
+        // tick does when its sync rewinds.
+        if self.battle.sync_battle_flow(phase.as_ref()) {
+            self.open_battle_command(actor);
+        }
+    }
+
     /// Drive the open command session one frame from [`World::input`]. When the
     /// session resolves, arm the action SM with the chosen command + target
     /// (v0.1: a physical Attack) and clear the session so the SM resumes.

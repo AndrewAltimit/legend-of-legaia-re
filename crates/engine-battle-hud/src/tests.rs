@@ -1268,3 +1268,82 @@ fn a_commits_step_stands_against_the_edge_that_follows_it() {
     w.battle.set_battle_flow(Flow::ItemWindow);
     assert_eq!(w.battle.surface_glide().map(|g| g.0), Some(5));
 }
+
+/// The item window's cancel back to the ring (step 6): the Item chip
+/// (record `0x0C`, mode `1`) rises on the trail - `width(name) + 0x54`, the
+/// seat step 5 wrote - and glides back onto the Item arm's ring seat
+/// `(204, 34)`, standing in for the arm the step leaves out; the other arms
+/// slide in from the right as before.
+#[test]
+fn the_chosen_arm_flies_back_from_the_trail_onto_the_ring() {
+    use legaia_engine_battle_menus::battle_input::BattleCommandSession;
+    let font = legaia_font::synthetic_for_tests();
+    let mut w = battle_world(1);
+    w.battle.command = Some(BattleCommandSession::new(0, 0));
+    w.battle.start_surface_glide(6);
+    let (_, name) = battle_active_actor(&w).expect("the ring's plaque");
+    let trail = (font.layout_ascii(&name).advance_x as i32 + 0x54, 14);
+    let start = (trail.0 - 204, trail.1 - 34);
+    assert_eq!(battle_trail_return_offset(&w, &font), Some((0, start)));
+    // The arm the chip stands in for draws nowhere else.
+    assert_eq!(battle_chip_offsets(&w)[0], (0, 0));
+    assert_eq!(battle_chip_offsets(&w)[1], (168, 0));
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(
+        battle_trail_return_offset(&w, &font),
+        Some((0, (start.0 - start.0 / 2, start.1 - start.1 / 2)))
+    );
+    for _ in 0..8 {
+        w.battle.step_action_plate_glides();
+    }
+    assert_eq!(battle_trail_return_offset(&w, &font), None, "landed");
+    // A step that sends the chip onto the trail is not a return.
+    w.battle.start_surface_glide(5);
+    assert_eq!(battle_trail_return_offset(&w, &font), None);
+}
+
+/// The magic window's target steps (`0x19` / `0x1B` / `0x1F`) re-raise its
+/// list, description and tabs in mode `1`: the window draws on its way off
+/// with the hand on the chosen spell, and not once it has left.
+#[test]
+fn the_magic_window_leaves_under_its_target_step() {
+    use legaia_engine_battle::battle_magic::{BattleSpellSession, SpellPhase, SpellRow};
+    use legaia_engine_battle::target_picker::{SlotState, TargetKind, TargetPickerSession};
+    let mut w = battle_world(1);
+    let live = SlotState::alive(true, true);
+    let empty = SlotState::alive(false, false);
+    let row = |id: u8, name: &str| SpellRow {
+        id,
+        name: name.to_string(),
+        mp_cost: 4,
+        affordable: true,
+    };
+    w.battle.spell_menu = Some(BattleSpellSession {
+        actor: 0,
+        party_slot: 0,
+        spells: vec![row(0x81, "Gimard"), row(0x82, "Theeder")],
+        phase: SpellPhase::Targeting {
+            spell_id: 0x82,
+            picker: TargetPickerSession::new(
+                TargetKind::SingleEnemy,
+                0,
+                [live, empty, empty],
+                [live, empty, empty, empty, empty],
+            ),
+        },
+    });
+    assert!(
+        battle_spell_menu_model(&w).is_none(),
+        "at rest, the cursor's"
+    );
+    w.battle.start_surface_glide(0x19);
+    let m = battle_spell_menu_model(&w).expect("leaving");
+    assert_eq!(m.cursor, Some(1), "the hand on the chosen spell");
+    assert!(surface_record_leaving(&w, 0x18));
+    for _ in 0..16 {
+        w.battle.step_action_plate_glides();
+    }
+    assert!(battle_spell_menu_model(&w).is_none(), "gone once off");
+}

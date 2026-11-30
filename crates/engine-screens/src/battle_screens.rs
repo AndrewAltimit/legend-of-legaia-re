@@ -444,7 +444,7 @@ pub fn battle_chrome_sprite_draws(
                 chips: &views,
                 cursor,
                 phase,
-                offsets: bh::battle_chip_offsets(w),
+                offsets: ring_chip_offsets(w, inputs.font),
                 hidden: [false; 4],
                 dpad: bh::battle_chip_dpad_visible(w),
             },
@@ -775,13 +775,76 @@ fn command_chip_text(
             chips: &views,
             cursor,
             phase,
-            offsets: bh::battle_chip_offsets(world),
+            offsets: ring_chip_offsets(world, font),
             hidden: [false; 4],
             dpad: bh::battle_chip_dpad_visible(world),
         },
         origin,
         scale,
     )
+}
+
+/// Each chip of the cluster up this frame offset from its seat
+/// ([`bh::battle_chip_offsets`]), the chosen arm's chip flying back from the
+/// trail onto the ring among them ([`bh::battle_trail_return_offset`]).
+fn ring_chip_offsets(w: &World, font: &legaia_font::Font) -> [(i32, i32); 4] {
+    let mut out = bh::battle_chip_offsets(w);
+    if let Some((chip, o)) = bh::battle_trail_return_offset(w, font)
+        && let Some(slot) = out.get_mut(chip)
+    {
+        *slot = o;
+    }
+    out
+}
+
+/// The rows of an item or magic window a sub-draw step is sending off while
+/// the surface after it reads the pad: the magic window under its target
+/// steps (`0x19` / `0x1B` / `0x1F`), either window under the cancel back to
+/// the ring (steps 6 / 8). The surfaces' own arms draw the browsing windows
+/// and the item window under its target steps.
+fn leaving_window_text(
+    w: &World,
+    font: &legaia_font::Font,
+    origin: (i32, i32),
+    scale: u32,
+) -> Vec<TextDraw> {
+    use legaia_engine_battle::battle_magic::SpellPhase;
+    let blink = crate::pause_screens::list_arrows_blink(Some(w));
+    let mut out = Vec::new();
+    let spell_browsing = w
+        .battle
+        .spell_menu
+        .as_ref()
+        .is_some_and(|m| matches!(m.phase, SpellPhase::Select { .. }));
+    if !spell_browsing
+        && bh::surface_record_leaving(w, 0x18)
+        && let Some(model) = legaia_engine_battle_hud::battle_spell_menu_model(w)
+    {
+        out.extend(crate::with_battle_spell_frame_at(
+            &model,
+            crate::battle_spell_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_spell_window_text(
+                    font, frame, blink, origin, scale,
+                )
+            },
+        ));
+    }
+    if w.battle.item_menu.is_none()
+        && bh::surface_record_leaving(w, 0x16)
+        && let Some(model) = legaia_engine_battle_hud::battle_item_menu_model(w)
+    {
+        out.extend(crate::with_battle_item_frame_at(
+            &model,
+            crate::battle_item_window_slide(w),
+            |frame| {
+                legaia_engine_ui::battle_item_ui::battle_item_window_text(
+                    font, frame, blink, origin, scale,
+                )
+            },
+        ));
+    }
+    out
 }
 
 /// The leaving cluster's labels ([`crate::battle_command::battle_leaving_menu_chips`]).
@@ -907,6 +970,9 @@ pub fn battle_text_draws(
     out.extend(arts_list_caption_draws(w, font, origin, scale));
     // The cluster a sub-draw step is sending off, under every surface.
     out.extend(leaving_chip_text(w, font, origin, scale));
+    // So is a window: the magic window under its target steps, either
+    // window under the cancel back to the ring.
+    out.extend(leaving_window_text(w, font, origin, scale));
     if w.arts_input_view().is_some() {
         // Retail-model arts entry: the chips, bar and pennants are baked
         // art, drawn in the sprite layer by `arts_input_chrome_draws`; the

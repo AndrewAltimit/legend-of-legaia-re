@@ -484,6 +484,17 @@ pub struct BattleState {
     /// in. Dropped once that glide lands.
     pub arts_input_closing:
         Option<legaia_engine_battle::arts_command_input::ArtsCommandInputSession>,
+    /// The item window a cancel closed, kept while its step's records leave:
+    /// the cancel back to the ring (step `6`) re-raises the list and the
+    /// description (records `0x16` / `0x17`) in mode `1`, so they slide off
+    /// the right and left edges over [`Self::surface_hold_glide`] while the
+    /// ring comes in. The session stands as it was before the cancel. Dropped
+    /// once that glide lands.
+    pub item_menu_closing: Option<legaia_engine_menus::inventory_use::InventoryUseSession>,
+    /// The magic window a cancel closed (step `8`: records `0x18` / `0x19`
+    /// and the `Lv` / `MP` tabs `0x64` / `0x1F` in mode `1`), as
+    /// [`Self::item_menu_closing`].
+    pub spell_menu_closing: Option<legaia_engine_battle::battle_magic::BattleSpellSession>,
     /// The Triangle arts list's window after its entry ended, sliding out
     /// ([`legaia_engine_battle::arts_command_input::ArtsListWindow`]).
     pub arts_list_window: Option<legaia_engine_battle::arts_command_input::ArtsListWindow>,
@@ -1925,6 +1936,8 @@ impl BattleState {
             arts_menu: None,
             arts_input: None,
             arts_input_closing: None,
+            item_menu_closing: None,
+            spell_menu_closing: None,
             arts_list_window: None,
             swing_costs: [[legaia_engine_battle::arts_command_input::FAVORED_COST; 4]; 3],
             flow: legaia_engine_battle_menus::battle_flow::BattleFlowState::Idle,
@@ -2251,6 +2264,8 @@ impl BattleState {
         self.surface_step = None;
         self.surface_step_pinned = false;
         self.arts_input_closing = None;
+        self.item_menu_closing = None;
+        self.spell_menu_closing = None;
         self.action_hud_wiped = false;
         self.action_hud_close = None;
         self.target_plate_cleared = false;

@@ -180,7 +180,11 @@ impl World {
             Some(SpellResolution::Aborted) => {
                 let actor = self.battle_ctx.active_actor;
                 self.restore_window_target(actor);
-                self.open_battle_command(actor);
+                // Step `8` sends the window off as the ring comes in, as it
+                // stood before the cancel.
+                menu.phase = phase_before;
+                self.battle.spell_menu_closing = Some(menu);
+                self.return_to_battle_command(actor, false);
             }
             None => {
                 // Still browsing or targeting: the flow byte stands on the
@@ -649,9 +653,13 @@ impl World {
         match menu.state {
             InventoryUseState::Aborted => {
                 // Backed out without using an item - reopen the command menu.
+                // Step `6` sends the window off as the ring comes in, as it
+                // stood before the cancel.
                 let actor = self.battle_ctx.active_actor;
                 self.restore_window_target(actor);
-                self.open_battle_command(actor);
+                menu.state = state_before;
+                self.battle.item_menu_closing = Some(menu);
+                self.return_to_battle_command(actor, false);
             }
             _ => {
                 // Still browsing / target-selecting - keep the menu open. The

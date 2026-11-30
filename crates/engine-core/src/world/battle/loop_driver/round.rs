@@ -686,7 +686,7 @@ impl World {
         match self.next_member_owing_command(Some(actor)) {
             Some(next) => {
                 self.battle.start_surface_glide(to_ring);
-                self.open_battle_command(next);
+                self.return_to_battle_command(next, false);
             }
             None => {
                 self.battle.start_surface_glide(to_confirm);

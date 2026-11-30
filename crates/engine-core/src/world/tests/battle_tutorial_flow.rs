@@ -354,9 +354,14 @@ fn committing_the_taught_category_is_accepted_and_advances_the_lesson() {
         },
     });
     world.tick_battle_command();
-    assert_eq!(queued(&world), vec![marker(msg::NOW_BEGIN)]);
+    // The commit's box, then the next seated member's ring (three are
+    // seated here), whose flow edge the commit records on its own pass.
+    assert_eq!(
+        queued(&world),
+        vec![marker(msg::NOW_BEGIN), marker(msg::PICK_ATTACK)]
+    );
     // The strike commits and the ring walks on to the next member that owes
-    // a command (three are seated here), so slot 0's session is gone.
+    // a command, so slot 0's session is gone.
     assert!(
         world.battle.command.as_ref().is_none_or(|s| s.actor != 0),
         "the strike commits"
@@ -438,7 +443,11 @@ fn the_somersault_entry_passes_the_drill_and_commits_the_last_lesson() {
     // commits on the lone target.
     arts_press(&mut world, PadButton::Cross);
     assert!(world.battle.arts_input.is_none(), "the art commits");
-    assert_eq!(queued(&world), vec![marker(msg::NOW_BEGIN)]);
+    // The commit's box, then the next seated member's ring's.
+    assert_eq!(
+        queued(&world),
+        vec![marker(msg::NOW_BEGIN), marker(msg::PICK_ATTACK)]
+    );
     assert!(world.battle.tutorial.as_ref().unwrap().pending_advance);
 }
 

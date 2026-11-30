@@ -181,6 +181,13 @@ impl BattleState {
         if !matches!(self.surface_step, Some(0x0A | 0x2F)) {
             self.arts_input_closing = None;
         }
+        // A cancelled window's records leave on the cancel's own step.
+        if self.surface_step != Some(6) {
+            self.item_menu_closing = None;
+        }
+        if self.surface_step != Some(8) {
+            self.spell_menu_closing = None;
+        }
         let Some(tut) = self.tutorial.as_mut() else {
             return false;
         };

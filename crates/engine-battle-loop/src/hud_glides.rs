@@ -294,6 +294,11 @@ impl BattleState {
         if matches!(self.surface_step, Some(0x0A | 0x2F)) && self.surface_glide().is_none() {
             self.arts_input_closing = None;
         }
+        // So have a cancelled window's.
+        if self.surface_glide().is_none() {
+            self.item_menu_closing = None;
+            self.spell_menu_closing = None;
+        }
         // The message line's record retires like the others; an unload's
         // takes the line with it.
         self.retire_landed_message_banner();
