@@ -151,6 +151,8 @@ deps = [
     "engine-menus",
     "engine-mode",
     "engine-system",
+    # A kept stage cycler part's motion-VM state (`move_vm::ActorState`) rides the battle state.
+    "engine-vm",
     "render-kernels",
 ]
 
