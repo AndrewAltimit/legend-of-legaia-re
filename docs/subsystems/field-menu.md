@@ -701,8 +701,22 @@ row. Mode `1` steps the timer by the frame step and starts it over when the
 hand is called somewhere new (`0x8002BA00..0x8002BA38`), so a moved hand's
 bob begins again at the table's first entry; mode `4` stores the play counter
 `0x80084570` into it, so every all-rows hand bobs in step; mode `0` leaves it
-alone. Port: `World::pause_hand_bob`, stepped from the root and Equip draws by
-the play clock's vsyncs since the last draw.
+alone. A few calls pass the mode as a constant instead: the Status page
+list's hand is animated (`li a1,0x1` at `0x801D4194`) and the Magic list's
+latched hand still (`a1 = 0` at `0x801D42B8`); the shop's quantity window is
+animated (`0x801D56D0`).
+
+Port: each pause screen marks the hands it draws with their mode
+(`PauseMenuDraws::hands`): the root list, Items (command list, item list,
+the throw and use confirms), Magic (caster window, spell list), the target
+panels (all-party picks clocked, a staged confirm still), Status (page list,
+latched row, party list), Options (settings list, popup) and Equip (party,
+slot and candidate lists); the shop's windows carry the mode on their marks.
+`engine-screens`' `bob_pause_hands` steps `World::pause_hand_bob` with the
+frame's hands at their stage positions, by the play clock's vsyncs since the
+last draw, and moves each by its mode's bob. Which list holds the pad (the
+`0x1000` bit's state) follows the screen's phase: the list being browsed
+animates, the one behind it stands still.
 
 **Pager (id 27, `FUN_801D30A4`)** - the folded submenu id picks the label
 ("Condition" for the status page; Skills / Magic / Moves for ids 1..3) at

@@ -283,13 +283,54 @@ pub fn stage_transform(surface_w: u32, surface_h: u32) -> ((i32, i32), u32) {
 pub struct PauseMenuDraws {
     pub texts: Vec<TextDraw>,
     pub sprites: Vec<SpriteDraw>,
+    /// The pointing hands among [`Self::sprites`], in the order retail calls
+    /// the cursor primitive for them, each with its mode. Drawn unbobbed; the
+    /// host's world adds the bob ([`Self::bob_hands`]).
+    pub hands: Vec<HandMark>,
+}
+
+/// One pointing hand a pause screen drew: kind `0` of the cursor primitive
+/// `FUN_8002B994`, in mode `0` (still), `1` (animated, on the hand's own
+/// timer) or `4` (clocked, every row of an all-rows list).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandMark {
+    /// Index into [`PauseMenuDraws::sprites`].
+    pub sprite: usize,
+    /// The hand's stage position, as retail passes it.
+    pub x: i32,
+    pub y: i32,
+    pub mode: u8,
+    /// The stage scale the sprite was placed at.
+    pub scale: u32,
 }
 
 impl PauseMenuDraws {
     /// Append another screen's output (used when a modal overlays a screen).
     pub fn extend(&mut self, other: PauseMenuDraws) {
+        let base = self.sprites.len();
         self.texts.extend(other.texts);
         self.sprites.extend(other.sprites);
+        self.hands.extend(other.hands.into_iter().map(|h| HandMark {
+            sprite: h.sprite + base,
+            ..h
+        }));
+    }
+
+    /// Move each marked hand by the bob its mode takes: `animated` for mode
+    /// `1`, `clocked` for mode `4`, nothing for mode `0`.
+    pub fn bob_hands(&mut self, animated: (i32, i32), clocked: (i32, i32)) {
+        for h in &self.hands {
+            let (dx, dy) = match h.mode {
+                1 => animated,
+                4 => clocked,
+                _ => (0, 0),
+            };
+            if let Some(d) = self.sprites.get_mut(h.sprite) {
+                let k = h.scale.max(1) as i32;
+                d.dst.0 += dx * k;
+                d.dst.1 += dy * k;
+            }
+        }
     }
 
     /// True when neither list has anything in it.
@@ -699,6 +740,7 @@ pub enum PauseScreen<'a> {
 pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseMenuDraws {
     let mut texts: Vec<TextDraw> = Vec::new();
     let mut sprites: Vec<SpriteDraw> = Vec::new();
+    let mut hands: Vec<HandMark> = Vec::new();
     match screen {
         PauseScreen::TopLevel(v) => {
             // The rewrite pins the box's rows; a slide moves it as a whole.
@@ -744,11 +786,14 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                // The command list's hands (`FUN_801CFD68`, seven calls).
+                let flags = crate::menu::window_painters::ChoiceFlags(
+                    u32::from(v.cursor) | (u32::from(v.cursor_static) << 12),
+                );
+                let from = sprites.len();
                 sprites.extend(crate::field_menu_icon_sprites_for(
                     rects,
-                    crate::menu::window_painters::ChoiceFlags(
-                        u32::from(v.cursor) | (u32::from(v.cursor_static) << 12),
-                    ),
+                    flags,
                     v.hand_bob,
                     v.party_ap,
                     ctx.rects.pen(window_ids::TOP_COMMAND_LIST),
@@ -758,6 +803,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &list_modes(flags, 7));
             }
         }
         PauseScreen::Status(v) => {
@@ -786,6 +832,20 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.window_chrome(&legaia_game_tables::menu_windows::STATUS_SCREEN_WINDOWS),
             );
             if let Some(rects) = ctx.chrome {
+                // The page list's hand is animated (`li a1,0x1` at
+                // `0x801D4194`), the Magic list's latched one still (`a1 =
+                // 0`, `0x801D42B8`); the party list's (`FUN_801D2094`) runs
+                // on the focus word, still while the page list has the pad.
+                let list_hand = v.icon_page.hand_row.is_some();
+                let mut modes = Vec::new();
+                if list_hand {
+                    modes.push(1);
+                }
+                if v.icon_page.latched_row.is_some() {
+                    modes.push(0);
+                }
+                modes.push(u8::from(!list_hand));
+                let from = sprites.len();
                 sprites.extend(crate::status_icon_sprites_for(
                     rects,
                     ctx.rects.pen(window_ids::STATUS_MAIN),
@@ -805,6 +865,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &modes);
             }
         }
         PauseScreen::Options(v) => {
@@ -845,6 +906,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                let from = sprites.len();
                 if let Some(p) = v.popup.as_ref() {
                     sprites.extend(crate::menu_window_chrome_draws_for(
                         rects,
@@ -875,6 +937,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         ctx.scale,
                     ));
                 }
+                // The popup's hand (`FUN_801D2B44`) has the pad while it is
+                // up, and the settings list's (`FUN_801D2910`) stands still.
+                let modes: &[u8] = if v.popup.is_some() { &[1, 0] } else { &[1] };
+                mark_hands(ctx, &mut hands, &sprites, from, modes);
             }
         }
         PauseScreen::Items(v) => {
@@ -953,6 +1019,22 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.pen(window_ids::ITEMS_LIST),
             ));
             if let Some(rects) = ctx.chrome {
+                // The command list (`FUN_801D0D18`) and the item list each
+                // animate while they have the pad and stand still under it;
+                // a confirm over them takes it.
+                let modal = v.throw_confirm.is_some() || v.special_confirm.is_some();
+                let live = u8::from(!modal);
+                let mut modes = match v.view.phase {
+                    crate::PauseItemsPhase::Command => vec![live],
+                    crate::PauseItemsPhase::List => vec![0, live],
+                };
+                if v.throw_confirm.is_some() {
+                    modes.push(1);
+                }
+                if v.special_confirm.is_some() {
+                    modes.push(1);
+                }
+                let from = sprites.len();
                 sprites.extend(crate::items_screen_sprites_for(
                     rects,
                     v.view.phase,
@@ -987,6 +1069,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                         ctx.scale,
                     ));
                 }
+                mark_hands(ctx, &mut hands, &sprites, from, &modes);
             }
         }
         PauseScreen::ItemsTarget { panel, items } => {
@@ -1007,6 +1090,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.pen(window_ids::ITEMS_INFO),
             )));
             if let Some(rects) = ctx.chrome {
+                // The target panel (`FUN_801D0520`) has the pad.
+                let mut modes = vec![0];
+                modes.extend(target_modes(panel.cursor, panel.members.len()));
+                let from = sprites.len();
                 sprites.extend(crate::items_screen_sprites_for(
                     rects,
                     crate::PauseItemsPhase::Command,
@@ -1022,6 +1109,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 sprites.extend(crate::target_panel_sprites_for(
                     rects, panel, pen, ctx.origin, ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &modes);
             }
         }
         PauseScreen::MagicTarget {
@@ -1043,6 +1131,9 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 .extend(ctx.tab_title(window_ids::TAB_MAGIC, ctx.label(MenuLabel::Magic, "Magic")));
             sprites.extend(ctx.window_chrome(&MAGIC_TARGET_WINDOWS));
             if let Some(rects) = ctx.chrome {
+                let mut modes = vec![0];
+                modes.extend(target_modes(panel.cursor, panel.members.len()));
+                let from = sprites.len();
                 sprites.extend(crate::magic_screen_sprites_for(
                     rects,
                     casters,
@@ -1059,6 +1150,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 sprites.extend(crate::target_panel_sprites_for(
                     rects, panel, pen, ctx.origin, ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &modes);
             }
         }
         PauseScreen::Magic(v) => {
@@ -1081,6 +1173,12 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ctx.rects.pen(window_ids::MAGIC_LIST),
             ));
             if let Some(rects) = ctx.chrome {
+                // The caster window and the spell list, as the Items pair.
+                let modes: &[u8] = match v.view.phase {
+                    crate::PauseMagicPhase::Caster => &[1],
+                    crate::PauseMagicPhase::List => &[0, 1],
+                };
+                let from = sprites.len();
                 sprites.extend(crate::magic_screen_sprites_for(
                     rects,
                     v.casters,
@@ -1096,6 +1194,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, modes);
             }
         }
         PauseScreen::Equip(v) => {
@@ -1240,6 +1339,8 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                 ));
             }
             if !browse && let Some(rects) = ctx.chrome {
+                // The candidate list has the pad.
+                let from = sprites.len();
                 sprites.extend(crate::equip_candidate_sprites_for(
                     rects,
                     v.candidate_icons,
@@ -1249,8 +1350,20 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &[1]);
             }
             if browse && let Some(rects) = ctx.chrome {
+                let party_flags = crate::menu::window_painters::ChoiceFlags(
+                    v.char_slot as u32 | (u32::from(v.slot_cursor.is_some()) << 12),
+                );
+                let mut modes = list_modes(party_flags, v.view.party_names.len() as u32);
+                if let Some(r) = v.slot_cursor {
+                    modes.extend(list_modes(
+                        crate::menu::window_painters::ChoiceFlags(u32::from(r)),
+                        8,
+                    ));
+                }
+                let from = sprites.len();
                 sprites.extend(crate::equip_screen_sprites_for(
                     rects,
                     v.pictogram_rows,
@@ -1270,6 +1383,7 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     ctx.origin,
                     ctx.scale,
                 ));
+                mark_hands(ctx, &mut hands, &sprites, from, &modes);
                 sprites.extend(crate::equip_best_change_sprites_for(
                     rects,
                     v.best_rows,
@@ -1340,7 +1454,57 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
         }
     }
     crate::scale_stage_text_draws(&mut texts, ctx.origin, ctx.scale);
-    PauseMenuDraws { texts, sprites }
+    PauseMenuDraws {
+        texts,
+        sprites,
+        hands,
+    }
+}
+
+/// Mark the hand sprites `sprites[from..]` holds (the chrome's hand cell),
+/// in order, with `modes`; a hand past the list is still.
+fn mark_hands(
+    ctx: &PauseMenuCtx,
+    hands: &mut Vec<HandMark>,
+    sprites: &[SpriteDraw],
+    from: usize,
+    modes: &[u8],
+) {
+    let Some(cell) = ctx.chrome.map(|r| r.cursor) else {
+        return;
+    };
+    let k = ctx.scale.max(1) as i32;
+    let found = sprites
+        .iter()
+        .enumerate()
+        .skip(from)
+        .filter(|(_, d)| d.src == cell);
+    for (n, (i, d)) in found.enumerate() {
+        hands.push(HandMark {
+            sprite: i,
+            x: (d.dst.0 - ctx.origin.0) / k,
+            y: (d.dst.1 - ctx.origin.1) / k,
+            mode: modes.get(n).copied().unwrap_or(0),
+            scale: ctx.scale,
+        });
+    }
+}
+
+/// A list's hands by its cursor word (`ChoiceFlags`) over `rows` rows: the
+/// modes `0x801CFE24..0x801CFE70` computes (still under `0x1000`, clocked
+/// on every row under `0x2000`, else animated on the cursor row).
+fn list_modes(flags: ChoiceFlags, rows: u32) -> Vec<u8> {
+    (0..rows).filter_map(|n| flags.marker_variant(n)).collect()
+}
+
+/// A target panel's hands: animated on the picked row, clocked on every
+/// row of an all-party pick, still once the confirm has staged (`0x1000`).
+fn target_modes(c: crate::TargetPanelCursor, rows: usize) -> Vec<u8> {
+    match c {
+        crate::TargetPanelCursor::Hidden => Vec::new(),
+        crate::TargetPanelCursor::Single { pressed, .. } => vec![u8::from(!pressed)],
+        crate::TargetPanelCursor::All { pressed } => vec![if pressed { 0 } else { 4 }; rows],
+    }
 }
 
 /// Owned-string flavour of the Equip screen's inputs, as

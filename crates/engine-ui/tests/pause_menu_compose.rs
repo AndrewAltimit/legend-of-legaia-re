@@ -1146,3 +1146,37 @@ fn a_notice_window_covers_the_text_under_it() {
     occlude_under_menu_notices(&fx.ctx_tableless(), true, true, &mut texts);
     assert_eq!(texts.len(), 1, "no frame draws, so nothing is hidden");
 }
+
+/// Each pause screen marks its hands with the mode its call passes: in the
+/// Items list phase the command list stands still and the item list
+/// animates; a confirm over them takes the pad. Only the animated hand moves
+/// under `bob_hands`, by the bob times the stage scale.
+#[test]
+fn the_items_hands_carry_their_modes() {
+    let f = Fixture::new(true);
+    let ctx = f.ctx();
+    let modes = |d: &PauseMenuDraws| d.hands.iter().map(|h| h.mode).collect::<Vec<_>>();
+    let list = compose_items(&ctx, ItemsModal::None);
+    assert_eq!(modes(&list), vec![0, 1]);
+    let throw = compose_items(&ctx, ItemsModal::Throw);
+    assert_eq!(modes(&throw), vec![0, 0, 1]);
+
+    let mut bobbed = list.clone();
+    bobbed.bob_hands((2, 0), (-1, 0));
+    let k = ctx.scale as i32;
+    for h in &list.hands {
+        let (a, b) = (list.sprites[h.sprite].dst, bobbed.sprites[h.sprite].dst);
+        let dx = if h.mode == 1 { 2 * k } else { 0 };
+        assert_eq!((b.0 - a.0, b.1 - a.1), (dx, 0), "{h:?}");
+    }
+    // A merged draw list keeps its marks on their sprites.
+    let mut merged = compose_top_level(&ctx);
+    let before = merged.sprites.len();
+    merged.extend(list.clone());
+    assert!(
+        merged
+            .hands
+            .iter()
+            .any(|h| h.sprite == before + list.hands[1].sprite)
+    );
+}

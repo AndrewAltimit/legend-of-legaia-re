@@ -123,12 +123,8 @@ pub fn field_menu_root_draws(
             rows: &rows,
             cursor: view.cursor,
             cursor_static: false,
-            // The command list's hand, animated on the cursor row
-            // (`FUN_801CFD68`, `0x801CFDB4..0x801CFE00`).
-            hand_bob: hand_bob(
-                Some(world),
-                &[hand_call(HAND_LIST_ROOT, view.cursor as u16, 1)],
-            ),
+            // The bob is added over the marked hands (`bob_pause_hands`).
+            hand_bob: Default::default(),
             money: view.money,
             play_time_seconds: view.play_time_seconds,
             coins: world
@@ -160,7 +156,7 @@ pub fn field_menu_root_draws(
         }
         out.extend(save_refusal_draws(ctx, message));
     }
-    out
+    bob_pause_hands(out, Some(world))
 }
 
 /// The **save-refusal notice**: the messagebox that says a commit did not
@@ -173,6 +169,7 @@ pub fn save_refusal_draws(ctx: &PauseMenuCtx<'_>, message: &str) -> PauseMenuDra
             .map(|rects| ui::save_refusal_panel_draws_for(rects, ctx.origin, ctx.scale))
             .unwrap_or_default(),
         texts: ui::save_refusal_text_draws_for(ctx.font, message, ctx.origin, ctx.scale),
+        hands: Vec::new(),
     }
 }
 
@@ -191,7 +188,7 @@ pub fn field_menu_sub_draws(
     world: Option<&World>,
     equip_info: Option<&DiscEquipInfo>,
 ) -> PauseMenuDraws {
-    match sub {
+    let draws = match sub {
         FieldMenuSubsession::ListOrder(s) => list_order_draws(ctx, s),
         FieldMenuSubsession::Status(s) => status_draws(ctx, s),
         FieldMenuSubsession::Config(s) => options_draws(ctx, s),
@@ -206,7 +203,8 @@ pub fn field_menu_sub_draws(
             None => PauseMenuDraws::default(),
         },
         FieldMenuSubsession::Journal { session, view } => journal_draws(ctx, session, view),
-    }
+    };
+    bob_pause_hands(draws, world)
 }
 
 /// The expansion pack's Journal (an engine extension), inside the generic
@@ -1135,17 +1133,6 @@ pub fn equip_draws(
         item_detail_stats(model.browse_info.as_ref().and_then(|i| i.detail.as_ref()));
     let mut input = equip_compose_input(&model, !ctx.chrome_present());
     input.arrows_blink = list_arrows_blink(world);
-    // The party window's hand, still once the slot browse has the pad, then
-    // the slot window's (`0x801D2188..0x801D2194`, `0x801D2230..0x801D2318`).
-    let mut hands = vec![hand_call(
-        HAND_LIST_EQUIP_PARTY,
-        u16::from(model.party_row),
-        if model.slot_cursor.is_some() { 0 } else { 1 },
-    )];
-    if let Some(r) = model.slot_cursor {
-        hands.push(hand_call(HAND_LIST_EQUIP_SLOT, r, 1));
-    }
-    input.hand_bob = hand_bob(world, &hands);
     if let (Some(info), Some(d)) = (
         input.browse_info.as_mut(),
         model.browse_info.as_ref().and_then(|i| i.detail.as_ref()),
@@ -1182,45 +1169,77 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
     })
 }
 
-/// The pointing hands' idle bob this frame. Every hand in the menu overlay
-/// is kind `0` of the cursor primitive `FUN_8002B994` (`clear a0` ahead of
-/// each call in PROT 0899), in the mode the list's cursor word names
-/// (`0x801CFE24..0x801CFE70`): `0` (still) under bit `0x1000`, `4` (clocked)
-/// on every row under `0x2000`, else `1` (animated) on the cursor's row. A
-/// mode-`1` hand bobs off kind `0`'s timer, which starts over when the hand
-/// stands somewhere new (`World::pause_hand_bob`, stepped by the frame's
-/// `hands` in call order); a mode-`4` hand bobs off the play clock
-/// `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry.
-pub(crate) fn hand_bob(
-    world: Option<&World>,
-    hands: &[legaia_engine_dialog::cursor_sprite::HandCall],
-) -> ui::menu::window_painters::HandBob {
+/// Add this frame's idle bob to the hands a pause screen drew. Every hand in
+/// the menu overlay is kind `0` of the cursor primitive `FUN_8002B994`
+/// (`clear a0` ahead of each call in PROT 0899), and the screen marked each
+/// with the mode its call passes (`PauseMenuDraws::hands`). A mode-`1` hand
+/// bobs off kind `0`'s timer, which starts over when a hand is called
+/// somewhere new (`World::pause_hand_bob`, stepped with the frame's hands at
+/// their stage positions, in call order); a mode-`4` hand bobs off the play
+/// clock `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry.
+pub fn bob_pause_hands(mut draws: PauseMenuDraws, world: Option<&World>) -> PauseMenuDraws {
     let Some(w) = world else {
-        return ui::menu::window_painters::HandBob::default();
+        return draws;
     };
     let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
         legaia_engine_dialog::cursor_sprite::KIND_HAND,
         w.play_vsync_counter(),
     );
     let clocked = (p.dx, p.dy);
-    ui::menu::window_painters::HandBob {
-        animated: w.pause_hand_bob(hands).unwrap_or(clocked),
-        clocked,
+    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = draws
+        .hands
+        .iter()
+        .map(|h| legaia_engine_dialog::cursor_sprite::HandCall {
+            x: h.x as i16,
+            y: h.y as i16,
+            mode: h.mode,
+        })
+        .collect();
+    if calls.is_empty() {
+        return draws;
     }
+    let animated = w.pause_hand_bob(&calls).unwrap_or(clocked);
+    draws.bob_hands(animated, clocked);
+    draws
 }
 
-/// Stand-in positions for the pause hands: the list a hand belongs to and
-/// its row. Retail passes screen coordinates; the timer only asks whether
-/// the hand moved, and two lists never share a column.
-const HAND_LIST_ROOT: i16 = 1;
-const HAND_LIST_EQUIP_PARTY: i16 = 2;
-const HAND_LIST_EQUIP_SLOT: i16 = 3;
-
-fn hand_call(list: i16, row: u16, mode: u8) -> legaia_engine_dialog::cursor_sprite::HandCall {
-    legaia_engine_dialog::cursor_sprite::HandCall {
-        x: list,
-        y: row as i16,
-        mode,
+/// [`bob_pause_hands`] over painter marks still in stage pixels: the shop's
+/// windows hand their hands back as `PainterSprite`s (`sprite` `0` the hand,
+/// `variant` the mode its call passes), drawn after this moves them.
+pub fn bob_painter_hands(
+    groups: &mut [&mut Vec<ui::menu::window_painters::PainterSprite>],
+    world: &World,
+) {
+    let calls: Vec<legaia_engine_dialog::cursor_sprite::HandCall> = groups
+        .iter()
+        .flat_map(|g| g.iter())
+        .filter(|m| m.sprite == 0)
+        .map(|m| legaia_engine_dialog::cursor_sprite::HandCall {
+            x: m.x as i16,
+            y: m.y as i16,
+            mode: m.variant,
+        })
+        .collect();
+    if calls.is_empty() {
+        return;
+    }
+    let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
+        legaia_engine_dialog::cursor_sprite::KIND_HAND,
+        world.play_vsync_counter(),
+    );
+    let clocked = (p.dx, p.dy);
+    let animated = world.pause_hand_bob(&calls).unwrap_or(clocked);
+    for m in groups.iter_mut().flat_map(|g| g.iter_mut()) {
+        if m.sprite != 0 {
+            continue;
+        }
+        let (dx, dy) = match m.variant {
+            1 => animated,
+            4 => clocked,
+            _ => (0, 0),
+        };
+        m.x += dx;
+        m.y += dy;
     }
 }
 
