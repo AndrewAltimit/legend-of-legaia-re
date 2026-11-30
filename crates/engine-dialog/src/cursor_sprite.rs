@@ -179,6 +179,45 @@ impl CursorSprites {
     }
 }
 
+/// A hand a list draws this frame, as the cursor primitive is called for it:
+/// the position the call passes and the mode (`0` still, `1` animated, `4`
+/// clocked).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HandCall {
+    pub x: i16,
+    pub y: i16,
+    pub mode: u8,
+}
+
+impl CursorSprites {
+    /// One frame's hands of `kind`, in the order the screen calls the
+    /// primitive: a mode-`1` hand steps the kind's timer (and restarts it
+    /// when it stands somewhere new), a mode-`4` hand seeds the timer from
+    /// the play clock `counter`, a mode-`0` hand touches nothing. Returns the
+    /// bob of the last mode-`1` hand, `None` with none drawn.
+    ///
+    /// PORT: FUN_8002B994 (the mode split, `0x8002B9C8..0x8002BAD0`)
+    pub fn hands_frame(
+        &mut self,
+        kind: usize,
+        hands: &[HandCall],
+        frame_step: u8,
+        counter: u32,
+    ) -> Option<CursorPose> {
+        let mut animated = None;
+        for h in hands {
+            match h.mode {
+                1 => animated = Some(self.call(kind, h.x, h.y, frame_step)),
+                4 => {
+                    self.call_clocked(kind, counter);
+                }
+                _ => {}
+            }
+        }
+        animated
+    }
+}
+
 /// What a clocked (`mode 4`) call of `FUN_8002B994` draws for `kind` with
 /// the play clock at `counter`: frame `0` (the mode never reads the frame
 /// word) and the idle bob `0x80073D78[(counter * 2) & 0x38]`, mirrored for

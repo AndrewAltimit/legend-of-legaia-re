@@ -693,6 +693,17 @@ hand at `(WX-0xc, Yrow)`, gated by the focus word `DAT_801E46C4`
 every present row, otherwise the low 12 bits pick the row; bit `0x1000` makes
 the hand static, and without it the hand bobs.
 
+Every hand in the menu overlay is kind `0` of the cursor primitive
+`FUN_8002B994` (`clear a0` ahead of each call), so all of them share one
+timer. The cursor word picks the mode (`0x801CFE24..0x801CFE70`): `0` (still)
+under bit `0x1000`, `4` on every row under `0x2000`, else `1` on the cursor's
+row. Mode `1` steps the timer by the frame step and starts it over when the
+hand is called somewhere new (`0x8002BA00..0x8002BA38`), so a moved hand's
+bob begins again at the table's first entry; mode `4` stores the play counter
+`0x80084570` into it, so every all-rows hand bobs in step; mode `0` leaves it
+alone. Port: `World::pause_hand_bob`, stepped from the root and Equip draws by
+the play clock's vsyncs since the last draw.
+
 **Pager (id 27, `FUN_801D30A4`)** - the folded submenu id picks the label
 ("Condition" for the status page; Skills / Magic / Moves for ids 1..3) at
 `(WX+6, WY)` CLUT 7, flanked by the triangle cursors: kind 2 at

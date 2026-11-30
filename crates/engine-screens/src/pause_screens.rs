@@ -123,7 +123,12 @@ pub fn field_menu_root_draws(
             rows: &rows,
             cursor: view.cursor,
             cursor_static: false,
-            hand_bob: hand_bob(Some(world)),
+            // The command list's hand, animated on the cursor row
+            // (`FUN_801CFD68`, `0x801CFDB4..0x801CFE00`).
+            hand_bob: hand_bob(
+                Some(world),
+                &[hand_call(HAND_LIST_ROOT, view.cursor as u16, 1)],
+            ),
             money: view.money,
             play_time_seconds: view.play_time_seconds,
             coins: world
@@ -1130,7 +1135,17 @@ pub fn equip_draws(
         item_detail_stats(model.browse_info.as_ref().and_then(|i| i.detail.as_ref()));
     let mut input = equip_compose_input(&model, !ctx.chrome_present());
     input.arrows_blink = list_arrows_blink(world);
-    input.hand_bob = hand_bob(world);
+    // The party window's hand, still once the slot browse has the pad, then
+    // the slot window's (`0x801D2188..0x801D2194`, `0x801D2230..0x801D2318`).
+    let mut hands = vec![hand_call(
+        HAND_LIST_EQUIP_PARTY,
+        u16::from(model.party_row),
+        if model.slot_cursor.is_some() { 0 } else { 1 },
+    )];
+    if let Some(r) = model.slot_cursor {
+        hands.push(hand_call(HAND_LIST_EQUIP_SLOT, r, 1));
+    }
+    input.hand_bob = hand_bob(world, &hands);
     if let (Some(info), Some(d)) = (
         input.browse_info.as_mut(),
         model.browse_info.as_ref().and_then(|i| i.detail.as_ref()),
@@ -1167,28 +1182,45 @@ fn item_detail_stats(detail: Option<&ps::ItemDetailText>) -> Vec<ui::PauseDetail
     })
 }
 
-/// The pointing hands' idle bob this frame, off the play clock's vsync
-/// counter (`0x80084570`): the offset table `0x80073D78`, four vsyncs an
-/// entry. That clock is the all-rows hand's own (`FUN_8002B994` mode `4`);
-/// a single hand's timer restarts when it moves (mode `1`), which this
-/// stands in for with the same clock.
-pub(crate) fn hand_bob(world: Option<&World>) -> ui::menu::window_painters::HandBob {
+/// The pointing hands' idle bob this frame. Every hand in the menu overlay
+/// is kind `0` of the cursor primitive `FUN_8002B994` (`clear a0` ahead of
+/// each call in PROT 0899), in the mode the list's cursor word names
+/// (`0x801CFE24..0x801CFE70`): `0` (still) under bit `0x1000`, `4` (clocked)
+/// on every row under `0x2000`, else `1` (animated) on the cursor's row. A
+/// mode-`1` hand bobs off kind `0`'s timer, which starts over when the hand
+/// stands somewhere new (`World::pause_hand_bob`, stepped by the frame's
+/// `hands` in call order); a mode-`4` hand bobs off the play clock
+/// `0x80084570`. The offset table is `0x80073D78`, four vsyncs an entry.
+pub(crate) fn hand_bob(
+    world: Option<&World>,
+    hands: &[legaia_engine_dialog::cursor_sprite::HandCall],
+) -> ui::menu::window_painters::HandBob {
     let Some(w) = world else {
         return ui::menu::window_painters::HandBob::default();
     };
-    let vsyncs = w
-        .clock
-        .play_time_seconds
-        .wrapping_mul(60)
-        .wrapping_add(u32::from(w.clock.play_tick_phase));
     let p = legaia_engine_dialog::cursor_sprite::clocked_pose(
         legaia_engine_dialog::cursor_sprite::KIND_HAND,
-        vsyncs,
+        w.play_vsync_counter(),
     );
-    let o = (p.dx, p.dy);
+    let clocked = (p.dx, p.dy);
     ui::menu::window_painters::HandBob {
-        animated: o,
-        clocked: o,
+        animated: w.pause_hand_bob(hands).unwrap_or(clocked),
+        clocked,
+    }
+}
+
+/// Stand-in positions for the pause hands: the list a hand belongs to and
+/// its row. Retail passes screen coordinates; the timer only asks whether
+/// the hand moved, and two lists never share a column.
+const HAND_LIST_ROOT: i16 = 1;
+const HAND_LIST_EQUIP_PARTY: i16 = 2;
+const HAND_LIST_EQUIP_SLOT: i16 = 3;
+
+fn hand_call(list: i16, row: u16, mode: u8) -> legaia_engine_dialog::cursor_sprite::HandCall {
+    legaia_engine_dialog::cursor_sprite::HandCall {
+        x: list,
+        y: row as i16,
+        mode,
     }
 }
 
