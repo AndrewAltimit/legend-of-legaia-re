@@ -498,6 +498,12 @@ pub fn popup_anchor_at_step(trio: [i32; 3], age: u16, step: u8) -> ([i32; 3], i3
     ([trio[0], y, trio[2]], half)
 }
 
+/// How far [`popup_anchor_at_step`] lifts the anchor per vsync of age, in
+/// view units: the timer's [`POPUP_TIMER_STEP`] times `3 / 2`.
+pub fn popup_rise_per_age() -> f32 {
+    (POPUP_TIMER_STEP * 3) as f32 / 2.0
+}
+
 /// The ordering-table depth under which `FUN_801DF6B8` reseats the projected
 /// square (`slti v0,v0,0x80` on `FUN_800195A8`'s return at `0x801DF828`).
 pub const POPUP_NEAR_OT_DEPTH: i32 = 0x80;

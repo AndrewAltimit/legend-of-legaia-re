@@ -82,6 +82,9 @@ struct PresentSnap {
     roots: Vec<Option<Root>>,
     /// Every actor slot's pose (`Actor::pose_frame`), empty for none.
     poses: Vec<Vec<Bone>>,
+    /// Every actor slot's value-readout anchor
+    /// ([`World::battle_readout_trio`]), `None` for an inactive slot.
+    readout: Vec<Option<[f32; 3]>>,
     /// Every live effect node, sorted by key ([`FxRec`]).
     fx: Vec<FxRec>,
 }
@@ -216,6 +219,8 @@ impl BattlePresent {
         self.cur.poses.clear();
         self.prev.fx.clear();
         self.cur.fx.clear();
+        self.prev.readout.clear();
+        self.cur.readout.clear();
         self.pprev_fx.clear();
         self.drawn.clear();
     }
@@ -312,6 +317,13 @@ impl World {
                 ]
             })
         }));
+        bp.cur.readout.clear();
+        bp.cur.readout.extend((0..self.actors.len()).map(|i| {
+            self.actors[i]
+                .active
+                .then(|| self.battle_readout_trio(i))
+                .flatten()
+        }));
         bp.cur.poses.resize_with(self.actors.len(), Vec::new);
         for (out, a) in bp.cur.poses.iter_mut().zip(&self.actors) {
             out.clear();
@@ -404,6 +416,14 @@ impl World {
             bp.prev.roots.resize(bp.cur.roots.len(), None);
             bp.prev.poses.resize_with(bp.cur.poses.len(), Vec::new);
             let shifted = formation_shift(&bp.prev.roots, &bp.cur.roots);
+            // A readout anchor that jumped lands where it landed, as does
+            // the anchor of a body placed (below).
+            bp.prev.readout.resize(bp.cur.readout.len(), None);
+            for (p, c) in bp.prev.readout.iter_mut().zip(&bp.cur.readout) {
+                if p.zip(*c).is_none_or(|(p, c)| dist(&p, &c) >= SNAP_ROOT) {
+                    *p = *c;
+                }
+            }
             for i in 0..bp.cur.roots.len() {
                 let (p, c) = (bp.prev.roots[i], bp.cur.roots[i]);
                 let placed = match (p, c) {
@@ -420,6 +440,7 @@ impl World {
                     cut || placed || shifted[i] || pose_jumped(&bp.prev.poses[i], &bp.cur.poses[i]);
                 if placed {
                     bp.prev.roots[i] = c;
+                    bp.prev.readout[i] = bp.cur.readout[i];
                 }
                 if placed || bp.prev.poses[i].len() != bp.cur.poses[i].len() {
                     let (prev, cur) = (&mut bp.prev.poses, &bp.cur.poses);
@@ -770,6 +791,38 @@ impl World {
             return [0.0; 3];
         };
         [-lag * d[0], -lag * d[1], -lag * d[2]]
+    }
+
+    /// The value-readout anchor of battle seat `slot` this vsync **draws**
+    /// at: [`Self::battle_readout_trio`] carried back toward the last
+    /// frame's on the same phase as [`Self::battle_draw_pose`], the live
+    /// trio otherwise. Retail anchors a numeral on the trio the previous
+    /// pass stored, one frame behind its body; carried on the drawn phase
+    /// it keeps that frame's distance from the drawn body instead of
+    /// stepping once a frame while the body glides. The trio is the body
+    /// pair and the pose's centroid height, so a hit reaction that bobs the
+    /// body or a clip that re-centres it moves the numeral with the body.
+    pub fn battle_draw_readout_trio(&self, slot: usize) -> Option<[f32; 3]> {
+        let live = self.battle_readout_trio(slot)?;
+        let bp = &self.battle_present;
+        let (Some(lag), Some(Some(p)), Some(Some(c))) = (
+            bp.lag(),
+            bp.prev.readout.get(slot),
+            bp.cur.readout.get(slot),
+        ) else {
+            return Some(live);
+        };
+        Some(std::array::from_fn(|k| live[k] - lag * (c[k] - p[k])))
+    }
+
+    /// The share of the current battle frame the smooth battle camera's
+    /// draw still carries back toward the frame before, `0.0` when the draw
+    /// is the live state (off, on the per-vsync cadence, outside battle).
+    /// What a draw-side pass with a once-a-frame step of its own (the value
+    /// readout's rise) scales that step by to move on the same phase as the
+    /// bodies and the camera.
+    pub fn battle_draw_lag(&self) -> f32 {
+        self.battle_present.lag().unwrap_or(0.0)
     }
 
     /// Where battle body `slot`'s ground shadow sits off its drawn root this
@@ -1295,13 +1348,47 @@ mod tests {
         }
     }
 
-    /// Off, the shadow offset is the live one.
+    /// The value readout's anchor walks the frame on the bodies' phase, and
+    /// one that jumped lands at once.
     #[test]
-    fn the_shadow_offset_is_live_off() {
+    fn the_readout_anchor_steps_with_the_camera() {
+        let near = |a: Option<[f32; 3]>, b: [f32; 3]| {
+            a.is_some_and(|a| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-3))
+        };
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.battle.readout_trios = vec![Some([0.0, -300.0, 0.0])];
+        open_frame(&mut w);
+        w.battle.readout_trios = vec![Some([30.0, -390.0, 0.0])];
+        w.observe_battle_present();
+        assert!(near(w.battle_draw_readout_trio(0), [0.0, -300.0, 0.0]));
+        assert_eq!(w.battle_draw_lag(), 1.0);
+        vsync(&mut w);
+        assert!(near(w.battle_draw_readout_trio(0), [10.0, -330.0, 0.0]));
+        next_frame(&mut w);
+        w.battle.readout_trios = vec![Some([30.0 + SNAP_ROOT, -390.0, 0.0])];
+        w.observe_battle_present();
+        assert!(
+            near(
+                w.battle_draw_readout_trio(0),
+                [30.0 + SNAP_ROOT, -390.0, 0.0]
+            ),
+            "a jump lands"
+        );
+    }
+
+    /// Off, the readout anchor and the shadow offset are the live ones.
+    #[test]
+    fn the_readout_anchor_is_live_off() {
         let mut w = battle_world();
         w.toggles.smooth_camera = false;
         w.actors[0].active = true;
+        w.battle.readout_trios = vec![Some([0.0, -300.0, 0.0])];
         open_frame(&mut w);
+        w.battle.readout_trios = vec![Some([30.0, -390.0, 0.0])];
+        w.observe_battle_present();
+        assert_eq!(w.battle_draw_readout_trio(0), Some([30.0, -390.0, 0.0]));
+        assert_eq!(w.battle_draw_lag(), 0.0);
         assert_eq!(
             w.battle_draw_shadow_offset(0),
             Some(battle_shadow_offset(&w.actors[0]))

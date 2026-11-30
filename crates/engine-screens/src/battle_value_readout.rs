@@ -65,14 +65,12 @@ pub fn battle_value_readout_layout(
     vp: &[f32; 16],
     world_scale: f32,
 ) -> Option<ValueReadoutLayout> {
-    // The anchor rides its body on the drawn phase (`World::battle_draw_shift`,
-    // the smooth battle camera's frame; zero off), so a numeral keeps the
-    // place over the drawn body it holds over the live one.
+    // The anchor rides its body on the drawn phase
+    // (`World::battle_draw_readout_trio`, the smooth battle camera's frame;
+    // the live trio off), so a numeral keeps the place over the drawn body
+    // it holds over the live one.
     battle_value_readout_layout_with(world, hud, vp, world_scale, |slot| {
-        let d = world.battle_draw_shift(usize::from(slot));
-        world
-            .battle_readout_trio(usize::from(slot))
-            .map(|t| [t[0] + d[0], t[1] + d[1], t[2] + d[2]])
+        world.battle_draw_readout_trio(usize::from(slot))
     })
 }
 
@@ -118,9 +116,21 @@ pub fn battle_value_readout_layout_with(
         let Some((age, step)) = p.drawn_age() else {
             continue;
         };
-        let Some(trio) = trio_of(p.slot) else {
+        let Some(mut trio) = trio_of(p.slot) else {
             continue;
         };
+        // A numeral climbs its timer's step once a battle frame
+        // (`FUN_801DF6B8`). Under the smooth battle camera the climb into
+        // this draw is carried back on the drawn phase
+        // (`World::battle_draw_lag`, zero off), so the numeral rises with
+        // the bodies and the camera rather than in stairs; a numeral on its
+        // first draw has no climb and stands where it spawned. The anchor
+        // lifts `3/2` of the timer (`vr::popup_anchor_at_step`) off half the
+        // trio's height, so the trio takes twice the lift.
+        let rise = world.battle_draw_lag() * f32::from(p.rise_step);
+        if rise > 0.0 {
+            trio[1] += rise * vr::popup_rise_per_age() * 2.0;
+        }
         let cells = legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
             vp,
             world_scale,
