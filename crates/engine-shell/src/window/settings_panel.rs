@@ -30,10 +30,13 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *Original game only*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS: [OptionRow; 48] = [
+pub(super) const SETTINGS_ROWS: [OptionRow; 51] = [
     OptionRow::Preset,
     OptionRow::Fullscreen,
     OptionRow::WholeStepScale,
+    OptionRow::Aspect,
+    OptionRow::RenderScale,
+    OptionRow::PillarboxCutscenes,
     OptionRow::Theme,
     OptionRow::CameraDistance,
     OptionRow::PsxRender,
@@ -683,7 +686,9 @@ impl PlayWindowApp {
         edit(row, &mut self.options_state, &mut switches);
         match row {
             OptionRow::Fullscreen => self.win.set_fullscreen(self.options_state.fullscreen),
-            OptionRow::WholeStepScale => self.fit_frame_target(),
+            OptionRow::WholeStepScale | OptionRow::Aspect | OptionRow::RenderScale => {
+                self.fit_frame_target()
+            }
             OptionRow::Theme => self.resolve_chrome_theme(),
             OptionRow::PsxRender => {
                 self.set_psx_render(switches.switches.psx_render);

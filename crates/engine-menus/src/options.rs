@@ -328,7 +328,8 @@ pub struct OptionsState {
     /// The internal render resolution (`widescreen::RenderScale`; the
     /// *Resolution* row, `--render-scale`): the window's size (default), or
     /// a whole number of 240-line steps at the view's aspect, magnified to
-    /// the window. PSX mode always draws its native 240 lines.
+    /// the window. PSX mode always draws its native 240 lines. The player's
+    /// machine, like the window size: `pin_retail` leaves it.
     pub render_scale: legaia_engine_camera::widescreen::RenderScale,
     /// Draw scripted scenes (the field's scripted-control state and the
     /// battle intro) at 4:3 with black bars while the rest of the game is
@@ -438,7 +439,6 @@ impl OptionsState {
         self.bloom = false;
         self.ssao = false;
         self.view_aspect = legaia_engine_camera::widescreen::ViewAspect::Original;
-        self.render_scale = legaia_engine_camera::widescreen::RenderScale::Window;
     }
 
     // --- lane Q ---
@@ -518,7 +518,6 @@ impl OptionsState {
         }
         if knobs & WIDESCREEN != 0 {
             self.view_aspect = from.view_aspect;
-            self.render_scale = from.render_scale;
         }
     }
 
@@ -561,9 +560,6 @@ impl OptionsState {
         }
         if self.view_aspect != legaia_engine_camera::widescreen::ViewAspect::Original {
             out.push("view_aspect");
-        }
-        if self.render_scale != legaia_engine_camera::widescreen::RenderScale::Window {
-            out.push("render_scale");
         }
         out
     }
@@ -1423,7 +1419,7 @@ pub mod options_pin {
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.
     pub const SSAO: u32 = 1 << 25;
-    /// `view_aspect` and `render_scale` (widescreen).
+    /// `view_aspect` (widescreen).
     pub const WIDESCREEN: u32 = 1 << 26;
     /// Every knob [`super::OptionsState::pin_retail`] writes.
     pub const RETAIL: u32 = CAMERA_DISTANCE
@@ -1664,8 +1660,9 @@ mod tests {
         assert_eq!(o.retail_deviations().len(), 11);
         o.bloom = true;
         assert_eq!(o.retail_deviations().len(), 12);
+        // The render scale is the player's machine, like the window size.
         o.render_scale = legaia_engine_camera::widescreen::RenderScale::X2;
-        assert_eq!(o.retail_deviations().len(), 13);
+        assert_eq!(o.retail_deviations().len(), 12);
         let rows = (o.battle_camera, o.field_move, o.audio);
         o.pin_retail();
         assert!(o.retail_deviations().is_empty());

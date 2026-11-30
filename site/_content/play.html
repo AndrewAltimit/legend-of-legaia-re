@@ -99,9 +99,9 @@
    and its first button row fit on screen at once - a wide-but-short window
    gets a smaller centred canvas instead of one taller than the window. */
 .play-viewport .play-canvas-wrap {
-  max-width: max(320px, calc((100vh - var(--topbar-h) - 9rem) * 4 / 3));
+  max-width: max(320px, calc((100vh - var(--topbar-h) - 9rem) * var(--play-aspect, 4 / 3)));
   /* what is on screen, where a phone's address bar makes `100vh` taller */
-  max-width: max(320px, calc((100dvh - var(--topbar-h) - 9rem) * 4 / 3));
+  max-width: max(320px, calc((100dvh - var(--topbar-h) - 9rem) * var(--play-aspect, 4 / 3)));
   margin-inline: auto;
 }
 @media (max-width: 980px) {
@@ -223,7 +223,7 @@ body.xw-preview .touch-pad { display: none; }
    one. A screen near 4:3 has no letterbox to give, and keeps the pad over it. */
 .play-screen:fullscreen {
   --fs-wrap-w: min(calc(100vw - 2 * var(--play-fs-pad)),
-                   calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+                   calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   --fs-side: calc((100vw - var(--fs-wrap-w)) / 2);
   --fs-col: min(170px, calc(var(--fs-side) - 16px));
 }
@@ -360,9 +360,9 @@ body.xw-preview .play-canvas { height: 100%; aspect-ratio: auto; }
   flex: none; margin: 0;
   /* the viewport-height width cap must not shrink fullscreen */
   width: min(calc(100vw - 2 * var(--play-fs-pad)),
-             calc((100vh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+             calc((100vh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   width: min(calc(100vw - 2 * var(--play-fs-pad)),
-             calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * 4 / 3));
+             calc((100dvh - var(--play-fs-cap) - 2 * var(--play-fs-pad)) * var(--play-aspect, 4 / 3)));
   max-width: none;
 }
 /* PSX rasterisation sizes the wrap to a whole multiple of the 320 x 240 stage
@@ -879,6 +879,36 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PSX rasterisation always does.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PSX rasterisation is whole-step either way; off, a clean picture stretches to the layout.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-view-aspect">
+                <option value="window">Match window</option>
+                <option value="4:3">4:3 (original)</option>
+                <option value="16:9">16:9</option>
+                <option value="16:10">16:10</option>
+                <option value="21:9">21:9</option>
+              </select> <span class="play-vis-name">Aspect</span>
+                <span class="play-vis-tag is-enh">Enhancement</span></label>
+              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; menus, the HUD and text keep their 4:3 shape in the middle. 4:3 is the original picture.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, while the HUD, menus and text stay in the centred 4:3 picture. Match window takes the browser window's own shape. Retail-faithful pins 4:3.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><select id="play-render-scale">
+                <option value="window">Window</option>
+                <option value="native">Native 240p</option>
+                <option value="2x">2x (480p)</option>
+                <option value="3x">3x (720p)</option>
+                <option value="4x">4x (960p)</option>
+              </select> <span class="play-vis-name">Resolution</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The internal render resolution (OptionsState::render_scale, the native window's Resolution row): Window draws at the page's own size; Native is the PlayStation's 240 lines at the chosen aspect (426x240 at 16:9), and 2x / 3x / 4x whole steps of it. PSX rasterisation always draws its native 240 lines.</p></details>
+            </li>
+            <li class="play-vis-row">
+              <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
+                <span class="play-vis-tag is-enh">Display</span></label>
+              <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Pillarbox cutscenes (OptionsState::pillarbox_cutscenes, the native window's row of the same name): while a script owns the field shot, black bars ease in over the widened sides so the scene plays at 4:3, and ease out when it lets go. Off, the default, keeps cutscenes widened.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Retail tile crop</span>
@@ -3812,6 +3842,26 @@ div.play-vis-head { cursor: default; }
   const bloomEl = document.getElementById('play-bloom');
   const ssaoEl = document.getElementById('play-ssao');
   const integerScaleEl = document.getElementById('play-integer-scale');
+  const viewAspectEl = document.getElementById('play-view-aspect');
+  const renderScaleEl = document.getElementById('play-render-scale');
+  const pillarboxEl = document.getElementById('play-pillarbox-cutscenes');
+  /* Widescreen's rows (the window's Aspect / Resolution / Pillarbox
+   * cutscenes): the runtime persists them, the view sizes its canvas from
+   * them, and the canvas column takes the view's shape. */
+  function applyViewShape() {
+    const rt = window.__playRuntime;
+    if (rt && typeof rt.set_view_aspect === 'function') {
+      try {
+        rt.set_view_aspect(viewAspectEl.value);
+        rt.set_render_scale(renderScaleEl.value);
+        rt.set_pillarbox_cutscenes(!!pillarboxEl.checked);
+      } catch (e) {}
+    }
+    if (!view || !view.setViewAspect) return;
+    view.setViewAspect(viewAspectEl.value);
+    view.setRenderScale(renderScaleEl.value);
+  }
+  window.__playApplyViewShape = applyViewShape;
   function applyRenderToggles() {
     const rt = window.__playRuntime;
     if (rt && typeof rt.set_enhanced_lighting === 'function') {
@@ -3863,9 +3913,11 @@ div.play-vis-head { cursor: default; }
     if (!on) return;
     const dpr = window.devicePixelRatio || 1;
     const offered = stageWrap.getBoundingClientRect().width * dpr;
-    const scale = Math.floor(offered / PSX_STAGE_W + 1e-6);
+    /* A widened view's stage row is wider by the widening (`viewWiden`). */
+    const rowW = PSX_STAGE_W * ((view && view.viewWiden) || 1);
+    const scale = Math.floor(offered / rowW + 1e-6);
     /* Narrower than the stage itself: no whole step fits, keep the stretch. */
-    if (scale >= 1) stageWrap.style.width = `${(PSX_STAGE_W * scale) / dpr}px`;
+    if (scale >= 1) stageWrap.style.width = `${(rowW * scale) / dpr}px`;
   }
   /* Re-fit when the width on offer moves: the column or the screen resizing
    * (fullscreen included), and the device pixel ratio changing (browser zoom,
@@ -3880,6 +3932,14 @@ div.play-vis-head { cursor: default; }
     }).observe(stageWrap.parentElement);
   }
   window.addEventListener('resize', fitPixelExact);
+  /* *Match window* follows the browser window's shape (and the screen's in
+   * fullscreen): re-size the canvases when it changes. */
+  window.addEventListener('resize', () => {
+    if (view && view.viewAspectLabel === 'window' && view._applyNativeResolution) {
+      view._applyNativeResolution();
+      fitPixelExact();
+    }
+  });
   (function watchDpr() {
     if (typeof matchMedia !== 'function') return;
     const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
@@ -3922,12 +3982,24 @@ div.play-vis-head { cursor: default; }
         if (typeof rt.ssao === 'function') ssaoEl.checked = !!rt.ssao();
         if (typeof rt.occlusion_fade === 'function') seeThroughEl.checked = !!rt.occlusion_fade();
         if (typeof rt.integer_scale === 'function') integerScaleEl.checked = !!rt.integer_scale();
+        if (typeof rt.view_aspect === 'function') {
+          viewAspectEl.value = rt.view_aspect();
+          renderScaleEl.value = rt.render_scale();
+          pillarboxEl.checked = !!rt.pillarbox_cutscenes();
+          if (view && view.setViewAspect) {
+            view.setViewAspect(viewAspectEl.value);
+            view.setRenderScale(renderScaleEl.value);
+          }
+        }
       } catch (e) {}
     }
     fitPixelExact();
   }
   psxRenderEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   integerScaleEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
+  viewAspectEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  renderScaleEl.addEventListener('change', () => { applyViewShape(); fitPixelExact(); canvas.focus(); });
+  pillarboxEl.addEventListener('change', () => { applyViewShape(); canvas.focus(); });
   dynLightEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   timeOfDayEl.addEventListener('change', () => { applyRenderToggles(); canvas.focus(); });
   dynShadowsEl.addEventListener('change', () => {

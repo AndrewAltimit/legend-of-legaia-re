@@ -137,7 +137,11 @@ impl LegaiaRuntime {
     /// both hosts.
     pub(crate) fn rebuild_screen_geom(&mut self) {
         use legaia_render_kernels::screen_prim::{
-            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry, split_backdrop,
+            DrawRun, PSX_DISPLAY_H, PSX_DISPLAY_W, build_geometry_widened, split_backdrop,
+        };
+        let widen = self.page_toggles.view_widen;
+        let build_geometry = |list: &[legaia_render_kernels::screen_prim::ScreenPrim], w, h| {
+            build_geometry_widened(list, w, h, widen)
         };
         let pause_wipe = self
             .scene_host

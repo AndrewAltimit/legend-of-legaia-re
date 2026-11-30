@@ -532,6 +532,20 @@ void main() { o_color = texture(u_layer, v_uv); }
         throw new Error('TmdRenderer global missing (webgl-tmd.js not loaded?)');
       }
       this.rt = runtime;
+      /* Widescreen (`_viewRatio`): the persisted aspect and render scale,
+       * a `?aspect=` / `?render-scale=` URL override, and an automated
+       * browser held at 4:3 unless its URL names one. */
+      {
+        const q = new URLSearchParams(window.location.search);
+        const read = (fn, dflt) => {
+          try { return typeof runtime[fn] === 'function' ? runtime[fn]() : dflt; } catch (e) { return dflt; }
+        };
+        this.viewAspectLabel = q.get('aspect') || read('view_aspect', 'window');
+        this.renderScaleLabel = q.get('render-scale') || read('render_scale', 'window');
+        this.viewAutomated = !!navigator.webdriver && !q.get('aspect');
+        if (this.viewAutomated && !q.get('render-scale')) this.renderScaleLabel = 'window';
+        this.viewWiden = 1;
+      }
       /* One binding table, read from the engine rather than typed here. */
       adoptPadBindings(runtime);
       this.canvas = canvas;
@@ -964,6 +978,9 @@ void main() { o_color = texture(u_layer, v_uv); }
      * bytes and drives this (Bug-3 recovery). */
     recover(newRuntime, label) {
       this.rt = newRuntime;
+      if (typeof this.rt.set_view_widen === 'function') {
+        try { this.rt.set_view_widen(this.viewWiden || 1); } catch (e) { /* presentation-only */ }
+      }
       this.stop();               /* the trapped loop is dead; clear its raf id */
       this._vrDrive = null;
       this._audioUp = false;     /* fresh engine has no audio output yet */
@@ -1164,13 +1181,61 @@ void main() { o_color = texture(u_layer, v_uv); }
       /* A quality step scales the 3D canvas alone: the overlay canvas keeps
        * its text at the window's size. */
       const scale = this._qualityOff('scale50') ? 0.5 : this._qualityOff('scale75') ? 0.75 : 1;
+      /* Widescreen (the window's `view_frame`): the canvases take the view's
+       * ratio at their line count - 240 under PSX rasterisation, a fixed
+       * render scale's 240 n, or the window size's 720 - and the engine
+       * keeps every 2D draw in the centred 4:3 stage. 4:3 is the size the
+       * canvas always had. */
+      const ratio = this._viewRatio();
+      const fixedLines = { native: 240, '2x': 480, '3x': 720, '4x': 960 }[this.renderScaleLabel];
+      const widthAt = (lines) => (ratio <= 4 / 3 + 1e-6
+        ? Math.round(lines * 4 / 3) : Math.round(lines * ratio / 2) * 2);
       canvases.forEach((c, i) => {
-        const [ww, wh] = this._windowSize[i];
-        const [w, h] = this.psxRender ? [320, 240]
-          : c === this.canvas ? [Math.round(ww * scale), Math.round(wh * scale)] : [ww, wh];
+        const [, wh] = this._windowSize[i];
+        const lines = this.psxRender ? 240 : (fixedLines && c === this.canvas ? fixedLines : wh);
+        const [w, h] = this.psxRender || (fixedLines && c === this.canvas) ? [widthAt(lines), lines]
+          : c === this.canvas ? [Math.round(widthAt(wh) * scale), Math.round(wh * scale)]
+          : [widthAt(wh), wh];
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
         c.style.imageRendering = this.psxRender ? 'pixelated' : '';
       });
+      this.viewWiden = ratio <= 4 / 3 + 1e-6 ? 1 : ratio / (4 / 3);
+      /* The canvas column takes the view's shape (`--play-aspect`, read by
+       * the page's canvas and fullscreen layout rules); 4:3 clears it. */
+      const shape = this.viewWiden > 1 ? String(ratio) : '';
+      if (this.canvas) this.canvas.style.aspectRatio = shape;
+      if (shape) document.documentElement.style.setProperty('--play-aspect', shape);
+      else document.documentElement.style.removeProperty('--play-aspect');
+      if (this.rt && typeof this.rt.set_view_widen === 'function') {
+        try { this.rt.set_view_widen(this.viewWiden); } catch (e) { /* presentation-only */ }
+      }
+      if (typeof this.onViewShape === 'function') this.onViewShape(ratio);
+    }
+
+    /* The view's ratio: the persisted aspect's, or - *Match window* - the
+     * browser window's own shape (the screen's in fullscreen), never
+     * narrower than 4:3. An automated browser (a page gate, a parity child)
+     * draws 4:3 unless its URL names `?aspect=`, as the window's scripted
+     * runs do. */
+    _viewRatio() {
+      const label = this.viewAspectLabel || 'window';
+      const fixed = { '4:3': 4 / 3, '16:9': 16 / 9, '16:10': 16 / 10, '21:9': 21 / 9 }[label];
+      if (fixed) return fixed;
+      if (this.viewAutomated) return 4 / 3;
+      const w = window.innerWidth || 4, h = window.innerHeight || 3;
+      return Math.max(4 / 3, Math.min(w / h, 32 / 9));
+    }
+
+    /* The *Aspect* and *Resolution* rows (`OptionsState::view_aspect` /
+     * `render_scale`); the page persists them through the runtime. */
+    setViewAspect(label) {
+      this.viewAspectLabel = label;
+      this._applyNativeResolution();
+    }
+
+    setRenderScale(label) {
+      this.renderScaleLabel = label;
+      this._applyNativeResolution();
     }
 
     setDynamicLighting(on) {

@@ -1426,6 +1426,12 @@ pub enum OptionRow {
     WindowSize,
     /// Show the picture at a whole multiple of 320x240 only.
     WholeStepScale,
+    /// Widescreen: the 3D view's shape (`OptionsState::view_aspect`).
+    Aspect,
+    /// The internal render resolution (`OptionsState::render_scale`).
+    RenderScale,
+    /// Scripted scenes at 4:3 while the rest is widened.
+    PillarboxCutscenes,
     Theme,
     EnhancedLighting,
     TimeOfDay,
@@ -1477,11 +1483,14 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 49] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 52] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
     (None, OptionRow::WholeStepScale),
+    (None, OptionRow::Aspect),
+    (None, OptionRow::RenderScale),
+    (None, OptionRow::PillarboxCutscenes),
     (None, OptionRow::Theme),
     (None, OptionRow::CameraDistance),
     (None, OptionRow::PsxRender),
@@ -1602,6 +1611,24 @@ fn preset_of(
     legaia_engine_session::look_and_feel::look_and_feel(opts, &s.switches).label()
 }
 
+/// The *Aspect* row's value as shown.
+fn aspect_label(a: legaia_engine_camera::widescreen::ViewAspect) -> &'static str {
+    match a {
+        legaia_engine_camera::widescreen::ViewAspect::MatchWindow => "Match window",
+        legaia_engine_camera::widescreen::ViewAspect::Original => "4:3 (original)",
+        other => other.label(),
+    }
+}
+
+/// The *Resolution* row's value as shown.
+fn render_scale_label(r: legaia_engine_camera::widescreen::RenderScale) -> &'static str {
+    match r {
+        legaia_engine_camera::widescreen::RenderScale::Window => "Window",
+        legaia_engine_camera::widescreen::RenderScale::Native => "Native 240p",
+        other => other.label(),
+    }
+}
+
 impl OptionRow {
     /// Whether the preset speaks for the row: everything but the window and
     /// the sound levels, which are the player's machine and not a look.
@@ -1617,6 +1644,9 @@ impl OptionRow {
             Self::Fullscreen => "Fullscreen",
             Self::WindowSize => "Window size",
             Self::WholeStepScale => "Pixel-exact scaling",
+            Self::Aspect => "Aspect",
+            Self::RenderScale => "Resolution",
+            Self::PillarboxCutscenes => "Pillarbox cutscenes",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
             Self::TimeOfDay => "Time of day",
@@ -1681,6 +1711,19 @@ impl OptionRow {
             Self::WholeStepScale => {
                 "Keep the picture at a whole multiple of 320x240, so every pixel is one \
                  size. Off: a window just short of a step shows that step shrunk to fit."
+            }
+            Self::Aspect => {
+                "Widescreen: more of the world at the sides, with menus, the HUD and text \
+                 kept 4:3 in the middle. Match window fills the window's shape; 4:3 is the \
+                 original picture."
+            }
+            Self::RenderScale => {
+                "How many pixels the picture is drawn with: the window's own size, or the \
+                 PlayStation's 240 lines (Native) and whole steps of it, magnified to fit."
+            }
+            Self::PillarboxCutscenes => {
+                "Play scripted scenes at 4:3 with black bars while the rest of the game \
+                 stays widened. The bars ease in as a scene starts and out after."
             }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
@@ -1896,6 +1939,7 @@ impl OptionRow {
                 | Self::Fullscreen
                 | Self::WindowSize
                 | Self::WholeStepScale
+                | Self::RenderScale
                 | Self::Theme
         )
     }
@@ -1915,6 +1959,9 @@ impl OptionRow {
                 format!("{}x{}", 320 * k, 240 * k)
             }
             Self::WholeStepScale => on_off(opts.integer_scale),
+            Self::Aspect => aspect_label(opts.view_aspect).to_string(),
+            Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
+            Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
             Self::LampShadows => on_off(opts.light_shadows),
@@ -1982,6 +2029,7 @@ impl OptionRow {
             | Self::Fullscreen
             | Self::WindowSize
             | Self::WholeStepScale
+            | Self::RenderScale
             | Self::Theme
             | Self::TimeOfDay
             | Self::MasterVolume
@@ -2089,6 +2137,9 @@ impl OptionRow {
             Self::Theme => opts.ui_theme = o.ui_theme,
             Self::WindowSize => opts.window_scale = o.window_scale,
             Self::WholeStepScale => opts.integer_scale = o.integer_scale,
+            Self::Aspect => opts.view_aspect = o.view_aspect,
+            Self::RenderScale => opts.render_scale = o.render_scale,
+            Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
             Self::LampShadows => opts.light_shadows = o.light_shadows,
@@ -2160,6 +2211,9 @@ impl OptionRow {
             }
             Self::Fullscreen => opts.fullscreen ^= true,
             Self::WholeStepScale => opts.integer_scale ^= true,
+            Self::Aspect => opts.view_aspect = opts.view_aspect.stepped(dir),
+            Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
+            Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -3287,6 +3341,9 @@ mod tests {
             SkipLoadPauses => "play-skip-load-pauses",
             InstantControls => "play-instant-controls",
             WholeStepScale => "play-integer-scale",
+            Aspect => "play-view-aspect",
+            RenderScale => "play-render-scale",
+            PillarboxCutscenes => "play-pillarbox-cutscenes",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
             Fullscreen => "play-fullscreen",

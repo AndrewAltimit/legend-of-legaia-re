@@ -704,6 +704,7 @@
       /* The expansion workbench preview's editor volumes, over the finished
        * field picture and under the screen prims (a no-op elsewhere). */
       if (this._editorFrame && this.editorOverlayOn) this._drawEditorOverlay();
+      if (!skipDraw) this._drawPillarbox(rt);
       if (!skipDraw) this._drawScreenPrims(rt);
       /* The dome's hub screens, over the screen primitives and under the text
        * layer: the same pass over the hub's own VRAM. */
@@ -1097,6 +1098,34 @@
         this._screenPrimBroken = true;
         try { console.warn('screen-prim pass disabled:', e); } catch (_) { /* no console */ }
       }
+    }
+
+    /* *Pillarbox cutscenes* (the native window's `view_frame` ease): while
+     * a script owns the field shot, black bars ease in over the widened
+     * canvas's side margins. The projection is horizontal-plus, so the
+     * column between them is the 4:3 view itself; the bars sit under the
+     * screen primitives and the HUD canvas, as the native rect's edges do. */
+    _drawPillarbox(rt) {
+      const held = this.viewWiden > 1 && typeof rt.play_cutscene_pillarboxed === 'function'
+        && (() => { try { return rt.play_cutscene_pillarboxed(); } catch (e) { return false; } })();
+      const step = 1 / 10;
+      this._pillarBlend = Math.max(0, Math.min(1, (this._pillarBlend || 0) + (held ? step : -step)));
+      const t = this._pillarBlend;
+      if (t <= 0) return;
+      const gl = this.renderer.gl;
+      const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const column = Math.min(w, Math.round(h * 4 / 3));
+      const side = (w - column) / 2;
+      const ease = t * t * (3 - 2 * t);
+      const bar = Math.round(side * ease);
+      if (bar <= 0) return;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 1);
+      gl.scissor(0, 0, bar, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.scissor(w - bar, 0, bar, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.disable(gl.SCISSOR_TEST);
     }
 
     _drawScreenPrims(rt) {

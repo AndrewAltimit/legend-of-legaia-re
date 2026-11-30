@@ -112,6 +112,11 @@ pub struct PageToggles {
     /// them and the page carries them through its remembered switches.
     /// Retail mode holds them off whatever this says.
     pub pacing: legaia_engine_session::session_switches::Pacing,
+    /// How many times wider than the 4:3 stage the page's canvas is
+    /// (widescreen, `LegaiaRuntime::set_view_widen`): the screen-primitive
+    /// geometry keeps the stage column inside it and stretches full-width
+    /// washes (`screen_prim::build_geometry_widened`). `1.0` at 4:3.
+    pub view_widen: f32,
 }
 
 impl Default for PageToggles {
@@ -130,6 +135,7 @@ impl Default for PageToggles {
             psx_render: false,
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
+            view_widen: 1.0,
         }
     }
 }

@@ -34,8 +34,9 @@ impl LegaiaRuntime {
     /// native window draws too. Empty outside the world map.
     pub(crate) fn world_map_sky_prims(&mut self) -> Vec<ScreenPrim> {
         let aabb = self.scene_aabb();
+        let extra = legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen);
         self.host_view_at(aabb)
-            .map(|v| v.world_map_sky_prims())
+            .map(|v| v.world_map_sky_prims_spanning(extra))
             .unwrap_or_default()
     }
 }
