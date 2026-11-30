@@ -2795,7 +2795,8 @@ dropped. The same emulator fills a flat quad by walking its outline, so a quad
 the GTE's screen clamp twisted covers a different shape there than the
 console's triangles do: the backdrop panel of `balden_devil_pump_pre_multi_cutter`'s
 far shot is the case, and a raster of retail's own table by triangles matches
-the port's frame where the capture shows grass across the sky
+the port's frame where the capture shows grass across the sky; a battle frame's
+capture child covers such a quad as the walk does
 ([renderer-port](renderer-port.md#the-native-target)). On the field the console rule keeps `rim_elm_queen_bee_battle`'s frame
 clear: its camera stands beside a decoration rock whose near face projects
 past the span. The dance hall applies the same rule to its baked hall on the

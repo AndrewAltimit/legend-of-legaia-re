@@ -296,7 +296,11 @@ fn vs_main(
     // PCSX-Redux's quad walk covers its chains' outline, which a folded quad's
     // console triangles do not (`quad_walk_outline_corner`): the vertex stands
     // at the corner whose slot it takes. The fragment's UV is the walk's.
-    if u.psx_params.z > 2.5 && prim_c0.w > 3.5 && normal_in.x >= 0.0 {
+    // Battle frames only (`sz_per_w` 1): on the field's culled passes the
+    // stand-in opened holes the capture does not show (`concend` and `vozz`
+    // door / card states), a law not yet read.
+    if u.psx_params.z > 2.5 && prim_c0.w > 3.5 && normal_in.x >= 0.0
+        && gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5 {
         let k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c3);
         let a = quad_corner_stage(prim_c0.xyz);
         let b = quad_corner_stage(prim_c1);

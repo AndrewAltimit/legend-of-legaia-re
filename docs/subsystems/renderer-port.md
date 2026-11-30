@@ -394,7 +394,11 @@ wound as the packet's first triangle is (`quad_walk_outline_corner`), so the
 two triangles cover the walk's polygon and the fragment reads the walk's UV.
 The film's state `0x2E` reads `.895` by triangles and `1.000` by the walk. The
 console draws neither: its first triangle spans `2047` columns and the
-polygon-size limit skips it.
+polygon-size limit skips it. The stand-in runs in battle frames only. On the
+field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
+in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
+show, on passes that test the per-face winding; how the walk meets the field's
+winding test is not read yet.
 
 Taking the row itself puts a fragment on its triangle's top edge exactly on
 that edge, whose `V` is the corner's own value. The host's interpolation lands
