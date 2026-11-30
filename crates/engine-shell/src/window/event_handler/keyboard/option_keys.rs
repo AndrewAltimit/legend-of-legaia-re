@@ -153,8 +153,9 @@ impl PlayWindowApp {
     /// (`AudioSink::set_held`, the page's `play_set_focus_held`): the music
     /// stops where the world stops.
     pub(in crate::window) fn hold_audio_for_focus(&self, held: bool) {
+        use legaia_engine_audio::AudioSink as _;
         if let Some(out) = self.session.audio.as_ref() {
-            legaia_engine_audio::AudioSink::set_held(out.as_ref(), held);
+            out.set_held(held);
         }
     }
 

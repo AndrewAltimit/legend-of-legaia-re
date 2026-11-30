@@ -455,7 +455,11 @@ remembered card is left as it was. A `.lgsf` save file dropped there (the
 *Export session* file of the Tools page or the play page's export) loads in
 place, from the title screen or the field, as the play page's *Import save*
 does; a fight, a movie, an open menu or a multiplayer room refuses it and the
-notice line says why. The `F12` panel's Tools page does the same
+notice line says why. An expansion pack dropped there (an `.lxpack`, a
+pack folder or its `pack.toml`) replaces the pack the game plays with, in
+place: the same rule refuses it, and so does a scene still settling or a
+pack map you stand on that the new pack does not carry; its maps then head
+the `F12` Scenes page, and `End` reloads it. The `F12` panel's Tools page does the same
 from a controller: its *Memory card 2* row steps through the cards the
 launcher remembers and the card files in the saves folder, Cross inserts the
 picked one, and *No card* takes the card out. `LEGAIA_ENGINE_CONFIG_DIR` and
@@ -636,7 +640,9 @@ then to the **Tools** page, then to the **Keys** page; each page names its
 flip key at its heading's right in the words of the device used last (*Tab:
 cheats*, or the pad's own `R1` label). **Scenes** is the play page's scene list: every
 town, field area and overworld, grouped as on the page, opened on the scene you
-stand in (*(here)*). Up / Down pick one, Left / Right move a page, Cross or
+stand in (*(here)*), with the loaded expansion pack's maps at its head as
+*Pack maps* (Cross enters one at its first spawn, as `--expansion --map`
+does). Up / Down pick one, Left / Right move a page, Cross or
 `Enter` goes there with your party and bag, seated and staged as a
 `--scene` launch or the play page's list seats and stages it (the scene's
 free-roam visit, entered through one of its doors). Where walking in through
@@ -656,7 +662,10 @@ effect outlines, the party, the fight music, teaching the lead a spell, and a
 GameShark file (`--cheat-file`'s path, or `legaia-codes.txt` in the settings
 folder; the page's box is a text field, a window has none), *Memory card 2*
 (the card in the save screen's second port, picked from the launcher's
-remembered cards and the saves folder - the play page's card insert), *Export
+remembered cards and the saves folder - the play page's card insert),
+*Expansion pack* (the launcher's remembered pack and every installed or
+shipped one; Cross loads the picked one in place, as a dropped pack does -
+the play page's pack library), *Export
 session* (the game as it stands, written as `session_<scene>_NNN.lgsf` in the
 saves folder; the play page's button, and a file the page imports and
 `--resume-save` lands), *Copy report* (what a bug report needs - version,

@@ -56,6 +56,9 @@ pub(super) enum ToolRow {
     /// The memory card in port 2 (`--card`, or a card file dropped on the
     /// window); picked, then inserted.
     MemoryCard,
+    /// The expansion pack the game plays with (`--expansion`, or a pack
+    /// dropped on the window); picked, then loaded in place.
+    ExpansionPack,
     /// Write the running game as an `.lgsf` file in the saves folder: the
     /// page's *Export session* button.
     ExportSession,
@@ -71,7 +74,7 @@ pub(super) enum ToolRow {
 }
 
 /// The rows: control, label, one line of help.
-pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 27] = [
+pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 28] = [
     (
         ToolRow::DevMenu,
         "Developer menu",
@@ -146,6 +149,11 @@ pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 27] = [
         ToolRow::MemoryCard,
         "Memory card 2",
         "Left/Right pick, Cross insert: a card mounted before, or one in the saves folder.",
+    ),
+    (
+        ToolRow::ExpansionPack,
+        "Expansion pack",
+        "Left/Right pick, Cross load: an installed pack, in place of the one playing.",
     ),
     (
         ToolRow::ExportSession,
@@ -433,6 +441,11 @@ pub(super) struct ToolsPage {
     /// The card files the memory-card row steps through, listed on the
     /// row's first press ([`card_picks`]); `None` until then.
     cards: Option<Vec<PathBuf>>,
+    /// The expansion-pack row's pick into `packs`.
+    pack: usize,
+    /// The packs the row steps through (`(path, label)`), listed on its
+    /// first step; `None` until then.
+    packs: Option<Vec<(PathBuf, String)>>,
     /// What the last press did, or why it did nothing.
     note: Option<String>,
     /// The report row's clipboard.
@@ -440,6 +453,12 @@ pub(super) struct ToolsPage {
 }
 
 impl ToolsPage {
+    /// Forget the listed packs, so the next step lists them again (a pack
+    /// went in by a drop).
+    pub(super) fn forget_packs(&mut self) {
+        self.packs = None;
+    }
+
     /// What the last press did, or why it did nothing.
     pub(super) fn note(&self) -> Option<&str> {
         self.note.as_deref()
@@ -483,6 +502,8 @@ const PAD_CONTROLS: &str = "D-pad pick  {cross} use  {circle} close";
 /// The page `Tab` (or `R1`) flips to, named in the heading's flip hint
 /// (`PlayWindowApp::flip_hint`).
 const FLIP_TO: &str = "keys";
+/// The expansion-pack row with no pack to name.
+const NO_PACK: &str = "None";
 /// What a refused minigame press says.
 const REFUSED: &str = "Not from here: stand in a town, a field or on the world map.";
 /// The note the first *Back to title* press leaves; a second press with it
@@ -540,6 +561,18 @@ impl PlayWindowApp {
                     },
                 });
             }
+            ToolRow::ExpansionPack => {
+                // Before the first step the row names the pack playing.
+                return ToolValue::Pick(match &page.packs {
+                    Some(packs) => packs
+                        .get(page.pack)
+                        .map_or_else(|| NO_PACK.to_string(), |(_, l)| l.clone()),
+                    None => world.expansion.pack.as_ref().map_or_else(
+                        || NO_PACK.to_string(),
+                        |p| p.manifest.short_label().to_string(),
+                    ),
+                });
+            }
             ToolRow::ExportSession => return ToolValue::Press("Cross: write"),
             ToolRow::CopyReport => return ToolValue::Press("Cross: copy"),
             ToolRow::StartBattle => return ToolValue::Press("Cross: start"),
@@ -563,6 +596,19 @@ impl PlayWindowApp {
             });
             return;
         }
+        if row == ToolRow::ExpansionPack {
+            self.list_packs();
+            let page = &mut self.tools_page;
+            let n = page.packs.as_ref().map_or(0, Vec::len) as i32;
+            if n == 0 {
+                page.note =
+                    Some("No packs installed. Drop a pack on the window to load it.".into());
+                return;
+            }
+            page.pack = (page.pack as i32 + i32::from(dir)).rem_euclid(n) as usize;
+            page.note = None;
+            return;
+        }
         if self.tools_page.pick(row, dir) {
             return;
         }
@@ -573,6 +619,7 @@ impl PlayWindowApp {
                 | ToolRow::StartBattle
                 | ToolRow::BackToTitle
                 | ToolRow::MemoryCard
+                | ToolRow::ExpansionPack
                 | ToolRow::ExportSession
                 | ToolRow::CopyReport
         ) {
@@ -709,6 +756,26 @@ impl PlayWindowApp {
                         self.card = None;
                         "Memory card 2 taken out.".to_string()
                     }
+                });
+            }
+            ToolRow::ExpansionPack => {
+                self.list_packs();
+                let pick = self
+                    .tools_page
+                    .packs
+                    .as_ref()
+                    .and_then(|p| p.get(self.tools_page.pack))
+                    .map(|(path, _)| path.clone());
+                self.tools_page.note = Some(match pick {
+                    Some(path) => {
+                        let notice = self.switch_expansion_pack(&path);
+                        if notice.starts_with("Pack loaded") {
+                            self.hotkey_help = false;
+                            self.show_notice(notice.clone());
+                        }
+                        notice
+                    }
+                    None => "No packs installed. Drop a pack on the window to load it.".into(),
                 });
             }
             ToolRow::ExportSession => {
@@ -879,6 +946,36 @@ impl PlayWindowApp {
             Ok(()) => format!("No clipboard here: wrote {REPORT_FILE} in the saves folder."),
             Err(e) => format!("The report could not be copied or written: {e}"),
         }
+    }
+
+    /// List the expansion-pack row's picks on its first step: the launcher's
+    /// remembered pack, then every pack installed or shipped
+    /// (`launcher::discover_packs` over `launcher::pack_dirs`), each once, the
+    /// cursor on the pack playing now.
+    fn list_packs(&mut self) {
+        if self.tools_page.packs.is_some() {
+            return;
+        }
+        let mut packs: Vec<(PathBuf, String)> = Vec::new();
+        let remembered = crate::launcher::settings_path()
+            .and_then(|f| crate::launcher::LauncherSettings::load(&f).ok())
+            .and_then(|s| s.expansion);
+        if let Some(path) = remembered.and_then(|p| crate::launcher::expansion_pack_path(&p)) {
+            packs.push((path.clone(), card_label(&path)));
+        }
+        for info in crate::launcher::discover_packs(&crate::launcher::pack_dirs())
+            .into_iter()
+            .flatten()
+        {
+            if !packs.iter().any(|(p, _)| *p == info.path) {
+                packs.push((info.path, info.short_name));
+            }
+        }
+        let playing = self.pack_reload.as_ref().and_then(|r| r.pack_path());
+        self.tools_page.pack = playing
+            .and_then(|p| packs.iter().position(|(q, _)| *q == p))
+            .unwrap_or(0);
+        self.tools_page.packs = Some(packs);
     }
 
     /// List the memory-card row's picks on its first press, with the cursor

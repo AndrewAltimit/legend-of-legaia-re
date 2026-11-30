@@ -36,6 +36,50 @@ pub(super) struct SceneRow {
     pub(super) label: String,
     pub(super) name: String,
     group: usize,
+    /// A map of the loaded expansion pack (`label` is its map id), entered
+    /// through the session's pack-map entry, not a retail scene's.
+    pack_map: bool,
+}
+
+impl SceneRow {
+    /// Whether the row is a map of the loaded expansion pack.
+    pub(super) fn is_pack_map(&self) -> bool {
+        self.pack_map
+    }
+}
+
+/// The heading of the loaded pack's maps, listed ahead of the retail groups.
+const PACK_GROUP: &str = "Pack maps";
+/// The group index a pack-map row carries: past the retail groups.
+const PACK_GROUP_INDEX: usize = GROUPS.len();
+
+/// A group's heading.
+fn group_heading(group: usize) -> &'static str {
+    GROUPS.get(group).map_or(PACK_GROUP, |g| g.1)
+}
+
+/// The rows the page lists: the loaded expansion pack's maps (by name,
+/// their ids in the label column), then the retail scenes.
+pub(super) fn page_rows(pack: Option<&legaia_expansion_format::ExpansionPack>) -> Vec<SceneRow> {
+    let mut rows: Vec<SceneRow> = pack
+        .map(|p| {
+            p.maps
+                .iter()
+                .map(|(id, m)| SceneRow {
+                    label: id.clone(),
+                    name: if m.name.is_empty() {
+                        id.clone()
+                    } else {
+                        m.name.clone()
+                    },
+                    group: PACK_GROUP_INDEX,
+                    pack_map: true,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    rows.extend(scene_rows().iter().cloned());
+    rows
 }
 
 /// The page's rows, built once from the scene table.
@@ -53,6 +97,7 @@ pub(super) fn scene_rows() -> &'static [SceneRow] {
                     label: s.id.clone(),
                     name: s.name.clone(),
                     group,
+                    pack_map: false,
                 });
             }
         }
@@ -93,6 +138,15 @@ impl ScenesPage {
         } as usize;
         self.refused = None;
         self.keep_in_view(n);
+    }
+
+    /// A pack went in or changed: the list's head is its maps now, so the
+    /// cursor goes there for the next open.
+    pub(super) fn pack_maps_changed(&mut self) {
+        self.cursor = 0;
+        self.scroll = 0;
+        self.placed = true;
+        self.refused = None;
     }
 
     /// Put the cursor on `label` (the scene the player is in), once.
@@ -150,27 +204,62 @@ impl PlayWindowApp {
         }
     }
 
-    /// The scene the player stands in; none under a front-end screen, whose
-    /// backdrop scene is nobody's position.
+    /// The scene the player stands in - the pack map's id on one - none
+    /// under a front-end screen, whose backdrop scene is nobody's position.
     fn player_scene(&self) -> Option<String> {
         if self.boot_ui.is_active() {
             return None;
         }
+        if let Some(m) = self.session.host.world.expansion.map.as_ref() {
+            return Some(m.map_id.clone());
+        }
         self.session.host.scene.as_ref().map(|s| s.name.clone())
+    }
+
+    /// The page's rows over the pack the game plays with now.
+    fn scenes_rows(&self) -> Vec<SceneRow> {
+        page_rows(self.session.host.world.expansion.pack.as_deref())
+    }
+
+    /// [`Self::scenes_rows`], for the headless driver.
+    pub(super) fn scenes_rows_for_test(&self) -> Vec<SceneRow> {
+        self.scenes_rows()
     }
 
     /// Up / Down on the Scenes page (`d` = 1 row) and Left / Right (a page).
     pub(super) fn scenes_move(&mut self, d: i32) {
-        self.scenes_page.move_cursor(d, scene_rows().len());
+        let n = self.scenes_rows().len();
+        self.scenes_page.move_cursor(d, n);
     }
 
     /// Cross / Enter on the Scenes page: go to the focused scene.
     pub(super) fn scenes_go(&mut self) {
-        let Some(row) = scene_rows().get(self.scenes_page.cursor) else {
+        let Some(row) = self.scenes_rows().get(self.scenes_page.cursor).cloned() else {
             return;
         };
         if let Some(why) = self.scene_jump_refusal() {
             self.scenes_page.refused = Some(why);
+            return;
+        }
+        if row.pack_map {
+            // The pack map's own entry, the one `--expansion --map` and a
+            // pack's exits take: the base scene under it, the first spawn.
+            let opts = self.field_live_opts.clone();
+            match self.session.enter_expansion_map_live(&row.label, "", &opts) {
+                Ok(mode) => {
+                    log::info!(
+                        "scenes page: entered pack map '{}' (mode={mode:?})",
+                        row.label
+                    );
+                    self.rebuild_scene_render_state();
+                    self.hotkey_help = false;
+                    self.scenes_page.refused = None;
+                }
+                Err(e) => {
+                    log::warn!("scenes page: pack map '{}' failed ({e:#})", row.label);
+                    self.show_notice(format!("{} did not load", row.name));
+                }
+            }
             return;
         }
         // The picker rules every host's picker asks: a field scene is staged
@@ -207,12 +296,13 @@ impl PlayWindowApp {
     /// The page comes up: the first time, on the scene the player is in.
     pub(super) fn scenes_page_shown(&mut self) {
         let here = self.player_scene();
-        self.scenes_page.place(here.as_deref(), scene_rows());
+        let rows = self.scenes_rows();
+        self.scenes_page.place(here.as_deref(), &rows);
     }
 
     /// The Scenes page's draws, in stage pixels.
     pub(super) fn scenes_stage_draws(&self) -> Vec<TextDraw> {
-        let rows = scene_rows();
+        let rows = self.scenes_rows();
         let here = self.player_scene();
         let heading = self.chrome().heading;
         let key_ink = self.chrome().key;
@@ -237,7 +327,7 @@ impl PlayWindowApp {
         let left = X0 + 6;
         let right = X0 + WIDTH - 6;
         let page = &self.scenes_page;
-        let group = rows.get(page.cursor).map_or("", |r| GROUPS[r.group].1);
+        let group = rows.get(page.cursor).map_or("", |r| group_heading(r.group));
         put(
             &mut out,
             &format!("Scenes: {group}"),
@@ -303,6 +393,9 @@ impl PlayWindowApp {
             + super::settings_panel::ROWS_GAP;
         let note = match (page.refused, rows.get(page.cursor)) {
             (Some(why), _) => why.to_string(),
+            (None, Some(row)) if row.pack_map => {
+                format!("Cross: go to {}, a map of the loaded pack.", row.name)
+            }
             (None, Some(row)) => format!(
                 "Cross: go to {}. Your party and items come along.",
                 row.name
