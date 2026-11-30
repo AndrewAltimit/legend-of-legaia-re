@@ -706,6 +706,18 @@ fn the_done_teardown_slides_the_plaque_and_bar_out_into_the_next_hold() {
     }
     assert_eq!(battle_readout_bar_slot(&w), None, "landed off screen");
     assert_eq!(battle_active_actor(&w), None);
+    // The next actor takes the band before its seed raises `0x44`: still no
+    // plaque, rather than the next actor's at its rest seat for a frame.
+    w.battle_ctx.action_state = 0x0C;
+    assert_eq!(battle_active_actor(&w), None, "no plaque before the seed");
+    w.note_action_plate_raise(HUD_CASTER_BANNER, 0);
+    assert_eq!(battle_active_actor(&w).map(|(s, _)| s), Some(0));
+    assert_eq!(battle_action_plaque_dy(&w), -38, "raised off the top edge");
+    w.battle_ctx.action_state = 0x0A;
+    w.note_action_plate_raise(HUD_CASTER_BANNER, 1);
+    for _ in 0..16 {
+        w.battle.step_action_plate_glides();
+    }
 
     // A seed mid-glide wipes them.
     w.battle.action_hud_close.as_mut().unwrap().glide.elapsed = 3;
