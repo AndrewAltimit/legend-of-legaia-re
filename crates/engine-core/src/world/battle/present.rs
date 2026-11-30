@@ -58,12 +58,19 @@ type Root = [f32; 4];
 /// as `PoseFrame::bone_outputs` holds it.
 type Bone = ([i16; 3], [i16; 3]);
 
-/// A part translation step at least this long, or a rotation step at least
-/// [`SNAP_PART_ANGLE`] (the nearer of its two Euler forms), draws the body
-/// where it landed ([`carry_pose_back`]).
+/// A part translation step at least this long over one battle frame is a
+/// placement, not a move: the body lands whole, root and pose
+/// ([`World::observe_battle_present`]).
 pub const SNAP_PART_MOVE: i32 = 512;
-/// See [`SNAP_PART_MOVE`].
-pub const SNAP_PART_ANGLE: i32 = 1024;
+/// A part that turned at least this far (12-bit units, the true angle
+/// between the two orientations) over one battle frame draws its landed
+/// orientation; the rest of the body, and that part's own translation, still
+/// step ([`slerp_pose_back`]). Below it a part turns along the short arc.
+/// Near a half turn the short arc and the turn the clip meant can disagree,
+/// so the step is not guessed: the fastest steady turns an art chain holds
+/// (a spin kick's hand, `1730`) stay under it, and the turns past it are a
+/// limb thrown to a new clip's first frame.
+pub const SNAP_PART_ANGLE: i32 = 1792;
 
 /// The draw-side state of one tick.
 #[derive(Debug, Clone, Default)]
@@ -387,9 +394,16 @@ impl World {
                 bp.prev.pose = bp.cur.pose;
             }
             // So does a body placed rather than moved, or turned about, and
-            // its pose with it; a pose whose skeleton changed lands too.
+            // its pose with it; a pose whose skeleton changed lands too. A
+            // cut lands every body, and so does the formation recentre: the
+            // action seed's `FUN_801EFE44` puts an Attack's target on the
+            // stage origin and moves every combatant by the same vector in
+            // one pass, often in the frame the camera cuts to the attack's
+            // framing. Drawn on the line, the whole formation would slide
+            // hundreds of units across the floor for a frame.
             bp.prev.roots.resize(bp.cur.roots.len(), None);
             bp.prev.poses.resize_with(bp.cur.poses.len(), Vec::new);
+            let shifted = formation_shift(&bp.prev.roots, &bp.cur.roots);
             for i in 0..bp.cur.roots.len() {
                 let (p, c) = (bp.prev.roots[i], bp.cur.roots[i]);
                 let placed = match (p, c) {
@@ -399,6 +413,11 @@ impl World {
                     }
                     _ => true,
                 };
+                // A part that jumped rather than moved places the body too,
+                // root with it: the pose and the root it rides land together,
+                // or the drawn body is the new pose at the old spot.
+                let placed =
+                    cut || placed || shifted[i] || pose_jumped(&bp.prev.poses[i], &bp.cur.poses[i]);
                 if placed {
                     bp.prev.roots[i] = c;
                 }
@@ -465,10 +484,10 @@ impl World {
 impl BattlePresent {
     /// Fill [`Self::drawn`] for this tick: each slot's pose stepped `lag` of
     /// the way back toward the frame before, part by part
-    /// ([`carry_pose_back`]: a body with a part that moved past
-    /// [`SNAP_PART_MOVE`] or turned past [`SNAP_PART_ANGLE`] draws where it
-    /// landed), `None` where the slot draws its live pose. The buffers are
-    /// kept from tick to tick, so a steady fight allocates nothing here.
+    /// ([`slerp_pose_back`]; a body with a part that moved past
+    /// [`SNAP_PART_MOVE`] was folded into the frame before as placed, so it
+    /// draws live), `None` where the slot draws its live pose. The buffers
+    /// are kept from tick to tick, so a steady fight allocates nothing here.
     fn fill_drawn_poses(&mut self, actors: &[Actor]) {
         let lag = self.lag();
         self.drawn.resize_with(actors.len(), || None);
@@ -493,15 +512,7 @@ impl BattlePresent {
             });
             frame.factor = live.factor;
             frame.finished = live.finished;
-            if !carry_pose_back(
-                p,
-                c,
-                lag,
-                (SNAP_PART_MOVE, SNAP_PART_ANGLE),
-                &mut frame.bone_outputs,
-            ) {
-                *out = None;
-            }
+            slerp_pose_back(p, c, lag, SNAP_PART_ANGLE, &mut frame.bone_outputs);
         }
     }
 }
@@ -522,7 +533,8 @@ fn flip_euler(r: [i16; 3]) -> [i32; 3] {
 }
 
 /// Fill `out` with pose `c` carried `lag` of the way back toward `p`, part by
-/// part, for the smooth battle and field draws. A part's rotation steps from
+/// part, for the smooth field draw (the battle draw steps on the short arc,
+/// [`slerp_pose_back`]). A part's rotation steps from
 /// whichever of `p`'s two Euler forms ([`flip_euler`]) lies nearer `c`, so a
 /// form change is not read as a swing. When any part still moved
 /// `snap_move` or turned `snap_angle` (a clip change that jumps the limb) the
@@ -561,6 +573,100 @@ pub(in crate::world) fn carry_pose_back(
         ));
     }
     true
+}
+
+/// A root step at least this long that two or more bodies share exactly over
+/// one battle frame is the formation recentre, not a move
+/// ([`formation_shift`]).
+pub const RECENTRE_MIN_STEP: i32 = 64;
+
+/// Which bodies the formation recentre moved this frame: every body whose
+/// root stepped by the same integer vector, at least [`RECENTRE_MIN_STEP`]
+/// long, as at least one other body did. The recentre (`FUN_801EFE44`, and
+/// the round start's `FUN_801DB318`) adds one delta to every combatant it
+/// walks, so the shared step is exact; two bodies walking never share one
+/// to the unit.
+fn formation_shift(prev: &[Option<Root>], cur: &[Option<Root>]) -> Vec<bool> {
+    let step = |i: usize| -> Option<[i32; 3]> {
+        let (p, c) = ((*prev.get(i)?)?, (*cur.get(i)?)?);
+        let d: [i32; 3] = std::array::from_fn(|k| (c[k] - p[k]).round() as i32);
+        let len2: i64 = d.iter().map(|v| i64::from(*v) * i64::from(*v)).sum();
+        (len2 >= i64::from(RECENTRE_MIN_STEP).pow(2)).then_some(d)
+    };
+    let steps: Vec<Option<[i32; 3]>> = (0..cur.len()).map(step).collect();
+    steps
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            d.is_some_and(|d| {
+                steps
+                    .iter()
+                    .enumerate()
+                    .any(|(j, e)| j != i && *e == Some(d))
+            })
+        })
+        .collect()
+}
+
+/// Whether any part of pose `c` moved [`SNAP_PART_MOVE`] or more from `p`:
+/// a limb thrown to a new spot, which the battle draw lands rather than
+/// sweeps. Poses of different lengths are a new skeleton, handled apart.
+fn pose_jumped(p: &[Bone], c: &[Bone]) -> bool {
+    p.len() == c.len()
+        && p.iter().zip(c).any(|(p, c)| {
+            (0..3).any(|k| (i32::from(c.0[k]) - i32::from(p.0[k])).abs() >= SNAP_PART_MOVE)
+        })
+}
+
+/// A part's rotation trio (12-bit units, `Rz·Ry·Rx` as the posed mesh
+/// builders compose it) as a quaternion.
+fn part_quat(r: [i16; 3]) -> glam::Quat {
+    let a = |v: i16| f32::from(v) * std::f32::consts::TAU / 4096.0;
+    glam::Quat::from_euler(glam::EulerRot::ZYX, a(r[2]), a(r[1]), a(r[0]))
+}
+
+/// The rotation trio of quaternion `q`, back on the 12-bit grid: one of the
+/// two Euler forms of the turn, which compose to the same matrix.
+fn quat_part(q: glam::Quat) -> [i16; 3] {
+    let (z, y, x) = q.to_euler(glam::EulerRot::ZYX);
+    let u = |v: f32| ((v * 4096.0 / std::f32::consts::TAU).round() as i32).rem_euclid(4096) as i16;
+    [u(x), u(y), u(z)]
+}
+
+/// Fill `out` with pose `c` carried `lag` of the way back toward `p`, part
+/// by part, for the smooth battle draw. Translations step on the line; a
+/// rotation steps along the short arc between the two orientations
+/// (spherical interpolation), so a part turns about one axis at an even rate
+/// whichever Euler form either keyframe holds, and a body thrown through a
+/// quarter turn between two clips (an art chain's clip change) sweeps
+/// through it instead of landing. A part that turned `snap_angle` or more
+/// draws its landed orientation, its translation still stepping with the
+/// body ([`SNAP_PART_ANGLE`]). A part that did not turn keeps its trio bit
+/// for bit.
+pub(in crate::world) fn slerp_pose_back(
+    p: &[Bone],
+    c: &[Bone],
+    lag: f32,
+    snap_angle: i32,
+    out: &mut Vec<Bone>,
+) {
+    let snap = snap_angle as f32 * std::f32::consts::TAU / 4096.0;
+    out.clear();
+    out.extend(p.iter().zip(c).map(|(p, c)| {
+        let back =
+            |c: i16, p: i16| (f32::from(c) - lag * (f32::from(c) - f32::from(p))).round() as i16;
+        let t = std::array::from_fn(|k| back(c.0[k], p.0[k]));
+        if p.1 == c.1 {
+            return (t, c.1);
+        }
+        let (qp, qc) = (part_quat(p.1), part_quat(c.1));
+        let r = if qp.angle_between(qc) >= snap {
+            c.1
+        } else {
+            quat_part(qc.slerp(qp, lag))
+        };
+        (t, r)
+    }));
 }
 
 impl World {
@@ -766,10 +872,31 @@ mod tests {
         assert!((y - (4126.0 - 24.0)).abs() < 1e-3, "{y}");
     }
 
-    /// A cut draws its landing at once; so does a body placed across the
-    /// stage, while one that walks is carried with the camera.
+    /// A cut draws its landing at once, every body with it: the new shot
+    /// opens on the bodies where they stand.
     #[test]
-    fn cuts_and_placements_snap() {
+    fn a_cut_lands_the_camera_and_every_body() {
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.observe_battle_present();
+        while w.battle_present.phase > 0.0 {
+            vsync(&mut w);
+        }
+        for _ in 0..3 {
+            vsync(&mut w);
+        }
+        set_yaw(&mut w, 100 + 1024);
+        w.actors[0].move_state.world_x = 90;
+        w.observe_battle_present();
+        vsync(&mut w);
+        assert_eq!(w.battle_draw_pose().yaw, 1124.0);
+        assert_eq!(w.battle_draw_root(0).unwrap().0[0], 90.0);
+    }
+
+    /// Without a cut, a body placed across the stage lands while one that
+    /// walks is carried with the camera.
+    #[test]
+    fn placements_snap_and_walks_step() {
         let mut w = battle_world();
         w.actors[0].active = true;
         w.actors[1].active = true;
@@ -780,14 +907,50 @@ mod tests {
         for _ in 0..3 {
             vsync(&mut w);
         }
-        set_yaw(&mut w, 100 + 1024);
         w.actors[0].move_state.world_x = 90;
         w.actors[1].move_state.world_x = 3000;
         w.observe_battle_present();
         vsync(&mut w);
-        assert_eq!(w.battle_draw_pose().yaw, 1124.0);
         assert!((w.battle_draw_root(0).unwrap().0[0] - 30.0).abs() < 1e-3);
         assert_eq!(w.battle_draw_root(1).unwrap().0[0], 3000.0);
+    }
+
+    /// The formation recentre moves every combatant by one vector in one
+    /// pass: the bodies it moved land; a body that walked its own step the
+    /// same frame still steps.
+    #[test]
+    fn the_formation_recentre_lands() {
+        let mut w = battle_world();
+        for a in &mut w.actors[..3] {
+            a.active = true;
+        }
+        w.actors[1].move_state.world_x = 600;
+        w.actors[2].move_state.world_z = 800;
+        w.observe_battle_present();
+        while w.battle_present.phase > 0.0 {
+            vsync(&mut w);
+        }
+        for _ in 0..3 {
+            vsync(&mut w);
+        }
+        for a in &mut w.actors[..2] {
+            a.move_state.world_x += 300;
+            a.move_state.world_z -= 813;
+        }
+        w.actors[2].move_state.world_z += 90;
+        w.observe_battle_present();
+        vsync(&mut w);
+        assert_eq!(w.battle_draw_root(0).unwrap().0, [300.0, 0.0, -813.0]);
+        assert_eq!(w.battle_draw_root(1).unwrap().0, [900.0, 0.0, -813.0]);
+        assert!((w.battle_draw_root(2).unwrap().0[2] - 830.0).abs() < 1e-3);
+        assert_eq!(
+            formation_shift(
+                &[Some([0.0; 4]), Some([5.0, 0.0, 0.0, 0.0])],
+                &[Some([40.0, 0.0, 0.0, 0.0]), Some([45.0, 0.0, 0.0, 0.0])]
+            ),
+            [false, false],
+            "a shared step under the floor is a walk"
+        );
     }
 
     /// A body's parts step with its root: a part between two frames draws
@@ -809,7 +972,7 @@ mod tests {
         assert_eq!(drawn.bone_outputs[0], ([0, 0, 0], [0, 4090, 0]));
         vsync(&mut w);
         let drawn = w.battle_draw_pose_frame(0).unwrap();
-        assert_eq!(drawn.bone_outputs[0], ([10, 0, 0], [0, 4101, 0]));
+        assert_eq!(drawn.bone_outputs[0], ([10, 0, 0], [0, 5, 0]));
         vsync(&mut w);
         vsync(&mut w);
         assert!(
@@ -829,13 +992,37 @@ mod tests {
         }
     }
 
-    /// A limb that swings past the snap lands the whole body: the other
-    /// parts do not trail it for the frame. Before, the swung part drew
-    /// where it landed while its neighbours drew a frame behind.
+    /// A limb thrown to a new spot (a part moved [`SNAP_PART_MOVE`]) lands
+    /// the whole body, root with it: the drawn body is never the new pose
+    /// at the old spot.
     #[test]
-    fn a_limb_past_the_snap_lands_the_whole_body() {
-        let pose = |a: i16, b: i16| legaia_anm::PoseFrame {
-            bone_outputs: vec![([0, 0, 0], [0, a, 0]), ([0, 0, 0], [b, 0, 0])],
+    fn a_thrown_limb_lands_the_body_and_its_root() {
+        let pose = |t: i16| legaia_anm::PoseFrame {
+            bone_outputs: vec![([0, 0, 0], [0, 0, 0]), ([t, 0, 0], [0, 0, 0])],
+            factor: 0,
+            finished: false,
+        };
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[0].pose_frame = Some(pose(0));
+        open_frame(&mut w);
+        w.actors[0].pose_frame = Some(pose(600));
+        w.actors[0].move_state.world_x = 120;
+        w.observe_battle_present();
+        vsync(&mut w);
+        assert!(
+            w.battle_draw_pose_frame(0).is_none(),
+            "the body draws its live pose whole"
+        );
+        assert_eq!(w.battle_draw_root(0).unwrap().0[0], 120.0, "and its root");
+    }
+
+    /// A part that turned near a half turn draws its landed orientation;
+    /// its translation and every other part still step with the body.
+    #[test]
+    fn a_near_half_turn_lands_that_part_alone() {
+        let pose = |a: i16, t: i16| legaia_anm::PoseFrame {
+            bone_outputs: vec![([t, 0, 0], [0, a, 0]), ([t, 0, 0], [0, t, 0])],
             factor: 0,
             finished: false,
         };
@@ -843,12 +1030,44 @@ mod tests {
         w.actors[0].active = true;
         w.actors[0].pose_frame = Some(pose(0, 0));
         open_frame(&mut w);
-        w.actors[0].pose_frame = Some(pose(60, 1500));
+        w.actors[0].pose_frame = Some(pose(1900, 30));
         w.observe_battle_present();
-        assert!(
-            w.battle_draw_pose_frame(0).is_none(),
-            "the body draws its live pose whole"
-        );
+        vsync(&mut w);
+        let drawn = w.battle_draw_pose_frame(0).unwrap();
+        assert_eq!(drawn.bone_outputs[0], ([10, 0, 0], [0, 1900, 0]));
+        assert_eq!(drawn.bone_outputs[1], ([10, 0, 0], [0, 10, 0]));
+    }
+
+    /// The angle between two parts' orientations, 12-bit units.
+    fn turn_between(a: [i16; 3], b: [i16; 3]) -> f32 {
+        part_quat(a).angle_between(part_quat(b)) * 4096.0 / std::f32::consts::TAU
+    }
+
+    /// A body thrown through a quarter turn between two frames (an art
+    /// chain's clip change: Vahn's root part turns about `1100` units from
+    /// one clip's last frame to the next clip's first) sweeps through it
+    /// along one arc rather than landing.
+    #[test]
+    fn a_quarter_turn_sweeps_on_the_arc() {
+        let (from, to) = ([1496, 135, 2905], [387, 90, 3034]);
+        let pose = |r: [i16; 3]| legaia_anm::PoseFrame {
+            bone_outputs: vec![([0, 0, 0], r)],
+            factor: 0,
+            finished: false,
+        };
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[0].pose_frame = Some(pose(from));
+        open_frame(&mut w);
+        w.actors[0].pose_frame = Some(pose(to));
+        w.observe_battle_present();
+        let whole = turn_between(from, to);
+        assert!(whole > 1024.0 && whole < SNAP_PART_ANGLE as f32, "{whole}");
+        vsync(&mut w);
+        let r = w.battle_draw_pose_frame(0).unwrap().bone_outputs[0].1;
+        // A third of the way there, on the arc.
+        assert!((turn_between(from, r) - whole / 3.0).abs() < 4.0);
+        assert!((turn_between(r, to) - 2.0 * whole / 3.0).abs() < 4.0);
     }
 
     /// A part whose keyframes cross from one Euler form to the other
@@ -872,9 +1091,14 @@ mod tests {
         w.observe_battle_present();
         vsync(&mut w);
         let drawn = w.battle_draw_pose_frame(0).unwrap();
-        // Two thirds back from the new pose toward the old one's other form
-        // `(3189 + 2048, 2048 - 2707, 927 + 2048) = (1141, 3437, 2975)`.
-        assert_eq!(drawn.bone_outputs[0].1, [1099, 3606, 3008]);
+        // A third of the short arc from the old orientation to the new one,
+        // whichever Euler form either keyframe holds.
+        let (from, to) = ([3189, 2707, 927], [1016, 3945, 3073]);
+        let whole = turn_between(from, to);
+        assert!(whole < 600.0, "a few tens of degrees: {whole}");
+        let r = drawn.bone_outputs[0].1;
+        assert!((turn_between(from, r) - whole / 3.0).abs() < 4.0);
+        assert!((turn_between(r, to) - 2.0 * whole / 3.0).abs() < 4.0);
         assert_eq!(
             drawn.bone_outputs[1].1,
             [0, 10, 0],

@@ -10,6 +10,7 @@
 mod arts_shout_battle;
 mod arts_voice_spar_disc;
 mod attack_arm_arts_entry;
+mod battle_art_walk_smooth_disc;
 mod battle_effect_teardown_disc;
 mod battle_item_use_presentation;
 mod battle_monster_bank_cue;
