@@ -125,7 +125,7 @@
   <ul class="bullets">
     <li><strong>The dominant carrier</strong> is the <a href="scene-bundles.html">scene streaming</a> shape: a 4-byte chunk header, then the bank, split across two chunks.</li>
     <li><strong>The census.</strong> A scan of each entry's own sectors finds 424 <code>pBAV</code> headers across 219 PROT entries. Exactly one entry is a multi-bank archive - extraction <code>0891</code> (<code>monster.snd</code>), holding 206 banks. Every other carrier holds exactly one.</li>
-    <li><strong>The <code>vab_01</code> block</strong> (raw TOC <code>1072..1194</code>) is the standard one-bank-per-entry layout: 119 of its 123 entries carry a bank.</li>
+    <li><strong>The <code>vab_01</code> block</strong> (raw TOC <code>1072..1194</code>) is the standard one-bank-per-entry layout: 121 of its 123 entries (extraction <code>1070..1192</code>) carry a bank, inside the entry's chunk stream rather than at byte 0; the last two, extraction <code>1191</code> and <code>1192</code>, are 2048-byte stubs with none.</li>
     <li><strong>Extraction <code>0889</code> and <code>0890</code></strong> hold 1 and 0 banks.</li>
   </ul>
   <aside class="callout callout-trap">

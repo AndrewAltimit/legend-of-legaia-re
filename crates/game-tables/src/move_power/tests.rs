@@ -54,8 +54,8 @@ fn residual_field_accessors() {
     assert_eq!(r.trail_texture_page(), 0);
     assert_eq!(r.annotation_tag(), Some('C'));
     assert_eq!(r.sound_cue_id(), 0x4d);
-    assert_eq!(r.contact_effects(), vec![0x27, 0x8e, 0x8d]);
-    assert_eq!(r.launch_effects(), vec![0x28, 0x64, 0x9d]);
+    assert_eq!(r.flight_effects(), vec![0x27, 0x8e, 0x8d]);
+    assert_eq!(r.landing_effects(), vec![0x28, 0x64, 0x9d]);
 
     // 0xFF skip-sentinel terminates the list (disc record 40 / 0x74).
     let mut raw2 = [0u8; MOVE_POWER_RECORD_STRIDE];
@@ -66,7 +66,7 @@ fn residual_field_accessors() {
         power_raw: 0,
         raw: raw2,
     };
-    assert!(r2.contact_effects().is_empty());
+    assert!(r2.flight_effects().is_empty());
     assert_eq!(r2.list_mode(), 0xff);
     // A record with no printable +0x0c tag yields None.
     assert_eq!(r2.annotation_tag(), None);
@@ -188,9 +188,9 @@ fn effect_key_from_each_dispatch_arm() {
 
 #[test]
 fn effect_trigger_index_inverts_lists() {
-    // Two 0898-shaped records: record 1 (mapped by move id 4) with a contact
-    // list [0x27, 0x8e, 0x8d, 0x00] and a launch list [0x28, 0x64, 0x9d, 0x00];
-    // record 2 (NO owning move id) with a contact list [0x27, 0x00, ..].
+    // Two 0898-shaped records: record 1 (mapped by move id 4) with a flight
+    // list [0x27, 0x8e, 0x8d, 0x00] and a landing list [0x28, 0x64, 0x9d, 0x00];
+    // record 2 (NO owning move id) with a flight list [0x27, 0x00, ..].
     let mut buf =
         vec![0u8; MOVE_POWER_TABLE_FILE_OFFSET + MOVE_POWER_RECORD_STRIDE * MOVE_POWER_TABLE_LEN];
     buf[MOVE_ID_INDEX_MAP_FILE_OFFSET + 4] = 1; // map guard + move id 4 -> record 1
@@ -206,27 +206,27 @@ fn effect_trigger_index_inverts_lists() {
     let map = parse_id_index_map(&buf).expect("map parses");
     let index = effect_trigger_index(&table, &map);
 
-    // Proto3D 0x27 fires from record 1's contact (move 4) AND record 2's
-    // contact (no move id -> None), keyed on (space, id).
+    // Proto3D 0x27 fires from record 1's flight (move 4) AND record 2's
+    // flight (no move id -> None), keyed on (space, id).
     let p27 = index.get(&EffectKey::Proto3D(0x27)).expect("proto3d 0x27");
     assert!(p27.contains(&Trigger {
         move_id: Some(4),
         record_idx: 1,
-        fired: EffectFired::Contact,
+        fired: EffectFired::Flight,
     }));
     assert!(p27.contains(&Trigger {
         move_id: None,
         record_idx: 2,
-        fired: EffectFired::Contact,
+        fired: EffectFired::Flight,
     }));
-    // Efect2D 0x0e (0x8e & 0x7f) from record 1 contact.
+    // Efect2D 0x0e (0x8e & 0x7f) from record 1 flight.
     assert_eq!(
         index.get(&EffectKey::Efect2D(0x0e)).map(|v| v.as_slice()),
         Some(
             [Trigger {
                 move_id: Some(4),
                 record_idx: 1,
-                fired: EffectFired::Contact,
+                fired: EffectFired::Flight,
             }]
             .as_slice()
         )
@@ -241,18 +241,18 @@ fn effect_trigger_index_inverts_lists() {
         assert!(triggers.contains(&Trigger {
             move_id: Some(4),
             record_idx: 1,
-            fired: EffectFired::Launch,
+            fired: EffectFired::Landing,
         }));
     }
     // The impact-effect id space is NOT in the index: a Proto3D key for the
     // impact selector value would be wrong. Record 1's +0x0a is untouched (0),
-    // so no spurious key. Flash never appears for contact here.
+    // so no spurious key. Flash never appears for flight here.
     assert!(
         !index
             .get(&EffectKey::Flash)
             .unwrap()
             .iter()
-            .any(|t| t.fired == EffectFired::Contact)
+            .any(|t| t.fired == EffectFired::Flight)
     );
 }
 

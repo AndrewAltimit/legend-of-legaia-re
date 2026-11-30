@@ -134,8 +134,8 @@
 //! | `+0x0c` | - | **designer category tag** - non-zero only on internal-tier records 1/2/3 (`'C'`), 9 (`'E'`), 12/15 (`'G'`); **no runtime reader** in SCUS or any extracted overlay (unused at runtime) | Unknown (no reader) | none |
 //! | `+0x0d` | `lbu` | **sound / voice cue id** → `FUN_8004fcc8` | Confirmed | `0x801e184c` (→ `jal 0x8004fcc8` at `0x801e1854`) |
 //! | `+0x0e` | `lbu` | **list-mode flag / effect-list head** - `0xFF` broadcasts the trail to all four arms; otherwise the head of a small id list the setup loop spawns | Confirmed reader | `0x801e0c54` (`0xFF` test at `0x801e0c58`); `0x801df408`, `0x801df4fc` (the indexed setup walk) |
-//! | `+0x12` | `lbu` | **on-contact effect-id list** (`0`/`0xFF`-terminated) dispatched via `0x801f6324`/`0x801f6418` on the hit branch | Confirmed | `0x801e0d00`, `0x801e114c`, `0x801e1250`, `0x801e12ac` |
-//! | `+0x16` | `lbu` | **launch-strike effect-id list** - same dispatch as `+0x12`, fired at the initial-strike transition | Confirmed | `0x801e0ddc`, `0x801e0f54`, `0x801e13d0`, `0x801e1550`, `0x801e1800` |
+//! | `+0x12` | `lbu` | **flight effect-id list** (`0`/`0xFF`-terminated) dispatched via `0x801f6324`/`0x801f6418` at the head of a phase-2 slot each time its counter runs out | Confirmed | `0x801e0d00`, `0x801e114c`, `0x801e1250`, `0x801e12ac` |
+//! | `+0x16` | `lbu` | **landing effect-id list** - same dispatch as `+0x12`, spawned on the target at the hand-over and on arrival | Confirmed | `0x801e0ddc`, `0x801e0f54`, `0x801e13d0`, `0x801e1550`, `0x801e1800` |
 //!
 //! The `+0x12` / `+0x16` sites that index the list (`0x801e1250`, `0x801e12ac`,
 //! `0x801e0f54`, `0x801e1550`, `0x801e1800`, and `0x801df4fc` for `+0x0e`) are
@@ -427,10 +427,10 @@ impl MoveRecord {
         self.raw[0x0e]
     }
 
-    /// `+0x12` `[u8;4]` - the raw **on-contact effect-id list**, dispatched on
-    /// the hit branch. Use [`contact_effects`](Self::contact_effects) for the
+    /// `+0x12` `[u8;4]` - the raw **flight effect-id list**, spawned along
+    /// the hit branch. Use [`flight_effects`](Self::flight_effects) for the
     /// terminator-trimmed view.
-    pub fn contact_effects_raw(&self) -> [u8; 4] {
+    pub fn flight_effects_raw(&self) -> [u8; 4] {
         [
             self.raw[0x12],
             self.raw[0x13],
@@ -439,10 +439,10 @@ impl MoveRecord {
         ]
     }
 
-    /// `+0x16` `[u8;4]` - the raw **launch-strike effect-id list**, dispatched at
-    /// the initial-strike transition. Use [`launch_effects`](Self::launch_effects)
+    /// `+0x16` `[u8;4]` - the raw **landing effect-id list**, spawned on
+    /// the initial-strike transition. Use [`landing_effects`](Self::landing_effects)
     /// for the terminator-trimmed view.
-    pub fn launch_effects_raw(&self) -> [u8; 4] {
+    pub fn landing_effects_raw(&self) -> [u8; 4] {
         [
             self.raw[0x16],
             self.raw[0x17],
@@ -451,17 +451,17 @@ impl MoveRecord {
         ]
     }
 
-    /// On-contact effect ids up to the first list terminator. `0x00` ends the
+    /// Flight effect ids up to the first list terminator. `0x00` ends the
     /// list; `0xFF` is the skip sentinel (and ends collection here). See
-    /// [`contact_effects_raw`](Self::contact_effects_raw) for the untrimmed bytes.
-    pub fn contact_effects(&self) -> Vec<u8> {
-        trim_effect_list(&self.contact_effects_raw())
+    /// [`flight_effects_raw`](Self::flight_effects_raw) for the untrimmed bytes.
+    pub fn flight_effects(&self) -> Vec<u8> {
+        trim_effect_list(&self.flight_effects_raw())
     }
 
-    /// Launch-strike effect ids up to the first list terminator (same trimming
-    /// rule as [`contact_effects`](Self::contact_effects)).
-    pub fn launch_effects(&self) -> Vec<u8> {
-        trim_effect_list(&self.launch_effects_raw())
+    /// Landing effect ids up to the first list terminator (same trimming
+    /// rule as [`flight_effects`](Self::flight_effects)).
+    pub fn landing_effects(&self) -> Vec<u8> {
+        trim_effect_list(&self.landing_effects_raw())
     }
 
     /// `true` when the whole record is zero (an unused move-id slot).
@@ -571,7 +571,7 @@ pub fn record_for_move_id<'a>(
     table.get(idx)
 }
 
-/// One decoded entry of a record's `+0x12` (on-contact) / `+0x16` (launch)
+/// One decoded entry of a record's `+0x12` (flight) / `+0x16` (landing)
 /// effect-id list, classified exactly as the `FUN_801e09f8` dispatch loop reads
 /// the byte. The two loops are the `+0x16` walk entered at the list load
 /// `0x801e0f54` and the `+0x12` walk entered at `0x801e1250`; both reach the same
@@ -666,10 +666,10 @@ impl EffectKey {
 /// Which of a move record's two effect lists fired a trigger.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum EffectFired {
-    /// The `+0x12` on-contact list.
-    Contact,
-    /// The `+0x16` launch-strike list.
-    Launch,
+    /// The `+0x12` flight list.
+    Flight,
+    /// The `+0x16` landing list.
+    Landing,
 }
 
 /// One triggering-move reference in the effect → move inverse index: the move
@@ -682,7 +682,7 @@ pub struct Trigger {
     pub move_id: Option<u8>,
     /// The power-table record index whose effect list cited the key.
     pub record_idx: usize,
-    /// Whether the byte came from the contact (`+0x12`) or launch (`+0x16`) list.
+    /// Whether the byte came from the contact (`+0x12`) or landing (`+0x16`) list.
     pub fired: EffectFired,
 }
 
@@ -707,7 +707,7 @@ fn keys_in_list(raw: &[u8; 4]) -> Vec<EffectKey> {
 
 /// Build the **effect-id → triggering-move inverse index**: a pure re-pivot of
 /// the parsed move-power table. For every populated record, its `+0x12`
-/// (contact) and `+0x16` (launch) effect-id lists are classified into
+/// (contact) and `+0x16` (landing) effect-id lists are classified into
 /// `(space, id)` [`EffectKey`]s, and each key gains a [`Trigger`] for the
 /// record - one per owning move id ([`move_ids_of`]), or a single `move_id =
 /// None` trigger when no move id maps to the record. The two id spaces the lists
@@ -727,8 +727,8 @@ pub fn effect_trigger_index(
         }
         let move_ids = move_ids_of(id_index_map, record.index);
         let lists = [
-            (record.contact_effects_raw(), EffectFired::Contact),
-            (record.launch_effects_raw(), EffectFired::Launch),
+            (record.flight_effects_raw(), EffectFired::Flight),
+            (record.landing_effects_raw(), EffectFired::Landing),
         ];
         for (raw, fired) in lists {
             for key in keys_in_list(&raw) {

@@ -59,7 +59,7 @@ The default `NNNN_<name>.BIN` naming is kept for stability; `legaia_prot::cdname
 
 **Structural (scene region, defines 3..864):** the per-scene [v12 fixup table](scene-v12-table.md) recurs once per scene block, and scene block *lengths vary* (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (modal slot holds only 41); at −2 **all 96 sit at slot 1**. Slot constancy alone admits any shift ≤ −1; the identity anchors pin −2 exactly (the same resolver serves every block). The universal field-`.MAP`-at-`define − 2` rule is this same fact: each scene's `.MAP` is retail **slot 0** of its block, the v12 table slot 1, the event prescript slot 2, the 7-asset table slot 3.
 
-**Semantic scoring:** over the name blocks with checkable expectations (`sound_data`/`sound_data2`/`level_up`/`monster_se`/`music_01`/`vab_01` → VAB/SEQ shapes; `move_program_no` → `\DATA\MOV*.STR` program table; `other_game` → `OTHER<n>` overlay banners), shift −2 matches 217/225 decidable entries vs 209/225 at shift 0 - e.g. `vab_01` → extraction 1070..1192 is 121/121 VAB-headed.
+**Semantic scoring:** over the name blocks with checkable expectations (`sound_data`/`sound_data2`/`level_up`/`monster_se`/`music_01`/`vab_01` → VAB/SEQ shapes; `move_program_no` → `\DATA\MOV*.STR` program table; `other_game` → `OTHER<n>` overlay banners), shift −2 matches 217/225 decidable entries vs 209/225 at shift 0 - e.g. `vab_01` → extraction 1070..1192 carries a VAB in 121 of its 123 entries (the last two are 2048-byte stubs).
 
 ### Consequential relabelings
 
@@ -82,7 +82,7 @@ Per-entry content claims in this repo stay in extraction space (unambiguous); th
 | 0895..0969 | `bat_back_dat`/`xxx_dat` | `xxx_dat` - slot 0 (extraction 0895) is the boot `init.pak` bundle loaded through overlay-slot param 0 ([`boot.md`](../subsystems/boot.md#boot-initpak-prot-0895)); overlay code blobs follow ([MIPS overlay](mips-overlay.md), [overlay pointer-table](overlay-ptr-table.md)) |
 | 0970..0971 | `xxx_dat` | `move_program_no` - a `\DATA\MOV*.STR` FMV program/path table + debug strings. The block names **MOV**ie program numbers ([str-fmv-table.md](str-fmv-table.md)), not Tactical-Arts moves (`move.mdt`); extraction `0972/0973` under that filename label are `other_game` overlays |
 | 0972..0977 | `move_program_no`/`other_game` | `other_game` - casino/minigame overlays; extraction 0973/0974 open with literal `OTHER2` / `OTHER3` banners |
-| 1070..1192 | `music_01`/`vab_01` | `vab_01` (121/121 VAB-headed) |
+| 1070..1192 | `music_01`/`vab_01` | `vab_01` (a VAB bank in 121 of 123 entries; the last two are stubs) |
 
 ### Exceptions and caveats
 

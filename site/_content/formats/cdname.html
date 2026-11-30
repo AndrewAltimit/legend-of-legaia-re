@@ -121,7 +121,7 @@
   <ul class="bullets">
     <li><strong>Loader-constant identities.</strong> Retail hard-codes raw-TOC indices for developer-named files, and each constant <em>equals</em> the same-named define (table below).</li>
     <li><strong>Structure of the scene region (defines 3..864).</strong> The per-scene <a href="scene-v12-table.html">v12 fixup table</a> recurs once per scene block, and scene block lengths vary (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (the modal slot holds only 41); at &minus;2 all 96 sit at slot 1.</li>
-    <li><strong>Semantic scoring.</strong> Over the name blocks with checkable expectations, shift &minus;2 matches 217/225 decidable entries against 209/225 at shift 0. For example <code>vab_01</code> &rarr; extraction 1070..1192 is 121/121 VAB-headed.</li>
+    <li><strong>Semantic scoring.</strong> Over the name blocks with checkable expectations, shift &minus;2 matches 217/225 decidable entries against 209/225 at shift 0. For example <code>vab_01</code> &rarr; extraction 1070..1192 carries a VAB bank in 121 of its 123 entries (the last two are 2048-byte stubs).</li>
   </ul>
   <div class="table-wrap"><table>
     <thead><tr><th>Block (defines)</th><th>Retail raw-TOC constant</th><th>Dev path</th><th>Provenance</th></tr></thead>
@@ -159,7 +159,7 @@
       <tr><td>0895..0969</td><td><code>bat_back_dat</code>/<code>xxx_dat</code></td><td><code>xxx_dat</code> - slot 0 is the boot <code>init.pak</code>; then the overlay code blobs (<a href="mips-overlay.html">MIPS overlay</a>, <a href="overlay-ptr-table.html">overlay pointer-table</a>)</td></tr>
       <tr><td>0970..0971</td><td><code>xxx_dat</code></td><td><code>move_program_no</code> - <strong>mov</strong>ie program table (<a href="str-fmv-table.html">STR FMV table</a>), not Tactical Arts</td></tr>
       <tr><td>0972..0977</td><td><code>move_program_no</code>/<code>other_game</code></td><td><code>other_game</code> - casino / minigame overlays</td></tr>
-      <tr><td>1070..1192</td><td><code>music_01</code>/<code>vab_01</code></td><td><code>vab_01</code> - every entry a <a href="vab.html">VAB</a> bank (121/121 VAB-headed)</td></tr>
+      <tr><td>1070..1192</td><td><code>music_01</code>/<code>vab_01</code></td><td><code>vab_01</code> - a <a href="vab.html">VAB</a> bank in 121 of its 123 entries (the last two are 2048-byte stubs)</td></tr>
     </tbody>
   </table>
   </div>

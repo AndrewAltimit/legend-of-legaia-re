@@ -86,7 +86,7 @@ fn move_fx_descriptor_decodes_from_the_real_overlay() {
     );
 
     // The full behavioural descriptor resolves for Tail Fire (move id 0x27): the
-    // trail texpage is always a 0x77xx word, and every resolved on-contact /
+    // trail texpage is always a 0x77xx word, and every resolved flight /
     // launch spawn entry that names an aux index resolves its prototype + SFX.
     let fx = cat
         .fx_for_move_id(0x27)
@@ -117,7 +117,7 @@ fn move_fx_descriptor_decodes_from_the_real_overlay() {
             );
         }
         let mut had = false;
-        for eff in fx.contact_effects.iter().chain(fx.launch_effects.iter()) {
+        for eff in fx.flight_effects.iter().chain(fx.landing_effects.iter()) {
             had = true;
             if let EffectListEntry::Spawn(_) = eff.entry {
                 assert!(

@@ -22,7 +22,7 @@
 // `0x801CE818`, so every `0x801Fxxxx`/`0x801Exxxx` function it surfaces is a
 // different battle-overlay routine. The battle-resident seeder is
 // `FUN_801DA780`, the direct caller of `FUN_801DABA4`, and it carries four
-// terms the aliased reading missed: the wounded-HP bonus, the Slow halving,
+// terms the aliased reading missed: the wounded-HP bonus, the Curse halving,
 // the ability-bit fast/slow arms, and the one-side lockout.
 
 /// One combatant's inputs to the initiative-key seed (`FUN_801DA780`).
@@ -37,8 +37,10 @@ pub struct InitiativeActor {
     /// Party slot (`0..=2`) rather than a monster slot (`3..=6`). The wounded
     /// bonus is far more generous for the party - see [`seed_initiative`].
     pub is_party: bool,
-    /// Status word `actor+0x16E == 0x1000` (Slow): halves the finished key.
-    pub slowed: bool,
+    /// Status word `actor+0x16E == 0x1000` - the Curse bit alone (the
+    /// status widget table's `0x1000` row, the bit that refuses Magic):
+    /// halves the finished key.
+    pub cursed: bool,
     /// The character record's ability bitfield at `+0xF4`. Only meaningful for
     /// party actors; monsters pass `0`. See [`InitiativeAbility`].
     pub ability_bits: u32,
@@ -72,7 +74,7 @@ pub const INITIATIVE_FAST_BONUS: u16 = 0x1000;
 /// ```text
 /// key  = speed + roll + 1                     roll = rand() % (speed/2 + 1)
 /// key += wounded_bonus(actor)
-/// key  = key >> 1                             if Slow (+0x16E == 0x1000)
+/// key  = key >> 1                             if Curse alone (+0x16E == 0x1000)
 /// key  = 1                                    if slow-bit && !fast-bit
 /// key += 0x1000                               if fast-bit && !slow-bit
 /// ```
@@ -99,7 +101,7 @@ pub const INITIATIVE_FAST_BONUS: u16 = 0x1000;
 pub fn seed_initiative(actor: &InitiativeActor, roll: u16) -> u16 {
     let mut key = actor.speed.wrapping_add(roll).wrapping_add(1);
     key = key.wrapping_add(wounded_bonus(actor));
-    if actor.slowed {
+    if actor.cursed {
         key >>= 1;
     }
     let slow = actor.ability_bits & InitiativeAbility::SLOW_MASK != 0;

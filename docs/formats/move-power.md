@@ -2,8 +2,8 @@
 
 The battle overlay holds one 26-byte record per **enemy special attack**. The
 record gives the attack's damage power and its presentation: homing speed, hit
-timing, trail texture, sound cue and the effects it spawns on launch and on
-contact. A 128-byte map translates a battle move id to a record index. Party
+timing, trail texture, sound cue and the effects it spawns along its flight
+and on its target. A 128-byte map translates a battle move id to a record index. Party
 Tactical Arts and basic attacks do not use this table. The same data band also
 holds the effect-prototype, CLUT-source and cue-group tables the records index.
 
@@ -168,8 +168,8 @@ rest through that held pointer.
 | `+0x0c` | `u8` | designer tag | `'C'` on records 1/2/3, `'E'` on 9, `'G'` on 12/15, else 0. [No runtime reader](#the-0x0c-no-reader-sweep) | Unknown (no reader) |
 | `+0x0d` | `u8` | sound cue id | Handed to the cue dispatcher `FUN_8004fcc8` (`lbu a0,0xd(v0)` at `0x801e184c`, `jal` at `0x801e1854`) | Confirmed |
 | `+0x0e` | `u8` | effect-list head | See [effect-list framing](#effect-list-framing). Loads `0x801e0c54` (`0xFF` test at `0x801e0c58`), `0x801df408`, `0x801df4fc`. Parser accessor: `list_mode()` | Confirmed (read) |
-| `+0x12` | `[u8;4]` | on-contact effects | Effect-id list fired on the hit branch. Loads `0x801e0d00`, `0x801e114c`, `0x801e1250`, `0x801e12ac` | Confirmed |
-| `+0x16` | `[u8;4]` | launch effects | Effect-id list fired at the initial-strike transition. Loads `0x801e0ddc`, `0x801e0f54`, `0x801e13d0`, `0x801e1550`, `0x801e1800` | Confirmed |
+| `+0x12` | `[u8;4]` | flight effects | Effect-id list spawned at the head of a phase-2 slot each time its counter runs out ([below](#effect-id-list-semantics-0x12--0x16)). Loads `0x801e0d00`, `0x801e114c`, `0x801e1250`, `0x801e12ac` | Confirmed |
+| `+0x16` | `[u8;4]` | landing effects | Effect-id list spawned on the target, at the hand-over and on arrival. Loads `0x801e0ddc`, `0x801e0f54`, `0x801e13d0`, `0x801e1550`, `0x801e1800` | Confirmed |
 
 The offsets any consumer touches are exactly
 `+0x00,02,04,06,08,09,0a,0b,0d,0e,12,16` (static displacements). Bytes
@@ -184,12 +184,12 @@ Record 3 (move id `0x06`, the third internal-tier attack):
 
 ```
 power 1500  ctr 0  phase 480  homing 0x20  yoff 250  impact 1  trail 0
-sfx 0x4d  list 0x00  tag C  contact[0x27,0x8e,0x8d]  launch[0x28,0x64,0x9d]
+sfx 0x4d  list 0x00  tag C  flight[0x27,0x8e,0x8d]  landing[0x28,0x64,0x9d]
 ```
 
 A homing strike: it approaches at speed `0x20`, runs its strike phase for 480
-frames, plays impact effect 1 and cue `0x4d`, and spawns one effect list on
-launch and another on contact.
+frames, plays impact effect 1 and cue `0x4d`, and spawns one effect list along
+its flight and another on its target.
 
 ### The four power shifts
 

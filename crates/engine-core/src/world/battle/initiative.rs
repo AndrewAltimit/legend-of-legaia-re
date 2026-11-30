@@ -375,7 +375,7 @@ impl World {
                 // `0x801DA8F8..0x801DA900`: the whole word must equal
                 // `0x1000`, so the halving reaches an actor carrying that
                 // bit and nothing else.
-                slowed: self.raw_status_word(i as u8) == INITIATIVE_HALVING_STATUS,
+                cursed: self.raw_status_word(i as u8) == INITIATIVE_HALVING_STATUS,
                 // The `+0xF4` ability word only applies to party slots (retail
                 // gates the whole arm on `slot < 3`); monsters pass 0.
                 ability_bits: if is_party {

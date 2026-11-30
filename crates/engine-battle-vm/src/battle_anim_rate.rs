@@ -5,8 +5,9 @@
 //! plays, and the mechanism is one byte per actor. The SCUS anim tick
 //! `FUN_80047430` advances each render node's 12.4 anim cursor by
 //! `(DAT_1F800393 * actor[+0x21D] * clip[+0x78]) >> 1` per game frame
-//! (`>> 2` only for a **Slowed** actor on idle - status `+0x16E & 0x1000`
-//! at `0x800476E0` and `+0x1D9 == 0` at `0x800476EC` - `0x800476D8..
+//! (`>> 2` only for a **Cursed** actor on idle - the Curse bit
+//! `+0x16E & 0x1000` at `0x800476E0`, which the names below call "slow" for
+//! the idle it slows, and `+0x1D9 == 0` at `0x800476EC` - `0x800476D8..
 //! 0x80047764`), so the byte is a
 //! per-actor time scale with `8` as normal speed. Every animation-driven
 //! edge - swing pacing, root motion, the strike loop's per-clip gate -
@@ -132,7 +133,7 @@ pub fn commit_rate_decay(rate: AnimRate) -> AnimRate {
     }
 }
 
-/// The Slow status bit of `actor[+0x16E]`: the one condition (with the
+/// The Curse bit of `actor[+0x16E]` (named for the idle it slows): the one condition (with the
 /// actor on idle, `+0x1D9 == 0`) under which `FUN_80047430` takes its `>> 2`
 /// cursor advance (`andi v0,v0,0x1000` at `0x800476E0`).
 pub const SLOW_STATUS_BIT: u16 = 0x1000;

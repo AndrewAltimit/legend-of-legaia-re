@@ -547,7 +547,7 @@ The persistent party record: stride `0x414` per character at `0x80084708 + n*0x4
 | `+0x161..+0x184` | Per-spell level / rank, same index. Floored to `1` when learned. |
 | `+0x196..+0x19D` | Equipment slot bytes (8 slots). |
 | `+0x2A7..+0x2B0` | NUL-padded ASCII display name, 9 bytes. In the retail SC save block: `game+0x66F + n*0x414`, SC `+0x86F` for slot 0 ([`save-screen.md`](save-screen.md)). `legaia_save::CharacterRecord::name`. |
-| `+0x2B0..+0x37F` | Summon stash, stride `0x14`: where `FUN_80042DBC` parks an equipment-granted summon's counter (`+1..+4`) and level (`+5`) when its item comes off, and `FUN_800432BC` reads them back. Slots `0..4` are used; slot 0 is shared by Palma, Meta, Terra and Ozma ([glitch page](../reference/glitches/summons-and-jette.md)). |
+| `+0x2B0..+0x313` | Summon stash, five slots of stride `0x14` (the scans pass slot constants `0..4`: `li a2` at `0x80042824..0x80042878` and `0x80042918..`): where `FUN_80042DBC` parks an equipment-granted summon's counter (`+1..+4`) and level (`+5`) when its item comes off, and `FUN_800432BC` reads them back. Slots `0..4` are used; slot 0 is shared by Palma, Meta, Terra and Ozma ([glitch page](../reference/glitches/summons-and-jette.md)). |
 
 ### The three parallel spell arrays
 
