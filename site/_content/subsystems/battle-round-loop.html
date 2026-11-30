@@ -438,6 +438,7 @@
 <section class="doc-section" id="battle-end" data-doc="battle-end,party-wipe--the-game-over-overlay">
   <h2>How a battle ends</h2>
   <p>The battle does not exit on the frame the <code>0x5A</code> gate raises the signal. The battle tick stops stepping the action SM and runs the <strong>results sequencer</strong> every frame instead. Victory, escape and a party wipe all leave through it.</p>
+  <p>The frame driver picks its arms on two bytes: the command-flow byte and the loader's step byte. In the execution band a running fight steps the action SM; an ending one runs the results sequencer, in any band. The step byte is read again after the SM, so the pass that ends the fight starts the results on the same frame. A third arm turns the camera while the stage still loads; the port's loader is synchronous, so it never runs there.</p>
 
   <h3>The results timeline</h3>
   <div class="table-wrap">

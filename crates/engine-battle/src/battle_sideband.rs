@@ -100,6 +100,85 @@ pub const BATTLE_RUNNING: u8 = 0xFF;
 /// module is resident".
 pub const STAGE_MODULE_RESIDENT: u8 = 0x12;
 
+/// `DAT_8007BD71` once a wipe or an escape has ended the fight: the frame
+/// driver runs the results sequencer `FUN_8004E568` instead of the action SM.
+pub const BATTLE_ENDING: u8 = 0xFE;
+
+/// The command-flow byte `ctx[+6]` in the round's execution band, the only
+/// band the frame driver runs the action SM from.
+pub const FLOW_EXECUTION: u8 = 0xFF;
+
+/// The opening counter `gp[+0x330]` once the battle open has run out.
+pub const OPENING_DONE: u8 = 0xFF;
+
+/// Which of its battle arms the frame driver `FUN_80046A20` takes on one
+/// frame, after the gauges and the side-band pass, in the order it takes
+/// them (`0x80046EEC..0x80047130`).
+///
+/// - **The command-flow dispatcher** `FUN_801D0748` (`jal` at `0x80047014`)
+///   runs only once the opening counter `gp[+0x330]` reads `0xFF`
+///   (`beq a0,v0` at `0x80046EF8`); while it counts, the opening arms run
+///   instead and the frame goes straight to the flow test.
+/// - **The execution band** (`ctx[+6] == 0xFF`, `bne a0,v0` at
+///   `0x8004702C`) splits on the loader's step byte `DAT_8007BD71`: `0xFF`
+///   (a running fight, `bne v1,a0` at `0x80047040`) runs the action SM
+///   `FUN_801E295C`, the camera pass `FUN_80051078` and the timed message's
+///   hold; `0xFE` goes to the results sequencer; any other value (the stage
+///   still loading) turns the camera yaw `_DAT_8007B792` back by `2 *
+///   frame_step` (`0x800470AC..0x800470CC`).
+/// - **The results sequencer** `FUN_8004E568` runs on `0xFE` whatever the
+///   band (`0x800470A4` / `0x800470DC`). The byte is read again after the
+///   SM, so a pass of the SM that ends the fight hands the same frame to
+///   the sequencer: [`FrameDriverArms::results_after`].
+/// - **The opened block** runs on a negative opening counter (`lb` /
+///   `bgez` at `0x800470EC..0x800470F4`): `ctx[+0x272] = 1`, the loader step
+///   `FUN_800520F0` while the byte is non-zero (`beq v0,zero` at
+///   `0x80047114`), then `FUN_8004DC68` and `FUN_80050120`. A counter at
+///   `0x80` or past it is negative from the sweep's first frame on (the
+///   sweep adds the frame step and pins `0xFF` past `0xC0`); one below it
+///   moves only through `FUN_80052770`, which runs ahead of the test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FrameDriverArms {
+    /// `FUN_801D0748`, the command-flow dispatcher.
+    pub command_flow: bool,
+    /// `FUN_801E295C` + `FUN_80051078` + the message hold.
+    pub action_sm: bool,
+    /// The loading frame's camera yaw step.
+    pub loading_yaw: bool,
+    /// `FUN_8004E568`, read off the byte the frame starts with.
+    pub results: bool,
+    /// The opened block: `ctx[+0x272] = 1`, `FUN_8004DC68`, `FUN_80050120`.
+    pub opened: bool,
+    /// `FUN_800520F0`, the loader's step (inside the opened block).
+    pub loader_step: bool,
+}
+
+impl FrameDriverArms {
+    /// The arms for a frame that starts with the step byte `signal`, the
+    /// command-flow byte `flow` and the opening counter `opening`.
+    ///
+    /// PORT: FUN_80046A20 (the battle arms, `0x80046EEC..0x80047120`)
+    pub fn select(signal: u8, flow: u8, opening: u8) -> Self {
+        let band = flow == FLOW_EXECUTION;
+        Self {
+            command_flow: opening == OPENING_DONE,
+            action_sm: band && signal == BATTLE_RUNNING,
+            loading_yaw: band && signal != BATTLE_RUNNING && signal != BATTLE_ENDING,
+            results: signal == BATTLE_ENDING,
+            opened: (opening as i8) < 0,
+            loader_step: (opening as i8) < 0 && signal != 0,
+        }
+    }
+
+    /// Whether the results sequencer runs, given the step byte as the SM's
+    /// pass left it: retail re-reads `DAT_8007BD71` at `0x800470D0`, after
+    /// the SM, so an SM pass that ends the fight starts the results on the
+    /// same frame.
+    pub fn results_after(self, signal_after_sm: u8) -> bool {
+        self.results || (self.action_sm && signal_after_sm == BATTLE_ENDING)
+    }
+}
+
 /// Battle-context phase byte value that arms the intro (`ctx[+6]`).
 pub const INTRO_ARM_MODE: u8 = 0x14;
 /// Command-flow byte value the camera ramp requires (`ctx[+6]`) - the value

@@ -354,9 +354,25 @@ impl World {
         // battle tick runs the results sequencer instead of the action SM
         // while `DAT_8007BD71 == 0xFE` (`FUN_80046A20` `0x80047040` /
         // `0x800470D0`), and nothing else - no round prompt, no turn cycling,
-        // no menu - until the exit gate fires.
+        // no menu - until the exit gate fires. The engine's loader is
+        // synchronous, so the byte reads `0xFE` with a sequence up and `0xFF`
+        // otherwise, and the opening counter has run out by the time a
+        // battle frame dispatches. The SM pass that ends the fight is the
+        // sequence's first pass (`begin_battle_end_sequence`), as retail's
+        // re-read at `0x800470D0` hands that frame to the sequencer
+        // (`FrameDriverArms::results_after`).
+        let signal = if self.battle.victory.is_some() {
+            legaia_engine_battle::battle_sideband::BATTLE_ENDING
+        } else {
+            legaia_engine_battle::battle_sideband::BATTLE_RUNNING
+        };
+        let arms = legaia_engine_battle::battle_sideband::FrameDriverArms::select(
+            signal,
+            legaia_engine_battle::battle_sideband::FLOW_EXECUTION,
+            legaia_engine_battle::battle_sideband::OPENING_DONE,
+        );
         // REF: FUN_80046A20
-        if self.battle.victory.is_some() {
+        if arms.results {
             // The body-pair store is not the SM's: the battle draw callback
             // `FUN_80048A08` -> `FUN_8004998C` re-derives every drawn actor's
             // `+0x3C` / `+0x40` whatever `DAT_8007BD71` says, so the posing
