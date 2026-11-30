@@ -908,7 +908,11 @@ So a melee opens with its target on the stage origin and the rest of the formati
 
 **Empty party seats count.** Retail keeps a struct behind every pool slot: a solo fight's table holds distinct pointers at slots `1` and `2` with HP `0`. Both recentres take slots `0..3` unconditionally and the make-way step walks all seven, so those structs move with the formation from their battle-start origin and weigh in every later box. `gimard_summon_start` reads both at `(-82, 543)` against Vahn's `(82, -542)` - the box centred on the origin. The port keeps them in `BattleState::empty_seat_ground`, moves them in every walk, and the retail comparison seeds them from the capture.
 
-The function writes no camera state of its own beyond the focus pair, and the seed's next call, the action framing `FUN_801D5854(actor, 6)`, frames the acting actor's live position. The port drops the focus shift for that reason.
+The function writes no camera state of its own beyond the focus pair, and that shift is what the camera opens the action from. The focus pair is the negated focus, so adding the centroid moves the focus with the formation, and the seed's next call, the action framing `FUN_801D5854(actor, 6)`, re-arms its tween from the shifted pair rather than replacing it.
+
+A retail recording of the Gobu Gobu strike (`captures/film-retail/s81`, `body.csv`) reads the focus `0 -> 934` on the seed pass while the formation moves `+800` and the attacker stands at `1600`: the shift, then one tween step. Without the shift the port's focus opened `0 -> 268` and the whole formation slid `800` units across the picture while the camera caught up over the approach run.
+
+Port: `World::seed_battle_formation_recentre` hands the camera's pair to the kernel and moves the focus by its change (`BattleCamera::shift_focus_pair`). The round-start recentre's shift stays dropped (its far framing reads the live table every pass).
 
 Port: `battle_action::seed_formation_recentre` (kernel) via `BattleActionHost::seed_formation_recentre` -> `World::seed_battle_formation_recentre`, which maps the engine's compacted actor table onto retail's pool the way the round-start recentre does.
 
