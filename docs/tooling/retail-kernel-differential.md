@@ -2425,3 +2425,16 @@ element spawner live and the text-actor register and glide leaf logged,
 sends the four direction chips from where they rest to their seat A and the
 AP plate off the right edge over sixteen frames; the port dropped the chips
 on the confirm frame and kept the plate up under the target cursor.
+
+The effect-script stepper `FUN_801DEA50`, run from a seated `World` through its terminator
+(party and monster seats live and felled, every scope band, the caster and the context's active actor
+apart), found the direct-form terminator `0xFF` running the move record's `+0x0E` launch run, which
+retail runs for the table form `0x7F` alone; nine shipped monster clips end on `0xFF`, so their moves
+drew a burst of launch-list effects retail never spawns. It also showed the homing seed leaving out
+the caster where retail leaves out the active actor `ctx[+0x13]`. The Done band's audio-duck arm,
+compared with the director's ramp, found the battle theme coming back from a summon or capture duck at
+one unit a vsync where retail adds two and then stores the configured level at the band's exit. The
+cast camera's case `7` asked the first live magic slot where retail reads the record's raw `+0x21`
+(no shipped record tells the two apart). The monaural fold of libsnd's three volume paths, compared as
+sound, the floor part's pad jolt, the bystander sweep's swing re-seed and track coin, the per-art
+camera's gates and the Mystic Shield arm with no shield up all agree with the port.
