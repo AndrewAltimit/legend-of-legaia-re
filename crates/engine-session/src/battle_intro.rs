@@ -48,10 +48,14 @@ pub enum BattleIntroStep {
 /// Arm, advance or drop the intro emitter in `slot` so it tracks the
 /// encounter session's `Transition` phase. `flipped_capture` marks a host
 /// whose capture rows arrive bottom-up (a `gl.readPixels` readback).
+/// `view_widen` is how many times the display's width the host's 3D view
+/// is (widescreen, `>= 1`; `BattleIntro::set_view_widen`): a draw-only
+/// input, so the transition's logic is the same at every aspect.
 pub fn step_battle_intro(
     host: &SceneHost,
     slot: &mut Option<BattleIntro>,
     flipped_capture: bool,
+    view_widen: f32,
 ) -> BattleIntroStep {
     let session = host.world.encounters.session.as_ref();
     let Some(EncounterPhase::Transition { roll, .. }) = session.map(|s| s.phase()) else {
@@ -72,6 +76,7 @@ pub fn step_battle_intro(
             intro
         }
     });
+    intro.set_view_widen(view_widen);
     // Stepped to the entity's clock, one step per clock unit
     // (`BattleIntro::advance_to`).
     let prims = intro.advance_to(entity.elapsed).prims;

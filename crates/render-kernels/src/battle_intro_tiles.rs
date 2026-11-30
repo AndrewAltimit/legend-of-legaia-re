@@ -407,6 +407,148 @@ pub fn seed_tile_grid(
     TileSeedOutcome::Seeded(Box::new(TileGrid { vertices, tiles }))
 }
 
+/// Which side of the retail grid a [`seed_margin_tiles`] block continues.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarginSide {
+    /// Columns `-cols..=-1`, left of the grid's clean left edge.
+    Left,
+    /// Columns `16..16 + cols`, right of the grid's clean right edge.
+    Right,
+}
+
+/// The most margin columns [`seed_margin_tiles`] seeds on one side: one
+/// 256-texel page holds `12 * 20 = 240` stage pixels of margin picture.
+pub const MARGIN_MAX_COLS: usize = 12;
+
+/// The texture page a margin block samples (widescreen, not retail): two
+/// 15-bpp pages of the transition's private VRAM clone the tile shatter
+/// never reads - VRAM `(704, 256)` for the left margin and `(704, 0)` for
+/// the right, past the 16-column clear strip at `x = 640`. Same
+/// semi-transparency bits as [`TILE_TPAGE_LEFT`].
+pub const fn margin_tpage(side: MarginSide) -> i16 {
+    match side {
+        MarginSide::Left => 0x13B,
+        MarginSide::Right => 0x12B,
+    }
+}
+
+/// The VRAM rect a margin block's picture lands in: [`margin_tpage`]'s page
+/// at the capture's four-row offset, `cols * 20` texels wide.
+pub fn margin_land_rect(side: MarginSide, cols: usize) -> crate::vram_capture::VramRect {
+    let y = match side {
+        MarginSide::Left => 256,
+        MarginSide::Right => 0,
+    };
+    crate::vram_capture::VramRect::new(
+        704,
+        y + crate::vram_capture::FIELD_CAPTURE_V_OFFSET,
+        (cols.min(MARGIN_MAX_COLS) * 20) as u16,
+        crate::vram_capture::PSX_SCREEN_HEIGHT,
+    )
+}
+
+/// Seed `cols` extra tile columns continuing the retail grid past one side
+/// (widescreen, a draw-only enhancement - not retail). The grid is built by
+/// [`seed_tile_grid`]'s rules: the same `20`-pixel column step, row step,
+/// pivots, depth, interior jitter, spin and delay per sub-style, so a margin
+/// tile has the same size and flies by the same motion rule. The edge shared
+/// with the retail grid is its clean outline, so the two meet without a
+/// seam; the block's own outer edge stays clean too.
+///
+/// `env` is a separate stream from the one the retail grid drew (the host's
+/// own, never the world's `rand()`), so seeding margins changes nothing the
+/// retail grid or the game reads. A tile samples [`margin_tpage`] at `u` =
+/// its corner's stage pixel past the block's outer edge.
+pub fn seed_margin_tiles(
+    sub_style: TileSubStyle,
+    side: MarginSide,
+    cols: usize,
+    corner_offsets: [i32; 4],
+    env: &mut dyn ParticleEnv,
+) -> TileGrid {
+    let cols = cols.min(MARGIN_MAX_COLS);
+    // First vertex column, in retail grid-column units.
+    let vc0 = match side {
+        MarginSide::Left => -(cols as i32),
+        MarginSide::Right => (GRID_DIM - 1) as i32,
+    };
+    let vw = cols + 1;
+    let mut vertices = vec![GridVertex::default(); vw * GRID_DIM];
+    for row in 0..GRID_DIM {
+        for c in 0..vw {
+            let mut x = GRID_X_ORIGIN + (vc0 + c as i32) * GRID_X_STEP;
+            let mut y = GRID_Y_ORIGIN + row as i32 * GRID_Y_STEP;
+            if c != 0 && c < vw - 1 && row != 0 && row < GRID_DIM - 1 {
+                x += (2 - env.rand() % 3) * JITTER_X_STEP;
+                y += (2 - env.rand() % 3) * JITTER_Y_STEP;
+            }
+            vertices[c + row * vw] = GridVertex {
+                x: x as i16,
+                y: y as i16,
+                z: GRID_Z,
+            };
+        }
+    }
+    let u_origin = GRID_X_ORIGIN + vc0 * GRID_X_STEP;
+    let tpage = margin_tpage(side);
+    let mut tiles = Vec::with_capacity(cols * TILE_DIM);
+    for row in 0..TILE_DIM {
+        let stored_y = TILE_STORED_Y_ORIGIN + row as i32 * TILE_Y_STEP;
+        let pivot_y = TILE_PIVOT_Y_ORIGIN + row as i32 * TILE_Y_STEP;
+        for c in 0..cols {
+            let x = TILE_X_ORIGIN + (vc0 + c as i32) * TILE_X_STEP;
+            let mut rec = TileRecord {
+                tpage,
+                pos: (x as i16, stored_y as i16, TILE_POS_Z_SEED),
+                ..Default::default()
+            };
+            for (k, &off) in corner_offsets.iter().enumerate() {
+                let (dc, dr) = (
+                    off.rem_euclid(GRID_DIM as i32),
+                    off.div_euclid(GRID_DIM as i32),
+                );
+                let idx = (c as i32 + dc) as usize + (row as i32 + dr) as usize * vw;
+                let v = vertices.get(idx).copied().unwrap_or_default();
+                let u = shr4_toward_zero(i32::from(v.x) - u_origin) as u8 as i8;
+                let vv = shr4_toward_zero(i32::from(v.y) - GRID_Y_ORIGIN) as i8;
+                let rel = (v.x.wrapping_sub(x as i16), v.y.wrapping_sub(pivot_y as i16));
+                let corner = |z| TileCorner {
+                    x: rel.0,
+                    y: rel.1,
+                    z,
+                    pad: 0,
+                    uv: (u, vv),
+                };
+                rec.front[k] = corner(TILE_FRONT_Z);
+                rec.back[k] = corner(TILE_BACK_Z);
+            }
+            let heading = env.heading(x, pivot_y);
+            let (sin, cos) = (env.sin(heading), env.cos(heading));
+            rec.back[0].pad = sin >> 6;
+            rec.back[1].pad = cos >> 6;
+            match sub_style {
+                TileSubStyle::NegSpinRandomDelay => {
+                    rec.front[2].pad = -0x60;
+                    rec.delay = (env.rand() % 5000) as i16;
+                }
+                TileSubStyle::PosSpinRandomDelay => {
+                    rec.front[2].pad = 0x60;
+                    rec.delay = (env.rand() % 4000) as i16;
+                }
+                TileSubStyle::RadialDelayWithTumble => {
+                    rec.front[0].pad = sin >> 5;
+                    rec.front[1].pad = cos >> 5;
+                    rec.front[2].pad = -0x20;
+                    rec.delay = (env.sqrt(x * x + pivot_y * pivot_y) >> 5) as i16;
+                }
+                TileSubStyle::None => {}
+            }
+            tiles.push(rec);
+        }
+    }
+    TileGrid { vertices, tiles }
+}
+
 /// `(v + bias) >> 4` with retail's toward-zero pre-bias (`addiu v0,v1,0x...f`
 /// on the negative arm).
 fn shr4_toward_zero(v: i32) -> i32 {

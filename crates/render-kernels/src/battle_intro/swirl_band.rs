@@ -106,6 +106,7 @@ pub fn emit_swirl_band(
                     far: 0x80,
                     max_sz: true,
                 }),
+                0,
                 prims,
             );
         }
@@ -164,6 +165,7 @@ fn emit_swirl_band_shattered(
                         far: 0x80,
                         max_sz: true,
                     }),
+                    0,
                     prims,
                 );
             }

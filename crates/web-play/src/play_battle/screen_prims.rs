@@ -219,7 +219,12 @@ impl LegaiaRuntime {
         // The arming and the clock step are the step both hosts run;
         // `gl.readPixels` hands capture rows bottom-up, so the emitter flips
         // them.
-        match step_battle_intro(host, &mut self.battle_intro, true) {
+        match step_battle_intro(
+            host,
+            &mut self.battle_intro,
+            true,
+            self.page_toggles.view_widen,
+        ) {
             BattleIntroStep::Idle { dropped } => {
                 if dropped {
                     self.field_vram_dirty = true;
@@ -337,8 +342,12 @@ impl LegaiaRuntime {
         let Some(mut intro) = self.battle_intro.take() else {
             return;
         };
+        // The canvas is the widened view (widescreen): its centred 4:3
+        // column lands where retail's capture does, and the tile shatter's
+        // margin columns take the rest.
+        let widen = self.page_toggles.view_widen;
         if let Some(r) = self.res() {
-            intro.land_capture_rgba(rgba, width, height, &r.vram);
+            intro.land_capture_rgba_widened(rgba, width, height, &r.vram, widen);
         }
         // Run the landing frame's compose immediately (the curtain's
         // intermediate; a no-op for the other styles): this frame's strips

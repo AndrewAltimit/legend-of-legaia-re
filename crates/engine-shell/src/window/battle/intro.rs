@@ -28,8 +28,9 @@ impl PlayWindowApp {
         use legaia_engine_session::battle_intro::{BattleIntroStep, step_battle_intro};
         // The arming and the clock step are the step both hosts run; this
         // window keeps only its captured page.
+        let widen = self.view_widen();
         let (prims, elapsed) =
-            match step_battle_intro(&self.session.host, &mut self.battle_intro, false) {
+            match step_battle_intro(&self.session.host, &mut self.battle_intro, false, widen) {
                 BattleIntroStep::Idle { .. } => {
                     self.battle_intro_vram = None;
                     return (None, Vec::new());

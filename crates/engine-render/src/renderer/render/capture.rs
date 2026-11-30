@@ -98,6 +98,29 @@ impl Renderer {
         Ok(crop_capture(&img, x, y, w, h))
     }
 
+    /// [`Self::capture_rgba`] cropped to the whole widened scene viewport
+    /// (widescreen) and how many times the stage's width it is: the field
+    /// frame the battle intro shatters, whose centred 4:3 column is what
+    /// [`Self::capture_scene_rgba`] reads
+    /// (`BattleIntro::land_capture_rgba_widened` lands the column where
+    /// retail's capture lands and the margins beside it). Without a widened
+    /// view it is [`Self::capture_scene_rgba`] with a widening of `1`.
+    pub fn capture_view_rgba(&self, target: RenderTarget<'_>) -> Result<(CaptureImage, f32)> {
+        let (Some(scene), Some(stage)) = (self.scene_viewport.get(), self.stage_viewport.get())
+        else {
+            return Ok((self.capture_scene_rgba(target)?, 1.0));
+        };
+        if scene.2 <= stage.2 || stage.2 == 0 {
+            return Ok((self.capture_scene_rgba(target)?, 1.0));
+        }
+        let img = self.capture_rgba(target)?;
+        let (x, y, w, h) = scene;
+        if w == 0 || h == 0 || x + w > img.width || y + h > img.height {
+            return Ok((img, 1.0));
+        }
+        Ok((crop_capture(&img, x, y, w, h), w as f32 / stage.2 as f32))
+    }
+
     /// [`Self::capture_rgba`] read until it is a frame the scene drew: the
     /// first opaque readback ([`CaptureImage::has_unwritten_texels`]) that
     /// the next opaque one reproduces byte for byte, within

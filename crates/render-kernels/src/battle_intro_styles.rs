@@ -703,14 +703,26 @@ pub fn step_particle(
 /// `FUN_801CFDA0` bounds the depth at both ends, `FUN_801D0370` only below -
 /// so the scatter style culls far particles and the spin-up style does not.
 pub fn particle_quad_accepted(style: &ParticleTickStyle, depth: i32, corner0: (i16, i16)) -> bool {
+    particle_quad_accepted_in_view(style, depth, corner0, 0)
+}
+
+/// [`particle_quad_accepted`] in a view `extra` stage pixels wider than the
+/// display on each side (widescreen, a draw-side cull): the column bounds
+/// widen by `extra`. `extra = 0` is retail's test.
+pub fn particle_quad_accepted_in_view(
+    style: &ParticleTickStyle,
+    depth: i32,
+    corner0: (i16, i16),
+    extra: i16,
+) -> bool {
     let depth_ok = if style.bounded_depth {
         (depth.wrapping_sub(0x81) as u32) < 0x3F5B
     } else {
         depth > 0x80
     };
     depth_ok
-        && corner0.0 > SCREEN_MIN
-        && corner0.0 < SCREEN_MAX_X
+        && corner0.0 > SCREEN_MIN.saturating_sub(extra)
+        && corner0.0 < SCREEN_MAX_X.saturating_add(extra)
         && corner0.1 > SCREEN_MIN
         && corner0.1 < SCREEN_MAX_Y
 }

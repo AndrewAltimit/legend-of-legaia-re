@@ -153,6 +153,17 @@ pub struct BattleIntro {
     /// The parts the init seated beside the style ([`IntroPartRuntime`]),
     /// `None` for an emitter armed without them.
     pub(super) parts: Option<Box<dyn IntroPartRuntime>>,
+    /// Widescreen (draw-only, not retail): the tile shatter's extra columns
+    /// past each side of the retail grid
+    /// ([`tiles::seed_margin_tiles`]), left then right. Empty for every
+    /// other style. They tick beside the retail grid on the same clock and
+    /// draw only while [`Self::view_extra`] is non-zero.
+    pub(super) margin_tiles: Vec<TileGrid>,
+    /// Widescreen: the stage pixels the host's view shows past each side of
+    /// the 320-pixel display ([`BattleIntro::set_view_widen`]). `0` (4:3)
+    /// draws exactly retail's frame; a wider view widens the draw-side
+    /// screen rejects and draws the margin tiles.
+    pub(super) view_extra: i16,
 }
 
 impl BattleIntro {
@@ -247,6 +258,8 @@ impl BattleIntro {
             pending_display_frames: 0,
             last_frame: None,
             parts: None,
+            margin_tiles: Vec::new(),
+            view_extra: 0,
         }
     }
 
@@ -254,6 +267,36 @@ impl BattleIntro {
     /// ([`IntroPartRuntime`]).
     pub fn with_parts(mut self, parts: Option<Box<dyn IntroPartRuntime>>) -> Self {
         self.parts = parts;
+        self
+    }
+
+    /// Seed the tile shatter's widescreen margin columns
+    /// ([`tiles::seed_margin_tiles`], draw-only, not retail) from their own
+    /// stream `seed` - never the seeder env [`Self::new`] drew the retail
+    /// grid from, whose draw count is the transition's
+    /// (`intro_seeder_draws`). A no-op for every other style.
+    pub fn with_margin_tiles(mut self, corner_offsets: [i32; 4], seed: u32) -> Self {
+        if self.style != IntroStyle::TileShatter {
+            return self;
+        }
+        let sub = match self.sub_style {
+            0 => tiles::TileSubStyle::NegSpinRandomDelay,
+            1 => tiles::TileSubStyle::PosSpinRandomDelay,
+            2 => tiles::TileSubStyle::RadialDelayWithTumble,
+            _ => tiles::TileSubStyle::None,
+        };
+        let mut env = crate::battle_intro_particles::IntroEnv::new(seed);
+        self.margin_tiles = [tiles::MarginSide::Left, tiles::MarginSide::Right]
+            .map(|side| {
+                tiles::seed_margin_tiles(
+                    sub,
+                    side,
+                    tiles::MARGIN_MAX_COLS,
+                    corner_offsets,
+                    &mut env,
+                )
+            })
+            .into();
         self
     }
 
@@ -313,6 +356,9 @@ impl BattleIntro {
             corners,
         )
         .with_shade_pack(shade)
+        // A stream of its own for the widescreen margins: the world word
+        // with its bits turned over, so each fight's margins differ.
+        .with_margin_tiles(corners, rng_seed.rotate_left(16) ^ 0x5A5A_A5A5)
     }
 
     /// `DAT_801D2464`, the sub-style the emitter was armed with.
@@ -424,6 +470,98 @@ impl BattleIntro {
             self.capture_src = lift_capture_src(page);
         }
         self.upload_pending = true;
+    }
+
+    /// Widescreen (draw-only, not retail): the host's 3D view is `widen`
+    /// times the 320-pixel display's width (`>= 1`). The draw-side screen
+    /// rejects (the depth-cue leaf's off-screen test, the particle styles'
+    /// corner bound) take the view's edges instead of the display's, and the
+    /// tile shatter draws its margin columns. At `1` every frame is retail's.
+    /// Logic never reads the emitter, so the widening changes no game state.
+    pub fn set_view_widen(&mut self, widen: f32) {
+        self.view_extra = if widen.is_finite() && widen > 1.0 {
+            (160.0 * (widen - 1.0)).ceil().min(f32::from(i16::MAX / 4)) as i16
+        } else {
+            0
+        };
+    }
+
+    /// The stage pixels the view shows past each side of the display
+    /// ([`Self::set_view_widen`]).
+    pub fn view_extra(&self) -> i16 {
+        self.view_extra
+    }
+
+    /// [`Self::land_capture_rgba`] of a frame drawn `widen` times the
+    /// display's width (widescreen): the frame's centred 4:3 column is what
+    /// lands in the retail capture rects - under the horizontal-plus view
+    /// that column *is* the display, so every style samples the texels it
+    /// samples at 4:3 - and, for the tile shatter, the parts past the column
+    /// land in the margin pages its margin columns sample
+    /// ([`tiles::margin_land_rect`]), so the whole widened picture breaks
+    /// apart. `widen <= 1` is [`Self::land_capture_rgba`] exactly.
+    pub fn land_capture_rgba_widened(
+        &mut self,
+        rgba: &[u8],
+        width: u32,
+        height: u32,
+        base: &Vram,
+        widen: f32,
+    ) {
+        if !(widen.is_finite() && widen > 1.0) || width == 0 || height == 0 {
+            self.land_capture_rgba(rgba, width, height, base);
+            return;
+        }
+        if self.captured.is_some() || rgba.len() < (width * height * 4) as usize {
+            return;
+        }
+        let col_w = ((width as f32 / widen).round() as u32).clamp(1, width);
+        let x0 = (width - col_w) / 2;
+        let row = width as usize * 4;
+        let mut column = Vec::with_capacity(col_w as usize * height as usize * 4);
+        for r in 0..height as usize {
+            let at = r * row + x0 as usize * 4;
+            column.extend_from_slice(&rgba[at..at + col_w as usize * 4]);
+        }
+        self.land_capture_rgba(&column, col_w, height, base);
+        if self.margin_tiles.is_empty() {
+            return;
+        }
+        let flip = self.capture_flip_y;
+        let Some(page) = self.captured.as_mut() else {
+            return;
+        };
+        let stage_px = col_w as f32 / f32::from(crate::vram_capture::PSX_SCREEN_WIDTH);
+        for side in [tiles::MarginSide::Left, tiles::MarginSide::Right] {
+            let rect = tiles::margin_land_rect(side, tiles::MARGIN_MAX_COLS);
+            // The whole page clears first, as retail's init clears around
+            // its own capture: a texel past the landed frame is a hole.
+            let page_y = rect.y - crate::vram_capture::FIELD_CAPTURE_V_OFFSET;
+            page.write_block(rect.x, page_y, 256, 256, &vec![0u8; 256 * 256 * 2]);
+            let first_stage_x = match side {
+                tiles::MarginSide::Left => -i32::from(rect.w),
+                tiles::MarginSide::Right => i32::from(crate::vram_capture::PSX_SCREEN_WIDTH),
+            };
+            let mut words = Vec::with_capacity(usize::from(rect.w) * usize::from(rect.h));
+            for r in 0..u32::from(rect.h) {
+                let sy = (r * height / u32::from(rect.h)).min(height - 1);
+                let sy = if flip { height - 1 - sy } else { sy } as usize;
+                for c in 0..i32::from(rect.w) {
+                    let stage_x = (first_stage_x + c) as f32 + 0.5;
+                    let sx = (x0 as f32 + stage_x * stage_px)
+                        .floor()
+                        .clamp(0.0, (width - 1) as f32) as usize;
+                    let off = sy * row + sx * 4;
+                    words.push(crate::vram_capture::rgb8_to_bgr555(
+                        rgba[off],
+                        rgba[off + 1],
+                        rgba[off + 2],
+                        true,
+                    ));
+                }
+            }
+            page.write_block(rect.x, rect.y, rect.w, rect.h, bytemuck::cast_slice(&words));
+        }
     }
 
     /// Read the capture bottom-up when it lands (see
@@ -671,6 +809,86 @@ mod capture_landing_tests {
         let black = vec![0u8; 2 * 2 * 4];
         it.land_capture_rgba(&black, 2, 2, &Vram::new());
         assert!(it.refresh_captured_page().is_none(), "re-land is a no-op");
+    }
+
+    /// Widescreen: a frame 1.75 times the display's width lands its centred
+    /// 320 columns exactly as a 4:3 capture of that column does, and the
+    /// shatter's margin pages take the parts beside it.
+    #[test]
+    fn a_widened_capture_lands_its_column_and_the_margins() {
+        use crate::battle_intro_tiles::{MarginSide, margin_land_rect};
+        // 560 x 240: red left margin, green column, blue right margin.
+        let (w, h) = (560u32, 240u32);
+        let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+        for _ in 0..h {
+            for x in 0..w {
+                rgba.extend_from_slice(match x {
+                    0..120 => &[0xFF, 0, 0, 0xFF],
+                    120..440 => &[0, 0xFF, 0, 0xFF],
+                    _ => &[0, 0, 0xFF, 0xFF],
+                });
+            }
+        }
+        let column: Vec<u8> = vec![[0u8, 0xFF, 0, 0xFF]; 320 * 240].concat();
+        let mut narrow = bare_intro(IntroStyle::TileShatter);
+        narrow.land_capture_rgba(&column, 320, 240, &Vram::new());
+        let mut wide =
+            bare_intro(IntroStyle::TileShatter).with_margin_tiles(DEFAULT_TILE_CORNERS, 7);
+        wide.land_capture_rgba_widened(&rgba, w, h, &Vram::new(), 1.75);
+        let (a, b) = (
+            narrow.captured_vram().unwrap(),
+            wide.captured_vram().unwrap(),
+        );
+        let land = crate::vram_capture::FIELD_CAPTURE_LAND;
+        for y in [land.y as usize, land.y as usize + 239] {
+            for x in land.x as usize..(land.x + land.w) as usize {
+                assert_eq!(a.pixel(x, y), b.pixel(x, y), "column at ({x}, {y})");
+            }
+        }
+        let red = crate::vram_capture::rgb8_to_bgr555(0xFF, 0, 0, true);
+        let blue = crate::vram_capture::rgb8_to_bgr555(0, 0, 0xFF, true);
+        let left = margin_land_rect(MarginSide::Left, 12);
+        let right = margin_land_rect(MarginSide::Right, 12);
+        // The margin's inner 120 stage pixels are the frame's; past the
+        // frame's edge the outermost column repeats.
+        assert_eq!(b.pixel(left.x as usize + 239, left.y as usize), red);
+        assert_eq!(b.pixel(left.x as usize, left.y as usize + 100), red);
+        assert_eq!(b.pixel(right.x as usize, right.y as usize), blue);
+        assert_eq!(
+            b.pixel(right.x as usize + 239, right.y as usize + 239),
+            blue
+        );
+        // A widening of 1 is the 4:3 landing exactly.
+        let mut one = bare_intro(IntroStyle::TileShatter);
+        one.land_capture_rgba_widened(&column, 320, 240, &Vram::new(), 1.0);
+        assert_eq!(one.captured_vram().unwrap().as_u16(), a.as_u16());
+    }
+
+    /// Widescreen: at 4:3 the shatter emits exactly retail's primitives
+    /// (the margin columns are seeded but never drawn); a widened view adds
+    /// margin tiles and keeps every retail tile's primitive.
+    #[test]
+    fn the_margin_tiles_draw_only_in_a_widened_view() {
+        let mut retail = bare_intro(IntroStyle::TileShatter);
+        let mut wide =
+            bare_intro(IntroStyle::TileShatter).with_margin_tiles(DEFAULT_TILE_CORNERS, 7);
+        wide.set_view_widen(1.75);
+        assert_eq!(wide.view_extra(), 120);
+        let mut grew = false;
+        for e in 0..40 {
+            let a = retail.tick(e, 1).prims;
+            let b = wide.tick(e, 1).prims;
+            assert!(b.len() >= a.len());
+            grew |= b.len() > a.len();
+        }
+        assert!(grew, "the margins drew");
+        let mut again =
+            bare_intro(IntroStyle::TileShatter).with_margin_tiles(DEFAULT_TILE_CORNERS, 7);
+        again.set_view_widen(1.0);
+        let mut base = bare_intro(IntroStyle::TileShatter);
+        for e in 0..40 {
+            assert_eq!(again.tick(e, 1).prims, base.tick(e, 1).prims);
+        }
     }
 }
 

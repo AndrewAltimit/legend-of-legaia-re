@@ -38,9 +38,12 @@ pub fn update_field_capture<'a>(
     on_capture: impl FnOnce(&crate::CaptureImage),
 ) -> anyhow::Result<Option<&'a psx_tim::Vram>> {
     if intro.needs_capture() {
-        let img = renderer.capture_scene_rgba(target)?;
+        // The whole widened view (widescreen): its 4:3 column lands where
+        // retail's capture does, the margins where the shatter's margin
+        // columns sample them.
+        let (img, widen) = renderer.capture_view_rgba(target)?;
         on_capture(&img);
-        intro.land_capture_rgba(&img.rgba, img.width, img.height, base);
+        intro.land_capture_rgba_widened(&img.rgba, img.width, img.height, base, widen);
     }
     Ok(intro.refresh_captured_page())
 }
