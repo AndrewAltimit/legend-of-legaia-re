@@ -712,7 +712,10 @@ fn the_done_teardown_slides_the_plaque_and_bar_out_into_the_next_hold() {
     assert_eq!(battle_active_actor(&w), None, "no plaque before the seed");
     w.actors[0].battle.active_target = 0;
     w.actors[0].battle.action_category = ActionCategory::Item.as_byte();
-    assert!(w.battle.readout_bar_glide.is_some(), "the last raise's glide");
+    assert!(
+        w.battle.readout_bar_glide.is_some(),
+        "the last raise's glide"
+    );
     assert_eq!(battle_readout_bar_slot(&w), None, "no bar before the seed");
     w.note_action_plate_raise(HUD_CASTER_BANNER, 0);
     assert_eq!(battle_active_actor(&w).map(|(s, _)| s), Some(0));

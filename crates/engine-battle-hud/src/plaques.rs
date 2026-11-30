@@ -812,9 +812,14 @@ pub(super) const TARGET_PLAQUE_SEATS_Y: (i32, i32) = (236, 194);
 /// ([`legaia_engine_battle_loop::battle_state::BattleState::ring_open_glide`]); every later
 /// command-entry step snaps it and this is `0`.
 pub fn battle_action_plaque_dy(world: &legaia_engine_core::world::World) -> i32 {
+    // The plates' position glides draw on the smooth battle camera's phase
+    // (`World::battle_draw_lag`, zero off): one battle frame behind, as the
+    // bodies they name. The command surfaces' glides answer the pad and keep
+    // drawing as stored.
+    let carry = world.battle_draw_lag();
     if let Some(c) = action_hud_closing(world) {
         let (a, b) = ACTION_PLAQUE_SEATS_Y;
-        return c.offset(a, b);
+        return c.offset_carried(a, b, carry);
     }
     if let Some(g) = ring_open_glide(world) {
         let (a, b) = TAB_PLAQUE_SEATS_Y;
@@ -834,7 +839,7 @@ pub fn battle_action_plaque_dy(world: &legaia_engine_core::world::World) -> i32 
         return 0;
     }
     let (a, b) = ACTION_PLAQUE_SEATS_Y;
-    LogLaunch::seat_dy(world.battle.action_plaque_glide.as_ref(), a, b)
+    LogLaunch::seat_dy_carried(world.battle.action_plaque_glide.as_ref(), a, b, carry)
 }
 
 /// How far the target plaque sits below its rest seat this frame - the
@@ -845,11 +850,16 @@ pub fn battle_target_plaque_dy(world: &legaia_engine_core::world::World) -> i32 
         return 0;
     }
     let (a, b) = TARGET_PLAQUE_SEATS_Y;
+    // On the bodies' phase, as the action plaque (`battle_action_plaque_dy`).
+    let carry = world.battle_draw_lag();
     match world.battle.target_plaque_glide.as_ref() {
         // The teardown's closing launch (mode `1`): seat B back down to
         // seat A.
+        Some(g) if g.inbound && carry > 0.0 => {
+            ((a - b) as f32 * g.drawn_elapsed(carry) / f32::from(g.total.max(1))).round() as i32
+        }
         Some(g) if g.inbound => (a - b) * i32::from(g.elapsed) / i32::from(g.total.max(1)),
-        g => LogLaunch::seat_dy(g, a, b),
+        g => LogLaunch::seat_dy_carried(g, a, b, carry),
     }
 }
 
@@ -864,9 +874,11 @@ pub(super) const READOUT_BAR_SEATS_Y: (i32, i32) = (234, 192);
 /// [`legaia_engine_battle_loop::battle_state::BattleState::ring_open_glide`]). `0` on every other
 /// command-entry step, which snaps the bar.
 pub fn battle_readout_bar_dy(world: &legaia_engine_core::world::World) -> i32 {
+    // On the bodies' phase, as the action plaque (`battle_action_plaque_dy`).
+    let carry = world.battle_draw_lag();
     if let Some(c) = action_hud_closing(world) {
         let (a, b) = READOUT_BAR_SEATS_Y;
-        return c.offset(a, b);
+        return c.offset_carried(a, b, carry);
     }
     if let Some(g) = ring_open_glide(world) {
         let (a, b) = RING_BAR_SEATS_Y;
@@ -884,7 +896,7 @@ pub fn battle_readout_bar_dy(world: &legaia_engine_core::world::World) -> i32 {
         return 0;
     }
     let (a, b) = READOUT_BAR_SEATS_Y;
-    LogLaunch::seat_dy(world.battle.readout_bar_glide.as_ref(), a, b)
+    LogLaunch::seat_dy_carried(world.battle.readout_bar_glide.as_ref(), a, b, carry)
 }
 
 /// Whether `FUN_801E6D84`'s target arm runs for this category: it returns

@@ -442,6 +442,11 @@ pub struct LogLaunch {
     pub elapsed: u8,
     /// The record's `total` byte (`+0x00`).
     pub total: u8,
+    /// `elapsed` before the last [`Self::step`] (or [`Self::hold`]): what
+    /// the smooth battle camera's draw carries a glide back toward
+    /// ([`Self::seat_dy_carried`]). Not a retail byte; never read by the
+    /// faithful draw.
+    pub prev_elapsed: u8,
 }
 
 impl LogLaunch {
@@ -462,7 +467,45 @@ impl LogLaunch {
             inbound,
             elapsed: 0,
             total: LAUNCH_GLIDE_FRAMES,
+            prev_elapsed: 0,
         }
+    }
+
+    /// Mark a pass that did not step this record: the draw has nothing to
+    /// carry back.
+    pub fn hold(&mut self) {
+        self.prev_elapsed = self.elapsed;
+    }
+
+    /// `elapsed` as the smooth battle camera draws it: carried back `carry`
+    /// (the share of the battle frame still to show,
+    /// `World::battle_draw_lag`) of the way toward [`Self::prev_elapsed`].
+    pub fn drawn_elapsed(&self, carry: f32) -> f32 {
+        let (e, p) = (
+            f32::from(self.elapsed),
+            f32::from(self.prev_elapsed.min(self.elapsed)),
+        );
+        e - carry * (e - p)
+    }
+
+    /// Whether the glide has settled as drawn: settled, and not still being
+    /// carried in from the step that landed it.
+    pub fn drawn_settled(&self, carry: f32) -> bool {
+        self.settled() && (carry <= 0.0 || self.prev_elapsed >= self.total)
+    }
+
+    /// [`Self::seat_dy`] as the smooth battle camera draws it: the glide one
+    /// battle frame behind, on the bodies' phase (`carry` = the share of the
+    /// frame still to show). `carry` `0.0` is [`Self::seat_dy`] exactly.
+    pub fn seat_dy_carried(glide: Option<&Self>, seat_a: i32, seat_b: i32, carry: f32) -> i32 {
+        if carry <= 0.0 {
+            return Self::seat_dy(glide, seat_a, seat_b);
+        }
+        let Some(g) = glide.filter(|g| !g.drawn_settled(carry)) else {
+            return 0;
+        };
+        let span = (seat_a - seat_b) as f32;
+        (span - span * g.drawn_elapsed(carry) / f32::from(g.total.max(1))).round() as i32
     }
 
     /// Has the glide snapped onto its target seat?
@@ -492,6 +535,7 @@ impl LogLaunch {
     ///
     /// PORT: FUN_801D9BBC (the per-record step, applied to the log's launch clones; `battle_value_readout::combo_slide` is the same step on record 80)
     pub fn step(&mut self, frame_step: u8) {
+        self.prev_elapsed = self.elapsed;
         if self.settled() {
             return;
         }
@@ -544,6 +588,42 @@ impl LogLaunch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A glide drawn on the smooth camera's phase walks each frame's step
+    /// across the frame, lands a frame late, and with no carry is the stored
+    /// step exactly.
+    #[test]
+    fn a_carried_glide_walks_its_step_across_the_frame() {
+        let mut g = LogLaunch::new(false);
+        g.step(4);
+        assert_eq!(LogLaunch::seat_dy(Some(&g), -24, 14), -38 + 38 * 4 / 16);
+        assert_eq!(
+            LogLaunch::seat_dy_carried(Some(&g), -24, 14, 0.0),
+            LogLaunch::seat_dy(Some(&g), -24, 14)
+        );
+        assert_eq!(
+            LogLaunch::seat_dy_carried(Some(&g), -24, 14, 1.0),
+            -38,
+            "the frame opens on the step before"
+        );
+        assert_eq!(LogLaunch::seat_dy_carried(Some(&g), -24, 14, 0.5), -33);
+        for _ in 0..3 {
+            g.step(4);
+        }
+        assert!(g.settled());
+        assert_eq!(LogLaunch::seat_dy(Some(&g), -24, 14), 0);
+        assert_ne!(
+            LogLaunch::seat_dy_carried(Some(&g), -24, 14, 0.5),
+            0,
+            "still landing as drawn"
+        );
+        g.hold();
+        assert_eq!(
+            LogLaunch::seat_dy_carried(Some(&g), -24, 14, 0.5),
+            0,
+            "landed"
+        );
+    }
 
     fn attack(name_w: u16, target_w: u16) -> LogCommit {
         LogCommit {

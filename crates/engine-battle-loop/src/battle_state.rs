@@ -1733,6 +1733,24 @@ impl ActionHudClose {
     pub fn offset(&self, seat_a: i32, seat_b: i32) -> i32 {
         (seat_a - seat_b) * i32::from(self.glide.elapsed) / i32::from(self.glide.total.max(1))
     }
+
+    /// The launch while it is drawn in flight under the smooth battle camera:
+    /// [`Self::in_flight`], and on the frame it landed, still being carried
+    /// in (`carry`, the share of the frame still to show).
+    pub fn drawn_in_flight(&self, carry: f32) -> bool {
+        !self.glide.drawn_settled(carry)
+    }
+
+    /// [`Self::offset`] as the smooth battle camera draws it, one battle frame
+    /// behind on the bodies' phase. `carry` `0.0` is [`Self::offset`] exactly.
+    pub fn offset_carried(&self, seat_a: i32, seat_b: i32, carry: f32) -> i32 {
+        if carry <= 0.0 {
+            return self.offset(seat_a, seat_b);
+        }
+        ((seat_a - seat_b) as f32 * self.glide.drawn_elapsed(carry)
+            / f32::from(self.glide.total.max(1)))
+        .round() as i32
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

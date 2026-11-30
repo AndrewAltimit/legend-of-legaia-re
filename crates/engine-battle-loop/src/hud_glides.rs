@@ -273,6 +273,7 @@ impl BattleState {
         {
             // A landed record is retired: the stepper skips it.
             if g.settled() {
+                g.hold();
                 continue;
             }
             if ret == 0 {
