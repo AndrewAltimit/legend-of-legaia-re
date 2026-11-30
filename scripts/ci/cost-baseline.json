@@ -11,22 +11,22 @@
   "browser": {
    "battle": {
     "enhanced": {
-     "gl_draws_per_frame": 189.07,
-     "wasm_bytes_per_frame": 121012
+     "gl_draws_per_frame": 127.86,
+     "wasm_bytes_per_frame": 120883
     },
     "retail": {
-     "gl_draws_per_frame": 158.02,
-     "wasm_bytes_per_frame": 117946
+     "gl_draws_per_frame": 96.81,
+     "wasm_bytes_per_frame": 117456
     }
    },
    "cast": {
     "enhanced": {
-     "gl_draws_per_frame": 133.37,
-     "wasm_bytes_per_frame": 109913
+     "gl_draws_per_frame": 92.56,
+     "wasm_bytes_per_frame": 109586
     },
     "retail": {
-     "gl_draws_per_frame": 110.59,
-     "wasm_bytes_per_frame": 104400
+     "gl_draws_per_frame": 69.79,
+     "wasm_bytes_per_frame": 104073
     }
    },
    "town01": {
@@ -51,37 +51,37 @@
    }
   },
   "bundle": {
-   "gzip_bytes": 7473038,
-   "play_gzip_bytes": 5318894
+   "gzip_bytes": 7513225,
+   "play_gzip_bytes": 5362164
   },
   "native": {
    "battle": {
     "enhanced": {
-     "alloc_kb_per_frame": 4468.8,
-     "allocs_per_frame": 1396.6,
+     "alloc_kb_per_frame": 4468.5,
+     "allocs_per_frame": 1396.0,
      "draws_per_frame": 342
     },
     "retail": {
-     "alloc_kb_per_frame": 4462.8,
-     "allocs_per_frame": 1370.8,
+     "alloc_kb_per_frame": 4462.6,
+     "allocs_per_frame": 1370.3,
      "draws_per_frame": 342
     }
    },
    "summon_cast": {
     "enhanced": {
-     "alloc_kb_per_frame": 4570.1,
-     "allocs_per_frame": 1411.8,
+     "alloc_kb_per_frame": 4570.0,
+     "allocs_per_frame": 1411.3,
      "draws_per_frame": 342
     },
     "retail": {
-     "alloc_kb_per_frame": 4571.3,
-     "allocs_per_frame": 1390.9,
+     "alloc_kb_per_frame": 4571.1,
+     "allocs_per_frame": 1390.3,
      "draws_per_frame": 342
     }
    },
    "town01": {
     "enhanced": {
-     "alloc_kb_per_frame": 1639.1,
+     "alloc_kb_per_frame": 1639.0,
      "allocs_per_frame": 1077.1,
      "draws_per_frame": 68
     },
@@ -93,7 +93,7 @@
    },
    "world_map": {
     "enhanced": {
-     "alloc_kb_per_frame": 1505.5,
+     "alloc_kb_per_frame": 1505.3,
      "allocs_per_frame": 1901.3,
      "draws_per_frame": 374
     },

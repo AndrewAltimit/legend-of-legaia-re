@@ -2211,3 +2211,11 @@ reason = "The pre-action drive wait (state 0x0A waiting on the modelled CD seek,
 changes = [
   ["states/battle_melee_hit_spark/image", 0.957, 0.955],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The bundles carry the behaviour this tree adds: the widescreen view and its options (aspect, render scale, cutscene pillarbox; widened draw culls, sky band, margin tiles and fog sheets, the shared canvas-size rule), quick save and load, pause when the window loses focus, the battle command HUD's glide mechanism from retail's 50-step table, the voice seek-ahead selector and the pre-action drive wait, the execution-census and frame-cost terms (field party HUD, per-vblank interrupts, sprite parts, world-map pricing), the shatter draw-run merge, and the module and battle fixes. The play bundle grows 43,270 bytes gzip (+0.81%) to 5,362,164 and the tool bundle 40,187 (+0.54%) to 7,513,225; 15 new play exports. No browser or native per-frame count rose: the shatter draw-run merge takes the battle and cast GL draws down by 31-39%, and the falls are taken in with this write. Measured on two identical runs of the final tree."
+changes = [
+  ["counts/bundle/gzip_bytes", 7473038, 7513225],
+  ["counts/bundle/play_gzip_bytes", 5318894, 5362164],
+]
