@@ -2197,3 +2197,10 @@ changes = [
   ["counts/native/world_map/retail/alloc_kb_per_frame", 1243.3, 1243.4],
   ["counts/native/world_map/retail/allocs_per_frame", 1760.2, 1760.4],
 ]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "No leaf moved: this records a room the gate now gives. cost-ratchet.py looked a count's room up by the key's last part alone, so bundle/play_gzip_bytes found no `tolerance` row and ran at 0% while bundle/gzip_bytes (the tool bundle, the same kind of count) had its documented 0.5%; every change that added a byte to the play bundle failed the gate. The lookup now takes the longest row the last part ends on after a `_` (`play_gzip_bytes` is a `gzip_bytes`) and fails on a count no row covers, so the play bundle has the 0.5% frame-bench.md gives bundle gzip bytes."
+changes = [
+  ["tolerance/play_gzip_bytes", 0.0, 0.005],
+]

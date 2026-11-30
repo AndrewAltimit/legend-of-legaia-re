@@ -17,7 +17,8 @@ The baseline is scripts/ci/cost-baseline.json. A count over baseline + its toler
 one that fell far enough says so, so the ratchet can be taken in. Raising the baseline is a
 loosening: check-baseline-loosening.py wants a ledger entry naming the reason.
 
-`tolerance` holds a share per kind of count. None of them is covering a wobble: over ten runs
+`tolerance` holds a share per kind of count (`room_for`: the key's last part, or the longest
+row it ends on after a `_`; a count no row covers fails). None of them is covering a wobble: over ten runs
 of one tree the spread is nothing or a few hundredths of a percent. It is the room a rise is
 not worth a ledger entry for, see docs/tooling/frame-bench.md#cost-ratchet.
 
@@ -141,17 +142,35 @@ def measure(a: argparse.Namespace, exe: Path | None) -> tuple[dict[str, float], 
     return counts, skipped
 
 
+def room_for(tol: dict[str, float], key: str) -> float | None:
+    """The room of one count: the `tolerance` row of its kind. The kind is the key's last
+    part (`allocs_per_frame`), or the longest row that part ends on after a `_`, so a
+    qualified count takes its kind's room (`play_gzip_bytes` is a `gzip_bytes`). `None`
+    when no row covers it: a count with no kind is a finding, never a silent 0%."""
+    name = key.rsplit("/", 1)[-1]
+    if name in tol:
+        return tol[name]
+    kinds = [k for k in tol if name.endswith("_" + k)]
+    return tol[max(kinds, key=len)] if kinds else None
+
+
 def check(baseline: dict, counts: dict[str, float], lane: bool = False) -> int:
     tol = baseline["tolerance"]
     flat = flatten(baseline["counts"])
     over, under = [], []
+    kindless = sorted(k for k in set(flat) | set(counts) if room_for(tol, k) is None)
+    if kindless:
+        print("[cost-ratchet] FAILED: no `tolerance` row covers these counts' kind:")
+        for k in kindless:
+            print(f"  {k}")
+        return 1
     print("| count | baseline | measured | room |")
     print("|---|---:|---:|---:|")
     for key in sorted(flat):
         if key not in counts:
             continue
         was, now = flat[key], counts[key]
-        room = tol.get(key.rsplit("/", 1)[-1], 0.0)
+        room = room_for(tol, key)
         limit = was * (1 + room)
         print(f"| {key} | {was} | {now} | {room * 100:.1f}% |")
         if now > limit:
