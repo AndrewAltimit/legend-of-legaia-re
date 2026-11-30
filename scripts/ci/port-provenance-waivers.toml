@@ -1354,18 +1354,6 @@ sibling in this module (other images' stagers) forms 0x801F90B0.
 """
 
 [[waiver]]
-key = "module-orphan:crates/engine-audio/src/sequencer.rs:80026740"
-reason = """
-Partial: the game-side pause wrapper above the libsnd tier the module's siblings
-port. The dump (24 instructions) gates on source +0x08 != 0 and the dev flag
-_DAT_8007B868 == 0, calls `jal 0x8002657C` with a0 = 0 (the sequence volume to
-zero), then `jal 0x8006282C` (a forward to 0x8006275C with a1 = 0, the libsnd
-pause) and clears 0x8007B708. pause() is the volume cut and the key-off; the
-gates and the 0x8007B708 clear are the caller's. Its callees are wrappers, so it
-shares no callee with the libsnd routines it reaches through them.
-"""
-
-[[waiver]]
 key = "module-orphan:crates/engine-battle/src/magic_xp.rs:801f452c"
 reason = """
 Full, against PROT 0898's dump (30 instructions): copy (`jal 0x8003CA78`) the
