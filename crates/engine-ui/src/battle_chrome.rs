@@ -586,11 +586,24 @@ pub const fn readout_panel_element(seat: u8, party_count: u8) -> Option<u8> {
 ///
 /// PORT: FUN_801D8DE8 (`0x801D9488..0x801D9714` the panel tail, `0x801D9718..0x801D9974` the bar tail)
 ///
-/// NOT WIRED: the hosts take the records' layout from [`readout_layout`] and
-/// ink the figures every frame from the gauge pass
-/// (`BattleSlotHud::gauge_fill_indices`, `FUN_80046A20`'s re-ink), which
-/// overwrites the spawn ink this returns before a frame shows it; only the
-/// retail kernel differential calls it.
+/// NOT WIRED: the hosts draw what this returns without calling it. They take
+/// the layout from [`readout_layout`] and the ink per frame:
+///
+/// - A shown readout's spawn stores its four record pointers in the gauge
+///   cells `0x801C8FA0 + seat * 0x10` (`0x801D95BC..0x801D9660` the panel,
+///   `0x801D9854..0x801D98CC` the bar), and the frame driver re-inks those
+///   cells every frame with the same tier pick (`FUN_80046A20`,
+///   `0x80046A80..0x80046D28`, `gauge_colors`). The re-ink runs at the top
+///   of the frame and the spawn later in it, so the spawn frame shows the
+///   spawn ink - the same tier the hosts' gauge pass
+///   (`BattleSlotHud::gauge_fill_indices`) draws.
+/// - A hidden readout's spawn stores no cell pointers (the panel arm
+///   `0x801D9664..0x801D9714` and the bar arm `0x801D98D0..0x801D9974` make
+///   their four record calls and nothing else), so the re-ink never reaches
+///   it and its spawn ink `7` stands: the hosts draw its `?` cells in
+///   `READOUT_NORMAL`.
+///
+/// Only the retail kernel differential calls it.
 pub fn status_readout_records(
     surface: ReadoutSurface,
     hidden: bool,
