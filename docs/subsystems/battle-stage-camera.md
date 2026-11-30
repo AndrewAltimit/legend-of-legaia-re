@@ -3968,11 +3968,16 @@ frame rather than removing it.
 The price is a battle frame of display delay on the 3D scene, two to four
 vsyncs; the menus, the cursors and the pad are not delayed. The action
 phase's plates (the actor and target plaques, the active-actor readout bar,
-and their closing glides) are position glides, not answers to the pad, so
+and their closing glides) and the results windows' rise are position
+glides, not answers to the pad, so
 they draw on the same phase as the bodies they name
 (`LogLaunch::seat_dy_carried`, `ActionHudClose::offset_carried`: each
 record keeps the `elapsed` before its last step) and land a frame later
-than stored; carry `0` is the stored arithmetic. The near-camera ghost
+than stored; carry `0` is the stored arithmetic. A press shows in the
+menus on the vsync the faithful draw shows it; the camera's answer to it
+(the framing turning to the next member as the ring opens) starts moving
+one vsync after the faithful draw's jump and arrives one battle frame
+after it. The near-camera ghost
 (a body drawn see-through as the camera closes on it) is decided on the live
 pose: the decision is a simulation state the frame census counts, so it can
 turn a body to a ghost up to a frame before the drawn camera reaches it.
