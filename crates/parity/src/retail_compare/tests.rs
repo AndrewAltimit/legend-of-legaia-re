@@ -424,6 +424,22 @@ fn the_page_mark_frame_is_taken_back_by_the_display_lag() {
     assert_eq!(retail_page_mark(&ram), None, "an automatic press hides it");
 }
 
+/// The cursor timers a menu state's displayed frame drew: the RAM's words
+/// taken back by the display lag (two step-1 frames), wrapped by each kind's
+/// period when that crosses zero.
+#[test]
+fn the_cursor_timers_are_taken_back_by_the_display_lag() {
+    let at = |va: u32| (va & 0x1F_FFFF) as usize;
+    let mut ram = vec![0u8; 0x20_0000];
+    for (kind, period) in [32u8, 16, 32, 32].into_iter().enumerate() {
+        ram[at(0x8007_3D18 + kind as u32 * 0x18 + 2)] = period;
+    }
+    for (kind, timer) in [0u8, 1, 10, 2].into_iter().enumerate() {
+        ram[at(0x801C_6010 + kind as u32 * 4)] = timer;
+    }
+    assert_eq!(retail_cursor_timers(&ram), [30, 15, 8, 0]);
+}
+
 #[test]
 fn the_drive_walks_the_root_cursor_onto_the_row() {
     let m = RetailMenu::from_ram(&ram_with_subscreen(0x17), "town01").unwrap();

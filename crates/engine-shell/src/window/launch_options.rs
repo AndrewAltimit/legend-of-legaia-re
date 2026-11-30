@@ -587,6 +587,11 @@ pub struct ScreenshotConfig {
     /// (`legaia_parity::retail_compare::retail_page_mark`), seated on the
     /// capture frame.
     pub seat_page_mark: Option<u8>,
+    /// `LEGAIA_SEAT_CURSOR_TIMERS=t0,t1,t2,t3`: the cursor primitive's
+    /// per-kind timers as a retail menu state's displayed frame drew them
+    /// (`legaia_parity::retail_compare::retail_cursor_timers`), seated on the
+    /// capture frame.
+    pub seat_cursor_timers: Option<[i32; 4]>,
     /// `LEGAIA_SEAT_FOG`: a retail state's live fog-pool records, installed
     /// over the pool on the frame the capture is taken
     /// (`FogPool::install_snapshot`); taken once.
@@ -1519,6 +1524,15 @@ impl ScreenshotConfig {
             seat_page_mark: std::env::var("LEGAIA_SEAT_PAGE_MARK")
                 .ok()
                 .and_then(|v| v.trim().parse().ok()),
+            seat_cursor_timers: std::env::var("LEGAIA_SEAT_CURSOR_TIMERS")
+                .ok()
+                .and_then(|v| {
+                    let t: Vec<i32> = v
+                        .split(',')
+                        .map(|p| p.trim().parse().ok())
+                        .collect::<Option<_>>()?;
+                    t.try_into().ok()
+                }),
             seat_panel: std::env::var("LEGAIA_SEAT_PANEL")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::panel_from_env(&v)),

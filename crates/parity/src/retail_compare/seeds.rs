@@ -180,6 +180,38 @@ pub fn retail_page_mark(ram: &[u8]) -> Option<u8> {
     })
 }
 
+/// The cursor primitive's per-kind timer words (`0x801C6010 + kind*4`;
+/// `FUN_8002B994`).
+const CURSOR_TIMERS: u32 = 0x801C_6010;
+/// The primitive's four records (stride `0x18`, `+2` the frame period).
+const CURSOR_RECORDS: u32 = 0x8007_3D18;
+
+/// The cursor primitive's timer per kind as a menu state's **displayed**
+/// frame drew it: the RAM's word taken back by the display lag, wrapped by
+/// the kind's period when that crosses a wrap.
+///
+/// A timer counts vsyncs since its call arrived where it stands
+/// (`legaia_engine_dialog::cursor_sprite`), and every four select the next
+/// entry of the idle bob - time the seed's drive does not replay. The Status
+/// pages show it: the party hand and both pager triangles stand two pixels
+/// right of their call on a state whose timers read `2` (`(4, 38)`,
+/// `(0, 90)` / `(70, 90)` in both packet buffers for calls at `(2, 38)`,
+/// `(-2, 90)` / `(72, 90)`).
+pub fn retail_cursor_timers(ram: &[u8]) -> [i32; 4] {
+    let lag = i32::from(crate::retail_compare_battle::display_lag_vsyncs(ram));
+    std::array::from_fn(|kind| {
+        let k = kind as u32;
+        let timer = game_anchors::u32_at(ram, CURSOR_TIMERS + k * 4) as i32;
+        let period = i32::from(game_anchors::i16_at(ram, CURSOR_RECORDS + k * 0x18 + 2)).max(1);
+        let shown = timer.wrapping_sub(lag);
+        if shown < 0 && timer >= 0 {
+            shown.rem_euclid(period)
+        } else {
+            shown
+        }
+    })
+}
+
 /// The actor tick that runs a move-VM part (`FUN_80021DF4`).
 pub(super) const PART_TICK: u32 = 0x8002_1DF4;
 

@@ -417,6 +417,9 @@ pub struct RetailObs {
     /// The dialogue page mark's displayed strip frame ([`retail_page_mark`]),
     /// handed to the image child as `LEGAIA_SEAT_PAGE_MARK`.
     pub page_mark: Option<u8>,
+    /// The cursor primitive's displayed timers ([`retail_cursor_timers`]),
+    /// handed to a menu state's image child as `LEGAIA_SEAT_CURSOR_TIMERS`.
+    pub cursor_timers: Option<[i32; 4]>,
     /// The player's heading `+0x26` (retail space, `0` = -Z), when it still
     /// equals the arrival facing `_DAT_80073EFC` the entry script's `4C 3A`
     /// gave it; `None` once the pad has turned the player.
@@ -772,6 +775,7 @@ impl RetailObs {
             page_mark: matches!(class, StateClass::Field | StateClass::WorldMap)
                 .then(|| retail_page_mark(ram))
                 .flatten(),
+            cursor_timers: (class == StateClass::Menu).then(|| retail_cursor_timers(ram)),
             // Only while the player still faces the way the entry stood it:
             // after a pad turn the heading is walk history the seat does
             // not replay.
