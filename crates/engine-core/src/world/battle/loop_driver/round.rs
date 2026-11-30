@@ -817,7 +817,12 @@ impl World {
         }
         // A confused party member keeps whatever it committed: the seed's
         // re-target `FUN_801E7320` is reached only for a seat `>= 3`
-        // (`sltiu v0,a0,0x3` at `0x801E2C70`).
+        // (`sltiu v0,a0,0x3` at `0x801E2C70`). The execution band's pick has
+        // already re-aimed the command off a fallen target
+        // (`World::initiative_pick_in_execution_band`), so this finds its
+        // target standing and draws nothing; it is left as the engine's guard
+        // for a target that fell between the pick and the dispatch, which no
+        // retail path makes.
         let pending = self.battle.round_flow.pending[usize::from(next)]
             .take()
             .map(|action| self.redirect_pending_off_dead_target(action));
@@ -868,7 +873,7 @@ impl World {
     ///
     /// REF: FUN_801DABA4 (party arm, `0x801DAEC4..0x801DAF1C`)
     /// REF: FUN_801DB124 (`vm::battle_action::redirect_dead_target`)
-    pub(super) fn redirect_pending_off_dead_target(
+    pub(in crate::world) fn redirect_pending_off_dead_target(
         &mut self,
         action: legaia_engine_battle_loop::round_flow::PendingPartyAction,
     ) -> legaia_engine_battle_loop::round_flow::PendingPartyAction {
@@ -951,8 +956,13 @@ impl World {
     ) -> u8 {
         let party_count = self.party.party_count.max(1);
         let seats = self.battle_seat_map();
-        let seated = self.actors.len().min(BATTLE_SLOTS) as u8;
-        let monster_count = seated.saturating_sub(party_count);
+        // The monster roll is `rand() % ctx[+1] + 3` (`FUN_801DB124`), the
+        // formation's seated count: the actor table's preallocated rows past
+        // it are no seats, and counting them both moved which monster a
+        // re-aimed strike lands on and drew a re-roll for every empty row the
+        // roll landed in.
+        let monster_count = self.seated_monster_slots().count() as u8;
+        let seated = (party_count + monster_count).min(BATTLE_SLOTS as u8);
         let to_retail = |s: u8| seats.retail(s).get();
         let to_engine = |s: u8| seats.engine(s).unwrap_or(s);
         if target >= seated || monster_count == 0 {
