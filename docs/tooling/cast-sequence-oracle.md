@@ -2779,6 +2779,20 @@ Game, Thunder Needle, Rogue Wind, Spore Gas, Neo Star Slash, Megaton Press) the 
 load (`300` to `926` `GetlocL` / `GetStat` pairs), and the engine loads the same pass, the one its
 cue is raised on.
 
+Keyed that way, the first pass off retail's step on each of the enemy casts is an arm table's on
+`41` films, a loaded frame's price on `27`, the census's on `19`, and `21` never part. The arm
+tables' misses are of two kinds. A line-clamped arm runs `4` a few passes past retail's drop
+(White Shield's arm 2 `54` passes against `50`, Mystic Shield's arm 5 `35` against `34`): the
+engine's window holds the line's vsyncs (`500` against Call Wave's `497` from `CdlReadS` to
+`Pause`) but its loaded frames run shorter than retail's, so more passes fit inside it (Megaton
+Press `304` against `254`). And an arm that sits on the `0x2D1` edge splits by fight: Big Wave's
+arm 8 costs `670..693` on Zeto's recording, step `3`, and the clamp on Slippery's, step `4` for
+`39` frames; the census prices it near `900` on both, so neither a table step nor the census reads
+it. The battle frames do not carry the score's note-on bursts the field's do: on a
+`--calc-clock` recording of Caruban's Fire Breath, `38` of `379` vsyncs key notes, and the `10`
+frames whose work spans a vblank keying two to eight cost `-5` to `+20` hblanks against their
+neighbours, `+1` on the mean, where the field term would add `5` to `18`.
+
 So the census pricing is not where a plain film's step parts from retail's: a plain film reads
 retail's step frame by frame on `.971` of the arts frames, `.991` of the strikes', `.942` of the
 enemy casts' and `.983` of the Seru films', and those losses sit in what the census does not price (an arts shout's polled
