@@ -535,6 +535,11 @@ fn every_steps_records_glide_as_the_port_moves_them() {
     const RESEATED: [u8; 13] = [
         0x0C, 0x0D, 0x0E, 0x1B, 0x1C, 0x1D, 0x1E, 0x2B, 0x2C, 0x2D, 0x32, 0x33, 0x3B,
     ];
+    // Steps `0x21` / `0x24` walk the member cursor back a member
+    // (`FUN_801D32BC(1)`: the previous seat with HP `+0x14C` and no
+    // `+0x16E & 0xF84` status) and raise the logged members' launched rows
+    // (`0x2E + i` for `i < 3 * ctx[+0x1F]`, `0x801D5570` / `0x801D56A0`),
+    // so they run with two members logged and the cursor on the third.
     const CASE_LIVE_ROWS: [usize; 2] = [0x21, 0x24];
     let mut world = legaia_engine_core::world::World::new();
     world.mode = legaia_engine_mode::mode::SceneMode::Battle;
@@ -543,12 +548,11 @@ fn every_steps_records_glide_as_the_port_moves_them() {
     let mut report = Vec::new();
     for (step, &(_, _, pairs)) in SUBDRAW_TABLE.iter().enumerate() {
         cpu.mem.load(PLACEMENTS, &table);
-        // Steps `0x21` / `0x24` also raise records from `0x67` up from their
-        // case code (the commit log's rows), past the records the SCUS image
-        // initialises: their label words are whatever the battle wrote
-        // there, here an empty string.
+        // The logged members' launched rows (`0x2E..`) and the records past
+        // the ones the SCUS image initialises carry whatever label the
+        // battle wrote there, here an empty string.
         cpu.mem.wr32(FAKE_ACTORS - 4, 0);
-        for rec in 0x67..0x78u32 {
+        for rec in (0x2Eu32..0x35).chain(0x67..0x78) {
             cpu.mem
                 .wr32(PLACEMENTS + rec * 0x18 + 0x14, FAKE_ACTORS - 4);
         }
@@ -564,18 +568,21 @@ fn every_steps_records_glide_as_the_port_moves_them() {
         cpu.mem.wr8(CTX + 0x1C, 0x10);
         cpu.mem.wr8(CTX + 0x1B, 1);
         cpu.mem.wr8(0x1F80_0393, 1);
+        if CASE_LIVE_ROWS.contains(&step) {
+            cpu.mem.wr8(CTX + 0x1F, 2);
+            cpu.mem.wr8(CTX + 0x13, 2);
+            for s in 0..3 {
+                cpu.mem.wr16(ACTOR + 0x400 * s + 0x14C, 100);
+            }
+        }
         raised.borrow_mut().clear();
         let stop = cpu.call(BUILD, &[step as u32, 0]);
-        if CASE_LIVE_ROWS.contains(&step) {
-            // The case code raises the commit log's rows off the members'
-            // live records before the tail runs (records `0x67` up).
-            assert!(
-                matches!(stop, Stop::BadAccess { .. }),
-                "step {step:#x}: {stop:?}"
-            );
-            continue;
-        }
         assert_eq!(stop, Stop::Returned, "step {step:#x}");
+        if CASE_LIVE_ROWS.contains(&step) {
+            // The walk back landed on the second member with one logged.
+            assert_eq!(cpu.mem.rd8(CTX + 0x13), 1, "step {step:#x}");
+            assert_eq!(cpu.mem.rd8(CTX + 0x1F), 1, "step {step:#x}");
+        }
         let raised = raised.borrow().clone();
         let at = |actor: u32, m: &mut psx_retail_exec::Memory| {
             (
