@@ -6,15 +6,17 @@
 
 <section class="doc-section" id="pages">
   <h2>Where this page sits</h2>
-  <p>The cast modules are documented on eight pages. The first is the tour and stands alone; the other seven are reference.</p>
+  <p>The cast modules are documented on these pages. The first is the tour and stands alone; the others are reference.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td><a href="cast-module.html">Cast modules</a></td><td>The tour: what a cast module is, how an action reaches one, the image layout, the phase machine, the tick interface, and an outline of every page below.</td></tr>
+      <tr><td><a href="cast-module-internals.html">Image, tick ABI, voice</a></td><td>The module image&rsquo;s layout, the tick ABI, the cast voice and the port&rsquo;s model in brief.</td></tr>
       <tr><td><a href="cast-module-damage.html">Damage</a></td><td>How a module deals damage: the baked power constants, the clamp shapes, the row sweeps, the hit tint, and which code owns each hit.</td></tr>
       <tr><td><a href="cast-module-routines.html">Routine catalogue</a></td><td>The routine catalogue: every stager and tick body of the band, by address.</td></tr>
       <tr><td><a href="cast-module-notes.html">Module notes</a></td><td>Module notes for the player&rsquo;s Seru magic and the early summons, the summon countdown holds and the side-band poll arm.</td></tr>
+      <tr><td><a href="cast-module-notes-later.html">Later summons and the flute</a></td><td>The module notes for PROT 0916 to 0927: Aluru, the countdown holds, three directors, Slippery and the Spikefish flute.</td></tr>
       <tr><td><strong>Summon directors</strong> (this page)</td><td>The summon-creature directors: what each summon module does to its creature, the monster row, the camera and its effect records, arm by arm.</td></tr>
       <tr><td><a href="cast-module-enemy-casts.html">Enemy casts</a></td><td>The enemy and boss casts of the capture class, PROT 0935 to 0966, entry by entry.</td></tr>
       <tr><td><a href="cast-module-camera.html">The module owns the camera</a></td><td>How a module moves the battle camera and places its effect records, band by band.</td></tr>
@@ -99,7 +101,7 @@
 
 <section class="doc-section" id="summon-creature-directors">
   <h2>Which modules are ported as directors</h2>
-  <p>PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920, whose main entry is on the <a href="cast-module-notes.html#prot-0920-slippery">module notes</a> page) are ported as directors rather than as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly (<code>gola_gola_direct</code>, <code>mushura_direct</code>, <code>barra_direct</code>, <code>aluru_direct</code>, <code>iota_direct</code>, <code>gilium_direct</code>, <code>palma_direct</code>, <code>mule_direct</code>, <code>horn_direct</code>, <code>jedo_direct</code>, <code>meta_direct</code>, <code>terra_direct</code>, <code>ozma_direct</code> in <code>cast_module_camera::gola_mushura_barra</code>, <code>aluru</code>, <code>jedo_iota_mule</code>, <code>gilium_palma_horn</code> and <code>meta_terra_ozma</code>).</p>
+  <p>PROT 0914..0917, 0921, 0923 and 0928..0934 (with 0920, whose main entry is on the <a href="cast-module-notes-later.html#prot-0920-slippery">module notes</a> page) are ported as directors rather than as tick bodies: each director carries the body&rsquo;s whole phase chain, read off its own disassembly (<code>gola_gola_direct</code>, <code>mushura_direct</code>, <code>barra_direct</code>, <code>aluru_direct</code>, <code>iota_direct</code>, <code>gilium_direct</code>, <code>palma_direct</code>, <code>mule_direct</code>, <code>horn_direct</code>, <code>jedo_direct</code>, <code>meta_direct</code>, <code>terra_direct</code>, <code>ozma_direct</code> in <code>cast_module_camera::gola_mushura_barra</code>, <code>aluru</code>, <code>jedo_iota_mule</code>, <code>gilium_palma_horn</code> and <code>meta_terra_ozma</code>).</p>
   <p>The other summon modules run a ported tick body (<code>seru_magic_ticks</code> for 0903..0913, <code>cast_module_ticks</code> for 0918, 0919, 0922, 0924, 0925 and 0927) beside their hold tables; 0926 is a null stub.</p>
   <h3 id="what-a-director-carries">What a director carries</h3>
   <p>Every arm is a gate on the module&rsquo;s countdown word plus writes, so the director is the phase chain: it drains the word by the module&rsquo;s own product (the delta alone, <code>8 * delta</code>, or the scalar times the delta), holds <code>0x36</code> while the gate holds, stores the arm&rsquo;s literal phase where it has one, and lands each shot, per-pass drift of the camera globals and caption on the pass retail makes it.</p>
@@ -281,7 +283,7 @@
   <p>The frame whitens as a sprite of the cycle reaches the lens, so the pulse comes once every four passes: twelve vsyncs at step <code>3</code>, sixteen at <code>4</code>, and irregular because retail&rsquo;s arm-7 frames run a mix of the two. Its phase is the pass count since arm 6&rsquo;s pass seated the emitter, which is why it follows the frame step and not the <code>rand()</code> stream: on the engine&rsquo;s own steps the pulses drift a frame or two off retail&rsquo;s and arm 7 reads <code>.75</code>; on <code>--retail-steps</code> they land pair for pair and it reads <code>.995</code>.</p>
 
   <h3 id="kemaro">PROT 0918: Kemaro</h3>
-  <p>Kemaro&rsquo;s cast centres on one victim, which it darkens to a silhouette, and a spear that crosses the screen. The module runs a ported tick body beside its hold table; the notes page has <a href="cast-module-notes.html#prot-0918-0922-and-0927-directors">its director</a>. The entries here are the stores around the strike.</p>
+  <p>Kemaro&rsquo;s cast centres on one victim, which it darkens to a silhouette, and a spear that crosses the screen. The module runs a ported tick body beside its hold table; the notes page has <a href="cast-module-notes-later.html#prot-0918-0922-and-0927-directors">its director</a>. The entries here are the stores around the strike.</p>
   <h4 id="kemaro-dark-tint">Arm 16 darkens the victim</h4>
   <p>Kemaro&rsquo;s arm 16 is a dark tint on the victim, not a hide (<code>+0x04 = 0x401004</code>, <code>+0x21C = 0xC8</code>, <code>0x801F81E0..0x801F825C</code>): the reaction arm 15 staged has to tick, and its cue reaches the screen on arm 17. The flag is the tint pass&rsquo;s cursor-dim arm (colour <code>0x010101</code> at weight <code>0x1000</code>, <a href="battle-actor-rendering.html">battle actor rendering</a>), so the victim draws as a dark silhouette through arms 16 to 19.</p>
   <p>Arms 16 and 17 focus on the first arm-9 part&rsquo;s height, which arm <code>0xE</code>&rsquo;s pass sets to <code>trunc(victim[+0x3E] * 4 / 3)</code> (<code>0x801F7F5C..0x801F7F7C</code>, read back at <code>0x801F8280</code> / <code>0x801F83A8</code>): <code>228</code> above the floor on Gobu Gobu (a retail RAM image of arm <code>0x12</code> holds the focus word). With both, arm <code>0x12</code> reads <code>.820</code> and arm <code>0x13</code> <code>.736</code> on the Gobu Gobu film, against <code>.638</code> and <code>.570</code>; the spear&rsquo;s walk below takes them further.</p>
@@ -310,7 +312,7 @@
   <p>Spoon and Mushura raise their creature&rsquo;s <code>+0x42 = 2</code> over object-effect row 1, as Juggernaut does: Spoon&rsquo;s top starts at <code>-0x280</code> and climbs a frame product a pass on arm 3, so the creature rises through it; Mushura&rsquo;s is tilted <code>-0x400</code> and cut at the victim&rsquo;s plane less <code>0x800</code>.</p>
 
   <h3 id="slippery">PROT 0920: Slippery</h3>
-  <p>The rain module&rsquo;s main entry is <a href="cast-module-notes.html#prot-0920-slippery">on the notes page</a>. What its director does to the creature seat:</p>
+  <p>The rain module&rsquo;s main entry is <a href="cast-module-notes-later.html#prot-0920-slippery">on the notes page</a>. What its director does to the creature seat:</p>
   <p>Slippery&rsquo;s creature comes up out of the floor: arm 2&rsquo;s exit seats it at <code>y = -(scalar &lt;&lt; 8)</code> and stages clip 1 bare, arm 3 lifts it <code>4 p</code> a pass and stands it on the floor (<code>0x801F6D18..0x801F6DE0</code>, <code>World::apply_slippery_writes</code>), and arm 7&rsquo;s exit bumps clip 2.</p>
 
   <h3 id="iota">PROT 0921: Iota</h3>
@@ -336,7 +338,7 @@
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
 
   <h3 id="juggernaut">PROT 0927: Juggernaut</h3>
-  <p>Juggernaut runs a ported tick body; its director is on <a href="cast-module-notes.html#prot-0918-0922-and-0927-directors">the notes page</a>. Two things belong here: its exit, and a stager shaped like <a href="#gilium-rings">Gilium&rsquo;s</a>.</p>
+  <p>Juggernaut runs a ported tick body; its director is on <a href="cast-module-notes-later.html#prot-0918-0922-and-0927-directors">the notes page</a>. Two things belong here: its exit, and a stager shaped like <a href="#gilium-rings">Gilium&rsquo;s</a>.</p>
   <p>Juggernaut&rsquo;s last arm (28, <code>0x801F81D8</code>) zeroes the yaw ladder <code>ctx[+0x6DA]</code> on its way out (<code>sh zero,0x2(t3)</code> at <code>0x801F82CC</code>), so the Done band&rsquo;s case 6 frames the caster from <code>0</code>. Left at the body&rsquo;s value, the port&rsquo;s exit camera swung <code>222</code> yaw units a pass off retail&rsquo;s (the <code>0x99</code> film&rsquo;s camera error <code>46.8</code> px to <code>0.1</code>).</p>
   <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
   <p>PROT 0927 (Juggernaut) has the same shape: its stager&rsquo;s spawn arms seat from inside the calling part&rsquo;s step, so the port seats them on the caller&rsquo;s frame too, while the fades, the shake word and the row sweep the same calls make stay on the module&rsquo;s tick (<code>World::run_juggernaut_stager_calls</code>). On the <code>0x99</code> film arm 12 reads <code>.989</code> against <code>.889</code> and arm 27 <code>.947</code> against <code>.836</code> on <code>--retail-steps --rand-track</code>, the cues alike.</p>

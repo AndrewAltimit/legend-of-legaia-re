@@ -6,15 +6,17 @@
 
 <section class="doc-section" id="pages">
   <h2>Where this page sits</h2>
-  <p>Cast modules are documented on eight pages. The first is the tour and stands alone; the other seven are reference, each carrying its entries whole.</p>
+  <p>Cast modules are documented on these pages. The first is the tour and stands alone; the others are reference, each carrying its entries whole.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
       <tr><td><a href="cast-module.html">Cast modules</a></td><td>The tour: what a cast module is, how an action reaches one, the image, the phase machine, the tick ABI, and an outline of everything below.</td></tr>
+      <tr><td><a href="cast-module-internals.html">Image, tick ABI, voice</a></td><td>The module image&rsquo;s layout, the tick ABI, the cast voice and the port&rsquo;s model in brief.</td></tr>
       <tr><td><a href="cast-module-damage.html">Damage</a></td><td>How a module lands its damage: the wrappers, the baked powers, the clamp shapes and the sweeps.</td></tr>
       <tr><td><a href="cast-module-routines.html">Routine catalogue</a></td><td>The routines the modules call and the routines inside them, address by address.</td></tr>
       <tr><td><a href="cast-module-notes.html">Module notes</a></td><td>The player-Seru modules and the shared mechanisms beside them, one entry each.</td></tr>
+      <tr><td><a href="cast-module-notes-later.html">Later summons and the flute</a></td><td>The module notes for PROT 0916 to 0927: Aluru, the countdown holds, three directors, Slippery and the Spikefish flute.</td></tr>
       <tr><td><a href="cast-module-summons.html">Summon directors</a></td><td>The summon-creature modules as the port's directors run them, arm by arm.</td></tr>
       <tr><td><a href="cast-module-enemy-casts.html">Enemy casts</a></td><td>The capture-class modules: monster specials and boss cinematics, one entry per module or body.</td></tr>
       <tr><td><a href="cast-module-camera.html">The camera</a></td><td>Who moves the battle camera during a cast and with which routines, then every ported shot, drift, countdown and per-arm spawn, body by body.</td></tr>
@@ -103,7 +105,7 @@
   <aside class="callout callout-limit" id="left-out">
     <p class="callout-title">What is left out, per function</p>
     <ul class="bullets">
-      <li>The GPU-packet arms, except Theeder's, Swordie's, Slippery's rain and Cross Beam's, which are drawn. PROT 0957's roulette sprites are the packet arm still owed. PROT 0916's light bands are drawn (<a href="cast-module-notes.html#prot-0916-aluru">its notes</a>).</li>
+      <li>The GPU-packet arms, except Theeder's, Swordie's, Slippery's rain and Cross Beam's, which are drawn. PROT 0957's roulette sprites are the packet arm still owed. PROT 0916's light bands are drawn (<a href="cast-module-notes-later.html#prot-0916-aluru">its notes</a>).</li>
       <li>The camera arms of modules with no director (<code>capture_camera_director</code> names the ported ones).</li>
       <li>The per-arm frame gating of bodies with no director or countdown table.</li>
     </ul>
@@ -362,7 +364,7 @@
   <p>A site in a routine an arm calls inherits the call's arm. Where a site sits in its arm is read off the same control flow: on the path that writes the phase (<code>Pass</code>), on the paths that return without writing it (<code>Hold</code>), or both (<code>Every</code>).</p>
   <p>The decode reproduces the three hand ports exactly: Vera's arm 2 and arm 4 fades, Evil Seru Magic's arm 2 / 4 / 10 / 26 / 27 fades (all three of arm 26's), and Gimard's arm 8 CLUT copy (<code>crates/overlay-images/tests/cast_presentation_real.rs</code>). Of the band's 258 <code>FUN_80024E80</code> sites, 241 sit on a phase arm and 239 of those resolve whole.</p>
   <h3 id="hud-phase-exit">A HUD element site carries its phase exit</h3>
-  <p>A HUD element site also carries the phase the straight-line code after the call stores (<code>PhaseExit</code>), since an arm that forks raises its bar on one way out only: Call Wave's arm 0 raises the message bar and bumps the phase to <code>1</code>, Big Wave leaves the same arm for <code>4</code> without it. The engine raises the bar (<code>World::raise_module_message_bar</code>) on the pass whose phase change matches, for a line the image holds, and leaves PROT 0940, 0941 and 0954 to their hand ports (<a href="battle-hud.html#the-bottom-message-bar-record-0x5b">battle-hud.md</a>).</p>
+  <p>A HUD element site also carries the phase the straight-line code after the call stores (<code>PhaseExit</code>), since an arm that forks raises its bar on one way out only: Call Wave's arm 0 raises the message bar and bumps the phase to <code>1</code>, Big Wave leaves the same arm for <code>4</code> without it. The engine raises the bar (<code>World::raise_module_message_bar</code>) on the pass whose phase change matches, for a line the image holds, and leaves PROT 0940, 0941 and 0954 to their hand ports (<a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">battle-hud.md</a>).</p>
   <h3 id="presentation-firing">When each call fires</h3>
   <p><code>World::fire_cast_presentation</code> fires them after <code>World::run_cast_module_code</code> has run the tick, keyed by <code>(module, tick body, phase)</code>. A call that leaves something behind (a fade actor, a VRAM copy, a parameter store) fires once: on the passing tick for a <code>Pass</code> site, on the arm's first tick otherwise. A per-frame call (the armed wash, an alpha ramp) fires on every tick its timing covers.</p>
   <p>A ramp's bound is the literal the arm stores behind its bound test (<code>if (alpha &gt; 0x80) alpha = 0x80</code>). The alpha ramps add the frame step <code>*(0x1F800393)</code> (Kemaro's <code>scalar * step &gt;&gt; 3</code>), which the decoder folds at one vsync, an engine tick's share; a ramp on an arm's way out runs on the one tick that passes and stands for retail's whole pass, so it adds the battle frame step.</p>
@@ -399,7 +401,7 @@
   <h3 id="the-bands-flash-out-lives-in-the-same-slot">The band's flash-out lives in the same slot</h3>
   <p>State <code>0x34</code> parks its flash-out at <code>ctx[+0x102C]</code> (<code>0x801E4BC0</code>), so a module arm that kills the slot before parking a fade of its own ends the band's flash; the hook clears the world's fade seat then. Which sites an unpaced arm skips is a property of one run, not of the image: it depends on which held arms the cast's port passes on their first tick.</p>
   <p><code>LEGAIA_DIAG_CAST_PRES=1</code> prints, per module tick with sites, the arm, whether the decoder marks it holdable and how long the engine has held it, which is how Glare's arm-0 fades were found skipped. A one-pass arm (Glare's arm 0, Nova's <code>0x12</code>) is not holdable and fires as it runs; the sites still lost are those on arms that retail holds and the port walks in one tick, and they wait on their bodies' arm pacing.</p>
-  <p>The six modules whose countdowns are ported (<a href="cast-module-notes.html#summon-countdown-holds">Summon countdown holds</a>) are paced like retail, so the hook fires every arm of theirs, including the ones that pass on their first tick (PROT 0918's ungated arm 17, whose kill of arm 15's held white fade is what clears the screen).</p>
+  <p>The six modules whose countdowns are ported (<a href="cast-module-notes-later.html#summon-countdown-holds">Summon countdown holds</a>) are paced like retail, so the hook fires every arm of theirs, including the ones that pass on their first tick (PROT 0918's ungated arm 17, whose kill of arm 15's held white fade is what clears the screen).</p>
   <h3 id="a-fades-park-follows-its-fade">A fade's park follows its fade</h3>
   <p>A <code>FadeStore</code> is the <code>sw v0</code> after the spawn, so the hook parks a fade whenever the call it names spawned on the tick, whatever timing the decoder gave the store.</p>
   <p>A store in the delay slot of an arm's exit jump reads as running on every pass (PROT 0922 arm 11's <code>0x801F746C</code>, PROT 0918 arm 15's <code>0x801F8120</code>); on a held arm that put it on the first hold, before the pass that spawns the fade, and left the held fade unkillable &ndash; a solid yellow or white screen for the rest of the band.</p>
