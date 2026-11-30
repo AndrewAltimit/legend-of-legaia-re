@@ -268,8 +268,7 @@ def ids_of(html: str) -> dict[str, str]:
         if not ident:
             continue
         out.setdefault(ident.group(1), ident.group(1))
-        claim = CLAIM_RE.search(tag)
-        if claim:
+        for claim in CLAIM_RE.finditer(tag):    # data-doc and data-doc-sub alike
             for s in claim.group(1).split(","):
                 s = s.strip()
                 if s and s != "-":

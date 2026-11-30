@@ -615,7 +615,7 @@
   </table>
   </div>
   <p>In <code>0x33</code> / <code>0x34</code> the band&rsquo;s shot is a low camera pitched up at the caster, so the upper, darker half of the backdrop fills the frame. There is no separate darkening pass.</p>
-  <p>In <code>0x35</code> / <code>0x36</code> the module frames the <strong>creature</strong> (actor slot 7) and paces its arms on its own countdown (<a href="../subsystems/cast-module.html">cast module</a>). What the capture&rsquo;s <code>camera</code> then reads depends on how much of the module&rsquo;s direction the engine carries:</p>
+  <p>In <code>0x35</code> / <code>0x36</code> the module frames the <strong>creature</strong> (actor slot 7) and paces its arms on its own countdown (<a href="../subsystems/cast-module-camera.html#capture-band-camera">cast module</a>). What the capture&rsquo;s <code>camera</code> then reads depends on how much of the module&rsquo;s direction the engine carries:</p>
   <ul class="bullets">
     <li><strong>Pacing director ported (PROT 0903, 0905, 0908).</strong> The band&rsquo;s length is the module&rsquo;s, so the capture is gated on <code>ctx[+0x279]</code> too. A walk arm is gated on its entry, not on how far the creature has walked, so a mid-walk capture reads its <code>camera</code> against the framing the walk starts from.</li>
     <li><strong>Whole-chain director (the summon creatures).</strong> It paces the band like the pacing directors above, so the capture is gated on <code>ctx[+0x279]</code> too.</li>
