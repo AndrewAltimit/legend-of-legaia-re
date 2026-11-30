@@ -3042,6 +3042,29 @@ mod tests {
         }
     }
 
+    /// A capture-band line prices its own polls: an arts shout's spent seek
+    /// offset from earlier in the fight does not carry onto it.
+    #[test]
+    fn a_capture_line_drops_an_earlier_shouts_poll_offset() {
+        use legaia_engine_battle_loop::frame_clock::{CdTiming, XA_STREAM_FRAME_COST};
+        let mut w = World::new();
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.party.party_count = 3;
+        w.battle_ctx.action_state = 0x70;
+        let mut spans = vec![0u16; 0x60];
+        spans[0x58] = 527;
+        w.audio.xa_cue_durations = Some(spans);
+        // A shout earlier in the fight, its seek offset run down to zero.
+        w.audio.battle_xa_poll_wait = Some(0);
+        w.emit_battle_xa_cue(0x158);
+        assert_eq!(w.audio.battle_xa_poll_wait, None);
+        w.push_frame_cost(None);
+        assert_eq!(
+            w.battle.frame_cost_ring.newest(),
+            XA_STREAM_FRAME_COST.min(0x2BC)
+        );
+    }
+
     /// A persisting cast frame reads the page of the frame two battle frames
     /// back by the frames' own starts: twice the running span on even frames,
     /// and the shorter frame's last vsync when the frame two back ran shorter.

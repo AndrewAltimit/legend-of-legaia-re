@@ -1563,7 +1563,8 @@ retail's run `4`, and five stills that replay Spirit rounds reached their gates 
 early.
 
 A capture-band module's own line takes no such ramp: the port loads the frame from the cue's
-pass (`World::emit_battle_xa_cue` clears the cue frame). On the funnel's ramp the voiced band
+pass (`World::emit_battle_xa_cue` clears the cue frame, and an arts shout's spent seek offset with
+it, so a line after a shout in the same fight is priced on its own polls). On the funnel's ramp the voiced band
 casts film lower: Call Wave `.784` to `.545`, Lapis Wave `.919` to `.869`, Terio Punch `.860`
 to `.837`, Bull Charge `.968` to `.956`. Grade `capture`. The line is timed on vsyncs, so it
 runs out against the band's wall clock: retail's frames under it run past their step (Bloody
@@ -2321,7 +2322,7 @@ mean (party arts `.9665` / `.9653`, monster strikes `.9903` / `.9901`, Seru cast
 `.241`, `.043`, `.088` and `.383` of matched cues on both). It does not win on the step:
 frame by frame ([the cost model on retail's trajectory](../tooling/cast-sequence-oracle.md#the-cost-model-on-retails-trajectory))
 a plain film reads retail's step on `.968` of the arts frames against the line's `.971` and on
-`.988` of the strikes' against `.991`, the enemy casts' on `.945` against `.942` and the Seru films'
+`.990` of the strikes' against `.991`, the enemy casts' on `.943` against `.942` and the Seru films'
 on `.983` on both. So it stays opt-in: what
 blocks it now is the arts' and strikes' step, not Cort's strike.
 
