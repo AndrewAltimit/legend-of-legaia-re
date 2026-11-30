@@ -715,10 +715,11 @@ impl PlayWindowApp {
                     legaia_engine_world_views::field_view_window::field_view_cells_under(
                         &self.session.host.world,
                         self.session.frame_draw_mode(),
-                        legaia_engine_world_views::field_view_window::crop_framing(
+                        legaia_engine_world_views::field_view_window::crop_framing_at(
                             &self.session.host.world,
                             &self.session.camera,
                             self.field_debug_camera,
+                            self.view_widen(),
                         ),
                     );
                 r.set_glow_sprites(&legaia_render_kernels::scene_lighting::glow_sprites(
@@ -827,10 +828,11 @@ impl PlayWindowApp {
                         legaia_engine_world_views::field_view_window::field_view_cells_under(
                             world,
                             self.session.frame_draw_mode(),
-                            legaia_engine_world_views::field_view_window::crop_framing(
+                            legaia_engine_world_views::field_view_window::crop_framing_at(
                                 world,
                                 &self.session.camera,
                                 self.field_debug_camera,
+                                self.view_widen(),
                             ),
                         );
                     let gate = legaia_engine_world_views::field_view_window::OccluderGate::new(

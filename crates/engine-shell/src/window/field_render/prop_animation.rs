@@ -237,10 +237,11 @@ impl PlayWindowApp {
         let view_cells = legaia_engine_world_views::field_view_window::field_view_cells_under(
             &self.session.host.world,
             self.session.frame_draw_mode(),
-            legaia_engine_world_views::field_view_window::crop_framing(
+            legaia_engine_world_views::field_view_window::crop_framing_at(
                 &self.session.host.world,
                 &self.session.camera,
                 self.field_debug_camera,
+                self.view_widen(),
             ),
         );
         for (pi, p) in self.field_posed_props.iter().enumerate() {

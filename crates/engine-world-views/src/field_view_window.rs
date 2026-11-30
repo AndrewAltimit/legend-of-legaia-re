@@ -71,6 +71,38 @@ pub fn crop_framing(world: &World, camera: &Camera, debug_camera: bool) -> CropF
     }
 }
 
+/// [`crop_framing`] for a widescreen view `widen` times wider than the 4:3
+/// stage (`legaia_engine_camera::widescreen::widen_factor`): the draw-side
+/// visible-tile window grows with the view, so the widened sides draw the
+/// terrain, decorations, placed objects, NPCs and lamp glows retail's 4:3
+/// window would have left off. Retail framing becomes
+/// [`CropFraming::Widened`] by `widen`, a preset's scale multiplies, and
+/// `widen <= 1` is [`crop_framing`] exactly.
+///
+/// Draw-side only: the published window every logic reader takes
+/// (`World::field_npc_culled`, the frame-cost model, the NPC height hold,
+/// the collision candidates) is untouched.
+pub fn crop_framing_at(
+    world: &World,
+    camera: &Camera,
+    debug_camera: bool,
+    widen: f32,
+) -> CropFraming {
+    widen_framing(crop_framing(world, camera, debug_camera), widen)
+}
+
+/// Grow a [`CropFraming`] for a view `widen` times the stage's width.
+pub fn widen_framing(framing: CropFraming, widen: f32) -> CropFraming {
+    if widen <= 1.0 {
+        return framing;
+    }
+    match framing {
+        CropFraming::Retail => CropFraming::Widened(widen),
+        CropFraming::Widened(s) => CropFraming::Widened(s * widen),
+        CropFraming::Free => CropFraming::Free,
+    }
+}
+
 /// Whether this frame's camera stands where retail's would: the host's own
 /// debug vantage (`F3`, `debug_camera`) is off, and the frame is a battle
 /// frame (the phase camera), a scripted shot
@@ -626,5 +658,22 @@ mod tests {
         let gate = OccluderGate::new(&world, None);
         assert!(!gate.drawn(&windowed));
         assert!(gate.drawn(&init) && gate.drawn(&terrain));
+    }
+    #[test]
+    fn a_widened_view_widens_only_the_draw_framing() {
+        assert_eq!(widen_framing(CropFraming::Retail, 1.0), CropFraming::Retail);
+        assert_eq!(
+            widen_framing(CropFraming::Widened(1.35), 1.0),
+            CropFraming::Widened(1.35)
+        );
+        assert_eq!(
+            widen_framing(CropFraming::Retail, 1.5),
+            CropFraming::Widened(1.5)
+        );
+        assert_eq!(
+            widen_framing(CropFraming::Widened(2.0), 1.5),
+            CropFraming::Widened(3.0)
+        );
+        assert_eq!(widen_framing(CropFraming::Free, 1.5), CropFraming::Free);
     }
 }

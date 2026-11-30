@@ -81,4 +81,20 @@ impl PlayWindowApp {
         }
         legaia_engine_render::fill_target_for(window.0, window.1)
     }
+
+    /// How many times wider than the stage the session's 3D view is on the
+    /// current frame target (`1.0` at 4:3): what the draw-side culls widen
+    /// by (`field_view_window::crop_framing_at`, the move-FX quad reject).
+    pub(super) fn view_widen(&self) -> f32 {
+        let Some((w, h)) = self.win.renderer.as_ref().map(|r| r.surface_size()) else {
+            return 1.0;
+        };
+        match (
+            super::geometry::scene_viewport_for(w, h, self.view_aspect()).0,
+            super::geometry::stage_viewport_for(w, h),
+        ) {
+            (Some(wide), Some(stage)) => widescreen::widen_factor(stage.2, wide.2),
+            _ => 1.0,
+        }
+    }
 }
