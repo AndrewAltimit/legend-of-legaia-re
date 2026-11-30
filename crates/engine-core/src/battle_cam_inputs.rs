@@ -842,10 +842,14 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
             [x as f32, z as f32]
         });
     let monster = !seats.is_party(slot);
+    // The record's raw `+0x21` byte (`lbu v1,0x21(v0)` at `0x801DC7BC`), not
+    // the first live magic slot: a record whose `+0x21` is empty and whose
+    // `+0x22` holds `0x3A` takes the plain arm. No shipped record has that
+    // shape (the three `0x3A` monsters carry it in `+0x21`).
     let first_magic_3a = monster
         && a.battle_monster_id
             .and_then(|id| world.tables.monster_catalog.get(id))
-            .and_then(|d| d.magic_attacks.first().copied())
+            .map(|d| d.ai_bytes[1])
             == Some(0x3A);
     script::SpellCamInputs {
         case,
