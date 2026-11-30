@@ -800,6 +800,11 @@ impl BattleHud {
         self.popup_ring = DamagePopupRing::default();
         self.combo = None;
         self.combo_actor = None;
+        // The openings the dropped cluster was waiting on are the fight's
+        // too: a stale cast flag would stamp the next fight's first frame
+        // and open whatever cluster stood two frames on.
+        self.pending_cast_open = None;
+        self.pending_land = None;
     }
 
     /// Drop every log line.

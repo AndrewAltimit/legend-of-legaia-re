@@ -173,6 +173,18 @@ fn clear_popups_resets_the_ring_cursor_with_the_display_list() {
     assert_eq!(h.popup_ring.cursor, 1, "a fresh encounter starts at slot 0");
 }
 
+/// A fight that ends with a cluster's opening still owed hands the next
+/// fight none: both waits go with the cluster.
+#[test]
+fn clear_popups_drops_the_owed_cluster_openings() {
+    let mut h = BattleHud::new();
+    h.pending_cast_open = Some(Some(40));
+    h.pending_land = Some((3, 40));
+    h.clear_popups();
+    assert_eq!(h.pending_cast_open, None);
+    assert_eq!(h.pending_land, None);
+}
+
 /// A numeral's life is a count of battle frames, not of vsyncs: retail's
 /// renderer steps the timer `0x10 * step` a frame and retires the entry after
 /// the draw that passed `0x240` - thirteen draws at step `3`, thirty-seven at

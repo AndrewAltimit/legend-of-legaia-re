@@ -651,6 +651,10 @@ impl World {
         self.field_cost_reprice_due = false;
         self.field_cost_event_cycles = 0;
         self.field_cost_vsync_wait = false;
+        // The readout the departing scene built is not the new scene's:
+        // `FUN_801D0D38` rearms its idle countdown on the scene change, so
+        // the new scene's first frames build no panel until a host says so.
+        self.field_cost_hud_drawn = false;
         if table.is_some() {
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -1118,6 +1122,10 @@ impl World {
     pub(in crate::world) fn release_field_frame_cost(&mut self) {
         if self.field_cost_priced && !self.field_frame_priced_mode() {
             self.field_cost_priced = false;
+            // Nor does a panel the field built outlive the mode it left (a
+            // battle, a minigame screen): the field it comes back to rearms
+            // the readout's countdown.
+            self.field_cost_hud_drawn = false;
             self.clock.clear_frame_cost();
             self.clock.frame_step_telemetry =
                 legaia_engine_vm::actor_tick::FrameStepTelemetry::new();
@@ -1948,6 +1956,27 @@ mod tests {
         w.install_field_cost_table(Some(FieldCostTable::default()));
         w.price_field_frame();
         assert_eq!(w.clock.frame_cost, Some(model));
+    }
+
+    /// The readout decision a host handed the world is the scene's and the
+    /// mode's: a scene install and a mode the model leaves drop it, so no
+    /// frame after a scene change or a battle prices the departed panel.
+    #[test]
+    fn the_readout_decision_does_not_outlive_its_scene_or_mode() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.note_field_hud_drawn(true);
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        assert!(!w.field_cost_hud_drawn, "a scene install drops it");
+        w.note_field_hud_drawn(true);
+        w.price_field_frame();
+        assert!(w.field_cost_priced);
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.release_field_frame_cost();
+        assert!(!w.field_cost_hud_drawn, "leaving the priced modes drops it");
     }
 
     /// A note burst in a vblank the frame spans goes into its price; one in
