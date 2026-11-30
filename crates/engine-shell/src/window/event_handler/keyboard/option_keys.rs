@@ -149,6 +149,15 @@ impl PlayWindowApp {
         s
     }
 
+    /// Hold or release the audio output with *Pause when not focused*
+    /// (`AudioSink::set_held`, the page's `play_set_focus_held`): the music
+    /// stops where the world stops.
+    pub(in crate::window) fn hold_audio_for_focus(&self, held: bool) {
+        if let Some(out) = self.session.audio.as_ref() {
+            legaia_engine_audio::AudioSink::set_held(out.as_ref(), held);
+        }
+    }
+
     /// Show `text` on the window's notice line for
     /// [`crate::window::app_state::NOTICE_DURATION`].
     pub(in crate::window) fn show_notice(&mut self, text: String) {

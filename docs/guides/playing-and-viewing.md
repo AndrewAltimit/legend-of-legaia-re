@@ -275,7 +275,7 @@ where it was; `Delete` on the row puts all of them back on *Enhanced*.
 | Play | Smarter monsters (`--smart-monsters`) | `launcher.toml` | - | off |
 | Play | Saved-chain Arts list: in battle, Arts picks from your saved combos (`--arts-saved-list`) | `launcher.toml` | - | off |
 | Play | Reduce flashing | `legaia-options.toml` | - | on |
-| Play | Pause when not focused: the game holds still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
+| Play | Pause when not focused: the game and its music hold still while you are in another window (the play page: another window or tab) | `legaia-options.toml` | - | off |
 | Play | Stick dead zone: how far a controller's stick moves before it walks (20% to 80%) | `legaia-options.toml` | - | 50% |
 | Gameplay tweaks | Shiny Seru (off = `--no-shiny-seru`) | `launcher.toml` | - | on |
 | Gameplay tweaks | Run-away EXP (`--flee-exp`) | `launcher.toml` | - | off |
@@ -576,7 +576,7 @@ enhancement has a retail-faithful off position
 | `T` | Camera distance preset: retail, far, farther | far, remembered | - |
 | `F3` | Wide debug orbit camera | off | - |
 | `F2` | Mute audio | off, remembered | `--no-audio` |
-| `F1` | The engine's diagnostic text rows (top left; bottom left while the party readout has that corner) | off | - |
+| `F1` | The engine's diagnostic rows: scene, mode, frame, position, sound, music, lighting, camera and any enhancement off its default (top left; bottom left while the party readout has that corner; on the play page, the bar under the picture) | off | - |
 | `F11`, `Alt+Enter` | Borderless fullscreen (on the play page `F11` alone puts the picture full screen, as its Fullscreen button) | off, remembered | `--fullscreen` / `--windowed` |
 | `End` | Reload the expansion pack in place (see [section 11](#11-playing-an-expansion-pack)) | - | `--expansion-watch` |
 | `Page Up` / `Page Down` | Quick save / quick load: one slot, the running game kept as `quicksave.lgsf` in the saves folder (the play page keeps it in its browser save list as *Quick save*) | - | - |
@@ -758,7 +758,8 @@ its edges where the browser page letterboxes it. *Original game only*
 
 The browser play page answers the same keys from the same table, with the
 canvas focused: each moves the matching control under the canvas, and `F1`
-hides the readout bar above it. Every presentation toggle sits in one
+shows or hides the diagnostics bar, the window's `F1` rows with the page's
+frame rate in place of the mesh count. Every presentation toggle sits in one
 **Visual enhancements** panel there, each row naming its key, a one-line
 description and whether it is a port enhancement or a piece of retail's own
 drawing; the panel opens with the same *Look and feel* choice as the

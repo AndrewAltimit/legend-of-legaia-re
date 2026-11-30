@@ -1771,7 +1771,7 @@ impl OptionRow {
                  Higher ignores a worn stick's drift; lower answers a lighter push."
             }
             Self::PauseOnFocusLoss => {
-                "Hold the game still while you are in another window. Off (the \
+                "Hold the game and its music still while you are in another window. Off (the \
                  default) keeps it running, for streaming."
             }
             Self::MonoDownmix => {

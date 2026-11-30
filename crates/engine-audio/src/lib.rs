@@ -414,6 +414,13 @@ pub struct StreamResampler {
     /// engine, and any XA stream all keep ticking, so unmuting resumes
     /// exactly where playback would have been - no state is torn down.
     muted: bool,
+    /// The host's hold (*Pause when not focused*, engine-only): while set,
+    /// [`Self::next_frame`] returns silence and advances nothing - not the
+    /// sequencer's clock, the SPU voices, an XA cursor or a fade - so the
+    /// music stops where the game stopped and releasing it picks up on the
+    /// same sample. Unlike [`Self::muted`], which keeps the producers
+    /// running so a mute never desyncs the score from the game.
+    held: bool,
     /// Host master volume (engine-only; retail has no equivalent): the
     /// finished frame, XA included, is scaled by this after the downmix.
     /// `1.0` (the default) leaves the mix bit-identical - the level every
@@ -472,6 +479,7 @@ impl StreamResampler {
             switch_fade: None,
             downmix: false,
             muted: false,
+            held: false,
             master_gain: 1.0,
             prev: (0, 0),
             cur: (0, 0),
@@ -488,6 +496,9 @@ impl StreamResampler {
     /// The `master_fade` multiplier is applied to the SPU contribution only
     /// (not XA) so BGM cross-fades don't interrupt ambient / dialogue audio.
     pub fn next_frame(&mut self) -> (i16, i16) {
+        if self.held {
+            return (0, 0);
+        }
         // Advance the SPU as many ticks as needed to push `phase` into [0,1).
         while self.phase >= 1.0 {
             // Advance fade one step per SPU tick.
@@ -1299,6 +1310,32 @@ mod tests {
         }
         assert!(saw_b, "the new clip plays");
         assert!(!saw_a, "the old clip stopped on the request");
+    }
+
+    // --- host hold ---
+
+    /// The hold renders silence and moves nothing: on release the stream
+    /// carries on from the cursor it stopped at.
+    #[test]
+    fn the_hold_silences_and_freezes_every_producer() {
+        let mut r = StreamResampler::new(SPU_INTERNAL_RATE);
+        r.xa = Some(make_mono_xa(SPU_INTERNAL_RATE, vec![5000i16; 4096], true));
+        for _ in 0..50 {
+            r.next_frame();
+        }
+        let before = r.xa.as_ref().expect("stream").cursor;
+        r.held = true;
+        for _ in 0..500 {
+            assert_eq!(r.next_frame(), (0, 0), "held render must be zeros");
+        }
+        assert_eq!(
+            r.xa.as_ref().expect("stream").cursor,
+            before,
+            "nothing advanced"
+        );
+        r.held = false;
+        let (l, _) = r.next_frame();
+        assert!((l - 5000).abs() < 50, "resumes at the stream's level: {l}");
     }
 
     // --- master mute gate ---

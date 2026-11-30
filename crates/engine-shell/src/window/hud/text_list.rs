@@ -381,117 +381,46 @@ impl PlayWindowApp {
         // for: `F1` toggles at runtime and `LEGAIA_DIAG_HUD` starts them on.
         // Everything below this block is game surface and is NOT gated.
         if self.diag_rows {
+            // The rows both hosts show (`legaia_engine_session::diag_rows`):
+            // the page's Diagnostics bar is the same lines.
+            use legaia_engine_session::diag_rows::{self, DiagAudio, DiagSnapshot};
+            let world = &self.session.host.world;
             let scene_name = self
                 .session
                 .host
                 .scene
                 .as_ref()
                 .map(|s| s.name.as_str())
-                .unwrap_or("(none)");
-            let line1 = format!(
-                "scene {}  frame {}  meshes {}",
-                scene_name,
-                self.session.host.world.frame,
-                self.meshes.len()
-            );
+                .unwrap_or("");
+            let host = format!("meshes {}", self.meshes.len());
+            let rows = diag_rows::diag_rows(&DiagSnapshot {
+                scene: scene_name,
+                mode: world.mode,
+                frame: world.frame,
+                player: diag_rows::player_of(world),
+                host: &host,
+                audio: if self.session.audio.is_none() {
+                    DiagAudio::Off
+                } else if self.options_state.muted {
+                    DiagAudio::Muted
+                } else {
+                    DiagAudio::On
+                },
+                bgm: self.session.bgm.as_ref().and_then(|b| b.last_started),
+                enhanced_lighting: self.dynamic_lighting,
+                options: &self.options_state,
+                world_map: diag_rows::world_map_of(world),
+            });
             // The party readout is game surface and keeps its seat; the
             // rows take the other end of the window while it is up.
             let y0 = diag_rows_top(self.field_party_hud_row(), h);
-            let layout1 = self.font.layout_ascii(&line1);
-            out.extend(text_draws_for(&layout1, (8, y0), white));
-            let audio_str = if self.session.audio.is_none() {
-                "no audio"
-            } else if self.options_state.muted {
-                "audio MUTED (F2)"
-            } else {
-                "audio on (F2 mutes)"
-            };
-            // Human-readable name for the playing track: global-pool ids join
-            // the music_01 bank / debug sound-test order the curated
-            // `legaia_gamedata` music table is keyed on.
-            let bgm_str = self
-                .session
-                .bgm
-                .as_ref()
-                .and_then(|b| b.last_started)
-                .map(
-                    |id| match legaia_engine_system::music_labels::label_for_bgm_id(id) {
-                        Some(label) => format!("  bgm {id}: {label}"),
-                        None => format!("  bgm {id}"),
-                    },
-                )
-                .unwrap_or_default();
-            // Dynamic-lighting enhancement state (opt-in, non-retail; `I`
-            // toggles; `Y` toggles the point-light/shadow sub-layer).
-            let light_str = if self.dynamic_lighting {
-                format!(
-                    "  light {} {} (I/F8){}",
-                    self.options_state.lighting_time_of_day,
-                    if self.options_state.light_shadows {
-                        "+shadows"
-                    } else {
-                        ""
-                    },
-                    if self.options_state.light_shadows {
-                        ""
-                    } else {
-                        " shadows off (Y)"
-                    }
-                )
-            } else {
-                String::new()
-            };
-            // Camera-distance preset (`T` cycles) + precise-movement toggle
-            // (`R`) - the compass/zoom state, appended to the status line.
-            // Free-angle movement is default-on; flag the non-default state.
-            let cam_str = format!("  cam {} (T)", self.session.camera.distance.label());
-            let precise_str = if self.options_state.precise_movement {
-                ""
-            } else {
-                "  precise-move off (R)"
-            };
-            // Camera-occlusion fade is default-on; flag the non-default state
-            // (`F4` toggles) so a "why is the wall solid again" session sees it.
-            let occl_str = if self.options_state.occlusion_fade {
-                ""
-            } else {
-                "  occl-fade off (F4)"
-            };
-            // Volumetric ground fog is default-off while it matures (`F9`
-            // toggles); flag it when it is on.
-            let fog_str = if self.options_state.volumetric_fog {
-                "  ground-fog on (F9)"
-            } else {
-                ""
-            };
-            let line2 = format!(
-                "t {:.1}s  {}{}{}{}{}{}{}  arrows=dpad Z=X drag=orbit",
-                self.win.elapsed_secs(),
-                audio_str,
-                bgm_str,
-                light_str,
-                cam_str,
-                precise_str,
-                occl_str,
-                fog_str
-            );
-            let layout2 = self.font.layout_ascii(&line2);
-            out.extend(text_draws_for(&layout2, (8, y0 + DIAG_ROW_PITCH), dim));
-            if let Some(ctrl) = &self.session.host.world.world_map.ctrl {
-                let mode_str = if ctrl.is_top_view() {
-                    "top-view"
-                } else {
-                    "walk"
-                };
-                let line3 = format!(
-                    "world-map {} | cam ({},{}) az {} zoom {}",
-                    mode_str, ctrl.camera_x, ctrl.camera_z, ctrl.azimuth, ctrl.zoom
-                );
-                let layout3 = self.font.layout_ascii(&line3);
+            for (i, row) in rows.iter().enumerate() {
+                let layout = self.font.layout_ascii(row);
+                let ink = if i == 1 { dim } else { white };
                 out.extend(text_draws_for(
-                    &layout3,
-                    (8, y0 + 2 * DIAG_ROW_PITCH),
-                    white,
+                    &layout,
+                    (8, y0 + i as i32 * DIAG_ROW_PITCH),
+                    ink,
                 ));
             }
         }

@@ -156,6 +156,17 @@ impl LegaiaRuntime {
         }
     }
 
+    /// *Pause when not focused*: hold the audio output with the view's
+    /// ticks (`AudioSink::set_held`, the native window's
+    /// `hold_audio_for_focus`), so the music stops with the game and picks
+    /// up on the same sample. No-op with audio down.
+    #[cfg(target_arch = "wasm32")]
+    pub fn play_set_focus_held(&self, held: bool) {
+        if let Some(out) = self.audio_out.as_ref() {
+            legaia_engine_audio::AudioSink::set_held(out.as_ref(), held);
+        }
+    }
+
     /// The output's path, queue and latencies as JSON, `null` with audio down
     /// ([`legaia_engine_audio::WebAudioOut::stats_json`]).
     #[cfg(target_arch = "wasm32")]

@@ -35,6 +35,7 @@ pub mod battle_intro;
 pub mod battle_presentation;
 pub mod battle_stage;
 pub mod battle_vram;
+pub mod diag_rows;
 pub mod front_end;
 pub mod host_trace;
 pub mod hotkeys;
