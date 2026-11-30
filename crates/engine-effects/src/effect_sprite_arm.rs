@@ -162,7 +162,8 @@ pub fn sprite_arm_draw_row(
         world_pos: [s.world_x as f32, s.world_y as f32, s.world_z as f32],
         rot: crate::effect_ribbon::node_rotation(s),
         flags_52: s.field_52,
-        single_sided: !legaia_render_kernels::sprite_arm::ColourWord::of(s).double_sided,
+        single_sided: !legaia_render_kernels::sprite_arm::ColourWord::of(s).double_sided
+            && crate::part_shatter::part_shatter_word(s) == 0,
         tessellated: sprite_arm_tessellated(s)
             && crate::part_shatter::part_shatter_word(s) == 0
             && s.field_42 == 0,
@@ -173,6 +174,7 @@ pub fn sprite_arm_draw_row(
         object_effect_kind: s.field_42,
         object_effect_scale: f32::from(s.field_72) / 4096.0,
         near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
+        shattered: crate::part_shatter::part_shatter_word(s) != 0,
     })
 }
 

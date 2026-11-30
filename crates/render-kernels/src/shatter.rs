@@ -49,6 +49,29 @@ const SWEEP: u32 = FLAG_SWEEP_X | FLAG_SWEEP_Y | FLAG_SWEEP_Z;
 /// `NCLIP` between, so both sides of every triangle draw.
 pub const SHATTER_NCLIP: u32 = 0;
 
+/// The depth window every shard passes before it links: `FUN_80029DD8` runs
+/// `AVSZ3` over the triangle's three `SZ`, stores `OTZ` (`swc2 $7` at
+/// `0x8002A4D0`) and skips the packet unless `OTZ - 0xA1 < 0x3F5F` unsigned
+/// (`0x8002A4DC..0x8002A4E4`), i.e. `0xA1 <= OTZ < 0x4000`. The plain
+/// dispatcher's near floor is `0x10`; a shard is cut far sooner.
+pub const SHATTER_OTZ_WINDOW: std::ops::Range<i32> = 0xA1..0x4000;
+
+/// `ZSF3` while the shatter path runs. Nothing on it stages one: the per-prim
+/// dispatcher sets `0x555 >> s` on entry and restores the saved word on exit
+/// (`0x80043554..0x8004357C`), and the word it restores reads `0x155` in the
+/// GTE control file of every catalogued battle and field state.
+pub const SHATTER_ZSF3: i64 = 0x155;
+
+/// Whether a shard whose corners sit at GTE depths `sz` links: [`SHATTER_ZSF3`]
+/// times their sum, `>> 12`, inside [`SHATTER_OTZ_WINDOW`]. Each `SZ` is the
+/// GTE's, saturated to `0..=0xFFFF`.
+///
+/// REF: FUN_80029DD8
+pub fn shard_in_depth_window(sz: [i32; 3]) -> bool {
+    let sum: i64 = sz.iter().map(|&z| i64::from(z.clamp(0, 0xFFFF))).sum();
+    SHATTER_OTZ_WINDOW.contains(&(((SHATTER_ZSF3 * sum) >> 12) as i32))
+}
+
 /// One row of the deformation table at `0x8007BE60` (12-byte stride): the
 /// three halfwords of the burst offset `off`, the sweep front halfword `h3`
 /// and the flag word. The field's op `43 07` writes it; the battle rows read
@@ -467,6 +490,19 @@ mod tests {
     use super::*;
 
     const TRI: [[i16; 3]; 3] = [[300, 0, 0], [0, 300, 0], [0, 0, 300]];
+
+    /// `OTZ = 0x155 * sum >> 12` must reach `0xA1`: a shard whose mean depth
+    /// is under about `645` is skipped, where the dispatcher keeps anything
+    /// past `64` in battle; the far edge is `OTZ = 0x4000`, past `SZ`'s own
+    /// saturation for a three-corner sum.
+    #[test]
+    fn a_shard_links_only_inside_the_depth_window() {
+        assert!(!shard_in_depth_window([644, 644, 644]));
+        assert!(shard_in_depth_window([645, 645, 645]));
+        assert!(!shard_in_depth_window([0, 0, 1900]));
+        assert!(shard_in_depth_window([0xFFFF; 3]));
+        assert!(!shard_in_depth_window([-50, -50, -50]));
+    }
 
     fn row(flags: u32) -> ShatterRow {
         ShatterRow {

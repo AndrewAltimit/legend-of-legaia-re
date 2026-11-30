@@ -144,6 +144,7 @@ pub fn battle_ground_shadow(
         object_effect_scale: 1.0,
         // Not a move-VM node: the body draw has no node near reject.
         near_reject_depth: None,
+        shattered: false,
     })
 }
 

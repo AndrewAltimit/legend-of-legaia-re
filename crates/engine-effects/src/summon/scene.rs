@@ -537,6 +537,7 @@ impl SummonScene {
                     colour: legaia_render_kernels::sprite_arm::ColourWord::of(s),
                     shatter: crate::part_shatter::part_shatter_word(s),
                     shatter_row: row_of(s.face_rotation),
+                    shatter_sweep: None,
                 }
             })
             .collect()
@@ -587,6 +588,7 @@ impl SummonScene {
                     object_effect_kind: s.field_42,
                     object_effect_scale: f32::from(s.field_72) / 4096.0,
                     near_reject_depth: crate::effect_ribbon::node_near_reject_depth(s),
+                    shattered: crate::part_shatter::part_shatter_word(s) != 0,
                 })
             })
             .collect()

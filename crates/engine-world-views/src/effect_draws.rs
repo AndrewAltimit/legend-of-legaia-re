@@ -240,6 +240,75 @@ pub fn retail_front_faces(mesh: &mut legaia_tmd::mesh::VramMesh, mvp: &[f32; 16]
     mesh.indices = keep;
 }
 
+/// The sweep frame of a battle part's shatter: its GTE matrix under the
+/// frame's camera - the battle world scale, the camera's `Rx(pitch) *
+/// Ry(yaw)` ([`crate::battle_draws::battle_shatter_view`] with no facing),
+/// the node's `Rx * Ry * Rz` (`FUN_80026988`'s order, [`part_rotation`] in
+/// retail's frame) and its render scale `+0x72` - measured from the node's
+/// origin, which is where its view translation `+0x2C..+0x34` stands
+/// (`0x8002A000`). Palma's crystal (PROT 0928 `0x801F9260`) breaks on row 1,
+/// flags `0xC` (sweep along view Y, shrink) with `h3 = -0x600`: measured along
+/// its own axes most of it fell past the front at once and burst across the
+/// screen, where retail's front climbs the crystal from below. `None` for a
+/// camera-relative node (`+0x52 & 0x780`), which keeps its own axes.
+pub fn part_shatter_sweep(
+    world: &World,
+    draw: &SummonPartDraw,
+) -> Option<legaia_render_kernels::shatter::SweepFrame> {
+    if draw.flags_52 & 0x780 != 0 {
+        return None;
+    }
+    let pose = world.battle_draw_pose();
+    let view = crate::battle_draws::battle_shatter_view(
+        world,
+        usize::MAX,
+        Some(&pose),
+        legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+    );
+    let r = part_rotation(draw.rot, false);
+    let k = f32::from(draw.scale) / 4096.0;
+    let mut m = [[0i16; 3]; 3];
+    for (row, out) in m.iter_mut().enumerate() {
+        for (c, e) in out.iter_mut().enumerate() {
+            // `part_rotation` is column-major: element (k, c) at `c * 4 + k`.
+            let x: f32 = (0..3).map(|j| view[row][j] * r[c * 4 + j]).sum();
+            *e = (x * k * 4096.0).round().clamp(-32768.0, 32767.0) as i16;
+        }
+    }
+    Some(legaia_render_kernels::shatter::SweepFrame {
+        rot: legaia_render_kernels::gte::GteMat3 { m },
+        tr: [0; 3],
+        node_t: [0; 3],
+    })
+}
+
+/// Drop the shards of a shattered battle part that `FUN_80029DD8`'s depth
+/// window skips ([`legaia_render_kernels::shatter::shard_in_depth_window`]):
+/// each triangle's corners through `mvp` (the part's local-to-clip matrix,
+/// whose `w` is the GTE's `SZ` in battle).
+fn shards_in_depth_window(mesh: &mut legaia_tmd::mesh::VramMesh, mvp: &[f32; 16]) {
+    shards_in_window_by(mesh, |p| {
+        mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15]
+    });
+}
+
+/// [`shards_in_depth_window`] with each local corner's view depth from `depth`.
+fn shards_in_window_by(mesh: &mut legaia_tmd::mesh::VramMesh, depth: impl Fn([f32; 3]) -> f32) {
+    let sz = |i: u32| -> i32 {
+        legaia_render_kernels::prim_near_reject::screen_z(depth(mesh.positions[i as usize]))
+    };
+    let keep: Vec<u32> = mesh
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|t| legaia_render_kernels::shatter::shard_in_depth_window(t.map(sz)))
+        .flatten()
+        .copied()
+        .collect();
+    mesh.indices = keep;
+}
+
 /// The local-space mesh a summon / move-FX part draws under the camera `cam`
 /// (column-major, the draw frame to clip space; the part's own matrix is
 /// [`FxPartModel::model`]), the faces retail's leaves reject already gone.
@@ -266,6 +335,16 @@ pub fn part_seen_mesh(
         return world.part_draw_vram_mesh(&p.draw);
     };
     let mvp = mat4_mul(cam, &p.model);
+    // A shattering part leaves the prim dispatcher for `FUN_80029DD8`, which
+    // measures a sweep row's front along a view axis, runs no `NCLIP` and
+    // drops every shard outside its own depth window.
+    if world.mode == SceneMode::Battle && p.draw.shatter != 0 {
+        let mut draw = p.draw;
+        draw.shatter_sweep = part_shatter_sweep(world, &draw);
+        let mut m = world.part_draw_vram_mesh(&draw)?;
+        shards_in_depth_window(&mut m, &mvp);
+        return Some(m);
+    }
     if world.mode == SceneMode::Battle && p.draw.colour.split_quads && p.draw.shatter == 0 {
         let h = legaia_engine_field::camera_frame::BATTLE_GTE_H;
         let view = legaia_render_kernels::prim_near_reject::QuadView {
@@ -524,6 +603,21 @@ fn effect_model_draws_at(
                 rb.mesh = far_arm_node_mesh(world, &rb, &model, part_cam, battle);
                 // The arm has run its own winding test on the quad.
                 rb.single_sided = false;
+            }
+            // A shattering node's shards outside `FUN_80029DD8`'s depth
+            // window (`shard_in_depth_window`), each corner's depth its view
+            // depth under retail's camera.
+            if battle
+                && rb.shattered
+                && rb.flags_52 & 0x780 == 0
+                && let Some(cam) = part_cam
+            {
+                shards_in_window_by(&mut rb.mesh, |p| {
+                    let d = std::array::from_fn(|i| {
+                        model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
+                    });
+                    cam.eye_point(d, battle)[2]
+                });
             }
             if let Some(cam) = wash_cam {
                 drop_far_bucket_quads(&mut rb.mesh, |p| {

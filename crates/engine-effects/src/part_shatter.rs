@@ -54,11 +54,23 @@ pub fn shatter_part_mesh(mesh: &VramMesh, value: i16) -> Option<VramMesh> {
 /// part's `+0x6D` names (`0x8001B538..0x8001B564` reads it for the draw
 /// word's flag half; the renderer adds its offset to every vertex).
 pub fn shatter_part_mesh_row(mesh: &VramMesh, value: i16, row: ShatterRow) -> Option<VramMesh> {
+    shatter_part_mesh_swept(mesh, value, row, SweepFrame::MODEL)
+}
+
+/// [`shatter_part_mesh_row`] with the sweep measured in `sweep`: a sweep row
+/// (flags `0x80000` / `0x100000` / `0x200000`) moves its front along a
+/// **view** axis, measured through the part's own GTE matrix
+/// (`0x8002A000`), so a host that knows the camera hands that frame;
+/// [`SweepFrame::MODEL`] measures along the part's own axes.
+pub fn shatter_part_mesh_swept(
+    mesh: &VramMesh,
+    value: i16,
+    row: ShatterRow,
+    sweep: SweepFrame,
+) -> Option<VramMesh> {
     let input = ShatterInput::new(value, row)?;
     let ids = vec![0u32; mesh.positions.len()];
-    Some(shatter_vram_mesh(mesh, &ids, &input, &[], false, |_| {
-        SweepFrame::MODEL
-    }))
+    Some(shatter_vram_mesh(mesh, &ids, &input, &[], false, |_| sweep))
 }
 
 /// The shatter word a part's model draw takes: its `+0x7A`, or zero while
