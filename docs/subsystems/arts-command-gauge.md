@@ -532,7 +532,7 @@ Costs come from the equipped set at scene entry ([above](#reading-it)) into `Wor
 | direction command | the `+0x74` byte | the `+0x74` byte, per equipped set |
 | ending entry | auto-end, **or** confirm mask | same |
 | cancel, buffer typed | clears the entry, refunds the pool | same |
-| cancel, buffer empty | leaves to `0x78` / `0x28` | leaves to the command menu |
+| cancel, buffer empty | leaves to `0x78` / `0x28` | same (`World::return_to_battle_command`) |
 | art body | paid from **Spirit** `+0x170`, in the cleanup arm | same |
 | target | the `0x5A` cursor after the entry (Left / Right walk `+0x1DD` through `FUN_801D8D00`, `0x801D21D4..0x801D2268`) | the target picker, raised on the member's `+0x1DD` the frame the entry ends |
 

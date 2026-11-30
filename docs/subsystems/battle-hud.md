@@ -978,18 +978,88 @@ already kept.
 The differential `arts_entry_build::every_steps_records_glide_as_the_port_moves_them`
 runs each step whole through the tail with the spawner and the glide
 registration live, then the stepper pass by pass at frame step `1`: every
-record of the 48 steps it can drive matches `record_motion` on all seventeen
-passes, and the HUD's read off a stepped `BattleState` matches retail's actor
-on every pass for every record not re-seated at its spawn end. Steps `0x21`
-and `0x24` raise the commit log's rows off the members' live records
-(records `0x67` up) and are not driven in isolation.
+record of all fifty steps matches `record_motion` on all seventeen passes, and
+the HUD's read off a stepped `BattleState` matches retail's actor on every pass
+for every record not re-seated at its spawn end. Steps `0x21` and `0x24` walk
+the member cursor back a member (`FUN_801D32BC(1)`: the previous seat with HP
+`+0x14C` and no `+0x16E & 0xF84` status, `ctx[+0x1F] - 1`) and raise the
+logged members' launched rows (`0x2E + i` for `i < 3 * ctx[+0x1F]`,
+`0x801D5570` / `0x801D56A0`), so the differential seats two members logged and
+the cursor on the third; on a zeroed context the walk leaves the count at
+`0xFF` and the raise runs into records the SCUS image never initialises.
 
-Not drawn yet: the chosen arm's chip on its way back from the trail to the
-ring (`0C/1`, `0D/1`, `0E/1` in steps 6, 8, `0xA`, `0x2B`, `0x31`, which draw
-that arm at rest), the item and magic windows leaving for the ring (steps 6
-and 8 close the window model first) and the magic window leaving for its
-target steps, the flee confirm's `Run` tab walking back (`04/1`, step 4), and
-the target steps' name plates.
+The case code re-seats these records before the tail spawns them, and the
+port draws each from the same seats:
+
+- The chosen arm's chip on the trail (`0x0C` / `0x0D` / `0x0E`) lands at
+  `width(name) + 0x54`, written into its seat B by steps 5 / 7 (`0x0C`,
+  `0x0E`) and 9 / `0x2A` / `0x2C` (`0x0D`) and by no later step, so a step that
+  sends it back (`0C/1`, `0D/1`, `0E/1` in steps 6, 8, `0xA`, `0x2B`, `0x31`)
+  raises it there and glides it onto the arm's ring seat, standing in for the
+  arm the step leaves out (`battle_trail_return_offset`).
+- A target step's name plate: the item steps (`0x12`, `0x16`, `0x1D`,
+  `0x801D4138`) and the spell steps (`0x19`, `0x1B`, `0x1F`, `0x801D42F0`)
+  stage the item's or spell's name into records `0x3B` / `0x3C` (spell `0`'s
+  name from `0x65` up) with its measure as their width, give both the trail's
+  `x`, seat `0x3B` on the window's hand row (`*(0x8007BB64)` /
+  `*(0x8007BB68)`, `(174, 45)` on row 0) and land the arm's tab copy (`0x33` /
+  `0x32`, `FUN_801D5718`) on the trail with seat B at `y = -24`. So the open
+  flies the name from the hand onto the trail while the arm's tab leaves off
+  the top, and the cancel (`0x13`, `0x17`, `0x1E`; `0x1A`, `0x1C`) brings the
+  tab back down and sends the name off the top (`3C/0`). Port:
+  `battle_third_tab_glide`, the cancel's name `BattleState::target_step_pick`.
+
+A step's records that leave with the surface draw on their way off: the item
+and magic windows under the ring (steps 6 / 8, from
+`BattleState::item_menu_closing` / `spell_menu_closing`, the window as it stood
+before the cancel), the magic window under its target steps (`18/1 19/1 1F/1
+64/1`), the target-select plaque on a cancel (`29/1`, back to the seat it slid
+in from, `BattleHud::sync_target_select_leaving`).
+
+Not drawn as retail yet: the flee confirm's `Run` tab walking back (`04/1`,
+step 4) is drawn as the round prompt's `Run` chip on its blue plate, where
+record `0x04` keeps the tab's frame style `2`; the logged members' launched
+rows steps `0x21` / `0x24` raise (`0x2E..`) are the commit log's own launch.
+
+#### The leaving arm stores the flow byte on its own pass
+
+Every arm that leaves a command surface for the ring or the attack-mode
+prompt stores `ctx[+0x06]` and runs its sub-draw step in one go: the target
+cursor's commit walking on to the next member (step `0x0E`), the item and
+magic windows' cancels (`6` / `8`), the arts entry's empty cancel (`0xA` /
+`0x2F`). The step's records spawn at `elapsed = 0` on that pass, the stepper
+moves them from the next, and the menu SM reads no press until they land.
+
+The empty cancel's target is the option word's: under `Select`
+(`_DAT_800846C4 == 0`) it stores the attack-mode prompt `0x78` and runs step
+`0x2F`, under `Automatic` / `Command` the ring `0x28` and step `0xA`
+(`0x801D2178..0x801D21AC`).
+
+Port: `World::return_to_battle_command` reopens the surface and records the
+edge where the arm runs. Left to the ring's next tick, the edge after a commit
+fell on the first pass after the commit's own glide landed, where it ran a
+second step (`0x31`, the cursor's cancel): the next member's ring slid in
+twice and the pad stayed held sixteen vsyncs more. Grade `disassembly`.
+
+#### A film against retail
+
+`autorun_hud_glide_film.lua` drives a battle state from a pad schedule and
+writes, each vsync, the flow byte, the frame step and every live glide record
+(`ctx[+0x11B4 + 0xC*k]`: total, elapsed, target, start; the actor at
+`ctx[+0x1074 + 4*k]` and its drawn seat) beside a screenshot; `play-window`'s
+sweep writes the engine's step and glide clock beside each frame under
+`LEGAIA_DIAG_HUD_GLIDE=1`. A film of `gaza2_card_first_menu` through the ring,
+the item window and back, the attack prompt, the arts entry and its cancel,
+`Auto`'s cursor and back, the magic window, its all-allies target and back
+and the window back to the ring, each element tracked by template in both
+films and paired by elapsed, puts every tracked element where retail's stands
+at each elapsed both films reach.
+
+Two differences are the frame's, not the HUD's. Retail passes at step `3`
+there and the port's frame-cost model at `2`, so the films share every second
+or third position. And retail displays the frame it built two passes earlier:
+its frame at vsync `v` shows the glide table of `v - 6`, where the port draws
+the tick it ran, so retail's motion shows six vsyncs later on screen.
 
 #### The closing glides and the round boundary
 
