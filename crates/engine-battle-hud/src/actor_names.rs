@@ -87,7 +87,10 @@ pub fn battle_active_actor(world: &legaia_engine_core::world::World) -> Option<(
     // landed, the frame between the next actor taking the band and its seed
     // has no plaque. Drawn there, the next actor's plaque stood at its rest
     // seat for one battle frame and then left to glide back in from above
-    // the top edge, a flash at every turn handoff.
+    // the top edge, a flash at every turn handoff. A retail recording of
+    // map01's Gobu Gobu strike into the next monster's turn holds no plaque
+    // for twelve vsyncs between the old one sliding out and the new one
+    // sliding in.
     if battle_hud_phase(world) == BattleHudPhase::Action
         && world.mode == legaia_engine_mode::mode::SceneMode::Battle
         && world.battle.action_hud_wiped

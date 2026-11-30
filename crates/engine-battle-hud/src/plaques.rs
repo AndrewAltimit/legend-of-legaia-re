@@ -34,6 +34,17 @@ pub fn battle_readout_bar_slot(world: &legaia_engine_core::world::World) -> Opti
     if let Some(c) = action_hud_closing(world) {
         return c.bar.filter(|s| *s < pc);
     }
+    // ... and nothing once that glide has landed, until the next action's
+    // seed opens record 7 again: the teardown's wipe (`FUN_801D99BC` at
+    // `0x801E6170`) leaves only the closing glides. A retail recording of
+    // map01's Gobu Gobu strike into the next monster's turn shows the bar
+    // slide out, the band empty for four vsyncs, and the new bar rise.
+    if battle_hud_phase(world) == BattleHudPhase::Action
+        && world.mode == legaia_engine_mode::mode::SceneMode::Battle
+        && world.battle.action_hud_wiped
+    {
+        return None;
+    }
     match battle_hud_phase(world) {
         BattleHudPhase::CommandEntry => match battle_command_surface(world)? {
             // The attack-mode prompt's step `0x2A` keeps the bar (`07/3`).
