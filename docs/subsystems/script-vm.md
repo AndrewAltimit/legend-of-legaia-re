@@ -488,7 +488,7 @@ boxes cover the probe point the later actor in list 2 (`_DAT_8007C354`)
 answers; a dump of that list holds the player, then the partition-1
 placements in the spawner's index order, then the partition-0 objects, with a
 placement a script seats later linked at the tail
-(`World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
+([`autorun_actor_list_order.lua`](../../scripts/pcsx-redux/autorun_actor_list_order.lua); `World::field_interact_probe_hit` ranks by placement index). The touch post `FUN_801D5B5C`
 (`0x801D5BB0..0x801D5BBC`) then ORs `0x100` into that actor's `+0x10`
 unconditionally, and the context runner `FUN_80039B7C` steps the record from
 `+0x9E` until its `0x21` stop. A capture agrees: in `retock_field_card_boot`
