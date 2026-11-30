@@ -2633,6 +2633,7 @@
    "scope": "The shop / prize-exchange / inn / banner screens both play hosts draw: projects engine-core state into engine-ui builders once (<code>shop_overlay_frame</code>); hosts keep only input assembly, stage scale and upload.",
    "dependents": [
     "engine-shell",
+    "parity",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-screens/README.md"
@@ -3116,6 +3117,7 @@
     "engine-screens",
     "engine-session",
     "engine-shell",
+    "parity",
     "web-play",
     "web-viewer"
    ],
@@ -3804,10 +3806,12 @@
     "engine-save-state",
     "engine-scene",
     "engine-scene-host",
+    "engine-screens",
     "engine-session",
     "engine-system",
     "engine-ui",
     "engine-vm",
+    "engine-world-views",
     "game-tables",
     "iso",
     "mdec",
@@ -3827,7 +3831,6 @@
    "dev_deps": [
     "arts-patch",
     "disc-patch",
-    "engine-world-views",
     "lzs",
     "patcher",
     "randomizer",
