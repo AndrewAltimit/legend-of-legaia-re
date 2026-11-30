@@ -450,7 +450,7 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     {
         world.battle.cue_clut_seed = Some(x);
     }
-    // `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate[,..]` (lane A
+    // `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate[:pc:wait:l88:l8a:c8c:c8e:lead[:texels..]][,..]` (lane A
     // harness seat): the HSV cyclers the retail state holds mid-cycle
     // (`BattleState::stage_cycler_seeds`).
     if let Ok(v) = std::env::var("LEGAIA_SEAT_STAGE_CYCLERS") {
@@ -458,14 +458,25 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             .split(',')
             .filter_map(|t| {
                 let n: Vec<i32> = t.split(':').filter_map(|f| f.trim().parse().ok()).collect();
-                (n.len() == 11).then(
-                    || legaia_engine_battle_loop::battle_state::StageCyclerSeed {
-                        rect: [n[0] as u16, n[1] as u16, n[2] as u16, n[3] as u16],
-                        hsv: [n[4] as i16, n[5] as i16, n[6] as i16],
-                        rates: [n[7] as i16, n[8] as i16, n[9] as i16],
-                        gate: n[10],
-                    },
-                )
+                use legaia_engine_battle_loop::battle_state::{StageCyclerSeed, StageCyclerVm};
+                // `..:gate[:pc:wait:l88:l8a:c8c:c8e:lead[:texels..]]`: the
+                // part's VM position, the retail vsyncs from the state to
+                // the cast begin (`-1` none) and its inline capture.
+                let full = n.len() >= 18;
+                (n.len() == 11 || full).then(|| StageCyclerSeed {
+                    rect: [n[0] as u16, n[1] as u16, n[2] as u16, n[3] as u16],
+                    hsv: [n[4] as i16, n[5] as i16, n[6] as i16],
+                    rates: [n[7] as i16, n[8] as i16, n[9] as i16],
+                    gate: n[10],
+                    vm: full.then(|| StageCyclerVm {
+                        pc: n[11] as i16,
+                        wait: n[12] as i16,
+                        loop_pcs: [n[13] as u16, n[14] as u16],
+                        loop_counts: [n[15] as u16, n[16] as u16],
+                    }),
+                    lead_vsyncs: full.then_some(n[17]).filter(|&l| l >= 0).map(|l| l as u32),
+                    capture: n.iter().skip(18).map(|&t| t as u16).collect(),
+                })
             })
             .collect();
     }

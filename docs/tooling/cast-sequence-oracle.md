@@ -168,7 +168,7 @@ Flags worth knowing:
 | `--save-inject` | Retail: keep the whole emulator state one vsync past the inject (`retail/state_inject.rawsstate`), a pre-cast state that replays the cast on the fast core with a plain `--caster` |
 | `LEGAIA_SEAT_DRIVE_SEEK=<vsyncs>` (engine child) | Every seek of the cast drive takes this many vsyncs in place of the modelled law; the driver passes `2` ([the drive seek seat](#the-drive-seek-seat)) |
 | `LEGAIA_SEAT_CREATURE_RESTAGE=1` (engine child) | The state's bare creature seat holds a stage bump an earlier cast of its battle left (`+0x1DC` bit 0 of seat 7), which the next creature's first tick commits on ([the golem's rate](../subsystems/cast-module.md#prot-0964-element-change-rogue-wind--thunder--flame)). The driver reads the byte off the recording's state and sets it; the replay's fresh fight has played no such cast |
-| `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate[,..]` (engine child) | The mode-3 HSV cyclers the state holds armed: rect `+0xA0` / `+0xA4`, adds `+0x90..+0x94`, rates `+0x96..+0x9A`, gate `+0x9C`, read off the nine move-VM lists at `0x8007C34C`. The replay's fresh fight seats a stage's cyclers at the cycle's start, so each seed overwrites its matching part on that part's first armed pass (Doomsday's backdrop row 479) |
+| `LEGAIA_SEAT_STAGE_CYCLERS=x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels][,..]` (engine child) | The mode-3 HSV cyclers the state holds armed, read off the nine move-VM lists at `0x8007C34C`: rect, adds, rates, gate, the program's place, the vsyncs to the cast begin and the inline capture ([Doomsday's backdrop](#a-low-part-shared-by-many-films-is-the-steps)) |
 | `LEGAIA_SEAT_SEED_MP_UNPAID=1` (engine child) | The seeded cast has not paid its MP: the seed credits no price back, and the `0x28` debit wraps on the state's MP as retail's does ([below](#the-casters-mp)). The driver sets it on every non-physical film |
 | `LEGAIA_SEAT_SIDEBAND_SEEK=<vsyncs>` (engine child) | The recording drive's seek into the first `summon.dat` slot; the driver passes `0` ([the side-band read](#the-side-band-reads-seek)), `--engine-env` overrides it |
 | `LEGAIA_CAST_SEQ_EXE=<path>` (environment) | Score another `legaia-engine` build (a before / after pair) without rebuilding the tree's |
@@ -2650,20 +2650,35 @@ causes were found this way: the Spirit / Item band's exit framing
 `DAMAGE` cluster's open two battle frames after a cast's hit
 ([battle-hud](../subsystems/battle-hud.md)).
 
-Doomsday's arena backdrop is a harness seat's, not the port's. The evolved Cort's stage
-hue-walks its flame streaks through a mode-3 cycler on CLUT row `479` (`x = 32`, a
-`16 x 1` rect captured inline at `+0xAC`), whose program flips the H and V rates between
-`4` and `260` on a loop. `LEGAIA_SEAT_STAGE_CYCLERS` seats the adds and rates the state
-holds (`20`, `-32`, gate `762`) but not the program's place in its loop (PC `25`, wait
-`24`, the `0x18` loop saved at `11`), and it lands on the replay's first armed pass, at the
-fresh fight's start rather than `87` vsyncs before the inject as the state stands. The
-program then flips the rates on its own clock and the adds run off the triangle: the row
-stays `0x8000` from the cast's first frame and every Doomsday frame draws the arena black
-where retail's streaks are green and blue (`0x28` and every capture phase). Seating the
-program's position too keeps the walk on the triangle but on the replay's phase (cyan where
-retail's is green), which scores lower than black (`.950` against `.965` on retail's steps):
-the seat has to land at the state's instant in the replay's time, which the harness has no
-hook for.
+Doomsday's arena backdrop is seated on retail's clock. The evolved Cort's stage hue-walks
+its flame streaks through a mode-3 cycler on CLUT row `479` (`x = 32`, a `16 x 1` rect
+whose op-`0x2C` capture sits inline at `+0xAC`), whose program flips the H and V rates
+between `4` and `260` on a loop. `LEGAIA_SEAT_STAGE_CYCLERS` carries, per cycler, the adds,
+rates and gate the state holds (`20`, `-32`, gate `762`), the program's place in its loop
+(PC `25`, wait `24`, the `0x18` loop saved at `11` with its counter), the inline capture,
+and the recording's vsyncs from the state to the cast begin (`93`). The seat lands on the
+replay's first armed pass, at the fresh fight's start, and that pass does not integrate the
+seated adds again; the part's own program runs on from there, its state is kept once it has
+run the `93` vsyncs (the nearer end of the pass that spans them), and the cast begin puts
+it back (`StageCyclerTrack`). Without the program's place the replay's program flipped the
+rates on its own clock, the adds ran off the triangle and the row stayed `0x8000`: every
+Doomsday frame drew the arena black.
+
+Seated so, the walk stands on retail's through the film: the hue the parts probe reads off
+retail's part on entering each capture phase (`68`, `68`, `196`, `64`, `224`, `224`, `40`,
+`52`, `52`, `36`, `36`, `252` for phases `1` to `12`) and the engine's (`56`, `92`, `188`,
+`88`, `192`, `192`, `40`, `36`, `36`, `44`, `44`, `232`) part by about a pass, both holding
+still through phase `5` and from phase `8`. The state's row recoloured at its own adds
+reproduces the state's VRAM halfword for halfword, so the capture and the kernel are
+retail's. The film still scores below the black arena (`.965` to `.961` on retail's steps,
+plain `.9485` to `.941`; B4 plain `.9719` to `.971`): with the right colours drawn, the
+engine's streaks light wider and brighter than retail's (yellow-green highlights where
+retail's are dark), a draw difference of the stage's backdrop the seat does not reach.
+
+The three kind-`5` parts retail spawns on the party at phase `12` (`0x801F5484`, at
+`(6, -359, 177)`, `(-291, -324, 50)`, `(296, -402, 195)`) are not missing: the engine spawns
+them in its action-FX scenes on the same pass with the same level ramp. The cast-scene part
+dump (`parts.csv`) does not list those scenes; `fxparts.csv` does.
 
 ## The step agreement table
 

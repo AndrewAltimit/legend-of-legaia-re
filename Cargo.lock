@@ -1936,6 +1936,7 @@ dependencies = [
  "legaia-engine-menus",
  "legaia-engine-mode",
  "legaia-engine-system",
+ "legaia-engine-vm",
  "legaia-game-tables",
  "legaia-overlay-images",
  "legaia-render-kernels",

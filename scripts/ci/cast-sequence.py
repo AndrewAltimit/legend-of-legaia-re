@@ -582,7 +582,8 @@ def state_creature_restage(out: Path) -> bool:
 
 def state_stage_cyclers(out: Path) -> str:
     """The mode-3 HSV cyclers the recording's state holds armed, as the
-    `LEGAIA_SEAT_STAGE_CYCLERS` list `x:y:w:h:H:S:V:rH:rS:rV:gate`: every
+    `LEGAIA_SEAT_STAGE_CYCLERS` list
+    `x:y:w:h:H:S:V:rH:rS:rV:gate:pc:wait:l88:l8a:c8c:c8e:lead[:texels]`: every
     part on the nine move-VM lists (`0x8007C34C`) whose tick is the part
     tick `FUN_80021DF4`, whose render mode `+0x5A` is `3` and whose gate
     `+0x9C` is up. The replay's fresh fight seats a stage's cyclers at the
@@ -592,6 +593,10 @@ def state_stage_cyclers(out: Path) -> str:
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return ""
+    try:
+        lead = int(read_kv(out / "retail" / "done.txt").get("cast", "-1"))
+    except ValueError:
+        lead = -1
 
     def s16(va: int) -> int:
         v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
@@ -606,6 +611,17 @@ def state_stage_cyclers(out: Path) -> str:
                 a0, a4 = ram_u32(ram, n + 0xA0), ram_u32(ram, n + 0xA4)
                 rect = (a0 & 0xFFFF, a0 >> 16, a4 & 0xFFFF, a4 >> 16)
                 vals = [s16(n + o) for o in (0x90, 0x92, 0x94, 0x96, 0x98, 0x9A, 0x9C)]
+                # The part's VM position (PC, wait, the loops' saved PCs and
+                # counters): the adds walk a triangle the program's own rate
+                # stores keep, and seated without it the walk runs off it
+                # (Doomsday's row 479 went black). Then the retail vsyncs to
+                # the cast begin, which the engine runs the part on to, and
+                # the capture a rect under 0x11 wide keeps inline at +0xAC.
+                vals += [s16(n + o) for o in (0x70, 0x54, 0x88, 0x8A, 0x8C, 0x8E)]
+                vals.append(lead)
+                if rect[2] < 0x11:
+                    vals += [int.from_bytes(ram[n - RAM_BASE + 0xAC + 2 * i:n - RAM_BASE + 0xAE + 2 * i], "little")
+                             for i in range(rect[2] * rect[3])]
                 seeds.append(":".join(str(v) for v in (*rect, *vals)))
             n = ram_u32(ram, n)
     return ",".join(seeds)

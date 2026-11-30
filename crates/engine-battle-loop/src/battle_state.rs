@@ -71,7 +71,7 @@ pub const INFLIGHT_GROUND_SLOTS: usize = 8;
 /// mode-3 HSV cycler a retail state holds live - its captured rect
 /// (`+0xA0` / `+0xA4`), its HSV adds (`+0x90` / `+0x92` / `+0x94`), their
 /// rates (`+0x96` / `+0x98` / `+0x9A`) and its gate counter (`+0x9C`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StageCyclerSeed {
     /// The captured rect `(x, y, w, h)` the seed matches a part on.
     pub rect: [u16; 4],
@@ -81,6 +81,52 @@ pub struct StageCyclerSeed {
     pub rates: [i16; 3],
     /// The gate counter.
     pub gate: i32,
+    /// The part's move-VM position beside the adds. The adds walk a
+    /// triangle whose rates the part's own program stores as it loops;
+    /// seated without its position, the replay's program flips the rates on
+    /// its own clock and the walk runs off the triangle (Doomsday's backdrop
+    /// row 479 ran to black). `None` keeps the replay's position.
+    pub vm: Option<StageCyclerVm>,
+    /// The texels the part's op `0x2C` captured when it armed (a rect under
+    /// `0x11` wide keeps them inline at `+0xAC`), the source every pass
+    /// recolours. Empty keeps the replay's own capture.
+    pub capture: Vec<u16>,
+    /// The retail vsyncs from the state's instant to the cast begin. The
+    /// seed is the state's, but it lands on the replay's first armed pass,
+    /// at the fresh fight's start: the part runs on from there, its state
+    /// this many vsyncs on is kept, and the cast begin puts it back
+    /// ([`StageCyclerTrack`]), so the cycler stands where retail's does at
+    /// the cast begin. `None` leaves the part to run on from the seat.
+    pub lead_vsyncs: Option<u32>,
+}
+
+/// The move-VM position a [`StageCyclerSeed`] carries: PC `+0x70`, wait
+/// `+0x54`, and the jump-back loops' saved PCs `+0x88` / `+0x8A` and
+/// counters `+0x8C` / `+0x8E`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StageCyclerVm {
+    /// `+0x70`, in halfwords.
+    pub pc: i16,
+    /// `+0x54`.
+    pub wait: i16,
+    /// `+0x88`, `+0x8A`.
+    pub loop_pcs: [u16; 2],
+    /// `+0x8C`, `+0x8E`.
+    pub loop_counts: [u16; 2],
+}
+
+/// A seated cycler's run from its seat to the cast begin (capture alignment,
+/// [`StageCyclerSeed::lead_vsyncs`]).
+#[derive(Debug, Clone)]
+pub struct StageCyclerTrack {
+    /// The part's captured rect.
+    pub rect: [u16; 4],
+    /// Vsyncs the part has run since the seat.
+    pub elapsed: u32,
+    /// The vsyncs retail's runs from the state to the cast begin.
+    pub lead: u32,
+    /// The part's state once [`Self::elapsed`] reached [`Self::lead`].
+    pub kept: Option<Box<legaia_engine_vm::move_vm::ActorState>>,
 }
 
 /// One op-`0x30` hand-back: the captured rect `(x, y, w, h)` and its texels,
@@ -605,6 +651,9 @@ pub struct BattleState {
     /// adds, rates and gate on its first armed pass and is consumed.
     /// Empty on every ordinary fight.
     pub stage_cycler_seeds: Vec<StageCyclerSeed>,
+    /// The seated cyclers still running toward their cast-begin state
+    /// ([`StageCyclerTrack`]). Empty on every ordinary fight.
+    pub stage_cycler_tracks: Vec<StageCyclerTrack>,
     /// Capture alignment: the roll a state past Element Change's arm 0
     /// accepted (`0x801C8FE4`), which the replay's arm 0 takes in place of its
     /// own. `None` on every ordinary fight.
@@ -1993,6 +2042,7 @@ impl BattleState {
             forced_monster_group: None,
             cue_clut_seed: None,
             stage_cycler_seeds: Vec::new(),
+            stage_cycler_tracks: Vec::new(),
             element_roll_seed: None,
             forced_monster_cast_at_prompt: false,
             forced_monster_ground: [None; INFLIGHT_GROUND_SLOTS],

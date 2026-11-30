@@ -256,7 +256,35 @@ impl World {
             [st.tween_src_x, st.tween_src_y, st.tween_src_z] = seed.hsv;
             [st.tween_scale_x, st.tween_scale_y, st.tween_scale_z] = seed.rates;
             st.field_9c = seed.gate;
+            if let Some(vm) = seed.vm {
+                st.pc = vm.pc;
+                st.wait_timer = vm.wait;
+                [st.field_88, st.field_8a] = vm.loop_pcs;
+                [st.field_8c, st.field_8e] = vm.loop_counts;
+            }
+            let d = st.keyframe_desc;
+            if !seed.capture.is_empty()
+                && usize::from(d[2]) * usize::from(d[3]) == seed.capture.len()
+            {
+                self.battle
+                    .cell_captures
+                    .insert((d[0], d[1], d[2], d[3]), seed.capture);
+            }
+            if let Some(lead) = seed.lead_vsyncs {
+                self.battle.stage_cycler_tracks.push(
+                    legaia_engine_battle_loop::battle_state::StageCyclerTrack {
+                        rect: d,
+                        elapsed: 0,
+                        lead,
+                        kept: None,
+                    },
+                );
+            }
+            // The state's adds are the ones its last pass left: the seat
+            // pass does not integrate them again.
+            return;
         }
+        self.track_stage_cycler(part, delta);
         if part.state.field_9c == 1 {
             let d = &part.state.keyframe_desc;
             self.battle.cell_captures.remove(&(d[0], d[1], d[2], d[3]));
@@ -265,6 +293,50 @@ impl World {
         {
             self.battle.cell_fx.push(fx);
         }
+    }
+
+    /// A seated cycler's run to the cast begin
+    /// ([`legaia_engine_battle_loop::battle_state::StageCyclerTrack`]): the
+    /// part's state is kept once it has run the retail vsyncs from the state
+    /// to the cast begin, and put back on the cast begin's first pass, so the
+    /// replay's longer opening leaves the cycler where retail's stands. A
+    /// harness seat; the part's own program runs it there from the state's
+    /// adds, rates and VM position.
+    fn track_stage_cycler(
+        &mut self,
+        part: &mut legaia_engine_effects::summon::SummonPartRuntime,
+        delta: u8,
+    ) {
+        if self.battle.stage_cycler_tracks.is_empty() {
+            return;
+        }
+        let rect = part.state.keyframe_desc;
+        let Some(i) = self
+            .battle
+            .stage_cycler_tracks
+            .iter()
+            .position(|t| t.rect == rect)
+        else {
+            return;
+        };
+        // Cast begin (`0x28`) or a heal's (`0x3C`), as the film's recorder
+        // keys it.
+        let begun = matches!(self.battle_ctx.action_state, 0x28 | 0x3C);
+        let t = &mut self.battle.stage_cycler_tracks[i];
+        if begun {
+            if let Some(kept) = t.kept.take() {
+                part.state = *kept;
+            }
+            self.battle.stage_cycler_tracks.remove(i);
+            return;
+        }
+        // The pass spans `[elapsed, elapsed + vsyncs)`: keep the state at
+        // whichever of its ends lies nearer the retail lead.
+        let vsyncs = (u32::from(delta) / u32::from(self.move_vm.ramp_ratio.max(1))).max(1);
+        if t.kept.is_none() && (t.elapsed >= t.lead || 2 * (t.lead - t.elapsed) <= vsyncs) {
+            t.kept = Some(Box::new(part.state.clone()));
+        }
+        t.elapsed += vsyncs;
     }
 
     /// Drop this frame's queued battle VRAM edits unapplied - the hosts'
