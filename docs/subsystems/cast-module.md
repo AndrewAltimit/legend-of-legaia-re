@@ -6506,6 +6506,23 @@ stepped `0x300` apart). The tick stores `0xFF` on arm
 `0x0C`'s pass (`DOOMSDAY_LAST_ARM`), so the phase does not walk past the
 body's last arm.
 
+**What outlives the body.** Arm `0x0B`'s flush halts every module part, and the cast scene
+ends on the pass after (the port drops it once every part is halted). What a `--retail-parts`
+recording (`cort_evolved_card_pre_doomsday__B6`) still lists past arm `0x0C` is the battle
+overlay's, not the module's: the party's hit flashes (`0x801F5484`, colour `0xC9000000`, level
+`1024`, one on each lined-up member at `(296, -402, 195)`, `(-291, -324, 50)`, `(6, -359, 177)`)
+seated on the pass arm `0x0B` rolls the damage, and three widening rings (`0x801F5EB0`, colour
+`0xD9000000`) `21` vsyncs on. The port seats both in its effect-script scene on the same pass,
+at the same points, and their programs ramp and halt where retail's do (the rings at level
+`4608`, `33` vsyncs in). Retail's list keeps two of them linked after their halt to the end of
+the recording: each sits on a node the flush freed (the flash at `0x800821A4` keeps the
+flushed ring's `+0xB4` / `+0xB6`, `7872` / `5904`) and the probe's walk lists it twice a vsync,
+so the halt's unlink frees one link and the walk still reaches it, halted at level `4608`
+(its tick goes to the halt handler at `0x80023040`; whether that links anything is not traced).
+Grade `capture`; the double link is inference from the doubled listing. Doomsday's Done band
+costs `531..538` on nine `0x51` frames where the engine prices `484..493`, and those nodes
+outlive that stretch, so they are not its cause.
+
 Three arms spawn their fade through one call site, `0x801F7624`, laid out
 in arm `0x0A`. Arm `0x0A` falls into it with its own words (kind `1`, a
 `0x20`-frame white rise after a `0x20` delay, held); arm 2 stores kind `1`,
