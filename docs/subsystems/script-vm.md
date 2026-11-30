@@ -2155,8 +2155,9 @@ whole post-Zeto beat (probe `autorun_flag_writer_watch.lua`) sees only the
 `0x484` re-latch touch its byte, and the flag reads clear in every catalogued
 state through the Karisto era. Such gates simply pass forever; see the
 `0x482`/`0x63A` rows in
-[open-rev-eng-threads.md](../reference/open-rev-eng-threads.md). `0x5D6` (the
-`koin4` gate) is the same class; `0x50A` is **not** - its writer is native
+[open-rev-eng-threads.md](../reference/open-rev-eng-threads.md). Neither
+`koin` gate is that class: `0x5D6` (the `koin4` gate) is a script self-latch
+whose SET sits behind the record's text, and `0x50A`'s writer is native
 minigame-overlay code the script census cannot see
 ([below](#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
 
