@@ -2650,6 +2650,21 @@ causes were found this way: the Spirit / Item band's exit framing
 `DAMAGE` cluster's open two battle frames after a cast's hit
 ([battle-hud](../subsystems/battle-hud.md)).
 
+Doomsday's arena backdrop is a harness seat's, not the port's. The evolved Cort's stage
+hue-walks its flame streaks through a mode-3 cycler on CLUT row `479` (`x = 32`, a
+`16 x 1` rect captured inline at `+0xAC`), whose program flips the H and V rates between
+`4` and `260` on a loop. `LEGAIA_SEAT_STAGE_CYCLERS` seats the adds and rates the state
+holds (`20`, `-32`, gate `762`) but not the program's place in its loop (PC `25`, wait
+`24`, the `0x18` loop saved at `11`), and it lands on the replay's first armed pass, at the
+fresh fight's start rather than `87` vsyncs before the inject as the state stands. The
+program then flips the rates on its own clock and the adds run off the triangle: the row
+stays `0x8000` from the cast's first frame and every Doomsday frame draws the arena black
+where retail's streaks are green and blue (`0x28` and every capture phase). Seating the
+program's position too keeps the walk on the triangle but on the replay's phase (cyan where
+retail's is green), which scores lower than black (`.950` against `.965` on retail's steps):
+the seat has to land at the state's instant in the replay's time, which the harness has no
+hook for.
+
 ## The step agreement table
 
 The image and cue channels say what a film looks and sounds like; neither says which
