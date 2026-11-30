@@ -199,6 +199,7 @@ impl PlayWindowApp {
             },
             mode: world.mode,
             save_allowed: world.host_save_allowed(),
+            mid_script: world.host_save_mid_script(),
             ironman: world.run_rules.rules.ironman.is_some(),
             retail: self.retail_session(),
         }

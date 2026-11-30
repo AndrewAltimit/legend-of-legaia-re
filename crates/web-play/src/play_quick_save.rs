@@ -39,6 +39,7 @@ impl LegaiaRuntime {
             screen,
             mode: world.mode,
             save_allowed: world.host_save_allowed(),
+            mid_script: world.host_save_mid_script(),
             ironman: world.run_rules.rules.ironman.is_some(),
             retail,
         }
@@ -176,6 +177,20 @@ mod tests {
                 .unwrap_err()
                 .contains("original-game")
         );
+    }
+
+    /// The New Game opening refuses a save, which would load back at its
+    /// first line, and takes a load.
+    #[test]
+    fn the_opening_narration_refuses_a_save() {
+        let mut rt = field_runtime();
+        let (bytes, _) = rt.quick_save_core().expect("save on the field");
+        rt.world_mut().cutscene.opening_chain_active = true;
+        assert_eq!(
+            rt.quick_save_core().map(|_| ()),
+            Err("Quick save: not during a scripted scene".to_string())
+        );
+        assert!(rt.quick_load_core(&bytes, 0.0).is_ok());
     }
 
     /// The page runs both keys: a hotkey the page never handles would be

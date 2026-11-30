@@ -73,6 +73,11 @@ pub struct QuickSaveSituation {
     /// `World::host_save_allowed`: `false` while a committed fight has yet
     /// to begin, or a pack cutscene runs.
     pub save_allowed: bool,
+    /// `World::host_save_mid_script`: a scene script holds the game (the
+    /// opening narration, a cutscene, a script holding the player), so a
+    /// save would load back at the scene's entry rather than where it was
+    /// pressed.
+    pub mid_script: bool,
     /// An ironman run is live.
     pub ironman: bool,
     /// The session holds to the original game.
@@ -119,6 +124,9 @@ pub fn quick_refusal(op: QuickOp, s: &QuickSaveSituation) -> Option<&'static str
     }
     if op == QuickOp::Save && !s.save_allowed {
         return Some("a fight is starting");
+    }
+    if op == QuickOp::Save && s.mid_script {
+        return Some("not during a scripted scene");
     }
     None
 }
@@ -194,6 +202,7 @@ mod tests {
             screen: HostScreen::Playing,
             mode: SceneMode::Field,
             save_allowed: true,
+            mid_script: false,
             ironman: false,
             retail: false,
         }
@@ -306,6 +315,24 @@ mod tests {
         assert_eq!(
             refused_notice(QuickOp::Save, "not during a fight"),
             "Quick save: not during a fight"
+        );
+    }
+
+    #[test]
+    fn a_scripted_scene_refuses_a_save_and_takes_a_load() {
+        let s = QuickSaveSituation {
+            mid_script: true,
+            ..field()
+        };
+        assert_eq!(
+            quick_refusal(QuickOp::Save, &s),
+            Some("not during a scripted scene")
+        );
+        assert_eq!(quick_refusal(QuickOp::Load, &s), None);
+        assert_eq!(dropped_save_refusal(&s), None);
+        assert_eq!(
+            refused_notice(QuickOp::Save, "not during a scripted scene"),
+            "Quick save: not during a scripted scene"
         );
     }
 }

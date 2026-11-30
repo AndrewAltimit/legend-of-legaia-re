@@ -595,8 +595,12 @@ where (*Quick save: Rim Elm*); `Page Down` puts you back there, from the field,
 the overworld or the title screen (*Quick load: Rim Elm (saved 3 min ago)*).
 The slot is an ordinary `.lgsf` session file, so either host loads the
 other's. Like a dropped save, the keys refuse during a fight, a movie, an open
-menu or a multiplayer room, and say why; they are off in an ironman run (its
-one save is the card's autosave) and under *Original game only* / `--retail`.
+menu or a multiplayer room, and say why. `Page Up` also refuses while a
+scripted scene holds the game (the opening narration, a cutscene, a script
+moving Vahn): the slot keeps the game and your spot, not the script's place,
+so it would load back at the scene's start. The keys are off in an ironman
+run (its one save is the card's autosave) and under *Original game only* /
+`--retail`.
 A quick save is not a memory-card save: the in-game Save still writes the card.
 
 In the native window each press shows the toggle's new state at the bottom
