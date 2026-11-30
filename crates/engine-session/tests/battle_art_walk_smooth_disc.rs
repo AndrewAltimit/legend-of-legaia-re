@@ -726,6 +726,7 @@ struct SurveyHand {
     /// Run presses on the current prompt: a prompt that refuses the run
     /// takes Begin after a few.
     run_presses: usize,
+    last_phase: String,
 }
 
 impl SurveyHand {
@@ -744,6 +745,22 @@ impl SurveyHand {
             return PadButton::Cross.mask();
         }
         let phase = w.battle.command.as_ref().map(|c| &c.phase);
+        if std::env::var_os("LEGAIA_PROBE_PHASES").is_some() {
+            let d = phase.map_or("None".to_string(), |p| {
+                format!("{p:?}")
+                    .split([' ', '{', '('])
+                    .next()
+                    .unwrap_or("")
+                    .to_string()
+            });
+            if d != self.last_phase {
+                eprintln!(
+                    "PHASE t{} round {} -> {d}",
+                    w.clock.display_frames, self.rounds
+                );
+                self.last_phase = d;
+            }
+        }
         let menu = matches!(phase, Some(CommandPhase::Menu { .. }));
         if menu && !self.in_menu {
             self.turns += 1;
@@ -755,6 +772,10 @@ impl SurveyHand {
             self.run_presses = 0;
         }
         self.in_prompt = prompt;
+        // No surface reads the pad while its records glide in.
+        if w.battle.battle_command_pad_held() {
+            return 0;
+        }
         match phase {
             Some(CommandPhase::RoundPrompt { cursor })
                 if self.rounds >= self.run_from && self.run_presses < 12 =>
@@ -766,7 +787,9 @@ impl SurveyHand {
                     PadButton::Right.mask()
                 }
             }
-            Some(CommandPhase::RunConfirm { .. }) => PadButton::Cross.mask(),
+            // The flee confirm takes Escape on Left; it tests no confirm
+            // button (`step_run_confirm`).
+            Some(CommandPhase::RunConfirm { .. }) => PadButton::Left.mask(),
             Some(CommandPhase::Menu { .. }) => [
                 PadButton::Down,
                 PadButton::Up,
@@ -802,6 +825,7 @@ fn probe_action_survey() {
                 in_prompt: false,
                 run_from,
                 run_presses: 0,
+                last_phase: String::new(),
             };
             let Some(r) = run_map02(smooth, &mut |s| h.press(s), 8) else {
                 return;
