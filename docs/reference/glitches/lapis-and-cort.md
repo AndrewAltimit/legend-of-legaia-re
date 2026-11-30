@@ -183,8 +183,8 @@ The port reproduces the route. Lapis's arm of the AI pick (case `0xa7` in `engin
 `monster_ai`) casts `0xB5` only while `allies_with_mp`, counted in `World`'s action pick from each
 party seat's current MP, is non-zero and Lapis holds more than `0xFE` MP; `curse_mp_drain_tick`
 zeroes both `+0x150` and `+0x152`; and `World::persist_battle_party_hp` writes only current MP back
-to the record. The port's count does skip a fallen member (it requires `liveness != 0`), where
-retail's has no liveness test.
+to the record. Like retail's, the count has no liveness test, so a fallen member who still holds
+MP keeps the wave armed.
 
 ### Addresses
 

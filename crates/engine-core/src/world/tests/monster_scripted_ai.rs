@@ -329,3 +329,54 @@ fn no_escape_flag_blocks_monster_flee() {
         );
     }
 }
+
+/// Lapis (`0xA7`) counts party seats holding MP with no liveness test
+/// (`0x801EBC60..0x801EBC84`): a fallen member who still holds MP keeps
+/// Lapis Wave armed, and a party with none falls to the generic pick.
+#[test]
+fn lapis_counts_a_fallen_members_mp() {
+    use legaia_engine_battle::monster_catalog::vanilla_monster_catalog;
+    use legaia_engine_battle::spells::SpellCatalog;
+
+    let mut world = World {
+        party: legaia_engine_menus::party_state::PartyState {
+            party_count: 2,
+            ..Default::default()
+        },
+        ..World::default()
+    };
+    world.mode = SceneMode::Battle;
+    world.set_spell_catalog(SpellCatalog::vanilla());
+    world.tables.monster_catalog = vanilla_monster_catalog();
+    while world.actors.len() < 3 {
+        world.actors.push(Actor::default());
+    }
+    // Seat 0 stands with no MP; seat 1 is down but still holds 30.
+    world.actors[0].battle.max_hp = 200;
+    world.actors[0].battle.hp = 200;
+    world.actors[0].battle.liveness = 1;
+    world.actors[0].battle.mp = 0;
+    world.actors[1].battle.max_hp = 200;
+    world.actors[1].battle.hp = 0;
+    world.actors[1].battle.liveness = 0;
+    world.actors[1].battle.mp = 30;
+    world.actors[2].battle.max_hp = 30000;
+    world.actors[2].battle.hp = 30000;
+    world.actors[2].battle.mp = 4000;
+    world.actors[2].battle.liveness = 1;
+    world.actors[2].battle_monster_id = Some(0xa7);
+    world.rng_state = 7;
+    match world.pick_monster_action(2) {
+        MonsterAction::Cast { spell_id, .. } => assert_eq!(spell_id, 0xb5),
+        other => panic!("expected Lapis Wave off the fallen member's MP, got {other:?}"),
+    }
+    world.actors[1].battle.mp = 0;
+    world.rng_state = 7;
+    assert!(
+        !matches!(
+            world.pick_monster_action(2),
+            MonsterAction::Cast { spell_id: 0xb5, .. }
+        ),
+        "no seat holds MP: no wave"
+    );
+}

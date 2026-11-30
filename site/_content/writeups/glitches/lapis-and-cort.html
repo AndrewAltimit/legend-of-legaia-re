@@ -168,7 +168,7 @@
   </ul>
 
   <h3>What the port does</h3>
-  <p>The port reproduces the route. Lapis&rsquo;s arm of the AI pick (case <code>0xa7</code> in <code>engine-battle</code>&rsquo;s <code>monster_ai</code>) casts <code>0xB5</code> only while <code>allies_with_mp</code>, counted in <code>World</code>&rsquo;s action pick from each party seat&rsquo;s current MP, is non-zero and Lapis holds more than <code>0xFE</code> MP; <code>curse_mp_drain_tick</code> zeroes both <code>+0x150</code> and <code>+0x152</code>; and <code>World::persist_battle_party_hp</code> writes only current MP back to the record. The port&rsquo;s count does skip a fallen member (it requires <code>liveness != 0</code>), where retail&rsquo;s has no liveness test.</p>
+  <p>The port reproduces the route. Lapis&rsquo;s arm of the AI pick (case <code>0xa7</code> in <code>engine-battle</code>&rsquo;s <code>monster_ai</code>) casts <code>0xB5</code> only while <code>allies_with_mp</code>, counted in <code>World</code>&rsquo;s action pick from each party seat&rsquo;s current MP, is non-zero and Lapis holds more than <code>0xFE</code> MP; <code>curse_mp_drain_tick</code> zeroes both <code>+0x150</code> and <code>+0x152</code>; and <code>World::persist_battle_party_hp</code> writes only current MP back to the record. Like retail&rsquo;s, the count has no liveness test, so a fallen member who still holds MP keeps the wave armed.</p>
 
   <h3>Verifying it</h3>
   <p>Observed in the forced Lapis fight (forced formation, Vahn alone with 27 MP; see <a href="#captures">how the captures were made</a>):</p>

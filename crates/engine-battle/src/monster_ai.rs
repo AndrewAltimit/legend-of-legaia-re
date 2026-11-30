@@ -169,7 +169,10 @@ pub struct MonsterAiCtx {
     /// Medallion's Rage passive). A normal monster keeps it clear,
     /// so its `!ai380` scripted-cast cases fire - `0` in the current engine.
     pub field_flags: u16,
-    /// Count of living party members with non-zero MP (for monster `0xA7`).
+    /// Count of party seats with non-zero current MP `+0x150` (for monster
+    /// `0xA7`, Lapis). Retail's loop walks `0 .. ctx[0]` with no liveness
+    /// test (`0x801EBC60..0x801EBC84`), so a fallen member who still holds MP
+    /// counts.
     pub allies_with_mp: u8,
     /// `actor+0x170` - the per-actor spirit-art charge gauge (0..=100), filled
     /// on the defender of every damaging hit by the shared finisher
