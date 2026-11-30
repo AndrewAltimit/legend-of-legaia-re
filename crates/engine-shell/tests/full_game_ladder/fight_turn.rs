@@ -46,6 +46,13 @@ thread_local! {
     /// Over a run: strikes dispatched ([`check_aimed_dispatch`]) and those
     /// whose target was not the foe the cursor confirmed, that foe standing.
     pub(super) static AIM_DISPATCH: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) };
+    /// Over one fight ([`fight_battle`]): the lowest per-mille of its max HP
+    /// any standing member reached, the lowest per-mille of the party's summed
+    /// HP, the members that fell, and the foes' HP at the last tick - what the
+    /// `[fight]` line prints ([`drain_battle`]).
+    static FIGHT_LOW: std::cell::Cell<(u32, u32, u32, u32)> = const { std::cell::Cell::new((1000, 1000, 0, 0)) };
+    /// The foes' HP at each of the fight's first command windows.
+    static FIGHT_ROUNDS: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// The engine-side check behind the aim: a strike confirmed on foe row `s`
@@ -258,24 +265,44 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             } else {
                 wanted_item(w, (0..menu.filtered_items.len()).filter_map(listed))
             };
-        let want = wanted_point_card(w, (0..menu.filtered_items.len()).filter_map(listed), actor)
-            .or_else(|| wanted_cure_item(w, (0..menu.filtered_items.len()).filter_map(listed)))
-            .or(heal_want)
-            .or_else(|| wanted_mp_item(w, (0..menu.filtered_items.len()).filter_map(listed), actor))
-            .or_else(|| {
-                wanted_fury_item(w, (0..menu.filtered_items.len()).filter_map(listed), actor)
-            })
-            .or_else(|| {
-                (!finisher_round(w))
-                    .then(|| {
-                        wanted_power_item(
-                            w,
-                            (0..menu.filtered_items.len()).filter_map(listed),
-                            actor,
-                        )
-                    })
-                    .flatten()
-            });
+        // A race's item is the planner's ([`race_choice`]): the cure and the
+        // one heal worth a turn ([`race_heal`]) ahead of it.
+        let race_item = (racing_a_finisher(w) && !going_for_the_kill(w, actor)).then(|| {
+            match race_choice(w, actor) {
+                Some((RaceAct::Item(id, target), _))
+                    if (0..menu.filtered_items.len()).any(|i| listed(i) == Some(id)) =>
+                {
+                    Some((id, target))
+                }
+                _ => None,
+            }
+        });
+        let want = if let Some(item) = race_item {
+            wanted_cure_item(w, (0..menu.filtered_items.len()).filter_map(listed))
+                .or(heal_want)
+                .or(item)
+        } else {
+            wanted_point_card(w, (0..menu.filtered_items.len()).filter_map(listed), actor)
+                .or_else(|| wanted_cure_item(w, (0..menu.filtered_items.len()).filter_map(listed)))
+                .or(heal_want)
+                .or_else(|| {
+                    wanted_mp_item(w, (0..menu.filtered_items.len()).filter_map(listed), actor)
+                })
+                .or_else(|| {
+                    wanted_fury_item(w, (0..menu.filtered_items.len()).filter_map(listed), actor)
+                })
+                .or_else(|| {
+                    (!finisher_round(w))
+                        .then(|| {
+                            wanted_power_item(
+                                w,
+                                (0..menu.filtered_items.len()).filter_map(listed),
+                                actor,
+                            )
+                        })
+                        .flatten()
+                })
+        };
         return match &menu.state {
             InventoryUseState::Browsing { cursor } => match want {
                 Some((id, _)) if listed(*cursor) == Some(id) => PadButton::Cross.mask(),
@@ -420,11 +447,9 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
         let magic = || {
             !NO_MAGIC.with(|n| n.borrow().contains(&cmd.actor))
                 && !refused()
-                && if racing_a_finisher(w) {
-                    race_cast(w, cmd.actor)
-                } else {
-                    !miracle_ready(w, cmd.actor) && arts_measured_first(w, cmd.actor)
-                }
+                && !racing_a_finisher(w)
+                && !miracle_ready(w, cmd.actor)
+                && arts_measured_first(w, cmd.actor)
         };
         let heal_spell = || {
             !refused()
@@ -476,7 +501,8 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
                 .filter(|(_, c)| **c > 0)
                 .map(|(id, _)| *id)
                 .collect();
-            wanted_point_card(w, bag.into_iter(), cmd.actor).is_some()
+            !racing_a_finisher(w)
+                && wanted_point_card(w, bag.into_iter(), cmd.actor).is_some()
                 && !NO_ITEM.with(|n| n.borrow().contains(&(cmd.actor, party_hp_key(w))))
         };
         let cure = || {
@@ -530,6 +556,27 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             // A member turned to stone: Medicine, ahead of the stance and the
             // heals ([`wanted_cure_item`]).
             CommandPhase::Menu { .. } if lesson.is_none() && cure() => PadButton::Up.mask(),
+            // A race against a timed finisher: the planner's turn
+            // ([`race_choice`]), once no heal is worth one ([`race_heal`]).
+            CommandPhase::Menu { .. }
+                if lesson.is_none()
+                    && racing_a_finisher(w)
+                    && !(race_heal(w, cmd.actor) && (heal() || heal_spell()))
+                    && !attack_refused(w, cmd.actor) =>
+            {
+                trace_choice(w, cmd.actor);
+                let no_item = NO_ITEM.with(|n| n.borrow().contains(&(cmd.actor, party_hp_key(w))));
+                match race_choice(w, cmd.actor).map(|(a, _)| a) {
+                    Some(RaceAct::Item(..)) if !no_item => PadButton::Up.mask(),
+                    Some(RaceAct::Cast(_))
+                        if !NO_MAGIC.with(|n| n.borrow().contains(&cmd.actor)) && !refused() =>
+                    {
+                        ask_magic()
+                    }
+                    Some(RaceAct::Stance) => PadButton::Down.mask(),
+                    _ => PadButton::Left.mask(),
+                }
+            }
             // A Delilas special is due this round: the stance ahead of any
             // heal. Unguarded it outweighs the member's whole bar, so a heal
             // spent on this round is spent on a member about to drop; guarded
@@ -566,7 +613,12 @@ pub(crate) fn fight_pad(session: &NativeSession) -> u16 {
             {
                 PadButton::Down.mask()
             }
-            CommandPhase::Menu { .. } if lesson.is_none() && heal() && !duel_stalled(w) => {
+            CommandPhase::Menu { .. }
+                if lesson.is_none()
+                    && heal()
+                    && !duel_stalled(w)
+                    && !heal_delegated(w, cmd.actor) =>
+            {
                 PadButton::Up.mask()
             }
             // Out of MP for its best spell in a boss fight: a drink.
@@ -823,7 +875,33 @@ pub(super) fn drain_battle(session: &mut NativeSession) -> Option<Run> {
     // A fight that forbids running and ends with the party standing is a
     // boss beaten ([`super::continuous::BOSS_WON`]).
     let boss = session.host.world.battle.no_escape;
+    let log = boss.then(|| {
+        let w = &session.host.world;
+        let n = w.party.party_count.clamp(1, 3) as usize;
+        let foes: u32 = w.actors[n..]
+            .iter()
+            .map(|a| u32::from(a.battle.max_hp))
+            .sum();
+        (scene_name(session), boss_monster_id(w), foes)
+    });
     let r = fight_battle(session);
+    // One line per fight that forbids running: how close it was. The sweep of
+    // the thin margins across the seed set reads these.
+    if let Some((scene, id, foes)) = log {
+        let (member, party, downs, left) = FIGHT_LOW.with(std::cell::Cell::get);
+        let rounds = ROUND_HISTORY.with(|h| h.borrow().len());
+        let outcome = match &r {
+            None if session.host.world.mode != SceneMode::Battle => "won",
+            None => "unresolved",
+            Some(Run::Battle(e)) if e.starts_with("party wiped") => "wiped",
+            Some(_) => "stopped",
+        };
+        let by_round = FIGHT_ROUNDS.with(|r| r.borrow().clone());
+        eprintln!(
+            "    [fight] {scene} boss {id:?} foes {foes} {outcome} rounds {rounds} frames {} low member {member}/1000 party {party}/1000 downs {downs} foe left {left} by round {by_round:?}",
+            session.frames.saturating_sub(start),
+        );
+    }
     if boss
         && super::segment::wiped(session).is_none()
         && session.host.world.mode != SceneMode::Battle
@@ -840,6 +918,8 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     NO_ITEM.with(|n| n.borrow_mut().clear());
     AIM_SPENT.with(|c| c.set(0));
     AIM_EXPECT.with(|c| c.set([None; 3]));
+    FIGHT_LOW.with(|l| l.set((1000, 1000, 0, 0)));
+    FIGHT_ROUNDS.with(|r| r.borrow_mut().clear());
     NO_MAGIC.with(|n| n.borrow_mut().clear());
     NO_HEAL_SPELL.with(|n| n.borrow_mut().clear());
     MAGIC_REFUSED.with(|n| n.borrow_mut().clear());
@@ -857,15 +937,28 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
     // the action whose damage is being summed (member, kind, total).
     let mut act_kind: [Option<u16>; 3] = [None; 3];
     let mut acting: Option<(u8, u16, u32)> = None;
-    let flush = |acting: &mut Option<(u8, u16, u32)>| {
-        if let Some((a, k, d)) = acting.take() {
-            DEALT.with(|m| {
-                let mut m = m.borrow_mut();
-                let e = m.entry((a, k)).or_insert(d);
-                *e = (*e).min(d);
-            });
-        }
-    };
+    // In a race, what each member's commit deals as for the planner
+    // ([`race_kind`]), and the roster member on each seat.
+    let racing = racing_a_finisher(&session.host.world);
+    let mut act_race: [Option<(RaceKind, u32)>; 3] = [None; 3];
+    let rosters: [u8; 3] = std::array::from_fn(|i| session.host.world.party_roster_slot(i) as u8);
+    // A kill's damage is capped at what the foe held: not a measure.
+    let flush =
+        |acting: &mut Option<(u8, u16, u32)>, race: &[Option<(RaceKind, u32)>; 3], killed: bool| {
+            if let Some((a, k, d)) = acting.take() {
+                DEALT.with(|m| {
+                    let mut m = m.borrow_mut();
+                    let e = m.entry((a, k)).or_insert(d);
+                    *e = (*e).min(d);
+                });
+                if racing
+                    && !killed
+                    && let Some(&Some((kind, count))) = race.get(usize::from(a))
+                {
+                    race_record(rosters[usize::from(a)], kind, count, d);
+                }
+            }
+        };
     // Per member: whether a foe lost HP while it was the one acting this
     // round, and its MP at the round's command window ([`unlanded_cast`]).
     let mut landed = [false; 3];
@@ -1019,6 +1112,9 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             for (i, p) in w.battle.round_flow.pending.iter().enumerate().take(3) {
                 if let Some(p) = p {
                     act_kind[i] = dealt_kind(p);
+                    if racing {
+                        act_race[i] = race_kind(w, i as u8, p);
+                    }
                 }
             }
         }
@@ -1027,7 +1123,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
         // hits; a change of actor closes the sum.
         let who = session.host.world.battle_ctx.active_actor;
         if acting.is_some_and(|(a, _, _)| a != who) {
-            flush(&mut acting);
+            flush(&mut acting, &act_race, foe_now == 0);
         }
         if foe_now < foe_prev
             && let Some(kind) = act_kind.get(usize::from(who)).copied().flatten()
@@ -1036,7 +1132,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             match &mut acting {
                 Some((_, k, d)) if *k == kind => *d += foe_prev - foe_now,
                 _ => {
-                    flush(&mut acting);
+                    flush(&mut acting, &act_race, foe_now == 0);
                     acting = Some((who, kind, foe_prev - foe_now));
                 }
             }
@@ -1078,7 +1174,7 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             }
         }
         if window && !was_window {
-            flush(&mut acting);
+            flush(&mut acting, &act_race, foe_now == 0);
             // A cast that spent its MP and took nothing off the foes is a
             // measured zero, not an unmeasured spell.
             let mp_now = mp_of(session);
@@ -1132,6 +1228,12 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
                 })
             });
             ROUND_HISTORY.with(|h| h.borrow_mut().push(run.iter().sum()));
+            FIGHT_ROUNDS.with(|r| {
+                let mut r = r.borrow_mut();
+                if r.len() < 6 {
+                    r.push(foe_now);
+                }
+            });
             if run.iter().filter(|&&l| l > 0).count() >= 2 {
                 // A member that took the hit in the Spirit stance took half
                 // of it: the hit itself is twice what it lost (Jette's Evil
@@ -1201,6 +1303,24 @@ pub(super) fn fight_battle(session: &mut NativeSession) -> Option<Run> {
             BIGGEST_HIT.with(|h| h.set(h.get().max(run[i])));
         }
         ROUND_LOSS.with(|r| r.set(run));
+        {
+            let w = &session.host.world;
+            let n = w.party.party_count.clamp(1, 3) as usize;
+            let (mut member, mut party, mut downs, _) = FIGHT_LOW.with(std::cell::Cell::get);
+            let (mut hp, mut max) = (0u32, 0u32);
+            for (i, a) in w.actors.iter().enumerate().take(n) {
+                let (h, m) = (u32::from(a.battle.hp), u32::from(a.battle.max_hp).max(1));
+                hp += h;
+                max += m;
+                if h > 0 {
+                    member = member.min(h * 1000 / m);
+                } else if party_prev.get(i).is_some_and(|&p| p > 0) {
+                    downs += 1;
+                }
+            }
+            party = party.min(hp * 1000 / max.max(1));
+            FIGHT_LOW.with(|l| l.set((member, party, downs, foe_now)));
+        }
         party_prev = party_now;
         if trace_hits {
             let w = &session.host.world;

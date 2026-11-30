@@ -1887,7 +1887,11 @@ heavy, quiet (no two heavy rounds back to back all battle), the coming round
 is the heavy one: a member whose HP, once the round's committed heals land,
 the guard's halving lets live through it takes Spirit instead of attacking
 (Rogue alternates Element Change with a party-wide hit, off its picker's
-round parity). A foe on any other cycle gets no guard on cadence, but once a
+round parity). A cycle of three reads the same way over six rounds - heavy,
+quiet, quiet, heavy, quiet, quiet - and guards the round after the second
+quiet one: Dohati (`dohaty` P2[10]) breathes on the whole party every third
+round, about 780 a member, and the party met its second breath at a fifth of
+its HP. A foe on any other cycle gets no guard on cadence, but once a
 party-wide hit has taken two fifths of a member or more (Van Saryu's
 Earthquake), a member that hit would drop and the guard would not takes
 Spirit, ahead of healing itself when no ally is worse off; not on the round
@@ -1968,10 +1972,28 @@ So the hand:
 
 - Reads the gauge before typing (`spirit_pays`, the builder's own gate over `legaia_art::tokenize_bank_gated`). No fight's plan names an art the gauge cannot pay, and a plain swing goes Low, the command with the largest power scalar (`0x801F64EC`: Left 12, Right 18, High 20, Low 22). Low beats the arm for Vahn by 1750 to 1050 and draws level for Noa.
 - Saves its AP in a race: a member whose pool can type the Miracle swings until 99 is up. A member whose pool never can has nothing to save for, so Gala's Spirit buys Arts, about 1000 from five presses against 480 from plain swings.
-- Takes a Fury Boost on the opening turn when four rounds of nine presses, with a Miracle among them for a member within a race's income of the price, beat five casts (`race_fury_pays`). The boost's `+0x1F9` byte makes every later round boundary restore the pool to `base * 7 / 5 + 8`.
-- Casts when the turn's Miracle is out of reach and the best spell beats the member's swings (`race_spell_gain`): about ten per point of catalog power until a cast is measured, against presses at about seven tenths of ATK and any Arts hit measured this battle. A caster's magic level makes the difference: Gala's Kemaro takes about 2900, retail's level-25 party casts Aluru at 1500..1700 each. A race keeps no MP back and drinks the largest MP item while a cast is still to come.
-- Strikes with the Point Card whenever `min(bank, 9999)` off the shop-points bank beats the member's own turn (`wanted_point_card`, any fight that forbids running, [`item-effect-table.md`](../formats/item-effect-table.md)). The card goes back in the bag, so a run that has shopped opens Koru with a third to a half of its HP.
-- Hands out Power Elixirs from the opening round when a fifth of what a typist still has to deal beats the giver's own turn (`race_ramp_pays`). Each use ramps again, so Vahn's Miracle reaches about 5600.
+- Plans each member's turn over the rounds the finisher leaves
+  ([`fight_race.rs`](../../crates/engine-shell/tests/full_game_ladder/fight_race.rs),
+  `race_choice`). At its command window a member's options are Attack (the
+  Miracle where the pool and the gauge pay for it, else the presses the pool
+  pays for), a cast of a damage spell the MP pays for, a Fury Boost, an MP
+  drink, the Spirit stance and the Point Card. The planner walks every sequence
+  of them to the finisher, carrying the pool (a boost raises every later round's
+  to `base * 7 / 5 + 8`), the gauge (`+8` an action, `+0x20` the stance, about a
+  tenth a round from Koru's hits) and the MP from turn to turn, and takes the
+  first step of the sequence that deals the most; the finisher's own round
+  counts three quarters, since it is the party's only when it acts ahead of
+  Koru. A Power Elixir handed to another member is weighed against a fifth of
+  that member's strikes after this round. So a boost is taken on whichever turn
+  the rounds it leaves repay it, and a cast is priced on the casts the MP will
+  really pay for. The rule it replaces took the boost only on the opening turn,
+  against five casts of a catalog estimate: Noa at AGL 207 with three Fury
+  Boosts in the bag cast Kemaro (about 950 a cast, two casts of MP) every turn
+  and never typed her Miracle, and the race was lost twelve times running by
+  500..4100 HP.
+- Measures what it plans with (`RACE_SEEN`): each race action records its damage per member and kind (the Miracle, one press of any other entry, each spell), the kill's capped hit excepted, and the record outlasts the attempt. Until a kind is measured a spell is priced at the middle of its own roll through the port's kernels (`FUN_801DD0AC`'s summon branch, the scale `FUN_801DD864`, the finisher `FUN_801DDB30`), a Miracle at sixteen times the member's attack and a press at seven tenths of it. The catalog estimate a level-9 Kemaro was priced at overstated it three times over.
+- Ramps the typist. Each Power Elixir ramps the attack scalars again ([`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567)), and an Arts hit is `Offense - Defense`, so two ramps took Vahn's Miracle from about 3100 to 7000 and four to 10700. The planner hands them out in the opening rounds and the boosted typist's Miracles carry the race: from the save the twelve losses were dealt (the run's own `nivora_late`), the race is won on its first attempt with Koru at about 6000 entering the fourth round, on each dealt stream tried.
+- Strikes with the Point Card, `min(bank, 9999)` off the shop-points bank ([`item-effect-table.md`](../formats/item-effect-table.md)), as one of those options; outside a race the card is taken whenever its strike beats the member's own turn (`wanted_point_card`, any fight that forbids running).
 - Grows a Miracle wearer into a typist at the door of a race (`pad_grow_for_race`): one within 8 AGL of the 188 a Fury Boost needs for nine presses walks the scene's encounters before the hand dresses, since the dress plan reads who types, and after a lost race one within 12 (about three levels). A dealt run met Koru with Vahn at AGL 185 and lost twelve times with Noa typing alone. A placed run met it with Vahn at 179, a caster, and its stretch took 1/9/5/7 reloads on four dealt streams from its own save, 0/2/0/6 grown from twelve off; grown from twelve off before the first race as well, the default stream, which wins it ungrown, took 2/0/4 reloads on three dealt streams from its own save where it took none. A wearer further off (Gala at 172) is left a caster.
   The growing keeps a third of the stretch's budget for the race, and that reserve bounds each outing as well as the start of one: an outing walks against a deadline a third short of the stretch's, and reaching it ends the growing, not the stretch. Two outings begun with the reserve in hand once spent all of `nivora_late -> zora_castle` on `nilboa`'s 6700-frame legs (dealt stream 13).
   Nor is an outing begun with the bag at its heal reserve (three heals a member): Koru's door has no bed or keeper behind it, and outings that spent the last restorative opened the race with the weakest member at 3 per mille and 1 MP, five reloads running (dealt stream 10).
@@ -1999,7 +2021,7 @@ has to beat what the string took (`arts_measured_first`, `wanted_spell`). The MP
 is the party's Spoons, and Gala's Gola Gola took about 550 off Zora for 40 MP
 where her five presses took about 620 for none. Measured at level 33 against
 Zora: Vahn's Miracle about 2900, Noa's about 2200, Gala's Kemaro about 2000 and
-Nova about 1100. A race keeps its own sum (`race_spell_gain`).
+Nova about 1100. A race keeps its own sum (`race_choice`).
 
 One boss's tell is its shield. Monster `0xB4` (the `chitei2` P2[13] fight)
 opens behind a Mystic Shield that halves every hit on it, and its pick arm
@@ -2017,9 +2039,13 @@ cast the same way a capture body does. Its pick arm casts Ultra Charge
 (`0xA5`) on itself one turn in four while it holds 200 MP and counts the phase
 word `DAT_801C8FE4` up; its next turn counts the word down and casts `0xB4` on
 the whole party, about 3100 a member at level 53, more than Noa's whole bar.
-On a round the word is up, a member the stance lets live and the cast would
-drop or leave within an eighth of it takes Spirit (`wants_cort_guard`; before
-the cast has landed once, every member above a quarter of its bar). Read as a
+On a round the word is up, a member the stance lets live takes Spirit when the
+cast, unguarded, would leave it under the boss heal line with an eighth's margin
+(`wants_cort_guard`; before the cast has landed once, every member above a
+quarter of its bar). A member left under the line spends its next turn on a
+heal, so the stance costs no turn it would have swung, and the cast's share
+swings by a fifth between members and casts: read against the 2508 the last cast
+took, a full 3168-HP Noa swung into a cast of 3123 and stood at 45. Read as a
 plain cadence, the charge was invisible: Noa took the cast at full HP and fell
 to it on every charge, and the three Phoenixes the run carries in were spent
 by the third. Its other party-wide cast, `0xB6` (255 MP, about 2400 a
@@ -2149,6 +2175,18 @@ when the bag holds fewer than ten, and never on the member the first single
 heal or revive is already for. A walk in a scene with a live fight-staging
 band (`jagaroom` P2[9]) starts at full strength too, since the route to
 another beat can cross the band.
+
+The heals go to the light hitter. In a boss fight with allies, a member
+leaves the round's heal - an item, or the group heal spell - to a member
+still to commit whose turn is worth under two thirds of its own
+(`heal_delegated`, `expected_turn`): the most a damage kind of its took this
+battle, or, where it has measured nothing, its Miracle where the pool and
+the gauge pay for it, else the presses the pool pays for. Read off what each
+member had taken alone, a member that healed every round measured nothing
+and was always the party's weakest swing: Vahn, Fury-boosted for his
+Miracle, spent all of one stream's Zora fight (`taiku` P2[19]) on Spoons and
+items while Gala swung for about 600, and the fight ran 25 rounds with three
+members falling. Delegated, the same saves clear Zora in 8..14 rounds.
 
 ### Tick caps
 
@@ -2398,6 +2436,16 @@ as well as the fidelity toggles.
 | `LEGAIA_FGL_EDGES=<scene>,...` | Part A: each named scene's out- and in-edges (`*` marks a scripted one). |
 | `LEGAIA_FGL_GAINED=<id>,...` | Part A: every flag each named milestone's anchor gained or lost over its predecessor, with its disc SET sites - the evidence a waypoint is chosen from. |
 | `LEGAIA_FGL_SITES=0x19F,...` | Part A: every disc site that sets or clears each named flag - how a flag in the carried-state diff is traced to the record that wrote it. |
+
+Without any switch, every fight that forbids running prints one `[fight]`
+line as it ends: scene, boss id, the foes' summed max HP, how it ended (`won`,
+`wiped`, `unresolved`), the rounds, the frames, the lowest per mille of its max
+HP any standing member reached, the lowest per mille of the party's summed HP,
+the members that fell, and the foes' HP at each of the first six command
+windows. Across the seed set these lines are the margin table: a fight won with
+a member at 14 per mille is one re-deal from a reload. Under `LEGAIA_FGL_TRACE`,
+a race also prints a `[race]` line at each member's command window with the
+planner's choice, the total it expects and the member it planned for.
 
 Two reading notes. When the `COMP_DEBUG` wall-bit flood stops short of the goal too, the gap is a join the walls do not show - a script or a story gate - not the planner. And `PROBE_AT` is the way to ask the engine, rather than the lattice, whether a spot can be walked off.
 
