@@ -1,5 +1,528 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast-module</a> &middot; cast-module-damage</div>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cast-module.html">cast modules</a> &middot; damage</div>
   <h1>Cast modules: damage</h1>
-  <p class="lede">Reference page; content pending.</p>
+  <p class="lede">The reference depth behind the damage section of the <a href="cast-module.html">cast modules</a> tour. A cast module is the code the game loads to direct one spell, summon or special attack, and it rolls and applies its own damage. This page holds every per-hit power constant compiled into the modules, the three ways a module clamps a roll against the victim&rsquo;s HP (which decide whether a hit can kill), the hits that sweep a whole row, and the rule that gives each hit one owner in the port. It then covers what a hit leaves on the struck body, when a staged animation clip commits, and the modules that write stats or cure status instead of rolling damage. Read the tour first; this page uses <a href="cast-module.html#terms">its terms</a> (module, image, arm, phase, pass, stager, tick, seat, band, fold) without redefining them.</p>
 </header>
+
+<section class="doc-section" id="pages">
+  <h2>Where this page sits</h2>
+  <p>Cast modules are documented on eight pages. The first is the tour and stands alone; the other seven are reference, in the order the tour introduces their subjects.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><a href="cast-module.html">Cast modules</a></td><td>The tour: what a cast module is, how an action reaches one, the image, the phase machine, the tick ABI, the cast voice, what is data and what is code, and an outline of every page below.</td></tr>
+      <tr><td><strong>Damage</strong> (this page)</td><td>How a module rolls and applies a hit: baked powers, the three clamp shapes, row sweeps, which part of the port owns each hit, the hit tint, clip commits, stat writers and cure tiers.</td></tr>
+      <tr><td><a href="cast-module-routines.html">Routine catalogue</a></td><td>Every routine in the band with its owner and verdict: the stagers, then the tick bodies by family, with the notes each family needs.</td></tr>
+      <tr><td><a href="cast-module-notes.html">Module notes</a></td><td>Module-by-module notes for the player Seru and summon images: PROT 0904 to 0927, body-paced directors, the shatter effect, instant kills and countdown holds.</td></tr>
+      <tr><td><a href="cast-module-summons.html">Summon directors</a></td><td>The summon-creature directors, one creature at a time.</td></tr>
+      <tr><td><a href="cast-module-enemy-casts.html">Enemy casts</a></td><td>The enemy cells, PROT 0935 to 0966, body by body.</td></tr>
+      <tr><td><a href="cast-module-camera.html">The camera</a></td><td>How a module frames its own cast: the summon-band camera, capture-band spawns, the Mystic Shield effect and the capture-band camera.</td></tr>
+      <tr><td><a href="cast-module-port.html">What the port runs</a></td><td>The engine side: directors, seating, stagers, the clocks the band waits on, and the measured arm timing they are checked against.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc-section" id="damage">
+  <h2>How a module deals damage</h2>
+  <p>A cast module deals each hit in two moves. It first calls one of three <em>roll wrappers</em> (<code>FUN_801DD0AC</code>, <code>FUN_801DD4B0</code> or <code>FUN_801DD6B4</code>) with a <strong>baked per-hit power</strong> in register <code>a0</code>; the wrapper returns the rolled damage. The module then applies that roll itself:</p>
+  <ol class="steps steps-vertical">
+    <li>clamp the roll against the victim&rsquo;s HP <code>+0x14C</code>;</li>
+    <li>accumulate it into the damage-popup word <code>+0x10</code>;</li>
+    <li>write HP back.</li>
+  </ol>
+  <p>The power is an immediate compiled into the module image, so a cast never reads the move-power table for its magnitude. Which wrapper a module calls is tabulated on <a href="battle-formulas.html">the battle formulas page</a>.</p>
+  <p>The first five entries follow a hit from the constant it is rolled with to the one place the port lets it land: the powers, the one body that rolls no wrapper, the clamp that decides whether a hit can kill, the hits that sweep a row, and which part of the port owns each hit.</p>
+  <h3 id="baked-power-constants"><span id="the-baked-power-constants"></span>Baked power constants</h3>
+  <p>The powers below are read off the <code>a0</code> set at each <code>jal</code> into <code>0x801DD0AC</code> / <code>0x801DD4B0</code> / <code>0x801DD6B4</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Module / routine</th><th>Wrapper</th><th>Powers (call-site order)</th></tr></thead>
+    <tbody>
+      <tr><td>903 tick</td><td><code>FUN_801DD0AC(.., 7)</code> at <code>0x801F74AC</code></td><td><code>0x12</code></td></tr>
+      <tr><td>904 tick</td><td><code>FUN_801DD0AC</code> at <code>0x801F7D38</code></td><td><code>0x11</code></td></tr>
+      <tr><td>908 tick</td><td><code>FUN_801DD0AC</code> at <code>0x801F76CC</code>, <code>0x801F7C14</code></td><td><code>0x12</code>, <code>0x10</code></td></tr>
+      <tr><td>910 applier <code>0x801F81DC</code></td><td><code>FUN_801DD0AC(0x12, 7)</code> at <code>0x801F887C</code></td><td><code>0x12</code>, four slashes from one site</td></tr>
+      <tr><td>927 (Juggernaut) stager and tick</td><td><code>FUN_801DD0AC</code> with <code>a1 = 7</code>, the shared kernel&rsquo;s summon branch</td><td><code>0x12</code> at <code>0x801F8758</code> (stager) and <code>0x801F7E0C</code> (tick)</td></tr>
+      <tr><td>935 (Earthquake)</td><td>capture wrapper at <code>0x801F7AFC</code></td><td><code>0x1AE</code></td></tr>
+      <tr><td>945 (Water Column)</td><td><code>FUN_801DD4B0</code></td><td><code>0x30</code></td></tr>
+      <tr><td>949 tick</td><td><code>FUN_801DD4B0</code> at <code>0x801F7318</code></td><td><code>0xC0</code>, baked at <code>0x801F72F8</code></td></tr>
+      <tr><td>957 tick <code>0x801F6A14</code></td><td><code>FUN_801DD4B0</code></td><td><code>0x100</code></td></tr>
+      <tr><td>958 (Blazing Slash)</td><td><code>FUN_801DD6B4</code></td><td><code>0x30, 0x38, 0x38, 0x38, 0x40, 0x30</code> (the sixth site is <code>0x801F88D8</code>)</td></tr>
+      <tr><td>959 (Megaton Press)</td><td><code>FUN_801DD6B4</code> at <code>0x801F71E8</code>, <code>0x801F7A90</code>, <code>0x801F7EBC</code></td><td><code>0x80</code>, <code>0x80</code>, <code>0x30</code> (the last fires four times inside arm 15)</td></tr>
+      <tr><td>960 (Plasma Strike)</td><td><code>FUN_801DD6B4</code></td><td><code>0x1C0</code></td></tr>
+      <tr><td>966 stager <code>0x801F8D64</code></td><td><code>FUN_801DD4B0</code></td><td><code>0x100</code></td></tr>
+      <tr><td>966 tick body</td><td><code>FUN_801DD4B0</code> at <code>0x801F8610</code></td><td><code>0x327</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Further constants are in the <a href="cast-module-routines.html#tick-bodies">tick-body tables</a>.</p>
+  <p><code>World::baked_module_power</code> seeds the engine&rsquo;s wrappers from these (<code>cast_module_ticks::baked_power_for</code>, <code>CAPTURE_SITE_POWERS</code>), feeding <code>capture_bypass_predamage</code> / <code>capture_respect_predamage</code>.</p>
+  <h4 id="power-reading-rules">Three rules for reading a power off an image</h4>
+  <ul class="bullets">
+    <li><strong>Stager and tick are two routines.</strong> 966&rsquo;s stager bakes <code>0x100</code> and clamps shape B; its tick bakes <code>0x327</code> and clamps shape A at <code>0x801F863C</code>. 0927 has <code>0x12</code> on both sides and only the clamp differs. A module&rsquo;s entry number answers for its stager.</li>
+    <li><strong>Read the delay slot.</strong> PROT 0951&rsquo;s <code>0x5B</code> body sets <code>a0</code> after the call word: <code>jal 0x801DD4B0</code> at <code>0x801F7F88</code> with <code>addiu a0, zero, 0x80</code> in its delay slot.</li>
+    <li><strong>A power can ride a reused register.</strong> PROT 0918&rsquo;s arm gate <code>addiu v0, zero, 0x12; bne v1, v0</code> compares the phase byte against <code>0x12</code> and the call reuses the register (<code>move a0, v0</code> at <code>0x801F8798</code>), so the phase number and the baked power are one constant.</li>
+  </ul>
+  <h4 id="measured-rolls">Measured rolls</h4>
+  <p>Each row is one driven cast, grade <code>capture</code> (see <a href="cast-module-port.html">measured arm timing</a>):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>PROT</th><th>Call site</th><th><code>a0</code></th><th>Wrapper return</th><th>HP lost</th></tr></thead>
+    <tbody>
+      <tr><td>0903</td><td><code>0x801F74AC</code></td><td><code>0x12</code></td><td>247 / 417</td><td>76 (bar emptied) / 417</td></tr>
+      <tr><td>0904</td><td><code>0x801F7D38</code></td><td><code>0x11</code></td><td>371</td><td>371</td></tr>
+      <tr><td>0908</td><td><code>0x801F76CC</code></td><td><code>0x12</code></td><td>522</td><td>130 (a quarter)</td></tr>
+      <tr><td>0908</td><td><code>0x801F7C14</code></td><td><code>0x10</code></td><td>541</td><td>405 (three quarters)</td></tr>
+      <tr><td>0910</td><td><code>0x801F887C</code></td><td><code>0x12</code></td><td>427, 427, 380, 384</td><td>106, 106, 95, 96</td></tr>
+      <tr><td>0959</td><td>three sites</td><td><code>0x80</code>, <code>0x80</code>, <code>0x30</code></td><td>67 / 71 / 26 / 25 / 30 / 25</td><td>applied unscaled</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>PROT 0910 takes <code>return &gt;&gt; 2</code> per slash.</strong> The <code>srl s1, s1, 2</code> at <code>0x801F8898</code> sits between the two operands of the running-total update at <code>0x8007BD14</code> and rewrites the register the clamp at <code>0x801F88F0</code> and both stores at <code>0x801F8900..0x801F8910</code> then use.</p>
+  <p><strong>The two heals land on their arithmetic.</strong> At magic level <code>3</code>, PROT 0905 restored <code>320</code> (<code>3 * 0x20 + 0xE0</code>) into a seat on <code>42</code> of <code>999</code> HP and PROT 0911 restored <code>640</code> (<code>(3 &lt;&lt; 6) + 0x1C0</code>).</p>
+  <p><strong>MP costs</strong> read off the same casts:</p>
+  <div class="table-wrap">
+  <table class="compact narrow">
+    <thead><tr><th>Spell id</th><th><code>0x81</code></th><th><code>0x82</code></th><th><code>0x83</code></th><th><code>0x85</code></th><th><code>0x86</code></th><th><code>0x88</code></th><th><code>0x89</code></th></tr></thead>
+    <tbody>
+      <tr><td>MP cost</td><td>10</td><td>24</td><td>6</td><td>13</td><td>36</td><td>32</td><td>18</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="astral-slash-rolls-no-wrapper"><span id="astral-slash-rolls-no-wrapper"></span>Astral Slash rolls no wrapper</h3>
+  <p>PROT 0952&rsquo;s <code>0xB8</code> body (<code>0x801F6A0C</code>), Astral Slash, has no damage site: the damage is the melee kernel&rsquo;s.</p>
+  <p>Arm 2 stages clip <code>0x0A</code> on the caster and parks the battle&rsquo;s strike cursor (<code>ctx[+0x15] = 0xFF</code>, <code>0x801F6E74..0x801F6E78</code>). The anim tick <code>FUN_80047430</code> calls <code>FUN_801EC3E4</code> on the playing entry every frame (<code>0x800478A0</code>), and Gaza&rsquo;s entry <code>0x0A</code> carries four beats (<code>14 15 16 17</code>) with power bytes <code>0D 0E 0F 10</code>.</p>
+  <p>Four melee hits accumulate and, the cursor parked, the total lands in live HP on the fourth beat.</p>
+  <p>The guard ladder is the kernel&rsquo;s inlined copy, keyed on the attacking monster&rsquo;s element, so a Luminous Jewel halves the cast against light-element Gaza (<a href="battle-formulas.html#underdog-floor">melee ladder</a>).</p>
+  <h4 id="astral-slash-camera">The body arms its own camera</h4>
+  <p>Three arms frame the strike; <code>cd</code> is the arm&rsquo;s countdown.</p>
+  <ul class="bullets">
+    <li><strong>Arm 2</strong> turns the caster onto the victim&rsquo;s body pair (<code>0x801F6D58</code>) and frames the caster at pitch <code>0x40</code>, yaw <code>0xA00 - facing</code>, TR <code>(0, 0x500, 0x600)</code> over <code>0xC</code> frames (<code>0x801F6DE8</code>), seeding the countdown <code>scalar &lt;&lt; 6</code>.</li>
+    <li><strong>Arm 3</strong> re-aims on the caster every pass (<code>0x801F6F8C</code>): yaw <code>cd / 8 + 0xBC0 - facing</code>, TR z <code>0x700 - cd / 2</code>, writing back both pairs.</li>
+    <li><strong>Arm 4</strong> frames the victim&rsquo;s body pair (<code>0x801F70BC</code>): yaw <code>cd / 32 + 0xB80 - facing</code>, TR z <code>0x900 - cd / 8</code>.</li>
+  </ul>
+  <p>A retail film of <code>battle_kor_gaza_165_astral_slash_mid_cast</code> reads the arms pass for pass; <code>cast_module_camera::astral_slash_camera</code> is the port.</p>
+  <h4 id="astral-slash-black-stage">The strike plays on a black stage</h4>
+  <p>The strike plays on a black stage, and no store of the body&rsquo;s makes it so. Entry <code>0x0A</code> carries the solo byte <code>+0x87 = 2</code>; the commit <code>FUN_8004E13C</code> writes it to <code>ctx[+0x243]</code> (<code>0x8004E2C0</code>), and the stage ramp of <code>FUN_80050120</code> then lifts the backdrop pair&rsquo;s ceiling from <code>0x800</code> to <code>0x1000</code> (<a href="battle-stage-camera.html#near-colour-and-depth-cue">the stage meshes</a>).</p>
+  <p>A retail film with the pair&rsquo;s <code>+0x78</code> words watched reads the weight held at <code>0x800</code> through the walk, climbing <code>step &lt;&lt; 6</code> a pass from arm 2&rsquo;s commit to <code>0x1000</code>, where the pair leaves the draw, and falling back from the <code>0x71</code> exit&rsquo;s clear.</p>
+  <h4 id="astral-slash-port">Astral Slash in the port</h4>
+  <p><code>World::run_cast_module_code</code> parks the caster&rsquo;s strike index on arm 2 and marks the band&rsquo;s fold as owed nothing (<code>module_skips_fold</code>), so the cast&rsquo;s outcome is the hits <code>World::tick_battle_hit_events</code> lands off the staged clip.</p>
+  <p>That word and the arm latch beside it (<code>module_hit_arm</code>) are one cast&rsquo;s bookkeeping: both arming seams clear them (<code>World::arm_summon_stager</code>, <code>World::arm_capture_cast_module</code>), so a split cast whose second hit arm raises the word after its fold has run cannot hand it to the next cast.</p>
+  <p>The clip commits from inside the action SM&rsquo;s step, which runs on a copy of the context: in the module band <code>World::step_battle</code> carries the commit&rsquo;s stores (<code>CommitCtxStores</code>: the latch, the swing re-seed, the coin) over the copy&rsquo;s write-back, as retail&rsquo;s commit writes the context in the anim tick.</p>
+  <p>Lost there, the latch stayed <code>1</code> and the film drew the arena behind the strike.</p>
+  <p class="provenance">Disc oracle: <code>engine-core/tests/astral_slash_clip_damage_disc.rs</code>.</p>
+  <h3 id="the-three-clamp-shapes"><span id="the-two-clamp-shapes"></span><span id="the-three-clamp-shapes"></span>The three clamp shapes</h3>
+  <p>The 64 images hold <strong>83</strong> <code>jal</code> words into the three wrappers, <strong>79</strong> inside a frame-matched function of the image carrying them.</p>
+  <p>The other four sit in an inherited tail (the run of another image&rsquo;s bytes that every module image ends in, see <a href="cast-module.html#inherited-tails">inherited tails</a>):</p>
+  <ul class="bullets">
+    <li>PROT 0911&rsquo;s <code>0x801F887C</code> is 0910&rsquo;s;</li>
+    <li>0951&rsquo;s <code>0x801F8E04</code> is 0934&rsquo;s;</li>
+    <li>0952&rsquo;s <code>0x801F7F88</code> is 0951&rsquo;s;</li>
+    <li>0965&rsquo;s <code>0x801F853C</code> is 0964&rsquo;s.</li>
+  </ul>
+  <p>Of the 79 own sites, <strong>70 clamp shape A, seven shape C, two shape B</strong>. All three are ported in <code>cast_module_ticks</code>.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Shape</th><th>Cap</th><th>Compare</th><th>Can kill</th><th>Negative roll</th><th>Sites</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td>live HP</td><td><code>sltu</code> (unsigned)</td><td>yes</td><td>reads as huge, rewritten to the whole bar: kills</td><td>70, including 0945, 0957 (both bodies), 0958, 0960</td></tr>
+      <tr><td>B</td><td><code>HP - 1</code></td><td><code>slt</code> (signed)</td><td>no, leaves 1 HP</td><td>passes unclamped: the subtract raises HP</td><td>2, both stagers: <code>0x801F8758</code> (0927), <code>0x801F8F08</code> (0966)</td></tr>
+      <tr><td>C</td><td><code>HP - 1</code></td><td><code>sltu</code> (unsigned)</td><td>no</td><td>rewritten to <code>HP - 1</code></td><td>7, all tick bodies or their callees</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <pre class="formula"><code>shape A                    shape B                    shape C
+a0 = victim[+0x14C]        v0 = victim[+0x14C]        v0 = victim[+0x14C]
+sltu v0, a0, dmg           v1 = v0 - 1                v1 = v0 - 1
+if v0 { dmg = a0 }         slt v0, v1, dmg            sltu v0, v1, dmg
+victim[+0x10]  += dmg      if v0 { dmg = v1 }         if v0 { dmg = v1 }
+victim[+0x14C] -= dmg      (same two stores)          (same two stores)</code></pre>
+  <p>The wrapper&rsquo;s return is a signed word, which is what makes the signed / unsigned choice matter.</p>
+  <div class="callout callout-trap">
+    <p class="callout-title">A stager&rsquo;s clamp does not answer for its tick</p>
+    <p>"0927 / 0966 never kill" is true of their stager sweeps and false of their ticks, which clamp shape A.</p>
+  </div>
+  <h4 id="shape-c-sites">The seven shape C sites</h4>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Wrapper site</th><th>Owner</th><th>Routine</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F76CC</code></td><td>908 <code>summon_zenoir</code></td><td>tick <code>0x801F69D8</code>, the <code>/4</code> splash arm</td></tr>
+      <tr><td><code>0x801F7108</code></td><td>915 <code>summon_mushura</code></td><td>tick <code>0x801F69D8</code></td></tr>
+      <tr><td><code>0x801F8114</code></td><td>928 <code>summon_palma</code></td><td>tick <code>0x801F69F4</code></td></tr>
+      <tr><td><code>0x801F7E4C</code></td><td>929 <code>summon_mule</code></td><td>tick <code>0x801F69FC</code>; the apply is 117 instructions later at <code>0x801F8020</code></td></tr>
+      <tr><td><code>0x801F7BA0</code></td><td>932 <code>summon_meta</code></td><td>tick <code>0x801F6A34</code></td></tr>
+      <tr><td><code>0x801F7CCC</code></td><td>933 <code>summon_terra</code></td><td>tick <code>0x801F6A30</code></td></tr>
+      <tr><td><code>0x801F8E04</code></td><td>934 <code>summon_ozma</code></td><td>tick <code>0x801F6A40</code>; apply at <code>0x801F8F9C</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>0929 and 0934 park the return in a saved register across a branch, so a census has to follow the roll register to its apply rather than window the call.</p>
+  <h4 id="prot-0910-run-time-cap">PROT 0910 picks its cap at run time</h4>
+  <p>The applier <code>0x801F81DC</code> counts its slashes in the module word <code>0x801F8DAC</code> and chooses the cap from that count: <code>HP - 1</code> on slashes 1..3 (<code>0x801F88D8</code> / <code>0x801F88E4</code>), live HP on slash 4 (<code>0x801F88E8</code>), with one <code>sltu</code> at <code>0x801F88F0</code> either way.</p>
+  <p>Kill capability there is per hit. A cap of <code>HP - 1</code> on a victim already at <code>0</code> is <code>0xFFFFFFFF</code> (<code>lhu</code> then <code>addiu -1</code>), so nothing clamps.</p>
+  <p><strong>The applier is a per-slash state machine.</strong> Each slash owns a progress word at <code>0x801F8D9C + slash * 4</code>.</p>
+  <p>A call returns at once when the word has reached <code>speed &lt;&lt; 6</code> (<code>0x801F8264</code>); otherwise it grows the word by <code>rate * speed</code> (<code>0x801F8280</code>, <code>rate</code> = <code>0x1F800393</code>, <code>speed</code> = <code>0x1F80037D</code>) and lands the hit (counter, wrapper roll, cap, reaction) only on the call that carries it over the limit.</p>
+  <p>The tick <code>0x801F69EC</code> calls it from three sites (<code>0x801F78E8</code>, <code>0x801F7928</code>, <code>0x801F7A08</code>); the roll is <code>addiu a0, zero, 0x12</code> / <code>addiu a1, zero, 7</code> / <code>jal 0x801DD0AC</code> at <code>0x801F8874..0x801F887C</code>, and the HP store is <code>sh v1, 0x14C(s2)</code> at <code>0x801F8910</code>.</p>
+  <p>Arm <code>9</code> starts slash <code>i</code> once <code>ctx[+0x6D8]</code> passes <code>(i + 2) * speed * 16</code>, so the four slashes overlap, and arm <code>0x0A</code> keeps calling all four until the last has landed and a <code>speed &lt;&lt; 7</code> countdown (<code>0x801F8DB0</code>) has drained.</p>
+  <p>Arm <code>9</code> tests its exit once a pass (<code>0x801F7960</code>), so at a frame step of <code>4</code> it leaves on timer <code>800</code>, a whole pass past <code>96 * speed</code>; leaving on the first vsync over that drops the pass&rsquo;s other slash steps and lands the later three hits a pass late.</p>
+  <p>At four vsyncs a tick those gates give arm <code>7</code> 65 ticks and arm <code>9</code> 25, the measured dwell.</p>
+  <p>Port: <code>seru_magic_ticks::swordie_slash_step</code>, driven by <code>World::run_cast_module_code</code> on the world&rsquo;s frame step. Each landing rolls for real and applies its quarter, and the four are the cast&rsquo;s damage.</p>
+  <p>Slashes 1..3 store <code>0</code> into the readout flag (<code>0x801F88DC</code>) and the fourth does not, so the cluster opens on it as <code>4 HIT</code>.</p>
+  <h3 id="row-sweeps"><span id="the-two-aoe-sweeps"></span>Row sweeps</h3>
+  <p>A sweep is one cast hitting every seat of a row. Two <strong>stagers</strong> apply damage across a row, driven by the move script through opcode <code>0x20</code> rather than by the phase machine:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Field</th><th>PROT 0927 (Juggernaut) <code>0x801F85A8</code></th><th>PROT 0966 (Evil Seru Magic) <code>0x801F8D64</code></th></tr></thead>
+    <tbody>
+      <tr><td>seats swept</td><td><code>actor_table[3 ..]</code>, the enemy row</td><td><code>actor_table[0 ..]</code>, the party row</td></tr>
+      <tr><td>bound</td><td><code>ctx[+1]</code> (monster count)</td><td><code>ctx[+0]</code> (party count)</td></tr>
+      <tr><td>skips</td><td><code>+0x14C == 0</code>, <code>+0x16E &amp; 4</code></td><td>the same two</td></tr>
+      <tr><td>wrapper</td><td><code>FUN_801DD0AC(0x12, 7, seat)</code></td><td><code>FUN_801DD4B0(0x100, ctx[+0x13], seat)</code></td></tr>
+      <tr><td>clamp</td><td>shape B</td><td>shape B</td></tr>
+      <tr><td>also writes</td><td>-</td><td><code>+0x1DA = +0x1F1</code>, <code>+0x1DC += 1</code>, <code>+0x21D = 2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Cort&rsquo;s ESM sweep stages each victim&rsquo;s knockdown and drops every hit seat into slow motion.</p>
+  <p>Four <strong>tick</strong> bodies sweep the party row <code>actor_table[0 .. ctx[+0]]</code> too, all with shape A, so they kill:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Sweep arm</th><th>Site</th></tr></thead>
+    <tbody>
+      <tr><td>938 <code>0x4E</code> Chaos Breath</td><td>phase <code>2</code></td><td><code>0x801F7750</code></td></tr>
+      <tr><td>938 <code>0xB7</code> Mystic Circle</td><td>phase <code>3</code> (table word 3 at <code>0x801F69E4</code>)</td><td>tests only <code>+0x14C == 0</code> (<code>0x801F70D0</code>): <strong>no Stone guard</strong>, it hits a petrified seat</td></tr>
+      <tr><td>965 <code>0xB6</code> Doomsday</td><td>phase <code>0x0B</code> (the <code>beq v1,0x0C</code> / <code>slt</code> pair at <code>0x801F6AE8</code> sends it to <code>0x801F7648</code>)</td><td></td></tr>
+      <tr><td>966 tick</td><td>arm 26</td><td>power <code>0x327</code>, see <a href="cast-module-enemy-casts.html#prot-0966-evil-seru-magic">PROT 0966</a></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h4 id="only-chaos-breath-draws-between-seats">Only Chaos Breath draws between seats</h4>
+  <p>Chaos Breath&rsquo;s seat body follows the wrapper with two <code>rand()</code> calls for Venom and Toxic (<code>jal 0x80056798</code> at <code>0x801F7888</code> / <code>0x801F78B0</code>).</p>
+  <p>Mystic Circle&rsquo;s (<code>jal 0x801DD4B0</code> at <code>0x801F70EC</code>, the numeral at <code>0x801F7100</code>) and Doomsday&rsquo;s (<code>0x801F77B4..0x801F7840</code>: the wrapper, the numeral, the clamp, the HP store and the knockdown stage) run from one wrapper call to the next with no draw.</p>
+  <p>A <code>--wrapper-trace</code> recording of Doomsday enters its three rolls on seeds exactly three draws apart.</p>
+  <p>The port drew the status pair for all three bodies, so the second and third victims rolled on other words: on retail&rsquo;s seed the film landed <code>2243</code>, <code>2370</code> and <code>2359</code> against the recording&rsquo;s <code>2243</code>, <code>2188</code> and <code>2308</code>, and lands all three with the two draws gone (<code>World::sweep_status_rolls</code>).</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h3 id="one-owner-per-hit">One owner per hit</h3>
+  <p>A hit is owed once, and three places could land it: the hit kernel behind a cast clip&rsquo;s hit events, the module&rsquo;s own tick, and the generic roll the port&rsquo;s band makes for a cast (the <em>fold</em>). This entry says which lands what.</p>
+  <h4 id="the-flurry-lands-in-the-module">The flurry lands in the module, not in the hit kernel</h4>
+  <p>A cast clip&rsquo;s hit events run the damage kernel <code>FUN_801EC3E4</code> like any swing, but the kernel only applies the combo total once the strike cursor <code>ctx[+0x15]</code> is parked at <code>0xFF</code>, and during a cast it is not (it reads <code>0</code> mid-cast in a captured Plasma Strike).</p>
+  <p>Each hit adds to the victim&rsquo;s combo accumulator <code>+0x00</code> and the bar&rsquo;s <code>+0x10</code>, and live HP keeps the damage.</p>
+  <p>960&rsquo;s arm <code>0x0C</code> (<code>0x801F8098..0x801F80C8</code>) lands it: <code>total = victim[+0x00]</code> clamped to <code>+0x14C</code>, <code>+0x14C -= total</code>, <code>+0x00 = 0</code>.</p>
+  <p>Arm <code>0x0D</code> then fires the burst: <code>li a0,0x1C0</code> / <code>lbu a1,0x13(ctx)</code> / <code>clear a2</code> / <code>jal 0x801DD6B4</code> at <code>0x801F8160..0x801F816C</code>, aimed at seat <code>0</code>, followed by the shape-A clamp, the <code>+0x10</code> accumulate and the HP write (<code>0x801F818C..0x801F81CC</code>).</p>
+  <p>A Plasma Strike is exactly two HP writes.</p>
+  <p>A port that stops 960 short of arm <code>0x0C</code> leaves the bar below live HP, and the action SM&rsquo;s <code>0x51</code> settle gate (<code>FUN_801E7250</code>, a plain <code>+0x14C</code> vs <code>+0x172</code> compare) never opens.</p>
+  <h4 id="one-owner-rule">The port gives each wrapper call one owner</h4>
+  <p>Every <code>jal</code> to a wrapper in <code>0903..0966</code> is a hit the cast owes once. The port gives each exactly one owner:</p>
+  <ul class="bullets">
+    <li>
+      <p><strong>The fold</strong> is the default. A body the port runs with a neutral wrapper return (<code>None</code>, <code>|_| 0</code>, a zero heal) writes no HP, and the band&rsquo;s generic fold rolls the cast with the baked power.</p>
+      <p>That covers the player-Seru and summon ticks with one whole-roll hit and every single-target capture body except Plasma Strike&rsquo;s burst.</p>
+    </li>
+    <li>
+      <p><strong>The tick</strong> owns the outcome where a body rolls in-tick, and the fold is waived:</p>
+      <ul class="bullets">
+        <li>PROT 0927 for a party caster: both stager sweeps (arms 3 and 4, <code>0x801F8758</code>, leaving 1 HP) and arm 26&rsquo;s hit (<code>0x801F7E0C</code>, which can kill) take the whole summon roll, so three hits are the cast&rsquo;s damage and the fold only banks their XP.</li>
+        <li>
+          <p>The player summons whose hits are scaled rolls, through <code>World::summon_module_roll</code>: PROT 0908&rsquo;s three sites (<code>/ 4</code>, <code>* 3 / 4</code>, <code>* 2 / 3</code>), PROT 0910&rsquo;s four slashes (<code>/ 4</code> each) and PROT 0915&rsquo;s two sites (<code>/ 4</code> each).</p>
+          <p>A fold here would land the whole roll on top. The roll still does what the finisher does on any roll (spell XP, spirit gauge, rumble) and the XP banks when the fold is waived.</p>
+          <p>A monster&rsquo;s cast of these ids has no such roll and keeps the fold.</p>
+        </li>
+        <li>PROT 0927 / 0966&rsquo;s stager sweeps: the fold runs the stager itself, <code>run_cast_module_aoe_for</code>.</li>
+        <li>
+          <p>The three whole-row tick sweeps (PROT 0938&rsquo;s two and 0965&rsquo;s), waived by <code>tick_body_owns_the_fold</code> once the phase is past the sweep arm.</p>
+          <p>The waiver is keyed on <code>(entry, body)</code>, because six images put a body at <code>0x801F69D8</code> and only 0965&rsquo;s is Doomsday.</p>
+        </li>
+        <li>The three trampoline-arm sweeps (PROT 0941 <code>0xB9</code>, 0950 <code>0xAB</code>, 0956 <code>0x71</code>), waived by <code>arm_sweep_arm</code> past the arm.</li>
+        <li>PROT 0966&rsquo;s arm-11 stager hit and PROT 0960&rsquo;s burst, which raise <code>module_skips_fold</code>.</li>
+        <li>
+          <p>PROT 0959&rsquo;s eleven wrapper hits, which its director names one by one (<a href="cast-module-camera.html#capture-band-camera">PROT 0959 Megaton Press</a>, on the camera page) and which waive the fold for the whole cast.</p>
+          <p>The waiver holds through the chain arm that opens the fold (arm 7, the first with a wrapper site): that arm&rsquo;s own skip computation ORs into it rather than replacing it.</p>
+          <p>Replaced, it opened the fold on a cleared skip and Megaton Press&rsquo;s first pass landed a generic roll beside the site-0 hit, <code>141</code> where a retail recording of <code>nivora_duel_pre_megaton_press</code> lands <code>67</code> (<code>megaton_press_folds_no_generic_roll_beside_its_sites</code>).</p>
+          <p class="provenance">Grade <code>capture</code>.</p>
+        </li>
+      </ul>
+    </li>
+  </ul>
+  <p>Whatever rolls the wrapper in-tick must waive the fold on the same branch.</p>
+  <p>Two module HP writes are not wrapper rolls and owe the fold nothing: PROT 0907&rsquo;s kill / confuse fork and PROT 0924&rsquo;s finale <code>sh zero, 0x14c</code> at <code>0x801F76A0</code>.</p>
+  <p>The tests <code>no_capture_module_lands_its_hit_through_both_the_tick_and_the_fold</code> and <code>no_seru_or_summon_tick_writes_hp_beside_its_fold</code> (<code>crates/engine-core/src/world/tests/cast_band.rs</code>) drive every choreography and check the rule.</p>
+</section>
+
+<section class="doc-section" id="hit-effects">
+  <h2>What a hit leaves on the struck body</h2>
+  <p>A hit arm writes more than HP. It tints the struck seat, and it can leave an <em>impact selector</em> that makes the body shed fire or sparks, each of which draws on the battle&rsquo;s one random stream. The two entries here cover those stores and the random draws a retail recording attributes to them.</p>
+  <h3 id="the-hit-tint-colour-blend-and-impact-selector">The hit tint: colour, blend and impact selector</h3>
+  <p>Beside its HP write a hit arm stores three things on the struck seat: its colour word <code>+0x04</code>, its blend <code>+0x0C = 0x1000</code> and the impact selector <code>+0x21F</code>.</p>
+  <p>The selector is not a tint. The anim decode <code>FUN_8004998C</code> sheds an effect-<code>0x0B</code> fire puff off a selector-<code>1</code> body once its node&rsquo;s red lane reaches <code>0xB0</code>, and an effect-<code>0x10</code> spark off a selector-<code>2</code> one (<a href="battle-action-helpers.html#effects">the emitter</a>), for as long as the tint state machine keeps the byte.</p>
+  <p>Blade Breath&rsquo;s burning victim is that emitter, not a spawn record of the module: PROT 0962&rsquo;s arm 3 writes <code>1</code> (<code>0x801F7F68</code>) and the fire comes off Gala&rsquo;s body on the anim tick&rsquo;s accumulator.</p>
+  <p>The stores, per module and arm (<code>pass</code> is a store made once, on the pass the arm&rsquo;s gate opens; <code>every pass</code> is a store made each time the arm runs; <code>-</code> is no store):</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Module</th><th>Arm, edge</th><th>Seat</th><th><code>+0x04</code></th><th><code>+0x21F</code></th></tr></thead>
+    <tbody>
+      <tr><td>0904 Theeder</td><td>4, pass (<code>0x801F6EDC</code>); 5&rsquo;s pass clears it (<code>0x801F70AC</code>)</td><td>creature</td><td>-</td><td><code>2</code></td></tr>
+      <tr><td>0908 Zenoir</td><td>7, pass (<code>0x801F761C</code>)</td><td>creature</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>0908 Zenoir</td><td>8, pass (<code>0x801F7800</code>)</td><td>victim</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+      <tr><td>0908 Zenoir</td><td>11, pass (<code>0x801F7D5C</code>, <code>0x801F7F64</code>)</td><td>victim, live row</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+      <tr><td>0909 Viguro</td><td>stager arm 0 (<code>0x801F7B74</code>, <code>0x801F7BA8</code>); arm 1 clears it (<code>0x801F7C60</code>)</td><td>creature</td><td><code>0</code></td><td><code>2</code></td></tr>
+      <tr><td>0909 Viguro</td><td>11, pass (<code>0x801F7260</code>)</td><td>live row</td><td>-</td><td><code>2</code></td></tr>
+      <tr><td>0909 Viguro</td><td>13, pass (<code>0x801F76F8</code>)</td><td>live row</td><td><code>0x3FF00000</code></td><td><code>2</code></td></tr>
+      <tr><td>0914 Gola Gola</td><td>12, pass (<code>0x801F7470</code>)</td><td>live row</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>0914 Gola Gola</td><td>13, pass (<code>0x801F7804</code>)</td><td>live row</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+      <tr><td>0916 Aluru</td><td>18, pass (<code>0x801F8684</code>)</td><td>victim</td><td>-</td><td><code>2</code></td></tr>
+      <tr><td>0923 Gilium</td><td>20, pass (<code>0x801F8A24</code>)</td><td>live row</td><td><code>0x3FF00000</code></td><td><code>1</code></td></tr>
+      <tr><td>0932 Meta</td><td>18, pass (<code>0x801F7C78</code>)</td><td>live row</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+      <tr><td>0934 Ozma</td><td>17, 18, every pass (<code>0x801F7F38</code>, <code>0x801F7F58</code>)</td><td>creature</td><td>-</td><td><code>2</code></td></tr>
+      <tr><td>0934 Ozma</td><td>21, pass (<code>0x801F85D4</code>); 22 and 23, every pass, at the arm&rsquo;s head (<code>0x801F86CC</code>, <code>0x801F8948</code>); 24, every pass, ahead of its countdown (<code>0x801F8D4C</code>)</td><td>live row</td><td><code>0x3FF003FF</code></td><td><code>2</code></td></tr>
+      <tr><td>0937 Hyper Lightning</td><td>7, every pass (<code>0x801F7580</code>)</td><td>victim</td><td>-</td><td><code>2</code></td></tr>
+      <tr><td>0948 Cross Beam</td><td>3, pass (<code>0x801F7044</code>)</td><td>victim</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+      <tr><td>0950 Rolling Flare</td><td>3, countdown at most <code>0x40</code> scalars (<code>0x801F7F44</code>, <code>0x801F7F48</code>)</td><td>both seats</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>0958 Blazing Slash</td><td>6, 7, every pass (<code>0x801F7440</code>, <code>0x801F7574</code>)</td><td>victim</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>0960 Plasma Strike</td><td><code>0x0D</code>, pass (<code>0x801F8200</code>)</td><td>victim</td><td><code>0x3FF00000</code></td><td><code>2</code></td></tr>
+      <tr><td>0962 Blade Breath, Thunder Needle</td><td>3, pass (<code>0x801F7F68</code>, <code>0x801F78E8</code>)</td><td>victim</td><td><code>0x3FF</code>, <code>0x3FF00000</code></td><td><code>1</code>, <code>2</code></td></tr>
+      <tr><td>0963 Genocidal Cannon</td><td>14, pass (<code>0x801F7D20</code>)</td><td>party row</td><td><code>0x3FF</code></td><td><code>1</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The table is <code>legaia_engine_cast::cast_module_impact</code>, applied by <code>World::apply_module_impacts</code> after the views&rsquo; fold-back.</p>
+  <p>PROT 0962 stores through its chain (<code>BladeBreathShape::strike_sub_flag</code>), and PROT 0903 and 0904 through their tick ports.</p>
+  <p>Theeder&rsquo;s arm 4 stores its creature&rsquo;s <code>2</code> right behind the installer <code>FUN_801F19EC</code> (<code>0x801F6EC4..0x801F6EDC</code>), which the host runs after the tick, so the store waits for the seat (<code>ModuleCamState::creature_impact</code>) as a clip staged on the same pass does.</p>
+  <h4 id="a-selector-outlives-its-colour-only-under-a-full-blend">A selector outlives its colour only under a full blend</h4>
+  <p>The tint pass retires <code>+0x21F</code> once <code>+0x0C</code> has drained to zero, so a hit arm that stamps the selector without the blend leaves the fire a few frames.</p>
+  <p>Blade Breath&rsquo;s <code>0xA2</code> and <code>0xA3</code> hit arms stamp <code>+0x04</code> and <code>+0x0C = 0x1000</code> beside it (<code>0x801F7F50..0x801F7F68</code>, <code>0x801F78CC..0x801F78E8</code>): a write watch of the victim reads the blend draining <code>0x80</code> a battle frame from the fourteenth frame on, the fire burning some forty.</p>
+  <p>Plasma Strike&rsquo;s arms 5 and <code>0x10</code> clear the victim&rsquo;s selector with its colour and state as they pass (<code>0x801F7C0C..0x801F7C18</code>, <code>0x801F85CC..0x801F85D4</code>).</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="the-selector-burns-only-a-red-body">The selector burns only a red body</h4>
+  <p>A selector-<code>1</code> body sheds fire once its red lane reaches <code>0xB0</code>, and a store of the selector alone leaves a body&rsquo;s colour where it stood.</p>
+  <p>Rolling Flare&rsquo;s arm 3 also stores the tint state <code>+0x21C = 7</code>, the soft red, through the last <code>0x60</code> scalars of its countdown (<code>0x801F7F00..0x801F7F28</code>), ahead of the selector&rsquo;s last <code>0x40</code>, and its pass puts the state back to <code>0</code> (<code>0x801F800C</code> / <code>0x801F8010</code>) while the selector stands: the red ramps down and the fire stops with it.</p>
+  <p>The table carries a tint-state store beside the selector.</p>
+  <p>Without the red the Gola Gola recording&rsquo;s two bodies shed nothing and its <code>rand()</code> stream ran four draws a body a battle frame short; with it the draws match retail frame for frame and the film reads <code>.893</code> against <code>.878</code>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="both-stores-read-the-drained-word">Both of Rolling Flare&rsquo;s stores read the drained word</h4>
+  <p>Arm 3 stores the word less <code>scalar * delta</code> (<code>sw v1,-0x7950(s0)</code> at <code>0x801F7ED8</code>) and loads it back for each test (<code>lw</code> at <code>0x801F7F10</code> and <code>0x801F7F30</code>), so the red and the selector land on the pass whose drain takes the word to <code>scalar * 0x60</code> and <code>scalar &lt;&lt; 6</code>.</p>
+  <p>The pass also adds <code>scalar &lt;&lt; 6</code> to the drained word for arm 4 (<code>0x801F7F64..0x801F7F74</code>).</p>
+  <p>Tested on the word the pass opened on, both stores came a pass late, the fire started a frame behind retail&rsquo;s, and its <code>rand()</code> draws parted from the recording there: <code>rugi_gola_gola_v2_rolling_flare</code> reads <code>.906</code> to <code>.956</code> plain, <code>.915</code> to <code>.971</code> on <code>--retail-steps</code> and <code>.972</code> to <code>.974</code> on arm 3 with <code>--rand-track</code>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="prot-0964-element-strike-tint">PROT 0964&rsquo;s Element Strike body</h4>
+  <p>The Element Strike body writes through the standing-in creature (seat 7) and its hit loops.</p>
+  <p>Its arm 1 forks into Flame (phases <code>2..=7</code>), Wind (<code>0x32..=0x37</code>) and Thunder (<code>0x64..=0x69</code>), and the stores sit on each run&rsquo;s <code>k = 3</code> and <code>k = 4</code>:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Run, arm</th><th>Edge</th><th>Seat</th><th><code>+0x04</code></th><th><code>+0x21C</code></th><th><code>+0x21F</code></th></tr></thead>
+    <tbody>
+      <tr><td>Flame <code>k = 3</code> (<code>0x801F828C..0x801F829C</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>3</code></td><td><code>1</code></td></tr>
+      <tr><td>Flame <code>k = 4</code> (<code>0x801F82D0</code>)</td><td>every pass</td><td>creature</td><td>-</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Flame <code>k = 4</code> (<code>0x801F8608..0x801F8618</code>)</td><td>pass, the hit loop</td><td>party seats with HP</td><td><code>0x3FF</code></td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Wind <code>k = 3</code> (<code>0x801F7AD0</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>8</code></td><td>-</td></tr>
+      <tr><td>Thunder <code>k = 3</code> (<code>0x801F7208..0x801F7218</code>)</td><td>pass</td><td>creature</td><td>-</td><td><code>4</code></td><td><code>2</code></td></tr>
+      <tr><td>Thunder <code>k = 4</code> (<code>0x801F7238</code>)</td><td>every pass</td><td>creature</td><td>-</td><td>-</td><td><code>1</code></td></tr>
+      <tr><td>Thunder <code>k = 4</code> (<code>0x801F7598..0x801F75A8</code>)</td><td>pass, the hit loop</td><td>party seats with HP</td><td><code>0x3FF00000</code></td><td>-</td><td><code>2</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>k = 4</code>'s every-pass store reads the prologue&rsquo;s stack word <code>1</code> (<code>lbu t3,0x28(sp)</code>), on Thunder too.</p>
+  <p>The hit loops skip a seat with no HP or with <code>+0x16E &amp; 4</code> ahead of the hit (<code>0x801F850C..0x801F8528</code>); the host reads the HP after the tick&rsquo;s hits and does not read the status bit.</p>
+  <p>With these the Rogue Flame recording&rsquo;s arm-6 <code>rand()</code> draws read <code>293</code> against retail&rsquo;s <code>645</code> (<code>27</code> before), arm 7 <code>791</code> against <code>1590</code>.</p>
+  <p class="provenance">Grade <code>disassembly</code>.</p>
+  <p><strong>What the burn still sheds in retail</strong> shows on a rand-word watch of the same cast (<code>--watch 0x80009010</code>, each draw with its caller).</p>
+  <p>Through arm 7 retail runs <code>322</code> burning-body emits (<code>0x8004A61C</code>, four draws each, <code>ra</code> <code>0x8004A634</code>, <code>0x8004A670</code>, <code>0x8004A6B0</code>, <code>0x8004A744</code>) over its <code>49</code> passes, some six a pass to the arm&rsquo;s end, beside <code>200</code> draws from <code>0x801E01D4</code> and one frame-driver draw a pass (<code>0x80046D34</code>).</p>
+  <p>On the engine&rsquo;s film arm 7&rsquo;s draws fall from <code>61</code> a pass to <code>11</code> by its fourteenth pass (<code>1178</code> against <code>1632</code>), and retail&rsquo;s ghost walk keeps drawing seat 7 through the arm&rsquo;s first <code>294</code> vsyncs where the engine&rsquo;s stops twenty ticks in.</p>
+  <p class="provenance">Grade <code>capture</code>.</p>
+  <p><strong>No store keeps the party lit.</strong> Sampled each vsync on <code>battle_rugi_rogue_rogue_flame_mid_cast</code>, a party seat&rsquo;s <code>+0x21F</code> is <code>1</code> from the hit loop&rsquo;s pass to the moment its colour word reaches neutral: <code>+0x21C</code> is <code>0</code>, <code>+0x0C</code> is <code>0</code>, and the tint machine&rsquo;s decay arm eases the word from <code>(0x3FF, 0, 0)</code> by <code>32</code> a lane a battle frame (step <code>4</code>) and then retires the selector, <code>16</code> frames on and well before the arm ends.</p>
+  <p>The engine&rsquo;s party seats run the same law.</p>
+  <p>What burns to the arm&rsquo;s end is seat 7: the golem&rsquo;s <code>+0x21F</code> stays <code>1</code> (the <code>k = 4</code> every-pass store) under a red word <code>0x3FC</code>, and its strike clip <code>1</code> keeps the committed id <code>0x11</code> until its natural end, <code>265</code> vsyncs into the arm, so the after-image walk draws its two ghosts and each sheds the body&rsquo;s fire.</p>
+  <p><code>k = 4</code> stages <code>0</code> bare (<code>sb zero,0x1da(v0)</code> at <code>0x801F8378</code>, Wind&rsquo;s at <code>0x801F7B78</code>, Thunder&rsquo;s at <code>0x801F72E4</code>, no <code>+0x1DC</code> store beside it), which waits for that end; the engine had committed it at once, and the golem stood on its idle from the arm&rsquo;s first pass.</p>
+  <p>The port holds the stage to the clip&rsquo;s end (<code>CLIP_GATED_MODULES</code>, the capture band&rsquo;s spell naming the module), and a creature the <code>k = 5</code> pass takes off draws no ghosts from the history it keeps (<code>battle_ghost_draws</code>).</p>
+  <p>The engine&rsquo;s clip still ends sooner in the arm than retail&rsquo;s, which is the arm&rsquo;s <a href="battle-stage-camera.html#a-frames-span">frame span</a>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h3 id="the-draws-a-recording-names">The draws a recording names</h3>
+  <p>Every frame draws the frame driver&rsquo;s <code>rand()</code> word, and every other draw of a cast comes off the same stream. So a summon film on its own steps stays on retail&rsquo;s words only while each frame makes retail&rsquo;s draws.</p>
+  <p>A <code>--watch 0x80009010</code> recording logs every store into the seed word with its return address <code>ra</code>, which names the site that drew:</p>
+  <ul class="bullets">
+    <li>the module&rsquo;s own sites (slot-B addresses);</li>
+    <li>the burning-body emitter (<code>0x8004A634..0x8004A884</code>);</li>
+    <li>the effect walker (<code>0x801DFF6C</code> / <code>0x801DFFD4</code> / <code>0x801E01D4</code>);</li>
+    <li>the frame driver (<code>0x80046D34</code>).</li>
+  </ul>
+  <p>Held against the engine&rsquo;s per-tick <code>rand</code> column at the first pass whose word leaves retail&rsquo;s (the LCG distance of each side&rsquo;s next word from the last shared one), each place the plain films parted named one unported site:</p>
+  <ul class="bullets">
+    <li>
+      <p><strong>A tick body&rsquo;s own pool spawns.</strong> Some arms call the <code>efect.dat</code> pool spawner <code>FUN_801DFDF0(id, point, angle)</code> behind their part spawns, and the effect&rsquo;s children draw on the stream from that pass on. The port carries them as <code>ArmDirection::effects</code>, staged behind the arm&rsquo;s seats on the same anchor:</p>
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Module</th><th>Arm</th><th>Effect</th><th>Point</th><th>Angle</th></tr></thead>
+        <tbody>
+          <tr><td>0905 Vera</td><td>9, pass (<code>0x801F7B9C..0x801F7BA8</code>)</td><td><code>0x14</code></td><td>the restored target&rsquo;s <code>+0x34</code></td><td>its heading</td></tr>
+          <tr><td>0908 Zenoir</td><td>4, pass (<code>0x801F6FA0..0x801F6FBC</code>)</td><td><code>3</code>, then <code>0x20</code></td><td>the seat&rsquo;s grid point</td><td><code>0</code></td></tr>
+          <tr><td>0911 Orb</td><td>9, pass, behind each live member&rsquo;s ring (<code>0x801F7A4C..0x801F7A60</code>)</td><td><code>0x14</code></td><td>the member&rsquo;s <code>+0x34</code></td><td>its heading less <code>0x800</code></td></tr>
+          <tr><td>0918 Kemaro</td><td>8, pass (<code>0x801F773C..0x801F774C</code>)</td><td><code>1</code></td><td>the creature, grounded (<code>+0x36 = 0</code>)</td><td><code>0</code></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Zenoir&rsquo;s arm 4 drew <code>97</code> words on its pass and <code>8</code> a frame after it, which the port never made, and the plain <code>0x86</code> film left retail&rsquo;s stream at arm 5: with the two spawns it holds it to arm 11, and the film reads <code>.964</code> against <code>.924</code> (arm 7, the rays stager arm 1 jitters, <code>.807</code> to <code>.962</code>).</p>
+      <p>Vera&rsquo;s and Kemaro&rsquo;s films now hold retail&rsquo;s words to the end of the cast.</p>
+    </li>
+    <li><strong>Theeder&rsquo;s creature sheds sparks through arm 5</strong> (the selector row above): twelve emitter words a frame.</li>
+    <li><strong>Mushura&rsquo;s arm 0 scatters the empty monster seats.</strong> For each retail seat <code>3 + i</code>, <code>i</code> from <code>ctx[+1]</code> to <code>3</code>, the ground pair takes <code>rand() % 1025 - 0x200</code>, <code>x</code> first (<code>0x801F6BC8..0x801F6C58</code>): six words on a lone-monster fight, ahead of every later deal of the cast.</li>
+    <li><strong>Orb&rsquo;s arm 2 seats its sixteen stars on its own pass</strong> (forty words, <code>0x801F6CDC..0x801F6D70</code>), not on arm 3&rsquo;s first tick with the flash discs the body-paced director hands over.</li>
+    <li>
+      <p><strong>Iota&rsquo;s stager caller lives to late in arm 9.</strong> Arm 3 seats record <code>0x801F8420</code>, which calls the stager every frame (three words a call, <code>0x801F8050..0x801F8100</code>), and parks it in handle <code>0x801F8C3C</code>.</p>
+      <p>Arm 9 halts it only on a held pass that finds the drained countdown at or under <code>scalar &lt;&lt; 6</code>, and clears the handle (<code>0x801F790C..0x801F794C</code>); the presentation decoder placed that kill on the arm&rsquo;s first pass, since a <code>beq</code> on the handle stands between the guard and the store, and the volley stopped a whole arm early.</p>
+      <p>The hand port makes the kill (<code>World::apply_iota_writes</code>): the <code>0x93</code> film reads <code>.995</code> against <code>.986</code> (arm 9 <code>.913</code> to <code>.996</code>) and holds retail&rsquo;s words to the Done band.</p>
+    </li>
+    <li><strong>Orb&rsquo;s heal effects fall on arm 9&rsquo;s own pass.</strong> The arm&rsquo;s pool spawns (<code>0x801F7A4C..0x801F7A60</code>) are made from <code>World::orb_arm_writes</code> on the pass.</li>
+    <li><strong>Juggernaut&rsquo;s row sweeps fall on the caller&rsquo;s frame.</strong> Stager arms 3 and 4 roll the summon damage inside the calling part&rsquo;s step (<code>0x801F8698</code> falls into arm 4); their rolls run with the frame&rsquo;s other stager calls (<code>World::run_juggernaut_sweeps_now</code>), and the fades and shakes the same calls make stay on the module&rsquo;s tick.</li>
+    <li>
+      <p><strong>Jedo&rsquo;s sparks are jittered.</strong> Arms 5..7 seat record <code>0x801F8E20</code> every pass at <code>x = rand() % 0x301 - 0x180</code>, <code>y = rand() % 0x301 - 0x600</code>, on the creature&rsquo;s <code>z + 0x180</code> (<code>0x801F6FA0..0x801F7028</code> and its two copies).</p>
+      <p>Arm 7 seats it only while its drained word stands at <code>0xA1</code> or more (<code>slti v0,v0,0xa1</code> at <code>0x801F72A0</code>, which branches past the spark to the ring shrink): arm 6&rsquo;s pass leaves the word <code>0xC0</code> up, so a <code>--watch</code> of the seed reads seven sparks over the arm&rsquo;s 48 passes.</p>
+      <p>Seated on every pass, the port drew <code>81</code> words more in the arm and every later deal stood off retail&rsquo;s; gated, the <code>0x9D</code> film reads <code>.981</code> against <code>.973</code> (arm 7 <code>.867</code> to <code>.979</code>).</p>
+    </li>
+  </ul>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <p>The sites a recording names that stay open are listed in the <a href="../reference/open-rev-eng-threads.html#battle-rendering">open threads</a>.</p>
+</section>
+
+<section class="doc-section" id="clip-commits">
+  <h2>When a staged clip commits</h2>
+  <p>A module moves an actor by <em>staging</em> a clip: it stores the clip&rsquo;s index in the seat&rsquo;s <code>+0x1DA</code> byte, and the anim tick later <em>commits</em> it, making it the playing clip <code>+0x1D9</code>. A bump of <code>+0x1DC</code> beside the store asks for a cut. The three entries here are the anim tick&rsquo;s rules for when the commit happens, each of which decides how long a hit arm&rsquo;s reaction or a caster&rsquo;s pose stands.</p>
+  <h3 id="a-bare-stage-byte-waits-for-the-clips-end">A bare stage byte waits for the clip&rsquo;s end</h3>
+  <p>A creature&rsquo;s <code>+0x1DA</code> store with no <code>+0x1DC</code> bump commits at the playing clip&rsquo;s natural end (<code>FUN_80047430</code> -&gt; <code>FUN_8004AD80</code> at <code>0x80047B54</code>), a looping clip&rsquo;s included. The bump cuts at once.</p>
+  <p>The arms that wait on a cursor or on a clip read the difference.</p>
+  <p>PROT 0914 stages clip <code>1</code> bare beside the installer on arm 3, so Gola Gola&rsquo;s fall from the sky (appear clip <code>0</code>, 75 keyframes at the installer&rsquo;s rate <code>2</code>) carries arms 4 to 7.</p>
+  <p>Committed at once, the fall never played, and arm 8 parked out its wait on the wrong clip.</p>
+  <p><code>CLIP_GATED_MODULES</code> lists the modules whose directors carry their bumps (<code>creature_restage</code>).</p>
+  <p>PROT 0932 is one: its arms <code>0xA</code>, <code>0xC</code> and <code>0xE</code> bump, <code>0xD</code> and <code>0xF</code> do not, and it also seats its creature at scale <code>0x1800</code> (<code>0x801F6EF4</code>).</p>
+  <p>Modules outside the list keep the at-once commit until their stage stores are read the same way: enlarging the list without the bumps parks the arms that wait on a cut.</p>
+  <h3 id="a-cut-bit-over-the-playing-clip-re-commits-it">A cut bit over the playing clip re-commits it</h3>
+  <p>The anim tick&rsquo;s two cut paths call the commit <code>FUN_8004AD80</code> with no compare of the staged byte <code>+0x1DA</code> against the playing clip <code>+0x1D9</code>:</p>
+  <ul class="bullets">
+    <li>bit 0 of <code>+0x1DC</code> cuts at once;</li>
+    <li>bit 1 cuts once the cursor is two frames past the entry&rsquo;s gate frame.</li>
+  </ul>
+  <p>Both are refused only by the entry&rsquo;s <code>+0x76</code> lock (<code>0x800478EC..0x80047A40</code>).</p>
+  <p>The commit itself compares the two bytes only to key off a held sustained cue (<code>0x8004AE54..0x8004AE68</code>) and re-installs the entry whatever they hold: cursor <code>0</code> (<code>0x8004B064..0x8004B068</code>), the effect and cue cursors zeroed, the rate decay.</p>
+  <p>So a byte equal to the playing clip under a cut bit is a re-commit, and only a byte with neither bit waits, for the natural end, which re-commits it too.</p>
+  <p>The port&rsquo;s commit takes a byte equal to the playing clip under a cut bit as well (<code>World::commit_staged_battle_anim</code>), the battle actors&rsquo; one commit path for the party, the monsters and the creature seat (the field&rsquo;s actors run another).</p>
+  <p>A bump an earlier cast left on a bare seat, and PROT 0915&rsquo;s own bump behind its installer (<code>0x801F6E64..0x801F6E70</code>), reach the creature&rsquo;s first tick as that bit over the installer&rsquo;s zeroed byte, and the seat pass ends on cursor <code>0</code> with the rate lifted to <code>4</code>, as the recordings read.</p>
+  <p><strong>Over the film sets the rule moves little.</strong> It fires on Mushura&rsquo;s seat, three enemy casts (Blazing Slash and the Rogue golem&rsquo;s two) and fifty of the sixty-five strike films, where the strike loop&rsquo;s bit-1 stages over the idle re-commit it.</p>
+  <p>The strike and arts means hold (<code>.9839</code>, <code>.9428</code>), the Seru set holds <code>.9717</code>, the enemy casts move by at most <code>.001</code>, and no <code>battle_</code> still moves.</p>
+  <p class="provenance">Grade <code>disassembly</code>; the measurements <code>capture</code>.</p>
+  <h3 id="a-staged-caster-clip-between-its-stage-and-its-idle">A staged caster clip between its stage and its idle</h3>
+  <p>A capture-class body stages its caster&rsquo;s clip once and says nothing more until its closing store, and three rules of the anim tick decide what the body does in between.</p>
+  <p>Each was read off a film whose caster stood on another clip, or another keyframe, than retail&rsquo;s.</p>
+  <ul class="bullets">
+    <li>
+      <p><strong>The natural end commits whatever is staged.</strong> <code>FUN_80047430</code> zeroes <code>+0x1DA</code> only when <code>+0x1DC</code> bit 2 is up (<code>0x80047B30..0x80047B44</code>), then calls the commit unconditionally (<code>0x80047B54</code>). The action SM routes a capture cast past the state that raises bit 2 (<code>0x2A</code>'s terminator), so a clip the module staged and left staged re-commits from its first keyframe at every end.</p>
+      <p>Ultra Charge stages <code>7</code> with the bump in arm 0 and stores nothing until arm 1&rsquo;s pass: <code>nilboa_koru_pre_ultra_charge</code>'s recording wraps the clip at cursor <code>464</code> three times.</p>
+      <p>Port: <code>cast_module_ticks::capture_caster_clip_loops</code>, read by <code>World::finish_staged_clip</code>.</p>
+    </li>
+    <li>
+      <p><strong>A park stands until the module clears its budget.</strong> The closing store is a trio, <code>sb zero,0x21b</code> / <code>sh zero,0x176</code> / <code>sb zero,0x1da</code>, on one arm&rsquo;s pass: the park is released, the clip runs on from its window to its natural end, and the idle commits there.</p>
+      <p>The idle byte alone leaves the clip on its park until the band ends.</p>
+    </li>
+    <li><strong>A monster under a zero colour word does not tick</strong> (<code>0x800474D4..0x800474E0</code>), so a cut that hides the caster by colour stands it on the keyframe the cut found until something shows it again.</li>
+  </ul>
+  <p>The closing store of each body, and what a retail recording holds the caster on:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>Closing store</th><th>What the recording holds</th></tr></thead>
+    <tbody>
+      <tr><td>0962 <code>0xA5</code> Ultra Charge</td><td>arm 1&rsquo;s pass, <code>sb zero,0x1da</code> with the bump (<code>0x801F6D14..0x801F6D20</code>)</td><td>clip <code>7</code> wrapping through arm 1, cut to idle on the pass</td></tr>
+      <tr><td>0935 Earthquake</td><td>arm 5&rsquo;s pass, the trio (<code>0x801F7A80..0x801F7A8C</code>)</td><td>clip <code>9</code> off its window at <code>512</code>, idle from cursor <code>712</code> in arm 6</td></tr>
+      <tr><td>0936 Hyper Crush</td><td>arm 6&rsquo;s pass, the trio (<code>0x801F78B0..0x801F78B8</code>)</td><td>clip <code>0x0B</code> parked on <code>128</code> through arms 4 to 6, idle after <code>272</code> in arm 7</td></tr>
+      <tr><td>0937 Hyper Lightning</td><td>the <code>0xFF</code> arm, the trio (<code>0x801F780C..0x801F7814</code>)</td><td>the park to the band&rsquo;s end</td></tr>
+      <tr><td>0950 <code>0x5A</code> Rolling Flare</td><td>arm 3&rsquo;s pass, the trio (<code>0x801F8000..0x801F8008</code>)</td><td>clip <code>8</code> parked on <code>304</code>, running out through arm 4</td></tr>
+      <tr><td>0940 <code>0x3C</code> Glare</td><td>arm 1 stages the idle bare on every pass (<code>0x801F6D94</code>); its cut hides the caster (<code>sw zero,0x4</code> / <code>sb 0xFF,0x21c</code> at <code>0x801F6EC4..0x801F6EC8</code>)</td><td>Medusa&rsquo;s clip <code>8</code> on cursor <code>1024</code> through arms 2 and 3, running out in <code>0x51</code></td></tr>
+      <tr><td>0960 <code>0x7B</code> Plasma Strike</td><td>arm 16&rsquo;s pass, the trio with the bump (<code>0x801F8568..0x801F857C</code>)</td><td>the close clip <code>0x0F</code> cut to idle on the pass, at cursor <code>382</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Glare&rsquo;s arm 1 also hides every party seat but the victim and every monster seat but the caster on each pass, ahead of its gate (<code>+0x21C = 0xFF</code>, <code>+0x04 = 0</code>, <code>0x801F6CB8..0x801F6D80</code>), and its cut shows the victim (<code>0x20080200</code>, flag <code>0</code>).</p>
+  <p>Zora&rsquo;s rate drops to <code>4</code> on the same passes (<code>0x801F6C90..0x801F6C9C</code>).</p>
+  <p>Ultra Charge&rsquo;s <code>0xB5</code> formation stores rate <code>4</code> on both arms (<code>0x801F6AF4</code>, <code>0x801F6C30</code>).</p>
+  <p>Ports: the bodies&rsquo; directors (<code>CaptureSeatWrite::loop_release</code>, <code>CaptureCamArm::others_every_pass</code>).</p>
+  <p>Over the enemy set the six films read <code>.952</code> to <code>.987</code> (Glare), <code>.839</code> to <code>.864</code> (Ultra Charge), <code>.900</code> to <code>.913</code> (Rolling Flare), <code>.899</code> to <code>.904</code> (Hyper Crush) and <code>.988</code> to <code>.990</code> (Van Saryu&rsquo;s Earthquake) on the plain seat, with no cue moved.</p>
+  <p>A body whose closing store is not ported keeps the one play and the converge on idle.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="the-close-decides-the-done-bands-rates">The close decides the Done band&rsquo;s rates</h4>
+  <p>Plasma Strike&rsquo;s trio comes with the <code>+0x1DC</code> bump, so Lu Delilas is on idle when the band leaves.</p>
+  <p>The action SM&rsquo;s rate restore <code>FUN_801E93C8</code> runs only while the acting monster&rsquo;s committed clip carries a zero <code>+0x87</code>, and the close clip <code>0x0F</code> is a solo clip: left to play out, it held the caster on rate <code>2</code> and the victim on <code>4</code> through <code>0x51</code> where the recording reads <code>8</code> on both from the band&rsquo;s first pass.</p>
+  <p>With the store the film&rsquo;s <code>0x71</code> reads <code>.782</code> to <code>.987</code> and <code>0x51</code> <code>.955</code> to <code>.985</code>.</p>
+  <h4 id="what-the-films-still-list">What the films still list</h4>
+  <p>A pass over every enemy film on the recording&rsquo;s own steps, holding each seat&rsquo;s clip, cursor (off the idle) and rate against retail&rsquo;s at each pair, lists no other capture caster on another clip than retail&rsquo;s for more than a handful of pairs: the rows of <code>CAPTURE_CASTER_STAGES</code> whose clips park on a window never reach a natural end while staged, and Ultra Charge is the one whose clip wraps there.</p>
+  <p>Cross Beam&rsquo;s caster stands on clip <code>8</code>, cursor <code>416</code>, for the three passes of <code>0x71</code> and <code>0x50</code> where the port&rsquo;s is already on idle.</p>
+  <p><strong>Cross Beam&rsquo;s is the tick, not the close.</strong> Arm 5 shows the Curry Devil (<code>+0x04 = 0x20080200</code>) and stages idle with the bump on one pass (<code>0x801F7238..0x801F7240</code>), and the bump&rsquo;s commit is the anim tick&rsquo;s (<code>0x800478EC..0x80047948</code>); the clip carries no <code>+0x76</code> lock.</p>
+  <p>But the tick skips a seat whose render node&rsquo;s colour word is zero (<code>0x800474D4..0x800474E0</code>), arm 2&rsquo;s hide left it zero, and only the body&rsquo;s next deep draw refreshes it.</p>
+  <p>A <code>--ghost-trace</code> recording of <code>ropeway_curry_devil_pre_cross_beam</code> holds the staged byte at <code>0</code> from vsync <code>559</code> and the clip on <code>416</code> until <code>569</code>, four passes into <code>0x51</code>, as the Done band&rsquo;s pan brings the body back into the frame; its first after-image ghosts are drawn from <code>565</code>, and the frames cost <code>327</code> to <code>505</code> until then and the clamp after.</p>
+  <p>The port holds a module&rsquo;s caster bump for the anim tick only where the skip lets it through: a monster caster whose node word last latched zero keeps the bit (<code>CastFxState::module_bump_deferred</code>) until the tick runs, and the tick commits it then.</p>
+  <p>The film&rsquo;s Curry Devil holds clip <code>8</code> on cursor <code>416</code> through <code>0x71</code> and <code>0x50</code> and takes idle four ticks into <code>0x51</code>, where the recording&rsquo;s takes it six vsyncs in.</p>
+  <p>The body is out of the frame through those passes, so the film&rsquo;s image does not move.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+</section>
+
+<section class="doc-section" id="stat-writers-and-cures">
+  <h2>Stat writers and cures</h2>
+  <p>Not every module body rolls damage. Some write the victim&rsquo;s stat block directly (buffs, debuffs, a turn steal), and three healing ticks cure status by a tier the battle overlay hands them.</p>
+  <h3 id="stat-block-writers"><span id="the-band-has-eight-stat-block-writers-not-one"></span>Stat-block writers</h3>
+  <p>A sweep of all 64 images for <code>sh</code> (a 16-bit store) with an immediate in <code>+0x150..+0x16D</code> finds stores in <strong>eight</strong> images. That offset range is the actor&rsquo;s stat block: the HP / MP / AGL triplet, the five <code>(working, base)</code> stat pairs and the initiative key.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Image</th><th>Routine</th><th>What it does to the block</th></tr></thead>
+    <tbody>
+      <tr><td>0940 <code>cast_glare_divide</code></td><td><code>0x801F78B8</code></td><td>the <code>0xAE</code> coin flip: <code>+0x14C</code> / <code>+0x150</code> / <code>+0x154</code> / <code>+0x156</code> / <code>+0x158</code> on one of two exclusive branches of five stores, plus <code>+0x16C</code> at <code>0x801F8064</code></td></tr>
+      <tr><td>0942 <code>cast_power_up</code></td><td><code>0x801F7D34</code></td><td>one store: <code>+0x156</code> (AGL base) <code>= record[+0x0E] * 3 / 2</code></td></tr>
+      <tr><td>0943 <code>cast_curse</code></td><td><code>0x801F6A04</code> (<code>0xB5</code>)</td><td>the MP pair <code>+0x150</code> / <code>+0x152</code> at <code>0x801F6D08</code> / <code>0x801F6D1C</code>, over <code>0 .. ctx[+0]</code> with no liveness guard</td></tr>
+      <tr><td>0945 <code>cast_water_column</code></td><td><code>0x801F69F8</code> (<code>0xBA</code>)</td><td>arm 2 (<code>0x801F6DA8..0x801F6E44</code>): all ten stat halfwords <code>x + (x &gt;&gt; 2)</code>, then the same <code>+0x156</code> write as 0942</td></tr>
+      <tr><td>0954 <code>cast_fatal_decision</code></td><td><code>0x801F6A58</code></td><td>halves stat halfwords (<code>srl 1</code>, then <code>bnez</code> / <code>addiu +1</code>: floor of <code>1</code>), ORs status bits into <code>+0x16E</code></td></tr>
+      <tr><td>0955 <code>cast_white_shield</code></td><td>six bodies</td><td><a href="#the-four-prot-0955-bodies-that-write-no-damage">below</a>, plus two turn-steal <code>+0x16C</code> clears</td></tr>
+      <tr><td>0925 <code>summon_spikefish</code></td><td><code>0x801F6A00</code></td><td><code>+0x16C</code> only, at <code>0x801F7A70..0x801F7A88</code></td></tr>
+      <tr><td>0956 <code>cast_water_hazard</code></td><td><code>0x801F69D8</code></td><td><code>+0x16C</code> only, at <code>0x801F7098</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>0945&rsquo;s operands are all <code>lhu</code> and the shift is <code>srl</code>, so a stat near <code>0xFFFF</code> wraps.</p>
+  <p>The AGL write is shared verbatim: <code>+0x156</code> takes <code>record[+0x0E] * 3 / 2</code> through <code>0x801C9348[ctx[+0x13] - 3]</code>, in PROT 0942 at <code>0x801F8060..0x801F8074</code> and in 0945 at <code>0x801F6E38..0x801F6E44</code>.</p>
+  <p>Neither writes <code>+0x154</code>, so the working gauge picks the buff up at the next round reset.</p>
+  <p>Ports: <code>cast_module_ticks::power_up_tick</code>, <code>all_stats_surge_tick</code>.</p>
+  <h4 id="the-four-prot-0955-bodies-that-write-no-damage"><span id="the-four-prot-0955-bodies-that-write-no-damage"></span>The four PROT 0955 bodies that write no damage</h4>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Body</th><th>What its working arm writes</th></tr></thead>
+    <tbody>
+      <tr><td><code>0x801F8F0C</code> White Shield</td><td>both halves of both defence pairs (<code>+0x15C</code> / <code>+0x15E</code>, <code>+0x160</code> / <code>+0x162</code>) = the caster&rsquo;s <strong>record</strong> base <code>x 3/2</code>, read through <code>0x801C9348[seat - 3]</code>; idempotent, since the source is the record</td></tr>
+      <tr><td><code>0x801F7158</code> Power Charge</td><td>both halves of the ATK pair (<code>+0x158</code> / <code>+0x15A</code>) <code>+= x &gt;&gt; 2</code>, each capped at <code>999</code> (<code>sltiu 0x3E8</code> at <code>0x801F74D4</code>)</td></tr>
+      <tr><td><code>0x801F7FA4</code> Melt Spray</td><td>ten halfwords (ATK, UDF, LDF, SPD, INT, working and base), each <code>x - (x + 9) / 10</code></td></tr>
+      <tr><td><code>0x801F6A28</code> Void Accessories</td><td><code>rand() % 3</code> picks one of the victim&rsquo;s accessory slots (<code>record[+0x19B + slot]</code>); on a second <code>rand() &amp; 1 == 0</code> and a non-empty slot it refunds the id to the bag (<code>FUN_800421D4</code>), clears the record byte and rebuilds the ability bitfield (<code>FUN_80042558</code>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Melt Spray&rsquo;s cut is a tenth, not a fifth.</strong> It is the <code>0x66666667</code> reciprocal with <code>sra 2</code>: a tenth of <code>x + 9</code> (<code>0x801F8324..0x801F83E4</code>, and the base halves from <code>0x801F8448</code>), never more than the stat, so the difference is never negative.</p>
+  <p>Each store is followed by <code>bnez ...; addiu v0,v0,1</code>, which lifts the zero a stat of <code>0</code> or <code>1</code> lands on to <code>1</code>.</p>
+  <p>This differs from the item buffs&rsquo; <code>x * 6/5</code> clamped to <code>0xFFFF</code> (<a href="battle-formulas.html">the battle formulas page</a>).</p>
+  <p>Read as a fifth, the reciprocal would make a Melt Spray take twice the stats retail takes and turn a stat of <code>0</code> or <code>1</code> into <code>65535</code>; the capture-camera differential runs the debuff on the pass arm 3&rsquo;s countdown runs out over random stats and the floor&rsquo;s edge values, and the two agree.</p>
+  <p>The <code>battle_map03_acid_slime_melt_spray_mid_cast</code> state played forward in PCSX-Redux confirms it: the victim&rsquo;s ten halfwords read ATK <code>122</code>, UDF <code>190</code>, LDF <code>183</code>, SPD <code>110</code> and INT <code>126</code> (both halves) through arms 1..3 and <code>109</code>, <code>171</code>, <code>164</code>, <code>99</code> and <code>113</code> from the pass arm 3 leaves, a tenth each, where a fifth would have left ATK at <code>96</code>.</p>
+  <p class="provenance">Grade <code>disassembly</code> + <code>capture</code>.</p>
+  <h4 id="the-turn-steal">The turn steal</h4>
+  <p>The other two 0955 bodies steal the victim&rsquo;s turn.</p>
+  <p>Kiss of Death&rsquo;s miss arm (<code>0x801F8CF4..0x801F8D54</code>) refunds the victim&rsquo;s queued item when <code>+0x1DE == 1</code> and <code>+0x16C != 0</code>, clears <code>+0x1DE</code>, and only while <code>+0x16C</code> is non-zero clears it and bumps the turn cursor <code>ctx[+0x1A]</code>.</p>
+  <p>Terror Scream&rsquo;s arm 3 (<code>0x801F7E18..0x801F7E4C</code>) tests the Item category alone: it refunds on <code>+0x1DE == 1</code>, then clears <code>+0x1DE</code> and <code>+0x16C</code> and bumps the cursor whatever the key held, so a victim that has already acted still advances the cursor.</p>
+  <p>It cannot get a used item back twice: the item band&rsquo;s exit, state <code>0x40</code>, clears the acting member&rsquo;s <code>+0x1DE</code> as it stores <code>0x50</code> (<code>sb zero,0x1de(s3)</code> at <code>0x801E4274</code>), so only an item committed and not yet used (the item window took the copy out of the bag at commit) is refunded.</p>
+  <p>The port keeps the two apart, not both as Kiss of Death&rsquo;s; the capture-camera differential runs arm 3 on every category and key, with the refund call <code>FUN_800421D4</code> logged.</p>
+  <p class="provenance">Grade <code>disassembly</code>.</p>
+  <p>Kiss of Death reaches it only on the odd half of a <code>FUN_80056798() &amp; 1</code> coin flip and sets <code>+0x16E</code> bit <code>0x400</code> beside it; its even half clears <code>+0x16E &amp; 0x0F80</code>, applies exactly one point of damage and stages the victim&rsquo;s reaction.</p>
+  <h3 id="cure-tiers"><span id="where-a-cure-tier-comes-from"></span>Cure tiers</h3>
+  <p>Three ticks switch on a cure tier <code>1..=4</code> and <code>and</code> a keep-mask into the target&rsquo;s <code>+0x16E</code>: PROT 0905 (Vera) at <code>0x801F7D68</code>, 0911 (Orb) at <code>0x801F7BE4</code> and 0919 (Spoon) at <code>0x801F8168</code>.</p>
+  <p>The masks are <code>0xFFFC</code> / <code>0xFF84</code> / <code>0xFB84</code> / <code>0xFB84</code>, for tiers 1 to 4 in order.</p>
+  <p>Tier <code>4</code> also doubles the battle AP gauge <code>+0x170</code> under a <code>0x64</code> clamp (Vera <code>0x801F7F24..0x801F7F48</code>, Orb <code>0x801F7E10..0x801F7E3C</code>, Spoon <code>0x801F8394..0x801F83C0</code>), the level-9 heal doubling first reported by the_rabidsquirel from retail save-state testing (<a href="battle-formulas.html#ap-gauge">the battle formulas page</a>).</p>
+  <p>Orb and Spoon skip a dead seat whole, but <code>+0x16E &amp; 4</code> skips only their HP store; the cure ladder still runs on that seat.</p>
+  <h4 id="where-the-tier-comes-from">Where the tier comes from</h4>
+  <p>The tier is not module data. All three read the battle-overlay word <code>0x801F6960</code>, below the slot-B base: the Seru side-effect stager&rsquo;s output latch.</p>
+  <p><code>FUN_801F3D3C</code> selects an 8-byte record from the <code>[element][level band]</code> table at <code>0x801F6870</code> (<code>0x801F6870 + ((level - 3) &gt;&gt; 1) * 8 + element * 0x20</code>, built at <code>0x801F4420..0x801F4440</code>) and stores its first byte there (<code>sw v1,0x6960(v0)</code> at <code>0x801F4480</code>).</p>
+  <p>On the light row that byte is the cure class <code>1, 2, 3, 4</code> by magic-level band. On the six damaging rows it is a percent <code>5 / 10 / 15 / 20</code>, which matches none of the four arms, so a non-light summon cures nothing with no second test.</p>
+  <p>Below magic level <code>3</code> the stager returns before staging, the latch holds <code>0</code>, and each module&rsquo;s own <code>sltiu v0,v0,0x3</code> skips the ladder too.</p>
+  <p>The table is on <a href="battle-formulas.html#seru-side-effects">the battle formulas page</a>.</p>
+  <p class="provenance">Parser: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/game-tables/src/seru_side_effect.rs"><code>legaia_game_tables::seru_side_effect</code></a>. Masks and constants are in <code>seru_magic_ticks</code>; the latch is <code>BattleActionCtx::follow_up_pending</code>, and <code>World::cure_selector</code> feeds the ported ticks.</p>
+</section>
