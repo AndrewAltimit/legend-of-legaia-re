@@ -116,28 +116,24 @@ pub fn battle_value_readout_layout_with(
         let Some((age, step)) = p.drawn_age() else {
             continue;
         };
-        let Some(mut trio) = trio_of(p.slot) else {
+        let Some(trio) = trio_of(p.slot) else {
             continue;
         };
-        // A numeral climbs its timer's step once a battle frame
+        // A numeral climbs and grows its timer's step once a battle frame
         // (`FUN_801DF6B8`). Under the smooth battle camera the climb into
         // this draw is carried back on the drawn phase
-        // (`World::battle_draw_lag`, zero off), so the numeral rises with
-        // the bodies and the camera rather than in stairs; a numeral on its
-        // first draw has no climb and stands where it spawned. The anchor
-        // lifts `3/2` of the timer (`vr::popup_anchor_at_step`) off half the
-        // trio's height, so the trio takes twice the lift.
-        let rise = world.battle_draw_lag() * f32::from(p.rise_step);
-        if rise > 0.0 {
-            trio[1] += rise * vr::popup_rise_per_age() * 2.0;
-        }
-        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_at_step(
+        // (`World::battle_draw_lag`, zero off), so the numeral rises and
+        // grows with the bodies and the camera rather than in stairs; a
+        // numeral on its first draw has no climb and stands where it spawned.
+        let carry = world.battle_draw_lag() * f32::from(p.rise_step);
+        let cells = legaia_engine_ui::battle_numerals::popup_value_cells_carried(
             vp,
             world_scale,
             trio,
             p.amount,
             age,
             step,
+            carry,
         );
         if !cells.is_empty() {
             runs.push(ValueRun {
