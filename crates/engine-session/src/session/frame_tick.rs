@@ -485,6 +485,14 @@ impl<S: AudioSink> BootSession<S> {
             // events and dispatches into the director.
             let _ = self.host.route_bgm_events(bgm)?;
         }
+        // The score's note-ons of the vblank that closes this tick, counted
+        // off the world's own score record, so the frame-cost model prices
+        // the next frame the same on every host and with or without audio
+        // (`ScoreShadow`, `World::note_score_vsync`).
+        if self.host.world.toggles.field_cost_score_notes {
+            let n = self.score_shadow.step(&self.host);
+            self.host.world.note_score_vsync(n);
+        }
         // The camera's half after it: route this tick's op-0x45 events,
         // advance the globals, and reset them on a scene entry
         // (`frame_step::camera_after_world_tick`).

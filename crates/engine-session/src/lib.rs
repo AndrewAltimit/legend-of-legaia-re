@@ -47,6 +47,7 @@ pub mod party_spec;
 pub mod quick_save;
 pub mod run_rules;
 pub mod scene_actors;
+pub mod score_shadow;
 pub mod session;
 pub mod session_switches;
 pub mod ssao_scope;

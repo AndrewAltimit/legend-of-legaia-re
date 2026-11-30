@@ -1,0 +1,98 @@
+//! The score's note-ons a vsync, counted off the world alone.
+//!
+//! The vblank handler runs the score calc `FUN_80062F98` every vsync, and a
+//! vsync whose calc keys several notes costs the game frame that spans it
+//! (`field_frame_units::SCORE_NOTE_ON_CYCLES`, `World::charge_score_vblank`).
+//! The frame-cost model therefore needs the count of each vsync, and the
+//! count must not come from the audio device: the native window's sequencer
+//! runs in the device callback and the page's on a user gesture, so two
+//! hosts (or one host with and without audio) would price the same frame
+//! differently.
+//!
+//! [`ScoreShadow`] is a second sequencer that renders nothing. It follows
+//! the world's own record of the score: the track word the field VM's
+//! op `0x35` writes (`AudioState::current_bgm`, `_DAT_8007BAC8`), the swap
+//! poller that installs it (`AudioState::bgm_swap_in_flight`,
+//! `FUN_800243F0`) and the script's pause bit
+//! (`AudioState::bgm_script_paused`). The session's frame
+//! ([`crate::session::BootSession::tick`]), which both play hosts run,
+//! steps it one vsync a world tick. A director, a device or a gesture
+//! changes nothing it reads.
+//!
+//! REF: FUN_80062F98, FUN_800243F0
+
+use legaia_engine_audio::{Sequencer, Spu, VabBank};
+use legaia_engine_core::world::{BGM_PARK_SENTINEL, World};
+use legaia_engine_scene_host::scene_host::{SceneHost, bgm_bank_id};
+
+/// The shadow sequencer and what it last read off the world.
+#[derive(Default)]
+pub struct ScoreShadow {
+    /// The track word the shadow plays, `None` for silence.
+    track: Option<u16>,
+    sequencer: Option<Sequencer>,
+    /// Its own SPU: key-ons land here and nothing renders it.
+    spu: Option<Spu>,
+    /// The script's pause bit as last read: a rise holds the calc, a fall
+    /// replays the score from its top (sub-op `4`'s `FUN_80026478` resets
+    /// the read cursor before it sets the play flag).
+    paused: bool,
+}
+
+impl ScoreShadow {
+    /// The track the world's score stands on: the track word, unless a swap
+    /// is still walking toward it (the outgoing score sounds until the
+    /// install), or the word is the park sentinel.
+    fn wanted(world: &World, playing: Option<u16>) -> Option<u16> {
+        let word = world.audio.current_bgm?;
+        if word == BGM_PARK_SENTINEL {
+            return None;
+        }
+        if world.audio.bgm_swap_in_flight() && playing.is_some() {
+            return playing;
+        }
+        Some(word)
+    }
+
+    /// A sequencer over `word`'s score, `None` when the bank lacks it.
+    fn load(host: &SceneHost, word: u16) -> Option<Sequencer> {
+        let entry = host.music_bank_entry_bytes(bgm_bank_id(word)).ok()??;
+        let split = legaia_engine_system::chunk_install::owned_bank_offsets(&entry)?;
+        let seq = psx_seq::Seq::parse(entry.get(split.seq..)?).ok()?;
+        // The count reads the score's events alone; no voice needs a sample.
+        let bank = VabBank {
+            master_vol: 0,
+            samples: Vec::new(),
+            programs: Vec::new(),
+        };
+        Some(Sequencer::new(seq, bank))
+    }
+
+    /// One vsync of the world's score: follow the world's track and pause
+    /// word, step the calc once, and return its note-ons.
+    pub fn step(&mut self, host: &SceneHost) -> u32 {
+        let world = &host.world;
+        let wanted = Self::wanted(world, self.track);
+        let paused = world.audio.bgm_script_paused();
+        let replay = self.paused && !paused;
+        if wanted != self.track || replay {
+            self.track = wanted;
+            self.sequencer = wanted.and_then(|w| Self::load(host, w));
+        }
+        self.paused = paused;
+        if paused {
+            return 0;
+        }
+        let Some(seq) = self.sequencer.as_mut() else {
+            return 0;
+        };
+        let spu = self.spu.get_or_insert_with(Spu::new);
+        seq.step_vsync(spu);
+        seq.vsync_note_ons()
+    }
+
+    /// The track the shadow plays.
+    pub fn track(&self) -> Option<u16> {
+        self.track
+    }
+}
