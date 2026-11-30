@@ -998,3 +998,43 @@ fn the_spell_target_cursor_opens_on_the_casters_target() {
         );
     }
 }
+
+/// A worn accessory the `4C 52` fallback strips (`FUN_800430AC`, no rebuild)
+/// keeps its passive until something re-bakes; the MAN loader does on every
+/// scene entry (`jal 0x80042558` at `0x8003B2B8`).
+#[test]
+fn a_stripped_accessorys_passive_lasts_until_the_next_scene_load() {
+    use legaia_engine_battle::accessory_passives::AccessoryPassives;
+
+    let mut world = World {
+        party: legaia_engine_menus::party_state::PartyState {
+            party_count: 1,
+            ..Default::default()
+        },
+        ..World::default()
+    };
+    world.set_accessory_passives(AccessoryPassives::from_entries([(0x51, 0x0E)], [0x0E]));
+    let mut party = legaia_save::Party::zeroed(1);
+    let mut eq = party.members[0].equipment();
+    eq.slots[5] = 0x51;
+    party.members[0].set_equipment(eq);
+    world.party.roster = party;
+    world.refresh_party_ability_bits();
+    assert!(world.party_has_ability(0x0E));
+
+    // The story takes it off: the slot empties, the baked bits do not.
+    let present = world.present_party_list();
+    legaia_engine_menus::equipment::party_unequip_accessory_by_id(
+        &mut world.party.roster,
+        &present,
+        0x51,
+    );
+    assert_eq!(world.party.roster.members[0].equipment().slots[5], 0);
+    assert!(world.party_has_ability(0x0E), "no rebuild on the strip");
+
+    world.man_load_equipment_rebake();
+    assert!(
+        !world.party_has_ability(0x0E),
+        "the next scene load re-bakes from the slots"
+    );
+}

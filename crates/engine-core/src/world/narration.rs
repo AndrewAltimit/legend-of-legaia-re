@@ -691,6 +691,20 @@ impl World {
     /// world has no seat for, a card save taken in such a scene holds the bit
     /// set, and no scene script on the disc tests or writes flag `0x16`.
     ///
+    /// The MAN loader's equipment re-bake: `FUN_8003AEB0` calls the stat and
+    /// ability rebuild `FUN_80042558` as it walks the scene's MAN
+    /// (`jal 0x80042558` at `0x8003B2B8`), so every field / world-map scene
+    /// entry re-derives the party's ability words from the eight equipment
+    /// slots. It is what ends a stale passive left by the `4C 52` take-item
+    /// fallback (`FUN_800430AC` strips a worn accessory with no rebuild), so
+    /// a field reader such as the encounter-rate modifiers sees the item gone
+    /// from the next scene on.
+    ///
+    /// PORT: FUN_8003AEB0 (`0x8003B2B8`)
+    pub fn man_load_equipment_rebake(&mut self) {
+        self.refresh_party_ability_bits();
+    }
+
     /// PORT: FUN_8003AEB0 (`0x8003AEEC..0x8003AEF8`)
     pub fn man_load_entry_flags(&mut self) {
         self.system_flag_set(MAN_LOAD_FLAG);

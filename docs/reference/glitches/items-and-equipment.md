@@ -355,10 +355,12 @@ certain to do it.
 
 The port reproduces the skipped re-check. Its `4C 52` arm (`FieldHostImpl::take_item`) falls back to
 `party_unequip_accessory_by_id` and calls no rebuild, while op `0x3B` (`set_equip_slot`) calls
-`World::refresh_party_ability_bits`. The stale state ends at different points from retail's: the port re-derives the
-bits at every battle entry (`World::seed_party_battle_stats`), so a stale passive never reaches a battle, but no field
-scene entry rebuilds them, so a field reader such as the encounter-rate modifiers keeps the stale bit across scene
-changes until the next rebuild (an equipment change, op `0x3B`, a save-state load or a battle entry).
+`World::refresh_party_ability_bits`. As on retail, the next scene load ends it: the MAN loader's
+re-bake (`World::man_load_equipment_rebake`, `0x8003B2B8`) runs on every field and world-map entry.
+One end differs: the port also re-derives the bits at every battle entry
+(`World::seed_party_battle_stats`, which folds the equipment into the battle stats there), so a
+stale passive that retail would carry into a battle fought before the next scene load does not
+reach the port's.
 
 ### Addresses
 
