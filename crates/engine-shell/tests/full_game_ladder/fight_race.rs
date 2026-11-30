@@ -75,9 +75,12 @@ pub(super) fn trace_choice(w: &legaia_engine_core::world::World, seat: u8) {
 
 /// The battle-mode counter value Koru answers with the finisher.
 const FINISHER_MODE: u32 = 4;
-/// The finisher's round is the party's only when it acts ahead of Koru, so
-/// damage planned into it counts three quarters.
-const FINISHER_ROUND_SHARE: (u32, u32) = (3, 4);
+/// Damage planned into the finisher's own round counts a quarter: it is the
+/// party's only when it acts ahead of Koru, and a plan that leaves the kill to
+/// it has spent the race's margin. Counted at three quarters, the planner left
+/// the kill to that round on a third of the dealt streams from the run's own
+/// saves; at a quarter, on one in eighteen.
+const FINISHER_ROUND_SHARE: (u32, u32) = (1, 4);
 /// What a member's gauge gains a round besides its own action: Koru hits one
 /// member a round for about a third of its HP, and the fill is the percent
 /// taken (`spirit_gauge_fill`), so about a tenth to each.

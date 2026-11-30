@@ -1988,7 +1988,7 @@ So the hand:
   to `base * 7 / 5 + 8`), the gauge (`+8` an action, `+0x20` the stance, about a
   tenth a round from Koru's hits) and the MP from turn to turn, and takes the
   first step of the sequence that deals the most; the finisher's own round
-  counts three quarters, since it is the party's only when it acts ahead of
+  counts a quarter, since it is the party's only when it acts ahead of
   Koru. A Power Elixir handed to another member is weighed against a fifth of
   that member's strikes after this round. So a boost is taken on whichever turn
   the rounds it leaves repay it, and a cast is priced on the casts the MP will
@@ -1998,7 +1998,17 @@ So the hand:
   and never typed her Miracle, and the race was lost twelve times running by
   500..4100 HP.
 - Measures what it plans with (`RACE_SEEN`): each race action records its damage per member and kind (the Miracle, one press of any other entry, each spell), the kill's capped hit excepted, and the record outlasts the attempt. Until a kind is measured a spell is priced at the middle of its own roll through the port's kernels (`FUN_801DD0AC`'s summon branch, the scale `FUN_801DD864`, the finisher `FUN_801DDB30`), a Miracle at sixteen times the member's attack and a press at seven tenths of it. The catalog estimate a level-9 Kemaro was priced at overstated it three times over.
-- Ramps the typist. Each Power Elixir ramps the attack scalars again ([`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567)), and an Arts hit is `Offense - Defense`, so two ramps took Vahn's Miracle from about 3100 to 7000 and four to 10700. The planner hands them out in the opening rounds and the boosted typist's Miracles carry the race: from the save the twelve losses were dealt (the run's own `nivora_late`), the race is won on its first attempt with Koru at about 6000 entering the fourth round, on each dealt stream tried.
+- Ramps the typist. Each Power Elixir ramps the attack scalars again
+  ([`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567)),
+  and an Arts hit is `Offense - Defense`, so two ramps took Vahn's Miracle from
+  about 3100 to 7000 and four to 10700. The planner hands them out in the
+  opening rounds and the boosted typist's Miracles carry the race: from the save
+  the twelve losses were dealt (the run's own `nivora_late`), the race is won on
+  its first attempt with Koru at about 6000 entering the fourth round and dead
+  in it, on each of six dealt streams but one, where it fell in the fifth; the
+  hand it replaces lost all twelve attempts on each stream. From four other
+  runs' saves on six streams each, the kill comes in the fourth round on all of
+  them, where that hand left it to the finisher's round on a third.
 - Strikes with the Point Card, `min(bank, 9999)` off the shop-points bank ([`item-effect-table.md`](../formats/item-effect-table.md)), as one of those options; outside a race the card is taken whenever its strike beats the member's own turn (`wanted_point_card`, any fight that forbids running).
 - Grows a Miracle wearer into a typist at the door of a race (`pad_grow_for_race`): one within 8 AGL of the 188 a Fury Boost needs for nine presses walks the scene's encounters before the hand dresses, since the dress plan reads who types, and after a lost race one within 12 (about three levels). A dealt run met Koru with Vahn at AGL 185 and lost twelve times with Noa typing alone. A placed run met it with Vahn at 179, a caster, and its stretch took 1/9/5/7 reloads on four dealt streams from its own save, 0/2/0/6 grown from twelve off; grown from twelve off before the first race as well, the default stream, which wins it ungrown, took 2/0/4 reloads on three dealt streams from its own save where it took none. A wearer further off (Gala at 172) is left a caster.
   The growing keeps a third of the stretch's budget for the race, and that reserve bounds each outing as well as the start of one: an outing walks against a deadline a third short of the stretch's, and reaching it ends the growing, not the stretch. Two outings begun with the reserve in hand once spent all of `nivora_late -> zora_castle` on `nilboa`'s 6700-frame legs (dealt stream 13).
