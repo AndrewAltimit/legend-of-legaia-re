@@ -298,6 +298,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_IRQ_COUNT",
             &mut toggles.field_cost_irq_count,
         ),
+        // The score's note-ons in the vblanks a frame spans
+        // (`WorldToggles::field_cost_score_notes`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_NOTES",
+            &mut toggles.field_cost_score_notes,
+        ),
+        // Sprite parts priced by the walk's near reject and sheets
+        // (`WorldToggles::field_cost_sprite_near`).
+        (
+            "LEGAIA_FIELD_COST_SPRITE_NEAR",
+            &mut toggles.field_cost_sprite_near,
+        ),
         // A kingdom overworld's frames priced
         // (`WorldToggles::world_map_frame_cost`).
         (

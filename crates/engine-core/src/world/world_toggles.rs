@@ -354,6 +354,29 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_IRQ_COUNT=0` / `=1` over the default.
     pub field_cost_irq_count: bool,
+    /// Under [`Self::derived_frame_cost`], charge a field frame the score's
+    /// note-ons in the vblanks its time spans: the vblank handler runs the
+    /// score calc `FUN_80062F98`, and each note it keys costs the note
+    /// trigger `FUN_80066308`, so a burst lands whole in the frame that spans
+    /// it ([`World::note_score_vsync`](super::World::note_score_vsync),
+    /// [`field_frame_units::SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)).
+    /// Off by default: the bursts land on retail's vsyncs, but the frames
+    /// around them price above retail's on the films that cross a rung on
+    /// one (`doman_field_card_boot`, `field_walled_collision_pin`), so a
+    /// burst steps them early. A timing model like
+    /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SCORE_NOTES=1` /
+    /// `=0` over the default.
+    pub field_cost_score_notes: bool,
+    /// Under [`Self::derived_frame_cost`], price each sprite-arm part by
+    /// what the draw walk does with it: built and dropped at the near reject
+    /// on its view depth, drawn as one quad, or drawn as a keyframe part's
+    /// sheets (`FUN_8001ADA4`, `0x8001B160..0x8001B1DC`), rather than at one
+    /// mixed price. On by default; a timing model like
+    /// [`Self::field_cost_placed_walk`], so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_NEAR=0` /
+    /// `=1` over the default.
+    pub field_cost_sprite_near: bool,
     /// Price a kingdom overworld's frames (`map01..map03`) under the field
     /// model's law, off the overworld's own cost table: PROT 0901's sweep
     /// and ground emitter, the actor passes and the fog walk. On by default;
@@ -814,6 +837,8 @@ impl WorldToggles {
             field_cost_prim_outcomes: true,
             field_cost_hud: true,
             field_cost_irq_count: true,
+            field_cost_score_notes: false,
+            field_cost_sprite_near: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

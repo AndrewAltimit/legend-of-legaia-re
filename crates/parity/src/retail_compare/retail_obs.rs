@@ -75,6 +75,18 @@ pub struct RetailObs {
     /// [`RetailObs::seat_view_window`] from the state's scratchpad, on a
     /// field state only - `None` when the state carries no scratchpad.
     pub view_window: Option<[i8; 4]>,
+    /// The walk-region box, scratchpad `0x1F800384..87`, as the last
+    /// re-centre latched it (`FUN_800180EC`), on a field state. Not always
+    /// the box of the player's tile: a state whose player was moved by a
+    /// RAM poke after the latch (`kor5_post_43a_checkpoint`, latched in the
+    /// temple and poked outside) keeps the old box. Set by
+    /// [`RetailObs::seat_view_window`].
+    pub region_box: Option<[u8; 4]>,
+    /// The state's main RAM, kept on a field or overworld state in a run that
+    /// films, for the walk film's score seat (`score_seat::score_timeline`),
+    /// which reads the libsnd records off it once the scene host can name the
+    /// track.
+    pub score_ram: Option<Vec<u8>>,
     /// The field menu lock, bit `0x0800_0000` of the scratchpad story word
     /// `_DAT_1F800394` ([`legaia_engine_core::world::FIELD_MENU_LOCK_BIT`]),
     /// on a field state. A record raises it with `2E 1B` and the word is not
@@ -521,6 +533,8 @@ impl RetailObs {
                 rd32(ram, ENTRY_OPERAND + 4) as i16,
             ),
             view_window: None,
+            region_box: None,
+            score_ram: None,
             menu_lock: false,
             frame_table: None,
             save,
@@ -1462,6 +1476,11 @@ impl RetailObs {
             .then(|| scratchpad?.get(0x3E8..0x3EC))
             .flatten()
             .map(|b| [b[0] as i8, b[1] as i8, b[2] as i8, b[3] as i8]);
+
+        self.region_box = (self.class == StateClass::Field)
+            .then(|| scratchpad?.get(0x384..0x388))
+            .flatten()
+            .map(|b| [b[0], b[1], b[2], b[3]]);
     }
 
     /// Read the field menu lock off a state's scratchpad story word
@@ -1550,6 +1569,13 @@ impl RetailObs {
 }
 
 /// The pacer's step bytes `(0x1F800392, 0x1F800393)` off a scratchpad image.
+/// Whether a state's RAM is kept for the walk film's score seat: a field or
+/// overworld state, in a run that films (`LEGAIA_RC_WALK_FILM`).
+fn keep_score_ram(class: StateClass) -> bool {
+    matches!(class, StateClass::Field | StateClass::WorldMap)
+        && std::env::var_os("LEGAIA_RC_WALK_FILM").is_some()
+}
+
 fn step_bytes(scratchpad: Option<&[u8]>) -> Option<(u8, u8)> {
     scratchpad
         .and_then(|s| s.get(0x392..0x394))
@@ -1576,6 +1602,7 @@ pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.seat_view_window(st.scratch_ram().ok());
             obs.seat_menu_lock(st.scratch_ram().ok());
             obs.seat_walk_rewind(st.scratch_ram().ok());
+            obs.score_ram = keep_score_ram(obs.class).then(|| ram.to_vec());
             obs.frame_table = st
                 .scratch_ram()
                 .ok()
@@ -1597,6 +1624,7 @@ pub fn read_retail(entry: &CorpusEntry, scus: &[u8]) -> Result<RetailObs> {
             obs.seat_view_window(st.scratchpad());
             obs.seat_menu_lock(st.scratchpad());
             obs.seat_walk_rewind(st.scratchpad());
+            obs.score_ram = keep_score_ram(obs.class).then(|| st.main_ram().to_vec());
             obs.frame_table = st
                 .scratchpad()
                 .and_then(|s| retail_frame_table(st.main_ram(), s));

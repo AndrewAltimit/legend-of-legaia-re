@@ -82,6 +82,9 @@ impl World {
     // REF: FUN_80016444 (the pass order is `mode::master_frame_plan`;
     //                    render/flip halves are the host renderer's)
     pub fn tick(&mut self) -> Option<StepOutcome> {
+        // The score's note-ons of the vblank this vsync opens on
+        // (`World::note_score_vsync`), read by the frame models this tick.
+        self.score_vsync_note_ons = std::mem::take(&mut self.score_vsync_pending);
         // A close left for a census no host ran (`World::close_pass_after_census`).
         self.close_pass_after_census();
         // The CD drive runs on every vsync, held frame or not
@@ -449,6 +452,7 @@ impl World {
         }
         self.release_field_frame_cost();
         self.reprice_field_frame_in_flight();
+        self.charge_score_vblank();
         self.stretch_frame_for_xa_start();
         let cadence = self.clock.game_frame_wait();
         let actor_tick_fired = self.clock.actor_vsync_accum >= cadence && runs_master_driver;

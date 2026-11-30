@@ -111,6 +111,13 @@ pub struct World {
     /// (`World::note_field_hud_drawn`): the readout `FUN_801D0D38` builds
     /// inside the player's tick once its idle countdown runs out.
     pub field_cost_hud_drawn: bool,
+    /// The note-ons the score's calc keyed in the vblank that opened the vsync
+    /// in progress (`World::score_vsync_note_ons`), taken off
+    /// [`Self::score_vsync_pending`] as the tick starts.
+    pub score_vsync_note_ons: u8,
+    /// What the host's sequencer counted for the vsync about to tick
+    /// (`World::note_score_vsync`).
+    pub score_vsync_pending: u8,
     /// The GPU's wait over the field table the host drew last, in hblanks
     /// (`World::note_drawn_table_cost`), which a field frame's price takes
     /// the larger of while `WorldToggles::field_gpu_cost_step` is up. `None`
@@ -532,6 +539,8 @@ impl World {
             field_cost_event_cycles: 0,
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,
+            score_vsync_note_ons: 0,
+            score_vsync_pending: 0,
             field_cost_work: 0,
             fog_volume: legaia_render_kernels::fog_volume::FogVolume::new(),
             script_actors: FieldScriptActorState::default(),

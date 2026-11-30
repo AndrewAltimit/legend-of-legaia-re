@@ -143,6 +143,8 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
       <tr><td><a href="#phase-ring">The frame-time ring</a></td><td><code>LEGAIA_RC_NO_FRAME_RING=1</code></td></tr>
       <tr><td><a href="#phase-anchor">The frame-cost anchor</a></td><td><code>LEGAIA_RC_NO_COST_ANCHOR=1</code></td></tr>
       <tr><td><a href="#phase-hud">The party HUD&rsquo;s countdown</a></td><td><code>LEGAIA_RC_NO_HUD_SEAT=1</code></td></tr>
+      <tr><td><a href="#phase-region-box">The walk-region box</a></td><td><code>LEGAIA_RC_NO_REGION_BOX_SEAT=1</code></td></tr>
+      <tr><td><a href="#phase-score">The score&rsquo;s position</a></td><td><code>LEGAIA_RC_NO_SCORE_SEAT=1</code></td></tr>
       <tr><td><a href="#phase-field-move">The Field Move option</a></td><td><code>--run</code> / <code>LEGAIA_RC_WALK_RUN</code> force it</td></tr>
     </tbody>
   </table>
@@ -277,6 +279,18 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
   <p>The field party HUD a play host ticks runs in the film too, seated on the state&rsquo;s own countdown and the position it compares the player&rsquo;s against, so its panel goes up on retail&rsquo;s vsync and the frame that builds it pays for it in the frame-cost model.</p>
   <p class="provenance"><code>RetailObs::hud_countdown</code> / <code>hud_cached</code>: <code>_DAT_801F348C</code>, <code>_DAT_801F3488</code> / <code>_DAT_801F348A</code>; <code>FieldPartyHud::seat</code>, <code>World::note_field_hud_drawn</code>.</p>
   <p>A panel the state&rsquo;s own frame builds is seated before the anchor, so the anchor takes it as part of the level. Anchored without it, <code>stone_field_route_walk</code> counted its readout twice once the kernel drew it, stepped <code>4</code> past the <code>0x2D0</code> rung, and read <code>221</code> clip-cursor rows off. A harness seat; <code>LEGAIA_RC_NO_HUD_SEAT=1</code> starts the kernel unseated.</p>
+
+  <h4 id="phase-region-box">The walk-region box</h4>
+  <p>The film seats the walk-region box off the state&rsquo;s scratchpad before the anchor. The decoration pass, the ground clamp and the actor cull read the box the last re-centre latched, not the box of the player&rsquo;s tile, and a state can hold one no tile of its player&rsquo;s would latch.</p>
+  <p><code>kor5_post_43a_checkpoint</code> was latched in the temple (<code>[20, 79, 43, 99]</code>) and its player poked outside after, so the entry&rsquo;s latch at his tile (<code>[5, 0, 60, 62]</code>) dropped the whole temple from the frame&rsquo;s counts: it priced <code>91</code> hblanks against the ring&rsquo;s <code>220</code>. Seated, the engine counts the six models retail&rsquo;s walk draws and prices <code>232</code>.</p>
+  <p class="provenance"><code>RetailObs::region_box</code>: scratchpad <code>0x1F800384..87</code>, latched by <code>FUN_800180EC</code>.</p>
+  <p>A harness seat; <code>LEGAIA_RC_NO_REGION_BOX_SEAT=1</code> keeps the box the entry latched.</p>
+
+  <h4 id="phase-score">The score&rsquo;s position</h4>
+  <p>With the score-note term up (<code>LEGAIA_FIELD_COST_SCORE_NOTES=1</code>), the film plays the state&rsquo;s score to price its note bursts: the track the state&rsquo;s libsnd record holds, stepped vsync by vsync until the engine&rsquo;s sequencer stands where the record does, and on from there a vblank a tick.</p>
+  <p>The bursts land on retail&rsquo;s vsyncs: <code>doman_field_card_boot</code>&rsquo;s film frames that span a <code>4</code>- or <code>5</code>-note vblank measure <code>10..22</code> hblanks over their neighbours at <code>156</code>, <code>182</code>, <code>208</code> and <code>235</code> on both sides, and <code>korout_field_door_hop</code>&rsquo;s nine-note one at <code>139</code>. <code>engine.cost.csv</code> writes each tick&rsquo;s count (<code>score_notes</code>).</p>
+  <p class="provenance"><code>score_seat::score_timeline</code>, <code>World::note_score_vsync</code>; the alignment is <code>pcm_retail</code>&rsquo;s (the read cursor <code>+0x00</code> and <code>+0x90</code>).</p>
+  <p>A harness seat of the score&rsquo;s position; <code>LEGAIA_RC_NO_SCORE_SEAT=1</code> plays none.</p>
 
   <h3 id="phase-field-move">The Field Move option the state was saved under</h3>
   <p>A held pad walks at the speed of the Field Move option the state was saved under (<code>0x800846CC</code>, Walk <code>0</code> / Run <code>1</code>, which the walk XORs with the run button, <code>World::field_run_active</code>). The film seats it (<code>RetailObs::field_move_run</code>); most of the library&rsquo;s states were saved under Run.</p>

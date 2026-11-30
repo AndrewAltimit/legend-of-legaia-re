@@ -225,6 +225,21 @@ const MORPH_VERTEX_CYCLES: i64 = 61;
 /// actor pass: `3300` drawn, `705` off screen, `3071` at
 /// `uru2_field_door_hop`'s `62` drawn of `68`.
 const SPRITE_PART_CYCLES: i64 = 3071;
+/// The sprite arm split by what the walk does with the part, under
+/// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near)
+/// (`retail-exec actor-draws`, one row a list entry): a plain quad drawn
+/// `3294` (`uru2_field_door_hop`'s `62`), `3432` (`map03_field_door_hop`'s
+/// smoke, and `field_walled_collision_pin`'s `32`) and `3465`
+/// (`map02_field_door_hop`'s `18`), `3300` taken; built and dropped at the
+/// near reject `705` (`map03_field_door_hop`'s `39` behind the camera). A
+/// keyframe-sheet part (`+0x5A == 6`) dropped there `832`, and drawn `9446..9458`
+/// with eight sheets on `map01_field_door_hop` and `11596..11718` on
+/// `overworld_into_town_man_load`: `832` and `1215` a sheet, the two states'
+/// mean.
+const SPRITE_PART_DRAWN_CYCLES: i64 = 3_300;
+const SPRITE_PART_NEAR_CYCLES: i64 = 705;
+const SHEET_PART_CYCLES: i64 = 832;
+const SHEET_CYCLES: i64 = 1_215;
 /// A move-VM part on the static-mesh draw kind `5`, its walk entry, box
 /// test and object set-up beside its groups and primitives: `rugi`
 /// `P2[72]`'s ten model-45 parts (one object, one group of twelve kind-`18`
@@ -355,6 +370,29 @@ const OVERWORLD_ACTOR_PRIM_CYCLES: i64 = 244;
 /// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
 const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
 const VBLANK_HANDLER_X100: i64 = 1100;
+
+/// The score calc's price of one note-on, on PCSX-Redux's scale: the
+/// vblank handler runs `FUN_80062F98` every vsync (`8068` cycles a call
+/// over its sequence slots and volume slides), and each note the vsync keys
+/// adds a call of the note trigger `FUN_80066308` (`3413` cycles inclusive,
+/// its voice scan `FUN_80066B00` among them) and the calc's own event path
+/// and the flush's key-on (`FUN_80065BAC`): `4935` a note-on in all.
+/// `retail-exec frame-cost --interrupts --calls` over sixteen field states,
+/// `1805` frames, `786` note-ons: calc cycles `= 8068` a vsync `+ 4935` a
+/// note-on, residual rms `1711` cycles a frame. The vsync's base is already
+/// in [`FRAME_INTERRUPT_X100`] (the films' mean is `0.17` note-ons a
+/// vsync, `0.39` hblanks); a burst is not: `korout`'s ten at once take a
+/// `489`-hblank frame past the `0x1FE` rung.
+///
+/// Shared by the field and battle models: both frames run on the same
+/// vblank handler.
+pub const SCORE_NOTE_ON_CYCLES: i64 = 4_935;
+
+/// What `n` note-ons in one vblank add to the frame that spans it, in
+/// hblanks x 100 ([`SCORE_NOTE_ON_CYCLES`]).
+pub fn score_note_ons_x100(n: u32) -> i64 {
+    i64::from(n) * SCORE_NOTE_ON_CYCLES * 10_000 / CYCLES_PER_HBLANK_X100
+}
 
 /// The interrupt time, in hblanks x 100, of a frame whose work is
 /// `work_x100`: the count of vblanks its time `work + interrupts` spans,
@@ -551,10 +589,23 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
-        + n(f.sprite_parts)
-            .saturating_sub(n(f.default_arm_parts))
-            .saturating_sub(n(f.sprite_skipped_parts))
-            * SPRITE_PART_CYCLES
+        + if !f.sprite_split {
+            n(f.sprite_parts)
+                .saturating_sub(n(f.default_arm_parts))
+                .saturating_sub(n(f.sprite_skipped_parts))
+                * SPRITE_PART_CYCLES
+        } else {
+            n(f.sprite_parts)
+                .saturating_sub(n(f.default_arm_parts))
+                .saturating_sub(n(f.sprite_skipped_parts))
+                .saturating_sub(n(f.sprite_near_parts))
+                .saturating_sub(n(f.sprite_sheet_parts))
+                * SPRITE_PART_DRAWN_CYCLES
+                + n(f.sprite_near_parts).saturating_sub(n(f.sprite_sheet_near_parts))
+                    * SPRITE_PART_NEAR_CYCLES
+                + (n(f.sprite_sheet_near_parts) + n(f.sprite_sheet_parts)) * SHEET_PART_CYCLES
+                + n(f.sprite_sheets) * SHEET_CYCLES
+        }
         + n(f.default_arm_parts) * DEFAULT_ARM_PART_CYCLES
         + n(f.default_arm_packets).saturating_sub(n(f.default_arm_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
@@ -780,6 +831,52 @@ mod tests {
         let cycles = (derived_field_frame_cost(&rings) - derived_field_frame_cost(&flat)) * 2146
             + 5 * SPRITE_PART_CYCLES as i32;
         assert!((240_000..=275_000).contains(&cycles), "{cycles}");
+    }
+
+    /// A sprite part the walk drops at its near reject costs its build
+    /// (`705` cycles on `map03_field_door_hop`), not a drawn quad's `3300`;
+    /// a keyframe-sheet part its sheets.
+    #[test]
+    fn sprite_parts_price_by_what_the_walk_does() {
+        let drawn = FieldFrameFeatures {
+            sprite_parts: 41,
+            sprite_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let behind = FieldFrameFeatures {
+            sprite_near_parts: 41,
+            ..drawn
+        };
+        let cycles = (derived_field_frame_cost(&drawn) - derived_field_frame_cost(&behind)) * 2146;
+        let want = 41 * (SPRITE_PART_DRAWN_CYCLES - SPRITE_PART_NEAR_CYCLES) as i32;
+        // The frame's interrupts and the rounding move it by a few hblanks.
+        assert!((cycles - want).abs() < 4 * 2146, "{cycles} {want}");
+        let sheets = FieldFrameFeatures {
+            sprite_parts: 1,
+            sprite_sheet_parts: 1,
+            sprite_sheets: 8,
+            sprite_split: true,
+            ..FieldFrameFeatures::default()
+        };
+        let one = (derived_field_frame_cost(&sheets)
+            - derived_field_frame_cost(&FieldFrameFeatures {
+                sprite_split: true,
+                ..FieldFrameFeatures::default()
+            }))
+            * 2146;
+        // `map01`'s eight-sheet puffs `9446..9458`, `overworld_into_town`'s
+        // `11596..11718`, beside a sprite part's tick.
+        let tick = TICK_SPRITE_PART_CYCLES as i32;
+        assert!((9_000..=12_500).contains(&(one - tick)), "{one}");
+    }
+
+    /// Ten note-ons in one vblank: `korout_field_door_hop`'s burst, about
+    /// `23` hblanks of score calc on the interpreter's scale.
+    #[test]
+    fn a_note_burst_prices_its_note_ons() {
+        assert_eq!(score_note_ons_x100(0), 0);
+        let ten = score_note_ons_x100(10);
+        assert!((2_250..=2_350).contains(&ten), "{ten}");
     }
 
     /// A player behind the near reject draws nothing: `garmel`'s Zeto

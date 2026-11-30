@@ -564,6 +564,22 @@ pub struct FieldFrameFeatures {
     /// clear), and the packets their builds write
     /// (`effect_default_arm::default_arm_packet_count`).
     pub default_arm_parts: u32,
+    /// Of [`Self::sprite_parts`]: sprite-arm parts the draw walk builds and
+    /// then drops at its near reject (`0x8001B160..0x8001B1DC`, the view
+    /// depth under `0xA0`, or `0xA1` on a keyframe-sheet part), whose model
+    /// draw never runs. Counted under
+    /// [`WorldToggles::field_cost_sprite_near`](super::WorldToggles::field_cost_sprite_near).
+    pub sprite_near_parts: u32,
+    /// Of [`Self::sprite_parts`]: keyframe-sheet parts (`+0x5A == 6`, the
+    /// animated renderer `FUN_8001B964` draws one sheet a keyframe entry)
+    /// past the near reject, and the sheets they draw.
+    pub sprite_sheet_parts: u32,
+    pub sprite_sheets: u32,
+    /// Of [`Self::sprite_near_parts`]: the keyframe-sheet ones.
+    pub sprite_sheet_near_parts: u32,
+    /// The sprite parts are priced by what the walk does with each (the
+    /// three counts above) rather than at one mixed price.
+    pub sprite_split: bool,
     pub default_arm_packets: u32,
     /// Of [`Self::default_arm_packets`]: those built under a texture mode.
     pub default_arm_textured_packets: u32,
@@ -839,6 +855,79 @@ impl World {
         }
         self.clock.frame_cost = Some(cost);
         let step = self.clock.frame_step;
+        self.clock.pass_wait =
+            Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
+        let floor = self.clock.frame_step_floor;
+        self.clock.next_frame_step = Some(
+            self.clock
+                .frame_step_telemetry
+                .revise_last(cost, true, floor)
+                .vsyncs_per_tick(),
+        );
+    }
+
+    /// The host's sequencer keyed `note_ons` notes in the vblank that opens
+    /// the vsync about to tick (`legaia_engine_audio`'s
+    /// `Sequencer::vsync_note_ons`, stepped in lockstep with the world).
+    /// Hosts call it once a vsync, before [`Self::tick`]; the field model
+    /// charges it to the frame whose time spans that vblank
+    /// ([`Self::charge_score_vblank`]), and the battle model can read the
+    /// same count ([`Self::score_vsync_note_ons`]).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308
+    pub fn note_score_vsync(&mut self, note_ons: u32) {
+        self.score_vsync_pending = note_ons.min(u32::from(u8::MAX)) as u8;
+    }
+
+    /// The note-ons of the vblank that opened the vsync in progress, as
+    /// [`Self::note_score_vsync`] handed them over before the tick (`0` when
+    /// the host handed none). A frame model prices them with
+    /// [`super::field_frame_units::score_note_ons_x100`]; the battle model's
+    /// frame clock can read the same count, since both modes' frames run on
+    /// the one vblank handler.
+    pub fn score_vsync_note_ons(&self) -> u8 {
+        self.score_vsync_note_ons
+    }
+
+    /// Charge the game frame in flight the score's note-ons of the vblank
+    /// this vsync opens on, when the frame's time spans it, under
+    /// [`WorldToggles::field_cost_score_notes`](super::WorldToggles::field_cost_score_notes).
+    ///
+    /// A frame's work starts on the vblank its pacer's wait returns on, so
+    /// the `k`-th vblank after lands inside its time when the time reaches
+    /// `263 k` hblanks. That vblank's handler runs the score calc
+    /// `FUN_80062F98`, and every note the calc keys costs the frame
+    /// [`SCORE_NOTE_ON_CYCLES`](super::field_frame_units::SCORE_NOTE_ON_CYCLES)
+    /// more. `korout_field_door_hop`'s frame over a ten-note vsync measures
+    /// `535` hblanks against `489` around it, and the ring holds step `3`
+    /// for sixteen frames after.
+    ///
+    /// The frame's length and its ring sample both take the new price, as
+    /// [`Self::reprice_field_frame_in_flight`]'s do.
+    ///
+    /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
+    pub(in crate::world) fn charge_score_vblank(&mut self) {
+        let n = self.score_vsync_note_ons;
+        if n == 0
+            || !self.field_cost_priced
+            || !self.toggles.field_frame_cost
+            || !self.toggles.derived_frame_cost
+            || !self.toggles.field_cost_score_notes
+            || !self.field_frame_priced_mode()
+        {
+            return;
+        }
+        let (Some(cost), k) = (self.clock.frame_cost, self.clock.actor_vsync_accum) else {
+            return;
+        };
+        if k == 0 || i64::from(cost) < 263 * i64::from(k) {
+            return;
+        }
+        let add = super::field_frame_units::score_note_ons_x100(u32::from(n)) / 100;
+        let cost = (i64::from(cost) + add).clamp(0, 0x7FFF) as i32;
+        self.clock.frame_cost = Some(cost);
+        let step = self.clock.frame_step;
+        let wait = u8::from(self.field_cost_vsync_wait);
         self.clock.pass_wait =
             Some(legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, cost) + wait);
         let floor = self.clock.frame_step_floor;
@@ -1471,6 +1560,45 @@ impl World {
                     && !legaia_engine_effects::effect_default_arm::is_default_arm(&p.state)
             })
             .count() as u32;
+        // The sprite arm's tail: the walk builds the part's quad, then its
+        // model draw takes the near reject on the view depth the walk
+        // measured (`FUN_8001ADA4`, `0x8001B160..0x8001B1DC`), and a
+        // keyframe-sheet part hands each sheet to the animated renderer
+        // `FUN_8001B964`. `map03_field_door_hop`'s `41` smoke parts stand
+        // behind the camera for the film's first frames and cost `705` cycles
+        // each on retail's walk, against `3432` drawn later in the walk.
+        f.sprite_split = self.toggles.field_cost_sprite_near;
+        if f.sprite_split {
+            for p in self.ambient.fx.iter().filter(|p| {
+                !p.finished
+                    && p.state.move_substate == 4
+                    && p.state.flags & 0xA == 0
+                    && legaia_engine_effects::effect_sprite_arm::is_sprite_arm(&p.state)
+            }) {
+                let st = &p.state;
+                let sheet = st.move_submode == 6;
+                // The test the hosts' draw makes
+                // (`effect_ribbon::node_near_reject_depth`), on the part's
+                // origin through the camera the cull view publishes.
+                let near = legaia_engine_effects::effect_ribbon::node_near_reject_depth(st)
+                    .zip(gte.as_ref())
+                    .is_some_and(|(floor, g)| {
+                        (g.rtps([st.world_x, st.world_y, st.world_z]).mac[2] as f32) < floor
+                    });
+                match (sheet, near) {
+                    (false, true) => f.sprite_near_parts += 1,
+                    (true, true) => {
+                        f.sprite_near_parts += 1;
+                        f.sprite_sheet_near_parts += 1;
+                    }
+                    (true, false) => {
+                        f.sprite_sheet_parts += 1;
+                        f.sprite_sheets += st.keyframe_pose.len() as u32;
+                    }
+                    (false, false) => {}
+                }
+            }
+        }
         for p in self
             .ambient
             .fx
@@ -1820,6 +1948,35 @@ mod tests {
         w.install_field_cost_table(Some(FieldCostTable::default()));
         w.price_field_frame();
         assert_eq!(w.clock.frame_cost, Some(model));
+    }
+
+    /// A note burst in a vblank the frame spans goes into its price; one in
+    /// a vblank past its time, or with the knob off, does not.
+    #[test]
+    fn a_note_burst_lands_in_the_frame_that_spans_its_vblank() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_score_notes = true;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        w.clock.frame_cost = Some(489);
+        w.clock.actor_vsync_accum = 1;
+        w.note_score_vsync(10);
+        assert_eq!(w.score_vsync_note_ons(), 0, "the count is the next tick's");
+        w.score_vsync_note_ons = std::mem::take(&mut w.score_vsync_pending);
+        w.charge_score_vblank();
+        let burst = w.clock.frame_cost.unwrap();
+        assert!((511..=513).contains(&burst), "{burst}");
+        // The second vblank lies past a `513`-hblank frame's time.
+        w.clock.actor_vsync_accum = 2;
+        w.charge_score_vblank();
+        assert_eq!(w.clock.frame_cost, Some(burst));
+        w.toggles.field_cost_score_notes = false;
+        w.clock.actor_vsync_accum = 1;
+        w.charge_score_vblank();
+        assert_eq!(w.clock.frame_cost, Some(burst));
     }
 
     /// A mid-scene re-centre the frame's scripts run goes into its re-price

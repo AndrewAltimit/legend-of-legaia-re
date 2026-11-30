@@ -37,6 +37,7 @@ impl Sequencer {
             staged_voices: 0,
             external_staged: 0,
             last_flush_staged: 0,
+            vsync_note_ons: 0,
             channels: [ChannelState::default(); CHANNELS],
             active: Vec::new(),
             master_vol: 127,
@@ -202,6 +203,18 @@ impl Sequencer {
     pub fn step_vsync(&mut self, spu: &mut Spu) {
         self.flush_pos = 0;
         self.flush_period(spu);
+    }
+
+    /// The note-ons the last vsync's pump fired: the score calc
+    /// `FUN_80062F98` runs once a vblank and calls the note trigger
+    /// `FUN_80066308` once for each, about `4935` cycles a call on
+    /// PCSX-Redux's scale beside its `8068` a vsync (`retail-exec
+    /// frame-cost --interrupts` over sixteen field states). The frame-cost
+    /// models read it through the hosts (`World::note_score_vsync`).
+    ///
+    /// REF: FUN_80062F98, FUN_80066308
+    pub fn vsync_note_ons(&self) -> u32 {
+        self.vsync_note_ons
     }
 
     /// How many voices the last flush with a key-on wrote registers for: what
