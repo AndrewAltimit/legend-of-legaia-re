@@ -448,9 +448,9 @@ impl World {
 
     /// Apply one capture arm's stores into battle seat `slot`
     /// ([`legaia_engine_cast::cast_module_camera::CaptureSeatWrite`]): the
-    /// live pair (and the body pair beside it, which the next anim pass
-    /// re-derives), the height, the heading, the colour word, the render
-    /// flag, the anim rate and the clip cursor.
+    /// live pair (the body pair stays for the seat's next drawn frame), the
+    /// height, the heading, the colour word, the render flag, the anim rate
+    /// and the clip cursor.
     pub(in crate::world::battle::cast_band) fn apply_capture_seat_writes(
         &mut self,
         slot: u8,
@@ -468,22 +468,16 @@ impl World {
         let Some(a) = self.actors.get_mut(usize::from(slot)) else {
             return;
         };
-        let (mut x, mut z) = (a.move_state.world_x, a.move_state.world_z);
+        // The live pair only. No capture module stores a seat's body pair
+        // `+0x3C` / `+0x40` beside its live-pair writes - across every cast
+        // module image (PROT 0935..0970) the only store into `+0x3C..+0x43`
+        // is PROT 0940's split clone (`swr t2,0x3c(v1)` at `0x801F7FF0`, its
+        // own path) - so the body pair follows on the seat's next drawn
+        // frame, as PROT 0965's line-up leaves it.
         if let Some(v) = w.x {
-            x = v;
+            a.move_state.world_x = v;
         }
-        z = w.z.unwrap_or(z).wrapping_add(w.dz);
-        if (x, z) != (a.move_state.world_x, a.move_state.world_z) {
-            let (dx, dz) = (
-                x.wrapping_sub(a.move_state.world_x),
-                z.wrapping_sub(a.move_state.world_z),
-            );
-            a.move_state.world_x = x;
-            a.move_state.world_z = z;
-            if let Some((bx, bz)) = a.battle.seat {
-                a.battle.seat = Some((bx.wrapping_add(dx), bz.wrapping_add(dz)));
-            }
-        }
+        a.move_state.world_z = w.z.unwrap_or(a.move_state.world_z).wrapping_add(w.dz);
         a.move_state.world_y = a.move_state.world_y.wrapping_add(w.dy);
         if let Some(y) = w.y {
             a.move_state.world_y = y;

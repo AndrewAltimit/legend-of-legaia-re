@@ -1393,7 +1393,12 @@ camera draws one, since nothing else stores the pair. The port's draw makes the 
 cadence take every pair. The cast's own seat moves store the live pair alone (PROT 0965's
 line-up `0x801F7778..0x801F7790` and restore `0x801F7A4C..0x801F7A6C`, PROT 0930's re-seat
 and restore, PROT 0961's line-up, PROT 0966's row and PROT 0938's shove), so the port's
-moves leave the body pair for the draw too.
+moves leave the body pair for the draw too. So do the capture modules' live-pair
+writes (Blazing Slash, Megaton Press, Plasma Strike, Rolling Flare, Chaos Flare and
+Scythe Wind, Death Game, V-Windhash, Astral Slash / Bloody Horns, Glare Divide's shake):
+across every cast module image (PROT 0935..0970) the only store into a
+seat's `+0x3C..+0x43` is PROT 0940's split clone (`swr t2,0x3c(v1)` at `0x801F7FF0`), a
+seat of its own.
 
 Two orderings inside the pass shape the walk. The separation gates on the colour word
 `+0x04`, and the tint tween `FUN_80050120` that walks a released word up from `0` runs after
