@@ -38,7 +38,7 @@ pub(super) enum ToolRow {
     /// (`LEGAIA_BATTLE_CD_TIMING=pcsx-redux`): the page's *PCSX-Redux battle
     /// voice pacing* box.
     BattleVoicePacing,
-    /// The port's overworld markers (`--world-map-markers`).
+    /// The port's overworld markers (`LEGAIA_WORLD_MAP_MARKERS`).
     OverworldMarkers,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`).
     EffectOutlines,

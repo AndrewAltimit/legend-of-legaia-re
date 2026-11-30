@@ -194,6 +194,14 @@
   <p>A monster's single-target attack goes to the lowest-HP living party member instead of retail's uniform random pick. The faithful pick is still rolled in full, so the random-number stream is unchanged (<a href="battle-round-loop.html">battle round loop</a>). Not retail.</p>
   <p class="provenance"><code>World::toggles.smarter_monster_targeting</code>. Off; off under <code>pin_retail</code>. <code>--smart-monsters</code> or <code>LEGAIA_SMART_MONSTERS=1</code> in <code>play-window</code>; the launcher's Smarter monsters row; the "Smart monsters" checkbox on the browser play page.</p>
 
+  <h4 id="knob-world-map-markers">Overworld markers</h4>
+  <p>A post over each place on the overworld: cyan at a portal, green at an NPC, red at an encounter zone (<a href="world-map.html">world map</a>). A port debug overlay; the stand-in marker drawn when the leader's mesh is missing is not gated by it. Not retail.</p>
+  <p class="provenance"><code>World::toggles.overworld_marker_overlay</code>. Off; off under <code>pin_retail</code>. <code>LEGAIA_WORLD_MAP_MARKERS=1</code> on a native session; the <code>F12</code> Tools page's Overworld markers row; the "Overworld markers" box on the browser play page.</p>
+
+  <h4 id="knob-travel-all-maps">Unlock all Travel maps</h4>
+  <p>An expansion pack Journal's Travel page lists every map of the active pack, not only the ones the party has entered. A pack feature, so not a fidelity toggle.</p>
+  <p class="provenance"><code>World::toggles.travel_all_maps</code>. Off; pack-only, so <code>pin_retail</code> leaves it. The Unlock all Travel maps cheat: the <code>F12</code> Cheats page, the play page's Cheats panel.</p>
+
   <h4 id="knob-shiny-seru">Shiny Seru</h4>
   <p>A rare capturable enemy spawns shiny (+35% stats, its Seru +35% damage), the patcher's <code>--shiny-seru</code> rule. Off skips the roll and the battle-entry <code>rand()</code> it takes, which retail never makes (<a href="gameplay-tweaks.html#shiny-seru">gameplay tweaks: Shiny Seru</a>). Not retail.</p>
   <p class="provenance"><code>World::toggles.shiny_seru</code>. <strong>On</strong>; off under <code>pin_retail</code>. <code>--no-shiny-seru</code> disables; the launcher's Shiny Seru row; the "Shiny Seru" box on the browser play page.</p>
