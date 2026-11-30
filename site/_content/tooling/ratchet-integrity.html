@@ -58,12 +58,14 @@
     <tbody>
       <tr><td><code>up</code></td><td>The value fell: a score, a coverage figure, a ladder tier</td></tr>
       <tr><td><code>down</code></td><td>The value rose: a worklist, a count of unparsed bytes</td></tr>
+      <tr><td><code>absdown</code></td><td>The magnitude of a signed figure whose ideal is zero rose: an audio level in dB</td></tr>
       <tr><td><code>pin</code></td><td>The value changed at all: a setting of the measurement</td></tr>
       <tr><td><code>set</code></td><td>An entry was added to a list of known-bad items</td></tr>
       <tr><td>any</td><td>A baselined key, or the whole file, disappeared</td></tr>
     </tbody>
   </table></div>
   <p>A table in the script says which rule each key takes. A numeric key that no rule covers is itself a finding, so a new baselined figure cannot arrive unclassified.</p>
+  <p>The two audio baselines are read the same way: in the PCM baseline a correlation takes <code>up</code>, the core residual <code>down</code> and each level <code>absdown</code>, since a level is the engine&rsquo;s dB off retail&rsquo;s and is best at zero; every audio-sweep channel score takes <code>up</code>.</p>
   <p>A loosening fails unless the ledger <code>scripts/ci/baseline-loosenings.toml</code> records that exact <code>from -&gt; to</code> step with a reason:</p>
 <pre><code>scripts/ci/check-baseline-loosening.py --propose &gt;&gt; scripts/ci/baseline-loosenings.toml
 # then write each `reason`</code></pre>
