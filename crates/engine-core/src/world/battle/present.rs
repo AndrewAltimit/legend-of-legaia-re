@@ -163,6 +163,11 @@ pub struct BattlePresent {
     /// Each slot's drawn pose for this tick
     /// ([`World::battle_draw_pose_frame`]).
     drawn: Vec<Option<legaia_anm::PoseFrame>>,
+    /// Each slot's body landed this frame (placed, a cut, the formation
+    /// recentre, a jumped limb, or the battle's first frame): what rides it
+    /// and keeps no state of its own here (its after-image ghosts) lands
+    /// with it ([`World::battle_ghost_carry`]).
+    landed: Vec<bool>,
 }
 
 /// Whether a node that stood at `q`, then `p`, then `c` on three battle
@@ -223,6 +228,7 @@ impl BattlePresent {
         self.cur.readout.clear();
         self.pprev_fx.clear();
         self.drawn.clear();
+        self.landed.clear();
     }
 
     /// The share of the old frame still to draw, `None` when the draw is the
@@ -394,6 +400,12 @@ impl World {
             );
         }
         bp.cur.fx.sort_unstable_by_key(|r| r.key);
+        // A landing holds for the rest of its frame: the vsyncs after the
+        // open see the body already at its landing, not a placement.
+        if bp.frame != Some(frame) || fresh {
+            bp.landed.clear();
+        }
+        bp.landed.resize(bp.cur.roots.len(), fresh);
         if fresh {
             bp.prev.clone_from(&bp.cur);
             bp.pprev_fx.clear();
@@ -411,6 +423,10 @@ impl World {
             if cut {
                 bp.prev.source = bp.cur.source;
                 bp.prev.pose = bp.cur.pose;
+                // Every effect node lands with the shot, as every body does
+                // below: an effect riding a body stepped across the new shot
+                // while its body stood on it.
+                bp.prev.fx.clone_from(&bp.cur.fx);
             }
             // So does a body placed rather than moved, or turned about, and
             // its pose with it; a pose whose skeleton changed lands too. A
@@ -446,6 +462,7 @@ impl World {
                     bp.prev.roots[i] = c;
                     bp.prev.readout[i] = bp.cur.readout[i];
                 }
+                bp.landed[i] |= placed;
                 if placed || bp.prev.poses[i].len() != bp.cur.poses[i].len() {
                     let (prev, cur) = (&mut bp.prev.poses, &bp.cur.poses);
                     prev[i].clone_from(&cur[i]);
@@ -829,14 +846,26 @@ impl World {
     /// standing still for a frame and jumping a slot while the body glides
     /// past. A pose with a limb that jumped ([`carry_pose_back`]) draws the
     /// slot's own pose at the carried position, as the body does. `None`
-    /// draws the slot as it is: off, no older slot, a body placed rather
-    /// than moved ([`SNAP_ROOT`]).
+    /// draws the slot as it is: off, no older slot, a ghost placed rather
+    /// than moved ([`SNAP_ROOT`]), or a ghost of body `slot` on a frame its
+    /// body landed (a cut, a placement, the formation recentre): the body
+    /// draws its live frame there, and the ghost keeps its distance from it.
     pub fn battle_ghost_carry(
         &self,
+        slot: usize,
         newer: &crate::world::BattleGhostFrame,
         older: Option<&crate::world::BattleGhostFrame>,
     ) -> Option<([i32; 3], Option<Vec<Bone>>)> {
         let lag = self.battle_present.lag()?;
+        if self
+            .battle_present
+            .landed
+            .get(slot)
+            .copied()
+            .unwrap_or(true)
+        {
+            return None;
+        }
         let older = older?;
         let (p, c) = (older.pos.map(|v| v as f32), newer.pos.map(|v| v as f32));
         if dist(&p, &c) >= SNAP_ROOT {
@@ -848,6 +877,20 @@ impl World {
         let carried = pp.len() == cp.len()
             && carry_pose_back(pp, cp, lag, (SNAP_PART_MOVE, SNAP_PART_ANGLE), &mut bones);
         Some((pos, carried.then_some(bones)))
+    }
+
+    /// Whether battle body `slot` landed on the current battle frame under
+    /// the smooth battle camera (a cut, the formation recentre, a placement,
+    /// a jumped limb, the battle's first frame): it draws its live frame,
+    /// and so does what rides it. `false` off.
+    pub fn battle_draw_landed(&self, slot: usize) -> bool {
+        self.battle_present.lag().is_some()
+            && self
+                .battle_present
+                .landed
+                .get(slot)
+                .copied()
+                .unwrap_or(false)
     }
 
     /// The share of the current battle frame the smooth battle camera's
@@ -1026,6 +1069,50 @@ mod tests {
         vsync(&mut w);
         assert_eq!(w.battle_draw_pose().yaw, 1124.0);
         assert_eq!(w.battle_draw_root(0).unwrap().0[0], 90.0);
+    }
+
+    /// A cut lands every effect node with the shot, and a ghost of a body
+    /// that landed draws its own slot; without a cut both are carried.
+    #[test]
+    fn a_cut_lands_effects_and_ghosts() {
+        let ghost = |x: i32| crate::world::BattleGhostFrame {
+            pose: legaia_anm::PoseFrame {
+                bone_outputs: vec![([0, 0, 0], [0, 0, 0])],
+                factor: 0,
+                finished: false,
+            },
+            pos: [x, 0, 0],
+            ghost_eligible: true,
+            clip_key: 0,
+            variant_track: Default::default(),
+            frame: 0,
+            morphs: Vec::new(),
+        };
+        let child = |w: &mut World, x: i32, cursor: u8| {
+            let c = &mut w.effect_pool.children[0];
+            c.frame_count = 8;
+            c.anim_id = 3;
+            c.frame_cursor = cursor;
+            c.pos = [x << 8, 0, 0];
+        };
+        for cut in [false, true] {
+            let mut w = battle_world();
+            w.actors[0].active = true;
+            child(&mut w, 100, 2);
+            open_frame(&mut w);
+            child(&mut w, 130, 3);
+            if cut {
+                set_yaw(&mut w, 100 + 1024);
+            }
+            w.observe_battle_present();
+            vsync(&mut w);
+            let carried_fx = w.battle_sprite_shift(0) != [0.0; 3];
+            let carried_ghost = w
+                .battle_ghost_carry(0, &ghost(30), Some(&ghost(0)))
+                .is_some();
+            assert_eq!(carried_fx, !cut, "effect node, cut {cut}");
+            assert_eq!(carried_ghost, !cut, "ghost, cut {cut}");
+        }
     }
 
     /// Without a cut, a body placed across the stage lands while one that

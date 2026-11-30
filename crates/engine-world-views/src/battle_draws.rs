@@ -403,7 +403,7 @@ fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
             // Under the smooth battle camera the ghost trails the drawn body
             // on the same phase (`World::battle_ghost_carry`); live off.
             let carried = carry
-                .then(|| world.battle_ghost_carry(f, hist.get(per_frame * (p.depth + 1))))
+                .then(|| world.battle_ghost_carry(i, f, hist.get(per_frame * (p.depth + 1))))
                 .flatten();
             let mut pose = f.pose.clone();
             let pos = match carried {
