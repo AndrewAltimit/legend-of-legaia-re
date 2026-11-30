@@ -193,9 +193,11 @@ impl BattleState {
         .flatten()
         {
             g.elapsed = g.total;
+            g.hold();
         }
         if let Some(c) = self.action_hud_close.as_mut() {
             c.glide.elapsed = c.glide.total;
+            c.glide.hold();
         }
         if let Some(x) = self.commit_exit.as_mut() {
             x.glide.elapsed = x.glide.total;

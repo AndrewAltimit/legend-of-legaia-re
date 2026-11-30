@@ -2201,6 +2201,21 @@ impl BattleState {
         let (c, d) = REPORT_WINDOW_SEATS_Y;
         (LogLaunch::seat_dy(g, a, b), LogLaunch::seat_dy(g, c, d))
     }
+
+    /// [`Self::result_windows_dy`] on the smooth battle camera's phase
+    /// (`carry`, `World::battle_draw_lag`): the windows rise a little every
+    /// vsync with the bodies posing behind them. `carry` `0.0` is
+    /// [`Self::result_windows_dy`] exactly.
+    pub fn result_windows_dy_carried(&self, carry: f32) -> (i32, i32) {
+        use legaia_engine_battle_vm::battle_commit_log::LogLaunch;
+        let g = self.result_windows_glide.as_ref();
+        let (a, b) = LEVEL_UP_WINDOW_SEATS_Y;
+        let (c, d) = REPORT_WINDOW_SEATS_Y;
+        (
+            LogLaunch::seat_dy_carried(g, a, b, carry),
+            LogLaunch::seat_dy_carried(g, c, d, carry),
+        )
+    }
 }
 
 /// Seat A / seat B rows of the level-up window (records `0x45..=0x4B`:

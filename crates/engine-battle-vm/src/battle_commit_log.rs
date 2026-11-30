@@ -535,6 +535,11 @@ impl LogLaunch {
     ///
     /// PORT: FUN_801D9BBC (the per-record step, applied to the log's launch clones; `battle_value_readout::combo_slide` is the same step on record 80)
     pub fn step(&mut self, frame_step: u8) {
+        // A tick between passes (`frame_step` `0`) steps nothing and leaves
+        // the drawn carry of the pass's step standing.
+        if frame_step == 0 {
+            return;
+        }
         self.prev_elapsed = self.elapsed;
         if self.settled() {
             return;
