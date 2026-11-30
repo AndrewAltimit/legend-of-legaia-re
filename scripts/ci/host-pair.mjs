@@ -554,9 +554,10 @@ async function main() {
       const nt = fs.readFileSync(path.join(dir, 'native', `tick_${String(f.tick).padStart(5, '0')}.trace`), 'utf8');
       if (sc.reach) reached = [reached[0] || sc.reach.re.test(nt), reached[1] || sc.reach.re.test(f.trace)];
       /* A card landing, or a scene the picker does not list, enters from the page's
-       * running scene first, so the audio record starts a command apart; both fields
-       * say only that. */
-      const d = traceDiff(nt, f.trace).filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
+       * running scene first, so the audio record starts a command apart and the pad
+       * pump's vsync count and repeat phase run on from that scene; those fields say
+       * only that. */
+      const d = traceDiff(nt, f.trace).filter((l) => !(sc.card || sc.viaTown || sc.pack) || !/^audio_recent|^pad_pump:|^\d+,\s+\|\s+\d+,$|^\d{10,},\s+\|\s+\d{10,},$/.test(l));
       fs.writeFileSync(path.join(dir, `${String(f.tick).padStart(5, '0')}-page.trace`), f.trace);
       if (d.length) { traceOff++; if (!firstTrace) firstTrace = { tick: f.tick, d }; }
       sum += f.score;
