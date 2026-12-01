@@ -625,6 +625,71 @@ pub(super) fn displayed_cam_live_steps(
     end_shift: [i32; 9],
     armed_last_pass: bool,
 ) -> legaia_engine_camera::projection::BattleCamPose {
+    walk_back_pose(
+        ram,
+        ctx,
+        steps,
+        shot_divisor,
+        prior_end,
+        end_shift,
+        armed_last_pass,
+        false,
+    )
+}
+
+/// [`displayed_cam_live_steps`] on the other root of the oldest pass's
+/// re-arm, where it has one. Walking a pass back undoes `inc = ceil(g / d)`
+/// with the move `step * inc` taken out of the gap: the gap `w` the pass
+/// left admits every `inc` in `ceil(w / (d - step)) ..= floor((w + d - 1) /
+/// (d - step))`, so the oldest pass of a re-armed framing has two exact
+/// predecessors where that range holds two (the walk takes the lower). Each
+/// component picks its own, and nothing the RAM holds tells them apart:
+/// `battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw admits `3562` or
+/// `3565`, its pitch `22` or `19`. `None` where no component has a second
+/// root.
+pub(super) fn displayed_cam_live_alt(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+    shot_divisor: bool,
+    prior_end: [Option<i32>; 9],
+    end_shift: [i32; 9],
+    armed_last_pass: bool,
+) -> Option<legaia_engine_camera::projection::BattleCamPose> {
+    let low = walk_back_pose(
+        ram,
+        ctx,
+        steps,
+        shot_divisor,
+        prior_end,
+        end_shift,
+        armed_last_pass,
+        false,
+    );
+    let high = walk_back_pose(
+        ram,
+        ctx,
+        steps,
+        shot_divisor,
+        prior_end,
+        end_shift,
+        armed_last_pass,
+        true,
+    );
+    (high != low).then_some(high)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_back_pose(
+    ram: &[u8],
+    ctx: u32,
+    steps: &[u8],
+    shot_divisor: bool,
+    prior_end: [Option<i32>; 9],
+    end_shift: [i32; 9],
+    armed_last_pass: bool,
+    upper_root: bool,
+) -> legaia_engine_camera::projection::BattleCamPose {
     let (live, _) = retail_cam_tween(ram, ctx);
     let passes = steps.len();
     let step_of = |n: usize| i32::from(steps.get(n).copied().unwrap_or(1).max(1));
@@ -741,7 +806,12 @@ pub(super) fn displayed_cam_live_steps(
             // across the yaw it frames) was chased from the other side: that
             // pass stepped toward `-dir`, and the pose stood further on.
             let wide = g.abs() + moved + dir * end_shift[k as usize] * n as i32;
-            let step = wide.signum() * ((wide.abs() + (d - fs_n) - 1) / (d - fs_n));
+            let mut step = wide.signum() * ((wide.abs() + (d - fs_n) - 1) / (d - fs_n));
+            // The oldest pass's upper root (`displayed_cam_live_alt`).
+            if upper_root && n + 1 == passes && wide != 0 {
+                let hi = (wide.abs() + d - 1) / (d - fs_n);
+                step = wide.signum() * step.abs().max(hi);
+            }
             // `p` behind `pos` (further from the endpoint), and the step back
             // on this table would land behind `p` too.
             if let Some(p) = prior_end[k as usize]

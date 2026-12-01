@@ -1090,6 +1090,21 @@ pub(super) fn battle_image(
                 battle.cam_tween
             }),
         ));
+        // The displayed pose's other walk-back root, for the child to pick
+        // between on its own passes (`pick_displayed_roots`).
+        if battle.displayed_camera()
+            && !battle.camera_behind_commit()
+            && let Some(alt) = battle.displayed_cam_alt
+        {
+            env.push((
+                "LEGAIA_BATTLE_CAM_ALIGN_ALT",
+                format!(
+                    "{};{}",
+                    legaia_engine_capture::camera_align::cam_pose_to_env(&alt),
+                    legaia_engine_capture::camera_align::cam_pose_to_env(&battle.cam_tween.0)
+                ),
+            ));
+        }
         env.push((
             "LEGAIA_BATTLE_GROUND_SNAP",
             legaia_engine_capture::ground_snap::ground_snaps_to_env(

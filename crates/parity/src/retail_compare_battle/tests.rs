@@ -3768,3 +3768,32 @@ fn a_party_attack_wants_its_target_and_spares_only_on_the_rerun() {
     b.queued_category = 2;
     assert!(b.party_target_matches(5), "a cast is not steered");
 }
+
+/// `battle_rugi_caruban_2_fire_breath_mid_cast`'s yaw: `3493` closing on
+/// `3480` by `5` at step `3` on case `0xA`'s divisor `6`, the endpoint `24`
+/// further down the pass before (the clip clock). The oldest pass's gap
+/// `52` admits an increment of `18` or `19`, so the displayed yaw is `3562`
+/// (the walk's root) or `3565` (`displayed_cam_live_alt`); the pitch, `55`
+/// closing on `64` by `4`, admits `22` or `19`.
+#[test]
+fn the_oldest_re_armed_pass_has_two_exact_roots() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put8(&mut ram, ctx + 7, 0x2B);
+    put16(&mut ram, 0x8007_B790, 55);
+    put16(&mut ram, rec(0), 4);
+    put16(&mut ram, rec(0) + 2, 64);
+    put16(&mut ram, 0x8007_B792, 3493);
+    put16(&mut ram, rec(1), 5);
+    put16(&mut ram, rec(1) + 2, 3480);
+    let mut shift = [0; 9];
+    shift[1] = -24;
+    let low =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &[3, 3], false, [None; 9], shift, false);
+    let high =
+        camera_align::displayed_cam_live_alt(&ram, ctx, &[3, 3], false, [None; 9], shift, false)
+            .expect("a second root");
+    assert_eq!((low.yaw, low.pitch), (3562.0, 22.0));
+    assert_eq!((high.yaw, high.pitch), (3565.0, 19.0));
+}

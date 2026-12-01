@@ -87,3 +87,101 @@ pub fn cam_pose_from_env(v: &str) -> Option<legaia_engine_camera::projection::Ba
 
 #[cfg(test)]
 mod tests;
+
+/// Largest gate residual (12-bit angle units) at which an angle's forward
+/// replay is trusted to pick its walk-back root ([`pick_displayed_roots`]).
+pub const ROOT_PICK_GATE_TOLERANCE: f32 = 8.0;
+/// Farthest the forward replay may land from the nearer of the two roots
+/// for its word to count: a replay that walked other passes names neither.
+pub const ROOT_PICK_LANDING_TOLERANCE: f32 = 4.0;
+
+/// Pick, for the pitch and the yaw, between the displayed pose's two exact
+/// walk-back roots (`low`, the walk's own, and `high`, the oldest pass's
+/// upper root: `legaia-parity`'s `displayed_cam_live_alt`) the one the
+/// engine's own forward replay of the same passes lands on: the pose the
+/// replay stood on that many passes before its gate (`own_back`), carried by
+/// the gap between retail's RAM pose and the replay's at the gate
+/// (`ram - own_gate`). An angle takes `high` only where that gate gap is
+/// within [`ROOT_PICK_GATE_TOLERANCE`], the carried pose lands within
+/// [`ROOT_PICK_LANDING_TOLERANCE`] of one root and at least a unit nearer
+/// `high` than `low`. The eye and the focus keep `low`: their roots part by
+/// a unit or two, and picked on the replay they read lower on two of the
+/// magic-band stills that carry a second root and higher on none. A harness
+/// seat.
+pub fn pick_displayed_roots(
+    low: legaia_engine_camera::projection::BattleCamPose,
+    high: legaia_engine_camera::projection::BattleCamPose,
+    own_back: legaia_engine_camera::projection::BattleCamPose,
+    own_gate: legaia_engine_camera::projection::BattleCamPose,
+    ram: legaia_engine_camera::projection::BattleCamPose,
+) -> legaia_engine_camera::projection::BattleCamPose {
+    let diff = |a: f32, b: f32| (a - b + 2048.0).rem_euclid(4096.0) - 2048.0;
+    let pick = |l: f32, h: f32, b: f32, g: f32, r: f32| {
+        if diff(l, h) == 0.0 {
+            return l;
+        }
+        let residual = diff(r, g);
+        if residual.abs() > ROOT_PICK_GATE_TOLERANCE {
+            return l;
+        }
+        let fwd = b + residual;
+        let (dl, dh) = (diff(l, fwd).abs(), diff(h, fwd).abs());
+        if dl.min(dh) <= ROOT_PICK_LANDING_TOLERANCE && dh + 1.0 < dl {
+            h
+        } else {
+            l
+        }
+    };
+    let mut out = low;
+    out.pitch = pick(
+        low.pitch,
+        high.pitch,
+        own_back.pitch,
+        own_gate.pitch,
+        ram.pitch,
+    );
+    out.yaw = pick(low.yaw, high.yaw, own_back.yaw, own_gate.yaw, ram.yaw);
+    out
+}
+
+#[cfg(test)]
+mod root_pick_tests {
+    use super::*;
+    use legaia_engine_camera::projection::BattleCamPose;
+
+    fn pose(pitch: f32, yaw: f32, try_: f32, trz: f32, fz: f32) -> BattleCamPose {
+        BattleCamPose {
+            pitch,
+            yaw,
+            tr: [0.0, try_, trz],
+            focus: [488.0, 0.0, fz],
+            roll: 0.0,
+        }
+    }
+
+    /// `battle_rugi_caruban_2_fire_breath_mid_cast`: the roots are yaw
+    /// `3562` / `3565`, pitch `22` / `19` (the eye and focus keep the walk's
+    /// own); the replay's gate stood at `(57, 3498)` against the RAM's `(55,
+    /// 3493)` and two passes back at `(24, 3570)`. Only the yaw takes the
+    /// upper root.
+    #[test]
+    fn each_angle_takes_the_root_its_forward_replay_lands_on() {
+        let low = pose(22.0, 3562.0, 1191.0, 5246.0, 473.0);
+        let high = pose(19.0, 3565.0, 1194.0, 5243.0, 470.0);
+        let back = pose(24.0, 3570.0, 1186.0, 5266.0, 484.0);
+        let gate = pose(57.0, 3498.0, 1063.0, 5926.0, 511.0);
+        let ram = pose(55.0, 3493.0, 1065.0, 5921.0, 506.0);
+        let p = pick_displayed_roots(low, high, back, gate, ram);
+        assert_eq!(p, pose(22.0, 3565.0, 1191.0, 5246.0, 473.0));
+        // A replay far off retail's gate keeps the walk's own root, and so
+        // does one that lands on neither root (`battle_jou_orb_v3_grand_beam`:
+        // yaw roots `47` / `44`, the replay carried to `68`).
+        let far = pose(57.0, 3400.0, 1063.0, 5926.0, 511.0);
+        assert_eq!(pick_displayed_roots(low, high, back, far, ram).yaw, 3562.0);
+        let astray = pose(24.0, 3590.0, 1186.0, 5266.0, 484.0);
+        assert_eq!(
+            pick_displayed_roots(low, high, astray, gate, ram).yaw,
+            3562.0
+        );
+    }
+}

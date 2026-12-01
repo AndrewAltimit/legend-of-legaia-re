@@ -286,6 +286,20 @@ pub struct ScreenshotConfig {
         legaia_engine_camera::projection::BattleCamPose,
         legaia_engine_camera::projection::BattleCamPose,
     )>,
+    /// `LEGAIA_BATTLE_CAM_ALIGN_ALT=<alt pose>;<RAM pose>`: the displayed
+    /// pose's other exact walk-back root and retail's RAM pose, for a magic
+    /// band capture whose oldest re-armed pass has two
+    /// (`legaia_engine_capture::camera_align::pick_displayed_roots` picks
+    /// between [`Self::battle_cam_align`]'s live pose and this one on the
+    /// replay's own passes). Set by the retail-compare image channel.
+    pub battle_cam_align_alt: Option<(
+        legaia_engine_camera::projection::BattleCamPose,
+        legaia_engine_camera::projection::BattleCamPose,
+    )>,
+    /// The replay's own battle framing poses, each a change from the one
+    /// before, newest last (at most four), for
+    /// [`Self::battle_cam_align_alt`]. Filled only while that is set.
+    pub cam_history: std::cell::RefCell<Vec<legaia_engine_camera::projection::BattleCamPose>>,
     /// `LEGAIA_BATTLE_CAM_ALIGN_DISPLAYED=<16 numbers>`: the displayed
     /// frame's live pose and the same endpoints, taken over
     /// [`Self::battle_cam_align`]'s live pose when the engine's glide heads
@@ -1379,6 +1393,16 @@ impl ScreenshotConfig {
             battle_cam_align: std::env::var("LEGAIA_BATTLE_CAM_ALIGN")
                 .ok()
                 .and_then(|v| legaia_engine_capture::camera_align::cam_align_from_env(&v)),
+            battle_cam_align_alt: std::env::var("LEGAIA_BATTLE_CAM_ALIGN_ALT")
+                .ok()
+                .and_then(|v| {
+                    let (a, r) = v.split_once(';')?;
+                    Some((
+                        legaia_engine_capture::camera_align::cam_pose_from_env(a)?,
+                        legaia_engine_capture::camera_align::cam_pose_from_env(r)?,
+                    ))
+                }),
+            cam_history: std::cell::RefCell::new(Vec::new()),
             cast_rand_seed: std::env::var("LEGAIA_CAST_RAND_SEED")
                 .ok()
                 .and_then(|v| legaia_engine_capture::cast_rand::cast_rand_seed_from_env(&v)),

@@ -589,6 +589,24 @@ impl PlayWindowApp {
                 &snaps,
             );
         }
+        // The replay's own framing, pass by pass, for the walk-back's root
+        // pick below (`LEGAIA_BATTLE_CAM_ALIGN_ALT`). HARNESS.
+        if let Some(sc) = self
+            .screenshot
+            .as_ref()
+            .filter(|sc| sc.battle_cam_align_alt.is_some())
+            && self.session.host.world.mode == SceneMode::Battle
+            && let Some(cam) = self.session.host.world.battle.camera.as_ref()
+        {
+            let pose = cam.framing_pose();
+            let mut h = sc.cam_history.borrow_mut();
+            if h.last() != Some(&pose) {
+                h.push(pose);
+                if h.len() > 4 {
+                    h.remove(0);
+                }
+            }
+        }
         // ... and, on the captured phase itself, the glide's origin
         // (`LEGAIA_BATTLE_CAM_ALIGN`, `BattleCamera::align_glide_origin`).
         if let Some((live, end)) = self
@@ -600,6 +618,29 @@ impl PlayWindowApp {
             && self.capture_phase_met()
             && self.session.host.world.battle.camera.is_some()
         {
+            // A magic-band capture whose oldest re-armed pass has two exact
+            // roots: each component takes the one the replay's own passes
+            // land nearer (`pick_displayed_roots`), the replay's gate pose
+            // being the newest entry and the displayed frame's two entries
+            // before it. HARNESS.
+            let live = match self.screenshot.as_ref().and_then(|sc| {
+                let (alt, ram) = sc.battle_cam_align_alt?;
+                let h = sc.cam_history.borrow();
+                let gate = *h.last()?;
+                let back = *h.get(h.len().checked_sub(3)?)?;
+                let picked = legaia_engine_capture::camera_align::pick_displayed_roots(
+                    live, alt, back, gate, ram,
+                );
+                if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+                    eprintln!(
+                        "root pick: low {live:?} high {alt:?} back {back:?} gate {gate:?} ram {ram:?} -> {picked:?}"
+                    );
+                }
+                Some(picked)
+            }) {
+                Some(p) => p,
+                None => live,
+            };
             // Stand the combatants on the capture's own ground first, and
             // align against the framing the camera's law arms there
             // (`LEGAIA_BATTLE_GROUND_SNAP`, `ground_snap`).

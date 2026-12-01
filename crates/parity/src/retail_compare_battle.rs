@@ -591,6 +591,11 @@ pub struct RetailBattle {
     /// [`Self::cam_tween`] with the live pose walked back to the frame the
     /// display shows ([`displayed_cam_live`]).
     pub displayed_cam_live: legaia_engine_camera::projection::BattleCamPose,
+    /// [`displayed_cam_live`] on the oldest pass's other exact root, where
+    /// the magic band's re-armed framing has one
+    /// (`camera_align::displayed_cam_live_alt`): the image child picks between
+    /// the two per component on its own forward replay.
+    pub displayed_cam_alt: Option<legaia_engine_camera::projection::BattleCamPose>,
     /// The pose the near-camera ghost pass read for that frame
     /// ([`displayed_ghost_pose`]).
     pub displayed_ghost_pose: legaia_engine_camera::projection::BattleCamPose,
