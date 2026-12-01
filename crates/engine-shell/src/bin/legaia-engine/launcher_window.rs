@@ -2812,10 +2812,19 @@ impl LauncherApp {
         c.rect(help, CARD);
         let lines = self.help_lines();
         let hl = help_layout(c, &lines, self.failure_report.is_some());
+        // The *UI layout* row pictures its presets under its help.
+        let text_bottom = if self.status.is_none()
+            && self.panel == Panel::Options
+            && self.focus == Item::Opt(OptionRow::UiLayout)
+        {
+            ui_layout_previews(c, help, self.options.ui_layout)
+        } else {
+            hl.bottom
+        };
         let mut y = help.y + 6;
         'outer: for (wrapped, ink) in &hl.lines {
             for l in wrapped {
-                if y + 12 > hl.bottom {
+                if y + 12 > hl.bottom.min(text_bottom) {
                     break 'outer;
                 }
                 c.text(help.x + 6, y, l, *ink);
@@ -4478,6 +4487,81 @@ const FULL_BUTTONS: i32 = 4;
 
 /// The help box under the buttons, on a stage [`Stage::extra`] rows taller
 /// and [`Stage::extra_w`] columns wider than the base one.
+/// The *UI layout* row's preset previews along the bottom of the help box
+/// `help`, each a schematic 16:9 frame (`ui_layout::preset_thumbnail`) over
+/// its name, the chosen one ringed in gold. Returns the stage row the help
+/// text must stop above.
+fn ui_layout_previews(
+    c: &mut Canvas,
+    help: Rect,
+    chosen: legaia_engine_camera::widescreen::UiLayoutPreset,
+) -> i32 {
+    use legaia_engine_camera::widescreen::UiLayoutPreset;
+    use legaia_engine_ui::ui_layout::{PREVIEW_GROUND, preset_thumbnail};
+    let presets = [
+        UiLayoutPreset::Original,
+        UiLayoutPreset::Wide,
+        UiLayoutPreset::WideLarge,
+    ];
+    let gap = 6;
+    // Each preview takes a cell as wide as its name, so the names never run
+    // into each other.
+    let names: Vec<i32> = presets.iter().map(|p| c.width(p.title())).collect();
+    let room = help.w - 12 - 2 * gap;
+    let mut w = 96;
+    while w > 32 && names.iter().map(|&n| n.max(w)).sum::<i32>() > room {
+        w -= 4;
+    }
+    let h = w * 9 / 16;
+    let caption = 12;
+    let top = help.y + help.h - 6 - caption - h;
+    let cells: Vec<i32> = names.iter().map(|&n| n.max(w)).collect();
+    let total = cells.iter().sum::<i32>() + 2 * gap;
+    let mut cell_x = help.x + (help.w - total) / 2;
+    for (i, p) in presets.into_iter().enumerate() {
+        let x = cell_x + (cells[i] - w) / 2;
+        let frame = Rect::new(x, top, w, h);
+        c.outline(
+            Rect::new(x - 1, top - 1, w + 2, h + 2),
+            if p == chosen { GOLD } else { FAINT },
+        );
+        let st = c.stage;
+        let mut quad = |r: [f32; 4], color: [f32; 4]| {
+            let (x0, y0) = (st.px(frame.x), st.px(frame.y));
+            let (fw, fh) = (st.px(frame.x + frame.w) - x0, st.px(frame.y + frame.h) - y0);
+            let qx0 = x0 + (r[0] * fw as f32).round() as i32;
+            let qy0 = y0 + (r[1] * fh as f32).round() as i32;
+            let qx1 = x0 + ((r[0] + r[2]) * fw as f32).round() as i32;
+            let qy1 = y0 + ((r[1] + r[3]) * fh as f32).round() as i32;
+            c.draws.push(TextDraw {
+                dst: (
+                    st.origin.0 + qx0,
+                    st.origin.1 + qy0,
+                    (qx1 - qx0).max(1) as u32,
+                    (qy1 - qy0).max(1) as u32,
+                ),
+                src: c.solid,
+                color,
+            });
+        };
+        quad([0.0, 0.0, 1.0, 1.0], PREVIEW_GROUND);
+        for r in preset_thumbnail(p) {
+            let color = r.part.ink();
+            quad(r.rect, color);
+        }
+        let name = p.title();
+        let ink = if p == chosen { GOLD } else { DIM };
+        c.text(
+            cell_x + (cells[i] - c.width(name)) / 2,
+            top + h + 2,
+            name,
+            ink,
+        );
+        cell_x += cells[i] + gap;
+    }
+    top - 4
+}
+
 fn help_rect(st: &Stage) -> Rect {
     let y = COLUMNS_Y + BUTTON_ROWS * BUTTON_PITCH + 4;
     Rect::new(

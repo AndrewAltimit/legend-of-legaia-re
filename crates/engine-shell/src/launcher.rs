@@ -1624,6 +1624,9 @@ pub enum OptionRow {
     RenderScale,
     /// Scripted scenes at 4:3 while the rest is widened.
     PillarboxCutscenes,
+    /// Where the HUD, dialogue and menus sit in widescreen
+    /// (`OptionsState::ui_layout`).
+    UiLayout,
     Theme,
     EnhancedLighting,
     TimeOfDay,
@@ -1676,7 +1679,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 53] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 54] = [
     (Some("Start here"), OptionRow::Preset),
     (Some("Display"), OptionRow::Fullscreen),
     (None, OptionRow::WindowSize),
@@ -1684,6 +1687,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 53] = [
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
     (None, OptionRow::PillarboxCutscenes),
+    (None, OptionRow::UiLayout),
     (None, OptionRow::Theme),
     (None, OptionRow::CameraDistance),
     (None, OptionRow::PsxRender),
@@ -1842,6 +1846,7 @@ impl OptionRow {
             Self::Aspect => "Aspect",
             Self::RenderScale => "Resolution",
             Self::PillarboxCutscenes => "Pillarbox cutscenes",
+            Self::UiLayout => "UI layout",
             Self::Theme => "Menu colours",
             Self::EnhancedLighting => "Enhanced lighting",
             Self::TimeOfDay => "Time of day",
@@ -1919,6 +1924,10 @@ impl OptionRow {
             Self::PillarboxCutscenes => {
                 "Play scripted scenes at 4:3 with black bars while the rest of the game \
                  stays widened. The bars ease in as a scene starts and out after."
+            }
+            Self::UiLayout => {
+                "The HUD in widescreen: kept 4:3, moved to the screen's edges, or \
+                 moved and drawn larger."
             }
             Self::Theme => {
                 "The colours of the launcher, the game's settings and Legaia Explorer: \
@@ -2162,6 +2171,7 @@ impl OptionRow {
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
+            Self::UiLayout => opts.ui_layout.title().to_string(),
             Self::EnhancedLighting => on_off(opts.enhanced_lighting),
             Self::TimeOfDay => capitalise(&opts.lighting_time_of_day),
             Self::LampShadows => on_off(opts.light_shadows),
@@ -2341,6 +2351,7 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = o.view_aspect,
             Self::RenderScale => opts.render_scale = o.render_scale,
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes = o.pillarbox_cutscenes,
+            Self::UiLayout => opts.ui_layout = o.ui_layout,
             Self::EnhancedLighting => opts.enhanced_lighting = o.enhanced_lighting,
             Self::TimeOfDay => opts.lighting_time_of_day = o.lighting_time_of_day,
             Self::LampShadows => opts.light_shadows = o.light_shadows,
@@ -2416,6 +2427,7 @@ impl OptionRow {
             Self::Aspect => opts.view_aspect = opts.view_aspect.stepped(dir),
             Self::RenderScale => opts.render_scale = opts.render_scale.stepped(dir),
             Self::PillarboxCutscenes => opts.pillarbox_cutscenes ^= true,
+            Self::UiLayout => opts.ui_layout = opts.ui_layout.stepped(dir),
             Self::Theme => opts.ui_theme = opts.ui_theme.stepped(dir),
             Self::WindowSize => {
                 let (lo, hi) = WINDOW_SCALES;
@@ -3677,6 +3689,7 @@ mod tests {
             Aspect => "play-view-aspect",
             RenderScale => "play-render-scale",
             PillarboxCutscenes => "play-pillarbox-cutscenes",
+            UiLayout => "play-ui-layout",
             // The page's Look and feel selector, over the same shared preset.
             Preset => "play-look-and-feel",
             Fullscreen => "play-fullscreen",

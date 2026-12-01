@@ -1312,6 +1312,7 @@ table; a switch with no page twin is a host difference, not a world default.
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |
 | `--no-live-loop` | `set_live_battles` |
 | `--aspect`, `--no-widescreen`, `--render-scale`, `--pillarbox-cutscenes` | the page's Aspect, Resolution and *Pillarbox cutscenes* rows (`set_view_aspect`, `set_render_scale`, `set_pillarbox_cutscenes`), persisted with the other options; `--no-widescreen` is the Aspect row's 4:3. The page sizes its canvas at the view's ratio and hands the runtime the widening (`set_view_widen`) |
+| `--ui-layout` | the page's *UI layout* row and its preset pictures (`set_ui_layout`, `ui_layout_previews_json`), persisted with the other options; a `?ui-layout=` URL names a preset for the session (`set_ui_layout_session`), and an automated browser that names none draws Original, as a scripted window run does |
 | `--party` | `set_active_party_spec`; both, and the `F12` Tools row, seat through `party_spec::seat_party_spec` |
 | `--card`, `--resume-save`, `--boot-ui`, `--world-map` | the card rack, a card Load, the boot title, the scene picker |
 | `--disc`, `--extracted-root`, `--scene` | the disc picker (`load_disc`; the page reads a `.bin` only) and the scene picker (`enter_field`) |
