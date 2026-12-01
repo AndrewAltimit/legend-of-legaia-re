@@ -109,6 +109,12 @@ so the monsters still waiting lose exactly `p` turns, where `p` is the number of
 who acted before the flute. The picker `FUN_801DABA4` scans for the highest key
 (`0x801DAC88..0x801DAD08`, ties broken by a random draw), so the lost turns are the lowest keys.
 
+A member who is alive but cannot act (petrified, or carrying the captured bit `+0x16E & 4`) counts
+on both sides alike. The flute's `+1` loop tests HP only, and so does the bound: `ctx[+0x25]` is
+bumped only for a seat whose HP is zero while its key is unspent (`0x801DABD8` skips any living
+seat), so such a member stays in `P` exactly as it stays in `L` and moves the overshoot by
+nothing. Grade `disassembly`.
+
 Three consequences follow directly:
 
 - A flute used as the round's first action overshoots by zero. The rest of the party loses its
@@ -352,9 +358,6 @@ round counter moves.
 
 ### Open questions
 
-- A member who is alive but cannot act (petrified, or carrying the captured bit `+0x16E & 4`)
-  still counts in the flute's `+1` loop, which tests HP only. Whether such a member is also
-  removed from the round bound is not traced; it could move the overshoot by one.
 - The Ultra Charge direction of the discarded pick and Van Saryu's one-shot are not captured.
 - Of the flagged rows in Rikuroa, which belongs to which of Caruban, the Golem and the Piura is
   not decoded; the monster ids come from the rows themselves.

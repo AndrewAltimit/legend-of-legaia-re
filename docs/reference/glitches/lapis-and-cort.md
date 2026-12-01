@@ -340,11 +340,13 @@ Lapis (speed 451), break at `0x801E458C` on that member's turn and read `+0x150`
 subtract and `0x10000 - price` after it. The same break on a Fatal Decision victim covers the
 second route.
 
-### Open questions
+### After the battle
 
-- What the character record keeps after the battle. The escape write-back copies `+0x150` to the
-  record's current MP; the record aggregator `FUN_80042558` clamps current MP to the maximum
-  (`0x80042CE4..0x80042D34`), but which battle-end path runs it was not traced.
+The record keeps no wrapped value past the field's return. The escape write-back copies `+0x150`
+to the record's current MP, and the field re-entry after any battle runs the scene init
+`FUN_8003AEB0`, which calls the record aggregator `FUN_80042558` unconditionally (`jal` at
+`0x8003B2B8`; no branch in the routine passes over it). The aggregator clamps current MP to the
+maximum (`0x80042CE4..0x80042D34`). Grade `disassembly`.
 
 ## Lapis can be escaped from
 
@@ -708,8 +710,10 @@ only re-hit lockout in Mushura's run-over (`World::mushura_chase`, which skips a
 
 - Only Cort id `0xB4` (scene `chitei2`, formation row 13) while `0x8007BD84` is non-null: his first
   25000 HP. The Mystic Shield body is that word's only non-zero writer.
-- The cause is an all-zero reaction map, so a monster whose record supplies no reaction clips at
-  all would be hit the same way by these two summons. That set is not enumerated here.
+- The cause is an all-zero reaction map, and only the shield makes one: every one of the 186
+  monster records in the battle archive (PROT 0867) carries a tag-`2` or tag-`3` reaction clip,
+  so `FUN_80054CB0` never leaves a monster's map empty (`asset monster-archive --anim` over
+  every id). Grade `capture` (disc data).
 - Each extra hit runs the finisher's tail as well: summon spell experience, the Seru side-effect
   shave and the damage popup accrue per hit, 2 times for Theeder and 28 for the measured Mushura
   cast.
@@ -742,5 +746,4 @@ screen, give Mushura's count at the real frame delta.
 - A victim that is only flinched (no get-up clip) and is back on idle within 32 frames is hit
   again at Theeder's second crossing; whether that is intended is unknown. Cort, once unshielded,
   is knocked down and is not.
-- Which monster records, if any, carry an empty reaction map.
 - Mule's shield guard has not been seen to execute.

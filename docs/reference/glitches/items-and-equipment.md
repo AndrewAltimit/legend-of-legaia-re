@@ -423,8 +423,10 @@ The Muscle Dome's own equipment strip is a different case: it zeroes four slot b
 Duration: a scene change always clears it. The field scene is reloaded after a battle
 ([`battle-round-loop.md`](../../subsystems/battle-round-loop.md)), which bounds the stale bonus to one battle fought in
 the same scene visit; that bound rests on the linked page and is not re-read here. The in-field save screen swaps
-overlays without a scene init, so saving does not clear it. Whether closing the pause menu re-enters the scene init is
-not traced.
+overlays without a scene init, so saving does not clear it, and neither does the pause menu: an execution watch on
+`FUN_80042558` and on the scene init `FUN_8003AEB0` over a `town01` walk that opens the menu (game mode `0x16` / `0x17`)
+and closes it back to the field sees neither run, while the clip driver beside them, the control, runs every frame
+(`autorun_arena_read_watch.lua`, `LEGAIA_WATCH_EXECS`). Grade `capture`.
 
 ### Verifying it
 
@@ -435,7 +437,6 @@ that logs the return address shows which event finally clears it.
 
 ### Open questions
 
-- Whether closing the pause menu re-runs the scene init.
 - A capture showing the effect surviving a scene change would mean a second path is involved.
 
 ## Enemy items aimed at an ally
@@ -978,10 +979,15 @@ the flag and pays nothing, and every later full run pays no Icon.
 
 The tests overwrite in order, so the last missing flag decides: with all three missing the course runs 12 fights.
 
+Of the eleven scripts that set `0x382` (op `53 82`, `asset field-op-census --only 53 --context`), ten sit behind an
+`Exit` or `End flag setting` prompt in a developer warp menu (`conc` P1[47], `concnow`, `doman`, `bubu1`, `uru`,
+`uru2`, `kor5`, `conc2`, `conc3`, `jou`). The story sets it once, in `taiku` P2[16] at `+0x0021` (PROT 373), straight
+after `0x380`, so the 11-fight cut lasts until that Floating Castle scene. Grade `disassembly` (decoded scripts).
+
 | Flag | Course length while clear | Set by |
 |---|---|---|
 | `0x378` | 8 | `map03` P2[15] and scripts in nine other scenes |
-| `0x382` | 11 | scripts in eleven scenes, `conc` P1[47] among them |
+| `0x382` | 11 | `taiku` P2[16] (Zora's Floating Castle), the one story site; ten more are developer warp menus |
 | `0x471` | 12 | `chitei2` P1[0] only (Jette's Fortress), once `0x470` is set by a staged fight that precedes the Jette fight |
 
 The Icon is the only item the arena program grants. The dome's forfeit prize does not share the fault: its scene gives
@@ -998,8 +1004,9 @@ The counter-test: clear that bit, set `0x471`, win thirteen fights, and the item
 
 ### Open questions
 
-- Whether the party can leave Jette's Fortress between the setting of `0x471` and the Jette fight.
-- Which story beat sets `0x382` first in an ordinary playthrough.
+- Whether the party can leave Jette's Fortress between the setting of `0x471` and the Jette fight. The flag is set
+  by `chitei2`'s scene-entry script P1[0] at `+0x0151` once `0x470` is set, so the question is whether any exit of
+  `chitei2` is open between that staged fight and Jette; walking it from a save made inside the fortress answers it.
 
 ## The Throw Out confirm loses its count
 

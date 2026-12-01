@@ -194,7 +194,8 @@
   <h3>Verifying it</h3>
   <p>The Koru half is the part still to be run. Break on <code>0x801F79F0</code> and <code>0x801E67C8</code>. Watch the byte at <code>ctx+0x1A</code>, the byte at <code>ctx+0x28A</code>, the byte at <code>0x801F6958</code>, and the halfword <code>+0x16C</code> of all four fighters. With the flute used second or third on the round where the counter reads 4, the three party keys drop to zero together, the cursor jumps by (living party - 1), and the counter goes 4 to 5 while Koru's key is still non-zero. Repeat with the flute used first: Koru acts.</p>
   <p>For a thrown-away decision, add a write watch on <code>0x801C8FE4</code> and a breakpoint on the action dispatch at <code>0x801E2CDC</code>: the word changes in state 0x50 and no dispatch for the boss follows before the round counter moves.</p>
-  <p>Open: whether a member who is alive but cannot act (petrified or captured) shifts the overshoot by one, since the flute's loop tests HP only; the two uncaptured rows above (evolved Cort's Ultra Charge direction, Van Saryu); and which of the flagged Rikuroa rows belongs to which of Caruban, the Golem and the Piura.</p>
+  <p>A member who is alive but cannot act (petrified or captured) shifts nothing: the round's bound, like the flute's loop, drops only seats at 0 HP.</p>
+  <p>Open: the two uncaptured rows above (evolved Cort's Ultra Charge direction, Van Saryu); and which of the flagged Rikuroa rows belongs to which of Caruban, the Golem and the Piura.</p>
 </section>
 
 <section class="doc-section" id="war-god-icon-single-attack">

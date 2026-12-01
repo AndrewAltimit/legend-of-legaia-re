@@ -293,7 +293,7 @@
   <p>The list is computed, not picked: every take-item instruction on the disc was decoded, and these nine are the ones whose item carries a wearable effect. All the others take key items or consumables and leave nothing behind.</p>
 
   <h3>How long it lasts</h3>
-  <p>Until the next event that re-bakes. Entering any scene always does. So do using an item or magic from the menu, equipping or removing anything, Best Equipment, and buying-and-equipping in a shop. The field scene is reloaded after a battle, which would limit the stale bonus to a single battle fought before leaving the room; that part rests on the engine documentation and was not re-read. The in-field save screen does <em>not</em> re-bake. Whether simply closing the pause menu does is not traced.</p>
+  <p>Until the next event that re-bakes. Entering any scene always does. So do using an item or magic from the menu, equipping or removing anything, Best Equipment, and buying-and-equipping in a shop. The field scene is reloaded after a battle, which would limit the stale bonus to a single battle fought before leaving the room; that part rests on the engine documentation and was not re-read. The in-field save screen does <em>not</em> re-bake, and neither does the pause menu: watched over a menu opened and closed in Rim Elm, neither the re-bake nor the scene init runs.</p>
 
   <details class="disclosure">
     <summary>The instructions</summary>
@@ -715,7 +715,7 @@
     <thead><tr><th>Story flag</th><th>Course length while it is clear</th><th>Set by</th></tr></thead>
     <tbody>
       <tr><td><code>0x378</code></td><td>8 fights</td><td><code>map03</code> P2[15] and scripts in nine other scenes</td></tr>
-      <tr><td><code>0x382</code></td><td>11 fights</td><td>Scripts in eleven scenes</td></tr>
+      <tr><td><code>0x382</code></td><td>11 fights</td><td><code>taiku</code> P2[16] (Zora's Floating Castle), the one story site; ten more are developer warp menus</td></tr>
       <tr><td><code>0x471</code></td><td>12 fights</td><td><code>chitei2</code> P1[0] only (Jette's Fortress), after a staged fight that precedes the Jette fight</td></tr>
     </tbody>
   </table></div>

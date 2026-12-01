@@ -2164,7 +2164,7 @@ no-bit path's `beq` to `0x801E4584` jumps the one `subu s0,s0,v0` at `0x801E4580
 
 - The block is inlined twice, byte-identical: `0x801E4568` in state `0x28` (right after that state's
   capture-archive `jal 0x8003EC70` at `0x801E44EC`) and `0x801E3D0C` in state `0x3C` (right after
-  that state's Pomander `+0x1DF == 0xFE` case at `0x801E3C4C`).
+  that state's Point Card `+0x1DF == 0xFE` case at `0x801E3C4C`).
 - Priority: `andi 0x20; bne <half>` then `andi 0x10; beq <none>` =
   `if (bits & 0x20) {half} else if (bits & 0x10) {quarter}`.
 - Formula: half = `cost - (cost>>1)` (rounds up on odd costs); "MP-quarter" = `cost - (cost>>2)` =

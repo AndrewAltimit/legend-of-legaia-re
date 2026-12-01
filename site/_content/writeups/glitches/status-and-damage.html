@@ -116,7 +116,8 @@
   <h3>Verifying it</h3>
   <p>Count executions of <code>0x8004D0F4</code> while Noa uses either art in a random encounter: that is the number of flips, and <code>v0 &amp; 1 == 0</code> marks the ones that apply. Read <code>0x1F800393</code> in the same frames to see which row the run belongs to. A write watch on the target's <code>+0x16E</code> shows each Love You hit clearing <code>0x380</code> and a later flip restoring it.</p>
   <h3>Open questions</h3>
-  <ul><li>The frame step held while these two animations play, measured on a timing-accurate emulator or a console. Battle states in general hold 2, and 3 on a busy screen; no state inside either animation is on hand. Every possible value gives 10 or more.</li><li>A played confirmation, with the art entered from the arts menu instead of a rewritten queue.</li><li>Whether a strike that misses still opens the window.</li><li>Which piece of code raises <code>ctx +0x243</code> for a Super Art; the resulting speed is measured, its setter is not named.</li></ul>
+  <ul><li>The frame step held while these two animations play, measured on a timing-accurate emulator or a console. Battle states in general hold 2, and 3 on a busy screen; no state inside either animation is on hand. Every possible value gives 10 or more.</li><li>A played confirmation, with the art entered from the arts menu instead of a rewritten queue.</li></ul>
+  <p><code>ctx +0x243</code> is the committed clip's header byte <code>+0x87</code>, stored by <code>FUN_8004E13C</code> (<code>0x8004E2C0</code>), which the animation commit calls for any clip that carries it. A strike that misses on the limb-vs-height test still opens the window: the miss leaves through the exit that raises the strike counter (<code>0x801EC550</code>).</p>
   <p>Background: <a href="../../subsystems/battle.html">the battle hub page</a> (per-frame actor pass) and <a href="../../formats/art-data.html">art records</a>.</p>
 </section>
 
@@ -238,7 +239,8 @@
   <h3>Verifying it</h3>
   <p>In a boss fight cast a level-3 or higher fire spell and break on <code>0x801F43F0</code>: <code>v1</code> is the boosted base (135 for Zeto), <code>v0</code> the record value (108), the branch is not taken and <code>0x801F6960</code> stays zero. Write the record value into the actor's <code>+0x15A</code> and cast again: the debuff lands. On a Japanese disc the same break is <code>0x801F79BC</code>, where <code>a0</code> and <code>v0</code> are equal on the first cast.</p>
   <h3>Open questions</h3>
-  <ul><li>A boss debuff landing on a Japanese or PAL disc has not been watched in a running game.</li><li>Which target-byte value each player spell uses for group casts is not enumerated; the arms treat value 8 differently.</li></ul>
+  <ul><li>A boss debuff landing on a Japanese or PAL disc has not been watched in a running game.</li></ul>
+  <p>The test reads the caster's target byte: a party seat or <code>8</code> (the whole party) skips it, a monster seat compares that seat, and a cast on the whole enemy row (<code>9</code>) is decided by the first living monster alone.</p>
   <p>Background: <a href="../../subsystems/battle-formulas.html">battle formulas</a> (Seru-magic side effects) and <a href="../../subsystems/battle.html">the battle hub page</a> (the loader boost and its regional comparison).</p>
 </section>
 

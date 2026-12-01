@@ -162,6 +162,12 @@ staged as a Super Art, at 2. Tough Love therefore advances `8 * step` per frame 
 `2 * step`, and the number of rolls is the number of frames the cursor spends in `[384, 704)`:
 `320 / (8 * step)` and `320 / (2 * step)`, rounded up.
 
+`ctx[+0x243]` is the committed clip's header byte `+0x87`: the commit `FUN_8004AD80` hands a
+non-zero `+0x87` to `FUN_8004E13C` (`jal` at `0x8004BE28`, `move a0,v0`), which stores it at
+`0x8004E2C0` (`sb s0,0x243(v0)`, `v0` the context `gp+0xA0C`) on every path through it. A strike
+that misses on the limb-vs-height test still opens the window: the miss jumps to `0x801EECC0`
+(`j` at `0x801EC550`), the same exit that raises `+0x1F4`. Grade `disassembly`.
+
 | Art | Step 2 | Step 3 | Step 4 |
 |---|---|---|---|
 | Tough Love | 20 | 14 | 10 |
@@ -290,10 +296,6 @@ each Love You hit clearing `0x380` at `0x801EDA60` and a later roll setting it a
   a console. Battle states in general hold 2, and 3 on a busy screen; no state inside either
   animation is on hand. It does not change the outcome: every possible value gives 10 or more.
 - A played confirmation, with the art entered from the arts menu instead of a rewritten queue.
-- Whether a strike that misses still opens the window. The counter is raised on the routine's
-  common exit path, which suggests it does.
-- Which action-state store raises `ctx[+0x243]` for a Super Art. The speed-2 case is measured; its
-  setter is not named.
 
 ## Seven boss attacks ignore the defensive jewels
 
@@ -553,6 +555,13 @@ both builds; the on-screen result there is inference, not a capture.
 
 ### Verifying it
 
+**Which target the test reads.** Each arm takes the caster's target byte `+0x1DD`
+(`lbu a0,0x1dd(v1)` at `0x801F3EF0`): a party seat (`< 3`) or `8`, the whole party, skips the arm
+(`0x801F3EFC`, `0x801F3F04`); a monster seat `3..7` compares that seat's base against its record;
+anything above `8` (a player's cast on the whole enemy row is `9`) compares the first living
+monster of seats `3..6` only (`0x801F3F48..0x801F3F94`), so a group cast's boss test is decided by
+that one monster. Grade `disassembly`.
+
 In a boss fight, cast a level-3 or higher fire spell and break on `0x801F43F0`: `v1` holds the
 boosted base (135 for Zeto) and `v0` the record value (108), the branch is not taken, and
 `0x801F6960` stays zero. Writing the record value back into the actor's `+0x15A` and casting again
@@ -562,8 +571,6 @@ equal on the first cast.
 ### Open questions
 
 - A boss debuff landing on a Japanese or PAL disc has not been watched in a running game.
-- The arms treat target byte `8` and the multi-target values differently (`0x801F3F04`,
-  `0x801F3F48`); which player spells use which value is not enumerated.
 
 ## Every Berserker can be killed outright
 

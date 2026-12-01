@@ -69,7 +69,10 @@ those are is not known. That is why the entry stays partial.
    ```
 
    The two prints above it in the same routine sit behind `gp+0x3B8`, the development counter.
-   This one does not: it runs whenever the counter is non-zero.
+   This one does not: it runs whenever the counter is non-zero. The formatter has no gate of its
+   own either: `FUN_8001A068` reads no flag before its format loop, and its glyph emitter
+   `FUN_8001A374` tests only the primitive cursor `_DAT_1F8003A0` (`0x8001A380..0x8001A388`) and
+   a blank character, so the text draws on any machine that runs this code. Grade `disassembly`.
 2. The counter `0x8007B8A0` has three other references. Stage init `FUN_8001E1B4` clears it
    (`sh zero` at `0x8001E304`). The other two are a load and a store in the actor spawn
    `FUN_80020DE0`:
@@ -342,8 +345,6 @@ battle.
   a walked climb with random battles and a fought Golem. Terra's own actors, parts left by trigger
   records the replay skips, and actors the walked route leaves behind are all untested.
 - Why the count is 2 in every report and never 1 or 3.
-- The dev text formatter `FUN_8001A068` is not traced for a gate of its own. The recording shows
-  it drawing in an emulator; that it draws on a retail console rests on a relayed report.
 
 ## No encounters in Jette's Absolute Fortress
 
@@ -822,6 +823,15 @@ every re-entry of that kind, not only after a random battle; a scene change thro
 the other side of the `0x8003B510` branch and leaves the water flags alone (read from the branch,
 not captured).
 
+Three code paths store `2` in the resume word, and so reach the clean-up on the next scene init:
+the battle frame driver `FUN_80046A20` when a battle ends (`0x80046E28`, taken only when the word
+is already non-zero), the minigame exit `FUN_80026018` that every mode-24 minigame tail-calls
+(`0x80026094`, unconditional), and the STR movie overlay PROT 0970 returning to the field
+(`0x801CEF18`). A battle cast module in PROT 0969 copies its own value in at `0x801F6FF4`. Every
+other store writes `0` or `1`. So a minigame left in place or a movie that resumes the scene
+clears the two water flags too; a scripted fight is a battle and takes the first path. Grade
+`disassembly`.
+
 #### The two springs
 
 Both are partition-1 placement records of `rugi` (Rogue's Tower, PROT entry 697). The developer
@@ -939,8 +949,6 @@ watch on the byte catches the clear at `0x8003B568`.
 
 ### Open questions
 
-- Which other same-scene re-entries (`_DAT_8007B8B8 == 2`) besides a battle return reach the
-  clean-up, for example a scripted fight or a cutscene that resumes in place.
 - Which spring is on which side on screen: the placements give tiles, and the camera decides left
   and right.
 - Whether the colour is also visible in the water's texture.

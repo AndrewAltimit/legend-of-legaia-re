@@ -252,10 +252,8 @@
   <h3>Verifying it</h3>
   <p>Not captured. In the Lapis fight with a member holding MP: queue a spell for a member slower than Lapis (speed 451), break at <code>0x801E458C</code> on that member's turn and read <code>+0x150</code> as 0 before the subtract and <code>0x10000 - price</code> after it. The same break on a Fatal Decision victim covers the second route.</p>
 
-  <h3>Open questions</h3>
-  <ul>
-    <li>What the character record keeps after the battle. Fleeing copies current MP to the record, and the record routine <code>FUN_80042558</code> clamps current MP to the maximum (<code>0x80042CE4..0x80042D34</code>), but which battle-end path runs it was not traced.</li>
-  </ul>
+  <h3>After the battle</h3>
+  <p>The record keeps no wrapped value past the field's return. Fleeing copies current MP to the record, and the field re-entry after any battle runs the scene init <code>FUN_8003AEB0</code>, which calls the record routine <code>FUN_80042558</code> unconditionally (<code>0x8003B2B8</code>); it clamps current MP to the maximum.</p>
 </section>
 
 <section class="doc-section" id="lapis-can-be-escaped-from">
@@ -548,7 +546,7 @@
   <ul>
     <li>Mushura's hit count in the real fight. The measured 28 comes from a one-character party on another stage, and the count follows frame timing.</li>
     <li>A target that is only flinched (it has no get-up clip) and is back on idle within 32 frames is hit again at Theeder's second crossing; whether that is intended is unknown. Cort, once unshielded, is knocked down and is not.</li>
-    <li>Which monsters, if any, ship with no reaction clips.</li>
     <li>Mule's shield guard has not been seen to run.</li>
   </ul>
+  <p>No monster ships with an empty reaction map: every one of the 186 records in the battle archive carries a flinch clip (tag 2 or 3), so only the shield empties the map.</p>
 </section>
