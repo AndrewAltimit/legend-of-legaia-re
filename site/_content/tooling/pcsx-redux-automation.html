@@ -138,6 +138,7 @@
   </dl>
   <h3 id="cat-battle">Battle</h3>
   <dl class="kv terms stack">
+    <dt><code>autorun_forced_battle.lua</code> + <code>forced_battle.py</code></dt><dd>The forced-formation battle probe: from a retail battle state, rewrite the formation row as it loads, inject a party or monster action, poke RAM or force a register, drive the menus, and record RAM samples and breakpoint hits to the fight's outcome. It answers "what does retail do when this fight, this action and this value meet" without a new save state; how the glitch write-ups' instant-kill, escape, flute and revive captures were made.</dd>
     <dt><code>autorun_monster_record_source.lua</code></dt><dd>The monster stat archive's PROT entry and per-id slot size.</dd>
     <dt><code>autorun_battle_reward_source.lua</code></dt><dd>The victory reward path and the record fields it reads.</dd>
     <dt><code>autorun_super_art_action_queue.lua</code>, <code>_input_replay</code>, <code>_queue_builder</code></dt><dd>The per-actor action-parameter queue Super / Miracle Arts expand into; injected directions append 1:1. <code>_queue_builder</code> is a turn-order diagnostic only.</dd>

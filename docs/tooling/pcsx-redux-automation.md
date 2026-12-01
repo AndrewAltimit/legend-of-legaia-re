@@ -590,6 +590,67 @@ typo'd symbol fails CI rather than the probe run.
   `LEGAIA_PCSX_HARDWARE_GPU=1`. The isolated profile is rewritten fresh every
   run, so the pins can't drift even after PCSX rewrites `pcsx.json` on exit.
 
+### The forced-formation battle probe
+
+[`autorun_forced_battle.lua`](../../scripts/pcsx-redux/autorun_forced_battle.lua), driven by
+[`forced_battle.py`](../../scripts/pcsx-redux/forced_battle.py), answers "what does retail do if
+this fight, this party action and this RAM value meet" from a catalogued retail battle state,
+with no new human-made state. One run can:
+
+- **force the formation**: `--row 01,00,00,01,9C,00,00,00` overwrites the formation row at
+  `0x801DA600`, the scripted-fight read of row byte 0, where `v0` is the row. Byte 0 is the
+  scripted-fight header, byte 3 the count, bytes 4.. the monster ids. It needs a state saved before
+  the battle loads its row (`rim_elm_queen_bee_battle` is the usual base: the Queen Bee ambush,
+  Vahn alone);
+- **inject actions**: `--inject seat:cat:id:target[:times[:round]]` writes a party seat's queue
+  (`+0x1DE` category, `+0x1DF` id, `+0x1DD` target) on every action state `0x0A`, whichever seat
+  `0x0A` names, because state `0x0C` re-picks the actor. A use is spent when the seat acts past
+  `0x0C`. A monster seat (`3..7`) is written at the AI pick's return `0x801DAF50` instead;
+- **poke RAM**: `--poke` once at the first round prompt (the monsters' stats are loaded by then),
+  `--hold` every battle vsync from `--hold-round`, `--inject-poke` with each queue rewrite,
+  `--when spec=value` plus `--when-poke` once on the first vsync a value is seen, `--learn
+  seat:spell:level` for a spell the caster does not own, `--tough` for a party that must outlast
+  the run;
+- **force a branch**: `--setreg addr:reg=value[:times][@loader]` writes a register at an
+  instruction (a `rand()` result after its mask, say), optionally only while the cast-module
+  loader byte `0x8007BC4C` names one module (`PROT entry - 895`), since every module links at
+  `0x801F69D8`;
+- **drive the menus**: Spirit for every seat by default, `--seat-ring` / `--arts` for a seat that
+  types an attack string by hand, `--pad` for a scripted sequence (a pause-menu state, say, with
+  `--poke-at vsync:spec=value` for a write outside battle; samples and absolute write watches run
+  in every game mode);
+- **record**: `--sample name=spec` every vsync (a row when anything moves), `--exec` and `--write`
+  breakpoints with the registers, `--shot-at` frames for `raw2png.py`, `--ram-at` RAM and state
+  dumps.
+
+A location `spec` is an absolute address or `sN+0xOFF` (battle pool slot `N`'s actor),
+`rN+0xOFF` (enemy seat `3 + N`'s monster record), `nN+0xOFF` (slot `N`'s draw node) or
+`ctx+0xOFF`, with a `/1`, `/2` or `/4` width. Outputs: `flow.csv` (menu flow, action state,
+acting seat, round, turn cursor, ids and HP whenever they move), `samples.csv`, `hits.csv`,
+`inject.csv` and `summary.txt`.
+
+```bash
+# A level-9 Aluru on a lone Evil Fly in an unscripted fight.
+scripts/pcsx-redux/forced_battle.py --state rim_elm_queen_bee_battle \
+    --iso <a link to the disc in a directory you control> --out-dir <scratch>/evilfly \
+    --row 0,0,0,1,1,0,0,0 --inject 0:2:0x8E:3 --inject-poke s0+0x150/2=999 \
+    --learn 0:0x8E:9 --tough --sample scripted=ctx+0x287 --sample rec20=r0+0x20 \
+    --sample hp3=s3+0x14C/2 --exec 0x801F6D44@gate --exec 0x801F6D70@recload \
+    --exec 0x801F7E14@kill
+```
+
+Two traps it is built around:
+
+- **Hold a party member's HP with `--tough`, not `--hold`.** State `0x51` waits for each party
+  seat's displayed HP `+0x172` to meet its live HP `+0x14C` with the pending delta `+0x10` at zero;
+  a held `+0x14C` leaves the readout chasing it and the battle parks there. `--tough` writes all
+  three, and skips a seat at 0 HP.
+- **Every module-window breakpoint fires for whichever module is paged in.** `hits.csv` carries
+  the loader byte; filter on it, or gate a `--setreg` with `@loader`.
+
+Each run is a capture on a poked state when it forces a row, injects an action or writes RAM;
+a write-up citing one says which.
+
 ## Fast whole-playthrough capture (two-tier model)
 
 Some questions - "which story flag/item/party change happens in which scene" across a long play session - are answered by a *human playing the game*, the one thing the harness can't automate. Two probes split that work by cost:
@@ -1219,6 +1280,7 @@ instrument produced them.
 
 | Probe | Captures | Run | Output / answer |
 |---|---|---|---|
+| [`autorun_forced_battle.lua`](../../scripts/pcsx-redux/autorun_forced_battle.lua) | Forced formation row, injected party / monster actions, pokes, forced registers, menu drive; per-vsync samples and breakpoint hits through the outcome | `forced_battle.py` from a retail battle state, interp | Retail's outcome for a fight, action and value the library has no state of ([the forced-formation battle probe](#the-forced-formation-battle-probe)) | |
 | [`autorun_natural_encounter_cells.lua`](../../scripts/pcsx-redux/autorun_natural_encounter_cells.lua) | No pokes: holds `LEGAIA_DIR` until the game rolls a battle; formation cells at each mode change + battle main, per-enemy record pointers | a state parked near an encounter roll | Ground-truth companion to the forced installs | |
 | [`autorun_delilas_battle_load.lua`](../../scripts/pcsx-redux/autorun_delilas_battle_load.lua) | Replays a rolled encounter's install (formation cells `0x8007BD0C..0F` + `game_mode = 8`) with any id list; mode chain, battle heap (free-ring walk, `malloc`-fail bps), record pointers `0x801C9370` / `0x801C9348` | plain field / world-map save; `LEGAIA_IDS`, `LEGAIA_PARTY`, `LEGAIA_POKES`, `LEGAIA_MASH` | Verdict CSV row. Retail authors at most 2 distinct ids per formation; 3 (162 / 163 / 164, ~345 KB decoded) exceeds the heap ([`battle.md`](../subsystems/battle.md#the-battle-heap-budget---why-a-formation-of-large-distinct-bosses-cannot-load)) | |
 | [`autorun_battle_heap_ledger.lua`](../../scripts/pcsx-redux/autorun_battle_heap_ledger.lua) | The same forced install; Exec bps on the heap allocator `FUN_8002B468` (entry + both returns), free `FUN_8002B584`, pool drain `FUN_8002A880` and init `FUN_8002B3D4`, each caller resolved two frames out; free-ring walk after every event, ring dumps at battle main and after the settle | plain field / world-map save, interp; `LEGAIA_IDS`, `LEGAIA_SETTLE` | The attributed battle-heap ledger ([`battle.md`](../subsystems/battle.md#the-battle-heap-budget)); `scripts/asset-investigation/battle-heap-ledger.py` nets the CSV | |
