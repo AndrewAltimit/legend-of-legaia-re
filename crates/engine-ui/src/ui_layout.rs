@@ -769,7 +769,7 @@ pub fn apply_windows_spec(
 ) {
     let rules = &spec.group(group).rules;
     let fit_height = spec.group(group).fit_height;
-    if rules.is_empty() || !frame.is_wide() || windows.is_empty() {
+    if rules.is_empty() || !frame.is_wide() {
         return;
     }
     let items = stage_items(frame, layers);
