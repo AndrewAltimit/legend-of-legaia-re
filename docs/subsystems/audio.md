@@ -2425,9 +2425,11 @@ scales the finished frame - voices, reverb and XA alike - after the downmix,
 unity, bit-identical, which is the level every parity oracle measures. The
 native play window applies the options file's `master_volume` (default
 `25`, `DESKTOP_MASTER_VOLUME_DEFAULT`); Legaia Explorer and the asset viewer
-start their previews at the same default. The browser outputs do not use it:
-`WebAudioOut` carries the site trim `WEB_MASTER_TRIM` on its gain node, and the
-play page halves its slider value on top (`PLAY_PAGE_GAIN_SCALE`).
+start their previews at the same default. The browser play page keeps the same
+option on the same scale and parks the level on `WebAudioOut`'s gain node
+instead (`play_page_gain`: the mix at `pct / 100`, the gain node's site trim
+`WEB_MASTER_TRIM` divided back out); the minigames page and the viewer keep the
+site trim alone.
 
 **Timebase.** The production path ticks the sequencer once per SPU sample
 (`tick_sample`), so the music clock is locked to the audio clock. Under

@@ -1352,10 +1352,9 @@ so a switch added there is remembered on both hosts or on neither:
 
 | Remembered | Where each host keeps it |
 |---|---|
-| `OptionsState` rows (lighting, fog, see-through walls, bloom, camera distance, volumes, mono output, ...) | `legaia-options.toml`; `localStorage["legaia.options"]` |
+| `OptionsState` rows (lighting, fog, see-through walls, bloom, camera distance, master and bus volumes, mono output, ...) | `legaia-options.toml`; `localStorage["legaia.options"]` |
 | `PersistedSwitches` (PSX rasterisation, retail-faithful, entry pulse, smart monsters, the saved-chain Arts list, the gameplay tweaks and battle tuning, the pacing rows) | the launcher's settings file (which `play-window`'s `F12` panel also writes, one field per change, for its live switch rows); `localStorage["legaia.switches"]` |
 | key bindings | `legaia-input.toml`; the page's pad-bindings store |
-| the output level | the launcher's Master volume row (`OptionsState::master_volume`, percent of the full mix); the page's slider under `localStorage["legaia.play-volume"]`, in its own units, since its `1x` is a different gain (see [open differences](#open-differences)) |
 | nothing (session only) | the world-map markers and the battle cadence (diagnostic environment switches natively), the cheats, the dev menu |
 
 A fresh page runtime seats the stored set before its boxes sync
@@ -1917,7 +1916,7 @@ reverse-engineering questions, so they are not on
 | fishing wander readout | Native dev-menu aid for `FUN_801d2050`'s tracked points; no page twin by choice. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio.md`](../subsystems/audio.md#sub-op-8-replays-an-empty-record)). |
 | default key layout | Two named layouts in the engine, on purpose: `Mapping::default` natively (`X` Square, `A` Triangle, `S` Circle, `W` R1) and `Mapping::web_default` on the page (`WASD` walks, `X` Circle, `C` Triangle, `V` Square, `E` R1). A map holds one button per key, so the desktop layout and `WASD` walking cannot share a table; Key Config edits either. |
-| output level | The window's master volume defaults to `25%` of the full mix (`DESKTOP_MASTER_VOLUME_DEFAULT`); the page's `1x` slider is `0.125` of it (`WEB_MASTER_TRIM` times `PLAY_PAGE_GAIN_SCALE`), half the window's default, and reaches `10x`. The site's pages share a level the desktop has no reason to take. |
+| output level | Closed: both hosts keep `OptionsState::master_volume` (`0..=100` percent, default `25`) in their options store and sound the finished mix at `pct / 100`; the page folds its site trim into the gain it parks on the output node (`play_page_gain`), and its site-wide sound switch zeroes that node over it. |
 | look-and-feel preset | Closed: the page's *Look and feel* selector is the launcher's row over the same kernel ([above](#the-look-and-feel-preset)). The page keeps Retail-faithful and PSX rasterisation as boxes too, which the window's `F12` panel also carries live (*Original game only*, *PlayStation pixel look*). |
 | settings panel | Native only by choice: `F12` or `Select` + `Start` is a settings page inside the frame because a window has nowhere else; the page's panel sits beside the canvas. |
 | debug spawn and entry keys | Native only: `F5`, `F`, `G`, `H`, `J` hand-spawn effects, `N` opens the naming prompt, and `K`, `U`, `L`, `O`, `M`, `B` enter a minigame. The page's minigame picker (`play_mg_debug_warp`, and `play_mg_dance_how_to` for `U`'s tutorial floor) and its debug exports are its entries; no retail flow needs a key. |

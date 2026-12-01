@@ -755,9 +755,9 @@ div.play-vis-head { cursor: default; }
           <button id="play-fullscreen" class="btn-accent" type="button" title="Present the viewport full screen (F11; Esc to exit)">&#9974; Fullscreen</button>
           <button id="play-touch-pad" type="button" aria-pressed="false"
                   title="Show or hide the on-screen pad (D-pad, face buttons, shoulders, Start and Select) for a touch screen. Shown by default on a phone or tablet; remembered.">Touch pad</button>
-          <label class="play-volume" title="Output level: the whole mix, music, sound effects, voices and movies. The page's own scale and store, the counterpart of the window's Master volume row; Music and SFX below set the two buses.">
-            &#9834; <input type="range" id="play-volume" min="0" max="10" step="0.5" value="1">
-            <span id="play-volume-value">1x</span>
+          <label class="play-volume" title="Master volume, 0-100%: the whole mix, music, sound effects, voices and movies (the desktop's Master volume row, same scale and default, persisted with the other options). Music and SFX below set the two buses.">
+            &#9834; <input type="range" id="play-volume" min="0" max="100" step="5" value="25">
+            <span id="play-volume-value">25%</span>
           </label>
           <label class="play-dev-menu"
                  title="Overlay the retail developer menu on the running scene (the native window's LEGAIA_DEV_MENU opt-in). Edits your own session only; off every page load by design - nothing in a link or in storage can carry it.">
@@ -3960,45 +3960,40 @@ div.play-vis-head { cursor: default; }
     canvas.focus();
   });
 
-  /* BGM volume. The engine's SPU mixer feeds a WebAudio `GainNode` inside
-   * `WebAudioOut`; `audio_set_gain` is the live handle on it, in SLIDER
-   * units - the site's master trim (`window.LEGAIA_MASTER_TRIM`, applied
-   * once inside `WebAudioOut::set_gain`) is WASM-side, so this page never
-   * holds the loudness number. The slider's
-   * HTML `value` is the same number the engine parks at `audio_init`
-   * (`BGM_DEFAULT_GAIN`), so the control starts where the audio actually is
-   * instead of jumping on first drag. Re-applied whenever the runtime is
-   * rebuilt (a WASM trap makes a fresh instance at the default). */
+  /* Master volume: `OptionsState::master_volume`, 0-100 percent (default
+   * 25), the desktop's Master volume row on the same scale and in the same
+   * options store, so the engine owns and persists it and the slider only
+   * writes through and mirrors it back. The engine parks the output node at
+   * that level itself (`play_page_gain`: the mix at pct / 100, the site
+   * trim `window.LEGAIA_MASTER_TRIM` folded in WASM-side). This page holds
+   * only the site-wide sound switch over it (`audio_set_output_on`).
+   * Re-applied whenever the runtime is rebuilt (a WASM trap makes a fresh
+   * instance). */
   const volEl    = document.getElementById('play-volume');
   const volValEl = document.getElementById('play-volume-value');
-  /* Remembered as the window's launcher remembers its master volume; this
-   * slider's scale is the page's own, so it keeps a store of its own. */
-  const VOLUME_KEY = 'legaia.play-volume';
-  try {
-    const stored = parseFloat(localStorage.getItem(VOLUME_KEY));
-    if (stored >= 0 && stored <= parseFloat(volEl.max)) {
-      volEl.value = String(stored);
-      volValEl.textContent = stored === 0 ? 'mute' : `${stored}x`;
-    }
-  } catch (e) { /* the default level */ }
+  function showVolume() {
+    const v = parseInt(volEl.value, 10);
+    volValEl.textContent = v === 0 ? 'mute' : `${v}%`;
+  }
   function applyVolume() {
-    const v = parseFloat(volEl.value);
-    volValEl.textContent = v === 0 ? 'mute' : `${v}x`;
     /* The site-wide sound toggle (js/audio-toggle.js) gates every other
      * browser audio path - the minigames page's BGM and cues, the media
-     * browser, the arts viewer. This page's engine output was the one that
-     * ignored it, so muting the site here left the scene's music playing.
-     * A mute is a zero on the same output node the slider drives; the
-     * slider keeps its own value, so un-muting restores the level. */
+     * browser, the arts viewer. A mute is a zero on the engine's output
+     * node; the master volume keeps its value, so un-muting restores it. */
     const on = !window.LegaiaSound || window.LegaiaSound.isSoundOn();
     const rt = window.__playRuntime;
-    if (rt && typeof rt.audio_set_gain === 'function') {
-      try { rt.audio_set_gain(on ? v : 0); } catch (e) { /* audio not up yet */ }
+    if (!rt) return;
+    try {
+      if (typeof rt.master_volume === 'function') volEl.value = String(rt.master_volume());
+    } catch (e) { /* the default level */ }
+    showVolume();
+    if (typeof rt.audio_set_output_on === 'function') {
+      try { rt.audio_set_output_on(on); } catch (e) { /* audio not up yet */ }
     }
   }
   volEl.addEventListener('input', () => {
-    try { localStorage.setItem(VOLUME_KEY, volEl.value); } catch (e) { /* this session only */ }
-    applyVolume();
+    showVolume();
+    rtCall('set_master_volume', parseInt(volEl.value, 10));
   });
   window.__playApplyVolume = applyVolume;
   /* One mute on this page: the Sound button and the engine's stored master

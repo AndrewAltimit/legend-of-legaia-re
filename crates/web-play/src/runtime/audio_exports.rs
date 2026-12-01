@@ -41,8 +41,7 @@ impl LegaiaRuntime {
     /// VAB + SEQ + SPU path the audio audition page uses. This call also
     /// starts the track the scene's script last started - that start was
     /// routed before the output existed and so was dropped - and parks the
-    /// default level ([`BGM_DEFAULT_GAIN`] slider units) on the output node
-    /// so the level matches the page's slider. Browsers often open the
+    /// master volume (`OptionsState::master_volume`) on the output node. Browsers often open the
     /// `AudioContext` suspended even inside a gesture - call
     /// [`Self::audio_resume`] right after this to make it audible.
     pub fn audio_init(&mut self) -> bool {
@@ -71,7 +70,11 @@ impl LegaiaRuntime {
             };
             match out {
                 Ok(out) => {
-                    out.set_gain(super::play_page_gain(BGM_DEFAULT_GAIN));
+                    out.set_gain(if self.page_output_on {
+                        super::play_page_gain(self.options_state.master_volume)
+                    } else {
+                        0.0
+                    });
                     #[allow(clippy::arc_with_non_send_sync)]
                     let out = std::sync::Arc::new(out);
                     self.audio_out = Some(out);
@@ -133,27 +136,14 @@ impl LegaiaRuntime {
         session.start_title_bgm() && session.bgm.as_ref().and_then(|d| d.last_started) == Some(id)
     }
 
-    /// Set the BGM output gain in page-slider units: `1.0` is the page
-    /// default ([`BGM_DEFAULT_GAIN`]); the slider spans 0x (mute) to 10x.
-    /// No-op when audio isn't up.
-    ///
-    /// The site's browser master trim
-    /// ([`legaia_engine_audio::webaudio::WEB_MASTER_TRIM`] - the same `0.25`
-    /// `site/js/layout.js` publishes as `window.LEGAIA_MASTER_TRIM`) is
-    /// applied by `WebAudioOut::set_gain` itself, so the slider value passes
-    /// through untouched. This page used to multiply by its own copy of that
-    /// factor first, applying the site trim TWICE and leaving the play page a
-    /// factor of four - about 12 dB - under the minigames page, whose
-    /// `site/js/minigame-bgm.js` output stage applies it once.
-    ///
-    /// The page's own level ([`super::PLAY_PAGE_GAIN_SCALE`], one half) is
-    /// applied here, under the slider: each slider value sounds at half the
-    /// gain it names.
+    /// The page's site-wide sound switch: off holds the output node at zero,
+    /// on puts it back at the master volume ([`super::play_page_gain`]). The
+    /// level itself is the engine's (`OptionsState::master_volume`,
+    /// [`Self::set_master_volume`]). No-op on the node when audio isn't up.
     #[cfg(target_arch = "wasm32")]
-    pub fn audio_set_gain(&self, gain: f32) {
-        if let Some(out) = self.audio_out.as_ref() {
-            out.set_gain(super::play_page_gain(gain));
-        }
+    pub fn audio_set_output_on(&mut self, on: bool) {
+        self.page_output_on = on;
+        self.apply_output_gain();
     }
 
     /// *Pause when not focused*: hold the audio output with the view's

@@ -615,6 +615,23 @@ impl LegaiaRuntime {
         self.options_state.reduce_flashing
     }
 
+    /// The master volume, `0..=100` percent (`OptionsState::master_volume`,
+    /// default 25), the desktop's Master volume row on the same scale and in
+    /// the same options store: the finished mix, voices and movies included,
+    /// sounds at `pct / 100`. Clamped, then persisted and applied.
+    pub fn set_master_volume(&mut self, pct: u8) {
+        let pct = pct.min(legaia_engine_menus::options::MASTER_VOLUME_MAX);
+        if self.options_state.master_volume != pct {
+            self.options_state.master_volume = pct;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// The master volume [`Self::set_master_volume`] sets.
+    pub fn master_volume(&self) -> u8 {
+        self.options_state.master_volume
+    }
+
     /// The music bus level, `0..=10` (`OptionsState::bgm_volume`, 8 = the
     /// retail mix), the native launcher's Music volume row. Clamped, then
     /// persisted and applied to the mixer.
